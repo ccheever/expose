@@ -59,6 +59,7 @@ Five states: **Not Running**, **Inactive** (transitional, e.g. during an incomin
 | VoIP Push | Wake app on incoming call | Immediate, brief |
 | Silent Push | Wake app to fetch new data | ~30 seconds |
 | Audio | Continuous playback | Unlimited while playing |
+| Recording | Continuous long-form capture | While actively recording, with persistent mic indicator and periodic re-confirmation for unusually long sessions |
 | Location | Continuous GPS updates | Unlimited (significant power cost, visible indicator) |
 | Bluetooth/External Accessory | Communication with hardware | Unlimited while active |
 

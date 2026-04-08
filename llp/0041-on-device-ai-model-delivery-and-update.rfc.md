@@ -42,7 +42,7 @@ A model package is a versioned bundle containing:
   - supported AI runtime interface versions
   - supported backend-contract versions
   - target hardware families and NPU backends
-  - supported capabilities (text generation, tool calling, speech-to-text, etc.)
+  - supported capabilities (text generation, tool calling, image understanding, etc.)
   - resource requirements (RAM, storage, peak thermal budget)
   - maximum model size class (see [Model size budget](#model-size-budget))
 - Benchmark metadata (expected latency and quality scores on reference tasks)
@@ -117,7 +117,7 @@ The update flow:
 4. The runtime validates the package signature and compatibility manifest.
 5. Model loading and validation are deferred until the device is **idle and charging** (or plugged in with adequate battery) to avoid thermal spikes and latency impact during active use.
 6. The new model runs the full health check suite (see [Quality assurance](#quality-assurance)).
-7. If health checks pass, the new model becomes active and the old one is marked for cleanup.
+7. If health checks pass, the runtime performs an **atomic model swap**: it queues any incoming requests, unloads the old model, loads the new model, then drains the queue. Both models are never in memory simultaneously. The queuing window is brief (seconds) and requests are not dropped — callers experience a small latency bump, not an error.
 8. If health checks fail, the runtime keeps the current model and reports the failure to the update service.
 
 Updates are **automatic by default** with no user interaction. A system notification may inform the user that the AI assistant has been improved, but this is optional.
@@ -193,7 +193,7 @@ The backend contract supports **session-based KV cache retention**:
 
 - The runtime assigns a `session_id` when starting a multi-turn interaction (e.g., the user opens the assistant).
 - On the first `generate()` call for a session, the backend processes the full prompt and caches the KV state.
-- On subsequent calls with the same `session_id`, the backend receives only the new turn(s) appended to the conversation. It reuses the cached KV state and only processes the incremental tokens, dramatically reducing prefill latency.
+- On subsequent calls with the same `session_id`, the runtime sends the **full conversation history** in the request. The backend uses its cached KV state to skip prefill for tokens it has already processed and only computes the incremental tokens. The runtime is stateless about conversation content — the backend is responsible for diffing against its cache. This is simpler and more robust than having the runtime track and send deltas.
 - The runtime calls `cancel(session_id)` to explicitly release a session's cache when the interaction ends (e.g., the user dismisses the assistant).
 
 **Memory constraints:**
@@ -287,7 +287,7 @@ The compatibility manifest in the model package declares which hardware backends
 
 - View installed model, version, size, and hardware backend
 - Choose between available model packages (if multiple are offered)
-- Sideload a model package from a file (requires enabling developer options or a similar gate)
+- Sideload a model package from a file (requires enabling developer options or a similar gate). Sideloaded models go through the same on-device validation as update-channel models — health check, validation prompt set, and warm-up pass. A model that fails validation is not activated regardless of how it arrived.
 - Pin the current model version to prevent auto-updates
 - Revert to the baked-in baseline
 

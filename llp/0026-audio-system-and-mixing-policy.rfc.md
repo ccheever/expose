@@ -165,11 +165,11 @@ Not every session class is available to every app. Some are ordinary app-facing 
 | Type | Default policy | Who can activate it | Background continuation | Use case |
 |------|----------------|---------------------|-------------------------|----------|
 | **ambient** | Mixes with other output. Respects mute switch. | Any app | No | Game sound effects, optional UI sound |
-| **media** | Interrupts other `media` and `ambient` unless mixing is explicitly enabled. Ignores mute switch. | Any app | Only with approved `background-audio` regulated background mode | Music, podcasts, audiobooks, video |
-| **communication** | Interrupts everything except `accessibility`. Ignores mute switch. | Any foreground app with the needed microphone lease. Background continuation and incoming-call affordances require approved `realtime-communication` regulated background mode, mediated through the system Call Service. | While an active call/session exists | Phone calls, VoIP, video chat |
-| **navigation** | Ducks active media with a speech-tuned fade. Ignores mute switch. | Foreground apps with location access. Background guidance requires approved `background-navigation` regulated background mode; trip tracking still needs either a trip-scoped location lease or a separate background-location grant. | While active guidance exists | Turn-by-turn directions |
+| **media** | Interrupts other `media` and `ambient` unless mixing is explicitly enabled. Ignores mute switch. | Any app | Only while `background-audio` remains eligible under LLP 0021's audio-playback background semantics | Music, podcasts, audiobooks, video |
+| **communication** | Interrupts everything except `accessibility`. Ignores mute switch. | Any foreground app with the needed microphone lease. Background continuation and incoming-call affordances are mediated through the system Call Service and the `realtime-communication` mode's VoIP semantics. | While an active call/session exists | Phone calls, VoIP, video chat |
+| **navigation** | Ducks active media with a speech-tuned fade. Ignores mute switch. | Foreground apps with location access. Background guidance depends on the `background-navigation` mode and the location-tracking semantics in LLP 0021; trip tracking still needs either a trip-scoped location lease or a separate background-location grant. | While active guidance exists | Turn-by-turn directions |
 | **assistant** | Ducks active media with a speech-tuned fade for TTS responses. Captures microphone for voice input. Ignores mute switch when explicitly invoked — the user asked for a response, so silencing it would be confusing. | System assistant service only (LLP 0024) | No — assistant is a foreground interaction; wake-word listening is handled separately by the assistant service's always-on pipeline (see below) | Voice assistant queries and spoken responses |
-| **recording** | Input is exclusive by default; playback behavior is configurable. | Any app with a microphone recording lease | Only with approved `background-recording` regulated background mode | Voice memos, audio capture |
+| **recording** | Input is exclusive by default; playback behavior is configurable. | Any app with a microphone recording lease | Only while `background-recording` remains eligible under LLP 0021's long-form recording semantics | Voice memos, audio capture |
 | **notification** | Briefly ducks other output. Ignores mute switch. | Notification service only, on behalf of apps allowed to post audible notifications | N/A (transient) | Message alerts, app notifications |
 | **ringtone** | Uses Ring stream and system DND/ringer policy. | Call Service only, on behalf of telephony or approved realtime-communication apps | N/A (transient) | Incoming call alert |
 | **alarm** | Uses Alarm stream; may duck or override depending on user policy. Ignores mute switch. | Alarm/Clock service only, or approved alarm API on behalf of an app | N/A (transient) | Alarms, timers |
@@ -261,7 +261,7 @@ Expose should separate **call UX/policy** from **modem control**:
 - the **Telephony Service** owns cellular signaling and modem integration, as described in LLP 0019
 - the **Call Service** owns incoming-call UI, ringtone activation, lock-screen affordances, answer/decline controls, and transitions into active `communication` sessions
 
-The Telephony Service uses the Call Service for carrier calls. Approved third-party apps with the `realtime-communication` regulated background mode use that same Call Service through a brokered API.
+The Telephony Service uses the Call Service for carrier calls. Approved third-party apps whose `realtime-communication` background mode remains eligible under LLP 0021's VoIP semantics use that same Call Service through a brokered API.
 
 Rules:
 
@@ -469,14 +469,21 @@ Apps do **not** directly activate `notification`, `ringtone`, `alarm`, `assistan
 - assistant audio goes through the system assistant service (LLP 0024)
 - accessibility audio goes through the dedicated accessibility-service role APIs
 
-### 6. Background Audio
+### 6. Background Continuation
 
-Background audio is tied to the lifecycle and capability-broker model from LLP 0017 and LLP 0021. It is **not** a plain manifest bit. Background continuation requires:
+Background continuation is tied to the lifecycle and capability-broker model from LLP 0017 and LLP 0021. It is **not** a plain manifest bit. For sessions that continue via a regulated background mode, continuation requires:
 
 1. declaration of the relevant background mode in the signed manifest
-2. approval of that mode through the broker's dedicated regulated-background-mode flow
-3. an active session lease whose class matches the approved mode
+2. satisfaction of the mode-specific eligibility rules for that background-mode family in LLP 0021
+3. an active session lease whose class matches the relevant mode
 4. a visible system indicator while the mode is in use
+
+The names used in this RFC are subsystem-facing mode names that map onto LLP 0021's broader regulated background-mode families:
+
+- `background-audio` maps to LLP 0021's **audio playback** family
+- `realtime-communication` maps to LLP 0021's **VoIP wake and incoming-call handling** family
+- `background-navigation` maps to LLP 0021's **location tracking** family, narrowed here to active-trip guidance
+- `background-recording` maps to LLP 0021's **background recording / long-form microphone capture** family
 
 Eligible modes:
 
@@ -486,13 +493,14 @@ Eligible modes:
 | **`realtime-communication`** | `communication` | capture, playback, RTP/WebRTC transport, jitter buffers, echo cancellation, and call signaling for the active session | call indicator plus microphone/privacy indicators as needed |
 | **`background-navigation`** | `navigation` | route guidance audio, route refresh, and trip-scoped location updates directly tied to the active trip | navigation indicator |
 | **`background-recording`** | `recording` | capture, encode, and local file writes for the active recording session | persistent recording indicator |
-| **Accessibility service role** | `accessibility` | speech synthesis and role-specific event handling allowed by the approved accessibility service | accessibility role indicator and normal privacy indicators where applicable |
 
 These grants are intentionally narrow. They do **not** authorize arbitrary background compute or arbitrary networking just because audio is active. For example:
 
 - a background media player may fetch the next audio segment for the item now playing, but may not start unrelated sync work
 - a background recorder may write captured data locally, but uploading it later still needs a separate background-transfer policy
 - a navigation app may request location and route refresh for the active trip, but not run general analytics jobs under the same lease
+
+`accessibility` is intentionally **not** listed as a regulated background mode. Accessibility continuity comes from the separately approved accessibility-service role defined in LLP 0021, not from the regulated background-mode family above. The service may continue speaking or handling accessibility events while the role is active, and it still shows its role indicator plus normal privacy indicators where applicable.
 
 `background-navigation` is an execution class, not a general location permission. The composition rule is:
 

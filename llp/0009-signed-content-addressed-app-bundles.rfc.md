@@ -195,6 +195,8 @@ The assistant action manifest should also carry the metadata needed to reason ab
 
 Because the assistant action manifest is digest-pinned from the package manifest, updates that add or materially broaden high-risk assistant actions are visible contract changes rather than hidden runtime behavior.
 
+An update that materially broadens the assistant action manifest must trigger renewed review before the broadened assistant-visible behavior becomes effective. Visibility in update UI is not enough on its own; the broader contract must not silently activate.
+
 ### Install flow
 
 Install flow should be explicit and inspectable:
