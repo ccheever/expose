@@ -6,7 +6,7 @@
 - **Author:** Charlie Cheever
 - **Date:** 2026-04-08
 - **Revised:** 2026-04-08
-- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0056
+- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0056
 
 ---
 
@@ -20,7 +20,7 @@ Rough step-by-step order for turning the Expose design documents into a working 
 
 **You are here.** Scripts and docs exist (`phase0-getting-started.md`).
 
-Both the Nothing Phone (4a) Pro and the Pixel 10 Pro XL are Phase 0 feasibility targets (LLP 0016). Nothing Phone is device #1 (Adreno 722 / Turnip is the most mature mobile Vulkan driver). Pixel 10 is device #2 but its GPU feasibility must be validated in parallel — don't defer it to Step 27.
+Both the Nothing Phone (4a) Pro and the Pixel 10 Pro XL are Phase 0 feasibility targets (LLP 0016). Nothing Phone is device #1 (Adreno 722 / Turnip is the most mature mobile Vulkan driver). Pixel 10 is device #2 but its GPU feasibility must be validated in parallel — don't defer it to Step 28.
 
 > **Refs:** LLP 0039 (Kernel Foundation Rationale), LLP 0011 (Base System Selection), LLP 0016 (Key Decisions Log)
 
@@ -88,7 +88,7 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 
 > **Refs:** LLP 0007 (Unified Renderer — future target), LLP 0008 (Compositor-Native Motion — build this first), LLP 0010 (Golden Interactions), LLP 0014 (Keyboard — privileged compositor surface), LLP 0033 (Gesture Recognition), LLP 0034 (Scroll Physics), LLP 0046 (Haptics), LLP 0047 (Touch Prediction), LLP 0048 (Display Refresh Rate)
 
-**Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means Waydroid (Step 16) integration is straightforward and you get a working compositor skeleton faster. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work and harder Android compat. **Decide this before writing code** — it affects Steps 4, 16, and the compositor's long-term architecture.
+**Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means Waydroid (Step 17) integration is straightforward and you get a working compositor skeleton faster. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work and harder Android compat. **Decide this before writing code** — it affects Steps 4, 17, and the compositor's long-term architecture.
 
 - [ ] Compositor skeleton (resolve Wayland vs. custom decision above)
 - [ ] Render a solid color fullscreen, then a gradient, then a moving rectangle
@@ -98,13 +98,14 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 - [ ] Display a clock or status bar — something that looks like a phone UI
 - [ ] Touch prediction prototype: extrapolate touch position to reduce perceived latency (LLP 0047) — build this early, don't defer to polish
 - [ ] Adaptive refresh rate: switch between 60/120Hz based on activity, drop to low rate when idle (LLP 0048) — critical for power
-- [ ] Gesture recognition — Tier A system gestures (swipe directions, tap vs. long-press, pinch) as compositor-native primitives (LLP 0033). Basic Tier B pan recognizer for scroll. Full Tier B (app-declared gesture DSL compiled to compositor kernels) comes in Steps 4–22.
+- [ ] Gesture recognition — Tier A system gestures (swipe directions, tap vs. long-press, pinch) as compositor-native primitives (LLP 0033). Basic Tier B pan recognizer for scroll. Full Tier B (app-declared gesture DSL compiled to compositor kernels) comes in Steps 4–23.
 - [ ] Scroll physics engine: exponential deceleration, rubber banding at edges, tap-to-stop, directional locking (LLP 0034) — compositor-owned, not app-level
 - [ ] Haptic feedback integration: tap confirmation, rubber-band edge feel, scroll snap haptics (LLP 0046) — haptics are a system primitive, not polish
 - [ ] Scrollable list of items that responds to touch — proves gesture + scroll + haptics + rendering work together
+- [ ] Crude on-screen keyboard stub (grid of buttons, no autocorrect) — needed for Wi-Fi passwords, dev testing, and anything requiring text input before the real keyboard (Step 7). Not the final architecture; just enough to unblock Steps 4–6.
 - [ ] **Start the Golden Interactions benchmark suite** (LLP 0010) — even if you only have 3 tests (scroll latency, gesture recognition timing, frame pacing). Run continuously from here on.
 
-**Done when:** Compositor draws UI primitives at 120fps, responds to touch, handles basic gestures, scrolls smoothly with haptic feedback. Benchmark suite is running.
+**Done when:** Compositor draws UI primitives at 120fps, responds to touch, handles basic gestures, scrolls smoothly with haptic feedback, and you can type text. Benchmark suite is running.
 
 ---
 
@@ -141,7 +142,7 @@ This is the hot-path IPC from LLP 0013 — the most performance-critical communi
 
 **Done when:** A React Native component tree renders on the phone screen and responds to touch.
 
-**Dev tooling starts here.** From this point on, you need a fast build-deploy-debug loop: build on Mac, push to phone, see logs, iterate. Don't treat dev tooling as a Step 22 concern — it's infrastructure that makes everything after this step possible.
+**Dev tooling starts here.** From this point on, you need a fast build-deploy-debug loop: build on Mac, push to phone, see logs, iterate. Don't treat dev tooling as a Step 27 concern — it's infrastructure that makes everything after this step possible.
 
 This is the "it's real" moment. Everything before this is plumbing; everything after is building on a foundation.
 
@@ -157,9 +158,16 @@ The shared-memory scene graph path was built in Step 4c. This step builds the st
 - [ ] First Binder service: a trivial echo/ping service to prove the stack works
 - [ ] Define the service manager: how services register, how apps discover them
 - [ ] Process launcher: start an app as a sandboxed Linux process (namespaces + seccomp baseline)
-- [ ] Provisional app identity: apps need an identity for Binder caller verification and capability checks before the formal package system (Step 18) exists. Define a lightweight dev-time identity (signing key + app ID) that the formal `.xpk` system will supersede.
+- [ ] **Provisional development install contract:** before the formal package system (Step 19) exists, every dev-installed app still needs a machine-readable contract. Define a lightweight dev-time install record containing:
+  - app ID
+  - signer identity or explicit `Unsigned` marker
+  - declared capability families, background modes, and privileged-entitlement requests
+  - install source (`paired_host`, `local_file`, etc.)
+  - trust tier (`self_signed`, `identity_bound`, `unsigned`)
+- [ ] **Signed provisional capability manifest:** self-signed and signed development builds carry the same declaration model the capability broker will later use for `.xpk` installs. This keeps Step 9 mechanically consistent with LLP 0009/0021 instead of authorizing apps by Binder identity alone.
+- [ ] **Unsigned dev-build path:** repeated unsigned edit-build-run workflows are allowed only from a paired development host with developer-mode policy from LLP 0045. One-off unsigned launches outside that workflow require an explicit expert override and remain marked `Unsigned` everywhere relevant in system UI.
 
-**Done when:** An app process can call a system service over Binder and get a response. Binder caller identity is verified.
+**Done when:** An app process can call a system service over Binder and get a response. Binder caller identity is verified, and every dev-installed app has a provisional signed capability contract or an explicit unsigned override state.
 
 ---
 
@@ -175,14 +183,14 @@ Make it possible to run multiple apps safely. The App Readiness Service (LLP 002
 - [ ] Sandbox enforcement: Landlock + seccomp profiles per app
 - [ ] Background task completion (~30s grace period, the first regulated background mode from LLP 0017)
 - [ ] Kill and reclaim: OOM policy that kills background apps by priority
-- [ ] **App Readiness Service** (LLP 0029) — four subsystems:
-  - Snapshot manager: capture app state on suspend, redact secure text, invalidate on update/permission-revocation/logout
-  - Prediction engine: predict next app from touch-down, notification, app-switch signals
-  - Prewarm engine: bounded startup work in stages (code mapped → process at checkpoint)
-  - Activation coordinator: handoff from snapshot to live content
+- [ ] **App Readiness Service** (LLP 0029) — built in phases. The architecture for all four subsystems is designed here; implementation is incremental:
+  - **Phase 1 (build now):** Snapshot manager — capture app state on suspend, redact secure text, invalidate on update/permission-revocation/logout. This is the minimum for instant-feeling app resume.
+  - **Phase 2 (build now):** Activation coordinator — handoff from snapshot to live content without visible gap.
+  - **Phase 3 (architecture now, complete in Step 23):** Prediction engine — predict next app from touch-down, notification, app-switch signals. Initial heuristics here; accuracy tuning in Step 23.
+  - **Phase 4 (architecture now, complete in Step 23):** Prewarm engine — bounded startup work in stages (code mapped → process at checkpoint). Initial prewarm support here; budget tuning and adaptive profiles in Step 23.
 - [ ] Readiness tiers: Cold → Snapshotted → Primed → Prewarmed → Active. Prewarmed apps are first to be reclaimed under memory pressure (compatible with suspended-by-default lifecycle).
 
-**Done when:** You can launch two apps, switch between them, the background one is frozen, and re-launching a recently-used app shows a snapshot instantly while the live surface activates. App readiness is system-owned, bounded, and visible in traces.
+**Done when:** You can launch two apps, switch between them, the background one is frozen, and re-launching a recently-used app shows a snapshot instantly while the live surface activates. App readiness is system-owned, bounded, and visible in traces. Prediction and prewarm are functional with initial heuristics; tuning deferred to Step 23.
 
 ---
 
@@ -202,44 +210,55 @@ The system keyboard is a **privileged compositor surface** (LLP 0014) — it ren
 - [ ] **Third-party keyboard support** (architecture only, not polished): capability-gated `input_method` apps run as privileged apps using shared-memory IPC, ~0.5-1ms added latency vs. native. System keyboard remains default and fallback — cannot be disabled.
 - [ ] Dictation pluggability: `InputSource` provider protocol for apps like Whispr Flow (concurrent mode with 800ms idle timeout)
 
+**Deferred:** Glide/swipe typing is a high-priority goal but deferred to post-launch per LLP 0014.
+
 **Done when:** You can type fluently into any text field, with autocorrect, multi-language support, and <16ms touch-to-character latency. Keyboard handles password fields, paste, and field switching correctly.
 
 ---
 
-## Step 8: Shell, Home Screen, and Lock Screen
+## Step 8: Shell, Home Screen, Lock Screen, and Terminal
 
 The "launcher" — the app you see when you swipe home. The lock screen requires notification service and biometric auth (LLP 0036), so those are built here too, not deferred.
 
-> **Refs:** LLP 0033 (Gesture Recognition — system gestures), LLP 0036 (Built-in Apps — lock screen dependencies), LLP 0029 (App Readiness — unlock depends on readiness), LLP 0056 (Wake/Unlock Latency)
+> **Refs:** LLP 0002 (Expose OS Architecture — terminal as product identity), LLP 0012 (Hardware Security TEE), LLP 0033 (Gesture Recognition — system gestures), LLP 0036 (Built-in Apps — lock screen dependencies and early Terminal), LLP 0029 (App Readiness — unlock depends on readiness), LLP 0056 (Wake/Unlock Latency)
 
 - [ ] Home screen app (Expo app, runs in a privileged surface)
 - [ ] App grid/list with icons
 - [ ] System gestures wired up: swipe up for home, swipe from edge for back, swipe down for notification shade (uses the Tier A gesture recognition built in Step 3)
 - [ ] Status bar: time, battery, Wi-Fi/cellular indicators
 - [ ] Quick settings panel
+- [ ] **Terminal app:** launcher-visible terminal emulator backed by a real PTY and shell environment. This is an early debugging surface and part of the product identity, not a hidden developer-only tool.
 - [ ] **Notification system service** (LLP 0036 Phase 2 enabler): daemon that accepts notifications from apps and system services, manages shade/banners/badges. Must be functional before lock screen — lock screen displays notifications.
 - [ ] **Biometric auth service:** Fingerprint reader bring-up + enrollment + unlock. LLP 0036 lists this as a lock screen dependency, not daily-driver polish. If fingerprint hardware bring-up is blocked, fall back to PIN-only but build the auth service abstraction now.
+- [ ] **TEE integration and key storage** (LLP 0012): Biometric templates and credential keys must be stored in hardware-backed secure storage, not the normal filesystem. Users switching from stock Android expect non-extractable private key material.
+  - TEE bring-up: identify and initialize the vendor TEE on Nothing Phone (Qualcomm QTEE). Pixel 10 uses Trusty — different TEE, same abstraction boundary.
+  - Hardware-backed keystore: generate and store biometric enrollment keys, PIN/password credential keys, and device identity keys in TEE/SE. Keys are non-extractable even if the normal world is compromised.
+  - Secure rate limiting: PIN/password attempts bounded by TEE-enforced delay (prevents brute force even with root access to Linux side).
+  - Attestation verifier: verify boot state and TEE integrity. Required for PassKey support and Play Integrity (if Android compat layer needs it).
+  - Abstract the TEE interface so the same auth service works across vendor TEEs (QTEE, Trusty).
 - [ ] **Lock screen** (depends on notification service + biometric auth + compositor): display notifications, biometric unlock, PIN/password fallback. Wake-to-first-interaction target: <500ms from button press to usable surface (LLP 0056). Unlock is not "done" when the animation ends — it's done when the first post-unlock tap/swipe lands into a responsive surface (LLP 0056). This depends on the App Readiness Service (Step 6) prewarming the likely next surface before unlock begins.
 
-**Done when:** It looks and feels like a phone when you pick it up. You can unlock it with fingerprint or PIN, see notifications on the lock screen, see apps, launch them, go home. Wake-to-usable is under 500ms.
+**Done when:** It looks and feels like a phone when you pick it up. You can unlock it with fingerprint or PIN, see notifications on the lock screen, see apps, launch them, go home, and open a real terminal from the launcher. Wake-to-usable is under 500ms.
 
 ---
 
 ## Step 9: Core System Services
 
-Build out the services that apps actually need. The capability broker uses the provisional app identity from Step 5 until the formal package system (Step 18) is ready.
+Build out the services that apps actually need. The capability broker uses the provisional development install contract from Step 5 until the formal package system (Step 19) is ready.
 
 > **Refs:** LLP 0021 (Capability Broker), LLP 0009 (App Bundles — capability manifest schema), LLP 0020 (App Trust & Developer Identity), LLP 0028 (Messaging — push service dependency)
 
 - [ ] **Capability broker:** Declaration → grant → runtime lease model (LLP 0021). Default-deny, picker-first for photos/contacts/files. System-owned prompt UI. Binder caller identity as root of authorization. Only foreground-visible apps can trigger permission prompts.
-- [ ] **Contacts provider and contact picker** (LLP 0036 Phase 3, but the system layer is needed before Messages/Phone): contacts database, SIM import, capability-gated picker flow via broker. Distinct from the Contacts app UI (Step 21).
+- [ ] **Capability-broker bridge for provisional dev manifests:** until `.xpk` installs land, the broker enforces declared capabilities from Step 5's provisional signed manifests. This is a compatibility bridge, not a separate security model.
+- [ ] **Contacts provider and contact picker** (LLP 0036 Phase 3, but the system layer is needed before Messages/Phone): contacts database, SIM import, capability-gated picker flow via broker. Distinct from the Contacts app UI (Step 22).
 - [ ] **Push service** — first-party platform infrastructure, not Messages-specific (LLP 0028). Architecture: one persistent TLS connection per device to Expose push gateway (WebPush/UnifiedPush-compatible, ntfy or equivalent). All system services and third-party apps use this. Push content never includes message plaintext — push only signals "app X has data, fetch it." At-least-once delivery, 30-day retention window. **This is load-bearing infrastructure for notifications, messaging, and all real-time features.**
-- [ ] **Account / session service** (LLP 0036 Phase 2 enabler): device sign-in, token management, account-linked device identity. Required for Contacts sync, Messages, Expose Call, cross-device features. Minimal version here; full account system in Step 20 adds signup flow and cross-device continuity.
+- [ ] **Account / session service** (LLP 0036 Phase 2 enabler): device sign-in, token management, account-linked device identity. Required for Contacts sync, Messages, Expose Call, cross-device features. Minimal version here; full account system in Step 21 adds signup flow and cross-device continuity.
 - [ ] **Settings app:** Wi-Fi, Bluetooth, display, sound, about — the basics
 - [ ] **File system access:** Scoped storage, media picker, document picker (brokered object access per LLP 0021)
 - [ ] **Clipboard:** System clipboard service
+- [ ] **Alarm scheduling service:** RTC wake registrations and alarm delivery separate from app timers. This is built early because `Clock` must prove suspend wake, notification delivery, and alarm audio before daily-driver claims are credible.
 
-**Done when:** An app can request a permission, show a notification, receive a push, access contacts through the picker, sign into an account, and read a file through the picker.
+**Done when:** An app can request a permission, show a notification, receive a push, access contacts through the picker, sign into an account, read a file through the picker, and register an alarm with a system-owned wake path.
 
 ---
 
@@ -276,10 +295,12 @@ Audio must come before telephony — you can't route call audio without it.
 - [ ] Volume buttons context-aware by session type
 - [ ] Media controls in notification shade / lock screen
 - [ ] Microphone access control (capability-gated via LLP 0021)
+- [ ] **Clock app:** alarm, timer, stopwatch, world clock. Build this here, not in polish, because it is the cheapest real validation that notification delivery, suspend wake, alarm scheduling, and audio session policy all work together.
+- [ ] Alarm audio path validation: alarms wake the device from suspend, surface through the notification system, and play through the `alarm` audio session class rather than ordinary media policy.
 
 **Risk:** PipeWire's mobile maturity — hardware codec/DSP integration may need vendor-specific UCM profiles and SPA plugins. Power management designed for plugged-in desktops. Bluetooth edge cases (profile switching, LE Audio). Expose Audio Service is a policy layer *above* PipeWire, so subsystems can be replaced without redesigning the policy model.
 
-**Done when:** Music plays through speaker and Bluetooth, volume buttons work, earpiece routing is ready for calls.
+**Done when:** Music plays through speaker and Bluetooth, volume buttons work, earpiece routing is ready for calls, and alarms fire reliably after suspend.
 
 ---
 
@@ -406,18 +427,25 @@ Your escape hatch for apps that don't exist on Expose yet. Don't defer this too 
 
 ## Step 19: App Packages and Installation
 
-> **Refs:** LLP 0009 (Signed Content-Addressed App Bundles), LLP 0015 (App Signing Research), LLP 0020 (App Trust & Developer Identity)
+> **Refs:** LLP 0009 (Signed Content-Addressed App Bundles), LLP 0015 (App Signing Research), LLP 0020 (App Trust & Developer Identity), LLP 0032 (Derived Artifact Cache and AOT Preparation), LLP 0045 (Developer Mode and Expert Overrides)
 
 - [ ] Content-addressed local store: immutable objects, deduplication, atomic installs, writable app data separate (LLP 0009 — the Nix-like store that the Step 2 partition layout reserved space for)
 - [ ] `.xpk` package format: manifest, capability manifest, optional assistant action manifest, signature envelope, embedded/remote blobs (LLP 0009)
 - [ ] Package installer (verify signature → resolve app ID & signer → display capabilities → fetch blobs → atomic install)
 - [ ] App signing toolchain (developer self-signs, identity-bound signing later per LLP 0020)
-- [ ] Migrate from provisional app identity (Step 5) to formal `.xpk`-based identity — update capability broker, Binder caller verification, and grant storage to use package-based identity
-- [ ] Install from file, install from URL (URL-first loading per LLP 0009 — signature verification required, no unsigned code execution)
+- [ ] Migrate from the provisional development install contract (Step 5) to formal `.xpk`-based identity — update capability broker, Binder caller verification, and grant storage to use package-based identity
+- [ ] Install from file, install from URL (URL-first loading per LLP 0009). **Normal open path:** signed and self-signed apps install from any source. **Exceptional path:** unsigned apps require a per-app expert override or paired-host developer workflow per LLP 0045. No silent unsigned execution.
+- [ ] Unsigned install UX: package hash, claimed app ID, declared capabilities, source location, strong warning, device-auth + hold-to-confirm, persistent `Unsigned` markings in system UI
 - [ ] App updates (signed update manifests, atomic swap, rollback)
 - [ ] Uninstall / storage reclaim
+- [ ] **Derived Artifact Service — Phase 1** (LLP 0032): System component that builds and manages device-specific artifacts from immutable package objects. Integrated with the content-addressed store. Phase 1 (deterministic derivation at install time):
+  - Hermes bytecode compilation from JS bundles at install time (not at launch)
+  - Shader/pipeline cache pre-compilation for known GPU target
+  - Image transcode and mip chain generation for device display density
+  - Glyph atlas warm-seeding for app's declared locales
+  - All derived artifacts are reproducible from source objects and can be rebuilt (cache invalidation on OS or driver update)
 
-**Done when:** You can build an Expo app, package it as `.xpk`, install it on the phone, and update it. Provisional app identity is retired.
+**Done when:** You can build an Expo app, package it as `.xpk`, install it on the phone, and update it. Install triggers derived artifact generation. The provisional development install contract is retired.
 
 ---
 
@@ -443,11 +471,12 @@ Make the standard Expo SDK modules work on Expose.
 
 Full account system, building on the minimal account/session service from Step 9. Prerequisite for messaging, calling, cross-device sync, and app directory.
 
-> **Refs:** LLP 0020 (App Trust & Developer Identity), LLP 0022 (Cross-Device Continuity)
+> **Refs:** LLP 0012 (Hardware Security TEE — key material for E2E and PassKeys), LLP 0020 (App Trust & Developer Identity), LLP 0022 (Cross-Device Continuity)
 
 - [ ] Expo account integration (or new Expose account system) — upgrade the minimal session service from Step 9
 - [ ] Full authentication flow (sign up, sign in, token management, password reset)
-- [ ] Account-linked device identity (for E2E encryption key exchange, cross-device continuity per LLP 0022)
+- [ ] Account-linked device identity (for E2E encryption key exchange, cross-device continuity per LLP 0022) — **identity keys stored in TEE** (Step 8's hardware-backed keystore). E2E key exchange material must be non-extractable.
+- [ ] **PassKey support:** FIDO2/WebAuthn credential creation and assertion backed by TEE key storage (LLP 0012). Required for passwordless login in browser and apps.
 - [ ] Contacts sync (import from SIM, Expo account, CardDAV, or file)
 - [ ] Account settings in Settings app
 
@@ -488,14 +517,15 @@ Building an E2E encrypted messaging protocol is non-trivial. Sub-milestones:
 
 The gesture, scroll, and readiness foundations were built in Steps 3 and 6, and the benchmark suite has been running since Step 3. This step is about completeness, tuning, and automated regression testing.
 
-> **Refs:** LLP 0010 (Golden Interactions), LLP 0030 (Interaction QoS & Deadline Scheduling), LLP 0033 (Gesture Recognition — full Tier B), LLP 0034 (Scroll Physics — advanced features), LLP 0037 (Compiled Reactive Rendering), LLP 0047 (Touch Prediction — polish), LLP 0050 (Memory Pressure & Anti-Jank), LLP 0051 (Velocity-Aware Feed Pipeline), LLP 0053 (Cross-Modal Interaction Feedback), LLP 0054 (Per-Device Feel Calibration), LLP 0056 (Wake/Unlock/First Interaction Latency), LLP 0057 (System Interaction Primitives)
+> **Refs:** LLP 0010 (Golden Interactions), LLP 0029 (App Readiness — Phase 3/4 completion), LLP 0030 (Interaction QoS & Deadline Scheduling), LLP 0032 (Derived Artifact Cache — Phase 2), LLP 0033 (Gesture Recognition — full Tier B), LLP 0034 (Scroll Physics — advanced features), LLP 0037 (Compiled Reactive Rendering), LLP 0047 (Touch Prediction — polish), LLP 0050 (Memory Pressure & Anti-Jank), LLP 0051 (Velocity-Aware Feed Pipeline), LLP 0053 (Cross-Modal Interaction Feedback), LLP 0054 (Per-Device Feel Calibration), LLP 0056 (Wake/Unlock/First Interaction Latency), LLP 0057 (System Interaction Primitives)
 
 - [ ] **Interaction QoS / deadline scheduling** (LLP 0030): Interaction timelines with explicit milestones. QoS classes (interaction_critical → frame_critical → user_visible → utility → maintenance). Deadline propagation through input dispatch, render service, Binder IPC, GPU submission, I/O. Admission to critical path based on gesture arena state.
 - [ ] Full Tier B gesture recognition: app gesture DSL compiled to compositor recognition kernels, compositor arbitration between system and app gestures (LLP 0033)
 - [ ] Scroll physics tuning: snap points (mandatory/proximity/paging), nested scroll arbitration with velocity transfer, scroll-linked animations as compositor-native animated values (LLP 0034)
 - [ ] **Compiled reactive rendering** (LLP 0037): Compile React component trees into direct scene-graph patch instructions at build time. Classify components as fully-static / data-dynamic / structurally-dynamic. Phase 1 = analysis only (measure actual structural staticness in real apps); only move to code generation if hypothesis validated.
 - [ ] Touch prediction polish: tune extrapolation, measure improvement against baseline
-- [ ] App readiness tuning: refine prediction accuracy, prewarm budgets, snapshot validity policies
+- [ ] **App readiness — Phase 3/4 completion and tuning** (LLP 0029): refine prediction engine accuracy (better heuristics from usage data), tune prewarm budgets (CPU/memory cost vs. launch latency benefit), adaptive snapshot validity policies. This completes the work architecturally started in Step 6.
+- [ ] **Derived Artifact Service — Phase 2** (LLP 0032): local adaptive artifacts from execution history — startup profiles that optimize code loading order, hot-path shader variants from actual usage patterns, per-user glyph atlas priorities. Builds on Phase 1 (Step 19) deterministic derivation.
 - [ ] Memory pressure anti-jank policy (LLP 0050)
 - [ ] Cross-modal feedback synchronization — visual + haptic + audio timing (LLP 0053)
 - [ ] Per-device feel calibration (LLP 0054)
@@ -530,7 +560,6 @@ The long tail of things you need to actually use it as your phone.
 
 > **Refs:** LLP 0036 (Built-in Apps), LLP 0045 (Developer Mode)
 
-- [ ] Alarm clock / timer / clock app
 - [ ] Calculator
 - [ ] Photos app (gallery, albums, basic editing)
 - [ ] Maps integration (web-based initially, native app later)
@@ -585,6 +614,8 @@ GPU feasibility was assessed in Step 0b. This step is the full port — only rea
 - [ ] Shannon modem: three paths per LLP 0019 — (a) Android RIL blobs in compat shim (fast, proprietary dependency), (b) reverse-engineer Shannon IPC via `shannon-ril` (slow, clean long-term), (c) run Android telephony stack in compat layer. Decide based on compat layer maturity at this point.
 - [ ] Device-specific calibration: display, touch, camera, sensors, interaction feel tuning (LLP 0054)
 
+**Done when:** Expose runs on the Pixel 10 with display, touch, GPU, telephony, and camera working. Golden Interactions benchmarks pass on both devices.
+
 ---
 
 ## Notes on Sequencing
@@ -616,8 +647,11 @@ GPU feasibility was assessed in Step 0b. This step is the full port — only rea
 - Dev tooling is infrastructure, not polish. A fast build-deploy-debug loop should exist from Step 4 onward.
 - The Wayland vs. custom compositor decision (Step 3) is architectural — it affects Android compat, the layer protocol, and long-term compositor control. Decide it deliberately, not by default.
 - Compositor-native motion (LLP 0008) first, unified renderer (LLP 0007) later. Prove motion quality before committing to the full scene graph pipeline.
-- Provisional app identity (Step 5) bridges the gap until formal packages (Step 19). Plan the migration path so capability grants and Binder identity don't break.
+- The provisional development install contract (Step 5) bridges the gap until formal packages (Step 19). Plan the migration path so capability grants and Binder identity don't break.
 - App Readiness (LLP 0029) is core launch architecture, not tuning. It's built in Step 6 and refined in Step 23.
 - The system keyboard (Step 7) is deep compositor infrastructure, not a shell subtask. It blocks browser, terminal, account login, and daily-driver use.
+- `Clock` ships early with the audio and alarm stack, not in polish. If suspend wake, notification delivery, and alarm audio are broken, the phone is not ready to claim daily-driver viability.
+- `Terminal` ships early as a first-class launcher app. It is a debugging tool and part of the product identity, not a hidden developer-only surface.
 - Push service (Step 9) is shared platform infrastructure. Messages, notifications, and all real-time features depend on it.
 - Both target devices are Phase 0 feasibility targets (LLP 0016). Don't defer Pixel 10 GPU validation — find out early whether the Imagination driver situation is workable.
+- TEE integration (LLP 0012) is not optional — biometric keys, credential storage, E2E identity keys, and PassKeys all require hardware-backed secure storage. Nothing Phone and Pixel 10 have different TEEs (QTEE vs. Trusty); abstract early.
