@@ -106,6 +106,8 @@ Examples:
 
 These should be the preferred path whenever possible. They are narrower, easier for users to understand, and often eliminate the need for a broad permission entirely.
 
+Brokered object access also includes **user-mediated handoff** between apps. The object capability is not freely transferable by the source app; the broker or system surface re-mints authority for the target app during a system-owned handoff flow.
+
 #### 2.3 Privileged entitlements
 
 Examples:
@@ -113,6 +115,7 @@ Examples:
 - keyboard replacement
 - accessibility service
 - always-on VPN
+- system assistant wake-word activation
 - unusual background execution classes
 - device administration or enterprise control surfaces
 
@@ -124,7 +127,7 @@ Every installable app version includes a signed capability manifest as defined i
 
 The capability manifest declares:
 
-- ordinary capability families the app may request later
+- direct-access capability families the app may request later
 - privileged entitlements and special roles the app may request
 - background modes the app may use
 - rationale strings for user-visible access
@@ -135,8 +138,15 @@ Rules:
 
 - the user is usually **not** asked to approve ordinary permissions during install
 - install UI may disclose especially powerful declared roles, but approval happens later in context
-- an app cannot request a capability family or privileged role it did not declare
+- an app cannot request direct subsystem access, a privileged role, or a background mode it did not declare
 - an update that broadens the declared capability contract must trigger renewed review before the broader access becomes effective
+
+Expose should distinguish **direct access** from **user-mediated brokered access**:
+
+- invoking a system-owned picker, import/export panel, share sheet, or equivalent broker-owned chooser does **not** require declaring the broad underlying data domain in advance
+- directly browsing the photo library, contacts database, filesystem domain, or long-lived device feature does require declaration
+- persistent object handles granted through a broker-owned flow may be stored and reused only within the lifetime and scope declared by that brokered flow
+- privileged entitlements always require declaration
 
 This keeps the manifest as a meaningful contract without turning install into a wall of worthless consent.
 
@@ -214,6 +224,11 @@ This mirrors iOS's general shape but should be presented more directly.
 
 The design goal is not cleverer prompts. It is fewer broad prompts overall.
 
+An important consequence is:
+
+- `Photos.presentPicker()` or `Contacts.presentPicker()` should be usable without first declaring full-library or full-database access
+- declaration is reserved for direct, broader, or background-capable access
+
 ### 6. Architecture: broker as control plane, services as data plane
 
 All app-to-service and service-to-service calls use Binder, per LLP 0013.
@@ -224,6 +239,7 @@ The enforcement model is split cleanly:
 
 - persistent grant storage
 - system-owned permission prompts
+- prompt-eligibility checks based on app state and user action
 - privileged-entitlement approval flows
 - audit logs and "last used" records
 - revocation
@@ -240,12 +256,24 @@ The enforcement model is split cleanly:
 
 The broker should not sit on the hot path for every privileged operation. That would centralize too much failure and latency.
 
+#### Prompt eligibility
+
+Ordinary permission prompts must be tightly gated.
+
+Rules:
+
+- the broker may present an ordinary permission prompt only when the requesting app is foreground-visible
+- the prompt must be causally tied to an active user gesture or a clearly user-initiated flow
+- background apps do not get to surprise the user with ordinary permission prompts
+- if a background request lacks prior authority, the request fails or is deferred until the app returns to foreground and asks again in context
+- Special Access flows may deep-link into a dedicated approval screen, but they still must be system-owned and visually distinct from ordinary prompts
+
 The pattern is:
 
 1. app calls a system service over Binder
 2. service derives the caller from Binder UID and install record
 3. if the request lacks a valid lease or handle, the service asks the broker to resolve policy
-4. the broker may present a system prompt
+4. if the request is prompt-eligible, the broker may present a system prompt; otherwise it denies or defers
 5. if approved, the broker issues a scoped lease
 6. the service enforces future requests locally using that lease plus Binder caller identity
 
@@ -275,6 +303,17 @@ Every lease should be bound to:
 
 This means a leaked lease reference is not sufficient by itself. The service still checks that the Binder caller is the app the lease was minted for.
 
+The broker maintains a monotonic **grant generation** for each revocable grant domain. Any material change to a grant increments that generation.
+
+Local enforcement is only acceptable with a freshness contract:
+
+- every lease carries the grant generation it was minted against
+- every lease also has a hard expiry
+- services that validate locally must subscribe to broker revocation events for the grants they are currently honoring
+- if a service loses that revocation subscription, it must stop trusting cached lease validation and fall back to synchronous broker validation or fail closed
+
+Authenticated lease blobs without a revocation channel are not sufficient for safety-sensitive access on their own.
+
 Expose should treat the exact wire format as an implementation detail. The default representation should be an **opaque broker-issued capability reference**. Services may validate that reference through cached broker state, authenticated lease metadata, or another efficient mechanism. The important design point is the binding, not whether the on-wire bytes are an integer handle or a compact authenticated blob.
 
 ### 8. Runtime leases and object handles
@@ -297,6 +336,20 @@ The SDK should surface these naturally:
 - picker flows return handles or objects
 - escalation to broader access is explicit
 
+#### Broker-mediated delegation
+
+Cross-app handoff is part of the base model, but it must be broker-mediated.
+
+Rules:
+
+- app A cannot simply pass its own lease or object handle to app B and expect it to work
+- user-mediated handoff flows such as Share, Open In, import-from-app, and similar chooser surfaces are owned by the broker or another system surface
+- in those flows, the system validates app A's authority to the source object, then mints a **new derived handle** for app B
+- app B receives authority only to the object or subset explicitly handed off, not app A's broader access
+- the target app never relies on app A's Binder identity after the handoff; it uses its own derived handle and Binder identity
+
+This keeps common app-to-app workflows first-class without making capabilities ambient or freely transferrable.
+
 ### 9. Revocation model
 
 Revocation must work while the app is running.
@@ -306,6 +359,12 @@ When a user changes a grant or the system revokes access:
 - future lease issuance is denied immediately
 - existing leases become invalid
 - relevant services are notified
+
+Revocation semantics must be consistent across services:
+
+- a grant-generation change invalidates all leases minted against the older generation
+- services with active safety-sensitive sessions must receive revocation callbacks immediately
+- stateless operations may use local validation caches only until lease expiry, and the default maximum expiry for such leases should be 30 seconds unless a service-specific RFC shortens it
 
 Service behavior should be:
 
@@ -327,6 +386,11 @@ For picker-based resources, revocation is narrower:
 - broad browsing access is revoked immediately
 - already issued handles remain valid only within their documented lifetime
 - persistent handles or bookmarks can be revoked individually from settings
+
+For safety-sensitive live sessions such as camera, microphone, location, keyboard, accessibility, and VPN:
+
+- revocation should terminate the active session immediately, not at some later lazy checkpoint
+- if the service cannot confirm revocation freshness, it must pause or tear down the session rather than continue optimistically
 
 The system should not promise impossible retroactive guarantees such as "bytes already read are unread now." It should promise that authority disappears promptly and mechanically once revoked.
 
@@ -352,14 +416,32 @@ Examples:
 Rules:
 
 - privileged entitlements are never silently granted based on trust tier alone
-- trust tier from LLP 0020 may affect friction and warnings
-- self-signed apps may still be allowed, but the UI should make the risk legible and may require an explicit advanced-user confirmation
+- trust tier from LLP 0020 changes eligibility and friction according to the baseline policy below
 - some entitlements have system-wide exclusivity or clear active-owner indicators
 
 Examples of exclusivity:
 
 - one active default keyboard at a time
 - one active VPN at a time
+
+#### Baseline eligibility policy
+
+The following baseline policy applies unless a later RFC tightens it for a specific subsystem.
+
+| Entitlement | Tier 1 self-signed | Tier 2 identity-bound | Tier 3 directory-verified | Tier 4 system/OEM |
+|------------|--------------------|-----------------------|---------------------------|-------------------|
+| Keyboard replacement | Allowed with explicit advanced-user confirmation | Allowed | Allowed | Allowed |
+| Always-on VPN | Allowed with explicit advanced-user confirmation | Allowed | Allowed | Allowed |
+| Accessibility service | Allowed only with explicit advanced-user override | Allowed | Allowed | Allowed |
+| High-privilege background execution | Allowed with explicit role-specific approval | Allowed with role-specific approval | Allowed with role-specific approval | Allowed |
+| Device administration / enterprise control | Not allowed by default | Allowed only under managed-device or work-profile policy | Allowed only under managed-device or work-profile policy | Allowed |
+
+Interpretation:
+
+- **Allowed** means available through the normal Special Access flow
+- **Allowed with explicit advanced-user confirmation** means a stronger warning path than the normal Special Access flow
+- **Allowed only with explicit advanced-user override** means hidden behind an expert-facing override and stronger persistent warnings
+- **Not allowed by default** means ordinary consumer installs cannot obtain that role without managed policy or stronger platform trust
 
 ### 11. User-facing model
 
@@ -371,6 +453,8 @@ Expose should follow the best parts of iOS's permission UX while trying to be le
 - keep the prompt system-owned and visually consistent
 - show only the choices that actually matter for that resource
 - prefer narrow grants before broad ones
+- do not surface ordinary permission prompts from background execution
+- if a background-capable feature needs new authority, escalate through a foreground return path or Settings rather than a surprise background prompt
 
 #### Settings surfaces
 
@@ -385,6 +469,7 @@ Expose should provide:
 #### Domain defaults
 
 - **Camera / microphone:** foreground, in-context prompt, persistent indicator while active
+- **System assistant wake-word:** dedicated system-owned special access, explicit opt-in, persistent indicator while enabled, ordinary microphone indicator once active capture begins
 - **Photos:** system picker first, full library only as explicit escalation
 - **Contacts:** contact picker first, full contacts only as explicit escalation
 - **Files:** import/export panels and persistent bookmarks instead of broad filesystem visibility
@@ -400,7 +485,7 @@ This RFC depends on LLP 0020's trust model.
 Rules:
 
 - trust tiers do **not** bypass ordinary runtime permissions for user data
-- trust tiers may affect warnings and approval friction for privileged entitlements
+- trust tiers may affect eligibility, warnings, and approval friction for privileged entitlements
 - the signed capability manifest remains part of the app's contract regardless of trust tier
 
 A Directory-verified app still needs camera consent. A self-signed app can still be useful and installable. The difference is in how much unusual system power the platform is willing to grant and how strongly it warns before doing so.
@@ -448,22 +533,27 @@ Rejected. It would make the trust system feel like a backdoor around user consen
 
 - finalize capability classes and scopes
 - align the package capability manifest schema in LLP 0009 with the broker model
+- distinguish direct-access declarations from broker-owned picker and chooser flows
 - define which powers are ordinary permissions versus privileged entitlements
+- define prompt-eligibility rules shared across services
 
 ### Phase 2: Broker and service library
 
 - implement the capability broker service
 - implement persistent grant storage and audit records
+- implement grant-generation tracking and revocation subscriptions
 - build shared Binder-side validation libraries for system services
 
 ### Phase 3: Picker-first system surfaces
 
 - ship photo picker, contact picker, and import/export panels as first-class brokered flows
 - define object-handle lifetimes and persistence rules
+- implement broker-mediated derived-handle handoff for Share, Open In, and related chooser flows
 
 ### Phase 4: Special Access flows
 
 - build dedicated settings and approval flows for keyboard, accessibility, VPN, and privileged background modes
+- encode the baseline eligibility matrix into those flows
 - add system indicators and active-owner state where required
 
 ### Phase 5: SDK integration
@@ -473,10 +563,10 @@ Rejected. It would make the trust system feel like a backdoor around user consen
 
 ## Open questions
 
-1. **Lease wire format.** Should services validate opaque broker IDs against local broker-backed caches, or should the broker mint compact authenticated lease blobs that services can validate directly?
+1. **Lease wire format.** Should services validate opaque broker IDs against local broker-backed caches, or should the broker mint compact authenticated lease blobs that services can validate directly, provided the revocation-channel requirements above are still met?
 
 2. **Contacts handle semantics.** Should selected-contact grants return immutable snapshots, live handles into the contacts database, or both?
 
 3. **Enterprise policy overlay.** How should managed-device or work-profile policy restrict or pre-grant capabilities without corrupting the core user-facing model?
 
-4. **Cross-app delegation.** Should Expose eventually support explicit one-app-to-another capability delegation, or should that wait until after the base broker model is stable?
+4. **Non-user-mediated delegation.** Beyond broker-owned share and chooser flows, should Expose eventually support explicit app-to-app delegation primitives, or should capabilities remain non-transferable except through system-owned mediation?

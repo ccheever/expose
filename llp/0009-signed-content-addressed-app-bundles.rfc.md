@@ -75,6 +75,9 @@ The root metadata object for an installable app version
 - **capability manifest**
 The declared capability contract for the app version
 
+- **assistant action manifest**
+Optional declared assistant-invokable actions and state queries for the app version
+
 - **signature envelope**
 Detached signatures over the package manifest digest
 
@@ -120,6 +123,7 @@ An `.xpk` file contains:
 
 - package manifest
 - capability manifest
+- optional assistant action manifest
 - signature envelope
 - enough referenced blobs to install offline, or a declaration that some blobs remain remote
 
@@ -138,6 +142,7 @@ The package manifest declares:
 - icon and metadata digests
 - referenced object digests
 - capability manifest digest
+- optional assistant action manifest digest
 - optional update channel metadata
 
 It should be intentionally small and inspectable.
@@ -168,6 +173,17 @@ Examples:
 
 The capability manifest is signed as part of the app version. An update that broadens requested capabilities is a visible contract change and must trigger renewed user consent.
 
+### Assistant action manifest
+
+Apps may also include a signed **assistant action manifest** declaring the actions and state queries they expose to the system assistant, as defined in LLP 0024.
+
+This is separate from the capability manifest:
+
+- the capability manifest says what powers the app may request
+- the assistant action manifest says what assistant-visible tasks the app offers
+
+Because the assistant action manifest is digest-pinned from the package manifest, updates that add or materially broaden high-risk assistant actions are visible contract changes rather than hidden runtime behavior.
+
 ### Install flow
 
 Install flow should be explicit and inspectable:
@@ -175,7 +191,7 @@ Install flow should be explicit and inspectable:
 1. Fetch or open the package manifest
 2. Verify signatures
 3. Resolve application ID and signer identity
-4. Display requested capabilities and execution model
+4. Display requested capabilities, execution model, and any high-risk assistant action categories
 5. Fetch any missing blobs into the local store
 6. Create or update the install record atomically
 7. Launch only after the install record commits
