@@ -184,6 +184,10 @@ Every network interface has a metered/unmetered classification:
 - System-wide data warnings and limits (configurable thresholds)
 - A Low Data Mode that apps can query
 
+**Execution model and attribution:** The default `network_client` path is **in-process**. The system HTTP/WebSocket stack is primarily an SDK/library layer backed by broker-issued socket authority and policy checks, not a mandatory user-space proxy that owns every app connection. That means ordinary app networking sockets still live in the app process and naturally inherit its UID/cgroup for accounting and firewall policy.
+
+When work is explicitly delegated to a system service — for example BackgroundTransfer or a future approved background-refresh job — the delegated service must create sockets inside an **app-attributed network context** minted by the networking service. That context carries the originating app identity into kernel accounting and policy via dedicated cgroup/classid, socket marks, BPF tags, or an equivalent mechanism. Per-app data usage, cellular restrictions, metering policy, and audit history are therefore charged to the originating app even when the bytes are moved by a system-owned worker.
+
 **SDK exposure:** Apps can query `NetworkInfo.isMetered` to adjust behavior (e.g., defer large downloads, reduce image quality). The system provides this as a capability-free query — apps don't need a permission to know whether the connection is metered.
 
 #### 4.4 Per-app network access control
@@ -218,10 +222,11 @@ Crucially, `network_raw` does **not** define destination scope by itself. It is 
 - `network_raw` by itself grants no destination authority; requests using it fail unless paired with `network_client`, `local_network`, or both
 - An app can declare any combination it genuinely needs, but the broker grants them independently
 
-Classification is based on interface scope and discovery mechanism, not just on whether an address string "looks private." Specifically:
-- directly attached RFC1918 IPv4 subnets, IPv6 ULA/link-local addresses, mDNS/DNS-SD, and broadcast/multicast discovery are `local_network`
-- hostnames that resolve to those directly attached local destinations are also `local_network`
-- numerically private ranges reached through a VPN tunnel are treated as **remote**, not local, because the privacy concern here is fingerprinting the user's surrounding network rather than all address space that happens to be privately numbered
+Classification is based first on **on-link reachability and discovery scope**, not just on whether an address string "looks private." Specifically:
+- any destination that the kernel routes as directly attached on Wi-Fi, Ethernet, USB, or Bluetooth PAN counts as `local_network`, including RFC1918 IPv4, IPv6 ULA/link-local, and globally routable IPv6 neighbors reachable on-link
+- hostnames that resolve to directly attached on-link destinations are also `local_network`, even if the literal hostname is public
+- mDNS/DNS-SD, ARP/ND-discovered peers, and broadcast/multicast discovery are always `local_network`
+- numerically private or public address ranges reached through a VPN tunnel or another routed remote network are treated as **remote**, not local, because the privacy concern here is fingerprinting the user's surrounding network rather than all address space that happens to use a given numbering scheme
 
 **User controls:**
 - Per-app toggle to disable all network access (in Settings, per-app permissions page)
@@ -229,7 +234,7 @@ Classification is based on interface scope and discovery mechanism, not just on 
 - Review/revocation for granted `local_network` and `network_raw` access
 - Low Data Mode flag that apps can query
 
-**Enforcement:** nftables rules keyed on the app's cgroup enforce allow/deny policy over actual traffic. Socket-creation authority is enforced separately by the networking service and broker. Each sandboxed app runs in its own cgroup, and the network service installs nftables rules that match on cgroup to allow or deny traffic. This is the same general mechanism Android uses for traffic policy, but Expose adds brokered socket authority on top so the service boundary remains meaningful.
+**Enforcement:** nftables rules keyed on the app's cgroup enforce allow/deny policy over actual traffic. Socket-creation authority is enforced separately by the networking service and broker. Each sandboxed app runs in its own cgroup, and the network service installs nftables rules that match on cgroup to allow or deny traffic. Delegated service-owned flows must run inside the app-attributed network context described above so they hit equivalent policy and accounting paths. This is the same general mechanism Android uses for traffic policy, but Expose adds brokered socket authority plus explicit delegated-flow attribution so the service boundary remains meaningful.
 
 **Background network restrictions:** LLP 0017's lifecycle model still applies: suspended apps do not keep running arbitrary network code. App-owned sockets and request state are only live while the app is executing. Background networking continues only through **system-owned work classes** that were both:
 
@@ -372,6 +377,8 @@ The quality estimate is derived from signal strength, recent throughput, and lat
 
 Expose provides a system HTTP client that apps should use for most networking:
 
+The default `Http` path is an **in-process client library** with OS-managed policy hooks and brokered socket authority. It is not an always-on local proxy that owns every app connection. Ordinary foreground requests therefore remain attributable to the app's own process for firewalling, metering, and data-usage accounting. Only explicitly delegated jobs such as `BackgroundTransfer` move execution to a system worker.
+
 ```typescript
 import { Http } from 'expose-sdk';
 
@@ -423,6 +430,8 @@ task.onComplete((result) => { /* ... */ });
 ```
 
 Background transfers are managed by the system, not the app. The app registers the transfer, and the system executes it — even if the app is suspended or killed. Progress and completion are delivered when the app next launches or wakes.
+
+Although the transfer runs out of process, its traffic is still attributed to the originating app for data usage, cellular policy, metering decisions, and audit logs via the app-attributed network context described in section 4.3/4.4. The background transfer service is executing *on behalf of* the app, not as an unaccounted system bypass.
 
 Destination semantics must follow the file-capability model from LLP 0021:
 

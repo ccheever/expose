@@ -49,7 +49,7 @@ Make and receive phone calls. Dial pad, recents, voicemail, in-call UI, DTMF, sp
 - **Status:** Telephony stack researched (LLP 0019)
 - **Dependencies:** Contacts, telephony stack, audio system (LLP 0026)
 - **Complexity:** Medium-high. The telephony integration is the hard part; the UI is straightforward.
-- **Notes:** In-call UI must be a system overlay managed by the compositor, not a regular app window. Call audio routing ties into LLP 0026.
+- **Notes:** In-call UI must be a system overlay managed by the compositor, not a regular app window — see Incoming Call UI under System Surfaces. Call audio routing ties into LLP 0026.
 - **Regulatory:** Must support emergency calling (911/112/etc.) with E911 location data. This is a legal requirement in the US (FCC) and EU for any device sold as a phone, not an optional feature. Emergency calls must work without a SIM card and without unlocking the device.
 
 ### Contacts
@@ -146,6 +146,33 @@ Alarm, timer, stopwatch, world clock. People depend on their phone alarm to wake
 - **Dependencies:** Notification system (for alarm alerts), audio system (for alarm sound)
 - **Complexity:** Low. Excellent Expo dogfooding candidate.
 - **Notes:** The alarm must work reliably even when the device is in deep suspend (LLP 0016 §"Suspend strategy"). Alarms need to be registered with a system service that can schedule RTC wakeups, not just set timers in the app process. This is the one integration that's tricky despite the app itself being simple.
+
+## Critical Infrastructure (not apps, not surfaces)
+
+These are system services that don't have a direct UI but are on the critical path for multiple Tier 1 apps and surfaces. They need to be built early and are easy to overlook because no user story asks for them directly.
+
+### Notification System Service
+
+A daemon that accepts notifications from apps and system services, persists them, manages priority/grouping, and dispatches them to the appropriate surfaces (Lock Screen, Notification Shade, banners, sound/vibration). This is load-bearing infrastructure:
+
+- **Clock** depends on it for alarm alerts (Phase 2)
+- **Lock Screen** depends on it for notification display (Phase 2)
+- **Notification Shade** is purely a UI over this service (Phase 4)
+- **Media Player** depends on it for media controls (Phase 5)
+- **Messages** depends on it for message notifications (Phase 6)
+- Every third-party app depends on it
+
+Must be functional by Phase 2. Needs its own API design — apps post structured notifications; the system decides how to present them.
+
+### Biometric Auth Service
+
+Fingerprint sensor HAL integration, enrollment flow, and unlock verification. Users in 2026 will not accept PIN-only unlock.
+
+- **Lock Screen** depends on it (Phase 2)
+- **Setup Wizard** depends on it for enrollment (Phase 2)
+- App-level biometric auth (confirming payments, viewing sensitive data) depends on it later
+
+Hardware-specific: Nothing Phone (4a) Pro and Pixel 10 Pro XL have different fingerprint sensors (under-display optical vs. under-display ultrasonic). Both need HAL integration. Needs at least a research LLP.
 
 ## System Surfaces
 
