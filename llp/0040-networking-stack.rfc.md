@@ -7,6 +7,7 @@
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
 **Related:** LLP 0002, LLP 0009, LLP 0016, LLP 0017, LLP 0019, LLP 0021, LLP 0022
+**Revised:** 2026-04-08
 
 ## Summary
 
@@ -154,12 +155,19 @@ MPTCP is in mainline Linux (since 5.6). It allows a TCP connection to use multip
 - When Wi-Fi signal degrades below a threshold, the cellular subflow is activated proactively (before Wi-Fi drops completely)
 - Apps can opt out of MPTCP if they have compatibility concerns
 
+**Power management:** Proactive cellular subflow activation has real battery cost — keeping the cellular radio in connected mode consumes significant power. The policy must be conservative:
+- The cellular subflow is only activated when Wi-Fi signal drops below a degradation threshold, not maintained continuously as a hot standby
+- Once Wi-Fi recovers (stable signal for ~10 seconds), the cellular subflow is torn down promptly
+- In Low Power Mode, proactive MPTCP subflow activation is disabled entirely — the system falls back to reactive reconnection after Wi-Fi drops
+- The MPTCP path manager respects the power budget system from LLP 0017
+
 **Important limit:** Transparent path migration is only guaranteed for transports that are designed for it:
 
-- MPTCP connections, when the remote peer supports MPTCP
-- system-managed higher-level transports that can reconnect safely because the OS owns the client implementation and request semantics
+- **MPTCP connections**, when the remote peer supports MPTCP
+- **QUIC/HTTP/3 connections**, which have built-in connection migration via connection IDs that survive IP address changes. Unlike MPTCP, QUIC migration works without special server opt-in — most CDNs and major web services already support it. For practical seamless transitions, QUIC connection migration covers a larger share of real-world traffic than MPTCP today.
+- **System-managed higher-level transports** that can reconnect safely because the OS owns the client implementation and request semantics
 
-For ordinary app-owned TCP/TLS sockets to non-MPTCP servers, interface changes are still observable. The OS can provide fast failure detection, route-change notifications, and reconnection helpers, but it cannot promise that an arbitrary raw socket survives a path change without cooperation from the remote endpoint or an Expose-operated proxy.
+For ordinary app-owned TCP/TLS sockets to non-MPTCP/non-QUIC servers, interface changes are still observable. The OS can provide fast failure detection, route-change notifications, and reconnection helpers, but it cannot promise that an arbitrary raw socket survives a path change without cooperation from the remote endpoint or an Expose-operated proxy.
 
 #### 4.3 Metering and data budgets
 
@@ -234,6 +242,8 @@ In other words: background networking is not "the app keeps its sockets open in 
 
 This gate applies to app-originated local-network activity. System-owned services such as Continuity, Settings, captive portal handling, or OS-level discovery features are not blocked by third-party app grants.
 
+**Incoming connections (server sockets):** Apps that need to listen for incoming connections — development servers, P2P game hosting, local file sharing — require `network_raw` plus the appropriate destination scope (`local_network` for LAN-only listeners, `network_client` for internet-facing listeners). Binding a listening socket is a distinct capability profile from making outbound requests; the broker's approval UI for `network_raw` should note when the app is requesting listen/accept authority. In practice, most legitimate incoming-connection use cases are LAN-scoped (dev servers, casting, P2P discovery).
+
 #### 4.5 Captive portal detection
 
 When connecting to a new Wi-Fi network, the network service probes for captive portals before marking the network as "internet reachable."
@@ -278,9 +288,24 @@ DNS resolution is more important on mobile than on desktop because:
 
 **App-level DNS:** Apps can use the system resolver (default) or bring their own DNS resolution. Apps that implement their own DNS (e.g., browsers with DoH) need `network_raw` plus the appropriate destination scope: `network_client` for remote resolvers on the internet, `local_network` for directly attached local resolvers or discovery traffic. The system does not intercept or redirect DNS traffic, but the `local_network` policy still applies: DNS-SD/mDNS, `.local`, and lookups that target directly attached local-network resources require `local_network`.
 
-### 6. Privacy
+### 6. Certificate trust and TLS
 
-#### 6.1 MAC address randomization
+**System trust store:** Expose ships a curated set of root CA certificates (derived from Mozilla's NSS root program, same source as Firefox and most Linux distributions). The trust store is updated via OS updates.
+
+**User-installed CA certificates:** Users can install custom CA certificates in Settings (needed for corporate environments, development proxies like Charles/mitmproxy). User-installed CAs are scoped:
+- By default, user-installed CAs are trusted by all apps
+- Apps can opt out of user-installed CAs in their capability manifest (declaring they only trust the system store) for defense against corporate MITM inspection
+- The Android compat layer maintains its own trust store per Android's rules (apps targeting API 24+ do not trust user-installed CAs by default)
+
+**Certificate pinning:** Apps declare certificate pins in their capability manifest. The system HTTP client enforces them. Apps using `network_raw` manage their own TLS and pinning. Certificate Transparency (CT) log checking should be supported as an additional signal.
+
+**Interaction with Chromium:** Expose ships full Chromium (LLP 0016), which has its own TLS stack, QUIC implementation, certificate verification, and DoH support. Chromium runs as a system app with `network_raw` and manages its own transport security. The system's ATS does not apply to Chromium's traffic — Chromium enforces its own (stricter) transport security policies. Chromium uses the system trust store for root CAs but handles verification, CT, and OCSP internally. This is the same model as Chromium on every other OS.
+
+**Proxy support:** The Expose Network Service supports system-wide HTTP proxy configuration for corporate and institutional networks. Settings provides manual proxy configuration (host/port), PAC (Proxy Auto-Config) URL, and WPAD (Web Proxy Auto-Discovery) via DHCP. The system HTTP client respects the configured proxy; apps using `network_raw` can query the system proxy configuration but are not forced through it. VPN and proxy configurations are mutually independent — both can be active simultaneously.
+
+### 7. Privacy
+
+#### 7.1 MAC address randomization
 
 **Default: per-network random MAC addresses.** Each time the device connects to a Wi-Fi network, it uses a MAC address that is unique to that network but consistent across reconnections to the same network. This prevents cross-network tracking while maintaining stable DHCP leases and network access control (some networks use MAC-based auth).
 
@@ -289,13 +314,17 @@ DNS resolution is more important on mobile than on desktop because:
 - Known networks: stable per-network MAC (derived from network SSID + device key)
 - User can override per-network (use real MAC for networks that require it)
 
-#### 6.2 Network fingerprinting prevention
+#### 7.2 Network fingerprinting prevention
 
 - **DHCP hostname:** The device does not broadcast its hostname in DHCP requests by default. This prevents passive identification on shared networks.
 - **Probe requests:** Wi-Fi probe requests (scanning for known networks) are minimized and use random MACs. iwd handles this.
 - **mDNS exposure:** mDNS (Bonjour) responses are not broadcast on untrusted networks by default. The `local_network` capability gates whether an app can discover or advertise services.
 
-### 7. Tethering and hotspot
+#### 7.3 DNS rebinding protection
+
+DNS rebinding attacks can bypass the `local_network` gate: an attacker-controlled public hostname initially resolves to a public IP, then re-resolves to a local IP (e.g., 192.168.1.1), tricking the app into accessing LAN resources without the `local_network` capability. systemd-resolved should be configured to reject DNS responses from public upstream resolvers that contain private-range addresses (RFC 1918, link-local, ULA). This is commonly called "DNS rebinding protection" and can be implemented as a resolved configuration option or a lightweight response filter.
+
+### 8. Tethering and hotspot
 
 Expose supports sharing its internet connection via:
 
@@ -307,11 +336,11 @@ Expose supports sharing its internet connection via:
 
 **Hotspot data tracking:** Data used by connected devices counts against the cellular data budget and is visible in the data usage dashboard.
 
-### 8. App-facing SDK
+### 9. App-facing SDK
 
 The networking API exposed to apps (via the Expo SDK and the native Expose SDK) should be simple and high-level.
 
-#### 8.1 Network status
+#### 9.1 Network status
 
 ```typescript
 import { Network } from 'expose-sdk';
@@ -328,11 +357,18 @@ Network.addStatusListener((status) => {
 
 // Check reachability of a specific host
 const reachable = await Network.isReachable('api.example.com');
+
+// Connection quality estimate (no permission required)
+const quality = await Network.getQualityEstimate();
+// 'poor' | 'moderate' | 'good' | 'excellent'
+// Useful for adaptive streaming, image quality, prefetch decisions
 ```
+
+The quality estimate is derived from signal strength, recent throughput, and latency measurements. It is intentionally coarse (four levels) to be useful for adaptive behavior without exposing precise radio metrics that could be used for fingerprinting.
 
 **Note:** The SSID of the connected Wi-Fi network is **not** available by default. It requires the `local_network` capability because SSID can be used for location fingerprinting (Wi-Fi-based location). This matches iOS 13+ behavior.
 
-#### 8.2 HTTP client
+#### 9.2 HTTP client
 
 Expose provides a system HTTP client that apps should use for most networking:
 
@@ -350,17 +386,20 @@ const response = await Http.fetch('https://api.example.com/data', {
 ```
 
 The system HTTP client provides:
-- **Connection pooling and HTTP/2 multiplexing** shared across the app
+- **HTTP/2 and HTTP/3 (QUIC)** — the client supports both, preferring HTTP/3 when the server advertises it. QUIC's built-in connection migration (via connection IDs that survive IP address changes) makes it the most practical path for seamless network transitions today, since it works with any QUIC-capable server without special opt-in. The QUIC implementation should use an established library (e.g., quiche, Quinn) rather than building from scratch.
+- **Connection pooling and multiplexing** shared across the app
 - **Certificate pinning support** via a declarative config in the app manifest
-- **MPTCP-aware connections** for managed transports, with seamless handover only when the remote side or an Expose-managed intermediary supports the necessary migration semantics
+- **MPTCP-aware connections** for TCP-based transports, with seamless handover when the remote side supports it. For HTTP/3 traffic, QUIC connection migration handles this natively.
 - **Tight integration with system-managed background transfers** for large uploads/downloads, rather than letting ordinary app-owned requests keep running after suspension
 - **Metering awareness** — the system can defer low-priority requests until an unmetered connection is available
 
 **App Transport Security (ATS):** ATS is enforced on the system HTTP/WebSocket stack, which is the default transport path for apps with `network_client`. Plaintext HTTP is blocked there unless the app declares specific domains as exceptions in its signed capability manifest. This matches iOS's App Transport Security. ATS exceptions are part of the app's install/update contract and visible to users in the app's permission page.
 
+**WebSocket lifecycle:** The system provides managed WebSocket connections through the same transport layer. Long-lived WebSocket connections are torn down when the app suspends (consistent with LLP 0017). Apps that need to receive real-time updates while suspended should use the push notification system (WebPush), not a persistent WebSocket. When the app resumes, the system can transparently reconnect managed WebSockets.
+
 **Scope of guarantees:** Apps that use the system HTTP/WebSocket stack get the best available migration, metering, and policy behavior. Apps granted `network_raw` can implement custom protocols or their own HTTP stack, but then ATS and other HTTP-specific platform guarantees no longer apply to that traffic. Most apps should not need `network_raw`.
 
-#### 8.3 Background transfers
+#### 9.3 Background transfers
 
 For large file downloads/uploads that should survive app suspension:
 
@@ -392,7 +431,17 @@ Destination semantics must follow the file-capability model from LLP 0021:
 
 The background transfer service holds the necessary handle or sandbox authority, not the suspended app process.
 
-### 9. IPv6
+### 10. Developer diagnostics
+
+Developers need tools to debug networking issues on-device and during development:
+
+**Network Link Conditioner:** A developer-mode tool that simulates adverse network conditions — high latency, packet loss, bandwidth throttling, network transitions. Implemented via Linux `tc` (traffic control) and `netem` (network emulator). Configurable from Settings (when developer mode is enabled) or via a developer CLI tool.
+
+**Network activity log:** In developer mode, the network service can log per-app connection events (connect, disconnect, bytes transferred, errors) to a structured log. This feeds developer tooling without being exposed to production apps.
+
+**Integration with Expo dev tools:** The Expo development server and Metro bundler already have network inspection features. On Expose, these should integrate with the system network service for richer diagnostics (e.g., showing whether a request went over Wi-Fi or cellular, whether QUIC connection migration occurred).
+
+### 11. IPv6
 
 Expose is **IPv6-first** in its internal design. IPv6 is mandatory; IPv4 is supported but treated as a compatibility layer.
 
@@ -471,7 +520,11 @@ Some proposals suggest treating network access like camera/microphone — defaul
 - Tethering (Wi-Fi hotspot, USB, Bluetooth)
 - Brokered low-level socket API for apps granted `network_raw`
 - App Transport Security enforcement and manifest disclosure on the system HTTP/WebSocket stack
-- System HTTP client with connection pooling
+- System HTTP client with HTTP/2, HTTP/3 (QUIC), and connection pooling
+- Certificate trust store management and user CA certificate installation
+- HTTP proxy support (manual, PAC, WPAD)
+- DNS rebinding protection in resolved
+- Network Link Conditioner for developer mode
 
 ### Phase 5: Polish
 
@@ -494,3 +547,9 @@ Some proposals suggest treating network access like camera/microphone — defaul
 5. **Wi-Fi calling (VoWiFi).** Should the networking stack support Wi-Fi calling? This requires IMS (IP Multimedia Subsystem) support, which is complex and carrier-dependent. Could defer to the Android compat layer initially.
 
 6. **Network slicing (5G).** 5G network slicing allows different traffic classes to use different virtual networks. This is still early in carrier deployment. Worth designing for but not implementing in Phase 1.
+
+7. **QUIC library choice.** Should the system HTTP client use quiche (Cloudflare/Google, C/Rust), Quinn (pure Rust), or something else for QUIC/HTTP/3? This choice interacts with Chromium — Chromium ships its own QUIC implementation (in C++), so the system client and Chromium will have separate QUIC stacks regardless.
+
+8. **System trust store and user CA certificates.** Should user-installed CAs be trusted by all apps by default (current plan), or should apps opt in to trusting user CAs (Android's approach for API 24+)? The former is simpler for corporate environments; the latter is safer for users.
+
+9. **Incoming connection policy granularity.** Should the broker distinguish between "listen on LAN" and "listen on public interfaces," or is `network_raw` + destination scope sufficient? Listening for incoming connections from the internet is a meaningfully different risk profile than listening on localhost or LAN.

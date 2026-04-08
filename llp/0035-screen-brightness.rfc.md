@@ -23,7 +23,7 @@ Android's adaptive brightness has improved over the years, but the learning mode
 ### Ambient Light Sensor Pipeline
 
 1. **Sampling.** Read the ALS at ~20 Hz. On devices with multiple ALS (front and rear), prefer the front sensor unless the device is face-down (accelerometer hint). When the screen is off or in doze, reduce sampling to ~1 Hz to save sensor power; resume full rate on wake.
-2. **Filtering.** Apply a weighted moving average with a ~500 ms window to smooth flicker from overhead lighting. Reject sudden transient spikes (e.g. camera flash) with a simple outlier gate: discard samples more than 5x the current average for one sampling period.
+2. **Filtering.** Apply a weighted moving average with an adaptive window to smooth flicker from overhead lighting. The default window is ~500 ms, but when raw samples exceed 10x the current filtered average (e.g. walking from indoors to direct sunlight), the window shortens to ~100 ms to catch genuine large environment changes quickly. Reject sudden transient spikes (e.g. camera flash) with a simple outlier gate: discard samples more than 5x the current average for one sampling period, unless the elevated readings persist for more than 200 ms (indicating a real transition rather than a flash).
 3. **Recompute on every filtered sample.** `BrightnessService` recomputes the target brightness on every filtered sample. External consumers do not need that full rate, but the brightness policy itself should stay responsive in low light.
 4. **Event emission.** Emit `brightness.ambient_changed` only when the filtered lux crosses a band-sensitive threshold from the last emitted value:
    - below 20 lux: 10% or 0.5 lux, whichever is larger
@@ -63,7 +63,7 @@ Dragging all the way down enters a "minimum brightness" mode (useful for OLED ba
 
 ### Manual Brightness Mode (Auto-Brightness Off)
 
-When auto-brightness is disabled, the slider controls an absolute SDR baseline within the current system-allowed range. User-set control points are not recorded in this mode. App-driven brightness changes are suppressed while manual mode is active: both `requestBrightnessHint` and `requestBrightnessOverride` are ignored until auto mode is re-enabled. The only things allowed to move the SDR baseline in manual mode are global system constraints such as thermal protection, battery saver, and doze/AOD transitions. HDR peak allowance remains available as a narrow content-rendering exception for HDR surfaces only; it does not change the manual SDR baseline, the slider position, or the fact that app brightness APIs are suppressed. The ALS may continue to be read at a reduced rate for apps that want ambient light data and so auto mode can resume smoothly, but it does not influence display brightness while manual mode is active, and ambient-light-triggered outdoor HBM is not entered while manual mode is active.
+When auto-brightness is disabled, the slider controls an absolute SDR baseline within the current system-allowed range. User-set control points are not recorded in this mode. Ordinary app hints (`requestBrightnessHint`) are suppressed while manual mode is active. Privileged overrides (`requestBrightnessOverride`) are allowed in manual mode but capped at the user's manual level plus a bounded boost (at most +30% or +100 nits, whichever is smaller). This accommodates the camera viewfinder — the primary privileged-override use case — without letting an app fully override the user's explicit brightness choice. The user-visibility toast still applies so the user knows the app is adjusting. Beyond privileged overrides, the only things allowed to move the effective SDR output in manual mode are global system constraints such as thermal protection, battery saver, and doze/AOD transitions. These constraints are temporary overlays, not destructive rewrites: the stored manual slider level remains unchanged, and when the constraint clears the effective SDR output returns to the user-selected level after recomputation. HDR peak allowance remains available as a narrow content-rendering exception for HDR surfaces only, unless a stronger global constraint such as battery saver or thermal policy disables or caps it; HDR peak allowance does not change the manual SDR baseline, the slider position, or the fact that app brightness APIs are suppressed. The ALS may continue to be read at a reduced rate for apps that want ambient light data and so auto mode can resume smoothly, but it does not influence display brightness while manual mode is active, and ambient-light-triggered outdoor HBM is not entered while manual mode is active.
 
 ### Policy Composition
 
@@ -72,12 +72,12 @@ Brightness policy composes in this order:
 1. Start from the base auto-brightness curve.
 2. If auto-brightness is enabled, apply the learned user offset field.
 3. If auto-brightness is disabled, ignore ALS for brightness control and use the manual slider level instead.
-4. Apply global system constraints: battery-saver shift, thermal caps, minimum legibility floor, and doze/AOD mode. This produces the resolved SDR baseline and SDR ceiling.
-5. If auto-brightness is enabled, apply the focused foreground app's brightness hint or privileged override, bounded by the current SDR ceiling. If manual mode is active, skip this step entirely.
+4. Apply global system constraints: battery-saver shift or clamp, thermal caps, minimum legibility floor, and doze/AOD mode. These constraints are temporary overlays on top of the current unconstrained target; they do not rewrite the stored manual slider level, base curve, or learned anchors. This produces the resolved SDR baseline and SDR ceiling.
+5. Apply the focused foreground app's brightness request, if any. In auto mode, both hints and privileged overrides are bounded by the current SDR ceiling. In manual mode, ordinary hints are suppressed; privileged overrides are allowed but capped at the manual level plus a bounded boost.
 6. If HDR content is present, derive a separate HDR peak-luminance allowance above the current SDR baseline, bounded by panel capability and thermal policy. This allowance applies only to HDR surfaces and does not change the SDR baseline used for system chrome, the brightness slider, or ordinary app APIs.
 7. Hand the resolved SDR baseline plus any HDR peak allowance to the compositor/panel driver, which decides whether that means ordinary backlight scaling, HBM entry, AOD-specific handling, or HDR panel mode changes.
 
-This ordering keeps explicit user choice over the SDR baseline and global power/thermal policy above app requests. Because app hints are applied against the current resolved SDR baseline, `boost` and `dim` dynamically track ambient light changes while auto mode is active — a `medium` boost indoors stays proportional when the user walks outside, rather than snapping to a stale absolute value.
+This ordering keeps explicit user choice over the SDR baseline and global power/thermal policy above app requests. When a temporary global constraint clears, brightness returns to the current unconstrained target after recomputation rather than staying pinned to the temporary constrained value. Because app hints are applied against the current resolved SDR baseline, `boost` and `dim` dynamically track ambient light changes while auto mode is active — a `medium` boost indoors stays proportional when the user walks outside, rather than snapping to a stale absolute value.
 
 ### Per-App Brightness Requests
 
@@ -94,8 +94,8 @@ Screen.requestBrightnessHint({
 
 **Modes:**
 
-- **`boost`**: Temporarily increase brightness by a bounded offset. `small`, `medium`, and `large` map to policy-defined deltas rather than raw panel values. System caps at the current allowed maximum after battery-saver and thermal policy.
-- **`dim`**: Temporarily decrease brightness by a bounded offset. System enforces a floor so the screen stays usable.
+- **`boost`**: Temporarily increase brightness by a bounded offset. `small`, `medium`, and `large` map to policy-defined deltas expressed as a fraction of the headroom between the current SDR baseline and SDR ceiling. Initial defaults: `small` ~10%, `medium` ~20%, `large` ~35%. These values are tunable per-device and may evolve with user feedback. System caps at the current allowed maximum after battery-saver and thermal policy.
+- **`dim`**: Temporarily decrease brightness by a bounded offset, expressed as a fraction of the current SDR baseline. Initial defaults: `small` ~10%, `medium` ~20%, `large` ~35%. System enforces a floor (minimum legibility level, approximately 2 nits) so the screen stays usable.
 - **No arbitrary override in the ordinary SDK.** Third-party apps do not get to set an arbitrary numeric brightness target in v1. The public API is intentionally hint-based so apps can influence brightness without taking control away from the user or the system.
 
 Some privileged apps may still need tighter control:
@@ -110,7 +110,7 @@ Screen.requestBrightnessOverride({
 
 - **Privileged override.** `requestBrightnessOverride` requires a privileged entitlement such as `display-brightness-override`, issued through the Special Access flow described in LLP 0021 rather than an Android-style raw permission bit.
 - **Stable numeric meaning.** `normalizedToCurrentCap` is expressed relative to the current system-allowed cap after battery-saver and thermal limits are applied. If the cap changes, the request is reapplied against the new cap.
-- **Manual-mode suppression.** Privileged overrides are still app-driven requests, so they are suppressed when the user has explicitly chosen manual brightness mode.
+- **Manual-mode behavior.** In manual mode, privileged overrides are allowed but capped at the user's manual level plus a bounded boost (at most +30% or +100 nits, whichever is smaller). This lets the camera viewfinder brighten the screen enough to be usable outdoors without fully overriding the user's explicit choice.
 - **User visibility.** Privileged overrides should surface a system-owned indicator or toast so the user can tell when an app is actively driving brightness.
 
 **Reason enum.** The `reason` field uses a `BrightnessReason` enum so the system can make informed policy decisions (e.g., per-app memory, analytics, future ML tuning):
@@ -129,18 +129,20 @@ The enum is extensible; new values can be added in future OS versions. Apps usin
 
 **Conflict resolution.** Only the focused foreground app may hold an active brightness request. In split-screen, the pane with input focus wins; picture-in-picture windows and background apps cannot hold a request. System policy, thermal state, battery saver, and explicit user manual mode still outrank app requests.
 
-**Lifecycle and transitions.** All app brightness requests are scoped to the app's foreground lifecycle. When the app loses focus, goes to the background, or is dismissed, its request is removed and brightness returns to the system-managed level. The compositor crossfades between system brightness and an app-held request over ~200 ms; longer dimming behavior remains reserved for environment-driven changes.
+**Cancellation.** An app can cancel its own active request while still foregrounded by calling `Screen.cancelBrightnessRequest()`. This covers cases like a video player pausing playback and wanting to revert brightness without leaving the foreground.
+
+**Lifecycle and transitions.** All app brightness requests are scoped to the app's foreground lifecycle. When the app loses focus, goes to the background, or is dismissed, its request is automatically removed and brightness returns to the system-managed level. The compositor crossfades between system brightness and an app-held request over ~200 ms; longer dimming behavior remains reserved for environment-driven changes.
 
 ### Power Management Integration
 
-- **Battery saver.** When battery saver activates, the auto-brightness curve shifts down by 20% and HBM is disabled. The offset is configurable.
-- **Thermal throttling.** The thermal daemon can cap maximum nit output independently of user settings. If the panel is thermal-throttled, the brightness slider's upper bound visually shrinks to reflect the actual available range rather than silently ignoring the top portion. This requires the quick-settings brightness slider widget to accept a dynamic maximum — the slider track shortens and a subtle indicator shows the thermal cap is active.
-- **Doze and always-on display (AOD).** When the device enters doze, brightness drops to AOD levels (1-5 nits) with a slow fade. Lift-to-wake triggers a fast ramp to the auto-brightness target.
+- **Battery saver.** Battery saver is a temporary effective clamp, not a rewrite of stored state. In auto mode, it shifts the effective auto-brightness target down by 20% (configurable). In manual mode, it applies the same configured reduction to the effective SDR output, but the stored manual slider level is unchanged. Battery saver disables discretionary peak modes: outdoor HBM is disabled and HDR peak allowance above the SDR ceiling is disabled while battery saver is active. When battery saver turns off, brightness returns to the current unconstrained manual or auto target after recomputation.
+- **Thermal throttling.** The thermal daemon can cap maximum nit output independently of user settings. If the panel is thermal-throttled, the brightness slider's upper bound visually shrinks to reflect the actual available range rather than silently ignoring the top portion. This requires the quick-settings brightness slider widget to accept a dynamic maximum — the slider track shortens and a subtle indicator shows the thermal cap is active. Thermal limits are temporary overlays; they do not rewrite the stored manual slider level, base curve, or learned anchors. When thermal pressure clears, brightness returns to the current unconstrained target after recomputation.
+- **Doze and always-on display (AOD).** When the device enters doze, brightness drops to AOD levels (1-5 nits) with a slow fade. Lift-to-wake triggers a fast ramp to the current unconstrained manual or auto target after recomputation.
 - **Night mode.** Expose's night/comfort mode (color temperature shift) is independent of brightness but interacts with the low end of the curve: below 10 nits, color temperature automatically warms further to reduce eye strain.
 
 ### HDR Content and Peak Luminance
 
-When the compositor detects HDR content in the foreground (HDR10, HLG, or Dolby Vision metadata on the surface), the brightness system may derive an HDR peak-luminance allowance on top of the current SDR baseline. This lets HDR highlights render at their intended intensity without rewriting the brightness policy for the rest of the UI. HDR peak allowance may remain active even in manual mode, because it is treated as a compositor-controlled rendering exception rather than an app-controlled brightness request.
+When the compositor detects HDR content in the foreground (HDR10, HLG, or Dolby Vision metadata on the surface), the brightness system may derive an HDR peak-luminance allowance on top of the current SDR baseline. This lets HDR highlights render at their intended intensity without rewriting the brightness policy for the rest of the UI. HDR peak allowance may remain active even in manual mode, because it is treated as a compositor-controlled rendering exception rather than an app-controlled brightness request, but it is still subordinate to stronger global constraints such as battery saver and thermal policy.
 
 - **Peak luminance boost.** The panel's peak nit output (often 1,400-1,600+ nits on modern OLEDs) is unlocked for HDR content windows. The SDR baseline and SDR ceiling remain the values used for system chrome, non-HDR app content, and ordinary brightness APIs. In manual mode, this is the only allowed luminance excursion above the user-selected SDR baseline. Note: per-window peak luminance is an OLED capability (per-pixel emissive control). On LCD panels with a single backlight, HDR peak luminance would raise the entire panel — if Expose ever targets LCD devices, this section needs a fallback policy.
 - **Thermal gating.** HDR peak luminance is still subject to thermal throttling. If the thermal daemon is already capping brightness, HDR peaks are capped proportionally.
@@ -169,12 +171,14 @@ System-level (privileged):
 - `BrightnessService.getAmbientLux()` - Current filtered lux reading.
 - `BrightnessService.getBrightnessState()` - Returns effective SDR nits, SDR cap, optional HDR peak nits, cap reason, and active policy inputs.
 - `BrightnessService.setCurve(controlPoints)` - Replace the auto-brightness curve.
+- `BrightnessService.clearLearnedAnchors()` - Clear all learned preference anchors. Called by the "Reset learned brightness" settings action.
 
 App-level:
 - `Screen.requestBrightnessHint(opts)` - Request a bounded foreground brightness hint.
 - `Screen.requestBrightnessOverride(opts)` - Privileged foreground-only brightness override.
+- `Screen.cancelBrightnessRequest()` - Cancel the calling app's active hint or override while still foregrounded.
 - `Screen.getBrightnessState()` - Returns effective SDR brightness plus whether limits are caused by thermal, battery-saver, manual mode, and whether HDR peak allowance is active.
-- `Screen.getAmbientLux()` - Current filtered ambient lux reading. Available to all apps (useful for photography, weather, accessibility). No permission required — lux is not considered sensitive data.
+- `Screen.getAmbientLux()` - Current filtered ambient lux reading. Available to all apps without permission (useful for photography, weather, accessibility). Ambient light is a low-bandwidth side channel (can infer indoor/outdoor, rough time of day) but the utility for common app use cases outweighs the minimal privacy risk, and gating it behind a permission would add friction disproportionate to the threat. Android's `TYPE_LIGHT` sensor permission exists but is rarely denied in practice.
 - `Screen.onBrightnessChanged(callback)` - Subscribe to brightness state changes.
 
 ## Alternatives Considered

@@ -2,11 +2,11 @@
 
 **Type:** Decision
 **Status:** Active
-**Systems:** OS, Graphics, Runtime, Security, Distribution
+**Systems:** OS, Graphics, Runtime, Security, Distribution, Communication, Networking, Input, Performance
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0011, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0033, LLP 0034, LLP 0039, LLP 0040
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040
 
 ## Summary
 
@@ -272,6 +272,61 @@ Expose ships two first-party communication apps — **Expose Call** (video/audio
 - Privacy-first: messages stored on-device only, server deletes after delivery, contact discovery uses private set intersection.
 - Read receipts and online status off by default.
 
+### Gesture recognition: OS-level primitive with compositor arbitration
+
+Decided in LLP 0033. Gesture recognition is a **system primitive**, not a per-app library concern. Three tiers:
+
+- **Tier A (system gestures):** Compiled into the compositor. Back swipe, home gesture, notification shade pull. These always win arbitration.
+- **Tier B (app declarative gestures):** Apps describe gestures via a DSL; the compositor compiles recognizers from the declarations. Tap, long press, pan, pinch, swipe — standard gestures with consistent parameters across all apps.
+- **Tier C (app custom recognizers):** For gestures that can't be expressed declaratively. Run app-side but participate in the same arbitration system.
+
+**Key design choices:**
+- iOS's `UIGestureRecognizer` state machine model as the conceptual foundation, but declarative rather than imperative.
+- Arbitration happens in the compositor, so system vs. app gesture conflicts are resolved before touch dispatch, not after.
+- Direct-manipulation motion starts immediately during recognition — no buffered wait.
+- Touch prediction for lower perceived latency.
+
+See LLP 0033 for full design.
+
+### Scroll physics: compositor-native
+
+Decided in LLP 0034. Scroll physics run in the **compositor**, not in the app process. This is the single most important interaction to get right.
+
+**Key design choices:**
+- Exponential deceleration (iOS-style), not linear friction.
+- Logarithmic rubber-banding at content edges.
+- Compositor owns the physics simulation — if the app's JS thread stalls, scroll continues smoothly.
+- Consistent scroll feel across all apps (not app-configurable physics, only app-configurable content bounds and snap points).
+- Directional locking, nested scroll arbitration, and snap points are compositor-native.
+- Start with iOS-matching parameters, then empirically test improvements on hardware.
+
+See LLP 0034 for full design.
+
+### Networking: systemd-networkd + iwd + Expose Network Service
+
+Decided in LLP 0040. Networking uses **systemd-networkd** (link config, DHCP, IPv6) and **systemd-resolved** (DNS with DoT) as the base layer, **iwd** for Wi-Fi management (smaller and cleaner than wpa_supplicant), and a custom **Expose Network Service** for mobile-specific orchestration: network selection, metering, per-app policy, captive portal handling, and seamless Wi-Fi/cellular transitions.
+
+**Key design choices:**
+- iwd over wpa_supplicant (smaller, uses kernel crypto API, no OpenSSL dependency).
+- systemd-networkd over NetworkManager (lighter, no desktop assumptions, integrates with rest of systemd).
+- DNS-over-TLS via systemd-resolved by default. DoH as Phase 2.
+- MPTCP for seamless network transitions (Wi-Fi to cellular without dropping connections).
+- Per-app network access control aligned with the app lifecycle — background apps don't silently consume bandwidth.
+- MAC address randomization on by default.
+
+See LLP 0040 for full design.
+
+### Performance cluster: app readiness, interaction QoS, scene-graph runtime, derived artifacts
+
+Four related RFCs (LLP 0029–0032) address end-to-end app performance:
+
+- **App Readiness Service (LLP 0029):** System-owned app launch and resume. Render snapshots of last UI, bounded predictive prewarming on clear user-intent signals, atomic handoff from snapshot to live frame. Goal: "tap icon -> useful visual" is a system feature, not per-app luck.
+- **Interaction QoS (LLP 0030):** User interactions create **deadline-carrying work**, not just "high priority" threads. Deadlines propagate through input dispatch, render service, Binder IPC, GPU submission, and I/O. Active interaction beats background throughput every time.
+- **Scene-graph-native runtime (LLP 0031):** Research into moving hot-path UI workloads (feed scroll, keyboard editing, warm resume) deeper into a retained scene-graph-native model, reducing dependence on the React reconciliation -> Fabric -> layout -> submission pipeline for the interactions that matter most.
+- **Derived Artifact Cache (LLP 0032):** Ahead-of-time preparation of device-specific artifacts (Hermes bytecode, shader caches, image variants) at install/update/idle time instead of at launch time. Builds on the content-addressed package store (LLP 0009).
+
+These are all Draft status and have open questions tracked below.
+
 ### Media framework and video
 
 The system media framework provides hardware codec access, zero-copy video surfaces in the compositor, and DRM support for streaming services. Video recording covers real-time encoding, stabilization, and audio sync for the camera app.
@@ -309,10 +364,25 @@ These are tracked in their respective LLPs but listed here for visibility:
 - Variable font axis animation (LLP 0006)
 - Font size accessibility / Dynamic Type equivalent (LLP 0006)
 - Emoji rendering format: CBDT vs COLRv1 (LLP 0006)
-- App readiness, predictive launch, and resume policy (LLP 0029)
-- Interaction QoS and deadline scheduling policy (LLP 0030)
+- Spatial audio / head-tracked audio for headphones (LLP 0026)
+- Multi-device audio casting (LLP 0026)
+- Pro-audio / low-latency session type for music apps (LLP 0026)
+- Haptic-audio synchronization (LLP 0026)
+- Android compat layer audio bridging to PipeWire (LLP 0026)
+- Ducking fade curve tuning — system-enforced or per-app configurable? (LLP 0026)
+- App readiness snapshot format and predictive prewarming policy (LLP 0029)
+- Interaction QoS deadline propagation and scheduling policy (LLP 0030)
 - Scene-graph-native runtime and feed fast-path strategy (LLP 0031)
 - Derived artifact cache and ahead-of-time preparation strategy (LLP 0032)
+- Declarative gesture DSL expressiveness boundary vs. custom recognizers (LLP 0033)
+- Gesture latency budgets per display refresh rate (LLP 0033)
+- Gesture recognition interaction with keyboard / swipe typing (LLP 0033)
+- Touch sampling rate target (LLP 0033)
+- Accessibility overrides for gesture recognizers (LLP 0033)
+- Variable-height content interaction with scroll snap points (LLP 0034)
+- Scroll physics tuning for 120Hz vs 60Hz displays (LLP 0034)
+- Scroll position as a compositor-native shared value for scroll-linked animations (LLP 0034)
+- Scroll physics behavior under Reduce Motion accessibility setting (LLP 0034)
 - GStreamer vs. custom media pipeline (LLP 0042)
 - Widevine L1 certification timeline — business dependency on Google (LLP 0042)
 - HDR video playback and HDR-SDR compositor compositing (LLP 0042)

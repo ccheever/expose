@@ -101,7 +101,15 @@ When the user copies something on either device:
 | Text, URLs | 1 MB | Inline (sent immediately) |
 | Images | 50 MB | Lazy fetch on paste |
 | Rich text / HTML | 5 MB | Lazy fetch on paste |
-| Files | 1 GB | Redirect to file transfer flow |
+| Files | 50 MB | Lazy fetch on paste |
+
+Files larger than 50 MB are out of scope for clipboard sync. Use the file transfer plugin instead (available from Phase 1 for basic transfers).
+
+**Pre-fetch to hide paste latency:** Lazy fetch means paste has network latency for non-inline payloads. To mitigate this, the receiving device **pre-fetches eagerly when conditions are good**: if the payload is <5 MB and the devices are on the same LAN, fetch immediately on `clipboard-available` rather than waiting for paste. Over cloud relay or for larger payloads, fetch on paste but show a brief progress indicator in the paste target (e.g., a shimmer or placeholder). Apple does something similar -- Cmd+V triggers a fetch before the app reads the pasteboard. We should hook into the OS paste event on the desktop side to start fetching as early as possible.
+
+**Multi-device targeting:** When multiple devices are connected to the same Expo account (e.g., work laptop and home desktop), `clipboard-available` is broadcast to all of them. Any device can fetch on paste. If BLE proximity data is available, the message includes signal strength so receiving devices can deprioritize pre-fetching if they're far from the source (e.g., your home desktop doesn't eagerly pre-fetch when you're at the office). This is an optimization, not a filter -- any signed-in device can always paste.
+
+**Conflict resolution:** If two devices copy at nearly the same time, last-write-wins based on the `clipboard-available` message timestamp. Timestamps are device-local (not synchronized), so there's a small window where clock skew could cause the "wrong" clipboard to win. This is acceptable -- clipboard conflicts are rare in practice, and the user can always re-copy. We do NOT attempt clock synchronization or vector clocks; the added complexity isn't worth it for ephemeral clipboard data.
 
 **Expiry:** Clipboard payloads expire after 5 minutes by default (configurable). This limits the window for any potential replay or interception. Apple uses ~2 minutes; we go slightly longer because the cloud relay path adds latency.
 
@@ -138,8 +146,36 @@ Many mid-to-high-end headphones (Sony WH-1000XM5/6, Bose QC series, JBL, Jabra, 
 
 Expose can make this better:
 - Detect Multipoint capability during pairing and inform the user
-- Coordinate with the companion daemon: when the phone starts playing audio, send a signal to the desktop to pause its audio output, and vice versa. This approximates the "smart switching" experience without any proprietary protocols.
+- Coordinate with the companion daemon for smart audio routing (see below)
 - Show a unified "now playing" indicator across devices
+
+**Audio coordination protocol (Tier 2):** This is the hardest part of the peripheral story and the place where user experience will be made or broken. The core idea: devices on the same Expo account exchange `audio-state` messages over the Continuity channel.
+
+Each device periodically reports its audio state:
+
+| State | Priority | Examples |
+|-------|----------|---------|
+| `ringing` | Highest | Incoming phone call, alarm |
+| `voice-active` | High | Active phone call, video call (Zoom, Meet, etc.) |
+| `media-playing` | Medium | Music, video, podcast |
+| `media-paused` | Low | Media app open but paused |
+| `idle` | None | No audio activity |
+
+When a higher-priority state appears on one device, the Continuity daemon on the other device takes action:
+
+- **`ringing` or `voice-active`:** Duck (reduce volume 80%) or pause media on the other device. On desktop, this uses the platform media control API -- MPRIS on Linux, `MediaPlaybackCommandManager` on Windows, `MPNowPlayingInfoCenter` on macOS. We pause/duck the *media session*, not the system volume, so we don't interfere with the user's volume setting or mute an active video call on the desktop side.
+- **`media-playing`:** No automatic action. Both devices can play simultaneously -- the headphones route to whichever is active (standard Multipoint behavior). Optionally, the user can enable "single-source mode" in settings, which pauses the other device's media.
+- **`idle` on all:** No action.
+
+**How audio state is detected:**
+
+- On Expose (phone): we control the OS, so we hook directly into the audio routing service. We know exactly when audio sessions start, stop, and change category (call vs. media vs. notification).
+- On desktop (companion daemon): this is platform-specific and less precise:
+  - **Linux:** Monitor PulseAudio/PipeWire sink inputs. We can see which apps are producing audio and their stream roles (`music`, `phone`, `game`, etc.).
+  - **Windows:** Use the Windows Audio Session API (WASAPI) `IAudioSessionManager2` to enumerate active audio sessions and their states.
+  - **macOS:** Use `CoreAudio` `AudioObjectPropertyListenerBlock` to monitor default output device activity. Detecting *which app* is playing is harder -- `NSRunningApplication` can check if an app is active but not if it's producing audio. We may need to use the `AudioHardwareService` HAL-level API, or accept coarser detection on macOS.
+
+**What this does NOT do:** It does not force-disconnect or reconnect Bluetooth devices. It only coordinates media playback state. The headphones stay connected to both devices via Multipoint; we just make sure they're not both blasting audio at the same time. This is a pragmatic choice -- managing Bluetooth connections from a userspace daemon is unreliable (see "Desktop Bluetooth limitations" below).
 
 **Tier 3: Expose Continuity Audio (new protocol, future)**
 
@@ -193,6 +229,16 @@ The Continuity daemon can coordinate more than just audio. The protocol is exten
 
 Each of these would be a separate plugin in the Continuity daemon, not core protocol. But the transport, discovery, auth, and encryption layers are shared.
 
+#### Desktop Bluetooth limitations
+
+The generalized peripheral table above is aspirational. On the phone side, we control the OS and can manage Bluetooth connections directly. On the desktop side, the companion daemon is a userspace application with limited Bluetooth control:
+
+- **macOS:** `CoreBluetooth` is designed for BLE accessories, not for managing system-level Classic Bluetooth connections (A2DP, HFP). A userspace app cannot force-pair, force-disconnect, or switch audio routes for Classic BT devices. We can observe BLE advertisements and manage BLE-only peripherals, but audio device switching is out of reach without private APIs or a system extension. Practical implication: on macOS, Tier 2 audio coordination works by controlling media playback (pause/duck), NOT by managing BT connections.
+- **Windows:** More flexible. The Windows Bluetooth APIs (`Windows.Devices.Bluetooth`) allow userspace apps to enumerate paired devices and initiate connections. We have more control here, though managing A2DP routing still requires working with the audio stack.
+- **Linux:** BlueZ (over D-Bus) gives full control of Bluetooth connections from userspace, including pairing, connecting profiles, and managing audio routing via PulseAudio/PipeWire bluetooth modules. Linux is the most capable platform for peripheral coordination.
+
+Bottom line: the companion daemon's peripheral coordination is primarily about **media state coordination** (which works on all platforms) rather than **Bluetooth connection management** (which only works well on Linux and partially on Windows). This is why the Tier 2 design controls playback, not connections.
+
 ### Part 3: Companion Daemon
 
 #### Implementation
@@ -210,21 +256,28 @@ The companion daemon is a lightweight system tray application:
 - **Windows:** MSIX package from expo.dev, plus winget (`winget install Expo.ExposeCompanion`)
 - **Linux:** Flatpak, AppImage, plus distro packages for Debian/Ubuntu (apt), Fedora (dnf), Arch (AUR)
 
-#### Protocol: KDE Connect compatibility
+#### Protocol design
 
-KDE Connect has solved many of the same problems and has a mature, documented protocol. Rather than inventing from scratch, we should:
+The Continuity protocol has two layers:
 
-1. **Adopt the KDE Connect protocol** as a baseline for clipboard sync, notification mirroring, and file transfer. This gives us free interop with existing KDE Connect desktop apps on all three platforms from day one.
-2. **Extend it** with Expose-specific capabilities: Expo account auth (KDE Connect uses manual pairing), peripheral coordination (not in KDE Connect), and cloud relay (KDE Connect is LAN-only).
-3. **Contribute extensions upstream** where they're generally useful.
+**Transport layer (Noise-based):** All Expose-to-Expose communication uses X25519 + Noise NK handshake over TCP. This provides forward-secret E2E encryption. Device identity is the X25519 keypair registered to the Expo account. This is our protocol -- we control it end-to-end and it works over all three discovery transports (mDNS, BLE, cloud relay).
 
-The KDE Connect protocol is JSON-based over TLS, uses RSA-2048 for device identity, and is structured as a plugin system. It's a natural fit.
+**Message layer (KDE Connect-inspired):** On top of the Noise transport, messages use a JSON plugin format inspired by KDE Connect. KDE Connect's message format is simple and proven: a JSON envelope with `id`, `type`, `body` fields, and a plugin system where each capability (clipboard, notifications, file transfer, etc.) is a named plugin that handles its own message types. We adopt this structure because it's well-designed, extensible, and familiar to contributors.
 
-Where we diverge from KDE Connect:
+We do NOT adopt KDE Connect's transport layer (raw TLS with RSA-2048 device certificates) or its pairing flow (manual accept/reject). Our Noise-based transport with Expo account auth replaces both.
+
+**KDE Connect compatibility (optional, separate listener):** For users who already have KDE Connect installed on their desktop, the companion daemon can optionally run a KDE Connect-compatible listener on the standard KDE Connect port (1716). This listener speaks the native KDE Connect protocol (TLS + RSA, manual pairing) and bridges messages to the Expose Continuity channel. This gives free interop with existing KDE Connect desktop/laptop installs without compromising the Expose-native protocol. This compatibility mode is a convenience feature, not a core requirement -- it can ship later or be community-maintained.
+
+**What we take from KDE Connect:**
+- JSON message format and plugin architecture
+- Plugin concepts: clipboard, notification sync, file transfer, media control, battery reporting
+- mDNS service discovery pattern
+
+**Where we diverge:**
 - **Auth:** Expo account-based key exchange instead of manual pair-and-confirm
-- **Transport:** Add BLE discovery and cloud relay alongside mDNS
-- **Encryption:** Upgrade to X25519 + Noise for forward secrecy
-- **Peripherals:** The entire Tier 3 audio and peripheral coordination layer
+- **Transport:** Noise NK over TCP instead of raw TLS with RSA certificates
+- **Discovery:** Add BLE proximity and cloud relay alongside mDNS
+- **Peripherals:** Audio coordination and the Tier 3 Continuity Audio protocol (not in KDE Connect)
 
 ## Security considerations
 
@@ -255,22 +308,27 @@ Where we diverge from KDE Connect:
 
 ## Implementation plan
 
-**Phase 1: Clipboard MVP**
-- Implement Continuity daemon on Expose (mDNS discovery, TLS, clipboard sync)
-- Ship companion daemon for macOS and Linux (Rust core, native tray UI)
+**Phase 1: Clipboard + Core daemon (all desktop platforms)**
+- Implement Continuity daemon on Expose (mDNS discovery, Noise transport, clipboard sync)
+- Ship companion daemon for macOS, Windows, and Linux (Rust core, native tray UI)
 - Expo account key exchange
 - Text and image clipboard sync over LAN
+- Basic file transfer plugin (drag-and-drop or explicit send, not clipboard -- for files >50 MB)
 
-**Phase 2: Peripherals + Windows**
-- Windows companion daemon
+Windows ships in Phase 1, not later. Windows is ~75% of the desktop market. If Continuity is a selling point for Expose, it needs to work where most people's computers are.
+
+**Phase 2: Peripherals + Audio coordination**
 - Bluetooth Multipoint detection and coordination
+- Audio state exchange protocol (Tier 2)
 - Google Fast Pair implementation
-- Audio switching coordination between phone and desktop
+- Desktop media session integration (MPRIS, WASAPI, CoreAudio)
 
-**Phase 3: Cloud relay + Extensions**
+**Phase 3: Cloud relay + Polish**
 - Cloud relay service
 - BLE proximity discovery
-- File transfer, notification mirroring
+- Notification mirroring
+- Clipboard pre-fetch tuning and latency optimization
+- KDE Connect compatibility listener (optional)
 - Publish Expose Continuity Audio spec
 
 **Phase 4: Ecosystem**

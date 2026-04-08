@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0018, LLP 0019, LLP 0024, LLP 0026, LLP 0027, LLP 0028, LLP 0033
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033
 
 ## Summary
 
@@ -18,6 +18,17 @@ Expose needs a set of first-party apps and system surfaces to be a usable phone 
 2. **Browser is a real escape hatch.** We're shipping full Chromium (key decisions log, LLP 0016 §"Web browser: ship full Chromium"). That means Gmail, Google Calendar, Google Maps, YouTube, and dozens of other services work on day one without us building anything. Lean on this.
 3. **Dogfood the SDK.** Built-in apps should be Expo apps wherever possible. If the Expo SDK + Expose adapters can't build a great built-in app, that's a signal to fix the SDK, not to bypass it.
 4. **Contacts is the spine.** The contacts data store is a dependency for Phone, Messages, and Calling. It needs to be designed early and well.
+
+## App vs. System Surface
+
+Several items in this document are really two deliverables:
+
+1. A **brokered system layer**: service, picker, or privileged compositor surface that other apps depend on
+2. A **first-party app UI** on top of that layer
+
+This distinction matters for planning. LLP 0021's capability model makes contact picking and photo picking system-owned brokered flows, not just features inside ordinary apps. Likewise LLP 0014 makes the system keyboard a privileged compositor surface, not "just another app."
+
+When an item has both layers, the system layer ships first and the app UI follows on top.
 
 ## Tier 1: Ship-blocking
 
@@ -43,12 +54,17 @@ Make and receive phone calls. Dial pad, recents, voicemail, in-call UI, DTMF, sp
 
 ### Contacts
 
-The contacts app and, critically, the **contacts system service** — the identity backbone of the device. Phone, Messages, and Calling all depend on it.
+The contacts surface is two things:
+
+1. The **contacts provider + contact picker**: system-owned identity infrastructure and brokered access flow
+2. The **Contacts app**: the first-party UI for browsing, editing, and searching the address book
 
 - **Status:** Not started
-- **Dependencies:** None (it's a dependency *for* others)
+- **System layer dependencies:** None. This is a dependency *for* Phone, Messages, Calling, emergency flows, and third-party apps that need picker-based contact access.
+- **App UI dependencies:** Contacts provider + contact picker
 - **Complexity:** **High.** The UI is simple (list, detail, edit, search). The underlying system service is the hard part:
   - **Contacts provider:** A system service with a query interface, permissions model, and change notifications so that Phone, Messages, and Call can all read/write contacts through a well-defined API.
+  - **Contact picker:** A broker-owned flow per LLP 0021. Apps should usually get selected-contact handles or snapshots rather than broad address-book access.
   - **Google sync:** OAuth + Google People API. Required at launch — most Android switchers will have Google contacts.
   - **iCloud sync:** Apple supports CardDAV, but Apple's auth flow is non-trivial. Important for iPhone switchers.
   - **SIM import:** Device-specific. Read contacts stored on the SIM card.
@@ -71,18 +87,24 @@ First-party messaging app. Expose-to-Expose encrypted messaging with SMS/MMS fal
 Photo and video capture. Viewfinder, shutter, mode switching, HDR, portrait mode (stretch), video recording.
 
 - **Status:** Pipeline researched (LLP 0018)
-- **Dependencies:** Camera HAL, compositor (for viewfinder), Photos app (for review)
+- **Dependencies:** Camera HAL, compositor (for viewfinder), media library / photo picker (for capture handoff and review)
 - **Complexity:** Very high. Camera quality is a phone-defining feature. The pipeline research in LLP 0018 is a strong start but implementation is enormous.
-- **Notes:** Camera startup latency is the single most important metric. Target <300ms to first preview frame. Long lead time — start early, develop in parallel with other apps.
+- **Notes:** Camera startup latency is the single most important metric. Target <300ms to first preview frame. Long lead time — start early, develop in parallel with other apps. The camera must not be blocked on the full Photos app UI; a lightweight review flow over the media library is sufficient while the gallery app matures.
 
 ### Photos / Gallery
 
-View, organize, and share photos and videos. Grid view, album organization, basic editing (crop, rotate, adjust), share sheet integration.
+The photos surface is also two things:
+
+1. The **media library + photo picker**: system indexing/storage layer plus LLP 0021-style brokered photo selection
+2. The **Photos app**: the first-party gallery/editor UI
 
 - **Status:** Not started
-- **Dependencies:** Camera (as content source), file system / media store
-- **Complexity:** Medium. The basic viewer is straightforward. AI-powered features (search by content, face grouping, memories) are high-value but can come later.
+- **System layer dependencies:** File system / media store, capability broker (LLP 0021)
+- **App UI dependencies:** Media library + photo picker; Camera as a major content source
+- **Complexity:** Medium-high. The basic viewer is straightforward; the media library, asset indexing, and picker semantics are the more foundational work. AI-powered features (search by content, face grouping, memories) are high-value but can come later.
 - **Design priorities:**
+  - Photo picker first. Apps should usually receive selected asset handles rather than broad photo-library access.
+  - Fast asset indexing and thumbnail generation so both the picker and the gallery feel instant
   - Fast scrolling through thousands of photos — this is a performance showcase
   - Pinch-to-zoom grid density (like iOS Photos)
   - Basic editing: crop, rotate, brightness/contrast, filters
@@ -107,6 +129,15 @@ System configuration. Wi-Fi, Bluetooth, cellular, display, sound, notifications,
 - **Complexity:** Medium. Individually each settings panel is simple. The total surface area is large. Can be built incrementally — ship with the panels needed for basic device operation and add more over time.
 - **Notes:** Good candidate for an Expo app. Settings doesn't need exotic performance — it needs to be clear and correct.
 
+### Setup / Onboarding Wizard
+
+The first thing any user sees. Language selection, Wi-Fi setup, Google/Expo account sign-in, contact import, data migration from old phone, biometric enrollment, notification preferences.
+
+- **Status:** Not started
+- **Dependencies:** Settings infrastructure, Contacts provider (for import), account systems, biometric enrollment, Wi-Fi/cellular
+- **Complexity:** Medium. Each screen is simple, but the overall flow touches many system services and the data migration path (importing contacts, photos, messages from an old iPhone or Android phone) is a significant piece of work.
+- **Notes:** This is literally the first impression of Expose. It must feel polished and fast. The data migration / phone switching story is critical for adoption — people won't switch if they lose their contacts and photos. Needs its own design discussion, possibly its own LLP, covering what data can be imported from iOS (via iCloud APIs, local backup, or cable transfer) and Android (via Google account sync, local backup, or cable transfer).
+
 ### Clock
 
 Alarm, timer, stopwatch, world clock. People depend on their phone alarm to wake up every morning. Shipping without this makes the device unusable as a daily driver.
@@ -119,6 +150,14 @@ Alarm, timer, stopwatch, world clock. People depend on their phone alarm to wake
 ## System Surfaces
 
 These are not standalone apps but major UI surfaces that need design and engineering. They're all Tier 1 — the device is unusable without them.
+
+### System Keyboard / Text Input
+
+First-party keyboard, text input protocol, keyboard switcher, and dictation entry point. Per LLP 0014 this is a privileged compositor surface, not an ordinary app.
+
+- **Status:** RFC written (LLP 0014)
+- **Dependencies:** Compositor (LLP 0007, LLP 0008), input method manager, haptics, text input protocol
+- **Notes:** This is existential to the product. It needs low latency, glide typing, reliable fallback, and correct secure-field behavior. Browser, Settings, Messages, Terminal, search, login, and app install flows all depend on it.
 
 ### Lock Screen
 
@@ -168,6 +207,14 @@ Full-screen or banner overlay for incoming phone/video calls. Accept, decline, r
 - **Dependencies:** Compositor (overlay management), Phone/Dialer, Expose Call (LLP 0027), audio system (LLP 0026)
 - **Notes:** This is a compositor-level surface, not part of the Phone app. It must interrupt any app smoothly and return cleanly when the call ends or is declined.
 
+### Emergency / Safety
+
+Emergency dialer, SOS gesture/shortcut, emergency contacts, and lock-screen medical ID. This is not a "nice to have" add-on to the Phone app; it is explicit launch scope for any device sold as a phone.
+
+- **Status:** Not started
+- **Dependencies:** Lock Screen, Phone / Dialer, Contacts provider, location services, Settings
+- **Notes:** Must be accessible without unlocking. Must work without a SIM card where regulations require it. Medical ID and emergency contacts need a well-defined lock-screen presentation that exposes only the intended subset of user data.
+
 ## Tier 2: Expected on day one
 
 These aren't strictly required to make phone calls and send texts, but users will notice and be frustrated if they're missing. Ship them at launch if possible; if not, they're the first post-launch priority.
@@ -215,6 +262,15 @@ Minimal player for audio and video files. Handles local files and provides syste
 - **Complexity:** Low-medium.
 - **Notes:** Needed because Messages, Browser, and file transfers will produce media files that need to open in *something*. This isn't about competing with Spotify — it's about registering for audio/video MIME types so the OS doesn't hit a dead end when the user taps a media file. Can be very simple.
 
+### Terminal
+
+Terminal emulator plus real shell environment. Expose committed to this in LLP 0002; it is part of the product identity even if it is not required for basic phone functionality.
+
+- **Status:** Not started
+- **Dependencies:** System keyboard / text input, PTY support, shell environment, file system
+- **Complexity:** Low-medium.
+- **Notes:** Valuable very early for internal debugging and power-user credibility. It should be a first-class launcher app, not a hidden developer-only tool.
+
 ## Tier 3: Defer
 
 These apps are useful but not launch-critical. Users can get equivalent functionality from the browser or third-party apps.
@@ -253,33 +309,53 @@ These apps are useful but not launch-critical. Users can get equivalent function
 ## Dependency Graph
 
 ```
-                    ┌──────────┐
-                    │ Contacts │
-                    └────┬─────┘
-              ┌──────────┼──────────┐
-              v          v          v
-         ┌────────┐ ┌────────┐ ┌───────┐
-         │ Phone  │ │Messages│ │ Call  │
-         └────────┘ └────────┘ └───────┘
+         ┌────────────────────────┐
+         │ Contacts Provider /    │
+         │ Contact Picker         │
+         └───────┬─────────┬──────┘
+                 │         │
+                 │         └──────────────┐
+                 v                        v
+         ┌────────────┐            ┌──────────────┐
+         │ Contacts   │            │ Emergency /  │
+         │ App        │            │ Safety       │
+         └─────┬──────┘            └──────┬───────┘
+               │                          │
+               └─────────┬─────────┬──────┘
+                         v         v
+                   ┌────────┐ ┌────────┐ ┌───────┐
+                   │ Phone  │ │Messages│ │ Call  │
+                   └────────┘ └────────┘ └───────┘
 
-         ┌────────┐      ┌────────┐
-         │ Camera │─────>│ Photos │
-         └────────┘      └────────┘
+         ┌────────────────────────┐
+         │ Media Library /        │
+         │ Photo Picker           │
+         └───────┬─────────┬──────┘
+                 │         │
+                 v         v
+            ┌────────┐ ┌────────────┐
+            │ Camera │ │ Photos App │
+            └────────┘ └────────────┘
 
          ┌──────────────────────────┐
-         │ Compositor / Gesture     │──────────────────────┐
-         │ (LLP 0007, 0008, 0033)  │                      │
-         └────────────┬────────────┘                      │
-                      │                                    │
-              ┌───────┴───────┐                           │
-              v               v                           v
-      ┌──────────────┐ ┌────────────┐  ┌──────────────────────────┐
-      │Home / Launcher│ │Lock Screen │  │ Notification Shade       │
-      └──────────────┘ └────────────┘  │ Quick Settings            │
-                                       │ Recent Apps               │
-                                       │ Share Sheet               │
-                                       │ Incoming Call UI          │
-                                       └──────────────────────────┘
+         │ Compositor / Gesture     │────────────────────────────┐
+         │ (LLP 0007, 0008, 0033)  │                            │
+         └────────────┬────────────┘                            │
+                      │                                         │
+              ┌───────┴────────┐                                │
+              v                v                                v
+      ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐
+      │Home / Launcher│  │ Lock Screen  │  │ Notification Shade       │
+      └──────────────┘  └──────────────┘  │ Quick Settings            │
+              │                │           │ Recent Apps               │
+              │                │           │ Share Sheet               │
+              │                │           │ Incoming Call UI          │
+              │                │           └──────────────────────────┘
+              │                │
+              v                v
+      ┌──────────────┐   ┌────────────────┐
+      │ Terminal     │   │ System Keyboard│
+      └──────────────┘   └────────────────┘
 
          ┌───────────┐   ┌──────────┐
          │ AI Runtime│──>│Assistant │
@@ -294,13 +370,13 @@ Items at the same number can be developed in parallel. Items at a higher number 
 | Phase | Apps / Surfaces | Rationale |
 |-------|----------------|-----------|
 | **1** | **Calculator**, **Home / Launcher** (stub) | Calculator is trivial SDK dogfooding. A stub launcher is needed immediately to test anything else. |
-| **2** | **Clock**, **Settings** (incremental), **Lock Screen** | Clock tests alarm/notification infra. Settings grows as system services appear. Lock screen is needed for daily-driver testing. |
-| **3** | **Contacts** (app + system service) | Unblocks Phone, Messages, and Calling. |
+| **2** | **System Keyboard / Text Input**, **Clock**, **Settings** (incremental), **Lock Screen**, **Terminal** | Keyboard is required before Browser, Terminal, account login, and serious daily-driver use. Clock tests alarm/notification infra. Terminal is useful early for debugging and validates Expose's "real computer" thesis. |
+| **3** | **Contacts provider + contact picker** | This is the real dependency that unblocks Phone, Messages, Calling, emergency flows, and third-party contact access. |
 | **3** | **Browser** (Chromium port — start now, ships later) | Long lead time. Start the port early; it can ship whenever it's ready. |
 | **3** | **Camera** (pipeline — start now, ships later) | Very high complexity. Start early; iterate over months. |
-| **4** | **Notification Shade**, **Quick Settings**, **Recent Apps**, **Share Sheet** | System surfaces needed once multiple apps exist. |
-| **5** | **Photos** | Unblocks Camera for daily use (need somewhere to review shots). |
-| **5** | **Phone / Dialer** + **Incoming Call UI** | Needs Contacts + telephony stack. Includes emergency calling (regulatory requirement). |
+| **4** | **Contacts app**, **Notification Shade**, **Quick Settings**, **Recent Apps**, **Share Sheet**, **Media library + photo picker** | Separates the brokered system layers from the product UIs built on top. |
+| **5** | **Photos app** | Depends on the media library and photo picker rather than inventing those semantics itself. |
+| **5** | **Phone / Dialer** + **Incoming Call UI** + **Emergency / Safety** | Needs Contacts + telephony stack. Emergency/medical flows are explicit launch scope, not a follow-up. |
 | **5** | **Media Player** | Needed once Messages and Browser produce media files. |
 | **6** | **Messages** | Needs Contacts + telephony + Expo account infra. |
 | **7** | **Expose Call** | Needs Contacts + audio + networking + Expo accounts. |
