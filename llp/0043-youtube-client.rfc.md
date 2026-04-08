@@ -96,13 +96,15 @@ The app bridges YouTube's MediaSession Web API to the Expose system media sessio
 
 Register as the handler for:
 
-- `youtube.com/*`
-- `youtu.be/*`
-- `m.youtube.com/*`
+- `youtube.com/*` (covers `/watch`, `/shorts/*`, `/@channel`, etc.)
 - `www.youtube.com/*`
-- `youtube.com/shorts/*`
+- `m.youtube.com/*`
+- `youtu.be/*`
+- `youtube-nocookie.com/*` (used in embeds)
 
 When any app (Messages, Browser, AI Assistant) opens a YouTube URL, it launches the YouTube app to that URL instead of opening a browser tab.
+
+> **Note:** The system deep-link brokering mechanism (how URL schemes are registered and resolved to apps) is not yet designed. This will need its own LLP or a section in LLP 0002. For now, assume a capability-broker registration model per LLP 0021.
 
 ### Downloads (Stretch)
 
