@@ -460,10 +460,12 @@ Regulated background modes are governed separately from Special Access entitleme
 
 The supported mode families are:
 
+- background task completion
 - audio playback
 - background recording / long-form microphone capture
 - location tracking
 - VoIP wake and incoming-call handling
+- silent push wake for targeted refresh
 - bluetooth or external-accessory communication
 - system-scheduled background fetch
 - background processing while charging and idle
@@ -485,10 +487,12 @@ Regulated background modes are available to signed apps regardless of trust tier
 
 | Mode | Approval model |
 |------|----------------|
+| Background task completion | Declaration only. No permission-style prompt. Grants only a bounded completion window for user-initiated in-progress work already started in foreground, consistent with LLP 0017's short completion budget. |
 | Audio playback | No separate permission prompt. Granted by declaration plus active user initiation of playback. Visible system indicator and media controls while active. Subsystem-specific policies such as LLP 0026's `background-audio` mode live under this family. |
 | Background recording / long-form microphone capture | Requires declaration plus ordinary microphone permission and a recording session started explicitly while foreground-visible. Persistent microphone indicator while active. Subject to audio-policy duration limits and periodic re-confirmation for unusually long recordings; cannot silently start from background execution. LLP 0026's `background-recording` mode lives under this family. |
 | Location tracking | Requires declaration plus ordinary location permission, then an explicit escalation path to background location or a narrower subsystem-specific lease. Visible system indicator while active. LLP 0026's `background-navigation` mode lives under this family through its active-trip lease model. |
 | VoIP wake and incoming-call handling | Requires declaration plus app eligibility for calling or messaging use. No generic perpetual prompt; wake handling is tied to user-configured account enablement, notifications, and OS call surfaces. LLP 0026's `realtime-communication` mode lives under this family. |
+| Silent push wake for targeted refresh | Declaration only. No permission-style prompt. The OS may grant a short wake window in response to a validated silent push for targeted refresh, subject to broker policy, push quotas, and the same bounded execution expectations as LLP 0017. |
 | Bluetooth or external-accessory communication | Requires declaration plus the relevant Bluetooth or accessory permission. Long-running active sessions must remain visible to the user. |
 | System-scheduled background fetch | Declaration only. No permission-style prompt. OS may schedule it opportunistically, and the user can disable background refresh per app in Settings. |
 | Background processing while charging and idle | Declaration only. No permission-style prompt. OS may run it only under charging and idle constraints, and the user can disable it per app in Settings. |
