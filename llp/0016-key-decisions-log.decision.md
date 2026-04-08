@@ -272,6 +272,27 @@ Expose ships two first-party communication apps — **Expose Call** (video/audio
 - Privacy-first: messages stored on-device only, server deletes after delivery, contact discovery uses private set intersection.
 - Read receipts and online status off by default.
 
+### Media framework and video
+
+The system media framework provides hardware codec access, zero-copy video surfaces in the compositor, and DRM support for streaming services. Video recording covers real-time encoding, stabilization, and audio sync for the camera app.
+
+**Media framework (LLP 0042):**
+- **Media service daemon** owns hardware codecs and arbitrates access across apps (browser, video player, video calling, camera).
+- **Zero-copy video surfaces** via DMA-BUF: hardware decoder writes directly to GPU-accessible memory, compositor samples it — no CPU copies.
+- **Codec support:** H.264, H.265, VP9, AV1 hardware decode on both target SoCs. Software fallbacks via dav1d and libvpx.
+- **DRM/Widevine L1** is non-negotiable. Without it, Netflix and other streaming services cap at 480p. Requires TEE integration (LLP 0012) and secure video path. Certification process with Google should start early.
+- **Adaptive streaming:** HLS + DASH support for the native SDK. Browser gets this via Chromium's media stack.
+- **Container demux** via libavformat (MP4, WebM, MKV, MPEG-TS).
+- `expo-video` SDK for apps, `expo-media-codec` for advanced use cases.
+
+**Video recording (LLP 0043):**
+- **H.265 hardware encode** as default recording codec. H.264 as compatibility option.
+- **Gyroscope-based EIS** with rolling shutter correction. Optical flow EIS as Phase 2 enhancement.
+- **Audio sync** via shared monotonic clock and PTS-based muxing.
+- **Fragmented MP4** container to survive interrupted recordings.
+- **Thermal management:** proactive quality step-down (4K60 -> 4K30 -> 1080p) rather than abrupt recording stop.
+- Modes: standard, slow motion (120fps), time-lapse, cinematic (stretch goal).
+
 ## Open questions from other LLPs
 
 These are tracked in their respective LLPs but listed here for visibility:
@@ -281,7 +302,7 @@ These are tracked in their respective LLPs but listed here for visibility:
 - HDR / wide color gamut support (LLP 0003)
 - Variable refresh rate (LLP 0003)
 - Shader pre-compilation strategy (LLP 0003)
-- Video decode / camera preview zero-copy paths (LLP 0003)
+- Video decode / camera preview zero-copy paths (LLP 0003) — now designed in LLP 0042
 - Scene graph IPC design (LLP 0007)
 - Scene graph security model (LLP 0007)
 - React Native Fabric compatibility with scene graph (LLP 0007)
@@ -292,3 +313,10 @@ These are tracked in their respective LLPs but listed here for visibility:
 - Interaction QoS and deadline scheduling policy (LLP 0030)
 - Scene-graph-native runtime and feed fast-path strategy (LLP 0031)
 - Derived artifact cache and ahead-of-time preparation strategy (LLP 0032)
+- GStreamer vs. custom media pipeline (LLP 0042)
+- Widevine L1 certification timeline — business dependency on Google (LLP 0042)
+- HDR video playback and HDR-SDR compositor compositing (LLP 0042)
+- Chromium media integration: use our media service or let Chromium talk to V4L2 directly (LLP 0042)
+- EIS crop factor tuning per device (LLP 0043)
+- H.264 vs. H.265 default for recording — compatibility vs. quality tradeoff (LLP 0043)
+- Microphone spatial configuration for stereo video recording (LLP 0043)
