@@ -5,7 +5,7 @@
 **Systems:** Connectivity, System Services, Security, SDK
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0009
+**Related:** LLP 0002
 
 ## Summary
 
@@ -91,10 +91,10 @@ The user can manage trusted devices in the Expo account dashboard (revoke a lost
 When the user copies something on either device:
 
 1. The local clipboard service detects the change.
-2. It packages the clipboard payload: MIME type(s), size, and (for small payloads <256 KB) the data itself.
-3. It sends a `clipboard-available` message to all connected devices.
-4. The receiving device stores the metadata. The actual data is fetched lazily on paste -- this avoids sending large images over the network when you're just copying text for yourself.
-5. On paste, the receiving device sends a `clipboard-fetch` request and receives the data.
+2. It packages the clipboard payload: MIME type(s), size, and the data itself for inline types (see table below).
+3. It sends a `clipboard-available` message to all connected devices. For inline types, the payload data is included in this message. For lazy types, only metadata is sent.
+4. For lazy types, the receiving device stores the metadata. The actual data is fetched on paste -- this avoids sending large images over the network when you're just copying text for yourself.
+5. On paste of a lazy type, the receiving device sends a `clipboard-fetch` request and receives the data.
 
 **Payload limits and types:**
 
@@ -153,7 +153,7 @@ Expose can make this better:
 
 **Audio coordination protocol (Tier 2):** This is the hardest part of the peripheral story and the place where user experience will be made or broken. The core idea: devices on the same Expo account exchange `audio-state` messages over the Continuity channel.
 
-Each device periodically reports its audio state:
+Each device reports its audio state **on change** (event-driven), plus a heartbeat every 30 seconds to confirm connectivity. Event-driven reporting gives instant response (no waiting for a poll interval) and saves battery compared to frequent periodic updates.
 
 | State | Priority | Examples |
 |-------|----------|---------|
