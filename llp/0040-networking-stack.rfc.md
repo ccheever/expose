@@ -329,7 +329,7 @@ DNS resolution is more important on mobile than on desktop because:
 
 **Certificate pinning:** Apps declare certificate pins in their capability manifest. The system HTTP client enforces them. Apps using `network_raw` manage their own TLS and pinning. Certificate Transparency (CT) log checking should be supported as an additional signal.
 
-**Interaction with Chromium:** Expose ships full Chromium (LLP 0016), which has its own TLS stack, QUIC implementation, certificate verification, and DoH support. Chromium runs as a system app with `network_raw` and manages its own transport security. The system's ATS does not apply to Chromium's traffic — Chromium enforces its own (stricter) transport security policies. Chromium uses the system trust store for root CAs but handles verification, CT, and OCSP internally. This is the same model as Chromium on every other OS.
+**Interaction with Chromium:** Expose ships full Chromium (LLP 0016), which has its own TLS stack, QUIC implementation, certificate verification, and DoH support. Chromium runs as a system app with both `network_client` and `network_raw`: `network_client` gives it remote destination authority, while `network_raw` lets it manage its own sockets and transport security stack. The system's ATS does not apply to Chromium's traffic — Chromium enforces its own (stricter) transport security policies. Chromium uses the system trust store for root CAs but handles verification, CT, and OCSP internally. This is the same model as Chromium on every other OS.
 
 **Proxy support:** The Expose Network Service supports system-wide HTTP proxy configuration for corporate and institutional networks. Settings provides manual proxy configuration (host/port), PAC (Proxy Auto-Config) URL, and WPAD (Web Proxy Auto-Discovery) via DHCP. The system HTTP client respects the configured proxy; apps using `network_raw` can query the system proxy configuration but are not forced through it. VPN and proxy configurations are mutually independent — both can be active simultaneously.
 
@@ -354,11 +354,11 @@ DNS resolution is more important on mobile than on desktop because:
 
 DNS rebinding attacks can bypass the `local_network` gate: an attacker-controlled public hostname initially resolves to a public IP, then re-resolves to a local IP (e.g., 192.168.1.1), tricking the app into accessing LAN resources without the `local_network` capability.
 
-The protection must be **per-app, not global**, to avoid breaking split-horizon DNS (a common corporate pattern where public hostnames legitimately resolve to private IPs on the corporate network). The approach:
+The protection must be **per-app, not global**, to avoid breaking split-horizon DNS (a common corporate pattern where public hostnames legitimately resolve to internal destinations on the corporate network). The approach uses the same classifier as the `local_network` gate:
 
-- For apps **without** `local_network`: the network service or a resolved response filter blocks resolved addresses in private ranges (RFC 1918, link-local, ULA) when the query went to a public upstream resolver. Connections to those addresses are denied.
-- For apps **with** `local_network`: no rebinding filtering. The app is already authorized for LAN access, so DNS pointing to private ranges is expected.
-- Split-horizon DNS via VPN or corporate network-provided resolvers is unaffected in both cases, because per-link DNS configuration routes those queries through the network's own resolver, not a public upstream.
+- For apps **without** `local_network`: if name resolution would steer the app to a destination the kernel classifies as directly attached/on-link on Wi-Fi, Ethernet, USB, or Bluetooth PAN, the lookup result is treated as local-network access and the connection is denied. This applies whether the resolved address is RFC 1918 IPv4, IPv6 ULA/link-local, a globally routable IPv6 neighbor reachable on-link, or a public hostname that resolves to any of those on-link destinations.
+- For apps **with** `local_network`: no rebinding filtering. The app is already authorized for LAN access, so DNS pointing to on-link destinations is expected.
+- Split-horizon DNS via VPN or corporate network-provided resolvers is unaffected in both cases, because those destinations are routed as remote networks rather than directly attached local peers. The rebinding defense keys off on-link classification, not a hard-coded private-range list.
 
 ### 8. Tethering and hotspot
 
