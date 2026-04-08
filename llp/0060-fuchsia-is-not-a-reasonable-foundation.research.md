@@ -15,6 +15,8 @@ The main reason is not simply "Linux has better drivers." That is true, but it i
 
 On Linux, that direction is difficult but coherent. On Fuchsia, it becomes a stack rewrite.
 
+Even if one imagines away the app-model mismatch entirely and assumes Expo could map cleanly onto Fuchsia, the answer still remains no. The layers "below Flutter" in Fuchsia are not a thin neutral substrate. They are an opinionated platform organized around the component framework, FIDL, the product/session model, Scenic / Flatland, the input pipeline, and the driver framework.
+
 ## The Question
 
 When someone asks whether Expose should start from Fuchsia instead of Linux, there are really two separate questions hiding inside it:
@@ -93,6 +95,68 @@ On Fuchsia, the same goal becomes:
 - decide whether Expose services are FIDL-native, Binder-inside-Fuchsia, or dual-stack
 
 That is not a port. It is a platform adaptation layer for the entire product concept.
+
+## Even If Expo Mapped Cleanly
+
+Suppose the app-model mismatch disappeared. Suppose Expo apps could run on Fuchsia cleanly enough that the framework question stopped being the main blocker.
+
+Fuchsia would still not become the obvious choice.
+
+The reason is that "everything below Flutter" in Fuchsia is not a small reusable base. Fuchsia's own architecture documentation describes the component framework as the basis for most software outside the kernel, including:
+
+- user-facing applications
+- device drivers
+- filesystems
+- media codecs
+- network stacks
+
+That means there are only two realistic interpretations of "use the layers below Flutter":
+
+1. **Take most of the Fuchsia platform as-is and replace Flutter with Expo.**
+   This still means inheriting component manager, capability routing, manifests, runners, FIDL, session management, Scenic / Flatland, and the input pipeline. In practice, Expose becomes a Fuchsia product with a different preferred UI framework.
+
+2. **Take only Zircon and a few low-level pieces, then replace most of the rest.**
+   This means replacing or heavily bypassing the component framework, service model, UI stack, and probably large parts of the platform integration story. That is not simplification. It is a research project.
+
+So even after removing the framework mismatch, the question becomes:
+
+- do we want to build Expose as a Fuchsia product?
+- or do we want to build a largely custom platform on top of Zircon?
+
+Neither is attractive compared to Linux.
+
+### Why "below Flutter" is still opinionated
+
+If Expose keeps the Fuchsia UI stack, it inherits:
+
+- Scenic / Flatland as the platform composition model
+- Scene Manager and the product session boundary
+- the platform input pipeline and its product customization hooks
+
+If Expose replaces those pieces to preserve its own compositor-native architecture, then it is no longer meaningfully "using the layers below Flutter" except for Zircon and a shrinking set of low-level runtime pieces.
+
+The same pattern shows up in other subsystems:
+
+- **drivers:** Fuchsia drivers are user-space components managed by the driver framework and routed through FIDL
+- **services:** the native RPC and capability model is still FIDL plus component capability routing
+- **product structure:** sessions are the platform boundary for product UX, not just an optional shell convention
+
+This is a coherent platform design. It is just not a thin substrate waiting for a different UI toolkit.
+
+### Starnix does not change the conclusion
+
+Starnix is useful and technically impressive. It makes Linux user-space compatibility on Fuchsia much better by implementing the Linux userspace API on top of Fuchsia.
+
+But that does not solve the Expose problem.
+
+Expose does not merely want to run Linux binaries. It wants a Linux-hosted mobile OS architecture with:
+
+- Android compatibility that can plausibly feel native
+- Binder interoperability
+- reuse of Linux-centric device bring-up knowledge
+- direct leverage of the Linux graphics, kernel, and mobile middleware ecosystem
+
+Starnix helps with Linux binary compatibility. It does not turn Fuchsia into Linux for Android phone bring-up.
 
 ## The UI And Compositor Mismatch
 
@@ -256,9 +320,16 @@ Today, the answer should be no.
 
 ## References
 
+- Fuchsia architecture: https://fuchsia.dev/fuchsia-src/get-started/learn/intro/architecture
+- Fuchsia component-based software: https://fuchsia.dev/fuchsia-src/get-started/sdk/learn/intro/components
+- Building a cohesive Fuchsia product: https://fuchsia.dev/fuchsia-src/get-started/learn/components/build-product
 - Fuchsia component framework and runners: https://fuchsia.dev/fuchsia-src/concepts/components/v2/capabilities/runner
+- Fuchsia driver framework (DFv2): https://fuchsia.dev/docs/concepts/drivers/driver_framework
 - FIDL overview: https://fuchsia.dev/fuchsia-src/development/languages/fidl
+- Fuchsia one UI stack RFC: https://fuchsia.dev/fuchsia-src/contribute/governance/rfcs/0166_ui_stack
+- Fuchsia user input architecture RFC: https://fuchsia.dev/fuchsia-src/contribute/governance/rfcs/0096_user_input_arch
 - Fuchsia window management RFC: https://fuchsia.dev/fuchsia-src/contribute/governance/rfcs/0189_window_management
+- Starnix kernel: https://fuchsia.dev/fuchsia-src/concepts/starnix/kernel
 - LLP 0002: Expose OS Architecture
 - LLP 0004: Architecture Principles
 - LLP 0013: IPC Mechanisms for Expose
