@@ -1,0 +1,243 @@
+# LLP 0016: Key Decisions Log
+
+**Type:** Decision
+**Status:** Active
+**Systems:** OS, Graphics, Runtime, Security, Distribution
+**Author:** Charlie Cheever
+**Date:** 2026-04-08
+**Revised:** 2026-04-08
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0020, LLP 0021
+
+## Summary
+
+Running log of key architectural decisions for Expose, capturing what's been decided, what's been discussed but not yet decided, and what needs deeper discussion. Complements the RFCs (which describe *what* we're building) with the *choices* made along the way.
+
+## Decided
+
+### Target hardware
+
+**Nothing Phone (4a) Pro** (Pink, 12+256GB) and **Pixel 10 Pro XL** (Porcelain, 512GB, Unlocked) are the initial development devices. All Phase 0 feasibility work targets these two devices.
+
+### Primary language: Rust
+
+Decided in LLP 0005. Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
+
+### Graphics: Vulkan + Skia (start), Vello (track)
+
+Decided in LLP 0003. Vulkan is the GPU API. Start with Skia for 2D rendering and text. Track Vello as a potential replacement once it matures (blur/filters, glyph caching). The unified renderer/compositor (LLP 0007) is the long-term goal.
+
+### Compositor: custom, but bootstrap fast
+
+Lean toward a custom compositor (for the unified renderer pipeline described in LLP 0007), but start with something that gets pixels on screen quickly — likely an existing compositor or minimal Wayland compositor as scaffolding. The scaffolding gets replaced, not evolved.
+
+### Hermes: per-app, not shared
+
+Each Expo app runs its own Hermes instance. Simpler security model, simpler isolation, no shared-state complexity. The memory cost is acceptable.
+
+### Web browser: ship full Chromium
+
+Embedded WebView or stripped-down browser is unlikely to be good enough. Ship a full Chromium port. This is a large dependency but non-negotiable for a usable OS.
+
+### Expo SDK: adapters for Expose
+
+The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The Android implementations provide a reference but Expose implementations will be native, not bridged through the Android compat layer.
+
+### Fonts and text rendering
+
+Decided in LLP 0006. FreeType + HarfBuzz + Skia. Slight hinting, grayscale AA, gamma-correct blending. Inter as system UI font, JetBrains Mono (interim monospace), Literata for serif, Noto for emoji and internationalization.
+
+### Design philosophy
+
+- **Grayscale-first system UI.** Black, white, and grays for system chrome.
+- **Color is for content and apps.** The OS uses color only to draw attention to something specific.
+- **Intentionality.** Every element placed in front of the user draws their attention — don't overwhelm. Be deliberate about what you show.
+- Reference point: the Expo.dev website aesthetic.
+- Designer: Nico (needs to be involved in all design work).
+
+### Instant app loading / URL-based apps
+
+Strong enthusiasm. This will be a key differentiator for the platform — apps loadable on-demand from URLs, cached locally after first load. Building on Expo's existing OTA update infrastructure. Security model for URL-loaded apps needs design (see open questions).
+
+### Architecture principles
+
+Decided in LLP 0004. Performance is foundational. Use our stack-control advantage. Beautiful and intentional. User owns the device. Secure by default, open by choice. Native-first.
+
+### Suspend strategy
+
+**Target: Suspend-to-RAM (deep suspend)** for multi-day standby battery life. **Fallback: Suspend-to-idle (s2idle)** as a reliable baseline that works on any Linux hardware without special firmware support. Deep suspend on Qualcomm/Tensor SoCs requires platform-specific firmware integration (TrustZone/PSCI) that may need reverse-engineering or vendor cooperation. The app lifecycle is designed so apps don't know or care which suspend mode is active — they're frozen either way.
+
+### App lifecycle: iOS-style suspension
+
+**Default: suspended.** When an app moves to background, it gets ~30 seconds to finish work, then receives zero CPU time. The process stays in memory but cannot execute. No wakelocks — apps cannot override the OS's sleep decisions.
+
+**Enforcement without a gatekeeper** (four layers):
+1. **Visibility** — battery usage per app in Settings, active background indicator in status bar, "using significant energy" proactive notifications
+2. **Power budgets** — each app gets a background CPU time budget per hour, adjusted by usage frequency, battery level, and charging state. Budget exhausted = suspended.
+3. **Declared background modes** — continuous background execution (audio, location, VoIP, Bluetooth) requires declaring a type, shows a persistent system indicator, and is user-revocable at any time. System nudges user if a mode runs unusually long (e.g. "Strava has been using your location for 6 hours").
+4. **Thermal/critical override** — OS can forcibly suspend all background work when the phone is overheating or battery is critically low.
+
+**Background modes supported:**
+- Audio playback (music, podcasts) — unlimited while playing
+- Location tracking (navigation, fitness) — unlimited, visible indicator
+- VoIP — wake on incoming call
+- Bluetooth/external accessory — smartwatch, headphones
+- Background task completion — ~30 seconds to finish in-progress work
+- Background sync — OS-scheduled (see below)
+- Background processing — heavy work, only when charging and idle
+- Push-triggered sync — brief wake to fetch specific data
+
+### Background sync: OS-scheduled
+
+**Default: OS decides when.** Apps register a sync interest ("I want to check for new messages"). The OS batches all pending syncs and fires them together — one radio wake instead of N. The OS learns usage patterns (you check email at 8am → it syncs at 7:55am).
+
+**Urgent updates: push-triggered.** Time-sensitive events (new DM, breaking alert) come via push notification, which wakes the app briefly to fetch specific data. This handles 95% of "I need this now" cases.
+
+**Real-time exception: user-granted.** Apps that genuinely need near-real-time updates (active messaging conversations, stock trading) can request tighter sync. This costs a background mode declaration, shows the status bar indicator, and counts against the power budget. User sees the cost and can revoke.
+
+**Principle: apps declare *what* they need, the OS decides *when*.**
+
+### Push notifications: system push service (WebPush/UnifiedPush)
+
+FCM cannot be used by native Expose apps — it requires Google Play Services, which requires Google certification. Android compat apps get FCM through containerized Play Services.
+
+**Architecture:** A system push daemon maintains a single persistent TLS connection to a push relay server (like APNs). All apps' pushes flow through this one connection. Minimal power cost — periodic keepalives aligned with modem idle cycles.
+
+**Protocol:** WebPush (RFC 8030) / UnifiedPush compatible. Open standard, not proprietary. App backends send pushes via standard HTTP POST to a WebPush endpoint. Libraries exist in every language.
+
+**Default server: Expo-operated.** Out of the box, the device connects to a push relay server run by Expo. It just works, no configuration needed.
+
+**User-configurable.** In Settings, users can see which push relay servers they're connected to, add additional ones (self-hosted ntfy, corporate server, etc.), or remove the Expo default. Multiple relay servers can be active simultaneously.
+
+**Server implementation:** ntfy (open source, production-ready) or a fork of it. The system push daemon is a straightforward system service.
+
+### Live Activities (real-time glanceable UI)
+
+Expose will have a Live Activities equivalent — real-time, glanceable UI on the lock screen (and potentially other system surfaces) for tracking ongoing events: delivery status, sports scores, ride tracking, timers, etc.
+
+**Key design:** Live Activities are *not* background execution. The app provides a layout template (scene graph fragment) and data. The render service (LLP 0007) displays and updates it. Updates arrive via the push notification system (WebPush). The app process can remain fully suspended.
+
+This pairs naturally with the instant app / URL-based model — a Live Activity could be the entry point for an app loaded from a URL, appearing immediately with minimal code.
+
+### Timer coalescing
+
+Required from day one. The OS batches CPU wakes aggressively — instead of each app/service waking the CPU independently, the system groups pending timers and services them in one wake. Implementable on mainline Linux via `PR_SET_TIMERSLACK` and `NO_HZ_FULL`. This is one of the biggest power wins iOS has over Android.
+
+### Accessibility
+
+Needs to be designed into the UI framework from the start, not bolted on later. No specific model chosen yet.
+
+### Base system: from scratch, glibc, systemd
+
+**Build from scratch** with a glibc-based minimal rootfs and systemd. Not postmarketOS, not a hybrid.
+
+**Why not postmarketOS:** musl libc breaks Chromium builds and Waydroid (Android compat), which are both core Expose features. postmarketOS also doesn't have ports for either target device (Nothing Phone (4a) Pro or Pixel 10 Pro XL), so the main value proposition (reusing device support work) doesn't apply.
+
+**Why from scratch over hybrid:** Since we'd need to do kernel/device bringup for both devices ourselves anyway, going from scratch lets us learn the hardware deeply (essential for power management tuning), optimize the kernel and boot chain for exactly two devices, and pursue direct vendor relationships (Nothing, Google) that postmarketOS can't. The upfront cost is higher but the long-term position is better.
+
+**Key choices:**
+- **glibc** — binary compatibility with Chromium, Waydroid, and the broader Linux ecosystem. musl's size advantages are irrelevant on 256GB devices with 12GB RAM.
+- **systemd** — service management, udev, logind, power management (sleep targets, inhibit system), cgroup resource management. postmarketOS itself migrated to systemd in v25.06 because OpenRC lacked these.
+- **Nothing Phone (4a) Pro is device #1.** Snapdragon 7 Gen 4 with Adreno 722 GPU — Mesa's Turnip driver is the most mature mobile Vulkan driver. The Pixel 10 Pro XL has a Imagination DXT-48-1536 GPU (PowerVR) with no mature open-source Vulkan driver, making it the riskier target.
+
+See LLP 0011 for full research.
+
+### IPC: two-layer architecture (Binder + shared memory)
+
+**Layer 1 — Scene graph transport: shared memory + eventfd.** A per-app shared memory arena where apps write scene graph diffs and the render service (LLP 0007) reads them. Zero-copy. Signaling via `eventfd` (under 1 microsecond). Encoding via Cap'n Proto or Flatbuffers. This is the hot path — must be under 1ms per frame at 120Hz.
+
+**Layer 2 — System service IPC: Binder.** Binder (mainline Linux kernel driver) for all app-to-system-service and service-to-service communication: permission requests, notifications, sensor data, camera access, etc. 5-15 microsecond latency (10-40x faster than D-Bus). Kernel-verified caller identity on every transaction (stronger security for capability enforcement than D-Bus's socket-based identification).
+
+**Requires building a Rust Binder userspace stack** — kernel ioctl bindings, service manager, serialization format, interface definition macros. A few months of focused work, but a one-time investment that makes every service interaction faster and more secure for the life of the OS.
+
+**D-Bus remains for systemd internals only.** systemd exposes its APIs over D-Bus (logind, networkd, service activation). We use D-Bus (via zbus) to talk to systemd, but it's internal plumbing — apps and Expose services talk Binder.
+
+**Android compat layer** uses Binder natively (it's Android's IPC). Having Binder as our native IPC too simplifies the compat bridge.
+
+**Capability enforcement:** The capability broker validates tokens on Binder transactions. Binder's kernel-verified caller UID/PID means the broker always knows exactly who's asking — no spoofing possible.
+
+See LLP 0013 for full research.
+
+### Telephony: ModemManager + Shannon reverse engineering
+
+**Nothing Phone (Qualcomm): ModemManager.** The Qualcomm modem speaks QMI over QRTR (mainlined in Linux). ModemManager + libqmi is proven for voice calls, SMS, and cellular data on Snapdragon hardware. This is the Phase 3 telephony target.
+
+**Pixel 10 (Samsung Shannon modem): reverse engineer.** The Exynos 5400 modem uses a proprietary Samsung IPC protocol — not QMI, not MBIM, not AT commands. No open-source driver exists. Near-term, route telephony through the Android compat layer. Long-term, reverse-engineer the Shannon IPC protocol using AI-assisted decompilation (Ghidra + LLM analysis of the extracted Android RIL blob). Previous Shannon RE efforts took years manually; with AI tooling, weeks-to-months is plausible. This work would also be a major open-source contribution.
+
+**Scope:** "Telephony" means the entire modem — voice calls, SMS, *and* cellular data. Without a working modem driver, the device is a WiFi-only tablet.
+
+**Architecture:** A Rust telephony service wrapping ModemManager's API, exposing a clean Expose-native API to apps. The abstraction lets us swap backends (add Shannon support) without changing the app-facing API.
+
+**VoLTE is non-negotiable** — 2G/3G networks are shutting down globally. Validate VoLTE on the Nothing Phone early.
+
+See LLP 0019 (telephony research) for full analysis.
+
+### App trust, developer identity, and attestation
+
+Decided in LLP 0020. Expose separates three things that other platforms often blur together:
+
+1. **Package authenticity** — was this app version signed by an authorized signer for this `app_id`?
+2. **Publisher identity** — who does that signer claim to be, and how strong is that claim?
+3. **Device attestation** — what can the device truthfully claim about hardware-backed keys and boot state?
+
+**Signing continuity uses long-lived app root keys.** Every app has a stable `app_id` and one or more root signing keys. Short-lived CI/release keys are allowed, but only as delegated signers authorized by the app's root key set. Expose does **not** use pure ephemeral keyless signing as the continuity anchor for updates.
+
+**Trust tiers are explicit and user-visible:**
+
+1. **Unsigned developer-mode app** — developer mode only
+2. **Self-signed** — signed, continuity-guaranteed, no verified real-world identity
+3. **Identity-bound** — signed, continuity-guaranteed, signer bound to verified identity evidence
+4. **Directory-verified** — identity-bound plus Expose Directory verification and automated safety checks
+5. **System/OEM** — reserved for platform software
+
+**Self-signed apps are allowed.** This is the open-distribution baseline. Unsigned apps remain developer-mode only.
+
+**Sigstore-style identity binding is an overlay, not the root of continuity.** OIDC-backed identity proofs and transparency logs are the recommended identity layer, but they sit on top of the app's root signing authority rather than replacing it.
+
+**Directory trust is optional and additive.** The Expose Directory can verify publisher claims and publish safety signals, but it is not the gatekeeper and not the root of whether an app is installable.
+
+**User-data permissions and privileged entitlements are separate.** Trust tier never silently grants camera, microphone, location, or photos access. Higher trust tiers may matter for unusually powerful roles such as keyboard replacement, accessibility services, always-on VPN, or other privileged system integrations.
+
+**Key rotation and ownership transfer require signed continuity.** Root-key rotation, delegated signing, and app ownership transfer are all recorded through signed proofs and transparency logs. If ownership changes, users should be told.
+
+**Device attestation on unlocked hardware must be truthful.** Expose may provide its own attestation root for Expose-aware services, but it will not pretend that an unlocked device is OEM-verified stock. Attestation is claim-based and separate from ordinary app installation.
+
+See LLP 0020 for the full model, LLP 0015 for ecosystem comparison research, and LLP 0012 for hardware security/TEE background.
+
+### Capability broker: centralized policy, local enforcement
+
+Decided in LLP 0021. Expose's capability model has three layers:
+
+1. **Declaration** in the signed capability manifest
+2. **Persistent grant policy** stored by the system
+3. **Runtime lease or handle** used for a specific operation or session
+
+The key point is that the permission bit is not the actual enforcement primitive. The real authority object is the broker-issued scoped lease or handle.
+
+**Minimal install-time approval.** The manifest declares what the app may ask for, but ordinary permissions are almost never approved during install. Important decisions happen in context at runtime.
+
+**Binder caller identity is canonical.** Every app-to-service request arrives over Binder. Services derive the caller from Binder UID/PID and never trust app-supplied identity strings as authorization input.
+
+**Broker owns policy; services enforce locally.** The capability broker handles prompts, persistent grants, revocation, audit logs, and privileged-role approval. System services validate broker-issued leases and handles locally, so the broker is not on the hot path for every request.
+
+**Picker-first access is the default.** Photos, contacts, and files should prefer system pickers that return scoped handles over broad library or database permissions. Full-library access still exists, but it becomes a deliberate escalation path instead of the normal one.
+
+**Privileged entitlements use dedicated flows.** Keyboards, accessibility services, always-on VPN, and similar roles are enabled through a system-owned Special Access flow, not ordinary first-use prompts. Trust tier affects friction here, not ordinary user-data access.
+
+**Revocation tears down live sessions.** Changing a grant immediately blocks new leases and invalidates existing ones. Active camera, microphone, location, keyboard, accessibility, and VPN sessions are terminated promptly; stateless calls fail on the next attempt.
+
+## Open questions from other LLPs
+
+These are tracked in their respective LLPs but listed here for visibility:
+
+- GPU driver readiness on target devices (LLP 0003) — Phase 0 validation blocker
+- Compositor: Vulkan directly or through Skia? (LLP 0003)
+- HDR / wide color gamut support (LLP 0003)
+- Variable refresh rate (LLP 0003)
+- Shader pre-compilation strategy (LLP 0003)
+- Video decode / camera preview zero-copy paths (LLP 0003)
+- Scene graph IPC design (LLP 0007)
+- Scene graph security model (LLP 0007)
+- React Native Fabric compatibility with scene graph (LLP 0007)
+- Variable font axis animation (LLP 0006)
+- Font size accessibility / Dynamic Type equivalent (LLP 0006)
+- Emoji rendering format: CBDT vs COLRv1 (LLP 0006)

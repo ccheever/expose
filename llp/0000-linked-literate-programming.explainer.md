@@ -171,13 +171,13 @@ The following are the **standard statuses**:
 | Status | What it means |
 |--------|---------------|
 | **Draft** | In progress and not yet the settled guidance |
-| **Review** | Draft is complete and undergoing multi-model review (see [LLP 0005](./0005-rfc-process.guide.md)) |
+| **Review** | Draft is complete and undergoing multi-model review (see [LLP 0001](./0001-rfc-process.guide.md)) |
 | **Accepted** | Approved for implementation; design is stable but code isn't written yet |
 | **Active** | Current guidance |
 | **Superseded** | Replaced by newer guidance but still kept in-tree for migration or compatibility context |
 | **Tombstoned** | Historical context kept under `llp/tombstones/`; no longer current guidance |
 
-`Review` and `Accepted` are primarily used by proposal-type documents (RFCs, Specs, Plans) that go through a formal review process before implementation. See [LLP 0005](./0005-rfc-process.guide.md) for the full authoring and review workflow. Other document types typically move directly from `Draft` to `Active`.
+`Review` and `Accepted` are primarily used by proposal-type documents (RFCs, Specs, Plans) that go through a formal review process before implementation. See [LLP 0001](./0001-rfc-process.guide.md) for the full authoring and review workflow. Other document types typically move directly from `Draft` to `Active`.
 
 A project might also define its own types — for example, **Postmortem** (an incident retrospective) or anything else that fits the project's needs. The standard types are conventions, not constraints.
 

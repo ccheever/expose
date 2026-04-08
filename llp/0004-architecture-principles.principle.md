@@ -1,0 +1,93 @@
+# LLP 0004: Architecture Principles
+
+**Type:** Principle
+**Status:** Draft
+**Systems:** OS
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-04-08
+**Revised:** 2026-04-08
+**Related:** LLP 0002, LLP 0008, LLP 0009, LLP 0010
+
+## Summary
+
+Core principles that guide every architectural decision in Expose. When there's a tradeoff, these principles say which side to favor.
+
+## 1. Performance is not a feature — it's the foundation
+
+Every layer of the stack must justify its existence in terms of latency, throughput, and resource usage. The question at every level is: **"Can we do better?"**
+
+This means:
+- **No unnecessary abstraction layers.** Each layer of indirection adds latency. If we control both sides of an interface, we should ask whether the interface needs to exist at all. A display protocol designed for app isolation between untrusted desktop applications may not be the right choice when we control the app framework and the compositor.
+- **Measure everything.** No architectural decision is settled without numbers. Frame timing, touch-to-pixel latency, startup time, memory usage, battery drain — instrument from day one. If we can't measure it, we can't claim it's fast.
+- **Fast paths for the common case.** The primary app path (Expo) should be as direct as possible — minimal IPC, minimal copying, minimal indirection. Secondary paths (Android compat, standalone binaries) can have more overhead if needed.
+- **No JVM, no heavy runtimes in the core stack.** The system is native-first. Hermes is acceptable for JS because it's lightweight and AOT-compiles to bytecode. But no layer should impose a runtime tax on every app.
+- **Budget every millisecond.** At 120Hz, a frame budget is 8.3ms. Know where every millisecond goes: input processing, app logic, rendering, compositing, display. If a layer takes 2ms and could take 0.5ms, that's 1.5ms we get back for everything else.
+
+### How to apply this principle
+
+When evaluating any architectural choice, ask:
+1. What latency does this add to the critical path (touch → pixel)?
+2. What memory overhead does this add per-app?
+3. Is there a way to do this with fewer copies, fewer context switches, fewer allocations?
+4. Are we adding this layer because it genuinely helps, or because it's conventional?
+5. Can we measure the difference?
+
+When two approaches are otherwise equivalent, choose the faster one. When a "cleaner" abstraction is slower than a "messier" direct path, prefer the direct path and document why.
+
+## 2. We control the stack — use that advantage
+
+Expose is not a general-purpose Linux distribution. We control the kernel configuration, the compositor, the app framework, and the primary app runtime. This is the same advantage Apple has with iOS, and we should exploit it the same way.
+
+This means:
+- **Tight integration over clean separation when it improves performance or UX.** The Expo app framework can render directly into the compositor's scene graph rather than going through a display protocol. The compositor can understand Expo's animation primitives natively rather than treating apps as opaque buffers.
+- **Co-design across layers.** The compositor, the rendering engine, and the app framework should be designed together, not as independent components with generic interfaces between them.
+- **Optimize for our hardware.** We target specific devices. We can tune the compositor, the rendering pipeline, and the power management for the exact GPU, display, and SoC in those devices.
+- **Linux desktop compatibility is not a goal.** We use Linux for the kernel and driver ecosystem, not for the desktop stack. If a Linux convention (X11, D-Bus, PulseAudio, Wayland) doesn't serve our performance or UX goals, we skip it or replace it.
+
+## 3. Beautiful and intentional
+
+Expose should be loved the way people love iOS. Every interaction should feel crafted — smooth animations, responsive touch, elegant transitions, the right information at the right time.
+
+This means:
+- **60fps is the floor, 120fps is the target.** Dropped frames are bugs, not acceptable degradation.
+- **Animations are interruptible.** If the user touches the screen during an animation, the system responds immediately. No "wait for the animation to finish."
+- **Consistency.** System-wide animation curves, timing, spacing, and typography. Not every app inventing its own motion language.
+- **Design is a first-class engineering concern**, not a skin applied after the fact. The compositor, the animation system, and the rendering pipeline exist to make things beautiful. Performance serves beauty; beauty doesn't compromise performance.
+
+## 4. Your device, your rules
+
+Users own their devices. The OS respects that.
+
+- **Open distribution.** Install apps from anywhere. The OS warns about risks but doesn't block.
+- **Terminal access.** A real shell, not a sandboxed toy.
+- **Unlockable bootloader.** With clear communication about what that means for security.
+- **No dark patterns.** No nagging to use our services. No making it hard to change defaults. No "are you sure?" dialogs designed to prevent choice.
+- **Source available.** MIT licensed. Read it, fork it, change it.
+
+## 5. Secure by default, open by choice
+
+Security and openness are not in conflict. The system is locked down by default (apps are sandboxed, capabilities are default-deny) but the user can open things up deliberately.
+
+- **Apps are sandboxed.** Every app runs in isolation. No ambient authority.
+- **Capabilities, not permissions.** Fine-grained, revocable, transparent.
+- **The user is the final authority.** The OS advises; the user decides.
+- **Security degrades gracefully.** A user who unlocks their bootloader or grants broad permissions gets warnings, not walls.
+
+## 6. Native-first
+
+The system runs native code. No virtual machine layer between apps and hardware.
+
+- **Rust, C++, Swift, Zig are first-class.** These languages should work exceptionally well on Expose.
+- **You can just run binaries.** If it compiles for ARM Linux, it runs.
+- **Expo/Hermes is the primary app framework, not a sandbox.** JS runs on a lightweight engine (Hermes), not a heavyweight VM. Native modules in any compiled language.
+- **FFI is cheap.** Calling between languages (Rust ↔ C ↔ Swift) is function calls, not serialization.
+
+## 7. Dogfood the public platform
+
+First-party software is not exempt from platform discipline. It is the platform's first and most important customer.
+
+- **Launcher, settings, app directory, and at least one flagship app must use the public SDK.** If Expose needs private APIs to make its own apps feel good, the platform is not ready.
+- **Private hooks are a temporary bootstrapping tool, not a product strategy.** Use them only when hardware bring-up or platform incompleteness makes them unavoidable, and treat them as debt to eliminate.
+- **Promote good internal APIs into public ones quickly.** If a first-party app discovers a capability the SDK needs, the answer is usually to improve the SDK, not to keep a special-case backdoor.
+- **Benchmark what we actually ship.** First-party apps should be part of the performance and UX scoreboard because they are the proof that the public platform works.
+- **No cheating on taste.** The system should not look polished only because first-party apps have privileged affordances third-party apps cannot access.

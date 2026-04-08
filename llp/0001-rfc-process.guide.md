@@ -1,4 +1,4 @@
-# LLP 0005: RFC Authoring and Review Process
+# LLP 0001: RFC Authoring and Review Process
 
 **Type:** Guide
 **Status:** Draft

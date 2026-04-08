@@ -1,0 +1,324 @@
+# LLP 0002: Expose OS Architecture
+
+**Type:** RFC
+**Status:** Draft
+**Systems:** OS, Kernel, Runtime, Graphics, Security
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-04-08
+
+## Summary
+
+This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware (initially Nothing Phone and Google Pixel), replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, provides an Android compatibility layer for legacy apps, and ships with an iOS-inspired security model and a macOS-inspired distribution model.
+
+## Motivation
+
+The mobile OS landscape is a duopoly with real structural problems:
+
+**Android** chose the JVM (now ART) as the center of its application model. Every app pays a runtime tax — startup latency, memory overhead, GC pauses. The "open source" claim (AOSP) is increasingly hollow: Google Play Services is proprietary, OEMs are locked into Google's terms, and meaningful forks (like Amazon's Fire OS) require enormous effort. The UI layer (Material Design) is functional but rarely loved the way iOS is.
+
+**iOS** is beautifully designed and performant, but Apple controls every aspect: hardware, software, distribution, and monetization. Developers and users have no meaningful choice or ownership.
+
+**The opportunity:** a mobile OS that is genuinely fast (no JVM tax), genuinely open (MIT licensed, forkable), genuinely beautiful (iOS-caliber design), and built on a modern app framework that already has a large developer ecosystem (Expo/React Native). The Expo ecosystem has millions of developers who know React Native. If the OS is built around their tools, the cold-start problem for app availability is less severe than it would be for a completely novel platform.
+
+## Design
+
+### Layer model
+
+Expose is organized in six layers, bottom to top:
+
+```
+┌──────────────────────────────┬──────────────┐
+│    Expose Apps               │  Android     │
+│    (Expo, native binaries,   │  Compat      │
+│     terminal, Swift, Rust…)  │  (container) │
+├──────────────────────────────┴──────────────┤
+│         System Services & Frameworks        │  ← Notifications, permissions, settings, etc.
+├─────────────────────────────────────────────┤
+│        Native Runtime & Sandboxing          │  ← Process model, capabilities, app isolation
+├─────────────────────────────────────────────┤
+│     Compositor / Graphics / Input Stack     │  ← Vulkan, Skia, Wayland, touch input
+├─────────────────────────────────────────────┤
+│              Linux Kernel                   │  ← Hardware abstraction, drivers
+└─────────────────────────────────────────────┘
+```
+
+**Important: Expo apps talk directly to the OS.** The Expo/Hermes/React Native stack sits on top of Expose's native APIs and compositor — it does *not* run on top of the Android compatibility layer. The Android compat layer is an isolated container for legacy Android apps. These are two completely separate paths to the same underlying OS:
+
+- **Native path (primary):** Expo apps, native binaries, terminal apps -> Expose system APIs -> kernel
+- **Compat path (legacy):** Android APKs -> containerized ART -> bridged to Expose system services
+
+### 1. Kernel: Linux
+
+Expose uses the Linux kernel directly. Not the Android-patched kernel — mainline Linux, with minimal device-specific patches upstreamed or maintained as a thin layer.
+
+**Why Linux:**
+- Runs on the target hardware. Both Pixel and Nothing Phone have mainline or near-mainline kernel support thanks to efforts like postmarketOS and Google's GKI (Generic Kernel Image).
+- Massive driver ecosystem. Android's existence means Qualcomm, ARM, MediaTek, and other mobile silicon vendors invest heavily in Linux drivers. No other kernel comes close.
+- Truly open source with a functioning upstream process.
+- Well-understood security primitives (namespaces, cgroups, seccomp, SELinux/AppArmor, Landlock).
+
+**Alternatives evaluated:**
+
+| Kernel | Pros | Why not (for now) |
+|--------|------|-------------------|
+| **Darwin/XNU** (iOS's kernel) | Proven on mobile, hybrid microkernel/BSD design | iOS-specific parts are proprietary. Open-source Darwin has near-zero driver support for non-Apple hardware. The useful parts of iOS aren't available. |
+| **FreeBSD** | Excellent Capsicum capability framework (directly relevant to our security model), proven at scale (PlayStation OS), clean codebase | Mobile hardware driver support is very limited. GPU, modem, camera ISP drivers don't exist. |
+| **Zircon** (Fuchsia) | Capability-based from the ground up, modern microkernel design | Driver support thin outside Google hardware. Google controls governance. Flutter-centric app model. |
+| **seL4** | Formally verified microkernel, strongest security guarantees | Research-grade. No mobile driver ecosystem. Not viable for a consumer device. |
+| **Android's kernel fork** | Binder IPC, wakelocks, ashmem — proven on mobile hardware | Carries Android-specific baggage. Many patches have mainline equivalents now. Using mainline avoids coupling to Android's architecture. |
+
+**FreeBSD's Capsicum** is worth studying as a model for Expose's capability-based security layer, even though we're building on Linux. Capsicum's "capability mode" — where a process voluntarily gives up ambient authority and can only access resources through explicitly passed capabilities — is closely aligned with Expose's security goals. The implementation would use Linux primitives (namespaces, seccomp, Landlock) but the conceptual model can borrow from Capsicum.
+
+**Long-term kernel migration** is not ruled out. If a capability-based microkernel (Zircon or something new) achieves sufficient driver support, it could be a better foundation. But for the first several years, Linux is the only pragmatic choice.
+
+### 2. Graphics and compositor
+
+The graphics stack is one of the most critical layers for achieving the "feels as good as iOS" goal. Frame drops, input latency, and animation smoothness are all determined here.
+
+**GPU API: Vulkan.** Vulkan is the low-level graphics API for Expose. All rendering goes through Vulkan — the compositor, the UI toolkit, app rendering. Vulkan gives us:
+- Direct, low-overhead GPU access (no OpenGL state machine overhead)
+- Explicit control over memory, synchronization, and command submission
+- Multi-threaded rendering (critical for smooth 120Hz compositing while apps render)
+- Wide support on mobile GPUs via Mesa (Freedreno for Qualcomm, Turnip for newer Adreno, Panfrost/Mali)
+
+OpenGL ES is available as a compatibility fallback (Mesa provides it), but Vulkan is the primary path.
+
+**Compositor:** A custom compositor purpose-built for mobile, rendering via Vulkan. Two rendering paths:
+
+- **Fast path (Expo apps):** Direct rendering. The Expo framework renders into the compositor's scene graph — no display protocol, no IPC, no buffer handoff. The compositor understands the Expo scene graph and renders system UI + app content in a single GPU pass. This is how iOS's Core Animation works and is a major reason iOS feels smoother than Android.
+- **Fallback path (Android compat, standalone binaries, terminal):** Wayland-compatible interface. These apps render to buffers and hand them off via standard Wayland protocol. Slower but provides isolation and compatibility.
+
+The compositor is designed from the start for:
+- 120Hz+ rendering with frame-perfect vsync
+- Touch input with minimal latency (target: <16ms touch-to-pixel)
+- Smooth, interruptible animations as a first-class primitive
+- System gesture handling (swipe to go back, swipe up for home, etc.)
+- Single-pass rendering for Expo apps (see LLP 0003 for the Wayland vs direct rendering analysis)
+
+**Rendering toolkit: Skia over Vulkan.** Skia is the 2D rendering engine used by both Android and Flutter. It has a mature Vulkan backend. On Expose, the stack is: App code -> React Native Fabric renderer -> Skia -> Vulkan -> GPU. Skia handles the 2D drawing (text, paths, images, shadows); Vulkan handles the GPU submission. Alternatively, investigate whether newer GPU-compute renderers (Vello) can achieve better performance for specific workloads (vector graphics, complex path rendering).
+
+**GPU drivers:** Mesa is the open-source GPU driver stack. Key drivers for target hardware:
+- **Nothing Phone (Qualcomm Snapdragon):** Freedreno (OpenGL) / Turnip (Vulkan)
+- **Google Pixel (Tensor/Mali or Qualcomm):** Panfrost (OpenGL) / PanVK (Vulkan) for Mali; Turnip for Qualcomm
+
+Mesa's mobile Vulkan support is a key feasibility risk to validate in Phase 0.
+
+### 3. System services and frameworks
+
+System services provide the OS-level capabilities that apps rely on: notifications, permissions, networking, telephony, sensors, camera, storage, accounts, etc.
+
+**Init system:** A lightweight init (likely a custom one, or a stripped-down systemd) that manages service lifecycle, handles boot, and provides process supervision.
+
+**IPC:** Binder for app-to-system-service and service-to-service IPC, paired with shared memory + eventfd for the high-frequency render path. D-Bus remains only for systemd and other Linux plumbing that already speaks it.
+
+**Key system services:**
+- **Window manager** — Integrated with the compositor. Manages app lifecycles, multitasking, split-screen.
+- **Notification service** — Push notifications, local notifications, notification management.
+- **Permission service** — The capability-based permission system (see Security section).
+- **Telephony** — Cellular modem management, calls, SMS. This will likely need to interface with Android's RIL (Radio Interface Layer) initially, since modem firmware expects it.
+- **Camera** — libcamera is the mainline Linux camera framework. Evaluate whether it covers the target hardware.
+- **Sensors** — Accelerometer, gyroscope, ambient light, etc. via IIO (Industrial I/O) subsystem.
+- **Settings** — System preferences, connectivity (Wi-Fi, Bluetooth, NFC), display, sound.
+
+**API surface:** The system API should feel familiar to iOS developers. This doesn't mean copying UIKit verbatim — it means the conceptual model (view controllers, navigation stacks, lifecycle events, delegate patterns) should be recognizable. An iOS developer reading Expose API docs should think "oh, this is like X" rather than "what is this."
+
+### 4. Native runtime and process model
+
+A core principle of Expose: **no JVM in the stack.** The system is native-first. Apps are either compiled native binaries or run in lightweight runtimes (Hermes for JS). The OS should be fast to run code written in Rust, C++, Swift, and Zig — these four languages are first-class citizens. Java and Kotlin work via the Android compatibility layer but are not part of the core system.
+
+**Process model:** Every app runs as one or more native processes, sandboxed via Linux namespaces and capabilities. There is no virtual machine layer between apps and the kernel (unlike Android's ART). This means:
+- App startup is as fast as `exec()` — no VM warmup
+- Memory overhead per app is minimal — no per-process runtime
+- FFI between languages is cheap — Rust calling C calling Swift is just function calls, no JNI-style serialization
+- System libraries are shared via standard dynamic linking
+
+**You can just run binaries.** Like macOS or desktop Linux, Expose lets you run compiled executables. A Rust CLI tool, a Zig program, a C++ daemon — if it compiles for ARM Linux, it runs on Expose. The distribution model (see section 7) supports this: download a binary, run it. The OS provides sandboxing and capability controls, but doesn't gatekeep execution.
+
+**First-class language support:**
+
+| Language | How it works on Expose |
+|----------|----------------------|
+| **Rust** | Compiles to native ARM binary. Can call Expose system APIs directly via C FFI or Rust bindings. Ideal for system services, performance-critical apps, and native modules. |
+| **C++** | Native compilation. Full access to system APIs. Likely used for compositor, rendering pipeline, and performance-critical system components. |
+| **Swift** | Ships with Swift runtime libraries. Expose's API surface is designed to feel familiar to Swift/iOS developers. Potential for Swift-native UI framework. |
+| **Zig** | Compiles to native ARM binary. Zero-overhead C interop makes it natural for system-level work and native modules. |
+| **JavaScript/TypeScript** | Runs on Hermes (see Expo section below). The primary app development path via Expo. |
+
+**Terminal and shell.** Expose ships with a terminal emulator and a proper shell (zsh or similar), just like macOS or desktop Linux. You can open a terminal, run commands, pipe things together, install packages, ssh into servers, run scripts. This is a real computer in your pocket, not a sandboxed appliance. Power users and developers should feel at home immediately.
+
+The terminal is a first-class app with full system access (subject to user authorization). It's not hidden or crippled — it's in the app launcher like any other app.
+
+### 5. App framework: Expo
+
+Expo is the primary (but not the only) way to build apps for Expose. It is the recommended path for most apps and the framework the OS is optimized around.
+
+**JavaScript engine:** Hermes. It's already optimized for React Native, supports bytecode precompilation (fast startup), and has a small memory footprint. On Expose, Hermes can be more deeply integrated — potentially as a system service that apps share, reducing per-app memory overhead.
+
+**React Native runtime:** React Native's new architecture (Fabric renderer, TurboModules, bridgeless mode) is the baseline. On Expose, the "bridge" between JS and native is not a bridge to Android/iOS — it's a bridge to Expose's own native APIs. This means:
+- No JNI overhead (Android's current bottleneck for RN)
+- Direct access to Expose's compositor for animations and gestures
+- Native modules are C/C++/Rust/Swift/Zig — whatever the module author prefers
+
+**Expo SDK:** The full Expo SDK (camera, file system, notifications, sensors, auth, etc.) targets Expose natively. Expo developers can build for Expose with minimal or zero changes to their existing apps.
+
+**Expo Router:** Navigation is a core OS concern on mobile. Expo Router's file-based routing could integrate deeply with the OS — system-level back navigation, deep linking, URL-based app addressing.
+
+**Exact:** If Exact (a layout engine) matures, evaluate it as the layout system for Expose's UI layer, replacing Yoga or similar.
+
+**Expo may evolve.** The Expo framework itself is a living thing. On Expose, where Expo is the native platform rather than a guest on someone else's OS, the framework may evolve in ways that wouldn't make sense on Android/iOS. New APIs, deeper system integration, new UI primitives — building the OS gives us the freedom to push the framework forward.
+
+**Non-Expo apps are welcome.** Expo is the primary path, not a mandate. Apps can be:
+- Native binaries (Rust, C++, Swift, Zig) using Expose system APIs directly
+- Terminal/CLI tools
+- Anything that compiles and runs on ARM Linux
+
+The ecosystem should feel like macOS: there's a "blessed" framework (SwiftUI/AppKit on Mac, Expo on Expose), but you can always drop down to the metal.
+
+### 6. Android compatibility layer
+
+Android app compatibility is critical for initial adoption. Without it, Expose has no apps on day one.
+
+**Approach: containerized Android runtime.** Run a minimal Android environment (ART + framework services) in a Linux container or namespace. This is similar to how Waydroid runs Android apps on Linux, or how Windows Subsystem for Android works.
+
+**The Rosetta analogy:** Like Apple's Rosetta, the goal is transparency — Android apps should launch from the Expose home screen, receive notifications, and interact with the system in a way that feels native. But they should also feel subtly *worse* than native Expose apps — slightly slower to launch, slightly less integrated — creating natural incentive for developers to ship native Expose versions.
+
+**Integration points:**
+- Android apps appear in the Expose launcher and multitasker
+- Notifications from Android apps route through Expose's notification system
+- File sharing between Android and Expose apps via a shared storage layer
+- Clipboard, intents (mapped to Expose equivalents)
+
+**What we don't need:** Google Play Services. The compat layer runs AOSP apps. Apps that hard-depend on GMS (Google Maps API, Firebase Cloud Messaging, etc.) will need microG or similar open-source replacements, or won't work. This is an acceptable tradeoff — it's the same situation as other Android forks.
+
+**Long-term:** As the native Expose app ecosystem grows, the Android compat layer becomes less important. It's a bridge, not a destination.
+
+### 7. Security model
+
+Security is a first-class design concern, not a bolt-on. The model draws heavily from iOS with a capability-based twist.
+
+**Principles:**
+- **Default deny.** Apps have no capabilities by default. Every sensitive operation requires an explicit grant.
+- **Capability-based.** Permissions are fine-grained capabilities, not coarse groups. "Access photos the user selected" is different from "access all photos." "Use the camera right now" is different from "use the camera anytime."
+- **Transparent.** Users can see exactly what each app can do, when it last used each capability, and revoke any capability at any time.
+- **Sandboxed.** Each app runs in its own isolated environment. Apps cannot read each other's data, interfere with each other's execution, or access system resources without capabilities.
+
+**Implementation primitives:**
+- Linux namespaces for app isolation
+- seccomp-bpf for syscall filtering
+- Landlock or AppArmor for filesystem access control
+- A capability broker that owns grants, prompts, and revocation for system services
+
+**App signing:** All apps must be signed. The OS verifies signatures at install time and at runtime. Unsigned apps can be allowed in a developer mode, with clear warnings.
+
+**Verified boot:** Secure boot chain from bootloader through kernel through init. Users can unlock the bootloader (it's their device), but the OS makes the security implications clear.
+
+### 8. Distribution model
+
+**No mandatory app store.** Apps can be installed from any source — a website, a file share, ADB-style sideloading, an app directory. The OS warns about risks (unverified developer, unusual permissions) but does not block installation.
+
+**Expose Directory:** An optional, curated app directory (like Homebrew Cask, not like the Play Store). Listing is not a tollbooth — there's no 30% cut, no multi-week review process. Basic safety checks (malware scanning, permission transparency) with fast turnaround.
+
+**Web-like instant loading:** Explore a model where apps can be loaded and run on-demand from a URL, similar to how websites work. The Expo framework already supports OTA updates — extending this to "load the entire app over the network on first use" is a natural evolution. The app is cached locally after first load.
+
+**Updates:** Apps update themselves (OTA via Expo Updates or similar). The OS provides a system-level update mechanism for OS components.
+
+## Alternatives considered
+
+### Fork AOSP and clean it up
+The most obvious path: take AOSP, strip out the Google dependencies, improve the UI. This is what LineageOS, /e/OS, and others do. Rejected because:
+- The JVM (ART) remains at the center. The performance ceiling is baked in.
+- The architecture carries 15+ years of accumulated complexity.
+- "Cleaning up Android" doesn't create a platform people love — it creates a slightly less annoying Android.
+
+### Build on top of postmarketOS / Alpine Linux
+postmarketOS runs mainline Linux on phones and has solved many of the low-level problems (kernel support, drivers, telephony). Building on top of it could accelerate early development. This is **not rejected** — it may be the right starting point for the kernel and base system, with Expose's app runtime and UI layered on top. The question is whether postmarketOS's choices (musl libc, Alpine base) create problems for the Android compat layer or for Hermes/React Native.
+
+### Use Flutter instead of Expo/React Native
+Flutter has a mature rendering engine (Skia-based) and compiles to native code. Rejected because:
+- Expo already has a massive developer ecosystem. Expose is built to leverage that ecosystem.
+- The project's identity is "Expo's OS" — using Flutter would undermine the thesis.
+- React Native's new architecture closes the performance gap with Flutter for most use cases.
+
+### Use a microkernel (Fuchsia/Zircon)
+Google's Fuchsia uses the Zircon microkernel and has a capability-based security model that aligns with Expose's goals. Rejected for now because:
+- Driver availability is limited. Mobile hardware support is far behind Linux.
+- Fuchsia's app model (Flutter-based) doesn't align with Expo.
+- Could revisit as a long-term kernel migration if Zircon matures.
+
+## Implementation plan
+
+### Phase 0: Feasibility validation (weeks)
+- Boot mainline Linux on a Pixel device (postmarketOS likely already does this)
+- Get a Wayland compositor displaying graphics with touch input
+- Run a React Native app (Hermes + Fabric) rendering to the Wayland surface
+- Validate GPU driver status (Mesa) on target hardware
+
+If any of these steps prove infeasible, the architecture needs revision before proceeding.
+
+### Phase 1: Skeleton OS (months)
+- Minimal bootable system: kernel + init + compositor + shell
+- Touch input, basic gestures
+- A single React Native app running as the "launcher"
+- Basic system services: Wi-Fi, display brightness, battery
+- No telephony, no camera, no Android compat yet
+
+### Phase 2: App platform (months)
+- Expo SDK targeting Expose's native APIs
+- Multiple apps running simultaneously
+- App lifecycle management (background, suspend, kill)
+- Permission system (basic capability model)
+- File system, storage, basic sharing between apps
+
+### Phase 3: Phone functionality (months)
+- Telephony (calls, SMS/MMS)
+- Cellular data
+- Camera
+- Notifications (local + push)
+- Bluetooth, NFC
+- GPS / location services
+
+### Phase 4: Android compatibility (parallel with Phase 2-3)
+- Containerized Android runtime (Waydroid-based or custom)
+- App installation and launching from Expose
+- Notification bridging
+- Basic inter-environment sharing
+
+### Phase 5: Polish and daily-driver readiness
+- Settings app with full system configuration
+- OTA system updates
+- App directory
+- Extensive testing on target devices
+- Performance optimization (startup time, frame rate, battery)
+- Accessibility
+
+### Phase 6: Broader hardware and audience
+- Additional device support
+- Developer documentation and tooling
+- Community building
+- Hardware partnerships with OEMs
+
+## Open questions
+
+1. **postmarketOS as base?** Should Expose build on postmarketOS for the base system, or start from scratch? postmarketOS has solved many low-level problems but may make opinionated choices that conflict with Expose's needs.
+
+2. **Compositor: build or adopt?** Should Expose write a custom compositor or adopt/fork an existing one (wlroots, Mir)? A custom compositor allows full control over the animation and gesture system, but it's an enormous engineering effort.
+
+3. **Hermes as a system service?** Running a shared Hermes instance that multiple apps use could save memory, but introduces shared-state complexity and potential security issues. Is the memory saving worth it?
+
+4. **What about Kotlin Multiplatform / native Android devs?** The developer story focuses on Expo/React Native. What's the story for developers who write Kotlin or Java? Is the Android compat layer their only path, or do we offer native Expose APIs in Kotlin?
+
+5. **Telephony via RIL or a new abstraction?** Android's Radio Interface Layer is the standard way to talk to cellular modems. ModemManager (the Linux-native alternative) supports fewer modems. Which path works for the target hardware?
+
+6. **How much of Expo SDK needs to be rewritten vs. adapted?** Expo SDK modules currently have Android and iOS native implementations. Each module needs an Expose native implementation. How much of the Android implementation can be reused vs. rewritten?
+
+7. **GPU driver readiness?** How complete is Mesa's support for the GPUs in the target devices? What's the actual frame rate and feature coverage? This is a feasibility risk.
+
+8. **What does "feels like iOS" mean concretely?** We need a design language, interaction patterns, animation curves, typography system, etc. Who designs this? What are the specific reference points?
+
+9. **Battery life.** Android's power management is deeply integrated (Doze, App Standby, battery optimization). Expose needs equivalent power management from early on or it won't be viable as a daily driver. What's the approach?
+
+10. **App signing and developer identity.** How do developers sign apps? Is there a centralized identity system, or is it more like PGP web-of-trust? How does this interact with the open distribution model?
+
+11. **Web browser.** A mobile OS needs a web browser. Ship Chromium? Firefox? Build something on top of a WebView? This is both a large engineering question and a philosophical one (browser engine diversity).
+
+12. **Instant app loading model.** How does the "load apps like websites" model work in practice? What's the security model for apps loaded from arbitrary URLs? How does this interact with capabilities and signing?

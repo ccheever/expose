@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serif Font Comparison — Expose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f5f5f5;
+    color: #1a1a1a;
+    padding: 2rem;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+
+  .subtitle {
+    color: #666;
+    margin-bottom: 2rem;
+    font-size: 0.95rem;
+  }
+
+  .controls {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .controls label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #444;
+  }
+
+  .controls select, .controls input[type="range"] {
+    margin-left: 0.5rem;
+  }
+
+  .controls select {
+    padding: 0.3rem 0.5rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 0.85rem;
+  }
+
+  .size-display {
+    font-variant-numeric: tabular-nums;
+    min-width: 3ch;
+    display: inline-block;
+    text-align: right;
+  }
+
+  .toggle-group {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .toggle-btn {
+    padding: 0.3rem 0.75rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: white;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .toggle-btn.active {
+    background: #1a1a1a;
+    color: white;
+    border-color: #1a1a1a;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: white;
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .card.dark {
+    background: #1a1a1a;
+    color: #e8e8e8;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #eee;
+  }
+
+  .card.dark .card-header {
+    border-bottom-color: #333;
+  }
+
+  .font-name {
+    font-weight: 600;
+    font-size: 1rem;
+  }
+
+  .font-meta {
+    font-size: 0.75rem;
+    color: #888;
+  }
+
+  .sample-body {
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .sample-italic {
+    font-style: italic;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .sample-heading {
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+
+  .sample-semibold {
+    font-weight: 600;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .sample-sizes {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #eee;
+  }
+
+  .card.dark .sample-sizes {
+    border-top-color: #333;
+  }
+
+  .sample-sizes span {
+    display: block;
+    margin-bottom: 0.25rem;
+  }
+
+  .pangram {
+    color: #666;
+    font-size: 0.8em;
+    margin-top: 0.5rem;
+  }
+
+  .card.dark .pangram {
+    color: #999;
+  }
+
+  /* Font families */
+  .font-literata       { font-family: 'Literata', serif; }
+  .font-source-serif   { font-family: 'Source Serif 4', serif; }
+  .font-ibm-plex       { font-family: 'IBM Plex Serif', serif; }
+  .font-crimson-pro    { font-family: 'Crimson Pro', serif; }
+  .font-merriweather   { font-family: 'Merriweather', serif; }
+  .font-lora           { font-family: 'Lora', serif; }
+</style>
+</head>
+<body>
+
+<h1>Serif Font Comparison</h1>
+<p class="subtitle">Candidates for Expose's default serif font. All are open source (SIL OFL or Apache 2.0).</p>
+
+<div class="controls">
+  <label>
+    Size: <input type="range" id="sizeSlider" min="12" max="32" value="17">
+    <span class="size-display" id="sizeValue">17</span>px
+  </label>
+
+  <div class="toggle-group">
+    <button class="toggle-btn active" data-mode="light">Light</button>
+    <button class="toggle-btn" data-mode="dark">Dark</button>
+  </div>
+
+  <label>
+    Sample:
+    <select id="sampleSelect">
+      <option value="prose">Prose</option>
+      <option value="technical">Technical</option>
+      <option value="mixed">Mixed languages</option>
+    </select>
+  </label>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const fonts = [
+  { name: 'Literata', class: 'font-literata', license: 'SIL OFL', note: 'Designed for Google Play Books. Variable, with optical sizes.' },
+  { name: 'Source Serif 4', class: 'font-source-serif', license: 'SIL OFL', note: 'Adobe. Companion to Source Sans. Variable, optical sizes.' },
+  { name: 'IBM Plex Serif', class: 'font-ibm-plex', license: 'SIL OFL', note: 'IBM. Clean, modern. Part of the Plex superfamily.' },
+  { name: 'Crimson Pro', class: 'font-crimson-pro', license: 'SIL OFL', note: 'Variable. Elegant book face. Based on Crimson Text.' },
+  { name: 'Merriweather', class: 'font-merriweather', license: 'SIL OFL', note: 'Designed for screen reading. Slightly condensed.' },
+  { name: 'Lora', class: 'font-lora', license: 'SIL OFL', note: 'Contemporary. Balanced for body text and display.' },
+];
+
+const samples = {
+  prose: {
+    heading: 'The Unseen Architecture',
+    body: 'Typography is the craft of endowing human language with a durable visual form. It shapes how we read, what we notice, and how long we stay. A good typeface disappears — you read through it, not at it. A bad one intrudes, calling attention to itself when you want to be somewhere else entirely.',
+    italic: 'The details matter more than you think. The way a lowercase g curls, the openness of an e, the rhythm of spacing between letters — these are the things that make reading feel effortless or exhausting.',
+    semibold: 'The best typography is invisible. It creates a feeling of ease without announcing its presence.'
+  },
+  technical: {
+    heading: 'Memory Management in Rust',
+    body: 'The ownership system ensures that each value in Rust has exactly one owner at a time. When the owner goes out of scope, the value is dropped. This eliminates use-after-free bugs and double frees at compile time, without requiring a garbage collector. References allow borrowing values without taking ownership.',
+    italic: 'Note: The borrow checker enforces that references never outlive the data they point to. This is checked statically — there is no runtime cost.',
+    semibold: 'Key insight: zero-cost abstractions mean you pay only for what you use, at the level of assembly code.'
+  },
+  mixed: {
+    heading: 'Unicode & Multilingual Text',
+    body: 'The quick brown fox jumps over the lazy dog. 0123456789. Fiesta, na\u00efve, r\u00e9sum\u00e9, caf\u00e9. \u00c0 votre sant\u00e9! Stra\u00dfe, Sch\u00f6n, \u00dcbung. El ni\u00f1o corri\u00f3 r\u00e1pido. Dzi\u0119kuj\u0119 bardzo. \u010cesk\u00e1 republika.',
+    italic: 'The \u201csmart quotes\u201d test: \u201cHello,\u201d she said. \u2018It\u2019s fine.\u2019 Ellipsis\u2026 Em dash\u2014and en dash\u2013are important. Ligatures: fi, fl, ffi, ffl.',
+    semibold: 'Figures: 0123456789. Fractions: \u00bd \u00bc \u00be. Symbols: \u00a7 \u00b6 \u00a9 \u00ae \u2122 \u00b0 \u00b1 \u00d7 \u00f7 \u2260 \u2264 \u2265'
+  }
+};
+
+let currentMode = 'light';
+let currentSample = 'prose';
+
+function render() {
+  const size = document.getElementById('sizeSlider').value;
+  const sample = samples[currentSample];
+  const grid = document.getElementById('grid');
+
+  grid.innerHTML = fonts.map(f => `
+    <div class="card ${currentMode === 'dark' ? 'dark' : ''} ${f.class}">
+      <div class="card-header">
+        <span class="font-name" style="font-family: system-ui">${f.name}</span>
+        <span class="font-meta">${f.license} &middot; ${f.note}</span>
+      </div>
+      <div class="sample-heading" style="font-size: ${size * 1.4}px">${sample.heading}</div>
+      <div class="sample-body" style="font-size: ${size}px">${sample.body}</div>
+      <div class="sample-italic" style="font-size: ${size}px">${sample.italic}</div>
+      <div class="sample-semibold" style="font-size: ${size}px">${sample.semibold}</div>
+      <div class="pangram" style="font-size: ${size * 0.8}px">
+        The quick brown fox jumps over the lazy dog. 0123456789
+      </div>
+      <div class="sample-sizes">
+        <span style="font-size: 12px">12px: The quick brown fox jumps over the lazy dog.</span>
+        <span style="font-size: 14px">14px: The quick brown fox jumps over the lazy dog.</span>
+        <span style="font-size: 16px">16px: The quick brown fox jumps over the lazy dog.</span>
+        <span style="font-size: 20px">20px: The quick brown fox jumps over the lazy dog.</span>
+        <span style="font-size: 28px">28px: Heading text</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('sizeSlider').addEventListener('input', (e) => {
+  document.getElementById('sizeValue').textContent = e.target.value;
+  render();
+});
+
+document.querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    render();
+  });
+});
+
+document.getElementById('sampleSelect').addEventListener('change', (e) => {
+  currentSample = e.target.value;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
