@@ -176,9 +176,9 @@ EMP media (photos, videos, files, voice messages) uses a **server-side media sto
 - **Previews** (compressed thumbnails for photos, first-frame for videos) are embedded directly in the message payload so they display immediately without a separate download.
 - **Full-resolution download** is on-demand. The recipient taps a photo/video to download the full-res version from the media store.
 - **Retention:** Media blobs are retained on the server for **90 days** after upload, then deleted. After expiry, full-resolution media is no longer available from the server; only the preview remains unless the sender later assists recovery. This keeps server storage bounded.
-- **Sender-assisted recovery:** Sender-side originals are kept on the sender's device indefinitely (subject to device storage management). If the sender is online and still has the original after the server copy has expired, the recipient's device can send an EMP re-fetch request that asks the sender to re-upload the encrypted blob to the EMP media store. This is a cross-user EMP flow, not an LLP 0022 Continuity flow, and it is not guaranteed to succeed.
+- **Sender-assisted recovery:** Sender-side originals are kept on the sender's device indefinitely (subject to device storage management). If the sender is online and still has the original after the server copy has expired, the recipient's device can send an EMP re-fetch request that asks the sender to re-upload the encrypted blob to the EMP media store. This recovery path is only valid for media that expired under normal retention; media revoked by EMP delete-for-everyone is permanently ineligible for re-fetch. This is a cross-user EMP flow, not an LLP 0022 Continuity flow, and it is not guaranteed to succeed.
 
-This model means the EMP server stores encrypted blobs temporarily, the sender keeps originals, and previews are always available in the message history.
+This model means the EMP server stores encrypted blobs temporarily, the sender keeps originals, and previews remain visible in ordinary message history unless the message is later revoked via EMP delete-for-everyone.
 
 #### Reactions and edits wire format
 
@@ -186,7 +186,7 @@ Reactions, edits, and deletes are **separate EMP messages** that reference the o
 
 - A **reaction** is a lightweight message: `{type: reaction, target_seq: 42, emoji: "👍"}`. The server relays it like any other message. The client applies it locally.
 - An **edit** is an EMP-only message: `{type: edit, target_seq: 42, new_content: "..."}`. The client replaces the displayed content and shows "(edited)." Edit history is stored locally on each client.
-- A **delete-for-everyone** is an EMP-only message: `{type: delete, target_seq: 42}`. The client replaces the message with a tombstone and removes the original content from the local store. If the target references an EMP media blob, the server deletes the stored blob and invalidates future download handles so later fetches fail. Already downloaded, exported, or screen-captured copies cannot be clawed back.
+- A **delete-for-everyone** is an EMP-only message: `{type: delete, target_seq: 42}`. The client replaces the message with a tombstone and removes the original content from the local store. If the target references an EMP media blob, the server deletes the stored blob, invalidates future download handles so later fetches fail, and marks the attachment as unrecoverable so sender-assisted EMP re-fetch requests are rejected. Already downloaded, exported, or screen-captured copies cannot be clawed back.
 
 This means EMP reactions, edits, and deletes are all E2E encrypted, ordered by the server, and handled by the same delivery pipeline as regular messages. On RCS and SMS/MMS, unsupported actions should be hidden rather than approximated misleadingly.
 
@@ -311,7 +311,7 @@ Built on the AI runtime (LLP 0025) and the system assistant (LLP 0024):
 | **Catch-up summaries** | Missed 50 messages in a group chat? Get a 3-sentence summary of what you missed. Prefers on-device execution, with cloud use only if runtime policy allows and the UI discloses it. |
 | **Smart reply suggestions** | Context-aware reply suggestions beyond "Thanks" and "Ok". Understands the conversation. |
 | **Message drafting** | Long-press the compose box to get an AI-drafted reply. Editable before sending. |
-| **Action extraction** | "Let's meet at 7 at the restaurant" → floating action chip to create a calendar event. In group chats, extracted action items and events are surfaced as a **shared group checklist** — a lightweight collaborative space inspired by BBM Groups' shared lists. |
+| **Action extraction** | "Let's meet at 7 at the restaurant" → floating action chip to create a calendar event. In group chats, extracted action items and events are surfaced as a **shared group checklist** — a lightweight collaborative space inspired by BBM Groups' shared lists, exposed through its own group-level checklist surface rather than depending on pinned-message UI. |
 | **Translation** | Inline translation of received messages. Tap to see original. |
 | **Search** | Natural language search across all conversations. "Find the photo Charlie sent of the restaurant menu last week." |
 | **Voice message transcription** | Automatic transcription of received voice messages so you can read them when you can't listen. |
@@ -339,7 +339,7 @@ Every conversation keeps the same overall UX posture:
 - **Group links** — Phase 4. Shareable invite link to join a group (with optional admin approval).
 - **Announcement groups** — Phase 4. Only admins can send messages (for broadcast use cases).
 - **Leave quietly** — leave a group without "X left the group" notification to everyone
-- **Shared group checklist** — AI-extracted action items and events (from the action extraction feature) are surfaced as a persistent, collaborative checklist pinned to the group. Members can check off items, add their own, and see who's responsible for what. This is a modern take on BBM Groups' shared lists — instead of manually creating a list, the AI builds it from the conversation and members refine it. Accessible from the group info screen.
+- **Shared group checklist** — Phase 2 AI feature. AI-extracted action items and events (from the action extraction feature) are surfaced as a persistent, collaborative checklist in a dedicated group checklist surface. Members can check off items, add their own, and see who's responsible for what. This is a modern take on BBM Groups' shared lists — instead of manually creating a list, the AI builds it from the conversation and members refine it. Accessible from the conversation header or group info screen, without depending on Phase 3 pinned-message controls.
 
 ### SDK API
 
