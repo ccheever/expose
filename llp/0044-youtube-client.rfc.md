@@ -95,7 +95,7 @@ This is explicitly a stretch goal. It introduces the maintenance burden we're av
 
 ## User Experience
 
-YouTube's mobile web UI and gestures are the app — we add system integration on top, not a custom UI. The WebView should share the browser's Chromium cookie jar so users signed into Google are immediately signed in. System back gesture maps to WebView history (or exits the app if at the root). System keyboard integration (LLP 0014) and scroll physics (LLP 0034) apply to the WebView like any other Chromium surface.
+YouTube's mobile web UI and gestures are the app — we add system integration on top, not a custom UI. By default, the WebView shares the browser's Chromium cookie jar so users signed into Google are immediately signed in (see open question #3 for trade-offs). System back gesture maps to WebView history (or exits the app if at the root). System keyboard integration (LLP 0014) and scroll physics (LLP 0034) apply to the WebView like any other Chromium surface.
 
 ## Risks
 
@@ -109,11 +109,11 @@ YouTube's mobile web UI and gestures are the app — we add system integration o
 
 ## Relationship to LLP 0036
 
-LLP 0036 (Built-in App Surface) currently lists YouTube under the browser escape hatch. This RFC proposes promoting YouTube from "use the browser" to a dedicated app. It should be added to LLP 0036 as a **Tier 2** app:
+LLP 0036 (Built-in App Surface) now treats YouTube as a **Tier 2** app rather than leaving it solely in the browser escape hatch. This RFC is the detailed design for that decision:
 
-- **Dependencies:** Chromium/WebView, compositor (PiP), audio system (media session)
+- **Dependencies:** Chromium/WebView, compositor (PiP), audio system (media session), deep-link brokering system (not yet designed — see note in Deep Links section)
 - **Complexity:** Low-medium. The app is thin; the complexity is in the system integrations that other apps also need.
-- **Build phase:** Can be built as soon as the Chromium WebView and audio system media session are functional. No unique infrastructure dependencies.
+- **Build phase:** Can be built as soon as the Chromium WebView and audio system media session are functional. Deep links require the URL brokering system to exist, but the app is useful without them.
 
 ## Open Questions
 

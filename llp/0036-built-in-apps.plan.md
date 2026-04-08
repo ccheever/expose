@@ -6,18 +6,18 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0016, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0016, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033, LLP 0044
 
 ## Summary
 
 Expose needs a set of first-party apps and system surfaces to be a usable phone on day one. This document catalogs every built-in app and system UI surface, assigns it to a ship tier, tracks its design status, and identifies dependencies. The goal is to ship the smallest credible set at launch and defer everything that users can get from the browser or third-party apps.
 
-**Total launch scope:** 10 Tier 1 apps, 2 infrastructure services, 8 system surfaces, 6 Tier 2 apps. 6 app categories deferred to post-launch or indefinitely.
+**Total launch scope:** 10 Tier 1 apps, 2 infrastructure services, 8 system surfaces, 7 Tier 2 apps. 6 app categories deferred to post-launch or indefinitely.
 
 ## Principles
 
 1. **Fewer, better.** Every built-in app is code we maintain forever. Ship fewer apps and make them excellent rather than shipping a bloated default app suite.
-2. **Browser is a real escape hatch.** We're shipping full Chromium (key decisions log, LLP 0016 §"Web browser: ship full Chromium"). That means Gmail, Google Calendar, Google Maps, YouTube, and dozens of other services work on day one without us building anything. Lean on this.
+2. **Browser is a real escape hatch.** We're shipping full Chromium (key decisions log, LLP 0016 §"Web browser: ship full Chromium"). That means Gmail, Google Calendar, Google Maps, and dozens of other services work on day one without us building anything. Lean on this.
 3. **Dogfood the SDK.** Built-in apps should be Expo apps wherever possible. If the Expo SDK + Expose adapters can't build a great built-in app, that's a signal to fix the SDK, not to bypass it. Exceptions: the Browser (Chromium port), compositor surfaces (Lock Screen, Notification Shade, Quick Settings, Recent Apps, Incoming Call UI), and System Keyboard are native by nature. The principle applies to apps like Calculator, Clock, Settings, Photos, Contacts, App Store, and Media Player.
 4. **Contacts is the spine.** The contacts data store is a dependency for Phone, Messages, and Calling. It needs to be designed early and well.
 
@@ -120,7 +120,7 @@ Full Chromium port. Tabs, bookmarks, history, downloads, autofill.
 - **Status:** Decided — ship full Chromium (LLP 0016 §"Web browser: ship full Chromium")
 - **Dependencies:** Compositor, keyboard/text input (LLP 0014), networking
 - **Complexity:** Very high (but it's a port, not a from-scratch build). Chromium is the largest single dependency in the OS. Long lead time — start early, develop in parallel.
-- **Notes:** The browser is the escape hatch for every app we don't build (Gmail, Maps, YouTube, etc.). It must be good. Needs a downloads UI so users can find files they've downloaded even without a full file manager.
+- **Notes:** The browser is the escape hatch for every app we don't build (Gmail, Maps, and many others). It must be good. Needs a downloads UI so users can find files they've downloaded even without a full file manager.
 
 ### Settings
 
@@ -294,6 +294,15 @@ Minimal player for audio and video files. Handles local files and provides syste
 - **Complexity:** Low-medium.
 - **Notes:** Needed because Messages, Browser, and file transfers will produce media files that need to open in *something*. This isn't about competing with Spotify — it's about registering for audio/video MIME types so the OS doesn't hit a dead end when the user taps a media file. Can be very simple.
 
+### YouTube
+
+First-party YouTube app built as a thin native shell around Chromium's mobile web experience, with OS integrations for background audio, PiP, system media controls, and deep links.
+
+- **Status:** RFC written (LLP 0044)
+- **Dependencies:** Chromium/WebView, compositor (PiP), audio system (LLP 0026), deep-link registration
+- **Complexity:** Low-medium. The shell is intentionally thin; the complexity is in the shared WebView/media integrations that also benefit Browser and Media Player.
+- **Notes:** This is the main exception to the "just use the browser" rule. YouTube works in Chromium, but the dedicated shell closes the background-audio, PiP, media-control, and app-icon gap that users will notice immediately.
+
 ### Terminal
 
 Terminal emulator plus real shell environment. Expose committed to this in LLP 0002; it is part of the product identity even if it is not required for basic phone functionality.
@@ -419,6 +428,7 @@ Items at the same number can be developed in parallel. Items at a higher number 
 | **5** | **Phone / Dialer** + **Incoming Call UI** + **Emergency / Safety** | Needs Contacts + telephony stack. Emergency/medical flows are explicit launch scope, not a follow-up. |
 | **5** | **Media Player** | Needed once Messages and Browser produce media files. |
 | **6** | **Messages** | Needs Contacts + telephony + Expo account infra. |
+| **6** | **YouTube** | Depends on Chromium/WebView plus media-session and PiP integration. Valuable thin-shell app once Browser and audio/compositor primitives are real. |
 | **7** | **Expose Call** | Needs Contacts + audio + networking + Expo accounts. |
 | **7** | **AI Assistant** | Needs model runtime + app actions framework. |
 | **8** | **App Store** | Needs app bundle + identity infrastructure. Less urgent until third-party apps exist. |
