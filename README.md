@@ -1,22 +1,22 @@
-# Expose
+# Exposé
 
 **A new mobile operating system.** Expo + OS + exposé.
 
-Expose is an open-source mobile OS that aims to be what Android should have been: fast, beautiful, and truly open. It is built around [Expo](https://expo.dev) technologies and designed to feel as polished and intentional as iOS while remaining radically more open than either major platform.
+Exposé is an open-source mobile OS that aims to be what Android should have been: fast, beautiful, and truly open. It is built around [Expo](https://expo.dev) technologies and designed to feel as polished and intentional as iOS while remaining radically more open than either major platform.
 
 > This project is in its earliest stages — vision and architecture are actively being shaped.
 
-## Why Expose
+## Why Exposé
 
 The mobile OS duopoly has real problems. Android chose the JVM as its foundation and has been paying the performance tax ever since. Its "open source" story (AOSP) is half-hearted. iOS is beautifully designed but locked down in ways that don't respect device owners.
 
-Expose takes a different path:
+Exposé takes a different path:
 
 ### Performance without compromise
-No JVM at the center of the stack. Expose should feel *fast* — startup, scrolling, transitions, everything.
+No JVM at the center of the stack. Exposé should feel *fast* — startup, scrolling, transitions, everything.
 
 ### Crafted, not just functional
-People love iOS because every interaction feels considered — the right information at the right time, smooth motion, elegant defaults. Expose aims to match or exceed that bar. The OS should feel like something people *love* to use, not just tolerate.
+People love iOS because every interaction feels considered — the right information at the right time, smooth motion, elegant defaults. Exposé aims to match or exceed that bar. The OS should feel like something people *love* to use, not just tolerate.
 
 ### Actually open source
 Not AOSP-style "open source." Open like Linux. MIT licensed. Read it, fork it, change it, ship it.
@@ -29,7 +29,7 @@ The Expo SDK, Expo framework, and potentially [Exact](https://github.com/nickloc
 
 ## Android compatibility
 
-Existing Android apps should be runnable through a compatibility layer, similar in spirit to Rosetta on macOS. But native Expose apps should be noticeably better — faster, smoother, more integrated — so that the ecosystem naturally migrates forward.
+Existing Android apps should be runnable through a compatibility layer, similar in spirit to Rosetta on macOS. But native Exposé apps should be noticeably better — faster, smoother, more integrated — so that the ecosystem naturally migrates forward.
 
 ## Security
 
