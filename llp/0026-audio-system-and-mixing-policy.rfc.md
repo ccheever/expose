@@ -166,7 +166,7 @@ Not every session class is available to every app. Some are ordinary app-facing 
 |------|----------------|---------------------|-------------------------|----------|
 | **ambient** | Mixes with other output. Respects mute switch. | Any app | No | Game sound effects, optional UI sound |
 | **media** | Interrupts other `media` and `ambient` unless mixing is explicitly enabled. Ignores mute switch. | Any app | Only while `background-audio` remains eligible under LLP 0021's audio-playback background semantics | Music, podcasts, audiobooks, video |
-| **communication** | Interrupts everything except `accessibility`. Ignores mute switch. | Any foreground app with the needed microphone lease. Background continuation and incoming-call affordances are mediated through the system Call Service and the `realtime-communication` mode's VoIP semantics. | While an active call/session exists | Phone calls, VoIP, video chat |
+| **communication** | Interrupts everything except `accessibility`. Ignores mute switch. | Any foreground app with the needed microphone lease. Background continuation and incoming-call affordances are mediated through the system Call Service and the `realtime-communication` mode's VoIP semantics. The mode has a system-owned pre-answer phase (`ringtone`) and an app-owned active-call phase (`communication`). | While an active call/session exists | Phone calls, VoIP, video chat |
 | **navigation** | Ducks active media with a speech-tuned fade. Ignores mute switch. | Foreground apps with location access. Background guidance depends on the `background-navigation` mode and the location-tracking semantics in LLP 0021; trip tracking still needs either a trip-scoped location lease or a separate background-location grant. | While active guidance exists | Turn-by-turn directions |
 | **assistant** | Ducks active media with a speech-tuned fade for TTS responses. Captures microphone for voice input. Ignores mute switch when explicitly invoked — the user asked for a response, so silencing it would be confusing. | System assistant service only (LLP 0024) | No — assistant is a foreground interaction; wake-word listening is handled separately by the assistant service's always-on pipeline (see below) | Voice assistant queries and spoken responses |
 | **recording** | Input is exclusive by default; playback behavior is configurable. | Any app with a microphone recording lease | Only while `background-recording` remains eligible under LLP 0021's long-form recording semantics | Voice memos, audio capture |
@@ -270,6 +270,11 @@ Rules:
 - the Call Service validates the app's grant, presents system-owned incoming-call UI, and activates `ringtone` on the app's behalf
 - if the user answers, the Call Service grants the transition into an active `communication` session for that app
 - if the app lacks the needed grant, is revoked, or is abusing the affordance, the Call Service can deny incoming-call presentation even if the app can otherwise do foreground VoIP
+
+This is intentionally a **two-phase** model under the single `realtime-communication` background-mode family:
+
+- **pre-answer phase:** the system owns wake, incoming-call UI, and any transient `ringtone` playback
+- **post-answer phase:** the app owns the active `communication` session and its ongoing media transport
 
 This keeps modem-specific telephony concerns inside LLP 0019's scope while giving internet-call apps a first-class, system-mediated path for ringing and call UI.
 
@@ -490,7 +495,7 @@ Eligible modes:
 | Mode | Session classes | Allowed background work | User-visible affordance |
 |------|-----------------|-------------------------|-------------------------|
 | **`background-audio`** | `media` | decode, buffering, media-control handling, and network fetch directly required to maintain the currently playing item | now-playing controls on lock screen / notification surface |
-| **`realtime-communication`** | `communication` | capture, playback, RTP/WebRTC transport, jitter buffers, echo cancellation, and call signaling for the active session | call indicator plus microphone/privacy indicators as needed |
+| **`realtime-communication`** | system-owned `ringtone` during incoming-call wake/ringing, then app-owned `communication` once answered | pre-answer wake handling, incoming-call signaling, system-owned ringing/UI, then capture, playback, RTP/WebRTC transport, jitter buffers, echo cancellation, and call signaling for the active session | call indicator plus microphone/privacy indicators as needed |
 | **`background-navigation`** | `navigation` | route guidance audio, route refresh, and trip-scoped location updates directly tied to the active trip | navigation indicator |
 | **`background-recording`** | `recording` | capture, encode, and local file writes for the active recording session | persistent recording indicator |
 
