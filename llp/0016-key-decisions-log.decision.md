@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0020, LLP 0021
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028
 
 ## Summary
 
@@ -225,6 +225,47 @@ The key point is that the permission bit is not the actual enforcement primitive
 
 **Revocation tears down live sessions.** Changing a grant immediately blocks new leases and invalidates existing ones. Active camera, microphone, location, keyboard, accessibility, and VPN sessions are terminated promptly; stateless calls fail on the next attempt.
 
+### Audio: PipeWire + iOS-style sessions with system-enforced focus
+
+**PipeWire** as the audio server (mixing, routing, device management). A custom **Expose Audio Service** on top for policy (focus arbitration, session management, volume control). Apps declare an **audio session type** (ambient, media, communication, notification, alarm, navigation, accessibility, recording) and the system enforces mixing/ducking/interruption rules.
+
+**Key design choices:**
+- Focus rules are **system-enforced**, not advisory (unlike Android). When the system ducks an app, PipeWire's graph is modified server-side.
+- More flexible than iOS: apps can opt into mixing (`mixWithOthers`) when it makes sense.
+- `navigation` and `accessibility` are first-class session types (not hacked onto Playback).
+- Volume buttons are context-sensitive (like iOS).
+- Headphone disconnect pauses media (not redirect to speaker).
+- Background audio requires declaring the `background-audio` capability.
+
+See LLP 0026 for full design.
+
+### Communication: Video calling and messaging
+
+Expose ships two first-party communication apps — **Expose Call** (video/audio calling) and **Expose Messages** (messaging) — as system apps with deep OS integration.
+
+**Video calling (LLP 0027):**
+- **WebRTC** as the transport layer. P2P for 1:1 calls, SFU for group calls.
+- Expo accounts as the primary identity. Phone numbers as secondary discovery.
+- Call links let anyone join from a browser (no app, no account needed).
+- AV1 preferred codec, VP9/H.264 fallback.
+- Full FaceTime feature parity: group calls, PiP, portrait mode, reactions, live captions, screen sharing, call handoff.
+- CallKit-equivalent SDK so third-party VoIP apps get the same system call UI.
+
+**Messaging (LLP 0028):**
+- **Flat conversation model — no sub-threads.** Quoted replies and reactions instead. Simpler than iMessage's threading.
+- Custom **Expose Messages Protocol (EMP)** for Expose-to-Expose messaging. E2E encrypted (Signal Protocol). Thin relay server that never sees plaintext.
+- **RCS as fallback** for Android interop, **SMS/MMS as final fallback**.
+- **No green/blue bubble distinction.** All conversations look the same regardless of transport. Subtle transport indicator, not a color-coded shaming mechanism.
+- AI features: catch-up summaries, smart replies, action extraction, translation, voice message transcription. All on-device by default.
+- Cross-platform: phone, desktop (companion daemon), web client.
+- Message extensions SDK for third-party interactive content (polls, RSVPs, etc.).
+
+**Key design choices:**
+- Own protocol for Expose-to-Expose (not Matrix, not RCS-first) for full control over features, encryption, and performance.
+- RCS is a fallback transport, not a foundation — carrier dependency and Google's control of Jibe make it a strategic risk.
+- Privacy-first: messages stored on-device only, server deletes after delivery, contact discovery uses private set intersection.
+- Read receipts and online status off by default.
+
 ## Open questions from other LLPs
 
 These are tracked in their respective LLPs but listed here for visibility:
@@ -241,3 +282,7 @@ These are tracked in their respective LLPs but listed here for visibility:
 - Variable font axis animation (LLP 0006)
 - Font size accessibility / Dynamic Type equivalent (LLP 0006)
 - Emoji rendering format: CBDT vs COLRv1 (LLP 0006)
+- App readiness, predictive launch, and resume policy (LLP 0029)
+- Interaction QoS and deadline scheduling policy (LLP 0030)
+- Scene-graph-native runtime and feed fast-path strategy (LLP 0031)
+- Derived artifact cache and ahead-of-time preparation strategy (LLP 0032)

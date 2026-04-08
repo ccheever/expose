@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0017, LLP 0019, LLP 0021
+**Related:** LLP 0002, LLP 0017, LLP 0019, LLP 0021, LLP 0024
 
 ## Summary
 
@@ -27,6 +27,7 @@ A phone without good audio is not a phone. Audio touches:
 - **Games** (sound effects, background music)
 - **Accessibility** (screen readers, spoken directions)
 - **Recording** (microphone input, voice memos, video capture)
+- **Voice assistant** (queries and spoken responses)
 
 The hard problem is not playing a single sound — it is deciding what happens when a podcast is playing, a notification arrives, and a turn-by-turn direction fires at the same time. iOS and Android solve this differently, with meaningfully different user experiences.
 
@@ -116,13 +117,40 @@ The mixing is done by **AudioFlinger**, the audio server that runs as a system s
 - Active upstream development with mobile use cases increasingly in scope (postmarketOS, Phosh, etc.).
 - Session management via WirePlumber (the session manager) gives us programmable policy control.
 
+**PipeWire mobile maturity and risk mitigation:**
+
+PipeWire is proven on desktop Linux but less battle-tested on phone hardware. PostmarketOS and Phosh provide some mobile validation, but their hardware coverage and user scale are limited compared to what Expose needs. Specific risk areas:
+
+- **Hardware codec and DSP integration.** Phone SoCs (Tensor, Snapdragon) have vendor-specific audio DSP pipelines that may not have upstream PipeWire support. We may need to write or commission ALSA UCM profiles and PipeWire SPA plugins for target devices.
+- **Power management.** PipeWire's timer-based scheduling was designed for desktops that are always plugged in. Mobile power budgets are tighter — see Section 9 for the power management strategy.
+- **Bluetooth edge cases.** Profile switching under real-world conditions (noisy RF, multiple paired devices, LE Audio fallback) needs thorough testing on target hardware.
+
+Mitigation: the Expose Audio Service is designed as a policy layer *above* PipeWire. If a specific PipeWire subsystem proves inadequate (e.g., Bluetooth codec negotiation on a particular chipset), we can replace that subsystem without redesigning the policy model. The session model, focus rules, and SDK surface are PipeWire-independent by design.
+
 **What Expose adds on top of PipeWire:**
 
 PipeWire handles the plumbing (mixing, routing, device management). The **Expose Audio Service** handles the policy (what should play, what should duck, what should pause). This is analogous to Android's split between AudioFlinger (mixing) and AudioPolicyService (decisions), but using PipeWire instead of a custom mixer.
 
-The audio service uses WirePlumber's Lua scripting interface to implement Expose's audio policy rules. When an app activates an audio session, the audio service adjusts PipeWire's routing graph accordingly — ducking streams, pausing streams, rerouting outputs.
+The audio service drives PipeWire's routing graph through its native protocol to implement Expose's audio policy rules. WirePlumber may be used as the session/device manager for hardware enumeration and default routing, but the Expose policy engine is a separate service that owns focus arbitration, ducking, and interruption. This separation ensures that policy logic is not trapped inside WirePlumber's Lua scripting layer — it can be developed, tested, and debugged independently. If WirePlumber's Lua API proves too unstable or limited for a particular policy need, the audio service can drive PipeWire directly without rearchitecting.
+
+When an app activates an audio session, the audio service adjusts PipeWire's routing graph accordingly — ducking streams, pausing streams, rerouting outputs.
 
 Every active session is represented by a short-lived **session lease** owned by the audio service. Apps declare the families of audio behavior they may request in their manifest, but the service still validates the Binder caller identity, checks any required broker grant or special-access role, and may deny background continuation or privileged session classes even if the manifest declared them.
+
+**Latency targets by session type:**
+
+| Session type | Target latency | Buffer strategy |
+|-------------|----------------|-----------------|
+| **communication** | < 10 ms round-trip | Smallest stable buffer; PipeWire quantum tuned for real-time |
+| **assistant** | < 15 ms (input); < 50 ms (output) | Small buffer for mic capture; slightly relaxed for TTS playback |
+| **ambient** (games) | < 20 ms | Small buffer; games need responsive sound effects |
+| **navigation** | < 50 ms | Moderate buffer; speech doesn't need sub-frame latency |
+| **media** | < 100 ms | Larger buffer acceptable; decode-ahead reduces wakeups |
+| **notification** | < 30 ms | Pre-loaded PCM; low latency so alerts feel instant |
+| **alarm** | < 50 ms | Moderate; reliability matters more than latency |
+| **recording** | < 10 ms | Matches communication; low latency for monitoring |
+
+These targets inform PipeWire quantum and buffer size configuration per session. The audio service may dynamically adjust PipeWire's quantum when the active session mix changes (e.g., switching from media-only to communication reduces the quantum).
 
 ### 2. Audio Sessions (the app-facing model)
 
@@ -140,6 +168,7 @@ Not every session class is available to every app. Some are ordinary app-facing 
 | **media** | Interrupts other `media` and `ambient` unless mixing is explicitly enabled. Ignores mute switch. | Any app | Only with approved `background-audio` special access | Music, podcasts, audiobooks, video |
 | **communication** | Interrupts everything except `accessibility`. Ignores mute switch. | Any foreground app with the needed microphone lease. Background continuation and incoming-call affordances require approved `realtime-communication` special access, mediated through the system Call Service. | While an active call/session exists | Phone calls, VoIP, video chat |
 | **navigation** | Ducks active media with a speech-tuned fade. Ignores mute switch. | Foreground apps with location access. Background guidance requires approved `background-navigation` special access; trip tracking still needs either a trip-scoped location lease or a separate background-location grant. | While active guidance exists | Turn-by-turn directions |
+| **assistant** | Ducks active media with a speech-tuned fade for TTS responses. Captures microphone for voice input. Respects mute switch; wake-word detection may bypass it with explicit user opt-in. | System assistant service only (LLP 0024) | No — assistant is a foreground interaction; wake-word listening is handled separately by the assistant service's always-on pipeline, not by an audio session | Voice assistant queries and spoken responses |
 | **recording** | Input is exclusive by default; playback behavior is configurable. | Any app with a microphone recording lease | Only with approved `background-recording` special access | Voice memos, audio capture |
 | **notification** | Briefly ducks other output. Ignores mute switch. | Notification service only, on behalf of apps allowed to post audible notifications | N/A (transient) | Message alerts, app notifications |
 | **ringtone** | Uses Ring stream and system DND/ringer policy. | Call Service only, on behalf of telephony or approved realtime-communication apps | N/A (transient) | Incoming call alert |
@@ -149,6 +178,7 @@ Not every session class is available to every app. Some are ordinary app-facing 
 Changes from iOS's model:
 
 - **`navigation` is a first-class type.** On iOS, navigation audio is just a Playback session with `.duckOthers`. On Expose, it is its own type because the system can make smarter decisions — e.g., briefly lowering music volume for a direction, then restoring it, with a fade curve tuned for speech intelligibility.
+- **`assistant` is a first-class type.** On iOS, Siri uses an internal audio session category that isn't part of the public API. On Expose, the assistant (LLP 0024) gets its own session type so the policy engine can handle it distinctly from both `communication` (assistant shouldn't fully interrupt media the way a phone call does) and `navigation` (assistant needs microphone access and has different lifecycle semantics). Assistant sessions duck media and capture the mic, but don't trigger the full call-style interruption flow.
 - **`accessibility` is a first-class type.** Accessibility audio (screen readers, spoken descriptions) should never be interrupted by media or games. Giving it its own type lets the system enforce this, but it is gated behind the separate accessibility-service approval flow from LLP 0021 rather than being an arbitrary app-settable flag.
 - **`notification`, `ringtone`, and `alarm` are separate from media.** On iOS, notifications use the system sound mechanism, not AVAudioSession. On Expose, they are part of the same policy model so the engine can reason about them uniformly, but they are system-owned session classes rather than direct third-party APIs.
 
@@ -157,7 +187,7 @@ Changes from iOS's model:
 In addition to the type, an app can set options on its audio session:
 
 - **`mixWithOthers`**: Override the default interruption behavior and allow mixing where that session class permits it. A media player could set this to allow two media apps to coexist if the user intentionally chose that.
-- **`duckOthers`**: Instead of fully interrupting, reduce others' volume. Applied automatically for `notification`, `navigation`, and `accessibility` policy, but some ordinary app-facing types can request it as well.
+- **`duckOthers`**: Instead of fully interrupting, reduce others' volume. Applied automatically for `notification`, `navigation`, `assistant`, and `accessibility` policy, but some ordinary app-facing types can request it as well.
 - **`interruptSpokenAudio`**: When this session interrupts others, escalate spoken-word audio (podcasts, audiobooks, TTS) from simple attenuation to a temporary cork, since ducked speech is unintelligible. This option belongs to the **interrupting** session, not the interrupted one.
 - **`contentType`**: Classify the session's primary output as `speech`, `music`, `mixed`, or `sonification`. This is advisory metadata for policy decisions such as `interruptSpokenAudio`; it tells the system which sessions count as spoken content when another session asks to interrupt spoken audio specifically.
 - **`allowBluetooth`**: Allow routing to Bluetooth audio devices (relevant for communication sessions where Bluetooth headsets have a different codec path).
@@ -172,7 +202,7 @@ Ownership rule:
 
 #### Focus arbitration rules
 
-When a session is activated, the Expose Audio Service applies these rules. Only the audio service, Call Service, notification service, alarm service, and approved accessibility services can activate the reserved classes listed above.
+When a session is activated, the Expose Audio Service applies these rules. Only the audio service, Call Service, notification service, alarm service, assistant service, and approved accessibility services can activate the reserved classes listed above.
 
 1. **`communication` interrupts everything** except `accessibility`. Phone calls and VoIP take priority. If a `media` session is active, it is corked at the audio-service layer rather than merely ducked; cooperating players typically map that to a visible paused state.
 
@@ -184,13 +214,15 @@ When a session is activated, the Expose Audio Service applies these rules. Only 
 
 5. **`navigation` ducks `media`** with a smooth fade. Music volume drops, direction plays, music volume restores. The fade curve should be tuned so the direction is clearly audible without the music cut feeling jarring.
 
-6. **`alarm` ducks or overrides** depending on user preferences. Alarms ignore the mute switch and follow the system's alarm-specific Do Not Disturb rules.
+6. **`assistant` ducks `media` and `ambient`** with a speech-tuned fade, similar to `navigation`. When the assistant activates its microphone for voice capture, active `media` is ducked further (or corked if the content is speech) to improve recognition accuracy. Assistant sessions do not interrupt `communication` — if a call is active, the assistant uses text-only interaction or waits. Assistant sessions do not interrupt `accessibility`.
 
-7. **`accessibility` is never interrupted.** Other audio ducks or corks for it. A screen reader announcement always gets through.
+7. **`alarm` ducks or overrides** depending on user preferences. Alarms ignore the mute switch and follow the system's alarm-specific Do Not Disturb rules.
 
-8. **`recording` and `communication` own microphone input exclusively by default.** If one session owns the microphone, competing input sessions are denied or terminated rather than mixed accidentally. Explicit multi-input exceptions, if any, should be added later as a separate policy decision.
+8. **`accessibility` is never interrupted.** Other audio ducks or corks for it. A screen reader announcement always gets through.
 
-9. **`ambient` mixes freely** with everything and is the lowest priority. If the system needs to reduce total audio load, ambient sessions are silenced first.
+9. **`recording` and `communication` own microphone input exclusively by default.** If one session owns the microphone, competing input sessions are denied or terminated rather than mixed accidentally. Explicit multi-input exceptions, if any, should be added later as a separate policy decision. When a `recording` or `communication` session activates the microphone, the system displays a persistent privacy indicator (microphone dot/pill in the status bar) so the user always knows when audio capture is active. This indicator is system-enforced and cannot be suppressed by apps.
+
+10. **`ambient` mixes freely** with everything and is the lowest priority. If the system needs to reduce total audio load, ambient sessions are silenced first.
 
 **Critical difference from Android:** These rules are **enforced by the system**, not advisory. When the audio service decides an app should be ducked, PipeWire's graph is modified to apply the duck — the app's audio stream volume is reduced server-side. The app receives an interruption callback so it can update its UI, but even if it ignores the callback, its audio is actually ducked. This prevents the "two apps fighting" problem.
 
@@ -237,6 +269,36 @@ For ordinary high-level SDK clients, the default `Audio` player and recorder sho
 
 For lower-level native clients, the system still enforces silence or mic revocation server-side, but the client must honor the interruption callback to pause decode, capture, buffering, or network activity. The platform should not promise magical reconstruction of arbitrary app state after interruption; automatic resume is an SDK-level convenience, not something PipeWire can infer from PCM streams alone.
 
+#### Session lease lifecycle
+
+A **session lease** is created when an app (or system service) successfully activates a session via the audio service. The lease is the object the policy engine tracks and reasons about.
+
+**Creation.** The audio service validates the caller's identity, checks manifest declarations and capability grants, and if approved, returns a lease handle to the caller. The lease is immediately visible to the policy engine and triggers any necessary focus arbitration (ducking, corking, or interrupting other sessions).
+
+**Duration.** A lease remains active as long as the owning app holds it and the conditions for the session class remain met. There is no fixed timeout for foreground sessions. Background sessions are subject to the background-mode rules in Section 6 — if the conditions for background continuation are no longer met (e.g., the broker grant is revoked, the session has been idle with no audio output for a configurable period), the lease is terminated.
+
+**Idle timeout.** For background sessions, the audio service enforces an idle timeout (default: 30 seconds of silence). If a background `media` session produces no audio frames for 30 seconds, the lease is terminated and the app's background-audio mode ends. This prevents apps from holding a background lease indefinitely without actually playing audio. The idle timeout does not apply to `communication` sessions (a call may have long silences) or `recording` sessions (paused recordings are a valid state).
+
+**Crash cleanup.** When the audio service detects that a client process has died (via Binder death notification or PipeWire stream disconnect), all leases owned by that process are terminated immediately. PipeWire streams are torn down, and any focus state changes caused by those leases are unwound — e.g., if the crashed app was ducking a media player, the media player's volume is restored.
+
+**Explicit release.** Apps release leases by calling `session.deactivate()`. The audio service tears down the PipeWire streams and unwinds focus state.
+
+**Revocation.** The audio service or capability broker can revoke a lease at any time (e.g., if a capability grant is revoked, if the app violates policy, or if a higher-priority session needs exclusive access). The app receives a termination callback but the lease is already invalidated server-side — the app cannot prevent revocation.
+
+#### Multiple sessions per app
+
+An app may hold multiple audio sessions simultaneously when the use cases are genuinely distinct. Examples:
+
+- A navigation app with a built-in music player might hold a `navigation` session for directions and a `media` session for music.
+- A game might hold an `ambient` session for sound effects and a `media` session for its soundtrack.
+
+Rules:
+
+- Each session is evaluated independently by the policy engine. If a navigation app's `media` session is interrupted by another app's `media` session, its `navigation` session is unaffected.
+- An app cannot hold two sessions of the same type simultaneously (e.g., two `media` sessions). Activating a second session of the same type replaces the first.
+- The audio service enforces a per-app session limit (initially 3) to prevent resource abuse. System services are exempt.
+- When an app holds multiple sessions, interruption callbacks identify which session was affected.
+
 ### 3. Volume Model
 
 Expose has separate volume levels for:
@@ -251,7 +313,27 @@ Expose has separate volume levels for:
 | **System** | Linked to Ring by default | UI sounds, keyboard clicks |
 | **Accessibility** | Independent (settings only) | Screen reader, spoken feedback |
 
-The volume button behavior is context-dependent (like iOS): they control whichever stream is currently most relevant. This is more intuitive than Android's approach of controlling ringer volume by default and requiring a tap to switch to media volume.
+#### Volume button priority
+
+The volume buttons control whichever stream is currently most relevant, determined by this priority algorithm:
+
+1. **Active `communication` session** → buttons control Communication volume.
+2. **Active `alarm` sounding** → buttons control Alarm volume (but alarm volume cannot be reduced to zero via buttons).
+3. **Active `media` or `assistant` session producing audio** → buttons control Media volume.
+4. **Active `navigation` session producing audio** → buttons control Media volume (navigation volume is derived from Media; the user adjusts one slider).
+5. **Ringer is sounding** → buttons control Ring volume.
+6. **Nothing active** → buttons control Ring volume (the default idle behavior).
+
+If multiple conditions are true (e.g., a call is active and an alarm fires), the highest-priority match wins. The status bar or volume HUD briefly shows which stream is being adjusted so the user is never confused.
+
+#### Headphone volume limiting
+
+Some jurisdictions (EU, parts of Asia) require volume limiting for sustained headphone listening. Expose enforces this:
+
+- When headphone output exceeds the jurisdiction's reference level (e.g., 85 dBA for EU), the system shows a warning and requires explicit user confirmation to continue at that volume.
+- After a configurable cumulative listening duration at high volume (default: 20 hours, per EU 2022/2407 guidance), the system resets headphone volume to the safe level and shows the warning again.
+- This is implemented in the audio service, not in apps — apps cannot bypass it.
+- The limits apply to wired and Bluetooth headphones. Speaker output is exempt.
 
 ### 4. Audio Routing
 
@@ -321,11 +403,12 @@ await Calls.reportIncomingCall({
 await navigationSession.deactivate();
 ```
 
-Apps do **not** directly activate `notification`, `ringtone`, `alarm`, or `accessibility` sessions through this API surface:
+Apps do **not** directly activate `notification`, `ringtone`, `alarm`, `assistant`, or `accessibility` sessions through this API surface:
 
 - notification sounds go through the notification service
 - incoming-call audio goes through the system Call Service; cellular telephony uses it, and approved VoIP apps report calls into it
 - alarms and timers go through the alarm/clock API
+- assistant audio goes through the system assistant service (LLP 0024)
 - accessibility audio goes through the dedicated accessibility-service role APIs
 
 ### 6. Background Audio
@@ -364,7 +447,7 @@ The default navigation story should therefore be narrower than full background l
 
 If the grant is revoked, the indicator conditions are no longer met, or the app stops presenting the active session it was approved for, the audio service terminates the relevant session promptly in line with LLP 0021's revocation model.
 
-### 7. System Sounds
+### 7. System Sounds and Notification Customization
 
 System sounds (keyboard clicks, lock sound, screenshot sound, charging chime) are played through a lightweight system sound API that bypasses the full audio session model. They are:
 
@@ -377,6 +460,136 @@ System sounds are distinct from notification, ringtone, and alarm playback. Thos
 
 The camera shutter sound is special: in some jurisdictions it is legally required and cannot be muted. The system handles this based on locale, not app code.
 
+#### Notification sounds
+
+Users expect to customize notification sounds per-app and per-contact. The notification service manages this:
+
+- **System default sounds** ship as part of the OS and are pre-loaded into a sound pool for low-latency playback.
+- **Per-app sounds.** Apps can bundle custom notification sounds in their package. The notification service loads these lazily and caches them. Custom sounds must be short (≤ 5 seconds) and in a supported format (WAV, OGG, AAC). The notification service rejects sounds that exceed the limit.
+- **Per-contact sounds.** The contacts system stores a sound preference per contact. When a notification arrives from a recognized contact, the notification service uses the contact's preferred sound if set, falling back to the app's sound, then the system default.
+- **Sound assets.** Custom sounds are referenced by a URI in the notification payload. The notification service resolves the URI, validates the asset, and plays it through a transient `notification` session. Apps cannot play arbitrary audio through the notification path — the service controls the audio.
+
+### 8. Do Not Disturb Integration
+
+Do Not Disturb (DND) interacts with the audio session model at the policy level. When DND is active, the audio service modifies its focus arbitration based on the DND mode:
+
+| DND Mode | Behavior |
+|----------|----------|
+| **Off** | All session types behave normally. |
+| **Priority only** | `notification` sessions are suppressed unless the notification is from a starred contact or priority app. `ringtone` sessions are suppressed unless the caller is in the allowed-callers list. `alarm`, `media`, `communication`, `navigation`, `assistant`, and `accessibility` are unaffected. |
+| **Alarms only** | `notification` and `ringtone` are fully suppressed (no audio, no vibration). `alarm` plays normally. `media`, `communication`, `navigation`, `assistant`, and `accessibility` are unaffected. Active media keeps playing — DND silences incoming alerts, not ongoing playback. |
+| **Total silence** | `notification`, `ringtone`, and `alarm` are all suppressed. `media`, `communication`, `navigation`, `assistant`, and `accessibility` are unaffected. Users must explicitly enable this mode and are warned that alarms will not sound. |
+
+**Scheduled DND.** DND can be scheduled (e.g., 10 PM to 7 AM) or triggered automatically (e.g., during calendar events marked "busy"). The audio service checks DND state before activating any `notification`, `ringtone`, or `alarm` session.
+
+**Repeat callers.** As on iOS, if the same caller calls twice within 3 minutes, the second call breaks through Priority-only DND. This is a safety feature — persistent calls often indicate an emergency.
+
+**Per-app overrides.** Specific apps can be marked as "allowed during DND" in settings. Their notifications play normally regardless of DND mode. This is distinct from the notification priority system — DND overrides apply to the *audio* of the notification, not its visibility.
+
+**Interaction with session types:**
+
+- `communication` is never suppressed by DND. If you answer a call, you hear it. DND controls whether the *incoming ring* is audible, not whether the call audio works once connected.
+- `navigation` is never suppressed. Turn-by-turn directions continue during DND — silencing them would be a safety issue.
+- `assistant` is never suppressed. The user explicitly invoked the assistant; silencing the response would be confusing.
+- `accessibility` is never suppressed.
+
+### 9. Power Management
+
+Audio is one of the largest battery consumers on a phone. The audio system must balance latency against power draw, especially for background audio.
+
+#### Buffer sizing strategy
+
+PipeWire's quantum (processing period) directly affects CPU wakeup frequency and thus power consumption. Smaller quanta mean lower latency but more wakeups; larger quanta mean higher latency but fewer wakeups.
+
+The audio service dynamically adjusts PipeWire's quantum based on the active session mix:
+
+| Active sessions | Quantum | Approx. wakeups/sec | Rationale |
+|----------------|---------|---------------------|-----------|
+| `communication` or `recording` present | 64–128 samples (1.3–2.7 ms at 48 kHz) | 375–750 | Real-time latency required |
+| `ambient` (game audio) only | 128–256 samples | 188–375 | Low latency for responsive effects |
+| `media` foreground | 256–512 samples | 94–188 | Good balance of responsiveness and power |
+| `media` background only | 1024–2048 samples | 23–47 | Maximize battery life; latency doesn't matter when screen is off |
+| No active audio | PipeWire suspends | 0 | Full idle; hardware clock can gate off |
+
+When multiple session types coexist, the quantum is set to the most demanding (smallest) value. When the demanding session ends, the quantum relaxes to the next appropriate level.
+
+#### Background audio power budget
+
+Background media playback (screen off, music playing) is one of the most common phone audio scenarios and the most power-sensitive. The strategy:
+
+- **Large buffers.** Background media uses 1024–2048 sample quanta, reducing CPU wakeups to ~25–50/second.
+- **Decoder batching.** The SDK's default media player decodes several seconds of audio ahead and fills a ring buffer. The CPU can sleep between decode batches.
+- **Network batching.** For streaming media, the HTTP client fetches data in large chunks (e.g., 30 seconds ahead) rather than continuous small requests, allowing the radio to return to idle between fetches.
+- **Codec offload.** On devices with hardware audio codec support (common on Qualcomm and Tensor SoCs), the audio service can route background media decode to the DSP, allowing the main CPU to sleep entirely during playback. This is device-specific and requires per-SoC integration work.
+
+#### Idle suspension
+
+When no audio sessions are active, PipeWire should be fully suspended — no periodic processing, no timer wakeups. The audio service monitors session state and tells PipeWire to suspend/resume as needed. This ensures that a phone sitting idle on a desk draws zero power for audio.
+
+### 10. Android Audio Compatibility
+
+Android apps running in the compatibility container (LLP 0002) need audio that works correctly and integrates with Expose's audio policy.
+
+#### Architecture
+
+```
+┌──────────────────────────────────┐
+│      Android App (in compat)     │
+│   AudioTrack / MediaPlayer /     │
+│   Oboe / AAudio                  │
+├──────────────────────────────────┤
+│   Compat AudioFlinger shim       │  ← Translates AudioFlinger calls
+│   (inside the container)         │    to PipeWire client protocol
+├──────────────────────────────────┤
+│   Compat AudioPolicy bridge      │  ← Translates AudioFocus requests
+│   (inside the container)         │    into Expose audio session activations
+├──────────────────────────────────┤
+│   PipeWire (host)                │  ← Receives streams like any other client
+├──────────────────────────────────┤
+│   Expose Audio Service (host)    │  ← Enforces policy uniformly
+└──────────────────────────────────┘
+```
+
+#### Audio output
+
+The compat container replaces Android's AudioFlinger with a shim that outputs to PipeWire instead of ALSA directly. From PipeWire's perspective, the compat container is just another client producing PCM streams. The shim must:
+
+- Translate Android's `AudioAttributes` (usage, content type) into PipeWire stream properties so the Expose audio service can classify them correctly.
+- Support the sample rates, channel layouts, and formats that Android apps expect (44.1 kHz, 48 kHz, mono, stereo, 5.1). PipeWire handles sample rate conversion natively.
+- Maintain reasonable latency. The extra hop through the shim adds some overhead; the target is ≤ 5 ms additional latency on top of the base PipeWire latency for the session type.
+
+#### Audio focus bridging
+
+Android's audio focus model must map to Expose's session model:
+
+| Android AudioAttributes usage | Expose session type |
+|-------------------------------|---------------------|
+| `USAGE_MEDIA`, `USAGE_GAME` | `media` |
+| `USAGE_VOICE_COMMUNICATION` | `communication` |
+| `USAGE_NOTIFICATION` | `notification` (via notification service bridge) |
+| `USAGE_ALARM` | `alarm` (via alarm service bridge) |
+| `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` | `navigation` |
+| `USAGE_ASSISTANCE_ACCESSIBILITY` | `accessibility` (only if the app holds an accessibility role) |
+| `USAGE_ASSISTANCE_SONIFICATION`, `USAGE_UNKNOWN` | `ambient` |
+
+The AudioPolicy bridge intercepts Android `AudioFocusRequest` calls and translates them:
+
+- `AUDIOFOCUS_GAIN` → activate the corresponding Expose session type
+- `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` → activate with `duckOthers` option
+- `AUDIOFOCUS_LOSS` callback → generated when the Expose audio service ducks or corks the compat app's session
+
+This means Android apps in the compat container are subject to Expose's enforced policy, not Android's advisory focus model. A badly-behaved Android app that ignores focus loss will still be ducked or corked server-side — the same guarantee Expose provides for native apps.
+
+#### Audio input
+
+Microphone access from compat Android apps goes through the same capability system as native apps. The compat bridge maps Android's `RECORD_AUDIO` permission check to Expose's microphone capability check (LLP 0021). If the app has been granted microphone access, the shim provides a PipeWire capture stream; if not, the recording call fails with a permission error that maps to Android's `SecurityException`.
+
+#### Limitations
+
+- **Multi-route audio** is unlikely to work for compat Android apps. Android's `USAGE_MEDIA` doesn't have an equivalent of PipeWire's multi-sink routing. Apps that require simultaneous output to multiple devices should be ported to native Expose.
+- **Low-latency audio (Oboe/AAudio).** The compat shim adds latency. Android apps targeting sub-10ms latency (e.g., music production apps) will not achieve it through the compat layer and should be ported.
+- **Bluetooth codec preferences.** Android apps that use private APIs to select Bluetooth codecs will not have those APIs available. Bluetooth codec selection is system-controlled on Expose.
+
 ## Open Questions
 
 1. **Spatial audio.** Should Expose support head-tracked spatial audio for headphones (like Apple's Spatial Audio)? PipeWire has some spatial audio support. This is a "nice to have" that could differentiate the platform but adds complexity. Probably not for v1.
@@ -387,6 +600,6 @@ The camera shutter sound is special: in some jurisdictions it is legally require
 
 4. **Haptic-audio synchronization.** iOS tightly couples haptics and audio for system interactions. Expose should do this too, but it depends on haptic hardware capabilities of target devices. Needs investigation.
 
-5. **What happens to the Android compat layer?** Android apps in the compat container will use Android's AudioFlinger internally. How does that bridge to PipeWire and the Expose audio policy? Probably: the compat container's AudioFlinger outputs to a PipeWire sink, and the compat bridge translates Android audio focus requests into Expose audio session activations.
+5. **Ducking fade curves.** The specific volume curves for ducking (how fast, how far, what shape) are a UX detail that will need tuning with real hardware and real users. Should this be configurable per app or system-enforced?
 
-6. **Ducking fade curves.** The specific volume curves for ducking (how fast, how far, what shape) are a UX detail that will need tuning with real hardware and real users. Should this be configurable per app or system-enforced?
+6. **Audio effects and equalization.** Users expect at least a basic system-wide equalizer. PipeWire's graph model naturally supports inserting filter nodes into the routing graph, so a system EQ is architecturally straightforward. Questions: Should there be a per-app EQ in addition to the system-wide one? Should apps be able to insert their own PipeWire filter nodes, or is that a security/stability risk? Should loudness normalization (ReplayGain, EBU R128) be a system feature? This is likely a v2 feature but the routing graph should be designed to accommodate it.

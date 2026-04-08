@@ -1,0 +1,334 @@
+# LLP 0028: Messaging
+
+**Type:** RFC
+**Status:** Draft
+**Systems:** Communication, System Services, SDK, Cloud
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-04-08
+**Revised:** 2026-04-08
+**Related:** LLP 0019, LLP 0022, LLP 0027
+
+## Summary
+
+Expose should ship a first-party messaging app — **Expose Messages** — that is better than iMessage, not just equivalent. The core bet: a **simpler conversation model** (flat messages, no sub-threads), an **open transport story** for interop, and **intelligence features** that Apple can't match because of our AI-forward architecture.
+
+The launch transport stack is layered:
+
+1. **Expose-to-Expose:** A custom protocol over the Expo account system. E2E encrypted, rich features, full control.
+2. **SMS/MMS fallback:** For everyone else. Via the cellular modem (LLP 0019).
+3. **RCS middle tier (post-launch, conditional):** If the telephony stack gives us a viable RCS path, add it later as a better fallback than SMS/MMS. It is not a launch dependency.
+
+This keeps the long-term architecture similar to iMessage (proprietary protocol for same-network users, carrier fallbacks for everyone else), but without making launch depend on unresolved RCS/IMS support and with a stronger commitment to open interop.
+
+## Motivation
+
+iMessage is the other half of Apple's lock-in story (FaceTime being the first). It's good — reliable, well-integrated, great media handling. But it has real weaknesses:
+
+1. **Threading is confusing.** iMessage added reply threads and they're bad. Tapping a specific message to reply creates a sub-conversation that's hard to follow, easy to miss, and breaks the linear flow. Most people don't use them or use them accidentally.
+
+2. **Green bubble exclusion.** iMessage's deliberate degradation of SMS/non-Apple conversations is a social pressure tool, not a product feature. Expose can be the anti-green-bubble — treat all conversations well regardless of transport.
+
+3. **No cross-platform story.** iMessage is iPhone-only (and Mac, technically). There's no web client, no Windows client, no Linux client. Expose Messages should have a real cross-platform path: launch on phone first, then add desktop companion sync and later a web companion without changing the core conversation model.
+
+4. **Search is mediocre.** Finding old messages in iMessage is painful. We can do much better with local full-text indexing and AI-assisted search.
+
+5. **No intelligence.** iMessage has Siri integration, which is bad. Expose Messages can have real AI features — summarize a conversation you missed, draft replies, extract action items, translate messages.
+
+### Why not just use Signal/WhatsApp/Telegram?
+
+Because the default messaging app on a phone has unique power:
+
+- It's where SMS lands
+- It's what opens when you tap a contact's message button
+- It handles RCS
+- It's pre-installed
+- It's integrated with the system notification and sharing infrastructure
+
+No third-party app can replicate this. The system messaging app is a platform feature.
+
+## Design
+
+### Conversation model: flat and simple
+
+The single most important design decision: **no sub-threads in conversations.**
+
+Every message in a conversation is part of one flat, chronological stream. This is how texting has worked since SMS was invented, and it's how most people think about messaging. iMessage's reply threads, Slack's threads, and similar features add cognitive overhead that's appropriate for work tools but wrong for personal messaging.
+
+What we do instead of threads:
+
+| Feature | Description |
+|---------|-------------|
+| **Quoted reply** | Tap a message to quote it in your next message. The quoted message is shown inline as context (like WhatsApp/Telegram). It's a visual reference, not a branching conversation. |
+| **Reactions** | Tap-and-hold to react with emoji. Reactions are displayed on the message, visible to everyone. Unlike iMessage reactions sent to Android users, these never degrade to "Liked [message text]" text messages — they're either rendered natively (Expose-to-Expose) or not sent over SMS at all. |
+| **Mentions** | In group conversations, @mention someone to get their attention. Mentioned users get a highlighted notification. |
+
+This is the WhatsApp/Telegram model, and it works. People don't miss threads when they have good quoting and reactions.
+
+### Message types
+
+Beyond plain text, Expose Messages supports:
+
+| Type | Details |
+|------|---------|
+| **Text** | Unicode text with basic formatting (bold, italic, monospace, strikethrough). No Markdown rendering — just the subset that every messaging app supports. |
+| **Photos** | Full-resolution originals stored locally. Compressed preview sent over the wire. Recipient can request full-res download. |
+| **Videos** | Same as photos. Adaptive quality based on connection. Inline playback in conversation. |
+| **Voice messages** | Press-and-hold to record. Waveform visualization. Playback at 1x/1.5x/2x speed. On-device transcription shown below the waveform. |
+| **Files** | Any file type. Rendered inline when possible (PDFs, images). Download button for others. |
+| **Location** | Static pin or live location sharing (time-limited: 15 min, 1 hr, 8 hr). |
+| **Contacts** | Share a contact card (vCard). |
+| **Stickers** | Sticker packs installable from a store. Developers can create sticker packs via the SDK. |
+| **Link previews** | Automatic rich preview for URLs (title, description, image). Fetched by the sender's device at send time so the recipient doesn't leak their IP to the linked server. |
+
+### Protocol: Expose Messages Protocol (EMP)
+
+For Expose-to-Expose messaging, we use a custom protocol. This gives us full control over features, encryption, and reliability.
+
+#### Why not Matrix?
+
+Matrix is a real option and we should keep an eye on it, but the concerns are:
+
+- **Complexity.** The Matrix spec is large and growing. We'd be implementing a subset anyway, so we'd get the complexity without the interop benefits (nobody our users are texting is on Matrix).
+- **Federation overhead.** We don't need federation for Expose-to-Expose messaging. We control both ends. Federation is valuable for an open ecosystem play, but adds latency, complexity, and makes E2E encryption harder to get right.
+- **Performance.** Matrix servers (Synapse) are notoriously resource-heavy. Conduit/Dendrite are better but still carry federation overhead. For a mobile messaging system, we need something lean.
+
+We can always add a Matrix bridge later if there's demand.
+
+#### Why not build on RCS directly?
+
+RCS (Rich Communication Services) is the "open protocol on Android" and we may support it as a later transport tier — but we don't build on it as our primary protocol because:
+
+- **Carrier dependency.** RCS still routes through carrier infrastructure (or Google's Jibe hub). Reliability depends on carrier support.
+- **No real E2E encryption.** Google Messages adds E2E encryption on top of RCS, but it's a Google proprietary extension, not part of the RCS spec. Other RCS clients don't support it.
+- **Limited feature set.** RCS Universal Profile supports text, images, video, location, and group chat. It doesn't support reactions (properly), voice messages with transcription, sticker packs, or any of the intelligence features we want.
+- **Google controls the ecosystem.** Google runs the Jibe RCS hub that most carriers use. Building our primary messaging on infrastructure controlled by a competitor is a strategic risk.
+- **Platform viability is unresolved.** LLP 0019 establishes a plausible path for calls, SMS, and data on our target hardware, but it does not yet give us a production-ready RCS/IMS story. We should not make launch depend on that gap closing.
+
+RCS is at most a **conditional fallback transport**, not a foundation.
+
+#### EMP architecture
+
+```
+┌──────────────────────────────────────────────────┐
+│                 Expose Device                     │
+│                                                   │
+│  ┌─────────────┐  ┌───────────┐  ┌────────────┐ │
+│  │  Messages    │  │  Notif    │  │  Crypto    │ │
+│  │  App UI      │  │  Service  │  │  Engine    │ │
+│  └──────┬──────┘  └─────┬─────┘  └──────┬─────┘ │
+│         └───────┬───────┘               │        │
+│           ┌─────┴──────┐          ┌─────┴──────┐ │
+│           │  Message    │◄────────│  E2E Key   │ │
+│           │  Store      │         │  Store     │ │
+│           │  (SQLite)   │         │  (Secure)  │ │
+│           └─────┬──────┘          └────────────┘ │
+│                 │                                 │
+│           ┌─────┴──────┐                         │
+│           │  Transport  │                         │
+│           │  Layer      │                         │
+│           └─────┬──────┘                         │
+└─────────────────┼────────────────────────────────┘
+                  │
+         ┌────────┼────────┐
+         ▼        ▼        ▼
+    ┌────────┐ ┌──────┐ ┌──────┐
+    │  EMP   │ │ RCS  │ │ SMS/ │
+    │ Server │ │(carrier)│ │ MMS │
+    └────────┘ └──────┘ └──────┘
+```
+
+**EMP Server** is an Expo-hosted service that handles:
+
+- **Message relay.** Receives encrypted messages from senders, stores them until the recipient's device fetches them, then deletes them. The server never sees plaintext — messages are E2E encrypted before they leave the sender's device.
+- **Push notifications.** Sends a push notification to wake the recipient's device so it can fetch the message.
+- **Presence** (optional). Online/offline/last-seen status, if the user opts in.
+- **Key distribution.** Public keys for E2E encryption are distributed via the Expo account system.
+
+The server is deliberately thin. It's a mailbox, not a message processor. All intelligence features run on-device.
+
+#### E2E encryption
+
+EMP uses the **Signal Protocol** (Double Ratchet + X3DH) for E2E encryption. This is the gold standard for messaging encryption, used by Signal, WhatsApp, and Google Messages (for RCS E2E). We use it because:
+
+- It's battle-tested and peer-reviewed.
+- It provides forward secrecy (compromising a key doesn't decrypt past messages).
+- It handles the asynchronous nature of messaging (you can send a message to someone who's offline).
+- Open-source implementations exist (libsignal).
+
+**Group messaging encryption** uses the Sender Keys variant of the Signal Protocol (same as WhatsApp groups). Each group member has a sender key that's distributed to other members. This is more efficient than pairwise encryption for large groups.
+
+### Transport fallbacks
+
+#### RCS
+
+RCS is a post-launch transport, not a launch dependency. We should only ship it once the device telephony stack gives us a defensible path to carrier IMS/Jibe interop. Until then, non-Expose fallbacks go straight from EMP to SMS/MMS.
+
+When messaging a non-Expose user on a device/carrier combination where we do have a working RCS path:
+
+- Messages are sent via a validated system RCS backend exposed through the telephony layer.
+- Feature set is limited to what RCS Universal Profile supports: text, images, video, location, group chat, read receipts, typing indicators.
+- Reactions are sent as emoji in the RCS reaction extension (if the other side supports it) or omitted entirely. **We never send "Liked [message text]" as a text message.**
+- No E2E encryption over RCS (unless both sides support Google's proprietary extension, which Expose won't implement in v1).
+
+#### SMS/MMS
+
+When messaging someone without RCS:
+
+- Plain text via SMS, media via MMS.
+- Feature limitations are clearly communicated: no read receipts, no typing indicators, media quality is compressed.
+- **No green/blue bubble distinction.** All conversations keep the same overall visual language. We don't punish people for not using Expose, but we do show the transport and security state clearly.
+
+### Transport and trust visibility
+
+Expose should avoid transport-shaming without hiding security state.
+
+- **No bubble-color hierarchy.** EMP, RCS, and SMS/MMS conversations use the same overall visual language. We do not create a green-bubble stigma.
+- **Persistent status indicator.** Every conversation shows a clear header/composer status such as `Encrypted`, `RCS`, or `SMS/MMS`. This is stronger than a tiny send-button hint because transport choice is also a security property.
+- **Explicit downgrade warnings.** If a conversation falls back from EMP to RCS or SMS/MMS, or otherwise loses E2E protection, the app shows a prominent banner before the next send. Users should not discover the downgrade only after a message leaves the device.
+- **Capability expectations follow transport.** Read receipts, typing indicators, reactions, and media quality expectations are derived from the visible transport state and surfaced in conversation details.
+
+### How we beat iMessage
+
+The features that make Expose Messages better, not just equivalent:
+
+#### 1. Cross-platform without platform lock-in
+
+Expose Messages should expand beyond the phone in stages:
+- Expose phone (launch)
+- Desktop via companion daemon (LLP 0022) once phone-primary sync is hardened
+- Web browser companion after the desktop model proves out
+
+iMessage requires an Apple device. We don't.
+
+#### 2. AI features
+
+Built on the AI runtime (LLP 0025) and the system assistant (LLP 0024):
+
+| Feature | Description |
+|---------|-------------|
+| **Catch-up summaries** | Missed 50 messages in a group chat? Get a 3-sentence summary of what you missed. Runs on-device. |
+| **Smart reply suggestions** | Context-aware reply suggestions beyond "Thanks" and "Ok". Understands the conversation. |
+| **Message drafting** | Long-press the compose box to get an AI-drafted reply. Editable before sending. |
+| **Action extraction** | "Let's meet at 7 at the restaurant" → floating action chip to create a calendar event. In group chats, extracted action items and events are surfaced as a **shared group checklist** — a lightweight collaborative space inspired by BBM Groups' shared lists. |
+| **Translation** | Inline translation of received messages. Tap to see original. |
+| **Search** | Natural language search across all conversations. "Find the photo Charlie sent of the restaurant menu last week." |
+| **Voice message transcription** | Automatic transcription of received voice messages so you can read them when you can't listen. |
+
+All AI features run on-device by default. Nothing is sent to the cloud unless the user explicitly opts into cloud models for better quality.
+
+#### 3. Universal transport, no shame
+
+Every conversation keeps the same overall UX posture:
+- No color-coded bubbles based on transport
+- Clear persistent transport/security status, not a hidden hint
+- Graceful degradation of features (reactions just don't appear in SMS, they don't become embarrassing text)
+- Automatic upgrade: if someone you've been SMSing creates an Expo account, the conversation seamlessly upgrades to EMP
+
+#### 4. Better media handling
+
+- **Full-resolution photos** sent over EMP (compressed preview with full-res download on request)
+- **Inline video playback** with adaptive quality
+- **Shared albums in group chats** — all media from a group conversation automatically organized into a browsable album
+- **Photo quality preservation** — no re-compression of images that have already been compressed
+
+#### 5. Better group management
+
+- **Group links** — shareable invite link to join a group (with optional admin approval)
+- **Admin controls** — who can add members, who can change the group name/photo
+- **Announcement groups** — only admins can send messages (for broadcast use cases)
+- **Leave quietly** — leave a group without "X left the group" notification to everyone
+
+### SDK API
+
+Third-party apps should be able to:
+
+1. **Share content into conversations** via the system share sheet.
+2. **Create interactive message extensions** — rich content cards that recipients can interact with without leaving Messages (polls, RSVPs, collaborative playlists, etc.).
+3. **Register as an SMS/MMS handler** (for apps that want to be the default messaging app, like Google Messages can be on Android).
+
+```typescript
+import { MessageExtension } from 'expo-messages';
+
+// Register a message extension (e.g., a poll)
+MessageExtension.register({
+  type: 'com.example.poll',
+  
+  // Compose UI — shown when user selects this extension from the app drawer in Messages
+  renderCompose: () => <PollCreator />,
+  
+  // Message bubble UI — shown inline in the conversation
+  renderBubble: ({ data }) => <PollBubble poll={data} />,
+  
+  // Interactive — recipient can vote without leaving Messages
+  renderExpanded: ({ data }) => <PollVoting poll={data} />,
+});
+```
+
+### Privacy
+
+- **E2E encryption** for all Expose-to-Expose messages. The server is a blind relay.
+- **Message retention.** Messages are stored on-device only. The server deletes messages after delivery (or after 30 days if the recipient never comes online). We don't have a copy of your conversations.
+- **Contact discovery.** To find which of your contacts are on Expose, we use a private set intersection protocol. Your contact list is never uploaded in plaintext. (Same technique Signal uses.)
+- **Message requests.** Messages from people not in your contacts go to a separate **Message Requests** inbox. You see a preview without the sender knowing you've seen it. You can accept (starts a conversation), decline (silently drops it), or block. This prevents unsolicited messages from strangers who look up your Expo username — a gap BBM solved with its invite-to-connect model and that we need to address given our username-based identity system.
+- **Delivery receipts** are always on. Knowing your message reached the other device is basic reliability, not surveillance.
+- **Read receipts and typing indicators** are opt-in, off by default. (BBM pioneered the D/R checkmark system — delivery confirmation is expected, read tracking is personal.)
+- **Last seen / online status** is opt-in, off by default.
+
+### Storage and sync
+
+Messages are stored locally in SQLite. When you set up a new Expose device:
+
+- **Launch model.** At launch, the phone is the primary device and source of truth for message state.
+- **Backup/restore via encrypted cloud backup.** Message history is included in the device backup (encrypted with a key derived from your Expo account credentials). This is opt-in.
+- **No server-side message history.** There is no "sync from cloud" like Telegram. Your messages live on your devices. This is a privacy tradeoff we make deliberately.
+- **Desktop sync** (phone + desktop) works via the continuity daemon or relay. Desktop is a companion client that mirrors an online phone rather than a separate cloud mailbox.
+- **Web companion** should follow the same model if we ship it: not an independent cloud inbox, but a temporary companion surface backed by a trusted device or restored local state.
+
+## Open questions
+
+1. **RCS implementation.** If we pursue post-launch RCS, do we use Android's built-in RCS stack (which likely means Google's Jibe infrastructure), implement our own client against carrier IMS, or decide the complexity is not worth it? The Google Jibe dependency is uncomfortable but pragmatic. Implementing our own RCS client is a huge undertaking for uncertain benefit.
+
+2. **Matrix bridge.** Should we offer a Matrix bridge so Expose Messages can interop with the Matrix ecosystem? This would be a meaningful openness story. Could be a community-maintained bridge rather than first-party.
+
+3. **Business messaging.** iMessage has Apple Business Chat. RCS has RCS Business Messaging. Should Expose Messages support a business messaging channel? Probably not in v1, but the architecture should not preclude it.
+
+4. **Disappearing messages.** Signal popularized them, WhatsApp and iMessage adopted them. Should Expose Messages support disappearing messages? Probably yes (it's table stakes), but the UX needs to be clear about the limitations (screenshots, etc.).
+
+5. **Multi-account.** Should the app support multiple Expo accounts? Work + personal separation is a real use case. Probably not in v1 — adds significant complexity.
+
+6. **Desktop as primary.** The current design has the phone as the source of truth. Should we eventually support desktop-primary use (no phone needed, just an Expo account)? This would require server-side message storage, which conflicts with the privacy model.
+
+## Implementation phases
+
+**Phase 1 — Core messaging (launch):**
+- 1:1 and group text messaging over EMP
+- E2E encryption (Signal Protocol)
+- SMS/MMS fallback
+- Photos, videos, voice messages
+- Quoted replies and emoji reactions
+- Contact discovery
+- Push notifications
+- Basic search (full-text index)
+
+**Phase 2 — Intelligence:**
+- Voice message transcription
+- Catch-up summaries
+- Action extraction (calendar events, links)
+- Smart reply suggestions
+- Natural language search
+
+**Phase 3 — Platform:**
+- Conditional RCS support, if the telephony stack gives us a viable path
+- Message extensions SDK
+- Desktop sync via companion daemon
+- Link previews
+- Location sharing
+- Sticker packs
+
+**Phase 4 — Polish:**
+- Web companion client
+- Translation
+- Disappearing messages
+- Shared media albums
+- Message drafting AI
+- Advanced group management (links, admin controls, announcement mode)

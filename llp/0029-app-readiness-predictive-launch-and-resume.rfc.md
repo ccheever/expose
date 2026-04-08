@@ -1,0 +1,314 @@
+# LLP 0029: App Readiness, Predictive Launch, and Resume
+
+**Type:** RFC
+**Status:** Draft
+**Systems:** Runtime, Compositor, UX, Performance
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-04-08
+**Related:** LLP 0008, LLP 0009, LLP 0010, LLP 0016, LLP 0018
+
+## Summary
+
+This RFC proposes an **App Readiness Service** for Expose: a system component that makes app launch and app resume feel immediate by combining three ideas:
+
+1. **render and semantic snapshots** of the app's last committed UI
+2. **bounded predictive prewarming** driven by clear user-intent signals
+3. **atomic handoff** from a snapshot or skeleton state to the app's first live frame
+
+The goal is to make "tap app icon -> useful visual response" a system feature, not an emergent property of whichever app happens to initialize fastest.
+
+This is the general-platform version of the camera prewarming idea in LLP 0018. Camera should not be the only thing on the phone that feels instant.
+
+## Motivation
+
+LLP 0010 already identifies **cold app launch**, **warm app launch**, and **suspend / resume** as golden interactions. Those are not secondary metrics. They are among the first things users feel when deciding whether a phone is fast or cheap.
+
+Expose already has several pieces that point in the right direction:
+
+- compositor-native motion in LLP 0008
+- an iOS-style suspended-by-default app lifecycle in LLP 0016
+- a content-addressed local store in LLP 0009
+- a strong camera-specific readiness strategy in LLP 0018
+
+But there is still a gap between those pieces:
+
+- LLP 0008 ensures transitions can stay smooth after they start
+- LLP 0016 ensures background work stays bounded
+- LLP 0009 makes app bytes cheap to cache and fetch
+- LLP 0018 makes the camera feel prewarmed
+
+What is missing is a general answer to:
+
+> How does Expose make an ordinary app feel ready before its process has fully caught up?
+
+Without a system answer, launch quality becomes inconsistent:
+
+- some apps will show black or blank states while starting
+- warm resume quality will depend on ad hoc app code
+- the shell will animate beautifully into content that is not actually ready
+- "suspended by default" will be correct for power, but may feel punitive for UX
+
+Expose should instead adopt a stronger rule:
+
+> App readiness is system-owned, bounded, and visible in traces.
+
+## Design
+
+### Product goal
+
+Expose should make the following statement true:
+
+> Tapping or switching to an app should produce an immediate, stable visual response, followed by a fast handoff to live content.
+
+"Immediate" does not mean the app is already fully resumed. It means the user sees the right thing moving right away, rather than waiting through uncertainty.
+
+### Non-goals
+
+This RFC does not propose:
+
+- unlimited app background execution
+- apps keeping arbitrary code running just to look fast later
+- speculative network fetches that bypass declared background policy
+- a shared Hermes instance across apps
+
+Readiness must improve feel without reopening Android-style battery drains.
+
+### Core architecture
+
+Expose should add an **App Readiness Service** with four responsibilities:
+
+1. **Snapshot manager**
+Captures and stores the last committed visual and semantic state needed for a future fast resume.
+
+2. **Prediction engine**
+Uses narrow, legible signals of user intent to decide when a small amount of prewarm work is justified.
+
+3. **Prewarm engine**
+Performs bounded preparation work before activation: mapping package objects, priming runtime state, and optionally spawning a process to a checkpointed startup stage.
+
+4. **Activation coordinator**
+Owns the handoff from shell animation -> snapshot or skeleton -> first live app frame.
+
+### Snapshot model
+
+Every foreground Expo app should be eligible to produce a **readiness snapshot** at suspension time.
+
+A readiness snapshot consists of:
+
+- a **visual snapshot** suitable for immediate presentation during launch or resume
+- a **semantic snapshot** containing route identity, stable focus information, and restoration metadata
+- a **readiness token** that binds the snapshot to the installed app version and grant state
+
+The visual snapshot should come from the app's last committed layer tree or scene graph fragment rather than from an ad hoc screenshot path when possible. That keeps the snapshot close to the compositor's own representation.
+
+The snapshot must obey the following rules:
+
+- secure text contents are redacted
+- password or payment surfaces may opt out entirely
+- stale snapshots are invalidated on app update, permission revocation, account logout, or developer-declared incompatible state changes
+- snapshots are per-install and per-user, never shared across app identities
+
+### Snapshot fallback hierarchy
+
+When Expose activates an app, it should use the best available ready state in this order:
+
+1. **Fresh visual snapshot** from the same app install and route
+2. **Route skeleton** packaged or declared by the app for startup
+3. **System-generated placeholder** using icon, theme, and minimal metadata
+
+The user should never see a blank black rectangle if a better placeholder exists.
+
+### Readiness tiers
+
+The system should explicitly model app readiness in tiers:
+
+1. **Cold**
+The app is installed but no runtime or snapshot state is ready.
+
+2. **Snapshotted**
+The app is suspended or terminated, but Expose has a valid snapshot or skeleton for immediate visual response.
+
+3. **Primed**
+The OS has mapped code and other frequently used package objects into memory and prepared launch metadata.
+
+4. **Prewarmed**
+The process or runtime has advanced through an initial startup checkpoint and can reach first live frame quickly.
+
+5. **Active**
+The app is foreground and live.
+
+This tiering matters because not every interaction needs full prewarming. Often a good snapshot plus a primed launch path is enough.
+
+### Predictive prewarming
+
+Expose should perform predictive prewarming only on **high-confidence, bounded** signals of user intent.
+
+Good signals include:
+
+- touch-down on an app icon before touch-up commits launch
+- an app card becoming the focused card in the multitasker
+- a notification being pressed or expanded
+- a deep link transition initiated from another app or system surface
+- a lock-screen control or Live Activity likely to open a specific app
+- recency-based app-switch behavior when the user is clearly moving through a known loop
+
+Weak or noisy signals such as generic time-of-day guessing should be secondary at most.
+
+### What prewarming may do
+
+Prewarming should be staged. The system may stop at any stage if confidence drops or resources tighten.
+
+#### Stage 1: Store and runtime priming
+
+- verify install record and manifest compatibility
+- map Hermes bytecode or native entrypoint objects from the content-addressed store
+- open frequently used package objects
+- pre-resolve font and asset metadata
+- prepare known Binder connections or service descriptors
+
+#### Stage 2: Renderer and asset priming
+
+- warm shader or pipeline caches needed for startup surfaces
+- prime glyph atlas seeds or image decode metadata if available
+- prepare startup route skeleton assets
+
+#### Stage 3: Process prewarm
+
+- spawn the app process
+- initialize the runtime through a bounded checkpoint
+- stop before broad app code execution resumes normal behavior
+
+Whether Stage 3 is used should depend on app class, memory pressure, and measured benefit. It is the most powerful and the most expensive stage.
+
+### Activation flow
+
+The launch or resume flow should look like this:
+
+1. the shell recognizes likely activation and may begin prewarm work
+2. on launch commit, the compositor starts the transition immediately
+3. the shell displays the best available snapshot or skeleton
+4. the Activation Coordinator promotes the app to interactive scheduling priority
+5. the app submits its first live committed transaction
+6. the compositor performs an atomic handoff from snapshot to live content
+
+The key rule is:
+
+> transition start does not wait for app readiness, and app readiness does not bypass transition ownership by the compositor
+
+### Relationship to LLP 0008
+
+LLP 0008 gives Expose compositor-owned motion over committed layers. This RFC extends the same philosophy to launch and resume:
+
+- motion remains compositor-owned
+- the app contributes the best current content state it has
+- if the app is not yet live, the shell continues with snapshot or skeleton state
+
+This means Expose should degrade as:
+
+1. live content
+2. last committed snapshot
+3. route skeleton
+4. system placeholder
+
+Not:
+
+1. live content
+2. frozen black box
+
+### SDK responsibilities
+
+Expose should add a small public readiness contract to the Expo SDK.
+
+Apps should be able to declare:
+
+- route identity and stable restoration keys
+- which screen or subtree counts as the **first useful frame**
+- whether a route supports a skeleton state
+- whether a route contains sensitive content that should not be snapshotted
+- startup checkpoints that are safe for bounded process prewarm
+
+Apps should not need to manually implement custom launch snapshot plumbing for common cases.
+
+### Power and memory policy
+
+Readiness must remain subordinate to battery and memory health.
+
+Rules:
+
+- prewarmed apps are the first foreground-adjacent state to be reclaimed under memory pressure
+- snapshot-only state is preferred over live prewarmed processes when memory is tight
+- speculative prewarm work must never grant network or sensor access by itself
+- aggressive prewarm may be more permissive when charging, less permissive on low battery
+- per-app and global budgets must cap the number of prewarmed processes and warmed assets
+
+This keeps readiness compatible with LLP 0016's suspended-by-default lifecycle rather than undermining it.
+
+### Measurement
+
+LLP 0010 should add readiness-aware metrics for launch and resume:
+
+- time to first visible response
+- time to first live frame
+- snapshot-to-live handoff gap
+- percentage of launches served from snapshot, skeleton, or cold path
+- memory cost of active readiness state
+- energy cost of predictive prewarming
+
+The point is not just to "feel faster." It is to know exactly when readiness helps and when it wastes work.
+
+## Alternatives considered
+
+### App-managed launch caches only
+
+Rejected as the main strategy. It leads to inconsistent quality, duplicated work, and first-party/private cheats.
+
+### No predictive prewarming
+
+Rejected. Snapshot-only launch helps, but touch-down, notification, and app-switcher signals are too valuable to ignore.
+
+### Shared Hermes service for all apps
+
+Rejected. LLP 0016 already decided on per-app Hermes instances. Readiness should work within that isolation model.
+
+### Unlimited warm processes
+
+Rejected. That is just Android-style background residency with a different name.
+
+## Implementation plan
+
+### Phase 1: Snapshot-first resume
+
+- define readiness snapshot schema
+- capture visual + semantic snapshots on suspend
+- integrate snapshots into launcher and multitasker activation flows
+- add secure redaction and invalidation rules
+
+### Phase 2: Primed launch path
+
+- prime package objects from the content-addressed store
+- warm startup metadata and launch-critical renderer state
+- measure cold-launch improvements against LLP 0010 fixtures
+
+### Phase 3: Predictive prewarm
+
+- add touch-down, multitasker-focus, and notification-driven prewarm triggers
+- enforce global and per-app budgets
+- trace predictive hit rate and wasted prewarms
+
+### Phase 4: Bounded process prewarm
+
+- define safe startup checkpoints
+- allow selected apps or routes to prewarm through those checkpoints
+- validate that energy cost is justified by scoreboard wins
+
+## Open questions
+
+1. What is the safest useful startup checkpoint for a Hermes-based Expo app: before JS evaluation, after route resolution, or after some smaller framework-initialization stage?
+
+2. How much route-level information can the semantic snapshot retain without turning readiness into an accidental app-private-state leak?
+
+3. Should route skeletons be app-authored assets, system-derived structures, or both?
+
+4. What is the right invalidation policy when an app's login state changes or its capability grants are narrowed?
+
+5. How much of predictive prewarming should be deterministic and explainable versus statistically learned from user behavior?
