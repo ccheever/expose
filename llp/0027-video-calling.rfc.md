@@ -67,7 +67,7 @@ Expose Call should ship with parity to FaceTime's 2026 feature set:
 | **Call handoff** | Move an active call between the same user's Expose phone and desktop companion (LLP 0022). |
 | **Contact integration** | Calls can be initiated from the system contacts app or any contact card. |
 | **Do Not Disturb** | Respects system DND, with allowlists for repeat callers and favorites. |
-| **CallKit-equivalent SDK** | Approved third-party VoIP apps with `realtime-communication` special access can use the same system call UI, incoming call screen, and audio routing. |
+| **CallKit-equivalent SDK** | Approved third-party VoIP apps with the `realtime-communication` regulated background mode can use the same system call UI, incoming call screen, and audio routing. |
 
 ### Transport layer
 
@@ -163,7 +163,7 @@ The system should aggressively adapt to network conditions:
 
 ### SDK API
 
-Third-party apps that receive approved `realtime-communication` special access should be able to:
+Third-party apps that receive approval for the `realtime-communication` regulated background mode should be able to:
 
 1. **Register as a call provider** — receive incoming-call wakeups and report them to the system Call Service.
 2. **Initiate calls** — launch the system call screen for outgoing calls through the brokered API.

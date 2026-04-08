@@ -142,7 +142,7 @@ At any moment, the device may have multiple network paths available: Wi-Fi, cell
 - VPN applicability
 - Historical reliability of this network
 
-**Key behavior:** The system does **not** switch the default route the instant a new network appears. It validates the new network first (can it actually reach the internet?), then switches. This prevents the common Android problem of connecting to a Wi-Fi network that has no internet and losing connectivity.
+**Key behavior:** The system does **not** switch the default route the instant a new network appears. It validates the new network first (can it actually reach the internet?), then switches. The old route remains active during validation. If validation fails or times out (hard limit: 10 seconds), the new network is marked as unreachable and the old route stays. This prevents the common Android problem of connecting to a Wi-Fi network that has no internet and losing connectivity — and avoids the related bug where validation hangs indefinitely.
 
 #### 4.2 Seamless network transitions (MPTCP, QUIC, and reconnection)
 
@@ -180,7 +180,7 @@ Every network interface has a metered/unmetered classification:
 - **Tethered/hotspot received:** metered by default
 
 **Roaming:** The cellular bearer backend reports roaming state. The Expose Network Service uses this to enforce roaming-specific policy:
-- **Roaming data is disabled by default** on metered plans. When the user first attempts to use cellular data while roaming, the system presents a blocking prompt explaining potential costs and offering to enable roaming data for this trip or permanently.
+- **Roaming data is disabled by default** on metered plans. When the user first attempts to use cellular data while roaming, the system presents a prompt explaining potential costs and offering to enable roaming data for this trip or permanently. (Whether this prompt is blocking or a non-blocking notification with a quick-action toggle is an open UX question — see open questions.)
 - A system-level roaming data toggle in Settings (off by default)
 - The data usage dashboard separates home vs roaming usage
 - Apps can query roaming state via the SDK to further adapt behavior (e.g., defer sync)
@@ -215,7 +215,11 @@ This differs from camera/microphone (runtime prompt) because outbound networking
 - `network_raw` — brokered low-level TCP/UDP socket access for apps that implement custom protocols, browsers, SSH clients, developer tools, or intentionally bypass the system HTTP stack
 - `local_network` — access to the user's surrounding LAN: mDNS/DNS-SD, broadcast/multicast discovery, SSID/BSSID, and direct connections to devices reachable on directly attached local interfaces
 
-Sandboxed apps do **not** receive unrestricted ambient `socket()` authority by default. The app's seccomp-bpf profile (part of Expose's sandbox, see LLP 0002) restricts direct `socket()` creation. The system HTTP client and broker-mediated socket APIs are the only paths to network I/O. Normal apps use the networking service's managed transports under `network_client`. Apps that need custom socket-level behavior request `network_raw`, and the broker/network service issues scoped socket handles or file descriptors tied to the app identity. This is what makes transport policy such as ATS mechanically enforceable for the default app model — it is a kernel-level constraint, not an advisory convention.
+Sandboxed apps do **not** receive unrestricted ambient `socket()` authority by default. The app's seccomp-bpf profile (part of Expose's sandbox, see LLP 0002) restricts direct `socket()` creation. The system HTTP client and broker-mediated socket APIs are the only paths to network I/O.
+
+**Mechanism:** The network service creates socket file descriptors on the app's behalf after validating policy (capability grants, ATS rules, metering preferences, destination scope). It passes these fds to the app process via Binder fd-passing. The app's seccomp profile blocks `socket()` but allows `read`/`write`/`sendmsg`/`recvmsg` on received fds. The fd is bound to the app's UID once it arrives in the app process, so kernel-level cgroup/nftables accounting and enforcement work normally. The in-process HTTP client library wraps this — from the app developer's perspective, `Http.fetch()` just works; the fd-passing is invisible.
+
+Normal apps use the networking service's managed transports under `network_client`. Apps that need custom socket-level behavior request `network_raw`, and the broker/network service issues scoped socket handles or file descriptors tied to the app identity. This is what makes transport policy such as ATS mechanically enforceable for the default app model — it is a kernel-level constraint, not an advisory convention.
 
 `network_raw` is modeled as an **ordinary runtime capability family**, not a privileged entitlement. The app declares it in the manifest, but it is **not** auto-granted like `network_client`. The first time the app requests low-level socket handles, the broker presents a dedicated approval UI explaining that the app wants to bypass parts of the managed transport stack (for example ATS enforcement, managed retry behavior, and some metering-aware policy). This keeps the capability available to legitimate app classes such as browsers, SSH clients, and developer tools without treating it like always-on VPN or another system role.
 
@@ -264,7 +268,7 @@ When connecting to a new Wi-Fi network, the network service probes for captive p
 
 **User experience:** When a captive portal is detected, the system shows a notification. Tapping it opens a system WebView (not the user's browser) that loads the portal login page. The captive portal WebView is sandboxed — it cannot access the user's cookies, browsing history, or saved passwords. After the user authenticates, the system re-probes and marks the network as reachable.
 
-**Re-detection:** Some captive portals expire (e.g., hotel Wi-Fi with 24-hour sessions). The network service periodically re-probes reachability on the active Wi-Fi connection (infrequently — every 15-30 minutes — to avoid unnecessary radio wakes). If reachability degrades and the re-probe detects a captive portal, the user is notified again. The system also re-probes immediately when connectivity loss is detected on a network that previously had a captive portal.
+**Re-detection:** Some captive portals expire (e.g., hotel Wi-Fi with 24-hour sessions). The network service re-probes reachability on the active Wi-Fi connection, but only while the device is actively in use (screen on). Re-probes do not fire during suspend — waking the CPU and radio to check a portal nobody is looking at wastes battery. The interval is infrequent (every 15-30 minutes of active use). The system also re-probes immediately when the app layer detects degraded connectivity on a network that previously had a captive portal.
 
 **Privacy:** The captive portal detection URL should be configurable in Settings for users who don't want to ping an Expo server. Support standard alternatives (e.g., `http://detectportal.firefox.com`).
 
@@ -314,7 +318,7 @@ DNS resolution is more important on mobile than on desktop because:
 
 **App-level DNS:** Apps can use the system resolver (default) or bring their own DNS resolution. Apps that implement their own DNS (e.g., browsers with DoH) need `network_raw` plus the appropriate destination scope: `network_client` for remote resolvers on the internet, `local_network` for directly attached local resolvers or discovery traffic. The system does not intercept or redirect DNS traffic, but the `local_network` policy still applies: DNS-SD/mDNS, `.local`, and lookups that target directly attached local-network resources require `local_network`.
 
-### 6. Certificate trust and TLS
+### 6. Certificate trust, TLS, and proxies
 
 **System trust store:** Expose ships a curated set of root CA certificates (derived from Mozilla's NSS root program, same source as Firefox and most Linux distributions). The trust store is updated via OS updates.
 
@@ -398,7 +402,7 @@ const quality = await Network.getQualityEstimate();
 // Useful for adaptive streaming, image quality, prefetch decisions
 ```
 
-The quality estimate is derived from signal strength, recent throughput, and latency measurements. It is intentionally coarse (four levels) to be useful for adaptive behavior without exposing precise radio metrics that could be used for fingerprinting.
+The quality estimate is derived primarily from signal strength (always available from the radio) supplemented by passive observation of recent throughput and latency on existing app traffic. The estimate does not trigger active network probes — when no traffic is flowing, it falls back to signal strength alone. It is intentionally coarse (four levels) to be useful for adaptive behavior without exposing precise radio metrics that could be used for fingerprinting.
 
 **Note:** The SSID of the connected Wi-Fi network is **not** available by default. It requires the `local_network` capability because SSID can be used for location fingerprinting (Wi-Fi-based location). This matches iOS 13+ behavior.
 
@@ -431,7 +435,7 @@ The system HTTP client provides:
 
 **App Transport Security (ATS):** ATS is enforced on the system HTTP/WebSocket stack, which is the default transport path for apps with `network_client`. Plaintext HTTP is blocked there unless the app declares specific domains as exceptions in its signed capability manifest. This matches iOS's App Transport Security. ATS exceptions are part of the app's install/update contract and visible to users in the app's permission page.
 
-**WebSocket lifecycle:** The system provides managed WebSocket connections through the same transport layer. Long-lived WebSocket connections are torn down when the app suspends (consistent with LLP 0017). Apps that need to receive real-time updates while suspended should use the push notification system (WebPush), not a persistent WebSocket. When the app resumes, the system can transparently reconnect managed WebSockets.
+**WebSocket lifecycle:** The system provides managed WebSocket connections through the same transport layer. Long-lived WebSocket connections are torn down when the app suspends (consistent with LLP 0017). Apps that need to receive real-time updates while suspended should use the push notification system (WebPush), not a persistent WebSocket. When the app resumes, the system attempts to reconnect managed WebSockets automatically. Reconnection may fail (server-side session expired, server moved, protocol state lost), so apps must handle a reconnection-failure callback — the system provides best-effort reconnection, not a guarantee of session continuity.
 
 **Scope of guarantees:** Apps that use the system HTTP/WebSocket stack get the best available migration, metering, and policy behavior. Apps granted `network_raw` can implement custom protocols or their own HTTP stack, but then ATS and other HTTP-specific platform guarantees no longer apply to that traffic. Most apps should not need `network_raw`.
 
@@ -451,6 +455,7 @@ const task = await BackgroundTransfer.download({
   url: 'https://cdn.example.com/large-file.zip',
   destinationHandle: destination,
   allowMetered: false,  // wait for Wi-Fi
+  allowRoaming: false,  // default false — never use roaming data
   showNotification: true,
 });
 

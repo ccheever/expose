@@ -13,6 +13,21 @@ LLP 0018 designed the still photo capture pipeline but explicitly deferred video
 
 Video recording is harder than photo capture because everything happens in real time under hard deadlines. A still photo pipeline can take 600ms to process a frame in the background. A video pipeline must encode every frame within its frame-time budget (16.6ms at 60fps) or drop frames that the user will notice. It must simultaneously maintain a smooth viewfinder, record audio in sync, apply stabilization, and not overheat the phone.
 
+## ISP processing during recording
+
+LLP 0018 covers computational photography for still photos in detail (HDR+ multi-frame merge, tone mapping, ML denoising). During video recording, the ISP also performs real-time per-frame processing, but under much tighter time constraints — every frame must be processed within 16.6ms at 60fps, so the heavy multi-frame techniques used for stills are unavailable.
+
+**What the ISP does per-frame during recording:**
+
+- **3A (auto-exposure, auto-focus, auto-white-balance).** Continuously adjusts sensor parameters. Critical requirement: 3A transitions must be temporally smooth. A sudden exposure jump between frames produces a visible flash; a sudden white balance shift produces a color pop. The ISP must apply 3A changes gradually, ramping over 5-10 frames minimum.
+- **Tone mapping.** Applies the same "color science" tone curve used for stills (LLP 0018), but as a real-time LUT or shader pass. This is what gives the video its look — warm, contrasty, flattering skin tones.
+- **Noise reduction.** Temporal noise reduction (averaging the current frame with the previous frame, weighted by motion) is effective and cheap. Spatial noise reduction (within a single frame) is also applied but must be light — aggressive spatial NR produces the "waxy" look that makes phone video look processed.
+- **Sharpening.** Light edge sharpening to counteract the softness introduced by noise reduction and the sensor's anti-aliasing filter.
+
+All of this runs in the ISP's fixed-function pipeline or as firmware on the ISP's dedicated processor. It does not consume CPU or GPU resources. The output is a processed YUV frame in a DMA-BUF, ready for EIS and encoding.
+
+**HDR video (stretch goal).** HDR video capture (HDR10 or HLG) requires the ISP to output wider dynamic range than standard SDR. This typically means: capture at higher bit depth (10-bit vs 8-bit), apply an HDR tone curve (PQ or HLG transfer function), and embed HDR metadata in the encoded stream. Both target SoCs' ISPs support 10-bit output. HDR video recording is deferred to Phase 3 but the ISP pipeline should be designed to support it.
+
 ## The four hard problems
 
 ### 1. Real-time encoding
@@ -61,21 +76,6 @@ These are in line with what iPhone and Pixel produce. The hardware encoder handl
 **MP4 (fragmented).** Use fragmented MP4 (fMP4) rather than traditional MP4. In traditional MP4, the moov atom (file index) is written at the end of the file. If recording is interrupted (crash, power loss, storage full), the file is unrecoverable. Fragmented MP4 writes self-contained fragments throughout the file. If recording is interrupted, you lose only the last fragment (typically < 1 second), not the entire recording.
 
 Both iOS and modern Android use fragmented MP4 for recording. It's the correct choice.
-
-### Real-time ISP processing during recording
-
-LLP 0018 covers computational photography for still photos in detail (HDR+ multi-frame merge, tone mapping, ML denoising). During video recording, the ISP also performs real-time per-frame processing, but under much tighter time constraints — every frame must be processed within 16.6ms at 60fps, so the heavy multi-frame techniques used for stills are unavailable.
-
-**What the ISP does per-frame during recording:**
-
-- **3A (auto-exposure, auto-focus, auto-white-balance).** Continuously adjusts sensor parameters. Critical requirement: 3A transitions must be temporally smooth. A sudden exposure jump between frames produces a visible flash; a sudden white balance shift produces a color pop. The ISP must apply 3A changes gradually, ramping over 5-10 frames minimum.
-- **Tone mapping.** Applies the same "color science" tone curve used for stills (LLP 0018), but as a real-time LUT or shader pass. This is what gives the video its look — warm, contrasty, flattering skin tones.
-- **Noise reduction.** Temporal noise reduction (averaging the current frame with the previous frame, weighted by motion) is effective and cheap. Spatial noise reduction (within a single frame) is also applied but must be light — aggressive spatial NR produces the "waxy" look that makes phone video look processed.
-- **Sharpening.** Light edge sharpening to counteract the softness introduced by noise reduction and the sensor's anti-aliasing filter.
-
-All of this runs in the ISP's fixed-function pipeline or as firmware on the ISP's dedicated processor. It does not consume CPU or GPU resources. The output is a processed YUV frame in a DMA-BUF, ready for EIS and encoding.
-
-**HDR video (stretch goal).** HDR video capture (HDR10 or HLG) requires the ISP to output wider dynamic range than standard SDR. This typically means: capture at higher bit depth (10-bit vs 8-bit), apply an HDR tone curve (PQ or HLG transfer function), and embed HDR metadata in the encoded stream. Both target SoCs' ISPs support 10-bit output. HDR video recording is deferred to Phase 3 but the ISP pipeline should be designed to support it.
 
 ### 2. Electronic image stabilization (EIS)
 

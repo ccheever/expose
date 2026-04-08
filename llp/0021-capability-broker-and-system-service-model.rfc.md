@@ -5,7 +5,7 @@
 **Systems:** Security, Runtime, System Services, SDK
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0009, LLP 0013, LLP 0014, LLP 0020
+**Related:** LLP 0002, LLP 0009, LLP 0013, LLP 0014, LLP 0020, LLP 0026
 
 ## Summary
 
@@ -118,6 +118,7 @@ Brokered object access comes in two forms:
 Examples:
 
 - audio playback
+- background recording / long-form microphone capture
 - location tracking
 - VoIP wake and incoming-call handling
 - bluetooth or external-accessory communication
@@ -187,11 +188,12 @@ Common scopes include:
 - `always`
 - `selected_items`
 - `foreground_only`
-- `background_allowed`
 - `approximate`
 - `precise`
 
 Not every capability uses every scope. Expose should avoid presenting irrelevant choices just because the system can represent them.
+
+Regulated background modes are **not** represented by a generic background scope bit. They are modeled separately as named mode grants with mode-specific semantics.
 
 The rule is:
 
@@ -371,6 +373,9 @@ Rules:
 - in those flows, the system validates app A's authority to the source object, then mints a **new derived handle** for app B
 - app B receives authority only to the object or subset explicitly handed off, not app A's broader access
 - the target app never relies on app A's Binder identity after the handoff; it uses its own derived handle and Binder identity
+- standard handoff flows mint **transient** derived handles by default
+- if a flow would mint **durable** derived access for app B, the broker must verify that app B's signed manifest declares the relevant durable brokered access family
+- durable derived access also requires an explicit user-visible durable-import step; without that, the broker must mint only a transient handle or deny the request
 
 This keeps common app-to-app workflows first-class without making capabilities ambient or freely transferrable.
 
@@ -456,6 +461,7 @@ Regulated background modes are governed separately from Special Access entitleme
 The supported mode families are:
 
 - audio playback
+- background recording / long-form microphone capture
 - location tracking
 - VoIP wake and incoming-call handling
 - bluetooth or external-accessory communication
@@ -469,9 +475,25 @@ Rules:
 - each mode uses OS-defined semantics and time or power limits consistent with LLP 0017
 - background fetch and background processing are system-scheduled, not app-scheduled
 - audio, location, Bluetooth, and similarly continuous modes require visible system indicators while active
+- background recording additionally depends on the related microphone permission and an active recording lease
+- background recording may only continue from a recording session the user explicitly started while the app was foreground-visible; it may not begin silently from background execution
 - adding a new background mode requires revising this RFC or a successor RFC
 
-Regulated background modes are available to signed apps regardless of trust tier by default, but each mode still requires its own user-visible approval path and may depend on related ordinary permissions such as location.
+Regulated background modes are available to signed apps regardless of trust tier by default, but they do **not** all use the same approval model. Some are declaration-only OS scheduling policies; others require runtime permission escalation or explicit enablement.
+
+#### Mode-specific approval semantics
+
+| Mode | Approval model |
+|------|----------------|
+| Audio playback | No separate permission prompt. Granted by declaration plus active user initiation of playback. Visible system indicator and media controls while active. |
+| Background recording / long-form microphone capture | Requires declaration plus ordinary microphone permission and a recording session started explicitly while foreground-visible. Persistent microphone indicator while active. Subject to audio-policy duration limits and periodic re-confirmation for unusually long recordings; cannot silently start from background execution. |
+| Location tracking | Requires declaration plus ordinary location permission, then an explicit escalation path to background location. Visible system indicator while active. |
+| VoIP wake and incoming-call handling | Requires declaration plus app eligibility for calling or messaging use. No generic perpetual prompt; wake handling is tied to user-configured account enablement, notifications, and OS call surfaces. |
+| Bluetooth or external-accessory communication | Requires declaration plus the relevant Bluetooth or accessory permission. Long-running active sessions must remain visible to the user. |
+| System-scheduled background fetch | Declaration only. No permission-style prompt. OS may schedule it opportunistically, and the user can disable background refresh per app in Settings. |
+| Background processing while charging and idle | Declaration only. No permission-style prompt. OS may run it only under charging and idle constraints, and the user can disable it per app in Settings. |
+
+This keeps the background model close to LLP 0017's iOS-style approach instead of turning every background mode into another prompt family.
 
 #### Baseline eligibility policy
 
@@ -518,6 +540,7 @@ Expose should provide:
 #### Domain defaults
 
 - **Camera / microphone:** foreground, in-context prompt, persistent indicator while active
+- **Background recording:** explicit foreground start, persistent microphone indicator while active, may continue only while a live recording session remains active, and long-form sessions are subject to re-confirmation under the audio policy
 - **System assistant wake-word:** dedicated system-owned special access, explicit opt-in, persistent indicator while enabled, ordinary microphone indicator once active capture begins
 - **Photos:** system picker first, full library only as explicit escalation
 - **Contacts:** contact picker first, full contacts only as explicit escalation

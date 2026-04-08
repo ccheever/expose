@@ -168,7 +168,10 @@ function Feed({ items }) {
 }
 ```
 
-The list virtualization layer (FlatList / recycler) handles mounting, unmounting, and recycling item components at runtime. When a recycled item receives new props, the compiled `FeedItem_patch` function runs — which is just a handful of property comparisons and scene graph writes, not a full reconciliation of the item's subtree.
+The list virtualization layer (FlatList / recycler) handles mounting, unmounting, and recycling item components at runtime. Two cases arise:
+
+- **Same-item update** (e.g., a like count changes on a visible item): Only the changed props trigger scene graph writes. Most branches in the patch function are skipped. Very cheap.
+- **Recycling** (scroll brings a new item into view, reusing a component instance): All props differ, so the patch function runs every branch. This is more work than a same-item update, but still O(props) scene graph writes rather than O(tree nodes) reconciliation — no tree diffing, no shadow tree updates, no intermediate allocations.
 
 This is the highest-value case for compiled rendering. A feed with 50 visible items means 50 compiled patch calls per scroll frame instead of 50 reconciliation walks. The list container's reconciliation cost (managing which items are mounted) is O(visible items changed), which is typically 1-3 per frame during scroll.
 
@@ -190,8 +193,8 @@ This is not an all-or-nothing rewrite. The compiler can operate per-component:
 
 Compiled rendering imposes constraints:
 
-- **No side effects during render.** The compiler assumes render functions are pure. (This is already a React rule, but compiled rendering would actually enforce it.)
-- **No reading from refs during render.** Refs are mutable; the compiler can't track them statically.
+- **No side effects during render.** The compiler assumes render functions are pure. (This is already a React rule, but compiled rendering would actually enforce it.) If the compiler detects a potential side effect (external function call, mutation of non-local state), it falls back to runtime reconciliation for that component and emits a build warning. Silent miscompilation is not acceptable — the compiler must be conservative and fall back rather than risk wrong output.
+- **No reading from refs during render.** Refs are mutable; the compiler can't track them statically. A component that reads `ref.current` during render is classified as structurally dynamic and falls back to runtime.
 - **Hooks are preserved.** `useState`, `useEffect`, `useMemo`, `useCallback` work normally. The compiler only optimizes the JSX return path, not the hook execution.
 - **Context works.** Context consumers are treated as dynamic bindings. When context changes, the compiler emits a patch for all nodes that read from it.
 - **Suspense works.** Suspense boundaries are structurally dynamic (they switch between fallback and content), so they fall back to runtime reconciliation.
@@ -200,7 +203,7 @@ Compiled rendering imposes constraints:
 
 When the compositor is driving an animation on a scene graph node via compositor-native motion (LLP 0008) — e.g., a spring transition on a node's opacity or transform — the compositor owns those properties. If the app simultaneously re-renders and the compiled patch tries to write to the same property, there's a conflict.
 
-The rule: **properties under active compositor animation are locked.** Compiled patches that target a locked property are deferred into a pending queue. When the animation completes, the compositor applies the most recent pending value and releases the lock. This ensures animations are never interrupted by stale app-side values, while the app's intended final state is still respected.
+The rule: **properties under active compositor animation are locked.** Compiled patches that target a locked property are buffered into a pending slot (one slot per animated property — only the most recent value is kept). When the animation completes, the compositor applies the pending value and releases the lock. This ensures animations are never interrupted by stale app-side values, while the app's intended final state is still respected.
 
 This constraint applies equally to the runtime reconciler fallback path — it's a scene graph protocol rule, not a compilation-specific concern. But it's especially important for compiled rendering because the patch function runs unconditionally on prop change; there's no opportunity for app-level logic to check "is this property currently animating?" The lock must be enforced at the scene graph handle layer.
 
@@ -219,9 +222,9 @@ The mapping is mechanical and stable. A compiler targeting this protocol would b
 
 ## Estimated impact
 
-Based on profiling typical Expo apps:
+Estimated based on typical Expo app profiles; to be validated in Phase 1:
 
-| Metric | Current | With compiled rendering |
+| Metric | Current (est.) | With compiled rendering (est.) |
 |--------|---------|------------------------|
 | JS-side render time (typical screen) | 3-8ms | 0.5-2ms |
 | Layout evaluation | Full subtree | Only dynamic-data nodes |
@@ -256,6 +259,7 @@ The biggest win is not the steady-state frame time (which is already okay for si
 4. **Is Hermes bytecode the right level for the compiler output?** Or should the compiler emit JS source that Hermes then compiles? The former avoids a compilation step; the latter is more debuggable.
 5. **How much does React Compiler reduce the addressable surface?** If React Compiler already eliminates 80% of unnecessary re-renders, the remaining renders that compiled rendering optimizes are fewer. The combined savings need measurement.
 6. **Where is the boundary between this RFC and LLP 0031?** For workloads like infinite scroll, does compiled rendering make native primitives (LLP 0031) unnecessary, or does compiled rendering hit a ceiling that only native primitives can break through? The answer likely depends on the workload — measure both approaches against the golden interactions.
+7. **Where do scene graph handles live?** The `_create` functions return handle objects (`{ clip, rect, text }`) that `_patch` functions reference later. Where are these stored between renders? Options include component closures, a WeakMap keyed on component instance, or a parallel native data structure. This interacts with Hermes GC — if handles are JS objects wrapping native pointers, they need ref-counting or prevent-GC semantics. If they're pure JS, they're subject to GC tracing overhead. The choice affects both memory and per-frame cost.
 
 ## Future extensions
 

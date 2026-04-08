@@ -184,6 +184,15 @@ This is separate from the capability manifest:
 - the capability manifest says what powers the app may request
 - the assistant action manifest says what assistant-visible tasks the app offers
 
+The assistant action manifest should also carry the metadata needed to reason about those tasks:
+
+- required capability families and privileged roles
+- touched read/write domains
+- sensitivity and disclosure classes
+- retention/caching policy for assistant-side storage
+- whether execution is direct, prepare/commit, or visible handoff only
+- whether background execution is allowed or visible foreground presence is required
+
 Because the assistant action manifest is digest-pinned from the package manifest, updates that add or materially broaden high-risk assistant actions are visible contract changes rather than hidden runtime behavior.
 
 ### Install flow
@@ -193,7 +202,7 @@ Install flow should be explicit and inspectable:
 1. Fetch or open the package manifest
 2. Verify signatures
 3. Resolve application ID and signer identity
-4. Display requested capabilities, execution model, and any high-risk assistant action categories
+4. Display requested capabilities, execution model, any high-risk assistant action categories, any newly declared sensitive assistant read domains, and any material assistant-contract changes in disclosure, caching/retention, execution/handoff mode, or foreground/background execution visibility
 5. Fetch any missing blobs into the local store
 6. Create or update the install record atomically
 7. Launch only after the install record commits

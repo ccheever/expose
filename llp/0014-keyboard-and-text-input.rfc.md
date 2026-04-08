@@ -107,7 +107,7 @@ The protocol supports:
 - **Paste handling:** Paste operations (from system clipboard) bypass the keyboard and go directly from the compositor to the app via `TextInput.replaceRange`. The active keyboard is *not* notified of paste content — this is intentional for privacy (a third-party keyboard shouldn't see what you paste). The keyboard is notified that a paste occurred (so it can update prediction state) but not the content.
 - **Concurrent edit resolution:** When the app programmatically changes text (e.g., formatting, validation) while the user is typing, the Input Method Manager serializes edits through a single sequence counter. Both app and keyboard tag their edits with the last sequence number they saw. If edits arrive out of order, the Input Method Manager rebases the later edit against the current state. This is conceptually similar to OT (operational transform) but scoped to two participants, which avoids much of OT's complexity. That said, edge cases are genuinely tricky — overlapping range replacements, cursor repositioning during CJK composition, app-side validation that truncates text mid-keystroke. The implementation needs thorough fuzzing and the protocol should define a clear "conflict resolution failed, reset to app's state" fallback rather than trying to handle every possible interleaving. The keyboard receives an `onEditorStateChanged` event whenever the app modifies text, so it can update its internal model.
 - **Undo/redo:** The Input Method Manager maintains an undo stack per text field session. Undo reverses the last text operation (whether from keyboard, paste, or autocorrect). Autocorrect undo (backspace after correction) is a special case of this. The undo stack is cleared when the text field loses focus.
-- **Keyboard dismissal:** The protocol includes `TextInput.resignFocus` (app-initiated) and `InputMethod.requestDismiss` (keyboard-initiated). Dismissal triggers are: (1) the app calls `resignFocus` (e.g., user taps outside the text field), (2) the user swipes down on the keyboard surface (compositor gesture, like iOS), (3) a system back gesture. The compositor owns the dismiss animation regardless of which path triggered it. After dismissal, the keyboard receives `onDeactivated` and the app receives `TextInput.didHide`.
+- **Keyboard dismissal:** The protocol includes `TextInput.resignFocus` (app-initiated) and `InputMethod.requestDismiss` (keyboard-initiated). Dismissal triggers are: (1) the app calls `resignFocus` (e.g., user taps outside the text field), (2) the user swipes down from the **top 12dp edge of the keyboard surface** (compositor gesture — this narrow origin zone avoids conflicts with in-keyboard swipe gestures like swipe typing or swipe-to-alternate-character), (3) a system back gesture. The compositor owns the dismiss animation regardless of which path triggered it. After dismissal, the keyboard receives `onDeactivated` and the app receives `TextInput.didHide`.
 
 ### 3. System Keyboard
 
@@ -137,7 +137,7 @@ The built-in system keyboard is the default and the fallback. Design goals:
 - **Show/hide:** Compositor-native spring animation (LLP 0008). The app content resizes smoothly as the keyboard appears — no jumps, no black gaps.
 - **Key press:** Subtle scale animation on the pressed key. Must complete within a single frame at 120Hz.
 - **Touch during animation:** During the show animation, the keyboard begins accepting touch input as soon as the first frame is rendered, even before the animation completes. Hit testing uses the key's *current animated position*, not its final resting position. This means a user who starts typing immediately gets correct key hits even while the keyboard is still sliding up. During the hide animation, touches on the departing keyboard are ignored — the compositor routes input to the app content being revealed beneath.
-- **Landscape mode:** When the device rotates to landscape, the keyboard switches to a landscape layout — wider, shorter, with adjusted key sizing. The keyboard height customization range changes (landscape keyboards are typically 40-60% of the height of portrait keyboards). The globe key reserved region stays at 44x44 dp in the bottom-left. Landscape keyboard layout is a property of the keyboard implementation (each keyboard defines its own landscape variant), not the compositor — the compositor just provides the new surface dimensions on rotation. If a third-party keyboard doesn't provide a landscape layout, the system falls back to scaling the portrait layout horizontally (not ideal, but functional).
+- **Landscape mode:** When the device rotates to landscape, the keyboard switches to a landscape layout — wider, shorter, with adjusted key sizing. The keyboard height customization range changes (landscape keyboards are typically 40-60% of the height of portrait keyboards). The globe key reserved region stays at 44x44 dp in the bottom-left. Landscape keyboard layout is a property of the keyboard implementation (each keyboard defines its own landscape variant), not the compositor — the compositor just provides the new surface dimensions on rotation. If a third-party keyboard doesn't provide a landscape layout, the keyboard renders at its portrait width, centered horizontally with padding on the sides — this is functional and avoids the distortion of stretched keys. The activation config includes `orientation` and `availableWidth` so keyboards can adapt.
 
 ### 4. Keyboard Switching
 
@@ -145,7 +145,8 @@ Users must **always** have a reliable way to switch keyboards, regardless of wha
 
 - **Globe key:** A small globe icon in the bottom-left corner of every keyboard (system and third-party). Tapping it cycles to the next keyboard. Long-pressing it opens a keyboard picker showing all installed keyboards.
 - **The globe key is rendered by the compositor, not the keyboard.** This is critical — a buggy or malicious third-party keyboard cannot hide or disable the switcher. The compositor owns this UI element and overlays it on top of whatever the active keyboard renders.
-- **Reserved region:** The compositor reserves a **44x44 dp** region in the bottom-left corner of the keyboard surface for the globe key. Third-party keyboards must not place interactive content in this region — it will be occluded by the compositor's overlay. The Input Method Manager reports the reserved region geometry to keyboards via the activation config so they can lay out around it. (On the system keyboard, the globe key is part of the keyboard's own layout and the compositor overlay is invisible — it only becomes visible on third-party keyboards.)
+- **Hidden when unnecessary:** If only one keyboard is installed (just the system keyboard, no additional languages or third-party keyboards), the globe key is not rendered and the reserved region is released. The activation config includes a `globeKeyActive: boolean` flag so keyboards know whether to leave space for it. When a second keyboard is installed or a language is added, the globe key appears on the next keyboard activation.
+- **Reserved region:** When the globe key is active, the compositor reserves a **44x44 dp** region in the bottom-left corner of the keyboard surface for it. Third-party keyboards must not place interactive content in this region — it will be occluded by the compositor's overlay. The Input Method Manager reports the reserved region geometry to keyboards via the activation config so they can lay out around it. (On the system keyboard, the globe key is part of the keyboard's own layout and the compositor overlay is invisible — it only becomes visible on third-party keyboards.)
 - **Quick cycle:** If you have 2-3 keyboards, tapping the globe cycles through them. Muscle memory for multilingual users who switch constantly.
 - **Keyboard picker:** Long-press globe shows a list of all installed keyboards with their names and icons. Tap to switch. Also accessible from Settings.
 - **Emergency fallback:** If the active third-party keyboard crashes or fails to render within the frame budget, the Input Method Manager automatically falls back to the system keyboard. Crash detection uses three signals: (1) the keyboard process exits unexpectedly, (2) the keyboard fails to submit a scene graph update within 500ms of activation, or (3) the keyboard submits frames but they fail validation (empty surface, out-of-bounds geometry). On any of these, the system keyboard is activated immediately. The user sees a brief flash and a toast notification ("Keyboard X stopped working — switched to system keyboard"), not a dead input field.
@@ -207,7 +208,7 @@ Some input sources (notably Whispr Flow's "always listening" mode) want to opera
 - The dictation provider runs in the background, streaming partial results
 - Committed text from dictation appears in the text field just like typed text
 - The user can seamlessly switch between typing and speaking mid-sentence
-- The Input Method Manager handles interleaving: if the user is typing and dictation commits text simultaneously, typing takes priority and dictation text is buffered until the user pauses
+- The Input Method Manager handles interleaving: if the user is typing and dictation commits text simultaneously, typing takes priority and dictation text is buffered until the user pauses. "Pause" is detected by a configurable idle timeout after the last keystroke — default 800ms. The dictation provider can negotiate a different threshold via `InputConfig.concurrentIdleMs`. Too short (<400ms) and dictation text interrupts mid-word; too long (>1500ms) and dictation feels laggy. The default should feel natural for most users without configuration.
 
 #### How dictation works
 
@@ -245,7 +246,7 @@ CJK (Chinese, Japanese, Korean) input is architecturally different from alphabet
 
 ##### Candidate selection
 - The input method shows a list of candidate characters/words. The user picks one, and only then is the text committed.
-- **Candidate window positioning:** Candidates appear in a bar above the keyboard (same position as the prediction bar for alphabetic input). For inline candidate display (some Japanese IMEs prefer this), candidates can also appear in a floating window anchored to the marked text — the compositor provides a positioning API for this.
+- **Candidate window positioning:** Candidates appear in a bar above the keyboard (same position as the prediction bar for alphabetic input). For inline candidate display (some Japanese IMEs prefer this), candidates can also appear in a floating window anchored to the marked text. This requires the compositor to support a **secondary overlay surface** that the keyboard controls, positioned in the app's rendering area above the keyboard — a non-trivial compositor feature. For Phase 3 launch, the candidate bar above the keyboard is sufficient; the floating inline window can be added as a compositor enhancement later. The Input Method Manager provides a positioning API (`requestCandidateOverlay(anchorRect)`) that returns whether the compositor supports it, so keyboards can fall back gracefully.
 - **Multi-page navigation:** Candidate lists can be long (hundreds of candidates for common pinyin). The candidate bar supports horizontal scrolling with pagination. Swipe left/right to page through candidates.
 - **Fuzzy matching:** Chinese pinyin input supports fuzzy matching (e.g., "zh" ↔ "z", "ch" ↔ "c", "sh" ↔ "s") because many users type imprecise pinyin. The input engine must support configurable fuzzy rules.
 
@@ -376,7 +377,7 @@ function ChatScreen() {
 | Touch-to-character latency | < 20ms | Measured from finger contact to glyph rendered on display |
 | Keyboard show animation | 250ms spring | Compositor-native, interruptible |
 | Keyboard hide animation | 200ms spring | Faster than show — feels snappy |
-| Key press haptic latency | < 10ms | Haptic must coincide with or slightly precede visual feedback. **Needs hardware validation** — Android achieves this via a custom HAL; on mainline Linux the haptic path goes through the input subsystem (ff-memless). Must verify achievable latency on Nothing Phone and Pixel hardware with our kernel stack. May require a custom haptic driver. |
+| Key press haptic latency | < 10ms | Haptic must coincide with or slightly precede visual feedback. **Needs hardware validation** — see Open Questions #6 |
 | Autocorrect computation | < 5ms | Must not delay character rendering |
 | Dictation activation | < 300ms | From mic button tap to recording indicator visible |
 | Crash-to-fallback recovery | < 500ms | Third-party keyboard crash → system keyboard appears |
@@ -411,9 +412,10 @@ The minimum viable keyboard that lets people actually use the phone.
 
 1. **Text Input Protocol** — Define the Binder interface and shared-memory layout for text input. Implement the Input Method Manager as a compositor-level service.
 2. **System keyboard: English QWERTY** — Key layout, touch handling, key pop-ups, haptic feedback. No autocorrect, no prediction — just a keyboard that reliably turns touches into characters.
-3. **Keyboard show/hide animation** — Compositor-native spring animation. App layout adjustment via `useKeyboardHeight`.
-4. **Basic autocorrect + prediction** — Dictionary-based spell correction and 3-word prediction bar. Undo-autocorrect on backspace.
-5. **Number pad / phone pad / email layouts** — Specialized layouts for non-text field types.
+3. **Secure text entry** — Password field handling: disable autocorrect and prediction, show each character briefly (~1s) then replace with a dot, suppress the candidate bar. This is basic `fieldType: "password"` behavior, distinct from Phase 2's auto-switch-to-system-keyboard security feature.
+4. **Keyboard show/hide animation** — Compositor-native spring animation. App layout adjustment via `useKeyboardHeight`.
+5. **Basic autocorrect + prediction** — Dictionary-based spell correction and 3-word prediction bar. Undo-autocorrect on backspace.
+6. **Number pad / phone pad / email layouts** — Specialized layouts for non-text field types.
 
 **Exit criteria:** A user can type an email, enter a password, fill out a form, and send a text message without wanting to throw the phone.
 
@@ -421,37 +423,37 @@ The minimum viable keyboard that lets people actually use the phone.
 
 Make the keyboard ecosystem work.
 
-6. **Third-party keyboard protocol** — Define the Input Method API for Expo/Exact apps. Implement capability grants (`input_method.keyboard`, `input_method.network`).
-7. **Globe key and keyboard switching** — Compositor-rendered globe key, keyboard picker, emergency fallback.
-8. **Swipe typing** — Either clean-room implementation, open-source port, or licensed engine. Evaluate options during Phase 1.
-9. **InputSource protocol + dictation** — Define the InputSource API. Implement compositor fallback mic button. Enable Whispr Flow-style providers.
-10. **Password field security** — Auto-switch to system keyboard. Credential manager exception.
+7. **Third-party keyboard protocol** — Define the Input Method API for Expo/Exact apps. Implement capability grants (`input_method.keyboard`, `input_method.network`).
+8. **Globe key and keyboard switching** — Compositor-rendered globe key, keyboard picker, emergency fallback.
+9. **Swipe typing** — Either clean-room implementation, open-source port, or licensed engine. Evaluate options during Phase 1.
+10. **InputSource protocol + dictation** — Define the InputSource API. Implement compositor fallback mic button. Enable Whispr Flow-style providers.
+11. **Password field security** — Auto-switch to system keyboard. Credential manager exception.
 
 **Exit criteria:** A third-party keyboard can be installed, enabled, and used. Whispr Flow can register as a dictation provider and work system-wide.
 
 ### Phase 3: International and CJK
 
-11. **Multi-language keyboards** — Additional QWERTY layouts (Spanish, French, German, Portuguese). Language-specific autocorrect dictionaries.
-12. **Chinese input** — Pinyin via libpinyin or rime. Candidate bar with multi-page navigation. Fuzzy matching.
-13. **Japanese input** — Romaji + flick input layouts. Mozc backend for kana→kanji conversion.
-14. **Korean input** — Hangul jamo composition. 2-bul layout.
-15. **Handwriting input source** — Drawing canvas mode for CJK handwriting recognition.
+12. **Multi-language keyboards** — Additional QWERTY layouts (Spanish, French, German, Portuguese). Language-specific autocorrect dictionaries.
+13. **Chinese input** — Pinyin via libpinyin or rime. Candidate bar with multi-page navigation. Fuzzy matching.
+14. **Japanese input** — Romaji + flick input layouts. Mozc backend for kana→kanji conversion.
+15. **Korean input** — Hangul jamo composition. 2-bul layout.
+16. **Handwriting input source** — Drawing canvas mode for CJK handwriting recognition.
 
 **Exit criteria:** A user in Beijing, Tokyo, or Seoul can use the phone as their daily driver.
 
 ### Phase 4: Polish and advanced features
 
-16. **Keyboard height customization** — Compact/default/tall presets + custom slider.
-17. **One-handed mode** — Shrunken keyboard docked left or right.
-18. **Concurrent dictation** — Whispr Flow "always listening" mode alongside visible keyboard.
-19. **Clipboard suggestions** — Show recent clipboard content above prediction bar (with privacy controls).
-20. **Local ML prediction** — Upgrade from dictionary-based to on-device language model.
+17. **Keyboard height customization** — Compact/default/tall presets + custom slider.
+18. **One-handed mode** — Shrunken keyboard docked left or right.
+19. **Concurrent dictation** — Whispr Flow "always listening" mode alongside visible keyboard.
+20. **Clipboard suggestions** — Show recent clipboard content above prediction bar (with privacy controls).
+21. **Local ML prediction** — Upgrade from dictionary-based to on-device language model.
 
 ### Dependencies
 
 - Phase 1 depends on: compositor scene graph (LLP 0007/0008), Binder IPC (LLP 0013), Skia text rendering (LLP 0003)
 - Phase 2 depends on: capability system (LLP 0002 §Security), app installation/lifecycle
-- Phase 3 depends on: Phase 1 keyboard being stable
+- Phase 3 depends on: Phase 1 keyboard being stable, Phase 2 globe key (item 8) for language switching. If Phase 3 ships before Phase 2 is complete, an interim language switch can use long-press on the space bar (common pattern — GBoard and iOS both support this).
 - Phase 4 items are independent of each other and can be reordered
 
 ## Open Questions
@@ -466,4 +468,6 @@ Make the keyboard ecosystem work.
 
 5. **Swipe typing engine:** Need to evaluate options during Phase 1. Candidates: (a) clean-room implementation using open research (computationally expensive to get right), (b) port an open-source engine (limited good options), (c) license a commercial engine (cost, dependency). This is a meaningful R&D question.
 
-6. **Haptic driver:** Need to validate that <10ms haptic latency is achievable on Nothing Phone and Pixel hardware through mainline Linux's input subsystem, or whether we need a custom HAL/driver. Should be investigated early in Phase 1 since it affects perceived keyboard quality.
+6. **Haptic driver:** Need to validate that <10ms haptic latency is achievable on Nothing Phone and Pixel hardware through mainline Linux's input subsystem, or whether we need a custom HAL/driver. Android achieves this via a custom HAL; on mainline Linux the haptic path goes through the input subsystem (ff-memless), which may add latency. Should be investigated early in Phase 1 since it affects perceived keyboard quality.
+
+7. **Autofill UI and keyboard interaction:** The security section references "the system autofill API" as the preferred path for credential managers, but this API isn't defined in any LLP yet. Key question: where does autofill UI appear relative to the keyboard? As a bar above the prediction bar? A floating popup anchored to the text field? Inside the keyboard surface? This is a significant adjacent UX surface. Needs its own LLP or a section in the system services architecture (LLP 0002).

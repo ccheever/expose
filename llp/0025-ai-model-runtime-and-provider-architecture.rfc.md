@@ -175,7 +175,11 @@ On-device models (Tier 0 and Tier 1) need to be updated independently of full OS
 - **Rollback**: if a new model version degrades quality or performance below benchmarked thresholds, the runtime automatically rolls back to the previous version and reports the regression.
 - **Storage budget**: on-device models can be large (1-7 GB for a Tier 1 foundation model). The runtime should manage a storage budget and prune old model versions. The user should see how much storage AI models consume in settings.
 
-Tier 0 utility models (wake-word, VAD) are small enough to ship with OS updates and don't need the separate channel.
+Tier 0 utility models are different in degree, not kind:
+
+- they are small enough that a baked-in OS copy is reasonable for first-boot and fallback
+- they should still be eligible for the separate model update channel so quality and safety fixes can ship without waiting for a full OS update
+- their rollback/storage policy can be lighter than Tier 1 because the baked-in OS copy is an acceptable fallback
 
 ### Routing policy
 
@@ -227,6 +231,18 @@ The runtime should classify data before sending it to a cloud model. Some tasks 
 - local preferred but cloud allowed
 - cloud allowed with disclosure
 
+### Session conversation state
+
+The runtime manages the message history sent to the model during an active session. This is distinct from LLP 0024's "learned preferences" (cross-session key-value associations) — this is the raw sequence of user messages, model responses, and tool-call results that form the current conversation context.
+
+Rules:
+
+- **Encrypted at rest.** Session state is stored in an encrypted partition. Even if the device is compromised while the screen is locked, raw conversation history should not be readable.
+- **Purged on session expiry.** When a session ends (per LLP 0024's inactivity timeout or explicit user action), the runtime purges the conversation history from local storage. No grace period — expiry means deletion.
+- **Never persisted for cloud providers.** The runtime sends messages to the cloud provider for inference but does not rely on the provider to store conversation state. If the connection drops mid-session, the runtime replays the relevant context from its local copy, not from the provider's memory.
+- **Scoped to the active provider.** Conversation state is associated with the provider that's serving the session. It is never transferred to a different provider (see "Provider switch behavior" below).
+- **Bounded size.** The runtime enforces a maximum context budget per session. If a long conversation exceeds the budget, older turns are summarized or truncated locally before being dropped from the active context. The user is not expected to manage this.
+
 ### Credentials and provider switching
 
 Users should be able to:
@@ -236,6 +252,45 @@ Users should be able to:
 - switch the default provider without breaking higher-level assistant UX
 
 The assistant and other first-party features should not expose provider-specific UI all over the product. Provider management belongs in system settings and the AI runtime.
+
+#### Provider switch behavior
+
+When the user changes their default provider:
+
+- **Active sessions are completed on the old provider.** A mid-conversation switch does not re-send conversation history to the new provider. The current session finishes on the old provider, and the next new session uses the new provider.
+- **Learned preferences are local and provider-independent.** Entity defaults, action routing preferences, and disambiguation history (LLP 0024) are stored locally and not affected by provider changes.
+- **No cross-provider context leakage.** Conversation history from provider A is never sent to provider B. If the user wants continuity, they start a new conversation and re-state the context.
+
+This is a privacy-first design. The cost is that switching providers mid-task is disruptive. That's acceptable — provider switching is a settings change, not a conversation-level action.
+
+#### Cost management
+
+When users bring their own cloud provider credentials, they may incur per-token or per-request costs:
+
+- **Estimated cost tracking**: the runtime tracks estimated cost per request based on token counts and the provider's published pricing. This is an estimate, not a bill — actual costs come from the provider.
+- **Cost visibility**: the settings UI shows cumulative estimated cost for the current billing period (day/week/month, user-configurable).
+- **Budget limits**: the user can set a soft budget. When the estimate exceeds the budget, the runtime switches to local-only inference and notifies the user. The user can override this per-request.
+- **Expo-managed provider**: if the default Expo-managed backend is used, cost handling is Expo's problem — the user doesn't see per-token pricing. This is one of the advantages of the default provider.
+
+The runtime should not silently run up a bill. If a complex multi-step plan would exceed an estimated cost threshold, the assistant should mention the estimated cost in the confirmation surface.
+
+### Performance targets
+
+The runtime needs concrete latency budgets, same as LLP 0023.
+
+End-to-end targets (user-perceived, not just inference time):
+
+| Scenario | Target | Notes |
+|----------|--------|-------|
+| Wake-word to assistant-ready | < 500 ms | Includes DSP handoff, VAD, and UI activation |
+| Speech-to-text (typical command) | < 300 ms after end-of-speech | Streaming partial results should start sooner |
+| Simple local command (set timer, toggle setting) | < 1 s end-to-end | Must feel instant |
+| Cloud inference, short query | < 2 s to first response token | Streaming; full response may take longer |
+| Cloud inference, complex multi-step plan | < 4 s to plan presentation | User sees the plan before execution starts |
+| Local Tier 1 fallback, simple query | < 1.5 s to first token | Offline must still feel responsive |
+| Entity resolution across apps | < 200 ms | Fast enough to not be a visible delay in action dispatch |
+
+These should be tracked in the same benchmark infrastructure as LLP 0010. Latency regressions in the AI runtime should be treated as seriously as frame drops in the compositor.
 
 ### Observability and benchmarking
 
@@ -251,13 +306,44 @@ The runtime should emit metrics such as:
 
 Relevant latency and quality targets should eventually fold into the benchmark culture described in LLP 0010.
 
+### Third-party app access
+
+Whether apps can access the AI runtime directly is a strategic fork:
+
+- **If yes**: Expose is an AI platform. Developers build AI features using the system's model and pay nothing (or use the user's provider). This is powerful but creates challenges: apps could exfiltrate data through model prompts, run up costs on the user's credentials, or provide inconsistent AI experiences.
+- **If no**: Expose is an AI-powered OS. Only system features use the runtime. Apps that want AI bring their own model integration. This is simpler and more secure but less differentiated.
+
+**The proposed position: not at launch, but designed for.**
+
+At launch, only trusted system components (assistant, first-party features) access the AI runtime directly. The API surface is not exposed to third-party apps.
+
+However, the runtime interface should be designed so that a future capability grant (e.g., `ai.inference`) could allow approved apps to make requests through the runtime. This means:
+
+- the runtime API should not assume the caller is the system assistant
+- request attribution and cost tracking should work per-caller
+- the capability broker should be able to scope grants (e.g., text-only, no tool-calling, limited token budget per request)
+
+The decision to open the API is deferred until the runtime is stable, the security model is proven, and there's clear developer demand. But the architecture should not make it impossible.
+
+### Relationship to LLP 0023 session traces and LLP 0024 audit trail
+
+LLP 0023 defines `session.record` for structured agent session traces (tree snapshots, diffs, action events). LLP 0024 defines an assistant audit trail (what the assistant read, attempted, and achieved). These should not be parallel recording systems that partially overlap.
+
+The recommended architecture:
+
+- **LLP 0023 session traces** are the low-level record. They capture raw observe-act-observe events from the introspection service. The assistant is one client of this system.
+- **LLP 0024 audit trail** is a higher-level view derived from the session trace, enriched with assistant-specific context (which plan the action was part of, the user's original request, entity resolution decisions, confirmation responses). It reads from the trace rather than maintaining its own parallel log.
+- **The AI runtime's session conversation state** (defined above) is the model-facing context window — messages, responses, tool calls. It is distinct from both the trace and the audit trail. It is ephemeral (purged on session expiry) and never exported.
+
+This layering avoids consistency problems: there is one source of truth for "what happened" (the 0023 trace), one derived view for user-facing history (the 0024 audit trail), and one transient buffer for active inference (the runtime session state).
+
 ### Security considerations
 
 - Only trusted system components should talk to the full AI runtime directly at first.
 - Only OS-shipped runtime adapters and local inference backends are part of the trusted computing base.
 - User-selected provider profiles and credentials are configuration data, not executable plugins.
 - Cloud providers must not implicitly gain new device powers; they only receive the data the runtime chooses to send.
-- Model outputs are untrusted and should not directly trigger privileged execution without the checks defined in LLP 0024 and LLP 0021.
+- Model outputs are untrusted and should not directly trigger privileged execution without the checks defined in LLP 0024 and LLP 0021. Specifically, tool-calling responses from a cloud model must be validated against the action registry and capability broker before execution — a compromised or adversarial model cannot invoke actions the user hasn't authorized.
 
 ## Alternatives considered
 
@@ -275,19 +361,23 @@ Rejected. It fragments policy, privacy behavior, and settings UX.
 
 ## Implementation plan
 
+This RFC can proceed in parallel with LLP 0023 (introspection substrate). LLP 0024 (assistant product) depends on both this RFC and LLP 0023 being at least partially implemented. The recommended sequencing across the three AI RFCs: 0023 and 0025 in parallel, then 0024.
+
 1. Define the normalized AI runtime interface and capability taxonomy.
 2. Implement Tier 0 local utilities needed for wake-word, redaction, and speech preprocessing.
-3. Prototype one on-device foundation model path for simple/offline requests.
-4. Implement an Expo-managed cloud provider backend.
-5. Add provider settings, credential management, and routing policy controls.
-6. Add runtime telemetry and benchmark hooks.
+3. Build hardware capability detection and model variant selection.
+4. Prototype one on-device foundation model path for simple/offline requests.
+5. Implement an Expo-managed cloud provider backend.
+6. Build the session conversation state manager with encryption and expiry-on-timeout purge.
+7. Add provider settings, credential management, cost tracking, and routing policy controls.
+8. Add runtime telemetry and benchmark hooks targeting the performance table above.
 
 ## Open questions
 
-1. Which on-device model families are realistic on the first target hardware for Tier 1 quality and latency?
+1. Which on-device model families are realistic on the first target hardware for Tier 1 quality and latency? Candidates include Gemma, Phi, and Llama variants — needs benchmarking on actual Nothing Phone 4a Pro / Pixel 10 Pro hardware with representative workloads.
 
-2. How much local preprocessing is worth doing before cloud inference, given battery and thermal cost?
+2. How much local preprocessing is worth doing before cloud inference, given battery and thermal cost? Aggressive local preprocessing saves privacy but drains the battery. The tradeoff depends on workload and how good the local models actually are.
 
-3. Should the runtime ever be opened to third-party apps directly, or should app access stay mediated through higher-level system features?
+3. What is the right inference backend? ONNX Runtime, llama.cpp, MediaPipe LLM Inference, and ExecuTorch are all candidates. The choice affects which accelerators are supported, which model formats are accepted, and how much maintenance burden the platform takes on.
 
-4. How should billing and quota policy work if users bring their own provider credentials?
+4. Should the Expo-managed default provider be a single model/provider, or should Expo operate a routing layer that can switch between providers on the backend? A routing layer would allow Expo to optimize for cost and quality without user-visible changes, but adds complexity and opacity.

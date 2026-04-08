@@ -10,7 +10,7 @@
 
 ## Summary
 
-This RFC proposes that Expose should implement **scroll physics as a compositor-native primitive** — a system-level scroll engine that owns deceleration, rubber-banding, snap points, directional locking, nested scroll arbitration, and pull-to-refresh. Apps declare scrollable regions and content bounds; the compositor executes the physics on its own frame loop, independently of the app's render pipeline.
+This RFC proposes that Expose should implement **scroll physics as a compositor-native primitive** — a system-level scroll engine that owns deceleration, rubber-banding, snap points, directional locking, nested scroll arbitration, pull-to-refresh, tap-to-stop, status bar scroll-to-top, scroll-linked animations, and content insertion viewport stability. Apps declare scrollable regions and content bounds; the compositor executes the physics on its own frame loop, independently of the app's render pipeline.
 
 Scrolling is the most frequent continuous interaction on a phone. It is what people are doing most of the time they are holding the device. Getting scroll physics right — and getting them right *at the OS level* — is one of the highest-leverage things Expose can do for perceived quality.
 
@@ -217,10 +217,11 @@ Tapping the status bar should scroll the foreground app's primary scroll view to
 
 **Behavior:**
 1. User taps the status bar area
-2. The compositor identifies the foreground app's primary scroll region (the outermost, topmost scroll view that currently has content scrolled past the origin)
+2. The compositor identifies the target scroll region using this heuristic: the **visible, topmost-in-z-order scroll region** that has `scrollsToTop: true` (the default) and is currently scrolled past the origin. If multiple regions match, the topmost in z-order wins. If none match (all are already at the top, or all have opted out), the tap does nothing.
 3. The scroll animates to offset zero using a spring animation, compositor-native
-4. If multiple scroll regions are visible, the topmost/outermost one wins
-5. If the primary scroll is already at the top, the tap does nothing (no bounce)
+4. If the target scroll is already at the top, the tap does nothing (no bounce)
+
+**`scrollsToTop` property:** Scroll regions opt into status bar scroll-to-top by default. Apps with complex layouts (tab bars, split views) should set `scrollsToTop: false` on non-primary scroll regions so the system targets the right one. This matches iOS's `UIScrollView.scrollsToTop` behavior.
 
 **Why:** Users who know about this iOS feature use it constantly — it's the fastest way to get back to the top of a long feed. Omitting it would be a real friction point for iOS switchers.
 
@@ -262,6 +263,11 @@ Phones are full of nested scroll situations: a horizontal carousel inside a vert
 
 Nested scroll arbitration is one of the hardest UX problems in mobile. iOS handles it well because `UIScrollView` nesting is well-defined. Android's `NestedScrollingParent`/`NestedScrollingChild` protocol works but is complex and error-prone. Expose should handle the common cases automatically and provide explicit APIs for the uncommon ones.
 
+**Transfer policy:** The `nestedScrollTransfer` property controls when the inner region hands off to the outer:
+- `"auto"` (default): transfer when the inner region is at its scroll extent *and* the finger continues in that direction with sufficient displacement or velocity. The system applies a small hysteresis to avoid accidental transfers from jitter.
+- `"never"`: never transfer. The inner region rubber-bands at its extent instead of handing off. Useful for contained scroll views that should feel independent (e.g., an embedded code block).
+- `"always-at-extent"`: transfer immediately when the inner region reaches its extent, with no additional velocity or displacement requirement. Useful for tightly coupled nested regions where the user expects seamless continuation (e.g., a collapsible header that transitions into a scrollable body).
+
 **Gesture arena interaction:** Nested scroll transfer is a special case in LLP 0033's gesture arena model. Normally, an arena is created on `Down` and its recognizer set is fixed for the gesture's lifetime. Scroll transfer breaks this assumption: the winning recognizer changes mid-gesture without a new `Down` event. The implementation should handle this as an **intra-arena handoff** — the pointer stays in the same arena, but the active scroll region changes. The inner region's pan recognizer transitions to `Ended` (not `Cancelled` — it completed its portion successfully) and the outer region's pan recognizer activates from the current position and velocity, inheriting the interaction timeline. This is compositor-internal bookkeeping; from the user's perspective, the scroll simply continues into the outer region with no discontinuity.
 
 ### 9. Pull-to-Refresh
@@ -272,8 +278,8 @@ Pull-to-refresh is a universal gesture — users expect to pull down at the top 
 1. User scrolls past the top of content (overscroll region)
 2. A refresh indicator appears, following the rubber-band physics
 3. Once pulled past a threshold (~80 points), the indicator transitions to "ready to refresh" state
-4. On release past the threshold: the indicator settles to a fixed position (~60 points below the top), the app receives a refresh callback
-5. On release below the threshold: the indicator and overscroll snap back, no refresh triggered
+4. On release past the threshold: the indicator settles to a fixed position (~60 points below the top), the app receives a **committed** refresh callback (per LLP 0033's delivery model — this triggers irreversible app work like network requests, so it must not fire during preview/speculative phases)
+5. On release below the threshold: the indicator and overscroll snap back, no refresh triggered, no callback
 6. The app calls a completion callback when the refresh is done; the indicator animates away
 
 **Visual:** The refresh indicator is a compositor-rendered element (spinner or similar). Its position and animation are compositor-native — it continues animating during a JS stall. The indicator design should be part of the system visual language.
@@ -288,6 +294,8 @@ Apps need to scroll programmatically — scrolling to a specific item, scrolling
 - `scrollTo(offset, animated: false)` → instant jump (rare, for layout recovery)
 - `scrollToItem(id, position: 'center')` → scroll to make the item visible at the specified alignment
 
+`scrollToItem` is a convenience that resolves to `scrollTo` under the hood. The app runtime resolves the item id to a content offset using the app's layout information (the compositor doesn't know individual item positions), then issues a `scrollTo` to the compositor. This resolution happens in the app process, but the resulting scroll animation is compositor-native. For items that haven't been laid out yet (e.g., scrolling to item 5000 in a virtualized list), the app must estimate the offset from available data (item count × average height) and refine as layout catches up — the scroll animation may adjust its target mid-flight.
+
 Programmatic animations should be interruptible — if the user touches during a `scrollTo` animation, the animation cancels and the user takes control immediately.
 
 ### 11. Keyboard Avoidance
@@ -295,11 +303,12 @@ Programmatic animations should be interruptible — if the user touches during a
 When the keyboard appears over a scrollable region containing a focused text field, the scroll should automatically adjust to keep the field visible:
 
 1. Keyboard begins to appear (LLP 0014)
-2. Compositor computes whether the focused field is occluded by the keyboard
-3. If occluded: compositor animates the scroll position so the field is visible, in sync with the keyboard show animation
-4. When the keyboard dismisses: scroll position may remain or return to its previous position, depending on whether the user scrolled while the keyboard was visible
+2. Compositor reads the focused field's bounds from the scene graph — since the scroll region is Tier B, the app's committed scene graph data includes the positions of all laid-out views, including the focused text field, in the scroll region's content coordinate space
+3. Compositor computes whether the focused field is occluded by the keyboard's target height
+4. If occluded: compositor animates the scroll position so the field is visible, in sync with the keyboard show animation
+5. When the keyboard dismisses: scroll position may remain or return to its previous position, depending on whether the user scrolled while the keyboard was visible
 
-This should happen at the compositor level, not in the app. The app doesn't need to implement `KeyboardAvoidingView` — it's built into the scroll system.
+This should happen at the compositor level, not in the app. The app doesn't need to implement `KeyboardAvoidingView` — it's built into the scroll system. The only requirement is that the app has committed a scene graph transaction that includes the focused field's bounds before the keyboard animation begins (which it will have, since focus change triggers a scene graph update).
 
 ### 12. Scroll and Content Pipeline
 
@@ -320,7 +329,51 @@ This is the scroll-specific instance of LLP 0008's "last committed state wins" m
 
 **Velocity-aware prefetch budget:** When the scroll velocity is high, the app should increase its prefetch window (prepare more cells ahead of the viewport). When velocity is low or zero, the prefetch window shrinks to save memory. The compositor should communicate scroll velocity intent alongside position.
 
-### 13. Content Insertion and Viewport Stability
+**Content size changes during deceleration:** When the app updates `content_size` during an active deceleration (e.g., lazy loading appends new items as the user approaches the bottom), the compositor should absorb the change without interrupting the animation. Specifically: the deceleration curve continues unmodified, but the rubber-band edge moves to reflect the new content bounds. If the scroll was about to enter overscroll because it was reaching the old content edge, the new content silently extends the scrollable range and deceleration continues into the new content. This is the common case for infinite-scroll feeds — the user flicks down, and content loads just in time so they never hit the bottom.
+
+### 13. Scroll-Linked Animations
+
+Many common UI patterns drive visual properties from the scroll offset: parallax headers, collapsing toolbars, sticky section headers, scroll-driven opacity transitions, and "stretch" hero images. These are ubiquitous in production apps and must be compositor-native.
+
+**Mechanism:** The scroll offset is exposed as a compositor-native animated value — the same kind of value that LLP 0033's gesture-animation coupling uses for Tier B declarative bindings. Apps declare mappings from scroll offset to other compositor-owned properties:
+
+```jsx
+import { useAnimatedScrollOffset, interpolate } from 'expo-animation';
+
+function ParallaxHeader() {
+  const scrollOffset = useAnimatedScrollOffset(scrollViewRef);
+  
+  // Compositor-native: header moves at half scroll speed
+  const headerTranslateY = interpolate(scrollOffset, {
+    inputRange: [0, 200],
+    outputRange: [0, -100],
+  });
+  
+  // Compositor-native: toolbar opacity fades as user scrolls
+  const toolbarOpacity = interpolate(scrollOffset, {
+    inputRange: [150, 200],
+    outputRange: [0, 1],
+    clamp: true,
+  });
+  
+  return (
+    <>
+      <Animated.View style={{ transform: [{ translateY: headerTranslateY }] }}>
+        <HeroImage />
+      </Animated.View>
+      <Animated.View style={{ opacity: toolbarOpacity }}>
+        <Toolbar />
+      </Animated.View>
+    </>
+  );
+}
+```
+
+These bindings compile to compositor-level property drivers: on each frame, the compositor reads the current scroll offset and evaluates the interpolation to produce the driven property value. No JS callback runs per frame. This means parallax, collapsing headers, and similar effects continue to animate smoothly during JS stalls — the compositor already knows the scroll offset (it owns it) and the interpolation function (declared once by the app).
+
+**Sticky headers:** Section headers that stick to the top of the viewport during scroll are a special case of scroll-linked animation. The header's vertical position is clamped between its natural content position and the top of the scroll region. This can be expressed as a scroll-linked transform, but because it's so common, it should also be available as a first-class `sticky` property on list items.
+
+### 14. Content Insertion and Viewport Stability
 
 When new content is inserted into a scroll region outside the visible viewport, the scroll position must adjust to keep the currently visible content stable. Without this, the viewport jumps — the user is reading one thing and suddenly sees something else.
 
@@ -343,7 +396,7 @@ This is the compositor-level equivalent of React Native's `maintainVisibleConten
 
 | Metric | Target | Notes |
 |--------|--------|-------|
-| Touch-to-scroll latency | < 12ms | From touch move to visible pixel shift |
+| Touch-to-scroll latency | < 12ms | From touch move to first visible pixel shift (may be speculative during system gesture arbitration — see Recognizer tier section) |
 | Deceleration frame pacing | 0 dropped frames at 120Hz | During steady deceleration with cached content |
 | Rubber-band onset | < 1 frame | Transition from normal scroll to overscroll must be imperceptible |
 | Snap settle time | < 300ms | Time from deceleration stop to final snap position |
@@ -394,6 +447,8 @@ import { ScrollView, FlatList } from 'expo';
 
 The API should be largely compatible with React Native's existing `ScrollView` and `FlatList` props. The difference is that on Expose, these props compile to compositor-native primitives instead of running in the app process.
 
+**`decelerationRate` values:** String values (`"normal"`, `"fast"`) are preferred over raw numbers. They map to system-tuned curves that may be refined across OS versions via the tuning rig. Raw numbers (e.g., `0.998`) are accepted for backward compatibility with React Native, but they are interpreted as approximate hints — the system will map them to the closest named curve rather than using them as literal per-frame coefficients.
+
 **Additional Expose-specific props:**
 
 ```jsx
@@ -406,7 +461,7 @@ The API should be largely compatible with React Native's existing `ScrollView` a
   
   // Nested scroll behavior
   nestedScrollEnabled={true}
-  nestedScrollTransfer="auto"     // "auto" | "never" | "always"
+  nestedScrollTransfer="auto"     // "auto" | "never" | "always-at-extent"
   
   // Scroll indicator appearance (light/dark/auto)
   indicatorStyle="auto"           // "light" | "dark" | "auto"
@@ -425,16 +480,19 @@ ScrollRegion {
   bounds: Rect              // visible scroll viewport
   content_size: Size        // total content dimensions
   direction: Vertical | Horizontal | Both
-  deceleration_rate: f32    // 0.990–0.999
+  deceleration: Normal | Fast | Custom { lambda: f32 }
   overscroll: Bounce | Stretch | None
   directional_lock: bool
   snap_points: Vec<SnapPoint>
   pull_to_refresh: bool
-  nested_scroll: Auto | Never | Always
+  nested_scroll: Auto | Never | AlwaysAtExtent
+  scrolls_to_top: bool     // participate in status bar tap (default true)
   indicator_style: Light | Dark | Auto
   maintain_visible_content: Option<VisibleContentPolicy>
 }
 ```
+
+`Normal` and `Fast` map to system-tuned λ values that may be adjusted across OS versions as the tuning rig refines them. `Custom` accepts a raw λ for apps that genuinely need non-standard deceleration (games, custom pickers) but should be rare.
 
 The compositor processes this declaration and manages all physics internally.
 
@@ -552,6 +610,8 @@ The process: start with parameters that exactly match iOS. Change one thing at a
 
 4. **How does scroll physics interact with 120Hz vs 60Hz displays?** The physics must produce identical results regardless of frame rate (time-based integration), but some perceptual tuning may differ. A 120Hz display shows more intermediate frames during deceleration, which may make the same curve feel slower or faster than at 60Hz.
 
-5. **Should we expose scroll position as a shared value for scroll-linked animations?** For effects like parallax headers, collapsing toolbars, and scroll-driven transitions, apps need the scroll offset as an animated value they can map to other properties. This should probably be compositor-native (the offset drives other transforms without JS), but the API design needs thought.
+5. ~~Should we expose scroll position as a shared value for scroll-linked animations?~~ **Resolved:** Yes. See Section 13 (Scroll-Linked Animations). The scroll offset is a compositor-native animated value that drives other properties via declarative interpolation bindings, the same mechanism as LLP 0033's Tier B fast-path bindings.
 
 6. **What's the interaction between scroll physics and the accessibility Reduce Motion setting?** Should deceleration be shorter? Should rubber-banding be disabled? Should snap animations be instant? iOS reduces motion in some scroll contexts but not others. We need a clear policy.
+
+7. **What's the right `interpolate` API for scroll-linked animations?** The sketch in Section 13 uses a simple input/output range model, but real apps need extrapolation control, easing between keyframes, and possibly multi-dimensional mappings (scroll offset drives both translateY and opacity with different curves). The API should be expressive enough for production use without being a general-purpose animation language.

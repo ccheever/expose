@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0016, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033
 
 ## Summary
 
@@ -16,7 +16,7 @@ Expose needs a set of first-party apps and system surfaces to be a usable phone 
 
 1. **Fewer, better.** Every built-in app is code we maintain forever. Ship fewer apps and make them excellent rather than shipping a bloated default app suite.
 2. **Browser is a real escape hatch.** We're shipping full Chromium (key decisions log, LLP 0016 §"Web browser: ship full Chromium"). That means Gmail, Google Calendar, Google Maps, YouTube, and dozens of other services work on day one without us building anything. Lean on this.
-3. **Dogfood the SDK.** Built-in apps should be Expo apps wherever possible. If the Expo SDK + Expose adapters can't build a great built-in app, that's a signal to fix the SDK, not to bypass it.
+3. **Dogfood the SDK.** Built-in apps should be Expo apps wherever possible. If the Expo SDK + Expose adapters can't build a great built-in app, that's a signal to fix the SDK, not to bypass it. Exceptions: the Browser (Chromium port), compositor surfaces (Lock Screen, Notification Shade, Quick Settings, Recent Apps, Incoming Call UI), and System Keyboard are native by nature. The principle applies to apps like Calculator, Clock, Settings, Photos, Contacts, App Store, and Media Player.
 4. **Contacts is the spine.** The contacts data store is a dependency for Phone, Messages, and Calling. It needs to be designed early and well.
 
 ## App vs. System Surface
@@ -79,7 +79,7 @@ The contacts surface is two things:
 First-party messaging app. Expose-to-Expose encrypted messaging with SMS/MMS fallback.
 
 - **Status:** RFC written (LLP 0028)
-- **Dependencies:** Contacts, telephony stack (for SMS/MMS), Expo account system
+- **Dependencies:** Contacts, telephony stack (for SMS/MMS), Expo account system, notification system service
 - **Complexity:** High. Custom protocol, E2E encryption, SMS integration, media handling, notifications.
 
 ### Camera
@@ -149,7 +149,9 @@ Alarm, timer, stopwatch, world clock. People depend on their phone alarm to wake
 
 ## Critical Infrastructure (not apps, not surfaces)
 
-These are system services that don't have a direct UI but are on the critical path for multiple Tier 1 apps and surfaces. They need to be built early and are easy to overlook because no user story asks for them directly.
+These are also Tier 1 — system services that don't have a direct UI but are on the critical path for multiple Tier 1 apps and surfaces. They need to be built early and are easy to overlook because no user story asks for them directly.
+
+The **audio system** (LLP 0026) is equally critical-path infrastructure — Phone, Clock, Incoming Call UI, Media Player, and Expose Call all depend on it. See that RFC for details; it's not duplicated here.
 
 ### Notification System Service
 
@@ -251,7 +253,7 @@ These aren't strictly required to make phone calls and send texts, but users wil
 FaceTime equivalent. Video and audio calls to Expose users (via Expo account) and to anyone (via shareable browser link).
 
 - **Status:** RFC written (LLP 0027)
-- **Dependencies:** Contacts, audio system (LLP 0026), compositor (PiP, call overlay), networking, Expo account system
+- **Dependencies:** Contacts, audio system (LLP 0026), compositor (PiP, call overlay), networking, Expo account system, notification system service
 - **Complexity:** High. WebRTC, TURN/STUN infrastructure, group calling (SFU), PiP compositor integration.
 
 ### Calculator
@@ -339,20 +341,17 @@ These apps are useful but not launch-critical. Users can get equivalent function
          ┌────────────────────────┐
          │ Contacts Provider /    │
          │ Contact Picker         │
-         └───────┬─────────┬──────┘
-                 │         │
-                 │         └──────────────┐
-                 v                        v
-         ┌────────────┐            ┌──────────────┐
-         │ Contacts   │            │ Emergency /  │
-         │ App        │            │ Safety       │
-         └─────┬──────┘            └──────┬───────┘
-               │                          │
-               └─────────┬─────────┬──────┘
-                         v         v
-                   ┌────────┐ ┌────────┐ ┌───────┐
-                   │ Phone  │ │Messages│ │ Call  │
-                   └────────┘ └────────┘ └───────┘
+         └──┬────┬────┬────┬─────┘
+            │    │    │    │
+            v    │    │    v
+  ┌────────────┐ │    │  ┌──────────────┐
+  │ Contacts   │ │    │  │ Emergency /  │
+  │ App        │ │    │  │ Safety       │
+  └────────────┘ │    │  └──────────────┘
+                 v    v
+           ┌────────┐ ┌────────┐ ┌───────┐
+           │ Phone  │ │Messages│ │ Call  │
+           └────────┘ └────────┘ └───────┘
 
          ┌────────────────────────┐
          │ Media Library /        │
@@ -364,25 +363,33 @@ These apps are useful but not launch-critical. Users can get equivalent function
             │ Camera │ │ Photos App │
             └────────┘ └────────────┘
 
+  ┌─────────────────┐   ┌──────────────────┐
+  │ Notification    │   │ Biometric Auth   │
+  │ System Service  │   │ Service          │
+  └──────┬──────────┘   └────────┬─────────┘
+         │                       │
+         ├──> Clock (alarms)     ├──> Lock Screen (unlock)
+         ├──> Lock Screen        ├──> Setup Wizard (enrollment)
+         ├──> Notification Shade └──> App-level auth (later)
+         ├──> Media Player
+         ├──> Messages
+         └──> All apps (notifications)
+
          ┌──────────────────────────┐
          │ Compositor / Gesture     │────────────────────────────┐
          │ (LLP 0007, 0008, 0033)  │                            │
-         └────────────┬────────────┘                            │
-                      │                                         │
-              ┌───────┴────────┐                                │
-              v                v                                v
-      ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐
-      │Home / Launcher│  │ Lock Screen  │  │ Notification Shade       │
-      └──────────────┘  └──────────────┘  │ Quick Settings            │
-              │                │           │ Recent Apps               │
-              │                │           │ Share Sheet               │
-              │                │           │ Incoming Call UI          │
-              │                │           └──────────────────────────┘
-              │                │
-              v                v
-      ┌──────────────┐   ┌────────────────┐
-      │ Terminal     │   │ System Keyboard│
-      └──────────────┘   └────────────────┘
+         └───┬────────┬────────────┘                            │
+             │        │                                         │
+             v        v                                         v
+  ┌────────────────┐  ┌──────────────┐  ┌──────────────────────────┐
+  │ System Keyboard│  │Home / Launcher│  │ Notification Shade       │
+  └────────────────┘  └──────────────┘  │ Quick Settings            │
+         │                              │ Recent Apps               │
+         v                              │ Share Sheet               │
+  ┌──────────────┐  ┌──────────────┐    │ Incoming Call UI          │
+  │ Lock Screen  │  │ Terminal     │    │ Lock Screen               │
+  │ (PIN entry)  │  └──────────────┘    └──────────────────────────┘
+  └──────────────┘
 
          ┌───────────┐   ┌──────────┐
          │ AI Runtime│──>│Assistant │
@@ -397,11 +404,14 @@ Items at the same number can be developed in parallel. Items at a higher number 
 | Phase | Apps / Surfaces | Rationale |
 |-------|----------------|-----------|
 | **1** | **Calculator**, **Home / Launcher** (stub) | Calculator is trivial SDK dogfooding. A stub launcher is needed immediately to test anything else. |
-| **2** | **System Keyboard / Text Input**, **Clock**, **Settings** (incremental), **Lock Screen**, **Terminal** | Keyboard is required before Browser, Terminal, account login, and serious daily-driver use. Clock tests alarm/notification infra. Terminal is useful early for debugging and validates Expose's "real computer" thesis. |
+| **2** | **Notification system service**, **Biometric auth service**, **System Keyboard / Text Input**, **Clock**, **Settings** (incremental), **Lock Screen**, **Terminal** | Notification service is needed by Clock (alarms) and Lock Screen. Biometric auth is needed by Lock Screen and Setup. Keyboard is required before Browser, Terminal, account login, and serious daily-driver use. Clock tests alarm/notification infra. Terminal is useful early for debugging and validates Expose's "real computer" thesis. |
+| | | *Note: Phase 2 is broad but the items are mostly independent. Settings and Lock Screen will keep evolving through later phases — what ships in Phase 2 is initial versions, not final.* |
 | **3** | **Contacts provider + contact picker** | This is the real dependency that unblocks Phone, Messages, Calling, emergency flows, and third-party contact access. |
 | **3** | **Browser** (Chromium port — start now, ships later) | Long lead time. Start the port early; it can ship whenever it's ready. |
 | **3** | **Camera** (pipeline — start now, ships later) | Very high complexity. Start early; iterate over months. |
+| | | *Note: Phase 3 is the resource peak. Contacts, Browser, and Camera require different expertise (system services, web engine porting, HAL/ISP). They parallelize well if staffed, but a very small team may need to stagger them.* |
 | **4** | **Contacts app**, **Notification Shade**, **Quick Settings**, **Recent Apps**, **Share Sheet**, **Media library + photo picker** | Separates the brokered system layers from the product UIs built on top. |
+| **5** | **Setup / Onboarding Wizard** | Needs Settings infra, Contacts provider (for import), biometric enrollment, Wi-Fi. Build it once enough system services exist to make the flow real. Despite being Phase 5, this is the literal first impression of the product — budget extra polish time before launch. |
 | **5** | **Photos app** | Depends on the media library and photo picker rather than inventing those semantics itself. |
 | **5** | **Phone / Dialer** + **Incoming Call UI** + **Emergency / Safety** | Needs Contacts + telephony stack. Emergency/medical flows are explicit launch scope, not a follow-up. |
 | **5** | **Media Player** | Needed once Messages and Browser produce media files. |
@@ -412,14 +422,17 @@ Items at the same number can be developed in parallel. Items at a higher number 
 
 ## Accessibility
 
-Accessibility is not an open question — it's a requirement. A TalkBack/VoiceOver equivalent (screen reader, switch access, magnification, hearing aid support) is needed for launch. This is both ethically correct and practically required: US carrier distribution requires Section 508 compliance, and EU accessibility regulations (European Accessibility Act, effective 2025) apply to smartphones.
+Accessibility is not an open question — it's a requirement. A TalkBack/VoiceOver equivalent (screen reader, switch access, magnification, hearing aid support) is needed for launch. This is both ethically correct and practically required: US carrier distribution requires Section 508 compliance, and the European Accessibility Act (in effect since 2025) applies to smartphones.
 
 Accessibility should be designed into the system surfaces and SDK from the start, not bolted on later. This likely needs its own LLP — the scope is too large to cover as a subsection here, but it cuts across every app and surface in this document.
 
 ## Open Questions
 
-1. **Ringtone / notification sound management** — is this part of Settings, part of Clock, or its own surface?
-2. **Screen recording / screenshot** — system utility in Quick Settings, or a standalone tool?
-3. **Voice recorder** — simple utility that comes up surprisingly often. Tier 2 or Tier 3?
-4. **Photos cloud backup** — major infrastructure decision. Expo cloud storage? Google Photos API integration? Needs its own design discussion as it's a key factor in phone switching.
+1. **Data migration / phone switching** — the Setup Wizard needs to import contacts, photos, and ideally messages from an old iPhone or Android. This is critical for adoption and probably needs its own LLP. What transfer methods do we support? Cable, Wi-Fi Direct, cloud account sync, local backup restore?
+2. **Photos cloud backup** — major infrastructure decision. Expo cloud storage? Google Photos API integration? Needs its own design discussion as it's a key factor in phone switching.
+3. **Screen recording / screenshot** — system utility in Quick Settings, or a standalone tool?
+4. **Voice recorder** — simple utility that comes up surprisingly often. Tier 2 or Tier 3?
 5. **Downloads viewer** — the browser needs somewhere to show downloaded files. Minimal file list in browser settings, or a system-level downloads surface?
+6. **Biometric auth** — fingerprint sensor HAL integration for two different sensor types (Nothing vs. Pixel). Needs a research LLP.
+
+*Resolved: Ringtone and notification sound management belongs in Settings (Sound & Haptics panel). Not a standalone surface.*

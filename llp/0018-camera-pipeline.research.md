@@ -154,20 +154,17 @@ All of this happens before any computational photography or encoding. The user p
 - The buffer lives in DMA-BUF shared memory, accessible to both the ISP pipeline and the processing pipeline
 - This eliminates capture latency entirely — the photo is already in memory
 
-**ZSL memory budget.** A naive ZSL buffer is prohibitively large: 50MP × 2 bytes (raw Bayer) × 30fps × 2 seconds ≈ 6GB. In practice, the buffer must be tiered:
+**ZSL memory budget.** A naive ZSL buffer is prohibitively large. But in practice, the ZSL buffer doesn't use the sensor's full 50MP resolution — both sensors default to 2x2 pixel binning for normal capture, producing ~12.5MP frames. Full 50MP mode is only used in explicit high-resolution capture modes, not for ZSL. At 12.5MP:
 
-- **Full-resolution raw ring**: only the most recent ~6–8 frames (~600–800MB at 50MP raw). This is what the computational photography pipeline uses for the HDR merge.
-- **Downsampled ring**: the previous ~1.5 seconds at reduced resolution (e.g., 12MP or 8MP compressed), used for frame selection and as fallback if the full-res window is missed.
+- **Full-resolution binned raw ring**: the most recent ~8–10 frames at 12.5MP × 2 bytes (raw Bayer) ≈ ~200–250MB. This is what the computational photography pipeline uses for the HDR merge.
+- **Downsampled ring**: the previous ~1.5 seconds at further reduced resolution (e.g., 3MP compressed), used for frame selection, burst candidate review, and as fallback ≈ ~30–50MB.
 - **Preview ring**: the compositor's preview-resolution frames, essentially free since they're already being produced for the viewfinder.
 
-Total ZSL memory budget: ~800MB–1GB. Significant, but both target devices have 8–12GB RAM. The camera readiness service should reserve this memory when the camera is active and release it promptly on camera close. This memory allocation should be coordinated with the app lifecycle system (LLP 0017) — when the camera activates, the system may need to suspend background apps to free RAM.
+Total ZSL memory budget: ~300–400MB. Significant but manageable — both target devices have 8–12GB RAM. If we ever support a full-50MP ZSL mode (for high-res capture), the buffer grows to ~800MB–1GB, which would require more aggressive background app suspension.
 
-**Instant perceptual feedback.** On shutter press, the visual feedback (screen flash, thumbnail animation) should happen within one frame (~16ms). Haptic feedback has additional latency — linear vibration motors typically respond 20–50ms after the software trigger — but visual and haptic arriving within ~50ms of each other is perceived as simultaneous. The key constraint: none of this waits for any capture processing. The preview-resolution frame from the ZSL buffer is used for the thumbnail animation immediately.
+The camera readiness service should reserve this memory when the camera is active and release it promptly on camera close. This memory allocation should be coordinated with the app lifecycle system (LLP 0017) — when the camera activates, the system may need to suspend background apps to free RAM.
 
-- Fire haptic feedback (both target devices have good linear vibration motors)
-- Flash the screen / animate shutter
-- Grab the preview-resolution version of the selected ZSL frame
-- Animate a thumbnail to the gallery indicator
+**Instant perceptual feedback.** On shutter press, four things happen synchronously: fire haptic, flash the screen, grab the preview-resolution ZSL frame, and animate a thumbnail to the gallery indicator. The visual feedback (screen flash, thumbnail animation) should land within one frame (~16ms). Haptic feedback has additional latency — linear vibration motors typically respond 20–50ms after the software trigger — but visual and haptic arriving within ~50ms of each other is perceived as simultaneous. The key constraint: none of this waits for any capture processing. The preview-resolution frame from the ZSL buffer is used for the thumbnail animation immediately.
 
 **Decoupled processing pipeline.** After capture, a background pipeline handles:
 
@@ -317,8 +314,10 @@ Building a competitive computational photography pipeline from scratch is a mult
 
 Both our target SoCs have capable ISPs that do significant processing:
 
-- **Tensor G5 ISP**: already does multi-frame merge, noise reduction, HDR. Google's ISP firmware implements a substantial portion of HDR+ in hardware/firmware. If we use the camera HAL, we get this processing.
+- **Tensor G5 ISP**: does multi-frame merge, noise reduction, HDR. Google's ISP firmware implements a substantial portion of HDR+ in hardware/firmware.
 - **Snapdragon 7 Gen 4 Spectra ISP**: Qualcomm's ISP does multi-frame noise reduction, HDR, and auto-3A. Not as good as Google's, but competent.
+
+**Critical assumption and risk:** The ISP hardware does the processing, but the quality of that processing depends on firmware tuning, 3A algorithms, and HAL-level configuration that are designed for Android's camera service. Running Expose (not Android) on these devices, we'll access the ISP through the HAL interface, but we may not get the same quality of output that Android gets — the proprietary 3A tuning, scene-specific ISP profiles, and firmware-level HDR merge may assume an Android environment or require Google/Qualcomm's camera service to be running. We need to validate early: bring up the camera HAL on our stack and compare output quality to Android on the same hardware. If the ISP output is significantly worse without the vendor's camera service, the Tier 2 timeline (custom merge pipeline) accelerates from "months 3–6" to "needed at launch."
 
 **The pragmatic approach**: use the vendor ISP's processing as our base. The ISP does: raw capture → demosaic → noise reduction → basic HDR merge → 3A → output YUV. We take the YUV output and add our own post-processing.
 
@@ -326,8 +325,9 @@ What we add at this tier:
 - Our own tone mapping curve (the "color science" — this is what gives a camera its look)
 - Sharpening and clarity adjustments tuned per-device
 - Basic scene detection to adjust parameters
-- Portrait mode with ML depth estimation + blur synthesis
 - The fast pipeline (ZSL, instant feedback, background processing) from the rest of this doc
+
+Portrait mode is a stretch goal for launch — see Open Question 4. If edge quality isn't good enough after tuning, it's better to ship without portrait mode than to ship a bad one.
 
 This gets us a camera that *feels* great (fast, responsive) and looks *good* (not best-in-class, but well above average Android). Ship this at launch.
 
@@ -354,7 +354,7 @@ Add ML models for the things that traditional algorithms can't do well:
 - **ML white balance**: train a model on a dataset of correctly white-balanced images. Massive quality improvement in mixed and low-light scenes.
 - **Semantic segmentation**: use an off-the-shelf or fine-tuned segmentation model to identify scene regions. Apply per-region processing.
 - **Night mode**: implement a Night Sight-style long-burst pipeline. The alignment and merge are similar to HDR+ but with more frames and longer exposure.
-- **Portrait mode refinement**: upgrade the depth estimation and segmentation models, improve edge quality, add portrait lighting effects.
+- **Portrait mode**: if not shipped at launch, this is where it lands with production-quality depth estimation and segmentation. If already shipped as a Tier 1 stretch goal, upgrade edge quality and add portrait lighting effects.
 
 These models can run on:
 - GPU compute shaders (available on both devices, most flexible)
@@ -419,10 +419,17 @@ The camera pipeline benefits from several compositor decisions already in flight
 - It's perfectly synchronized with the haptic
 - It feels like a system-level response, not an app response
 
+**Seamless lens switching.** On multi-camera Android phones, switching between lenses (e.g., 1x → 3x telephoto) causes 200–500ms of viewfinder stutter — the preview freezes, sometimes flashes black, then resumes on the new lens. iOS handles this with a smooth cross-fade between camera feeds. We should do the same:
+- When a lens switch is triggered, the compositor keeps displaying the current camera layer while the new sensor initializes and converges
+- Once the new sensor's preview is stable, the compositor cross-fades (or zoom-transitions) between the two camera layers over ~150ms
+- The user never sees a black frame or a frozen viewfinder during the switch
+- This requires the compositor to support two simultaneous camera layers briefly during the transition, which feeds into the multi-camera support below
+
 **Picture-in-picture / multi-camera.** The compositor layer model should support multiple simultaneous camera layers for:
 - PiP camera views (e.g., front + back camera)
 - Camera preview in other apps (video calls)
 - System-level camera access (QR scanning, face unlock)
+- Lens switch transitions (two rear cameras active simultaneously during cross-fade)
 
 ## Integration with App Lifecycle (LLP 0017)
 
@@ -436,10 +443,10 @@ The camera pipeline benefits from several compositor decisions already in flight
 
 The camera readiness service — a system daemon that pre-warms the camera and maintains a frame buffer — is inherently privacy-sensitive. Users need to trust that the camera isn't watching them. Design constraints:
 
-**Camera indicator.** Whenever the sensor is powered (including standby/pre-warm states), a hardware or software indicator must be visible. Options:
-- Hardware LED (if available on target devices — Nothing Phone has the Glyph interface LEDs that could serve this purpose)
+**Camera indicator.** Whenever the sensor is powered — including standby and pre-warm states — the system must show a visible indicator. The rule is simple: sensor powered = indicator on, no exceptions. We considered distinguishing "pre-warming" from "active" states, but the added complexity buys nothing for the user and creates room for confusion about whether the camera is "really" on. Implementation:
 - Software indicator in the status bar (like iOS's green dot), rendered by the compositor so apps can't spoof or suppress it
-- The indicator should distinguish between "camera is active" (app is using it) and "camera is pre-warming" (system is warming up) — or, simpler, treat both the same and always show the indicator when the sensor is powered
+- Optionally, hardware LED as well (Nothing Phone's Glyph interface LEDs could serve this purpose)
+- The indicator is controlled by the camera readiness service at the system level — no app can disable or hide it
 
 **ZSL buffer isolation.** The ZSL ring buffer contains recent camera frames. It must be:
 - Accessible only to the camera readiness service and the active camera app (via the camera API)
@@ -533,7 +540,7 @@ This document focuses on still photos, but video deserves at least a sketch of w
 
 3. **Computational photography team vs. partnership.** The Tier 1 strategy (use vendor ISP + our own color science) is achievable with a small team. Tiers 2–3 (custom HDR+ merge, ML models) require specialized expertise. Do we hire computational photography engineers, partner with a company that specializes in this, or adopt and fine-tune open-source models?
 
-4. **Portrait mode depth quality bar.** What's the minimum acceptable quality for portrait mode at launch? A mediocre portrait mode (jagged edges, incorrect depth on complex scenes) is arguably worse than not having one. We may want to gate portrait mode behind a quality threshold and ship it only when it's good enough.
+4. **Portrait mode quality gate.** Portrait mode is a stretch goal for launch (not a Tier 1 requirement). The quality bar should be: if edge artifacts are visible on common subjects (hair, glasses, hands holding objects) in a side-by-side with iPhone, don't ship it. A phone without portrait mode is unremarkable; a phone with bad portrait mode gets mocked in reviews. Ship it when it's ready, even if that's Tier 2 or 3.
 
 5. **Video roadmap.** Video capture needs its own detailed analysis (see sketch above). When do we invest in EIS, HDR video, cinematic mode? What's the launch quality bar for video?
 

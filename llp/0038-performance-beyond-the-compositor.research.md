@@ -87,6 +87,10 @@ This needs to be felt, not just measured. Build a prototype with a toggle: predi
 
 A more rigorous test: high-speed camera (240fps+) recording the screen and the finger simultaneously. Measure the pixel distance between finger position and the rendered object position. Prediction should cut this distance roughly in half.
 
+### Status
+
+This section is detailed enough to serve as a draft RFC. It should be extracted into a standalone document when compositor input handling (LLP 0008) and gesture recognition (LLP 0033) are ready for integration.
+
 ---
 
 ## 2. Hardware Plane Offloading and Direct Scanout
@@ -164,7 +168,17 @@ For direct scanout (fullscreen app, no overlays), the app's buffer is set as the
 - Buffer must be allocated with scanout-capable flags (set at buffer creation time)
 - No compositor transformations needed (no rounded corners on the app surface, no system overlays)
 
-For Expo apps that render via the unified scene graph, the compositor renders to a scanout-capable buffer when the app is fullscreen. For Wayland apps that manage their own buffers, direct scanout works if the buffer meets DPU requirements.
+### Phase 1 vs. unified renderer (LLP 0007)
+
+How plane offloading works depends on which phase of the compositor architecture is active:
+
+**Phase 1 (layer-tree compositor, LLP 0008):** Apps render to their own buffers. The compositor composites them. Plane offloading is an explicit optimization — the compositor checks whether app buffers can be assigned to DPU planes instead of being GPU-composited. Direct scanout is a special case where a fullscreen app's buffer goes straight to the primary plane. This is the standard approach used by wlroots and SurfaceFlinger.
+
+**LLP 0007 endgame (unified renderer):** The render service produces the final framebuffer directly from merged scene graphs. The distinction between "app buffer" and "compositor buffer" dissolves — there's only the render service's output buffer. Direct scanout becomes simpler (the render service's output buffer *is* the scanout buffer), but per-layer hardware plane offloading becomes less relevant because there are no separate app buffers to offload. Video playback and system UI overlays are the remaining cases where hardware planes help, by letting the DPU composite a video layer or status bar without re-rendering the full scene.
+
+The practical implication: invest in plane offloading for Phase 1 (where it provides the most benefit), but design the compositor's plane management so it gracefully simplifies when the unified renderer arrives.
+
+For Wayland apps (Android compat, native binaries) that manage their own buffers, direct scanout works if the buffer meets DPU requirements regardless of which phase is active.
 
 ### Expected impact
 
@@ -193,6 +207,8 @@ Estimate: 3-5 weeks for basic plane offloading, another 2-3 weeks for direct sca
 ---
 
 ## 3. Cross-references to Detailed RFCs
+
+> The additions noted below should be merged into their respective RFCs and then removed from this section.
 
 ### Predictive pre-rendering and app readiness → LLP 0029
 
@@ -224,35 +240,35 @@ LLP 0030 takes a more principled approach than the static priority assignment or
 
 These performance areas are not independent. The table below maps each technique to its dedicated LLP and shows how they enable or compete with each other:
 
-| Technique | LLP | Effort | Enables | Competes with |
-|-----------|-----|--------|---------|---------------|
-| Interaction QoS / deadline scheduling | 0030 | Low | All techniques benefit from guaranteed frame timing | — |
-| Derived artifact cache (shaders, PGO, assets) | 0032 | Medium | Eliminates first-frame jank + faster cold start | — |
-| Hardware plane offloading / direct scanout | 0038 §2 | Medium | Frees GPU budget for other work, reduces power | — |
-| Touch and gesture prediction | 0038 §1 | Medium | Immediately perceptible responsiveness improvement | — |
-| App readiness / predictive pre-rendering | 0029 | High | Hides cold start entirely for predicted launches | Power budget (GPU/CPU) |
-| Compiled reactive rendering | 0037 | Very high | Reduces worst-case frame time by 50-70% | Compiler complexity |
-| Scene-graph-native runtime / feed fast paths | 0031 | Very high | Eliminates app-side bottleneck for scroll, keyboard, resume | Runtime complexity |
+| Technique | LLP | Effort | Enables |
+|-----------|-----|--------|---------|
+| Basic scheduling policy (SCHED_FIFO, cgroups) | 0030 (subset) | Low | Stable frame timing for everything downstream |
+| Derived artifact cache (shaders, PGO, assets) | 0032 | Medium | Eliminates first-frame jank + faster cold start |
+| Hardware plane offloading / direct scanout | 0038 §2 | Medium | Frees GPU budget, reduces power draw |
+| Touch and gesture prediction | 0038 §1 | Medium | Immediately perceptible responsiveness improvement |
+| Full interaction QoS / deadline propagation | 0030 | High | Eliminates tail-latency jank under contention |
+| App readiness / predictive pre-rendering | 0029 | High | Hides cold start entirely for predicted launches |
+| Compiled reactive rendering | 0037 | Very high | Reduces worst-case frame time for structurally static UI |
+| Scene-graph-native runtime / feed fast paths | 0031 | Very high | Eliminates app-side bottleneck for scroll, keyboard, resume |
 
 ### Recommended implementation order
 
 The order optimizes for effort-to-impact ratio and technical dependencies:
 
-1. **Interaction QoS** (LLP 0030) — Low effort, benefits everything downstream. Do first.
+1. **Basic scheduling policy** (LLP 0030, subset) — SCHED_FIFO for compositor, cgroup hierarchy for foreground/background/frozen. Low effort, benefits everything downstream. Do first.
 2. **Derived artifact cache** (LLP 0032) — Medium effort, eliminates shader jank and improves cold start. Foundational for app readiness.
 3. **Hardware plane offloading** (this doc §2) — Medium effort, frees GPU budget and power. Enables more aggressive pre-rendering later.
 4. **Touch prediction** (this doc §1) — Medium effort, immediately perceptible. Best introduced once the compositor (LLP 0008) is stable enough to integrate with.
-5. **App readiness / predictive pre-rendering** (LLP 0029) — High effort, but builds on 0032 (fast artifact loading) and hardware planes (freed GPU budget).
-6. **Compiled reactive rendering** (LLP 0037) and **scene-graph-native runtime** (LLP 0031) — Very high effort, highest ceiling. These are the long bets that redefine the performance frontier. Start with LLP 0037's Phase 1 (analysis tool) early to collect data, but defer heavy implementation until the lower layers are solid.
+5. **Full interaction QoS** (LLP 0030) — Propagating deadlines through Binder IPC, GPU submission, and I/O arbitration is significantly harder than basic scheduling. Build iteratively alongside other work once the basic policy is in place and you have tracing data to identify where deadline misses actually occur.
+6. **App readiness / predictive pre-rendering** (LLP 0029) — High effort, but builds on 0032 (fast artifact loading) and hardware planes (freed GPU budget).
+7. **Compiled reactive rendering** (LLP 0037) and **scene-graph-native runtime** (LLP 0031) — Very high effort, highest ceiling. These are the long bets that redefine the performance frontier. Start with LLP 0037's Phase 1 (analysis tool) early to collect data, but defer heavy implementation until the lower layers are solid.
 
 ### Why this order
 
-Items 1-3 improve the platform for all apps without requiring app changes. Item 4 is compositor-internal. Item 5 requires SDK integration (apps need to support speculative rendering). Items 6-7 require framework-level changes and are the riskiest. The early items also create measurement infrastructure and freed resources that make the later items more feasible and their impact easier to measure.
+Items 1-3 improve the platform for all apps without requiring app changes. Item 4 is system-internal (touches both the input service and compositor, but requires no app API changes). Item 5 is iterative and data-driven — you need tracing from the basic scheduling policy to know where full deadline propagation matters. Item 6 requires SDK integration (apps need to support speculative rendering). Items 7 require framework-level changes and are the riskiest. The early items also create measurement infrastructure and freed resources that make the later items more feasible and their impact easier to measure.
 
 ## Open Questions
 
 1. **How do we measure perceived snappiness?** Frame times and latency numbers don't fully capture how a device "feels." Do we need a subjective evaluation framework alongside the golden interactions benchmark (LLP 0010)?
 
-2. **Should touch prediction and hardware plane offloading get their own RFCs?** Touch prediction is self-contained enough for one. Hardware plane offloading might fold into the compositor RFC (LLP 0008) as a design subsection rather than a standalone doc.
-
-3. **How do LLP 0031 and LLP 0037 relate?** Both attack the JS-to-pixel pipeline from different angles (retained-mode native primitives vs. compilation). Are they alternatives, layers of the same strategy, or applicable to different workloads? This needs resolution before either proceeds to implementation.
+2. **Where do touch prediction and hardware plane offloading live long-term?** Touch prediction is self-contained enough for its own RFC (see §1 Status note). Hardware plane offloading might fold into the compositor RFC (LLP 0008) as a design subsection rather than a standalone doc.

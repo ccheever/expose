@@ -134,11 +134,19 @@ A plan is a structured object:
 - parameters may be literals or references to prior step outputs
 - steps may carry a `scheduled_at` time for deferred execution
 
-#### Confirmation granularity
+#### Confirmation granularity and prepare/commit composition
 
 Multi-step plans should be confirmed as a unit when possible. The assistant shows the full plan: "I'll check your calendar, turn on DND, and turn it off when your 3pm meeting ends at 4:30pm. OK?" One confirmation, not three.
 
 If individual steps within the plan have different sensitivity classes, the highest class governs the whole plan's confirmation requirement. A plan that includes a destructive step is a destructive plan.
+
+When steps use the prepare/commit protocol, composition follows these rules:
+
+- **Independent steps** (no data dependencies between them) can be prepared in parallel. Their PreparedActions are composed into a single confirmation surface showing all the bound effects.
+- **Dependent steps** (step 2 needs step 1's output) cannot be fully prepared upfront. The confirmation surface shows the first step's PreparedAction and a description of subsequent steps with placeholder parameters: "I'll check your calendar for the 3pm meeting end time, then set DND to turn off at [that time]." The user confirms the plan's intent, and dependent steps are prepared and committed as their inputs become available.
+- **Deferred steps** (scheduled for a future time) are prepared just before execution, not at plan confirmation time. The confirmation shows the intent ("turn off DND when your meeting ends at 4:30pm") but the PreparedAction is created at 4:30pm. If the prepare fails at execution time, the user gets a notification.
+
+This means multi-step confirmation is a mix of concrete previews (for steps that can be prepared now) and intent descriptions (for steps that can't). The assistant should clearly distinguish the two in the confirmation UI.
 
 #### Monitoring and failure handling
 
@@ -167,6 +175,8 @@ Updates that materially expand assistant-visible high-risk behavior should be tr
 - adding a new externally visible or destructive action
 - broadening an action's parameter scope in a way that changes risk
 - changing confirmation class from informational to state-changing or destructive
+- adding access to a new sensitive read domain or broadening an existing state query
+- changing retention/caching policy in a way that allows more assistant-side storage of user data
 
 ### App action model
 
@@ -180,7 +190,9 @@ Each action should define:
 - result schema
 - optional example phrases
 - sensitivity / confirmation class
+- required authority metadata (capability families, special roles, brokered handoff flows, and touched read/write domains)
 - prepare/commit support and preview shape
+- allowed execution modes (`direct`, `prepare_commit`, `visible_handoff_only`)
 - availability rules
 
 Apps may also expose:
@@ -191,6 +203,56 @@ Apps may also expose:
   Helpers that turn names or phrases into app-specific objects (see "Entity resolution" below)
 
 This should live in the app-facing SDK and signed app metadata layer, not be collapsed into the raw capability manifest. The capability manifest declares what powers the app may request. The assistant action manifest declares what tasks the app offers to the assistant.
+
+### Authority metadata
+
+The assistant action manifest needs to be rich enough for the planner, the capability broker, and install/update review to reason about what an action actually does.
+
+Every action or state query should declare:
+
+- required capability families and privileged roles
+- whether the action uses direct service access, brokered object handoff, or visible in-app/UI handoff
+- touched data domains, split into read vs write where relevant
+- whether results may be cached by the assistant, and at what retention class
+- whether background execution is allowed, or whether the target app must be visibly foregrounded
+
+This is not decorative metadata. The assistant should use it to:
+
+- preflight whether a request is satisfiable before starting execution
+- choose the right fulfillment path
+- decide whether confirmation or disclosure is needed
+- surface meaningful install/update review information when an app expands its assistant-visible behavior
+
+### State query model
+
+State queries are not "safe by default" just because they are read-only. Many reads are more privacy-sensitive than writes.
+
+Each state query should define:
+
+- stable query id
+- result schema
+- sensitivity / disclosure class
+- required authority metadata
+- freshness expectations
+- retention / caching policy for assistant-side storage
+
+Suggested disclosure classes:
+
+- **silent-read**
+  Low-risk reads that can execute without extra ceremony once the assistant already has the required authority.
+- **visible-read**
+  Read-only, but sensitive enough that the assistant should show an inline disclosure or active-surface indication while retrieving the result.
+- **confirm-read**
+  Highly sensitive reads that require explicit user confirmation even though they do not mutate state.
+
+Rules:
+
+- sensitive reads such as messages, notes, or private workspace content should not default to `silent-read`
+- assistant-side caching of query results must follow the manifest's declared retention class
+- queries that require broad direct access should say so explicitly rather than looking like harmless metadata fetches
+- queries that can be satisfied by narrower brokered handoff should prefer that path
+
+Entity resolvers should follow the same discipline: declare the minimum fields they expose, the domains they read from, and whether results may be cached or learned as defaults.
 
 ### Entity resolution
 
@@ -219,7 +281,7 @@ When the context doesn't narrow to a single candidate:
 - **Ask**: if no default exists or confidence is low, the assistant asks: "Daehyeon on Twitter or Slack?" This should be a quick-tap choice, not a verbose dialog.
 - **Action-type defaults**: the user can set per-action-type defaults in settings (e.g., "messages always go through iMessage/SMS unless I specify otherwise").
 
-Entity resolvers are registered as part of the app's signed assistant action manifest. The system entity index is read-only for apps — they contribute through the resolver API but cannot modify other apps' contributions.
+Entity resolvers are registered as part of the app's signed assistant action manifest. The system entity index is read-only for apps — they contribute through the resolver API but cannot modify other apps' contributions. Resolver outputs should be minimal references rather than bulk user data dumps.
 
 ### Prepared actions and confirmation binding
 
@@ -348,6 +410,17 @@ The assistant should remember cross-session preferences that make it faster over
 
 These are stored locally on-device, never sent to cloud providers, and viewable/deletable by the user in settings. They are simple key-value associations, not full conversation history.
 
+#### Cross-session action recall
+
+The audit trail stores action metadata (app, action type, entity targets, timestamp, success/failure) but not action content (message text, file contents). When a user says "resend that message I sent Daehyeon yesterday," the assistant can:
+
+1. Look up the audit trail: "you sent a message to @daehyeon via Twitter at 3:02pm yesterday"
+2. Ask the user to provide the content again, since it wasn't retained: "What should the message say? I don't keep message contents after the session."
+
+If the target app exposes a "recent sent items" state query, the assistant can offer to re-query: "I can check Twitter for the message I sent yesterday — want me to look it up?" This goes through the normal state query flow with the appropriate disclosure class.
+
+The assistant should never silently reconstruct sensitive content from partial metadata. If it can't fulfill a recall request from the audit trail alone, it says so and offers alternatives.
+
 #### What the assistant should NOT remember
 
 - Full conversation transcripts across sessions. The assistant is not a diary.
@@ -385,12 +458,17 @@ Rejected. That recreates the current ecosystem's fragmentation and makes broad c
 
 ## Implementation plan
 
-1. Define the assistant privileged role and confirmation/audit surfaces.
-2. Add app action and state-query declarations to the Expo SDK.
+This RFC depends on LLP 0023 (introspection substrate) being at least partially implemented for the UI automation fallback path, and on LLP 0025 (AI runtime) for the planner/executor's model access.
+
+1. Define the assistant privileged role, confirmation surfaces, and audit trail schema.
+2. Add app action, state query, and authority metadata declarations to the Expo SDK.
 3. Add a stable registration API for native apps.
-4. Build the action registry and invocation path.
-5. Implement the fulfillment ladder: system APIs, app actions, then LLP 0023 fallback.
-6. Ship the first-party assistant on top of that stack and dogfood it aggressively.
+4. Build the system entity index and entity resolver pipeline.
+5. Build the action registry, invocation path, and prepare/commit protocol.
+6. Build the multi-step plan executor with dependency tracking, deferred scheduling, and failure handling.
+7. Implement the fulfillment ladder: system APIs, app actions, then LLP 0023 fallback.
+8. Build the conversation context manager, learned preferences store, and cross-session action recall.
+9. Ship the first-party assistant on top of that stack and dogfood it aggressively.
 
 ## Open questions
 

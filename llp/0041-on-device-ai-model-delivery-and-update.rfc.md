@@ -26,7 +26,7 @@ Two facts make this decision urgent:
 
 ### Principles
 
-1. The on-device model is a **provider plugin** to the AI runtime, not an OS subsystem.
+1. The on-device model is delivered as **signed model data** selected by the AI runtime. Executable inference backends remain OS-shipped platform components.
 2. Model updates are **automatic and invisible** by default.
 3. The system **always has a working model** — no state where the device boots with no local AI capability.
 4. Advanced users can **choose or sideload models**, but this is not the default path.
@@ -37,9 +37,10 @@ A model package is a versioned bundle containing:
 
 - Quantized model weights
 - Tokenizer and vocabulary
-- A runtime adapter (see [Runtime adapter contract](#runtime-adapter-contract) below)
+- An execution profile naming one or more compatible OS-shipped inference backends and model formats
 - A **compatibility manifest** declaring:
   - supported AI runtime interface versions
+  - supported backend-contract versions
   - target hardware families and NPU backends
   - supported capabilities (text generation, tool calling, speech-to-text, etc.)
   - resource requirements (RAM, storage, peak thermal budget)
@@ -48,31 +49,31 @@ A model package is a versioned bundle containing:
 
 Model packages are signed. The AI runtime only loads packages signed by a trusted key (Expo by default, with provision for user-added trust roots for sideloading). See [Signing and key management](#signing-and-key-management) for key lifecycle details.
 
-### Runtime adapter contract
+### OS-shipped backend contract
 
-The runtime adapter is the most architecturally critical component of the model package. It bridges a specific model's inference implementation to the AI runtime's normalized interface. Getting this API wrong makes model swapping painful in practice, so the contract must be explicit.
+The most architecturally critical component is the **backend contract** between the AI runtime and the OS-shipped local inference backends. Model packages do not ship native code. They ship data plus a declarative execution profile that tells the runtime which built-in backend can load the package.
 
-The adapter must implement:
+Each built-in backend must implement:
 
 **Lifecycle methods:**
 
-- `load(device_profile, memory_budget)` — Load model weights and prepare for inference. The runtime provides the hardware profile and a memory ceiling. The adapter must respect the budget or fail cleanly.
+- `load(model_package, device_profile, memory_budget)` — Load model weights and prepare for inference. The runtime provides the hardware profile and a memory ceiling. The backend must respect the budget or fail cleanly.
 - `unload()` — Release all resources. Must be safe to call at any time, including mid-inference.
 - `health_check()` — Run a fast self-test (target: under 2 seconds). Returns pass/fail plus diagnostics.
 
 **Inference methods:**
 
-- `generate(request) -> stream<token>` — Core text generation. The request uses the runtime's normalized format (system prompt, messages, tool definitions, generation parameters). The adapter translates to model-native format internally.
-- `cancel()` — Abort in-flight inference and release associated resources (KV cache, decode buffers).
+- `generate(request, session_id?) -> stream<token>` — Core generation. The request uses the runtime's normalized format (system prompt, messages, tool definitions, generation parameters). Multimodal inputs (images, audio) are passed as typed content blocks alongside text — if the loaded model does not support a given input modality, the backend rejects the request with a capability error. The optional `session_id` enables multi-turn KV cache retention (see [Session and context management](#session-and-context-management)). The request may also include a `prefix_cache_hint` (tokens already generated in a preempted prior attempt) that the backend can use to skip redundant prompt processing if it supports prefix caching.
+- `cancel(session_id?)` — Abort in-flight inference and release associated resources (KV cache, decode buffers). If a session is specified, that session's cached context is also released.
 
 **Resource management hooks:**
 
-- `on_thermal_throttle(level)` — The system is getting hot. The adapter should reduce compute (e.g., switch to a smaller nested model variant if using Gemma 3n-style architecture, reduce batch size, or accept higher latency).
-- `on_thermal_clear()` — Thermal headroom has recovered. The adapter may ramp compute back to full quality. The runtime sends this when thermal state returns to nominal after a throttle event. The adapter is not required to ramp up immediately — it may do so gradually to avoid re-triggering throttling.
-- `on_memory_pressure(level)` — The adapter should shed memory (e.g., trim KV cache, reduce context window).
+- `on_thermal_throttle(level)` — The system is getting hot. The backend should reduce compute (e.g., switch to a smaller nested model variant if using Gemma 3n-style architecture, reduce batch size, or accept higher latency).
+- `on_thermal_clear()` — Thermal headroom has recovered. The backend may ramp compute back to full quality. The runtime sends this when thermal state returns to nominal after a throttle event. The backend is not required to ramp up immediately — it may do so gradually to avoid re-triggering throttling.
+- `on_memory_pressure(level)` — The backend should shed memory (e.g., trim KV cache, reduce context window).
 - `report_resource_usage() -> ResourceSnapshot` — Current memory, estimated thermal contribution, active context size, and estimated time-to-completion for any in-flight inference (used by the scheduler for preemption decisions).
 
-**What the adapter encapsulates (callers never see):**
+**What the backend encapsulates (callers never see):**
 
 - KV cache allocation and management
 - Prefill/decode split strategy
@@ -81,14 +82,17 @@ The adapter must implement:
 - Quantization-aware weight loading
 - Model-specific tokenization quirks
 
-The adapter API is versioned alongside the AI runtime interface version. A model package's adapter must implement the interface version it declares in its compatibility manifest.
+The backend contract is versioned alongside the AI runtime interface version. A model package declares which backend-contract version and backend identifiers it supports in its compatibility manifest.
 
-Adapters ship as native code inside the model package. They run in the AI runtime's process with a restricted capability set:
+Model packages do **not** ship executable code. All executable local backends are OS-shipped and part of the trusted computing base described in LLP 0025. The package's execution profile and compatibility manifest are declarative.
 
-- **Allowed:** Access to model weights within the package, NPU/GPU/CPU hardware via vendor inference delegates (QNN, Tensor TPU delegate, GPU delegate), memory allocation within the granted budget.
-- **Denied:** Network access, filesystem access outside the package, direct system service calls, IPC to other processes.
+Backends may access:
 
-The sandbox boundary is between the adapter and *system services*, not between the adapter and hardware. Vendor inference delegates (which need direct hardware access) are part of the trusted platform — the adapter calls into them, and they are vetted as part of the OS or hardware support layer. The adapter itself is untrusted third-party code that happens to run in-process for performance. If the sandboxing story proves too difficult to enforce at the native code level for v1, an alternative is to treat adapter code as trusted (signed and reviewed) and enforce the restrictions through code review and signing policy rather than a runtime sandbox.
+- model weights within the package
+- NPU/GPU/CPU hardware via vendor inference delegates such as QNN or Tensor backends
+- memory allocation within the granted budget
+
+Model packages themselves are data, not plugins. This keeps `0041` aligned with LLP 0025's rule that provider and model selection should not imply loading arbitrary third-party executable code into the AI runtime.
 
 ### Baked-in baseline model
 
@@ -143,14 +147,14 @@ Devices opt into telemetry reporting as part of the standard system telemetry co
 The AI runtime defines a **model interface version**. This is the contract between the runtime and model packages.
 
 - The runtime declares which interface versions it supports.
-- Model packages declare which interface version they implement.
+- Model packages declare which interface and backend-contract versions they are compatible with.
 - The update channel only delivers packages compatible with the device's current runtime version.
 
 When the OS updates and the runtime interface version advances, the update channel delivers a compatible model package. The baked-in baseline is always compatible with its own OS version as a backstop.
 
 The interface version covers:
 
-- The adapter API (lifecycle, inference, resource management hooks)
+- The backend contract (lifecycle, inference, resource management hooks)
 - The normalized request/response format
 - Tool-calling schema
 - Capability negotiation
@@ -175,11 +179,30 @@ The AI runtime manages all access to the model through a **request scheduler**:
 - Only one inference runs at a time. The model's memory footprint does not permit concurrent sessions on current mobile hardware.
 - A Critical request preempts a Normal or Background request. The preempted request is handled as follows:
   - **Background:** Cancelled outright. The caller is notified and may re-submit later.
-  - **Normal:** The runtime calls `cancel()` on the adapter and saves the original request. After the Critical request completes, the Normal request is **re-submitted from the beginning**, not resumed mid-decode. True suspend/resume of inference state (preserving KV cache for two concurrent contexts) is not feasible on current mobile memory budgets. Callers of Normal-priority inference must tolerate re-execution. For short requests this is cheap; for long generations, the runtime may include a `prefix_cache_hint` with the tokens already generated so the adapter can skip re-processing the prompt if it supports prefix caching.
+  - **Normal:** The runtime calls `cancel()` on the selected backend and saves the original request. After the Critical request completes, the Normal request is **re-submitted from the beginning**, not resumed mid-decode. True suspend/resume of inference state (preserving KV cache for two concurrent contexts) is not feasible on current mobile memory budgets. Callers of Normal-priority inference must tolerate re-execution. For short requests this is cheap; for long generations, the runtime may include a `prefix_cache_hint` with the tokens already generated so the backend can skip re-processing the prompt if it supports prefix caching.
 - Normal requests are queued FIFO. Background requests are queued behind all Normal requests.
 - If the queue exceeds a depth threshold (e.g., 5 pending requests), the runtime may route overflow requests to the cloud tier rather than queueing indefinitely. **This respects the original routing constraints** — if a request was routed to on-device by LLP 0025's privacy/routing policy (e.g., marked local-only due to sensitive content), it is not eligible for cloud overflow. Local-only requests remain queued or are rejected with an error, never silently sent to cloud.
 
 This is simple and conservative. As hardware improves and models support more efficient batching, the scheduler can evolve.
+
+### Session and context management
+
+The assistant's primary use case is multi-turn conversation. Without context retention, every turn requires re-processing the full conversation history from scratch (prefill), which on a 4B model with a long conversation can take several seconds. This is unacceptable for interactive use.
+
+The backend contract supports **session-based KV cache retention**:
+
+- The runtime assigns a `session_id` when starting a multi-turn interaction (e.g., the user opens the assistant).
+- On the first `generate()` call for a session, the backend processes the full prompt and caches the KV state.
+- On subsequent calls with the same `session_id`, the backend receives only the new turn(s) appended to the conversation. It reuses the cached KV state and only processes the incremental tokens, dramatically reducing prefill latency.
+- The runtime calls `cancel(session_id)` to explicitly release a session's cache when the interaction ends (e.g., the user dismisses the assistant).
+
+**Memory constraints:**
+
+- Only one session's KV cache is held in memory at a time. If a new session starts (e.g., a different system feature needs inference), the previous session's cache is evicted.
+- The backend reports the session's cache size as part of `report_resource_usage()`. The runtime may evict a session's cache under memory pressure via `on_memory_pressure`.
+- If a session's cache has been evicted and the session resumes, the backend transparently re-prefills from the full conversation history. This is slower but correct — callers do not need to handle this case specially.
+
+**Scope:** Session management applies to the Tier 1 foundation model. Tier 0 utility models (wake word, VAD) do not use sessions — their requests are stateless.
 
 ### Model size budget
 
@@ -198,7 +221,7 @@ These budgets apply to the updated model only. The baked-in baseline's size is c
 
 ### Quality assurance
 
-"Smoke test on a standard prompt set" is not sufficient quality assurance for a component this critical. The system uses a layered approach:
+Quality assurance for on-device models uses a layered approach across three stages:
 
 **Pre-deployment (before the update channel ships a package):**
 
@@ -209,8 +232,8 @@ These budgets apply to the updated model only. The baked-in baseline's size is c
 
 **On-device (after download, before activation):**
 
-- The adapter's `health_check()` passes
-- A **validation prompt set** (10-20 standardized prompts covering key Tier 1 tasks) runs and produces outputs that pass automated quality checks (format correctness, refusal of obviously harmful prompts, basic factuality on known-answer questions). The validation set is **versioned and rotated** — updated via the update channel alongside model packages to prevent over-fitting to a static set. Each model package may include an updated validation set, and the runtime also accepts validation set updates independently.
+- The selected backend loads the package and its `health_check()` passes
+- A **validation prompt set** (10-20 standardized prompts covering key Tier 1 tasks) runs and produces outputs that pass automated quality checks (format correctness, refusal of obviously harmful prompts, basic factuality on known-answer questions). The validation set is **maintained independently by the AI runtime team**, not bundled with model packages — the entity producing the model must not control the set used to validate it. The set is versioned and rotated via its own update channel to prevent over-fitting to a static set.
 - Inference latency on the validation set falls within acceptable bounds for the device class
 - A **warm-up pass** runs after validation: the runtime executes several representative inference requests to trigger JIT compilation for NPU delegates, populate caches, and stabilize latency. The model is not exposed to real requests until the warm-up pass completes successfully, avoiding a first-inference latency spike for users.
 
@@ -224,7 +247,7 @@ These budgets apply to the updated model only. The baked-in baseline's size is c
 
 The initial system does not support on-device model personalization (fine-tuning, LoRA adapters, learned user preferences). However, the architecture should not foreclose it.
 
-If personalization is added later, personalization state must be **separate from the base model package** — stored as a sidecar (e.g., adapter weights, prompt cache, preference vectors) that the runtime manages independently. When the base model updates:
+If personalization is added later, personalization state must be **separate from the base model package** — stored as a sidecar (e.g., LoRA weights, prompt cache, preference vectors) that the runtime manages independently. When the base model updates:
 
 - The runtime checks whether existing personalization state is compatible with the new base model (via a version tag in the personalization sidecar).
 - If compatible, the sidecar is retained.
@@ -240,7 +263,7 @@ The system model is primarily for system features and the assistant. App access 
 
 **Apps may request inference through the AI runtime API** (when this API exists). The runtime applies:
 
-- The same priority scheduling as system features (app requests default to Normal priority)
+- Priority scheduling: app requests default to Normal priority. An app may request Critical priority if it is the **foreground app and the request is in direct response to a user action** (e.g., the user tapped "Ask AI" in the app). The runtime verifies this — background apps cannot claim Critical. This ensures app-driven AI feels as responsive as the system assistant when the user is actively waiting, without letting every app spam the Critical queue.
 - Quota limits per app to prevent a single app from monopolizing the model
 - The same privacy and routing policy — an app request may be routed to cloud if the task exceeds local capability
 
@@ -254,7 +277,7 @@ The update channel can deliver different model variants for different hardware:
 - A Hexagon-optimized variant for Snapdragon devices using Qualcomm's QNN
 - A generic CPU/GPU fallback for unsupported or unknown hardware
 
-The compatibility manifest in the model package declares which hardware backends it supports. The update channel matches packages to devices. The runtime does not need to know about hardware-specific inference details — that's encapsulated in the model package's runtime adapter.
+The compatibility manifest in the model package declares which hardware backends it supports. The update channel matches packages to devices. The runtime does not need to know about hardware-specific inference details beyond selecting a compatible built-in backend plus the package's execution profile.
 
 ### User-facing model management
 
@@ -281,6 +304,7 @@ On-device models are large relative to apps. The system should:
 
 Model packages must be signed to prevent tampering. The signing infrastructure needs to handle key lifecycle:
 
+- **Signature scheme:** Ed25519 (fast verification, small signatures, no legacy baggage). Packages include a detached signature over the full package hash. Specific scheme may be revised if hardware-backed key storage on target devices favors a different algorithm.
 - **Primary signing key:** Managed by Expo. Used to sign all official model packages.
 - **Key rotation:** The runtime trusts a set of signing keys, not a single key. New keys can be introduced via OS updates or the update channel itself (signed by an existing trusted key). Old keys are retired with a deprecation window.
 - **Key revocation:** If a signing key is compromised, a revocation is pushed through the update channel (signed by a different trusted key). Devices that receive the revocation will reject packages signed by the compromised key and re-download the latest package signed by a valid key. Devices that are offline will pick up the revocation on next check-in.
@@ -288,9 +312,11 @@ Model packages must be signed to prevent tampering. The signing infrastructure n
 
 ### Interaction with Tier 0 and Tier 2
 
-**Tier 0 (utility models):** Wake-word detection, VAD, OCR, and similar small specialized models follow the same package and update mechanism but are separate packages. They are small enough that bundling them in the OS image is also reasonable. The update channel can deliver improved versions independently.
+**Tier 0 (utility models):** Wake-word detection, VAD, OCR, speech-to-text, and text-to-speech models are separate Tier 0 packages — they are not handled by the Tier 1 foundation model. They follow the same package and update mechanism but are individually small (typically 50-200 MB each). The combined Tier 0 storage budget is **500 MB** across all Tier 0 packages (current versions only — Tier 0 models do not retain a previous version for rollback, since the baked-in OS copies serve as fallback). Tier 0 models are also small enough to bundle in the OS image, so the update channel delivers improvements but is not required for basic functionality.
 
 **Tier 2 (cloud):** Unaffected by this RFC. Cloud model selection is a provider configuration concern, not a delivery concern.
+
+**Capability mapping:** LLP 0025 lists speech-to-text, text-to-speech, and image understanding as AI runtime capabilities. STT and TTS are handled by dedicated Tier 0 models, not the Tier 1 foundation model. Image and screen understanding may be supported by the Tier 1 model if it accepts multimodal input (Gemma 3n does), routed through the same `generate()` method with image content blocks in the request.
 
 ## Initial model recommendation
 
@@ -300,7 +326,7 @@ For the first target hardware, the strongest candidate for the initial on-device
 - Strong tooling support via Google AI Edge SDK / MediaPipe
 - Good performance on Tensor TPU (Pixel) and reasonable on Snapdragon via QNN
 - 4-bit quantized variant fits comfortably in mobile RAM
-- Dynamic compute scaling maps naturally to the adapter's `on_thermal_throttle` hook
+- Dynamic compute scaling maps naturally to the backend's `on_thermal_throttle` hook
 
 For the baked-in baseline, **Gemma 3n 2B** (4-bit quantized) is a reasonable starting point — small enough for the OS image, capable enough for basic commands.
 
@@ -330,14 +356,25 @@ Rejected. Most users should never have to make a decision about which AI model r
 
 ## Implementation plan
 
-1. Define the compatibility manifest schema and runtime adapter API (interface version 1).
-2. Implement model package loading, signature validation, and adapter capability restrictions in the AI runtime.
-3. Implement the request scheduler with priority levels and preemption.
-4. Implement on-device quality validation (health checks, validation prompt set, warm-up pass).
-5. Add quality telemetry collection and reporting infrastructure. (Required by steps 6-7.)
-6. Ship initial OS image with baked-in Gemma 3n 2B baseline.
-7. Build the model update channel with staged rollout support and telemetry-gated progression.
-8. Package and deliver Gemma 3n 4B as the first over-the-air model update.
-9. Implement post-activation monitoring and autonomous rollback.
-10. Add model management UI in system settings.
-11. Implement storage management and version cleanup.
+**Phase 1 — Core runtime (parallelizable):**
+
+1a. Define the compatibility manifest schema, execution-profile schema, and backend contract (interface version 1).
+1b. Implement the request scheduler with priority levels, preemption, and session management.
+1c. Implement model package loading, signature validation, and built-in backend selection.
+
+**Phase 2 — Quality infrastructure:**
+
+2. Implement on-device quality validation (health checks, validation prompt set, warm-up pass).
+3. Add quality telemetry collection and reporting infrastructure. (Required by phase 3.)
+
+**Phase 3 — Ship:**
+
+4. Ship initial OS image with baked-in Gemma 3n 2B baseline.
+5. Build the model update channel with staged rollout support and telemetry-gated progression.
+6. Package and deliver Gemma 3n 4B as the first over-the-air model update.
+
+**Phase 4 — Hardening:**
+
+7. Implement post-activation monitoring and autonomous rollback.
+8. Add model management UI in system settings.
+9. Implement storage management and version cleanup.

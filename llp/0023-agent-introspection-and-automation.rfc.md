@@ -105,7 +105,7 @@ This avoids the trap where a tree schema change silently breaks every agent on t
 
 ### Observation APIs
 
-The service should expose four core read surfaces.
+The service should expose five core read surfaces.
 
 #### 1. UI snapshot
 
@@ -140,7 +140,7 @@ Expose structured queries for state that agents and test harnesses routinely nee
 - active permissions and grants
 - running shell modes such as Do Not Disturb
 
-#### Background and off-screen state
+#### 4. Background and off-screen state
 
 Many useful agent tasks involve state that isn't visible on screen. The `system.inspect` capability grants access to structured queries beyond the foreground UI:
 
@@ -151,7 +151,7 @@ Many useful agent tasks involve state that isn't visible on screen. The `system.
 
 The principle: `system.inspect` covers device and shell state. App-specific data (messages, photos, calendar) always goes through the app's own service API with its own capability grant. The introspection service doesn't become a back door around per-app permissions.
 
-#### 4. Pixel capture
+#### 5. Pixel capture
 
 Expose screenshot and optional screen-recording APIs for visual grounding and debugging. Pixels are a fallback and cross-check, not the primary interface.
 
@@ -224,6 +224,7 @@ These capability families describe *what the substrate can do*. Separate **speci
 - `assistant_agent`
 - `accessibility_service`
 - `automation_harness`
+- `automation_audit`
 - `developer_debug_bridge`
 
 Expected policy:
@@ -232,6 +233,7 @@ Expected policy:
 - approved special-access roles receive session-scoped leases, usually foreground-only and revocable
 - developer tooling gets `automation.inject`, `automation.layout`, and `automation.bridge` through an explicit developer-mode flow
 - accessibility services, assistants, and test harnesses use dedicated special-access approval for `ui.observe` + `ui.act`
+- `session.record` is granted only to developer tooling, approved enterprise/compliance roles, or an explicit user-initiated bug-report/debug flow; it is not implied by `ui.observe`
 - app-local self-inspection, where Expose chooses to allow it, is a separate API surface and not part of this privileged cross-app model
 - `screen.record` requires a persistent notification (like Android's screen recording indicator) so the user always knows it's active
 
@@ -287,8 +289,10 @@ The approach: **bridge existing accessibility trees into the Expose semantic tre
 
 - Chromium already maintains a rich accessibility tree (AXTree) for web content. The introspection service should consume the Chromium AXTree and project it as a subtree under the WebView's node in the Expose semantic tree. The mapping from ARIA roles to Expose semantic roles should be maintained as an explicit table.
 - Android-compat apps expose Android's AccessibilityNodeInfo tree. The same bridging approach applies: consume the Android accessibility tree and project it into the Expose tree.
+- Bridged content must preserve secure-surface semantics. If Chromium or the Android compat layer marks a region as secure, password/OTP-like, incognito/private, or otherwise protected, the bridge must project equivalent `semantic_redacted`, `capture_redacted`, and `requires_visible_user_handoff` flags into the Expose tree.
+- If the source platform cannot faithfully express or preserve those protections, the bridge must fail closed by collapsing the subtree to an opaque `secure_region`. It is better to lose detail than to leak protected content through a lossy bridge.
 - Bridged subtrees are marked with a `bridged: true` flag so consumers know the semantics may be slightly lossy. Agents can still navigate and act on bridged content, but latency may be higher (one extra IPC hop) and some Expose-native features (e.g. route identity) won't be available.
-- Semantic actions on bridged nodes are translated back to the source platform's action vocabulary (Chromium accessibility actions, Android AccessibilityNodeInfo actions).
+- Semantic actions on bridged nodes are translated back to the source platform's action vocabulary (Chromium accessibility actions, Android AccessibilityNodeInfo actions). Interaction guards on protected nodes must survive that translation; a bridged secure control cannot become directly automatable just because it crossed the bridge.
 
 This is not perfect — bridged trees may lag by a frame, and some web content has terrible accessibility markup. But it's far better than the alternative of WebViews being opaque black boxes to agents. Over time, apps that care about agent-friendliness can migrate to native Expose UI.
 
@@ -343,7 +347,7 @@ The service should also cap the total number of concurrent subscribers and rejec
 
 ### Agent session replay
 
-Because the introspection service produces structured tree snapshots, diffs, and action events with request IDs and completion feedback, agent sessions are trivially recordable.
+Because the introspection service produces structured tree snapshots, diffs, and action events with request IDs and completion feedback, agent sessions are recordable with relatively little extra machinery.
 
 An **agent session trace** captures:
 
@@ -360,7 +364,15 @@ This trace format enables:
 - **Training data** — structured observe-act-observe traces are high-quality training signal for agent models. An Expose device could (with user consent) contribute anonymized traces to improve agent capabilities over time.
 - **Audit** — for sensitive agent actions, the trace is the audit log. Regulators and enterprise IT can review exactly what an agent did.
 
-The recording overhead should be minimal — it's just logging structured events that the service already produces. The service should offer a `session.record` API that captures a trace for a given client's interactions. Storage and export format TBD, but a line-delimited JSON stream is the obvious starting point.
+Policy for `session.record` must be strict:
+
+- traces inherit the same redaction and protected-surface policy as live introspection; protected content must never appear unredacted in the trace
+- traces are encrypted at rest and retained for a bounded window by default
+- export is a separate action requiring explicit user approval or device-owner policy, not something every observing client can do silently
+- developer traces, enterprise/compliance traces, and user bug-report traces may have different retention/export rules, but all must be explicit
+- model-training contribution is a separate opt-in pipeline layered on top of trace capture, with additional sanitization and aggregation beyond the raw trace format
+
+The recording overhead should still be minimal — it is mostly logging structured events that the service already produces. The service should offer a `session.record` API only to clients that hold the separate `session.record` capability. Storage and export format can start as line-delimited JSON, but the privacy policy has to be specified before treating trace export as a product feature.
 
 No other mobile OS offers structured agent session replay. This could be a significant differentiator.
 
@@ -373,6 +385,7 @@ This service is a powerful boundary and should be designed accordingly.
 - Cross-app observation and control must remain special-access roles, not drift into ordinary runtime permissions.
 - Structured content from apps is still untrusted input. Agents and assistants consuming it must treat it as adversarially controllable.
 - Redaction and protected-surface policy must be enforced before semantic data or pixels leave the trusted rendering path.
+- Trace capture and export need their own entitlement, retention rules, and explicit export controls.
 - Remote debugging must be explicitly opt-in and revocable.
 - Audit logs should record which client observed or acted on which app and when.
 
@@ -391,6 +404,8 @@ Rejected. Screenshots and coordinate taps are too slow and too brittle to be the
 Rejected. A debug-only surface cannot support real product features such as a system assistant or user-approved third-party agents.
 
 ## Implementation plan
+
+This RFC is the foundational substrate. It has no dependencies on LLP 0024 or LLP 0025 and should be implemented first (or in parallel with 0025). LLP 0024 depends on this RFC for UI automation fallback and session trace infrastructure.
 
 1. Define the semantic tree schema and required SDK metadata for interactive elements.
 2. Add capability families and special-access flows for introspection and automation.
