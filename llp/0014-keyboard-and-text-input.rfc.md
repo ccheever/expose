@@ -99,10 +99,14 @@ App                          Input Method Manager              Active Keyboard
 ```
 
 The protocol supports:
-- **Field configuration:** input type (text, email, number, password, URL), autocorrect/autocapitalize hints, return key label, content type for autofill
+- **Field configuration:** input type (text, email, number, password, URL, phone), autocorrect/autocapitalize hints, return key label, content type for autofill
 - **Text operations:** insert, delete, replace range, set cursor, set selection, set marked text (for composing/IME)
+- **Specialized layouts:** When `fieldType` is `"phone"` or `"number"`, the Input Method Manager tells the keyboard to show a number pad layout instead of QWERTY. The system keyboard ships with built-in number pad, phone pad, email-optimized (@ and . prominent), and URL-optimized (no space bar, .com shortcut) layouts.
 - **Candidate bar:** suggestions displayed above the keyboard, committed on tap
 - **Editor state sync:** bidirectional — the app tells the keyboard about cursor moves and programmatic text changes, the keyboard tells the app about committed text
+- **Paste handling:** Paste operations (from system clipboard) bypass the keyboard and go directly from the compositor to the app via `TextInput.replaceRange`. The active keyboard is *not* notified of paste content — this is intentional for privacy (a third-party keyboard shouldn't see what you paste). The keyboard is notified that a paste occurred (so it can update prediction state) but not the content.
+- **Concurrent edit resolution:** When the app programmatically changes text (e.g., formatting, validation) while the user is typing, the Input Method Manager serializes edits through a single sequence counter. Both app and keyboard tag their edits with the last sequence number they saw. If edits arrive out of order, the Input Method Manager rebases the later edit against the current state — similar to OT (operational transform) but simpler since there are only two participants. The keyboard receives an `onEditorStateChanged` event whenever the app modifies text, so it can update its internal model.
+- **Undo/redo:** The Input Method Manager maintains an undo stack per text field session. Undo reverses the last text operation (whether from keyboard, paste, or autocorrect). Autocorrect undo (backspace after correction) is a special case of this. The undo stack is cleared when the text field loses focus.
 
 ### 3. System Keyboard
 
@@ -122,11 +126,16 @@ The built-in system keyboard is the default and the fallback. Design goals:
 - **Undo autocorrect:** Tapping backspace after an autocorrection undoes it and shows the original word. This is critical — people rely on this.
 
 #### Swipe typing
-- **Glide/swipe typing** supported from launch. This is table stakes — both iOS and Android have it. Users who rely on it will reject a keyboard without it.
+- **Glide/swipe typing** is a high-priority goal but deferred to Phase 2 (see Implementation Plan). Good swipe decoding is a hard ML/geometry problem — AOSP's implementation is tightly coupled to Android internals and can't be trivially ported. We need either a clean-room implementation, a port of an open-source swipe library, or a licensed engine. Shipping a mediocre swipe keyboard is worse than shipping no swipe and being upfront about it. Phase 1 ships without swipe; Phase 2 adds it once the core keyboard is solid.
+
+#### Height customization
+- Users can adjust keyboard height in Settings > Keyboard > Size. Three presets (compact, default, tall) plus a custom slider. Some people want a shorter keyboard for screen real estate; some want taller keys for accuracy.
+- Third-party keyboards receive the user's height preference and should respect it, though they can define their own height range.
 
 #### Animations
 - **Show/hide:** Compositor-native spring animation (LLP 0008). The app content resizes smoothly as the keyboard appears — no jumps, no black gaps.
 - **Key press:** Subtle scale animation on the pressed key. Must complete within a single frame at 120Hz.
+- **Touch during animation:** During the show animation, the keyboard begins accepting touch input as soon as the first frame is rendered, even before the animation completes. Hit testing uses the key's *current animated position*, not its final resting position. This means a user who starts typing immediately gets correct key hits even while the keyboard is still sliding up. During the hide animation, touches on the departing keyboard are ignored — the compositor routes input to the app content being revealed beneath.
 
 ### 4. Keyboard Switching
 
@@ -134,9 +143,10 @@ Users must **always** have a reliable way to switch keyboards, regardless of wha
 
 - **Globe key:** A small globe icon in the bottom-left corner of every keyboard (system and third-party). Tapping it cycles to the next keyboard. Long-pressing it opens a keyboard picker showing all installed keyboards.
 - **The globe key is rendered by the compositor, not the keyboard.** This is critical — a buggy or malicious third-party keyboard cannot hide or disable the switcher. The compositor owns this UI element and overlays it on top of whatever the active keyboard renders.
+- **Reserved region:** The compositor reserves a **44x44 dp** region in the bottom-left corner of the keyboard surface for the globe key. Third-party keyboards must not place interactive content in this region — it will be occluded by the compositor's overlay. The Input Method Manager reports the reserved region geometry to keyboards via the activation config so they can lay out around it. (On the system keyboard, the globe key is part of the keyboard's own layout and the compositor overlay is invisible — it only becomes visible on third-party keyboards.)
 - **Quick cycle:** If you have 2-3 keyboards, tapping the globe cycles through them. Muscle memory for multilingual users who switch constantly.
 - **Keyboard picker:** Long-press globe shows a list of all installed keyboards with their names and icons. Tap to switch. Also accessible from Settings.
-- **Emergency fallback:** If the active third-party keyboard crashes or fails to render, the Input Method Manager automatically falls back to the system keyboard within 500ms. The user sees a brief flash, not a dead input field.
+- **Emergency fallback:** If the active third-party keyboard crashes or fails to render within the frame budget, the Input Method Manager automatically falls back to the system keyboard. Crash detection uses three signals: (1) the keyboard process exits unexpectedly, (2) the keyboard fails to submit a scene graph update within 500ms of activation, or (3) the keyboard submits frames but they fail validation (empty surface, out-of-bounds geometry). On any of these, the system keyboard is activated immediately. The user sees a brief flash and a toast notification ("Keyboard X stopped working — switched to system keyboard"), not a dead input field.
 
 ### 5. Dictation and Voice Input
 
@@ -158,6 +168,13 @@ interface InputSource {
   displayName: string;     // "Whispr Flow"
   icon: ImageSource;
   
+  // Capabilities — what this source supports
+  capabilities: {
+    streaming: boolean;      // Can deliver partial results in real-time
+    concurrent: boolean;     // Can operate alongside visible keyboard
+    customUI: boolean;       // Wants to render its own UI in keyboard surface
+  };
+  
   // Lifecycle
   activate(config: InputConfig): void;
   deactivate(): void;
@@ -166,14 +183,33 @@ interface InputSource {
   onCommitText(callback: (text: string) => void): void;
   onReplaceRange(callback: (range: Range, text: string) => void): void;
   onDeleteBackward(callback: () => void): void;
+  
+  // Streaming — for real-time transcription
+  // Partial text is displayed but not committed. The source calls
+  // onCommitText when a segment is finalized.
+  onPartialResult(callback: (text: string, isFinal: boolean) => void): void;
+  
+  // State signaling
+  onStateChanged(callback: (state: InputSourceState) => void): void;
+  // States: "idle" | "listening" | "processing" | "error"
 }
 ```
+
+#### Concurrent mode
+
+Some input sources (notably Whispr Flow's "always listening" mode) want to operate **alongside** the visible keyboard rather than replacing it. When `capabilities.concurrent` is true and the user enables concurrent mode:
+
+- The keyboard remains visible and functional
+- The dictation provider runs in the background, streaming partial results
+- Committed text from dictation appears in the text field just like typed text
+- The user can seamlessly switch between typing and speaking mid-sentence
+- The Input Method Manager handles interleaving: if the user is typing and dictation commits text simultaneously, typing takes priority and dictation text is buffered until the user pauses
 
 #### How dictation works
 
 1. **Registration:** A dictation app (e.g., Whispr Flow) installs and registers as an `InputSource` of type `"dictation"` via Binder. This requires the `input_source.dictation` capability (see Security).
 
-2. **Trigger:** Every keyboard (system and third-party) renders a **microphone button**. When the user taps it, the Input Method Manager routes the activation to the user's preferred dictation provider — not to a built-in engine.
+2. **Trigger:** The system keyboard renders a **microphone button** that activates the user's preferred dictation provider. Third-party keyboards *can* render their own mic button (the Input Method Manager provides an API for it), but they aren't required to. If the active keyboard doesn't provide a dictation trigger, the **compositor renders a floating mic button** above the keyboard's top-right corner as a fallback — similar to how the globe key works. This ensures dictation is always accessible regardless of which keyboard is active.
 
 3. **UI:** The dictation provider can render its own UI in the keyboard surface area (waveform visualization, language indicator, etc.). The compositor gives it the same surface dimensions as the keyboard.
 
@@ -196,13 +232,40 @@ Multi-language support needs to be considered from day one, even if the initial 
 - The system keyboard ships with a reasonable set of languages at launch (English, Spanish, French, German, Portuguese, Japanese, Chinese, Korean at minimum)
 
 #### CJK composition
-CJK (Chinese, Japanese, Korean) input is architecturally different from alphabetic input:
+CJK (Chinese, Japanese, Korean) input is architecturally different from alphabetic input and has specific requirements that must be designed for from the start, not bolted on later.
 
-- **Composing/marked text:** The user types phonetic input (pinyin, romaji, etc.) that appears as temporary "marked text" in the text field. This is not committed text — it's a work-in-progress that the user hasn't confirmed yet.
-- **Candidate selection:** The input method shows a list of candidate characters/words. The user picks one, and only then is the text committed.
+##### Marked text (composing)
+- The user types phonetic input (pinyin, romaji, hangul jamo, etc.) that appears as temporary "marked text" in the text field. This is not committed text — it's a work-in-progress that the user hasn't confirmed yet.
 - **The Text Input Protocol must support marked text natively.** This means: `setMarkedText(text, selectionRange)`, `unmarkText()`, and tracking the marked text range in the editor state. This is not optional — it's required for CJK to work at all.
+- Marked text must be visually distinct (typically underlined) and apps must not treat it as committed content. The Expo SDK's `<TextInput>` handles this automatically; Android compat apps get it through the `InputConnection` bridge.
 
-The protocol design above includes marked text support. The system keyboard's CJK implementations should use standard open-source input method engines (e.g., libpinyin for Chinese, libkkc or mozc for Japanese) rather than building from scratch.
+##### Candidate selection
+- The input method shows a list of candidate characters/words. The user picks one, and only then is the text committed.
+- **Candidate window positioning:** Candidates appear in a bar above the keyboard (same position as the prediction bar for alphabetic input). For inline candidate display (some Japanese IMEs prefer this), candidates can also appear in a floating window anchored to the marked text — the compositor provides a positioning API for this.
+- **Multi-page navigation:** Candidate lists can be long (hundreds of candidates for common pinyin). The candidate bar supports horizontal scrolling with pagination. Swipe left/right to page through candidates.
+- **Fuzzy matching:** Chinese pinyin input supports fuzzy matching (e.g., "zh" ↔ "z", "ch" ↔ "c", "sh" ↔ "s") because many users type imprecise pinyin. The input engine must support configurable fuzzy rules.
+
+##### Chinese input specifics
+- **Pinyin:** Primary input method. Use libpinyin or similar open-source engine. Must support full pinyin, abbreviated pinyin (first letters), and mixed input (Chinese + English without switching).
+- **Handwriting:** Handwriting recognition is widely used for Chinese, especially by older users. This should be an `InputSource` of type `"handwriting"` — a natural fit for the pluggable architecture. The system can ship a basic handwriting recognizer or defer to third-party providers. The keyboard surface becomes a drawing canvas when handwriting mode is active.
+- **Stroke input:** An alternative to pinyin used by some users. Lower priority but the architecture supports it as another input method.
+
+##### Japanese input specifics
+- **Romaji → kana → kanji conversion.** The user types romaji, it converts to hiragana (marked text), then the user selects kanji conversion from candidates. This is a multi-stage composition process.
+- **Flick input:** A popular mobile-specific input method where the user flicks in different directions on a kana key to select variants. The system keyboard should support this layout in addition to romaji QWERTY.
+- Use mozc (Google's open-source Japanese IME engine) or libkkc for the conversion backend.
+
+##### Korean input specifics
+- **Hangul jamo composition.** Individual jamo (consonants and vowels) are combined into syllable blocks in real-time as the user types. This is a real-time composition that happens at the character level, not the word level.
+- The standard 2-bul (두벌식) layout is the default. 3-bul (세벌식) as an option.
+
+##### Open-source IME engines
+The system keyboard's CJK implementations should use standard open-source input method engines rather than building from scratch:
+- **Chinese:** libpinyin, rime (highly configurable)
+- **Japanese:** mozc, libkkc
+- **Korean:** libhangul
+
+These engines are mature and well-tested. They run as libraries within the keyboard process, not as separate services — no additional IPC latency for candidate lookups.
 
 ### 7. Security and Privacy
 
@@ -230,6 +293,13 @@ This two-tier model means:
 When a password field is focused (`fieldType: "password"` or `secureTextEntry: true`), the Input Method Manager **automatically switches to the system keyboard** regardless of the user's default. Third-party keyboards never see password input. This matches iOS behavior and closes the most obvious attack vector.
 
 Third-party keyboards receive an `onDeactivatedForSecurity` event so they can update their UI appropriately.
+
+**Exception: credential managers.** Password managers (1Password, Bitwarden, etc.) need to autofill credentials into password fields. These apps don't operate as keyboards — they use the system's autofill protocol (separate from the text input protocol). However, some credential managers offer keyboard extensions for platforms without a strong autofill API. On Expose, the preferred path is the autofill API, not a keyboard extension. If a credential manager does ship a keyboard extension, it can request the **`input_method.credentials`** capability, which allows it to remain active on password fields. This capability requires:
+- The app must be an approved credential manager (signed with a credential-manager entitlement)
+- The user must explicitly grant `input_method.credentials` in Settings, with a clear warning
+- The credential manager keyboard can only *fill* password fields (inject text), not *read* what the user types manually — the Input Method Manager enforces this by only forwarding `commitText` calls from the keyboard to the app, not relaying keystroke events back to the keyboard
+
+This is a narrow exception. The vast majority of third-party keyboards should never need `input_method.credentials`.
 
 #### Dictation provider permissions
 
@@ -284,7 +354,7 @@ The height value is an animated value that tracks the compositor's keyboard anim
 | Touch-to-character latency | < 20ms | Measured from finger contact to glyph rendered on display |
 | Keyboard show animation | 250ms spring | Compositor-native, interruptible |
 | Keyboard hide animation | 200ms spring | Faster than show — feels snappy |
-| Key press haptic latency | < 10ms | Haptic must coincide with or slightly precede visual feedback |
+| Key press haptic latency | < 10ms | Haptic must coincide with or slightly precede visual feedback. **Needs hardware validation** — Android achieves this via a custom HAL; on mainline Linux the haptic path goes through the input subsystem (ff-memless). Must verify achievable latency on Nothing Phone and Pixel hardware with our kernel stack. May require a custom haptic driver. |
 | Autocorrect computation | < 5ms | Must not delay character rendering |
 | Dictation activation | < 300ms | From mic button tap to recording indicator visible |
 | Crash-to-fallback recovery | < 500ms | Third-party keyboard crash → system keyboard appears |
