@@ -190,7 +190,7 @@ See LLP 0019 (telephony research) for full analysis.
 
 ### App trust, developer identity, and attestation
 
-Current working direction from LLP 0020. Expose separates three things that other platforms often blur together:
+Current working direction from LLP 0020 and LLP 0045. Expose separates three things that other platforms often blur together:
 
 1. **Package authenticity** — was this app version signed by an authorized signer for this `app_id`?
 2. **Publisher identity** — who does that signer claim to be, and how strong is that claim?
@@ -200,13 +200,13 @@ Current working direction from LLP 0020. Expose separates three things that othe
 
 **Trust tiers are explicit and user-visible:**
 
-1. **Unsigned developer-mode app** — developer mode only
+1. **Unsigned app** — expert override or active developer workflow only
 2. **Self-signed** — signed, continuity-guaranteed, no verified real-world identity
 3. **Identity-bound** — signed, continuity-guaranteed, signer bound to verified identity evidence
 4. **Directory-verified** — identity-bound plus Expose Directory verification and automated safety checks
 5. **System/OEM** — reserved for platform software
 
-**Self-signed apps are allowed.** This is the open-distribution baseline. Unsigned apps remain developer-mode only.
+**Self-signed apps are allowed.** This is the open-distribution baseline. Unsigned apps require either a per-app expert override or an active developer workflow. Developer mode is for persistent debug surfaces and repeated development-build workflows, not for ordinary openness.
 
 **Sigstore-style identity binding is an overlay, not the root of continuity.** OIDC-backed identity proofs and transparency logs are the recommended identity layer, but they sit on top of the app's root signing authority rather than replacing it.
 

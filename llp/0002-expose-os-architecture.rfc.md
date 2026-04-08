@@ -209,7 +209,7 @@ Security is a first-class design concern, not a bolt-on. The model draws heavily
 - Landlock or AppArmor for filesystem access control
 - A capability broker that owns grants, prompts, and revocation for system services
 
-**App signing:** All apps must be signed. The OS verifies signatures at install time and at runtime. Unsigned apps can be allowed in a developer mode, with clear warnings.
+**App signing:** All normal apps must be signed. The OS verifies signatures at install time and at runtime. Unsigned apps may still be allowed through explicit expert-override or developer-workflow paths, with clear warnings; follow-on LLPs define the detailed policy.
 
 **Verified boot:** Secure boot chain from bootloader through kernel through init. Users can unlock the bootloader (it's their device), but the OS makes the security implications clear.
 

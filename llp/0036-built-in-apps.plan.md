@@ -12,7 +12,7 @@
 
 Expose needs a set of first-party apps and system surfaces to be a usable phone on day one. This document catalogs every built-in app and system UI surface, assigns it to a ship tier, tracks its design status, and identifies dependencies. The goal is to ship the smallest credible set at launch and defer everything that users can get from the browser or third-party apps.
 
-**Total launch scope:** 10 Tier 1 apps, 2 infrastructure services, 8 system surfaces, 7 Tier 2 apps. 6 app categories deferred to post-launch or indefinitely.
+The real constraint is sequencing and infrastructure, not raw app count. Several apparently "simple" apps in this list depend on foundational services that need to exist first.
 
 ## Principles
 
@@ -49,7 +49,7 @@ The shell. App grid, dock, widgets (if any), search entry point. This is the mos
 Make and receive phone calls. Dial pad, recents, voicemail, in-call UI, DTMF, speakerphone, bluetooth audio routing.
 
 - **Status:** Telephony stack researched (LLP 0019)
-- **Dependencies:** Contacts, telephony stack, audio system (LLP 0026), notification system service
+- **Dependencies:** contacts provider, telephony stack, audio system (LLP 0026), notification system service
 - **Complexity:** Medium-high. The telephony integration is the hard part; the UI is straightforward.
 - **Notes:** In-call UI must be a system overlay managed by the compositor, not a regular app window — see Incoming Call UI under System Surfaces. Call audio routing ties into LLP 0026.
 - **Regulatory:** Must support emergency calling (911/112/etc.) with E911 location data. This is a legal requirement in the US (FCC) and EU for any device sold as a phone, not an optional feature. Emergency calls must work without a SIM card and without unlocking the device.
@@ -62,7 +62,7 @@ The contacts surface is two things:
 2. The **Contacts app**: the first-party UI for browsing, editing, and searching the address book
 
 - **Status:** Not started
-- **System layer dependencies:** None. This is a dependency *for* Phone, Messages, Calling, emergency flows, and third-party apps that need picker-based contact access.
+- **System layer dependencies:** capability broker (LLP 0021) for the picker flow; account / session service for Google sync, iCloud/CardDAV auth, and other identity-bound import paths. The provider itself is otherwise foundational.
 - **App UI dependencies:** Contacts provider + contact picker
 - **Complexity:** **High.** The UI is simple (list, detail, edit, search). The underlying system service is the hard part:
   - **Contacts provider:** A system service with a query interface, permissions model, and change notifications so that Phone, Messages, and Call can all read/write contacts through a well-defined API.
@@ -81,7 +81,7 @@ The contacts surface is two things:
 First-party messaging app. Expose-to-Expose encrypted messaging with SMS/MMS fallback.
 
 - **Status:** RFC written (LLP 0028)
-- **Dependencies:** Contacts, telephony stack (for SMS/MMS), Expo account system, notification system service
+- **Dependencies:** contacts provider, telephony stack (for SMS/MMS), account / session service (Expo identity), notification system service
 - **Complexity:** High. Custom protocol, E2E encryption, SMS integration, media handling, notifications.
 
 ### Camera
@@ -136,7 +136,7 @@ System configuration. Wi-Fi, Bluetooth, cellular, display, sound, notifications,
 The first thing any user sees. Language selection, Wi-Fi setup, Google/Expo account sign-in, contact import, data migration from old phone, biometric enrollment, notification preferences.
 
 - **Status:** Not started
-- **Dependencies:** Settings infrastructure, Contacts provider (for import), account systems, biometric enrollment, Wi-Fi/cellular
+- **Dependencies:** Settings infrastructure, contacts provider (for import), account / session service, biometric enrollment, Wi-Fi/cellular
 - **Complexity:** Medium. Each screen is simple, but the overall flow touches many system services and the data migration path (importing contacts, photos, messages from an old iPhone or Android phone) is a significant piece of work.
 - **Notes:** This is literally the first impression of Expose. It must feel polished and fast. The data migration / phone switching story is critical for adoption — people won't switch if they lose their contacts and photos. Needs its own design discussion, possibly its own LLP, covering what data can be imported from iOS (via iCloud APIs, local backup, or cable transfer) and Android (via Google account sync, local backup, or cable transfer).
 
@@ -151,7 +151,7 @@ Alarm, timer, stopwatch, world clock. People depend on their phone alarm to wake
 
 ## Critical Infrastructure (not apps, not surfaces)
 
-These are also Tier 1 — system services that don't have a direct UI but are on the critical path for multiple Tier 1 apps and surfaces. They need to be built early and are easy to overlook because no user story asks for them directly.
+These are launch-critical prerequisites — system services that don't have a direct UI but sit on the critical path for multiple Tier 1 and Tier 2 apps/surfaces. They need to be built early and are easy to overlook because no user story asks for them directly.
 
 The **audio system** (LLP 0026) is equally critical-path infrastructure — Phone, Clock, Incoming Call UI, Media Player, and Expose Call all depend on it. See that RFC for details; it's not duplicated here.
 
@@ -169,6 +169,30 @@ A daemon that accepts notifications from apps and system services, persists them
 
 Must be functional by Phase 2. Needs its own API design — apps post structured notifications; the system decides how to present them.
 
+### Capability Broker
+
+The control plane from LLP 0021. It owns picker-based access, permission prompts, lease issuance, persistent grant policy, and privileged-access approval flows.
+
+- **Contacts provider + contact picker** depends on it for broker-owned contact selection
+- **Media library + photo picker** depends on it for selected-asset access
+- **Share Sheet** depends on it for broker-owned chooser semantics and scoped attachment handles
+- Every future file import/export surface depends on it
+
+Must be functional before the contact picker, photo picker, and share sheet are real. If this service slips, multiple later phases become blocked simultaneously.
+
+### Account / Identity & Session Service
+
+Device-side account plumbing for Expose. This is distinct from the fact that Expo already has cloud account infrastructure: the phone still needs a local service for sign-in, secure token storage, session refresh, account switch/logout, and SDK-facing account APIs.
+
+- **Setup / Onboarding Wizard** depends on it for Google/Expo sign-in
+- **Contacts** depends on it for Google sync and other account-backed import paths
+- **Messages** depends on it for Expo identity and key distribution
+- **Expose Call** depends on it for Expo identity and reachability/signaling setup
+- **Settings** depends on it for account management UI
+- LLP 0022's continuity story assumes this exists on-device
+
+Must be functional by Phase 2 so the device can sign in cleanly and by Phase 3 so account-backed sync paths can exist.
+
 ### Biometric Auth Service
 
 Fingerprint sensor HAL integration, enrollment flow, and unlock verification. Users in 2026 will not accept PIN-only unlock.
@@ -181,12 +205,13 @@ Hardware-specific: Nothing Phone (4a) Pro and Pixel 10 Pro XL have different fin
 
 ## System Surfaces
 
-These are not standalone apps but major UI surfaces that need design and engineering. They're all Tier 1 — the device is unusable without them.
+These are not standalone apps but major UI surfaces that need design and engineering. Some are true Tier 1 launch blockers; others are Tier 2 day-one surfaces that materially improve usability but are not required for the OS to function as a phone. Each item below calls out its tier explicitly.
 
 ### System Keyboard / Text Input
 
 First-party keyboard, text input protocol, keyboard switcher, and dictation entry point. Per LLP 0014 this is a privileged compositor surface, not an ordinary app.
 
+- **Tier:** Tier 1
 - **Status:** RFC written (LLP 0014)
 - **Dependencies:** Compositor (LLP 0007, LLP 0008), input method manager, haptics, text input protocol
 - **Notes:** This is existential to the product. It needs low latency, glide typing, reliable fallback, and correct secure-field behavior. Browser, Settings, Messages, Terminal, search, login, and app install flows all depend on it.
@@ -195,6 +220,7 @@ First-party keyboard, text input protocol, keyboard switcher, and dictation entr
 
 Always-on or wake-on-tap display. Shows time, date, notifications, and quick actions. Entry point for emergency calling (must be accessible without unlocking).
 
+- **Tier:** Tier 1
 - **Status:** Not started
 - **Dependencies:** Compositor (LLP 0007), notification system service, biometric auth service (fingerprint/face)
 - **Notes:** The lock screen is the most-seen surface after the home screen. It sets the first impression every time you pick up the phone. Grayscale-first design philosophy applies strongly here.
@@ -203,6 +229,7 @@ Always-on or wake-on-tap display. Shows time, date, notifications, and quick act
 
 Pull-down notification list. Grouped by app, actionable (reply, dismiss, expand), clearable.
 
+- **Tier:** Tier 2
 - **Status:** Not started
 - **Dependencies:** Compositor, notification system service, gesture recognition (LLP 0033)
 - **Notes:** Notification grouping and priority are critical — a notification system that overwhelms the user is worse than none. The AI assistant could help here (smart summary, priority ranking).
@@ -211,6 +238,7 @@ Pull-down notification list. Grouped by app, actionable (reply, dismiss, expand)
 
 Swipe-accessible toggles: Wi-Fi, Bluetooth, brightness, flashlight, Do Not Disturb, airplane mode, cellular data, screen rotation, volume. Possibly expandable to a fuller grid.
 
+- **Tier:** Tier 2
 - **Status:** Not started
 - **Dependencies:** Compositor, system services for each toggle
 - **Notes:** This is where flashlight, screen recording toggle, and other quick utilities live. They don't need standalone apps.
@@ -219,6 +247,7 @@ Swipe-accessible toggles: Wi-Fi, Bluetooth, brightness, flashlight, Do Not Distu
 
 View and switch between running apps. Swipe to dismiss. Clear all.
 
+- **Tier:** Tier 2
 - **Status:** Not started
 - **Dependencies:** Compositor (LLP 0007, LLP 0008), gesture recognition (LLP 0033), app lifecycle (LLP 0016 §"App lifecycle")
 - **Notes:** Performance-critical — this transition must be fluid. The compositor's app snapshot system feeds directly into this.
@@ -227,14 +256,16 @@ View and switch between running apps. Swipe to dismiss. Clear all.
 
 System-wide share target picker. Any app can register as a share source or destination. Used by Photos, Browser, Messages, and third-party apps.
 
+- **Tier:** Tier 2
 - **Status:** Not started
-- **Dependencies:** App registration system, capability broker (LLP 0021)
-- **Notes:** Gets referenced by multiple apps in this doc. Needs to be a well-defined system service, not ad-hoc per-app implementation.
+- **Dependencies:** package metadata / share-target registration, capability broker (LLP 0021)
+- **Notes:** Gets referenced by multiple apps in this doc. It should piggyback on app bundle metadata rather than inventing a separate ad-hoc registration world.
 
 ### Incoming Call UI
 
 Full-screen or banner overlay for incoming phone/video calls. Accept, decline, reply-with-message. Must work from lock screen, home screen, and within any app.
 
+- **Tier:** Tier 1
 - **Status:** Not started
 - **Dependencies:** Compositor (overlay management), Phone/Dialer, Expose Call (LLP 0027), audio system (LLP 0026)
 - **Notes:** This is a compositor-level surface, not part of the Phone app. It must interrupt any app smoothly and return cleanly when the call ends or is declined.
@@ -243,6 +274,7 @@ Full-screen or banner overlay for incoming phone/video calls. Accept, decline, r
 
 Emergency dialer, SOS gesture/shortcut, emergency contacts, and lock-screen medical ID. This is not a "nice to have" add-on to the Phone app; it is explicit launch scope for any device sold as a phone.
 
+- **Tier:** Tier 1
 - **Status:** Not started
 - **Dependencies:** Lock Screen, Phone / Dialer, Contacts provider, location services, Settings
 - **Notes:** Must be accessible without unlocking. Must work without a SIM card where regulations require it. Medical ID and emergency contacts need a well-defined lock-screen presentation that exposes only the intended subset of user data.
@@ -256,7 +288,7 @@ These aren't strictly required to make phone calls and send texts, but users wil
 FaceTime equivalent. Video and audio calls to Expose users (via Expo account) and to anyone (via shareable browser link).
 
 - **Status:** RFC written (LLP 0027)
-- **Dependencies:** Contacts, audio system (LLP 0026), compositor (PiP, call overlay), networking, Expo account system, notification system service
+- **Dependencies:** contacts provider, audio system (LLP 0026), compositor (PiP, call overlay), networking, account / session service (Expo identity), notification system service
 - **Complexity:** High. WebRTC, TURN/STUN infrastructure, group calling (SFU), PiP compositor integration.
 
 ### Calculator
@@ -374,17 +406,26 @@ These apps are useful but not launch-critical. Users can get equivalent function
             │ Camera │ │ Photos App │
             └────────┘ └────────────┘
 
-  ┌─────────────────┐   ┌──────────────────┐
-  │ Notification    │   │ Biometric Auth   │
-  │ System Service  │   │ Service          │
-  └──────┬──────────┘   └────────┬─────────┘
-         │                       │
-         ├──> Clock (alarms)     ├──> Lock Screen (unlock)
-         ├──> Lock Screen        ├──> Setup Wizard (enrollment)
-         ├──> Notification Shade └──> App-level auth (later)
-         ├──> Media Player
-         ├──> Phone, Messages
+  ┌─────────────────┐   ┌──────────────────┐   ┌──────────────────┐
+  │ Notification    │   │ Capability       │   │ Account / Session│
+  │ System Service  │   │ Broker           │   │ Service          │
+  └──────┬──────────┘   └────────┬─────────┘   └────────┬─────────┘
+         │                       │                      │
+         ├──> Clock (alarms)     ├──> Contact Picker   ├──> Setup Wizard
+         ├──> Lock Screen        ├──> Photo Picker     ├──> Contacts Sync
+         ├──> Notification Shade ├──> Share Sheet      ├──> Messages
+         ├──> Media Player       └──> File pickers     ├──> Expose Call
+         ├──> Phone, Messages                            └──> Settings
          └──> All apps (notifications)
+
+                     ┌──────────────────┐
+                     │ Biometric Auth   │
+                     │ Service          │
+                     └────────┬─────────┘
+                              │
+                              ├──> Lock Screen (unlock)
+                              ├──> Setup Wizard (enrollment)
+                              └──> App-level auth (later)
 
          ┌──────────────────────────┐
          │ Compositor / Gesture     │────────────────────────────┐
@@ -416,14 +457,15 @@ Items at the same number can be developed in parallel. Items at a higher number 
 | Phase | Apps / Surfaces | Rationale |
 |-------|----------------|-----------|
 | **1** | **Calculator**, **Home / Launcher** (stub) | Calculator is trivial SDK dogfooding. A stub launcher is needed immediately to test anything else. |
-| **2** | **Notification system service**, **Biometric auth service**, **System Keyboard / Text Input**, **Clock**, **Settings** (incremental), **Lock Screen**, **Terminal** | Notification service is needed by Clock (alarms) and Lock Screen. Biometric auth is needed by Lock Screen and Setup. Keyboard is required before Browser, Terminal, account login, and serious daily-driver use. Clock tests alarm/notification infra. Terminal is useful early for debugging and validates Expose's "real computer" thesis. |
+| **2** | **Notification system service**, **Capability broker**, **Account / session service**, **Biometric auth service** | These are the real enablers for the rest of the plan. Notification service unblocks Clock and Lock Screen; the broker unblocks contact/photo/file picker flows; the account service unblocks sign-in, sync, Messages, and Expose Call; biometric auth unblocks modern unlock and enrollment. |
+| **2** | **System Keyboard / Text Input**, **Clock**, **Settings** (incremental), **Lock Screen**, **Terminal** | Keyboard is required before Browser, Terminal, account login, and serious daily-driver use. Clock tests alarm/notification infra. Terminal is useful early for debugging and validates Expose's "real computer" thesis. |
 | | | *Note: Phase 2 is broad but the items are mostly independent. Settings and Lock Screen will keep evolving through later phases — what ships in Phase 2 is initial versions, not final.* |
-| **3** | **Contacts provider + contact picker** | This is the real dependency that unblocks Phone, Messages, Calling, emergency flows, and third-party contact access. |
+| **3** | **Contacts provider + contact picker** | This now builds on the broker and account/session plumbing from Phase 2. It is the real dependency that unblocks Phone, Messages, Calling, emergency flows, and third-party contact access. |
 | **3** | **Browser** (Chromium port — start now, ships later) | Long lead time. Start the port early; it can ship whenever it's ready. |
 | **3** | **Camera** (pipeline — start now, ships later) | Very high complexity. Start early; iterate over months. |
 | | | *Note: Phase 3 is the resource peak. Contacts, Browser, and Camera require different expertise (system services, web engine porting, HAL/ISP). They parallelize well if staffed, but a very small team may need to stagger them.* |
-| **4** | **Contacts app**, **Notification Shade**, **Quick Settings**, **Recent Apps**, **Share Sheet**, **Media library + photo picker** | Separates the brokered system layers from the product UIs built on top. |
-| **5** | **Setup / Onboarding Wizard** | Needs Settings infra, Contacts provider (for import), biometric enrollment, Wi-Fi. Build it once enough system services exist to make the flow real. Despite being Phase 5, this is the literal first impression of the product — budget extra polish time before launch. |
+| **4** | **Contacts app**, **Notification Shade**, **Quick Settings**, **Recent Apps**, **Share Sheet**, **Media library + photo picker** | Separates the brokered system layers from the product UIs built on top. The Tier 2 system surfaces live here rather than pretending to be launch blockers. |
+| **5** | **Setup / Onboarding Wizard** | Needs Settings infra, contacts provider (for import), account/session service, biometric enrollment, and Wi-Fi/cellular. Build it once enough system services exist to make the flow real. Despite being Phase 5, this is the literal first impression of the product — budget extra polish time before launch. |
 | **5** | **Photos app** | Depends on the media library and photo picker rather than inventing those semantics itself. |
 | **5** | **Phone / Dialer** + **Incoming Call UI** + **Emergency / Safety** | Needs Contacts + telephony stack. Emergency/medical flows are explicit launch scope, not a follow-up. |
 | **5** | **Media Player** | Needed once Messages and Browser produce media files. |

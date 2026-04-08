@@ -171,7 +171,7 @@ Not every session class is available to every app. Some are ordinary app-facing 
 | **assistant** | Ducks active media with a speech-tuned fade for TTS responses. Captures microphone for voice input. Ignores mute switch when explicitly invoked — the user asked for a response, so silencing it would be confusing. | System assistant service only (LLP 0024) | No — assistant is a foreground interaction; wake-word listening is handled separately by the assistant service's always-on pipeline (see below) | Voice assistant queries and spoken responses |
 | **recording** | Input is exclusive by default; playback behavior is configurable. | Any app with a microphone recording lease | Only while `background-recording` remains eligible under LLP 0021's long-form recording semantics | Voice memos, audio capture |
 | **notification** | Briefly ducks other output. Ignores mute switch. | Notification service only, on behalf of apps allowed to post audible notifications | N/A (transient) | Message alerts, app notifications |
-| **ringtone** | Uses Ring stream and system DND/ringer policy. | Call Service only, on behalf of telephony or eligible realtime-communication apps | N/A (transient) | Incoming call alert |
+| **ringtone** | Uses Ring stream and system DND/ringer policy. | Call Service only, on behalf of telephony or eligible realtime-communication apps | Only as the system-owned pre-answer phase of `realtime-communication` | Incoming call alert |
 | **alarm** | Uses Alarm stream; may duck or override depending on user policy. Ignores mute switch. | Alarm/Clock service only, or approved alarm API on behalf of an app | N/A (transient) | Alarms, timers |
 | **accessibility** | Never interrupted; ducks other output. | System accessibility service or approved third-party accessibility role only | While the role is active | Screen reader, spoken feedback |
 
@@ -306,7 +306,7 @@ A **session lease** is created when an app (or system service) successfully acti
 
 **Creation.** The audio service validates the caller's identity, checks manifest declarations, any required ordinary capability grants, and any relevant mode-specific eligibility conditions, and if approved, returns a lease handle to the caller. The lease is immediately visible to the policy engine and triggers any necessary focus arbitration (ducking, corking, or interrupting other sessions).
 
-**Duration.** A lease remains active as long as the owning app holds it and the conditions for the session class remain met. There is no fixed timeout for foreground sessions. Background sessions are subject to the background-mode rules in Section 6 — if the conditions for background continuation are no longer met (e.g., a required permission or role is revoked, mode-specific eligibility ceases, or the session has been idle with no audio output for a configurable period), the lease is terminated.
+**Duration.** A lease remains active as long as the owning caller (app or system service) holds it and the conditions for the session class remain met. There is no fixed timeout for foreground sessions. Background sessions are subject to the background-mode rules in Section 6 — if the conditions for background continuation are no longer met (e.g., a required permission or role is revoked, mode-specific eligibility ceases, or the session has been idle with no audio output for a configurable period), the lease is terminated.
 
 **Idle timeout.** For background sessions, the audio service enforces an idle timeout (default: 60 seconds of silence). If a background `media` session produces no audio frames for 60 seconds, the lease is terminated and the app's background-audio mode ends. This prevents apps from holding a background lease indefinitely without actually playing audio. The 60-second window is long enough to accommodate short real-world gaps such as buffering over a slow connection or advancing to the next queued item. The idle timeout does not apply to `communication` sessions (a call may have long silences) or `recording` sessions (paused recordings are a valid state, though see the background recording limits below).
 
@@ -322,7 +322,7 @@ If those conditions are not met, the lease expires even if the client asks to ke
 
 **Crash cleanup.** When the audio service detects that a client process has died (via Binder death notification or PipeWire stream disconnect), all leases owned by that process are terminated immediately. PipeWire streams are torn down, and any focus state changes caused by those leases are unwound — e.g., if the crashed app was ducking a media player, the media player's volume is restored.
 
-**Explicit release.** Apps release leases by calling `session.deactivate()`. The audio service tears down the PipeWire streams and unwinds focus state.
+**Explicit release.** The owning caller releases a lease through its session control surface. For apps, this is `session.deactivate()`. System services release their own leases through the corresponding internal service API. In all cases, the audio service tears down the PipeWire streams and unwinds focus state.
 
 **Revocation.** The audio service or capability broker can revoke a lease at any time (e.g., if an ordinary capability grant or privileged role is revoked, if background-mode eligibility ceases, if the app violates policy, or if a higher-priority session needs exclusive access). The app receives a termination callback but the lease is already invalidated server-side — the app cannot prevent revocation.
 
@@ -480,7 +480,7 @@ Background continuation is tied to the lifecycle and capability-broker model fro
 
 1. declaration of the relevant background mode in the signed manifest
 2. satisfaction of the mode-specific eligibility rules for that background-mode family in LLP 0021
-3. an active session lease whose class matches the relevant mode
+3. an active session lease whose class matches one of the session classes permitted for that mode, or a system-owned transient session that the mode is explicitly allowed to activate on the app's behalf
 4. a visible system indicator while the mode is in use
 
 The names used in this RFC are subsystem-facing mode names that map onto LLP 0021's broader regulated background-mode families:
@@ -489,6 +489,8 @@ The names used in this RFC are subsystem-facing mode names that map onto LLP 002
 - `realtime-communication` maps to LLP 0021's **VoIP wake and incoming-call handling** family
 - `background-navigation` maps to LLP 0021's **location tracking** family, narrowed here to active-trip guidance
 - `background-recording` maps to LLP 0021's **background recording / long-form microphone capture** family
+
+Most modes map cleanly to a single session class, but they do not have to. `realtime-communication` is the explicit exception in this RFC: it may surface as a system-owned `ringtone` session during the pre-answer wake/ringing phase and as an app-owned `communication` session after answer.
 
 Eligible modes:
 
@@ -648,7 +650,8 @@ Android's audio focus model must map to Expose's session model:
 |-------------------------------|---------------------|
 | `USAGE_MEDIA` | `media` |
 | `USAGE_GAME` | `ambient` (matches native Expose game behavior — games mix freely rather than interrupting media) |
-| `USAGE_VOICE_COMMUNICATION` | `communication` |
+| `USAGE_VOICE_COMMUNICATION` | `communication` (the post-answer active-call phase of `realtime-communication`) |
+| `USAGE_NOTIFICATION_RINGTONE` | `ringtone` via the Call Service bridge; compat apps do not activate this session directly |
 | `USAGE_NOTIFICATION` | `notification` (via notification service bridge) |
 | `USAGE_ALARM` | `alarm` (via alarm service bridge) |
 | `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` | `navigation` |
@@ -662,6 +665,16 @@ The AudioPolicy bridge intercepts Android `AudioFocusRequest` calls and translat
 - `AUDIOFOCUS_LOSS` callback → generated when the Expose audio service ducks or corks the compat app's session
 
 This means Android apps in the compat container are subject to Expose's enforced policy, not Android's advisory focus model. A badly-behaved Android app that ignores focus loss will still be ducked or corked server-side — the same guarantee Expose provides for native apps.
+
+#### Incoming-call bridging
+
+Compat Android apps do not receive direct access to reserved `ringtone` sessions. Instead, Android incoming-call reporting is bridged into the same Call Service path native Expose apps use.
+
+- an Android Telecom / `ConnectionService` style incoming-call report is translated into the compat equivalent of `Calls.reportIncomingCall(...)`
+- the Call Service validates the app's `realtime-communication` eligibility and other call-provider requirements before presenting system UI
+- during the pre-answer phase, the Call Service owns wake, lock-screen affordances, and any transient `ringtone` playback on the compat app's behalf
+- if the user answers, the compat app then activates `communication` for the active-call phase
+- if the app is not eligible, the bridge rejects the incoming-call request rather than allowing direct ringtone playback
 
 #### Audio input
 

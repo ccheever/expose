@@ -5,7 +5,7 @@
 **Systems:** Security, Distribution, Runtime
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0009, LLP 0012, LLP 0015, LLP 0016
+**Related:** LLP 0002, LLP 0009, LLP 0012, LLP 0015, LLP 0016, LLP 0045
 
 ## Summary
 
@@ -155,14 +155,15 @@ Delegations should be:
 
 ### 4. Unsigned apps
 
-Unsigned apps are allowed **only in developer mode**.
+Unsigned apps are allowed, but not through the ordinary signed-install path.
 
 Rules:
 
-- developer mode must be explicitly enabled by the user
-- the system shows a persistent indicator that developer mode is active
-- ordinary consumer install flows do not execute unsigned apps
+- ordinary consumer install flows never silently execute unsigned apps
+- unsigned apps outside an active developer workflow require an explicit per-app expert override
+- developer mode is for persistent debug surfaces and repeated development-build workflows, not for ordinary self-signed distribution
 - unsigned apps do not participate in normal update continuity
+- detailed entry UX and developer-mode policy live in LLP 0045
 
 This preserves the project's openness while keeping ordinary installs inspectable and continuity-aware.
 
@@ -170,9 +171,9 @@ This preserves the project's openness while keeping ordinary installs inspectabl
 
 Expose should present user-visible trust tiers.
 
-#### Tier 0: Unsigned developer-mode app
+#### Tier 0: Unsigned app
 
-- developer mode only
+- expert override or active development workflow only
 - no continuity guarantees
 - strongest warnings
 
@@ -334,6 +335,8 @@ Normal install flow extends LLP 0009:
 5. show capability manifest
 6. show privileged-entitlement requests separately from ordinary permissions
 7. commit install record
+
+Unsigned packages are a separate branch of the install flow and follow the expert-override policy defined in LLP 0045 rather than this normal signed-install sequence.
 
 The system should make it easy for users to answer:
 
