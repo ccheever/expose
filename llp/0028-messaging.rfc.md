@@ -72,17 +72,17 @@ This is the WhatsApp/Telegram model, and it works. People don't miss threads whe
 
 Beyond plain text, Expose Messages supports:
 
-| Type | Details |
-|------|---------|
-| **Text** | Unicode text with basic formatting (bold, italic, monospace, strikethrough). No Markdown rendering — just the subset that every messaging app supports. |
-| **Photos** | Full-resolution originals stored locally. Compressed preview sent over the wire. Recipient can request full-res download. |
-| **Videos** | Same as photos. Adaptive quality based on connection. Inline playback in conversation. |
-| **Voice messages** | Press-and-hold to record. Waveform visualization. Playback at 1x/1.5x/2x speed. On-device transcription shown below the waveform. |
-| **Files** | Any file type. Rendered inline when possible (PDFs, images). Download button for others. |
-| **Location** | Static pin or live location sharing (time-limited: 15 min, 1 hr, 8 hr). |
-| **Contacts** | Share a contact card (vCard). |
-| **Stickers** | Sticker packs installable from a store. Developers can create sticker packs via the SDK. |
-| **Link previews** | Automatic rich preview for URLs (title, description, image). Fetched by the sender's device at send time so the recipient doesn't leak their IP to the linked server. |
+| Type | Phase | Details |
+|------|-------|---------|
+| **Text** | 0 | Unicode text with basic formatting (bold, italic, monospace, strikethrough). No Markdown rendering — just the subset that every messaging app supports. |
+| **Photos** | 1 | Compressed preview sent over the wire. Recipient can request full-res download from the EMP media store (see [Media storage](#media-storage) below). |
+| **Videos** | 1 | Same as photos. Adaptive quality based on connection. Inline playback in conversation. |
+| **Voice messages** | 1 | Press-and-hold to record. Waveform visualization. Playback at 1x/1.5x/2x speed. On-device transcription appears once intelligence features ship (Phase 2). |
+| **Files** | 1 | Any file type. Rendered inline when possible (PDFs, images). Download button for others. |
+| **Contacts** | 1 | Share a contact card (vCard). |
+| **Location** | 3 | Static pin or live location sharing (time-limited: 15 min, 1 hr, 8 hr). Requires location permissions and map integration. |
+| **Link previews** | 3 | Automatic rich preview for URLs (title, description, image). Fetched by the sender's device at send time so the recipient doesn't leak their IP to the linked server. |
+| **Stickers** | 3 | Sticker packs installable from a store. Developers can create sticker packs via the SDK. |
 
 ### Protocol: Expose Messages Protocol (EMP)
 
@@ -148,7 +148,7 @@ RCS is at most a **conditional fallback transport**, not a foundation.
 - **Presence** (optional). Online/offline/last-seen status, if the user opts in.
 - **Key distribution.** Public keys for E2E encryption are distributed via the Expo account system.
 
-The server is deliberately thin. It's a mailbox, not a message processor. All intelligence features run on-device.
+The server is deliberately thin. It's a mailbox, not a message processor. Product intelligence features are client-side experiences layered above EMP; they should prefer on-device execution, and if LLP 0025 routes a given feature to cloud inference, that does not change the EMP server's role into a message processor.
 
 #### E2E encryption
 
@@ -221,9 +221,10 @@ When messaging someone without RCS:
 Expose should avoid transport-shaming without hiding security state.
 
 - **No bubble-color hierarchy.** EMP, RCS, and SMS/MMS conversations use the same overall visual language. We do not create a green-bubble stigma.
-- **Persistent status indicator.** Every conversation shows a clear header/composer status such as `Encrypted`, `RCS`, or `SMS/MMS`. This is stronger than a tiny send-button hint because transport choice is also a security property.
+- **Persistent status indicator.** Every conversation shows a clear header/composer status such as `Encrypted`, `RCS`, `SMS/MMS`, or `SMS + hosted media link`. This is stronger than a tiny send-button hint because transport choice is also a security property.
 - **Explicit downgrade warnings.** If a conversation falls back from EMP to RCS or SMS/MMS, or otherwise loses E2E protection, the app shows a prominent banner before the next send. Users should not discover the downgrade only after a message leaves the device.
-- **Capability expectations follow transport.** Read receipts, typing indicators, reactions, and media quality expectations are derived from the visible transport state and surfaced in conversation details.
+- **Explicit hosted-link warning.** If the user chooses the oversized-media SMS fallback, the composer must show that the message will be delivered as `SMS + hosted media link`, not as ordinary MMS and not with EMP encryption. The user is opting into temporary Expo-hosted storage for that attachment.
+- **Capability expectations follow transport.** Read receipts, typing indicators, reactions, media quality, and attachment handling expectations are derived from the visible transport state and surfaced in conversation details.
 
 ### How we beat iMessage
 
@@ -306,7 +307,8 @@ MessageExtension.register({
 ### Privacy
 
 - **E2E encryption** for all Expose-to-Expose messages. The server is a blind relay.
-- **Message retention.** Messages are stored on-device only. The server deletes messages after delivery (or after 30 days if the recipient never comes online). We don't have a copy of your conversations.
+- **EMP relay retention.** The live messaging service is not a durable conversation store. It holds encrypted EMP messages until delivery (or for up to 30 days if the recipient never comes online), then deletes them.
+- **Optional cloud copies.** By default, conversation history lives on user devices. If the user opts into encrypted cloud backup, Expo stores backup blobs that contain message history and key material under the backup model described below. If the user opts into the oversized-media SMS fallback, Expo temporarily stores the uploaded attachment until the hosted link expires.
 - **Contact discovery.** To find which of your contacts are on Expose, we use a private set intersection protocol. Your contact list is never uploaded in plaintext. (Same technique Signal uses.)
 - **Message requests.** Messages from people not in your contacts go to a separate **Message Requests** inbox. You see a preview without the sender knowing you've seen it. You can accept (starts a conversation), decline (silently drops it), or block. This prevents unsolicited messages from strangers who look up your Expo username — a gap BBM solved with its invite-to-connect model and that we need to address given our username-based identity system.
 - **Delivery receipts.** On EMP, delivery receipts are always on. Knowing a message reached the recipient's Expose device is basic reliability, not surveillance. On RCS and SMS/MMS, delivery state follows what the underlying transport can actually prove.

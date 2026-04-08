@@ -14,7 +14,7 @@ This RFC proposes **Expose Continuity**, a cross-device system that enables:
 1. **Universal clipboard** -- copy on your Expose phone, paste on your computer (and vice versa).
 2. **Peripheral sharing** -- Bluetooth headphones and other peripherals that work intelligently across your Expose phone and your computer, with a focus on audio devices.
 
-Both features depend on a lightweight **companion daemon** that runs on the user's desktop (macOS, Windows, Linux). Devices discover each other via mDNS on the local network, authenticate through a shared Expo account, and communicate over E2E-encrypted TLS channels. A cloud relay is available as a fallback when devices are on different networks.
+Both features depend on a lightweight **companion daemon** that runs on the user's desktop (macOS, Windows, Linux). Devices discover each other via mDNS on the local network, authenticate through a shared Expo account, and communicate over E2E-encrypted channels (X25519 + Noise KK). A cloud relay is available as a fallback when devices are on different networks.
 
 ## Motivation
 
@@ -47,7 +47,7 @@ The peripheral story is harder because we're one side of a two-sided market -- w
 │              └─────┬──────┘                           │
 │                    │ mDNS / BLE / Cloud               │
 └────────────────────┼─────────────────────────────────┘
-                     │  E2E encrypted TLS
+                     │  E2E encrypted (Noise KK)
 ┌────────────────────┼─────────────────────────────────┐
 │              ┌─────┴──────┐                           │
 │              │ Companion  │  (system tray app)        │
@@ -79,10 +79,12 @@ Devices signed into the same Expo account discover each other in three tiers:
 On first sign-in, each device generates an X25519 keypair. The public key is uploaded to the Expo account (associated with a device ID and human-readable name). When two devices want to communicate:
 
 1. Each retrieves the other's public key from the Expo account API.
-2. They perform a Noise NK handshake over whatever transport is available.
-3. The resulting session provides forward-secret E2E encryption.
+2. They perform a **Noise KK handshake** over whatever transport is available. KK (not NK) because both sides already know each other's static key from the account API, so both sides are mutually authenticated from the first message. NK would only authenticate the responder, leaving the initiator anonymous -- wrong model for peer-to-peer device trust.
+3. The resulting session provides forward-secret, mutually-authenticated E2E encryption.
 
 The user can manage trusted devices in the Expo account dashboard (revoke a lost device, see when devices last synced, etc.).
+
+**Offline key caching:** Devices cache peer public keys locally after the first successful exchange. If the Expo account API is unreachable (server outage, no internet on either device), cached keys are used for LAN connections. Keys are refreshed on next successful API contact. This ensures clipboard sync keeps working over LAN even when Expo's servers are down.
 
 #### Clipboard sync protocol
 
@@ -103,7 +105,7 @@ When the user copies something on either device:
 | Rich text / HTML | 5 MB | Lazy fetch on paste |
 | Files | 50 MB | Lazy fetch on paste |
 
-Files larger than 50 MB are out of scope for clipboard sync. Use the file transfer plugin instead (available from Phase 1 for basic transfers).
+Files larger than 50 MB are out of scope for clipboard sync. When a user copies a file >50 MB and pastes on another device, the paste does NOT silently fail. Instead, the receiving device shows a notification: "This file is too large for clipboard sync. Send via file transfer instead?" with a one-tap action that opens the file transfer flow with the file pre-selected. The file transfer plugin is available from Phase 1.
 
 **Pre-fetch to hide paste latency:** Lazy fetch means paste has network latency for non-inline payloads. To mitigate this, the receiving device **pre-fetches eagerly when conditions are good**: if the payload is <5 MB and the devices are on the same LAN, fetch immediately on `clipboard-available` rather than waiting for paste. Over cloud relay or for larger payloads, fetch on paste but show a brief progress indicator in the paste target (e.g., a shimmer or placeholder). Apple does something similar -- Cmd+V triggers a fetch before the app reads the pasteboard. We should hook into the OS paste event on the desktop side to start fetching as early as possible.
 
@@ -184,7 +186,7 @@ For headphone manufacturers that want to opt in, we define an open protocol for 
 - **Discovery:** headphones advertise an Expose Continuity service UUID over BLE.
 - **Account binding:** on first pair, the headphone firmware stores a hash of the Expo account ID. All devices on that account can claim the headphones.
 - **Switching:** when a device wants audio, it sends a `claim-audio` message over the Continuity channel. Other devices on the account release their A2DP connection. The headphones reconnect to the claiming device.
-- **Priority hints:** the phone can signal "I'm ringing" (highest priority), "I'm playing media" (medium), "I'm idle" (lowest). Headphones use this to break ties.
+- **Priority hints:** devices send the same `audio-state` messages used in Tier 2 (`ringing`, `voice-active`, `media-playing`, `media-paused`, `idle`). Headphones use these to break ties when multiple devices claim audio simultaneously -- e.g., a `ringing` device always wins over `media-playing`.
 
 This is aspirational -- it requires headphone manufacturers to ship firmware that speaks our protocol. But the protocol should be simple, well-documented, and MIT-licensed to minimize the barrier. Even if only 1-2 headphone brands support it initially, it demonstrates the value.
 
@@ -239,28 +241,11 @@ The generalized peripheral table above is aspirational. On the phone side, we co
 
 Bottom line: the companion daemon's peripheral coordination is primarily about **media state coordination** (which works on all platforms) rather than **Bluetooth connection management** (which only works well on Linux and partially on Windows). This is why the Tier 2 design controls playback, not connections.
 
-### Part 3: Companion Daemon
+### Part 3: Protocol Design
 
-#### Implementation
+The Continuity protocol is used by both the phone daemon and the desktop companion daemon. It has two layers:
 
-The companion daemon is a lightweight system tray application:
-
-- **Core:** Written in Rust. Handles mDNS, TLS, the Continuity protocol, and plugin dispatch.
-- **Platform UI:** Native system tray integration per-platform. On macOS, a menu bar app (AppKit/SwiftUI wrapper around the Rust core). On Windows, a system tray app (WinUI or raw Win32). On Linux, a tray icon via `libappindicator` or the StatusNotifier spec.
-- **Size:** Target <20 MB installed, <50 MB RAM at idle.
-- **Startup:** Launches at login, runs as a background process. No persistent notifications -- it should be invisible when working correctly.
-
-#### Distribution
-
-- **macOS:** DMG download from expo.dev, plus Homebrew cask (`brew install --cask expose-companion`)
-- **Windows:** MSIX package from expo.dev, plus winget (`winget install Expo.ExposeCompanion`)
-- **Linux:** Flatpak, AppImage, plus distro packages for Debian/Ubuntu (apt), Fedora (dnf), Arch (AUR)
-
-#### Protocol design
-
-The Continuity protocol has two layers:
-
-**Transport layer (Noise-based):** All Expose-to-Expose communication uses X25519 + Noise NK handshake over TCP. This provides forward-secret E2E encryption. Device identity is the X25519 keypair registered to the Expo account. This is our protocol -- we control it end-to-end and it works over all three discovery transports (mDNS, BLE, cloud relay).
+**Transport layer (Noise-based):** All Expose-to-Expose communication uses X25519 + Noise KK handshake over TCP. This provides forward-secret, mutually-authenticated E2E encryption. Device identity is the X25519 keypair registered to the Expo account. This is our protocol -- we control it end-to-end and it works over all three discovery transports (mDNS, BLE, cloud relay).
 
 **Message layer (KDE Connect-inspired):** On top of the Noise transport, messages use a JSON plugin format inspired by KDE Connect. KDE Connect's message format is simple and proven: a JSON envelope with `id`, `type`, `body` fields, and a plugin system where each capability (clipboard, notifications, file transfer, etc.) is a named plugin that handles its own message types. We adopt this structure because it's well-designed, extensible, and familiar to contributors.
 
@@ -275,9 +260,26 @@ We do NOT adopt KDE Connect's transport layer (raw TLS with RSA-2048 device cert
 
 **Where we diverge:**
 - **Auth:** Expo account-based key exchange instead of manual pair-and-confirm
-- **Transport:** Noise NK over TCP instead of raw TLS with RSA certificates
+- **Transport:** Noise KK over TCP instead of raw TLS with RSA certificates
 - **Discovery:** Add BLE proximity and cloud relay alongside mDNS
 - **Peripherals:** Audio coordination and the Tier 3 Continuity Audio protocol (not in KDE Connect)
+
+### Part 4: Companion Daemon
+
+#### Implementation
+
+The companion daemon is a lightweight system tray application:
+
+- **Core:** Written in Rust. Handles mDNS, Noise transport, the Continuity protocol, and plugin dispatch.
+- **Platform UI:** Native system tray integration per-platform. On macOS, a menu bar app (AppKit/SwiftUI wrapper around the Rust core). On Windows, a system tray app (WinUI or raw Win32). On Linux, a tray icon via `libappindicator` or the StatusNotifier spec.
+- **Size:** Target <20 MB installed, <50 MB RAM at idle.
+- **Startup:** Launches at login, runs as a background process. No persistent notifications -- it should be invisible when working correctly.
+
+#### Distribution
+
+- **macOS:** DMG download from expo.dev, plus Homebrew cask (`brew install --cask expose-companion`)
+- **Windows:** MSIX package from expo.dev, plus winget (`winget install Expo.ExposeCompanion`)
+- **Linux:** Flatpak, AppImage, plus distro packages for Debian/Ubuntu (apt), Fedora (dnf), Arch (AUR)
 
 ## Security considerations
 

@@ -68,8 +68,9 @@ The adapter must implement:
 **Resource management hooks:**
 
 - `on_thermal_throttle(level)` — The system is getting hot. The adapter should reduce compute (e.g., switch to a smaller nested model variant if using Gemma 3n-style architecture, reduce batch size, or accept higher latency).
+- `on_thermal_clear()` — Thermal headroom has recovered. The adapter may ramp compute back to full quality. The runtime sends this when thermal state returns to nominal after a throttle event. The adapter is not required to ramp up immediately — it may do so gradually to avoid re-triggering throttling.
 - `on_memory_pressure(level)` — The adapter should shed memory (e.g., trim KV cache, reduce context window).
-- `report_resource_usage() -> ResourceSnapshot` — Current memory, estimated thermal contribution, active context size.
+- `report_resource_usage() -> ResourceSnapshot` — Current memory, estimated thermal contribution, active context size, and estimated time-to-completion for any in-flight inference (used by the scheduler for preemption decisions).
 
 **What the adapter encapsulates (callers never see):**
 
@@ -82,7 +83,12 @@ The adapter must implement:
 
 The adapter API is versioned alongside the AI runtime interface version. A model package's adapter must implement the interface version it declares in its compatibility manifest.
 
-Adapters ship as native code inside the model package. They run in the AI runtime's process but in a sandboxed execution context — they can access the model weights and the inference hardware but cannot make network calls, access the filesystem outside their package, or call other system services.
+Adapters ship as native code inside the model package. They run in the AI runtime's process with a restricted capability set:
+
+- **Allowed:** Access to model weights within the package, NPU/GPU/CPU hardware via vendor inference delegates (QNN, Tensor TPU delegate, GPU delegate), memory allocation within the granted budget.
+- **Denied:** Network access, filesystem access outside the package, direct system service calls, IPC to other processes.
+
+The sandbox boundary is between the adapter and *system services*, not between the adapter and hardware. Vendor inference delegates (which need direct hardware access) are part of the trusted platform — the adapter calls into them, and they are vetted as part of the OS or hardware support layer. The adapter itself is untrusted third-party code that happens to run in-process for performance. If the sandboxing story proves too difficult to enforce at the native code level for v1, an alternative is to treat adapter code as trusted (signed and reviewed) and enforce the restrictions through code review and signing policy rather than a runtime sandbox.
 
 ### Baked-in baseline model
 
@@ -167,9 +173,11 @@ The AI runtime manages all access to the model through a **request scheduler**:
 **Concurrency rules:**
 
 - Only one inference runs at a time. The model's memory footprint does not permit concurrent sessions on current mobile hardware.
-- A Critical request preempts a Normal or Background request. The preempted request is cancelled (Background) or paused and resumed after the Critical request completes (Normal).
+- A Critical request preempts a Normal or Background request. The preempted request is handled as follows:
+  - **Background:** Cancelled outright. The caller is notified and may re-submit later.
+  - **Normal:** The runtime calls `cancel()` on the adapter and saves the original request. After the Critical request completes, the Normal request is **re-submitted from the beginning**, not resumed mid-decode. True suspend/resume of inference state (preserving KV cache for two concurrent contexts) is not feasible on current mobile memory budgets. Callers of Normal-priority inference must tolerate re-execution. For short requests this is cheap; for long generations, the runtime may include a `prefix_cache_hint` with the tokens already generated so the adapter can skip re-processing the prompt if it supports prefix caching.
 - Normal requests are queued FIFO. Background requests are queued behind all Normal requests.
-- If the queue exceeds a depth threshold (e.g., 5 pending requests), the runtime may route overflow requests to the cloud tier (if allowed by policy) rather than queueing indefinitely.
+- If the queue exceeds a depth threshold (e.g., 5 pending requests), the runtime may route overflow requests to the cloud tier rather than queueing indefinitely. **This respects the original routing constraints** — if a request was routed to on-device by LLP 0025's privacy/routing policy (e.g., marked local-only due to sensitive content), it is not eligible for cloud overflow. Local-only requests remain queued or are rejected with an error, never silently sent to cloud.
 
 This is simple and conservative. As hardware improves and models support more efficient batching, the scheduler can evolve.
 
@@ -202,14 +210,15 @@ These budgets apply to the updated model only. The baked-in baseline's size is c
 **On-device (after download, before activation):**
 
 - The adapter's `health_check()` passes
-- A **validation prompt set** (10-20 standardized prompts covering key Tier 1 tasks) runs and produces outputs that pass automated quality checks (format correctness, refusal of obviously harmful prompts, basic factuality on known-answer questions)
+- A **validation prompt set** (10-20 standardized prompts covering key Tier 1 tasks) runs and produces outputs that pass automated quality checks (format correctness, refusal of obviously harmful prompts, basic factuality on known-answer questions). The validation set is **versioned and rotated** — updated via the update channel alongside model packages to prevent over-fitting to a static set. Each model package may include an updated validation set, and the runtime also accepts validation set updates independently.
 - Inference latency on the validation set falls within acceptable bounds for the device class
+- A **warm-up pass** runs after validation: the runtime executes several representative inference requests to trigger JIT compilation for NPU delegates, populate caches, and stabilize latency. The model is not exposed to real requests until the warm-up pass completes successfully, avoiding a first-inference latency spike for users.
 
 **Post-activation (ongoing):**
 
-- The runtime tracks per-session quality signals: inference latency, crash rate, context-length-exceeded rate, and (where applicable) user correction signals
+- The runtime tracks per-session quality signals: inference latency, crash rate, context-length-exceeded rate, fallback-to-cloud rate, and (where applicable) user correction signals
 - These signals feed back to the update service for rollout decisions
-- If post-activation metrics degrade significantly compared to pre-update baselines, the runtime can autonomously roll back and report the issue
+- The runtime computes a rolling quality score over a **48-hour post-activation window**, comparing against the baseline established by the previous model version over its last 48 hours of operation. If any key metric regresses beyond a threshold — e.g., p95 latency increases by more than 50%, crash rate doubles, or fallback-to-cloud rate increases by more than 20 percentage points — the runtime autonomously rolls back and reports the issue to the update service. Exact thresholds should be tuned based on real-world data; the point is that rollback is triggered by measured regression against the device's own prior performance, not a universal absolute bar.
 
 ### Personalization and model updates
 
@@ -264,7 +273,7 @@ The compatibility manifest in the model package declares which hardware backends
 On-device models are large relative to apps. The system should:
 
 - Keep at most two updated model versions on disk (current + previous for rollback), plus the baked-in baseline
-- Clean up old versions after the new version passes health checks and post-activation monitoring period (48 hours)
+- Clean up the previous version after the new version passes health checks and the 48-hour post-activation monitoring window completes without triggering a rollback
 - Report model storage usage clearly in storage settings
 - Allow the user to delete the updated model and fall back to baseline to reclaim space
 
@@ -322,12 +331,13 @@ Rejected. Most users should never have to make a decision about which AI model r
 ## Implementation plan
 
 1. Define the compatibility manifest schema and runtime adapter API (interface version 1).
-2. Implement model package loading, signature validation, and adapter sandboxing in the AI runtime.
-3. Implement the request scheduler with priority levels.
-4. Ship initial OS image with baked-in Gemma 3n 2B baseline.
-5. Build the model update channel with staged rollout support.
-6. Package and deliver Gemma 3n 4B as the first over-the-air model update.
-7. Implement on-device quality validation (health checks + validation prompt set).
-8. Add quality telemetry reporting for rollout decisions.
-9. Add model management UI in system settings.
-10. Implement storage management and rollback automation.
+2. Implement model package loading, signature validation, and adapter capability restrictions in the AI runtime.
+3. Implement the request scheduler with priority levels and preemption.
+4. Implement on-device quality validation (health checks, validation prompt set, warm-up pass).
+5. Add quality telemetry collection and reporting infrastructure. (Required by steps 6-7.)
+6. Ship initial OS image with baked-in Gemma 3n 2B baseline.
+7. Build the model update channel with staged rollout support and telemetry-gated progression.
+8. Package and deliver Gemma 3n 4B as the first over-the-air model update.
+9. Implement post-activation monitoring and autonomous rollback.
+10. Add model management UI in system settings.
+11. Implement storage management and version cleanup.

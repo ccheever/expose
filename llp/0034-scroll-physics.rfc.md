@@ -121,18 +121,19 @@ Where `v₀` is the release velocity, `λ` is the decay constant, and `t` is tim
 
 For readability, iOS-matching parameters are expressed as per-frame rates below, but the compositor must integrate against wall-clock time, not frame count.
 
-**Default deceleration rate:** `0.998` per frame at 120Hz (λ ≈ 0.24). This matches iOS's `UIScrollView.DecelerationRate.normal`. At this rate:
-- A moderate flick (~1500 pt/s) coasts for roughly 1.5 seconds and covers ~800 points
-- A hard flick (~4000 pt/s) coasts for roughly 2.5 seconds and covers ~2500 points
-- A gentle flick (~500 pt/s) coasts for ~0.8 seconds and covers ~200 points
+**Default deceleration rate:** iOS's `UIScrollView.DecelerationRate.normal` is `0.998`. Apple documents this as a per-frame coefficient, but the actual iOS scrolling model is more complex than a single exponential — the effective behavior involves additional damping and threshold logic that the raw formula doesn't capture. Rather than reverse-engineering the exact model, we define the target empirically:
 
-**Fast deceleration rate:** `0.990` per frame at 120Hz, for paging-style views where the user expects the scroll to stop quickly. Matches iOS's `UIScrollView.DecelerationRate.fast`.
+- A moderate flick (~1500 pt/s) should coast for roughly 1.5 seconds and cover ~800 points
+- A hard flick (~4000 pt/s) should coast for roughly 2.5 seconds and cover ~2500 points
+- A gentle flick (~500 pt/s) should coast for ~0.8 seconds and cover ~200 points
+
+These are the empirical iOS targets to match. The implementation should derive λ from these target distances (approximately λ ≈ 1.9, consistent with the rate being applied at a higher frequency than once per display frame), then tune on hardware until the feel matches. The tuning rig (see "Beating iOS") is the authority, not the formula.
+
+**Fast deceleration rate:** Roughly 5-8x the normal λ, for paging-style views where the user expects the scroll to stop quickly. Matches the feel of iOS's `UIScrollView.DecelerationRate.fast`. Exact value to be tuned empirically alongside the normal rate.
 
 **Velocity capture:** The release velocity must be computed from the last ~100ms of touch data, not just the last two touch points. Using only the final two points is noisy and produces inconsistent flick behavior. The compositor should fit a velocity estimate from recent touch history, weighted toward more recent samples, and reject outlier points.
 
 **Velocity clamping:** Maximum velocity should be capped at a sane limit (e.g., ~8000 pt/s) to prevent absurdly fast scrolling from accidental flicks. Minimum velocity below ~50 pt/s should not trigger deceleration at all — the scroll should stop at the lift position.
-
-**Frame rate independence:** The deceleration curve must produce identical visual results at 60Hz and 120Hz. The rate is expressed per-frame above for clarity, but the implementation should use time-based integration so that frame drops don't change how far the scroll travels.
 
 ### 2. Rubber-Banding (Overscroll)
 
@@ -260,6 +261,8 @@ Phones are full of nested scroll situations: a horizontal carousel inside a vert
 - The sheet's content is at the bottom: further downward dragging could either bounce or begin sheet dismissal, depending on the app's declared behavior
 
 Nested scroll arbitration is one of the hardest UX problems in mobile. iOS handles it well because `UIScrollView` nesting is well-defined. Android's `NestedScrollingParent`/`NestedScrollingChild` protocol works but is complex and error-prone. Expose should handle the common cases automatically and provide explicit APIs for the uncommon ones.
+
+**Gesture arena interaction:** Nested scroll transfer is a special case in LLP 0033's gesture arena model. Normally, an arena is created on `Down` and its recognizer set is fixed for the gesture's lifetime. Scroll transfer breaks this assumption: the winning recognizer changes mid-gesture without a new `Down` event. The implementation should handle this as an **intra-arena handoff** — the pointer stays in the same arena, but the active scroll region changes. The inner region's pan recognizer transitions to `Ended` (not `Cancelled` — it completed its portion successfully) and the outer region's pan recognizer activates from the current position and velocity, inheriting the interaction timeline. This is compositor-internal bookkeeping; from the user's perspective, the scroll simply continues into the outer region with no discontinuity.
 
 ### 9. Pull-to-Refresh
 

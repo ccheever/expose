@@ -33,7 +33,7 @@ The system keyboard is a **privileged compositor surface** — it is part of the
 - Keyboard show/hide animations are compositor-native (LLP 0008)
 - The system keyboard is always available as a fallback — you can never get stuck
 
-However, the architecture also supports **pluggable input methods** — third-party keyboards that run as privileged Expo apps (or potentially Exact apps) on the fast rendering path. These are not second-class citizens performance-wise; they get the same scene graph integration as the system keyboard. They are, however, capability-gated (see Security section).
+However, the architecture also supports **pluggable input methods** — third-party keyboards that run as privileged Expo apps (or potentially Exact apps) on the fast rendering path. These get scene graph integration via shared memory (Layer 1 IPC), which is the fastest available path for out-of-process rendering. There is an honest performance asymmetry: the system keyboard is compositor-native (zero IPC for touch delivery), while third-party keyboards add one shared-memory hop (~0.5-1ms). This is a deliberate trade-off — the system keyboard gets the absolute best latency because it's the default experience, but third-party keyboards are still significantly faster than Android's IME framework. They are capability-gated (see Security section).
 
 ```
 ┌─────────────────────────────────────────────────┐
@@ -105,8 +105,9 @@ The protocol supports:
 - **Candidate bar:** suggestions displayed above the keyboard, committed on tap
 - **Editor state sync:** bidirectional — the app tells the keyboard about cursor moves and programmatic text changes, the keyboard tells the app about committed text
 - **Paste handling:** Paste operations (from system clipboard) bypass the keyboard and go directly from the compositor to the app via `TextInput.replaceRange`. The active keyboard is *not* notified of paste content — this is intentional for privacy (a third-party keyboard shouldn't see what you paste). The keyboard is notified that a paste occurred (so it can update prediction state) but not the content.
-- **Concurrent edit resolution:** When the app programmatically changes text (e.g., formatting, validation) while the user is typing, the Input Method Manager serializes edits through a single sequence counter. Both app and keyboard tag their edits with the last sequence number they saw. If edits arrive out of order, the Input Method Manager rebases the later edit against the current state — similar to OT (operational transform) but simpler since there are only two participants. The keyboard receives an `onEditorStateChanged` event whenever the app modifies text, so it can update its internal model.
+- **Concurrent edit resolution:** When the app programmatically changes text (e.g., formatting, validation) while the user is typing, the Input Method Manager serializes edits through a single sequence counter. Both app and keyboard tag their edits with the last sequence number they saw. If edits arrive out of order, the Input Method Manager rebases the later edit against the current state. This is conceptually similar to OT (operational transform) but scoped to two participants, which avoids much of OT's complexity. That said, edge cases are genuinely tricky — overlapping range replacements, cursor repositioning during CJK composition, app-side validation that truncates text mid-keystroke. The implementation needs thorough fuzzing and the protocol should define a clear "conflict resolution failed, reset to app's state" fallback rather than trying to handle every possible interleaving. The keyboard receives an `onEditorStateChanged` event whenever the app modifies text, so it can update its internal model.
 - **Undo/redo:** The Input Method Manager maintains an undo stack per text field session. Undo reverses the last text operation (whether from keyboard, paste, or autocorrect). Autocorrect undo (backspace after correction) is a special case of this. The undo stack is cleared when the text field loses focus.
+- **Keyboard dismissal:** The protocol includes `TextInput.resignFocus` (app-initiated) and `InputMethod.requestDismiss` (keyboard-initiated). Dismissal triggers are: (1) the app calls `resignFocus` (e.g., user taps outside the text field), (2) the user swipes down on the keyboard surface (compositor gesture, like iOS), (3) a system back gesture. The compositor owns the dismiss animation regardless of which path triggered it. After dismissal, the keyboard receives `onDeactivated` and the app receives `TextInput.didHide`.
 
 ### 3. System Keyboard
 
@@ -136,6 +137,7 @@ The built-in system keyboard is the default and the fallback. Design goals:
 - **Show/hide:** Compositor-native spring animation (LLP 0008). The app content resizes smoothly as the keyboard appears — no jumps, no black gaps.
 - **Key press:** Subtle scale animation on the pressed key. Must complete within a single frame at 120Hz.
 - **Touch during animation:** During the show animation, the keyboard begins accepting touch input as soon as the first frame is rendered, even before the animation completes. Hit testing uses the key's *current animated position*, not its final resting position. This means a user who starts typing immediately gets correct key hits even while the keyboard is still sliding up. During the hide animation, touches on the departing keyboard are ignored — the compositor routes input to the app content being revealed beneath.
+- **Landscape mode:** When the device rotates to landscape, the keyboard switches to a landscape layout — wider, shorter, with adjusted key sizing. The keyboard height customization range changes (landscape keyboards are typically 40-60% of the height of portrait keyboards). The globe key reserved region stays at 44x44 dp in the bottom-left. Landscape keyboard layout is a property of the keyboard implementation (each keyboard defines its own landscape variant), not the compositor — the compositor just provides the new surface dimensions on rotation. If a third-party keyboard doesn't provide a landscape layout, the system falls back to scaling the portrait layout horizontally (not ideal, but functional).
 
 ### 4. Keyboard Switching
 
@@ -185,9 +187,11 @@ interface InputSource {
   onDeleteBackward(callback: () => void): void;
   
   // Streaming — for real-time transcription
-  // Partial text is displayed but not committed. The source calls
-  // onCommitText when a segment is finalized.
-  onPartialResult(callback: (text: string, isFinal: boolean) => void): void;
+  // Partial results are always provisional: displayed with distinct styling
+  // (e.g., gray text) and replaced entirely on each update. Only
+  // onCommitText produces finalized text. The flow is:
+  //   onPartialResult("Hel") → onPartialResult("Hello wo") → onCommitText("Hello world.")
+  onPartialResult(callback: (text: string) => void): void;
   
   // State signaling
   onStateChanged(callback: (state: InputSourceState) => void): void;
@@ -209,7 +213,7 @@ Some input sources (notably Whispr Flow's "always listening" mode) want to opera
 
 1. **Registration:** A dictation app (e.g., Whispr Flow) installs and registers as an `InputSource` of type `"dictation"` via Binder. This requires the `input_source.dictation` capability (see Security).
 
-2. **Trigger:** The system keyboard renders a **microphone button** that activates the user's preferred dictation provider. Third-party keyboards *can* render their own mic button (the Input Method Manager provides an API for it), but they aren't required to. If the active keyboard doesn't provide a dictation trigger, the **compositor renders a floating mic button** above the keyboard's top-right corner as a fallback — similar to how the globe key works. This ensures dictation is always accessible regardless of which keyboard is active.
+2. **Trigger:** The system keyboard renders a **microphone button** that activates the user's preferred dictation provider. Third-party keyboards *can* render their own mic button (the Input Method Manager provides an API for it), but they aren't required to. If the active keyboard doesn't provide a dictation trigger **and** the user has a dictation provider installed, the **compositor renders a floating mic button** above the keyboard's top-right corner as a fallback — similar to how the globe key works. The fallback mic button only appears when there's a registered dictation provider; it doesn't show on keyboards that have no dictation to trigger, avoiding visual clutter.
 
 3. **UI:** The dictation provider can render its own UI in the keyboard surface area (waveform visualization, language indicator, etc.). The compositor gives it the same surface dimensions as the keyboard.
 
@@ -295,11 +299,11 @@ When a password field is focused (`fieldType: "password"` or `secureTextEntry: t
 Third-party keyboards receive an `onDeactivatedForSecurity` event so they can update their UI appropriately.
 
 **Exception: credential managers.** Password managers (1Password, Bitwarden, etc.) need to autofill credentials into password fields. These apps don't operate as keyboards — they use the system's autofill protocol (separate from the text input protocol). However, some credential managers offer keyboard extensions for platforms without a strong autofill API. On Expose, the preferred path is the autofill API, not a keyboard extension. If a credential manager does ship a keyboard extension, it can request the **`input_method.credentials`** capability, which allows it to remain active on password fields. This capability requires:
-- The app must be an approved credential manager (signed with a credential-manager entitlement)
+- The app must be a verified credential manager. Verification is based on code signing with a well-known identity (the developer's public key is in a public registry), not Expose team approval — we don't want to be a gatekeeper. Any developer can ship a credential manager; the registry is for user trust signals ("this is really 1Password"), not permission gating.
 - The user must explicitly grant `input_method.credentials` in Settings, with a clear warning
-- The credential manager keyboard can only *fill* password fields (inject text), not *read* what the user types manually — the Input Method Manager enforces this by only forwarding `commitText` calls from the keyboard to the app, not relaying keystroke events back to the keyboard
+- The credential manager keyboard can push text to the password field (autofill via `commitText`), but the Input Method Manager enforces a read barrier: `onEditorStateChanged` events are suppressed, and the field's current text content is never shared with the keyboard. The keyboard still receives touch events (it needs them to render its own key layout), but it has no visibility into what the user has manually typed. It operates write-only.
 
-This is a narrow exception. The vast majority of third-party keyboards should never need `input_method.credentials`.
+This is a narrow exception. The vast majority of third-party keyboards should never need `input_method.credentials`. The preferred path for credential managers on Expose is the system autofill API (separate from the text input protocol), not a keyboard extension.
 
 #### Dictation provider permissions
 
@@ -331,6 +335,7 @@ Android compat apps use Android's `InputMethodService` API. The compatibility la
 - Android `EditorInfo` maps to our `TextInput.requestFocus` config
 - Android `InputConnection` maps to our text operations
 - The bridge adds ~1-2ms latency but is functionally complete
+- **Custom in-app keyboards:** Some Android apps render their own soft input UI (banking PIN pads, game controls, custom search inputs). These bypass Android's IME system and render within the app's own view hierarchy. In the compat container, these work unchanged — they're just views within the Android app, not system keyboards. The Expose keyboard doesn't appear for these fields because the Android app never calls `showSoftInput`. This is expected behavior, not a bug.
 
 #### React to keyboard visibility
 
@@ -346,6 +351,23 @@ function ChatInput() {
 ```
 
 The height value is an animated value that tracks the compositor's keyboard animation — no layout jumps.
+
+For the common case (push content up when keyboard appears), the SDK also provides a higher-level component:
+
+```jsx
+import { KeyboardAvoidingView } from 'expo';
+
+function ChatScreen() {
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }}>
+      <MessageList />
+      <ChatInput />
+    </KeyboardAvoidingView>
+  );
+}
+```
+
+`KeyboardAvoidingView` handles the layout adjustment automatically. The `useKeyboardHeight` hook is for custom layouts that need direct access to the animated height value.
 
 ## Performance Targets
 

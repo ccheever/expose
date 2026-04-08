@@ -19,7 +19,7 @@ The core observation: most UI is structurally static. A `<View>` with a `<Text>`
 
 ### Where time goes today
 
-On a typical React Native render cycle for a moderately complex screen:
+On a typical React Native render cycle for a moderately complex screen (estimated; actual measurements pending):
 
 1. **React reconciliation** (~1-3ms): Walk the virtual tree, diff old vs new, compute minimal update set
 2. **Shadow tree construction** (~0.5-1ms): Create/update native shadow nodes for each changed React element
@@ -27,7 +27,7 @@ On a typical React Native render cycle for a moderately complex screen:
 4. **Native tree commit** (~0.5-1ms): Apply changes to the actual native view tree
 5. **Scene graph update** (~0.2-0.5ms): Translate native views into compositor scene graph nodes
 
-Total: 3-8ms of CPU work per render, on the JS thread. At 120Hz, the frame budget is 8.3ms. A complex render can consume the entire budget before the GPU even starts.
+These estimates suggest 3-8ms of CPU work per render on the JS thread. At 120Hz, the frame budget is 8.3ms. A complex render can consume the entire budget before the GPU even starts. Validating these numbers on real Expo apps is a prerequisite for this work (see Phase 1 in Next Steps).
 
 ### What a compiler could eliminate
 
@@ -51,6 +51,15 @@ Expose is the right place to prototype because:
 - Scene graph protocol is simple and stable (8 node types per LLP 0007)
 - Unified renderer means fewer abstraction layers to compile through
 - Performance measurement infrastructure (LLP 0010) is built for exactly this kind of A/B comparison
+
+### Relationship to LLP 0031 (Scene-Graph-Native Runtime)
+
+LLP 0031 proposes retained-mode native primitives for performance-critical hot paths — feeds, keyboards, text editing. This RFC proposes compiling away the React reconciler for the general case. They are complementary layers, not alternatives:
+
+- **LLP 0037 (this RFC)** makes the typical component faster by eliminating runtime tree diffing. It works across all structurally static UI without app changes (once the compiler is default-on).
+- **LLP 0031** makes specific extreme workloads native-speed by replacing the JS-side pipeline entirely for those patterns. It requires explicit adoption of native primitives per workload.
+
+The expected outcome: compiled rendering handles 80% of the UI cheaply, and native primitives handle the remaining hot paths (infinite scroll, live text editing) where even compiled JS isn't fast enough. Both build on the same scene graph protocol (LLP 0007) and compositor-native motion (LLP 0008), so they compose naturally.
 
 ## Design
 
@@ -126,11 +135,46 @@ function Feed({ items }) {
 
 The key insight: even in apps with complex logic, the majority of the component tree by node count is structurally static. Conditional rendering and lists are relatively few nodes; the dozens of `<View>`, `<Text>`, `<Image>` nodes inside each list item are structurally fixed.
 
+### List rendering
+
+Lists are the most performance-critical pattern in mobile apps and the core of the "long-list scroll" golden interaction (LLP 0010). The list container itself is structurally dynamic (`items.map(...)` produces a variable number of children), so it falls back to runtime reconciliation. But each list **item** is typically structurally static or data-dynamic — and that's where the win is.
+
+The compiler handles this with a "compiled item inside a runtime list" pattern:
+
+```
+// Source
+function FeedItem({ post }) {
+  return (
+    <View style={styles.card}>
+      <Image source={{ uri: post.avatar }} style={styles.avatar} />
+      <View style={styles.content}>
+        <Text style={styles.name}>{post.author}</Text>
+        <Text style={styles.body}>{post.text}</Text>
+      </View>
+    </View>
+  );
+}
+
+// FeedItem compiles to create/patch — structurally static, data-dynamic.
+// The list container uses runtime reconciliation for add/remove/reorder,
+// but each item's internal rendering uses compiled patches.
+function Feed({ items }) {
+  return (
+    <FlatList
+      data={items}
+      renderItem={({ item }) => <FeedItem post={item} />}
+    />
+  );
+}
+```
+
+The list virtualization layer (FlatList / recycler) handles mounting, unmounting, and recycling item components at runtime. When a recycled item receives new props, the compiled `FeedItem_patch` function runs — which is just a handful of property comparisons and scene graph writes, not a full reconciliation of the item's subtree.
+
+This is the highest-value case for compiled rendering. A feed with 50 visible items means 50 compiled patch calls per scroll frame instead of 50 reconciliation walks. The list container's reconciliation cost (managing which items are mounted) is O(visible items changed), which is typically 1-3 per frame during scroll.
+
 ### Layout optimization
 
-For structurally static subtrees with fixed dimensions, the compiler can **evaluate layout at build time** and emit pre-computed positions. This eliminates Yoga/Exact layout for those subtrees entirely.
-
-For subtrees where layout depends on runtime data (text content determining width, dynamic flex proportions), the compiler emits a minimal layout re-evaluation that only runs the affected constraints, not the full subtree.
+For subtrees where layout depends on runtime data (text content determining width, dynamic flex proportions), the compiler emits a minimal layout re-evaluation that only runs the affected constraints, not the full subtree. If only a `TextRun`'s content changed, only that node and its ancestors need relayout — siblings with fixed or independent constraints are skipped.
 
 ### Incremental adoption
 
@@ -151,6 +195,14 @@ Compiled rendering imposes constraints:
 - **Hooks are preserved.** `useState`, `useEffect`, `useMemo`, `useCallback` work normally. The compiler only optimizes the JSX return path, not the hook execution.
 - **Context works.** Context consumers are treated as dynamic bindings. When context changes, the compiler emits a patch for all nodes that read from it.
 - **Suspense works.** Suspense boundaries are structurally dynamic (they switch between fallback and content), so they fall back to runtime reconciliation.
+
+### Animation ownership
+
+When the compositor is driving an animation on a scene graph node via compositor-native motion (LLP 0008) — e.g., a spring transition on a node's opacity or transform — the compositor owns those properties. If the app simultaneously re-renders and the compiled patch tries to write to the same property, there's a conflict.
+
+The rule: **properties under active compositor animation are locked.** Compiled patches that target a locked property are deferred into a pending queue. When the animation completes, the compositor applies the most recent pending value and releases the lock. This ensures animations are never interrupted by stale app-side values, while the app's intended final state is still respected.
+
+This constraint applies equally to the runtime reconciler fallback path — it's a scene graph protocol rule, not a compilation-specific concern. But it's especially important for compiled rendering because the patch function runs unconditionally on prop change; there's no opportunity for app-level logic to check "is this property currently animating?" The lock must be enforced at the scene graph handle layer.
 
 ### Scene graph protocol fit
 
@@ -202,7 +254,12 @@ The biggest win is not the steady-state frame time (which is already okay for si
 2. **What's the right compilation target?** Directly to scene graph protocol? To an intermediate "compiled fiber" that plugs into the existing reconciler? The former is faster; the latter is more compatible.
 3. **How does this interact with React Server Components?** RSC already moves work off the client. Does compiled rendering compose with it, or are they redundant?
 4. **Is Hermes bytecode the right level for the compiler output?** Or should the compiler emit JS source that Hermes then compiles? The former avoids a compilation step; the latter is more debuggable.
-5. **How does animation interact with compiled rendering?** If compositor-native motion (LLP 0008) is driving an animation on a node, and the app re-renders that node's props, who wins?
+5. **How much does React Compiler reduce the addressable surface?** If React Compiler already eliminates 80% of unnecessary re-renders, the remaining renders that compiled rendering optimizes are fewer. The combined savings need measurement.
+6. **Where is the boundary between this RFC and LLP 0031?** For workloads like infinite scroll, does compiled rendering make native primitives (LLP 0031) unnecessary, or does compiled rendering hit a ceiling that only native primitives can break through? The answer likely depends on the workload — measure both approaches against the golden interactions.
+
+## Future extensions
+
+**Build-time layout evaluation.** For structurally static subtrees with fully fixed dimensions (explicit width/height, no text content, no flex), the compiler could theoretically evaluate layout at build time and emit pre-computed positions. This would eliminate Yoga/Exact layout for those subtrees entirely. However, layout depends on viewport dimensions, dynamic type settings, and orientation — all unknown at build time. This is speculative and may only apply to a narrow set of components (icons, fixed-size containers). Investigate feasibility after the core create/patch compilation is proven.
 
 ## Next steps
 

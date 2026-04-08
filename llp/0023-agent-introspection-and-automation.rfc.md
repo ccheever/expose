@@ -216,6 +216,8 @@ Proposed capability split:
   Read deeper layout/perf metadata (render timing, layer structure, overdraw). Useful for DevTools and performance profiling. Low security risk, but noisy — not needed by most agents.
 - `automation.bridge`
   Remote debug bridge access over USB/network. Requires explicit developer-mode opt-in.
+- `session.record`
+  Capture structured agent session traces (tree snapshots, diffs, action events). Traces may contain sensitive UI state, so this capability is not implied by `ui.observe` — it must be granted separately.
 
 These capability families describe *what the substrate can do*. Separate **special-access roles** decide which clients may ever receive leases for them. Example roles:
 
@@ -317,6 +319,14 @@ Initial targets:
 - semantic action dispatch acknowledgment under 8 ms
 - full-screen screenshot capture under 50 ms, with faster downscaled capture available
 - a local observe -> act -> observe loop should usually complete well under 100 ms
+
+Bridged content (WebViews, Android-compat) will be slower due to the extra IPC hop through the accessibility tree bridge. Expected overhead:
+
+- bridged tree snapshot: add 5-15 ms on top of native snapshot time
+- bridged action dispatch: add 10-20 ms on top of native action acknowledgment
+- bridged diff delivery: may lag native diffs by 1-2 frames
+
+Agents should treat `bridged: true` nodes as potentially slower and plan accordingly. The performance targets above apply to native nodes; bridged latency is best-effort but should be benchmarked separately.
 
 These targets should be folded into LLP 0010 benchmark fixtures rather than treated as best-effort nice-to-haves.
 

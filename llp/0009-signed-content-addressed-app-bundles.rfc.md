@@ -164,14 +164,16 @@ Examples:
 
 - camera
 - microphone
-- selected-photos access
+- selected-photos access that remains reusable across launches
 - network client
 - background refresh
 - push receipt handling
-- local file import/export
+- local file import/export with durable bookmarks or reusable handles
 - bluetooth access
 
 The capability manifest is signed as part of the app version. An update that broadens requested capabilities is a visible contract change and must trigger renewed user consent.
+
+One-shot broker-owned flows do not need to appear here. For example, invoking a system photo picker, contact picker, import panel, export panel, or share sheet for a transient user-mediated handoff does not by itself require manifest declaration. Durable or reusable brokered access does.
 
 ### Assistant action manifest
 

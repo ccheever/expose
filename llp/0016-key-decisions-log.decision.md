@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043
 
 ## Summary
 
@@ -357,7 +357,6 @@ These are tracked in their respective LLPs but listed here for visibility:
 - HDR / wide color gamut support (LLP 0003)
 - Variable refresh rate (LLP 0003)
 - Shader pre-compilation strategy (LLP 0003)
-- Video decode / camera preview zero-copy paths (LLP 0003) — now designed in LLP 0042
 - Scene graph IPC design (LLP 0007)
 - Scene graph security model (LLP 0007)
 - React Native Fabric compatibility with scene graph (LLP 0007)
@@ -384,9 +383,13 @@ These are tracked in their respective LLPs but listed here for visibility:
 - Scroll position as a compositor-native shared value for scroll-linked animations (LLP 0034)
 - Scroll physics behavior under Reduce Motion accessibility setting (LLP 0034)
 - GStreamer vs. custom media pipeline (LLP 0042)
-- Widevine L1 certification timeline — business dependency on Google (LLP 0042)
+- Widevine L1 certification timeline — business process should start immediately, in parallel with Phase 1 (LLP 0042)
 - HDR video playback and HDR-SDR compositor compositing (LLP 0042)
-- Chromium media integration: use our media service or let Chromium talk to V4L2 directly (LLP 0042)
+- Chromium media integration: use our media service, direct V4L2, or hybrid (LLP 0042)
+- H.265 patent licensing costs for encode — MPEG-LA + HEVC Advance (LLP 0042, LLP 0043)
 - EIS crop factor tuning per device (LLP 0043)
-- H.264 vs. H.265 default for recording — compatibility vs. quality tradeoff (LLP 0043)
-- Microphone spatial configuration for stereo video recording (LLP 0043)
+- H.264 vs. H.265 default for recording — compatibility vs. quality vs. licensing tradeoff (LLP 0043)
+- OIS metadata availability on target devices — determines OIS+EIS integration strategy (LLP 0043)
+- Slow motion encoder throughput — can hardware encoders sustain 120fps at 1080p? (LLP 0043)
+- Front camera EIS anchor — face-anchored vs. background-anchored stabilization (LLP 0043)
+- 3A temporal smoothing tuning for video recording (LLP 0043)

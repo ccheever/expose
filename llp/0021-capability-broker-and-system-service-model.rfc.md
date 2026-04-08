@@ -79,7 +79,7 @@ Most app developers should not manually manage raw capability tokens. In normal 
 
 ### 2. Capability classes
 
-Expose should model three broad classes of access.
+Expose should model four broad classes of access.
 
 #### 2.1 Ordinary runtime permissions
 
@@ -108,7 +108,25 @@ These should be the preferred path whenever possible. They are narrower, easier 
 
 Brokered object access also includes **user-mediated handoff** between apps. The object capability is not freely transferable by the source app; the broker or system surface re-mints authority for the target app during a system-owned handoff flow.
 
-#### 2.3 Privileged entitlements
+Brokered object access comes in two forms:
+
+- **ephemeral brokered access** for the current chooser or picker flow, typically expiring quickly and not requiring manifest declaration
+- **durable brokered access** that remains usable across launches or until explicit revocation, which does require manifest declaration because it broadens the app's lasting authority profile
+
+#### 2.3 Regulated background modes
+
+Examples:
+
+- audio playback
+- location tracking
+- VoIP wake and incoming-call handling
+- bluetooth or external-accessory communication
+- system-scheduled background fetch
+- background processing while charging and idle
+
+These are OS-defined execution modes, not a generic permission to keep running. Expose supports only a closed set of named background modes. There is no catch-all `background execution` entitlement.
+
+#### 2.4 Privileged entitlements
 
 Examples:
 
@@ -116,7 +134,6 @@ Examples:
 - accessibility service
 - always-on VPN
 - system assistant wake-word activation
-- unusual background execution classes
 - device administration or enterprise control surfaces
 
 These are not ordinary first-use permissions. They are special system roles with dedicated approval flows.
@@ -128,8 +145,9 @@ Every installable app version includes a signed capability manifest as defined i
 The capability manifest declares:
 
 - direct-access capability families the app may request later
+- durable brokered access families the app may request
+- regulated background modes the app may use
 - privileged entitlements and special roles the app may request
-- background modes the app may use
 - rationale strings for user-visible access
 
 Expose should keep install-time approval minimal.
@@ -138,14 +156,14 @@ Rules:
 
 - the user is usually **not** asked to approve ordinary permissions during install
 - install UI may disclose especially powerful declared roles, but approval happens later in context
-- an app cannot request direct subsystem access, a privileged role, or a background mode it did not declare
+- an app cannot request direct subsystem access, durable brokered access, a privileged role, or a regulated background mode it did not declare
 - an update that broadens the declared capability contract must trigger renewed review before the broader access becomes effective
 
 Expose should distinguish **direct access** from **user-mediated brokered access**:
 
 - invoking a system-owned picker, import/export panel, share sheet, or equivalent broker-owned chooser does **not** require declaring the broad underlying data domain in advance
 - directly browsing the photo library, contacts database, filesystem domain, or long-lived device feature does require declaration
-- persistent object handles granted through a broker-owned flow may be stored and reused only within the lifetime and scope declared by that brokered flow
+- persistent object handles or selected-item grants that remain usable across launches count as **durable brokered access** and must be declared
 - privileged entitlements always require declaration
 
 This keeps the manifest as a meaningful contract without turning install into a wall of worthless consent.
@@ -194,6 +212,8 @@ Default path:
 
 Broad library access remains available, but it should be a separate escalation path rather than the default.
 
+If an app wants durable reuse of selected assets across launches, that durable brokered access must be declared in the capability manifest.
+
 #### Contacts
 
 Default path:
@@ -204,14 +224,18 @@ Default path:
 
 Many apps need "pick a person," not "read the user's entire address book."
 
+If an app wants durable reuse of selected contacts across launches, that durable brokered access must be declared in the capability manifest.
+
 #### Files
 
 Default path:
 
 - app launches import/export panels
-- app receives file handles or persistent bookmarks
+- app receives transient file handles by default
 
 This should be the standard way for apps to move data in and out of their sandbox.
+
+Persistent bookmarks are a deliberate escalation path. They count as durable brokered access and must be declared in the capability manifest.
 
 #### Location
 
@@ -227,7 +251,7 @@ The design goal is not cleverer prompts. It is fewer broad prompts overall.
 An important consequence is:
 
 - `Photos.presentPicker()` or `Contacts.presentPicker()` should be usable without first declaring full-library or full-database access
-- declaration is reserved for direct, broader, or background-capable access
+- declaration is reserved for direct, durable, broader, or background-capable access
 
 ### 6. Architecture: broker as control plane, services as data plane
 
@@ -325,7 +349,7 @@ Examples:
 - a camera preview session lease valid while the app is foregrounded
 - a microphone recording lease valid for one active session
 - a foreground location lease
-- a handle to three photos selected from the picker
+- a transient handle to three photos selected from the picker
 - a persistent file bookmark approved through an import panel
 
 Object handles are capabilities too. They should behave like narrowed authority objects, not like reopened ambient access to a whole subsystem.
@@ -411,7 +435,7 @@ Examples:
 - keyboard replacement
 - accessibility service
 - always-on VPN
-- background execution classes beyond normal suspend rules
+- system assistant wake-word activation
 
 Rules:
 
@@ -423,6 +447,31 @@ Examples of exclusivity:
 
 - one active default keyboard at a time
 - one active VPN at a time
+- one active wake-word assistant provider at a time
+
+#### Closed set of regulated background modes
+
+Regulated background modes are governed separately from Special Access entitlements.
+
+The supported mode families are:
+
+- audio playback
+- location tracking
+- VoIP wake and incoming-call handling
+- bluetooth or external-accessory communication
+- system-scheduled background fetch
+- background processing while charging and idle
+
+Rules:
+
+- there is no generic `background execution` or `keep alive` grant
+- apps receive only the specific modes they declare
+- each mode uses OS-defined semantics and time or power limits consistent with LLP 0017
+- background fetch and background processing are system-scheduled, not app-scheduled
+- audio, location, Bluetooth, and similarly continuous modes require visible system indicators while active
+- adding a new background mode requires revising this RFC or a successor RFC
+
+Regulated background modes are available to signed apps regardless of trust tier by default, but each mode still requires its own user-visible approval path and may depend on related ordinary permissions such as location.
 
 #### Baseline eligibility policy
 
@@ -433,7 +482,7 @@ The following baseline policy applies unless a later RFC tightens it for a speci
 | Keyboard replacement | Allowed with explicit advanced-user confirmation | Allowed | Allowed | Allowed |
 | Always-on VPN | Allowed with explicit advanced-user confirmation | Allowed | Allowed | Allowed |
 | Accessibility service | Allowed only with explicit advanced-user override | Allowed | Allowed | Allowed |
-| High-privilege background execution | Allowed with explicit role-specific approval | Allowed with role-specific approval | Allowed with role-specific approval | Allowed |
+| System assistant wake-word activation | Not allowed by default | Allowed only with explicit advanced-user override | Allowed with explicit advanced-user confirmation | Allowed |
 | Device administration / enterprise control | Not allowed by default | Allowed only under managed-device or work-profile policy | Allowed only under managed-device or work-profile policy | Allowed |
 
 Interpretation:
@@ -533,7 +582,8 @@ Rejected. It would make the trust system feel like a backdoor around user consen
 
 - finalize capability classes and scopes
 - align the package capability manifest schema in LLP 0009 with the broker model
-- distinguish direct-access declarations from broker-owned picker and chooser flows
+- distinguish direct-access declarations from ephemeral broker-owned flows and durable brokered access
+- define the closed set of regulated background modes
 - define which powers are ordinary permissions versus privileged entitlements
 - define prompt-eligibility rules shared across services
 
@@ -552,9 +602,10 @@ Rejected. It would make the trust system feel like a backdoor around user consen
 
 ### Phase 4: Special Access flows
 
-- build dedicated settings and approval flows for keyboard, accessibility, VPN, and privileged background modes
+- build dedicated settings and approval flows for keyboard, accessibility, VPN, wake-word activation, and device-administration-style roles
 - encode the baseline eligibility matrix into those flows
 - add system indicators and active-owner state where required
+- build separate approval and indicator flows for regulated background modes that are not treated as generic Special Access
 
 ### Phase 5: SDK integration
 

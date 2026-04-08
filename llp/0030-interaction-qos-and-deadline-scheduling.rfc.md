@@ -5,13 +5,14 @@
 **Systems:** Kernel, Runtime, Compositor, Performance
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0004, LLP 0008, LLP 0010, LLP 0013, LLP 0016, LLP 0018
+**Revised:** 2026-04-08
+**Related:** LLP 0004, LLP 0008, LLP 0010, LLP 0013, LLP 0016, LLP 0018, LLP 0029, LLP 0033
 
 ## Summary
 
 This RFC proposes that Expose should treat important user interactions as **deadline-carrying work**, not just "high priority" work.
 
-When the user touches the screen, starts a scroll, begins typing, opens an app, or drives a system gesture, Expose should create an interaction timeline and propagate it through:
+When the user touches the screen, starts a scroll, begins typing, opens an app, or drives a system gesture, Expose should create an interaction timeline with one or more explicit milestones and propagate it through:
 
 - input dispatch
 - render-service scheduling
@@ -72,7 +73,7 @@ This does not mean starving the rest of the system indefinitely. It means:
 ### Core principles
 
 1. **Deadlines over vague priority**
-A touch, keypress, launch, or gesture should carry an explicit presentation target tied to the display timeline.
+A touch, keypress, launch, or gesture should carry an explicit deadline set tied to the display timeline.
 
 2. **Tail latency matters more than average latency**
 The p99 frame that misses is what the user feels.
@@ -150,7 +151,7 @@ Expose should add an **Interaction Scheduler** as a system facility coordinated 
 Responsibilities:
 
 - create interaction timelines
-- assign deadlines aligned with display presentation
+- assign deadline sets aligned with display presentation
 - propagate QoS to app/runtime threads and service calls
 - defer or suppress lower-class work
 - emit trace events and scoreboard metrics
@@ -178,21 +179,55 @@ Each interaction timeline gets:
 
 - an interaction id
 - a start timestamp
-- a target presentation deadline
+- a deadline set with one or more milestones
 - a set of participating threads, services, and GPU submissions
+
+### Deadline sets, not single timestamps
+
+Not every interaction is answered by one frame. Expose should model a small **deadline set** per interaction rather than one timestamp for everything.
+
+Common milestones include:
+
+- **first visible response**: the first stable acknowledgement the user can see, such as gesture motion, caret echo, a launch snapshot, or another immediate shell response
+- **first useful progress**: the first frame or state that materially advances the task, such as the first useful app frame for launch or resume per LLP 0029
+- **steady-state frame cadence**: subsequent frame deadlines while the interaction remains active
+
+Different interaction types may use different subsets of these milestones. The important rule is that the scheduler knows which milestone is currently unmet and promotes only the work on the path to satisfying that milestone.
 
 ### Frame deadlines
 
-For visible interactions, the render service should compute a deadline relative to the next display phase.
+For visible interactions, the render service should compute the relevant deadline or deadline set relative to the display phase.
 
 Conceptually:
 
-1. input sampled
-2. render service computes the latest useful app-commit time
-3. foreground app and participating services inherit that deadline
-4. if the app misses the deadline, the compositor uses the best available prior committed state
+1. input sampled or activation committed
+2. render service computes the next unmet milestone, such as first visible response, first useful progress, or the next steady-state frame
+3. only the participating threads and services on the path to that milestone inherit the corresponding deadline
+4. if the app misses the first visible-response deadline, the compositor uses the best available prior committed state, snapshot, or shell-owned fallback
+5. if the app misses a later useful-progress deadline, the system preserves visible fallback, attributes the miss, and continues scheduling toward the next meaningful milestone
 
 This connects directly to LLP 0008's "last committed state wins" model. Deadline scheduling is what makes that model systematic rather than incidental.
+
+For launch and resume specifically, this means the scheduler should distinguish between:
+
+- the deadline to show an immediate visual response
+- the deadline to reach the route's first useful frame
+
+Those are related, but they are not the same event.
+
+### Admission to the critical path
+
+Starting an interaction timeline at touch-down does not mean every foreground task becomes `interaction_critical`.
+
+The Interaction Scheduler should admit work to the critical path incrementally:
+
+- compositor input dispatch, system recognizers, and compositor-owned motion needed for immediate response may become `interaction_critical` immediately
+- declarative app recognizer kernels that participate directly in cross-boundary arbitration may become `interaction_critical` when they are on the currently winning or still-plausible arbitration path
+- app-preview observers and Tier C custom recognizers from LLP 0033 remain below `interaction_critical` until the arena commits to the app side
+- once a gesture arena commits to the app side, the minimum app threads needed for the next visible response may be promoted
+- losing recognizers and their associated work are demoted immediately
+
+This prevents revocable preview work from displacing compositor or system gesture work during unresolved arbitration.
 
 ### CPU scheduling policy
 
@@ -202,7 +237,7 @@ At minimum:
 
 - separate foreground-interaction, visible, utility, and maintenance cgroups
 - use `uclamp` or equivalent utilization clamping to guarantee interactive headroom
-- temporarily raise the foreground app's commit threads during active interactions
+- temporarily raise only the foreground app threads admitted to the active critical path
 - deprioritize or freeze maintenance workers during interaction-critical windows
 
 The system may also investigate newer mechanisms such as `sched_ext`, but the policy should not depend on unproven kernel work to be useful.
@@ -216,6 +251,7 @@ That means:
 - visible, deadline-carrying Binder calls inherit elevated priority
 - service worker threads servicing those calls are promoted appropriately
 - unrelated utility or maintenance Binder traffic is deprioritized during interaction bursts
+- Binder calls triggered only by revocable preview work do not inherit top-tier priority until the interaction commits them onto the critical path
 
 This is especially important for:
 
@@ -272,8 +308,10 @@ The Expo runtime should expose a structured mapping from logical work to QoS cla
 
 Examples:
 
-- JS thread during active gesture -> `interaction_critical`
-- layout or reconciliation needed for this frame -> `interaction_critical`
+- JS thread handling revocable preview updates during unresolved gesture arbitration -> `user_visible`
+- JS or layout work needed for the next frame after the gesture commits to the app side -> `interaction_critical`
+- layout or reconciliation needed for this frame after app-side ownership is committed -> `interaction_critical`
+- app-local custom recognizer logic on the preview path -> `user_visible`
 - image decode for near-future visible cells -> `user_visible`
 - route data prefetch -> `utility`
 
@@ -300,14 +338,14 @@ This RFC only matters if it is measurable.
 The Interaction Scheduler should emit per-interaction traces that include:
 
 - trigger time
-- deadline assignment
+- deadline-set assignment and milestone transitions
 - participating threads and services
 - missed-deadline cause attribution
 - dropped or deferred work classes
 
 LLP 0010 should incorporate:
 
-- deadline hit rate
+- deadline hit rate by milestone class
 - p95 and p99 miss size
 - counts of deferred maintenance work during benchmark interactions
 
@@ -329,7 +367,7 @@ Rejected. Untrusted apps will overuse any such API.
 
 ### Phase 1: Trace-first model
 
-- define interaction ids and deadline trace schema
+- define interaction ids, deadline-set schema, and critical-path admission trace schema
 - tag compositor, input, and foreground app work in traces
 - measure current miss patterns on golden interactions
 
@@ -337,6 +375,7 @@ Rejected. Untrusted apps will overuse any such API.
 
 - introduce cgroup separation and promotion rules
 - propagate QoS over Binder for visible calls
+- distinguish provisional preview work from committed app-side critical work
 - defer maintenance work during active interactions
 
 ### Phase 3: I/O and memory integration

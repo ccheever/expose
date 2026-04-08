@@ -156,6 +156,27 @@ The runtime should normalize:
 
 Apps and system features should target the normalized runtime contract, not provider-specific SDKs.
 
+### Hardware acceleration and model selection
+
+On-device inference performance depends heavily on the SoC's accelerator capabilities. The target devices (Nothing Phone 4a Pro, Pixel 10 Pro) have different NPU/TPU/GPU compute profiles. The runtime needs a hardware abstraction layer:
+
+- **Capability detection**: at first boot and after OS updates, the runtime probes available accelerators (NNAPI delegates, GPU compute shaders, CPU SIMD) and benchmarks a standard workload on each.
+- **Model variant selection**: each on-device model ships with multiple variants (e.g., FP16 GPU, INT8 NPU, INT4 CPU-only fallback). The runtime selects the best variant for the detected hardware automatically.
+- **Thermal throttling awareness**: if the device is thermally constrained, the runtime should prefer a lighter variant or route to cloud rather than running a heavy local model at degraded speed with the device burning the user's hand.
+
+The inference backend should be a single abstraction (likely ONNX Runtime, llama.cpp, or MediaPipe LLM Inference — TBD based on benchmarking) that handles delegate selection internally. The rest of the runtime should not know or care which accelerator is active.
+
+### Model updates
+
+On-device models (Tier 0 and Tier 1) need to be updated independently of full OS updates:
+
+- **Separate model update channel**: model weights and associated metadata ship through a dedicated update mechanism, not bundled into OS images. This allows faster iteration — a quality improvement or security fix for a local model shouldn't wait for a full system release cycle.
+- **Versioned model packages**: each model package is signed, versioned, and content-addressed. The runtime validates signatures before loading.
+- **Rollback**: if a new model version degrades quality or performance below benchmarked thresholds, the runtime automatically rolls back to the previous version and reports the regression.
+- **Storage budget**: on-device models can be large (1-7 GB for a Tier 1 foundation model). The runtime should manage a storage budget and prune old model versions. The user should see how much storage AI models consume in settings.
+
+Tier 0 utility models (wake-word, VAD) are small enough to ship with OS updates and don't need the separate channel.
+
 ### Routing policy
 
 The runtime should make routing decisions using policy, not ad hoc feature code.
@@ -176,6 +197,17 @@ Examples:
 - simple timer request on airplane mode: local
 - complex multi-step request with app actions: likely cloud if allowed
 - highly sensitive content: prefer local preprocessing and local-only handling when possible
+
+#### Visual data sensitivity
+
+Screenshots, camera input, and screen recordings are a distinct sensitivity class. Images routinely contain passwords, private messages, financial data, and medical information that the user did not explicitly intend to share.
+
+Routing rules for visual data:
+
+- **Local preprocessing first**: when possible, use local vision models or OCR to extract the relevant information, then send only the extracted text/structure to the cloud. "What's this phone number on screen?" should OCR locally and send the text, not the full screenshot.
+- **Explicit consent for image upload**: if the full image must be sent to a cloud model (e.g., "describe what's in this photo"), the assistant should indicate that the image is leaving the device. This can be lightweight (an icon or one-line notice), not a blocking dialog — but it must be present.
+- **Redaction before upload**: the runtime should apply the app-side suppression flags from LLP 0023 before sending any screen capture to a cloud model. Regions marked `capture_redacted` should be blanked in the image sent to the provider.
+- **No silent background capture**: the assistant should never capture and upload screen content without a user-initiated request. Proactive suggestions ("I noticed you're looking at a restaurant — want directions?") must be powered by local-only analysis.
 
 ### Privacy contract
 

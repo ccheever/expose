@@ -7,7 +7,6 @@
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
 **Related:** LLP 0002, LLP 0009, LLP 0016, LLP 0017, LLP 0019, LLP 0021, LLP 0022
-**Revised:** 2026-04-08
 
 ## Summary
 
@@ -47,8 +46,8 @@ Desktop Linux has excellent networking fundamentals (netfilter, iproute2, Networ
 │   captive portal, MPTCP policy, traffic accounting)  │
 ├──────────────────────┬──────────────────────────────┤
 │   Wi-Fi Manager      │   Cellular Bearer Backend    │
-│   (wpa_supplicant    │ (ModemManager / compat /     │
-│    / iwd)            │  future native backend)      │
+│   (iwd)              │ (ModemManager / compat /     │
+│                      │  future native backend)      │
 ├──────────────────────┴──────────────────────────────┤
 │          systemd-networkd + resolved                 │
 │  (link config, DHCP, IPv6 RA, DNS resolution)        │
@@ -90,6 +89,8 @@ Wi-Fi management uses **iwd** (iNet Wireless Daemon) rather than the older wpa_s
 - Background scanning for preferred networks
 - Signal strength monitoring and roaming decisions
 - Wi-Fi Direct / P2P (used for device-to-device features)
+
+**Wi-Fi 6E / Wi-Fi 7:** iwd supports 6 GHz band operation (Wi-Fi 6E). The target hardware's Qualcomm WCN chipsets support 6 GHz. The Expose Network Service must handle 6 GHz regulatory configuration (AFC — Automated Frequency Coordination — is required in some regions for standard-power 6 GHz operation). Wi-Fi 7 (802.11be) support depends on iwd and kernel driver maturity; track but don't block on it.
 
 **The Expose Network Service** sits above iwd and handles:
 - Presenting available networks to the user
@@ -143,7 +144,7 @@ At any moment, the device may have multiple network paths available: Wi-Fi, cell
 
 **Key behavior:** The system does **not** switch the default route the instant a new network appears. It validates the new network first (can it actually reach the internet?), then switches. This prevents the common Android problem of connecting to a Wi-Fi network that has no internet and losing connectivity.
 
-#### 4.2 Seamless network transitions (MPTCP)
+#### 4.2 Seamless network transitions (MPTCP, QUIC, and reconnection)
 
 When a user walks out of Wi-Fi range, active connections should not break. Expose uses **Multipath TCP (MPTCP)** to enable seamless transitions.
 
@@ -178,8 +179,14 @@ Every network interface has a metered/unmetered classification:
 - **Ethernet:** unmetered by default
 - **Tethered/hotspot received:** metered by default
 
+**Roaming:** The cellular bearer backend reports roaming state. The Expose Network Service uses this to enforce roaming-specific policy:
+- **Roaming data is disabled by default** on metered plans. When the user first attempts to use cellular data while roaming, the system presents a blocking prompt explaining potential costs and offering to enable roaming data for this trip or permanently.
+- A system-level roaming data toggle in Settings (off by default)
+- The data usage dashboard separates home vs roaming usage
+- Apps can query roaming state via the SDK to further adapt behavior (e.g., defer sync)
+
 **Data usage tracking:** The network service uses Linux traffic control (`tc`) and nftables accounting to track per-app, per-interface data usage. This feeds:
-- A data usage dashboard in Settings (per-app, per-period, per-SIM)
+- A data usage dashboard in Settings (per-app, per-period, per-SIM, home vs roaming)
 - Per-app cellular data toggles (user can disable cellular access for specific apps)
 - System-wide data warnings and limits (configurable thresholds)
 - A Low Data Mode that apps can query
@@ -208,7 +215,7 @@ This differs from camera/microphone (runtime prompt) because outbound networking
 - `network_raw` — brokered low-level TCP/UDP socket access for apps that implement custom protocols, browsers, SSH clients, developer tools, or intentionally bypass the system HTTP stack
 - `local_network` — access to the user's surrounding LAN: mDNS/DNS-SD, broadcast/multicast discovery, SSID/BSSID, and direct connections to devices reachable on directly attached local interfaces
 
-Sandboxed apps do **not** receive unrestricted ambient `socket()` authority by default. Normal apps use the networking service's managed transports under `network_client`. Apps that need custom socket-level behavior request `network_raw`, and the broker/network service issues scoped socket handles or file descriptors tied to the app identity. This is what makes transport policy such as ATS mechanically enforceable for the default app model.
+Sandboxed apps do **not** receive unrestricted ambient `socket()` authority by default. The app's seccomp-bpf profile (part of Expose's sandbox, see LLP 0002) restricts direct `socket()` creation. The system HTTP client and broker-mediated socket APIs are the only paths to network I/O. Normal apps use the networking service's managed transports under `network_client`. Apps that need custom socket-level behavior request `network_raw`, and the broker/network service issues scoped socket handles or file descriptors tied to the app identity. This is what makes transport policy such as ATS mechanically enforceable for the default app model — it is a kernel-level constraint, not an advisory convention.
 
 `network_raw` is modeled as an **ordinary runtime capability family**, not a privileged entitlement. The app declares it in the manifest, but it is **not** auto-granted like `network_client`. The first time the app requests low-level socket handles, the broker presents a dedicated approval UI explaining that the app wants to bypass parts of the managed transport stack (for example ATS enforcement, managed retry behavior, and some metering-aware policy). This keeps the capability available to legitimate app classes such as browsers, SSH clients, and developer tools without treating it like always-on VPN or another system role.
 
@@ -257,6 +264,8 @@ When connecting to a new Wi-Fi network, the network service probes for captive p
 
 **User experience:** When a captive portal is detected, the system shows a notification. Tapping it opens a system WebView (not the user's browser) that loads the portal login page. The captive portal WebView is sandboxed — it cannot access the user's cookies, browsing history, or saved passwords. After the user authenticates, the system re-probes and marks the network as reachable.
 
+**Re-detection:** Some captive portals expire (e.g., hotel Wi-Fi with 24-hour sessions). The network service periodically re-probes reachability on the active Wi-Fi connection (infrequently — every 15-30 minutes — to avoid unnecessary radio wakes). If reachability degrades and the re-probe detects a captive portal, the user is notified again. The system also re-probes immediately when connectivity loss is detected on a network that previously had a captive portal.
+
 **Privacy:** The captive portal detection URL should be configurable in Settings for users who don't want to ping an Expo server. Support standard alternatives (e.g., `http://detectportal.firefox.com`).
 
 #### 4.6 VPN integration
@@ -277,6 +286,18 @@ Expose supports system-level VPN through a **Network Extension** capability (a p
 **Only one VPN active at a time** (same as iOS/Android). The active VPN is indicated in the status bar.
 
 **VPN kill switch:** When always-on VPN is configured and the VPN drops, all non-local traffic is blocked until the VPN reconnects. No leaks.
+
+#### 4.7 Airplane mode
+
+Airplane mode disables all radios simultaneously: Wi-Fi (via iwd), cellular (via the cellular bearer backend), Bluetooth (via BlueZ), and NFC. The Expose Network Service owns this state and coordinates the shutdown/restore sequence.
+
+**Behavior:**
+- Enabling airplane mode immediately disables all radios
+- After enabling, users can selectively re-enable individual radios (Wi-Fi, Bluetooth). This is common — many users fly with Wi-Fi and Bluetooth headphones active.
+- The system remembers which radios the user re-enabled during the previous airplane mode session and offers to restore that configuration (e.g., "Turn on Wi-Fi and Bluetooth like last time?")
+- Disabling airplane mode restores all radios to their pre-airplane-mode state
+
+**Implementation:** Airplane mode is a network service state, not a per-radio property. The service sends disable/enable commands to iwd, ModemManager/cellular backend, and BlueZ over D-Bus. The NFC subsystem (if present) is disabled via its own control interface.
 
 ### 5. DNS
 
@@ -327,7 +348,13 @@ DNS resolution is more important on mobile than on desktop because:
 
 #### 7.3 DNS rebinding protection
 
-DNS rebinding attacks can bypass the `local_network` gate: an attacker-controlled public hostname initially resolves to a public IP, then re-resolves to a local IP (e.g., 192.168.1.1), tricking the app into accessing LAN resources without the `local_network` capability. systemd-resolved should be configured to reject DNS responses from public upstream resolvers that contain private-range addresses (RFC 1918, link-local, ULA). This is commonly called "DNS rebinding protection" and can be implemented as a resolved configuration option or a lightweight response filter.
+DNS rebinding attacks can bypass the `local_network` gate: an attacker-controlled public hostname initially resolves to a public IP, then re-resolves to a local IP (e.g., 192.168.1.1), tricking the app into accessing LAN resources without the `local_network` capability.
+
+The protection must be **per-app, not global**, to avoid breaking split-horizon DNS (a common corporate pattern where public hostnames legitimately resolve to private IPs on the corporate network). The approach:
+
+- For apps **without** `local_network`: the network service or a resolved response filter blocks resolved addresses in private ranges (RFC 1918, link-local, ULA) when the query went to a public upstream resolver. Connections to those addresses are denied.
+- For apps **with** `local_network`: no rebinding filtering. The app is already authorized for LAN access, so DNS pointing to private ranges is expected.
+- Split-horizon DNS via VPN or corporate network-provided resolvers is unaffected in both cases, because per-link DNS configuration routes those queries through the network's own resolver, not a public upstream.
 
 ### 8. Tethering and hotspot
 
@@ -353,7 +380,9 @@ import { Network } from 'expose-sdk';
 // Current connectivity
 const status = await Network.getStatus();
 // { connected: true, type: 'wifi', isMetered: false, 
-//   isLowDataMode: false, ssid: null /* requires local_network cap */ }
+//   isLowDataMode: false, isRoaming: false,
+//   cellularGeneration: null, // '4g' | '5g' | '5g-mmwave' | null
+//   ssid: null /* requires local_network cap */ }
 
 // Listen for changes
 Network.addStatusListener((status) => {
@@ -513,27 +542,33 @@ Some proposals suggest treating network access like camera/microphone — defaul
 
 ### Phase 3: Mobile experience
 
-- Captive portal detection and system WebView login
+- Captive portal detection (initial + periodic re-detection) and system WebView login
 - Internet reachability validation before route switching
 - MAC address randomization (per-network)
 - MPTCP enablement and path management
-- Network status SDK API
+- Network status SDK API (including roaming state, cellular generation, quality estimate)
 - Low Data Mode
+- Airplane mode (coordinated radio disable/enable with state memory)
+- Roaming detection, user prompt, and roaming data toggle
 
-### Phase 4: Advanced features
+### Phase 4a: Transport and security
 
+- System HTTP client with HTTP/2, HTTP/3 (QUIC), and connection pooling
+- App Transport Security enforcement and manifest disclosure on the system HTTP/WebSocket stack
+- Certificate trust store management and user CA certificate installation
+- HTTP proxy support (manual, PAC, WPAD)
+- DNS rebinding protection (per-app, capability-aware)
+- Brokered low-level socket API for apps granted `network_raw`
 - Background transfer system (system-owned jobs, not app-owned background sockets)
+
+### Phase 4b: Network services
+
 - VPN support (WireGuard, IKEv2)
 - Network Extension entitlement for third-party VPN
 - Per-app VPN routing
 - Tethering (Wi-Fi hotspot, USB, Bluetooth)
-- Brokered low-level socket API for apps granted `network_raw`
-- App Transport Security enforcement and manifest disclosure on the system HTTP/WebSocket stack
-- System HTTP client with HTTP/2, HTTP/3 (QUIC), and connection pooling
-- Certificate trust store management and user CA certificate installation
-- HTTP proxy support (manual, PAC, WPAD)
-- DNS rebinding protection in resolved
 - Network Link Conditioner for developer mode
+- Network activity log for developer mode
 
 ### Phase 5: Polish
 
@@ -541,7 +576,7 @@ Some proposals suggest treating network access like camera/microphone — defaul
 - Dual SIM data switching
 - Network quality monitoring and adaptive behavior
 - Wi-Fi Direct / P2P
-- Data usage dashboard in Settings
+- Data usage dashboard in Settings (home vs roaming breakdown)
 
 ## Open questions
 
@@ -562,3 +597,7 @@ Some proposals suggest treating network access like camera/microphone — defaul
 8. **System trust store and user CA certificates.** Should user-installed CAs be trusted by all apps by default (current plan), or should apps opt in to trusting user CAs (Android's approach for API 24+)? The former is simpler for corporate environments; the latter is safer for users.
 
 9. **Incoming connection policy granularity.** Should the broker distinguish between "listen on LAN" and "listen on public interfaces," or is `network_raw` + destination scope sufficient? Listening for incoming connections from the internet is a meaningfully different risk profile than listening on localhost or LAN.
+
+10. **Roaming data UX.** Should the roaming data prompt be a blocking dialog (must dismiss before any cellular data flows) or a non-blocking notification with a quick-action toggle? Blocking is safer against bill shock but more disruptive if the user is actively navigating.
+
+11. **Airplane mode radio memory.** Should airplane mode remember which radios the user re-enabled last time and auto-restore them, or just offer to? Auto-restore is the iOS behavior and more convenient, but some users may want a clean "all off" default each time.

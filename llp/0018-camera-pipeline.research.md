@@ -13,6 +13,8 @@ Android cameras feel worse than iOS cameras despite having competitive (sometime
 
 The three core problems are: (1) slow camera startup, (2) worse viewfinder feel, and (3) a heavy capture-to-gallery experience. All three are solvable and all three benefit from architectural decisions we're already making.
 
+Beyond the pipeline, the document dives deep into computational photography — the multi-frame merge, ML enhancement, and tone mapping that determine actual photo quality — and proposes a 4-tier strategy that gets us to launch without a 50-person camera team.
+
 ## Problem 1: Camera Startup Latency
 
 ### What happens on Android
@@ -44,6 +46,8 @@ iOS makes the camera feel instant through pre-warming:
 - Pre-warm the sensor on lock screen gestures, proximity sensor triggers, or even accelerometer patterns (phone being raised)
 - Keep the ISP in a low-power standby with cached AE/AF state
 - Hand off an already-streaming pipeline to the camera app, rather than making the app build the pipeline from scratch
+
+See the [Privacy and Trust](#privacy-and-trust) and [Power Budget](#power-budget) sections for the constraints this service must operate under.
 
 **Thin, device-specific HAL.** We target exactly two devices (Nothing Phone 4a Pro, Pixel 10 Pro XL). We don't need Android's camera HAL abstraction that supports thousands of devices. We can write a thin HAL per device that:
 
@@ -97,7 +101,7 @@ This is essentially zero-copy from ISP to display, with the compositor applying 
 
 - Real-time scheduling priority for the ISP→buffer→compositor path
 - Guaranteed GPU time slots for compositor frames that include camera preview
-- The compositor should never drop a camera preview frame to make room for a UI animation — if something has to give, it's the notification badge, not the viewfinder
+- The compositor should prioritize camera preview frames over non-critical UI (notification badges, background app updates) — but critical system indicators (low battery, emergency alerts) still take precedence
 
 **Consistent 60fps target.** The preview should target 60fps and maintain it. If computational photography features (face detection, exposure metering, scene classification) are too expensive to run at 60fps, run them on alternating frames or on a parallel pipeline — don't let them block the preview path.
 
@@ -145,25 +149,31 @@ All of this happens before any computational photography or encoding. The user p
 
 **Zero-shutter-lag as a system primitive.** The camera readiness service should maintain a ZSL ring buffer whenever the camera is active:
 
-- Continuously capture full-resolution frames (or near-full-resolution) into a circular buffer of ~1–2 seconds of frames
+- Continuously capture frames into a circular buffer of ~1–2 seconds
 - When the shutter fires, select the optimal frame(s) from the buffer based on sharpness, exposure, and timing
 - The buffer lives in DMA-BUF shared memory, accessible to both the ISP pipeline and the processing pipeline
 - This eliminates capture latency entirely — the photo is already in memory
 
-**Instant perceptual feedback.** On shutter press, synchronously (within one frame, ~16ms):
+**ZSL memory budget.** A naive ZSL buffer is prohibitively large: 50MP × 2 bytes (raw Bayer) × 30fps × 2 seconds ≈ 6GB. In practice, the buffer must be tiered:
+
+- **Full-resolution raw ring**: only the most recent ~6–8 frames (~600–800MB at 50MP raw). This is what the computational photography pipeline uses for the HDR merge.
+- **Downsampled ring**: the previous ~1.5 seconds at reduced resolution (e.g., 12MP or 8MP compressed), used for frame selection and as fallback if the full-res window is missed.
+- **Preview ring**: the compositor's preview-resolution frames, essentially free since they're already being produced for the viewfinder.
+
+Total ZSL memory budget: ~800MB–1GB. Significant, but both target devices have 8–12GB RAM. The camera readiness service should reserve this memory when the camera is active and release it promptly on camera close. This memory allocation should be coordinated with the app lifecycle system (LLP 0017) — when the camera activates, the system may need to suspend background apps to free RAM.
+
+**Instant perceptual feedback.** On shutter press, the visual feedback (screen flash, thumbnail animation) should happen within one frame (~16ms). Haptic feedback has additional latency — linear vibration motors typically respond 20–50ms after the software trigger — but visual and haptic arriving within ~50ms of each other is perceived as simultaneous. The key constraint: none of this waits for any capture processing. The preview-resolution frame from the ZSL buffer is used for the thumbnail animation immediately.
 
 - Fire haptic feedback (both target devices have good linear vibration motors)
 - Flash the screen / animate shutter
 - Grab the preview-resolution version of the selected ZSL frame
 - Animate a thumbnail to the gallery indicator
 
-This is pure UI work — no waiting for processing.
-
 **Decoupled processing pipeline.** After capture, a background pipeline handles:
 
 1. **Frame selection / merge** — for HDR, select and align the optimal bracket of frames from the ZSL buffer
 2. **Computational photography** — noise reduction, tone mapping, detail enhancement. Run on GPU compute shaders or a dedicated ML accelerator if available
-3. **Encoding** — use the SoC's hardware JPEG/HEIF encoder, not a software encoder. Both the Tensor G5 (Pixel) and Snapdragon 7s Gen 3 (Nothing Phone) have hardware encoders
+3. **Encoding** — use the SoC's hardware JPEG/HEIF encoder, not a software encoder. Both the Tensor G5 (Pixel) and Snapdragon 7 Gen 4 (Nothing Phone) have hardware encoders
 4. **Storage write** — async write to flash storage
 5. **Indexing** — update the photo library index, generate final thumbnail
 
@@ -178,51 +188,6 @@ Each stage is async and pipelined. The user never waits for any of them.
 The gallery shows whatever is available, upgrading in place as higher-quality versions complete. The user never sees a placeholder or spinner.
 
 **Burst capture.** With ZSL and a decoupled pipeline, burst mode is natural — the user holds the shutter, we pull frames from the continuous buffer, and processing is queued for all of them. No special burst mode needed at the capture layer.
-
-## Integration with Compositor (LLP 0007)
-
-The camera pipeline benefits from several compositor decisions already in flight:
-
-**Live camera layer.** The compositor should have first-class support for a "camera layer" type that:
-- Sources directly from ISP output DMA-BUFs
-- Supports real-time shader effects (filters, focus peaking, exposure preview)
-- Gets priority compositing — never dropped for other layers
-
-**Shutter animation.** The capture feedback animation (flash, thumbnail fly-out) should be compositor-level animations (LLP 0008), not app-level. This means:
-- The animation runs even if the app's main thread is busy
-- It's perfectly synchronized with the haptic
-- It feels like a system-level response, not an app response
-
-**Picture-in-picture / multi-camera.** The compositor layer model should support multiple simultaneous camera layers for:
-- PiP camera views (e.g., front + back camera)
-- Camera preview in other apps (video calls)
-- System-level camera access (QR scanning, face unlock)
-
-## Integration with App Lifecycle (LLP 0017)
-
-**Background processing budget.** The app lifecycle system (LLP 0017) needs to give the camera processing pipeline a generous background execution budget. If the user takes a photo and immediately switches apps, the processing pipeline must continue — don't kill it or throttle it aggressively.
-
-**Camera app fast-resume.** The camera app should be in the "never fully suspended" tier. When the user switches away and back, it should resume with a live preview in under 100ms. The camera readiness service maintains the sensor pipeline even while the app is in the background.
-
-**Lock screen integration.** The camera must be launchable from the lock screen without full device unlock. The camera readiness service handles this — it can provide the camera pipeline to a restricted camera UI that only allows capture, not gallery browsing, while locked.
-
-## Hardware-Specific Notes
-
-### Pixel 10 Pro XL (Tensor G5)
-
-- ISP: Google custom ISP, well-documented for Android HAL
-- Computational photography: Google has published papers on HDR+ and Night Sight algorithms. The core techniques (frame merging, robust alignment, local tone mapping) are implementable independently
-- Hardware encoder: HEIF/JPEG hardware encoder available
-- ML accelerator: TPU available for ML-based processing (segmentation, scene detection)
-
-### Nothing Phone (4a) Pro (Snapdragon 7s Gen 3)
-
-- ISP: Qualcomm Spectra ISP, documented via Qualcomm's Camera HAL interface
-- Computational photography: Qualcomm provides reference implementations through their camera SDK; we'd likely build our own pipeline
-- Hardware encoder: HEIF/JPEG hardware encoder via Venus video encoder
-- ML accelerator: Hexagon DSP available for ML workloads
-
-For both devices, the critical path is: get DMA-BUF access to ISP output frames and hardware encoder input, bypassing as much of the Android camera stack as we can.
 
 ## Computational Photography Deep Dive
 
@@ -280,7 +245,7 @@ Night photography is the showpiece of computational photography. The challenge: 
 **How Google's Night Sight works:**
 
 - **Motion metering**: before capture, the system analyzes hand stability and scene motion to determine the maximum useful per-frame exposure time. Steady hands → longer exposures → fewer frames needed. Shaky hands → shorter exposures → more frames needed.
-- **Long burst capture**: capture 6–15 frames with relatively long exposure (up to 1/3 second per frame if the hands are steady).
+- **Long burst capture**: capture 6–15 frames with relatively long exposure (up to 1/3 second per frame if the hands are steady). OIS (optical image stabilization) is critical here — it lets each frame use a longer exposure without motion blur, reducing the number of frames needed.
 - **Robust alignment and merge**: same tile-based approach as HDR+, but more challenging because low-light frames are noisy and hard to align. Night Sight uses a "learning-based" alignment confidence model.
 - **Aggressive tone mapping**: bring up shadows dramatically while keeping the image looking natural.
 - **ML white balance**: in low light, auto white balance is nearly impossible with traditional algorithms. Night Sight uses an ML model trained on pairs of low-light and correctly white-balanced images.
@@ -290,9 +255,35 @@ Night photography is the showpiece of computational photography. The challenge: 
 **How Apple's Night mode works:**
 
 Similar in principle but with some differences:
-- Fewer frames, each with longer exposure (relies on OIS to stabilize)
+- Fewer frames, each with longer exposure (relies heavily on OIS to stabilize — Apple's sensor-shift OIS is particularly effective)
 - Uses the Neural Engine for per-pixel fusion rather than tile-based merge
 - Tends to produce warmer, less "lifted" results than Night Sight (more natural-looking darkness)
+
+#### 6. Portrait mode and depth estimation
+
+Portrait mode — synthetic shallow depth of field (bokeh) — is one of the most user-visible computational photography features. Users expect it and judge camera quality by it.
+
+**The pipeline:**
+
+1. **Depth estimation.** Generate a depth map of the scene — how far each pixel is from the camera. Sources:
+   - **Dual camera parallax**: if the device has two rear cameras with different positions, the disparity between their views gives depth (same principle as human stereo vision). Most reliable for large depth differences.
+   - **Phase-detection autofocus (PDAF) depth**: the AF sensor pixels on the main sensor provide coarse depth information as a byproduct of focusing. Less accurate than dual-camera but available on single-camera devices.
+   - **ML depth estimation**: a trained model that infers depth from a single image using monocular cues (perspective, occlusion, relative size, focus). This is the primary approach on modern phones — even dual-camera systems use ML to refine the depth map. Models based on DPT (Dense Prediction Transformer) or MiDaS architectures are state-of-the-art.
+   - **Time-of-flight (ToF) / LiDAR**: direct depth measurement via IR sensor. iPhone Pro has LiDAR; our target devices don't. Not available to us.
+
+2. **Subject segmentation.** Separate the subject (usually a person) from the background. This is related to but distinct from depth — a person's hair is at the same depth as their face, but segmentation needs to find the hair boundary precisely. ML segmentation models (trained on portrait datasets) handle this. The hard cases: hair strands, glasses, translucent objects, multiple subjects at different depths.
+
+3. **Blur synthesis.** Apply a blur kernel to the background based on the depth map. The blur should increase with distance from the focus plane, mimicking a real lens's depth of field. Details:
+   - The blur kernel should be circular or have the shape of a real lens aperture (for realistic bokeh highlights)
+   - Specular highlights in the background should become bright, round bokeh balls
+   - The transition from sharp to blurred at subject edges must be smooth — hard edges are the most visible artifact
+   - Foreground objects closer than the subject should also be blurred (often forgotten in cheap implementations)
+
+4. **Relighting (optional).** Apple introduced portrait lighting effects that re-light the subject as if in a studio. This requires the depth map + face detection + a lighting model. Impressive but not essential for launch.
+
+**Why this is hard:** The quality of portrait mode lives or dies on edge quality. A perfectly blurred background with a jagged edge around someone's hair looks worse than no blur at all. Apple and Google have invested heavily in segmentation model quality, and it's the area where the gap between good and bad implementations is most visible.
+
+**For Expose:** Start with an ML depth estimation + segmentation model (fine-tuned from an open-source base like MiDaS or Depth Anything). Run it on the GPU or NPU. The blur synthesis itself is a straightforward GPU compute shader. The hard work is in the model quality and edge refinement — budget time for tuning this on diverse subjects and lighting conditions.
 
 ### What Apple does that Google doesn't (and vice versa)
 
@@ -327,7 +318,7 @@ Building a competitive computational photography pipeline from scratch is a mult
 Both our target SoCs have capable ISPs that do significant processing:
 
 - **Tensor G5 ISP**: already does multi-frame merge, noise reduction, HDR. Google's ISP firmware implements a substantial portion of HDR+ in hardware/firmware. If we use the camera HAL, we get this processing.
-- **Snapdragon 7s Gen 3 Spectra ISP**: Qualcomm's ISP does multi-frame noise reduction, HDR, and auto-3A. Not as good as Google's, but competent.
+- **Snapdragon 7 Gen 4 Spectra ISP**: Qualcomm's ISP does multi-frame noise reduction, HDR, and auto-3A. Not as good as Google's, but competent.
 
 **The pragmatic approach**: use the vendor ISP's processing as our base. The ISP does: raw capture → demosaic → noise reduction → basic HDR merge → 3A → output YUV. We take the YUV output and add our own post-processing.
 
@@ -335,6 +326,7 @@ What we add at this tier:
 - Our own tone mapping curve (the "color science" — this is what gives a camera its look)
 - Sharpening and clarity adjustments tuned per-device
 - Basic scene detection to adjust parameters
+- Portrait mode with ML depth estimation + blur synthesis
 - The fast pipeline (ZSL, instant feedback, background processing) from the rest of this doc
 
 This gets us a camera that *feels* great (fast, responsive) and looks *good* (not best-in-class, but well above average Android). Ship this at launch.
@@ -362,6 +354,7 @@ Add ML models for the things that traditional algorithms can't do well:
 - **ML white balance**: train a model on a dataset of correctly white-balanced images. Massive quality improvement in mixed and low-light scenes.
 - **Semantic segmentation**: use an off-the-shelf or fine-tuned segmentation model to identify scene regions. Apply per-region processing.
 - **Night mode**: implement a Night Sight-style long-burst pipeline. The alignment and merge are similar to HDR+ but with more frames and longer exposure.
+- **Portrait mode refinement**: upgrade the depth estimation and segmentation models, improve edge quality, add portrait lighting effects.
 
 These models can run on:
 - GPU compute shaders (available on both devices, most flexible)
@@ -404,24 +397,145 @@ All of this processing needs to fit within power and thermal constraints. Rough 
 | ML denoising | 50–150ms | GPU/NPU | Moderate |
 | Tone mapping + color | 20–50ms | GPU | Low |
 | Sharpening + detail | 10–30ms | GPU | Low |
+| Portrait depth + blur (if applicable) | 100–200ms | GPU/NPU | Moderate |
 | HEIF encode (hardware) | 30–50ms | Hardware encoder | Low |
-| **Total** | **~300–600ms** | | |
+| **Total** | **~400–800ms** | | |
 
 This fits within the "1–2s for full quality" target, leaving margin for ML white balance, segmentation, and other passes. And it all runs in the background — the user already has their instant preview.
 
 For night mode, the budget is longer (3–5 seconds for merge + processing on 10+ frames) but the user expectation is also different — they know they're in a special mode.
 
+## Integration with Compositor (LLP 0007)
+
+The camera pipeline benefits from several compositor decisions already in flight:
+
+**Live camera layer.** The compositor should have first-class support for a "camera layer" type that:
+- Sources directly from ISP output DMA-BUFs
+- Supports real-time shader effects (filters, focus peaking, exposure preview)
+- Gets priority compositing — never dropped for other layers
+
+**Shutter animation.** The capture feedback animation (flash, thumbnail fly-out) should be compositor-level animations (LLP 0008), not app-level. This means:
+- The animation runs even if the app's main thread is busy
+- It's perfectly synchronized with the haptic
+- It feels like a system-level response, not an app response
+
+**Picture-in-picture / multi-camera.** The compositor layer model should support multiple simultaneous camera layers for:
+- PiP camera views (e.g., front + back camera)
+- Camera preview in other apps (video calls)
+- System-level camera access (QR scanning, face unlock)
+
+## Integration with App Lifecycle (LLP 0017)
+
+**Background processing budget.** The app lifecycle system (LLP 0017) needs to give the camera processing pipeline a generous background execution budget. If the user takes a photo and immediately switches apps, the processing pipeline must continue — don't kill it or throttle it aggressively.
+
+**Camera app fast-resume.** The camera app should be in the "never fully suspended" tier. When the user switches away and back, it should resume with a live preview in under 100ms. The camera readiness service maintains the sensor pipeline even while the app is in the background.
+
+**Lock screen integration.** The camera must be launchable from the lock screen without full device unlock. The camera readiness service handles this — it can provide the camera pipeline to a restricted camera UI that only allows capture, not gallery browsing, while locked.
+
+## Privacy and Trust
+
+The camera readiness service — a system daemon that pre-warms the camera and maintains a frame buffer — is inherently privacy-sensitive. Users need to trust that the camera isn't watching them. Design constraints:
+
+**Camera indicator.** Whenever the sensor is powered (including standby/pre-warm states), a hardware or software indicator must be visible. Options:
+- Hardware LED (if available on target devices — Nothing Phone has the Glyph interface LEDs that could serve this purpose)
+- Software indicator in the status bar (like iOS's green dot), rendered by the compositor so apps can't spoof or suppress it
+- The indicator should distinguish between "camera is active" (app is using it) and "camera is pre-warming" (system is warming up) — or, simpler, treat both the same and always show the indicator when the sensor is powered
+
+**ZSL buffer isolation.** The ZSL ring buffer contains recent camera frames. It must be:
+- Accessible only to the camera readiness service and the active camera app (via the camera API)
+- Never written to persistent storage — it's volatile RAM only
+- Zeroed immediately when the camera is deactivated (user closes camera, switches apps without camera permission, locks device without camera active)
+- Not accessible to apps that don't have camera permission, even system apps
+
+**Pre-warm limitations.** The camera readiness service pre-warms on gesture/sensor triggers, but:
+- Pre-warm should not begin capturing frames until the camera app is actually launched — pre-warm means powering the sensor and running AE/AF, not filling the ZSL buffer
+- The ZSL buffer only starts filling once the camera app has focus and the user is actively in camera mode
+- If the user has a camera privacy toggle (e.g., quick settings tile to disable camera), pre-warm must respect it
+
+**Third-party access.** Apps requesting camera access should go through a permission-gated API. They should never get direct access to the camera readiness service, the ZSL buffer, or DMA-BUFs. See [Third-Party Camera Access](#third-party-camera-access).
+
+## Power Budget
+
+The camera pipeline proposals in this document have real power cost. They need to be weighed against battery life, especially since LLP 0017 establishes aggressive power management as a system goal.
+
+**Sensor standby.** Keeping the sensor in low-power standby (powered but not streaming) costs ~10–30mW depending on the sensor. This is acceptable when the phone is awake and the user is on the lock screen or home screen, but the sensor should fully power down when the phone is in pocket/bag (detected via proximity sensor) or after a timeout.
+
+**ZSL buffer.** Continuously capturing and writing frames to the ring buffer costs:
+- Sensor streaming power: ~100–200mW
+- ISP processing: ~50–100mW
+- Memory bandwidth for writing frames: ~20–50mW
+
+Total ~200–350mW while the camera is active. This is only paid when the camera app is open, so it's not a background drain — but it does mean the camera app is one of the most power-hungry activities on the device. Rapid capture sessions (open camera, take photo, close) should release these resources quickly.
+
+**Pre-warm budget.** Gesture-triggered pre-warm (powering sensor + running AE/AF) takes ~50–100ms and costs a small energy burst. If pre-warm triggers too aggressively (false positives from accelerometer patterns), it becomes a battery drain. The trigger heuristics need tuning to minimize false positives — better to occasionally miss a pre-warm (and have a slightly slower startup) than to constantly power-cycle the sensor.
+
+**Background processing.** The computational photography pipeline runs after capture. Budget: ~1–2 seconds of GPU/NPU at moderate power (~1–2W). This is a one-time cost per photo and is small in absolute terms. The main concern is burst capture — processing a burst of 20 photos queues up significant GPU work. The pipeline should be power-aware: throttle processing if the battery is critically low, and allow the CPU/GPU governors to manage thermal limits.
+
+## Hardware-Specific Notes
+
+### Pixel 10 Pro XL (Tensor G5)
+
+- ISP: Google custom ISP, well-documented for Android HAL
+- OIS: sensor-shift OIS on main camera, enabling longer handheld exposures (important for night mode — allows up to ~1/4s per frame)
+- Computational photography: Google has published papers on HDR+ and Night Sight algorithms. The core techniques (frame merging, robust alignment, local tone mapping) are implementable independently
+- Hardware encoder: HEIF/JPEG hardware encoder available
+- ML accelerator: TPU available for ML-based processing (segmentation, scene detection, depth estimation)
+- Multi-camera: main + ultrawide + telephoto. All three need to be accessible through our camera API
+
+### Nothing Phone (4a) Pro (Snapdragon 7 Gen 4)
+
+- ISP: Qualcomm Spectra ISP, documented via Qualcomm's Camera HAL interface
+- OIS: lens-shift OIS on main camera. Effective but typically slightly less stable than sensor-shift approaches, so night mode may need slightly shorter per-frame exposures compensated by more frames
+- Computational photography: Qualcomm provides reference implementations through their camera SDK; we'd likely build our own pipeline
+- Hardware encoder: HEIF/JPEG hardware encoder via Venus video encoder
+- ML accelerator: Hexagon DSP available for ML workloads
+- Multi-camera: main + ultrawide (+ depth sensor if present). Dual camera parallax useful for portrait mode depth estimation
+
+For both devices, the critical path is: get DMA-BUF access to ISP output frames and hardware encoder input, bypassing as much of the Android camera stack as we can.
+
+## Third-Party Camera Access
+
+The architecture in this document is first-party-oriented: the system camera app gets direct compositor integration, ZSL buffers, and the camera readiness service. But third-party apps — Instagram, Snapchat, TikTok, video calling apps — are where most camera usage actually happens on phones. If their camera experience is bad, users blame the phone, not the app.
+
+**The tension:** We want the system camera to be amazing (tight integration, zero-copy paths, system-level services). But we also need third-party apps to have good camera access, and they won't use our system camera UI — they embed the camera in their own viewfinder.
+
+**API design principles:**
+
+- **High-level API for common cases.** Most apps want: open camera, show preview, capture photo/video. Give them a simple API that handles this well — the system manages the ISP pipeline, provides processed frames, handles ZSL. Similar in spirit to iOS's AVCaptureSession, which gives apps a high-quality pipeline without requiring them to manage the hardware.
+- **Preview via compositor layer.** Third-party apps should be able to request a camera preview layer that the compositor handles directly (same zero-copy path as the system camera). The app gets the layer handle, positions/sizes it, but doesn't touch the pixel data for preview. This means third-party viewfinders are as smooth as the system camera's.
+- **Capture goes through the system pipeline.** When a third-party app triggers capture, it should go through the same ZSL + background processing pipeline. The app gets back a processed photo (or a progressive series: preview → full quality). This means third-party captures are as fast and high-quality as system camera captures.
+- **Raw/manual access for power users.** Some apps (Halide, ProCamera, Lightroom) want manual control: raw capture, manual exposure/focus, access to specific lenses. Provide this behind an additional permission, similar to Camera2's advanced capabilities.
+- **No direct DMA-BUF access.** Third-party apps should never get direct pointers to the camera's DMA-BUFs. They get compositor layer handles (for preview) and processed image callbacks (for capture). This protects privacy and prevents buggy apps from corrupting the camera pipeline.
+
+**Compatibility note:** We'll need to decide whether to support Android's Camera2/CameraX APIs for compatibility with existing Android apps, or whether we build a new API and require apps to adopt it. If Expo SDK apps are the primary third-party runtime, we can provide an Expo Camera module that wraps our native API cleanly.
+
+## Video Capture
+
+This document focuses on still photos, but video deserves at least a sketch of why it's a different (and in some ways harder) problem.
+
+**Why video is different from stills:**
+
+- **Real-time constraint.** Still photo processing can happen in the background over 1–2 seconds. Video frames must be processed, encoded, and written at 30 or 60fps continuously. Every frame has a ~16ms or ~33ms deadline. There's no "process it later."
+- **Encoding.** Video encoding (H.264/H.265/AV1) is far more compute-intensive than JPEG/HEIF still encoding. Hardware encoders are essential — software encoding at 4K60 is not feasible on mobile. Both target SoCs have hardware video encoders, but their capabilities (max resolution, max framerate, codec support) are fixed constraints.
+- **Stabilization.** Electronic image stabilization (EIS) for video requires real-time motion estimation and frame warping. OIS helps but isn't sufficient — EIS corrects for residual shake and rolling shutter. This is a real-time GPU workload that competes with everything else. Google's video stabilization is among the best in the industry and relies heavily on the gyroscope + ML.
+- **Temporal consistency.** Still photos are independent — each photo's tone mapping and white balance is optimized individually. In video, these must be temporally consistent — sudden changes in exposure, color, or tone mapping between frames cause visible flicker. This means auto-exposure and auto-white-balance must change smoothly, and tone mapping must be stable.
+- **HDR video.** Applying computational photography to video (temporal noise reduction, HDR merge across adjacent frames) is the current frontier. Apple's Cinematic Mode and Google's HDR+ Video are early examples. This requires merging information across temporal neighbors in real time — significantly more compute than single-frame processing.
+- **Audio sync.** Video captures audio simultaneously. Audio and video must remain in sync through the encoding and muxing pipeline. Latency in the video path can cause A/V desync.
+- **Thermal sustained workload.** A 5-minute video recording is a sustained workload — the SoC must manage thermals and may need to throttle. This is different from stills where each capture is a short burst. The system needs a thermal budget that allows recording without visible quality degradation for at least 10–15 minutes.
+
+**For Expose at launch:** Focus on getting high-quality, stable 4K30 and 1080p60 video with hardware encoding and basic EIS. Video computational photography (HDR video, cinematic mode) is a Tier 4 feature. The pipeline architecture — direct ISP-to-encoder paths, hardware encoder access, real-time scheduling — should be designed to support these future features even if we don't ship them initially.
+
 ## Open Questions
 
 1. **How much of Android's camera HAL can we bypass vs. reuse?** The HAL does useful things (sensor configuration, ISP tuning, 3A algorithms). We might want to use the HAL for configuration but bypass it for the data path.
 
-2. **Computational photography strategy.** Do we build our own pipeline, adapt Google's open-source HDR+ work, use Qualcomm's reference pipeline, or partner with a computational photography team? This is a massive engineering effort if done from scratch.
+2. **Camera API compatibility.** Do we support Android's Camera2/CameraX APIs for backward compatibility with existing apps, or do we build a new API from scratch? If Expo SDK apps are the primary third-party target, this matters less, but native Android camera apps would need a compatibility layer.
 
-3. **Camera API for third-party apps.** What API do we expose to apps? Something Camera2-like for compatibility? Something simpler and more opinionated? Do we allow apps to access raw sensor data or only processed frames?
+3. **Computational photography team vs. partnership.** The Tier 1 strategy (use vendor ISP + our own color science) is achievable with a small team. Tiers 2–3 (custom HDR+ merge, ML models) require specialized expertise. Do we hire computational photography engineers, partner with a company that specializes in this, or adopt and fine-tune open-source models?
 
-4. **Video capture.** This document focuses on still photos. Video capture has its own set of challenges (real-time encoding, stabilization, audio sync) that deserve separate analysis.
+4. **Portrait mode depth quality bar.** What's the minimum acceptable quality for portrait mode at launch? A mediocre portrait mode (jagged edges, incorrect depth on complex scenes) is arguably worse than not having one. We may want to gate portrait mode behind a quality threshold and ship it only when it's good enough.
 
-5. **Night mode / long exposure.** These require holding the camera still for multiple seconds while merging many frames. The perceptual tricks (instant feedback, background processing) work differently here because the user has to hold still during capture.
+5. **Video roadmap.** Video capture needs its own detailed analysis (see sketch above). When do we invest in EIS, HDR video, cinematic mode? What's the launch quality bar for video?
 
 ## Target Benchmarks
 
@@ -430,6 +544,6 @@ For night mode, the budget is longer (3–5 seconds for merge + processing on 10
 | Cold start to live preview | 800ms–1.5s | 200–400ms | < 200ms |
 | Warm resume to live preview | 300–600ms | < 100ms | < 100ms |
 | Preview framerate | 30fps (drops under load) | 30–60fps (consistent) | 60fps (consistent) |
-| Shutter-to-visual-feedback | 100–500ms | < 50ms | < 16ms (one frame) |
+| Shutter-to-visual-feedback | 100–500ms | < 50ms | < 50ms (visual + haptic) |
 | Photo available in gallery | 1–3s | < 500ms (preview) | Immediate (preview) |
 | Full quality photo ready | 1–3s | 1–2s | 1–2s |

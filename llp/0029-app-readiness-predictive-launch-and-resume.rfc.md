@@ -5,7 +5,8 @@
 **Systems:** Runtime, Compositor, UX, Performance
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0008, LLP 0009, LLP 0010, LLP 0016, LLP 0018
+**Revised:** 2026-04-08
+**Related:** LLP 0008, LLP 0009, LLP 0010, LLP 0016, LLP 0018, LLP 0021, LLP 0030, LLP 0032
 
 ## Summary
 
@@ -13,7 +14,7 @@ This RFC proposes an **App Readiness Service** for Expose: a system component th
 
 1. **render and semantic snapshots** of the app's last committed UI
 2. **bounded predictive prewarming** driven by clear user-intent signals
-3. **atomic handoff** from a snapshot or skeleton state to the app's first live frame
+3. **atomic handoff** from a snapshot or skeleton state to the app's first useful live frame
 
 The goal is to make "tap app icon -> useful visual response" a system feature, not an emergent property of whichever app happens to initialize fastest.
 
@@ -87,36 +88,70 @@ Uses narrow, legible signals of user intent to decide when a small amount of pre
 Performs bounded preparation work before activation: mapping package objects, priming runtime state, and optionally spawning a process to a checkpointed startup stage.
 
 4. **Activation coordinator**
-Owns the handoff from shell animation -> snapshot or skeleton -> first live app frame.
+Owns the handoff from shell animation -> snapshot or skeleton -> first useful live app frame.
 
 ### Snapshot model
 
-Every foreground Expo app should be eligible to produce a **readiness snapshot** at suspension time.
+Every foreground Expo app should be able to participate in the readiness system, but whether a particular snapshot may later be shown is determined by **system-owned visibility policy**, not by the app alone.
 
 A readiness snapshot consists of:
 
 - a **visual snapshot** suitable for immediate presentation during launch or resume
-- a **semantic snapshot** containing route identity, stable focus information, and restoration metadata
-- a **readiness token** that binds the snapshot to the installed app version and grant state
+- a **semantic snapshot** partitioned into shell-visible activation metadata and app-private restoration metadata
+- a **readiness token** that binds the snapshot to the installed app version, activation key, visibility class, and relevant grant or auth generations
 
 The visual snapshot should come from the app's last committed layer tree or scene graph fragment rather than from an ad hoc screenshot path when possible. That keeps the snapshot close to the compositor's own representation.
 
 The snapshot must obey the following rules:
 
 - secure text contents are redacted
-- password or payment surfaces may opt out entirely
-- stale snapshots are invalidated on app update, permission revocation, account logout, or developer-declared incompatible state changes
+- password, payment, health, and similarly sensitive surfaces may opt out entirely
+- stale snapshots are invalidated on app update, permission revocation, account logout, account switch, app-auth generation changes, or developer-declared incompatible state changes
 - snapshots are per-install and per-user, never shared across app identities
+
+### Snapshot visibility policy
+
+Readiness snapshots are not just cache entries. They are user-visible surfaces and must obey a system-owned privacy policy.
+
+At minimum, Expose should classify snapshot eligibility into:
+
+- **public**: safe to show on ordinary unlocked surfaces and restricted surfaces such as lock-screen entry points
+- **unlocked_only**: safe only after device unlock; never shown from locked entry points
+- **auth_bound**: safe only if an app-specific auth or session generation still matches
+- **forbidden**: never show a stored visual snapshot; use skeleton or placeholder instead
+
+Rules:
+
+- the system may tighten exposure relative to app hints, but app code may not broaden exposure beyond system policy
+- the shell may read only the activation metadata needed to choose a placeholder, match an activation target, and drive transition choreography
+- app-private restoration metadata is returned to the app after activation and is not interpreted as shell-visible content
+- if the system cannot prove that a stored snapshot is safe for the current surface, auth state, and grant state, it must not show it
+- lock-screen launches and similarly restricted surfaces may only reuse `public` snapshots; everything else falls back to a skeleton or placeholder until the relevant unlock or re-auth step completes
 
 ### Snapshot fallback hierarchy
 
 When Expose activates an app, it should use the best available ready state in this order:
 
-1. **Fresh visual snapshot** from the same app install and route
+1. **Fresh visual snapshot** from the same app install whose activation key matches the incoming target and current visibility policy
 2. **Route skeleton** packaged or declared by the app for startup
 3. **System-generated placeholder** using icon, theme, and minimal metadata
 
 The user should never see a blank black rectangle if a better placeholder exists.
+
+### Activation key matching
+
+A visual snapshot may be reused only when its **activation key** matches the launch or resume target closely enough that showing it will not mislead the user.
+
+The activation key should include:
+
+- app install identity
+- route identity
+- stable restoration key or route-instance key
+- deep-link or entity identity for parameterized destinations when relevant
+- account or session generation
+- visibility class and auth requirements
+
+Matching only the route template is not sufficient. If Expose knows the user is opening a different conversation, document, product, or other route instance than the one represented by the stored snapshot, it should skip that visual snapshot and use a route skeleton or system placeholder instead.
 
 ### Readiness tiers
 
@@ -132,7 +167,7 @@ The app is suspended or terminated, but Expose has a valid snapshot or skeleton 
 The OS has mapped code and other frequently used package objects into memory and prepared launch metadata.
 
 4. **Prewarmed**
-The process or runtime has advanced through an initial startup checkpoint and can reach first live frame quickly.
+The process or runtime has advanced through an initial startup checkpoint and can reach first useful frame quickly.
 
 5. **Active**
 The app is foreground and live.
@@ -176,20 +211,38 @@ Prewarming should be staged. The system may stop at any stage if confidence drop
 
 - spawn the app process
 - initialize the runtime through a bounded checkpoint
-- stop before broad app code execution resumes normal behavior
+- stop before ordinary app execution or externally visible side effects resume normal behavior
 
 Whether Stage 3 is used should depend on app class, memory pressure, and measured benefit. It is the most powerful and the most expensive stage.
+
+### Prewarm execution contract
+
+Stage 3 process prewarm is not ordinary background execution. It runs inside a **pre-activation sandbox** owned by the system.
+
+Rules:
+
+- the system, not the app, defines which startup checkpoints are safe to cross during prewarm
+- app-provided checkpoint metadata is advisory only; it may select among system-defined checkpoints but may not create new authority boundaries
+- the capability broker does not issue ordinary live capability leases during prewarm; network, sensors, camera, microphone, notifications, analytics emission, and other externally visible side effects remain denied unless a separate privileged system path already owns them
+- Binder access during prewarm is limited to a narrow allowlist of startup-safe, read-mostly services and install metadata checks
+- timers, pushes, durable writes, and user-visible callbacks remain suppressed until activation commit
+- if prewarm code attempts disallowed side effects, the system aborts or demotes that prewarm attempt rather than silently broadening authority
+- prewarmed state is always discardable; reclaiming it must not break the correctness of the later cold, primed, or snapshotted launch path
+
+This keeps bounded process prewarm compatible with LLP 0016's suspended-by-default lifecycle and LLP 0021's lease-based authority model.
 
 ### Activation flow
 
 The launch or resume flow should look like this:
 
 1. the shell recognizes likely activation and may begin prewarm work
-2. on launch commit, the compositor starts the transition immediately
-3. the shell displays the best available snapshot or skeleton
-4. the Activation Coordinator promotes the app to interactive scheduling priority
-5. the app submits its first live committed transaction
-6. the compositor performs an atomic handoff from snapshot to live content
+2. on launch commit, the compositor starts the transition immediately and opens two milestones: **first visible response** and **first useful frame**
+3. the shell displays the best available snapshot or skeleton permitted by visibility policy and activation-key matching
+4. the Activation Coordinator promotes only the work needed to satisfy the current milestone
+5. the app may submit one or more candidate live committed transactions while startup or resume continues
+6. the compositor performs an atomic handoff only when a transaction satisfies the route's **first useful frame** contract, not merely when the first live transaction arrives
+
+If the useful-frame milestone is missed, the system should continue presenting the safest available fallback state and then degrade to a route skeleton or bounded live loading state rather than flashing a stale or obviously wrong snapshot indefinitely.
 
 The key rule is:
 
@@ -225,7 +278,7 @@ Apps should be able to declare:
 - which screen or subtree counts as the **first useful frame**
 - whether a route supports a skeleton state
 - whether a route contains sensitive content that should not be snapshotted
-- startup checkpoints that are safe for bounded process prewarm
+- advisory checkpoint metadata for bounded process prewarm within system-defined safe phases
 
 Apps should not need to manually implement custom launch snapshot plumbing for common cases.
 
@@ -248,8 +301,9 @@ This keeps readiness compatible with LLP 0016's suspended-by-default lifecycle r
 LLP 0010 should add readiness-aware metrics for launch and resume:
 
 - time to first visible response
-- time to first live frame
-- snapshot-to-live handoff gap
+- time to first useful live frame
+- time from first candidate live transaction to useful-frame satisfaction
+- snapshot-to-useful handoff gap
 - percentage of launches served from snapshot, skeleton, or cold path
 - memory cost of active readiness state
 - energy cost of predictive prewarming
@@ -278,7 +332,7 @@ Rejected. That is just Android-style background residency with a different name.
 
 ### Phase 1: Snapshot-first resume
 
-- define readiness snapshot schema
+- define readiness snapshot schema, visibility classes, and activation keys
 - capture visual + semantic snapshots on suspend
 - integrate snapshots into launcher and multitasker activation flows
 - add secure redaction and invalidation rules
@@ -297,18 +351,18 @@ Rejected. That is just Android-style background residency with a different name.
 
 ### Phase 4: Bounded process prewarm
 
-- define safe startup checkpoints
+- define system-owned safe startup checkpoints and the pre-activation sandbox
 - allow selected apps or routes to prewarm through those checkpoints
-- validate that energy cost is justified by scoreboard wins
+- validate that energy cost is justified by scoreboard wins and that disallowed side effects remain mechanically blocked
 
 ## Open questions
 
-1. What is the safest useful startup checkpoint for a Hermes-based Expo app: before JS evaluation, after route resolution, or after some smaller framework-initialization stage?
+1. Which system-defined startup checkpoint is the first one valuable enough to standardize for a Hermes-based Expo app: before JS evaluation, after route resolution, or after some smaller framework-initialization stage?
 
-2. How much route-level information can the semantic snapshot retain without turning readiness into an accidental app-private-state leak?
+2. How should semantic snapshot data be partitioned between shell-visible activation metadata and app-private restoration data so readiness does not become an accidental app-state leak?
 
 3. Should route skeletons be app-authored assets, system-derived structures, or both?
 
-4. What is the right invalidation policy when an app's login state changes or its capability grants are narrowed?
+4. How should snapshot visibility policy interact with app-specific re-auth requirements such as biometric gates over already-unlocked devices?
 
 5. How much of predictive prewarming should be deterministic and explainable versus statistically learned from user behavior?

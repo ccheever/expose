@@ -28,6 +28,8 @@ Expose is starting from a Linux base, which means:
 
 We need to turn these Linux primitives into something that feels as seamless as AVFoundation to app developers, while keeping the zero-copy performance that makes hardware decode worthwhile.
 
+**V4L2 stateful vs. stateless decode.** V4L2 exposes two decoder models. **Stateful** decoders manage reference frames and the decoded picture buffer (DPB) internally in firmware — the media service feeds in compressed packets and gets back decoded frames. **Stateless** decoders push DPB management into userspace, giving more control but requiring the media service to track reference frames, handle reordering, and manage more buffers. Both target SoCs support both modes. We use **stateful decode** for the media service: it's simpler, the firmware is well-tested (it's what Android uses), and the media service doesn't need the extra control that stateless provides. Stateless may be worth revisiting later for advanced use cases (frame-accurate seeking, custom reference frame management for video editing) but for playback it adds complexity without clear benefit.
+
 ## Design
 
 ### Architecture overview
@@ -35,7 +37,7 @@ We need to turn these Linux primitives into something that feels as seamless as 
 ```
 ┌─────────────────────────────────────────────────────┐
 │                    App Layer                         │
-│   expo-video  /  expo-av  /  Chromium  /  Camera    │
+│   expo-video  /  Chromium  /  Camera  /  Apps       │
 └──────────────────────┬──────────────────────────────┘
                        │ Expose Media API
 ┌──────────────────────▼──────────────────────────────┐
@@ -79,9 +81,9 @@ A system daemon that owns the media hardware and provides a brokered API to apps
 | Codec | Decode | Encode | Notes |
 |-------|--------|--------|-------|
 | **H.264 / AVC** | Yes | Yes | Universal. Every video on the internet works. |
-| **H.265 / HEVC** | Yes | Yes | Apple ecosystem, some streaming services. Patent-encumbered but hardware support is free. |
+| **H.265 / HEVC** | Yes | Yes | Apple ecosystem, some streaming services. Hardware decode is royalty-free; however, shipping a device that _encodes_ H.265 (for video recording — see LLP 0043) may require MPEG-LA and/or HEVC Advance patent license payments. These costs should be evaluated alongside the AV1 timeline. |
 | **VP9** | Yes | No* | YouTube's primary codec. Hardware decode is critical. |
-| **AV1** | Yes | No* | The future. YouTube, Netflix, and most new content. Tensor G5 has hardware AV1 decode. Snapdragon 7s Gen 3 has hardware AV1 decode. |
+| **AV1** | Yes | No* | The future. YouTube, Netflix, and most new content. Tensor G5 has hardware AV1 decode. Snapdragon 7 Gen 4 has hardware AV1 decode. |
 
 *VP9 and AV1 hardware encode is limited on current mobile SoCs. Software encode is available but power-hungry. Hardware encode support is improving generation over generation.
 
@@ -110,6 +112,8 @@ AAC, Opus, Vorbis, FLAC, MP3, AC-3/E-AC-3 (Dolby, for streaming). The media fram
 | fragmented MP4 | .mp4 | DASH and modern HLS streaming. |
 
 **Demuxer:** Use **FFmpeg's libavformat** for demuxing. It handles every container format that matters. We use it only for demux — not for decode (we prefer hardware decode) or anything else.
+
+**Licensing note:** libavformat is LGPL 2.1+ when FFmpeg is built with the right configure flags (no GPL-only components). Dynamic linking against the LGPL library is fine for a proprietary OS. Ensure the build configuration excludes GPL-only codecs and filters, and that we provide the LGPL source and allow relinking per the license terms. This is standard practice for commercial Linux products.
 
 ### Zero-copy video surfaces
 
@@ -150,8 +154,15 @@ The compositor (LLP 0007) needs a **video layer** type, analogous to the camera 
 - Sources from a DMA-BUF ring provided by the media service
 - Applies color space conversion (BT.601/BT.709/BT.2020 YUV to sRGB/Display P3) as a composition shader
 - Supports scaling, cropping, and transform (rotation) as part of the composition pass
-- Handles frame timing — presents each frame for the correct duration based on the video's framerate, even when the display refresh rate differs (3:2 pulldown for 24fps on 60Hz, etc.)
+- Handles frame timing (see below)
 - Supports HDR metadata passthrough (HDR10, HLG) when the display supports it
+
+**Frame timing and cadence.** Getting frame cadence right is critical — bad cadence causes visible judder, especially on 24fps cinematic content. The naive approach (3:2 pulldown at 60Hz — alternating 2-frame and 3-frame holds) produces uneven motion that users notice. The correct approach depends on the display:
+
+- **VRR-capable displays (both target devices):** Set the display refresh rate to an exact multiple of the content framerate. 24fps -> 48Hz or 120Hz (5:5 hold). 30fps -> 60Hz or 120Hz (4:4 hold). 25fps -> 50Hz. This eliminates judder entirely. The media service communicates the video framerate to the compositor, which requests the appropriate display mode.
+- **Fixed refresh displays (fallback):** At 120Hz, 24fps content gets a perfect 5:5 hold and 30fps gets a 4:4 hold. At 60Hz, 24fps requires 3:2 pulldown (imperfect but unavoidable).
+
+The compositor's video layer must hold each frame for exactly the right number of display refreshes. Off-by-one-refresh errors are visible as stutter. The media service tags each decoded frame with its PTS; the compositor maps PTS to display vsync boundaries.
 
 **Priority:** Video layers get similar priority treatment to camera layers. The compositor should not drop video frames to make room for UI animations. If something has to give during a heavy frame, it's the lower-priority UI layer, not the video.
 
@@ -162,6 +173,33 @@ Subtitles and video UI overlays (play/pause controls, seek bar) are rendered as 
 - Subtitle rendering quality is independent of video resolution
 - Overlays can animate at display refresh rate (120Hz) even when the video is 24fps
 - The video layer's zero-copy path is not disrupted
+
+### Seeking and scrub preview
+
+Seeking is latency-sensitive — when the user drags the scrub bar, the preview must track their finger with minimal delay.
+
+**Keyframe-based seeking.** Video codecs encode most frames as delta frames (P/B-frames) that depend on a previous keyframe (I-frame). Seeking to an arbitrary timestamp requires:
+
+1. Find the nearest preceding keyframe in the container index
+2. Flush the decoder's internal state (discard buffered reference frames)
+3. Decode from the keyframe forward to the target frame
+4. Present the target frame
+
+Steps 1-4 take 50-200ms depending on keyframe interval and codec complexity. For smooth scrubbing, this is too slow — the user moves the scrub bar faster than we can decode.
+
+**Scrub preview thumbnails.** For responsive scrubbing, pre-generate a strip of low-resolution thumbnails (one per ~1-2 seconds of video) when a video is first opened or during initial buffering. These can be decoded quickly (they're essentially a set of keyframe-only decodes at reduced resolution) and stored in a small memory cache. During scrubbing, show the thumbnail strip; when the user lifts their finger, perform the full-quality seek.
+
+For adaptive streams, some DASH manifests include a dedicated thumbnail track (low-resolution I-frame-only stream). The media service should use this when available.
+
+**Decoder flush cost.** Stateful decoders (our choice) need a full pipeline flush on seek — all internal reference frames are discarded. This is typically 20-50ms. The media service should initiate the flush immediately on seek rather than waiting for the current decode to complete.
+
+### Picture-in-picture
+
+When a video enters PiP (user navigates away from a video app during playback, or a video call's PiP window), the media decode pipeline continues unchanged — the same DMA-BUF ring, same decode rate, same audio path. Only the compositor layer changes: the video layer is repositioned and scaled to the PiP window dimensions. The compositor handles the scale as part of its normal composition pass (sampling the DMA-BUF texture at a smaller size). No re-encode or resolution change is needed.
+
+The media service needs to know about the PiP transition for two reasons:
+- **Adaptive streams:** If the PiP window is 320x180, there's no point decoding a 4K stream. The media service should switch to a lower-quality rendition to save power and decoder bandwidth.
+- **Resource priority:** A PiP video is lower priority than a foreground video. If a new foreground video starts while PiP is active, the media service may need to limit the PiP stream's decode rate or quality.
 
 ### Adaptive streaming
 
@@ -258,7 +296,7 @@ Getting Widevine L1 certified requires working with Google:
 - Pass Widevine's compliance and robustness tests
 - Device-specific provisioning (each device gets a unique device certificate baked into the TEE at manufacturing time)
 
-This is a process that takes months and has business dependencies (Google approval). It should start as early as possible — it's on the critical path for streaming service support.
+This is a process that takes months and has business dependencies (Google approval). **The Widevine license application should start immediately — in parallel with Phase 1 engineering, not after it ships.** The technical integration lands in Phase 2, but the business process (application, legal review, test plan) has long lead times and zero engineering dependency. If we wait until Phase 2 to start the business process, DRM won't ship until well after launch, leaving streaming services crippled at 480p for months.
 
 #### PlayReady (Microsoft)
 
@@ -367,9 +405,11 @@ Video playback is one of the most common battery-draining activities. The media 
 | Video start latency (local file) | 100-300ms | 50-150ms | < 100ms |
 | Video start latency (streaming, buffered) | 200-500ms | 100-300ms | < 200ms |
 | Decode-to-display latency | 1-2 frames | 1 frame | 1 frame |
-| 4K60 decode power (H.265) | ~200mW | ~150mW | < 200mW |
-| Concurrent decode streams | 2-3 | 2-3 | 3 (PiP + notification + background audio) |
+| 4K60 decode power (H.265) | ~200mW (estimate) | ~150mW (estimate) | < 200mW (hardware-dependent; validate on target SoCs) |
+| Concurrent decode streams | 2-3 | 2-3 | 3 (see below) |
 | Zero-copy path | Sometimes (depends on app) | Always (AVFoundation) | Always (enforced by media service) |
+
+**Concurrent stream scenarios.** The most demanding realistic case is: PiP video call (one decode + one encode via LLP 0027) + foreground app playing video (one decode) + background music (audio only, no video decode). That's two simultaneous decode sessions and one encode session. Both target SoCs support this — their video blocks have multiple codec instances. The media service tracks active sessions and their resource usage. If a fourth decode request arrives and the hardware is at capacity, the service either queues it (with a timeout) or rejects it with an error the app can handle (e.g., "show a poster frame instead").
 
 ### Interaction with other systems
 
@@ -413,10 +453,12 @@ Video playback is one of the most common battery-draining activities. The media 
 
 1. **GStreamer vs. custom pipeline.** GStreamer provides a mature pipeline framework with plugins for every codec and container. A custom pipeline is lighter and gives us more control. GStreamer is battle-tested but large (many dependencies). Recommendation: start custom (the media service manages a simple demux -> decode -> buffer pipeline) and evaluate GStreamer if we need more complex pipeline topologies (transcoding, real-time filters).
 
-2. **Chromium integration depth.** Do we modify Chromium to use our media service, or let Chromium talk to V4L2 directly? Using our media service gives unified resource management. Direct V4L2 avoids an IPC hop. Chromium's existing V4L2 backend is well-tested.
+2. **Chromium integration depth.** Do we modify Chromium to use our media service, or let Chromium talk to V4L2 directly? Using our media service gives unified resource management (the service knows about all active decode sessions and can arbitrate). Direct V4L2 avoids an IPC hop and Chromium's existing V4L2 backend is well-tested. A hybrid approach — Chromium talks to V4L2 directly but registers its sessions with the media service for accounting — may be the pragmatic middle ground.
 
-3. **Widevine license timeline.** How early can we start the Widevine certification process? This has business dependencies (Google relationship) and technical dependencies (TEE integration). It should be on the critical path tracker.
+3. **Widevine license timeline.** The business process (license application, legal review) should start immediately. The technical integration depends on TEE integration (LLP 0012). Both should be tracked on the critical path. Key question: does Google's Widevine team require an Android-based HAL, or can we provide a non-Android TEE integration? If they require Android HAL compatibility, this constrains our TEE interface.
 
 4. **VP9/AV1 hardware encode availability.** Both target SoCs may lack hardware VP9/AV1 encode. For video recording (LLP 0043), this means H.264/H.265 for now, with software AV1 encode as an option for background re-encoding.
 
-5. **HDR display support.** Both target devices have HDR-capable displays. Do we support HDR video playback at launch? It requires HDR metadata passthrough from the decoder through the compositor to the display controller. The compositor needs to handle HDR-SDR compositing (tone mapping HDR video when mixed with SDR UI elements).
+5. **HDR display support.** Both target devices have HDR-capable displays. Do we support HDR video playback at launch? It requires HDR metadata passthrough from the decoder through the compositor to the display controller. The main challenge is HDR-SDR compositing — when an HDR video layer is composited with SDR UI elements (play controls, subtitles, status bar), the compositor must tone-map the HDR content or render the SDR elements in HDR space. Android and iOS both handle this at the compositor level. This is non-trivial but well-understood.
+
+6. **H.265 patent licensing.** HEVC has a complex patent landscape (MPEG-LA pool, HEVC Advance pool, individual licensors). Hardware _decode_ is typically covered by the SoC vendor's license. Hardware _encode_ (for video recording in LLP 0043) and software decode may require separate license agreements. The per-device costs should be evaluated against the timeline for AV1 hardware encode, which is royalty-free.

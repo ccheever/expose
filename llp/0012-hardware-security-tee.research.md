@@ -5,250 +5,338 @@
 **Systems:** Security, Kernel, OS
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0009 (signed app bundles)
+**Revised:** 2026-04-08
+**Related:** LLP 0002, LLP 0009, LLP 0020
 
 ## Summary
 
-Research into the hardware security capabilities available on Expose's target devices (Pixel 10 Pro XL, Nothing Phone (4a) Pro), covering ARM TrustZone, discrete secure elements, TEE operating systems, and what Expose needs to build to use them. The goal is to understand what the hardware gives us for free, what we need to implement, and where the risks are.
+Research into the hardware security capabilities available on Expose's target devices (Pixel 10 Pro XL and Nothing Phone (4a) Pro), covering ARM TrustZone, discrete secure elements, TEE operating systems, attestation, and what Expose needs to build to use them.
 
-> **Note on SoC names.** This document refers to Tensor G5 (Pixel) and Snapdragon 7 Gen 4 / SM7750 (Nothing Phone) based on available spec sheets at the time of writing. Verify against the actual hardware when the devices arrive — naming varies across sources and pre-release leaks.
+The main conclusion is narrower than the earlier draft: on shipping hardware, Expose should assume the secure-world components are vendor-specific and mostly non-replaceable. The practical job is to build Expose-side services and per-device adapters that can use those components truthfully on unlocked devices, not to assume a generic "KeyMint over /dev/tee*" path.
+
+> **Note on device naming.** The current LLP set uses `Snapdragon 7 Gen 4` for the Nothing Phone (4a) Pro. Exact marketing and SKU identifiers should still be confirmed on the device itself before Expose depends on SoC-specific claims such as StrongBox presence, codec blocks, or ISP details that may vary by sub-SKU.
 
 ---
 
 ## 1. Threat Model
 
-Before cataloguing hardware capabilities, we need to state what we're defending against and what security promise Expose makes to users.
+Before cataloguing hardware capabilities, we need to state what Expose is trying to preserve.
 
 ### 1.1 Security goal
 
-**At minimum, equivalent to stock Android.** Users switching from a Pixel or other Android device should not lose any hardware-backed security guarantees: encrypted storage, hardware-bound lock screen, passkey support, secure boot. Over time, Expose can exceed stock Android in specific areas (e.g. stronger app isolation, more transparent attestation) but the floor is parity.
+**At minimum, parity with stock Android on the same hardware.** Users switching from stock Pixel or stock Nothing OS should not lose the core hardware-backed properties they already had:
 
-### 1.2 Threats we must address
+- encrypted storage tied to hardware-backed keys
+- credential verification with secure rate limiting
+- hardware-backed app and device keys
+- truthful boot-state reporting
+- passkey support backed by secure hardware
 
-| Threat | What hardware security provides |
+Expose may exceed stock Android in transparency or policy, but the floor should be at least equivalent device security on the same phone.
+
+### 1.2 Threats we need to handle
+
+| Threat | What secure hardware helps with |
 |---|---|
-| **Device theft (locked)** | Lock screen credential bound to TEE/SE with rate-limiting. File-based encryption with hardware-wrapped keys. Attacker cannot brute-force or extract data without the credential. |
-| **Device theft (after wipe)** | Factory reset protection. Previous owner's credential is required to re-provision. Requires Gatekeeper/Weaver in TEE/SE. |
-| **Malicious app reads another app's secrets** | Per-app key namespaces in the keystore. Keys are bound to app identity and cannot be extracted by another app even with root. |
-| **OS compromise (root exploit)** | Keys stored in TEE/SE are not extractable even with full kernel compromise. Attestation can detect a tampered OS. |
-| **Supply chain (tampered firmware)** | Verified boot chain. Each stage cryptographically verifies the next. Titan M2 / secure boot ROM is the root of trust. |
-| **Phishing / credential theft** | FIDO2/WebAuthn passkeys bound to hardware. Credentials cannot be exported or replayed on another device. |
+| **Device theft while locked** | Credential verification in TEE or SE, rate limiting, and file encryption keys wrapped by hardware-backed secrets |
+| **Kernel or root compromise** | Private key material in TEE or SE should remain non-extractable even if the normal world is compromised |
+| **Tampered boot chain** | Verified boot state and hardware-backed attestation can report whether the device booted trusted firmware |
+| **Credential phishing / replay** | Hardware-backed passkeys and signing keys make credentials non-exportable |
+| **Cross-app secret theft** | Per-app or per-service key namespaces can prevent another process from using a protected key directly |
 
 ### 1.3 Threats we defer
 
-- **State-level adversaries with physical access** — hardware implants, decapping, side-channel attacks on the SoC. These are real but out of scope for Phase 0.
-- **DRM** — Widevine L1 is a business relationship with Google, not a security architecture decision. Deferred.
-- **Carrier-level interception** — baseband/modem security is a separate topic with its own deep rabbit hole.
+- state-level physical attacks such as decapping, invasive fault injection, and advanced side-channel work
+- DRM licensing and Widevine L1 business constraints
+- modem / baseband security
+- NFC payments and eSIM provisioning
 
-### 1.4 Implication for the Nothing Phone
+### 1.4 Implication for the Nothing target
 
-If the Snapdragon 7 Gen 4 lacks a discrete SPU, the Nothing Phone provides TEE-only security — no StrongBox. This is acceptable for the threat model above (stock Android mid-range devices also lack StrongBox), but it means the Pixel provides strictly stronger guarantees. The Nothing Phone is not a security downgrade from a comparable Android device; it just doesn't match the Pixel's ceiling.
-
----
-
-## 2. Background: What "Secure Enclave" Means
-
-Apple's Secure Enclave is a discrete, physically isolated processor inside Apple Silicon that handles cryptographic key storage, biometric data, and boot verification. It has its own boot ROM, AES engine, and secure memory — the application processor cannot read its secrets even if fully compromised.
-
-Android devices achieve the same goals through a combination of two mechanisms:
-
-**ARM TrustZone** is a CPU-level feature (present on all ARMv8-A cores) that partitions the same physical cores into a "Normal World" (where the OS runs) and a "Secure World" (where the TEE runs). The hardware enforces memory isolation between the two worlds via the TrustZone Address Space Controller (TZASC). The secure world runs a small OS that hosts Trusted Applications (TAs) for crypto, biometrics, DRM, etc. TrustZone is not a separate chip — it's the same cores running in a different privilege mode.
-
-**Discrete Secure Elements** are physically separate processors with their own silicon, boot chain, and tamper-resistant packaging. They're harder to attack because they share no memory with the application processor. Google's Titan M2 and Qualcomm's Secure Processing Unit (SPU) are examples. Android calls this security tier "StrongBox."
-
-Both of our target devices have TrustZone. The Pixel additionally has a discrete SE (Titan M2). This gives us a hardware security foundation comparable to what Apple provides.
+Until Expose confirms otherwise on actual hardware, the safe assumption is that the Nothing Phone offers **TEE-class** security and may or may not offer a discrete StrongBox-class element. That is acceptable for a mid-range Android-equivalent threat model, but it is not the same security ceiling as a Pixel with Titan M2.
 
 ---
 
-## 2. Pixel 10 Pro XL (Tensor G5 + Titan M2)
+## 2. Background: What a Mobile "Secure Enclave" Actually Is
 
-The Pixel has a three-layer hardware security architecture. This is the strongest security stack of our two target devices.
+Apple's Secure Enclave is a discrete processor with its own boot chain and isolated memory. Android devices reach similar outcomes through a mix of two mechanisms:
 
-### 2.1 Layer 1: ARM TrustZone + Trusty OS
+- **ARM TrustZone / TEE**: the main application processor runs a normal world and a secure world. The secure world hosts trusted applications for key management, credential verification, biometrics, DRM, and similar sensitive operations.
+- **Discrete secure element / StrongBox**: some devices add a physically separate security processor with stronger isolation than a TEE alone.
 
-Google runs **Trusty**, their open-source TEE OS, in TrustZone's secure world. Trusty hosts Trusted Applications for KeyMint (hardware-backed crypto), Gatekeeper (lock screen verification), and Confirmable UI (trusted display for payment confirmation, etc.).
+The key implementation detail from AOSP is that hardware-backed features are split into two layers:
 
-Trusty's source is available at https://source.android.com/docs/security/features/trusty. This is a significant advantage — we can study the TEE we'll be talking to, and in principle build and deploy our own Trusted Applications.
+1. **A normal-world service or HAL** that the OS talks to.
+2. **A secure-world trusted application (TA)** that performs the sensitive work.
 
-### 2.2 Layer 2: Tensor Security Core
-
-A dedicated security subsystem with its own CPU, ROM, OTP (one-time-programmable) memory, crypto engine, internal SRAM, and protected DRAM. It hardens secure boot and protects user data encryption keys at runtime. The Security Core works with Trusty but has hardware-level isolation beyond what TrustZone alone provides.
-
-### 2.3 Layer 3: Titan M2
-
-A discrete, tamper-resistant **RISC-V-based secure element** that serves as the hardware root of trust. It is a separate chip from the Tensor SoC.
-
-What Titan M2 handles:
-- **Bootloader verification** — verifies the boot chain before the application processor starts
-- **Lock screen protection** — rate-limits PIN/password attempts in hardware (can't be bypassed by re-flashing the OS)
-- **StrongBox Keymaster** — hardware-backed key generation, storage, signing, and encryption in a physically isolated environment
-- **Hardware attestation** — generates attestation certificates chained to a Google-provisioned root key, used for FIDO2/WebAuthn passkeys
-
-Titan M2 runs a proprietary firmware called Nugget OS. Communication from the application processor goes over SPI, through a host-side HAL (`platform/external/nos/host` in AOSP). The firmware is signed by Google and cannot be replaced, but **we don't need to replace it** — we just need to implement the normal-world client side.
-
-### 2.4 TA loading: what survives a custom OS flash?
-
-On Pixels, TAs (KeyMint, Gatekeeper, Weaver, etc.) are packaged inside the **Trusty image** on a dedicated partition (`trusty_a`/`trusty_b`, part of the A/B slot scheme). This image is signed by Google and verified by the secure bootloader independently of Android Verified Boot. The critical point: **flashing a custom OS to `system` or `userdata` does not touch the Trusty partition.** The TAs survive intact. Only reflashing `trusty.img` itself matters, and the bootloader rejects unsigned Trusty images.
-
-This means Expose does not need to ship or extract TAs — they're already present in secure storage that we don't touch during OS installation.
-
-### 2.5 Proven path: Custom ROMs already do this
-
-GrapheneOS, CalyxOS, and other custom ROMs run on Pixels and successfully use Titan M2 for hardware-backed crypto, attestation, and verified boot. **This is the strongest evidence that Expose can use the Pixel's full security stack.** The Pixel bootloader is unlockable, and the secure hardware cooperates with non-stock operating systems.
-
-GrapheneOS ships its own complete `vendor` image derived from the stock Pixel vendor partition, tracking Google's monthly releases. They use Android's hardware-backed KeyStore APIs (which call down to KeyMint in the TEE) for attestation.
+Android's authentication documentation is explicit that these two pieces are connected by a **vendor-specific communication mechanism**. That means the Android-facing API contract and the TEE transport are different layers. Expose cannot assume that implementing an Android HAL API automatically gives it a transport to the vendor TA.
 
 ---
 
-## 3. Nothing Phone (4a) Pro (Snapdragon 7 Gen 4)
+## 3. Pixel 10 Pro XL (Tensor G5 + Titan M2)
 
-### 3.1 ARM TrustZone + QSEE/QTEE
+For security work, the Pixel is the stronger and better-documented platform.
 
-Qualcomm runs **QSEE/QTEE** (Qualcomm Trusted Execution Environment) as the secure-world OS. Unlike Trusty, QTEE is proprietary. It runs Qualcomm-signed Trusted Applications for KeyMint, Gatekeeper, and DRM (Widevine, PlayReady).
+### 3.1 Trusty OS: open source helps, but only up to a point
 
-The good news: the QTEE driver is now in the **mainline Linux TEE subsystem**, meaning the kernel-level interface is standard (`/dev/tee*`). A non-Android OS can talk to QTEE through this driver without needing Android-specific infrastructure.
+Google's Trusty documentation says Trusty consists of:
 
-### 3.2 Qualcomm Secure Processing Unit (SPU) — uncertain
+- a small TEE OS kernel
+- a Linux kernel driver used to transfer data between the secure environment and Android
+- a userspace library used to talk to Trusty trusted apps
 
-Qualcomm's flagship Snapdragon 8 series includes a discrete SPU — a physically isolated subsystem with its own bootloader, clocks, crypto engines, and anti-replay protection. It's Common Criteria EAL 4+ certifiable and meets Android's StrongBox requirements.
+This is important for Expose because it means the host-side boundary is inspectable. We can study how Google structures communication with Trusty, and some of that host-side code may be portable or adaptable.
 
-**It is unclear whether the Snapdragon 7 Gen 4 (SM7750) includes an SPU.** Qualcomm typically reserves the full SPU for flagship parts. This needs verification — it determines whether we have TEE-only security (good) or TEE + discrete SE (better) on this device.
+However, AOSP is also explicit that:
 
-### 3.3 Hardware crypto
+- all Trusty apps are developed by a single party
+- they are packaged with the Trusty kernel image
+- the whole image is signed and verified at boot
+- third-party Trusty app development is **not supported**
 
-The SoC includes a General Purpose Crypto Engine (GPCE) providing hardware-accelerated AES, SHA, RSA, and ECC. It's FIPS 140-2 certified. Key storage uses hardware-fused keys. These crypto primitives are available to the TEE regardless of what normal-world OS is running.
+So the practical interpretation is:
 
-### 3.4 TA loading: critical difference from Pixel
+- **yes**, Trusty being open source helps us understand the system and perhaps port host-side pieces
+- **no**, it does **not** mean Expose can count on shipping arbitrary new Trusty apps on production Pixel hardware
 
-Unlike the Pixel, **Qualcomm historically loads TAs from the normal-world filesystem at runtime** — specifically from paths like `/vendor/firmware_mnt/image/` or `/vendor/firmware/`. The `.mdt` and `.bNN` segment files are loaded by the kernel's `qseecom` driver, passed to the secure world, and verified against a signature chain rooted in the SoC's hardware fuses. Some critical TAs may be part of early-boot firmware (`tz.img` or `devcfg` partitions), but most are filesystem-loaded.
+Expose should assume it is reusing Google's existing secure-world components, not replacing them.
 
-**Implication: if we replace the vendor partition without preserving those TA blobs, KeyMint/Gatekeeper/Weaver will fail to load.** Expose must either:
-- Ship the stock TA blobs alongside our OS (licensing implications — these are Qualcomm proprietary binaries)
-- Require users to preserve the stock vendor partition or extract blobs first (like LineageOS does)
-- Include a compatibility layer that mounts the stock vendor firmware path
+### 3.2 Tensor Security Core and Titan M2
 
-This is the most significant practical difference between our two target devices. On the Pixel, TAs are self-contained in a partition we don't touch. On the Nothing Phone, we must actively manage TA availability.
+Pixel security is layered:
 
-### 3.5 OP-TEE as an alternative path
+- **Trusty in TrustZone** handles TEE-resident services such as KeyMint, Gatekeeper, and related security plumbing
+- **Tensor Security Core** hardens secure boot and key handling around the main SoC
+- **Titan M2** provides a discrete secure element / StrongBox-class root of trust
 
-Qualcomm now maintains an [official OP-TEE fork](https://github.com/qualcomm-linux/optee_os) and a [TEE client library](https://github.com/quic/quic-teec), signaling growing support for non-Android use of their hardware security features. If OP-TEE support covers the SM7750, this gives us more control than talking to the opaque QTEE. However, **replacing** QTEE with OP-TEE requires either Qualcomm's cooperation to sign the secure-world image, or an unlocked secure boot chain that doesn't enforce secure-world signature checks. In practice, we likely use QTEE as-is and implement the normal-world client.
+Titan M2 is the major differentiator. It is the reason Pixel can provide stronger isolation for some keys and stronger resistance to direct hardware attacks than a TEE-only design.
+
+### 3.3 What this means for Expose
+
+The encouraging evidence is that custom ROMs such as GrapheneOS run on Pixels while preserving hardware-backed keystore, attestation, and storage security features. That shows unlocked Pixels can still make meaningful use of Google's secure hardware stack.
+
+But that precedent has to be interpreted correctly:
+
+- it proves a **non-stock Android-based OS** can keep using the secure hardware
+- it does **not** prove a brand-new Linux userland can talk to those services without Android-compatible host-side glue
+
+For Phase 0 security prototyping, Pixel remains the best first target because the architecture is documented and the custom ROM precedent is strong.
 
 ---
 
-## 4. Comparison
+## 4. Nothing Phone (4a) Pro (Qualcomm Snapdragon Target)
+
+The Nothing target is still viable, but it is more opaque and should be treated with lower confidence until Expose validates it on actual hardware.
+
+### 4.1 QTEE and the mainline Linux path
+
+Qualcomm uses **QTEE** (also called QSEE/QTEE in different contexts) for the secure world. Unlike Trusty, it is proprietary.
+
+The good news is that Linux now has a documented **qcomtee** driver in the mainline TEE subsystem. Kernel documentation shows that:
+
+- user space can reach QTEE through the generic TEE ioctl layer and `/dev/tee*`
+- under the hood, QTEE services are object-based
+- transport rides on Qualcomm SCM / SMC calls and QTEE transport messages
+
+That is useful because it gives Expose a Linux-native kernel path. But it is narrower than the original draft implied:
+
+- it means Expose has a kernel access mechanism
+- it does **not** mean the Android KeyMint HAL wire format is now generic or portable
+- it does **not** remove the need for Qualcomm-specific user-space adapters
+
+### 4.2 StrongBox / discrete secure element status is still unconfirmed
+
+The reviewed public material for Snapdragon 7 Gen 4 confirms modern TEE / crypto / trusted-memory capabilities, but it does **not** establish that this SoC includes a discrete StrongBox-class secure element comparable to Titan M2.
+
+Until on-device evidence says otherwise, Expose should assume:
+
+- TEE-backed keystore is available
+- a discrete secure element may **not** be
+- StrongBox-grade guarantees should be treated as an open question, not a design input
+
+### 4.3 Hardware crypto and compliance claims
+
+Qualcomm security hardware is still valuable without StrongBox:
+
+- hardware-backed keys
+- inline storage encryption support
+- secure boot participation
+- attestation rooted in Qualcomm provisioning, where supported
+
+But Expose must be careful with compliance language. FIPS and Common Criteria claims are **module-specific** and often **operational-environment-specific**. Using a Qualcomm SoC with security hardware does **not** make Expose itself FIPS validated or Common Criteria certified.
+
+At most, this can support a narrower "validated component inside" style claim if the exact validated module and operating conditions still apply.
+
+### 4.4 Replacing QTEE is a research path, not a Phase 0 plan
+
+Qualcomm now has public OP-TEE-related code and client libraries. That is useful as reference material and may help explain the hardware interfaces.
+
+However, shipping devices typically enforce signatures on secure-world firmware. Expose should therefore treat "replace QTEE with OP-TEE" as a research path only, not as the baseline integration plan.
+
+### 4.5 Trustlet packaging and firmware preservation remain open questions
+
+For the Nothing target, the current public material reviewed here does not establish exactly where the relevant security trustlets live, how they are packaged, or what a full Expose install would need to preserve.
+
+That means Expose must verify, on stock hardware:
+
+- which firmware partitions or filesystems contain the security components
+- which ones survive normal flashing workflows
+- which components are required for KeyMint, Gatekeeper, and storage encryption to keep working
+
+This is a bring-up question, not a solved property.
+
+---
+
+## 5. Comparison
 
 | Capability | Pixel 10 Pro XL | Nothing Phone (4a) Pro |
 |---|---|---|
-| **TrustZone TEE** | Trusty (open-source) | QTEE (proprietary) |
-| **Discrete Secure Element** | Titan M2 (RISC-V) | SPU (unconfirmed on this SoC) |
-| **TA loading** | Self-contained in Trusty partition (survives OS flash) | Loaded from vendor filesystem (must be preserved) |
-| **TEE kernel driver** | Standard Linux TEE subsystem | QTEE driver in mainline Linux |
-| **TEE source available** | Yes (Trusty) | No (QTEE), but OP-TEE fork exists |
-| **Custom ROM precedent** | Strong (GrapheneOS, CalyxOS) | Limited |
-| **StrongBox-grade crypto** | Yes (Titan M2) | Only if SPU present |
-| **Hardware attestation** | Yes (Titan M2 + Google root key) | Yes (QTEE + Qualcomm attestation key) |
-| **Bootloader unlockable** | Yes | Yes (Nothing supports it) |
+| **TEE OS** | Trusty (documented, open source) | QTEE (proprietary) |
+| **Host-side transport** | Trusty-specific Linux driver and userspace IPC stack | `qcomtee` via Linux TEE subsystem, plus Qualcomm-specific object protocol |
+| **Discrete secure element** | Titan M2 present | Unconfirmed; do not assume StrongBox |
+| **Can Expose replace secure-world OS on stock hardware?** | Effectively no for Phase 0 | Probably no; treat as research only |
+| **Public implementation visibility** | High relative to Android devices | Moderate at kernel boundary, low inside secure world |
+| **Custom ROM precedent** | Strong for Android-based Pixel ROMs | Limited public precedent |
+| **Phase 0 security confidence** | High | Medium to low until hardware is inspected |
 
-**The Pixel is the stronger platform for security work.** Trusty is open-source, Titan M2 is well-documented in AOSP, and the custom ROM ecosystem has proven the path. The Nothing Phone is viable but more opaque.
+**Bottom line:** Pixel is the best platform for initial security integration work. Nothing is still important, but its security plan should be validated on hardware rather than inferred from Qualcomm marketing or Android assumptions.
 
 ---
 
-## 5. What Expose Needs to Implement
+## 6. What Expose Actually Needs to Build
 
-Neither device requires us to replace the secure-world OS. We implement the normal-world side — the services and interfaces that marshal requests to the existing TEE and secure element.
+The earlier draft framed this as "implement a KeyMint service over `/dev/tee*`." That is too simple. The real requirement is a layered Expose design:
 
-### 5.1 KeyMint service
+1. **Expose-facing security services** with stable OS semantics.
+2. **Per-device adapters** that know how to talk to the available secure hardware on each platform.
 
-A userspace system service that provides hardware-backed cryptographic operations: key generation, import, signing, encryption, HMAC, and key attestation. On Android this is the KeyMint HAL; the wire protocol is defined in AOSP's AIDL interfaces. We'd implement the same protocol as a Rust system service that talks to the TEE via `/dev/tee*`.
+### 6.1 Expose hardware-key service
 
-This is the most critical piece — nearly everything else (lock screen, passkeys, encrypted storage) depends on hardware-backed keys.
+Expose needs an OS service that offers:
 
-### 5.2 Gatekeeper / Weaver
+- key generation and storage
+- signing and decryption using non-exportable keys
+- key wrapping for encrypted storage
+- attestation when available
+- policy around app / service identity and key namespaces
 
-**Gatekeeper** verifies the user's lock screen credential (PIN, password, pattern) against a hardware-enrolled secret. The TEE rate-limits attempts and binds the credential to a hardware key, preventing brute-force attacks even with full disk access.
+This service may reuse Android KeyMint concepts, data models, or even some host-side code paths where practical. But it should not assume the Android HAL contract is the same thing as the vendor TA transport.
 
-**Weaver** (optional, requires discrete SE) provides a stronger version of the same thing — credential verification happens in the secure element, not just the TEE. On Pixel, Titan M2 serves as the Weaver.
+The adapter layer will likely differ per device:
 
-### 5.3 Hardware attestation / FIDO2
+- **Pixel adapter**: Trusty-oriented host-side path, not generic `/dev/tee*` assumptions
+- **Qualcomm adapter**: `qcomtee` plus Qualcomm-specific object invocation
 
-For passkeys and WebAuthn, Expose needs to generate attestation certificates chained to the hardware root of trust. On Pixel, Titan M2 handles this — the OS relays the attestation request and returns the signed certificate chain. On the Nothing Phone, QTEE provides TEE-level attestation.
+### 6.2 Credential verification and AuthToken plumbing
 
-This is important for web authentication (passkeys) and could also be used for Expose's own app signing and verification (related to LLP 0009's trust model).
+Credential verification is not just "check a PIN in the TEE." Android's authentication design ties together:
 
-### 5.4 Verified Boot integration
+- Gatekeeper (or Weaver, when available)
+- biometric trustlets
+- KeyMint
+- shared HMAC-based AuthTokens
 
-Both platforms verify the boot chain. When the bootloader is unlocked (as it will be for Expose), hardware attestation will report the device as unlocked/unverified. This is a known trade-off for custom OSes.
+If Expose wants Android-equivalent security semantics for lockscreen-gated keys, it needs a normal-world coordinator that preserves these relationships. This is a bigger integration problem than a simple keystore wrapper.
 
-Options:
+### 6.3 Attestation and passkeys
 
-- **Accept "unlocked" attestation state.** Simple, but some services (banking apps, SafetyNet/Play Integrity equivalents) reject unlocked devices.
-- **Custom attestation root.** Expose provisions its own attestation keys and certificate chain, separate from Google/Qualcomm. Apps that trust Expose's root will get valid attestation; apps that only trust Google's root won't.
-- **Vendor partnership.** If Expose ever reaches a scale where it ships on devices, the OEM could provision Expose's keys in the factory. This is the long-term path but not relevant for Phase 0.
+Android key attestation is useful because it can report:
 
-**How GrapheneOS does it (reference model).** GrapheneOS has its signing key included in the Pixel's `avb_custom_key` mechanism — Google has specifically added support for this. This means StrongBox/KeyMint attestation certificates can report a valid verified-boot state for GrapheneOS, not just "unlocked bootloader." Their **Auditor** app performs attestation using Android's hardware-backed KeyStore APIs (calling down to KeyMint in the TEE), verifying the attestation chain, OS identity (via the verified boot fingerprint), and device integrity. It supports both peer-to-peer and scheduled remote checks.
+- whether a key is TEE-backed or StrongBox-backed
+- the verified boot key
+- whether the device was locked
+- the verified boot state (`Verified`, `SelfSigned`, `Unverified`, `Failed`)
+- patch level and related metadata
 
-This is a specific arrangement with Google; most custom ROMs get degraded attestation status. Whether Expose could obtain similar treatment is a business question worth exploring once we have a working prototype — it would significantly improve compatibility with security-sensitive apps.
+That makes it valuable for Expose-aware services and for truthful device claims.
 
-### 5.5 Encrypted storage
+Two constraints matter:
 
-File-based encryption (FBE) using hardware-wrapped keys. Both Tensor and Snapdragon support inline storage encryption hardware (the storage controller encrypts/decrypts on the fly without CPU involvement).
+- unlocked devices must report truthful degraded state; Expose should not try to spoof stock verified state
+- ordinary app installation should **not** depend on remote attestation, matching LLP 0020
 
-**Two tiers of encrypted storage:**
+For passkeys, the most important primitive is hardware-backed key storage. Full attestation should remain a deliberate feature, not an ambient requirement for every app.
 
-- **Device Encrypted (DE)** storage is accessible after boot but before the user unlocks the device. Uses a key derived from hardware-bound secrets. Needed for things like alarm clocks, incoming call display, and the lock screen itself. The TEE provides the key derivation.
-- **Credential Encrypted (CE)** storage is only accessible after the user enters their PIN/password/biometric. The encryption key is derived from a combination of the user's credential and a hardware-bound secret (via Gatekeeper/Weaver in the TEE/SE). This is where app data, photos, messages, etc. live.
+### 6.4 Storage encryption lifecycle
 
-**Key wrapping flow:** The raw encryption keys never leave the TEE/SE. The kernel receives a "wrapped" key blob that the inline crypto engine can use but that cannot be unwrapped in software. On credential unlock, the TEE verifies the user's credential via Gatekeeper, then releases the wrapped CE key to the kernel. If the credential is wrong, the TEE refuses — and rate-limits further attempts.
+Expose needs Android-equivalent lifecycle handling for encrypted storage:
 
-**What Expose needs to implement:** A key management daemon that coordinates with the TEE (via KeyMint) to generate, store, and release wrapped keys at the right lifecycle moments (boot, unlock, lock, user switch). The kernel-side inline encryption support is already in mainline Linux (`blk-crypto` framework with hardware-wrapped key support). The complexity is in getting the lifecycle right — particularly around lock/unlock transitions and what happens when the user changes their credential.
+- device-encrypted storage available before first unlock
+- credential-encrypted storage unlocked only after successful user authentication
+- key release, relock, credential change, and wipe flows coordinated with secure hardware
+
+Mainline Linux already has inline encryption and block-layer support. The hard part is the OS lifecycle daemonry and secure key release policy, not the crypto primitive itself.
+
+### 6.5 Expose attestation layer
+
+Per LLP 0020, Expose may add its **own** attestation root for Expose-aware services. That can be useful, but it is an additive layer:
+
+- it does not replace OEM attestation
+- it must not misrepresent an unlocked device as OEM-verified stock
+- it should be claim-based and explicit about what is actually being attested
 
 ---
 
-## 6. Relevant Standards and Interfaces
+## 7. Relevant Standards and Interfaces
 
-| Standard | What it is | Relevance to Expose |
+| Standard / interface | What it is | Relevance to Expose |
 |---|---|---|
-| **GlobalPlatform TEE** (v1.3) | Defines TEE system architecture, client/internal APIs, TA management | Both OP-TEE and Trusty implement subsets. Our normal-world client follows the GP TEE Client API. |
-| **Android KeyMint/Keymaster** | De facto interface for hardware-backed crypto on mobile | Even as a non-Android OS, we'll likely implement this protocol to talk to existing TAs. |
-| **FIDO2 / WebAuthn** | Hardware attestation for passkeys | Requires hardware-backed attestation key. Both Titan M2 and QTEE support this. |
-| **FIPS 140-2/140-3** | Crypto module validation | Qualcomm's crypto engines are FIPS-certified; certification transfers to any OS using them correctly. |
-| **Common Criteria EAL 4+** | Security evaluation for secure elements | Relevant if we need to make security claims about the hardware. |
-| **PKCS#11** | Standard API for cryptographic tokens | Some TEE client libraries expose PKCS#11 interfaces, letting standard crypto libraries (OpenSSL, rustls) use hardware-backed keys transparently. Worth implementing as a convenience layer. |
+| **GlobalPlatform TEE** | Common TEE architecture and client API conventions | Useful for OP-TEE and parts of the Linux TEE ecosystem, but not a universal contract for Pixel Trusty |
+| **Android KeyMint / Gatekeeper / Weaver HALs** | Android-facing contracts for hardware-backed keys and authentication | Important for semantics, token formats, and attestation schema; not the same thing as the secure-world transport |
+| **Android key attestation** | Certificate format and claims for hardware-backed keys | The best existing model for truthful boot and security-level claims on these devices |
+| **WebAuthn / FIDO2** | Passkey and authenticator standards | Relevant for passkey support; hardware-backed keys matter more than universal attestation by default |
+| **FIPS 140-2 / 140-3** | Validation program for cryptographic modules | Relevant only if Expose targets certified deployments; validated components do not automatically make Expose a validated product |
+| **Common Criteria** | Evaluation framework for secure components | Useful for understanding hardware claims, but not something Expose inherits automatically |
+| **PKCS#11** | Standard userspace crypto-token API | Potential convenience layer Expose could expose on top of its own key service, if it helps standard tooling |
 
 ---
 
-## 7. Open Questions
+## 8. Open Questions
 
-1. **Does the Snapdragon 7 Gen 4 include an SPU?** This determines whether the Nothing Phone has StrongBox-grade security or TEE-only. Need to check Qualcomm's documentation or the device's Android keystore attestation certificate.
+1. **What is the exact security tier of the Nothing target on real hardware?** Confirm the exact SoC / SKU, attestation security level, and StrongBox status on-device instead of inferring it.
 
-2. **Can we use Qualcomm's OP-TEE fork on SM7750?** If yes, this gives us more control over the secure world on the Nothing Phone. If no, we're limited to QTEE's client interface.
+2. **What is the minimum viable Pixel host stack?** Determine which Trusty and Titan host-side pieces can be reused or ported into Expose's non-Android userspace.
 
-3. **What attestation model do we want?** Accept unlocked state, provision our own root, or defer the decision? This affects how banking apps and other security-sensitive apps behave on Expose.
+3. **What is the minimum viable Qualcomm host stack?** Determine what user-space code is required on top of `qcomtee` to reach existing QTEE-backed services.
 
-4. **How do we handle DRM (Widevine)?** Streaming services require Widevine L1 (TEE-backed) for HD content. The Widevine TA runs in the TEE and is licensed from Google. This is a business relationship question, not a technical one, but it affects user experience.
+4. **Where do the Nothing security components live?** Verify which partitions, firmware images, or filesystems hold the necessary trustlets and whether Expose must preserve or mount them explicitly.
 
-5. **Biometric binding.** Both devices have fingerprint sensors. The TEE handles biometric template storage and matching. Do we implement Android's BiometricPrompt-equivalent interface, or design our own? The TEE-side TAs are already there; we need the normal-world framework.
+5. **Do we bootstrap via Android-compatible host services or go straight to Expose-native adapters?** The former may reduce risk; the latter may produce a cleaner long-term design.
 
-6. **Relationship to LLP 0009 (signed app bundles).** Hardware attestation could strengthen app bundle verification — the device could attest that it's running a genuine copy of Expose with an intact boot chain, which app developers could check. Worth exploring as part of the trust model.
+6. **How should biometrics fit into the model?** Fingerprint and other biometric flows need to interoperate with the same AuthToken and key-release machinery as PIN / password authentication.
 
-7. **NFC payments and eSIM.** The secure element is also involved in NFC payments (Google Pay) and SIM/eSIM provisioning. These use the NFC controller's embedded SE and the UICC, not just the TEE — they're a separate integration surface. Users will expect contactless payments and eSIM to work. This is out of scope for this research doc but needs its own investigation.
+7. **What attestation model is useful for Expose-aware services?** OEM attestation, Expose attestation, and app trust should stay separate, per LLP 0020.
 
-8. **TA blob licensing on Qualcomm.** If Expose needs to ship Qualcomm's proprietary TA binaries (KeyMint, Gatekeeper, etc.) to support the Nothing Phone, what are the licensing terms? LineageOS sidesteps this by requiring users to flash stock firmware first. We may need a similar approach or a licensing agreement.
-
-9. **GrapheneOS-style attestation partnership.** GrapheneOS has its signing key in the Pixel's `avb_custom_key` mechanism, giving it valid verified-boot attestation. Could Expose obtain similar treatment from Google? This is a business question but has significant technical implications for app compatibility.
+8. **How much of the surface is security architecture versus ecosystem work?** Widevine, NFC payments, eSIM, and some privileged app compatibility questions are not blocked by the TEE architecture alone.
 
 ---
 
-## 8. Recommended Next Steps
+## 9. Recommended Next Steps
 
-1. **Start with the Pixel.** Trusty is open-source, Titan M2 has AOSP host-side code, TAs are self-contained in the Trusty partition (no blob management), and GrapheneOS provides a reference for how a custom OS integrates with the full hardware security stack.
+1. **Confirm device facts on actual hardware.** On the Nothing target, inspect the stock device's reported keystore security level, attestation chain, and firmware layout before making further architecture claims.
 
-2. **Implement KeyMint client first.** It's the foundation everything else depends on. Study AOSP's KeyMint AIDL interface and the Trusty IPC mechanism. The `platform/external/nos/host` code in AOSP is the reference for Titan M2 communication.
+2. **For the security subsystem specifically, start with Pixel.** This is compatible with LLP 0016's broader choice to prioritize the Nothing device for graphics and driver bring-up. Security and graphics can have different "device #1" choices.
 
-3. **Solve the Nothing Phone TA blob problem early.** Before committing to the Nothing Phone as a target for security features, determine: (a) whether the TA blobs can be preserved during Expose installation, (b) what the licensing situation is for redistributing them, and (c) whether Qualcomm's OP-TEE fork is an alternative path for SM7750.
+3. **Map the host-side transport for each platform.** Treat Pixel Trusty IPC and Qualcomm `qcomtee` as separate integration efforts from day one.
 
-4. **Verify SPU on Snapdragon 7 Gen 4.** Check `ro.hardware.keystore` property or attestation certificate chain on a stock Nothing Phone (4a) Pro to determine if StrongBox is present.
+4. **Design an Expose-native service boundary first.** Do not start by hard-coding Android HAL assumptions into the OS boundary. Put the vendor-specific behavior behind adapters.
 
-5. **Defer attestation model decision.** For Phase 0, accepting "unlocked" attestation is fine. Explore the GrapheneOS-style `avb_custom_key` partnership with Google once we have a working prototype.
+5. **Assume TEE-class security on Nothing until StrongBox is proven.** If StrongBox is present, treat it as an upgrade path, not a baseline dependency.
 
-6. **Defer DRM/Widevine, NFC payments, and eSIM.** These are important for users but are business/integration problems, not security architecture decisions. Focus on the core security primitives first.
+6. **Defer secure-world replacement and compliance claims.** Replacing QTEE or claiming FIPS-level properties should not be on the critical path for Phase 0.
+
+7. **Keep attestation truthful.** Align all future design work in this area with LLP 0020's rule that unlocked devices must say they are unlocked.
+
+---
+
+## 10. Sources
+
+- [AOSP: Authentication](https://source.android.com/docs/security/features/authentication)
+- [AOSP: Trusty TEE](https://source.android.com/docs/security/features/trusty)
+- [AOSP: Trusty API reference](https://source.android.com/docs/security/features/trusty/trusty-ref)
+- [AOSP: Key and ID attestation](https://source.android.com/docs/security/features/keystore/attestation)
+- [Linux kernel docs: QTEE](https://www.kernel.org/doc/html/next/tee/qtee.html)
+- [Qualcomm: Snapdragon 7 Gen 4 product brief](https://www.qualcomm.com/content/dam/qcomm-martech/dm-assets/documents/Snapdragon-7-Gen-4-Mobile-Platform-Product-Brief.pdf)
+- [NIST CMVP FAQ](https://csrc.nist.gov/Projects/cryptographic-module-validation-program/faqs)
+- [NIST FIPS 140-3 CMVP Management Manual](https://csrc.nist.gov/csrc/media/Projects/cryptographic-module-validation-program/documents/FIPS-140-3-CMVP%20Management%20Manual.pdf)
+- [GrapheneOS: Attestation compatibility guide](https://grapheneos.org/articles/attestation-compatibility-guide)

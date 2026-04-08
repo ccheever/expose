@@ -110,13 +110,46 @@ The system should have four major pieces:
 - **assistant surface**
   Text, voice, and multimodal entry points plus response UI
 - **planner/executor**
-  The orchestration layer that chooses tools and executes plans
+  The orchestration layer that chooses tools, composes multi-step plans, and executes them (see "Multi-step plan execution" below)
 - **action registry**
-  Index of system actions, app actions, and state queries
+  Index of system actions, app actions, state queries, and entity resolvers
 - **audit and confirmation service**
-  Preview UI, approval flow, and action history
+  Preview UI, approval flow, action history, and undo
 
 The planner/executor is model-agnostic. LLP 0025 defines how models are chosen and where they run.
+
+### Multi-step plan execution
+
+Many useful requests span multiple apps or services and involve time dependencies. "Turn on Do Not Disturb until my 3pm meeting ends" requires: (1) query the calendar for the 3pm meeting's end time, (2) enable DND, (3) schedule a future action to disable DND at the meeting's end.
+
+The planner/executor should support:
+
+#### Plan composition
+
+The model decomposes a request into a sequence of steps, each targeting a system API or app action. Steps can have dependencies (step 2 uses data from step 1's result) and time triggers (step 3 fires at a specific time).
+
+A plan is a structured object:
+- ordered list of steps with dependency edges
+- each step references an action from the registry
+- parameters may be literals or references to prior step outputs
+- steps may carry a `scheduled_at` time for deferred execution
+
+#### Confirmation granularity
+
+Multi-step plans should be confirmed as a unit when possible. The assistant shows the full plan: "I'll check your calendar, turn on DND, and turn it off when your 3pm meeting ends at 4:30pm. OK?" One confirmation, not three.
+
+If individual steps within the plan have different sensitivity classes, the highest class governs the whole plan's confirmation requirement. A plan that includes a destructive step is a destructive plan.
+
+#### Monitoring and failure handling
+
+Active plans are tracked by the planner/executor. If a step fails:
+
+- **Fail-fast for dependent steps**: if step 1 fails and step 2 depends on its output, step 2 is cancelled immediately.
+- **Compensating actions**: if step 1 succeeded but step 2 fails, the planner checks whether step 1 is reversible and offers to undo it. Example: if DND was enabled but the calendar query to determine the end time fails, the assistant notifies the user and offers to disable DND or leave it on indefinitely.
+- **User notification**: any partial failure in a multi-step plan produces a notification explaining what happened, what succeeded, and what the user needs to do (if anything).
+- **Deferred step cancellation**: the user can cancel scheduled future steps at any time through the assistant history.
+
+The audit trail records the full plan structure and per-step outcomes.
 
 ### Signed declaration model
 
@@ -155,9 +188,38 @@ Apps may also expose:
 - **state queries**
   Structured read surfaces such as "recent messages" or "next upcoming event"
 - **entity resolvers**
-  Helpers that turn names or phrases into app-specific objects
+  Helpers that turn names or phrases into app-specific objects (see "Entity resolution" below)
 
 This should live in the app-facing SDK and signed app metadata layer, not be collapsed into the raw capability manifest. The capability manifest declares what powers the app may request. The assistant action manifest declares what tasks the app offers to the assistant.
+
+### Entity resolution
+
+When the user says "send a message to Daehyeon," the assistant must resolve "Daehyeon" to a concrete recipient in a specific app. This is one of the hardest problems in assistant design because the same name may exist in multiple apps with different identities (a Twitter handle, a phone contact, a Slack user).
+
+The resolution model has three layers:
+
+#### 1. System entity index
+
+The OS maintains a lightweight cross-app entity index for common types: people, places, apps. The contacts system service is the primary source for people. Apps can contribute supplementary identities (e.g., Twitter handles, Slack usernames) through the entity resolver API, tagged with the contributing app.
+
+When the assistant resolves "Daehyeon," the system index returns a ranked list of candidates across all contributing apps:
+- Daehyeon Kim (phone contact, has phone number + email)
+- @daehyeon (Twitter, contributed by Twitter app)
+- Daehyeon K. (Slack workspace, contributed by Slack app)
+
+#### 2. Context narrowing
+
+The action type narrows the candidate set. "Send a message on Twitter" eliminates the phone contact and Slack entries. "Send a message to Daehyeon" without specifying an app requires disambiguation.
+
+#### 3. Disambiguation
+
+When the context doesn't narrow to a single candidate:
+
+- **Learned defaults**: the assistant remembers the user's past choices. If the user has sent messages to Daehyeon via Twitter three times and never via Slack, Twitter becomes the default. Defaults are stored locally and decay over time if not reinforced.
+- **Ask**: if no default exists or confidence is low, the assistant asks: "Daehyeon on Twitter or Slack?" This should be a quick-tap choice, not a verbose dialog.
+- **Action-type defaults**: the user can set per-action-type defaults in settings (e.g., "messages always go through iMessage/SMS unless I specify otherwise").
+
+Entity resolvers are registered as part of the app's signed assistant action manifest. The system entity index is read-only for apps — they contribute through the resolver API but cannot modify other apps' contributions.
 
 ### Prepared actions and confirmation binding
 
@@ -266,6 +328,36 @@ This implies:
 - explicit confirmation on risky actions
 - no hidden instruction channels from app content into privileged execution
 
+### Conversation context and memory
+
+The assistant needs some form of persistent memory to be useful beyond single-shot commands. The question is how much.
+
+#### Session context
+
+Within a single conversation session, the assistant should maintain full context. "Send a message to Daehyeon saying we should get coffee" followed by "actually make that lunch" should work without re-stating the recipient or app.
+
+Sessions expire after a period of inactivity (e.g., 5 minutes of no interaction). Starting a new session starts with a clean context. The user can also explicitly end a session.
+
+#### Learned preferences
+
+The assistant should remember cross-session preferences that make it faster over time:
+
+- entity disambiguation defaults ("Daehyeon" usually means Twitter, not Slack)
+- action-type routing ("messages" usually means SMS unless I say otherwise)
+- phrasing shortcuts ("the usual" means a specific coffee order, if the user has taught it)
+
+These are stored locally on-device, never sent to cloud providers, and viewable/deletable by the user in settings. They are simple key-value associations, not full conversation history.
+
+#### What the assistant should NOT remember
+
+- Full conversation transcripts across sessions. The assistant is not a diary.
+- Sensitive content from past interactions (message contents, financial details, medical info). The assistant may remember that it sent a message to Daehyeon last Tuesday but not the message content.
+- Anything the user explicitly asks it to forget.
+
+#### Storage and privacy
+
+All persistent assistant state (preferences, entity defaults, action history) is local-only by default. If the user switches devices, this state transfers through the device migration flow, not through a cloud sync service. Cloud providers receive only what is needed to process the current request — never the full preference store.
+
 ### Audit trail and undo
 
 The assistant should maintain a user-visible history of:
@@ -302,10 +394,10 @@ Rejected. That recreates the current ecosystem's fragmentation and makes broad c
 
 ## Open questions
 
-1. What should the ranking policy be when multiple apps expose an action that could satisfy the same request?
+1. Should third-party assistants ever be allowed to register as the system default, or should Expose reserve that role for the first-party assistant?
 
-2. How much personalization and long-term memory should the assistant have, and where should that state live?
+2. What is the right activation UX on phones: wake word, hardware button, swipe gesture, or a mix of all three?
 
-3. Should third-party assistants ever be allowed to register as the system default, or should Expose reserve that role for the first-party assistant?
+3. What are the right limits on plan complexity? Should the planner be allowed to compose arbitrarily long chains of actions, or should there be a hard cap (e.g., 10 steps) to prevent runaway plans?
 
-4. What is the right activation UX on phones: wake word, hardware button, swipe gesture, or a mix of all three?
+4. How should learned preferences interact with multiple user profiles on the same device (e.g., a shared family tablet)?

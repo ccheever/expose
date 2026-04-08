@@ -16,15 +16,9 @@ This is not a general-purpose "web app wrapper" framework. It's a single purpose
 
 ## Motivation
 
-YouTube is the most-used media app on any phone. LLP 0036 says "lean on the browser" for YouTube, and that's true — YouTube works in Chromium. But there's a meaningful gap between "works in the browser" and "feels like a real app":
+YouTube is the most-used media app on any phone. LLP 0036 says "lean on the browser" for YouTube, and that's true — YouTube works in Chromium. But there's a meaningful gap between "works in the browser" and "feels like a real app": background audio stops when the user switches away, PiP is inconsistent, there are no system media controls (lock screen, headphone buttons), no deep links from other apps, and no app drawer icon.
 
-1. **Background audio.** YouTube in a browser tab stops playing when the user switches away. YouTube Premium exists largely to unlock this. An OS-level app can trivially keep the WebView's audio session alive when the app loses focus.
-2. **Picture-in-picture.** The browser can do PiP via the Web API, but it's opt-in per site and YouTube's mobile web PiP is inconsistent. A native app can hand the video surface to the compositor (LLP 0007, LLP 0008) for real system PiP.
-3. **System media controls.** Lock screen playback controls, notification media card, headphone button handling — these need integration with the audio system (LLP 0026) that a browser tab doesn't get automatically.
-4. **Deep links.** `youtube.com` links from Messages, the AI assistant, or any other app should open in the YouTube app, not spawn a browser tab. This is table stakes for feeling like a real phone.
-5. **Launch icon.** Users expect YouTube in their app drawer, not a bookmark.
-
-The gap matters because YouTube is the app people will compare most directly to their old phone. If it feels worse on Expose, that's what they'll tell their friends.
+The gap matters because YouTube is the app people will compare most directly to their old phone. If it feels worse on Expose, that's what they'll tell their friends. A thin native shell that adds OS-level integrations closes this gap without reimplementing YouTube.
 
 ## Approach: Chromium WebView Wrapper
 
@@ -80,6 +74,8 @@ When the user swipes home or switches apps during video playback:
 4. Tap on the PiP window returns to the full app.
 
 The Web Picture-in-Picture API may work here if YouTube's mobile web supports it. If not, the app can extract the `<video>` element's surface directly since we control the WebView implementation.
+
+> **Note:** LLP 0007/0008 provide the compositor infrastructure, but PiP window management (sizing, placement, dismissal gestures, return-to-app) is not yet specified there. This RFC assumes that API exists; it may need its own section in the compositor spec or a dedicated LLP.
 
 ### System Media Controls
 
@@ -166,4 +162,5 @@ LLP 0036 (Built-in App Surface) currently lists YouTube under the browser escape
 2. **Casting.** Chromecast support through the WebView is theoretically possible since Chromium supports it. Worth investigating but not a launch requirement.
 3. **Cookie/session sharing with Browser.** Should the YouTube app share the browser's cookie jar so users who sign into Google in the browser are automatically signed in to the YouTube app? Probably yes, but there are privacy implications to consider.
 4. **Notifications.** YouTube's web push notifications could work through the WebView. Worth enabling if the notification system supports web push, but not critical — most users don't love YouTube notifications anyway.
-5. **YouTube TV / YouTube Premium features.** Premium users get downloads and background play natively. Our background play feature overlaps with Premium — is that a problem? Probably not legally (we're just not suspending the audio), but worth thinking about.
+5. **YouTube Premium interaction.** Premium users get downloads and background play natively. Our background play feature overlaps with Premium. If the user is signed into a Premium account, does the app get Premium benefits (ad-free, higher quality) via the web session? If so, we're both undercutting and benefiting from Premium simultaneously — worth thinking through the positioning.
+6. **Visibility API behavior.** YouTube uses the Page Visibility API to detect backgrounding and pause playback for non-Premium users. We control the WebView and can manage what the API reports. Decide whether to spoof visibility (more aggressive, higher legal risk) or find another mechanism to keep audio alive.
