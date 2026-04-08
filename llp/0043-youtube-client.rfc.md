@@ -5,7 +5,8 @@
 **Systems:** Apps, Browser, Compositor, Media
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0007, LLP 0008, LLP 0026, LLP 0036, LLP 0042
+**Revised:** 2026-04-08
+**Related:** LLP 0007, LLP 0008, LLP 0016, LLP 0026, LLP 0034, LLP 0036, LLP 0042
 
 ## Summary
 
@@ -27,23 +28,11 @@ The gap matters because YouTube is the app people will compare most directly to 
 
 ## Approach: Chromium WebView Wrapper
 
-### Why not reverse-engineer YouTube's APIs?
+### Rejected alternatives
 
-Projects like NewPipe and yt-dlp demonstrate that it's technically possible to extract video streams from YouTube's internal APIs and build a fully custom player. We reject this approach for the YouTube app because:
+**Custom client (NewPipe / yt-dlp approach):** Reverse-engineering YouTube's internal APIs to build a fully custom player. Rejected because: (a) YouTube changes internal APIs frequently, so the app would break periodically; (b) legal risk — Google sends C&Ds to scraping projects, and a commercial OS is a bigger target; (c) YouTube's web already has every feature (comments, Shorts, live chat, playlists, etc.) that we'd spend years reimplementing; (d) Google account sign-in works natively in the web version.
 
-- **Maintenance burden.** YouTube changes internal APIs frequently. NewPipe breaks regularly and requires constant reverse-engineering effort. We don't want a built-in app that randomly stops working.
-- **Legal risk.** Google actively sends cease-and-desist letters to projects that scrape their APIs. A commercial OS shipping this as a default app is a much bigger target than an open-source side project.
-- **Feature parity.** YouTube's web experience includes recommendations, comments, subscriptions, playlists, live chat, chapters, Shorts, and dozens of other features that would take years to reimplement. The web already has all of them.
-- **Login/account.** Google account sign-in works natively in the web version. A custom client would need to either scrape the auth flow or go without accounts entirely.
-
-### Why not an Android compatibility layer?
-
-Running the actual YouTube Android APK through an Android compat layer (Waydroid-style) is theoretically possible but practically terrible for this use case:
-
-- **Google Play Services.** The YouTube Android app requires GMS, which is proprietary and only licensed to OEMs who pass Google's CTS certification. We won't have GMS.
-- **microG** (open-source GMS reimplementation) works partially but is unreliable for Google's own apps, which are the most aggressive about checking for real GMS.
-- **Strategic risk.** Building an Android compat layer to get YouTube creates pressure to use that layer for everything else, undermining the native Expo app ecosystem. See: ChromeOS becoming "the Android app runner."
-- **Performance overhead.** Running a full Android container adds memory pressure and latency for a single app.
+**Android compatibility layer (Waydroid-style):** Running the actual YouTube APK. Rejected because: (a) requires Google Play Services (proprietary, only licensed to CTS-certified OEMs — we won't have it); (b) microG works for some apps but Google's own apps are the most aggressive about checking for real GMS; (c) strategic risk of the compat layer becoming the default app platform, undermining Expo apps; (d) memory/latency overhead of running an Android container for one app.
 
 ### The WebView approach
 
@@ -147,13 +136,9 @@ YouTube's mobile web search works. The app ensures the system keyboard (LLP 0014
 
 YouTube Shorts work in the mobile web. The vertical swipe navigation should feel natural since we control scroll physics (LLP 0034) at the OS level.
 
-## What We Don't Build
+## Scope
 
-- **Custom UI.** No custom video player, no custom recommendation feed, no custom comments section. YouTube's web UI is the UI.
-- **Ad blocking.** We don't block YouTube ads. This would invite legal action and isn't worth the risk for a default app. Users who want ad blocking can install a third-party browser extension or app.
-- **Account management.** Google account sign-in/sign-out happens through YouTube's web flow. We don't build custom auth.
-- **Offline mode** (at launch). See Downloads stretch goal above.
-- **YouTube Music.** `music.youtube.com` could get the same treatment as a separate app in the future, but that's out of scope here.
+The shell is thin — YouTube's web UI is the UI. We don't build a custom player, ad blocking, or custom auth. We don't block ads (legal risk, not worth it for a default app). YouTube Music (`music.youtube.com`) is out of scope but could get the same treatment later.
 
 ## Risks
 
