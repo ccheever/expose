@@ -173,15 +173,17 @@ Qualcomm now has public OP-TEE-related code and client libraries. That is useful
 
 However, shipping devices typically enforce signatures on secure-world firmware. Expose should therefore treat "replace QTEE with OP-TEE" as a research path only, not as the baseline integration plan.
 
-### 4.5 Trustlet packaging and firmware preservation remain open questions
+### 4.5 TA packaging and firmware preservation remain open questions
 
-For the Nothing target, the current public material reviewed here does not establish exactly where the relevant security trustlets live, how they are packaged, or what a full Expose install would need to preserve.
+For the Nothing target, the current public material reviewed here does not establish exactly where the relevant security TAs live, how they are packaged, or what a full Expose install would need to preserve.
 
 That means Expose must verify, on stock hardware:
 
 - which firmware partitions or filesystems contain the security components
 - which ones survive normal flashing workflows
 - which components are required for KeyMint, Gatekeeper, and storage encryption to keep working
+
+The expected patterns differ by vendor and should guide what to look for during bring-up. On Pixel, TAs are typically packaged inside the Trusty image on a dedicated secure partition (`trusty_a`/`trusty_b`) that standard OS flashing does not touch. On Qualcomm, TAs have historically been loaded from the normal-world filesystem (e.g. `/vendor/firmware_mnt/image/` or `/vendor/firmware/`) at runtime, meaning an OS install that replaces the vendor partition could break them. Neither pattern should be assumed to hold on the Nothing target without verification, but they indicate where to start looking.
 
 This is a bring-up question, not a solved property.
 
@@ -232,7 +234,7 @@ The adapter layer will likely differ per device:
 Credential verification is not just "check a PIN in the TEE." Android's authentication design ties together:
 
 - Gatekeeper (or Weaver, when available)
-- biometric trustlets
+- biometric TAs
 - KeyMint
 - shared HMAC-based AuthTokens
 
@@ -275,6 +277,8 @@ Per LLP 0020, Expose may add its **own** attestation root for Expose-aware servi
 - it must not misrepresent an unlocked device as OEM-verified stock
 - it should be claim-based and explicit about what is actually being attested
 
+There is precedent for non-stock OSes achieving non-degraded attestation on Pixel hardware. GrapheneOS has its signing key included in the Pixel's `avb_custom_key` mechanism, which allows StrongBox/KeyMint attestation certificates to report a valid verified-boot state rather than "unlocked bootloader." This is a specific arrangement with Google, not a generic capability — but it demonstrates that the mechanism exists and could in principle be extended to Expose if Google were willing.
+
 ---
 
 ## 7. Relevant Standards and Interfaces
@@ -299,15 +303,17 @@ Per LLP 0020, Expose may add its **own** attestation root for Expose-aware servi
 
 3. **What is the minimum viable Qualcomm host stack?** Determine what user-space code is required on top of `qcomtee` to reach existing QTEE-backed services.
 
-4. **Where do the Nothing security components live?** Verify which partitions, firmware images, or filesystems hold the necessary trustlets and whether Expose must preserve or mount them explicitly.
+4. **Where do the Nothing security components live?** Verify which partitions, firmware images, or filesystems hold the necessary TAs and whether Expose must preserve or mount them explicitly.
 
-5. **Do we bootstrap via Android-compatible host services or go straight to Expose-native adapters?** The former may reduce risk; the latter may produce a cleaner long-term design.
+5. **Do we bootstrap via Android-compatible host services or go straight to Expose-native adapters?** This is the most consequential architectural fork in the security stack. The Android-compatible path means carrying AOSP host-side code (HAL implementations, `hwservicemanager`-like infrastructure) and accepting its maintenance burden, but it de-risks initial bring-up because the host-side glue is known to work with the vendor TAs. The Expose-native path means less AOSP baggage and a cleaner long-term design, but requires reverse-engineering or reimplementing the vendor TA transport from the start. This decision should be made explicitly, not by accident.
 
 6. **How should biometrics fit into the model?** Fingerprint and other biometric flows need to interoperate with the same AuthToken and key-release machinery as PIN / password authentication.
 
 7. **What attestation model is useful for Expose-aware services?** OEM attestation, Expose attestation, and app trust should stay separate, per LLP 0020.
 
 8. **How much of the surface is security architecture versus ecosystem work?** Widevine, NFC payments, eSIM, and some privileged app compatibility questions are not blocked by the TEE architecture alone.
+
+9. **Rollback protection.** Both Titan M2 and Qualcomm's secure boot maintain rollback counters — the hardware refuses to boot firmware older than the current counter value, preventing downgrades to known-vulnerable versions. How does this interact with Expose's update mechanism? If Expose bumps a rollback counter during an OTA update, users cannot downgrade past that point. This needs to be understood before designing the OTA process, and ties into LLP 0009's update model.
 
 ---
 
