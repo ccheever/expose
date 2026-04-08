@@ -5,6 +5,7 @@
 **Systems:** OS, Kernel, Runtime, Graphics, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
+**Revised:** 2026-04-08
 
 ## Summary
 
@@ -248,10 +249,11 @@ Google's Fuchsia uses the Zircon microkernel and has a capability-based security
 ## Implementation plan
 
 ### Phase 0: Feasibility validation (weeks)
-- Boot mainline Linux on a Pixel device (postmarketOS likely already does this)
+- Boot mainline Linux on the Nothing Phone (4a) Pro, the primary bring-up target
 - Get a Wayland compositor displaying graphics with touch input
 - Run a React Native app (Hermes + Fabric) rendering to the Wayland surface
 - Validate GPU driver status (Mesa) on target hardware
+- Bring up the Pixel 10 Pro XL as a secondary target once the Nothing path is understood
 
 If any of these steps prove infeasible, the architecture needs revision before proceeding.
 
@@ -297,28 +299,28 @@ If any of these steps prove infeasible, the architecture needs revision before p
 - Community building
 - Hardware partnerships with OEMs
 
-## Open questions
+## Questions resolved since the initial draft
 
-1. **postmarketOS as base?** Should Expose build on postmarketOS for the base system, or start from scratch? postmarketOS has solved many low-level problems but may make opinionated choices that conflict with Expose's needs.
+Several questions from the first version of this RFC now have current answers in follow-on LLPs. They remain subject to change until those source LLPs move out of `Draft`, but they should no longer appear as architecture-level open questions.
 
-2. **Compositor: build or adopt?** Should Expose write a custom compositor or adopt/fork an existing one (wlroots, Mir)? A custom compositor allows full control over the animation and gesture system, but it's an enormous engineering effort.
+1. **Base system selection.** Current working direction: build from scratch with glibc + systemd, not on postmarketOS. See LLP 0011 and LLP 0016.
+2. **Compositor bootstrap strategy.** Current working direction: bootstrap quickly with existing scaffolding, then replace it with a custom compositor path as the unified renderer work matures. See LLP 0016.
+3. **Hermes process model.** Current working direction: per-app Hermes instances, not a shared system runtime. See LLP 0016.
+4. **Telephony backend direction.** Current working direction: a native telephony service over ModemManager/QMI on the Nothing Phone path, with a separate bridge/research story for the Pixel modem. See LLP 0019 and LLP 0016.
+5. **App signing and developer identity.** Current working direction: long-lived app root keys with optional identity binding layered on top, plus explicit trust tiers. See LLP 0015, LLP 0020, and LLP 0016.
+6. **Browser strategy.** Current working direction: ship full Chromium rather than a thin WebView shell or a from-scratch browser. See LLP 0016.
+7. **Battery management direction.** Current working direction: iOS-style suspension, OS-scheduled background work, timer coalescing, and deep suspend when the hardware path allows it. See LLP 0017 and LLP 0016.
 
-3. **Hermes as a system service?** Running a shared Hermes instance that multiple apps use could save memory, but introduces shared-state complexity and potential security issues. Is the memory saving worth it?
+## Remaining open questions
 
-4. **What about Kotlin Multiplatform / native Android devs?** The developer story focuses on Expo/React Native. What's the story for developers who write Kotlin or Java? Is the Android compat layer their only path, or do we offer native Expose APIs in Kotlin?
+1. **What about Kotlin Multiplatform / native Android developers?** The developer story focuses on Expo/React Native. What's the story for developers who write Kotlin or Java? Is the Android compatibility layer their only path, or do we offer native Expose APIs in Kotlin?
 
-5. **Telephony via RIL or a new abstraction?** Android's Radio Interface Layer is the standard way to talk to cellular modems. ModemManager (the Linux-native alternative) supports fewer modems. Which path works for the target hardware?
+2. **How much of Expo SDK needs to be rewritten vs. adapted?** Expo SDK modules currently have Android and iOS native implementations. Each module needs an Expose native implementation. How much of the Android implementation can be reused versus rewritten?
 
-6. **How much of Expo SDK needs to be rewritten vs. adapted?** Expo SDK modules currently have Android and iOS native implementations. Each module needs an Expose native implementation. How much of the Android implementation can be reused vs. rewritten?
+3. **GPU driver readiness.** How complete is Mesa's support for the GPUs in the target devices? What are the actual frame-rate, power, and feature-coverage limits on the target hardware? This remains a feasibility blocker.
 
-7. **GPU driver readiness?** How complete is Mesa's support for the GPUs in the target devices? What's the actual frame rate and feature coverage? This is a feasibility risk.
+4. **What does "feels like iOS" mean concretely?** We need a more explicit design language, interaction vocabulary, motion system, and typography governance so "polish" is reviewable rather than purely aspirational.
 
-8. **What does "feels like iOS" mean concretely?** We need a design language, interaction patterns, animation curves, typography system, etc. Who designs this? What are the specific reference points?
+5. **Accessibility architecture.** Accessibility is required, but the concrete architecture is still open: semantics pipeline, screen reader model, switch access, magnification, and how these cut across the compositor, SDK, and built-in surfaces.
 
-9. **Battery life.** Android's power management is deeply integrated (Doze, App Standby, battery optimization). Expose needs equivalent power management from early on or it won't be viable as a daily driver. What's the approach?
-
-10. **App signing and developer identity.** How do developers sign apps? Is there a centralized identity system, or is it more like PGP web-of-trust? How does this interact with the open distribution model?
-
-11. **Web browser.** A mobile OS needs a web browser. Ship Chromium? Firefox? Build something on top of a WebView? This is both a large engineering question and a philosophical one (browser engine diversity).
-
-12. **Instant app loading model.** How does the "load apps like websites" model work in practice? What's the security model for apps loaded from arbitrary URLs? How does this interact with capabilities and signing?
+6. **Instant app loading model.** How does the "load apps like websites" model work in practice? What is the security model for apps loaded from arbitrary URLs, and how does that interact with signing, capabilities, caching, and updates?

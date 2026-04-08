@@ -10,9 +10,20 @@
 
 ## Summary
 
-Running log of key architectural decisions for Expose, capturing what's been decided, what's been discussed but not yet decided, and what needs deeper discussion. Complements the RFCs (which describe *what* we're building) with the *choices* made along the way.
+Running log of Expose's current architectural direction. This document captures three different things in one place: settled decisions, current working directions that downstream planning is assuming, and cross-cutting open questions that still need resolution.
 
-## Decided
+It exists to keep the repo coordinated while many source LLPs are still in `Draft`. It is a coordination document, not a replacement for the source LLPs.
+
+## Semantics
+
+- **Source LLPs remain authoritative.** This log summarizes where the project currently stands; the detailed rationale and change history still live in the referenced LLPs.
+- **Accepted decision** means the source LLP is `Accepted`/`Active`, or the project is intentionally treating the choice as effectively settled.
+- **Current working direction** means the source LLP is still `Draft`, but downstream planning should assume that direction unless and until the source LLP changes.
+- **Open questions** at the end are the residual unresolved items from those draft LLPs. If a question has been answered elsewhere, it should not remain listed as open in higher-level planning docs.
+
+## Current project direction
+
+Unless an entry explicitly says `Accepted`, treat it as the current working direction rather than an immutable contract.
 
 ### Target hardware
 
@@ -20,11 +31,11 @@ Running log of key architectural decisions for Expose, capturing what's been dec
 
 ### Primary language: Rust
 
-Decided in LLP 0005. Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
+**Accepted in LLP 0005.** Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
 
 ### Graphics: Vulkan + Skia (start), Vello (track)
 
-Decided in LLP 0003. Vulkan is the GPU API. Start with Skia for 2D rendering and text. Track Vello as a potential replacement once it matures (blur/filters, glyph caching). The unified renderer/compositor (LLP 0007) is the long-term goal.
+Current working direction from LLP 0003. Vulkan is the GPU API. Start with Skia for 2D rendering and text. Track Vello as a potential replacement once it matures (blur/filters, glyph caching). The unified renderer/compositor (LLP 0007) is the long-term goal.
 
 ### Compositor: custom, but bootstrap fast
 
@@ -44,7 +55,7 @@ The Expo SDK will target Expose via adapters — each SDK module gets an Expose 
 
 ### Fonts and text rendering
 
-Decided in LLP 0006. FreeType + HarfBuzz + Skia. Slight hinting, grayscale AA, gamma-correct blending. Inter as system UI font, JetBrains Mono (interim monospace), Literata for serif, Noto for emoji and internationalization.
+Current working direction from LLP 0006. FreeType + HarfBuzz + Skia. Slight hinting, grayscale AA, gamma-correct blending. Inter as system UI font, JetBrains Mono (interim monospace), Literata for serif, Noto for emoji and internationalization.
 
 ### Design philosophy
 
@@ -56,15 +67,15 @@ Decided in LLP 0006. FreeType + HarfBuzz + Skia. Slight hinting, grayscale AA, g
 
 ### Instant app loading / URL-based apps
 
-Strong enthusiasm. This will be a key differentiator for the platform — apps loadable on-demand from URLs, cached locally after first load. Building on Expo's existing OTA update infrastructure. Security model for URL-loaded apps needs design (see open questions).
+Current working direction: pursue this as a key differentiator for the platform — apps loadable on-demand from URLs, cached locally after first load. Build on Expo's existing OTA update infrastructure, but keep the security model explicitly open until it has its own settled design.
 
 ### Architecture principles
 
-Decided in LLP 0004. Performance is foundational. Use our stack-control advantage. Beautiful and intentional. User owns the device. Secure by default, open by choice. Native-first.
+Current working direction from LLP 0004. Performance is foundational. Use our stack-control advantage. Beautiful and intentional. User owns the device. Secure by default, open by choice. Native-first.
 
 ### Kernel foundation: mainline Linux
 
-Decided in LLP 0002 and expanded in LLP 0039. Expose builds on **mainline Linux**, not XNU, FreeBSD, or Android's long-lived kernel fork. Linux is the only practical foundation for the target devices, GPU/driver stack, Binder, Linux sandboxing primitives, and Android compatibility story.
+Current working direction from LLP 0002, with rationale expanded in LLP 0039. Expose builds on **mainline Linux**, not XNU, FreeBSD, or Android's long-lived kernel fork. Linux is the only practical foundation for the target devices, GPU/driver stack, Binder, Linux sandboxing primitives, and Android compatibility story.
 
 **Licensing implication:** the kernel layer is GPLv2-governed, and Expose should treat kernel patches and Linux-derived kernel code separately from the higher-level Expose userland. The syscall boundary means Expose user-space code and apps do not need to be GPL merely because they run on Linux.
 
@@ -179,7 +190,7 @@ See LLP 0019 (telephony research) for full analysis.
 
 ### App trust, developer identity, and attestation
 
-Decided in LLP 0020. Expose separates three things that other platforms often blur together:
+Current working direction from LLP 0020. Expose separates three things that other platforms often blur together:
 
 1. **Package authenticity** — was this app version signed by an authorized signer for this `app_id`?
 2. **Publisher identity** — who does that signer claim to be, and how strong is that claim?
@@ -211,7 +222,7 @@ See LLP 0020 for the full model, LLP 0015 for ecosystem comparison research, and
 
 ### Capability broker: centralized policy, local enforcement
 
-Decided in LLP 0021. Expose's capability model has three layers:
+Current working direction from LLP 0021. Expose's capability model has three layers:
 
 1. **Declaration** in the signed capability manifest
 2. **Persistent grant policy** stored by the system
@@ -274,7 +285,7 @@ Expose ships two first-party communication apps — **Expose Call** (video/audio
 
 ### Gesture recognition: OS-level primitive with compositor arbitration
 
-Decided in LLP 0033. Gesture recognition is a **system primitive**, not a per-app library concern. Three tiers:
+Current working direction from LLP 0033. Gesture recognition is a **system primitive**, not a per-app library concern. Three tiers:
 
 - **Tier A (system gestures):** Compiled into the compositor. Back swipe, home gesture, notification shade pull. These always win arbitration.
 - **Tier B (app declarative gestures):** Apps describe gestures via a DSL; the compositor compiles recognizers from the declarations. Tap, long press, pan, pinch, swipe — standard gestures with consistent parameters across all apps.
@@ -290,7 +301,7 @@ See LLP 0033 for full design.
 
 ### Scroll physics: compositor-native
 
-Decided in LLP 0034. Scroll physics run in the **compositor**, not in the app process. This is the single most important interaction to get right.
+Current working direction from LLP 0034. Scroll physics run in the **compositor**, not in the app process. This is the single most important interaction to get right.
 
 **Key design choices:**
 - Exponential deceleration (iOS-style), not linear friction.
@@ -304,7 +315,7 @@ See LLP 0034 for full design.
 
 ### Networking: systemd-networkd + iwd + Expose Network Service
 
-Decided in LLP 0040. Networking uses **systemd-networkd** (link config, DHCP, IPv6) and **systemd-resolved** (DNS with DoT) as the base layer, **iwd** for Wi-Fi management (smaller and cleaner than wpa_supplicant), and a custom **Expose Network Service** for mobile-specific orchestration: network selection, metering, per-app policy, captive portal handling, and seamless Wi-Fi/cellular transitions.
+Current working direction from LLP 0040. Networking uses **systemd-networkd** (link config, DHCP, IPv6) and **systemd-resolved** (DNS with DoT) as the base layer, **iwd** for Wi-Fi management (smaller and cleaner than wpa_supplicant), and a custom **Expose Network Service** for mobile-specific orchestration: network selection, metering, per-app policy, captive portal handling, and seamless Wi-Fi/cellular transitions.
 
 **Key design choices:**
 - iwd over wpa_supplicant (smaller, uses kernel crypto API, no OpenSSL dependency).
