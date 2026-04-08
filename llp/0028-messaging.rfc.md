@@ -77,7 +77,7 @@ Beyond plain text, Expose Messages supports:
 | **Text** | 0 | Unicode text with basic formatting (bold, italic, monospace, strikethrough). No Markdown rendering — just the subset that every messaging app supports. |
 | **Photos** | 1 | Compressed preview sent over the wire. Recipient can request full-res download from the EMP media store (see [Media storage](#media-storage) below). |
 | **Videos** | 1 | Same as photos. Adaptive quality based on connection. Inline playback in conversation. |
-| **Voice messages** | 1 | Press-and-hold to record. Waveform visualization. Playback at 1x/1.5x/2x speed. On-device transcription appears once intelligence features ship (Phase 2). |
+| **Voice messages** | 1 | Press-and-hold to record. Waveform visualization. Playback at 1x/1.5x/2x speed. Transcription appears once intelligence features ship (Phase 2), preferring on-device execution and falling back to cloud only if runtime policy allows with disclosure. |
 | **Files** | 1 | Any file type. Rendered inline when possible (PDFs, images). Download button for others. |
 | **Contacts** | 1 | Share a contact card (vCard). |
 | **Location** | 3 | Static pin or live location sharing (time-limited: 15 min, 1 hr, 8 hr). Requires location permissions and map integration. |
@@ -201,7 +201,7 @@ EMP uses the **Signal Protocol** (Double Ratchet + X3DH) for E2E encryption. Thi
 
 **Group messaging encryption** uses the Sender Keys variant of the Signal Protocol (same as WhatsApp groups). Each group member has a sender key that's distributed to other members. This is more efficient than pairwise encryption for large groups.
 
-**Group size limit is staged.** The protocol can support up to **1,024 members**, which is well within what Sender Keys can handle. But the product cap should rise with moderation tooling: launch with a smaller limit (for example 64 members), then increase it once admin controls, announcement mode, group links, and better group management ship. iMessage's 32-person limit is too low for community use cases, while Telegram-scale groups are closer to broadcast channels than conversations.
+**Group size limit is staged.** The protocol can support up to **1,024 members**, which is well within what Sender Keys can handle. But the product cap should rise with moderation tooling: launch with a smaller limit (for example 64 members), increase it once basic group roles and moderation ship, and only approach the full protocol limit after advanced group-management features prove out. iMessage's 32-person limit is too low for community use cases, while Telegram-scale groups are closer to broadcast channels than conversations.
 
 #### Wire format
 
@@ -335,9 +335,9 @@ Every conversation keeps the same overall UX posture:
 
 #### 5. Better group management
 
-- **Group links** — shareable invite link to join a group (with optional admin approval)
-- **Admin controls** — who can add members, who can change the group name/photo
-- **Announcement groups** — only admins can send messages (for broadcast use cases)
+- **Basic group roles and moderation** — Phase 3. Owner/admin roles, who can add members, who can change the group name/photo, who can pin messages, and the ability for admins to remove or block members.
+- **Group links** — Phase 4. Shareable invite link to join a group (with optional admin approval).
+- **Announcement groups** — Phase 4. Only admins can send messages (for broadcast use cases).
 - **Leave quietly** — leave a group without "X left the group" notification to everyone
 - **Shared group checklist** — AI-extracted action items and events (from the action extraction feature) are surfaced as a persistent, collaborative checklist pinned to the group. Members can check off items, add their own, and see who's responsible for what. This is a modern take on BBM Groups' shared lists — instead of manually creating a list, the AI builds it from the conversation and members refine it. Accessible from the group info screen.
 
@@ -378,7 +378,7 @@ MessageExtension.register({
 - **Delivery receipts.** On EMP, delivery receipts are always on. Knowing a message reached the recipient's Expose device is basic reliability, not surveillance. On RCS and SMS/MMS, delivery state follows what the underlying transport can actually prove.
 - **Read receipts and typing indicators** are opt-in, off by default. (BBM pioneered the D/R checkmark system — delivery confirmation is expected, read tracking is personal.)
 - **Last seen / online status** is opt-in, off by default.
-- **Abuse reporting.** Users can report a message or a user from within any conversation. Reports include the reported message(s) plus surrounding context (decrypted locally, submitted by the reporting user — the server cannot unilaterally read E2E conversations). Reports are reviewed by a trust & safety team. Repeated reports against an account can lead to rate-limiting, suspension, or ban from the EMP service. Group admins can independently remove and block members.
+- **Abuse reporting.** Users can report a message or a user from within any conversation. Reports include the reported message(s) plus surrounding context (decrypted locally, submitted by the reporting user — the server cannot unilaterally read E2E conversations). Reports are reviewed by a trust & safety team. Repeated reports against an account can lead to rate-limiting, suspension, or ban from the EMP service. In groups with admin roles enabled, admins can independently remove and block members.
 
 ### Storage and sync
 
@@ -444,6 +444,7 @@ Messages are stored locally in SQLite. When you set up a new Expose device:
 - Link previews
 - Location sharing
 - Sticker packs
+- Basic group roles and moderation controls
 - Pinned messages in group chats
 
 **Phase 4 — Polish:**
@@ -452,5 +453,5 @@ Messages are stored locally in SQLite. When you set up a new Expose device:
 - Disappearing messages
 - Shared media albums
 - Message drafting AI
-- Advanced group management (links, admin controls, announcement mode)
+- Advanced group management (group links, announcement mode, richer admin controls)
 - Raise the group size cap toward the protocol limit once moderation tooling is proven

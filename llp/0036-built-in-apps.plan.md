@@ -12,6 +12,8 @@
 
 Expose needs a set of first-party apps and system surfaces to be a usable phone on day one. This document catalogs every built-in app and system UI surface, assigns it to a ship tier, tracks its design status, and identifies dependencies. The goal is to ship the smallest credible set at launch and defer everything that users can get from the browser or third-party apps.
 
+**Total launch scope:** 10 Tier 1 apps, 2 infrastructure services, 8 system surfaces, 6 Tier 2 apps. 6 app categories deferred to post-launch or indefinitely.
+
 ## Principles
 
 1. **Fewer, better.** Every built-in app is code we maintain forever. Ship fewer apps and make them excellent rather than shipping a bloated default app suite.
@@ -47,7 +49,7 @@ The shell. App grid, dock, widgets (if any), search entry point. This is the mos
 Make and receive phone calls. Dial pad, recents, voicemail, in-call UI, DTMF, speakerphone, bluetooth audio routing.
 
 - **Status:** Telephony stack researched (LLP 0019)
-- **Dependencies:** Contacts, telephony stack, audio system (LLP 0026)
+- **Dependencies:** Contacts, telephony stack, audio system (LLP 0026), notification system service
 - **Complexity:** Medium-high. The telephony integration is the hard part; the UI is straightforward.
 - **Notes:** In-call UI must be a system overlay managed by the compositor, not a regular app window — see Incoming Call UI under System Surfaces. Call audio routing ties into LLP 0026.
 - **Regulatory:** Must support emergency calling (911/112/etc.) with E911 location data. This is a legal requirement in the US (FCC) and EU for any device sold as a phone, not an optional feature. Emergency calls must work without a SIM card and without unlocking the device.
@@ -89,7 +91,7 @@ Photo and video capture. Viewfinder, shutter, mode switching, HDR, portrait mode
 - **Status:** Pipeline researched (LLP 0018)
 - **Dependencies:** Camera HAL, compositor (for viewfinder), media library / photo picker (for capture handoff and review)
 - **Complexity:** Very high. Camera quality is a phone-defining feature. The pipeline research in LLP 0018 is a strong start but implementation is enormous.
-- **Notes:** Camera startup latency is the single most important metric. Target <300ms to first preview frame. Long lead time — start early, develop in parallel with other apps. The camera must not be blocked on the full Photos app UI; a lightweight review flow over the media library is sufficient while the gallery app matures.
+- **Notes:** Camera startup latency is the single most important metric. Target <300ms to first preview frame. Long lead time — start early, develop in parallel with other apps. The camera must not be blocked on the full Photos app UI; a lightweight review flow over the media library is sufficient while the gallery app matures. During Phase 3 (before the media library ships in Phase 4), the Camera will need a minimal inline capture-review UI.
 
 ### Photos / Gallery
 
@@ -143,7 +145,7 @@ The first thing any user sees. Language selection, Wi-Fi setup, Google/Expo acco
 Alarm, timer, stopwatch, world clock. People depend on their phone alarm to wake up every morning. Shipping without this makes the device unusable as a daily driver.
 
 - **Status:** Not started
-- **Dependencies:** Notification system (for alarm alerts), audio system (for alarm sound)
+- **Dependencies:** Notification system service (for alarm alerts), audio system (for alarm sound)
 - **Complexity:** Low. Excellent Expo dogfooding candidate.
 - **Notes:** The alarm must work reliably even when the device is in deep suspend (LLP 0016 §"Suspend strategy"). Alarms need to be registered with a system service that can schedule RTC wakeups, not just set timers in the app process. This is the one integration that's tricky despite the app itself being simple.
 
@@ -193,7 +195,7 @@ First-party keyboard, text input protocol, keyboard switcher, and dictation entr
 Always-on or wake-on-tap display. Shows time, date, notifications, and quick actions. Entry point for emergency calling (must be accessible without unlocking).
 
 - **Status:** Not started
-- **Dependencies:** Compositor (LLP 0007), notification system, biometric auth (fingerprint/face)
+- **Dependencies:** Compositor (LLP 0007), notification system service, biometric auth service (fingerprint/face)
 - **Notes:** The lock screen is the most-seen surface after the home screen. It sets the first impression every time you pick up the phone. Grayscale-first design philosophy applies strongly here.
 
 ### Notification Center / Shade
@@ -341,14 +343,13 @@ These apps are useful but not launch-critical. Users can get equivalent function
          ┌────────────────────────┐
          │ Contacts Provider /    │
          │ Contact Picker         │
-         └──┬────┬────┬────┬─────┘
-            │    │    │    │
-            v    │    │    v
-  ┌────────────┐ │    │  ┌──────────────┐
-  │ Contacts   │ │    │  │ Emergency /  │
-  │ App        │ │    │  │ Safety       │
-  └────────────┘ │    │  └──────────────┘
-                 v    v
+         └──┬────┬────┬───┬──┬───┘
+            │    │    │   │  │
+            v    │    │   │  v
+  ┌────────────┐ │    │   │ ┌──────────────┐
+  │ Contacts   │ │    │   │ │ Emergency /  │
+  │ App        │ │    │   │ │ Safety       │
+  └────────────┘ v    v   v └──────────────┘
            ┌────────┐ ┌────────┐ ┌───────┐
            │ Phone  │ │Messages│ │ Call  │
            └────────┘ └────────┘ └───────┘
@@ -372,7 +373,7 @@ These apps are useful but not launch-critical. Users can get equivalent function
          ├──> Lock Screen        ├──> Setup Wizard (enrollment)
          ├──> Notification Shade └──> App-level auth (later)
          ├──> Media Player
-         ├──> Messages
+         ├──> Phone, Messages
          └──> All apps (notifications)
 
          ┌──────────────────────────┐
@@ -383,13 +384,14 @@ These apps are useful but not launch-critical. Users can get equivalent function
              v        v                                         v
   ┌────────────────┐  ┌──────────────┐  ┌──────────────────────────┐
   │ System Keyboard│  │Home / Launcher│  │ Notification Shade       │
-  └────────────────┘  └──────────────┘  │ Quick Settings            │
-         │                              │ Recent Apps               │
-         v                              │ Share Sheet               │
-  ┌──────────────┐  ┌──────────────┐    │ Incoming Call UI          │
-  │ Lock Screen  │  │ Terminal     │    │ Lock Screen               │
-  │ (PIN entry)  │  └──────────────┘    └──────────────────────────┘
-  └──────────────┘
+  └───┬────────┬───┘  └──────────────┘  │ Quick Settings            │
+      │        │                        │ Recent Apps               │
+      v        v                        │ Share Sheet               │
+  ┌────────┐ ┌──────────────┐           │ Incoming Call UI          │
+  │Lock    │ │ Terminal     │           │ Lock Screen               │
+  │Screen  │ └──────────────┘           └──────────────────────────┘
+  │(PIN)   │
+  └────────┘
 
          ┌───────────┐   ┌──────────┐
          │ AI Runtime│──>│Assistant │
