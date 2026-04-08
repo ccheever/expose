@@ -17,6 +17,7 @@ This is **not** a plan to run `.ipa` binaries, emulate iOS, or implement full Ap
 - Swift and Objective-C should be first-class languages on Expose
 - common iOS app structure should be portable with modest changes
 - a constrained UIKit-style compatibility layer should exist for apps that are worth porting
+- `UIKitCompat` should be a supported secondary compatibility SDK, not Expose's primary app model
 - Expose should remain Expo-first and native-first rather than turning into "iOS on Linux"
 
 The proposed model is:
@@ -91,6 +92,8 @@ Swift / Obj-C source
 -> Expose APIs / compositor / capability broker
 -> Linux kernel
 ```
+
+`UIKitCompat` is a **secondary native UI path**. It exists to make selected ports practical, not to replace Expo or turn Expose into a UIKit-shaped platform.
 
 ### 2. Support levels
 
@@ -217,6 +220,16 @@ Full Auto Layout fidelity is not required. Ambiguous or unsatisfiable constraint
 
 This should be a deliberate subset, not a promise of full UIKit parity.
 
+`UIKitCompat` should be treated as a **supported compatibility SDK for ported apps**, not as the preferred greenfield UI framework for Expose:
+
+- teams may ship and maintain ported apps against it
+- new Expose apps should normally prefer Expo or Expose-native SDKs
+- new platform capabilities land in Expose-native APIs first
+- `UIKitCompat` gains adapters only when they materially improve the porting story for real apps
+- Expose does not commit to chasing Apple's annual SDK growth release-for-release
+
+In other words: `UIKitCompat` is stable enough to be worth porting to, but intentionally secondary in platform priority and scope.
+
 #### 4.3 Platform adapter layer
 
 Where iOS APIs correspond to system services Expose already wants, the compatibility layer should adapt them onto Expose's public platform model.
@@ -235,29 +248,31 @@ If an iOS API implies authority or lifecycle behavior that conflicts with Expose
 
 The compatibility layer must not quietly introduce a second heavyweight UI stack that ignores Expose's compositor architecture.
 
-The long-term design should be:
+The architectural choice is explicit:
 
-- UIKitCompat produces an intermediate view / layer tree
-- that tree is adapted into Expose scene-graph primitives
+- **Expo remains Expose's only primary direct-rendered fast path**
+- **`UIKitCompat` apps belong to Expose's secondary non-Expo UI path**
+- `UIKitCompat` uses a dedicated compatibility renderer that submits surfaces to the compositor
 - the compositor retains ownership of system gestures, transitions, frame pacing, and animation deadlines
 
 This keeps the compatibility layer aligned with LLP 0002 and LLP 0003:
 
-- direct rendering is preferred over opaque buffer handoff
+- Expo keeps the optimized single-pass direct-rendering path
+- compatibility apps do not force Expose to generalize that fast path around UIKit semantics
 - compositor-owned transitions remain consistent
 - touch and animation latency stay under system control
 
-#### 5.1 Bootstrapping path
+Whether the compatibility renderer speaks Wayland directly or a narrower internal surface protocol is an implementation detail. The important constraint is architectural: `UIKitCompat` is **not** the same thing as Expo's scene-graph fast path.
 
-For early milestones, Expose may permit a simpler rendering path for UIKitCompat apps if that materially accelerates bring-up:
+#### 5.1 Optional internal optimization
 
-- a surface-backed compatibility renderer
-- a more limited animation model
-- incomplete scene-graph integration
+Expose may later lower selected compatibility primitives into scene-graph primitives internally when that materially improves performance or polish:
 
-But this should be treated as a bootstrap stage, not the end state. If UIKitCompat becomes a permanent buffer-backed slow path, the platform will pay a long-term UX and maintenance cost.
+- layer flattening for common transforms and opacity
+- tighter scheduling for scroll and transition animations
+- selective import of compatibility-layer metadata into compositor scheduling
 
-**Transition criteria:** the bootstrap renderer should be replaced by scene-graph integration before the compatibility layer is promoted beyond Phase 2. Specifically, the bootstrap renderer is acceptable during Phase 2 (minimal UIKitCompat) but Phase 4 (performance integration) must deliver scene-graph integration or produce a written decision explaining why the bootstrap path is sufficient. If the bootstrap renderer is still in use at the end of Phase 4, that is a blocking issue for declaring Phase 4 complete.
+But this is an optimization, not the API contract. Ported apps should not rely on being part of the primary Expo fast path, and the compositor should not be designed around reproducing Core Animation internals.
 
 #### 5.2 Core Animation semantics
 
@@ -305,12 +320,32 @@ The authoritative runtime contract remains the Expose package and capability man
 
 Apple-style permissions and entitlements must map into Expose's capability system rather than being carried across unchanged.
 
+The rules should be explicit:
+
+- the **Expose capability manifest is authoritative**
+- iOS metadata is only an input to manifest generation and validation
+- usage-description strings provide rationale text; they do **not** by themselves grant authority
+- the compatibility build must emit a concrete, reviewable Expose capability manifest
+- if the build cannot determine a safe mapping, it must fail and require an explicit developer choice
+
+The compatibility tool should prefer the **narrowest Expose authority model that preserves app behavior**.
+
 Examples:
 
 - camera usage description -> declared `camera` capability with prompt rationale
 - microphone usage description -> declared `microphone` capability with prompt rationale
 - photo-library access -> picker-first access by default, broad access only if explicitly declared
 - background audio / VoIP modes -> Expose regulated background modes
+
+More specifically:
+
+- APIs that use Expose-owned pickers or chooser flows map to **brokered object access**, not broad library/database capabilities
+- durable reuse of picked photos, contacts, or files across launches maps to **durable brokered access** and must be declared as such
+- APIs that enumerate or directly browse the full photo library, contacts database, or similar global stores map to **broad direct-access capabilities**
+- iOS background modes map only to Expose's allowlisted regulated background modes; unsupported modes are build errors, not silent no-ops
+- Apple entitlements are handled by an explicit allowlist:
+  - recognized entitlements map to Expose capability or routing metadata where a real equivalent exists
+  - unknown, private, or Apple-service-specific entitlements are build errors
 
 Apple private entitlements, privileged Apple-only roles, or unsupported authority models should fail validation at build time.
 
