@@ -168,7 +168,7 @@ Not every session class is available to every app. Some are ordinary app-facing 
 | **media** | Interrupts other `media` and `ambient` unless mixing is explicitly enabled. Ignores mute switch. | Any app | Only with approved `background-audio` special access | Music, podcasts, audiobooks, video |
 | **communication** | Interrupts everything except `accessibility`. Ignores mute switch. | Any foreground app with the needed microphone lease. Background continuation and incoming-call affordances require approved `realtime-communication` special access, mediated through the system Call Service. | While an active call/session exists | Phone calls, VoIP, video chat |
 | **navigation** | Ducks active media with a speech-tuned fade. Ignores mute switch. | Foreground apps with location access. Background guidance requires approved `background-navigation` special access; trip tracking still needs either a trip-scoped location lease or a separate background-location grant. | While active guidance exists | Turn-by-turn directions |
-| **assistant** | Ducks active media with a speech-tuned fade for TTS responses. Captures microphone for voice input. Respects mute switch; wake-word detection may bypass it with explicit user opt-in. | System assistant service only (LLP 0024) | No — assistant is a foreground interaction; wake-word listening is handled separately by the assistant service's always-on pipeline, not by an audio session | Voice assistant queries and spoken responses |
+| **assistant** | Ducks active media with a speech-tuned fade for TTS responses. Captures microphone for voice input. Ignores mute switch when explicitly invoked — the user asked for a response, so silencing it would be confusing. | System assistant service only (LLP 0024) | No — assistant is a foreground interaction; wake-word listening is handled separately by the assistant service's always-on pipeline (see below) | Voice assistant queries and spoken responses |
 | **recording** | Input is exclusive by default; playback behavior is configurable. | Any app with a microphone recording lease | Only with approved `background-recording` special access | Voice memos, audio capture |
 | **notification** | Briefly ducks other output. Ignores mute switch. | Notification service only, on behalf of apps allowed to post audible notifications | N/A (transient) | Message alerts, app notifications |
 | **ringtone** | Uses Ring stream and system DND/ringer policy. | Call Service only, on behalf of telephony or approved realtime-communication apps | N/A (transient) | Incoming call alert |
@@ -181,6 +181,16 @@ Changes from iOS's model:
 - **`assistant` is a first-class type.** On iOS, Siri uses an internal audio session category that isn't part of the public API. On Expose, the assistant (LLP 0024) gets its own session type so the policy engine can handle it distinctly from both `communication` (assistant shouldn't fully interrupt media the way a phone call does) and `navigation` (assistant needs microphone access and has different lifecycle semantics). Assistant sessions duck media and capture the mic, but don't trigger the full call-style interruption flow.
 - **`accessibility` is a first-class type.** Accessibility audio (screen readers, spoken descriptions) should never be interrupted by media or games. Giving it its own type lets the system enforce this, but it is gated behind the separate accessibility-service approval flow from LLP 0021 rather than being an arbitrary app-settable flag.
 - **`notification`, `ringtone`, and `alarm` are separate from media.** On iOS, notifications use the system sound mechanism, not AVAudioSession. On Expose, they are part of the same policy model so the engine can reason about them uniformly, but they are system-owned session classes rather than direct third-party APIs.
+
+#### Wake-word detection pipeline
+
+The assistant session type covers explicit assistant invocations (button press, gesture). **Wake-word detection** ("Hey Expose" or similar) is a separate always-on pipeline that does not use the audio session model:
+
+- **Hardware.** On supported SoCs (Tensor, Snapdragon), wake-word detection runs on the low-power audio DSP, not the main CPU. The DSP continuously monitors the microphone with a small keyword-spotting model, consuming minimal power (typically < 5 mW). The main CPU is not woken until a keyword match is detected.
+- **User opt-in required.** Wake-word detection is off by default. The user must explicitly enable it in settings. Enabling it grants the assistant service a persistent, low-power microphone pathway that does not go through the normal session activation flow.
+- **Privacy indicator.** While wake-word detection is active, a subtle but persistent indicator is shown in settings (not in the status bar — the status-bar mic indicator is reserved for active audio capture, and the DSP keyword spotter does not stream audio to the OS). If the user disables wake-word detection, the DSP pipeline is torn down and the indicator disappears.
+- **Transition to session.** When the DSP detects a keyword match, it wakes the main CPU and the assistant service activates a normal `assistant` audio session for the interaction. From that point on, the standard session rules apply — the mic privacy indicator appears in the status bar, media is ducked, etc.
+- **Full specification.** The wake-word pipeline, including DSP model updates, on-device vs. cloud recognition, and the privacy model for always-on listening, will be fully specified in a dedicated LLP. This RFC defines only the boundary: wake-word detection feeds into the assistant session type but is not itself an audio session.
 
 #### Session options (modifiers)
 
@@ -206,7 +216,7 @@ When a session is activated, the Expose Audio Service applies these rules. Only 
 
 1. **`communication` interrupts everything** except `accessibility`. Phone calls and VoIP take priority. If a `media` session is active, it is corked at the audio-service layer rather than merely ducked; cooperating players typically map that to a visible paused state.
 
-2. **`ringtone` uses the Ring stream and incoming-call policy.** While a call is ringing, active media is ducked or corked according to route and user setting; when the call is answered, the system Call Service transitions that session from `ringtone` to `communication`.
+2. **`ringtone` uses the Ring stream and incoming-call policy.** While a call is ringing, active media is ducked or corked according to route and user setting. Active `assistant` sessions are corked immediately — a ringing phone takes priority over an in-progress assistant response. When the call is answered, the system Call Service transitions that session from `ringtone` to `communication`.
 
 3. **`media` interrupts `ambient`** and other `media` sessions (unless `mixWithOthers` is set on the relevant sessions). This matches user expectation: opening Spotify pauses the podcast app.
 
@@ -214,7 +224,7 @@ When a session is activated, the Expose Audio Service applies these rules. Only 
 
 5. **`navigation` ducks `media`** with a smooth fade. Music volume drops, direction plays, music volume restores. The fade curve should be tuned so the direction is clearly audible without the music cut feeling jarring.
 
-6. **`assistant` ducks `media` and `ambient`** with a speech-tuned fade, similar to `navigation`. When the assistant activates its microphone for voice capture, active `media` is ducked further (or corked if the content is speech) to improve recognition accuracy. Assistant sessions do not interrupt `communication` — if a call is active, the assistant uses text-only interaction or waits. Assistant sessions do not interrupt `accessibility`.
+6. **`assistant` ducks `media` and `ambient`** with a speech-tuned fade, similar to `navigation`. When the assistant activates its microphone for voice capture, active `media` is ducked further (or corked if the content is speech) to improve recognition accuracy. Assistant sessions do not interrupt `communication` — if a call is active, the assistant falls back to text-only interaction. Assistant sessions do not interrupt `accessibility`. **Microphone conflict:** if a `recording` session currently owns the mic, the assistant does not steal it — it falls back to text-only input (keyboard, on-screen) rather than competing for the microphone. The user can explicitly end the recording and re-invoke the assistant by voice. This preserves the "exclusive mic" guarantee from rule 9 and avoids silently interrupting an active recording.
 
 7. **`alarm` ducks or overrides** depending on user preferences. Alarms ignore the mute switch and follow the system's alarm-specific Do Not Disturb rules.
 
@@ -223,6 +233,22 @@ When a session is activated, the Expose Audio Service applies these rules. Only 
 9. **`recording` and `communication` own microphone input exclusively by default.** If one session owns the microphone, competing input sessions are denied or terminated rather than mixed accidentally. Explicit multi-input exceptions, if any, should be added later as a separate policy decision. When a `recording` or `communication` session activates the microphone, the system displays a persistent privacy indicator (microphone dot/pill in the status bar) so the user always knows when audio capture is active. This indicator is system-enforced and cannot be suppressed by apps.
 
 10. **`ambient` mixes freely** with everything and is the lowest priority. If the system needs to reduce total audio load, ambient sessions are silenced first.
+
+#### Ducking gain levels
+
+The focus rules above specify *when* ducking occurs. The following are the default gain reduction levels, applied server-side in PipeWire:
+
+| Scenario | Gain reduction | Rationale |
+|----------|---------------|-----------|
+| `notification` ducking `media` (music) | -12 dB | Brief; music should be noticeably quieter but still present |
+| `notification` ducking `media` (speech) | cork (pause) | Ducked speech is unintelligible — better to pause |
+| `navigation` ducking `media` | -14 dB | Direction must be clearly audible over music |
+| `assistant` ducking `media` | -14 dB | Same rationale as navigation |
+| `assistant` mic-active ducking `media` (speech) | cork (pause) | Ducked speech interferes with voice recognition |
+| `accessibility` ducking other audio | -16 dB | Screen reader must be fully intelligible in all conditions |
+| `ringtone` ducking `media` | -18 dB or cork | Depends on user setting and route; headphone route favors ducking, speaker route favors corking |
+
+These values are starting points that will need tuning with real hardware and users. The audio service applies them as PipeWire node gain adjustments. The fade time for applying and removing the duck is a separate parameter (see Open Question 5).
 
 **Critical difference from Android:** These rules are **enforced by the system**, not advisory. When the audio service decides an app should be ducked, PipeWire's graph is modified to apply the duck — the app's audio stream volume is reduced server-side. The app receives an interruption callback so it can update its UI, but even if it ignores the callback, its audio is actually ducked. This prevents the "two apps fighting" problem.
 
@@ -277,13 +303,15 @@ A **session lease** is created when an app (or system service) successfully acti
 
 **Duration.** A lease remains active as long as the owning app holds it and the conditions for the session class remain met. There is no fixed timeout for foreground sessions. Background sessions are subject to the background-mode rules in Section 6 — if the conditions for background continuation are no longer met (e.g., the broker grant is revoked, the session has been idle with no audio output for a configurable period), the lease is terminated.
 
-**Idle timeout.** For background sessions, the audio service enforces an idle timeout (default: 30 seconds of silence). If a background `media` session produces no audio frames for 30 seconds, the lease is terminated and the app's background-audio mode ends. This prevents apps from holding a background lease indefinitely without actually playing audio. The idle timeout does not apply to `communication` sessions (a call may have long silences) or `recording` sessions (paused recordings are a valid state).
+**Idle timeout.** For background sessions, the audio service enforces an idle timeout (default: 60 seconds of silence). If a background `media` session produces no audio frames for 60 seconds, the lease is terminated and the app's background-audio mode ends. This prevents apps from holding a background lease indefinitely without actually playing audio. The 60-second window is long enough to accommodate intentional gaps such as loading the next episode in a podcast queue or buffering over a slow connection. Additionally, the SDK's default media player sends a keepalive signal to the audio service during intentional gaps (e.g., between playlist items while the next track is loading), which resets the idle timer without producing audible output. The idle timeout does not apply to `communication` sessions (a call may have long silences) or `recording` sessions (paused recordings are a valid state, though see the background recording limits below).
 
 **Crash cleanup.** When the audio service detects that a client process has died (via Binder death notification or PipeWire stream disconnect), all leases owned by that process are terminated immediately. PipeWire streams are torn down, and any focus state changes caused by those leases are unwound — e.g., if the crashed app was ducking a media player, the media player's volume is restored.
 
 **Explicit release.** Apps release leases by calling `session.deactivate()`. The audio service tears down the PipeWire streams and unwinds focus state.
 
 **Revocation.** The audio service or capability broker can revoke a lease at any time (e.g., if a capability grant is revoked, if the app violates policy, or if a higher-priority session needs exclusive access). The app receives a termination callback but the lease is already invalidated server-side — the app cannot prevent revocation.
+
+**Background recording limits.** Although recording sessions are exempt from the idle timeout (paused recordings are a valid state), background recordings are subject to a maximum continuous duration (default: 8 hours). After this limit, the audio service shows a notification asking the user to confirm continuation. If the user does not respond within 60 seconds, the recording session is terminated. This prevents an app from holding a background mic lease indefinitely — a realistic recording session (meeting, lecture, sleep study) fits within 8 hours, and the re-confirmation is minimally intrusive for legitimate long-form recording.
 
 #### Multiple sessions per app
 
@@ -320,7 +348,7 @@ The volume buttons control whichever stream is currently most relevant, determin
 1. **Active `communication` session** → buttons control Communication volume.
 2. **Active `alarm` sounding** → buttons control Alarm volume (but alarm volume cannot be reduced to zero via buttons).
 3. **Active `media` or `assistant` session producing audio** → buttons control Media volume.
-4. **Active `navigation` session producing audio** → buttons control Media volume (navigation volume is derived from Media; the user adjusts one slider).
+4. **Active `navigation` session producing audio** → buttons control Media volume (navigation volume is derived from Media; the user adjusts one slider). This is a deliberate simplification: most users find a single slider easier than managing separate navigation and media volumes. If user testing reveals demand for independent navigation volume, it can be added as an opt-in setting without changing the default behavior or the button priority algorithm.
 5. **Ringer is sounding** → buttons control Ring volume.
 6. **Nothing active** → buttons control Ring volume (the default idle behavior).
 
@@ -331,7 +359,7 @@ If multiple conditions are true (e.g., a call is active and an alarm fires), the
 Some jurisdictions (EU, parts of Asia) require volume limiting for sustained headphone listening. Expose enforces this:
 
 - When headphone output exceeds the jurisdiction's reference level (e.g., 85 dBA for EU), the system shows a warning and requires explicit user confirmation to continue at that volume.
-- After a configurable cumulative listening duration at high volume (default: 20 hours, per EU 2022/2407 guidance), the system resets headphone volume to the safe level and shows the warning again.
+- After a configurable cumulative listening duration at high volume (default: 20 hours, per EN 50332-3 / IEC 62368-1 Annex E guidance), the system resets headphone volume to the safe level and shows the warning again.
 - This is implemented in the audio service, not in apps — apps cannot bypass it.
 - The limits apply to wired and Bluetooth headphones. Speaker output is exempt.
 
@@ -401,6 +429,26 @@ await Calls.reportIncomingCall({
 });
 
 await navigationSession.deactivate();
+
+// Multiple sessions — a navigation app with a built-in music player
+const navSession = await Audio.activateSession({
+  type: 'navigation',
+  options: { duckOthers: true, interruptSpokenAudio: true },
+});
+const musicPlayer = await Audio.createPlayer({
+  uri: 'playlist.mp3',
+  contentType: 'music',
+});
+await musicPlayer.play(); // holds a separate media session
+
+// Each session gets independent interruption callbacks
+Audio.onInterruption((event) => {
+  // event.sessionType tells you which session was affected
+  if (event.sessionType === 'media' && event.type === 'began') {
+    updateMusicUI('paused');
+  }
+  // navigation session is unaffected by media interruptions
+});
 ```
 
 Apps do **not** directly activate `notification`, `ringtone`, `alarm`, `assistant`, or `accessibility` sessions through this API surface:
@@ -493,6 +541,17 @@ Do Not Disturb (DND) interacts with the audio session model at the policy level.
 - `assistant` is never suppressed. The user explicitly invoked the assistant; silencing the response would be confusing.
 - `accessibility` is never suppressed.
 
+#### Vibration policy
+
+Vibration is closely tied to audio policy and is managed by the audio service alongside sound:
+
+- **Notifications.** When DND suppresses a notification's audio, vibration is also suppressed. In normal mode, notifications vibrate according to the user's ringer/vibrate setting (vibrate-on-ring, vibrate-on-silent, or never).
+- **Ringtone.** Vibration follows the system ringer mode: ring + vibrate, vibrate only, or silent. The Call Service controls ringtone vibration patterns; apps cannot set custom vibration for incoming calls.
+- **Alarms.** Alarms always vibrate, even in Total Silence DND mode, unless the user has explicitly disabled alarm vibration in settings. This is a safety backstop — if alarms are visually silenced in Total Silence, vibration provides a fallback.
+- **App-initiated haptics.** General haptic feedback (UI interactions, game effects) is handled by the haptic/vibration API separately from the audio session model. The audio service does not control app haptics — those follow their own mute/DND rules (typically: disabled when the system is in silent mode, unless the app has an explicit user setting).
+
+The full haptic feedback system (patterns, intensities, synchronization with audio) may warrant its own LLP as it depends on target device hardware capabilities.
+
 ### 9. Power Management
 
 Audio is one of the largest battery consumers on a phone. The audio system must balance latency against power draw, especially for background audio.
@@ -564,7 +623,8 @@ Android's audio focus model must map to Expose's session model:
 
 | Android AudioAttributes usage | Expose session type |
 |-------------------------------|---------------------|
-| `USAGE_MEDIA`, `USAGE_GAME` | `media` |
+| `USAGE_MEDIA` | `media` |
+| `USAGE_GAME` | `ambient` (matches native Expose game behavior — games mix freely rather than interrupting media) |
 | `USAGE_VOICE_COMMUNICATION` | `communication` |
 | `USAGE_NOTIFICATION` | `notification` (via notification service bridge) |
 | `USAGE_ALARM` | `alarm` (via alarm service bridge) |
@@ -583,6 +643,21 @@ This means Android apps in the compat container are subject to Expose's enforced
 #### Audio input
 
 Microphone access from compat Android apps goes through the same capability system as native apps. The compat bridge maps Android's `RECORD_AUDIO` permission check to Expose's microphone capability check (LLP 0021). If the app has been granted microphone access, the shim provides a PipeWire capture stream; if not, the recording call fails with a permission error that maps to Android's `SecurityException`.
+
+#### Volume mapping
+
+When an Android app calls `AudioManager.setStreamVolume()` or `AudioManager.adjustStreamVolume()`, the compat bridge maps Android's stream types to Expose's volume model:
+
+| Android stream | Expose volume stream |
+|---------------|---------------------|
+| `STREAM_MUSIC` | Media |
+| `STREAM_RING` | Ring |
+| `STREAM_NOTIFICATION` | Notification |
+| `STREAM_ALARM` | Alarm |
+| `STREAM_VOICE_CALL` | Communication |
+| `STREAM_SYSTEM` | System |
+
+Volume changes from compat apps affect the same system-wide volume as native apps — there is no per-container volume isolation. This matches user expectation: if a compat app lowers media volume, native apps hear the same change.
 
 #### Limitations
 
