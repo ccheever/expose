@@ -359,18 +359,89 @@ The height value is an animated value that tracks the compositor's keyboard anim
 | Dictation activation | < 300ms | From mic button tap to recording indicator visible |
 | Crash-to-fallback recovery | < 500ms | Third-party keyboard crash → system keyboard appears |
 
+## Alternatives Considered
+
+### Architecture option 2: Keyboard as a privileged Expo/Exact app (no system surface)
+
+In this model, the system keyboard is itself an Expo app running on the fast rendering path — not a compositor-native surface. Third-party keyboards get the exact same integration. The compositor just composites whatever the active keyboard app renders.
+
+**Pros:** Truly dogfooding our own app framework. Simpler compositor (doesn't need to know about keyboard internals). More natural path to third-party keyboard parity.
+
+**Cons:** Adds at least one IPC hop for touch event delivery (compositor → keyboard app → committed text → compositor → app). Even on the fast shared-memory path, this risks adding 1-3ms to touch-to-character latency — a meaningful fraction of our <20ms budget. The system keyboard can never be "just an app" anyway because it must be the crash fallback, must handle password fields, and must render the globe key. Pretending it's a regular app creates a leaky abstraction.
+
+**Why rejected:** Latency. The keyboard is the single most latency-sensitive UI element on the phone. Every extra hop matters. The system keyboard rendering as a compositor surface gives us the best shot at beating iOS on typing feel. Third-party keyboards can still get fast-path access — they just go through the Input Method Manager protocol rather than being compositor-native.
+
+### Architecture option 3: Full Android-style IME framework
+
+A complete abstraction layer — `InputMethodService` equivalent — where the keyboard is a fully decoupled service with a standardized interface. The system keyboard and third-party keyboards are architecturally identical.
+
+**Pros:** Maximum flexibility. Clean separation. Well-understood design (Android has shipped this for 15+ years).
+
+**Cons:** Android's IME framework is a major source of input latency. The abstraction layer adds marshalling, IPC, and synchronization overhead. It also makes compositor-native keyboard animations harder (the compositor doesn't own the keyboard surface, so coordinating show/hide with app layout requires cross-process negotiation). Android's IME framework is also extremely complex — `InputConnection` has dozens of methods, many with subtle behavioral contracts that are poorly documented and inconsistently implemented across apps.
+
+**Why rejected:** Complexity and latency. We'd be recreating one of Android's worst architectural pain points. The pluggable input method protocol in option 1 gives us the extensibility we need without the full abstraction tax.
+
+## Implementation Plan
+
+### Phase 1: Core keyboard and text input (ship target)
+
+The minimum viable keyboard that lets people actually use the phone.
+
+1. **Text Input Protocol** — Define the Binder interface and shared-memory layout for text input. Implement the Input Method Manager as a compositor-level service.
+2. **System keyboard: English QWERTY** — Key layout, touch handling, key pop-ups, haptic feedback. No autocorrect, no prediction — just a keyboard that reliably turns touches into characters.
+3. **Keyboard show/hide animation** — Compositor-native spring animation. App layout adjustment via `useKeyboardHeight`.
+4. **Basic autocorrect + prediction** — Dictionary-based spell correction and 3-word prediction bar. Undo-autocorrect on backspace.
+5. **Number pad / phone pad / email layouts** — Specialized layouts for non-text field types.
+
+**Exit criteria:** A user can type an email, enter a password, fill out a form, and send a text message without wanting to throw the phone.
+
+### Phase 2: Input extensibility
+
+Make the keyboard ecosystem work.
+
+6. **Third-party keyboard protocol** — Define the Input Method API for Expo/Exact apps. Implement capability grants (`input_method.keyboard`, `input_method.network`).
+7. **Globe key and keyboard switching** — Compositor-rendered globe key, keyboard picker, emergency fallback.
+8. **Swipe typing** — Either clean-room implementation, open-source port, or licensed engine. Evaluate options during Phase 1.
+9. **InputSource protocol + dictation** — Define the InputSource API. Implement compositor fallback mic button. Enable Whispr Flow-style providers.
+10. **Password field security** — Auto-switch to system keyboard. Credential manager exception.
+
+**Exit criteria:** A third-party keyboard can be installed, enabled, and used. Whispr Flow can register as a dictation provider and work system-wide.
+
+### Phase 3: International and CJK
+
+11. **Multi-language keyboards** — Additional QWERTY layouts (Spanish, French, German, Portuguese). Language-specific autocorrect dictionaries.
+12. **Chinese input** — Pinyin via libpinyin or rime. Candidate bar with multi-page navigation. Fuzzy matching.
+13. **Japanese input** — Romaji + flick input layouts. Mozc backend for kana→kanji conversion.
+14. **Korean input** — Hangul jamo composition. 2-bul layout.
+15. **Handwriting input source** — Drawing canvas mode for CJK handwriting recognition.
+
+**Exit criteria:** A user in Beijing, Tokyo, or Seoul can use the phone as their daily driver.
+
+### Phase 4: Polish and advanced features
+
+16. **Keyboard height customization** — Compact/default/tall presets + custom slider.
+17. **One-handed mode** — Shrunken keyboard docked left or right.
+18. **Concurrent dictation** — Whispr Flow "always listening" mode alongside visible keyboard.
+19. **Clipboard suggestions** — Show recent clipboard content above prediction bar (with privacy controls).
+20. **Local ML prediction** — Upgrade from dictionary-based to on-device language model.
+
+### Dependencies
+
+- Phase 1 depends on: compositor scene graph (LLP 0007/0008), Binder IPC (LLP 0013), Skia text rendering (LLP 0003)
+- Phase 2 depends on: capability system (LLP 0002 §Security), app installation/lifecycle
+- Phase 3 depends on: Phase 1 keyboard being stable
+- Phase 4 items are independent of each other and can be reordered
+
 ## Open Questions
 
 1. **Emoji keyboard:** Is this a mode within the system keyboard (like iOS) or a separate input method? Leaning toward a mode within the system keyboard.
 
-2. **Clipboard integration:** Should the keyboard show clipboard suggestions above the prediction bar (like iOS 16+)? Privacy implications — the keyboard can see clipboard contents.
+2. **System keyboard implementation language:** Rust (consistent with compositor), or an Expo/Exact app eating our own dogfood? The fast-path rendering works either way, but the development ergonomics differ. Leaning Rust for latency-critical input handling + Expo for the visual layout.
 
-3. **One-handed mode:** Support a shrunken keyboard docked left or right for large-screen devices? Probably yes, but design details TBD.
+3. **Physical keyboard support:** USB and Bluetooth keyboards. The Input Method Manager should handle this, but the protocol may need extensions for hardware key events, modifier state, etc. Needs consideration for: key repeat, modifier state tracking (shift/ctrl/alt/meta), shortcut handling (Cmd+C/V/Z etc.), and whether physical keyboard input bypasses the software keyboard entirely or routes through the same Input Method Manager.
 
-4. **System keyboard implementation language:** Rust (consistent with compositor), or an Expo/Exact app eating our own dogfood? The fast-path rendering works either way, but the development ergonomics differ. Leaning Rust for latency-critical input handling + Expo for the visual layout.
+4. **Accessibility:** VoiceOver/TalkBack-style screen reader interaction with the keyboard. Needs deep integration with the accessibility system (not yet designed). Key concerns: announcing key presses, navigating the keyboard grid with swipe gestures, reading prediction candidates, announcing autocorrections.
 
-5. **Autocorrect model:** Ship a local language model, or use a traditional dictionary + rules approach? Local ML is better but increases binary size and memory usage. Could start with dictionary and upgrade.
+5. **Swipe typing engine:** Need to evaluate options during Phase 1. Candidates: (a) clean-room implementation using open research (computationally expensive to get right), (b) port an open-source engine (limited good options), (c) license a commercial engine (cost, dependency). This is a meaningful R&D question.
 
-6. **Physical keyboard support:** USB and Bluetooth keyboards. The Input Method Manager should handle this, but the protocol may need extensions for hardware key events, modifier state, etc.
-
-7. **Accessibility:** VoiceOver/TalkBack-style screen reader interaction with the keyboard. Needs deep integration with the accessibility system (not yet designed).
+6. **Haptic driver:** Need to validate that <10ms haptic latency is achievable on Nothing Phone and Pixel hardware through mainline Linux's input subsystem, or whether we need a custom HAL/driver. Should be investigated early in Phase 1 since it affects perceived keyboard quality.
