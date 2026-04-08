@@ -511,6 +511,49 @@ Content size change transactions include: insertion offset, content delta, and c
 
 The compositor processes this declaration and manages all physics internally.
 
+### 15. App-Owned Scroll Physics (Escape Hatch)
+
+In rare cases, an app may need to control scroll physics directly — a game with custom momentum, a drawing canvas with inertial panning, a music app with a turntable metaphor, or a scroll interaction that simply doesn't fit any of the system's parameterized curves. For these cases, the scroll system offers an **app-owned physics mode** where the app takes over the physics simulation entirely.
+
+**This is intentionally a worse default than system-owned scroll.** The app gives up:
+
+- Compositor-native deceleration (scroll hitches during JS stalls)
+- System-consistent feel (the app's scroll won't match the rest of the OS)
+- Automatic rubber-banding, snap settling, and pull-to-refresh physics
+- Scroll-linked animation fast paths (Section 13 bindings won't work)
+- Future physics improvements the system ships across OS versions
+
+The app gains full control over position on every frame. It receives raw touch events and velocity data from the compositor and commits scroll position back each frame. The compositor still owns the scroll region's clip bounds and scroll indicators, but the position curve is entirely the app's responsibility.
+
+**When to use:** Almost never. Parameter-level customization (`decelerationRate`, snap points, `overscrollBehavior`) covers the vast majority of cases. App-owned mode is for situations where no parameterization of the system curves can produce the right feel — typically physics simulations, games, or novel interaction paradigms. If you're building a feed or a list, you should not be using this.
+
+**SDK surface:**
+
+```jsx
+<ScrollView
+  physicsMode="app-owned"
+  onScrollPhysicsTick={({ offset, velocity, timestamp }) => {
+    // App computes next position — runs every frame during active scroll
+    const next = myCustomPhysics(offset, velocity, timestamp);
+    return { offset: next };
+  }}
+/>
+```
+
+**Compositor API:**
+
+```
+ScrollRegion {
+  ...
+  physics_mode: SystemOwned | AppOwned
+  // When AppOwned: compositor delivers touch/velocity events to app,
+  // app commits scroll offset each frame.
+  // Compositor still renders indicators and enforces clip bounds.
+}
+```
+
+**Guardrails:** The compositor enforces hard bounds even in app-owned mode — the app cannot scroll outside the declared `content_size` plus a small overscroll margin. This prevents broken app physics from producing nonsensical visual states (content scrolled miles off screen). The app can request the overscroll margin be expanded for custom rubber-band effects, but cannot disable bounds entirely.
+
 ## Alternatives Considered
 
 ### App-owned scroll physics with compositor hints
@@ -523,7 +566,7 @@ Follow the web's scroll model, where the browser owns scroll but the physics are
 
 ### Per-app physics configuration
 
-Let apps define their own deceleration curves and rubber-band parameters with full control. Partially accepted — apps can adjust parameters within bounds (deceleration rate, snap points), but the fundamental curve shapes (exponential decay, logarithmic resistance, spring dynamics) are system-defined. No app should be able to make scrolling feel wrong on Expose.
+Let apps define their own deceleration curves and rubber-band parameters with full control. Partially accepted at two levels: (1) apps can adjust parameters within bounds (deceleration rate, snap points, overscroll behavior) while keeping system-owned curve shapes, and (2) apps can opt into full app-owned physics mode (Section 15) as an escape hatch, explicitly accepting the tradeoffs. The default remains system-owned — no app should *accidentally* make scrolling feel wrong on Expose, but apps that genuinely need custom physics can opt in with eyes open.
 
 ### Android-style stretch overscroll
 
