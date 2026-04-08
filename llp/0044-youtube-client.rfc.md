@@ -1,4 +1,4 @@
-# LLP 0043: YouTube Client
+# LLP 0044: YouTube Client
 
 **Type:** RFC
 **Status:** Draft
@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0007, LLP 0008, LLP 0016, LLP 0026, LLP 0034, LLP 0036, LLP 0042
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0026, LLP 0034, LLP 0036, LLP 0042
 
 ## Summary
 
@@ -30,26 +30,7 @@ The gap matters because YouTube is the app people will compare most directly to 
 
 ### The WebView approach
 
-The app is a thin native Expo app that hosts a Chromium WebView pointed at `m.youtube.com` (or `youtube.com` — the responsive layout works) with native integration hooks:
-
-```
-┌─────────────────────────────────┐
-│  Native App Shell (Expo)        │
-│  ┌───────────────────────────┐  │
-│  │  System Media Controls    │  │
-│  │  PiP Management           │  │
-│  │  Deep Link Router         │  │
-│  │  Background Audio Bridge  │  │
-│  ├───────────────────────────┤  │
-│  │                           │  │
-│  │  Chromium WebView         │  │
-│  │  (m.youtube.com)          │  │
-│  │                           │  │
-│  └───────────────────────────┘  │
-└─────────────────────────────────┘
-```
-
-The shell is small — most of the logic is integration glue between the WebView and system services.
+The app is a thin native Expo app that hosts a Chromium WebView pointed at `m.youtube.com` (or `youtube.com` — the responsive layout works). The shell is small — most of the logic is integration glue between the WebView and system services (media controls, PiP, deep links, background audio).
 
 ## Native Integrations
 
@@ -57,7 +38,7 @@ The shell is small — most of the logic is integration glue between the WebView
 
 When the user navigates away from the YouTube app while a video is playing:
 
-1. The app receives the lifecycle `background` event (LLP 0016 app lifecycle).
+1. The app receives the lifecycle `background` event (LLP 0016 key decisions; see also LLP 0017 power management).
 2. Instead of suspending the WebView, the app keeps the audio session alive via the audio system (LLP 0026).
 3. The video rendering surface can be released to save GPU/memory — only the audio stream continues.
 4. The app registers a media session with the system so media controls work.
@@ -100,7 +81,7 @@ Register as the handler for:
 
 When any app (Messages, Browser, AI Assistant) opens a YouTube URL, it launches the YouTube app to that URL instead of opening a browser tab.
 
-> **Note:** The system deep-link brokering mechanism (how URL schemes are registered and resolved to apps) is not yet designed. This will need its own LLP or a section in LLP 0002. For now, assume a capability-broker registration model per LLP 0021.
+> **Note:** The system deep-link brokering mechanism (how URL schemes are registered and resolved to apps) is not yet designed. LLP 0021 covers the general capability broker model but doesn't specify URL/deep-link routing. This will need its own LLP or a section in LLP 0002.
 
 ### Downloads (Stretch)
 
@@ -114,29 +95,7 @@ This is explicitly a stretch goal. It introduces the maintenance burden we're av
 
 ## User Experience
 
-### First Launch
-
-The app opens to `m.youtube.com`. The user sees YouTube's standard mobile web interface — trending, recommended, Shorts. If they're signed into their Google account in the browser, the WebView should share that session (shared Chromium cookie jar) and show their subscriptions immediately.
-
-### Navigation
-
-YouTube's mobile web navigation is already gesture-based and well-designed. The app should not fight it:
-
-- YouTube's own back navigation within the WebView handles most cases.
-- The system back gesture exits the app (or goes back in WebView history if there is history).
-- Pull-to-refresh works natively in the WebView.
-
-### Search
-
-YouTube's mobile web search works. The app ensures the system keyboard (LLP 0014) integrates properly — autocomplete, voice input if available.
-
-### Shorts
-
-YouTube Shorts work in the mobile web. The vertical swipe navigation should feel natural since we control scroll physics (LLP 0034) at the OS level.
-
-## Scope
-
-The shell is thin — YouTube's web UI is the UI. We don't build a custom player, ad blocking, or custom auth. We don't block ads (legal risk, not worth it for a default app). YouTube Music (`music.youtube.com`) is out of scope but could get the same treatment later.
+YouTube's mobile web UI and gestures are the app — we add system integration on top, not a custom UI. The WebView should share the browser's Chromium cookie jar so users signed into Google are immediately signed in. System back gesture maps to WebView history (or exits the app if at the root). System keyboard integration (LLP 0014) and scroll physics (LLP 0034) apply to the WebView like any other Chromium surface.
 
 ## Risks
 
@@ -144,7 +103,7 @@ The shell is thin — YouTube's web UI is the UI. We don't build a custom player
 |------|----------|------------|
 | Google degrades mobile web experience to push native app | Medium | They haven't done this historically — mobile web YouTube is a major traffic source for them. If they do, we can evaluate the yt-dlp approach or Android compat at that point. |
 | YouTube detects WebView and serves different experience | Low | Our WebView is full Chromium with a standard user agent. YouTube already works in every Chromium-based browser. |
-| Background audio breaks on YouTube changes | Low | Background audio is an OS-level feature (keeping the audio session alive). It doesn't depend on YouTube's cooperation. |
+| Background audio breaks on YouTube changes | Low-Medium | We keep the audio session alive at the OS level, but YouTube can detect backgrounding via the Page Visibility API and pause playback. We control the WebView's Visibility API responses, but this is a cat-and-mouse risk if Google actively targets it. See open question #6. |
 | Users expect feature parity with YouTube Android app | Medium | Most features exist in the web version. The main gap is offline downloads (stretch goal) and casting (can be added via Chromium's cast support). |
 | Legal challenge from Google | Low-Medium | We're loading their public website in a browser — same as every browser on every OS. But the background audio feature directly undercuts YouTube Premium, which may draw attention. The integrations are OS features, not YouTube modifications, but Google's ToS could be interpreted to prohibit background playback. No precedent for enforcement against an OS-level browser feature, but we're a novel case. |
 

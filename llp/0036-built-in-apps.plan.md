@@ -163,6 +163,7 @@ A daemon that accepts notifications from apps and system services, persists them
 - **Lock Screen** depends on it for notification display (Phase 2)
 - **Notification Shade** is purely a UI over this service (Phase 4)
 - **Media Player** depends on it for media controls (Phase 5)
+- **Phone** depends on it for missed call/voicemail notifications (Phase 5)
 - **Messages** depends on it for message notifications (Phase 6)
 - Every third-party app depends on it
 
@@ -289,7 +290,7 @@ Users need a way to discover and install apps. At launch this could be minimal �
 Minimal player for audio and video files. Handles local files and provides system media controls (lock screen, notification).
 
 - **Status:** Not started
-- **Dependencies:** Audio system (LLP 0026), notification system (for media controls)
+- **Dependencies:** Audio system (LLP 0026), notification system service (for media controls)
 - **Complexity:** Low-medium.
 - **Notes:** Needed because Messages, Browser, and file transfers will produce media files that need to open in *something*. This isn't about competing with Spotify — it's about registering for audio/video MIME types so the OS doesn't hit a dead end when the user taps a media file. Can be very simple.
 
@@ -388,8 +389,8 @@ These apps are useful but not launch-critical. Users can get equivalent function
       │        │                        │ Recent Apps               │
       v        v                        │ Share Sheet               │
   ┌────────┐ ┌──────────────┐           │ Incoming Call UI          │
-  │Lock    │ │ Terminal     │           │ Lock Screen               │
-  │Screen  │ └──────────────┘           └──────────────────────────┘
+  │Lock    │ │ Terminal     │           └──────────────────────────┘
+  │Screen  │ └──────────────┘
   │(PIN)   │
   └────────┘
 

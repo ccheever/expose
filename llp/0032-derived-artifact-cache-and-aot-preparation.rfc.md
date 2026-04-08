@@ -317,7 +317,8 @@ Rejected as the main strategy. Many artifacts are device- and driver-specific, w
 ### Phase 1: Core artifact model
 
 - define artifact classes and cache-key schema
-- integrate artifact storage with the content-addressed store
+- integrate **deterministic** artifact storage with the content-addressed store
+- create a separate **per-install / per-user adaptive artifact cache** with distinct namespace and invalidation rules
 - support bytecode preparation and native-module validation caches
 
 ### Phase 2: Graphics artifacts

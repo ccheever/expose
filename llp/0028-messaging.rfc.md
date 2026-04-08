@@ -62,7 +62,7 @@ What we do instead of threads:
 | **Reactions** | Tap-and-hold to react with emoji. Reactions are displayed on the message, visible to everyone. Unlike iMessage reactions sent to Android users, these never degrade to "Liked [message text]" text messages — they're either rendered natively (Expose-to-Expose) or not sent over SMS at all. |
 | **Mentions** | In group conversations, @mention someone to get their attention. Mentioned users get a highlighted notification. |
 | **Edit sent messages** | EMP only. Tap a sent message to edit it. Edited messages show an "(edited)" label. Edit history is available to all participants on tap. For RCS and SMS/MMS the option is hidden unless we later ship a transport-specific implementation. |
-| **Delete for everyone** | EMP only. Delete a sent message for all participants within a time window (e.g., 48 hours). The message is replaced with "This message was deleted." After the window, or on transports without revocation support, you can only delete locally. |
+| **Delete for everyone** | EMP only. Delete a sent message for all participants within a time window (e.g., 48 hours). The message is replaced with "This message was deleted." For EMP attachments, this also revokes future downloads by deleting the media-store blob and invalidating server-side download handles, though already exported copies cannot be clawed back. After the window, or on transports without revocation support, you can only delete locally. |
 | **Forward** | Long-press a message to forward it to another conversation. Forwarded messages are labeled "Forwarded" to preserve context and discourage misattribution. |
 | **Pinned messages** | Phase 3. In group chats, admins (or any member, depending on group settings) can pin messages to the top of the conversation. Pinned messages are accessible via a dedicated panel. Useful for group rules, meeting links, shared info. |
 
@@ -175,8 +175,8 @@ EMP media (photos, videos, files, voice messages) uses a **server-side media sto
 - The sender uploads the encrypted media blob to the EMP media store and includes a download URL + decryption key in the message payload. The media store never has the decryption key — it holds opaque encrypted blobs.
 - **Previews** (compressed thumbnails for photos, first-frame for videos) are embedded directly in the message payload so they display immediately without a separate download.
 - **Full-resolution download** is on-demand. The recipient taps a photo/video to download the full-res version from the media store.
-- **Retention:** Media blobs are retained on the server for **90 days** after upload, then deleted. If a recipient tries to download full-res after 90 days, it's unavailable — they only have the preview. This keeps server storage bounded.
-- **Sender-side originals** are kept on the sender's device indefinitely (subject to device storage management). If the sender is online and the server copy has expired, the recipient's device can send an EMP re-fetch request that asks the sender to re-upload the encrypted blob to the EMP media store. This is a cross-user EMP flow, not an LLP 0022 Continuity flow.
+- **Retention:** Media blobs are retained on the server for **90 days** after upload, then deleted. After expiry, full-resolution media is no longer available from the server; only the preview remains unless the sender later assists recovery. This keeps server storage bounded.
+- **Sender-assisted recovery:** Sender-side originals are kept on the sender's device indefinitely (subject to device storage management). If the sender is online and still has the original after the server copy has expired, the recipient's device can send an EMP re-fetch request that asks the sender to re-upload the encrypted blob to the EMP media store. This is a cross-user EMP flow, not an LLP 0022 Continuity flow, and it is not guaranteed to succeed.
 
 This model means the EMP server stores encrypted blobs temporarily, the sender keeps originals, and previews are always available in the message history.
 
@@ -186,7 +186,7 @@ Reactions, edits, and deletes are **separate EMP messages** that reference the o
 
 - A **reaction** is a lightweight message: `{type: reaction, target_seq: 42, emoji: "👍"}`. The server relays it like any other message. The client applies it locally.
 - An **edit** is an EMP-only message: `{type: edit, target_seq: 42, new_content: "..."}`. The client replaces the displayed content and shows "(edited)." Edit history is stored locally on each client.
-- A **delete-for-everyone** is an EMP-only message: `{type: delete, target_seq: 42}`. The client replaces the message with a tombstone. The original content is removed from the local store.
+- A **delete-for-everyone** is an EMP-only message: `{type: delete, target_seq: 42}`. The client replaces the message with a tombstone and removes the original content from the local store. If the target references an EMP media blob, the server deletes the stored blob and invalidates future download handles so later fetches fail. Already downloaded, exported, or screen-captured copies cannot be clawed back.
 
 This means EMP reactions, edits, and deletes are all E2E encrypted, ordered by the server, and handled by the same delivery pipeline as regular messages. On RCS and SMS/MMS, unsupported actions should be hidden rather than approximated misleadingly.
 
@@ -371,7 +371,7 @@ MessageExtension.register({
 
 - **E2E encryption** for all Expose-to-Expose messages. The server is a blind relay.
 - **EMP relay retention.** The live messaging service is not a durable conversation store. It holds encrypted EMP messages until delivery (or for up to 30 days if the recipient never comes online), then deletes them.
-- **EMP media retention.** Standard EMP attachments are stored as encrypted blobs in the EMP media store for up to 90 days so recipients can fetch full-resolution media on demand. The media store does not have the decryption keys.
+- **EMP media retention.** Standard EMP attachments are stored as encrypted blobs in the EMP media store for up to 90 days so recipients can fetch full-resolution media on demand, unless an EMP delete-for-everyone revokes the attachment earlier. The media store does not have the decryption keys.
 - **Optional cloud copies.** By default, conversation history lives on user devices. If the user opts into encrypted cloud backup, Expo stores backup blobs that contain message history and key material under the backup model described below. If the user opts into the oversized-media SMS fallback, Expo temporarily stores the uploaded attachment until the hosted link expires.
 - **Contact discovery.** To find which of your contacts are on Expose, we use a private set intersection protocol. Your contact list is never uploaded in plaintext. (Same technique Signal uses.)
 - **Message requests.** Messages from people not in your contacts go to a separate **Message Requests** inbox. You see a preview without the sender knowing you've seen it. You can accept (starts a conversation), decline (silently drops it), or block. This prevents unsolicited messages from strangers who look up your Expo username — a gap BBM solved with its invite-to-connect model and that we need to address given our username-based identity system.

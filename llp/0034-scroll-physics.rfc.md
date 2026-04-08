@@ -466,6 +466,9 @@ The API should be largely compatible with React Native's existing `ScrollView` a
   // Scroll indicator appearance (light/dark/auto)
   indicatorStyle="auto"           // "light" | "dark" | "auto"
   
+  // Status bar tap to scroll-to-top (default true, set false on non-primary scroll views)
+  scrollsToTop={true}
+  
   // Viewport stability for content inserted above viewport
   maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
 />
@@ -493,6 +496,18 @@ ScrollRegion {
 ```
 
 `Normal` and `Fast` map to system-tuned λ values that may be adjusted across OS versions as the tuning rig refines them. `Custom` accepts a raw λ for apps that genuinely need non-standard deceleration (games, custom pickers) but should be rare.
+
+`VisibleContentPolicy` defines how the compositor maintains viewport stability during content changes (see Section 14):
+
+```
+VisibleContentPolicy {
+  min_index_for_visible: u32   // first item index eligible for stability anchoring (usually 0)
+  auto_scroll_to_bottom: bool  // when true and user is at the bottom ("tailing"), auto-scroll
+                               // to keep the newest content visible on insertion
+}
+```
+
+Content size change transactions include: insertion offset, content delta, and current tailing state. The compositor uses these plus the policy to decide whether and how to adjust the scroll offset atomically.
 
 The compositor processes this declaration and manages all physics internally.
 
@@ -541,7 +556,14 @@ Android 12+ uses a stretch effect instead of iOS-style bounce. The stretch disto
 - Keyboard avoidance integration with LLP 0014
 - Programmatic scroll API
 
-### Phase 4: Content pipeline integration
+### Phase 4: Scroll-linked animations
+
+- Expose scroll offset as a compositor-native animated value
+- Implement declarative interpolation bindings (scroll offset → property drivers)
+- Sticky header support as a first-class `sticky` property
+- Integration with LLP 0033 Tier B fast-path binding system
+
+### Phase 5: Content pipeline integration
 
 - Content offset streaming to apps (committed callbacks per LLP 0033)
 - Velocity-aware prefetch budget
@@ -549,7 +571,7 @@ Android 12+ uses a stretch effect instead of iOS-style bounce. The stretch disto
 - Content insertion viewport stability (`maintainVisibleContentPosition`)
 - JS stall resilience testing (target: smooth through 200ms stall)
 
-### Phase 5: Tuning and benchmarking
+### Phase 6: Tuning and benchmarking
 
 - Build the side-by-side tuning rig with live-adjustable parameters
 - Integrate with LLP 0010 golden interactions benchmark

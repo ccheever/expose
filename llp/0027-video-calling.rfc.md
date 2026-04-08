@@ -52,7 +52,7 @@ Expose Call should ship with parity to FaceTime's 2026 feature set:
 | **Screen sharing** | Share your screen or a specific app window to the call. |
 | **Portrait mode** | Background blur using depth data or ML segmentation. |
 | **Reactions** | Hand gestures or tap-triggered 3D effects (hearts, thumbs up, confetti, etc.). |
-| **Live captions** | On-device speech-to-text displayed as captions. Per-participant attribution. |
+| **Live captions** | Real-time speech-to-text displayed as captions. Classified `local only` under LLP 0025 because live call audio is latency-sensitive and privacy-sensitive. |
 | **Spatial audio** | In group calls, voices are positioned in the stereo field based on participant grid position. |
 | **Low-light enhancement** | ML-based brightness/noise correction for dark environments. |
 | **Mute/unmute** | Microphone toggle with visual indicator to all participants. |
@@ -210,12 +210,12 @@ FaceTime's reaction system (hand-gesture-triggered 3D effects) is genuinely fun 
 
 ### Live captions
 
-On-device speech recognition provides real-time captions:
+Live captions should be classified as **`local only`** under LLP 0025. Call audio is both latency-sensitive and privacy-sensitive enough that we should not silently route it to cloud speech recognition for baseline captioning.
 
 - **Model:** Whisper (or equivalent open model) running on-device via the AI runtime (LLP 0025).
 - **Per-participant attribution:** Each participant's audio is captioned separately. Speaker labels are displayed.
 - **Language detection:** Auto-detect spoken language. Support captioning in the detected language.
-- **Translation (stretch):** Real-time translation of captions to the viewer's preferred language. This is a meaningful differentiator over FaceTime if we can ship it well.
+- **Translation (stretch):** Real-time translation of captions to the viewer's preferred language. Start with a local implementation if quality permits; if we ever allow cloud fallback for translation, it must be a separately disclosed path rather than an implicit extension of baseline captions.
 
 ### Privacy and security
 
@@ -255,7 +255,7 @@ On-device speech recognition provides real-time captions:
 **Phase 3 — Intelligence:**
 - Live captions
 - Live translation
-- Call summaries (opt-in, on-device)
+- Call summaries (opt-in, `local preferred` with disclosure if cloud-routed)
 - Brokered CallKit-equivalent SDK for approved third-party apps
 
 **Phase 4 — Scale and polish:**
