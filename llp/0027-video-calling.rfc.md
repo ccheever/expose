@@ -123,7 +123,7 @@ Group calls (3+ participants):
 - **LiveKit** (Go, open-source, modern, good SDK)
 - **Custom** (Rust, based on webrtc-rs)
 
-Recommendation: start with **LiveKit** — it has excellent client SDKs, built-in simulcast, and active development. Evaluate a custom Rust SFU later if we need tighter control or lower latency.
+Recommendation: start with **self-hosted LiveKit** — it has excellent client SDKs, built-in simulcast, and active development while keeping routing metadata inside infrastructure we operate ourselves. Evaluate a custom Rust SFU later if we need tighter control or lower latency.
 
 #### Signaling
 
@@ -221,12 +221,12 @@ On-device speech recognition provides real-time captions:
 
 - **E2E encryption** for all calls. The SFU never sees decrypted media.
 - **No call recording by default.** If recording is added later, all participants must be notified (visual indicator + audio tone).
-- **Minimal server-side metadata.** Call history is stored locally on-device for the user's call log. Expo-operated signaling necessarily sees routing metadata needed to reach devices and deliver incoming calls, but it should retain only the minimum needed for abuse controls and transient delivery.
-- **Signaling metadata** (who's connecting to whom, which devices were rung) passes through Expo servers during call setup. This is minimized, not used to process media, and should age out quickly.
+- **Minimal infrastructure metadata.** Call history is stored locally on-device for the user's call log. The operator of the signaling/TURN/SFU infrastructure necessarily sees routing metadata needed to reach devices and deliver incoming calls. In the preferred self-hosted model that operator is Expo; if we temporarily use a managed service, that provider is exposed to the same metadata and must be treated as a trusted infrastructure operator for metadata, never for media plaintext.
+- **Signaling metadata** (who's connecting to whom, which devices were rung, TURN allocations, connection timing, and likely participant IP metadata) passes through the signaling and relay infrastructure during call setup. This is minimized, not used to process media content, and should age out quickly.
 
 ## Open questions
 
-1. **SFU hosting model.** Do we run our own SFU fleet, or use a service like LiveKit Cloud? Running our own gives us control and is consistent with the privacy story. Using a service gets us to market faster.
+1. **SFU hosting model.** Do we run our own SFU fleet, or use a service like LiveKit Cloud temporarily? Running our own keeps call-routing metadata inside Expo-operated infrastructure and is most consistent with the privacy story. Using a service gets us to market faster but exposes that metadata to the provider.
 
 2. **Interop with other calling apps.** Should Expose Call be able to receive calls from SIP/VoIP providers? This would enable interop with traditional phone systems without going through the cellular network. Probably not for v1, but worth considering.
 

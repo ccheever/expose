@@ -61,6 +61,10 @@ What we do instead of threads:
 | **Quoted reply** | Tap a message to quote it in your next message. The quoted message is shown inline as context (like WhatsApp/Telegram). It's a visual reference, not a branching conversation. |
 | **Reactions** | Tap-and-hold to react with emoji. Reactions are displayed on the message, visible to everyone. Unlike iMessage reactions sent to Android users, these never degrade to "Liked [message text]" text messages — they're either rendered natively (Expose-to-Expose) or not sent over SMS at all. |
 | **Mentions** | In group conversations, @mention someone to get their attention. Mentioned users get a highlighted notification. |
+| **Edit sent messages** | Tap a sent message to edit it. Edited messages show an "(edited)" label. Edit history is available to all participants on tap. Edits propagate over EMP; over SMS/MMS edits are not possible (the option is hidden). |
+| **Delete for everyone** | Delete a sent message for all participants within a time window (e.g., 48 hours). The message is replaced with "This message was deleted." After the window, you can only delete locally. |
+| **Forward** | Long-press a message to forward it to another conversation. Forwarded messages are labeled "Forwarded" to preserve context and discourage misattribution. |
+| **Pinned messages** | In group chats, admins (or any member, depending on group settings) can pin messages to the top of the conversation. Pinned messages are accessible via a dedicated panel. Useful for group rules, meeting links, shared info. |
 
 This is the WhatsApp/Telegram model, and it works. People don't miss threads when they have good quoting and reactions.
 
@@ -157,6 +161,39 @@ EMP uses the **Signal Protocol** (Double Ratchet + X3DH) for E2E encryption. Thi
 
 **Group messaging encryption** uses the Sender Keys variant of the Signal Protocol (same as WhatsApp groups). Each group member has a sender key that's distributed to other members. This is more efficient than pairwise encryption for large groups.
 
+**Group size limit: 1,024 members.** This matches WhatsApp's current limit and is well within what Sender Keys can handle. iMessage's 32-person limit is too low for community use cases (school groups, neighborhoods, clubs). Telegram's 200K is a broadcast channel, not a conversation — we don't need to go there. 1,024 is large enough for any real group chat while keeping key distribution and notification fanout manageable.
+
+#### Wire format
+
+EMP messages are serialized as **Protocol Buffers (protobuf)**. Reasons:
+
+- **Compact.** Binary encoding is significantly smaller than JSON, which matters on cellular connections and for the server's storage-before-delivery window.
+- **Schema evolution.** Protobuf's field numbering makes it straightforward to add new message types and fields without breaking older clients. This is critical for a messaging protocol that will evolve for years.
+- **Strong typing.** Message extensions and new content types are defined as protobuf messages, giving SDK developers a clear contract.
+- **Fast parsing.** Lower CPU and memory overhead on mobile devices compared to JSON deserialization.
+
+The protobuf schema is the canonical definition of EMP. It should be versioned and published so third-party clients (desktop companion, web client, potential community clients) can implement against a stable contract.
+
+#### Push infrastructure
+
+Expose cannot rely on Google's FCM or Apple's APNs — it's its own platform. EMP requires a **first-party push service** (Expo Push):
+
+- **Persistent connection.** Each Expose device maintains a single persistent TLS connection to Expo's push gateway. This connection is shared across all apps that use push notifications, not just Messages. One connection, one battery cost.
+- **Wake-on-push.** When the EMP server accepts a message for delivery, it sends a lightweight push notification through Expo Push to wake the recipient device's Messages app. The app then fetches the encrypted message from the EMP server.
+- **Reliability.** Push delivery must be at-least-once. The EMP server retries delivery via push until the device acknowledges receipt or the 30-day retention window expires.
+- **No message content in push payload.** The push notification contains only a signal to wake the app and a message ID. The actual encrypted message is fetched separately. This means the push infrastructure never handles message content, even encrypted.
+
+This push service is a platform-level dependency shared with all other Expose system services and third-party apps. Its design should be specified in a separate LLP, but Messages is its first and most demanding consumer.
+
+#### Key verification
+
+Users need a way to verify that their E2E encryption hasn't been compromised by a man-in-the-middle attack. EMP supports **safety numbers** (same concept as Signal):
+
+- Each 1:1 conversation has a unique safety number derived from both participants' identity keys.
+- Users can compare safety numbers in person (visually or by scanning a QR code) to verify their conversation is secure.
+- If a contact's identity key changes (new device, reinstalled app), the conversation shows a prominent warning: "Alice's security key has changed." The user can verify the new key or choose to continue without verification.
+- Safety numbers are accessible from the conversation info screen but are not pushed in the user's face during normal use. The goal is to make verification available without creating alarm fatigue.
+
 ### Transport fallbacks
 
 #### RCS
@@ -175,6 +212,7 @@ When messaging a non-Expose user on a device/carrier combination where we do hav
 When messaging someone without RCS:
 
 - Plain text via SMS, media via MMS.
+- **Media size limits.** MMS has a ~300KB payload limit on most carriers, which destroys photo and video quality. For photos, we compress aggressively to fit MMS limits — the recipient gets a usable image, not a great one. For videos and large files, MMS is not viable. We should not silently host media on Expo servers and send a link (that leaks user content to our infrastructure for non-E2E conversations). Instead, the app shows a clear warning: "This video is too large for SMS. Send as a link?" If the user opts in, we upload to a temporary Expo-hosted URL (encrypted at rest, auto-expires after 30 days) and send the link via SMS. The user makes the tradeoff, not the system.
 - Feature limitations are clearly communicated: no read receipts, no typing indicators, media quality is compressed.
 - **No green/blue bubble distinction.** All conversations keep the same overall visual language. We don't punish people for not using Expose, but we do show the transport and security state clearly.
 
@@ -214,7 +252,7 @@ Built on the AI runtime (LLP 0025) and the system assistant (LLP 0024):
 | **Search** | Natural language search across all conversations. "Find the photo Charlie sent of the restaurant menu last week." |
 | **Voice message transcription** | Automatic transcription of received voice messages so you can read them when you can't listen. |
 
-All AI features run on-device by default. Nothing is sent to the cloud unless the user explicitly opts into cloud models for better quality.
+Messaging AI features should be classified as privacy-sensitive under LLP 0025. The product should bias strongly toward on-device execution by requesting `local preferred` routing where quality allows, but it must still honor the system AI runtime's provider and privacy settings. If a feature is allowed to use cloud inference and the runtime routes a request off-device, the UI must disclose that message content is leaving the device.
 
 #### 3. Universal transport, no shame
 
@@ -237,6 +275,7 @@ Every conversation keeps the same overall UX posture:
 - **Admin controls** — who can add members, who can change the group name/photo
 - **Announcement groups** — only admins can send messages (for broadcast use cases)
 - **Leave quietly** — leave a group without "X left the group" notification to everyone
+- **Shared group checklist** — AI-extracted action items and events (from the action extraction feature) are surfaced as a persistent, collaborative checklist pinned to the group. Members can check off items, add their own, and see who's responsible for what. This is a modern take on BBM Groups' shared lists — instead of manually creating a list, the AI builds it from the conversation and members refine it. Accessible from the group info screen.
 
 ### SDK API
 
@@ -270,7 +309,7 @@ MessageExtension.register({
 - **Message retention.** Messages are stored on-device only. The server deletes messages after delivery (or after 30 days if the recipient never comes online). We don't have a copy of your conversations.
 - **Contact discovery.** To find which of your contacts are on Expose, we use a private set intersection protocol. Your contact list is never uploaded in plaintext. (Same technique Signal uses.)
 - **Message requests.** Messages from people not in your contacts go to a separate **Message Requests** inbox. You see a preview without the sender knowing you've seen it. You can accept (starts a conversation), decline (silently drops it), or block. This prevents unsolicited messages from strangers who look up your Expo username — a gap BBM solved with its invite-to-connect model and that we need to address given our username-based identity system.
-- **Delivery receipts** are always on. Knowing your message reached the other device is basic reliability, not surveillance.
+- **Delivery receipts.** On EMP, delivery receipts are always on. Knowing a message reached the recipient's Expose device is basic reliability, not surveillance. On RCS and SMS/MMS, delivery state follows what the underlying transport can actually prove.
 - **Read receipts and typing indicators** are opt-in, off by default. (BBM pioneered the D/R checkmark system — delivery confirmation is expected, read tracking is personal.)
 - **Last seen / online status** is opt-in, off by default.
 
@@ -279,10 +318,10 @@ MessageExtension.register({
 Messages are stored locally in SQLite. When you set up a new Expose device:
 
 - **Launch model.** At launch, the phone is the primary device and source of truth for message state.
-- **Backup/restore via encrypted cloud backup.** Message history is included in the device backup (encrypted with a key derived from your Expo account credentials). This is opt-in.
+- **Backup/restore via encrypted cloud backup.** Message history is included in the device backup (encrypted with a key derived from your Expo account credentials). This is opt-in. **Key material is included in the backup** so that restored conversations can continue without re-keying. This means Expo theoretically has access to the backup encryption key (derived from account credentials) and could be compelled to decrypt. This is the same tradeoff WhatsApp makes and a different choice than Signal (which never backs up keys and accepts that you lose history on device loss). We choose UX over perfect forward secrecy for backups — most users would rather keep their messages when they switch phones. Users who want Signal-level guarantees can disable cloud backup entirely.
 - **No server-side message history.** There is no "sync from cloud" like Telegram. Your messages live on your devices. This is a privacy tradeoff we make deliberately.
 - **Desktop sync** (phone + desktop) works via the continuity daemon or relay. Desktop is a companion client that mirrors an online phone rather than a separate cloud mailbox.
-- **Web companion** should follow the same model if we ship it: not an independent cloud inbox, but a temporary companion surface backed by a trusted device or restored local state.
+- **Web companion** should follow the same model if we ship it: not an independent cloud inbox, and not restored from server-side message history, but a temporary paired surface backed by an online trusted device.
 
 ## Open questions
 
@@ -303,17 +342,22 @@ Messages are stored locally in SQLite. When you set up a new Expose device:
 **Phase 1 — Core messaging (launch):**
 - 1:1 and group text messaging over EMP
 - E2E encryption (Signal Protocol)
-- SMS/MMS fallback
+- Expo Push service (platform-level push infrastructure)
+- SMS/MMS fallback (including media size handling)
 - Photos, videos, voice messages
-- Quoted replies and emoji reactions
+- Quoted replies, emoji reactions, message forwarding
+- Edit and delete sent messages
+- Message requests inbox
 - Contact discovery
 - Push notifications
 - Basic search (full-text index)
+- Safety number verification
 
 **Phase 2 — Intelligence:**
 - Voice message transcription
 - Catch-up summaries
 - Action extraction (calendar events, links)
+- Shared group checklists
 - Smart reply suggestions
 - Natural language search
 
@@ -324,6 +368,7 @@ Messages are stored locally in SQLite. When you set up a new Expose device:
 - Link previews
 - Location sharing
 - Sticker packs
+- Pinned messages in group chats
 
 **Phase 4 — Polish:**
 - Web companion client
