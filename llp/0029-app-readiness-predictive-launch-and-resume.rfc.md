@@ -153,6 +153,8 @@ The activation key should include:
 
 Matching only the route template is not sufficient. If Expose knows the user is opening a different conversation, document, product, or other route instance than the one represented by the stored snapshot, it should skip that visual snapshot and use a route skeleton or system placeholder instead.
 
+If Expose cannot match the route-instance identity with high confidence, it must also treat the visual snapshot as non-matching and fall back. Snapshot reuse should fail closed on ambiguity, not fail open on guesswork.
+
 ### Readiness tiers
 
 The system should explicitly model app readiness in tiers:
@@ -279,6 +281,8 @@ Apps should be able to declare:
 - whether a route supports a skeleton state
 - whether a route contains sensitive content that should not be snapshotted
 - advisory checkpoint metadata for bounded process prewarm within system-defined safe phases
+
+The first-useful-frame contract should be mechanically checkable from system-observable transaction structure or route markers. It should not rely solely on an arbitrary app callback saying "ready now."
 
 Apps should not need to manually implement custom launch snapshot plumbing for common cases.
 

@@ -93,13 +93,18 @@ Expose should define a small set of QoS classes:
 
 #### 1. `interaction_critical`
 
-Work required to produce the next visible response to active user input.
+Work required to satisfy the **current unmet interaction milestone** when missing that milestone would be user-visible immediately.
+
+This includes both:
+
+- the next visible response to active user input
+- the next useful-progress milestone after an initial fallback has already been shown, such as reaching the first useful app frame after a launch snapshot
 
 Examples:
 
 - input dispatch
 - compositor frame loop during active gesture
-- foreground app commit path
+- foreground app commit path when it is on the active milestone path
 - keyboard input handling
 - camera preview path
 
@@ -115,12 +120,12 @@ Examples:
 
 #### 3. `user_visible`
 
-Foreground work that matters soon, but not necessarily this frame.
+Foreground work that matters soon, but is **not** on the current interaction milestone path.
 
 Examples:
 
-- app startup after first visible response
-- route data binding that affects the active screen
+- app startup work that can wait until after the first useful frame
+- route data binding that affects the active screen but is not required for the current useful-progress contract
 - visible list item decode outside the immediate viewport
 
 #### 4. `utility`
@@ -194,6 +199,8 @@ Common milestones include:
 
 Different interaction types may use different subsets of these milestones. The important rule is that the scheduler knows which milestone is currently unmet and promotes only the work on the path to satisfying that milestone.
 
+For launch and resume, once the first visible response has been satisfied, the work required to reach the route's first useful frame becomes the active interaction milestone and should be eligible for `interaction_critical` treatment until that milestone is met.
+
 ### Frame deadlines
 
 For visible interactions, the render service should compute the relevant deadline or deadline set relative to the display phase.
@@ -213,7 +220,7 @@ For launch and resume specifically, this means the scheduler should distinguish 
 - the deadline to show an immediate visual response
 - the deadline to reach the route's first useful frame
 
-Those are related, but they are not the same event.
+Those are related, but they are not the same event. After the first visible-response milestone is satisfied, launch and resume work needed for the first useful frame remains on the active critical path rather than dropping automatically into a generic foreground bucket.
 
 ### Admission to the critical path
 
@@ -312,6 +319,8 @@ Examples:
 - JS or layout work needed for the next frame after the gesture commits to the app side -> `interaction_critical`
 - layout or reconciliation needed for this frame after app-side ownership is committed -> `interaction_critical`
 - app-local custom recognizer logic on the preview path -> `user_visible`
+- launch or resume work needed to satisfy the route's first useful frame after an initial snapshot is already visible -> `interaction_critical`
+- additional startup work after the first useful frame -> `user_visible`
 - image decode for near-future visible cells -> `user_visible`
 - route data prefetch -> `utility`
 
