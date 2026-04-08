@@ -135,7 +135,7 @@ The audio service drives PipeWire's routing graph through its native protocol to
 
 When an app activates an audio session, the audio service adjusts PipeWire's routing graph accordingly — ducking streams, pausing streams, rerouting outputs.
 
-Every active session is represented by a short-lived **session lease** owned by the audio service. Apps declare the families of audio behavior they may request in their manifest, but the service still validates the Binder caller identity, checks any required broker grant, regulated background-mode approval, or privileged role, and may deny background continuation or privileged session classes even if the manifest declared them.
+Every active session is represented by a short-lived **session lease** owned by the audio service. Apps declare the families of audio behavior they may request in their manifest, but the service still validates the Binder caller identity, checks any required ordinary capability grant, mode-specific regulated-background eligibility state, or privileged role, and may deny background continuation or privileged session classes even if the manifest declared them.
 
 **Latency targets by session type:**
 
@@ -171,7 +171,7 @@ Not every session class is available to every app. Some are ordinary app-facing 
 | **assistant** | Ducks active media with a speech-tuned fade for TTS responses. Captures microphone for voice input. Ignores mute switch when explicitly invoked — the user asked for a response, so silencing it would be confusing. | System assistant service only (LLP 0024) | No — assistant is a foreground interaction; wake-word listening is handled separately by the assistant service's always-on pipeline (see below) | Voice assistant queries and spoken responses |
 | **recording** | Input is exclusive by default; playback behavior is configurable. | Any app with a microphone recording lease | Only while `background-recording` remains eligible under LLP 0021's long-form recording semantics | Voice memos, audio capture |
 | **notification** | Briefly ducks other output. Ignores mute switch. | Notification service only, on behalf of apps allowed to post audible notifications | N/A (transient) | Message alerts, app notifications |
-| **ringtone** | Uses Ring stream and system DND/ringer policy. | Call Service only, on behalf of telephony or approved realtime-communication apps | N/A (transient) | Incoming call alert |
+| **ringtone** | Uses Ring stream and system DND/ringer policy. | Call Service only, on behalf of telephony or eligible realtime-communication apps | N/A (transient) | Incoming call alert |
 | **alarm** | Uses Alarm stream; may duck or override depending on user policy. Ignores mute switch. | Alarm/Clock service only, or approved alarm API on behalf of an app | N/A (transient) | Alarms, timers |
 | **accessibility** | Never interrupted; ducks other output. | System accessibility service or approved third-party accessibility role only | While the role is active | Screen reader, spoken feedback |
 
@@ -261,15 +261,15 @@ Expose should separate **call UX/policy** from **modem control**:
 - the **Telephony Service** owns cellular signaling and modem integration, as described in LLP 0019
 - the **Call Service** owns incoming-call UI, ringtone activation, lock-screen affordances, answer/decline controls, and transitions into active `communication` sessions
 
-The Telephony Service uses the Call Service for carrier calls. Approved third-party apps whose `realtime-communication` background mode remains eligible under LLP 0021's VoIP semantics use that same Call Service through a brokered API.
+The Telephony Service uses the Call Service for carrier calls. Eligible third-party apps whose `realtime-communication` background mode remains available under LLP 0021's VoIP semantics use that same Call Service through a brokered API.
 
 Rules:
 
 - third-party apps do **not** activate `ringtone` directly
-- approved realtime-communication apps may call something like `Calls.reportIncomingCall(...)`
-- the Call Service validates the app's grant, presents system-owned incoming-call UI, and activates `ringtone` on the app's behalf
-- if the user answers, the Call Service grants the transition into an active `communication` session for that app
-- if the app lacks the needed grant, is revoked, or is abusing the affordance, the Call Service can deny incoming-call presentation even if the app can otherwise do foreground VoIP
+- eligible realtime-communication apps may call something like `Calls.reportIncomingCall(...)`
+- the Call Service validates the app's declaration, account/configuration state, notification/call eligibility, and other mode-specific conditions, then presents system-owned incoming-call UI and activates `ringtone` on the app's behalf
+- if the user answers, the Call Service permits the transition into an active `communication` session for that app
+- if the app no longer satisfies the relevant eligibility conditions, has been disabled for calling, or is abusing the affordance, the Call Service can deny incoming-call presentation even if the app can otherwise do foreground VoIP
 
 This is intentionally a **two-phase** model under the single `realtime-communication` background-mode family:
 
@@ -304,9 +304,9 @@ For lower-level native clients, the system still enforces silence or mic revocat
 
 A **session lease** is created when an app (or system service) successfully activates a session via the audio service. The lease is the object the policy engine tracks and reasons about.
 
-**Creation.** The audio service validates the caller's identity, checks manifest declarations and capability grants, and if approved, returns a lease handle to the caller. The lease is immediately visible to the policy engine and triggers any necessary focus arbitration (ducking, corking, or interrupting other sessions).
+**Creation.** The audio service validates the caller's identity, checks manifest declarations, any required ordinary capability grants, and any relevant mode-specific eligibility conditions, and if approved, returns a lease handle to the caller. The lease is immediately visible to the policy engine and triggers any necessary focus arbitration (ducking, corking, or interrupting other sessions).
 
-**Duration.** A lease remains active as long as the owning app holds it and the conditions for the session class remain met. There is no fixed timeout for foreground sessions. Background sessions are subject to the background-mode rules in Section 6 — if the conditions for background continuation are no longer met (e.g., the broker grant is revoked, the session has been idle with no audio output for a configurable period), the lease is terminated.
+**Duration.** A lease remains active as long as the owning app holds it and the conditions for the session class remain met. There is no fixed timeout for foreground sessions. Background sessions are subject to the background-mode rules in Section 6 — if the conditions for background continuation are no longer met (e.g., a required permission or role is revoked, mode-specific eligibility ceases, or the session has been idle with no audio output for a configurable period), the lease is terminated.
 
 **Idle timeout.** For background sessions, the audio service enforces an idle timeout (default: 60 seconds of silence). If a background `media` session produces no audio frames for 60 seconds, the lease is terminated and the app's background-audio mode ends. This prevents apps from holding a background lease indefinitely without actually playing audio. The 60-second window is long enough to accommodate short real-world gaps such as buffering over a slow connection or advancing to the next queued item. The idle timeout does not apply to `communication` sessions (a call may have long silences) or `recording` sessions (paused recordings are a valid state, though see the background recording limits below).
 
@@ -324,7 +324,7 @@ If those conditions are not met, the lease expires even if the client asks to ke
 
 **Explicit release.** Apps release leases by calling `session.deactivate()`. The audio service tears down the PipeWire streams and unwinds focus state.
 
-**Revocation.** The audio service or capability broker can revoke a lease at any time (e.g., if a capability grant is revoked, if the app violates policy, or if a higher-priority session needs exclusive access). The app receives a termination callback but the lease is already invalidated server-side — the app cannot prevent revocation.
+**Revocation.** The audio service or capability broker can revoke a lease at any time (e.g., if an ordinary capability grant or privileged role is revoked, if background-mode eligibility ceases, if the app violates policy, or if a higher-priority session needs exclusive access). The app receives a termination callback but the lease is already invalidated server-side — the app cannot prevent revocation.
 
 **Background recording limits.** Although recording sessions are exempt from the idle timeout (paused recordings are a valid state), background recordings are subject to a maximum continuous duration (default: 8 hours). After this limit, the audio service shows a notification asking the user to confirm continuation. If the user does not respond within 60 seconds, the recording session is terminated. This prevents an app from holding a background mic lease indefinitely — a realistic recording session (meeting, lecture, sleep study) fits within 8 hours, and the re-confirmation is minimally intrusive for legitimate long-form recording.
 
@@ -499,7 +499,7 @@ Eligible modes:
 | **`background-navigation`** | `navigation` | route guidance audio, route refresh, and trip-scoped location updates directly tied to the active trip | navigation indicator |
 | **`background-recording`** | `recording` | capture, encode, and local file writes for the active recording session | persistent recording indicator |
 
-These grants are intentionally narrow. They do **not** authorize arbitrary background compute or arbitrary networking just because audio is active. For example:
+These modes are intentionally narrow. They do **not** authorize arbitrary background compute or arbitrary networking just because audio is active. For example:
 
 - a background media player may fetch the next audio segment for the item now playing, but may not start unrelated sync work
 - a background recorder may write captured data locally, but uploading it later still needs a separate background-transfer policy
@@ -516,7 +516,7 @@ These grants are intentionally narrow. They do **not** authorize arbitrary backg
 
 The default navigation story should therefore be narrower than full background location. Most turn-by-turn apps should not need broad "track me anytime" authority just to keep speaking directions after the screen turns off.
 
-If the grant is revoked, the indicator conditions are no longer met, or the app stops presenting the active session it was approved for, the audio service terminates the relevant session promptly in line with LLP 0021's revocation model.
+If a required permission or role is revoked, the mode-specific eligibility conditions are no longer met, the indicator conditions are no longer met, or the app stops presenting the active session it was allowed to continue, the audio service terminates the relevant session promptly in line with LLP 0021's revocation model.
 
 ### 7. System Sounds and Notification Customization
 
