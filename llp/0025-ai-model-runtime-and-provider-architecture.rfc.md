@@ -74,7 +74,7 @@ The runtime should expose a small number of high-level capabilities:
 - text-to-speech
 - image or screen understanding where supported
 
-Provider implementations plug in beneath that interface.
+Trusted runtime adapters sit beneath that interface.
 
 ### Inference tiers
 
@@ -123,9 +123,22 @@ The best default architecture is **hybrid**:
 
 Out of the box, Expose may ship with an **Expo-managed default provider profile** for the cloud tier so the system works immediately. But the runtime architecture must make switching providers straightforward and must not assume the Expo-operated backend is the only serious option.
 
-### Provider abstraction
+### Adapter model and trust boundary
 
-Each provider backend should declare:
+Expose should distinguish between:
+
+- **runtime adapters**
+  Trusted code shipped with the OS or platform updates that knows how to talk to a cloud provider API or a local model runtime
+- **provider profiles**
+  Data and credentials selected by the user for a supported adapter
+
+This distinction matters. "Switch providers in Settings" should mean **switch between supported built-in adapters and profiles**, not load arbitrary third-party executable plugins into the AI runtime.
+
+Remote providers mostly need built-in API adapters plus credentials. Local inference engines and accelerator backends are part of the platform runtime, not user-installable provider plugins.
+
+### Adapter and provider-profile abstraction
+
+Each runtime adapter should declare:
 
 - supported capabilities
 - model families and quality/latency classes
@@ -187,7 +200,7 @@ The runtime should classify data before sending it to a cloud model. Some tasks 
 Users should be able to:
 
 - keep the default Expo-managed provider profile
-- add their own provider credentials where supported
+- add their own provider credentials where supported by a built-in adapter
 - switch the default provider without breaking higher-level assistant UX
 
 The assistant and other first-party features should not expose provider-specific UI all over the product. Provider management belongs in system settings and the AI runtime.
@@ -209,7 +222,8 @@ Relevant latency and quality targets should eventually fold into the benchmark c
 ### Security considerations
 
 - Only trusted system components should talk to the full AI runtime directly at first.
-- Provider plugins are part of the trusted computing base and should be tightly reviewed.
+- Only OS-shipped runtime adapters and local inference backends are part of the trusted computing base.
+- User-selected provider profiles and credentials are configuration data, not executable plugins.
 - Cloud providers must not implicitly gain new device powers; they only receive the data the runtime chooses to send.
 - Model outputs are untrusted and should not directly trigger privileged execution without the checks defined in LLP 0024 and LLP 0021.
 

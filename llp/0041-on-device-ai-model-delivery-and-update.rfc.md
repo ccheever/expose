@@ -5,6 +5,7 @@
 **Systems:** AI, Runtime, System Services, Updates
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
+**Revised:** 2026-04-08
 **Related:** LLP 0025
 
 ## Summary
@@ -36,15 +37,52 @@ A model package is a versioned bundle containing:
 
 - Quantized model weights
 - Tokenizer and vocabulary
-- A runtime adapter (the glue between the model and the AI runtime's normalized interface)
+- A runtime adapter (see [Runtime adapter contract](#runtime-adapter-contract) below)
 - A **compatibility manifest** declaring:
   - supported AI runtime interface versions
   - target hardware families and NPU backends
   - supported capabilities (text generation, tool calling, speech-to-text, etc.)
   - resource requirements (RAM, storage, peak thermal budget)
+  - maximum model size class (see [Model size budget](#model-size-budget))
 - Benchmark metadata (expected latency and quality scores on reference tasks)
 
-Model packages are signed. The AI runtime only loads packages signed by a trusted key (Expo by default, with provision for user-added trust roots for sideloading).
+Model packages are signed. The AI runtime only loads packages signed by a trusted key (Expo by default, with provision for user-added trust roots for sideloading). See [Signing and key management](#signing-and-key-management) for key lifecycle details.
+
+### Runtime adapter contract
+
+The runtime adapter is the most architecturally critical component of the model package. It bridges a specific model's inference implementation to the AI runtime's normalized interface. Getting this API wrong makes model swapping painful in practice, so the contract must be explicit.
+
+The adapter must implement:
+
+**Lifecycle methods:**
+
+- `load(device_profile, memory_budget)` — Load model weights and prepare for inference. The runtime provides the hardware profile and a memory ceiling. The adapter must respect the budget or fail cleanly.
+- `unload()` — Release all resources. Must be safe to call at any time, including mid-inference.
+- `health_check()` — Run a fast self-test (target: under 2 seconds). Returns pass/fail plus diagnostics.
+
+**Inference methods:**
+
+- `generate(request) -> stream<token>` — Core text generation. The request uses the runtime's normalized format (system prompt, messages, tool definitions, generation parameters). The adapter translates to model-native format internally.
+- `cancel()` — Abort in-flight inference and release associated resources (KV cache, decode buffers).
+
+**Resource management hooks:**
+
+- `on_thermal_throttle(level)` — The system is getting hot. The adapter should reduce compute (e.g., switch to a smaller nested model variant if using Gemma 3n-style architecture, reduce batch size, or accept higher latency).
+- `on_memory_pressure(level)` — The adapter should shed memory (e.g., trim KV cache, reduce context window).
+- `report_resource_usage() -> ResourceSnapshot` — Current memory, estimated thermal contribution, active context size.
+
+**What the adapter encapsulates (callers never see):**
+
+- KV cache allocation and management
+- Prefill/decode split strategy
+- Speculative decoding, if the model supports it
+- NPU/GPU/CPU delegation decisions
+- Quantization-aware weight loading
+- Model-specific tokenization quirks
+
+The adapter API is versioned alongside the AI runtime interface version. A model package's adapter must implement the interface version it declares in its compatibility manifest.
+
+Adapters ship as native code inside the model package. They run in the AI runtime's process but in a sandboxed execution context — they can access the model weights and the inference hardware but cannot make network calls, access the filesystem outside their package, or call other system services.
 
 ### Baked-in baseline model
 
@@ -55,7 +93,7 @@ The OS image ships with a **baseline model** — a small, conservative, broadly 
 
 The baseline model should be small enough that it does not meaningfully bloat the OS image. A 1-2B parameter model at 4-bit quantization (under 1 GB on disk) is a reasonable target. It does not need to be the best available model — it needs to reliably handle Tier 1 tasks: simple commands, short summarization, basic offline interactions.
 
-The baseline model updates only with OS updates. It is the floor, not the ceiling.
+The baseline model updates only with OS updates. It is the floor, not the ceiling. The baseline does not count toward the two-version storage limit for updated models.
 
 ### Model update channel
 
@@ -67,10 +105,32 @@ The update flow:
 2. The update service selects the best available package for the device's hardware, AI runtime version, and user preferences.
 3. The package is downloaded in the background, respecting battery and network policy (e.g., Wi-Fi only by default, no downloads below 20% battery).
 4. The runtime validates the package signature and compatibility manifest.
-5. The new model is loaded and the old one is marked for cleanup.
-6. If the new model fails health checks (inference smoke test on a standard prompt set), the runtime rolls back to the previous version.
+5. Model loading and validation are deferred until the device is **idle and charging** (or plugged in with adequate battery) to avoid thermal spikes and latency impact during active use.
+6. The new model runs the full health check suite (see [Quality assurance](#quality-assurance)).
+7. If health checks pass, the new model becomes active and the old one is marked for cleanup.
+8. If health checks fail, the runtime keeps the current model and reports the failure to the update service.
 
 Updates are **automatic by default** with no user interaction. A system notification may inform the user that the AI assistant has been improved, but this is optional.
+
+### Staged rollout
+
+Model updates must roll out gradually, not to all devices simultaneously. A bad model update pushed to every device at once would degrade the AI experience fleet-wide with no easy recovery.
+
+The rollout process:
+
+1. **Canary (1-5% of devices).** The update ships to a small population. The update service monitors quality telemetry for 24-48 hours.
+2. **Gradual rollout (5% -> 25% -> 50% -> 100%).** Each stage gates on quality metrics from the previous stage.
+3. **Halt and rollback.** If quality metrics regress beyond a threshold at any stage, the rollout pauses. Affected devices automatically roll back to their previous model version.
+
+Quality signals monitored during rollout:
+
+- Health check pass/fail rate
+- Inference latency (p50, p95, p99) by task class
+- Crash and OOM rate during inference
+- Fallback-to-cloud rate (a spike means the local model is failing tasks it previously handled)
+- User correction rate where measurable (e.g., assistant retries, explicit "that's wrong" signals)
+
+Devices opt into telemetry reporting as part of the standard system telemetry consent. Rollout decisions are made server-side by the update service.
 
 ### Compatibility contract
 
@@ -84,10 +144,98 @@ When the OS updates and the runtime interface version advances, the update chann
 
 The interface version covers:
 
-- The inference API (input format, output format, streaming protocol)
+- The adapter API (lifecycle, inference, resource management hooks)
+- The normalized request/response format
 - Tool-calling schema
 - Capability negotiation
-- Resource management hooks (thermal throttling callbacks, memory pressure signals)
+- Streaming protocol
+
+### Inference scheduling and concurrency
+
+The on-device model is a shared resource with constrained memory and compute. Multiple system features may need inference simultaneously — for example, the assistant handling a user request while a background feature summarizes a notification.
+
+The AI runtime manages all access to the model through a **request scheduler**:
+
+**Priority levels:**
+
+| Priority | Use case | Behavior |
+|----------|----------|----------|
+| Critical | Active user interaction (assistant responding to a spoken command) | Preempts lower priorities. Gets full compute budget. |
+| Normal | User-initiated but not latency-critical (summarize this article) | Queued fairly. May be throttled under thermal pressure. |
+| Background | System-initiated, no user waiting (pre-summarize notifications) | Runs only when idle. Cancelled freely under resource pressure. |
+
+**Concurrency rules:**
+
+- Only one inference runs at a time. The model's memory footprint does not permit concurrent sessions on current mobile hardware.
+- A Critical request preempts a Normal or Background request. The preempted request is cancelled (Background) or paused and resumed after the Critical request completes (Normal).
+- Normal requests are queued FIFO. Background requests are queued behind all Normal requests.
+- If the queue exceeds a depth threshold (e.g., 5 pending requests), the runtime may route overflow requests to the cloud tier (if allowed by policy) rather than queueing indefinitely.
+
+This is simple and conservative. As hardware improves and models support more efficient batching, the scheduler can evolve.
+
+### Model size budget
+
+Model packages must respect a size budget per device class to prevent storage from growing unboundedly as models improve.
+
+| Device class | Max model package size | Rationale |
+|-------------|----------------------|-----------|
+| Standard (8 GB RAM, 128 GB storage) | 2 GB | Leaves headroom for apps and media |
+| High-end (12+ GB RAM, 256+ GB storage) | 4 GB | Can accommodate larger models |
+
+The compatibility manifest declares which device class the package targets. The update channel will not deliver a package that exceeds the device's budget.
+
+If the best available model exceeds the budget for a device class, the update channel delivers the best model that fits. A 4B model at aggressive quantization is better than no update because the ideal 8B model won't fit.
+
+These budgets apply to the updated model only. The baked-in baseline's size is controlled at OS build time and is not subject to this limit.
+
+### Quality assurance
+
+"Smoke test on a standard prompt set" is not sufficient quality assurance for a component this critical. The system uses a layered approach:
+
+**Pre-deployment (before the update channel ships a package):**
+
+- Automated benchmark suite run against reference tasks by device class
+- Comparison against the model being replaced on the same benchmarks
+- Human evaluation on a sample of assistant interaction scenarios
+- The staged rollout process (above) is itself a quality gate
+
+**On-device (after download, before activation):**
+
+- The adapter's `health_check()` passes
+- A **validation prompt set** (10-20 standardized prompts covering key Tier 1 tasks) runs and produces outputs that pass automated quality checks (format correctness, refusal of obviously harmful prompts, basic factuality on known-answer questions)
+- Inference latency on the validation set falls within acceptable bounds for the device class
+
+**Post-activation (ongoing):**
+
+- The runtime tracks per-session quality signals: inference latency, crash rate, context-length-exceeded rate, and (where applicable) user correction signals
+- These signals feed back to the update service for rollout decisions
+- If post-activation metrics degrade significantly compared to pre-update baselines, the runtime can autonomously roll back and report the issue
+
+### Personalization and model updates
+
+The initial system does not support on-device model personalization (fine-tuning, LoRA adapters, learned user preferences). However, the architecture should not foreclose it.
+
+If personalization is added later, personalization state must be **separate from the base model package** — stored as a sidecar (e.g., adapter weights, prompt cache, preference vectors) that the runtime manages independently. When the base model updates:
+
+- The runtime checks whether existing personalization state is compatible with the new base model (via a version tag in the personalization sidecar).
+- If compatible, the sidecar is retained.
+- If incompatible, the sidecar is archived and the personalization process restarts. The user should be notified that their AI will "re-learn" their preferences.
+
+This is not implemented in v1. The design constraint is: do not bake personalization state into the model package format in a way that makes it inseparable from the base weights.
+
+### App access to the system model
+
+The system model is primarily for system features and the assistant. App access is a separate concern (LLP 0025 open question #3) but this RFC should define the boundary.
+
+**Apps may not load or replace the system model.** The model package mechanism is a system-level concern.
+
+**Apps may request inference through the AI runtime API** (when this API exists). The runtime applies:
+
+- The same priority scheduling as system features (app requests default to Normal priority)
+- Quota limits per app to prevent a single app from monopolizing the model
+- The same privacy and routing policy — an app request may be routed to cloud if the task exceeds local capability
+
+**Apps may bundle their own models** for specialized tasks (translation, image generation, etc.). App-bundled models are not managed by the system update channel. They are the app's responsibility. The system may expose shared inference infrastructure (e.g., NPU access, optimized runtimes) that app-bundled models can use, but this is a separate API surface.
 
 ### Device-specific optimization
 
@@ -115,10 +263,19 @@ The compatibility manifest in the model package declares which hardware backends
 
 On-device models are large relative to apps. The system should:
 
-- Keep at most two model versions on disk (current + previous for rollback)
-- Clean up old versions after the new version passes health checks
+- Keep at most two updated model versions on disk (current + previous for rollback), plus the baked-in baseline
+- Clean up old versions after the new version passes health checks and post-activation monitoring period (48 hours)
 - Report model storage usage clearly in storage settings
 - Allow the user to delete the updated model and fall back to baseline to reclaim space
+
+### Signing and key management
+
+Model packages must be signed to prevent tampering. The signing infrastructure needs to handle key lifecycle:
+
+- **Primary signing key:** Managed by Expo. Used to sign all official model packages.
+- **Key rotation:** The runtime trusts a set of signing keys, not a single key. New keys can be introduced via OS updates or the update channel itself (signed by an existing trusted key). Old keys are retired with a deprecation window.
+- **Key revocation:** If a signing key is compromised, a revocation is pushed through the update channel (signed by a different trusted key). Devices that receive the revocation will reject packages signed by the compromised key and re-download the latest package signed by a valid key. Devices that are offline will pick up the revocation on next check-in.
+- **Sideloading trust:** Users who enable sideloading can add their own trust roots. Sideloaded models are marked as such in the UI and do not participate in the automatic update channel.
 
 ### Interaction with Tier 0 and Tier 2
 
@@ -134,6 +291,7 @@ For the first target hardware, the strongest candidate for the initial on-device
 - Strong tooling support via Google AI Edge SDK / MediaPipe
 - Good performance on Tensor TPU (Pixel) and reasonable on Snapdragon via QNN
 - 4-bit quantized variant fits comfortably in mobile RAM
+- Dynamic compute scaling maps naturally to the adapter's `on_thermal_throttle` hook
 
 For the baked-in baseline, **Gemma 3n 2B** (4-bit quantized) is a reasonable starting point — small enough for the OS image, capable enough for basic commands.
 
@@ -159,16 +317,17 @@ Rejected. Most users should never have to make a decision about which AI model r
 
 2. **Bandwidth budget.** A 4B model at 4-bit quantization is ~2 GB. How often are model updates acceptable given mobile data constraints? Should the system batch model updates with other large downloads?
 
-3. **A/B testing.** Should the update channel support rolling out new models to a fraction of devices first, with quality telemetry to catch regressions before full rollout?
-
-4. **Third-party model marketplace.** Is there a future where vetted third-party model packages are available through a curated channel, or should on-device models always be first-party?
+3. **Third-party model marketplace.** Is there a future where vetted third-party model packages are available through a curated channel, or should on-device models always be first-party?
 
 ## Implementation plan
 
-1. Define the model package format and compatibility manifest schema.
-2. Implement model package loading and validation in the AI runtime.
-3. Ship initial OS image with baked-in Gemma 3n 2B baseline.
-4. Build the model update channel and delivery infrastructure.
-5. Package and deliver Gemma 3n 4B as the first over-the-air model update.
-6. Add model management UI in system settings.
-7. Implement health checks, rollback, and storage management.
+1. Define the compatibility manifest schema and runtime adapter API (interface version 1).
+2. Implement model package loading, signature validation, and adapter sandboxing in the AI runtime.
+3. Implement the request scheduler with priority levels.
+4. Ship initial OS image with baked-in Gemma 3n 2B baseline.
+5. Build the model update channel with staged rollout support.
+6. Package and deliver Gemma 3n 4B as the first over-the-air model update.
+7. Implement on-device quality validation (health checks + validation prompt set).
+8. Add quality telemetry reporting for rollout decisions.
+9. Add model management UI in system settings.
+10. Implement storage management and rollback automation.

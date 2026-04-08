@@ -118,6 +118,23 @@ The system should have four major pieces:
 
 The planner/executor is model-agnostic. LLP 0025 defines how models are chosen and where they run.
 
+### Signed declaration model
+
+Assistant-compatible app actions must be part of the signed app contract. They should not be discovered as ad hoc runtime behavior.
+
+Expose should extend the package metadata model from LLP 0009 with an optional **assistant action manifest** digest for each app version. This manifest is separate from the capability manifest:
+
+- the **capability manifest** says what powers the app may request or exercise
+- the **assistant action manifest** says what tasks and state queries the app offers to the assistant
+
+Both are signed, versioned, and inspectable.
+
+Updates that materially expand assistant-visible high-risk behavior should be treated as contract changes. Examples:
+
+- adding a new externally visible or destructive action
+- broadening an action's parameter scope in a way that changes risk
+- changing confirmation class from informational to state-changing or destructive
+
 ### App action model
 
 Expose apps should be able to declare assistant-compatible actions through the SDK.
@@ -130,6 +147,7 @@ Each action should define:
 - result schema
 - optional example phrases
 - sensitivity / confirmation class
+- prepare/commit support and preview shape
 - availability rules
 
 Apps may also expose:
@@ -139,7 +157,38 @@ Apps may also expose:
 - **entity resolvers**
   Helpers that turn names or phrases into app-specific objects
 
-This should live in the app-facing SDK and app metadata layer, not in the raw capability manifest. The capability manifest declares what powers the app may request. Assistant actions declare what tasks the app offers to the assistant.
+This should live in the app-facing SDK and signed app metadata layer, not be collapsed into the raw capability manifest. The capability manifest declares what powers the app may request. The assistant action manifest declares what tasks the app offers to the assistant.
+
+### Prepared actions and confirmation binding
+
+High-stakes assistant execution needs a two-phase protocol rather than a vague "are you sure?" prompt.
+
+Suggested lifecycle:
+
+1. **prepare**
+   The assistant resolves entities and parameters, then asks the target app or system action to prepare the effect.
+2. **prepared action**
+   The target returns a `PreparedAction` containing:
+   - canonical effect summary
+   - confirmation class
+   - preview payload or summary fields
+   - expiry time
+   - opaque commit token
+   - idempotency key or equivalent duplicate-suppression semantics
+3. **confirm**
+   The assistant shows the exact prepared effect to the user.
+4. **commit**
+   On approval, the assistant submits the opaque commit token. The target must either execute the prepared effect or fail.
+
+This avoids two bad outcomes:
+
+- vague confirmations that do not tell the user what will really happen
+- time-of-check/time-of-use drift where the effect changes after the user approves it
+
+Policy:
+
+- externally visible or destructive actions must support prepare/commit to be directly executable by the assistant
+- actions that cannot produce a stable prepared effect must fall back to visible in-app handoff rather than silent one-shot execution
 
 ### Runtime neutrality
 
@@ -163,6 +212,21 @@ The assistant should support:
 
 The primary system architecture should not assume one dominant mode. The same planner and action system should work for all of them.
 
+#### Wake-word activation policy
+
+If Expose supports wake-word activation, it should be treated as a **system-owned privileged activation path**, not as an ordinary app microphone session.
+
+Rules:
+
+- wake-word activation is **off by default** and requires explicit user opt-in through a dedicated system settings flow
+- the capability granted is a narrow **wake-word entitlement** for the system assistant, not a general-purpose microphone permission
+- on supported hardware, wake-word detection should run on the low-power audio DSP when possible rather than holding a normal main-CPU microphone session open
+- the system must show a persistent user-visible indicator while wake-word activation is enabled, even when no active assistant conversation is in progress
+- once wake-word fires and the main assistant interaction begins, ordinary active-capture microphone indicators and LLP 0021 session rules apply
+- third-party assistants do **not** inherit wake-word access by default; allowing alternate assistants to become the default wake-word owner is a separate design decision
+
+LLP 0026 defines how a successful wake-word trigger transitions into an `assistant` audio session. LLP 0021 defines the capability and visibility model for this special access.
+
 ### Confirmation model
 
 Every action should carry a sensitivity class.
@@ -180,15 +244,16 @@ Rules:
 
 - informational requests can often execute immediately
 - reversible local changes may execute with lightweight confirmation or immediate execution depending on user settings
-- externally visible or destructive actions always require a clear confirmation surface
+- externally visible or destructive actions always require a clear confirmation surface bound to a prepared action
 
 ### Permissions and trust
 
 The assistant is a privileged system feature, but it should not bypass the core security model.
 
 - The assistant should have a dedicated privileged role, approved and owned by the system.
+- If wake-word activation exists, it should be modeled as a separate system-owned entitlement layered under that role, with explicit user opt-in and persistent visibility.
 - Actual access to user data and services should still flow through LLP 0021 capability checks.
-- When the assistant invokes an app action, the system should evaluate both the assistant's authority and the target app/service authority.
+- When the assistant invokes an app action, the system should evaluate the assistant's authority, the target app/service authority, and the signed action declaration for that app version.
 - Third-party assistants are a separate design problem and should not inherit system-assistant privileges by default.
 
 ### Prompt injection and untrusted content
