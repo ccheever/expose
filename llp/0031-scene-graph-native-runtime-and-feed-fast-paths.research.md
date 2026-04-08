@@ -28,7 +28,7 @@ That pipeline may remain the limiting factor for the interactions Expose cares a
 - app launch to first useful frame
 - shared-element and sheet transitions under load
 
-This document does not argue that Expose should immediately rewrite React Native. It argues that Expose should study where a deeper retained-mode runtime or a set of hot-path native primitives would buy far more perceived speed than a renderer-only rewrite.
+This document does not argue that Expose should immediately rewrite React Native. It argues that Expose should study where a deeper retained-mode runtime or a set of hot-path native primitives would buy far more perceived speed than a renderer-only rewrite, without casually turning Expose into an incompatible Expo fork.
 
 ## Why this matters
 
@@ -77,6 +77,35 @@ Those structures are often more regular than the general React programming model
 
 How much of Expose's visible UI should continue to flow through a general React Native commit path, and how much should become a retained-mode fast path with stronger platform semantics?
 
+## Guardrails
+
+This research should be constrained by three guardrails.
+
+### 1. Preserve the Expo contract where possible
+
+LLP 0002 says Expo is the primary app path and that Expo developers should be able to target Expose with minimal or zero changes. That means the default success case should still be:
+
+- ordinary Expo apps run correctly on Expose
+- performance improvements apply automatically where possible
+- Expose-specific APIs are additive, not the only route to acceptable baseline quality
+
+If a proposed fast path requires every serious app to be rewritten around Expose-only primitives, that is not "just an optimization." It is a platform fork and should be treated as such.
+
+### 2. Public fast paths, not private cheats
+
+If Expose introduces high-value primitives such as `Feed` or `NavigationStack`, they must be:
+
+- public
+- documented
+- benchmarked
+- available to third parties on the same terms as first-party apps
+
+First-party dogfooding is good. First-party privilege masquerading as platform progress is not.
+
+### 3. Semantic compatibility before speed
+
+A retained fast path only counts as a win if it preserves the behavioral invariants app authors rely on. Performance cannot be evaluated in isolation from semantics.
+
 ## Candidate directions
 
 ### Direction A: Retained nodes beneath the React model
@@ -107,6 +136,13 @@ Examples:
 
 These would not be private first-party cheats. They would be public SDK features with semantics strong enough that the system can optimize them deeply.
 
+These primitives should be understood in two portability tiers:
+
+- **Tier 1: portable accelerated primitives** — APIs that either already fit the mainstream Expo mental model or can degrade cleanly to conventional implementations on other targets
+- **Tier 2: Expose-specific extensions** — APIs that expose stronger Expose semantics and therefore require a fallback strategy or a deliberate platform check
+
+Expose should prefer Tier 1 wherever the payoff is sufficient. Tier 2 should exist only where the performance gain is large and the fallback story is still acceptable.
+
 Possible benefits:
 
 - built-in cell recycling
@@ -125,6 +161,8 @@ Use a hybrid model:
 - selected screens or components opt into a scene-graph-native retained path
 
 This is architecturally messier, but it may be the most realistic migration path.
+
+If Expose takes this direction, the main risk is not just implementation complexity. It is semantic drift between the conventional path and the retained fast path. That drift must be measured and constrained explicitly.
 
 Likely first users:
 
@@ -200,6 +238,8 @@ The runtime should preserve stable identities for:
 
 This reduces churn and improves both transition quality and cache hit rates.
 
+The hard part is defining identity in a way that improves native retention without violating React-level expectations about mount, unmount, and state ownership.
+
 ### Partial invalidation
 
 The runtime should understand that many updates affect only:
@@ -241,6 +281,22 @@ The ideal boundary may be:
 
 That is a much better division than "apps fully rerender, compositor fully composes."
 
+## Behavioral invariants experiments must preserve
+
+Any prototype in this space should define and test the semantic invariants it intends to preserve.
+
+At minimum:
+
+- mount and unmount behavior remain coherent and predictable
+- refs and imperative handles still track the right native entities
+- focus behavior and focus restoration remain correct
+- accessibility tree structure and traversal order remain correct
+- event ordering stays consistent enough that app logic does not observe surprising reorderings
+- list recycling does not leak stale state across items
+- partial invalidation does not suppress effects or updates that app code expects to occur
+
+Some invariants may need to be relaxed for an Expose-specific fast path, but if so the document should say so explicitly. Silent semantic divergence is the failure mode to avoid.
+
 ## Risks
 
 ### Ecosystem divergence
@@ -276,6 +332,8 @@ Key metrics:
 - first useful frame time
 - memory overhead of retained structures
 - code complexity and API complexity
+- semantic parity and correctness regressions versus the conventional path
+- portability cost: how much app code changes to access the win
 
 ## Research program
 
@@ -288,11 +346,16 @@ Build a public `Feed` primitive with:
 - scroll-linked image pipeline
 - compositor-owned fling hooks
 
-Compare against a conventional Expo list implementation.
+Compare against a conventional Expo list implementation for both performance and semantics. In particular:
+
+- state isolation between recycled cells
+- focus behavior
+- accessibility ordering
+- code portability across Expose and non-Expose targets
 
 ### Experiment 2: Retained route shell
 
-Prototype one flagship app screen where route shell structure is retained and only content regions diff.
+Prototype one flagship app screen where route shell structure is retained and only content regions diff. Measure not just frame time but also whether route lifecycle semantics stay understandable to app code.
 
 ### Experiment 3: Snapshot-to-live handoff
 
@@ -309,7 +372,8 @@ The most plausible near-to-medium-term direction is:
 1. do **not** start with a full runtime rewrite
 2. aggressively pursue public hot-path primitives for feeds, text, navigation, and sheets
 3. make the runtime beneath those primitives more retained and identity-stable
-4. use benchmark results to decide whether a deeper scene-graph-native runtime is justified
+4. prefer primitives that accelerate existing Expo mental models or have clean fallbacks on other targets
+5. use benchmark and semantic-parity results to decide whether a deeper scene-graph-native runtime is justified
 
 If Expose ever does a large rewrite here, it should be because the golden interactions make the case, not because the architecture sounds elegant in the abstract.
 

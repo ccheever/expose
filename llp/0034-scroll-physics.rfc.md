@@ -5,7 +5,8 @@
 **Systems:** Compositor, Input, SDK, Runtime, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0007, LLP 0008, LLP 0010, LLP 0030, LLP 0031, LLP 0033
+**Revised:** 2026-04-08
+**Related:** LLP 0007, LLP 0008, LLP 0010, LLP 0014, LLP 0030, LLP 0031, LLP 0033
 
 ## Summary
 
@@ -91,19 +92,36 @@ App                              Compositor
 
 The compositor is the authority on scroll position at all times. The app is notified of position changes so it can manage content (load images, recycle cells, update text), but the app does not drive the scroll position — the compositor does.
 
+### Recognizer tier and gesture integration
+
+A `ScrollRegion` declared by an app compiles to a **Tier B** pan recognizer (LLP 0033) wired to the compositor scroll engine. The pan recognizer is declarative and compositor-compiled — it participates fully in system/app arbitration and drives compositor-owned motion without per-frame IPC. The scroll physics engine itself is system-level infrastructure, but the entry point is always an app-declared region.
+
+When a scroll region's pan recognizer is in conflict with a system gesture (e.g., edge-back vs. scroll near the left edge), the scroll system follows the **preview/committed** delivery model from LLP 0033:
+
+1. The compositor delivers touch samples to both the system recognizer and the scroll's Tier B pan recognizer simultaneously
+2. During the unresolved conflict (~1 display interval on 120Hz), the scroll begins **speculative finger tracking** — the content follows the finger as reversible visual feedback
+3. If the system recognizer claims the gesture: the scroll receives `Cancel`, speculative displacement reverses smoothly via spring animation
+4. If the system recognizer fails: the scroll transitions seamlessly to committed tracking with no discontinuity — no replayed history, because the finger was already being tracked
+
+This means scrolling feels instantaneous even when system gesture arbitration is in flight. The user never perceives a wait.
+
+**Interaction timelines:** Scroll onset creates or continues an interaction timeline per LLP 0030. Active finger tracking carries a high-priority deadline (the next display frame). Deceleration after finger lift carries a lower-priority deadline — it should produce smooth frames but should not preempt an active touch in a different surface. Pull-to-refresh and snap animations carry the same lower priority as deceleration.
+
 ### 1. Deceleration
 
 Deceleration is the physics of a flick scroll after the finger lifts. It determines how far and how fast the scroll coasts.
 
-**Curve:** Exponential decay. The velocity at each frame is:
+**Curve:** Exponential decay. The velocity as a continuous function of time is:
 
 ```
-v(t) = v₀ × decelerationRate^(t / frameInterval)
+v(t) = v₀ × e^(-λt)
 ```
 
-Where `v₀` is the release velocity, `decelerationRate` is a per-frame multiplier slightly less than 1.0, and `t` is time since release.
+Where `v₀` is the release velocity, `λ` is the decay constant, and `t` is time since release in seconds. The decay constant relates to the familiar per-frame deceleration rate by `λ = -ln(decelerationRate) / frameInterval`. The implementation must use this time-continuous form so that frame drops and variable refresh rates do not change how far the scroll travels.
 
-**Default deceleration rate:** `0.998` per frame at 120Hz. This matches iOS's `UIScrollView.DecelerationRate.normal`. At this rate:
+For readability, iOS-matching parameters are expressed as per-frame rates below, but the compositor must integrate against wall-clock time, not frame count.
+
+**Default deceleration rate:** `0.998` per frame at 120Hz (λ ≈ 0.24). This matches iOS's `UIScrollView.DecelerationRate.normal`. At this rate:
 - A moderate flick (~1500 pt/s) coasts for roughly 1.5 seconds and covers ~800 points
 - A hard flick (~4000 pt/s) coasts for roughly 2.5 seconds and covers ~2500 points
 - A gentle flick (~500 pt/s) coasts for ~0.8 seconds and covers ~200 points
@@ -143,17 +161,21 @@ Where `resistance` controls how stiff the band feels (higher = stiffer) and `max
 
 When a scroll region supports both horizontal and vertical scrolling (or when the user's intent is ambiguous), the system should lock to the dominant direction after a small initial movement.
 
+Directional locking is implemented *through* the scroll region's underlying Tier B pan recognizer, using the `direction_lock` property defined in LLP 0033. The scroll system does not have its own independent locking logic — it configures the pan recognizer, which performs the lock.
+
 **Behavior:**
-1. Touch begins — no lock yet
-2. Finger moves — accumulate displacement in both axes
-3. Once total displacement exceeds a threshold (~8 points), compare horizontal and vertical components
-4. If one axis has ≥2x the displacement of the other: lock to that axis, zero out the other axis
-5. If both axes are roughly equal: allow free 2D scrolling (no lock)
-6. Once locked, the lock persists for the entire gesture
+1. Touch begins — the pan recognizer is in `Possible`, no lock yet
+2. Finger moves — the recognizer accumulates displacement in both axes
+3. Once total displacement exceeds the recognizer's `min_distance` threshold (~8 points), compare horizontal and vertical components
+4. If one axis has ≥2x the displacement of the other: the recognizer locks to that axis via `direction_lock`, zeroing out the other axis for all subsequent samples
+5. If both axes are roughly equal: the recognizer allows free 2D panning (no lock)
+6. Once locked, the lock persists for the entire gesture — it is a property of the recognizer instance, not the scroll engine
 
 **Why this matters:** Without directional locking, diagonal scrolling in a vertical feed is infuriating. The content wobbles horizontally while the user is trying to scroll vertically. iOS gets this right; Android frequently gets it wrong because directional locking is left to the app.
 
-**Override:** Apps can disable directional locking for views that intentionally support 2D scrolling (maps, canvases, etc.).
+**Single-axis scroll regions:** When a scroll region only supports one axis (`direction: Vertical` or `direction: Horizontal`), the pan recognizer is configured with a fixed `direction_lock` from the start. The recognizer will only activate for movement along that axis, which also means the orthogonal axis is available for other recognizers (e.g., a horizontal carousel inside a vertical feed — the vertical feed's pan recognizer ignores horizontal movement, so it doesn't compete with the carousel's recognizer).
+
+**Override:** Apps can disable directional locking for views that intentionally support 2D scrolling (maps, canvases, etc.) by setting `directionalLockEnabled={false}`.
 
 ### 4. Snap Points
 
@@ -175,7 +197,35 @@ These types mirror the CSS Scroll Snap specification, which is well-designed and
 
 **Paging flick threshold:** For paging snap, a flick should advance exactly one page if the velocity exceeds a threshold (~300 pt/s), even if the finger didn't travel far. This means a quick flick always pages, and a slow drag requires at least 50% displacement to commit. This matches iOS's `isPagingEnabled` behavior and is critical for carousels to feel right.
 
-### 5. Scroll Indicators
+### 5. Tap-to-Stop
+
+When a scroll is decelerating and the user taps the scrolling content, two things must happen:
+
+1. **The deceleration stops immediately.** The scroll position freezes at wherever it was when the finger touched down.
+2. **The tap does NOT trigger a tap action on the content underneath.** The tap is consumed by the scroll system — it stops the scroll, nothing else. No link opens, no item is selected, no button activates.
+
+This is one of the most important invisible behaviors in a scroll system. iOS handles it correctly: `UIScrollView` consumes the stopping tap. If Expose gets this wrong — if a tap during deceleration accidentally opens a link or selects an item — the entire scroll system will feel broken and unreliable.
+
+**Implementation:** When the scroll engine is in deceleration state and receives a new `Down` event, it cancels the deceleration animation and marks the tap recognizer for that touch as **suppressed**. The suppressed tap does not propagate to any app-level tap recognizer. If the user then lifts without dragging, nothing happens. If the user starts dragging from the stop point, a new scroll gesture begins normally.
+
+**Edge case:** If deceleration velocity is very low (below ~30 pt/s, i.e., the scroll is nearly stopped), the stopping tap should still be consumed. The threshold for "scrolling" vs. "stopped" from the user's perspective is whether the deceleration animation is running, not how fast it's moving. Users don't perceive slow drift as "stopped" — they can see it, and they tap to make it stop.
+
+### 6. Status Bar Tap to Scroll-to-Top
+
+Tapping the status bar should scroll the foreground app's primary scroll view to the top. This is a system-level behavior (Tier A gesture in LLP 0033 terms) that targets an app's scroll region.
+
+**Behavior:**
+1. User taps the status bar area
+2. The compositor identifies the foreground app's primary scroll region (the outermost, topmost scroll view that currently has content scrolled past the origin)
+3. The scroll animates to offset zero using a spring animation, compositor-native
+4. If multiple scroll regions are visible, the topmost/outermost one wins
+5. If the primary scroll is already at the top, the tap does nothing (no bounce)
+
+**Why:** Users who know about this iOS feature use it constantly — it's the fastest way to get back to the top of a long feed. Omitting it would be a real friction point for iOS switchers.
+
+**Integration:** The status bar tap is a Tier A system recognizer. It must resolve against the status bar's own interactive elements (clock, battery indicator, etc.) — a tap on a status bar button should activate the button, not scroll to top.
+
+### 7. Scroll Indicators
 
 Scroll indicators (the thin bars that appear at the edge of a scrollable region) should be compositor-rendered system UI, not app-rendered:
 
@@ -184,10 +234,11 @@ Scroll indicators (the thin bars that appear at the edge of a scrollable region)
 - **Width and position** reflect the proportion and position of the visible content within the total content size
 - **Do not consume touch events** — they are purely visual
 - **Style:** thin (3pt), rounded, semi-transparent, matches the system visual style
+- **Appearance hint:** Apps can request a light or dark indicator style (`indicatorStyle: "light" | "dark" | "auto"`) to ensure visibility against their content background. `auto` (default) infers from the system theme. This is the only styling apps can control — shape, size, and behavior are system-defined.
 
-Apps can hide scroll indicators (`showsScrollIndicator: false`) but cannot restyle them. Consistency here is a feature — the user should always know "this is scrollable" from the indicator appearance.
+Apps can hide scroll indicators (`showsScrollIndicator: false`) but cannot otherwise restyle them. Consistency here is a feature — the user should always know "this is scrollable" from the indicator appearance.
 
-### 6. Nested Scrolling
+### 8. Nested Scrolling
 
 Phones are full of nested scroll situations: a horizontal carousel inside a vertical feed, a scrollable modal over a scrollable page, tabs with independent scroll positions inside a vertically-scrollable screen.
 
@@ -210,7 +261,7 @@ Phones are full of nested scroll situations: a horizontal carousel inside a vert
 
 Nested scroll arbitration is one of the hardest UX problems in mobile. iOS handles it well because `UIScrollView` nesting is well-defined. Android's `NestedScrollingParent`/`NestedScrollingChild` protocol works but is complex and error-prone. Expose should handle the common cases automatically and provide explicit APIs for the uncommon ones.
 
-### 7. Pull-to-Refresh
+### 9. Pull-to-Refresh
 
 Pull-to-refresh is a universal gesture — users expect to pull down at the top of a list to refresh. It should be a system-level primitive, not reimplemented by every app.
 
@@ -226,7 +277,7 @@ Pull-to-refresh is a universal gesture — users expect to pull down at the top 
 
 **Integration with rubber-banding:** Pull-to-refresh is implemented *on top of* the rubber-band physics, not as a replacement. The overscroll displacement follows the same logarithmic resistance curve. The refresh indicator is positioned at the overscroll offset.
 
-### 8. Programmatic Scrolling
+### 10. Programmatic Scrolling
 
 Apps need to scroll programmatically — scrolling to a specific item, scrolling to top on tab re-tap, adjusting position when content changes. Programmatic scrolls should use the same physics:
 
@@ -236,7 +287,7 @@ Apps need to scroll programmatically — scrolling to a specific item, scrolling
 
 Programmatic animations should be interruptible — if the user touches during a `scrollTo` animation, the animation cancels and the user takes control immediately.
 
-### 9. Keyboard Avoidance
+### 11. Keyboard Avoidance
 
 When the keyboard appears over a scrollable region containing a focused text field, the scroll should automatically adjust to keep the field visible:
 
@@ -247,7 +298,7 @@ When the keyboard appears over a scrollable region containing a focused text fie
 
 This should happen at the compositor level, not in the app. The app doesn't need to implement `KeyboardAvoidingView` — it's built into the scroll system.
 
-### 10. Scroll and Content Pipeline
+### 12. Scroll and Content Pipeline
 
 The compositor owns scroll position, but the app owns content. These must stay in sync:
 
@@ -265,6 +316,25 @@ The compositor owns scroll position, but the app owns content. These must stay i
 This is the scroll-specific instance of LLP 0008's "last committed state wins" model. The user never sees the scroll stutter because the compositor can't render content — they might see blank cells, but the scroll itself is smooth.
 
 **Velocity-aware prefetch budget:** When the scroll velocity is high, the app should increase its prefetch window (prepare more cells ahead of the viewport). When velocity is low or zero, the prefetch window shrinks to save memory. The compositor should communicate scroll velocity intent alongside position.
+
+### 13. Content Insertion and Viewport Stability
+
+When new content is inserted into a scroll region outside the visible viewport, the scroll position must adjust to keep the currently visible content stable. Without this, the viewport jumps — the user is reading one thing and suddenly sees something else.
+
+**Above-viewport insertion (the common case):**
+- New items are inserted above the current viewport (e.g., new messages arriving in a chat while the user is scrolled up reading older messages)
+- The compositor must adjust the scroll offset by the height of the inserted content, so the visible content stays in place on screen
+- From the user's perspective: nothing moves. The scroll indicator updates to reflect the new content, but the content they're looking at doesn't shift.
+
+**Below-viewport insertion:**
+- New items inserted below the viewport require no scroll adjustment — the content extends below what's visible, and the user won't see it until they scroll down
+
+**At-viewport insertion:**
+- Content inserted at or near the visible viewport edge is the tricky case. If the user is scrolled to the very bottom of a chat (the "tailing" position), new messages should push the viewport down to keep the newest message visible. If the user is scrolled up (not tailing), new messages should not move the viewport.
+
+**Protocol:** The app communicates content size changes to the compositor as part of its scroll region update transaction. The transaction specifies: where the insertion happened, how much content was added, and whether the user is in a "tailing" position. The compositor adjusts the scroll offset atomically with the content size change — no intermediate frame where the viewport is in the wrong position.
+
+This is the compositor-level equivalent of React Native's `maintainVisibleContentPosition`. By handling it in the compositor, we avoid the common failure mode where the app adjusts the scroll offset one frame late and the user sees a single-frame jump.
 
 ## Performance Targets
 
@@ -334,6 +404,12 @@ The API should be largely compatible with React Native's existing `ScrollView` a
   // Nested scroll behavior
   nestedScrollEnabled={true}
   nestedScrollTransfer="auto"     // "auto" | "never" | "always"
+  
+  // Scroll indicator appearance (light/dark/auto)
+  indicatorStyle="auto"           // "light" | "dark" | "auto"
+  
+  // Viewport stability for content inserted above viewport
+  maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
 />
 ```
 
@@ -352,6 +428,8 @@ ScrollRegion {
   snap_points: Vec<SnapPoint>
   pull_to_refresh: bool
   nested_scroll: Auto | Never | Always
+  indicator_style: Light | Dark | Auto
+  maintain_visible_content: Option<VisibleContentPolicy>
 }
 ```
 
@@ -379,12 +457,13 @@ Android 12+ uses a stretch effect instead of iOS-style bounce. The stretch disto
 
 ### Phase 1: Core scroll engine
 
-- Implement exponential deceleration in the compositor
+- Implement time-continuous exponential deceleration in the compositor
 - Implement logarithmic rubber-banding with spring bounce-back
-- Implement velocity capture from touch history
-- Wire up to the pan recognizer from LLP 0033
-- Directional locking
-- Basic scroll indicators
+- Implement velocity capture from touch history (weighted least-squares, outlier rejection)
+- Wire up to the Tier B pan recognizer from LLP 0033, including preview/committed delivery during system gesture arbitration
+- Directional locking via pan recognizer `direction_lock`
+- Tap-to-stop (consume stopping tap, suppress tap propagation)
+- Basic scroll indicators with light/dark/auto styles
 
 ### Phase 2: Snap points and paging
 
@@ -393,26 +472,30 @@ Android 12+ uses a stretch effect instead of iOS-style bounce. The stretch disto
 - Paging flick threshold logic
 - Spring-based snap settle animation
 
-### Phase 3: Nested scroll and pull-to-refresh
+### Phase 3: Nested scroll, pull-to-refresh, and system gestures
 
 - Nested scroll arbitration and gesture transfer
 - Pull-to-refresh system primitive
+- Status bar tap to scroll-to-top (Tier A system recognizer)
 - Keyboard avoidance integration with LLP 0014
 - Programmatic scroll API
 
 ### Phase 4: Content pipeline integration
 
-- Content offset streaming to apps
+- Content offset streaming to apps (committed callbacks per LLP 0033)
 - Velocity-aware prefetch budget
 - Placeholder rendering for unloaded content regions
+- Content insertion viewport stability (`maintainVisibleContentPosition`)
 - JS stall resilience testing (target: smooth through 200ms stall)
 
 ### Phase 5: Tuning and benchmarking
 
+- Build the side-by-side tuning rig with live-adjustable parameters
 - Integrate with LLP 0010 golden interactions benchmark
 - Side-by-side comparison testing against iOS and Pixel
-- Parameter tuning on reference hardware
+- Parameter tuning on reference hardware (see "Beating iOS" section)
 - Edge case testing (extremely long lists, heterogeneous cell sizes, rapid direction changes)
+- Interaction timeline integration with LLP 0030 deadline scheduling
 
 ## Beating iOS: Areas to Investigate
 

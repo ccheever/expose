@@ -66,6 +66,43 @@ The service should be tightly integrated with the local content-addressed store 
 - package objects are the source of truth
 - derived artifacts are disposable local accelerators
 
+Readiness snapshots and other captures of live user-visible UI are explicitly **out of scope** for this RFC. Those belong to LLP 0029. This RFC is about reusable preparation outputs derived from package contents and local execution history, not about storing last-seen UI state.
+
+### Two artifact families
+
+Not all derived artifacts have the same sharing and invalidation model. Expose should distinguish two families clearly.
+
+#### 1. Deterministic derived artifacts
+
+These are pure or near-pure functions of:
+
+- signed package objects
+- runtime version
+- device or driver state
+- artifact builder version
+
+Examples:
+
+- Hermes bytecode generated from a shipped source bundle
+- native-module compatibility validation results
+- image transcodes from packaged assets
+- shader or pipeline caches keyed to exact driver state
+
+These artifacts may be shareable across installs on the same device when policy allows, because they do not encode user behavior or user data.
+
+#### 2. Local adaptive artifacts
+
+These depend on local execution history, route usage, or user-specific behavior.
+
+Examples:
+
+- startup profiles learned from actual launches
+- route warm sets based on observed usage
+- optional checkpoint or prewarm metadata informed by local startup traces
+- glyph or text warm sets informed by real use
+
+These artifacts must be scoped **per app install and per user/profile**. They are not general content-store entries and should never be treated as globally deduplicable across users or unrelated installs.
+
 ### Artifact classes
 
 #### 1. Runtime preparation artifacts
@@ -73,8 +110,9 @@ The service should be tightly integrated with the local content-addressed store 
 For Expo / Hermes apps:
 
 - Hermes bytecode generated from source bundles when not already shipped that way
-- startup profiles identifying modules and assets used before first useful frame
-- optional checkpoint metadata for bounded prewarm stages from LLP 0029
+- optional deterministic startup manifests declared by the package
+- per-install startup profiles identifying modules and assets used before first useful frame
+- optional per-install checkpoint metadata for bounded prewarm stages from LLP 0029
 
 For native or hybrid apps:
 
@@ -85,8 +123,9 @@ For native or hybrid apps:
 #### 2. Graphics preparation artifacts
 
 - shader binaries or pipeline caches keyed to the exact device and driver stack
-- startup-route graphics warm sets
-- precomputed render-state bundles for common shell and app surfaces
+- package-declared startup-route graphics warm sets
+- optional per-install route warm sets learned from actual launches
+- precomputed render-state bundles for common shell and app surfaces when they are derived from packaged content rather than live user state
 
 This is where Expose should resolve LLP 0003's shader pre-compilation question into concrete platform machinery.
 
@@ -94,7 +133,7 @@ This is where Expose should resolve LLP 0003's shader pre-compilation question i
 
 - icon and splash variants at device-appropriate resolutions
 - preprocessed image variants and mipmaps
-- optional launch-critical thumbnails
+- route skeleton assets declared by the package
 - transcodes tuned for the local GPU or decoder path when useful
 
 #### 4. Text and font preparation artifacts
@@ -102,8 +141,9 @@ This is where Expose should resolve LLP 0003's shader pre-compilation question i
 More speculative, but potentially valuable:
 
 - font fallback maps
-- common glyph warm seeds for launch surfaces
+- package-declared glyph warm seeds for launch surfaces
 - cached text preparation metadata for packaged static strings or known route skeletons
+- optional per-install text or glyph warm sets derived from observed usage
 
 This should be treated cautiously. Text derivation is easy to overcomplicate and hard to invalidate correctly.
 
@@ -111,7 +151,7 @@ This should be treated cautiously. Text derivation is easy to overcomplicate and
 
 Derived artifacts must be keyed more narrowly than the app package digest alone.
 
-At minimum, the cache key should include:
+Deterministic derived artifacts must include:
 
 - source object digest or manifest digest
 - app runtime version
@@ -122,6 +162,15 @@ At minimum, the cache key should include:
 - artifact schema version
 
 This is critical for shader and pipeline caches. A useful shader cache on one driver version may be wrong or worthless on the next.
+
+Local adaptive artifacts must include all of the above **plus**:
+
+- app install identity
+- user or profile identity
+- adaptive-profile version
+- any relevant grant or route-state generation needed to invalidate stale learned state safely
+
+This is the main boundary between "content-derived cache" and "local learned accelerator." The two should not share the same namespace or invalidation rules.
 
 ### Artifact lifecycle
 
@@ -136,6 +185,20 @@ Examples:
 - bytecode preparation if missing
 - basic native-module compatibility validation
 - launch-critical icon and skeleton asset preparation
+
+### Install and first-launch budget
+
+Install-critical derivation must be strictly bounded so it does not undermine LLP 0009's URL-first and instant-loading goals.
+
+Rules:
+
+- manifest verification, object fetch, and install-record activation remain the only hard prerequisites inherited from LLP 0009
+- derived-artifact work may run on the critical path only if it is expected to complete within a small bounded budget on reference devices
+- target budget: no more than **100 ms p95** of additional first-open delay attributable to derivation on reference devices
+- if an artifact class cannot meet that bound, activation proceeds on the lazy path and derivation is deferred to idle time, charging time, or post-first-frame background work
+- URL-first execution must never require completion of broad speculative artifact preparation before first open
+
+This means Expose should prefer "good enough now, better next time" over "compile everything before the user can start."
 
 #### Phase B: idle opportunistic derivation
 
@@ -187,6 +250,12 @@ Rules:
 - artifacts are safe to delete and rebuild at any time
 - no artifact should be executable merely because it exists in cache; normal launch policy still applies
 
+For local adaptive artifacts, Expose should also assume:
+
+- the artifact may reveal something about how this install is used
+- therefore it is scoped and deleted with that install or user profile
+- it must not be exported, deduplicated across users, or mistaken for a signed package object
+
 If Expose ever accepts developer-supplied prebuilt artifacts, the system should treat them as hints and validate or ignore them according to local policy.
 
 ### Storage policy
@@ -224,6 +293,8 @@ LLP 0010 should measure derived-artifact effectiveness with metrics such as:
 - install-time cost versus later launch win
 - storage cost per artifact class
 - cache hit rate for launch-critical artifacts
+- first-open-from-URL latency impact attributable to derivation
+- deterministic-artifact hit rate versus local-adaptive-artifact hit rate
 
 This is especially important because ahead-of-time work can easily become speculative waste if not constrained by measurement.
 

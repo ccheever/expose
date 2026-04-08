@@ -5,7 +5,7 @@
 **Systems:** Exact, Runtime
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010, LLP 0031
 
 > **Note:** This RFC primarily concerns the **Exact** layout engine / renderer, not the Expose OS itself. The ideas here would benefit Expo apps on all platforms, but Expose's ownership of the full stack (framework + compositor + OS) makes it the natural place to prototype and validate them. If this direction proves out, the gains propagate upstream to Expo on Android and iOS.
 
