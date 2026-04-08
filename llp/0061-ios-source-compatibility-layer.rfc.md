@@ -353,17 +353,20 @@ Apple private entitlements, privileged Apple-only roles, or unsupported authorit
 
 Expose should make this feel like a porting workflow, not like reverse engineering.
 
+SwiftPM-only success is **not** sufficient evidence that this RFC is valuable. Most meaningful UIKit / Objective-C apps will come from Xcode-managed projects, mixed-language builds, and Apple-centric metadata.
+
 Initial workflow:
 
-1. point the Expose build tool at a SwiftPM package or compatibility project
-2. compile for the Expose target
-3. run a compatibility audit that reports unsupported frameworks and symbols
-4. generate an `.xpk`
-5. run the app as a normal Expose package
+1. point the Expose build tool at a SwiftPM package, compatibility project, or imported Xcode-origin project
+2. derive or import build metadata into an Expose compatibility manifest
+3. compile for the Expose target
+4. run a compatibility audit that reports unsupported frameworks, symbols, entitlements, and capability mappings
+5. generate an `.xpk`
+6. run the app as a normal Expose package
 
 Later workflow improvements may include:
 
-- importing selected Xcode project metadata
+- broader Xcode project and asset import coverage
 - generating fix-it style porting advice
 - compatibility test fixtures for common UIKit behaviors
 - automated conversion of common metadata and asset formats
@@ -371,6 +374,8 @@ Later workflow improvements may include:
 The workflow should encourage **small, explicit source adaptations** where needed. "Compiles with a few `#if os(Expose)` branches" is an acceptable success case.
 
 The conditional compilation flag for Expose is **`os(Expose)`**. This should be registered with the Swift toolchain as a recognized platform identifier. Porting guides should use this consistently so that the ecosystem converges on a single conditional compilation pattern rather than ad-hoc workarounds.
+
+Every milestone after the initial toolchain spike should be validated against at least one **real Xcode-origin project**, not only synthetic compatibility demos.
 
 ### 8. Compatibility versioning and maintenance
 
@@ -392,6 +397,8 @@ Maintenance effort should focus on:
 
 The compatibility layer must be validated against real apps, not just unit tests of individual API surfaces.
 
+Reference apps should be drawn from the kinds of projects developers actually have, not only from synthetic SwiftPM demos.
+
 #### 9.1 Compatibility test suite
 
 Expose should maintain a structured test suite that covers:
@@ -408,6 +415,7 @@ Expose should define and maintain a set of **benchmark reference apps** that the
 - at least two open source UIKit apps of moderate complexity (e.g., a reader app, a forms/settings app)
 - at least one Foundation-heavy non-UI library or tool
 - at least one app that exercises navigation, scroll views, and common controls together
+- at least one imported Xcode-origin project, preferably with mixed Swift / Objective-C code
 
 The reference app set should be documented and version-pinned. Each phase exit criterion should include "reference apps at the appropriate level build and run correctly."
 
@@ -494,45 +502,51 @@ Rejected as the only answer because it does not help teams with meaningful exist
 - validate a portable Objective-C runtime choice
 - validate Foundation and dispatch support on the intended Expose target environment
 - package a Foundation-only app as `.xpk`
+- prove that compatibility packaging can emit a valid Expose package manifest and capability manifest
 
 Exit criterion: a small Foundation-heavy app or utility builds and runs as an ordinary Expose package.
 
-### Phase 1: Foundation portability
+### Phase 1: Package and capability contract
 
 - harden the toolchain and packaging flow
-- define compatibility auditing for unsupported APIs
+- define compatibility auditing for unsupported APIs, entitlements, and framework gaps
+- define deterministic metadata-to-capability translation rules
+- emit a reviewable Expose capability manifest from compatibility inputs
+- validate at least one runtime permission flow and one picker-first flow end to end
+- ingest enough metadata from a real Xcode-origin project to prove the workflow is not SwiftPM-only
+
+Exit criterion: a real Xcode-origin project can be built into an `.xpk` with a correct signed package manifest and a correct, reviewable Expose capability manifest.
+
+### Phase 2: Foundation portability
+
 - document supported language/runtime features
-- port one or two real non-UI or minimal-UI apps
+- port one or two real non-UI or minimal-UI apps, including at least one Xcode-origin project
+- harden shared-library, asset, and bundle-loading behavior
+- validate that common shared app logic ports with modest changes
 
-Exit criterion: shared app logic and at least one real Foundation-heavy app compile with modest changes.
+Exit criterion: shared app logic and at least one real Foundation-heavy Xcode-origin app compile with modest changes.
 
-### Phase 2: Minimal UIKitCompat
+### Phase 3: Minimal UIKitCompat and lifecycle contract
 
 - implement app lifecycle shims
 - implement view / controller hierarchy
 - implement common controls, text input, scroll views, and navigation
-- wire the layer model into an initial renderer
-- port a simple UIKit-style app end to end
+- implement URL opening, notification hooks, and core permission/capability broker integration needed for ordinary apps
+- wire the layer model into the compatibility renderer on the secondary non-Expo UI path
+- port a simple UIKit-style Xcode-origin app end to end
 
-Exit criterion: a simple forms/settings/document-style app is usable on device.
+Exit criterion: a simple forms/settings/document-style Xcode-origin app is usable on device with correct lifecycle and permission behavior.
 
-### Phase 3: Platform adapters and capability mapping
+### Phase 4: Platform adapters and performance integration
 
-- map permission flows onto LLP 0021 capability broker flows
-- map notifications, URL opening, and background modes
-- improve asset, plist, and manifest translation
-- validate developer ergonomics on at least one medium-complexity app
-
-Exit criterion: a medium-complexity app can be ported without inventing private compatibility hacks.
-
-### Phase 4: Performance integration
-
-- replace bootstrap rendering shortcuts with scene-graph integration where needed
+- expand capability mappings and background-mode validation
+- improve asset, plist, entitlement, and manifest translation
 - ensure compositor-owned gestures and transitions still work cleanly
 - benchmark startup, scroll performance, animation smoothness, and input latency
+- validate developer ergonomics on at least one medium-complexity app
 - decide which app classes are "good enough to support" versus "not worth it"
 
-Exit criterion: compatibility apps meet an explicit performance bar on target devices and do not regress Expose's compositor architecture.
+Exit criterion: a medium-complexity app can be ported without inventing private compatibility hacks, and compatibility apps meet an explicit performance bar without distorting Expose's compositor architecture.
 
 ### Phase 5: Targeted advanced adapters
 
@@ -548,6 +562,6 @@ Exit criterion: compatibility apps meet an explicit performance bar on target de
 
 3. **Storyboard and nib support.** Are they worth supporting at all, or should Expose explicitly require code-defined UI for compatibility ports? Most modern UIKit apps use programmatic layout, but some older codebases still rely on Interface Builder artifacts.
 
-4. **Renderer scene-graph mapping depth.** How directly can UIKitCompat's layer tree map into Expose's scene graph without reproducing too much of Core Animation's internal model? The transition criteria in section 5.1 set a deadline, but the optimal mapping depth is still an open design question.
+4. **Renderer boundary.** What is the narrowest compatibility-renderer surface contract that keeps `UIKitCompat` clearly on the secondary non-Expo path while still delivering acceptable performance?
 
 5. **Web view strategy.** Is a compatibility `WKWebView`-style adapter important enough to prioritize, and what underlying engine would it use? Many iOS apps embed web views for content display, authentication flows, or hybrid UI.
