@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
 **Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0011, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0033, LLP 0034, LLP 0039, LLP 0040
 
 ## Summary
 
@@ -61,6 +61,12 @@ Strong enthusiasm. This will be a key differentiator for the platform — apps l
 ### Architecture principles
 
 Decided in LLP 0004. Performance is foundational. Use our stack-control advantage. Beautiful and intentional. User owns the device. Secure by default, open by choice. Native-first.
+
+### Kernel foundation: mainline Linux
+
+Decided in LLP 0002 and expanded in LLP 0039. Expose builds on **mainline Linux**, not XNU, FreeBSD, or Android's long-lived kernel fork. Linux is the only practical foundation for the target devices, GPU/driver stack, Binder, Linux sandboxing primitives, and Android compatibility story.
+
+**Licensing implication:** the kernel layer is GPLv2-governed, and Expose should treat kernel patches and Linux-derived kernel code separately from the higher-level Expose userland. The syscall boundary means Expose user-space code and apps do not need to be GPL merely because they run on Linux.
 
 ### Suspend strategy
 
