@@ -68,7 +68,7 @@ When the user navigates away from the YouTube app while a video is playing:
 3. The video rendering surface can be released to save GPU/memory — only the audio stream continues.
 4. The app registers a media session with the system so media controls work.
 
-This is the single most valuable feature. YouTube Premium's primary selling point, delivered for free at the OS level. YouTube cannot prevent this — the audio data is already decoded in the WebView's media pipeline.
+This is the single most valuable feature. YouTube Premium's primary selling point, delivered for free at the OS level. Technically, YouTube cannot block this — the audio data is already decoded in the WebView's media pipeline. However, YouTube's ToS may prohibit background playback, and Google could attempt to detect and degrade the experience (e.g., pausing playback via JavaScript when the page loses visibility). We control the WebView, so we can manage visibility API responses, but this is an area to monitor.
 
 ### Picture-in-Picture
 
@@ -150,7 +150,7 @@ The shell is thin — YouTube's web UI is the UI. We don't build a custom player
 | YouTube detects WebView and serves different experience | Low | Our WebView is full Chromium with a standard user agent. YouTube already works in every Chromium-based browser. |
 | Background audio breaks on YouTube changes | Low | Background audio is an OS-level feature (keeping the audio session alive). It doesn't depend on YouTube's cooperation. |
 | Users expect feature parity with YouTube Android app | Medium | Most features exist in the web version. The main gap is offline downloads (stretch goal) and casting (can be added via Chromium's cast support). |
-| Legal challenge from Google | Low | We're loading their public website in a browser. This is what every browser on every OS does. The native integrations (PiP, background audio) are OS features, not YouTube modifications. |
+| Legal challenge from Google | Low-Medium | We're loading their public website in a browser — same as every browser on every OS. But the background audio feature directly undercuts YouTube Premium, which may draw attention. The integrations are OS features, not YouTube modifications, but Google's ToS could be interpreted to prohibit background playback. No precedent for enforcement against an OS-level browser feature, but we're a novel case. |
 
 ## Relationship to LLP 0036
 
