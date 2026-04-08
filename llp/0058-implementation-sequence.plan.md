@@ -1,357 +1,623 @@
 # LLP 0058: Implementation Sequence
 
-**Type:** Plan
-**Status:** Draft
-**Systems:** OS, Runtime, System Services, Apps, UX, Tooling
-**Author:** Charlie Cheever
-**Date:** 2026-04-08
-**Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0009, LLP 0010, LLP 0014, LLP 0016, LLP 0021, LLP 0036, LLP 0040, LLP 0045
+- **Type:** Plan
+- **Status:** Draft
+- **Systems:** All
+- **Author:** Charlie Cheever
+- **Date:** 2026-04-08
+- **Revised:** 2026-04-08
+- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0056
+
+---
 
 ## Overview
 
-Rough order for turning the Expose design documents into a working phone OS.
+Rough step-by-step order for turning the Expose design documents into a working phone OS. Each step builds on the previous one. The goal is to always have something runnable — never go more than a week or two without being able to boot and see progress.
 
-The key distinction is between the **bootstrap path** and the **long-term architecture**:
+---
 
-- Bootstrap fast with a Wayland-based compositor scaffold and React Native rendering to a Wayland surface.
-- Then build the Binder + shared-memory render path that matches the long-term Expose architecture.
+## Step 0: Boot Linux and Dual-Device Feasibility
 
-Up through Step 8 the work is mostly serial. After that, several tracks should move in parallel. Browser, camera, and Android compatibility are long-lead efforts and should start as soon as their prerequisites exist rather than being treated as late add-ons.
+**You are here.** Scripts and docs exist (`phase0-getting-started.md`).
 
-Two cross-cutting efforts start early and continue through the whole project:
+Both the Nothing Phone (4a) Pro and the Pixel 10 Pro XL are Phase 0 feasibility targets (LLP 0016). Nothing Phone is device #1 (Adreno 722 / Turnip is the most mature mobile Vulkan driver). Pixel 10 is device #2 but its GPU feasibility must be validated in parallel — don't defer it to Step 27.
 
-- **Golden Interactions** benchmarking starts once touch, rendering, and a minimal app path exist.
-- **Accessibility** starts once shell surfaces and SDK primitives exist. It is launch-critical, not late polish.
+> **Refs:** LLP 0039 (Kernel Foundation Rationale), LLP 0011 (Base System Selection), LLP 0016 (Key Decisions Log)
 
-The overall goal is to always have something runnable. Never go more than a week or two without a device that still boots and shows visible progress.
-
-## Step 0: Boot Linux on the Nothing Phone (4a) Pro
-
-**You are here.** Scripts and docs exist in [docs/phase0-getting-started.md](/Users/ccheever/projects/expose/docs/phase0-getting-started.md).
-
-- [ ] Set up the build machine
+### 0a: Nothing Phone (4a) Pro — primary target
+- [ ] Set up the build machine (Ubuntu 24.04 on mini PC)
 - [ ] Extract firmware blobs from stock Nothing OS
 - [ ] Unlock bootloader
-- [ ] Build a mainline kernel with the Qualcomm path
-- [ ] Create a minimal initramfs with a BusyBox shell
-- [ ] `fastboot boot` into a shell over serial or framebuffer
+- [ ] Build mainline kernel with Qualcomm defconfig
+- [ ] Create minimal initramfs (BusyBox shell)
+- [ ] `fastboot boot` — get to a shell prompt over serial/framebuffer
 
-**Done when:** Kernel boots and you can reach a `#` prompt.
+### 0b: Pixel 10 Pro XL — GPU feasibility gate (parallel)
+- [ ] Unlock bootloader, extract firmware blobs
+- [ ] Build mainline kernel with Tensor G5 defconfig
+- [ ] **GPU driver validation:** The Pixel 10 uses an **Imagination DXT-48-1536 (PowerVR) GPU** — not Mali. There is no mature open-source Vulkan driver in Mesa for this GPU. Evaluate: (a) Mesa PowerVR/imagination driver maturity, (b) proprietary blob from Imagination/Google, (c) defer Pixel 10 if neither path works.
+- [ ] If Vulkan works: run `vulkaninfo`, simple triangle demo — same validation as Step 1 for Nothing Phone
+- [ ] If Vulkan doesn't work: document the gap, escalate, and continue with Nothing Phone as sole target until resolved
 
-## Step 1: Display, Touch, and GPU Feasibility
+**Done when:** Nothing Phone kernel boots and you see a `#` prompt. Pixel 10 GPU feasibility is assessed with a clear go/no-go.
 
-Still bare-metal Linux. No real userspace yet beyond the initramfs.
+**Risk:** Pixel 10 GPU driver is the open question. If Imagination PowerVR Vulkan support isn't available, the Pixel 10 port is blocked until it is. This is a feasibility gate, not a scheduling problem — find out early.
 
-- [ ] Bring up the display panel
-- [ ] Bring up touch input
-- [ ] Load Adreno firmware and confirm the GPU is recognized
-- [ ] Build Mesa/Turnip and run `vulkaninfo`
-- [ ] Run a simple Vulkan triangle on-device
-- [ ] Measure whether the basic path is viable at 60fps and 120fps
+---
 
-**Done when:** You can draw to the screen, receive touch input, and confirm that the Nothing Phone graphics stack is feasible.
+## Step 1: Display, Touch, GPU
 
-**Risk:** If Turnip is not viable on this Adreno path, the project direction needs reconsideration before going further.
+Still bare-metal Linux on the Nothing Phone. No userspace yet beyond BusyBox. (Pixel 10 display/touch/GPU work proceeds in parallel if Step 0b passed.)
+
+> **Refs:** LLP 0003 (Graphics Stack Research)
+
+- [ ] Get the display panel working (DRM/MSM driver, find the right DSI parameters from stock DT)
+- [ ] Get touch input working (Goodix or Focaltech I2C driver)
+- [ ] Load Adreno firmware, confirm GPU is recognized (`/sys/class/gpu/`)
+- [ ] Build Mesa (Turnip) from source, run `vulkaninfo` — confirm Vulkan works
+- [ ] Run a simple Vulkan triangle demo on the framebuffer
+- [ ] Measure: does Turnip Vulkan get 60fps for a simple scene? 120fps?
+
+**Done when:** You can draw a Vulkan triangle on screen and register touch events.
+
+**Risk:** If Turnip on this specific Adreno variant is broken, everything downstream is blocked. This is the feasibility gate.
+
+---
 
 ## Step 2: Minimal Userspace
 
-Move from the initramfs to the real base system direction: glibc + systemd on a root filesystem built from scratch.
+Move from BusyBox to a real-ish Linux system.
 
-- [ ] Set up a proper root filesystem
+> **Refs:** LLP 0011 (Base System Selection)
+
+- [ ] Design partition layout: root, user data, content-addressed store (LLP 0009), vendor firmware
+- [ ] Set up a proper root filesystem (debootstrap or build from scratch)
 - [ ] Get systemd running as init
-- [ ] Bring up Wi-Fi with iwd/systemd-networkd
-- [ ] Confirm Bluetooth scanning
-- [ ] Set up the cross-compilation and deploy workflow
+- [ ] Get Wi-Fi working (ath11k/ath12k firmware + iwd) — this unlocks SSH from your Mac
+- [ ] Get Bluetooth scanning at least (bluez, confirm the chip responds)
+- [ ] Set up a cross-compilation workflow so you can build on Mac/build-machine and push to phone quickly
+- [ ] Persistent storage: mount user data partition, verify writes survive reboot
 
-**Done when:** The phone boots into a systemd-managed userspace and you can SSH into it over Wi-Fi.
+**Done when:** Phone boots to a systemd-managed system with persistent storage, you can SSH into it over Wi-Fi.
 
-## Step 3: Bootstrap Compositor Scaffold
+---
 
-This is the fastest path to pixels and touch. It is scaffolding, not the final render architecture.
+## Step 3: Compositor and Interaction Foundations
 
-- [ ] Bring up a minimal Wayland compositor skeleton or equivalent scaffold
-- [ ] Render a solid color, gradient, and moving rectangle
-- [ ] Handle touch input end to end
-- [ ] Add basic Skia rendering for text and simple UI primitives
-- [ ] Show a simple clock or status strip
+The first real Expose code. Write it in Rust. This step builds the compositor-native motion layer (LLP 0008) — not the full unified renderer (LLP 0007), which comes later once motion quality is proven. The focus is: own motion at the compositor level, prove it feels great.
 
-**Done when:** A Wayland-based compositor scaffold renders basic UI primitives at high frame rate and responds to touch.
+> **Refs:** LLP 0007 (Unified Renderer — future target), LLP 0008 (Compositor-Native Motion — build this first), LLP 0010 (Golden Interactions), LLP 0014 (Keyboard — privileged compositor surface), LLP 0033 (Gesture Recognition), LLP 0034 (Scroll Physics), LLP 0046 (Haptics), LLP 0047 (Touch Prediction), LLP 0048 (Display Refresh Rate)
 
-## Step 4: Hermes + React Native Bootstrap on the Scaffold
+**Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means Waydroid (Step 16) integration is straightforward and you get a working compositor skeleton faster. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work and harder Android compat. **Decide this before writing code** — it affects Steps 4, 16, and the compositor's long-term architecture.
 
-Follow the agreed feasibility path first: React Native on Linux/Wayland before attempting the custom scene-graph transport.
+- [ ] Compositor skeleton (resolve Wayland vs. custom decision above)
+- [ ] Render a solid color fullscreen, then a gradient, then a moving rectangle
+- [ ] Handle touch input — move a rectangle around the screen
+- [ ] Target 120fps from the start — measure frame timing, log dropped frames
+- [ ] Basic Skia integration: render text, rounded rectangles, simple UI primitives via Skia + Vulkan backend
+- [ ] Display a clock or status bar — something that looks like a phone UI
+- [ ] Touch prediction prototype: extrapolate touch position to reduce perceived latency (LLP 0047) — build this early, don't defer to polish
+- [ ] Adaptive refresh rate: switch between 60/120Hz based on activity, drop to low rate when idle (LLP 0048) — critical for power
+- [ ] Gesture recognition — Tier A system gestures (swipe directions, tap vs. long-press, pinch) as compositor-native primitives (LLP 0033). Basic Tier B pan recognizer for scroll. Full Tier B (app-declared gesture DSL compiled to compositor kernels) comes in Steps 4–22.
+- [ ] Scroll physics engine: exponential deceleration, rubber banding at edges, tap-to-stop, directional locking (LLP 0034) — compositor-owned, not app-level
+- [ ] Haptic feedback integration: tap confirmation, rubber-band edge feel, scroll snap haptics (LLP 0046) — haptics are a system primitive, not polish
+- [ ] Scrollable list of items that responds to touch — proves gesture + scroll + haptics + rendering work together
+- [ ] **Start the Golden Interactions benchmark suite** (LLP 0010) — even if you only have 3 tests (scroll latency, gesture recognition timing, frame pacing). Run continuously from here on.
 
-- [ ] Build Hermes for ARM64 Linux
-- [ ] Bring up React Native Fabric targeting a Wayland surface on the scaffold
-- [ ] Render a simple React Native app on-device
-- [ ] Send touch events through the full loop: compositor -> app -> redraw
-- [ ] Load enough Expo runtime/module infrastructure to run a simple Expo app
+**Done when:** Compositor draws UI primitives at 120fps, responds to touch, handles basic gestures, scrolls smoothly with haptic feedback. Benchmark suite is running.
 
-**Done when:** A React Native/Expo app renders through the bootstrap compositor path and responds to touch on real hardware.
+---
 
-## Step 5: Binder, Shared-Memory Render Path, and Sandbox Foundation
+## Step 4: Hermes + React Native on the Compositor
 
-Now replace the bootstrap assumptions with the core Expose transport model.
+This is the big integration milestone. Expo's rendering stack talks to your compositor. It's also the hardest single step — nobody has done this before. Break it into sub-milestones.
 
-- [ ] Build Rust Binder userspace bindings
-- [ ] Ship a trivial Binder echo/ping service
-- [ ] Build the shared-memory + eventfd scene-graph transport
-- [ ] Define the service manager and discovery rules
-- [ ] Build the process launcher and sandbox baseline
-- [ ] Prototype app -> render-service scene-graph submission on the new path
+> **Refs:** LLP 0008 (layer protocol for motion), LLP 0013 (IPC — shared-memory scene graph path), LLP 0031 (Scene Graph Native Runtime)
 
-**Done when:** An app process can call system services over Binder and can submit scene-graph updates over the shared-memory render path.
+### 4a: Hermes runs on the phone
+- [ ] Build Hermes for ARM64 Linux (not Android, not iOS — bare Linux)
+- [ ] Run a JS script that prints to stdout — proves the engine works
 
-## Step 6: Interaction, Measurement, and Accessibility Foundations
+### 4b: Fabric renders offscreen
+- [ ] Build React Native Fabric renderer targeting a headless buffer (no platform UI yet)
+- [ ] "Hello World" component tree renders to an in-memory surface
+- [ ] Verify: View, Text, Image, ScrollView produce the expected layout
 
-These are not "late polish." They are foundational platform behavior.
+### 4c: Shared-memory scene graph transport
+This is the hot-path IPC from LLP 0013 — the most performance-critical communication channel in the entire system. Build it properly here; don't prototype something throwaway that gets replaced in Step 5.
 
-- [ ] Implement compositor-owned system gesture arbitration
-- [ ] Add the first cut of the app gesture DSL / recognizer model
-- [ ] Move scroll physics into the compositor
-- [ ] Add touch prediction on the critical path
-- [ ] Start Golden Interactions Phase 1: scripts, metrics schema, fixture apps, manual traces
-- [ ] Add frame-timing instrumentation to compositor and app paths
-- [ ] Define the accessibility tree/semantics model, focus model, and announcement hooks for shell surfaces and the SDK
+- [ ] Define the shared-memory scene graph protocol: memfd arena per app, eventfd signaling, Cap'n Proto or Flatbuffers encoding (LLP 0013)
+- [ ] Write a custom `RendererBinding` that submits Fabric output to the compositor via this protocol
+- [ ] React Native content appears on the phone screen for the first time
+- [ ] Measure: scene graph submission latency must be <1ms including all overhead
 
-**Done when:** Core shell interactions are measurable, the compositor owns gesture/scroll fundamentals, and there is an accessibility architecture the rest of the system can build on.
+### 4d: Touch events flow back
+- [ ] Touch events from compositor → React Native → re-render
+- [ ] A button you can tap, a list you can scroll — interactive React Native UI on the phone
 
-## Step 7: Shell, Keyboard, and Core Surfaces
+### 4e: Expo bootstrap
+- [ ] Basic Expo module loading (just enough to run a simple Expo app)
+- [ ] `expo start` on your Mac → app appears on the phone (dev workflow)
 
-This is the first point where the device should start feeling like a phone shell rather than a demo.
+**Done when:** A React Native component tree renders on the phone screen and responds to touch.
 
-- [ ] Define the text-input protocol and input-method manager
-- [ ] Ship the system keyboard as a privileged compositor surface
-- [ ] Build the launcher/home surface
-- [ ] Build the lock screen with PIN/password first
-- [ ] Build the status bar
-- [ ] Build quick settings shell surfaces
-- [ ] Build the task switcher / recent-apps surface
+**Dev tooling starts here.** From this point on, you need a fast build-deploy-debug loop: build on Mac, push to phone, see logs, iterate. Don't treat dev tooling as a Step 22 concern — it's infrastructure that makes everything after this step possible.
 
-**Done when:** You can unlock the device, navigate the shell, type into fields, launch apps, and switch between them.
+This is the "it's real" moment. Everything before this is plumbing; everything after is building on a foundation.
 
-## Step 8: Package, Signing, and Install-Record Foundation
+---
 
-This comes before the full capability-broker model so permissions can key off real signed manifests rather than ad hoc bootstrap state.
+## Step 5: IPC and System Service Foundation
 
-- [ ] Define the package manifest and capability manifest schemas
-- [ ] Define the signature envelope format
-- [ ] Implement install records and atomic activation
-- [ ] Implement the local content-addressed store
-- [ ] Implement `.xpk`
-- [ ] Implement install from disk and manifest-first install from URL
-- [ ] Implement signed updates and rollback basics
-- [ ] Keep bootstrap first-party apps image-baked only until this path is stable
+The shared-memory scene graph path was built in Step 4c. This step builds the structured service layer on top.
 
-**Done when:** Signed apps can be installed, updated, and rolled back through a coherent package/install-record model.
+> **Refs:** LLP 0013 (IPC Mechanisms — Binder layer), LLP 0021 (Capability Broker — service identity model)
+
+- [ ] Rust Binder userspace bindings (ioctl wrappers, service manager, serialization)
+- [ ] First Binder service: a trivial echo/ping service to prove the stack works
+- [ ] Define the service manager: how services register, how apps discover them
+- [ ] Process launcher: start an app as a sandboxed Linux process (namespaces + seccomp baseline)
+- [ ] Provisional app identity: apps need an identity for Binder caller verification and capability checks before the formal package system (Step 18) exists. Define a lightweight dev-time identity (signing key + app ID) that the formal `.xpk` system will supersede.
+
+**Done when:** An app process can call a system service over Binder and get a response. Binder caller identity is verified.
+
+---
+
+## Step 6: App Lifecycle, Sandbox, and Readiness
+
+Make it possible to run multiple apps safely. The App Readiness Service (LLP 0029) is core platform architecture, not late-stage polish — it defines the system's answer to launch and resume latency. Build it here alongside app lifecycle, not in a tuning step.
+
+> **Refs:** LLP 0017 (Power Management & App Lifecycle), LLP 0021 (Capability Broker — sandbox enforcement), LLP 0029 (App Readiness, Predictive Launch and Resume), LLP 0056 (Wake, Unlock, and First Interaction Latency)
+
+- [ ] App launch: process creation, Hermes init, Fabric attach to compositor surface
+- [ ] App suspend/resume: freeze background apps (SIGSTOP or cgroup freezer) — default-suspended model per LLP 0017
+- [ ] Task switcher: compositor manages multiple app surfaces, switch between them
+- [ ] Sandbox enforcement: Landlock + seccomp profiles per app
+- [ ] Background task completion (~30s grace period, the first regulated background mode from LLP 0017)
+- [ ] Kill and reclaim: OOM policy that kills background apps by priority
+- [ ] **App Readiness Service** (LLP 0029) — four subsystems:
+  - Snapshot manager: capture app state on suspend, redact secure text, invalidate on update/permission-revocation/logout
+  - Prediction engine: predict next app from touch-down, notification, app-switch signals
+  - Prewarm engine: bounded startup work in stages (code mapped → process at checkpoint)
+  - Activation coordinator: handoff from snapshot to live content
+- [ ] Readiness tiers: Cold → Snapshotted → Primed → Prewarmed → Active. Prewarmed apps are first to be reclaimed under memory pressure (compatible with suspended-by-default lifecycle).
+
+**Done when:** You can launch two apps, switch between them, the background one is frozen, and re-launching a recently-used app shows a snapshot instantly while the live surface activates. App readiness is system-owned, bounded, and visible in traces.
+
+---
+
+## Step 7: System Keyboard
+
+The system keyboard is a **privileged compositor surface** (LLP 0014) — it renders in the same GPU pass as the status bar and content, achieving <16ms touch-to-pixel latency. This is deep system infrastructure that everything from lock screen to browser to messaging depends on. It's not a shell subtask — it has its own step because the architecture (Input Method Manager, text input protocol, compositor-native rendering, security model) is substantial.
+
+> **Refs:** LLP 0014 (Keyboard and Text Input), LLP 0036 (Built-in Apps — keyboard as Phase 2 enabler), LLP 0046 (Haptics), LLP 0052 (Text Editing Fast Path)
+
+- [ ] **Input Method Manager** in the compositor: keyboard lifecycle, touch routing, text protocol, layout switching. Communicates with input methods via shared-memory IPC (Layer 1 from LLP 0013) for scene graph/touch and Binder (Layer 2) for lifecycle.
+- [ ] **System keyboard as privileged compositor surface:** renders in the compositor's own scene graph, same GPU pass as status bar/content. Must support: QWERTY + number pad layouts, multi-language, autocorrect, marked text (CJK), undo/redo, smooth field-to-field transitions without keyboard dismissal.
+- [ ] **Text input protocol:** Bidirectional — app → IMM (field focus, config), IMM ↔ keyboard (touch, text operations), keyboard → app (committed text). Support concurrent editing with conflict resolution.
+- [ ] Key feel haptics: per-key haptic feedback via LLP 0046
+- [ ] Paste bypasses keyboard for privacy — keyboard is notified paste occurred but not content
+- [ ] Globe key: compositor-rendered, 44x44dp bottom-left, always present, guaranteed keyboard switcher
+- [ ] Sensitive field handling: password/payment fields can restrict text visibility
+- [ ] **Third-party keyboard support** (architecture only, not polished): capability-gated `input_method` apps run as privileged apps using shared-memory IPC, ~0.5-1ms added latency vs. native. System keyboard remains default and fallback — cannot be disabled.
+- [ ] Dictation pluggability: `InputSource` provider protocol for apps like Whispr Flow (concurrent mode with 800ms idle timeout)
+
+**Done when:** You can type fluently into any text field, with autocorrect, multi-language support, and <16ms touch-to-character latency. Keyboard handles password fields, paste, and field switching correctly.
+
+---
+
+## Step 8: Shell, Home Screen, and Lock Screen
+
+The "launcher" — the app you see when you swipe home. The lock screen requires notification service and biometric auth (LLP 0036), so those are built here too, not deferred.
+
+> **Refs:** LLP 0033 (Gesture Recognition — system gestures), LLP 0036 (Built-in Apps — lock screen dependencies), LLP 0029 (App Readiness — unlock depends on readiness), LLP 0056 (Wake/Unlock Latency)
+
+- [ ] Home screen app (Expo app, runs in a privileged surface)
+- [ ] App grid/list with icons
+- [ ] System gestures wired up: swipe up for home, swipe from edge for back, swipe down for notification shade (uses the Tier A gesture recognition built in Step 3)
+- [ ] Status bar: time, battery, Wi-Fi/cellular indicators
+- [ ] Quick settings panel
+- [ ] **Notification system service** (LLP 0036 Phase 2 enabler): daemon that accepts notifications from apps and system services, manages shade/banners/badges. Must be functional before lock screen — lock screen displays notifications.
+- [ ] **Biometric auth service:** Fingerprint reader bring-up + enrollment + unlock. LLP 0036 lists this as a lock screen dependency, not daily-driver polish. If fingerprint hardware bring-up is blocked, fall back to PIN-only but build the auth service abstraction now.
+- [ ] **Lock screen** (depends on notification service + biometric auth + compositor): display notifications, biometric unlock, PIN/password fallback. Wake-to-first-interaction target: <500ms from button press to usable surface (LLP 0056). Unlock is not "done" when the animation ends — it's done when the first post-unlock tap/swipe lands into a responsive surface (LLP 0056). This depends on the App Readiness Service (Step 6) prewarming the likely next surface before unlock begins.
+
+**Done when:** It looks and feels like a phone when you pick it up. You can unlock it with fingerprint or PIN, see notifications on the lock screen, see apps, launch them, go home. Wake-to-usable is under 500ms.
+
+---
 
 ## Step 9: Core System Services
 
-With signed manifests and install records in place, the rest of the capability and picker model can be built coherently.
+Build out the services that apps actually need. The capability broker uses the provisional app identity from Step 5 until the formal package system (Step 18) is ready.
 
-- [ ] Capability broker
-- [ ] Notification service
-- [ ] Settings app basics
-- [ ] File/document/media picker flows with scoped handles
-- [ ] Clipboard service
-- [ ] Account/session service
-- [ ] Contacts provider and contact picker
-- [ ] Media library and photo picker foundation
+> **Refs:** LLP 0021 (Capability Broker), LLP 0009 (App Bundles — capability manifest schema), LLP 0020 (App Trust & Developer Identity), LLP 0028 (Messaging — push service dependency)
 
-**Done when:** Apps can request permissions, show notifications, and use broker-owned picker flows instead of broad ambient access.
+- [ ] **Capability broker:** Declaration → grant → runtime lease model (LLP 0021). Default-deny, picker-first for photos/contacts/files. System-owned prompt UI. Binder caller identity as root of authorization. Only foreground-visible apps can trigger permission prompts.
+- [ ] **Contacts provider and contact picker** (LLP 0036 Phase 3, but the system layer is needed before Messages/Phone): contacts database, SIM import, capability-gated picker flow via broker. Distinct from the Contacts app UI (Step 21).
+- [ ] **Push service** — first-party platform infrastructure, not Messages-specific (LLP 0028). Architecture: one persistent TLS connection per device to Expose push gateway (WebPush/UnifiedPush-compatible, ntfy or equivalent). All system services and third-party apps use this. Push content never includes message plaintext — push only signals "app X has data, fetch it." At-least-once delivery, 30-day retention window. **This is load-bearing infrastructure for notifications, messaging, and all real-time features.**
+- [ ] **Account / session service** (LLP 0036 Phase 2 enabler): device sign-in, token management, account-linked device identity. Required for Contacts sync, Messages, Expose Call, cross-device features. Minimal version here; full account system in Step 20 adds signup flow and cross-device continuity.
+- [ ] **Settings app:** Wi-Fi, Bluetooth, display, sound, about — the basics
+- [ ] **File system access:** Scoped storage, media picker, document picker (brokered object access per LLP 0021)
+- [ ] **Clipboard:** System clipboard service
 
-## Step 10: Networking
+**Done when:** An app can request a permission, show a notification, receive a push, access contacts through the picker, sign into an account, and read a file through the picker.
 
-Move from base Linux connectivity to the managed mobile networking stack.
+---
 
-- [ ] Expose Network Service
-- [ ] Basic Wi-Fi UI in Settings
-- [ ] Captive portal detection and handling
-- [ ] Per-app network policy and access control
+## Step 10: Power Management
+
+A phone that dies in 2 hours is unusable. This can't wait for polish.
+
+> **Refs:** LLP 0017 (Power Management & App Lifecycle), LLP 0035 (Screen Brightness), LLP 0048 (Display Refresh Rate — idle rate reduction), LLP 0049 (Hardware Plane Offload — power savings from direct scanout), LLP 0055 (Thermal Degradation Policy)
+
+- [ ] CPU frequency governors (schedutil or similar)
+- [ ] Display sleep/wake on timeout and power button
+- [ ] Suspend-to-RAM (s2idle as fallback) — phone sleeps when screen is off. **Suspend reliability is the biggest gap in Linux mobile** (LLP 0017) — invest time here.
+- [ ] Wake sources: touch, power button, modem events (incoming call/SMS), timers
+- [ ] Timer coalescing (PR_SET_TIMERSLACK, NO_HZ_FULL, batch CPU wakes) — from day one, not as optimization (LLP 0017)
+- [ ] Battery monitoring: read charge level from fuel gauge, expose to status bar
+- [ ] Cgroup freezer integration with app lifecycle (Step 6) — frozen apps get zero CPU
+- [ ] Hardware plane offload for static/video content — bypass GPU composition for direct scanout to save power (LLP 0049)
+- [ ] Thermal policy: degrade gracefully under thermal pressure — reduce refresh rate, throttle background work, notify apps (LLP 0055)
+
+**Done when:** Phone lasts a reasonable amount of time with screen off. Battery percentage shows in the status bar.
+
+---
+
+## Step 11: Audio System
+
+Audio must come before telephony — you can't route call audio without it.
+
+> **Refs:** LLP 0026 (Audio System & Mixing Policy)
+
+- [ ] PipeWire bring-up (replace bare ALSA)
+- [ ] Expose Audio Service: session-based focus policy with session types — ambient, media, communication, navigation, notification, ringtone, alarm (LLP 0026)
+- [ ] Speaker, earpiece, and headphone jack routing
+- [ ] Bluetooth audio (A2DP, HFP via PipeWire + bluez)
+- [ ] Volume buttons context-aware by session type
+- [ ] Media controls in notification shade / lock screen
+- [ ] Microphone access control (capability-gated via LLP 0021)
+
+**Risk:** PipeWire's mobile maturity — hardware codec/DSP integration may need vendor-specific UCM profiles and SPA plugins. Power management designed for plugged-in desktops. Bluetooth edge cases (profile switching, LE Audio). Expose Audio Service is a policy layer *above* PipeWire, so subsystems can be replaced without redesigning the policy model.
+
+**Done when:** Music plays through speaker and Bluetooth, volume buttons work, earpiece routing is ready for calls.
+
+---
+
+## Step 12: Networking Stack
+
+Move from bare iwd/systemd-networkd to the managed networking layer.
+
+> **Refs:** LLP 0040 (Networking Stack)
+
+- [ ] Expose Network Service (policy daemon) — score and select best path (Wi-Fi preferred, signal strength, reachability, metered/unmetered)
+- [ ] Captive portal detection and handling — validate connectivity before switching to avoid the no-internet Wi-Fi trap
+- [ ] Per-app network access control and data usage attribution (cgroup/classid per app)
 - [ ] DNS-over-TLS via systemd-resolved
-- [ ] Cellular bearer integration behind the telephony service boundary once telephony is ready
+- [ ] Cellular data (ModemManager + QMI on Nothing Phone) — this may overlap with Step 13
+- [ ] Metering and budgets: classify networks, per-app toggles for cellular, system warnings (LLP 0040)
+- [ ] MPTCP for seamless Wi-Fi → cellular transitions (power-aware: cellular subflow only when Wi-Fi degrades)
 
-**Done when:** Apps can make HTTP requests through the managed networking path, Wi-Fi is reliable, and the networking layer matches the Expose policy model.
+**Done when:** Apps can make HTTP requests through the managed network stack, Wi-Fi connects reliably, captive portals work.
 
-## Step 11: Browser Track
+---
 
-This is a long-lead track. Start it as soon as keyboard, compositor, and networking prerequisites exist. Do not wait for the native app ecosystem to be mature.
+## Step 13: Sensors and Location
 
-- [ ] Build Chromium for Expose
-- [ ] Build the browser app shell
-- [ ] Add downloads UI
-- [ ] Add link handling, share integration, and default-browser behavior
-- [ ] Close the major mobile-web gaps as audio/compositor integration matures
+The hardware underneath expo-sensors and expo-location.
 
-**Done when:** You can browse the web, log into accounts, and rely on the browser as the real escape hatch for missing apps.
+- [ ] Accelerometer, gyroscope, magnetometer (I2C/SPI drivers, verify with `iio` subsystem)
+- [ ] Proximity sensor (screen-off-during-call depends on this)
+- [ ] Ambient light sensor (auto-brightness, LLP 0035)
+- [ ] GPS/GNSS bring-up (Qualcomm GNSS via QMI or dedicated UART)
+- [ ] Location service: GPS + Wi-Fi positioning, capability-gated per-app access (LLP 0021)
+- [ ] Sensor service: batched delivery, power-aware sampling rates
 
-## Step 12: Audio System
+**Done when:** `cat /sys/bus/iio/devices/*/in_accel_*` returns data. GPS gets a fix. Location service responds to app queries.
 
-Audio is critical-path infrastructure for phone behavior, alarms, media, and the assistant.
+---
 
-- [ ] Bring up PipeWire
-- [ ] Build the Expose Audio Service
-- [ ] Implement speaker, earpiece, wired, and Bluetooth routing
-- [ ] Implement session-based focus policy
-- [ ] Make volume buttons context-aware
-- [ ] Gate microphone access through the capability model
+## Step 14: Telephony
 
-**Done when:** Media playback, notifications, alarms, and call routing all work through the real audio stack.
+Making it a phone. Requires audio (Step 11) and networking (Step 12).
 
-## Step 13: Telephony and Cellular
+> **Refs:** LLP 0019 (Telephony Stack)
 
-Telephony follows the audio foundation because voice calls are not done until the real audio path is in place.
+- [ ] ModemManager + libqmi bring-up on Nothing Phone's Qualcomm modem (Snapdragon 7 Gen 4 — QMI over QRTR, proven path per LLP 0019)
+- [ ] Modem firmware loading — extract from Android image, load via `qcom_q6v5_mss` driver
+- [ ] SIM detection, network registration, signal strength
+- [ ] VoLTE validation — **non-negotiable**, 2G/3G shutdown progressing, validate early (LLP 0019)
+- [ ] Voice calls (dialer app, audio routing via PipeWire, call UI, proximity sensor screen-off)
+- [ ] SMS send/receive
+- [ ] Cellular data (APN configuration using Apache-licensed Android APN database, mobile data toggle)
+- [ ] Wake-from-suspend on incoming call/SMS (integration with power management, Step 10)
+- [ ] Emergency calling — **legal requirement** in most jurisdictions for any device with a cellular radio. Has testing, certification, and liability implications. Don't ship without this working and tested.
 
-- [ ] Bring up ModemManager + libqmi on the Nothing Phone path
-- [ ] Handle SIM detection, registration, and signal reporting
-- [ ] Bring up VoLTE voice calls
-- [ ] Bring up SMS send/receive
-- [ ] Bring up cellular data and APN management through the telephony service boundary
-- [ ] Implement emergency calling with the appropriate seriousness and testing
+**Risk:** Modem bring-up is notoriously painful and underdocumented. Modem firmware loading is fragile. VoLTE support in ModemManager may have gaps on this specific hardware.
 
-**Done when:** You can make and receive calls and texts, and cellular data works through the real telephony path.
+**Done when:** You can make and receive phone calls and texts. Emergency calling works.
 
-## Step 14: Camera Track
+---
 
-This is another long-lead track. Start it early and keep it moving in parallel with networking, audio, and telephony.
+## Step 15: Media Framework and Video Pipeline
 
-- [ ] Integrate libcamera for the Nothing Phone sensors
-- [ ] Build a live preview surface into the compositor
-- [ ] Implement photo capture
-- [ ] Implement video recording
-- [ ] Build the first camera app shell
-- [ ] Enforce camera permissions through the broker model
+Video playback and hardware encode/decode are prerequisites for the browser (YouTube), camera (video recording), and video calling.
 
-**Done when:** The camera app can take photos and record video on real hardware.
+> **Refs:** LLP 0042 (Media Framework and Video Pipeline), LLP 0043 (Video Recording Pipeline)
 
-## Step 15: Android Compatibility Track
+- [ ] Hardware video decode bring-up (V4L2 stateless codec or Venus driver for Qualcomm)
+- [ ] Hardware video encode bring-up (H.265/H.264)
+- [ ] GStreamer or FFmpeg integration for container demuxing/muxing
+- [ ] Expose Media Service: playback sessions with audio session integration (LLP 0026)
+- [ ] DRM/protected content pipeline (Widevine L1 if available — required for Netflix/streaming in browser and Android compat)
 
-This should begin as soon as the compositor/input/storage path is usable. It is the escape hatch for daily-driving before the native ecosystem catches up.
+**Done when:** Hardware-accelerated video decode and encode work. A test app can play an H.265 video file smoothly.
 
-- [ ] Bring up Waydroid or the equivalent Android container path
-- [ ] Render Android apps into compositor-managed Wayland surfaces
-- [ ] Bridge notifications and basic inter-environment sharing
-- [ ] Validate that Android apps do not tank system performance
-- [ ] Support a practical app source such as F-Droid/Aurora
+---
 
-**Done when:** Common Android apps can run alongside native Expose apps without breaking the rest of the system.
+## Step 16: Web Browser
 
-## Step 16: Expo SDK Adaptation
+A browser makes the device usable for everyday tasks — more critical than camera for daily driving. **Long lead time** (LLP 0036) — start the Chromium build as early as capacity allows, even if it ships later. The Chromium porting work is 8-12 weeks of specialized effort that can run in parallel with Steps 10-14.
 
-Make standard Expo modules work on the real Expose services rather than Android/iOS shims.
+> **Refs:** LLP 0036 (Built-in Apps — long-lead item), LLP 0042 (Media Framework — video playback in browser depends on Step 15)
 
-- [ ] `expo-camera` -> Expose camera service
-- [ ] `expo-notifications` -> Expose notification service
-- [ ] `expo-location` -> Expose location service
-- [ ] `expo-sensors` -> sensor services
-- [ ] `expo-file-system` -> scoped storage / picker-backed flows
-- [ ] `expo-haptics` -> Expose haptics
-- [ ] `expo-image-picker` -> Expose media picker
-- [ ] `expo-contacts` -> Expose contacts provider
-- [ ] `expo-av` -> Expose audio/media stack
+- [ ] Chromium build for Expose (Linux ARM64 + Ozone/Wayland + Vulkan)
+- [ ] Browser app (tabs, navigation, URL bar)
+- [ ] Video playback in browser (YouTube — depends on hardware decode from Step 15)
+- [ ] Download manager
+- [ ] Integration with system: share sheet, default browser, link handling
+- [ ] Web content works — YouTube, Google Docs, etc.
 
-**Done when:** A non-trivial existing Expo app using common modules can run on Expose with minimal changes.
+**Risk: Chromium is a massive, permanent maintenance burden.** Building Chromium for a custom Linux ARM64 platform involves Ozone/Wayland integration, GPU process sandboxing, codec integration, and ongoing security patches. This is not a one-time task — it requires continuous investment. Consider whether the Android compat layer (Step 17) can serve as a fallback browser host if the native Chromium build proves too costly to maintain.
 
-## Step 17: Built-In Apps and Communication
+**Done when:** You can browse the web, watch YouTube, log into your accounts.
 
-Once the platform services are real, build the first-party product surfaces that make the device usable as a phone.
+---
 
-- [ ] Phone/Dialer app
-- [ ] Incoming call UI
-- [ ] Messages with SMS/MMS fallback
-- [ ] Contacts app
-- [ ] Photos app
-- [ ] Media player
-- [ ] Clock/alarm app
+## Step 17: Android Compatibility Layer
+
+Your escape hatch for apps that don't exist on Expose yet. Don't defer this too long — it's what makes the phone daily-drivable before the native ecosystem exists.
+
+- [ ] Waydroid (containerized Android runtime)
+- [ ] Android apps render into Wayland surfaces → compositor composites them
+- [ ] Binder bridge for basic integration (notifications, intents)
+- [ ] Performance validation: Android apps shouldn't tank system performance
+- [ ] App store access: F-Droid (clean, FOSS) as primary. Aurora Store (unofficial Play Store client) as option, but note the **legal gray area** — Google hasn't blessed third-party Play Store clients and could change their API or enforce ToS at any time. Google Play proper requires GMS certification which is a lengthy, expensive process.
+
+**Done when:** You can install and run common Android apps (Maps, Uber, bank apps) alongside native Expose apps.
+
+---
+
+## Step 18: Camera
+
+**Long lead time** (LLP 0036) — camera ISP bring-up and tuning is 8-12 weeks of specialized work. Start as early as capacity allows, in parallel with other steps.
+
+> **Refs:** LLP 0018 (Camera Pipeline), LLP 0043 (Video Recording Pipeline)
+
+- [ ] libcamera integration for Nothing Phone's camera sensors
+- [ ] Viewfinder (live preview surface from camera → compositor, with hardware plane offload for power per LLP 0049)
+- [ ] Photo capture (JPEG/HEIF)
+- [ ] Video recording (H.265 hardware encode from Step 15, fragmented MP4 per LLP 0043)
+- [ ] Basic camera app (switch front/rear, capture, record)
+- [ ] Camera permission enforcement (capability-gated per LLP 0021)
+
+**Done when:** Camera app takes photos and records video.
+
+---
+
+## Step 19: App Packages and Installation
+
+> **Refs:** LLP 0009 (Signed Content-Addressed App Bundles), LLP 0015 (App Signing Research), LLP 0020 (App Trust & Developer Identity)
+
+- [ ] Content-addressed local store: immutable objects, deduplication, atomic installs, writable app data separate (LLP 0009 — the Nix-like store that the Step 2 partition layout reserved space for)
+- [ ] `.xpk` package format: manifest, capability manifest, optional assistant action manifest, signature envelope, embedded/remote blobs (LLP 0009)
+- [ ] Package installer (verify signature → resolve app ID & signer → display capabilities → fetch blobs → atomic install)
+- [ ] App signing toolchain (developer self-signs, identity-bound signing later per LLP 0020)
+- [ ] Migrate from provisional app identity (Step 5) to formal `.xpk`-based identity — update capability broker, Binder caller verification, and grant storage to use package-based identity
+- [ ] Install from file, install from URL (URL-first loading per LLP 0009 — signature verification required, no unsigned code execution)
+- [ ] App updates (signed update manifests, atomic swap, rollback)
+- [ ] Uninstall / storage reclaim
+
+**Done when:** You can build an Expo app, package it as `.xpk`, install it on the phone, and update it. Provisional app identity is retired.
+
+---
+
+## Step 20: Expo SDK Adaptation
+
+Make the standard Expo SDK modules work on Expose.
+
+- [ ] expo-camera → Expose camera service
+- [ ] expo-notifications → Expose notification service
+- [ ] expo-location → GPS/GNSS service
+- [ ] expo-sensors → accelerometer, gyroscope, magnetometer
+- [ ] expo-file-system → scoped storage
+- [ ] expo-haptics → vibration motor (LLP 0046)
+- [ ] expo-image-picker → system media picker
+- [ ] expo-contacts → contacts database (new)
+- [ ] expo-av → PipeWire audio service (LLP 0026)
+
+**Done when:** An existing Expo app that uses common SDK modules can run on Expose with minimal changes.
+
+---
+
+## Step 21: Identity and Account System
+
+Full account system, building on the minimal account/session service from Step 9. Prerequisite for messaging, calling, cross-device sync, and app directory.
+
+> **Refs:** LLP 0020 (App Trust & Developer Identity), LLP 0022 (Cross-Device Continuity)
+
+- [ ] Expo account integration (or new Expose account system) — upgrade the minimal session service from Step 9
+- [ ] Full authentication flow (sign up, sign in, token management, password reset)
+- [ ] Account-linked device identity (for E2E encryption key exchange, cross-device continuity per LLP 0022)
+- [ ] Contacts sync (import from SIM, Expo account, CardDAV, or file)
+- [ ] Account settings in Settings app
+
+**Done when:** You can sign into an account, and the device has a stable identity for messaging and calling.
+
+---
+
+## Step 22: Communication Apps
+
+First-party messaging and calling. Requires identity (Step 21), telephony (Step 14), contacts provider (Step 9), and push service (Step 9).
+
+> **Refs:** LLP 0028 (Messaging — EMP protocol), LLP 0027 (Video Calling)
+
+### 22a: Expose Messages
+Building an E2E encrypted messaging protocol is non-trivial. Sub-milestones:
+
+- [ ] EMP protocol core: key exchange (X3DH or similar), double ratchet, message encryption/decryption
+- [ ] Message transport: server-side message relay via push service (Step 9), delivery receipts, offline queuing
+- [ ] Group messaging: sender keys or similar group encryption scheme
+- [ ] Media transfer: encrypted attachment upload/download, thumbnails
+- [ ] SMS/MMS fallback via modem for non-Expose contacts
+- [ ] Message UI: conversation list, chat view, media preview
+
+### 22b: Expose Call
+- [ ] WebRTC 1:1 video/voice calls (LLP 0027)
+- [ ] Call links shareable in browser
+- [ ] Incoming call UI, call audio routing via PipeWire
+
+### 22c: Contacts App and Integration
+- [ ] Contacts app UI (on top of the contacts provider from Step 9)
+- [ ] Message notifications, share-to-contact
+
+**Done when:** You can message and video call other Expose users, and send/receive SMS.
+
+---
+
+## Step 23: Interaction Tuning and Benchmarks
+
+The gesture, scroll, and readiness foundations were built in Steps 3 and 6, and the benchmark suite has been running since Step 3. This step is about completeness, tuning, and automated regression testing.
+
+> **Refs:** LLP 0010 (Golden Interactions), LLP 0030 (Interaction QoS & Deadline Scheduling), LLP 0033 (Gesture Recognition — full Tier B), LLP 0034 (Scroll Physics — advanced features), LLP 0037 (Compiled Reactive Rendering), LLP 0047 (Touch Prediction — polish), LLP 0050 (Memory Pressure & Anti-Jank), LLP 0051 (Velocity-Aware Feed Pipeline), LLP 0053 (Cross-Modal Interaction Feedback), LLP 0054 (Per-Device Feel Calibration), LLP 0056 (Wake/Unlock/First Interaction Latency), LLP 0057 (System Interaction Primitives)
+
+- [ ] **Interaction QoS / deadline scheduling** (LLP 0030): Interaction timelines with explicit milestones. QoS classes (interaction_critical → frame_critical → user_visible → utility → maintenance). Deadline propagation through input dispatch, render service, Binder IPC, GPU submission, I/O. Admission to critical path based on gesture arena state.
+- [ ] Full Tier B gesture recognition: app gesture DSL compiled to compositor recognition kernels, compositor arbitration between system and app gestures (LLP 0033)
+- [ ] Scroll physics tuning: snap points (mandatory/proximity/paging), nested scroll arbitration with velocity transfer, scroll-linked animations as compositor-native animated values (LLP 0034)
+- [ ] **Compiled reactive rendering** (LLP 0037): Compile React component trees into direct scene-graph patch instructions at build time. Classify components as fully-static / data-dynamic / structurally-dynamic. Phase 1 = analysis only (measure actual structural staticness in real apps); only move to code generation if hypothesis validated.
+- [ ] Touch prediction polish: tune extrapolation, measure improvement against baseline
+- [ ] App readiness tuning: refine prediction accuracy, prewarm budgets, snapshot validity policies
+- [ ] Memory pressure anti-jank policy (LLP 0050)
+- [ ] Cross-modal feedback synchronization — visual + haptic + audio timing (LLP 0053)
+- [ ] Per-device feel calibration (LLP 0054)
+- [ ] Wake/unlock/first interaction latency optimization — tune the pipeline from Step 8 (LLP 0056)
+- [ ] Golden Interactions benchmark suite — expand to comprehensive automated regression testing on reference hardware (LLP 0010)
+- [ ] Frame timing audit: find and fix every >16ms frame
+
+**Done when:** The phone feels fast. Subjectively comparable to iOS in scroll, gesture, and app launch feel. Benchmark suite covers all critical interaction paths with automated regression detection.
+
+---
+
+## Step 24: Unified Renderer Migration
+
+Once compositor-native motion (Step 3) is proven and the platform is stable, migrate toward the full unified renderer.
+
+> **Refs:** LLP 0007 (Unified Renderer-Compositor Pipeline), LLP 0031 (Scene Graph Native Runtime)
+
+- [ ] Apps submit scene graph fragments (structured view trees), not pre-rendered textures
+- [ ] Centralized render service merges all scene graphs (app + system UI) into one global scene graph
+- [ ] GPU-compute-based rendering path (Vello) for simple scenes — solid rects, images, text
+- [ ] Expand Vello coverage to blur, filters, complex paths
+- [ ] Non-Expo apps (Android compat, native) continue using texture-compositing fallback
+- [ ] Validate memory savings (~20MB per visible app) and latency savings (~1-3ms per frame)
+
+**Done when:** Native Expose apps render through the unified pipeline. Measurable improvements in memory and latency over the compositor-native motion baseline.
+
+---
+
+## Step 25: Daily-Driver Polish
+
+The long tail of things you need to actually use it as your phone.
+
+> **Refs:** LLP 0036 (Built-in Apps), LLP 0045 (Developer Mode)
+
+- [ ] Alarm clock / timer / clock app
 - [ ] Calculator
-- [ ] First-run setup wizard
+- [ ] Photos app (gallery, albums, basic editing)
+- [ ] Maps integration (web-based initially, native app later)
+- [ ] OTA updates (atomic, rollback-safe)
+- [ ] Battery management UI
+- [ ] Accessibility basics (font scaling, high contrast, screen reader stub)
+- [ ] Crash reporting / diagnostics
+- [ ] First-run setup wizard (Wi-Fi, account, SIM, transfer data)
 
-**Done when:** The core first-party apps needed to use the phone day to day exist on top of the real platform services.
+**Done when:** You can use it as your only phone for a day without reaching for another device.
 
-## Step 18: AI Runtime and Assistant Framework
+---
 
-Assistant work follows the runtime, app-action, and privileged-role foundations rather than preceding them.
+## Step 26: AI Integration
 
-- [ ] AI runtime with local/cloud policy tiers
-- [ ] Assistant privileged role, audit trail, and capability hooks
-- [ ] App action and state-query manifests
-- [ ] Action registry and prepare/commit execution path
-- [ ] First-party system assistant
-- [ ] Wake-word activation after the audio/capability path is ready
-- [ ] Smart suggestions on top of the same framework
+> **Refs:** LLP 0024 (System Intelligent Assistant), LLP 0025 (AI Model Runtime), LLP 0041 (On-Device AI Model Delivery), LLP 0023 (Agent Introspection)
 
-**Done when:** The first-party assistant works on top of the same runtime, action, and audit foundations the LLPs call for.
+- [ ] On-device wake word detection (low-power audio DSP, <5mW, off by default per LLP 0026)
+- [ ] System assistant (voice-activated, context-aware)
+- [ ] AI runtime (local tier 0/1, cloud tier 2 per LLP 0025)
+- [ ] App action intents (assistant can invoke app features with consent per LLP 0024)
+- [ ] Smart suggestions (contextual, privacy-respecting)
 
-## Step 19: Performance Ratchet, Accessibility Completion, and Launch Polish
+**Done when:** The assistant can answer questions, perform actions in apps with user consent, and run on-device models for basic tasks without network access.
 
-By this point the goal is not "invent the architecture" but "close the loop on quality."
+---
 
-- [ ] Expand Golden Interactions to automated runs, dashboards, and regression budgets
-- [ ] Audit and fix every recurring >16ms frame on the key interactions
-- [ ] Implement app launch optimization, snapshots, and prewarming where justified
-- [ ] Finish daily-driver bug fixing, crash reporting, diagnostics, and battery-management UI
-- [ ] Finish launch-grade accessibility: screen reader, magnification, high contrast, font scaling, switch access, hearing-aid support
-- [ ] Harden OTA updates and rollback
-- [ ] Polish onboarding and device-migration flows
+## Step 27: Developer Experience and Ecosystem
 
-**Done when:** The phone is daily-drivable, the launch-critical accessibility bar is met, and performance has a real regression discipline instead of wishful thinking.
+Basic dev tooling (build, deploy, logs) has been in use since Step 4. This step is about the polished public-facing developer experience.
 
-## Step 20: Developer Experience and Ecosystem
+> **Refs:** LLP 0045 (Developer Mode & Expert Overrides)
 
-Some developer-workflow pieces begin earlier, but the full ecosystem push comes after the platform is stable enough to deserve outside adoption.
-
-- [ ] Developer mode with persistent debug surfaces
-- [ ] Paired-host flows for fast local iteration
-- [ ] Expose CLI / SDK
-- [ ] `expo run:expose`
+- [ ] Developer mode: USB debug bridge (host pairing), network debug bridge, DevTools transport (LLP 0045)
+- [ ] Expose CLI / SDK for building and packaging apps
+- [ ] App directory (optional, curated, not a gatekeeper)
 - [ ] Documentation site
-- [ ] App directory
+- [ ] Expo integration: `expo run:expose` works
 
-**Done when:** A third-party developer can build, install, debug, and ship an Expose app without heroics.
+**Done when:** A third-party developer can build, package, sign, install, and debug an Expo app on Expose using public documentation.
 
-## Step 21: Second Device (Pixel 10 Pro XL)
+---
 
-Only do this once the Nothing Phone path is solid enough that you are not multiplying unknowns.
+## Step 28: Second Device (Pixel 10 Pro XL)
 
-- [ ] Port the kernel/device-tree bring-up to the Pixel 10 Pro XL
-- [ ] Validate the real graphics path for its Imagination/PowerVR GPU; this is a separate feasibility risk, not a PanVK/Mali task
-- [ ] Bring up telephony through the Android-compat-backed path first if needed; native Shannon work can follow later
-- [ ] Calibrate device-specific display, touch, camera, and sensor behavior
+GPU feasibility was assessed in Step 0b. This step is the full port — only reachable if the Imagination PowerVR Vulkan driver situation was resolved.
 
-**Done when:** The Pixel runs the same baseline Expose stack, or you have a clear, evidence-backed reason to keep it as a later research target.
+> **Refs:** LLP 0011 (Base System Selection — Imagination DXT-48-1536 GPU), LLP 0019 (Telephony Stack — Shannon modem analysis), LLP 0054 (Per-Device Feel Calibration)
+
+- [ ] Port kernel, drivers, DT to Tensor G5
+- [ ] **Imagination PowerVR (DXT-48-1536) Vulkan validation** — this is NOT Mali/PanVK. Depending on Step 0b outcome: Mesa PowerVR driver, proprietary blob, or hybrid approach.
+- [ ] Shannon modem: three paths per LLP 0019 — (a) Android RIL blobs in compat shim (fast, proprietary dependency), (b) reverse-engineer Shannon IPC via `shannon-ril` (slow, clean long-term), (c) run Android telephony stack in compat layer. Decide based on compat layer maturity at this point.
+- [ ] Device-specific calibration: display, touch, camera, sensors, interaction feel tuning (LLP 0054)
+
+---
 
 ## Notes on Sequencing
 
-**Serial foundation:**
-- Steps 0-4 are the bootstrap feasibility chain.
-- Step 5 is the handoff from the bootstrap path to the real Expose IPC/render architecture.
-- Steps 6-9 establish the shell, package model, and core service foundations the rest of the project needs.
+**What can be parallelized:**
+- Steps 0–4 are strictly serial for the Nothing Phone (each depends on the last), but Step 0b (Pixel 10 GPU feasibility) runs in parallel with Steps 0a–1.
+- Steps 5–9 are somewhat serial but overlap (you need IPC before services, but you can prototype services while finishing IPC)
+- Steps 10–13 (power, audio, networking, sensors) can be parallelized across people
+- Steps 14–18 (telephony, media, browser, Android compat, camera) can be parallelized — telephony needs audio+networking done, but browser and Android compat are independent. Media framework (Step 15) should precede browser and camera.
+- **Browser (Step 16) and camera (Step 18) are long-lead items** (LLP 0036). Start specialized work on these as early as team capacity allows, even if they don't ship until their step number. Chromium porting is 8-12 weeks; camera ISP is 8-12 weeks. Both can run in parallel with Steps 10–14 if you have the people.
+- Steps 19–20 (packages, SDK) can happen in parallel with 14–18
+- Steps 23–27 are ongoing polish that starts whenever the foundation is ready
+- Step 24 (unified renderer) can begin once compositor-native motion is stable and the team has bandwidth
 
-**Parallel platform tracks:**
-- Steps 10-16 overlap heavily.
-- Browser, camera, and Android compatibility should begin as soon as their prerequisites exist and then continue in parallel.
-- Audio should land before telephony is considered complete for voice calls.
+**The hardest parts:**
+1. **Step 0b** — Pixel 10 GPU driver feasibility. Imagination PowerVR has no mature open-source Vulkan driver. This could block the second device indefinitely.
+2. **Step 1** — Nothing Phone GPU driver validation. If Turnip doesn't work on this Adreno, you're stuck.
+3. **Step 4** — React Native on a custom compositor. Nobody has done this before. This is novel engineering.
+4. **Step 5** — Rust Binder stack. The userspace bindings don't exist; you're writing them from scratch.
+5. **Step 14** — Telephony. Modem bring-up is notoriously painful and underdocumented.
+6. **Step 16** — Chromium build. Massive codebase, Ozone/Wayland integration, GPU sandboxing, ongoing security patches. This is a permanent maintenance burden, not a one-time build task.
+7. **Step 18** — Camera ISP. Vendor-specific, poorly documented, lots of tuning.
 
-**Cross-cutting work that starts early and never really ends:**
-- Golden Interactions starts in Step 6 and gets stricter over time.
-- Accessibility starts in Step 6 and must be present in shell surfaces and SDK primitives long before launch polish.
-- Performance tuning starts with instrumentation, not with late-stage wishful thinking.
-
-## The Hardest Parts
-
-1. **Step 1**: GPU driver validation on the Nothing Phone.
-2. **Step 5**: The Binder userspace stack plus the shared-memory render path.
-3. **Step 11**: Chromium porting and mobile-web quality.
-4. **Step 13**: Telephony, especially VoLTE reliability.
-5. **Step 14**: Camera bring-up and tuning.
-6. **Step 21**: The Pixel 10 graphics path, because it is a different and riskier GPU story.
-
-## What to Keep in Mind
-
-- Always keep the phone bootable.
-- Start measuring early. Do not defer benchmarks until the end.
-- Accessibility is launch-critical from the start.
-- Browser, camera, and Android compatibility are long-lead tracks, not "after the core OS is done."
-- Telephony is the milestone that turns the device from a Wi-Fi handheld into a phone.
-- Bootstrap shortcuts are fine, but remove them deliberately once the real architecture is ready.
+**What to keep in mind:**
+- Always keep the phone bootable. Never go dark for more than a few days.
+- The Golden Interactions benchmark suite starts in Step 3 and runs continuously. Step 23 is when you invest in completeness and tuning, not when you start measuring.
+- The Android compat layer (Step 17) is your escape hatch for daily-driving before the native ecosystem exists.
+- Telephony (Step 14) is what makes it a phone vs. a Wi-Fi tablet. It can come after the core platform is solid, but it's the milestone that changes what the device *is*.
+- Dev tooling is infrastructure, not polish. A fast build-deploy-debug loop should exist from Step 4 onward.
+- The Wayland vs. custom compositor decision (Step 3) is architectural — it affects Android compat, the layer protocol, and long-term compositor control. Decide it deliberately, not by default.
+- Compositor-native motion (LLP 0008) first, unified renderer (LLP 0007) later. Prove motion quality before committing to the full scene graph pipeline.
+- Provisional app identity (Step 5) bridges the gap until formal packages (Step 19). Plan the migration path so capability grants and Binder identity don't break.
+- App Readiness (LLP 0029) is core launch architecture, not tuning. It's built in Step 6 and refined in Step 23.
+- The system keyboard (Step 7) is deep compositor infrastructure, not a shell subtask. It blocks browser, terminal, account login, and daily-driver use.
+- Push service (Step 9) is shared platform infrastructure. Messages, notifications, and all real-time features depend on it.
+- Both target devices are Phase 0 feasibility targets (LLP 0016). Don't defer Pixel 10 GPU validation — find out early whether the Imagination driver situation is workable.
