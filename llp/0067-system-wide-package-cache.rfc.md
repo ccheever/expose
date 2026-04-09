@@ -5,6 +5,7 @@
 **Systems:** Distribution, Runtime, SDK, Storage, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
+**Revised:** 2026-04-09 (tree-shaking tension and CDN prior art added)
 **Related:** LLP 0002, LLP 0009, LLP 0032, LLP 0037, LLP 0062, LLP 0066
 
 ## Summary
@@ -54,6 +55,148 @@ Every web browser already does this. When you visit a new website that loads Rea
 Native app platforms have historically done the opposite: every app is a self-contained silo. Apple, Google, and Microsoft have dabbled with shared libraries (iOS shared frameworks, Android's dynamic feature modules, Windows side-by-side assemblies), but the default is bundling. This is a coordination problem as much as a technical one — on platforms where Apple or Google do not ship every app, there is no shared trust layer to manage the shared cache.
 
 Exposé is in a different position. We control the app distribution model (LLP 0009). We can make content-addressed sharing the default because every app is already built from content-addressed objects.
+
+## Why shared-library CDNs failed on the web, and which failure modes apply here
+
+This RFC's thesis is, in part, "bring the web's sharing model to native apps." It is worth being specific about what the web actually did with that sharing model — which is mostly that it *abandoned* it. For a decade, JavaScript library CDNs (Google Hosted Libraries, jsDelivr, cdnjs, unpkg) were pitched as the way to make the web fast: host React/jQuery/lodash at a stable URL, let every site reference that URL, let browsers cache across sites. It did not work out. By 2025, most production sites bundle their dependencies and few use third-party CDN libraries. Understanding why is essential for this design.
+
+### The seven reasons CDN libraries died, and their relevance to Exposé
+
+| Reason | Details | Applies to Exposé? |
+|--------|---------|---------------------|
+| **Cache partitioning** | Chrome, Safari, and Firefox partitioned HTTP cache by top-level origin in 2020-2021 to prevent cache-timing tracking attacks. After partitioning, two sites loading the same CDN URL still result in two separate downloads. The entire cross-site sharing argument became false overnight. | **No.** Exposé's store is local device storage, shared across apps on a device the user trusts. There is no cross-origin tracking concern. |
+| **Bundling and tree-shaking won** | Modern bundlers (webpack, Rollup, Vite, esbuild, Turbopack) aggressively tree-shake: if you import `lodash/get`, you ship ~3 KB of code, not the ~70 KB of full lodash. CDN-served libraries cannot tree-shake — the CDN serves "the lodash package" as one artifact. Bundlers routinely achieve 5-10x size reductions on big libraries via tree shaking. | **Yes, partially. This is the real risk for LLP 0067 and is treated in its own section below.** |
+| **Version fragmentation** | In theory, every site uses "the same jQuery." In practice, sites picked `1.11.3`, `1.12.4`, `2.2.4`, `3.1.0`, etc. The long tail of versions shattered the cache-hit rate. The theoretical maximum sharing was never achieved. | **Yes, partially.** Mitigated by the Expo SDK release cadence and Exposé's incentive structure, but still a real concern. |
+| **HTTP overhead for many small requests** | Under HTTP/1.1, each library was a separate TCP connection, adding hundreds of milliseconds to page load. HTTP/2 multiplexing helped but did not eliminate the cost. Bundlers collapsed many libraries into one file, avoiding this entirely. | **No.** Exposé's cache is local disk, not network. No per-file HTTP overhead for cache hits. |
+| **Subresource Integrity friction** | To safely load a library from a CDN, you had to specify its SHA-384 hash in the HTML. If the CDN was compromised or the file changed, the browser would refuse to load. Good for security, annoying for developers to maintain. | **No — in fact, it is a feature.** Exposé is content-addressed by default. Hash-based integrity is the baseline, not an optional add-on. No friction, no forgotten integrity strings. |
+| **Supply-chain attacks on CDNs** | BootstrapCDN issues, the polyfill.io compromise in 2024. A compromised CDN can silently serve a malicious version of a popular library to every site using it. Risk-averse sites preferred self-hosting or bundling. | **Partially.** The same threat exists, but LLP 0020's signature model raises the bar. All packages are signed by trusted publishers; a compromised registry cannot serve a maliciously modified package without also compromising a signing key. Not immune, but much better than an unverified CDN. |
+| **Privacy / GDPR** | Loading libraries from third-party CDNs tangles sites in privacy regulations. The CDN sees user IPs and can fingerprint visitors. Some jurisdictions treat CDN calls as third-party data sharing requiring consent. | **No.** The cache is local storage. No third parties are involved at load time. |
+
+**Six out of seven failure modes do not apply to Exposé's design.** The seventh — the tree-shaking vs. sharing tension — is the real design question. Everything else that killed CDN libraries on the web is either irrelevant to Exposé's threat model or solved by Exposé's existing architecture.
+
+### The tree-shaking vs. sharing tension (the one that actually matters)
+
+This is the core empirical question for LLP 0067 and it deserves to be front and center rather than buried in open questions.
+
+**The bundler's per-app tree shaking case:**
+
+Modern JS bundlers produce per-app artifacts that only contain the code the app actually uses. If an app imports only `lodash/get` and `lodash/debounce` from a 70 KB library, the bundler ships ~3 KB. The other 67 KB never enters the app bundle. This is an enormous optimization — for a typical app, tree shaking produces bundles roughly 10-50% the size of "the sum of all dependencies" in naive accounting.
+
+**The cross-app sharing case:**
+
+If Exposé shares at the package level, the cache holds *the whole lodash package* — all 70 KB — and every app references the shared copy. Apps no longer ship lodash in their own bundles, which saves bytes across apps. But the cost is that the single copy of lodash is larger than any single app's tree-shaken slice.
+
+**The math:**
+
+Let's say lodash is:
+- 70 KB unshaken
+- 3 KB after tree shaking for a typical app that uses 2-3 functions
+- 15 KB after tree shaking for an app that uses many functions
+
+And suppose N apps on a device use lodash:
+- **Without sharing (bundled per-app):** each app ships its own tree-shaken copy. Total bytes on disk: `N × 3 KB` (for small users) to `N × 15 KB` (for heavy users). At N=5, that's 15-75 KB. At N=20, 60-300 KB.
+- **With package-level sharing:** one copy of the full 70 KB package, referenced by all apps. Total bytes: `70 KB` regardless of N.
+
+The crossover point (where sharing wins) is at:
+- N = 70/3 ≈ 23 apps for light users
+- N = 70/15 ≈ 5 apps for heavy users
+
+So for *light* library usage, tree shaking + bundling is more space-efficient until you have many apps. For *heavy* library usage, sharing wins at smaller N.
+
+**And the real advantage of sharing is not storage — it's download time.**
+
+Storage on a 128 GB phone is cheap. What is not cheap is the time between "user taps install" and "app is running." Even if shared caching uses more disk space than optimal bundling, if it turns a 15 MB first-launch download into a 1 MB first-launch download (because 14 MB of dependencies are already cached), that is the win.
+
+The trade-off is:
+- Per-app bundling: smaller storage footprint, but every install is a full download
+- Shared caching: slightly larger total storage (in some cases), but installs are much faster after the first few apps populate the cache
+
+For Exposé's "instant app" thesis (LLP 0002), the download time win is the whole game. Even a 2x storage cost would be acceptable for a 10x install speed improvement.
+
+### Mitigation strategies for the tree-shaking tension
+
+Exposé has several knobs it can turn to preserve most of tree shaking's benefits while still capturing most of cross-app sharing's wins. None of them is fully worked out; all of them need empirical validation.
+
+#### 1. Chunk-based sharing instead of package-based sharing
+
+Instead of "the whole lodash package" as a shared blob, share at the chunk level. Metro already splits output into chunks during bundling; each chunk becomes a content-addressed blob.
+
+**Pros:**
+- Preserves tree shaking (chunks only contain the code the app actually uses).
+- Still deduplicates across apps — if two apps produce the same chunk bytes, they share the blob.
+
+**Cons:**
+- Chunks are app-specific outputs of the bundler. Two apps that use identical subsets of lodash may still produce different chunks because the bundler inlines them differently (different hoisting decisions, different minification, different surrounding context).
+- Cross-app cache-hit rate is much lower than package-level sharing. May be close to zero for complex apps.
+
+**Verdict:** This is worth evaluating, but it may not deliver the sharing benefit LLP 0067 is pitching. Measurement needed.
+
+#### 2. Standard shared subsets for popular libraries
+
+For very popular libraries (lodash, date-fns, react-navigation), pre-build several "standard shared subsets" representing common usage patterns. For example:
+
+- `lodash-common`: the 20 most-used functions, pre-shaken
+- `lodash-full`: the complete library
+- `lodash-minimal`: just array and object utilities
+
+Apps declare which subset they need. The bundler picks the smallest subset that covers the app's imports. Multiple subsets can coexist in the cache.
+
+**Pros:**
+- Apps get tree-shaking-like benefits without custom shaking.
+- Subsets are content-addressed and shareable like any other blob.
+- The number of distinct subsets is small, so sharing is high.
+
+**Cons:**
+- Requires coordination: who decides what the standard subsets are? How do they evolve?
+- Some apps will need functions not in any subset and will fall back to full.
+- Not automatic — libraries need explicit subset definitions.
+
+**Verdict:** Worth trying for a few load-bearing libraries where the payoff is large (React Native core, Expo SDK, react-navigation). Not a general solution.
+
+#### 3. Bundler cooperation with a size-aware heuristic
+
+Modify Metro to make a per-library decision based on "how much of this library does the app use?"
+
+- If the app uses <30% of a library's exported surface, bundle it app-locally with tree shaking.
+- If the app uses ≥30%, reference the shared full package.
+- The threshold is tunable.
+
+**Pros:**
+- Tree shaking is preserved for apps that use only a small slice of a library.
+- Cross-app sharing kicks in when an app uses most of a library.
+- Per-library, automatic.
+
+**Cons:**
+- Makes the bundler more complex.
+- The threshold is arbitrary and workload-dependent.
+- Still does not fully solve the problem for the "uses 20% of a library, has many of those apps" case.
+
+**Verdict:** Probably the best general-purpose mitigation. Requires Metro changes but is mechanical once the policy is defined.
+
+#### 4. Hermes bytecode sharing below the bundle level
+
+Even when two apps bundle different subsets of the same library, they may share individual function implementations at the Hermes bytecode level. If the derived artifact cache (LLP 0032) content-addresses bytecode at the function or module level, shared bytecode recovers some of the deduplication benefit even for apps that bundled differently.
+
+**Pros:**
+- Transparent. Works regardless of bundler decisions.
+- Lowest-level sharing; catches cases the bundler misses.
+
+**Cons:**
+- Hermes bytecode is currently cached at the bundle level, not the function level. Requires Hermes changes.
+- Marginal benefit if the bundler already shares chunks aggressively.
+
+**Verdict:** Interesting as a future optimization, not Phase 1.
+
+### Approach: start measured, not theoretical
+
+Rather than choosing a mitigation strategy up front, Phase 1 and Phase 2 of the implementation plan should answer the empirical question: *for real apps, how much sharing do we actually get under various policies?*
+
+1. Build a corpus of 20-50 realistic Expo apps (a mix of simple and complex, covering the most popular SDK modules and libraries).
+2. Measure bundling results under three policies: per-app with tree shaking (baseline), per-package sharing, chunk-based sharing.
+3. For each policy, compute: total storage used, per-install download size (assuming apps install in random order with cache warming), first-launch latency.
+4. Pick the policy that wins on first-launch latency for a typical multi-app device, and use the storage impact as the secondary criterion.
+
+This empirical approach protects LLP 0067 against both the optimist's bias ("sharing must be great!") and the pessimist's critique ("tree shaking is better!"). The answer depends on the realistic mix of apps and libraries, and that data does not exist yet for Exposé.
 
 ## Design
 
@@ -158,6 +301,16 @@ Compare to the current model (Android or iOS): download the full app bundle (10-
 
 ## Implementation plan
 
+### Phase 0: Measurement corpus (before committing to a sharing policy)
+
+- [ ] Assemble a corpus of 20-50 realistic Expo apps covering a mix of complexity and dependency patterns.
+- [ ] Build each app with three policies: per-app with tree shaking (baseline), per-package sharing, chunk-based sharing.
+- [ ] Measure for each policy: total storage for N=1, 5, 10, 20 apps installed; per-install incremental download size; first-launch latency with a simulated cold cache and a warm cache.
+- [ ] Compare results. Pick the policy that wins on first-launch latency, with storage as the tiebreaker.
+- [ ] Document the findings. This is the empirical foundation the rest of LLP 0067 depends on.
+
+**Exit criterion:** a concrete policy decision backed by real measurements, not theory.
+
 ### Phase 1: Generalize LLP 0009's object model for cross-app sharing
 
 - [ ] Clarify in LLP 0009 that content-addressed blobs are shared across apps by default (not just across versions of the same app).
@@ -231,13 +384,15 @@ Verdict: Rejected as the primary model because JavaScript does not have a stable
 
 5. **Privacy leakage via cache state.** As noted above, cache hit/miss timing can leak which apps are installed. Is this a serious concern, and if so, what mitigations?
 
-6. **Tree shaking and dead code elimination.** Modern JS bundlers tree-shake: if your app imports only `lodash/get` and `lodash/debounce`, the bundle does not include the rest of lodash. Per-package sharing loses this optimization — you ship the whole lodash package even if most of it is unused. Chunk-based sharing keeps tree shaking but breaks cross-app sharing. This is a real tension that needs empirical resolution: measure the total bytes saved by sharing vs. the total bytes lost by not tree-shaking, for real apps.
+6. **Tree shaking vs. sharing tension.** Addressed in the main body above. The resolution is empirical: build a corpus of real apps, measure the actual sharing benefit vs. tree-shaking cost, and pick the policy that wins on first-launch latency.
 
 7. **Metro changes.** The changes to the Expo bundler are non-trivial. Is Metro the right tool to extend, or should we build an Exposé-specific bundler that emits the content-addressed format directly?
 
 8. **Native module ABI compatibility.** When a shared native module is updated, existing apps that reference the old hash continue to use the old binary. This is fine — no ABI break can happen. But it means multiple versions of the same native module coexist in memory if multiple apps are running. Memory cost of this is bounded but should be measured.
 
 9. **Package ownership vs. delivery URL.** npm packages are typically fetched from registry.npmjs.org, but the `store` partition references them by hash. When a user installs an Exposé app, where does the runtime fetch missing packages from? A dedicated Exposé package CDN? The original npm registry? Both? The URL in the manifest needs to be clear about this.
+
+10. **Version fragmentation mitigation.** The Expo SDK release cadence is the main lever, but how do we actively encourage apps to use the blessed versions? Incentives (smaller downloads, faster startup) and nudges in the developer tooling are options. Not a blocker, but worth thinking about.
 
 ## Relationship to the web
 
