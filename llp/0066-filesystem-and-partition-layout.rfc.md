@@ -1,0 +1,301 @@
+# LLP 0066: Filesystem and Partition Layout
+
+**Type:** RFC
+**Status:** Draft
+**Systems:** OS, Kernel, Storage, Security, OTA
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-04-09
+**Related:** LLP 0002, LLP 0009, LLP 0011, LLP 0016, LLP 0021, LLP 0063, LLP 0067
+
+## Summary
+
+This RFC proposes Exposé's partition layout and filesystem choices for the Nothing Phone (4a) Pro and Pixel 10 Pro XL. The starting point is a mix that mirrors what modern Android uses, because Android has solved the same problem on the same class of hardware: a compressed read-only system image with verified boot, a flash-optimized encrypted data partition, and a FAT32 boot partition the bootloader expects.
+
+**Recommended layout:**
+
+| Partition | Filesystem | Purpose |
+|-----------|------------|---------|
+| `boot` | FAT32 | Bootloader-visible kernel + initramfs |
+| `system_a`, `system_b` | EROFS + zstd + dm-verity | Read-only OS image (A/B slots for atomic OTA) |
+| `vendor` | EROFS + zstd + dm-verity | Vendor firmware and per-device blobs |
+| `store` | F2FS with fscrypt | Content-addressed package store (LLP 0009) and system-wide package cache (LLP 0067) |
+| `data` | F2FS with fscrypt | User data, app private storage, settings |
+| `cache` | F2FS | Ephemeral cache (regenerable artifacts, temporary files) |
+| `tmp` | tmpfs | In-memory scratch |
+
+**Key decisions:**
+
+1. **F2FS, not ext4, for writable partitions.** F2FS is flash-optimized and is Google's choice for Pixel devices.
+2. **EROFS, not squashfs or ext4, for read-only partitions.** EROFS compresses better than ext4 and is specifically designed for Android-style verified system images.
+3. **A/B system partitions, not btrfs snapshot-based OTA — but btrfs is kept as an option for the system partition.** The tradeoff is discussed in detail below. A/B is the conservative default; btrfs snapshots are a plausible alternative worth evaluating.
+4. **A dedicated `store` partition** for the content-addressed package store. This is separate from `data` because it has different backup, encryption, and sharing requirements — see LLP 0009 and LLP 0067.
+5. **Full-disk encryption is not the model.** File-based encryption via fscrypt, matching modern Android (Credential Encrypted / Device Encrypted storage classes).
+
+## Motivation
+
+The filesystem layout is invisible to users when it is working and catastrophic when it is wrong. Once a device ships with a particular partition layout, changing it requires a full data migration on every device, which is expensive and risky. Making this decision carefully before the first public release matters more than most other early decisions.
+
+Specific goals for Exposé's layout:
+
+- **Security by default.** User data is encrypted at rest. The system image is verified on every boot. A compromised app cannot read the system partition or another app's data.
+- **Atomic OTA updates with rollback.** A failed update must not brick the device. If the new system boots but crashes repeatedly, the device must automatically revert to the previous system.
+- **Flash longevity.** Wear leveling and write amplification matter. Mobile eMMC/UFS has a finite number of program-erase cycles. Poor filesystem choices can dramatically shorten device life.
+- **Fast, predictable app install.** The content-addressed package store (LLP 0009) is on the hot path for every app install and every instant-app load. It cannot be a bottleneck.
+- **Graceful degradation under pressure.** When storage fills up, the system should recover gracefully rather than corrupting data or deadlocking.
+- **Compatibility with the existing Linux filesystem ecosystem.** We ship Linux drivers, Chromium, Rust, and a lot of other software that expects standard POSIX filesystem semantics and glibc.
+
+## The filesystem landscape
+
+A full survey is in LLP 0011's filesystem research section (not yet written; this RFC fills that gap). The short version, focused on what matters for a mobile phone OS:
+
+### ext4 — the safe default
+
+Mature since 2008, every Linux developer knows it, `e2fsck` is rock solid, fscrypt integration is complete. Every existing mobile Linux distribution (postmarketOS, Mobian, SailfishOS, Ubuntu Touch) uses ext4 and nothing else.
+
+Downsides for mobile:
+- Designed for spinning disks, with fixed journal locations that create write hotspots on flash.
+- No compression, no snapshots, no checksums on data.
+- Flash-friendliness is entirely delegated to the eMMC/UFS FTL — ext4 itself does nothing to optimize for flash geometry.
+
+For a new mobile OS, ext4 is the "boring, safe, works" choice. It would be defensible. But F2FS is specifically designed for this use case and has been battle-tested by Android at scale since ~2019.
+
+### F2FS — flash-optimized Linux filesystem
+
+Samsung developed F2FS starting in 2012, merged into Linux 3.8, and it is now the default for Pixel devices and most flagship Android devices. Its log-structured layout matches flash erase block geometry, reducing write amplification and extending flash lifespan. It supports the same fscrypt integration as ext4, so file-based encryption is a non-issue.
+
+Specific advantages for mobile:
+- Segment-aligned writes match NAND erase blocks.
+- Checkpoint-based crash recovery is fast (unlike ext4's journal replay).
+- LZ4/zstd compression per file, configurable.
+- Adaptive logging adjusts to workload patterns.
+- Mature tooling (`fsck.f2fs`, `mkfs.f2fs`, etc.) at this point.
+
+Downsides:
+- Smaller community than ext4. Fewer people debugging edge cases.
+- More complex on-disk format; when things go wrong, recovery is harder than ext4.
+- Does not support user-visible COW snapshots (unlike btrfs).
+
+F2FS is the correct choice for the `data`, `store`, and `cache` partitions on Exposé.
+
+### EROFS — read-only, compressed
+
+Enhanced Read-Only File System, merged into Linux 5.4 (2019), specifically designed for compressed read-only root images on mobile. Android 13+ uses EROFS for `/system` and `/vendor` on Pixel devices. Supports LZ4 and zstd block compression, typically achieving 30-50% compression ratios on Android system images.
+
+Why this matters for Exposé:
+- The OS image is a pile of binaries, libraries, fonts, assets, and config files that never change at runtime. A compressed read-only filesystem is the right shape.
+- Pairs cleanly with dm-verity (device-mapper verity) for verified boot. The entire filesystem is hash-tree-verified at read time — any tampering is detected.
+- Smaller system partition = more space for user data, or smaller OS download for updates.
+
+EROFS is the correct choice for `system_a`, `system_b`, and `vendor`.
+
+### btrfs — COW, snapshots, a real contender for the system partition
+
+btrfs is a copy-on-write filesystem with first-class snapshots, transparent compression (zstd), data checksums, and multi-device support. Fedora Workstation defaulted to btrfs in 2020, openSUSE has used it by default for years, and it is considered production-quality for most desktop use cases.
+
+**Why btrfs is tempting:** The snapshot-based OTA update model. Instead of maintaining two copies of the system partition (the A/B scheme), you have one btrfs partition with a snapshot taken before each update. The update writes new files to the live filesystem (as COW), and if anything goes wrong, you roll back to the snapshot. If the new state is stable, you delete the old snapshot.
+
+Compared to A/B partitions:
+- **Disk space:** btrfs snapshots only store the *changes* between snapshots, not full copies. An A/B scheme duplicates the entire system partition regardless of how small the update is. On a typical phone with a 4 GB system image, A/B wastes 4 GB; btrfs might waste 200-500 MB for an incremental update.
+- **Update bandwidth:** similar story — btrfs send/receive can deliver just the delta.
+- **Rollback semantics:** arguably cleaner with btrfs (you can keep multiple rollback points), but both schemes work.
+- **Complexity:** btrfs is more complex than A/B + EROFS. The filesystem has to survive every edge case during update; A/B failure modes are simpler ("the other partition is still there").
+
+**Why we are not making btrfs the default:**
+
+- btrfs is not battle-tested on mobile ARM64 at scale. Fedora on x86-64 desktops is a different workload profile.
+- btrfs garbage collection ("balance" operations) can be slow and has historically been a problem on nearly-full devices, which phones often are.
+- Android's billion-device experience with A/B has generated real tooling and real operational knowledge. btrfs for mobile is uncharted territory.
+- A/B with EROFS is boring and works. Exposé can ship it confidently in v1.
+
+**Why btrfs is kept as a real option:** The snapshot model is genuinely elegant, and the disk-space savings matter on 128 GB devices. Exposé should:
+
+1. Ship v1 with A/B + EROFS for the system partition.
+2. Build a btrfs-based alternative in parallel, validated on the Nothing Phone.
+3. Compare the two on real update workloads: disk space usage, update bandwidth, rollback reliability, edge-case behavior when storage is nearly full.
+4. If btrfs proves competitive or better, consider switching for a future release.
+
+This is a case where "decide later based on measurement" is genuinely the right answer rather than a punt. The default is conservative; the alternative is tracked and evaluated.
+
+### APFS, Fxfs, bcachefs — not viable
+
+- **APFS** is Apple's, tied to Darwin, no mainline Linux driver, legal and technical dead end.
+- **Fxfs** is Fuchsia's, runs as a user-space component on Zircon's VMO model, does not exist on Linux. Porting it would be a research project (LLP 0060 discusses why Fuchsia as a whole is not a starting point).
+- **bcachefs** is a newer Linux COW filesystem with some appealing features (native encryption, checksums, compression) but is even less mature on mobile ARM64 than btrfs. Worth watching; not a v1 option.
+
+### squashfs — considered and rejected
+
+squashfs is an older read-only compressed filesystem. It would work for the system partition. EROFS is generally preferred over squashfs for mobile because:
+- EROFS has better random-access performance (squashfs is optimized for sequential reads).
+- EROFS is designed with mobile storage in mind; squashfs was originally for live CDs.
+- Android already uses EROFS, so the tooling and bug fixes are targeted at our use case.
+
+## Proposed partition layout
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Bootloader partitions (vendor-controlled, untouched by us)   │
+│  - bootloader, modem fw, secure boot chains, etc.            │
+├─────────────────────────────────────────────────────────────┤
+│ boot              FAT32          ~256 MB                     │
+│   kernel Image, initramfs, DTB                               │
+├─────────────────────────────────────────────────────────────┤
+│ system_a          EROFS+dm-verity  ~3 GB                     │
+│ system_b          EROFS+dm-verity  ~3 GB                     │
+│   Exposé OS image (A/B slots for atomic OTA)                 │
+├─────────────────────────────────────────────────────────────┤
+│ vendor_a          EROFS+dm-verity  ~500 MB                   │
+│ vendor_b          EROFS+dm-verity  ~500 MB                   │
+│   Per-device firmware blobs, driver modules                  │
+├─────────────────────────────────────────────────────────────┤
+│ store             F2FS+fscrypt    ~20 GB (grows)             │
+│   Content-addressed package store (LLP 0009)                 │
+│   System-wide package cache (LLP 0067)                       │
+│   Derived artifact cache (LLP 0032)                          │
+├─────────────────────────────────────────────────────────────┤
+│ data              F2FS+fscrypt    (remaining space)          │
+│   User data, app private storage, settings, media            │
+├─────────────────────────────────────────────────────────────┤
+│ cache             F2FS            ~1 GB                      │
+│   Ephemeral caches, safe to wipe                             │
+└─────────────────────────────────────────────────────────────┘
+
+tmpfs mounted at /tmp, /run, /var/run — in memory only
+```
+
+### Rationale for specific choices
+
+**Why a separate `store` partition?**
+
+The content-addressed package store (LLP 0009) and the shared package cache (LLP 0067) have several properties that make them distinct from user data:
+
+- **Different lifecycle.** Store contents are immutable once written. Only a privileged installer writes to it; apps only read from it. This is closer to the system partition semantically, but it grows with app installs, so it cannot be read-only.
+- **Different encryption model.** Store contents are already signed and content-addressed. They do not need per-user encryption (the signatures provide integrity, and the content is not secret — same apps on every device would share the same bytes). But they still benefit from fscrypt-style encryption against offline attacks.
+- **Different backup story.** You do not back up the store — the packages can be re-downloaded. User data you back up.
+- **Different size characteristics.** The store grows with installed apps. User data grows with photos, messages, downloaded files. Keeping them separate lets the system reason about "how much space are apps consuming" vs. "how much space is the user consuming" cleanly.
+
+Separating `store` from `data` is optional — you could put the store in a subdirectory of `data`. The partition split makes the distinction explicit in the layout, simplifies space accounting, and allows different mount options (e.g., `noatime` on the store, different encryption settings).
+
+**Why FAT32 for `boot`?**
+
+Most ARM bootloaders (including the Nothing Phone's) expect the boot partition to be FAT32 or a raw Android boot image. FAT32 is the path of least resistance. The content is small and unencrypted because the bootloader itself cannot decrypt — secure boot happens via hash verification of the kernel and initramfs, not via filesystem encryption.
+
+**Why A/B slots?**
+
+- Atomic OTA updates with rollback.
+- Android's operational experience with A/B on billions of devices.
+- Recovery is trivial: mark the other slot active, reboot.
+- No filesystem complexity required — works with any filesystem (currently EROFS).
+
+Downside: 2x the system partition disk usage. On a 128 GB device, that is ~6 GB spent on the second system slot. This is the cost we are paying for simplicity and battle-tested rollback. If the btrfs alternative proves out, this cost goes away.
+
+**Why not encrypt the entire disk with dm-crypt?**
+
+Full-disk encryption (FDE) via dm-crypt is the old model. It has several problems for a phone:
+
+- **Decrypts at boot,** requiring the user to enter a passphrase before anything can happen. Fine for a laptop; terrible UX for a phone.
+- **All or nothing.** A single key unlocks the entire disk. There is no way to let background services run (music, alarms) while the user's messages remain encrypted.
+- **No distinction between "device is powered on" and "user has unlocked."** File-based encryption supports this distinction via separate key classes.
+
+File-based encryption (fscrypt) is the modern answer:
+
+- **Credential Encrypted (CE) storage** — decrypted when the user has authenticated (PIN, biometric). Most user data lives here.
+- **Device Encrypted (DE) storage** — decrypted once the device is fully booted but before the user has authenticated. Data needed to run alarms, play music, handle incoming calls lives here.
+- **Per-file and per-directory keys** allow fine-grained control. A lost or stolen device before first unlock exposes almost nothing.
+
+This matches Android's CE/DE split, which is well-designed. Exposé adopts the same model.
+
+### fscrypt key storage
+
+fscrypt keys need somewhere to live. The key hierarchy:
+
+1. **Device Encrypted (DE) class key** — derived at boot from device identity + TEE-stored root. Provides access to alarm/background data. No user authentication required.
+2. **Credential Encrypted (CE) class key** — derived at user unlock from the user's PIN/password/biometric + TEE-stored root. Provides access to user data.
+3. **Per-directory keys** derived from the class keys, stored in the filesystem metadata.
+
+This matches the Android design and leans on LLP 0012 (Hardware Security TEE) for the root keys. See LLP 0012 for the TEE bring-up details.
+
+## Interactions with other LLPs
+
+- **LLP 0009 (Signed Content-Addressed App Bundles):** The content-addressed package store lives on the `store` partition. LLP 0009's deduplication and object model fit naturally on F2FS — each object is a file named by its content hash.
+- **LLP 0067 (System-Wide Package Cache):** Builds on LLP 0009's content-addressed model to share common dependencies (JS packages, native modules, shaders) across apps. Also lives on the `store` partition.
+- **LLP 0011 (Base System Selection):** The glibc + systemd decision is unaffected by this layout.
+- **LLP 0012 (Hardware Security TEE):** Provides the root keys for fscrypt. Without a working TEE, encryption falls back to a software-only root (less secure but still meaningful).
+- **LLP 0021 (Capability Broker):** File access is mediated by the broker for picker-first flows. The filesystem layout does not directly affect this, but the separation of `store` (shared) from `data` (per-app) simplifies the broker's access control logic.
+- **LLP 0032 (Derived Artifact Cache):** AOT-compiled Hermes bytecode, shader caches, and other derived artifacts live on the `store` partition. They are regenerable, so they could also go on `cache`, but keeping them near the source objects on `store` means faster access and simpler cache invalidation.
+- **LLP 0063 (Adaptive Driver Architecture):** Block device I/O goes through the kernel. The adaptive driver architecture applies to the block device driver the same way it applies to other subsystems: adaptive coalescing based on interaction mode, flash controller wake behavior tuned for mobile duty cycles.
+
+## OTA update flow (A/B scheme)
+
+The proposed OTA flow using A/B EROFS partitions:
+
+1. **Check for update.** A system service checks a signed update manifest from the Exposé update server.
+2. **Download.** Stream the update directly to the inactive system slot. The update payload is a new EROFS image (or a delta against the current image — dm-snapshot or the Android `update_engine` style).
+3. **Verify.** Compute the dm-verity hash tree root and verify the signature.
+4. **Mark the inactive slot as "try next boot."** This is a tiny metadata write to the bootloader-visible boot control block. Atomic.
+5. **Reboot.** The bootloader boots from the new slot.
+6. **Boot success signal.** If the new system boots and the user successfully interacts with it within some time window (or the update service confirms success), mark the new slot as "confirmed." Otherwise, on next boot, the bootloader reverts to the previous slot.
+7. **Delete the old slot's contents** at the next opportunity, making space available for the next update.
+
+Key properties:
+- At no point is the device in a state where a power failure could brick it.
+- Rollback is automatic on failure.
+- The old system remains available until the new one is confirmed.
+
+## Migration path and future work
+
+### Migrating from a different layout
+
+Initially, this layout is defined for new installs on the Nothing Phone (4a) Pro and Pixel 10 Pro XL. There is no existing Exposé deployment to migrate from. Users coming from stock Android wipe their device during installation — the partition layout is recreated from scratch.
+
+### Migrating to a different layout later
+
+If we later switch from A/B EROFS to btrfs snapshots, existing users would need a full data migration. This is expensive but possible:
+
+1. Back up user data (to cloud or local backup).
+2. Repartition the device.
+3. Restore user data.
+
+Because this is expensive, we want to be confident about the initial choice. The A/B + EROFS default is intentionally conservative for exactly this reason.
+
+### Watching for changes in the landscape
+
+Filesystem development is ongoing. Specific things to watch:
+
+- **bcachefs** maturity on ARM64 mobile. If it surpasses btrfs while remaining simpler, it could become the right answer.
+- **F2FS compression** has been improving. If F2FS's compression becomes competitive with EROFS for read-heavy partitions, the system partition story simplifies (one filesystem everywhere).
+- **EROFS write support** is a research topic. If EROFS gains limited write support (e.g., incremental updates to the compressed image without a full rewrite), the A/B scheme may become unnecessary.
+- **Android's own direction.** Google is the biggest user of all these filesystems on mobile ARM64. What they choose for Pixel 11, Pixel 12, etc., is worth tracking.
+
+## Open questions
+
+1. **Exact partition sizes.** The proposed sizes (3 GB per system slot, 20 GB for store) are starting points. Measure the actual OS image size after Phase 1 bring-up and adjust.
+
+2. **F2FS compression for `data`?** F2FS supports per-file compression. Enabling it by default for the data partition would save space at the cost of some CPU on reads. Is this worth the complexity?
+
+3. **Block size alignment for EROFS vs. UFS/eMMC.** Storage controllers have their own block sizes. EROFS block size should be aligned to the hardware for best performance. Measure during bring-up.
+
+4. **TRIM/discard policy.** The data partition needs periodic TRIM to let the FTL reclaim freed blocks. Mount option `discard` runs TRIM on every delete (simpler but more overhead); `fstrim` cron job runs batches (more efficient). Android uses the latter; Exposé should too.
+
+5. **Per-user encryption.** Initially, Exposé is single-user. If we later support multiple user profiles, each profile needs its own fscrypt keys. Plan for this in the key management design now, even if we do not implement it until later.
+
+6. **`.xpk` package contents vs. content-addressed objects.** LLP 0009 describes apps as a tree of content-addressed objects. When a user downloads an `.xpk` from a URL, those objects land on the `store` partition. Is there a distinction between "the `.xpk` file" and "the objects it contains"? Implementation detail, but needs to be clear in the installer.
+
+7. **btrfs evaluation timeline.** When exactly does the btrfs-vs-A/B comparison happen? This RFC proposes "build both and measure" but does not commit to a phase. Probably Step 19 (App Packages and Installation) is the natural point.
+
+## References
+
+- F2FS documentation: https://docs.kernel.org/filesystems/f2fs.html
+- EROFS documentation: https://docs.kernel.org/filesystems/erofs.html
+- btrfs documentation: https://btrfs.readthedocs.io/
+- fscrypt: https://docs.kernel.org/filesystems/fscrypt.html
+- dm-verity: https://docs.kernel.org/admin-guide/device-mapper/verity.html
+- Android A/B system updates: https://source.android.com/docs/core/ota/ab
+- Android file-based encryption: https://source.android.com/docs/security/features/encryption/file-based
+- LLP 0009: Signed Content-Addressed App Bundles
+- LLP 0011: Base System Selection
+- LLP 0012: Hardware Security TEE
+- LLP 0016: Key Decisions Log
+- LLP 0021: Capability Broker and System Service Model
+- LLP 0032: Derived Artifact Cache and AOT Preparation
+- LLP 0063: Adaptive Driver Architecture
+- LLP 0067: System-Wide Package Cache
