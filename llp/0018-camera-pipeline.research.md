@@ -514,7 +514,7 @@ The architecture in this document is first-party-oriented: the system camera app
 - **Raw/manual access for power users.** Some apps (Halide, ProCamera, Lightroom) want manual control: raw capture, manual exposure/focus, access to specific lenses. Provide this behind an additional permission, similar to Camera2's advanced capabilities.
 - **No direct DMA-BUF access.** Third-party apps should never get direct pointers to the camera's DMA-BUFs. They get compositor layer handles (for preview) and processed image callbacks (for capture). This protects privacy and prevents buggy apps from corrupting the camera pipeline.
 
-**Compatibility note:** We'll need to decide whether to support Android's Camera2/CameraX APIs for compatibility with existing Android apps, or whether we build a new API and require apps to adopt it. If Expo SDK apps are the primary third-party runtime, we can provide an Expo Camera module that wraps our native API cleanly.
+**API note:** Since Expo SDK apps are the primary third-party runtime, we will provide an Expo Camera module that wraps our native API cleanly. A new Expose-native camera API is preferred over trying to replicate platform-specific APIs from other systems.
 
 ## Video Capture
 

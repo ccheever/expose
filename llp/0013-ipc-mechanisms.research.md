@@ -45,7 +45,7 @@ Binder is a kernel driver (`/dev/binder`) that provides synchronous IPC with sha
 
 **Mainline Linux status.** Binder was merged into mainline Linux (drivers/android/binder.c) in 2015. It works without Android patches. However, it expects Android's UID-based security model and is rarely used outside Android. The userspace libraries (libbinder) are Android-specific C++.
 
-**Fit for Expose.** Binder's performance is excellent, but adopting it means taking on Android's IPC model and writing new userspace bindings. It is a kernel driver with Android-shaped assumptions. If we need the Android compat layer to talk to real Android services, having Binder available in the kernel is useful. For native Expose IPC, there are simpler options at comparable performance.
+**Fit for Expose.** Binder's performance is excellent, but adopting it means taking on Android's IPC model and writing new userspace bindings. It is a kernel driver with Android-shaped assumptions. If Android compatibility is ever pursued in the future, having Binder available in the kernel would be a secondary benefit. For native Expose IPC, there are simpler options at comparable performance.
 
 ## Unix domain sockets
 
@@ -112,7 +112,7 @@ A two-layer IPC architecture:
 
 **D-Bus for systemd internals only.** systemd exposes its APIs over D-Bus. We use D-Bus (via zbus) to talk to systemd, but apps and Expose services use Binder.
 
-**Why Binder over D-Bus for service IPC.** Performance (10-40x faster), stronger security (kernel-verified caller identity vs socket-based), and the Android compat layer already needs Binder — having it as native IPC simplifies the compat bridge. The cost is building the Rust userspace stack, but this is a one-time investment aligned with Expose's performance-first principle (LLP 0004).
+**Why Binder over D-Bus for service IPC.** Performance (10-40x faster), stronger security (kernel-verified caller identity vs socket-based), and a clean design that stands on its own merits for Expose's native IPC needs. If Android compatibility is ever pursued in the future, having Binder as native IPC would also simplify that bridge — but this is a secondary benefit, not a driving reason. The cost is building the Rust userspace stack, but this is a one-time investment aligned with Expose's performance-first principle (LLP 0004).
 
 **Why not a single mechanism.** No single IPC mechanism serves both traffic classes well. Shared memory is the only option fast enough for 120Hz scene graph updates, but it is too unstructured for service discovery and capability management. Binder is too slow for scene graph updates but provides the right abstractions for system services.
 
@@ -122,6 +122,6 @@ A two-layer IPC architecture:
 
 2. **D-Bus session bus vs custom bus.** Should Expose run the standard D-Bus session bus, or a custom bus instance with tighter security defaults?
 
-3. **Wayland protocol for non-Expo apps.** The fallback Wayland path for Android compat and native apps is itself an IPC mechanism (Unix socket + dmabuf FDs). How does this interact with the render service's shared-memory fast path?
+3. **Wayland protocol for non-Expo apps.** The fallback Wayland path for native apps (and potentially Android compat apps, if that is pursued in the future) is itself an IPC mechanism (Unix socket + dmabuf FDs). How does this interact with the render service's shared-memory fast path?
 
 4. **Capability token format.** What does a capability token look like? A signed JWT-like structure? A kernel-backed file descriptor (like Capsicum capabilities)? An index into a kernel-managed capability table?

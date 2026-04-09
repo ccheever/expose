@@ -26,7 +26,7 @@ The gap matters because YouTube is the app people will compare most directly to 
 
 **Custom client (NewPipe / yt-dlp approach):** Reverse-engineering YouTube's internal APIs to build a fully custom player. Rejected because: (a) YouTube changes internal APIs frequently, so the app would break periodically; (b) legal risk — Google sends C&Ds to scraping projects, and a commercial OS is a bigger target; (c) YouTube's web already has every feature (comments, Shorts, live chat, playlists, etc.) that we'd spend years reimplementing; (d) Google account sign-in works natively in the web version.
 
-**Android compatibility layer (Waydroid-style):** Running the actual YouTube APK. Rejected because: (a) requires Google Play Services (proprietary, only licensed to CTS-certified OEMs — we won't have it); (b) microG works for some apps but Google's own apps are the most aggressive about checking for real GMS; (c) strategic risk of the compat layer becoming the default app platform, undermining Expo apps; (d) memory/latency overhead of running an Android container for one app.
+**Containerized Android runtime (Waydroid-style):** Running the actual YouTube APK. Rejected because: (a) requires Google Play Services (proprietary, only licensed to CTS-certified OEMs — we won't have it); (b) microG works for some apps but Google's own apps are the most aggressive about checking for real GMS; (c) strategic risk of a compat layer becoming the default app platform, undermining Expo apps; (d) memory/latency overhead of running an Android container for one app. Android binary compatibility is not a current project goal.
 
 ### The WebView approach
 
@@ -101,10 +101,10 @@ YouTube's mobile web UI and gestures are the app — we add system integration o
 
 | Risk | Severity | Mitigation |
 |------|----------|------------|
-| Google degrades mobile web experience to push native app | Medium | They haven't done this historically — mobile web YouTube is a major traffic source for them. If they do, we can evaluate the yt-dlp approach or Android compat at that point. |
+| Google degrades mobile web experience to push native app | Medium | They haven't done this historically — mobile web YouTube is a major traffic source for them. If they do, we can evaluate the yt-dlp approach at that point. |
 | YouTube detects WebView and serves different experience | Low | Our WebView is full Chromium with a standard user agent. YouTube already works in every Chromium-based browser. |
 | Background audio breaks on YouTube changes | Low-Medium | We keep the audio session alive at the OS level, but YouTube can detect backgrounding via the Page Visibility API and pause playback. We control the WebView's Visibility API responses, but this is a cat-and-mouse risk if Google actively targets it. See open question #6. |
-| Users expect feature parity with YouTube Android app | Medium | Most features exist in the web version. The main gap is offline downloads (stretch goal) and casting (can be added via Chromium's cast support). |
+| Users expect feature parity with YouTube's native mobile app | Medium | Most features exist in the web version. The main gap is offline downloads (stretch goal) and casting (can be added via Chromium's cast support). |
 | Legal challenge from Google | Low-Medium | We're loading their public website in a browser — same as every browser on every OS. But the background audio feature directly undercuts YouTube Premium, which may draw attention. The integrations are OS features, not YouTube modifications, but Google's ToS could be interpreted to prohibit background playback. No precedent for enforcement against an OS-level browser feature, but we're a novel case. |
 
 ## Relationship to LLP 0036

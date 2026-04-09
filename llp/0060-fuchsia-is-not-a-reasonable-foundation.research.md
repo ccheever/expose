@@ -151,12 +151,12 @@ But that does not solve the Expose problem.
 
 Expose does not merely want to run Linux binaries. It wants a Linux-hosted mobile OS architecture with:
 
-- Android compatibility that can plausibly feel native
-- Binder interoperability
 - reuse of Linux-centric device bring-up knowledge
 - direct leverage of the Linux graphics, kernel, and mobile middleware ecosystem
+- Binder interoperability for native IPC
+- the option for future Android compatibility, if that is ever pursued
 
-Starnix helps with Linux binary compatibility. It does not turn Fuchsia into Linux for Android phone bring-up.
+Starnix helps with Linux binary compatibility. It does not turn Fuchsia into Linux for mobile device bring-up.
 
 ## The UI And Compositor Mismatch
 
@@ -191,7 +191,7 @@ This is not an arbitrary detail. LLP 0013 argues for Binder specifically because
 - it is already in mainline Linux
 - it is fast
 - it gives kernel-verified caller identity
-- it matches the Android compatibility story
+- if Android compatibility is ever pursued, Binder would simplify that bridge
 
 Fuchsia's native answer is different:
 
@@ -212,11 +212,9 @@ That is a coherent system on its own terms. But Expose would then have to choose
 
 The clean answer is to not create that problem.
 
-## Android Compatibility Gets Much Harder
+## Android Compatibility Is Harder on Fuchsia (A Future Consideration)
 
-Expose is not treating Android compatibility as optional. It is a bridge for launch-day software availability and a practical escape hatch while the native ecosystem is immature.
-
-Linux gives Expose a legible path:
+Android binary compatibility is not a current project goal, but it remains a possible future consideration. If Expose ever pursues it, Linux provides a legible path:
 
 - namespaces
 - cgroups
@@ -226,14 +224,14 @@ Linux gives Expose a legible path:
 
 That path is still difficult, but it is conceptually straightforward.
 
-Fuchsia does have Linux compatibility work and Android-adjacent runtime work, but that does not solve the Expose problem. Expose does not just need "some Linux compatibility somewhere." It wants:
+Fuchsia does have Linux compatibility work and Android-adjacent runtime work, but that would not solve the problem. If Android compatibility were pursued, Expose would want:
 
 - containerized Android with good integration
 - Binder interoperability
 - notification, intent, storage, and service bridges that feel native
 - a path that reuses the ambient Android/Linux community work already happening around devices, drivers, containers, and middleware
 
-Linux compounds with that work. Fuchsia largely does not.
+Linux compounds with that work. Fuchsia largely does not. While this is no longer a driving reason to reject Fuchsia, it remains a meaningful additional factor alongside the stronger arguments around app model mismatch, IPC mismatch, UI/compositor mismatch, and driver ecosystem.
 
 ## Hardware And Driver Reality Still Matters
 
@@ -274,7 +272,7 @@ They are:
 - "how do we boot and drive real Android phones well?"
 - "how do we get Vulkan, touch, display, modem, and audio working reliably?"
 - "how do we make Expo the primary native app path without paying Android's historical runtime and UI taxes?"
-- "how do we ship Android compatibility without turning the whole system into Android again?"
+- "how do we keep the option open for future Android compatibility without turning the whole system into Android?"
 
 Linux is a much better substrate for those questions.
 
@@ -314,7 +312,7 @@ For Expose's first several years:
 - **Keep the primary app path centered on Expo/Hermes/React Native talking natively to Expose services and the compositor**
 - **Use Fuchsia as a source of security and composition ideas, not as the base platform**
 
-If, years later, Fuchsia develops a dramatically stronger device and Android-compatibility story on the exact kinds of hardware Expose targets, the question can be reopened.
+If, years later, Fuchsia develops a dramatically stronger device and driver ecosystem story on the exact kinds of hardware Expose targets, the question can be reopened.
 
 Today, the answer should be no.
 

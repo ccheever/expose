@@ -27,9 +27,13 @@ The distribution model is closer to macOS than to the Play Store. Download apps 
 ### Built on Expo
 The Expo SDK, Expo framework, and potentially [Exact](https://github.com/nicklockwood/Exact) form the core app development platform. The API surface should feel familiar to iOS developers — people coming from UIKit/SwiftUI should feel comfortable, not alienated.
 
-## Android compatibility
+## iOS source compatibility
 
-Existing Android apps should be runnable through a compatibility layer, similar in spirit to Rosetta on macOS. But native Exposé apps should be noticeably better — faster, smoother, more integrated — so that the ecosystem naturally migrates forward.
+Exposé treats Swift and Objective-C as first-class languages and provides an iOS source compatibility layer (`UIKitCompat`) that lets developers recompile selected Swift/Objective-C apps for Exposé with modest changes. The goal is not to run iOS binaries — it's to make porting worthwhile for teams with existing iOS codebases.
+
+## Android compatibility (future consideration)
+
+Android binary compatibility (running APKs via a containerized runtime) is not a current project goal. It may be explored in the future if the need arises, but the focus is on building a strong native ecosystem around Expo and iOS source portability rather than providing a compatibility crutch.
 
 ## Security
 

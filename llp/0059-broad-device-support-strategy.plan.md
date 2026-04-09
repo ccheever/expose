@@ -12,7 +12,7 @@
 
 Expose starts with two devices (Nothing Phone 4a Pro, Pixel 10 Pro XL). The long-term goal is to support most new Android phones. This document maps out what that path looks like: the SoC landscape, the hard per-device subsystems, the architectural decisions that need to happen early, and a phased plan for going from 2 devices to broad support.
 
-The core insight is that GPU and display scale well through open standards (Vulkan/Mesa, DRM/KMS). The real bottleneck is modems and cameras, which are the most proprietary and least standardized subsystems. The Android compat layer is not just an app compatibility story — it is a per-subsystem fallback that lets Expose ship on a device before every proprietary interface has been reverse-engineered. This per-subsystem compat strategy is important enough that it likely warrants its own architectural RFC once the compat layer itself is designed (Step 16 in LLP 0058).
+The core insight is that GPU and display scale well through open standards (Vulkan/Mesa, DRM/KMS). The real bottleneck is modems and cameras, which are the most proprietary and least standardized subsystems. If Android compatibility is pursued in the future, the Android compat layer could potentially serve as a per-subsystem fallback — letting Expose ship on a device before every proprietary interface has been reverse-engineered. This possible per-subsystem compat strategy would warrant its own architectural RFC if and when the compat layer itself is designed (Step 16 in LLP 0058).
 
 The plan is designed to deliver value at every phase. Even if Expose never advances past Phase 2 (5-10 devices done extremely well), the architecture should be sound and the product should be excellent. Phases 3 and 4 are opportunities, not requirements.
 
@@ -71,9 +71,9 @@ The modem landscape:
 | **MediaTek** | proprietary IPC | **Partial** — basic data in some devices, voice/SMS spotty |
 | **Samsung Shannon** | proprietary IPC | **Minimal** — `shannon-ril` WIP, no proven open stack |
 
-LLP 0019's design (Rust telephony service wrapping ModemManager) is correct — it provides a clean internal API that can swap backends. The architecture must also accommodate an Android-compat modem backend for devices where no open modem driver exists. See the "Per-Subsystem Compat Bridge" section below for the architectural implications.
+LLP 0019's design (Rust telephony service wrapping ModemManager) is correct — it provides a clean internal API that can swap backends. If Android compatibility is pursued in the future, the architecture could also accommodate an Android-compat modem backend for devices where no open modem driver exists. See the "Per-Subsystem Compat Bridge Architecture" section below for the possible architectural implications.
 
-**MediaTek modems are not optional.** MediaTek is roughly 40% of the market. Without either a native MediaTek modem driver or a reliable compat fallback, Expose cannot support nearly half of all Android phones. This is a top-level risk, not an open question. The compat modem fallback is the realistic near-term path, but it should be treated as a first-class engineering effort, not an afterthought.
+**MediaTek modems are not optional.** MediaTek is roughly 40% of the market. Without a native MediaTek modem driver, Expose cannot support nearly half of all Android phones. This is a top-level risk, not an open question. If Android compatibility is pursued in the future, a compat modem fallback could serve as an interim path, but native driver support or vendor partnerships remain the preferred long-term approach.
 
 **VoLTE is non-negotiable.** Carriers are shutting down 2G/3G networks globally. Without VoLTE, voice calls will not work on most networks by 2027-2028. ModemManager's VoLTE support is hardware-specific and must be validated early on each new modem.
 
@@ -94,11 +94,11 @@ LLP 0018's "thin, device-specific HAL" approach is right for 2 devices but will 
 
 - **Tier 1 (flagship experience):** Full ISP integration via libcamera, computational photography pipeline, per-device tuning. Reserved for Reference devices where the core team invests deep effort. This is the 2-device experience being built now.
 - **Tier 2 (good enough):** libcamera with a working pipeline handler, basic viewfinder + capture, no advanced computational photography. Acceptable for Supported and Community devices where a libcamera pipeline handler exists.
-- **Tier 3 (fallback):** Camera runs inside the Android compat container.
+- **Tier 3 (fallback):** If Android compatibility is pursued, camera could run inside the Android compat container.
 
-**Tier 3 honesty:** A compat-layer camera will likely produce a worse experience than the stock Android camera on the same device, not just "not great." Containerization adds buffer copies and process hops on top of the standard Android camera pipeline. LLP 0018's zero-copy ISP-to-compositor buffer path, gesture-triggered pre-warming, and direct scene graph integration are all impossible through the compat bridge. For devices where only Tier 3 camera is available, the pragmatic approach may be to launch the stock Android camera app inside the compat container rather than bridging camera functionality into a native Expose camera app. Photos taken in the Android app should appear in Expose's gallery. This is worse from a UX integration standpoint but probably produces better actual photos.
+**Tier 3 honesty:** If pursued, a compat-layer camera would likely produce a worse experience than the stock Android camera on the same device, not just "not great." Containerization would add buffer copies and process hops on top of the standard Android camera pipeline. LLP 0018's zero-copy ISP-to-compositor buffer path, gesture-triggered pre-warming, and direct scene graph integration would all be impossible through the compat bridge. For devices where only Tier 3 camera is available, the pragmatic approach may be to launch the stock Android camera app inside the compat container rather than bridging camera functionality into a native Expose camera app. Photos taken in the Android app should appear in Expose's gallery. This is worse from a UX integration standpoint but probably produces better actual photos.
 
-The camera readiness service (LLP 0018) should be designed to route to either a native libcamera backend or a compat bridge. Do not hardwire it to only the native path.
+The camera readiness service (LLP 0018) should be designed to be extensible. If Android compatibility is pursued in the future, it could route to either a native libcamera backend or a compat bridge. Do not hardwire it to only a single backend path.
 
 ### 4. Power Management — Per-SoC and non-trivial
 
@@ -156,9 +156,9 @@ For Community tier devices, the realistic approach is: ship with conservative de
 
 **Bundle format.** A structured format (TOML) per device, stored in a well-known directory, loadable at boot. The format should be extensible so new parameter domains can be added without breaking existing bundles.
 
-## Per-Subsystem Compat Bridge Architecture
+## Per-Subsystem Compat Bridge Architecture (Possible Future Approach)
 
-The idea that Expose can use the Android compat layer as a per-subsystem fallback — native rendering + native input + compat modem + compat camera — is the key scaling insight. But it is architecturally complex and deserves honest treatment.
+If Android binary compatibility is pursued in the future, one possible approach would be to use the Android compat layer as a per-subsystem fallback — native rendering + native input + compat modem + compat camera. This is architecturally complex and deserves honest treatment.
 
 ### How it differs from app compat
 
@@ -181,9 +181,9 @@ This architecture is essentially what Halium provides for Ubuntu Touch, Lomiri, 
 
 The compat layer (Step 16 in LLP 0058) should be designed with per-subsystem granularity from the start. A device backend manifest (see below) declares which subsystems use native vs. compat backends. The system reads this at boot and wires up the right backends.
 
-**An alternative framing worth considering:** instead of treating native modem/camera as the goal and compat as the fallback, treat compat as the primary modem/camera stack and native drivers as a performance optimization for Reference devices. This changes engineering priorities: build the compat bridges first and make them excellent, then invest in native drivers only where the team has deep investment and vendor support. This aligns with the fact that Expose's differentiation is in rendering, touch, gestures, and scrolling — all of which are native regardless.
+**An alternative framing worth considering if Android compat is pursued:** instead of treating native modem/camera as the goal and compat as the fallback, treat compat as the primary modem/camera stack and native drivers as a performance optimization for Reference devices. This would change engineering priorities: build the compat bridges first and make them excellent, then invest in native drivers only where the team has deep investment and vendor support. This would align with the fact that Expose's differentiation is in rendering, touch, gestures, and scrolling — all of which are native regardless.
 
-This architectural question is important enough to warrant its own RFC once the compat layer is designed. For now, the plan should proceed with both paths available and the backend manifest making the choice per-device.
+This architectural question would be important enough to warrant its own RFC if and when the compat layer is designed. For now, the plan should proceed with native drivers as the primary path, with the backend manifest designed to be extensible for future compat backends.
 
 ### What needs to be measured before committing
 
@@ -258,14 +258,14 @@ corner-radius-px = 48
 refresh-rates = [60, 120]
 ```
 
-The system reads this at boot and wires up the right backends. This allows gradual migration — change `modem = "compat-android"` to `modem = "native-qmi"` when the native driver is ready — and gives community porters a clear checklist. A new port starts with everything set to compat except GPU/display/touch, then progressively replaces compat with native.
+The system reads this at boot and wires up the right backends. This allows gradual migration and gives community porters a clear checklist. If Android compatibility is pursued in the future, this manifest could also support compat backends (e.g., `modem = "compat-android"`), allowing a new port to start with compat fallbacks and progressively replace them with native drivers.
 
 ### Hardware abstraction trait interfaces
 
 Define Rust trait interfaces for the subsystems that vary per device:
 
-- `ModemBackend` — implementations for QMI, Shannon, MediaTek, or Android-compat-bridge
-- `CameraBackend` — implementations for libcamera-native or Android-compat-bridge
+- `ModemBackend` — implementations for QMI, Shannon, MediaTek (and potentially an Android-compat-bridge in the future)
+- `CameraBackend` — implementations for libcamera-native (and potentially an Android-compat-bridge in the future)
 - `KeystoreBackend` — implementations for QTEE, Trusty, generic TEE
 - `HapticBackend` — actuator-specific amplitude/frequency mapping
 - `AudioRoutingBackend` — codec-specific routing via UCM or compat bridge
@@ -363,7 +363,7 @@ Deliverables for scaling:
 - [ ] Display geometry metadata consumed by compositor (cutouts, corner radii)
 - [ ] Compositor verified to work on two different GPU families (Turnip + PanVK or PowerVR)
 - [ ] Telephony service verified to work with ModemManager and at least one fallback path
-- [ ] Per-subsystem compat bridge overhead measured (memory, battery, latency)
+- [ ] If Android compat is pursued: per-subsystem compat bridge overhead measured (memory, battery, latency)
 
 ### Phase 2: SoC family expansion (3-10 devices)
 
@@ -372,7 +372,7 @@ Deliverables for scaling:
 Pick 2-3 more devices that each prove something new:
 
 - **Another Snapdragon phone** (e.g. OnePlus 13 or Samsung Galaxy with Snapdragon) — validates that Qualcomm support generalizes beyond Nothing Phone. Should be substantially less work than the Nothing Phone bring-up if the abstractions are right.
-- **A MediaTek Dimensity device** — first new GPU family (Mali / PanVK), first new modem family (likely using Android-compat modem), first new power management architecture (SCPSYS). This is the highest-value expansion target because it validates the compat modem path and opens up ~40% of the market.
+- **A MediaTek Dimensity device** — first new GPU family (Mali / PanVK), first new modem family, first new power management architecture (SCPSYS). This is the highest-value expansion target because it opens up ~40% of the market. MediaTek modem support (native or via future compat path) is a key challenge.
 - **A Samsung Galaxy with Exynos** (if Exynos variant is available with unlockable bootloader) — tests Xclipse/RDNA GPU (RADV) + Shannon modem.
 
 **Revised effort estimates.** Per-device effort within a supported SoC family, more honestly:
@@ -392,8 +392,8 @@ For a new SoC family, add 2-4 months of kernel/driver work before the per-device
 
 Deliverables for scaling:
 - [ ] At least one device per major SoC family boots and is daily-drivable
-- [ ] Android-compat modem fallback validated on a non-Qualcomm device
-- [ ] Android-compat camera fallback validated on a device without libcamera ISP support
+- [ ] Modem fallback strategy validated on a non-Qualcomm device (native driver or, if Android compat is pursued, compat bridge)
+- [ ] Camera fallback strategy validated on a device without libcamera ISP support
 - [ ] Build tooling produces images for 5+ devices from device support packages
 - [ ] `expose-device-init` scaffolding tool works for generating skeleton device packages
 - [ ] Per-SoC-family kernel configs with config fragment layering validated
@@ -473,13 +473,13 @@ This effectively excludes Unisoc budget devices and very old phones, which is ac
 
 ## Open Questions
 
-1. **Should compat modem/camera be the primary stack or a fallback?** The compat-first framing has merit: build the compat bridges first and make them excellent, then invest in native drivers only for Reference devices. This aligns engineering effort with where Expose actually differentiates. Needs a decision before Step 16 in LLP 0058.
+1. **If Android compat is pursued, should compat modem/camera be the primary stack or a fallback?** The compat-first framing has merit: build the compat bridges first and make them excellent, then invest in native drivers only for Reference devices. This would align engineering effort with where Expose actually differentiates. This question becomes relevant only if Android binary compatibility is pursued.
 
 2. **How much of self-calibration can replace human tuning?** Auto-detection handles objective facts (resolution, refresh rate, sensor list). Parameter inheritance from SoC family defaults handles most feel parameters. Human tuning is reserved for Reference/Supported devices. The remaining question is whether community maintainers can reliably submit tuned parameters through a structured process.
 
-3. **Should Expose invest in reverse-engineering MediaTek modem protocols?** MediaTek is roughly 40% of the market. The compat modem fallback works but has real costs (boot-time container, power management complexity, carrier certification barriers). A native driver would be a significant competitive advantage and contribution to the Linux mobile ecosystem. This is likely a Phase 2-3 investment.
+3. **Should Expose invest in reverse-engineering MediaTek modem protocols?** MediaTek is roughly 40% of the market. A native driver would be a significant competitive advantage and contribution to the Linux mobile ecosystem. This is likely a Phase 2-3 investment. If Android compat is pursued in the future, a compat modem fallback could serve as an interim path, but native drivers remain the preferred approach.
 
-4. **What is the per-subsystem compat bridge architecture?** This needs its own RFC. Key questions: container lifecycle management, privilege scoping, audio bridge design, power management integration, AOSP version tracking strategy. Should be written during or before Step 16 in LLP 0058.
+4. **What is the per-subsystem compat bridge architecture?** If Android compat is pursued, this would need its own RFC. Key questions would include: container lifecycle management, privilege scoping, audio bridge design, power management integration, AOSP version tracking strategy.
 
 5. **What does the OTA update pipeline look like at 20+ devices?** Per-device update channels, per-SoC-family kernel updates, compat container AOSP version bumps, and the testing matrix before release all need design. This is a Phase 2 concern but should be sketched during Phase 1.
 

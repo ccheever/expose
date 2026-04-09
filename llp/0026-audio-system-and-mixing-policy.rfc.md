@@ -610,96 +610,13 @@ Background media playback (screen off, music playing) is one of the most common 
 
 When no audio sessions are active, PipeWire should be fully suspended — no periodic processing, no timer wakeups. The audio service monitors session state and tells PipeWire to suspend/resume as needed. This ensures that a phone sitting idle on a desk draws zero power for audio.
 
-### 10. Android Audio Compatibility
+### 10. Possible Future: Android Audio Compatibility
 
-Android apps running in the compatibility container (LLP 0002) need audio that works correctly and integrates with Expose's audio policy.
+Android binary compatibility is not a current project goal but remains a possible future consideration. If Android compatibility is pursued in the future, apps running in a compatibility container would need audio that works correctly and integrates with Expose's audio policy. The key architectural constraint is that the audio system should be designed so that any future compat bridge is just another PipeWire client — no special audio-service support should be required.
 
-#### Architecture
+The PipeWire-based architecture described in this document naturally supports this: any future compat layer would replace Android's AudioFlinger with a shim that outputs to PipeWire, and would map Android's audio focus model to Expose's session types. The audio service's enforced policy model (server-side ducking and corking) means that even a compat app that ignores focus loss would be handled correctly without any compat-specific logic in the audio service itself.
 
-```
-┌──────────────────────────────────┐
-│      Android App (in compat)     │
-│   AudioTrack / MediaPlayer /     │
-│   Oboe / AAudio                  │
-├──────────────────────────────────┤
-│   Compat AudioFlinger shim       │  ← Translates AudioFlinger calls
-│   (inside the container)         │    to PipeWire client protocol
-├──────────────────────────────────┤
-│   Compat AudioPolicy bridge      │  ← Translates AudioFocus requests
-│   (inside the container)         │    into Expose audio session activations
-├──────────────────────────────────┤
-│   PipeWire (host)                │  ← Receives streams like any other client
-├──────────────────────────────────┤
-│   Expose Audio Service (host)    │  ← Enforces policy uniformly
-└──────────────────────────────────┘
-```
-
-#### Audio output
-
-The compat container replaces Android's AudioFlinger with a shim that outputs to PipeWire instead of ALSA directly. From PipeWire's perspective, the compat container is just another client producing PCM streams. The shim must:
-
-- Translate Android's `AudioAttributes` (usage, content type) into PipeWire stream properties so the Expose audio service can classify them correctly.
-- Support the sample rates, channel layouts, and formats that Android apps expect (44.1 kHz, 48 kHz, mono, stereo, 5.1). PipeWire handles sample rate conversion natively.
-- Maintain reasonable latency. The extra hop through the shim adds some overhead; the target is ≤ 5 ms additional latency on top of the base PipeWire latency for the session type.
-
-#### Audio focus bridging
-
-Android's audio focus model must map to Expose's session model:
-
-| Android AudioAttributes usage | Expose session type |
-|-------------------------------|---------------------|
-| `USAGE_MEDIA` | `media` |
-| `USAGE_GAME` | `ambient` (matches native Expose game behavior — games mix freely rather than interrupting media) |
-| `USAGE_VOICE_COMMUNICATION` | `communication` (the post-answer active-call phase of `realtime-communication`) |
-| `USAGE_NOTIFICATION_RINGTONE` | `ringtone` via the Call Service bridge; compat apps do not activate this session directly |
-| `USAGE_NOTIFICATION` | `notification` (via notification service bridge) |
-| `USAGE_ALARM` | `alarm` (via alarm service bridge) |
-| `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` | `navigation` |
-| `USAGE_ASSISTANCE_ACCESSIBILITY` | `accessibility` (only if the app holds an accessibility role) |
-| `USAGE_ASSISTANCE_SONIFICATION`, `USAGE_UNKNOWN` | `ambient` |
-
-The AudioPolicy bridge intercepts Android `AudioFocusRequest` calls and translates them:
-
-- `AUDIOFOCUS_GAIN` → activate the corresponding Expose session type
-- `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` → activate with `duckOthers` option
-- `AUDIOFOCUS_LOSS` callback → generated when the Expose audio service ducks or corks the compat app's session
-
-This means Android apps in the compat container are subject to Expose's enforced policy, not Android's advisory focus model. A badly-behaved Android app that ignores focus loss will still be ducked or corked server-side — the same guarantee Expose provides for native apps.
-
-#### Incoming-call bridging
-
-Compat Android apps do not receive direct access to reserved `ringtone` sessions. Instead, Android incoming-call reporting is bridged into the same Call Service path native Expose apps use.
-
-- an Android Telecom / `ConnectionService` style incoming-call report is translated into the compat equivalent of `Calls.reportIncomingCall(...)`
-- the Call Service validates the app's `realtime-communication` eligibility and other call-provider requirements before presenting system UI
-- during the pre-answer phase, the Call Service owns wake, lock-screen affordances, and any transient `ringtone` playback on the compat app's behalf
-- if the user answers, the compat app then activates `communication` for the active-call phase
-- if the app is not eligible, the bridge rejects the incoming-call request rather than allowing direct ringtone playback
-
-#### Audio input
-
-Microphone access from compat Android apps goes through the same capability system as native apps. The compat bridge maps Android's `RECORD_AUDIO` permission check to Expose's microphone capability check (LLP 0021). If the app has been granted microphone access, the shim provides a PipeWire capture stream; if not, the recording call fails with a permission error that maps to Android's `SecurityException`.
-
-#### Volume mapping
-
-When an Android app calls `AudioManager.setStreamVolume()` or `AudioManager.adjustStreamVolume()`, the compat bridge maps Android's stream types to Expose's volume model:
-
-| Android stream | Expose volume stream |
-|---------------|---------------------|
-| `STREAM_MUSIC` | Media |
-| `STREAM_RING` | Ring |
-| `STREAM_NOTIFICATION` | Notification |
-| `STREAM_ALARM` | Alarm |
-| `STREAM_VOICE_CALL` | Communication |
-| `STREAM_SYSTEM` | System |
-
-Volume changes from compat apps affect the same system-wide volume as native apps — there is no per-container volume isolation. This matches user expectation: if a compat app lowers media volume, native apps hear the same change.
-
-#### Limitations
-
-- **Multi-route audio** is unlikely to work for compat Android apps. Android's `USAGE_MEDIA` doesn't have an equivalent of PipeWire's multi-sink routing. Apps that require simultaneous output to multiple devices should be ported to native Expose.
-- **Low-latency audio (Oboe/AAudio).** The compat shim adds latency. Android apps targeting sub-10ms latency (e.g., music production apps) will not achieve it through the compat layer and should be ported.
-- **Bluetooth codec preferences.** Android apps that use private APIs to select Bluetooth codecs will not have those APIs available. Bluetooth codec selection is system-controlled on Expose.
+No compat-specific audio work is planned for the initial implementation. The audio service should focus on native Expo apps and the PipeWire integration described in previous sections.
 
 ## Open Questions
 

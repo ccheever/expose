@@ -243,7 +243,7 @@ CJK (Chinese, Japanese, Korean) input is architecturally different from alphabet
 ##### Marked text (composing)
 - The user types phonetic input (pinyin, romaji, hangul jamo, etc.) that appears as temporary "marked text" in the text field. This is not committed text — it's a work-in-progress that the user hasn't confirmed yet.
 - **The Text Input Protocol must support marked text natively.** This means: `setMarkedText(text, selectionRange)`, `unmarkText()`, and tracking the marked text range in the editor state. This is not optional — it's required for CJK to work at all.
-- Marked text must be visually distinct (typically underlined) and apps must not treat it as committed content. The Expo SDK's `<TextInput>` handles this automatically; Android compat apps get it through the `InputConnection` bridge.
+- Marked text must be visually distinct (typically underlined) and apps must not treat it as committed content. The Expo SDK's `<TextInput>` handles this automatically.
 
 ##### Candidate selection
 - The input method shows a list of candidate characters/words. The user picks one, and only then is the text committed.
@@ -330,14 +330,6 @@ Expo apps use the standard `<TextInput>` component, which maps to the Text Input
 ```
 
 Expo apps get text input for free — the SDK handles the protocol. No app-level keyboard code needed.
-
-#### Android compatibility layer
-
-Android compat apps use Android's `InputMethodService` API. The compatibility layer bridges this to Expose's Input Method Manager:
-- Android `EditorInfo` maps to our `TextInput.requestFocus` config
-- Android `InputConnection` maps to our text operations
-- The bridge adds ~1-2ms latency but is functionally complete
-- **Custom in-app keyboards:** Some Android apps render their own soft input UI (banking PIN pads, game controls, custom search inputs). These bypass Android's IME system and render within the app's own view hierarchy. In the compat container, these work unchanged — they're just views within the Android app, not system keyboards. The Expose keyboard doesn't appear for these fields because the Android app never calls `showSoftInput`. This is expected behavior, not a bug.
 
 #### React to keyboard visibility
 

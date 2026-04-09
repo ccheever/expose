@@ -9,7 +9,7 @@
 
 ## Summary
 
-This document records the rationale for using **mainline Linux** as Expose's kernel foundation rather than XNU, FreeBSD, or another BSD. The short answer is that Linux is the only option that simultaneously gives us target-device viability, a real mobile driver ecosystem, Binder, modern Linux sandboxing primitives, Mesa/Vulkan momentum, and a plausible Android compatibility story.
+This document records the rationale for using **mainline Linux** as Expose's kernel foundation rather than XNU, FreeBSD, or another BSD. The short answer is that Linux is the only option that simultaneously gives us target-device viability, a real mobile driver ecosystem, Binder, modern Linux sandboxing primitives, and Mesa/Vulkan momentum. Linux also leaves the door open for potential future Android compatibility, though that is not a current project goal.
 
 XNU and the BSDs are still worth studying. XNU is a useful example of a hybrid kernel paired with a ruthlessly integrated product stack. FreeBSD in particular has strong ideas around capabilities and compartmentalization that should influence Expose's security model. But those systems are useful mainly as sources of ideas, not as the execution substrate for the first several years of the project.
 
@@ -107,9 +107,9 @@ Expose depends on a serious open GPU story:
 
 That stack is Linux-native. Recreating the same momentum on BSD or XNU would be a project-defining detour.
 
-### 3. Linux fits the Android compatibility story
+### 3. Linux preserves the option for future Android compatibility
 
-Expose intends to support a containerized Android runtime. Linux already gives us:
+Android binary compatibility is not a current project goal, but it remains a potential future benefit. If Expose ever pursues it, Linux already provides the necessary primitives:
 
 - namespaces
 - cgroups
@@ -117,7 +117,7 @@ Expose intends to support a containerized Android runtime. Linux already gives u
 - SELinux/AppArmor/Landlock
 - Binder in mainline
 
-That makes the Android compatibility path difficult but legible. On another kernel, it becomes dramatically harder or functionally a rewrite.
+On another kernel, that path would become dramatically harder or functionally a rewrite. Linux keeps the option open at no additional cost.
 
 ### 4. Linux is where the target-hardware community work already lands
 

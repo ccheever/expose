@@ -88,7 +88,7 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 
 > **Refs:** LLP 0007 (Unified Renderer — future target), LLP 0008 (Compositor-Native Motion — build this first), LLP 0010 (Golden Interactions), LLP 0014 (Keyboard — privileged compositor surface), LLP 0033 (Gesture Recognition), LLP 0034 (Scroll Physics), LLP 0046 (Haptics), LLP 0047 (Touch Prediction), LLP 0048 (Display Refresh Rate)
 
-**Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means Waydroid (Step 17) integration is straightforward and you get a working compositor skeleton faster. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work and harder Android compat. **Decide this before writing code** — it affects Steps 4, 17, and the compositor's long-term architecture.
+**Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means you get a working compositor skeleton faster and better compatibility with existing Linux apps. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work. **Decide this before writing code** — it affects Step 4 and the compositor's long-term architecture.
 
 - [ ] Compositor skeleton (resolve Wayland vs. custom decision above)
 - [ ] Render a solid color fullscreen, then a gradient, then a moving rectangle
@@ -234,7 +234,7 @@ The "launcher" — the app you see when you swipe home. The lock screen requires
   - TEE bring-up: identify and initialize the vendor TEE on Nothing Phone (Qualcomm QTEE). Pixel 10 uses Trusty — different TEE, same abstraction boundary.
   - Hardware-backed keystore: generate and store biometric enrollment keys, PIN/password credential keys, and device identity keys in TEE/SE. Keys are non-extractable even if the normal world is compromised.
   - Secure rate limiting: PIN/password attempts bounded by TEE-enforced delay (prevents brute force even with root access to Linux side).
-  - Attestation verifier: verify boot state and TEE integrity. Required for PassKey support and Play Integrity (if Android compat layer needs it).
+  - Attestation verifier: verify boot state and TEE integrity. Required for PassKey support.
   - Abstract the TEE interface so the same auth service works across vendor TEEs (QTEE, Trusty).
 - [ ] **Lock screen** (depends on notification service + biometric auth + compositor): display notifications, biometric unlock, PIN/password fallback. Wake-to-first-interaction target: <500ms from button press to usable surface (LLP 0056). Unlock is not "done" when the animation ends — it's done when the first post-unlock tap/swipe lands into a responsive surface (LLP 0056). This depends on the App Readiness Service (Step 6) prewarming the likely next surface before unlock begins.
 
@@ -369,7 +369,7 @@ Video playback and hardware encode/decode are prerequisites for the browser (You
 - [ ] Hardware video encode bring-up (H.265/H.264)
 - [ ] GStreamer or FFmpeg integration for container demuxing/muxing
 - [ ] Expose Media Service: playback sessions with audio session integration (LLP 0026)
-- [ ] DRM/protected content pipeline (Widevine L1 if available — required for Netflix/streaming in browser and Android compat)
+- [ ] DRM/protected content pipeline (Widevine L1 if available — required for Netflix/streaming in browser)
 
 **Done when:** Hardware-accelerated video decode and encode work. A test app can play an H.265 video file smoothly.
 
@@ -388,23 +388,27 @@ A browser makes the device usable for everyday tasks — more critical than came
 - [ ] Integration with system: share sheet, default browser, link handling
 - [ ] Web content works — YouTube, Google Docs, etc.
 
-**Risk: Chromium is a massive, permanent maintenance burden.** Building Chromium for a custom Linux ARM64 platform involves Ozone/Wayland integration, GPU process sandboxing, codec integration, and ongoing security patches. This is not a one-time task — it requires continuous investment. Consider whether the Android compat layer (Step 17) can serve as a fallback browser host if the native Chromium build proves too costly to maintain.
+**Risk: Chromium is a massive, permanent maintenance burden.** Building Chromium for a custom Linux ARM64 platform involves Ozone/Wayland integration, GPU process sandboxing, codec integration, and ongoing security patches. This is not a one-time task — it requires continuous investment.
 
 **Done when:** You can browse the web, watch YouTube, log into your accounts.
 
 ---
 
-## Step 17: Android Compatibility Layer
+## Step 17: iOS Source Compatibility Layer
 
-Your escape hatch for apps that don't exist on Expose yet. Don't defer this too long — it's what makes the phone daily-drivable before the native ecosystem exists.
+Make it practical for iOS developers to port Swift/Objective-C apps to Expose. See LLP 0061 for full design.
 
-- [ ] Waydroid (containerized Android runtime)
-- [ ] Android apps render into Wayland surfaces → compositor composites them
-- [ ] Binder bridge for basic integration (notifications, intents)
-- [ ] Performance validation: Android apps shouldn't tank system performance
-- [ ] App store access: F-Droid (clean, FOSS) as primary. Aurora Store (unofficial Play Store client) as option, but note the **legal gray area** — Google hasn't blessed third-party Play Store clients and could change their API or enforce ToS at any time. Google Play proper requires GMS certification which is a lengthy, expensive process.
+- [ ] Swift toolchain targeting Expose (native ARM64 Linux binaries)
+- [ ] Objective-C runtime (libobjc2) and Swift interop
+- [ ] Foundation and Dispatch support (swift-corelibs-foundation)
+- [ ] UIKitCompat subset: app lifecycle, view/controller hierarchy, common controls, navigation, scroll views
+- [ ] Auto Layout via embedded constraint solver
+- [ ] Platform adapters: notifications → Expose notification service, permissions → capability broker
+- [ ] Compatibility renderer on the secondary (non-Expo) compositor path
+- [ ] Port at least two real open-source UIKit apps as validation
+- [ ] Compatibility audit tooling: report supported/unsupported APIs before any code changes
 
-**Done when:** You can install and run common Android apps (Maps, Uber, bank apps) alongside native Expose apps.
+**Done when:** A medium-complexity UIKit app can be recompiled for Expose with modest `#if os(Expose)` changes, packaged as `.xpk`, and runs with correct lifecycle and permission behavior.
 
 ---
 
@@ -547,7 +551,7 @@ Once compositor-native motion (Step 3) is proven and the platform is stable, mig
 - [ ] Centralized render service merges all scene graphs (app + system UI) into one global scene graph
 - [ ] GPU-compute-based rendering path (Vello) for simple scenes — solid rects, images, text
 - [ ] Expand Vello coverage to blur, filters, complex paths
-- [ ] Non-Expo apps (Android compat, native) continue using texture-compositing fallback
+- [ ] Non-Expo apps (UIKitCompat, native binaries) continue using texture-compositing fallback
 - [ ] Validate memory savings (~20MB per visible app) and latency savings (~1-3ms per frame)
 
 **Done when:** Native Expose apps render through the unified pipeline. Measurable improvements in memory and latency over the compositor-native motion baseline.
@@ -611,7 +615,7 @@ GPU feasibility was assessed in Step 0b. This step is the full port — only rea
 
 - [ ] Port kernel, drivers, DT to Tensor G5
 - [ ] **Imagination PowerVR (DXT-48-1536) Vulkan validation** — this is NOT Mali/PanVK. Depending on Step 0b outcome: Mesa PowerVR driver, proprietary blob, or hybrid approach.
-- [ ] Shannon modem: three paths per LLP 0019 — (a) Android RIL blobs in compat shim (fast, proprietary dependency), (b) reverse-engineer Shannon IPC via `shannon-ril` (slow, clean long-term), (c) run Android telephony stack in compat layer. Decide based on compat layer maturity at this point.
+- [ ] Shannon modem: two paths per LLP 0019 — (a) Android RIL blobs in a thin compatibility shim (fast, proprietary dependency), (b) reverse-engineer Shannon IPC via `shannon-ril` (slow, clean long-term). Decide based on reverse-engineering progress at this point.
 - [ ] Device-specific calibration: display, touch, camera, sensors, interaction feel tuning (LLP 0054)
 
 **Done when:** Expose runs on the Pixel 10 with display, touch, GPU, telephony, and camera working. Golden Interactions benchmarks pass on both devices.
@@ -624,7 +628,7 @@ GPU feasibility was assessed in Step 0b. This step is the full port — only rea
 - Steps 0–4 are strictly serial for the Nothing Phone (each depends on the last), but Step 0b (Pixel 10 GPU feasibility) runs in parallel with Steps 0a–1.
 - Steps 5–9 are somewhat serial but overlap (you need IPC before services, but you can prototype services while finishing IPC)
 - Steps 10–13 (power, audio, networking, sensors) can be parallelized across people
-- Steps 14–18 (telephony, media, browser, Android compat, camera) can be parallelized — telephony needs audio+networking done, but browser and Android compat are independent. Media framework (Step 15) should precede browser and camera.
+- Steps 14–18 (telephony, media, browser, iOS compat, camera) can be parallelized — telephony needs audio+networking done, but browser and iOS compat are independent. Media framework (Step 15) should precede browser and camera.
 - **Browser (Step 16) and camera (Step 18) are long-lead items** (LLP 0036). Start specialized work on these as early as team capacity allows, even if they don't ship until their step number. Chromium porting is 8-12 weeks; camera ISP is 8-12 weeks. Both can run in parallel with Steps 10–14 if you have the people.
 - Steps 19–20 (packages, SDK) can happen in parallel with 14–18
 - Steps 23–27 are ongoing polish that starts whenever the foundation is ready
@@ -642,10 +646,10 @@ GPU feasibility was assessed in Step 0b. This step is the full port — only rea
 **What to keep in mind:**
 - Always keep the phone bootable. Never go dark for more than a few days.
 - The Golden Interactions benchmark suite starts in Step 3 and runs continuously. Step 23 is when you invest in completeness and tuning, not when you start measuring.
-- The Android compat layer (Step 17) is your escape hatch for daily-driving before the native ecosystem exists.
+- The iOS source compatibility layer (Step 17) broadens the app ecosystem by letting developers port existing Swift/Objective-C apps.
 - Telephony (Step 14) is what makes it a phone vs. a Wi-Fi tablet. It can come after the core platform is solid, but it's the milestone that changes what the device *is*.
 - Dev tooling is infrastructure, not polish. A fast build-deploy-debug loop should exist from Step 4 onward.
-- The Wayland vs. custom compositor decision (Step 3) is architectural — it affects Android compat, the layer protocol, and long-term compositor control. Decide it deliberately, not by default.
+- The Wayland vs. custom compositor decision (Step 3) is architectural — it affects the layer protocol and long-term compositor control. Decide it deliberately, not by default.
 - Compositor-native motion (LLP 0008) first, unified renderer (LLP 0007) later. Prove motion quality before committing to the full scene graph pipeline.
 - The provisional development install contract (Step 5) bridges the gap until formal packages (Step 19). Plan the migration path so capability grants and Binder identity don't break.
 - App Readiness (LLP 0029) is core launch architecture, not tuning. It's built in Step 6 and refined in Step 23.

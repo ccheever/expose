@@ -51,7 +51,7 @@ Embedded WebView or stripped-down browser is unlikely to be good enough. Ship a 
 
 ### Expo SDK: adapters for Expose
 
-The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The Android implementations provide a reference but Expose implementations will be native, not bridged through the Android compat layer.
+The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The existing iOS and Android implementations provide reference but Expose implementations will be native.
 
 ### Fonts and text rendering
 
@@ -75,7 +75,7 @@ Current working direction from LLP 0004. Performance is foundational. Use our st
 
 ### Kernel foundation: mainline Linux
 
-Current working direction from LLP 0002, with rationale expanded in LLP 0039. Expose builds on **mainline Linux**, not XNU, FreeBSD, or Android's long-lived kernel fork. Linux is the only practical foundation for the target devices, GPU/driver stack, Binder, Linux sandboxing primitives, and Android compatibility story.
+Current working direction from LLP 0002, with rationale expanded in LLP 0039. Expose builds on **mainline Linux**, not XNU, FreeBSD, or Android's long-lived kernel fork. Linux is the only practical foundation for the target devices, GPU/driver stack, Binder, and Linux sandboxing primitives.
 
 **Licensing implication:** the kernel layer is GPLv2-governed, and Expose should treat kernel patches and Linux-derived kernel code separately from the higher-level Expose userland. The syscall boundary means Expose user-space code and apps do not need to be GPL merely because they run on Linux.
 
@@ -115,7 +115,7 @@ Current working direction from LLP 0002, with rationale expanded in LLP 0039. Ex
 
 ### Push notifications: system push service (WebPush/UnifiedPush)
 
-FCM cannot be used by native Expose apps — it requires Google Play Services, which requires Google certification. Android compat apps get FCM through containerized Play Services.
+FCM cannot be used by native Expose apps — it requires Google Play Services, which requires Google certification.
 
 **Architecture:** A system push daemon maintains a single persistent TLS connection to a push relay server (like APNs). All apps' pushes flow through this one connection. Minimal power cost — periodic keepalives aligned with modem idle cycles.
 
@@ -147,12 +147,12 @@ Needs to be designed into the UI framework from the start, not bolted on later. 
 
 **Build from scratch** with a glibc-based minimal rootfs and systemd. Not postmarketOS, not a hybrid.
 
-**Why not postmarketOS:** musl libc breaks Chromium builds and Waydroid (Android compat), which are both core Expose features. postmarketOS also doesn't have ports for either target device (Nothing Phone (4a) Pro or Pixel 10 Pro XL), so the main value proposition (reusing device support work) doesn't apply.
+**Why not postmarketOS:** musl libc breaks Chromium builds, which is a core Expose feature. postmarketOS also doesn't have ports for either target device (Nothing Phone (4a) Pro or Pixel 10 Pro XL), so the main value proposition (reusing device support work) doesn't apply.
 
 **Why from scratch over hybrid:** Since we'd need to do kernel/device bringup for both devices ourselves anyway, going from scratch lets us learn the hardware deeply (essential for power management tuning), optimize the kernel and boot chain for exactly two devices, and pursue direct vendor relationships (Nothing, Google) that postmarketOS can't. The upfront cost is higher but the long-term position is better.
 
 **Key choices:**
-- **glibc** — binary compatibility with Chromium, Waydroid, and the broader Linux ecosystem. musl's size advantages are irrelevant on 256GB devices with 12GB RAM.
+- **glibc** — binary compatibility with Chromium and the broader Linux ecosystem. musl's size advantages are irrelevant on 256GB devices with 12GB RAM.
 - **systemd** — service management, udev, logind, power management (sleep targets, inhibit system), cgroup resource management. postmarketOS itself migrated to systemd in v25.06 because OpenRC lacked these.
 - **Nothing Phone (4a) Pro is device #1.** Snapdragon 7 Gen 4 with Adreno 722 GPU — Mesa's Turnip driver is the most mature mobile Vulkan driver. The Pixel 10 Pro XL has a Imagination DXT-48-1536 GPU (PowerVR) with no mature open-source Vulkan driver, making it the riskier target.
 
@@ -168,7 +168,7 @@ See LLP 0011 for full research.
 
 **D-Bus remains for systemd internals only.** systemd exposes its APIs over D-Bus (logind, networkd, service activation). We use D-Bus (via zbus) to talk to systemd, but it's internal plumbing — apps and Expose services talk Binder.
 
-**Android compat layer** uses Binder natively (it's Android's IPC). Having Binder as our native IPC too simplifies the compat bridge.
+**Note:** Binder is also Android's native IPC mechanism. If Android binary compatibility is ever explored as a future addition, having Binder as Expose's native IPC would simplify the integration.
 
 **Capability enforcement:** The capability broker validates tokens on Binder transactions. Binder's kernel-verified caller UID/PID means the broker always knows exactly who's asking — no spoofing possible.
 
@@ -271,7 +271,7 @@ Expose ships two first-party communication apps — **Expose Call** (video/audio
 **Messaging (LLP 0028):**
 - **Flat conversation model — no sub-threads.** Quoted replies and reactions instead. Simpler than iMessage's threading.
 - Custom **Expose Messages Protocol (EMP)** for Expose-to-Expose messaging. E2E encrypted (Signal Protocol). Thin relay server that never sees plaintext.
-- **RCS as fallback** for Android interop, **SMS/MMS as final fallback**.
+- **RCS as fallback** for cross-platform interop, **SMS/MMS as final fallback**.
 - **No green/blue bubble distinction.** All conversations look the same regardless of transport. Subtle transport indicator, not a color-coded shaming mechanism.
 - AI features: catch-up summaries, smart replies, action extraction, translation, voice message transcription. All on-device by default.
 - Cross-platform: phone, desktop (companion daemon), web client.
@@ -378,7 +378,6 @@ These are tracked in their respective LLPs but listed here for visibility:
 - Multi-device audio casting (LLP 0026)
 - Pro-audio / low-latency session type for music apps (LLP 0026)
 - Haptic-audio synchronization (LLP 0026)
-- Android compat layer audio bridging to PipeWire (LLP 0026)
 - Ducking fade curve tuning — system-enforced or per-app configurable? (LLP 0026)
 - App readiness snapshot format and predictive prewarming policy (LLP 0029)
 - Interaction QoS deadline propagation and scheduling policy (LLP 0030)

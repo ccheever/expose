@@ -359,21 +359,7 @@ import { SystemGestures } from 'expo-gestures';
 SystemGestures.requestDeferral(['left-edge']);
 ```
 
-### 8. Android Compatibility
-
-Android compat apps (running in the ART container) use Android's standard `MotionEvent` dispatch. The compatibility layer bridges Expose's touch dispatch to Android's model:
-
-- The `TouchEvent` shape in this RFC is a conceptual cross-platform model, not the exact compat wire format
-- The compat layer synthesizes full Android actions: `ACTION_DOWN`, `ACTION_POINTER_DOWN`, `ACTION_MOVE`, `ACTION_POINTER_UP`, `ACTION_UP`, and `ACTION_CANCEL`
-- Stable Expose pointer ids map to Android `pointerId`s, while per-event pointer indices are synthesized per Android's rules
-- Screen coordinates are transformed into the target window and view's local coordinate space at dispatch time, while raw coordinates remain available through the Android APIs that expect them
-- Historical samples are batched into `MotionEvent` history when input sampling outpaces app delivery, so Android gesture detectors still see dense motion data
-- If Expose system arbitration later takes ownership, the compat app receives `ACTION_CANCEL` exactly as it would on Android after parent interception or system takeover
-- System gestures work identically — the compat layer doesn't get special treatment
-
-Android apps won't benefit from compositor-native gesture-animation coupling, but they will benefit from system-level arbitration and touch prediction. The compat layer should hide Expose's preview/commit split and present ordinary Android cancellation semantics rather than inventing new provisional callbacks.
-
-### 9. Accessibility
+### 8. Accessibility
 
 Gesture recognition must integrate with accessibility from day one:
 
@@ -424,7 +410,6 @@ Rejected. `onInterceptTouchEvent` is one of the most confusing APIs in Android d
 
 - Integrate with scroll physics engine (LLP 0034)
 - Tune arbitration timing and thresholds against the golden interactions benchmark (LLP 0010), including explicit continuous-gesture latency budgets
-- Android compat layer bridge
 - Edge exclusion zone API
 
 ### Phase 4: Advanced features

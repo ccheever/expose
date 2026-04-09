@@ -19,7 +19,7 @@ Every layer of the stack must justify its existence in terms of latency, through
 This means:
 - **No unnecessary abstraction layers.** Each layer of indirection adds latency. If we control both sides of an interface, we should ask whether the interface needs to exist at all. A display protocol designed for app isolation between untrusted desktop applications may not be the right choice when we control the app framework and the compositor.
 - **Measure everything.** No architectural decision is settled without numbers. Frame timing, touch-to-pixel latency, startup time, memory usage, battery drain — instrument from day one. If we can't measure it, we can't claim it's fast.
-- **Fast paths for the common case.** The primary app path (Expo) should be as direct as possible — minimal IPC, minimal copying, minimal indirection. Secondary paths (Android compat, standalone binaries) can have more overhead if needed.
+- **Fast paths for the common case.** The primary app path (Expo) should be as direct as possible — minimal IPC, minimal copying, minimal indirection. Secondary paths (standalone binaries, compatibility layers) can have more overhead if needed.
 - **No JVM, no heavy runtimes in the core stack.** The system is native-first. Hermes is acceptable for JS because it's lightweight and AOT-compiles to bytecode. But no layer should impose a runtime tax on every app.
 - **Budget every millisecond.** At 120Hz, a frame budget is 8.3ms. Know where every millisecond goes: input processing, app logic, rendering, compositing, display. If a layer takes 2ms and could take 0.5ms, that's 1.5ms we get back for everything else.
 

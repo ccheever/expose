@@ -321,7 +321,7 @@ Expose likely needs two paths:
 
 1. **Fast path (Expo apps):** Direct rendering. The Expo framework renders into the compositor's scene graph, no IPC, no buffer handoff. This is the iOS model. This is where we spend our optimization effort.
 
-2. **Fallback path (Android compat, standalone binaries, terminal):** A Wayland-compatible interface for apps that aren't part of the Expo framework. These apps render to buffers and hand them off. This path is slower but provides isolation and compatibility.
+2. **Fallback path (standalone binaries, terminal):** A Wayland-compatible interface for apps that aren't part of the Expo framework. These apps render to buffers and hand them off. This path is slower but provides isolation and compatibility.
 
 The fast path is what most users experience most of the time. The fallback path exists for the long tail.
 

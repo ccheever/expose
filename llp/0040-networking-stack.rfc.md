@@ -111,7 +111,7 @@ App -> kernel TCP/IP -> rmnet interface -> modem DSP
 
 The `rmnet` kernel driver provides the network interface for cellular data. ModemManager handles the control plane — activating/deactivating data bearers (PDP contexts / PDN connections), selecting APN settings, and managing the radio connection state.
 
-On Samsung/Tensor-class hardware where upstream ModemManager support is not yet available, the cellular-bearer interface may initially be implemented by the Android compatibility layer or a future native Shannon backend, per LLP 0019. The rest of the networking stack should not care which backend provides:
+On Samsung/Tensor-class hardware where upstream ModemManager support is not yet available, the cellular-bearer interface may initially be implemented by a future native Shannon backend, per LLP 0019. The rest of the networking stack should not care which backend provides:
 
 - bearer bring-up / tear-down
 - APN selection
@@ -325,7 +325,7 @@ DNS resolution is more important on mobile than on desktop because:
 **User-installed CA certificates:** Users can install custom CA certificates in Settings (needed for corporate environments, development proxies like Charles/mitmproxy). User-installed CAs are scoped:
 - By default, user-installed CAs are trusted by all apps
 - Apps can opt out of user-installed CAs in their capability manifest (declaring they only trust the system store) for defense against corporate MITM inspection
-- The Android compat layer maintains its own trust store per Android's rules (apps targeting API 24+ do not trust user-installed CAs by default)
+- If Android binary compatibility is pursued in the future, the compat layer would maintain its own trust store per Android's rules (apps targeting API 24+ do not trust user-installed CAs by default)
 
 **Certificate pinning:** Apps declare certificate pins in their capability manifest. The system HTTP client enforces them. Apps using `network_raw` manage their own TLS and pinning. Certificate Transparency (CT) log checking should be supported as an additional signal.
 
@@ -593,7 +593,7 @@ Some proposals suggest treating network access like camera/microphone — defaul
 
 4. **eSIM LPA.** Is there an open-source GSMA-compliant LPA, or does this need to be built from scratch? This is a significant effort if it's greenfield.
 
-5. **Wi-Fi calling (VoWiFi).** Should the networking stack support Wi-Fi calling? This requires IMS (IP Multimedia Subsystem) support, which is complex and carrier-dependent. Could defer to the Android compat layer initially.
+5. **Wi-Fi calling (VoWiFi).** Should the networking stack support Wi-Fi calling? This requires IMS (IP Multimedia Subsystem) support, which is complex and carrier-dependent. May need to defer until a native IMS solution is available.
 
 6. **Network slicing (5G).** 5G network slicing allows different traffic classes to use different virtual networks. This is still early in carrier deployment. Worth designing for but not implementing in Phase 1.
 

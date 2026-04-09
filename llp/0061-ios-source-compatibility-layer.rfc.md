@@ -431,14 +431,14 @@ This audit should be runnable before any code changes, so developers can assess 
 
 ### 10. Relationship to Android compatibility
 
-The iOS source compatibility layer and the Android binary compatibility layer are architecturally distinct — one compiles source to native binaries, the other runs guest APKs — but they share infrastructure in several areas:
+Android binary compatibility is not a current project goal but remains a possible future consideration. The iOS source compatibility layer and any future Android binary compatibility layer would be architecturally distinct — one compiles source to native binaries, the other would run guest APKs. If Android compatibility is pursued in the future, the two layers could share infrastructure in several areas:
 
-- **Capability mapping:** both layers must translate guest permission models into Expose's capability broker. The mapping logic and capability manifest generation should share a common framework where practical.
-- **Compositor integration:** both layers must integrate with Expose's compositor for window management, transitions, and system gestures. Patterns established for Android surface integration should inform UIKitCompat's renderer design.
-- **Packaging tooling:** both produce `.xpk` packages. Package manifest generation, signing, and validation tooling should be shared.
-- **Platform adapters:** notification routing, URL handling, and background mode regulation have similar shapes in both layers. Where possible, use common Expose-side service interfaces rather than duplicating adapter logic.
+- **Capability mapping:** both layers would need to translate guest permission models into Expose's capability broker. The mapping logic and capability manifest generation could share a common framework where practical.
+- **Compositor integration:** both layers would need to integrate with Expose's compositor for window management, transitions, and system gestures.
+- **Packaging tooling:** both would produce `.xpk` packages. Package manifest generation, signing, and validation tooling could be shared.
+- **Platform adapters:** notification routing, URL handling, and background mode regulation would have similar shapes in both layers. Where possible, common Expose-side service interfaces could be used rather than duplicating adapter logic.
 
-The layers should remain independent in their guest-side implementation but converge on shared Expose-side infrastructure.
+The iOS source compatibility layer should be designed and built independently, but its Expose-side infrastructure (capability mapping, packaging, platform adapters) should be general enough to be reusable if Android compatibility is pursued later.
 
 ### 11. Platform focus guardrails
 

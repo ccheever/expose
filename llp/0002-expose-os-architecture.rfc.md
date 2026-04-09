@@ -9,7 +9,7 @@
 
 ## Summary
 
-This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware (initially Nothing Phone and Google Pixel), replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, provides an Android compatibility layer for legacy apps, and ships with an iOS-inspired security model and a macOS-inspired distribution model.
+This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware (initially Nothing Phone and Google Pixel), replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, provides an iOS source compatibility layer for porting Swift/Objective-C apps, and ships with an iOS-inspired security model and a macOS-inspired distribution model.
 
 ## Motivation
 
@@ -28,11 +28,11 @@ The mobile OS landscape is a duopoly with real structural problems:
 Expose is organized in six layers, bottom to top:
 
 ```
-┌──────────────────────────────┬──────────────┐
-│    Expose Apps               │  Android     │
-│    (Expo, native binaries,   │  Compat      │
-│     terminal, Swift, Rust…)  │  (container) │
-├──────────────────────────────┴──────────────┤
+┌─────────────────────────────────────────────┐
+│    Expose Apps                               │
+│    (Expo, native binaries, terminal,         │
+│     Swift/UIKitCompat, Rust, Zig…)           │
+├─────────────────────────────────────────────┤
 │         System Services & Frameworks        │  ← Notifications, permissions, settings, etc.
 ├─────────────────────────────────────────────┤
 │        Native Runtime & Sandboxing          │  ← Process model, capabilities, app isolation
@@ -43,10 +43,11 @@ Expose is organized in six layers, bottom to top:
 └─────────────────────────────────────────────┘
 ```
 
-**Important: Expo apps talk directly to the OS.** The Expo/Hermes/React Native stack sits on top of Expose's native APIs and compositor — it does *not* run on top of the Android compatibility layer. The Android compat layer is an isolated container for legacy Android apps. These are two completely separate paths to the same underlying OS:
+**Important: Expo apps talk directly to the OS.** The Expo/Hermes/React Native stack sits on top of Expose's native APIs and compositor. All app paths are native:
 
-- **Native path (primary):** Expo apps, native binaries, terminal apps -> Expose system APIs -> kernel
-- **Compat path (legacy):** Android APKs -> containerized ART -> bridged to Expose system services
+- **Primary path:** Expo apps -> Expose system APIs -> kernel
+- **Native path:** Native binaries (Rust, C++, Swift, Zig), terminal apps -> Expose system APIs -> kernel
+- **iOS compat path:** Swift/Objective-C apps compiled via UIKitCompat -> native ARM64 binaries -> Expose system APIs -> kernel
 
 ### 1. Kernel: Linux
 
@@ -87,7 +88,7 @@ OpenGL ES is available as a compatibility fallback (Mesa provides it), but Vulka
 **Compositor:** A custom compositor purpose-built for mobile, rendering via Vulkan. Two rendering paths:
 
 - **Fast path (Expo apps):** Direct rendering. The Expo framework renders into the compositor's scene graph — no display protocol, no IPC, no buffer handoff. The compositor understands the Expo scene graph and renders system UI + app content in a single GPU pass. This is how iOS's Core Animation works and is a major reason iOS feels smoother than Android.
-- **Fallback path (Android compat, standalone binaries, terminal):** Wayland-compatible interface. These apps render to buffers and hand them off via standard Wayland protocol. Slower but provides isolation and compatibility.
+- **Secondary path (UIKitCompat, standalone binaries, terminal):** Wayland-compatible interface. These apps render to buffers and hand them off via standard Wayland protocol. Slower but provides isolation and compatibility.
 
 The compositor is designed from the start for:
 - 120Hz+ rendering with frame-perfect vsync
@@ -125,7 +126,7 @@ System services provide the OS-level capabilities that apps rely on: notificatio
 
 ### 4. Native runtime and process model
 
-A core principle of Expose: **no JVM in the stack.** The system is native-first. Apps are either compiled native binaries or run in lightweight runtimes (Hermes for JS). The OS should be fast to run code written in Rust, C++, Swift, and Zig — these four languages are first-class citizens. Java and Kotlin work via the Android compatibility layer but are not part of the core system.
+A core principle of Expose: **no JVM in the stack.** The system is native-first. Apps are either compiled native binaries or run in lightweight runtimes (Hermes for JS). The OS should be fast to run code written in Rust, C++, Swift, and Zig — these four languages are first-class citizens.
 
 **Process model:** Every app runs as one or more native processes, sandboxed via Linux namespaces and capabilities. There is no virtual machine layer between apps and the kernel (unlike Android's ART). This means:
 - App startup is as fast as `exec()` — no VM warmup
@@ -175,23 +176,23 @@ Expo is the primary (but not the only) way to build apps for Expose. It is the r
 
 The ecosystem should feel like macOS: there's a "blessed" framework (SwiftUI/AppKit on Mac, Expo on Expose), but you can always drop down to the metal.
 
-### 6. Android compatibility layer
+### 6. iOS source compatibility layer
 
-Android app compatibility is critical for initial adoption. Without it, Expose has no apps on day one.
+Expose provides an iOS source compatibility layer (`UIKitCompat`) that enables developers to recompile Swift and Objective-C apps for Expose as native `.xpk` packages. This is source compatibility, not binary compatibility — developers compile their code for Expose, and the output is a native ARM64 binary running under Expose's process model and security sandbox.
 
-**Approach: containerized Android runtime.** Run a minimal Android environment (ART + framework services) in a Linux container or namespace. This is similar to how Waydroid runs Android apps on Linux, or how Windows Subsystem for Android works.
+See LLP 0061 for the full design. Key points:
 
-**The Rosetta analogy:** Like Apple's Rosetta, the goal is transparency — Android apps should launch from the Expose home screen, receive notifications, and interact with the system in a way that feels native. But they should also feel subtly *worse* than native Expose apps — slightly slower to launch, slightly less integrated — creating natural incentive for developers to ship native Expose versions.
+- Swift and Objective-C are first-class languages on Expose
+- Foundation, Dispatch, and a constrained UIKit subset (`UIKitCompat`) provide familiar APIs
+- Compatibility apps are native Expose apps — they use the same compositor, capability broker, and packaging as Expo apps
+- `UIKitCompat` is a supported secondary SDK, not a replacement for Expo as the primary app framework
+- Metal is not supported; rendering goes through Expose's Vulkan/Skia stack
 
-**Integration points:**
-- Android apps appear in the Expose launcher and multitasker
-- Notifications from Android apps route through Expose's notification system
-- File sharing between Android and Expose apps via a shared storage layer
-- Clipboard, intents (mapped to Expose equivalents)
+**Why source compat over binary compat:** iOS binaries depend on Apple-signed frameworks, proprietary runtime behavior, and an ABI contract Expose doesn't control. Source compatibility is realistic; binary compatibility is not.
 
-**What we don't need:** Google Play Services. The compat layer runs AOSP apps. Apps that hard-depend on GMS (Google Maps API, Firebase Cloud Messaging, etc.) will need microG or similar open-source replacements, or won't work. This is an acceptable tradeoff — it's the same situation as other Android forks.
+### Android compatibility (future consideration)
 
-**Long-term:** As the native Expose app ecosystem grows, the Android compat layer becomes less important. It's a bridge, not a destination.
+Android binary compatibility (running APKs via a containerized runtime like Waydroid) is not a current goal. The Linux kernel's support for namespaces, cgroups, and Binder means the technical path exists if the need arises, but the project's focus is on building a strong native ecosystem around Expo and iOS source portability. Android compatibility may be explored in the future as a community contribution or if market needs demand it.
 
 ### 7. Security model
 
@@ -232,7 +233,7 @@ The most obvious path: take AOSP, strip out the Google dependencies, improve the
 - "Cleaning up Android" doesn't create a platform people love — it creates a slightly less annoying Android.
 
 ### Build on top of postmarketOS / Alpine Linux
-postmarketOS runs mainline Linux on phones and has solved many of the low-level problems (kernel support, drivers, telephony). Building on top of it could accelerate early development. This is **not rejected** — it may be the right starting point for the kernel and base system, with Expose's app runtime and UI layered on top. The question is whether postmarketOS's choices (musl libc, Alpine base) create problems for the Android compat layer or for Hermes/React Native.
+postmarketOS runs mainline Linux on phones and has solved many of the low-level problems (kernel support, drivers, telephony). Building on top of it could accelerate early development. This is **not rejected** — it may be the right starting point for the kernel and base system, with Expose's app runtime and UI layered on top. The question is whether postmarketOS's choices (musl libc, Alpine base) create problems for Chromium or Hermes/React Native.
 
 ### Use Flutter instead of Expo/React Native
 Flutter has a mature rendering engine (Skia-based) and compiles to native code. Rejected because:
@@ -262,7 +263,7 @@ If any of these steps prove infeasible, the architecture needs revision before p
 - Touch input, basic gestures
 - A single React Native app running as the "launcher"
 - Basic system services: Wi-Fi, display brightness, battery
-- No telephony, no camera, no Android compat yet
+- No telephony, no camera yet
 
 ### Phase 2: App platform (months)
 - Expo SDK targeting Expose's native APIs
@@ -279,11 +280,11 @@ If any of these steps prove infeasible, the architecture needs revision before p
 - Bluetooth, NFC
 - GPS / location services
 
-### Phase 4: Android compatibility (parallel with Phase 2-3)
-- Containerized Android runtime (Waydroid-based or custom)
-- App installation and launching from Expose
-- Notification bridging
-- Basic inter-environment sharing
+### Phase 4: iOS source compatibility (parallel with Phase 2-3)
+- Swift toolchain targeting Expose
+- Foundation and Dispatch support
+- UIKitCompat subset for common app patterns
+- Port reference apps to validate the compatibility layer
 
 ### Phase 5: Polish and daily-driver readiness
 - Settings app with full system configuration
@@ -313,9 +314,9 @@ Several questions from the first version of this RFC now have current answers in
 
 ## Remaining open questions
 
-1. **What about Kotlin Multiplatform / native Android developers?** The developer story focuses on Expo/React Native. What's the story for developers who write Kotlin or Java? Is the Android compatibility layer their only path, or do we offer native Expose APIs in Kotlin?
+1. **What about Kotlin Multiplatform / native Android developers?** The developer story focuses on Expo/React Native and Swift. What's the story for developers who write Kotlin or Java? Kotlin Native could be a future first-class language, but this is not a current priority.
 
-2. **How much of Expo SDK needs to be rewritten vs. adapted?** Expo SDK modules currently have Android and iOS native implementations. Each module needs an Expose native implementation. How much of the Android implementation can be reused versus rewritten?
+2. **How much of Expo SDK needs to be rewritten vs. adapted?** Expo SDK modules currently have Android and iOS native implementations. Each module needs an Expose native implementation. How much of the iOS implementation logic can inform the Expose implementation?
 
 3. **GPU driver readiness.** How complete is Mesa's support for the GPUs in the target devices? What are the actual frame-rate, power, and feature-coverage limits on the target hardware? This remains a feasibility blocker.
 

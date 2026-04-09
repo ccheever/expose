@@ -20,7 +20,7 @@
 
 **Can RIL be used outside Android?** In theory, `rild` is a native Linux daemon. In practice, it depends on the Android telephony framework (Java/Binder IPC), Android's `init` system for startup, and Android system properties. Firefox OS (B2G) successfully bypassed `rild` and spoke RIL protocol directly from JavaScript, proving the wire protocol is usable outside Android's Java stack. However, the vendor RIL libraries themselves depend on Android-specific logging, property system, and often hardware-specific kernel interfaces (Binder, shared memory regions). Extracting them requires significant shim work.
 
-**Verdict:** Using RIL outside Android means either (a) shimming vendor blobs with Android compatibility libraries (fragile, per-device), or (b) bypassing RIL entirely and speaking the modem's native protocol directly. Option (b) is what ModemManager does.
+**Verdict:** Using RIL outside Android means either (a) shimming vendor blobs with compatibility libraries (fragile, per-device), or (b) bypassing RIL entirely and speaking the modem's native protocol directly. Option (b) is what ModemManager does.
 
 ## 2. ModemManager
 
@@ -88,7 +88,7 @@ The Exynos 5400 is a **Samsung Shannon modem**. It uses Samsung's proprietary IP
 2. **Pixel 10 telephony is a research problem.** The Samsung Shannon modem has no open-source driver for current-generation hardware. Options:
    - (a) **Use Android's RIL blobs in a compatibility shim** -- similar to what Halium/Ubuntu Touch does. Fast path to working telephony but creates a permanent dependency on extracted proprietary blobs.
    - (b) **Reverse-engineer the Shannon IPC protocol** for the Exynos 5400. Hard, slow, but produces a clean open-source driver. The `shannon-ril` project and Samsung Galaxy S7 modem documentation provide starting points.
-   - (c) **Run Android's telephony stack in the Android compat layer** and bridge it to Expose's native telephony service. This avoids the driver problem entirely but means telephony depends on the compat container.
+   - (c) **Run Android's telephony stack in a containerized Android environment** and bridge it to Expose's native telephony service. This is a possible future consideration that would avoid the driver problem but would mean telephony depends on the container.
 
 3. **Write a Rust telephony service** that wraps ModemManager's D-Bus API and exposes a clean Expose-native API to apps. This isolates apps from ModemManager's interface and allows swapping the backend later.
 

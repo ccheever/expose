@@ -178,7 +178,7 @@ How plane offloading works depends on which phase of the compositor architecture
 
 The practical implication: invest in plane offloading for Phase 1 (where it provides the most benefit), but design the compositor's plane management so it gracefully simplifies when the unified renderer arrives.
 
-For Wayland apps (Android compat, native binaries) that manage their own buffers, direct scanout works if the buffer meets DPU requirements regardless of which phase is active.
+For Wayland apps (native binaries and other non-Expo clients) that manage their own buffers, direct scanout works if the buffer meets DPU requirements regardless of which phase is active.
 
 ### Expected impact
 

@@ -340,7 +340,7 @@ Simpler testing, one known model per OS version. Rejected because it couples a f
 
 ### Let apps bundle their own models
 
-Some Android apps do this today (e.g., offline translation). Rejected as the primary mechanism because it fragments the experience, wastes storage with duplicate models, and makes system-level AI features impossible to coordinate. Apps that need specialized models beyond what the system provides can still bundle their own, but the system model should be shared infrastructure.
+Some mobile apps do this today (e.g., offline translation). Rejected as the primary mechanism because it fragments the experience, wastes storage with duplicate models, and makes system-level AI features impossible to coordinate. Apps that need specialized models beyond what the system provides can still bundle their own, but the system model should be shared infrastructure.
 
 ### Full user choice with no default
 

@@ -137,7 +137,7 @@ A system service (separate process with elevated GPU access) that owns the displ
 **Inputs:**
 - Scene graph fragments from each visible Expo app
 - System UI scene graph (status bar, nav bar, notification shade, keyboard)
-- Buffer references from non-Expo apps (Android compat, terminal) — these take the traditional texture-compositing path
+- Buffer references from non-Expo apps (terminal, other non-Expo clients) — these take the traditional texture-compositing path
 
 **Processing:**
 1. Merge all scene graph fragments into one global scene graph
@@ -191,8 +191,8 @@ This means:
 
 Not everything on screen is an Expo app. The render service handles non-Expo content via the traditional texture path:
 
-- **Android compat apps:** Render in their container, produce a GPU texture, compositor samples it as a single textured quad in the unified scene graph
-- **Native binary apps (Rust, C++, etc.):** Can either use the scene graph protocol directly (via a C API / Rust bindings) or render to a buffer and hand it off like Android compat apps
+- **Non-Expo apps (Wayland clients, native binaries):** Render to their own buffer, produce a GPU texture, compositor samples it as a single textured quad in the unified scene graph
+- **Native binary apps (Rust, C++, etc.):** Can either use the scene graph protocol directly (via a C API / Rust bindings) or render to a buffer and hand it off like other non-Expo apps
 - **Terminal emulator:** Could use the scene graph protocol (text runs are a native node type) for better performance, or render to a texture
 
 The scene graph protocol should have a clean, stable C API so that native apps in any language can use the fast path without going through Expo/React Native.

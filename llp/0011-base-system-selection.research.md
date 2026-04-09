@@ -9,7 +9,7 @@
 
 ## Summary
 
-Analysis of base system options for Expose: postmarketOS (Alpine/musl), Debian/Ubuntu minimal (glibc), hybrid approaches, and alternative build systems. Focused on practical compatibility with our stack: Rust core, Hermes/React Native apps, Chromium, containerized Android (Waydroid), and Mesa/Vulkan GPU drivers.
+Analysis of base system options for Expose: postmarketOS (Alpine/musl), Debian/Ubuntu minimal (glibc), hybrid approaches, and alternative build systems. Focused on practical compatibility with our stack: Rust core, Hermes/React Native apps, Chromium, and Mesa/Vulkan GPU drivers.
 
 ## Target Hardware
 
@@ -27,13 +27,13 @@ postmarketOS provides a working mobile Linux stack: mainline or near-mainline ke
 Alpine uses musl libc. This is the single biggest issue for Expose's stack:
 
 - **Chromium:** Has known build failures with musl (mksnapshot cross-build issues, V8 assumptions about glibc threading). Alpine ships Chromium but maintains significant patches. Shipping our own Chromium builds against musl would be ongoing maintenance burden.
-- **Waydroid/Android compat:** Android's Bionic libc runs inside the container, so the container itself is libc-agnostic. However, Waydroid's host-side tooling and LXC integration assume glibc. No existing Waydroid-on-Alpine deployment is documented.
+- **Waydroid/Android compat (possible future consideration):** Android's Bionic libc runs inside the container, so the container itself is libc-agnostic. However, Waydroid's host-side tooling and LXC integration assume glibc. No existing Waydroid-on-Alpine deployment is documented. Android binary compatibility is not a current project goal, but if pursued in the future, musl would add friction.
 - **Hermes:** Built with CMake/Ninja targeting standard C++14. No documented musl builds exist, but it depends on ICU (which does build against musl with patches). Likely buildable but untested path.
 - **Rust toolchain:** Rust has a `aarch64-unknown-linux-musl` target. The Rust compiler and standard library work fine on musl. This is a non-issue.
 - **Mesa/Vulkan:** Mesa builds against musl without major issues. Alpine ships Mesa packages. Non-issue.
 - **General:** musl's default 128KB thread stack causes crashes in software expecting glibc's 8MB default. DNS resolution behaves differently. `dlopen` semantics differ. The gcompat shim exists but adds a compatibility layer on top of a compatibility layer.
 
-Bottom line: Rust and Mesa are fine on musl. Chromium and Waydroid are painful. Since Expose ships both Chromium and an Android compat layer as core features, musl creates friction in two of our most important subsystems.
+Bottom line: Rust and Mesa are fine on musl. Chromium is painful on musl, and Waydroid would also be painful if Android compatibility is ever pursued. Since Expose ships Chromium as a core feature, musl creates friction in at least one of our most important subsystems. Android compatibility is a possible future consideration, not a current goal, but musl would make that path harder too.
 
 ### Package ecosystem
 
@@ -43,7 +43,7 @@ Alpine's apk repository is significantly smaller than Debian's. The base install
 
 ### What you get
 
-glibc, systemd, apt with ~60,000+ packages, and the widest binary compatibility of any Linux base. Chromium, Waydroid, Hermes, and every other component in our stack builds and runs against glibc without patches.
+glibc, systemd, apt with ~60,000+ packages, and the widest binary compatibility of any Linux base. Chromium, Hermes, and every other component in our stack builds and runs against glibc without patches.
 
 ### What you must build yourself
 
@@ -97,13 +97,13 @@ Offers both musl and glibc flavors with runit init. Smaller community and packag
 
 ### NixOS
 
-Reproducible builds are appealing for OS image generation. But NixOS's functional package model adds complexity to the runtime environment (symlink farms, `/nix/store` paths). Mobile resource constraints and the need for a conventional filesystem layout for Android compat make this a poor fit as a base, though Nix could be used as a build tool for reproducible image generation on top of a conventional rootfs.
+Reproducible builds are appealing for OS image generation. But NixOS's functional package model adds complexity to the runtime environment (symlink farms, `/nix/store` paths). Mobile resource constraints and the need for a conventional filesystem layout make this a poor fit as a base, though Nix could be used as a build tool for reproducible image generation on top of a conventional rootfs.
 
 ## Decision
 
 **From scratch: glibc + systemd, no postmarketOS dependency.**
 
-postmarketOS was initially considered as a time-saver for device support, but for our specific target devices it doesn't help much — neither the Nothing Phone (4a) Pro nor the Pixel 10 Pro XL has a postmarketOS port. The musl libc compatibility tax (Chromium, Waydroid) is too high. Going from scratch lets us learn the hardware deeply, optimize for exactly two devices, and pursue vendor relationships.
+postmarketOS was initially considered as a time-saver for device support, but for our specific target devices it doesn't help much — neither the Nothing Phone (4a) Pro nor the Pixel 10 Pro XL has a postmarketOS port. The musl libc compatibility tax (especially Chromium) is too high. Going from scratch lets us learn the hardware deeply, optimize for exactly two devices, and pursue vendor relationships.
 
 **Nothing Phone (4a) Pro is device #1** due to the stronger GPU driver story (Qualcomm Adreno / Mesa Turnip).
 

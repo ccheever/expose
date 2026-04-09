@@ -362,7 +362,7 @@ These apps are useful but not launch-critical. Users can get equivalent function
 ### Maps / Navigation
 
 - **Why defer:** Building a maps app requires map tile data (license from Google/Mapbox/OSM), routing engines, location search, real-time traffic, turn-by-turn navigation with voice, transit data, business listings. This is a multi-year, multi-team effort.
-- **Recommendation:** Skip. Google Maps works in the browser. If there's demand for a tighter integration, ship a thin wrapper around a web maps provider or rely on the Android compat layer for Google Maps. Consider a system-level location/geocoding API that third-party map apps can build on.
+- **Recommendation:** Skip. Google Maps works in the browser. If there's demand for a tighter integration, ship a thin wrapper around a web maps provider. Consider a system-level location/geocoding API that third-party map apps can build on.
 
 ### Notes
 

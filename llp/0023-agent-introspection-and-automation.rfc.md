@@ -283,16 +283,15 @@ This keeps the service useful without turning it into a universal memory inspect
 
 ### WebView and Android-compat content
 
-WebViews and Android-compat surfaces don't participate natively in the Expose scene graph, but agents still need to see into them — a huge fraction of real-world app content lives inside WebViews.
+WebViews and other non-Expo surfaces don't participate natively in the Expose scene graph, but agents still need to see into them — a huge fraction of real-world app content lives inside WebViews.
 
 The approach: **bridge existing accessibility trees into the Expose semantic tree.**
 
 - Chromium already maintains a rich accessibility tree (AXTree) for web content. The introspection service should consume the Chromium AXTree and project it as a subtree under the WebView's node in the Expose semantic tree. The mapping from ARIA roles to Expose semantic roles should be maintained as an explicit table.
-- Android-compat apps expose Android's AccessibilityNodeInfo tree. The same bridging approach applies: consume the Android accessibility tree and project it into the Expose tree.
-- Bridged content must preserve secure-surface semantics. If Chromium or the Android compat layer marks a region as secure, password/OTP-like, incognito/private, or otherwise protected, the bridge must project equivalent `semantic_redacted`, `capture_redacted`, and `requires_visible_user_handoff` flags into the Expose tree.
+- Bridged content must preserve secure-surface semantics. If Chromium or any compatibility layer marks a region as secure, password/OTP-like, incognito/private, or otherwise protected, the bridge must project equivalent `semantic_redacted`, `capture_redacted`, and `requires_visible_user_handoff` flags into the Expose tree.
 - If the source platform cannot faithfully express or preserve those protections, the bridge must fail closed by collapsing the subtree to an opaque `secure_region`. It is better to lose detail than to leak protected content through a lossy bridge.
 - Bridged subtrees are marked with a `bridged: true` flag so consumers know the semantics may be slightly lossy. Agents can still navigate and act on bridged content, but latency may be higher (one extra IPC hop) and some Expose-native features (e.g. route identity) won't be available.
-- Semantic actions on bridged nodes are translated back to the source platform's action vocabulary (Chromium accessibility actions, Android AccessibilityNodeInfo actions). Interaction guards on protected nodes must survive that translation; a bridged secure control cannot become directly automatable just because it crossed the bridge.
+- Semantic actions on bridged nodes are translated back to the source platform's action vocabulary (e.g., Chromium accessibility actions). Interaction guards on protected nodes must survive that translation; a bridged secure control cannot become directly automatable just because it crossed the bridge.
 
 This is not perfect — bridged trees may lag by a frame, and some web content has terrible accessibility markup. But it's far better than the alternative of WebViews being opaque black boxes to agents. Over time, apps that care about agent-friendliness can migrate to native Expose UI.
 
