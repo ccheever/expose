@@ -1,0 +1,528 @@
+# LLP 0068: OTA System Updates
+
+**Type:** RFC
+**Status:** Draft
+**Systems:** OS, Security, Distribution, Boot, Storage
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-04-09
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0012, LLP 0020, LLP 0032, LLP 0040, LLP 0066, LLP 0067
+
+## Summary
+
+This RFC proposes Exposé's OTA system update mechanism. The design is intentionally conservative:
+
+1. **A/B EROFS system partitions** (per LLP 0066) as the transport for the core OS. Two slots, bootloader-managed rollback, atomic commit on boot success.
+2. **Delta payloads** for minimizing download size. The update server knows which version the user is on and sends only the bytes that differ.
+3. **Signed and verified at every step.** Every OS image is signed by Exposé's OTA key. Signatures are verified before write, before boot, and continuously during operation via dm-verity.
+4. **Component updates via the content-addressed store.** Many "OS" things are actually in the shared package store (LLP 0067): Hermes, Chromium, the Expo SDK, system apps, even the compositor if we design for it. These update independently of the system partition — smaller downloads, no reboot for most changes, faster security response.
+5. **User agency by default.** Unlike iOS, Exposé does not block downgrades or force installs. Users are warned about the consequences of installing old or unsigned versions, but ultimately the user is the authority over their device (LLP 0004). No SHSH-style signing windows.
+6. **Bootloader-level rollback protection.** The bootloader tracks boot success over N attempts; failures automatically revert to the previous slot. This is the failsafe against a bad update.
+7. **Security patches are a separate channel with faster cadence** than feature updates. Critical security fixes can ship as component updates without a full OS update in most cases.
+
+Snapshot-based updates (btrfs or similar) are *not* the v1 mechanism but remain a tracked alternative per LLP 0066. The design explicitly plans for a future migration to snapshots if the btrfs evaluation proves favorable.
+
+## Motivation
+
+OTA system updates are one of the highest-stakes pieces of code in any operating system. They have three properties that are unusual for system software:
+
+1. **A failure can brick the device.** Unlike an app crash, an update failure can leave the phone unbootable, unrecoverable without physical intervention, or worse — in a state where the user has lost their data.
+2. **They are invisible when they work.** Users only notice updates when they break. Success looks like nothing; failure looks catastrophic.
+3. **They are a prime attack surface.** An attacker who can subvert the update mechanism can ship themselves root on every Exposé device. Every mobile OS treats OTA security as P0.
+
+Exposé therefore needs an update mechanism that is:
+
+- **Mechanically reliable.** Can survive power loss, network interruption, corruption, and broken updates without bricking.
+- **Rollback-capable.** A bad update can always be reverted, automatically or by the user.
+- **Cryptographically verified.** Only updates signed by Exposé's authority can be installed. Signatures are verified at install and at every boot.
+- **Honest to users.** No silent installs, no forced reboots, no dark patterns. Users are told what is happening.
+- **Flexible enough to ship security fixes fast.** Critical CVEs should not wait for the next feature release.
+- **Respectful of user agency.** Users can stay on older versions if they choose, roll back when they need to, and understand the tradeoffs.
+
+The design has to thread all of these at once. That is why the RFC is conservative — we do not get to learn from "oh well, we messed up the update mechanism, let's try again next quarter" because a bad update can brick every device in the field.
+
+## Design
+
+### The two-tier update model
+
+Exposé has two distinct categories of things that get updated, and they need different mechanisms:
+
+**Tier 1: The core OS (system partition)**
+- Kernel, initramfs, init system
+- Core system services (compositor base, low-level drivers, Binder, systemd)
+- Drivers and firmware loaders
+- Base libraries: glibc, Mesa, libcamera, etc.
+- The minimal rootfs needed to boot and reach a working state
+
+This lives in the EROFS system partitions (A/B slots per LLP 0066). Updates are image-level, atomic, and require a reboot.
+
+**Tier 2: Everything else (package store)**
+- Hermes runtime
+- Chromium (huge component, benefits hugely from independent updates)
+- Expo SDK modules
+- System apps (Settings, Phone, Messages, Camera, Photos, etc.)
+- Some system services that do not need to run before the store is mounted
+- Shared npm packages (LLP 0067)
+- Fonts, ICU data, shaders
+
+These live on the `store` partition as content-addressed objects (LLP 0009, LLP 0067). Updates are incremental, can happen without reboot, and use the existing content-addressed machinery.
+
+**The key architectural decision is: how much do we push into Tier 2?**
+
+Aggressively pushing things into Tier 2 is a win because:
+- Updates are smaller (only the changed component, not the whole OS image)
+- Updates can ship faster (no alignment to OS release cadence)
+- Reboot is not needed for most changes
+- Critical security fixes can ship immediately for any component in Tier 2
+- Users can roll back individual components, not just whole OS versions
+
+The cost is that Tier 2 components must be designed to update at runtime without breaking running processes. This is straightforward for stateless components (static libraries, data files) and harder for running services (you cannot upgrade the compositor without restarting it).
+
+**Recommendation:** Everything that can be in Tier 2 should be. The system partition should contain only what is strictly needed to boot to a usable state where the store is mounted and Tier 2 components can run. Specifically:
+
+- ✅ Tier 2: Hermes, Chromium, Expo SDK, system apps, WebKit fallback, media codecs (where safe), font files, ICU data, most system services that are not needed at early boot
+- ⚠ Tier 2 if we can design for live update: compositor, Binder userspace, audio service
+- 🚫 Tier 1 only: kernel, initramfs, init, drivers, low-level libraries (glibc, Mesa), udev rules, early-boot services
+
+The boundary is negotiable and should be re-evaluated periodically. Over time, more things should migrate from Tier 1 to Tier 2 as we build the infrastructure to update them live.
+
+### Tier 1: A/B EROFS update flow
+
+This is the classic Android A/B mechanism, adapted for Exposé. LLP 0066 establishes the partition layout:
+
+```
+system_a    EROFS + dm-verity, ~3 GB
+system_b    EROFS + dm-verity, ~3 GB
+vendor_a    EROFS + dm-verity, ~500 MB
+vendor_b    EROFS + dm-verity, ~500 MB
+```
+
+**The full update flow:**
+
+1. **Check for update.** The update service polls a signed update manifest from the Exposé update server periodically (once per day by default, user-configurable). The manifest lists available versions and their metadata.
+
+2. **Eligibility and user consent.** If a new version is available, the service evaluates the user's auto-update policy and either downloads silently (Wi-Fi + charging + user opted in) or surfaces a notification ("Update available — review and install").
+
+3. **Determine target version and payload.** The client tells the server its current version. The server returns a delta payload (see "Update format" below) that transforms the current system slot into the target version. For a fresh device that has never updated, or if delta generation failed, the server returns a full image.
+
+4. **Download payload.** The delta is streamed to a temporary file on the `data` partition. Interrupted downloads can resume. The download is rate-limited to respect metered networks (LLP 0040).
+
+5. **Verify signature.** Before touching the inactive slot, the payload's signature is verified against Exposé's OTA public key, which ships with the device in the system partition. If verification fails, the payload is discarded.
+
+6. **Apply to inactive slot.** The updater reads the delta and writes the new EROFS image to the inactive system slot (and vendor slot, if included). Writes use direct I/O to avoid polluting the page cache. The currently-running slot is completely untouched.
+
+7. **Verify the written image.** After writing, the updater computes the dm-verity hash tree of the new slot and compares it against the signed manifest. If the hashes do not match, the write failed or the payload is corrupt; discard and try again.
+
+8. **Set "try next boot" flag.** The updater writes a tiny metadata entry to the bootloader's boot control block: "on next boot, try the inactive slot." This is atomic — a power failure either before or after the write leaves the system in a known state.
+
+9. **Notify user and reboot.** The user sees "Update ready. Install now / Tonight at 3 AM / Remind me later." On confirmation (or at the scheduled time), the device reboots.
+
+10. **Boot from new slot.** The bootloader reads the boot control block, sees the "try next boot" flag, and boots from the new slot. As it boots, it decrements a "attempts remaining" counter in the boot control block.
+
+11. **Boot success detection.** After the system successfully reaches a defined "boot success" state (compositor running, home screen shown, user-initiated interaction received, or a timeout after a successful init sequence), the update service signals the bootloader: "this slot is good. Commit."
+
+12. **Commit.** The bootloader marks the new slot as the permanent active slot and the old slot as inactive. The old slot's contents are retained for rollback until either (a) the user explicitly deletes them, (b) space pressure requires reclamation, or (c) a configurable retention window expires (default: 14 days).
+
+13. **If boot fails.** If the new slot fails to reach the "boot success" state for N consecutive attempts (default: 3), the bootloader automatically reverts to the previous slot. The user sees a notification: "Update failed. Reverted to previous version. Please report this." The failed payload is retained for diagnosis.
+
+### Update format: delta payloads
+
+A full 3-4 GB OS image download per update is painful, especially on cellular. Delta payloads minimize the download size by shipping only the bytes that differ between the current and target versions.
+
+**Delta generation:**
+
+The update server pre-computes delta payloads for common version-pair transitions (current release → next release, current release → next security patch, etc.). For less common transitions (an old device that missed several updates), the server can compute deltas on-demand, fall back to a full image, or stage multiple sequential deltas.
+
+Delta format options:
+
+- **Binary diff (bsdiff / xdelta).** Operates on the compressed EROFS image bytes. Simple, efficient, well-understood. Android's early A/B implementation used bsdiff.
+- **Block-level diff.** Operates on the uncompressed filesystem blocks. More efficient for small changes to large files. Android's current A/B implementation uses this (the `update_engine` payload format).
+- **Content-addressed object diff.** For Tier 2 updates (package store), the difference is just "these new objects, these old objects to garbage-collect." No binary diff needed — the object model already provides the minimum delta.
+
+**Recommendation:** Adapt Android's `update_engine` payload format for Tier 1 (mature, well-tested, minimizes size). Use content-addressed deltas for Tier 2 (no need to reinvent; LLP 0009's object model already provides this).
+
+**Payload envelope:**
+
+Every payload, delta or full, is wrapped in a signed envelope:
+
+```
+┌────────────────────────────────────────┐
+│  Signature block                        │
+│  - Signature algorithm: Ed25519         │
+│  - Signature over all following fields  │
+│  - Signer key ID                        │
+├────────────────────────────────────────┤
+│  Manifest                               │
+│  - Source version (for deltas)          │
+│  - Target version                        │
+│  - Target dm-verity root hash           │
+│  - Target filesystem size               │
+│  - Payload hash (SHA-256)               │
+│  - Security patch level                 │
+│  - Timestamp                             │
+│  - Changelog summary                    │
+│  - Required minimum source version      │
+├────────────────────────────────────────┤
+│  Payload                                │
+│  - Delta operations or full image       │
+└────────────────────────────────────────┘
+```
+
+Signature verification happens before any writes to flash. The client never trusts any byte of the payload until the signature is verified. The signature covers the manifest, the payload, and the binding between them — an attacker cannot swap the payload of one update with the signature of another.
+
+### Tier 2: Component updates via the content-addressed store
+
+Tier 2 updates use LLP 0009's content-addressed object model, extended with cross-app sharing per LLP 0067. The flow is different from Tier 1 because there is no "slot" and no reboot.
+
+**The flow:**
+
+1. **Check for update.** Same update manifest as Tier 1. The manifest lists Tier 2 components and their current hashes.
+2. **Download.** For components that are newer than the local version, download the new object tree. The content-addressed store deduplicates — objects we already have are not re-downloaded.
+3. **Verify signatures.** Each component is signed by its publisher (Exposé itself for system components, app authors for third-party components). Signatures are verified before the objects are made visible to applications.
+4. **Install to store.** New objects are written to the `store` partition. Old objects remain until GC reclaims them.
+5. **Live activation for most components.** For stateless components (static libraries, fonts, data files), the new version is immediately available to any process that opens it fresh. Processes that already had the old version open continue using the old version until they close it.
+6. **Restart required for stateful components.** For live services (system apps, the compositor if it were a Tier 2 component), activation requires restarting the process. The update service schedules this at an opportune time (next launch, next device idle).
+7. **No reboot required.** The kernel does not restart. Other services do not restart. Only the specific component being updated.
+
+**Example: Chromium security update**
+
+Chromium is huge (several hundred MB) and frequently needs security updates. With A/B system partition updates, a Chromium security fix would require:
+- Building a new system image
+- Generating a delta
+- Notifying all users
+- Downloading
+- Reboot
+
+That is the Android model and it is slow (sometimes weeks between upstream fix and user device). With Tier 2 updates:
+- Chromium is a content-addressed component in the store
+- The update manifest lists a new Chromium version
+- Users running the old Chromium see a notification the next time they launch the browser: "Chromium updated"
+- The new version is used from the next launch onward
+- Old version is garbage-collected after a retention period
+
+No reboot, no system update, hours from fix to delivery instead of weeks. This is the payoff of pushing as much as possible into Tier 2.
+
+### Signing and verification
+
+This is the most security-critical part of the entire OS and deserves detailed treatment.
+
+**Keys:**
+
+Exposé has a small number of signing keys, each with a specific role:
+
+1. **OTA root key.** The ultimate authority for OS updates. Used to sign "signing authority delegation" records, not individual releases. Kept offline in a hardware security module. Compromise of this key would be catastrophic; rotation procedures must exist.
+2. **OTA release key.** Signs individual Tier 1 release payloads. Delegated authority from the root key, rotated regularly (e.g., yearly). Compromise is serious but recoverable via the root key.
+3. **Security patch key.** Signs Tier 1 security-only patches. Separate from the release key so the release key's loss does not affect security patch availability.
+4. **Component signing keys.** One per major Tier 2 component (Chromium, Hermes, Expo SDK, system apps). Delegated by the release key. Compromise of one does not affect others.
+5. **Recovery key.** Used only for factory-reset firmware and extreme recovery scenarios. Kept offline in cold storage.
+
+The public keys for all of these ship with the OS, in the signed system partition. dm-verity protects them from tampering while the system is running.
+
+**Verification points:**
+
+An OS update is verified at multiple points:
+
+1. **Download time.** Signature on the payload envelope is verified before any writes to flash.
+2. **Write time.** The dm-verity hash tree is computed from the written image and verified against the signed manifest. This catches write corruption and tampered payloads.
+3. **Boot time.** The bootloader verifies the kernel and initramfs signatures before jumping to the kernel. The kernel verifies the dm-verity hash tree root before mounting the system partition.
+4. **Continuous runtime.** dm-verity verifies every block of the system partition as it is read. An attacker who somehow modifies the underlying block device after boot triggers an integrity failure and kernel panic.
+5. **Component activation.** Tier 2 component signatures are verified before the component is loaded into any process.
+
+This is multiple layers of defense. An attacker must subvert every one of them to successfully install or run a tampered OS image.
+
+**Key rotation and revocation:**
+
+Key rotation procedures must be designed in from the start, because compromise does happen and "we don't know how to rotate" is a catastrophic failure mode.
+
+- **Release key rotation:** yearly by default, or immediately on suspected compromise. The new release key is delegated by the root key. Old releases continue to verify against the old key until they are retired.
+- **Revocation:** Compromised keys are added to a signed revocation list. The revocation list is distributed via OTA updates and is honored by the bootloader. A device with a revoked key in its trust store refuses to install updates signed by that key.
+- **Trust root rotation:** The root key itself can be rotated, but this is a very rare event that requires a carefully managed migration. A new root key is installed via a signed update that itself is signed by the old root. After a grace period, the old root is revoked.
+
+### Why we do NOT use SHSH-style signing windows
+
+iOS famously prevents users from downgrading to older OS versions via a server-side signing challenge: the device asks Apple's server "is this version still being signed for me?" and Apple refuses to sign old versions after a short window. See the discussion in LLP 0066 and related material.
+
+Exposé explicitly does not do this.
+
+Reasons:
+
+1. **User agency.** LLP 0004's "your device, your rules" principle is incompatible with Apple's policy that users cannot install old versions of the OS on their own devices.
+2. **Open source and offline installs.** Exposé can be installed from a downloaded image without network access to an Exposé-controlled server. A signing-window mechanism would either have to be bypassed by this (making it toothless) or block offline installs (making the OS hostile to its own users).
+3. **We are not fighting jailbreaks.** Apple's primary interest in SHSH was preventing users from downgrading to jailbreakable versions. Exposé has no equivalent concern.
+4. **We support rollback as a feature.** Users who installed a buggy new version should be able to go back. iOS users cannot; Exposé users can.
+
+What we *do* have:
+
+- **Cryptographic verification.** Any OS image that tries to install must be signed by a trusted key. Unsigned or untrusted images require explicit user override (similar to LLP 0045's developer mode).
+- **Warnings on old versions.** If a user tries to install a version with known security vulnerabilities, the installer warns prominently: "This version has known security issues that were fixed in version X.Y.Z. Install anyway?" The warning is honest about the risk, but the user can proceed.
+- **Revocation of compromised keys.** If a signing key is compromised, all payloads signed with that key are rejected regardless of how they reach the device.
+
+This combination gives us the security benefits of signed updates without Apple's user-hostile policies.
+
+### Update triggering and install policy
+
+When do updates actually happen? The design respects user agency (no surprises) while making sensible defaults easy.
+
+**Default policy (after first-run setup):**
+
+- **Check for updates:** once per day, over any connection
+- **Download updates:** automatically, but only over Wi-Fi and only while charging
+- **Install updates:** user-initiated by default. When an update is downloaded and ready, the user sees a notification and can choose "Install now," "Tonight at 3 AM," or "Remind me later."
+- **Critical security updates:** same flow by default, but the user sees a stronger prompt ("Security update available — install now?") and the default action is "install" rather than "remind me later."
+
+**User configuration:**
+
+Every behavior is overrideable in Settings:
+
+- Auto-download: off / Wi-Fi only (default) / any connection
+- Auto-install: off (default) / security updates only / all updates
+- Update channel: stable (default) / beta / nightly / security-only
+- Check frequency: daily (default) / hourly / weekly / manual
+- Install time window: tonight at 3 AM by default, configurable
+
+**Scheduled installs:**
+
+When the user picks "Tonight at 3 AM," the system wakes from suspend at the scheduled time, installs the update, and reboots. This is how iOS does silent overnight installs. On Exposé it is opt-in.
+
+**What we do not do:**
+
+- **No mandatory installs.** Users can defer updates indefinitely. The system will keep reminding them (with escalating urgency for security updates) but will not force an install.
+- **No silent reboots during the day.** A reboot happens only when the user has consented to it or scheduled it. A user in the middle of a phone call is not going to have their phone restart.
+- **No dark patterns in the update UI.** "Remind me later" is a first-class choice, not a three-tap hidden option. "Cancel" is available. Time estimates are honest.
+
+### Rollback
+
+Automatic rollback, user-initiated rollback, and version pinning are all supported.
+
+**Automatic rollback (bootloader-level):**
+
+This is the A/B scheme's native failsafe. If a new slot fails to boot successfully N times (default: 3), the bootloader reverts to the previous slot. The user sees a notification. The failed payload is retained for diagnosis.
+
+**User-initiated rollback:**
+
+For the retention window after a successful update (default: 14 days), the previous slot is still available. Users can roll back via Settings → System → Advanced → Rollback to previous version. The flow:
+
+1. User confirms the rollback.
+2. Bootloader flag is set to boot from the previous slot.
+3. Reboot.
+4. The previous slot is now active, the current slot is now inactive.
+5. Retention window resets — the user could roll back again (now reverting to the new version, which is strange but possible) or proceed normally.
+
+If the retention window has expired, the old slot contents have been reclaimed for space. The user can no longer roll back to that specific version through the local device, but can:
+
+- Download an old version from the Exposé update server (if still hosted) and install it as a "downgrade" (which goes through the normal install flow with a "this version has known issues" warning)
+- Restore from a backup that was taken on the old version
+
+**Version pinning:**
+
+A user can pin their current version: "do not update past this version." This is useful for:
+
+- Users who need stability (e.g., the phone is used for a specific workflow that broke on the new version)
+- Developers testing against a specific version
+- Users who want to wait for community feedback on a new release before updating
+
+Pinning is a first-class setting, not a hidden developer option.
+
+**Rollback to beyond the retention window:**
+
+If the user explicitly requests it via recovery mode or developer mode, they can install any signed version, regardless of whether it is older than the current one. This is the equivalent of "downgrade via IPSW" on iOS, except we actually allow it.
+
+### Component updates via the package store (Tier 2 mechanics)
+
+The mechanics of Tier 2 are mostly already specified by LLP 0067 (shared package cache). This section clarifies how they integrate with the OTA mechanism.
+
+**Same update service, different transport:**
+
+Tier 1 and Tier 2 updates are managed by the same update service on the device. The user sees one "Updates" section in Settings that lists both system updates and component updates. They are downloaded, verified, and installed through a unified pipeline, but use different mechanisms underneath:
+
+- Tier 1 → delta payload → A/B slot write → reboot
+- Tier 2 → content-addressed objects → store write → live activation
+
+**Component dependency model:**
+
+Tier 2 components can depend on Tier 1 versions. A new Chromium version might require kernel 6.12+ or a specific graphics driver. The component's manifest declares this dependency. If the device is on an older system version, the component update is deferred until the system update lands.
+
+This means Tier 2 updates are not always strictly independent of Tier 1, but they are as independent as possible. Most Tier 2 updates have no Tier 1 dependency and ship immediately.
+
+**Rolling back a component:**
+
+Tier 2 components can be rolled back independently. If a new Hermes version has a regression, the user (or the automated regression detector) can roll back just that component by pointing the runtime to the previous content-addressed hash. No reboot, no system-wide impact.
+
+### Security patch channel
+
+Security patches ship on a separate, faster channel than feature updates.
+
+**Why separate:**
+
+- Users who defer feature updates should still get security patches.
+- Security patches have a different review and testing burden — targeted fixes, minimal scope, fast turnaround.
+- The same update infrastructure supports both, but the policies differ.
+
+**How it works:**
+
+- The update manifest distinguishes "feature updates" from "security updates" via a flag on each payload.
+- Users can subscribe to the "security updates only" channel, which installs only security payloads and skips feature changes.
+- Security updates have a different default notification behavior — more prominent, more frequent reminders, shorter defer window.
+- Security patches can be Tier 1 or Tier 2. Most will be Tier 2 for faster delivery; kernel and driver patches remain Tier 1.
+
+**Android's Security Patch Level model:**
+
+Exposé adopts a similar monthly security bulletin model. Each month, the Exposé security team publishes a security bulletin listing CVEs patched and affected components. Users can see their current security patch level in Settings and understand when it was last updated.
+
+### Bandwidth and power policy
+
+Downloading 3-4 GB of OS image (or even a 500 MB delta) over cellular is rude. Exposé respects metered networks, user data budgets, and battery state.
+
+**Download rules (default):**
+
+- Wi-Fi + charging: download at full speed
+- Wi-Fi + not charging: download at reduced speed
+- Cellular + unmetered: download at reduced speed (if the user has allowed cellular updates)
+- Cellular + metered (default): do not download
+- Low battery: do not download (wait until charging)
+- User-specified do-not-disturb window: do not download
+
+These rules are overridable in Settings. The LLP 0040 network service provides the metering and connection information.
+
+**Install rules:**
+
+- Install is not allowed below 20% battery unless the user explicitly confirms
+- Install is not allowed during an active phone call
+- Install is not allowed while an emergency feature is active (location sharing during an emergency, etc.)
+- Install during scheduled overnight window requires charging
+
+### First boot after update
+
+The first boot after an OS update has several responsibilities:
+
+1. **Verify the new system.** dm-verity runs; integrity check on every block read. If this fails, boot aborts and rollback triggers.
+2. **Run schema migrations.** The `data` partition may contain user data in formats that the new OS needs to migrate. Migrations are declarative (per LLP 0032 derived artifacts) and run at first boot. Failed migrations trigger rollback.
+3. **Rebuild derived artifact cache if needed.** If the kernel or Hermes version changed, some cached artifacts (compiled shaders, Hermes bytecode) become invalid. The derived artifact service (LLP 0032) rebuilds them.
+4. **Update system state.** Any settings schemas that changed are migrated. Default values for new settings are applied. Deprecated settings are removed (or migrated to new equivalents).
+5. **Signal boot success to the bootloader.** Once the user successfully interacts with the new system, the update service signals the bootloader to commit the new slot as permanent.
+6. **Show a "what's new" notification.** Non-intrusive, user-configurable. Tap to see the changelog.
+
+If first boot fails (dm-verity error, migration failure, repeated crashes), automatic rollback kicks in. The user sees a prominent "update failed" notification and a prompt to report the failure.
+
+### What is explicitly out of scope
+
+Exposé's OTA mechanism does not update:
+
+- **Bootloader.** Signed by the SoC vendor (Qualcomm, Google). Updating the bootloader requires vendor tools and is not something a user-facing OS update should do.
+- **Modem firmware.** Signed by the SoC/modem vendor. Updates require vendor tooling. We document which modem firmware version the device ships with and note that Exposé does not update it.
+- **TEE firmware.** Signed by the SoC vendor. Security-critical but outside our authority.
+- **GPU firmware.** Loaded from the vendor partition by Mesa. The firmware files themselves can be updated by shipping new ones in a Tier 1 system update, but the GPU firmware ABI contract is between the vendor and Mesa, not us.
+- **SoC microcode.** N/A on ARM mobile, but if it were relevant, not in scope.
+
+Users who need to update any of the above must use vendor-provided tools (which typically requires an unlocked bootloader). Exposé's update UI is clear about what it manages and what it does not.
+
+## Implementation plan
+
+### Phase 1: Minimal Tier 1 A/B updates (Step 19-20 timeframe)
+
+- [ ] Boot control block integration with the bootloader (fastboot + Exposé boot record)
+- [ ] A/B slot management: which slot is active, which is "try next boot," which is "last known good"
+- [ ] Update service daemon: check for updates, download, verify, install
+- [ ] Payload format: Android update_engine-compatible delta format
+- [ ] Ed25519 signing and verification
+- [ ] First end-to-end update on the Nothing Phone: boot Exposé, apply a no-op update, reboot into the updated slot, commit
+- [ ] Rollback test: apply a known-bad update, verify bootloader fails over to the previous slot
+
+### Phase 2: Production signing infrastructure (Step 20-21 timeframe)
+
+- [ ] Key management: offline root key (HSM), release key rotation, revocation list
+- [ ] Update server: signs payloads, serves manifests, tracks per-device versions for delta generation
+- [ ] Delta generation pipeline: given two EROFS images, produce a delta payload
+- [ ] Pre-compute deltas for common version pairs; fall back to full image when needed
+
+### Phase 3: Tier 2 component updates (Step 21-22 timeframe)
+
+- [ ] Package store GC and versioning (LLP 0067)
+- [ ] Component manifest format: declares dependencies on Tier 1 versions, other components
+- [ ] Live activation: stateless components activate immediately, stateful components defer to next launch
+- [ ] Per-component rollback: reset a Tier 2 component to its previous version without affecting anything else
+- [ ] First Tier 2 update: ship a new Hermes or Chromium version via the store instead of the system partition
+
+### Phase 4: User experience polish (Step 22+ timeframe)
+
+- [ ] Settings UI for update channels, auto-install policies, retention windows
+- [ ] Notification design for update availability, security updates, failed updates
+- [ ] "What's new" changelog presentation
+- [ ] Version pinning
+- [ ] Rollback through Settings (not just recovery mode)
+
+### Phase 5: Security patch channel (Step 22+ timeframe)
+
+- [ ] Separate security patch tagging and distribution
+- [ ] Monthly security bulletin process (Exposé security team)
+- [ ] Users can subscribe to security-only updates
+- [ ] Fast-track Tier 2 security updates to reduce time-to-fix
+
+### Phase 6: Snapshot migration evaluation (Step 23+ timeframe)
+
+This is where the btrfs evaluation from LLP 0066 happens. If btrfs proves favorable, design the migration path from A/B EROFS to btrfs snapshots.
+
+- [ ] Parallel btrfs-based update implementation on a test device
+- [ ] Measure: disk space, update bandwidth, rollback reliability, crash recovery
+- [ ] Compare against the shipping A/B mechanism
+- [ ] Decision gate: stay with A/B, or plan migration to snapshots?
+
+## Migration path to snapshot-based updates (future)
+
+LLP 0066 keeps btrfs snapshots as a tracked alternative to A/B. If the evaluation in Phase 6 is favorable, Exposé could migrate to a snapshot-based update mechanism in a future major version. The RFC structure here is designed to make that migration possible without a rewrite.
+
+**What would need to change:**
+
+- The partition layout: single system partition instead of A/B slots
+- The update payload format: snapshot-based deltas instead of dm-verity image deltas
+- The rollback mechanism: filesystem-level rollback instead of bootloader slot switching
+- The first-boot flow: verification of snapshot integrity instead of dm-verity root
+
+**What would not change:**
+
+- The signing and verification model
+- The user experience (channels, install policies, rollback UI)
+- The Tier 2 component update mechanism (already filesystem-independent)
+- The update server and payload distribution infrastructure
+
+This migration is explicitly not in scope for v1. It is mentioned here to ensure the v1 design does not paint us into a corner that makes the future migration impossible.
+
+## Open questions
+
+1. **Security bulletin cadence.** Monthly is standard (Android, iOS, most Linux distros), but is it right for Exposé? Could we ship security patches faster if Tier 2 handles most of them? This interacts with the security team structure, which does not exist yet.
+
+2. **Update server infrastructure.** Who runs it? Exposé (the project) could host a single authoritative update server. But that is a single point of failure. Mirror network? Signed payloads on arbitrary CDNs? Needs design.
+
+3. **Delta format specifics.** Exposé should pick a specific delta format in Phase 2. Candidates: Android's update_engine payload format (most tested), bsdiff (simpler), xdelta3 (more efficient). Measurement-based decision.
+
+4. **Retention window tuning.** 14 days is a starting point. Should it be longer? Configurable? User-specified per update? The tradeoff is disk space vs. rollback flexibility.
+
+5. **Pre-update backup.** Should Exposé take a backup of user data before an update, just in case? iOS does (via iCloud). Android mostly does not. The cost is bandwidth and storage; the benefit is "you didn't lose everything when the update went wrong." Decision deferred, probably "yes for cloud users, no for offline users."
+
+6. **Bootloader partnership.** The bootloader on the Nothing Phone (4a) Pro is Qualcomm's and is not open source. We rely on its boot control block implementation for A/B. If that has bugs or unexpected behavior, we may need to work around them. Phase 1 validation checks this.
+
+7. **Update rate limiting on the server side.** When we ship an update to millions of devices (if we get there), all those devices checking in at once can overwhelm the update server. Need an exponential-backoff strategy, jittered polling, and possibly prioritized rollout (X% of devices per day).
+
+8. **Chromium update cadence.** Chromium ships security updates roughly every 2 weeks. Can Exposé's Tier 2 pipeline keep up? This is a team-capacity question as much as a technical one.
+
+9. **Developer-mode escape hatches.** Users in developer mode (LLP 0045) can install arbitrary images, including unsigned ones. This is important for development but needs a clear "you are on an unsigned build" indicator and should not be the default.
+
+10. **Emergency hotfix process.** If a critical vulnerability is actively exploited in the wild, what is the fastest path from "fix committed" to "fix on user devices"? This needs a documented procedure, not just "we'll figure it out when it happens."
+
+## References
+
+- Android A/B updates: https://source.android.com/docs/core/ota/ab
+- Android update_engine: https://android.googlesource.com/platform/system/update_engine/
+- ChromeOS update model: https://www.chromium.org/chromium-os/chromiumos-design-docs/filesystem-autoupdate/
+- iOS software update process (high level): https://support.apple.com/guide/security/system-software-updates-secdf5b7c5cb/web
+- dm-verity: https://docs.kernel.org/admin-guide/device-mapper/verity.html
+- bsdiff: http://www.daemonology.net/bsdiff/
+- LLP 0002: Expose OS Architecture
+- LLP 0004: Architecture Principles
+- LLP 0009: Signed Content-Addressed App Bundles
+- LLP 0012: Hardware Security TEE
+- LLP 0020: App Trust and Developer Identity (similar signing model, different scope)
+- LLP 0032: Derived Artifact Cache
+- LLP 0040: Networking Stack
+- LLP 0045: Developer Mode and Expert Overrides
+- LLP 0066: Filesystem and Partition Layout
+- LLP 0067: System-Wide Package Cache
