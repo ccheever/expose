@@ -91,3 +91,19 @@ First-party software is not exempt from platform discipline. It is the platform'
 - **Promote good internal APIs into public ones quickly.** If a first-party app discovers a capability the SDK needs, the answer is usually to improve the SDK, not to keep a special-case backdoor.
 - **Benchmark what we actually ship.** First-party apps should be part of the performance and UX scoreboard because they are the proof that the public platform works.
 - **No cheating on taste.** The system should not look polished only because first-party apps have privileged affordances third-party apps cannot access.
+
+## 8. Agent-native by default
+
+Agentic access is a tier-1 platform concern, equal in status to the visual UI that humans use directly. Every app, every system service, every shell surface must be operable through a structured semantic interface that agents can read, reason about, and act on.
+
+This is not "accessibility with extra steps." It is the architectural foundation *from which* accessibility falls out as a first and most important consumer. Following the Exact project's insight (RFC 0074): **the accessibility tree is the base layer that the agent tree extends.** Screen readers, switch control, voice control, AI assistants, DevTools, and test harnesses all consume the same unified semantic substrate.
+
+- **If an element cannot be operated by an agent, it does not exist.** An Expo component without semantic metadata is a bug, not a stylistic choice. A design that requires pixel-level interaction without a semantic alternative is an accessibility and platform failure at the same time.
+- **One tree, many consumers.** The compositor maintains a single semantic tree alongside its rendering scene graph. Accessibility services project it for screen readers and switch control. Agents project it for AI-driven workflows. DevTools project it for debugging. They never drift.
+- **Components that can't describe themselves to an agent probably can't describe themselves to a screen reader either.** Solving one solves both. This is the forcing function that produces good architecture.
+- **AI features that enhance accessibility are default-on.** Image description, content summarization, live captions, workflow suggestions — all enabled from day one, on-device for privacy. Disabled users should not have to opt in to be treated as first-class users.
+- **The OS itself is agent-navigable.** Home screen, notification shade, lock screen, settings, quick controls — every shell surface exposes a semantic interface. An agent asked "turn on dark mode" does not need a hardcoded intent handler; it navigates the settings tree like any other surface.
+- **Cross-app workflows are a first-class concept.** An agent can compose workflows that span apps and system services in one session. This is something per-app platforms cannot do and is a reason to choose Expose.
+- **Safety is explicit.** Privileged actions require visible user handoff. Protected surfaces remain protected. Prompt injection is treated as an adversarial input. Every agent session is auditable.
+
+See LLP 0069 for the full treatment of agent-native operation and LLP 0023 for the mechanical substrate.
