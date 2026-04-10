@@ -5,7 +5,7 @@
 **Systems:** Camera, Compositor, Hardware
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0007, LLP 0008, LLP 0017
+**Related:** LLP 0007, LLP 0008, LLP 0017, LLP 0025, LLP 0063, LLP 0078, LLP 0079
 
 ## Summary
 
@@ -554,3 +554,9 @@ This document focuses on still photos, but video deserves at least a sketch of w
 | Shutter-to-visual-feedback | 100–500ms | < 50ms | < 50ms (visual + haptic) |
 | Photo available in gallery | 1–3s | < 500ms (preview) | Immediate (preview) |
 | Full quality photo ready | 1–3s | 1–2s | 1–2s |
+
+## Companion documents
+
+- **LLP 0079 (Computational Photography Strategy)** — the honest assessment of Exposé's camera quality gap vs. Apple and Google, the ML-first strategy for closing it, the training approach, and the timeline from v1 (good in good light) to v3+ (competitive). Read LLP 0079 for the "how fast, how good, at what cost" questions that this document's 4-tier strategy leaves open.
+- **LLP 0078 (Photos and Media Library)** — where camera output lands. The library app, AI features, storage architecture, cloud sync.
+- **LLP 0043 (Video Recording Pipeline)** — video-specific capture concerns.
