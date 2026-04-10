@@ -5,6 +5,7 @@
 **Systems:** Security, IPC, Drivers, Kernel, Correctness
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
+**Revised:** 2026-04-09
 **Related:** LLP 0005, LLP 0013, LLP 0021, LLP 0063
 
 ## Summary
@@ -17,10 +18,11 @@ This document surveys the available verification and correctness techniques and 
 
 1. **Rust by default** (already required by LLP 0005)
 2. **TLA+ or Alloy for protocol-level verification** of ring buffers, capability leases, and mode-transition signaling
-3. **Kani for Rust bounded model checking** of the critical core
-4. **Verus for functional correctness** on the very load-bearing pieces (optional, high effort)
-5. **Continuous fuzzing** (syzkaller-equivalent) of the kernel/user boundary
-6. **Security review and audit** for the small C kernel shims
+3. **Loom and weak-memory litmus testing** for implementation-level atomic ordering
+4. **Kani for Rust bounded model checking** of the critical core
+5. **Verus for functional correctness** on the very load-bearing pieces (optional, high effort)
+6. **Continuous fuzzing** (syzkaller-equivalent) of the kernel/user boundary
+7. **Security review and audit** for the small C kernel shims
 
 The goal is not formal verification of the entire OS. The goal is to apply the strongest practical technique to each layer of the critical security and concurrency path, in a way that catches the specific bug classes that have historically hurt systems like `io_uring`.
 
@@ -119,6 +121,31 @@ The model checker would explore every legal interleaving of producer and consume
 
 **Recommendation:** TLA+ for the critical protocols (ring buffer, capability lease lifecycle, mode transitions). Keep the specs in the source tree alongside the Rust implementations. Run the model checker in CI.
 
+### Loom and weak-memory litmus testing
+
+**Effort:** Moderate. More expensive than ordinary unit tests, cheaper than full proofs.
+**Catches:** Wrong `Acquire`/`Release`/`SeqCst` choices in concrete Rust code, missed wake-up races in lock-free code, reorderings that only appear under unusual schedules.
+**Misses:** Bugs outside the modeled Rust code. Large-state-space behaviors that are not captured by the harness.
+
+TLA+ is excellent for proving the protocol shape, but LLP 0063's ring buffer risk is not only "did we design the right protocol?" It is also "did the actual Rust atomics use the right ordering on ARM64?" That is a different question.
+
+For the implementation-level memory-order problem, Exposé should add a tool such as **Loom** for Rust concurrency testing:
+
+- Build the ring buffer core against Loom's atomics in test mode.
+- Exhaustively explore small producer/consumer interleavings.
+- Assert that the consumer never observes partially-written slots.
+- Assert that wake/sleep state transitions cannot lose a wake-up.
+- Assert that generation changes on ring teardown cannot race with stale reads from the old mapping.
+
+This is the missing bridge between:
+
+- **TLA+** proving that a protocol with acquire/release edges is sound, and
+- the real Rust code choosing the correct atomic operations.
+
+If a kernel shim ever grows beyond simple locked handoff into custom lock-free atomics, the kernel side should also gain **LKMM / herd7-style litmus tests**. The preferred v1 policy, however, is to keep kernel shims simple enough that the weak-memory burden stays primarily on the Rust side.
+
+**Recommendation:** TLA+ for the abstract protocol, Loom for the concrete Rust atomic implementation, Kani for bounded functional properties and safety invariants.
+
 ### Kani: Rust bounded model checking
 
 **Effort:** Hours to days per proof obligation. Integrates with `cargo`.
@@ -176,7 +203,7 @@ mod verification {
 
 Kani is more limited than TLA+ for reasoning about concurrency — concurrent proofs require explicitly modeling thread interleavings with Kani's concurrency primitives, and the bound can be restrictive. But Kani has a key advantage: **it verifies the actual Rust code**, not a separate specification. This catches the "the spec is correct but the implementation diverges" bugs.
 
-**Recommendation:** Kani for the ring buffer implementation (single-threaded properties and memory safety), the capability broker's token validation, and the Binder serialization layer. Not for everything — only for the core components where bugs would have security implications.
+**Recommendation:** Kani for the ring buffer implementation's bounded safety properties, the capability broker's token validation, and the Binder serialization layer. Not for everything — only for the core components where bugs would have security implications. Use Loom, not Kani, as the primary implementation-level tool for atomic-ordering exploration.
 
 ### Verus: functional correctness verification
 
@@ -253,8 +280,8 @@ These components are load-bearing for the security and correctness of the entire
 
 | Component | Technique |
 |-----------|-----------|
-| Shared-memory ring buffer (Rust impl) | TLA+ protocol spec + Kani proofs + fuzzing |
-| Mode-transition broadcast and wake mechanism | TLA+ protocol spec |
+| Shared-memory ring buffer (Rust impl) | TLA+ protocol spec + Loom tests + Kani proofs + fuzzing |
+| Mode-transition broadcast and wake mechanism | TLA+ protocol spec + Loom tests if implemented with lock-free Rust atomics |
 | Capability broker token validation | Kani proofs + manual audit |
 | Binder userspace binding (Rust) | Kani proofs on serialization, fuzzing on message handling |
 | Kernel shim for each driver subsystem | Manual audit + fuzzing + small LoC budget |
@@ -282,6 +309,7 @@ Formal verification is only useful if it catches bugs *before* they ship. That r
 ### CI integration
 
 - **TLA+ specs are part of the source tree** under `verification/tla/`. A CI job runs `TLC` on each spec on every PR that touches a verified component. Spec changes that cause the model checker to report a new counterexample block the PR.
+- **Loom tests live in the same crate as the concurrent Rust code** and run in CI on every PR that touches ring-buffer or mode-transition logic. Reduced-state harnesses are acceptable; missing Loom coverage on a lock-free component is not.
 - **Kani proofs are in the same crate as the code they verify**, guarded by `#[cfg(kani)]`. A CI job runs `cargo kani` on each critical crate. Failing proofs block the PR.
 - **Fuzzers run continuously** on a dedicated machine or cloud resource. Crash reports go directly to the security triage queue.
 - **Audit status is tracked** in a file (`verification/audit-status.md` or similar) listing each shim, its last audit date, and outstanding issues.

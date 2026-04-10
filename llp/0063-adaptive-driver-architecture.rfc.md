@@ -5,7 +5,7 @@
 **Systems:** Kernel, Drivers, Compositor, Power Management, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-08 (review feedback incorporated)
+**Revised:** 2026-04-09 (review findings incorporated)
 **Related:** LLP 0002, LLP 0004, LLP 0008, LLP 0013, LLP 0017, LLP 0030, LLP 0048, LLP 0055
 
 ## Summary
@@ -268,6 +268,19 @@ All data paths — driver-to-service, app-to-compositor, service-to-service — 
 └────────────────────────────────────────┘
 ```
 
+#### Ownership and teardown contract
+
+To keep the ring protocol verifiable, each ring is deliberately **single-producer / single-consumer**. Exposé does not use a general-purpose MPMC queue here.
+
+- The producer is the only side that advances `write_pos`.
+- The consumer is the only side that advances `read_pos`.
+- A slot is immutable once the producer publishes it by advancing `write_pos`.
+- The consumer never reads beyond the most recently observed `write_pos`.
+- A ring is bound to a **generation ID**. If a driver daemon or service restarts, the kernel shim allocates or resets a new generation and publishes the new generation ID before any new writes occur.
+- Consumers that observe a generation change discard any cached pointers into the old ring, re-map if needed, and resume from the new ring header. Stale writers are treated as failed and ignored.
+
+This matters for crash recovery: the kernel shim must not "reuse" a ring in place while a restarted daemon or compositor still has stale mapped state. The recovery protocol is therefore "new generation, then resume," not "blindly continue from the old pointers."
+
 #### Adaptive signaling
 
 The consumer side adapts its wait strategy based on the interaction mode. The key parameters (spin budget, iteration count) are targets to be tuned empirically, not specification requirements.
@@ -348,13 +361,15 @@ A kernel module (or eBPF program attached to the timer subsystem) adjusts coales
 
 | Parameter | Active | Animating | Attentive | Dormant |
 |-----------|--------|-----------|-----------|---------|
-| Touch interrupt coalescing | Disabled (immediate) | 1 frame (~8.3ms at 120Hz) | 50ms | N/A (suspended) |
+| Touch interrupt coalescing | Disabled (immediate) | Disabled (immediate) | 50ms | N/A (suspended) |
 | Sensor interrupt coalescing | Disabled | 1 frame | 100ms | N/A |
 | Network interrupt coalescing | 50μs | 1ms | 10ms | N/A |
 | Timer slack (`PR_SET_TIMERSLACK`) | 0 | 1ms | 50ms | N/A |
 | CPU idle target C-state | Shallow (fast wake) | Moderate | Deep | Suspend-to-RAM |
 | GPU power state | Active, max clock | Active, frame-paced clock | Idle (power gated) | Off |
 | Display refresh rate | Governed by LLP 0048 | Governed by LLP 0048 | Governed by LLP 0048 | Off |
+
+Touch input is special in `Animating`: a new finger-down is often the event that **interrupts** the animation and pushes the system back to `Active`. Coalescing touch by one frame in this mode would directly add visible "why didn't it stop scrolling yet?" latency, so touch remains immediate even while other subsystems become frame-paced.
 
 #### Display refresh rate: defer to LLP 0048
 

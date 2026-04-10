@@ -5,18 +5,20 @@
 **Systems:** Distribution, Runtime, SDK, Storage, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09 (tree-shaking tension and CDN prior art added)
+**Revised:** 2026-04-09 (trust model, derived-artifact boundary, and review findings incorporated)
 **Related:** LLP 0002, LLP 0009, LLP 0032, LLP 0037, LLP 0062, LLP 0066
 
 ## Summary
 
-This RFC proposes a **system-wide shared cache of JavaScript packages and other app dependencies** that all Expo apps on an Exposé device can reference rather than carrying their own private copies. The cache is content-addressed (LLP 0009's object model, generalized across apps), so deduplication is automatic, and it is load-bearing for the "apps load like websites" instant-app model described in LLP 0002.
+This RFC proposes a **system-wide shared cache of JavaScript dependency blobs and other app resources** that Expo apps on an Exposé device can reuse rather than carrying private copies. The cache is content-addressed (LLP 0009's object model, generalized across apps), so deduplication is automatic, and it is load-bearing for the "apps load like websites" instant-app model described in LLP 0002.
 
 The thesis is simple: most Expo apps share the same core dependencies (React Native, Expo SDK modules, lodash, date-fns, popular UI libraries). Every Expo app today bundles these into its own package. On a device with a dozen apps, that is ten-plus redundant copies of React Native. If the OS provides a shared package store, the first app pays the full download cost, and every subsequent app pays only for the packages that are genuinely new.
 
 Combined with LLP 0002's URL-based instant app loading model, this turns a multi-megabyte "first launch" download into a sub-megabyte download for most apps. The first-launch experience becomes closer to "open a website" than "install an app."
 
-The cache is also relevant for native modules, fonts, shaders, ICU data, and other shared resources — not just JavaScript.
+The cache is also relevant for native modules, fonts, ICU data, and other shared resources — not just JavaScript.
+
+The key scope constraint is important: **v1 does not introduce a new independent trust model for third-party npm packages.** Shared third-party dependency blobs are trusted because signed app manifests pin their digests. Exposé-signed system components (Hermes, Chromium, Expo SDK base bundles, ICU, fonts) may also live in the same store, but they are a separate publisher-controlled update stream.
 
 ## Motivation
 
@@ -204,11 +206,28 @@ This empirical approach protects LLP 0067 against both the optimist's bias ("sha
 
 LLP 0009 already describes apps as trees of content-addressed objects: blobs (JS bundles, binaries, assets), trees (directory structures), manifests, and signatures. The local store (on the `store` partition per LLP 0066) holds these objects indexed by content hash. **Every object is already shareable by construction** — two apps that reference a blob with the same hash automatically share that blob.
 
-This RFC adds nothing new to the object format. What it adds is **intentional sharing at the package level**, not just the blob level:
+This RFC adds nothing new to the object format. What it adds is **intentional bundler output that preserves cross-app blob identity**, not a new package format:
 
-1. **Package-level manifests.** When Expo bundles an app, instead of producing one giant JS bundle that inlines every dependency, it produces multiple bundles — one per package (or per logical unit of reuse). Each package bundle is a blob with a content hash. The app's manifest references these bundles by hash.
-2. **Shared resolution.** At load time, the Exposé runtime reads the app's manifest, sees the list of required package bundles, and resolves each one from the local content-addressed store. Any that are missing are fetched over the network. Any that are present are reused across every app that needs them.
-3. **Package-graph-level dedup.** Multiple apps that bundled with the same versions of the same libraries will reference the same hashes. Deduplication is automatic.
+1. **Split bundle outputs.** When Expo bundles an app, instead of producing one giant JS bundle that inlines every dependency, it may produce multiple blobs — one per package or per logical unit of reuse. The *app manifest* references those blobs by digest.
+2. **Shared resolution.** At load time, the Exposé runtime reads the signed app manifest, sees the list of required blobs, and resolves each one from the local content-addressed store. Any that are missing are fetched over the network. Any that are present are reused across every app that needs them.
+3. **Blob-graph-level dedup.** Multiple apps that bundled with the same versions of the same libraries will reference the same blob hashes. Deduplication is automatic without making those libraries independent installable trust roots.
+
+### Trust boundary: shared blobs are not standalone packages
+
+This RFC intentionally does **not** say "every npm package becomes its own first-class signed installable unit on the device." LLP 0009 and LLP 0020 do not define that trust model today.
+
+Instead, there are two valid sharing paths:
+
+1. **App-published shared blobs.** A third-party app manifest references dependency blobs by digest. The blobs may be fetched from any transport URL or mirror, but they are trusted only because the signed app manifest pins their digests.
+2. **Exposé-published shared components.** The OS may ship Exposé-signed Tier 2 component manifests for platform-owned shared bases such as Hermes, Chromium, Expo SDK core bundles, fonts, and ICU data. These *are* independent update streams because Exposé is the publisher and signing authority.
+
+What is explicitly out of scope for v1:
+
+- a separate signing identity for arbitrary third-party libraries
+- independent library-level rollback and update channels for npm packages
+- direct runtime trust in "whatever registry served this blob"
+
+If Exposé later wants third-party libraries to become first-class independently published system components, that needs a follow-on LLP that extends LLP 0009 / LLP 0020 with a library identity and signing model.
 
 ### The store is already the right abstraction
 
@@ -235,7 +254,7 @@ The level at which we share matters. Options:
 3. **Chunk-based sharing.** Split the JS bundle into fixed-size chunks (like BitTorrent or rsync), hash each chunk, share at the chunk level. Maximum deduplication, but breaks tree shaking and dead code elimination.
 4. **Package-group sharing.** Group related packages into logical units (e.g., "all of the React Native core" as one blob, "the Expo SDK modules the app uses" as another blob) and share at that level.
 
-**Recommendation:** Start with **per-package sharing with logical grouping**. The Metro bundler (Expo's build tool) already knows which npm packages are in the graph. Emit one blob per package, with common grouping heuristics (e.g., all `@react-native/*` packages as a single group). Address each blob by content hash.
+**Recommendation:** Start with **per-package sharing with logical grouping**, but keep trust rooted in the signed app manifest. The Metro bundler (Expo's build tool) already knows which npm packages are in the graph. Emit one blob per package, with common grouping heuristics (e.g., all `@react-native/*` packages as a single group). Address each blob by content hash and list those hashes in the app manifest.
 
 This is a change to the Expo bundling pipeline, not just the runtime. The Expo team would need to emit bundles in a format Exposé's runtime can consume. See "Implementation plan" below for the proposed sequence.
 
@@ -251,29 +270,29 @@ The same model applies to native modules (compiled C++, Rust, Swift, Zig code th
 
 Tree shaking does not apply to native modules the same way it does to JS, so this is actually a cleaner story for native code than for JavaScript: two apps that use `expo-camera` link against the exact same compiled library, and only one copy needs to exist on the device.
 
-### Shared resources: fonts, ICU data, shaders
+### Shared resources: fonts, ICU data, and shader inputs
 
 Beyond code, several categories of data are shareable:
 
 - **Fonts.** Inter, JetBrains Mono, Literata, and Noto (LLP 0006). Every app that uses these fonts references them from the shared cache.
 - **ICU data.** Internationalization data is large (~20 MB for full CLDR). Every app that does anything locale-aware would otherwise bundle a subset of this. Shared ICU data means no bundling, better coverage, smaller apps.
-- **Shaders.** Compiled GPU shaders (LLP 0032 discusses derived artifact caches). Shaders specific to a rendering pattern (e.g., Skia's default shader set) can be shared across apps.
+- **Shader sources / warm seeds.** Package-declared shader sources or warm-up seeds can be shared as immutable inputs.
 - **Icon sets.** Material Icons, Feather, Heroicons, SF Symbols-equivalent — typically bundled per-app, could be shared.
 - **Translation tables.** Common error messages, date/time format strings, number formatting — often bundled per-app.
 
-All of these are blobs with content hashes. All of them fit the same pattern.
+All of these are blobs with content hashes. **Compiled** shader binaries do not fit this pattern directly; they belong to LLP 0032's derived-artifact cache because they depend on driver and OS state.
 
 ### Trust and security
 
 The shared cache introduces some security considerations:
 
-1. **Cache poisoning.** If a malicious app could write to the shared cache, it could potentially replace a package used by other apps with a malicious version. **Mitigation:** The store is write-only by a privileged system installer. Apps have read-only access via the capability broker. The installer verifies the signature on every package before adding it to the store.
+1. **Cache poisoning.** If a malicious app could write to the shared cache, it could potentially replace a blob used by other apps with a malicious version. **Mitigation:** The store is write-only by a privileged system installer. Apps have read-only access via the capability broker. The installer accepts a blob only when it is referenced by a signed app manifest or an Exposé-signed component manifest.
 
 2. **Content-hash collision.** If two different blobs hashed to the same value, one could be served when the other was requested. **Mitigation:** Use SHA-256 or SHA-3. Collisions are computationally infeasible.
 
 3. **Side-channel leaks.** If an app can detect which packages are in the cache (by timing differences between "already cached" and "needs to fetch"), it could infer which other apps are installed. **Mitigation:** This is a real concern. For apps that care about privacy, the load-time resolver should avoid publishing timing differences. For the instant-app UX, some timing signal is unavoidable.
 
-4. **Supply-chain attacks.** The shared cache is an attractive target for an attacker who compromises a popular npm package. This risk exists whether or not the cache is shared — the difference is blast radius. **Mitigation:** All packages in the cache are signed. Signature verification happens at install time and at load time. Reproducible builds and signed publishes (Sigstore-style, per LLP 0020) allow verifying that the cache contents match what the package publisher actually shipped.
+4. **Supply-chain attacks.** The shared cache is an attractive target for an attacker who compromises a popular npm package. This risk exists whether or not the cache is shared — the difference is blast radius. **Mitigation:** Third-party library blobs are not trusted as standalone artifacts; they are trusted only as digest-pinned children of a signed app manifest. Exposé-owned shared components are signed by Exposé as Tier 2 system components. Reproducible builds and signed publishes (Sigstore-style, per LLP 0020) remain useful, but they are not the cache's root of trust.
 
 5. **Downgrade attacks.** An attacker who can control the network could potentially serve an older, vulnerable version of a package. **Mitigation:** Apps pin their dependencies by hash in the manifest. The runtime only loads the exact hash specified. If the package is not in the local cache, it must be fetched and its hash must match — there is no version-range matching at load time.
 
@@ -281,9 +300,9 @@ The shared cache introduces some security considerations:
 
 LLP 0016 establishes that each Expo app runs its own Hermes instance. This is orthogonal to the shared package cache: the *code* (Hermes bytecode) is what gets shared, not the *runtime*.
 
-LLP 0032 (Derived Artifact Cache) already proposes ahead-of-time compilation of JS bundles to Hermes bytecode at install time, with the resulting bytecode cached on the store partition. The natural extension is that the derived artifact cache keys off the content hash of the source bundle — if two apps bundle the same React Native version, they share the AOT-compiled bytecode too, not just the source.
+LLP 0032 (Derived Artifact Cache) already proposes ahead-of-time compilation of JS bundles to Hermes bytecode at install time. The natural extension is that the derived-artifact cache keys off the content hash of the source bundle **plus runtime/device/OS state**. If two apps bundle the same React Native version on the same device/runtime combination, they may share the compiled bytecode too, but that sharing is a LLP 0032 concern rather than a raw package-store concern.
 
-This is a significant additional win: Hermes bytecode compilation is slow, and avoiding redundant compilation means faster first-launch for shared dependencies.
+This is a significant additional win: Hermes bytecode compilation is slow, and avoiding redundant compilation means faster first-launch for shared dependencies. The important boundary is that compiled bytecode is a derived artifact, not a portable install object.
 
 ## Instant app loading with the shared cache
 
@@ -291,7 +310,7 @@ The full "instant app" flow with shared cache:
 
 1. User taps a URL (or a link in a message, or a shortcut). The URL points to an Exposé app manifest.
 2. The runtime fetches the manifest (small, < 10 KB).
-3. The manifest lists the content hashes of every package the app needs.
+3. The manifest lists the content hashes of every dependency blob group the app needs.
 4. The runtime checks the local store for each hash. Most are already present because other apps use them.
 5. For hashes not in the store, the runtime fetches them in parallel. These are typically the app-specific bundles, which are small.
 6. As soon as the minimum viable set is present, the runtime starts the app. Non-critical resources (less commonly used routes, lazy-loaded chunks) can fetch in the background.
@@ -313,14 +332,15 @@ Compare to the current model (Android or iOS): download the full app bundle (10-
 
 ### Phase 1: Generalize LLP 0009's object model for cross-app sharing
 
-- [ ] Clarify in LLP 0009 that content-addressed blobs are shared across apps by default (not just across versions of the same app).
+- [ ] Clarify in LLP 0009 that content-addressed blobs are shared across apps by default (not just across versions of the same app), while trust still comes from the signed top-level manifest that references them.
 - [ ] Add garbage collection: reference counting on blobs, periodic sweep for unreferenced blobs, with configurable retention policies (keep recently-referenced blobs for some grace period after their last reference is removed).
 - [ ] Store layout on the `store` partition: directory structure, naming scheme, ACLs.
 - [ ] The installer has write access to the store; apps have read-only access via broker-mediated open handles.
+- [ ] Define Exposé-signed Tier 2 base components separately from app-published dependency blobs.
 
 ### Phase 2: Expo bundler changes
 
-- [ ] Metro (Expo's bundler) needs a new output mode: instead of a single JS bundle, produce one bundle per package (or logical group of packages), with a manifest listing the content hashes.
+- [ ] Metro (Expo's bundler) needs a new output mode: instead of a single JS bundle, produce one bundle per package (or logical group of packages), with the *app manifest* listing the content hashes.
 - [ ] This is a change to the Expo toolchain, not just Exposé. Coordinate with the Expo team on the format and timing.
 - [ ] Backwards compatibility: existing Expo apps should continue to build as single bundles; the split-bundle mode is opt-in initially.
 
@@ -329,6 +349,7 @@ Compare to the current model (Android or iOS): download the full app bundle (10-
 - [ ] The Hermes runtime integration (LLP 0016) needs to load JS from multiple blobs via the manifest, resolve module imports across bundles, and handle missing bundles by fetching them from the network.
 - [ ] Native module loader: native `.so` files are similarly loaded from the store by hash.
 - [ ] Load-time performance: minimize latency between "blob is available" and "code is running."
+- [ ] Transport hints: manifests may list mirrors/CDNs for missing blobs, but transport remains non-authoritative. Digest pinning is the trust boundary.
 
 ### Phase 4: Instant app URL flow
 
@@ -358,7 +379,7 @@ Disadvantages:
 - **Bloat.** Every device pays for the full set of packages, including ones it never uses.
 - **OS update burden.** Security updates for dependencies require full OS updates.
 
-Verdict: A lightweight version of this is worth doing for the Expo SDK itself, which updates on Exposé's own cadence. For arbitrary npm packages, the content-addressed store is more flexible.
+Verdict: A lightweight version of this is worth doing for the Expo SDK itself, which updates on Exposé's own cadence. For arbitrary npm packages, the content-addressed store is more flexible, but only as app-manifest-pinned blobs rather than as independent system packages.
 
 ### Per-app bundling with delta downloads
 
@@ -388,15 +409,15 @@ Verdict: Rejected as the primary model because JavaScript does not have a stable
 
 7. **Metro changes.** The changes to the Expo bundler are non-trivial. Is Metro the right tool to extend, or should we build an Exposé-specific bundler that emits the content-addressed format directly?
 
-8. **Native module ABI compatibility.** When a shared native module is updated, existing apps that reference the old hash continue to use the old binary. This is fine — no ABI break can happen. But it means multiple versions of the same native module coexist in memory if multiple apps are running. Memory cost of this is bounded but should be measured.
+8. **Native module ABI compatibility.** When a shared native module blob is updated, existing apps that reference the old hash continue to use the old binary. This is fine — no ABI break can happen. But it means multiple versions of the same native module coexist in memory if multiple apps are running. Memory cost of this is bounded but should be measured.
 
-9. **Package ownership vs. delivery URL.** npm packages are typically fetched from registry.npmjs.org, but the `store` partition references them by hash. When a user installs an Exposé app, where does the runtime fetch missing packages from? A dedicated Exposé package CDN? The original npm registry? Both? The URL in the manifest needs to be clear about this.
+9. **Blob ownership vs. delivery URL.** When a user installs an Exposé app, where does the runtime fetch missing dependency blobs from? A dedicated Exposé CDN mirror? The app publisher's CDN? The original npm registry? The design answer should be: the manifest may list transport URLs or mirrors, but trust comes from digest pinning, not from the origin server.
 
 10. **Version fragmentation mitigation.** The Expo SDK release cadence is the main lever, but how do we actively encourage apps to use the blessed versions? Incentives (smaller downloads, faster startup) and nudges in the developer tooling are options. Not a blocker, but worth thinking about.
 
 ## Relationship to the web
 
-One way to frame this RFC: **Exposé is bringing the web's sharing model to native apps.** The web is fast in part because shared libraries (React, jQuery, analytics scripts, fonts) are cached at the browser level and reused across sites. Every native app platform has rejected this model in favor of siloed bundling. Exposé has the opportunity to adopt it for native apps by virtue of (a) controlling the distribution model, (b) using content-addressed objects as the foundation, and (c) having a single compositor and runtime that can enforce the rules consistently.
+One way to frame this RFC: **Exposé is bringing the web's caching and reuse model to native apps, but not the web's loose trust model.** The web is fast in part because shared libraries (React, jQuery, analytics scripts, fonts) are cached at the browser level and reused across sites. Every native app platform has rejected this model in favor of siloed bundling. Exposé has the opportunity to adopt the *reuse* part for native apps by virtue of (a) controlling the distribution model, (b) using content-addressed objects as the foundation, and (c) keeping trust rooted in signed manifests rather than mutable origins.
 
 This is not just a performance optimization. It is a statement about what native apps could be: small, fast, instantly loadable, and connected to the open package ecosystem rather than re-implementing everything in a silo.
 

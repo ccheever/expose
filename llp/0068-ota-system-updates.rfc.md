@@ -5,6 +5,7 @@
 **Systems:** OS, Security, Distribution, Boot, Storage
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
+**Revised:** 2026-04-09
 **Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0012, LLP 0020, LLP 0032, LLP 0040, LLP 0066, LLP 0067
 
 ## Summary
@@ -14,12 +15,13 @@ This RFC proposes Exposé's OTA system update mechanism. The design is intention
 1. **A/B EROFS system partitions** (per LLP 0066) as the transport for the core OS. Two slots, bootloader-managed rollback, atomic commit on boot success.
 2. **Delta payloads** for minimizing download size. The update server knows which version the user is on and sends only the bytes that differ.
 3. **Signed and verified at every step.** Every OS image is signed by Exposé's OTA key. Signatures are verified before write, before boot, and continuously during operation via dm-verity.
-4. **Component updates via the content-addressed store.** Many "OS" things are actually in the shared package store (LLP 0067): Hermes, Chromium, the Expo SDK, system apps, even the compositor if we design for it. These update independently of the system partition — smaller downloads, no reboot for most changes, faster security response.
+4. **Component updates via the content-addressed store.** Many "OS" things are actually in the shared package store (LLP 0067): Hermes, Chromium, the Expo SDK, system apps, fonts, ICU data, and potentially some Exposé-owned shared bundles. These update independently of the system partition — smaller downloads, no reboot for most changes, faster security response.
 5. **User agency by default.** Unlike iOS, Exposé does not block downgrades or force installs. Users are warned about the consequences of installing old or unsigned versions, but ultimately the user is the authority over their device (LLP 0004). No SHSH-style signing windows.
 6. **Bootloader-level rollback protection.** The bootloader tracks boot success over N attempts; failures automatically revert to the previous slot. This is the failsafe against a bad update.
-7. **Security patches are a separate channel with faster cadence** than feature updates. Critical security fixes can ship as component updates without a full OS update in most cases.
+7. **A rollback-safe data migration contract.** A/B only rolls back system/vendor bytes, not `/data`, so routine OTA updates are constrained to backward-compatible migrations while the previous slot remains the rollback target.
+8. **Security patches are a separate channel with faster cadence** than feature updates. Critical security fixes can ship as component updates without a full OS update in most cases.
 
-Snapshot-based updates (btrfs or similar) are *not* the v1 mechanism but remain a tracked alternative per LLP 0066. The design explicitly plans for a future migration to snapshots if the btrfs evaluation proves favorable.
+Classical A/B is the v1 Tier 1 mechanism. **Virtual A/B** and filesystem-native snapshots (btrfs or similar) remain tracked alternatives per LLP 0066. The design explicitly plans for a future migration if either evaluation proves favorable.
 
 ## Motivation
 
@@ -61,8 +63,8 @@ This lives in the EROFS system partitions (A/B slots per LLP 0066). Updates are 
 - Expo SDK modules
 - System apps (Settings, Phone, Messages, Camera, Photos, etc.)
 - Some system services that do not need to run before the store is mounted
-- Shared npm packages (LLP 0067)
-- Fonts, ICU data, shaders
+- Exposé-owned shared base bundles from LLP 0067
+- Fonts, ICU data
 
 These live on the `store` partition as content-addressed objects (LLP 0009, LLP 0067). Updates are incremental, can happen without reboot, and use the existing content-addressed machinery.
 
@@ -84,6 +86,22 @@ The cost is that Tier 2 components must be designed to update at runtime without
 - 🚫 Tier 1 only: kernel, initramfs, init, drivers, low-level libraries (glibc, Mesa), udev rules, early-boot services
 
 The boundary is negotiable and should be re-evaluated periodically. Over time, more things should migrate from Tier 1 to Tier 2 as we build the infrastructure to update them live.
+
+### Tier 1 update topologies: classical A/B, Virtual A/B, and snapshots
+
+LLP 0066 now makes the design space explicit:
+
+| Topology | Status in Exposé | Why |
+|----------|------------------|-----|
+| **Classical A/B logical partitions** | **v1 choice** | Simplest bring-up and clearest rollback semantics |
+| **Virtual A/B** | Explicit near-term evaluation path | Preserves Android-style tooling while reducing slot-space overhead |
+| **Filesystem-native snapshots (btrfs)** | Longer-horizon alternative | Potentially elegant, but the biggest departure from Android norms |
+
+This RFC therefore treats "A/B versus btrfs" as incomplete. The real sequence is:
+
+1. Ship v1 on classical A/B.
+2. Evaluate Virtual A/B on the target devices.
+3. Revisit btrfs only if Virtual A/B still leaves unacceptable constraints.
 
 ### Tier 1: A/B EROFS update flow
 
@@ -120,7 +138,7 @@ vendor_b    EROFS + dm-verity, ~500 MB
 
 11. **Boot success detection.** After the system successfully reaches a defined "boot success" state (compositor running, home screen shown, user-initiated interaction received, or a timeout after a successful init sequence), the update service signals the bootloader: "this slot is good. Commit."
 
-12. **Commit.** The bootloader marks the new slot as the permanent active slot and the old slot as inactive. The old slot's contents are retained for rollback until either (a) the user explicitly deletes them, (b) space pressure requires reclamation, or (c) a configurable retention window expires (default: 14 days).
+12. **Commit.** The bootloader marks the new slot as the permanent active slot and the old slot as inactive. The old slot remains available as the one-step rollback target until a later Tier 1 update overwrites it. Classical A/B reserves both slots up front; this is rollback availability, not reclaimable free space.
 
 13. **If boot fails.** If the new slot fails to reach the "boot success" state for N consecutive attempts (default: 3), the bootloader automatically reverts to the previous slot. The user sees a notification: "Update failed. Reverted to previous version. Please report this." The failed payload is retained for diagnosis.
 
@@ -177,7 +195,7 @@ Tier 2 updates use LLP 0009's content-addressed object model, extended with cros
 
 1. **Check for update.** Same update manifest as Tier 1. The manifest lists Tier 2 components and their current hashes.
 2. **Download.** For components that are newer than the local version, download the new object tree. The content-addressed store deduplicates — objects we already have are not re-downloaded.
-3. **Verify signatures.** Each component is signed by its publisher (Exposé itself for system components, app authors for third-party components). Signatures are verified before the objects are made visible to applications.
+3. **Verify signatures.** Each Tier 2 **system component** is signed by Exposé (or another explicitly trusted platform publisher). Signatures are verified before the objects are made visible to applications. Ordinary third-party app updates continue to use LLP 0009's app-signing model and are not part of the OTA root of trust.
 4. **Install to store.** New objects are written to the `store` partition. Old objects remain until GC reclaims them.
 5. **Live activation for most components.** For stateless components (static libraries, fonts, data files), the new version is immediately available to any process that opens it fresh. Processes that already had the old version open continue using the old version until they close it.
 6. **Restart required for stateful components.** For live services (system apps, the compositor if it were a Tier 2 component), activation requires restarting the process. The update service schedules this at an opportune time (next launch, next device idle).
@@ -200,6 +218,21 @@ That is the Android model and it is slow (sometimes weeks between upstream fix a
 - Old version is garbage-collected after a retention period
 
 No reboot, no system update, hours from fix to delivery instead of weeks. This is the payoff of pushing as much as possible into Tier 2.
+
+### Data migration contract
+
+This is the most important constraint that falls out of using classical A/B:
+
+**A/B rollback reverts system/vendor bytes, not `/data`.**
+
+That means Exposé cannot promise "rollback always works" unless the data model cooperates. The contract for routine OTA updates is therefore:
+
+1. **Before slot commit, only rollback-safe migrations may run.** These are additive or backward-compatible migrations that leave the previous slot able to read the resulting data.
+2. **Destructive or forward-only migrations are not part of ordinary OTA in v1.** If a migration would make `/data` unreadable by the previous slot, it needs a separate backup/restore mechanism or a future snapshot-capable design.
+3. **Settings and app/system schemas must be dual-readable across one rollback boundary.** New fields may be added; old fields may not be destructively rewritten before the old slot ceases to be the rollback target.
+4. **Derived artifacts are not part of the compatibility contract.** They are disposable caches and may be deleted/rebuilt on either side of the rollback boundary.
+
+The practical consequence is that Exposé's OTA system is conservative by design: if a schema change cannot be made rollback-safe, it should not ship in the normal Tier 1 update path until a stronger data checkpoint mechanism exists.
 
 ### Signing and verification
 
@@ -297,17 +330,19 @@ Automatic rollback, user-initiated rollback, and version pinning are all support
 
 This is the A/B scheme's native failsafe. If a new slot fails to boot successfully N times (default: 3), the bootloader reverts to the previous slot. The user sees a notification. The failed payload is retained for diagnosis.
 
+This guarantee is only honest because of the data migration contract above: before commit, the update path is restricted to rollback-safe `/data` changes.
+
 **User-initiated rollback:**
 
-For the retention window after a successful update (default: 14 days), the previous slot is still available. Users can roll back via Settings → System → Advanced → Rollback to previous version. The flow:
+Until the next Tier 1 update overwrites the inactive slot, the previous slot remains the one-step local rollback target. Users can roll back via Settings → System → Advanced → Rollback to previous version. The flow:
 
 1. User confirms the rollback.
 2. Bootloader flag is set to boot from the previous slot.
 3. Reboot.
 4. The previous slot is now active, the current slot is now inactive.
-5. Retention window resets — the user could roll back again (now reverting to the new version, which is strange but possible) or proceed normally.
+5. The just-abandoned slot becomes the inactive slot, so a second rollback is technically possible but intentionally not something the product should encourage.
 
-If the retention window has expired, the old slot contents have been reclaimed for space. The user can no longer roll back to that specific version through the local device, but can:
+Classical A/B does **not** reclaim user-visible free space by "expiring" rollback. The previous slot simply stops being the local rollback target once a newer Tier 1 update overwrites it. After that point, the user can no longer roll back to that specific version through the local slot mechanism, but can:
 
 - Download an old version from the Exposé update server (if still hosted) and install it as a "downgrade" (which goes through the normal install flow with a "this version has known issues" warning)
 - Restore from a backup that was taken on the old version
@@ -322,7 +357,7 @@ A user can pin their current version: "do not update past this version." This is
 
 Pinning is a first-class setting, not a hidden developer option.
 
-**Rollback to beyond the retention window:**
+**Rollback beyond the locally retained previous slot:**
 
 If the user explicitly requests it via recovery mode or developer mode, they can install any signed version, regardless of whether it is older than the current one. This is the equivalent of "downgrade via IPSW" on iOS, except we actually allow it.
 
@@ -336,6 +371,8 @@ Tier 1 and Tier 2 updates are managed by the same update service on the device. 
 
 - Tier 1 → delta payload → A/B slot write → reboot
 - Tier 2 → content-addressed objects → store write → live activation
+
+LLP 0067's app-level shared dependency blobs participate in the same content-addressed store, but they are still governed by signed app manifests. This OTA RFC is about Exposé-managed system components, not about inventing a second independent trust model for third-party libraries.
 
 **Component dependency model:**
 
@@ -395,13 +432,14 @@ These rules are overridable in Settings. The LLP 0040 network service provides t
 The first boot after an OS update has several responsibilities:
 
 1. **Verify the new system.** dm-verity runs; integrity check on every block read. If this fails, boot aborts and rollback triggers.
-2. **Run schema migrations.** The `data` partition may contain user data in formats that the new OS needs to migrate. Migrations are declarative (per LLP 0032 derived artifacts) and run at first boot. Failed migrations trigger rollback.
-3. **Rebuild derived artifact cache if needed.** If the kernel or Hermes version changed, some cached artifacts (compiled shaders, Hermes bytecode) become invalid. The derived artifact service (LLP 0032) rebuilds them.
-4. **Update system state.** Any settings schemas that changed are migrated. Default values for new settings are applied. Deprecated settings are removed (or migrated to new equivalents).
+2. **Run only rollback-safe schema migrations before commit.** The `data` partition may contain user data in formats that the new OS needs to migrate, but pre-commit migrations must remain readable by the previous slot.
+3. **Rebuild derived artifact cache if needed.** If the kernel, Hermes version, or graphics stack changed, some cached artifacts (compiled shaders, Hermes bytecode) become invalid. The derived artifact service (LLP 0032) rebuilds them from immutable source objects.
+4. **Update system state in a backward-compatible way.** New settings fields may be added; destructive rewrites are deferred until they are no longer on the rollback path.
 5. **Signal boot success to the bootloader.** Once the user successfully interacts with the new system, the update service signals the bootloader to commit the new slot as permanent.
 6. **Show a "what's new" notification.** Non-intrusive, user-configurable. Tap to see the changelog.
+7. **Defer any non-rollback-safe cleanup.** Compaction or irreversible schema cleanup must wait until the old slot is no longer the active rollback target, or until an explicit backup/restore mechanism exists.
 
-If first boot fails (dm-verity error, migration failure, repeated crashes), automatic rollback kicks in. The user sees a prominent "update failed" notification and a prompt to report the failure.
+If first boot fails (dm-verity error, rollback-safe migration failure, repeated crashes), automatic rollback kicks in. The user sees a prominent "update failed" notification and a prompt to report the failure.
 
 ### What is explicitly out of scope
 
@@ -424,6 +462,7 @@ Users who need to update any of the above must use vendor-provided tools (which 
 - [ ] Update service daemon: check for updates, download, verify, install
 - [ ] Payload format: Android update_engine-compatible delta format
 - [ ] Ed25519 signing and verification
+- [ ] Define the rollback-safe `/data` migration contract and enforce it in the migration runner
 - [ ] First end-to-end update on the Nothing Phone: boot Exposé, apply a no-op update, reboot into the updated slot, commit
 - [ ] Rollback test: apply a known-bad update, verify bootloader fails over to the previous slot
 
@@ -437,14 +476,14 @@ Users who need to update any of the above must use vendor-provided tools (which 
 ### Phase 3: Tier 2 component updates (Step 21-22 timeframe)
 
 - [ ] Package store GC and versioning (LLP 0067)
-- [ ] Component manifest format: declares dependencies on Tier 1 versions, other components
+- [ ] Component manifest format: declares dependencies on Tier 1 versions and other Exposé-managed components
 - [ ] Live activation: stateless components activate immediately, stateful components defer to next launch
 - [ ] Per-component rollback: reset a Tier 2 component to its previous version without affecting anything else
 - [ ] First Tier 2 update: ship a new Hermes or Chromium version via the store instead of the system partition
 
 ### Phase 4: User experience polish (Step 22+ timeframe)
 
-- [ ] Settings UI for update channels, auto-install policies, retention windows
+- [ ] Settings UI for update channels, auto-install policies, and rollback affordances
 - [ ] Notification design for update availability, security updates, failed updates
 - [ ] "What's new" changelog presentation
 - [ ] Version pinning
@@ -457,25 +496,24 @@ Users who need to update any of the above must use vendor-provided tools (which 
 - [ ] Users can subscribe to security-only updates
 - [ ] Fast-track Tier 2 security updates to reduce time-to-fix
 
-### Phase 6: Snapshot migration evaluation (Step 23+ timeframe)
+### Phase 6: Virtual A/B and snapshot evaluation (Step 23+ timeframe)
 
-This is where the btrfs evaluation from LLP 0066 happens. If btrfs proves favorable, design the migration path from A/B EROFS to btrfs snapshots.
+This is where the alternative Tier 1 topology evaluation from LLP 0066 happens. Virtual A/B is evaluated first; btrfs follows only if it still looks worthwhile.
 
-- [ ] Parallel btrfs-based update implementation on a test device
+- [ ] Parallel Virtual A/B implementation on a test device
 - [ ] Measure: disk space, update bandwidth, rollback reliability, crash recovery
-- [ ] Compare against the shipping A/B mechanism
-- [ ] Decision gate: stay with A/B, or plan migration to snapshots?
+- [ ] Compare against the shipping classical A/B mechanism
+- [ ] If Virtual A/B is insufficient, build a parallel btrfs-based implementation and repeat the comparison
+- [ ] Decision gate: stay with classical A/B, move to Virtual A/B, or plan a future snapshot migration?
 
-## Migration path to snapshot-based updates (future)
+## Migration path to alternative Tier 1 update topologies (future)
 
-LLP 0066 keeps btrfs snapshots as a tracked alternative to A/B. If the evaluation in Phase 6 is favorable, Exposé could migrate to a snapshot-based update mechanism in a future major version. The RFC structure here is designed to make that migration possible without a rewrite.
+LLP 0066 keeps both Virtual A/B and btrfs snapshots as tracked alternatives to classical A/B. If the evaluation in Phase 6 is favorable, Exposé could migrate to one of those mechanisms in a future major version. The RFC structure here is designed to make that migration possible without a rewrite.
 
 **What would need to change:**
 
-- The partition layout: single system partition instead of A/B slots
-- The update payload format: snapshot-based deltas instead of dm-verity image deltas
-- The rollback mechanism: filesystem-level rollback instead of bootloader slot switching
-- The first-boot flow: verification of snapshot integrity instead of dm-verity root
+- For **Virtual A/B**: update payload orchestration, snapshot lifecycle management, and boot-success integration with compressed snapshots
+- For **btrfs**: the partition layout, the update payload format, the rollback mechanism, and the first-boot verification model
 
 **What would not change:**
 
@@ -494,9 +532,9 @@ This migration is explicitly not in scope for v1. It is mentioned here to ensure
 
 3. **Delta format specifics.** Exposé should pick a specific delta format in Phase 2. Candidates: Android's update_engine payload format (most tested), bsdiff (simpler), xdelta3 (more efficient). Measurement-based decision.
 
-4. **Retention window tuning.** 14 days is a starting point. Should it be longer? Configurable? User-specified per update? The tradeoff is disk space vs. rollback flexibility.
+4. **Rollback UX window.** Even though classical A/B physically retains the inactive slot until the next Tier 1 update, how long should the Settings UI prominently offer rollback? This is a product question, not a disk-space question.
 
-5. **Pre-update backup.** Should Exposé take a backup of user data before an update, just in case? iOS does (via iCloud). Android mostly does not. The cost is bandwidth and storage; the benefit is "you didn't lose everything when the update went wrong." Decision deferred, probably "yes for cloud users, no for offline users."
+5. **Pre-update backup for forward-only migrations.** The current design avoids destructive migrations in normal OTA. If Exposé later needs them, should it require a cloud/local backup first? That is the obvious escape hatch, but it adds cost and operational complexity.
 
 6. **Bootloader partnership.** The bootloader on the Nothing Phone (4a) Pro is Qualcomm's and is not open source. We rely on its boot control block implementation for A/B. If that has bugs or unexpected behavior, we may need to work around them. Phase 1 validation checks this.
 
@@ -511,6 +549,7 @@ This migration is explicitly not in scope for v1. It is mentioned here to ensure
 ## References
 
 - Android A/B updates: https://source.android.com/docs/core/ota/ab
+- Android Virtual A/B: https://source.android.com/docs/core/ota/virtual_ab
 - Android update_engine: https://android.googlesource.com/platform/system/update_engine/
 - ChromeOS update model: https://www.chromium.org/chromium-os/chromiumos-design-docs/filesystem-autoupdate/
 - iOS software update process (high level): https://support.apple.com/guide/security/system-software-updates-secdf5b7c5cb/web
