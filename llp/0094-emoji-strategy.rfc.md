@@ -1,15 +1,15 @@
-# LLP 0094: Emoji Strategy
+# LLP 0094: Exposure Emoji
 
 **Type:** RFC
 **Status:** Draft
 **Systems:** Typography, Rendering, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0092
+**Related:** LLP 0092, LLP 0093, LLP 0094 (Exposure Serif)
 
 ## Summary
 
-Expose will ship a fully original emoji set from day one — no fallback to an existing open-source set. The entire set of ~5,000 glyphs is generated using an AI pipeline constrained by a strict vector design system, with human art direction throughout. Emoji are designed to match the **de facto meaning** established by Apple's renderings, not the often-misleading Unicode consortium names. The vector-native format enables differentiating features: user-selectable emoji styles, grayscale/color duality, and on-device custom emoji generation.
+**Exposure Emoji** is Expose's original emoji set, completing the Exposure type family (Exposure Sans, Exposure Serif, Exposure Mono). Expose will ship a fully original emoji set from day one — no fallback to an existing open-source set. The entire set of ~5,000 glyphs is generated using an AI pipeline constrained by a strict vector design system, with human art direction throughout. Emoji are designed to match the **de facto meaning** established by Apple's renderings, not the often-misleading Unicode consortium names. The vector-native format enables differentiating features: user-selectable emoji styles, grayscale/color duality, and on-device custom emoji generation.
 
 ## Motivation
 
@@ -51,7 +51,7 @@ This catalog becomes a shared reference for both human artists and AI generation
 
 ### Vector-native format
 
-Expose emoji are SVG, not bitmaps. This is a deliberate choice that trades some near-term expressiveness for long-term advantages:
+Exposure Emoji are SVG, not bitmaps. This is a deliberate choice that trades some near-term expressiveness for long-term advantages:
 
 **Why vector:**
 - **Programmable consistency.** A vector design system can *enforce* constraints — palette, stroke widths, corner radii, shadow parameters, icon grid — with code. Deviations are detectable and fixable programmatically. This is how you get "same person, same mood" across 5,000 glyphs.
@@ -194,7 +194,7 @@ These features are enabled by the vector-native format and would be impractical 
 
 ### Visual style guidelines
 
-The Expose emoji style targets the qualities people respond to in Apple's set without imitating it:
+The Exposure Emoji style targets the qualities people respond to in Apple's set without imitating it:
 
 - **Subtle dimensionality.** Soft gradients and gentle shadows — not flat, not full 3D. Things should feel like they have weight without looking like plastic toys.
 - **Warm color palette.** Slightly warm yellows for faces (not primary yellow), rich saturated accent colors. The palette should feel premium, not clinical.
@@ -206,7 +206,7 @@ The Expose emoji style targets the qualities people respond to in Apple's set wi
 
 The pipeline produces vector emoji from text descriptions:
 
-1. **Anchor set creation.** Artist draws 30-50 emoji by hand in the Expose style. These define the visual language and become training data.
+1. **Anchor set creation.** Artist draws 30-50 emoji by hand in the Exposure Emoji style. These define the visual language and become training data.
 2. **Design system extraction.** From the anchor set, codify the formal rules: palette, stroke weights, grid, corner radii, shadow parameters. Build automated validators.
 3. **LoRA fine-tuning.** Train a LoRA adapter on the anchor set so the generation model produces on-style bitmap concepts.
 4. **Batch generation.** For each emoji, generate 10-20 bitmap candidates using the semantic brief as prompt and the LoRA for style. Generate in category batches, conditioning on a per-category anchor.
@@ -228,7 +228,7 @@ Multiple reinforcing mechanisms ensure the set feels unified:
 
 ### Licensing
 
-- **Expose emoji:** Owned by Expose. Created as original works using AI-assisted tooling. The semantic briefs reference Apple's renderings for meaning but do not copy any artwork.
+- **Exposure Emoji:** Owned by Expose. Created as original works using AI-assisted tooling. The semantic briefs reference Apple's renderings for meaning but do not copy any artwork.
 - **User-generated emoji (Phase 3):** Users own their creations. Expose retains a license to transmit and render them across devices.
 - **Design system specification:** Consider open-sourcing the design system (grid, palette, stroke rules) to allow third-party emoji sets that are compatible with Expose's rendering pipeline.
 
