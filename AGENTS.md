@@ -21,3 +21,10 @@ This project uses **Linked Literate Programming (LLP)** as defined in [LLP 0000]
 - Read relevant LLP documents before implementing features or fixing bugs in the areas they cover.
 - If you make a design decision worth documenting, write or update an LLP for it.
 - Prefer updating an existing LLP over creating a new one when the topic is already covered.
+
+## Git workflow
+
+- Default to working directly on `main`.
+- Do not create a new branch unless the user explicitly asks for one or there is a strong reason to do so.
+- Worktrees are acceptable when doing substantial parallel work, but they are not the default workflow.
+- By default, keep advancing `main` and push `main` to GitHub regularly rather than staging work on long-lived branches.
