@@ -5,8 +5,8 @@
 **Systems:** OS, Security, Distribution, Boot, Storage
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0012, LLP 0020, LLP 0032, LLP 0040, LLP 0066, LLP 0067
+**Revised:** 2026-04-09 (trust-chain, activation semantics, and distribution refinements incorporated)
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0012, LLP 0020, LLP 0032, LLP 0040, LLP 0063, LLP 0066, LLP 0067
 
 ## Summary
 
@@ -14,9 +14,9 @@ This RFC proposes Exposé's OTA system update mechanism. The design is intention
 
 1. **A/B EROFS system partitions** (per LLP 0066) as the transport for the core OS. Two slots, bootloader-managed rollback, atomic commit on boot success.
 2. **Delta payloads** for minimizing download size. The update server knows which version the user is on and sends only the bytes that differ.
-3. **Signed and verified at every step.** Every OS image is signed by Exposé's OTA key. Signatures are verified before write, before boot, and continuously during operation via dm-verity.
+3. **Signed and verified at every step, with separate trust chains.** OTA payload verification, boot-time AVB / `vbmeta` verification, and runtime Tier 2 component verification are distinct mechanisms and are kept separate in the design.
 4. **Component updates via the content-addressed store.** Many "OS" things are actually in the shared package store (LLP 0067): Hermes, Chromium, the Expo SDK, system apps, fonts, ICU data, and potentially some Exposé-owned shared bundles. These update independently of the system partition — smaller downloads, no reboot for most changes, faster security response.
-5. **User agency by default.** Unlike iOS, Exposé does not block downgrades or force installs. Users are warned about the consequences of installing old or unsigned versions, but ultimately the user is the authority over their device (LLP 0004). No SHSH-style signing windows.
+5. **User agency by default, within honest hardware limits.** Exposé does not use server-side signing windows or forced-upgrade policy. Where the boot chain allows it, users can install older signed versions; where secure rollback counters on locked devices block that, the OS says so plainly and routes broader downgrades through explicit recovery / unlocked expert flows instead of pretending the limit does not exist.
 6. **Bootloader-level rollback protection.** The bootloader tracks boot success over N attempts; failures automatically revert to the previous slot. This is the failsafe against a bad update.
 7. **A rollback-safe data migration contract.** A/B only rolls back system/vendor bytes, not `/data`, so routine OTA updates are constrained to backward-compatible migrations while the previous slot remains the rollback target.
 8. **Security patches are a separate channel with faster cadence** than feature updates. Critical security fixes can ship as component updates without a full OS update in most cases.
@@ -51,7 +51,7 @@ Exposé has two distinct categories of things that get updated, and they need di
 **Tier 1: The core OS (system partition)**
 - Kernel, initramfs, init system
 - Core system services (compositor base, low-level drivers, Binder, systemd)
-- Drivers and firmware loaders
+- Drivers, firmware loaders, and LLP 0063's eBPF objects under `/lib/expose/bpf/`
 - Base libraries: glibc, Mesa, libcamera, etc.
 - The minimal rootfs needed to boot and reach a working state
 
@@ -66,7 +66,7 @@ This lives in the EROFS system partitions (A/B slots per LLP 0066). Updates are 
 - Exposé-owned shared base bundles from LLP 0067
 - Fonts, ICU data
 
-These live on the `store` partition as content-addressed objects (LLP 0009, LLP 0067). Updates are incremental, can happen without reboot, and use the existing content-addressed machinery.
+These live under the `/store` namespace on the shared writable pool as content-addressed objects (LLP 0009, LLP 0067). Updates are incremental, can happen without reboot, and use the existing content-addressed machinery.
 
 **The key architectural decision is: how much do we push into Tier 2?**
 
@@ -75,7 +75,7 @@ Aggressively pushing things into Tier 2 is a win because:
 - Updates can ship faster (no alignment to OS release cadence)
 - Reboot is not needed for most changes
 - Critical security fixes can ship immediately for any component in Tier 2
-- Users can roll back individual components, not just whole OS versions
+- Users can roll back eligible individual components, not just whole OS versions
 
 The cost is that Tier 2 components must be designed to update at runtime without breaking running processes. This is straightforward for stateless components (static libraries, data files) and harder for running services (you cannot upgrade the compositor without restarting it).
 
@@ -116,7 +116,7 @@ vendor_b    EROFS + dm-verity, ~500 MB
 
 **The full update flow:**
 
-1. **Check for update.** The update service polls a signed update manifest from the Exposé update server periodically (once per day by default, user-configurable). The manifest lists available versions and their metadata.
+1. **Check for update.** The update service polls a signed update manifest from the configured Exposé update endpoints periodically (once per day by default, user-configurable). The manifest lists available versions and their metadata.
 
 2. **Eligibility and user consent.** If a new version is available, the service evaluates the user's auto-update policy and either downloads silently (Wi-Fi + charging + user opted in) or surfaces a notification ("Update available — review and install").
 
@@ -124,7 +124,7 @@ vendor_b    EROFS + dm-verity, ~500 MB
 
 4. **Download payload.** The delta is streamed to a temporary file on the `data` partition. Interrupted downloads can resume. The download is rate-limited to respect metered networks (LLP 0040).
 
-5. **Verify signature.** Before touching the inactive slot, the payload's signature is verified against Exposé's OTA public key, which ships with the device in the system partition. If verification fails, the payload is discarded.
+5. **Verify signature.** Before touching the inactive slot, the payload's signature is verified against Exposé's OTA public key from the currently running, already-verified OS image. Boot-time acceptance of the resulting slot remains governed by the separate AVB trust chain below. If verification fails, the payload is discarded.
 
 6. **Apply to inactive slot.** The updater reads the delta and writes the new EROFS image to the inactive system slot (and vendor slot, if included). Writes use direct I/O to avoid polluting the page cache. The currently-running slot is completely untouched.
 
@@ -136,7 +136,7 @@ vendor_b    EROFS + dm-verity, ~500 MB
 
 10. **Boot from new slot.** The bootloader reads the boot control block, sees the "try next boot" flag, and boots from the new slot. As it boots, it decrements a "attempts remaining" counter in the boot control block.
 
-11. **Boot success detection.** After the system successfully reaches a defined "boot success" state (compositor running, home screen shown, user-initiated interaction received, or a timeout after a successful init sequence), the update service signals the bootloader: "this slot is good. Commit."
+11. **Boot success detection.** After the system reaches a defined "boot success" state, the update service signals the bootloader: "this slot is good. Commit." The v1 definition is: boot-complete services healthy, compositor running, home screen shown, no critical-service crash loop, and either (a) an actual user interaction after the updated slot reached the home screen, or (b) 10 minutes of stable idle after that point with watchdog pings still succeeding. This keeps the device in trial mode if it crashes early, but avoids waiting forever when the user updates and then sets the phone down.
 
 12. **Commit.** The bootloader marks the new slot as the permanent active slot and the old slot as inactive. The old slot remains available as the one-step rollback target until a later Tier 1 update overwrites it. Classical A/B reserves both slots up front; this is rollback availability, not reclaimable free space.
 
@@ -187,6 +187,26 @@ Every payload, delta or full, is wrapped in a signed envelope:
 
 Signature verification happens before any writes to flash. The client never trusts any byte of the payload until the signature is verified. The signature covers the manifest, the payload, and the binding between them — an attacker cannot swap the payload of one update with the signature of another.
 
+`Source version` and `Required minimum source version` are intentionally different fields:
+
+- **Source version** is the exact build the delta was produced against.
+- **Required minimum source version** is a lower bound on what the client may already be running for the payload to remain valid. In the common case of a simple exact-version delta, these are the same. They differ only when a payload is explicitly constructed to accept a family of nearby source builds that share the same rollback-safe migration and block-map assumptions.
+
+If the client's current version is older than the required minimum, the payload must not apply; the server instead needs to chain another delta or serve a full image.
+
+### Update distribution and federation
+
+Exposé should not treat "one project-owned update server" as the whole design. The authoritative object is the **signed manifest plus hash-verified payload**, not the origin that delivered it.
+
+The design answer is:
+
+- Exposé publishes signed update manifests.
+- Payloads and Tier 2 objects may be served from Exposé infrastructure, mirrors, or arbitrary CDNs.
+- The manifest may list multiple candidate URLs for the same payload.
+- Clients trust only the signature and digest, not the transport origin.
+
+This makes the distribution layer federatable by default. A project outage, mirror outage, or CDN migration should not invalidate the update model so long as the signed manifest and payload hashes remain available.
+
 ### Tier 2: Component updates via the content-addressed store
 
 Tier 2 updates use LLP 0009's content-addressed object model, extended with cross-app sharing per LLP 0067. The flow is different from Tier 1 because there is no "slot" and no reboot.
@@ -195,10 +215,10 @@ Tier 2 updates use LLP 0009's content-addressed object model, extended with cros
 
 1. **Check for update.** Same update manifest as Tier 1. The manifest lists Tier 2 components and their current hashes.
 2. **Download.** For components that are newer than the local version, download the new object tree. The content-addressed store deduplicates — objects we already have are not re-downloaded.
-3. **Verify signatures.** Each Tier 2 **system component** is signed by Exposé (or another explicitly trusted platform publisher). Signatures are verified before the objects are made visible to applications. Ordinary third-party app updates continue to use LLP 0009's app-signing model and are not part of the OTA root of trust.
-4. **Install to store.** New objects are written to the `store` partition. Old objects remain until GC reclaims them.
-5. **Live activation for most components.** For stateless components (static libraries, fonts, data files), the new version is immediately available to any process that opens it fresh. Processes that already had the old version open continue using the old version until they close it.
-6. **Restart required for stateful components.** For live services (system apps, the compositor if it were a Tier 2 component), activation requires restarting the process. The update service schedules this at an opportune time (next launch, next device idle).
+3. **Verify signatures.** Each Tier 2 **system component** is signed by Exposé (or another explicitly trusted platform publisher). Signatures are verified before the objects are made visible to applications. Canonical boundary statement: **Exposé-signed Tier 2 components are part of the platform update trust model here; third-party app blobs in `/store` are not.** Ordinary third-party app updates continue to use LLP 0009's app-signing model and LLP 0067's shared-blob rules, not the OTA root of trust.
+4. **Install to store.** New objects are written under `/store`. Old objects remain until GC reclaims them.
+5. **Live activation for most components.** For stateless components (static libraries, fonts, data files), the new version is immediately available to any process that opens it fresh. Processes that already had the old version mapped continue using the old version until they restart or reopen it.
+6. **Restart required for stateful components.** For live services (system apps, the compositor if it were a Tier 2 component), activation requires restarting the process. The update service schedules this at an opportune time (next launch, next device idle). This means "Tier 2 activates quickly" but not "every already-running process is instantly fixed."
 7. **No reboot required.** The kernel does not restart. Other services do not restart. Only the specific component being updated.
 
 **Example: Chromium security update**
@@ -214,10 +234,10 @@ That is the Android model and it is slow (sometimes weeks between upstream fix a
 - Chromium is a content-addressed component in the store
 - The update manifest lists a new Chromium version
 - Users running the old Chromium see a notification the next time they launch the browser: "Chromium updated"
-- The new version is used from the next launch onward
+- The new version is used from the next launch onward; already-running browser or WebView host processes keep the old version until restart
 - Old version is garbage-collected after a retention period
 
-No reboot, no system update, hours from fix to delivery instead of weeks. This is the payoff of pushing as much as possible into Tier 2.
+No reboot, no system update, hours from fix to delivery instead of weeks. Time-to-fix is still bounded by the longest-lived process using the old component, but that is materially better than waiting for a full Tier 1 reboot cycle. This is the payoff of pushing as much as possible into Tier 2.
 
 ### Data migration contract
 
@@ -238,17 +258,37 @@ The practical consequence is that Exposé's OTA system is conservative by design
 
 This is the most security-critical part of the entire OS and deserves detailed treatment.
 
+**Separate trust chains:**
+
+This RFC needs three distinct chains of trust, and they must not be conflated:
+
+1. **Boot-time AVB / vbmeta trust chain.** The bootloader and secure hardware verify `boot`, `init_boot`, `vendor_boot`, `vbmeta`, and the dm-verity-protected system/vendor images before the new slot ever runs. The trust anchor for this chain lives in bootloader / secure-hardware state (or in a user-provisioned custom-key mechanism on devices that support one), not in the system partition being verified.
+2. **OTA payload trust chain.** The running update service verifies the downloaded payload before writing the inactive slot. The public keys for this chain can live in the currently active, already-verified OS image because the updater is ordinary runtime code, not first-boot code.
+3. **Tier 2 component trust chain.** The component loader verifies Exposé-signed Tier 2 component manifests and objects before activation. This is a runtime trust chain like the OTA payload chain, not a bootloader trust chain.
+
+The important consequence is: **the bootloader cannot depend on keys or revocation lists stored only inside the system partition it is about to verify.** Runtime-managed trust metadata governs what the updater and component loader accept, not what the bootloader accepts at first boot.
+
+Practical device story:
+
+- The chain starts in the SoC secure boot ROM, then the vendor bootloader, then AVB / `vbmeta`, and only then the kernel and dm-verity-protected slot contents.
+- On locked devices, everything before the kernel is the OEM / SoC vendor's trust chain, not something Exposé can retrofit in userspace.
+- On Pixel-class devices, advanced users can switch the AVB trust anchor by unlocking the bootloader and provisioning a custom AVB key (for example via `fastboot flash avb_custom_key`).
+- On Nothing / Qualcomm-class devices, equivalent custom-key support depends on what the vendor bootloader and fastboot implementation actually expose. Exposé must characterize that during bring-up rather than assume it exists.
+
 **Keys:**
 
 Exposé has a small number of signing keys, each with a specific role:
 
-1. **OTA root key.** The ultimate authority for OS updates. Used to sign "signing authority delegation" records, not individual releases. Kept offline in a hardware security module. Compromise of this key would be catastrophic; rotation procedures must exist.
-2. **OTA release key.** Signs individual Tier 1 release payloads. Delegated authority from the root key, rotated regularly (e.g., yearly). Compromise is serious but recoverable via the root key.
-3. **Security patch key.** Signs Tier 1 security-only patches. Separate from the release key so the release key's loss does not affect security patch availability.
-4. **Component signing keys.** One per major Tier 2 component (Chromium, Hermes, Expo SDK, system apps). Delegated by the release key. Compromise of one does not affect others.
-5. **Recovery key.** Used only for factory-reset firmware and extreme recovery scenarios. Kept offline in cold storage.
+1. **AVB boot key / custom-key authority.** Verifies boot images and `vbmeta` at boot. This anchor lives in bootloader or secure-hardware state, or in a user-provisioned custom-key slot on devices that support it. It is not a normal runtime-managed key.
+2. **OTA root key.** The ultimate authority for OTA payload signing policy. Used to sign delegation records, not ordinary release payloads. Kept offline in a hardware security module. Compromise of this key would be catastrophic; rotation procedures must exist.
+3. **OTA release key.** Signs ordinary Tier 1 release payloads. Delegated authority from the OTA root key, rotated regularly (e.g., yearly). Compromise is serious but recoverable via the OTA root key.
+4. **Security patch key.** Signs Tier 1 security-only patches. Separate from the release key so the release key's loss does not affect security patch availability.
+5. **Component signing keys.** One per major Tier 2 component (Chromium, Hermes, Expo SDK, system apps). Delegated by the OTA root or release authority and used only by the runtime component loader, not the bootloader.
+6. **Recovery / archival signing key.** Used only for explicit recovery scenarios and signed historical images that Exposé still chooses to distribute. Kept offline in cold storage.
 
-The public keys for all of these ship with the OS, in the signed system partition. dm-verity protects them from tampering while the system is running.
+The AVB boot key (or custom-key slot) lives outside the OS image. The OTA and Tier 2 public keys ship in the active verified OS image and are used by the updater and runtime loaders.
+
+The recovery / archival key is intentionally narrow. It signs full recovery images or historical restore images used in explicit factory-reset, offline reflash, or "return this device to a known clean baseline" flows. It is not part of the ordinary OTA cadence and should require an explicit recovery UI or expert path, not a background update.
 
 **Verification points:**
 
@@ -256,7 +296,7 @@ An OS update is verified at multiple points:
 
 1. **Download time.** Signature on the payload envelope is verified before any writes to flash.
 2. **Write time.** The dm-verity hash tree is computed from the written image and verified against the signed manifest. This catches write corruption and tampered payloads.
-3. **Boot time.** The bootloader verifies the kernel and initramfs signatures before jumping to the kernel. The kernel verifies the dm-verity hash tree root before mounting the system partition.
+3. **Boot time.** The bootloader verifies the new slot's boot images / `vbmeta` using the AVB trust anchor and rollback metadata that exist outside the slot itself. The kernel then verifies the dm-verity hash tree root before mounting the system partition.
 4. **Continuous runtime.** dm-verity verifies every block of the system partition as it is read. An attacker who somehow modifies the underlying block device after boot triggers an integrity failure and kernel panic.
 5. **Component activation.** Tier 2 component signatures are verified before the component is loaded into any process.
 
@@ -266,9 +306,10 @@ This is multiple layers of defense. An attacker must subvert every one of them t
 
 Key rotation procedures must be designed in from the start, because compromise does happen and "we don't know how to rotate" is a catastrophic failure mode.
 
-- **Release key rotation:** yearly by default, or immediately on suspected compromise. The new release key is delegated by the root key. Old releases continue to verify against the old key until they are retired.
-- **Revocation:** Compromised keys are added to a signed revocation list. The revocation list is distributed via OTA updates and is honored by the bootloader. A device with a revoked key in its trust store refuses to install updates signed by that key.
-- **Trust root rotation:** The root key itself can be rotated, but this is a very rare event that requires a carefully managed migration. A new root key is installed via a signed update that itself is signed by the old root. After a grace period, the old root is revoked.
+- **Release key rotation:** yearly by default, or immediately on suspected compromise. The new release key is delegated by the OTA root key. Old payloads continue to verify against the old release key until they are retired.
+- **Runtime revocation:** Compromised OTA or component keys are added to signed trust metadata distributed through normal updates. The updater and component loader honor this metadata when deciding what new payloads or components to accept.
+- **Boot-time revocation / rotation:** AVB boot-key rotation is a separate, device-specific problem. If the target device supports updateable boot trust metadata or user-provisioned custom keys, Exposé should use that mechanism. If it does not, locked-device boot trust is bounded by what the vendor bootloader exposes and cannot be retrofitted purely by shipping a revocation list inside `/system`.
+- **Trust root rotation:** The OTA root key itself can be rotated, but this is a very rare event that requires a carefully managed migration. A new root key is installed via a signed update that itself is signed by the old root. After a grace period, the old root is retired.
 
 ### Why we do NOT use SHSH-style signing windows
 
@@ -285,9 +326,9 @@ Reasons:
 
 What we *do* have:
 
-- **Cryptographic verification.** Any OS image that tries to install must be signed by a trusted key. Unsigned or untrusted images require explicit user override (similar to LLP 0045's developer mode).
+- **Cryptographic verification.** Any OS image that tries to install must be signed by a trusted key. Unsigned or untrusted images require an explicit recovery / unlocked-bootloader / expert-override path supported by the device. Ordinary developer mode (LLP 0045) does not by itself unlock the boot chain or disable verified boot.
 - **Warnings on old versions.** If a user tries to install a version with known security vulnerabilities, the installer warns prominently: "This version has known security issues that were fixed in version X.Y.Z. Install anyway?" The warning is honest about the risk, but the user can proceed.
-- **Revocation of compromised keys.** If a signing key is compromised, all payloads signed with that key are rejected regardless of how they reach the device.
+- **Revocation of compromised keys.** If an OTA or Tier 2 component signing key is compromised, new payloads or components signed with that key are rejected regardless of how they reach the device. Boot-time AVB trust follows the separate boot-key rules above.
 
 This combination gives us the security benefits of signed updates without Apple's user-hostile policies.
 
@@ -332,9 +373,11 @@ This is the A/B scheme's native failsafe. If a new slot fails to boot successful
 
 This guarantee is only honest because of the data migration contract above: before commit, the update path is restricted to rollback-safe `/data` changes.
 
+It is also only honest if the target device's rollback-index behavior preserves the bootloader's own A/B fallback path until boot success is committed. Exposé therefore has to validate per target device when rollback counters advance and ensure the ordinary failure-revert path is not accidentally burned before the new slot is accepted.
+
 **User-initiated rollback:**
 
-Until the next Tier 1 update overwrites the inactive slot, the previous slot remains the one-step local rollback target. Users can roll back via Settings → System → Advanced → Rollback to previous version. The flow:
+Until the next Tier 1 update overwrites the inactive slot, the previous slot remains the one-step local rollback target, subject to the device's AVB rollback-index semantics. Users can roll back via Settings → System → Advanced → Rollback to previous version. The flow:
 
 1. User confirms the rollback.
 2. Bootloader flag is set to boot from the previous slot.
@@ -344,7 +387,7 @@ Until the next Tier 1 update overwrites the inactive slot, the previous slot rem
 
 Classical A/B does **not** reclaim user-visible free space by "expiring" rollback. The previous slot simply stops being the local rollback target once a newer Tier 1 update overwrites it. After that point, the user can no longer roll back to that specific version through the local slot mechanism, but can:
 
-- Download an old version from the Exposé update server (if still hosted) and install it as a "downgrade" (which goes through the normal install flow with a "this version has known issues" warning)
+- Download an old version from the Exposé update server (if still hosted) and install it as a "downgrade" if the device's rollback policy still permits it, or through an explicit expert / recovery flow if it does not
 - Restore from a backup that was taken on the old version
 
 **Version pinning:**
@@ -359,7 +402,10 @@ Pinning is a first-class setting, not a hidden developer option.
 
 **Rollback beyond the locally retained previous slot:**
 
-If the user explicitly requests it via recovery mode or developer mode, they can install any signed version, regardless of whether it is older than the current one. This is the equivalent of "downgrade via IPSW" on iOS, except we actually allow it.
+Broader downgrade is bounded by hardware reality:
+
+- On **locked devices**, secure rollback counters may make some older signed images unbootable once the device has advanced past their rollback index. Exposé must say this plainly in the UI rather than promising "any signed version" unconditionally.
+- On devices / flows that support it, broader downgrade can still happen through **recovery, unlocked-bootloader, or user-provisioned custom-key expert paths**. That is the right place for "I understand the risk, install this older image anyway," not ordinary developer mode.
 
 ### Component updates via the package store (Tier 2 mechanics)
 
@@ -380,9 +426,19 @@ Tier 2 components can depend on Tier 1 versions. A new Chromium version might re
 
 This means Tier 2 updates are not always strictly independent of Tier 1, but they are as independent as possible. Most Tier 2 updates have no Tier 1 dependency and ship immediately.
 
+**Tier 2 rollback contract:**
+
+Tier 2 rollback is not one monolithic promise. It depends on whether the component is stateless or carries persistent state:
+
+- **Stateless components** (fonts, ICU data, many shared runtimes, read-only libraries) are freely rollbackable by repointing the runtime to the previous content hash.
+- **Stateful components** (system apps or services with on-disk schemas, indexes, or caches) may only advertise rollback if their state remains dual-readable across one component rollback boundary or if they ship an explicit snapshot / restore plan.
+- If a Tier 2 component cannot meet that contract, the update UI must mark it as **forward-only on the local device**. The component may still update live, but immediate rollback is not promised.
+
+This is the Tier 2 analog of the Tier 1 `/data` migration contract: rollback is only honest when the data model cooperates.
+
 **Rolling back a component:**
 
-Tier 2 components can be rolled back independently. If a new Hermes version has a regression, the user (or the automated regression detector) can roll back just that component by pointing the runtime to the previous content-addressed hash. No reboot, no system-wide impact.
+Tier 2 components that satisfy the rollback contract above can be rolled back independently of Tier 1. If a new Hermes version has a regression, the user (or the automated regression detector) can roll back just that component by pointing the runtime to the previous content-addressed hash. That rollback is still **global for every consumer of that shared component**: every app using the shared Hermes runtime sees the change. If a component is marked forward-only, the remediation path is "update to a fixed newer version" rather than "roll back immediately."
 
 ### Security patch channel
 
@@ -404,6 +460,8 @@ Security patches ship on a separate, faster channel than feature updates.
 **Android's Security Patch Level model:**
 
 Exposé adopts a similar monthly security bulletin model. Each month, the Exposé security team publishes a security bulletin listing CVEs patched and affected components. Users can see their current security patch level in Settings and understand when it was last updated.
+
+But the SPL-style aggregate should not be the only user-visible metric. Settings and the bulletin should also expose per-component security state: affected component, fix version, and fix date for major Exposé-managed Tier 1 and Tier 2 components. The SPL is parity with Android norms; the per-component view is the honest operational picture.
 
 ### Bandwidth and power policy
 
@@ -463,6 +521,7 @@ Users who need to update any of the above must use vendor-provided tools (which 
 - [ ] Payload format: Android update_engine-compatible delta format
 - [ ] Ed25519 signing and verification
 - [ ] Define the rollback-safe `/data` migration contract and enforce it in the migration runner
+- [ ] Characterize AVB rollback-index behavior on the target devices and define exactly which rollback / downgrade paths remain possible on locked devices versus recovery / unlocked expert flows
 - [ ] First end-to-end update on the Nothing Phone: boot Exposé, apply a no-op update, reboot into the updated slot, commit
 - [ ] Rollback test: apply a known-bad update, verify bootloader fails over to the previous slot
 
@@ -478,7 +537,7 @@ Users who need to update any of the above must use vendor-provided tools (which 
 - [ ] Package store GC and versioning (LLP 0067)
 - [ ] Component manifest format: declares dependencies on Tier 1 versions and other Exposé-managed components
 - [ ] Live activation: stateless components activate immediately, stateful components defer to next launch
-- [ ] Per-component rollback: reset a Tier 2 component to its previous version without affecting anything else
+- [ ] Per-component rollback for components that satisfy the rollback contract; forward-only marking and remediation policy for those that do not
 - [ ] First Tier 2 update: ship a new Hermes or Chromium version via the store instead of the system partition
 
 ### Phase 4: User experience polish (Step 22+ timeframe)
@@ -528,7 +587,7 @@ This migration is explicitly not in scope for v1. It is mentioned here to ensure
 
 1. **Security bulletin cadence.** Monthly is standard (Android, iOS, most Linux distros), but is it right for Exposé? Could we ship security patches faster if Tier 2 handles most of them? This interacts with the security team structure, which does not exist yet.
 
-2. **Update server infrastructure.** Who runs it? Exposé (the project) could host a single authoritative update server. But that is a single point of failure. Mirror network? Signed payloads on arbitrary CDNs? Needs design.
+2. **Mirror governance and discovery.** The architectural answer is signed manifests plus transport-agnostic payload hosting on mirrors / CDNs. The remaining open question is operational: how are default mirrors discovered, ranked, rate-limited, and removed when they misbehave?
 
 3. **Delta format specifics.** Exposé should pick a specific delta format in Phase 2. Candidates: Android's update_engine payload format (most tested), bsdiff (simpler), xdelta3 (more efficient). Measurement-based decision.
 
@@ -542,7 +601,7 @@ This migration is explicitly not in scope for v1. It is mentioned here to ensure
 
 8. **Chromium update cadence.** Chromium ships security updates roughly every 2 weeks. Can Exposé's Tier 2 pipeline keep up? This is a team-capacity question as much as a technical one.
 
-9. **Developer-mode escape hatches.** Users in developer mode (LLP 0045) can install arbitrary images, including unsigned ones. This is important for development but needs a clear "you are on an unsigned build" indicator and should not be the default.
+9. **Recovery / expert escape hatches.** Ordinary developer mode (LLP 0045) does not unlock the boot chain or authorize arbitrary OS images. If Exposé supports installing unsigned or older images, that has to live in explicit recovery / unlocked-bootloader / custom-key expert flows with a clear "you are on an unsigned or non-standard build" indicator.
 
 10. **Emergency hotfix process.** If a critical vulnerability is actively exploited in the wild, what is the fastest path from "fix committed" to "fix on user devices"? This needs a documented procedure, not just "we'll figure it out when it happens."
 

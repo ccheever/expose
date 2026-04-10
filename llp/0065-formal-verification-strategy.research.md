@@ -5,21 +5,21 @@
 **Systems:** Security, IPC, Drivers, Kernel, Correctness
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09
-**Related:** LLP 0005, LLP 0013, LLP 0021, LLP 0063
+**Revised:** 2026-04-09 (expanded to cover OTA/update-state correctness)
+**Related:** LLP 0005, LLP 0013, LLP 0021, LLP 0063, LLP 0068
 
 ## Summary
 
-LLP 0063 (Adaptive Driver Architecture) and LLP 0013 (IPC Mechanisms) both commit Exposé to shared-memory ring buffer communication between the kernel, drivers, and user-space services. This design choice has a notable risk: concurrent shared-memory protocols are one of the hardest classes of systems software to get right, and Linux's own `io_uring` subsystem has been a persistent source of security vulnerabilities since its introduction. Google disabled `io_uring` by default on Android and ChromeOS in 2023 after a sustained flow of high-severity CVEs.
+LLP 0063 (Adaptive Driver Architecture) and LLP 0013 (IPC Mechanisms) both commit Exposé to shared-memory ring buffer communication between the kernel, drivers, and user-space services. LLP 0068 (OTA System Updates) also commits Exposé to a high-stakes slot-state machine governing boot-success commit, rollback, and migration gates. These are exactly the sorts of protocol-heavy mechanisms that fail catastrophically when they are "locally plausible" but globally wrong. Linux's own `io_uring` subsystem is a warning here: concurrent shared-memory protocols are one of the hardest classes of systems software to get right, and `io_uring` has been a persistent source of security vulnerabilities since its introduction. Google disabled `io_uring` by default on Android and ChromeOS in 2023 after a sustained flow of high-severity CVEs.
 
 Exposé has an opportunity to avoid that fate because it is starting fresh and because Rust (LLP 0005) mechanically prevents the largest class of `io_uring`-style bugs at compile time. But Rust does not prevent protocol-level races, logic bugs, or memory-ordering mistakes in unsafe code. For the critical core — ring buffers, the capability broker, Binder bindings, and kernel shims — Rust alone is not enough.
 
 This document surveys the available verification and correctness techniques and recommends a layered strategy:
 
 1. **Rust by default** (already required by LLP 0005)
-2. **TLA+ or Alloy for protocol-level verification** of ring buffers, capability leases, and mode-transition signaling
+2. **TLA+ or Alloy for protocol-level verification** of ring buffers, capability leases, mode-transition signaling, and OTA slot-state transitions
 3. **Loom and weak-memory litmus testing** for implementation-level atomic ordering
-4. **Kani for Rust bounded model checking** of the critical core
+4. **Kani for Rust bounded model checking** of the critical core and update-state validators
 5. **Verus for functional correctness** on the very load-bearing pieces (optional, high effort)
 6. **Continuous fuzzing** (syzkaller-equivalent) of the kernel/user boundary
 7. **Security review and audit** for the small C kernel shims
@@ -286,6 +286,7 @@ These components are load-bearing for the security and correctness of the entire
 | Binder userspace binding (Rust) | Kani proofs on serialization, fuzzing on message handling |
 | Kernel shim for each driver subsystem | Manual audit + fuzzing + small LoC budget |
 | App package signature verification | Kani proofs + fuzzing |
+| OTA slot state machine, boot-success commit, and migration gate | TLA+ protocol spec + Kani proofs on state validators + fuzzing of updater inputs and interrupted-update edges |
 
 ### Tier 2: Should verify where possible
 
@@ -341,6 +342,7 @@ Start with the cheapest technique that could catch a bug class, and escalate onl
 - **LLP 0013 (IPC Mechanisms).** The shared-memory ring buffer described in LLP 0013 is the first and most important Tier 1 component. Its protocol should be specified in TLA+ and its Rust implementation checked with Kani.
 - **LLP 0021 (Capability Broker).** The capability broker issues scoped leases and handles. Its token validation logic should be Kani-verified. Its protocol interactions with system services might warrant a TLA+ spec.
 - **LLP 0063 (Adaptive Driver Architecture).** The mode-transition broadcast mechanism, the kernel shim interaction with the ring buffer, and the adaptive signaling protocol all fall into Tier 1. The kernel shims themselves require manual audit plus fuzzing because they are not Rust.
+- **LLP 0068 (OTA System Updates).** The updater / bootloader handshake, slot-commit protocol, rollback-state transitions, and rollback-safe migration gate are Tier 1 correctness work. A bug here can brick devices or silently violate rollback guarantees.
 - **LLP 0020 (App Trust & Developer Identity).** Signature verification logic is security-critical and should be Kani-verified.
 
 ## Open questions
