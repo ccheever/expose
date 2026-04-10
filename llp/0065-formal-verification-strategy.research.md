@@ -73,49 +73,77 @@ Rust's ownership model prevents the largest class of bugs that have affected `io
 
 **TLA+** is a specification language developed by Leslie Lamport. You write a mathematical model of a concurrent system — variables, actions, invariants — and the model checker (`TLC`) exhaustively explores all possible interleavings up to a bound to verify the invariants hold. It is the tool of choice for concurrent protocol verification at organizations that use it — Amazon S3 and DynamoDB, Microsoft Azure Cosmos DB, MongoDB, and others use TLA+ to verify distributed and concurrent protocols.
 
-A TLA+ spec for Exposé's ring buffer might look like:
+A TLA+ spec for Exposé's ring buffer models the producer and consumer as **separate concurrent processes** — this is TLA+'s core value, and the reason it catches bugs that unit tests miss. A minimal but meaningful spec:
 
 ```
 ------------------------------ MODULE RingBuffer ------------------------------
-EXTENDS Integers, Sequences
+EXTENDS Integers
 
-CONSTANTS Capacity
-VARIABLES write_pos, read_pos, buffer
+CONSTANTS Capacity, Values
+VARIABLES write_pos, read_pos, buffer, producer_local, consumer_local
+
+\* Producer and consumer are separate processes that interleave freely.
+\* TLC explores every legal interleaving.
+
+vars == <<write_pos, read_pos, buffer, producer_local, consumer_local>>
 
 Init == /\ write_pos = 0
         /\ read_pos = 0
-        /\ buffer = [i \in 0..Capacity-1 |-> 0]
+        /\ buffer = [i \in 0..Capacity-1 |-> "empty"]
+        /\ producer_local = "idle"
+        /\ consumer_local = "idle"
 
-Write(val) == /\ (write_pos - read_pos) < Capacity
-              /\ buffer' = [buffer EXCEPT ![write_pos % Capacity] = val]
-              /\ write_pos' = write_pos + 1
-              /\ UNCHANGED read_pos
+\* --- Producer steps (kernel shim / driver daemon) ---
 
-Read == /\ write_pos > read_pos
-        /\ read_pos' = read_pos + 1
-        /\ UNCHANGED <<write_pos, buffer>>
+ProducerWrite(val) ==
+    /\ (write_pos - read_pos) < Capacity          \* capacity check
+    /\ buffer' = [buffer EXCEPT ![write_pos % Capacity] = val]
+    /\ producer_local' = val                        \* stage the write
+    /\ UNCHANGED <<write_pos, read_pos, consumer_local>>
 
-Next == \E v \in 0..100: Write(v) \/ Read
+ProducerPublish ==
+    /\ producer_local # "idle"
+    /\ write_pos' = write_pos + 1                   \* release: advance write_pos
+    /\ producer_local' = "idle"
+    /\ UNCHANGED <<read_pos, buffer, consumer_local>>
 
-Invariant == /\ read_pos <= write_pos
-             /\ (write_pos - read_pos) <= Capacity
+\* --- Consumer steps (compositor / user-space service) ---
+
+ConsumerRead ==
+    /\ write_pos > read_pos                         \* acquire: observe write_pos
+    /\ consumer_local' = buffer[read_pos % Capacity]
+    /\ UNCHANGED <<write_pos, read_pos, buffer, producer_local>>
+
+ConsumerAdvance ==
+    /\ consumer_local # "idle"
+    /\ read_pos' = read_pos + 1
+    /\ consumer_local' = "idle"
+    /\ UNCHANGED <<write_pos, buffer, producer_local>>
+
+\* --- System ---
+
+Next == \/ \E v \in Values: ProducerWrite(v)
+        \/ ProducerPublish
+        \/ ConsumerRead
+        \/ ConsumerAdvance
+
+\* --- Invariants TLC checks across every interleaving ---
+
+NoOverwrite   == (write_pos - read_pos) <= Capacity
+NoUnderread   == read_pos <= write_pos
+NoPartialRead == consumer_local # "idle" =>
+                    consumer_local \in Values    \* never see "empty"
 =============================================================================
 ```
 
-This is a toy example. A real spec for Exposé's ring buffer would additionally model:
+This demonstrates why TLA+ matters: the `ProducerWrite` / `ProducerPublish` split models the two-step pattern (write slot contents, then advance `write_pos` with release semantics). TLC explores every interleaving of these steps with the consumer's `ConsumerRead` / `ConsumerAdvance` and verifies that the consumer never observes a partially-written slot — the exact class of bug that has caused real CVEs in io_uring.
 
-- Multi-threaded producer and consumer (each as a separate action)
-- Memory ordering (acquire/release semantics on `write_pos` and `read_pos`)
-- The eventfd wake/sleep mechanism
-- Mode-transition interleaving with ring buffer operations
-- The interaction between the kernel shim (producer) and user-space consumer
+A production spec for Exposé's ring buffer would additionally model:
 
-The model checker would explore every legal interleaving of producer and consumer operations, including concurrent mode transitions, and verify that:
-
-- The consumer never reads a partially-written slot.
-- The producer never overwrites an unread slot.
-- Mode transitions do not cause deadlock or missed wake-ups.
-- There is no state where a consumer is stuck sleeping while data is available.
+- The eventfd wake/sleep mechanism (can a consumer sleep forever while data is available?)
+- Mode-transition interleaving (Active→Attentive while a spin-wait is in progress)
+- Generation ID changes on crash recovery (does a restarted producer race with a stale consumer?)
+- The interaction between the kernel shim (producer) and user-space consumer across the trust boundary
 
 **Alloy** is a related but different tool: a lightweight modeling language for relational specifications, with a bounded model checker. Alloy is usually easier to learn than TLA+ but less widely adopted for concurrent protocol work. Either would work for the ring buffer spec.
 
@@ -205,6 +233,16 @@ Kani is more limited than TLA+ for reasoning about concurrency — concurrent pr
 
 **Recommendation:** Kani for the ring buffer implementation's bounded safety properties, the capability broker's token validation, and the Binder serialization layer. Not for everything — only for the core components where bugs would have security implications. Use Loom, not Kani, as the primary implementation-level tool for atomic-ordering exploration.
 
+**Loom vs Kani boundary:** These tools solve different problems and should not be confused:
+
+| | Loom | Kani |
+|---|---|---|
+| **What it does** | Enumerates actual thread interleavings of real Rust atomics | SMT-solves invariants over Rust code for all inputs up to a bound |
+| **Best for** | "Did I pick the right `Ordering` on this `AtomicU64`?" | "Does this function preserve FIFO ordering for all input sequences of length ≤ N?" |
+| **Concurrency** | First-class — explores schedules exhaustively | Possible but awkward — requires explicit interleaving harnesses |
+| **Runs on** | The actual production Rust code (swapped atomics) | The actual production Rust code (via CBMC backend) |
+| **Limitation** | Only explores interleavings the harness sets up | Bounded — misses bugs that need longer traces |
+
 ### Verus: functional correctness verification
 
 **Effort:** High. Writing proofs often takes as long as writing the code, sometimes longer.
@@ -214,20 +252,23 @@ Kani is more limited than TLA+ for reasoning about concurrency — concurrent pr
 [Verus](https://github.com/verus-lang/verus) is a Microsoft Research verification tool that adds ghost code and proof obligations to Rust. Unlike Kani (bounded model checking), Verus does unbounded verification — it proves properties for all possible inputs, not just inputs up to a size limit. It is more powerful but more expensive to use.
 
 ```rust
-#[verifier::external_body]
-fn ring_buffer_atomic_write(
-    buffer: &[u8],
+struct RingBuffer {
+    buffer: Vec<u8>,
     write_pos: usize,
-    value: u8,
-) -> (result: Result<usize, Error>)
-    requires
-        write_pos < buffer.len(),
-        old(self.read_pos) <= write_pos,
-    ensures
-        self.write_pos == old(self.write_pos) + 1,
-        buffer[write_pos % buffer.len()] == value,
-{
-    // ... implementation
+    read_pos: usize,
+}
+
+impl RingBuffer {
+    #[verifier::external_body]
+    fn atomic_write(&mut self, value: u8) -> (result: Result<(), Error>)
+        requires
+            (self.write_pos - self.read_pos) < old(self).buffer.len(),
+        ensures
+            self.write_pos == old(self).write_pos + 1,
+            self.buffer[old(self).write_pos as int % self.buffer.len() as int] == value,
+    {
+        // ... implementation
+    }
 }
 ```
 
@@ -347,7 +388,7 @@ Start with the cheapest technique that could catch a bug class, and escalate onl
 
 ## Open questions
 
-1. **Which TLA+ community ecosystem to adopt?** The standard is Leslie Lamport's TLA+ with `TLC` for model checking, plus TLAPS for theorem proving. PlusCal (a higher-level syntax that compiles to TLA+) is worth considering. There is also Apalache, an alternative model checker for TLA+ that handles some patterns `TLC` struggles with. Decision needed before the first protocol spec is written.
+1. **Which TLA+ community ecosystem to adopt?** The standard is Leslie Lamport's TLA+ with `TLC` for model checking, plus TLAPS for theorem proving. PlusCal — a higher-level imperative syntax that *translates* to TLA+ for use with TLC — is worth considering; it is essentially "TLA+ for engineers who think in pseudocode" and lowers the learning curve for contributors who are not formal-methods specialists. There is also Apalache, an alternative model checker for TLA+ that handles some patterns `TLC` struggles with (e.g., symbolic model checking of unbounded state spaces). Decision needed before the first protocol spec is written.
 
 2. **How much Kani coverage is the right target?** 100% coverage of Tier 1 components is unrealistic. 0% is insufficient. A middle ground is per-component "must prove these properties" lists. Specific list needs to be developed alongside the component implementations.
 

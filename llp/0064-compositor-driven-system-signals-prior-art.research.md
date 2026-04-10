@@ -31,19 +31,19 @@ iOS is the strongest candidate for "an OS that already does this." Apple's softw
 - **Core Animation** owns animations, scroll physics, view hierarchy, implicit transitions, and frame scheduling. It is far more than a compositor — it is the central authority for visual state on iOS.
 - **UIKit / AppKit** route touch input and gestures through Core Animation's runloop.
 - **QuartzCore** and the display server work closely with display firmware on Apple Silicon.
-- **Apple Silicon** has co-designed power management (proprietary C-states, coordinated GPU/CPU/DRAM power domains, display coprocessor integration) that can respond to software hints with very low latency.
+- **Apple Silicon** has co-designed power management (proprietary C-states, coordinated GPU/CPU/DRAM power domains, and a dedicated Display Coprocessor — DCP — that runs Apple-signed firmware and coordinates display timing with the SoC power domains) that can respond to software hints with very low latency.
 
 Multiple behaviors observable on iOS devices strongly suggest there is some form of system-wide interaction signal:
 
 - **Scroll-aware CPU boost.** Scrolling immediately raises CPU frequency and GPU clocks, then they drop the moment the finger lifts.
-- **LTPO refresh rate coordination.** ProMotion displays on iPhone/iPad shift between 1 Hz and 120 Hz with no visible lag, responding to both content (video cadence) and interaction state.
+- **LTPO refresh rate coordination.** ProMotion displays shift between 10 Hz and 120 Hz on iPhone Pro (1 Hz and 120 Hz on iPad Pro M4+) with no visible lag, responding to both content (video cadence) and interaction state.
 - **Sub-millisecond wake-from-lock.** First-touch wake appears to trigger simultaneous power-up across CPU cluster, GPU, display, and input subsystems. This is hard to achieve without a unified signal.
 - **Thermal coordination.** Under thermal pressure, iOS degrades gracefully and coherently — scroll physics, animation frame rate, and background work all back off together, suggesting a common policy input.
 
 **Why this does not help Exposé directly:**
 
 1. Apple publishes essentially nothing about these internals. There are no public protocol descriptions, no exported APIs, no developer documentation beyond the framework-level abstractions.
-2. The architecture is tightly coupled to Apple Silicon's hardware capabilities. Apple's display coprocessor, power management unit, and interrupt controller are custom silicon that non-Apple SoCs do not have. Even if Apple published the design, most of the latency properties depend on hardware that Exposé cannot use.
+2. The architecture is tightly coupled to Apple Silicon's hardware capabilities. Apple's DCP, power management unit, and interrupt controller are custom silicon that non-Apple SoCs do not have. Even if Apple published the design, most of the latency properties depend on hardware that Exposé cannot use.
 3. Apple has no incentive to publish. This is a durable competitive advantage.
 
 **Conclusion:** iOS is the best-known existence proof that the architecture works, but it is an unobservable existence proof. It validates the concept without providing any implementation leverage.
@@ -132,7 +132,7 @@ So why doesn't Fuchsia do this?
 
 2. **Fuchsia's deployment context is consumer devices (Google Nest Hub smart displays), not phones.** Smart displays are plugged in, have constant compute load, and do not have duty cycles that reward this architecture.
 
-3. **Scenic / Flatland is not architecturally privileged.** It is a component like any other. Making it the authoritative broadcaster for system-wide policy would conflict with Fuchsia's capability-oriented philosophy, where no component is inherently privileged.
+3. **Scenic / Flatland is not privileged enough to broadcast system-wide policy.** Fuchsia does have privileged components (component manager, driver host), but Scenic is not among them in a way that would let it push a global mode signal to all drivers. Adding such a broadcast would require an explicit capability route from Scenic to every driver that consumes it — achievable, but a design choice Fuchsia has not made.
 
 4. **Fuchsia does not ship a mainstream phone.** The architecture exists on paper, but there is no product pushing the design toward mobile-specific optimizations. Without deployment pressure, the pattern has no reason to emerge.
 

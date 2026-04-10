@@ -422,7 +422,7 @@ LLP 0067's app-level shared dependency blobs participate in the same content-add
 
 **Component dependency model:**
 
-Tier 2 components can depend on Tier 1 versions. A new Chromium version might require kernel 6.12+ or a specific graphics driver. The component's manifest declares this dependency. If the device is on an older system version, the component update is deferred until the system update lands.
+Tier 2 components can depend on Tier 1 versions. A new Chromium version might require kernel 6.12+ or a specific graphics driver. The component's manifest declares this dependency. If the device is on an older system version, the component update is deferred until the system update lands — the existing version of the component continues running normally in the meantime. Users see a notification: "Chromium update available after next system update."
 
 This means Tier 2 updates are not always strictly independent of Tier 1, but they are as independent as possible. Most Tier 2 updates have no Tier 1 dependency and ship immediately.
 

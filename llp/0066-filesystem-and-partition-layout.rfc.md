@@ -239,13 +239,24 @@ This matches Android's CE/DE split, which is well-designed. Exposé adopts the s
 
 ### fscrypt key storage
 
-fscrypt keys need somewhere to live. The key hierarchy:
+fscrypt operates on **master keys** identified by opaque key identifiers. Directories are tagged with a key identifier in their inode metadata; fscrypt derives per-file keys from the master key internally. The DE/CE distinction is a policy abstraction that Exposé layers on top of fscrypt's key management, following the same model Android uses:
 
-1. **Device Encrypted (DE) class key** — derived at boot from device identity + TEE-stored root. Provides access to alarm/background data. No user authentication required.
-2. **Credential Encrypted (CE) class key** — derived at user unlock from the user's PIN/password/biometric + TEE-stored root. Provides access to user data.
-3. **Per-directory keys** derived from the class keys, stored in the filesystem metadata.
+1. **Device Encrypted (DE) master key** — derived at boot from device identity + TEE-stored root. Provides access to alarm/background data. No user authentication required.
+2. **Credential Encrypted (CE) master key** — derived at user unlock from the user's PIN/password/biometric + TEE-stored root. Provides access to user data.
+3. **Per-file keys** derived internally by fscrypt from the master key, using the inode number and other context. The filesystem metadata stores the key identifier, not the key itself.
 
 This matches the Android design and leans on LLP 0012 (Hardware Security TEE) for the root keys. See LLP 0012 for the TEE bring-up details.
+
+**First-boot CE initialization.** Before the user sets a PIN or biometric during initial setup, CE storage is encrypted with a default key derived from the TEE root alone (no user secret). This is a known weakness — the device is encrypted at rest, but any boot can unlock CE until the user sets a credential. Android has the same behavior. Exposé should (a) strongly nudge users to set a PIN during initial setup, and (b) document that CE protection is only as strong as the user's credential.
+
+### Bootloader trust chain
+
+The boot chain begins at the SoC's immutable secure boot ROM, which verifies the bootloader, which in turn verifies the boot images before jumping to the kernel. On both target devices:
+
+- **Pixel 10 Pro XL:** Google's bootloader supports a "custom AVB key" mode. After bootloader unlock (`fastboot flashing unlock`), a user can enroll a custom Android Verified Boot (AVB) key via `fastboot flash avb_custom_key`. Exposé signs its boot images with its own AVB key and instructs users to enroll it during installation. This gives Exposé a verified boot chain from the bootloader onward — the same mechanism GrapheneOS uses on Pixel devices. The bootloader shows a yellow "custom OS" warning screen; this is expected and documented.
+- **Nothing Phone (4a) Pro:** Bootloader unlock is supported via Nothing's official process. Whether the Nothing bootloader supports custom AVB key enrollment needs to be validated during Phase 0 bring-up. If it does not, Exposé runs with an unlocked bootloader and relies on dm-verity (kernel → system partition) for integrity, accepting that the bootloader-to-kernel chain is not verified. This is the same posture as most custom Android distributions on non-Pixel hardware.
+
+Exposé's OTA signing chain (LLP 0068) begins at the kernel; everything before the kernel is the SoC/OEM vendor's responsibility. The OTA root key, release key, and component keys all live in the verified system partition and are protected by dm-verity at runtime.
 
 ## Interactions with other LLPs
 
@@ -282,7 +293,7 @@ Initially, this layout is defined for new installs on the Nothing Phone (4a) Pro
 
 ### Migrating to a different layout later
 
-If we later switch from classical A/B EROFS to Virtual A/B, the migration may be mostly within the update stack and dynamic partition metadata rather than a user-data move. If we later switch all the way to btrfs snapshots, existing users would need a full data migration. This is expensive but possible:
+If we later switch from classical A/B EROFS to Virtual A/B, the migration is non-trivial but does not require a user-data wipe: it involves changes to the update payload orchestration, dynamic partition metadata format, dm-snapshot lifecycle management, and bootloader cooperation with compressed snapshots. Both topologies use the same `super` container, so the underlying storage layout is compatible. If we later switch all the way to btrfs snapshots, existing users would need a full data migration. This is expensive but possible:
 
 1. Back up user data (to cloud or local backup).
 2. Repartition the device.

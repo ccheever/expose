@@ -105,6 +105,14 @@ The crossover point (where sharing wins) is at:
 
 So for *light* library usage, tree shaking + bundling is more space-efficient until you have many apps. For *heavy* library usage, sharing wins at smaller N.
 
+**Important: lodash is the worst case for sharing.** The math above uses a small, heavily-tree-shakeable library as the example. The case for sharing is dramatically stronger for the big, mostly-used packages:
+
+- **React Native core** is ~2-4 MB. Apps use nearly all of it. Tree shaking saves very little. Crossover: N=1 (sharing wins immediately on the second app).
+- **Expo SDK** is ~1-3 MB of JS + native modules. Similar story — most apps use most of it. Crossover: N=1-2.
+- **Chromium/WebView** is hundreds of MB of compiled native code. Not tree-shakeable at all. Crossover: N=1.
+
+The packages that dominate download size and storage are the ones where sharing is unambiguously a win. The tree-shaking tension is real only for the long tail of small-to-medium JS libraries, and even there, the download-time benefit often outweighs the storage cost.
+
 **And the real advantage of sharing is not storage — it's download time.**
 
 Storage on a 128 GB phone is cheap. What is not cheap is the time between "user taps install" and "app is running." Even if shared caching uses more disk space than optimal bundling, if it turns a 15 MB first-launch download into a 1 MB first-launch download (because 14 MB of dependencies are already cached), that is the win.
@@ -221,7 +229,7 @@ This RFC adds nothing new to the object format. What it adds is **intentional bu
 
 ### Trust boundary: shared blobs are not standalone packages
 
-This RFC intentionally does **not** say "every npm package becomes its own first-class signed installable unit on the device." LLP 0009 and LLP 0020 do not define that trust model today.
+This RFC intentionally does **not** say "every npm package becomes its own first-class signed installable unit on the device." LLP 0009 and LLP 0020 do not define that trust model today. **Exposé-published Tier 2 system components** (Hermes, Chromium, Expo SDK, fonts, ICU) are a different matter — they *are* independently signed and updated via LLP 0068's Tier 2 OTA channel. The distinction: Tier 2 components have an Exposé-controlled signing key and update lifecycle; third-party dependency blobs do not.
 
 Instead, there are two valid sharing paths:
 
@@ -265,6 +273,8 @@ The level at which we share matters. Options:
 
 **Recommendation:** Start with **per-package sharing with logical grouping**, but keep trust rooted in the signed app manifest. The Metro bundler (Expo's build tool) already knows which npm packages are in the graph. Emit one blob per package, with common grouping heuristics (e.g., all `@react-native/*` packages as a single group). Address each blob by content hash and list those hashes in the app manifest.
 
+**Who defines the groups?** For v1, groups are defined by a bundler-side configuration file maintained by the Exposé/Expo team. The initial list is small and hand-curated: React Native core, Expo SDK, react-navigation, and a handful of other high-impact packages. The bundler reads this configuration and emits grouped blobs for listed packages; unlisted packages are emitted individually. Over time, telemetry from Phase 5 cache-hit-rate metrics can inform which packages should be grouped or split. The grouping config ships as part of the Expo CLI / EAS Build toolchain, not as a runtime concern.
+
 This is a change to the Expo bundling pipeline, not just the runtime. The Expo team would need to emit bundles in a format Exposé's runtime can consume. See "Implementation plan" below for the proposed sequence.
 
 ### Versioning and version conflicts
@@ -299,7 +309,7 @@ The shared cache introduces some security considerations:
 
 2. **Content-hash collision.** If two different blobs hashed to the same value, one could be served when the other was requested. **Mitigation:** Use SHA-256 or SHA-3. Collisions are computationally infeasible.
 
-3. **Side-channel leaks.** If an app can detect which packages are in the cache (by timing differences between "already cached" and "needs to fetch"), it could infer which other apps are installed. **Mitigation:** This is a real concern. For apps that care about privacy, the load-time resolver should avoid publishing timing differences. For the instant-app UX, some timing signal is unavoidable.
+3. **Side-channel leaks.** If an app can detect which packages are in the cache (by timing differences between "already cached" and "needs to fetch"), it could infer which other apps are installed. **Decision:** Exposé accepts this leak. Partitioning the cache per-app would defeat the sharing benefit entirely, and every existing native app platform already exposes equivalent side channels (file presence, process enumeration, installed-app queries). The threat model is: apps on the same device can infer which other apps are installed via cache timing. This is not a secret Exposé claims to protect. If a future requirement demands stronger isolation (e.g., multi-user profiles with privacy separation), per-profile cache namespaces can be added then.
 
 4. **Supply-chain attacks.** The shared cache is an attractive target for an attacker who compromises a popular npm package. This risk exists whether or not the cache is shared — the difference is blast radius. **Mitigation:** Third-party library blobs are not trusted as standalone artifacts; they are trusted only as digest-pinned children of a signed app manifest. Exposé-owned shared components are signed by Exposé as Tier 2 system components. Reproducible builds and signed publishes (Sigstore-style, per LLP 0020) remain useful, but they are not the cache's root of trust.
 

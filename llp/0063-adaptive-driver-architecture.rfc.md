@@ -78,7 +78,9 @@ This signal is intentionally coarse. It informs power policy, batching, short wa
 struct InteractionState {
     mode: AtomicU8,           // Active=0, Animating=1, Attentive=2, Dormant=3
     next_vsync_ns: AtomicU64,      // Next compositor/display tick hint for display-adjacent consumers (0 if none pending)
-    active_touch_count: AtomicU8,  // Number of fingers currently down
+    active_touch_count: AtomicU8,  // Number of fingers currently down (used by touch
+                              // prediction to select extrapolation model, and by
+                              // gesture disambiguation in the compositor)
     last_update_ns: AtomicU64,     // Monotonic timestamp of latest compositor heartbeat
     sequence: AtomicU64,      // Monotonic counter, incremented on every change
 }
@@ -121,7 +123,7 @@ This gives us most of Fuchsia's core safety property — driver code that is des
 
 #### eBPF + interaction mode
 
-Where eBPF is used, programs read the interaction mode from a BPF map that mirrors the compositor's `InteractionState`. The same eBPF program can adjust its behavior based on the mode:
+Where eBPF is used, programs read the interaction mode from a **BPF array map** that mirrors the compositor's `InteractionState`. The compositor updates this map via `bpf(BPF_MAP_UPDATE_ELEM, ...)` on every mode transition — a single syscall at low frequency (dozens of times per second at most, not per-frame). eBPF programs running in kernel context read the map with a standard `bpf_map_lookup_elem()` helper. This is distinct from the shared-memory page that user-space consumers mmap; eBPF programs cannot directly read user-space shared memory. The same eBPF program can adjust its behavior based on the mode:
 
 ```c
 // Pseudocode: touch input eBPF program (tail-called from a kernel IRQ handler)
@@ -211,7 +213,7 @@ The IOMMU restricts each device's DMA access to specific memory regions. In prin
 | **Camera ISP** | Linux kernel | ✅ Valid. ISP DMA goes through SMMU under kernel control. |
 | **Network controllers (Wi-Fi, Ethernet)** | Linux kernel | ✅ Valid. Standard VFIO-class isolation. |
 | **Display controller** | Mixed: Linux kernel for composition, firmware for secure overlays (DRM content protection) | ⚠ Partial. Non-secure paths are isolated; secure overlays are firmware-controlled. |
-| **Modem** | TrustZone / modem firmware | ❌ Not valid for isolation purposes. Modem DMA is managed by firmware. A crashed user-space telephony daemon cannot corrupt memory because it does not directly configure DMA, but the split driver model's "kernel puts hardware in safe state" step may not work — only the modem firmware can reset the modem cleanly. |
+| **Modem** | TrustZone / modem firmware | ❌ Not valid for IOMMU isolation. Modem DMA is managed by firmware. A crashed user-space telephony daemon cannot corrupt memory because it does not directly configure DMA, but the kernel cannot force-stop the modem hardware — only the modem firmware can reset it cleanly. The value of a user-space telephony daemon here is **restartability and state isolation** (crash the daemon, re-establish QMI channels, resume), not DMA-level IOMMU protection. |
 | **DSP (Hexagon, audio DSP)** | TrustZone / DSP firmware | ⚠ Limited. Kernel can signal the DSP to stop, but DSP internal state is not directly inspectable or restartable from the kernel. |
 | **Secure hardware (TEE, crypto engines)** | TrustZone | ❌ Not applicable. These are accessed via SMC calls, not DMA. |
 
@@ -227,7 +229,7 @@ The IOMMU restricts each device's DMA access to specific memory regions. In prin
 6. For firmware-controlled hardware, the daemon may need to re-negotiate with the firmware (e.g., re-establish QMI channels with the modem) before resuming.
 
 **Target recovery time:**
-- Interactive subsystems (touch, display composition): < 16ms (one frame period). During recovery the compositor shows the last good frame.
+- Interactive subsystems (touch, display composition): < 8.3ms (one frame period at 120 Hz). During recovery the compositor shows the last good frame.
 - Non-interactive subsystems (sensors, non-active network): < 100ms.
 - Firmware-controlled subsystems (modem, DSP): up to several hundred milliseconds, because firmware state re-establishment is slow.
 
@@ -342,6 +344,7 @@ The 5μs target for Active mode is borrowed from DPDK data-center tuning and is 
 - Spinning on shared memory causes cross-core cache line invalidation, which increases on-chip interconnect traffic.
 - On some ARM SoCs, power monitoring MCUs observe memory bus activity and adjust power states. Frequent spin-wait can prevent the SoC from entering deep idle even briefly.
 - Thermal budgets on phones are tight. Even a small power cost, if sustained over long interactive sessions, matters for sustained performance.
+- On big.LITTLE / DynamIQ SoCs (both target devices), the optimal spin budget likely differs between big cores (Cortex-A720 class) and little cores (Cortex-A520 class). A 5μs spin on a big core costs more power than on a little core, but also burns through more iterations. Per-core-type calibration should be part of Phase 1 tuning.
 
 Apple's iOS achieves DPDK-class interaction latency partly through hardware co-design (custom power management, display coprocessor coordination) that Exposé's stock ARM SoCs do not have. Exposé's realistic target is "significantly better than stock Android; approaching iOS where the hardware allows." Specific numeric targets should come out of Phase 1 measurement, not be set by this RFC in advance.
 
