@@ -6,7 +6,7 @@
 - **Author:** Charlie Cheever
 - **Date:** 2026-04-08
 - **Revised:** 2026-04-08
-- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0056
+- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0056, LLP 0087, LLP 0089
 
 ---
 
@@ -41,7 +41,7 @@ Both the Nothing Phone (4a) Pro and the Pixel 10 Pro XL are Phase 0 feasibility 
 
 **Done when:** Nothing Phone kernel boots and you see a `#` prompt. Pixel 10 GPU feasibility is assessed with a clear go/no-go.
 
-**Risk:** Pixel 10 GPU driver is the open question. If Imagination PowerVR Vulkan support isn't available, the Pixel 10 port is blocked until it is. This is a feasibility gate, not a scheduling problem — find out early.
+**Risk:** Pixel 10 GPU driver is the open question. If the open Vulkan path is not viable, the device should move to research-target status rather than distorting the primary schedule. See LLP 0087 for the target-class split and promotion gate.
 
 ---
 

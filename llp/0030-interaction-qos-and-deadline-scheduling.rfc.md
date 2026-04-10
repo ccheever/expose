@@ -5,7 +5,7 @@
 **Systems:** Kernel, Runtime, Compositor, Performance
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
+**Revised:** 2026-04-10
 **Related:** LLP 0004, LLP 0008, LLP 0010, LLP 0013, LLP 0016, LLP 0018, LLP 0029, LLP 0033
 
 ## Summary
@@ -29,9 +29,9 @@ The goal is simple:
 
 Expose already plans to remove major architectural overhead:
 
-- direct rendering paths
+- layer/surface compositor fast paths with compositor-native motion
 - compositor-owned motion
-- shared-memory scene graph transport
+- Binder control-plane propagation plus shared-memory compositor side channels where they help
 - aggressive timer coalescing
 
 Those are necessary, but they are not sufficient.
@@ -305,7 +305,7 @@ Rules:
 - reclaim maintenance caches before foreground working-set pages
 - kill speculative prewarm state before visible app state
 - avoid foreground page reclaim during active gesture windows when possible
-- preserve recently committed layer or scene graph state needed for fallback composition
+- preserve recently committed layer state and any retained fallback render metadata needed for fallback composition
 
 This turns memory policy into part of interaction quality rather than a separate subsystem with different priorities.
 

@@ -5,6 +5,7 @@
 **Systems:** Performance, Graphics, Runtime, Tooling
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0004, LLP 0008
 
 ## Summary
@@ -189,6 +190,12 @@ If Expose adopts a new compositor strategy, package format, animation model, or 
 
 If an ambitious subsystem cannot move the scoreboard, it should have a very strong justification for existing.
 
+It should also function as an **investment gate** between competing performance bets:
+
+- if LLP 0008's layer/surface compositor path materially improves the scoreboard and the remaining misses are dominated by app/runtime work, prioritize LLP 0031 / LLP 0038 style runtime and workload optimizations
+- if the remaining misses still point clearly at renderer/compositor architecture after LLP 0008 has landed, that is the evidence needed to invest further in LLP 0007
+- if a proposed subsystem does not materially improve the golden interactions, Expose should stop treating it as roadmap-default architecture
+
 ## Alternatives considered
 
 ### Microbenchmarks only
@@ -223,6 +230,7 @@ Rejected as the primary measure. They can be informative, but they rarely captur
 - Establish target ranges and budgets
 - Track trend lines by device and build
 - Require explicit exceptions for regressions beyond budget
+- Define decision gates for when results justify deeper renderer work versus app/runtime work
 
 ### Phase 4: Broader coverage
 

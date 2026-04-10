@@ -5,6 +5,7 @@
 **Systems:** Security, Runtime, System Services, SDK
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0009, LLP 0013, LLP 0014, LLP 0020, LLP 0026
 
 ## Summary
@@ -165,6 +166,7 @@ Expose should distinguish **direct access** from **user-mediated brokered access
 - invoking a system-owned picker, import/export panel, share sheet, or equivalent broker-owned chooser does **not** require declaring the broad underlying data domain in advance
 - directly browsing the photo library, contacts database, filesystem domain, or long-lived device feature does require declaration
 - persistent object handles or selected-item grants that remain usable across launches count as **durable brokered access** and must be declared
+- a subsystem may expose a declaration-free foreground path while still requiring a declared regulated background mode for an exceptional delayed-completion path; LLP 0085's clipboard write continuation uses this pattern
 - privileged entitlements always require declaration
 
 This keeps the manifest as a meaningful contract without turning install into a wall of worthless consent.
@@ -451,7 +453,7 @@ Rules:
 Examples of exclusivity:
 
 - one active default keyboard at a time
-- one active VPN at a time
+- multiple VPNs may be active simultaneously (see LLP 0084)
 - one active wake-word assistant provider at a time
 
 #### Closed set of regulated background modes
@@ -487,7 +489,7 @@ Regulated background modes are available to signed apps regardless of trust tier
 
 | Mode | Approval model |
 |------|----------------|
-| Background task completion | Declaration only. No permission-style prompt. Grants only a bounded completion window for user-initiated in-progress work already started in foreground, consistent with LLP 0017's short completion budget. |
+| Background task completion | Declaration only. No permission-style prompt. Grants only a bounded completion window for user-initiated in-progress work already started in foreground, consistent with LLP 0017's short completion budget. This covers cases such as finalizing a clipboard write after the user tapped Copy, finishing an export/share handoff, or flushing other foreground-started work that needs a brief post-background completion window. |
 | Audio playback | No separate permission prompt. Granted by declaration plus active user initiation of playback. Visible system indicator and media controls while active. Subsystem-specific policies such as LLP 0026's `background-audio` mode live under this family. |
 | Background recording / long-form microphone capture | Requires declaration plus ordinary microphone permission and a recording session started explicitly while foreground-visible. Persistent microphone indicator while active. Subject to audio-policy duration limits and periodic re-confirmation for unusually long recordings; cannot silently start from background execution. LLP 0026's `background-recording` mode lives under this family. |
 | Location tracking | Requires declaration plus ordinary location permission, then an explicit escalation path to background location or a narrower subsystem-specific lease. Visible system indicator while active. LLP 0026's `background-navigation` mode lives under this family through its active-trip lease model. |

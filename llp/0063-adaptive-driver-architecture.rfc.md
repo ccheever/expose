@@ -5,7 +5,7 @@
 **Systems:** Kernel, Drivers, Compositor, Power Management, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-09 (review findings, state-struct fixes, and orchestration cross-links incorporated)
+**Revised:** 2026-04-10 (narrowed v1 scope, GPU path clarified, Binder/control-plane boundaries tightened)
 **Related:** LLP 0002, LLP 0004, LLP 0008, LLP 0013, LLP 0017, LLP 0030, LLP 0048, LLP 0055, LLP 0066, LLP 0068, LLP 0072
 
 ## Summary
@@ -16,17 +16,17 @@ This RFC proposes an **adaptive driver architecture** for Expose that aims to co
 2. **Minimal-overhead I/O** — low-latency data paths with bounded syscall cost during steady-state operation, approaching the efficiency of kernel-bypass systems like DPDK and SPDK
 3. **Mobile-class power efficiency** — aggressive sleep, interrupt coalescing, and duty-cycle-aware scheduling comparable to iOS
 
-The key insight is that Expose's compositor is a unique system-wide signal: it knows the exact interaction state of the entire device at all times — whether the user is actively touching the screen, watching an animation, staring at static content, or has the screen off. This signal drives the entire system between a high-performance mode and a low-power interrupt-driven mode, with fast transitions (target: < 1ms from mode change to first subsystem observation).
+The key insight is that Expose's compositor is a unique system-wide signal: it knows the exact interaction state of the entire device at all times — whether the user is actively touching the screen, watching an animation, staring at static content, or has the screen off. This signal should bias the system between a high-performance mode and a low-power interrupt-driven mode, with fast transitions (target: < 1ms from mode change to first subsystem observation). It is a **coarse power/coalescing hint**, not the sole authority for per-interaction deadlines or refresh-rate choice.
 
 The architecture combines five techniques:
 
-- **Split driver model with IOMMU isolation** (the primary pattern) — thin kernel shim + restartable user-space daemon, hardware-isolated via SMMU
-- **eBPF for simple hot paths** (an optimization layered on top) — verified bytecode running in kernel space at JIT-compiled speed, used where the hot path fits eBPF's constraints
-- **Shared-memory ring buffers with adaptive signaling** — low-copy transport that transitions between brief spin-wait and sleep
-- **Compositor-driven interaction mode** — the compositor broadcasts a system-wide signal that shifts all subsystems between polling-friendly and interrupt-friendly behavior
-- **Unified interrupt and timer coalescing** — one policy controls wake latency vs. power for every subsystem simultaneously
+- **Selective split driver model with IOMMU isolation** — thin kernel shim + restartable user-space daemon for subsystems that justify the complexity
+- **eBPF for simple hot paths** — verified bytecode running in kernel space at JIT-compiled speed, used where the hot path fits eBPF's constraints
+- **Shared-memory ring buffers with adaptive signaling** — low-copy transport for high-rate and bulk data paths that transitions between brief spin-wait and sleep
+- **Compositor-driven interaction mode** — the compositor broadcasts a coarse system activity signal that shifts subsystems between polling-friendly and interrupt-friendly behavior
+- **Unified interrupt and timer coalescing** — one policy coordinates wake latency vs. power across subsystems, subject to LLP 0030 / LLP 0048 / LLP 0072
 
-**What this RFC does not claim:** It does not promise DPDK's <1μs latency on unproven mobile hardware. It does not claim eBPF can replace every driver hot path today. It treats Phase 2 (eBPF touch input on Nothing Phone) as a strict validation gate — if eBPF touch achieves the latency target, the full architecture is pursued; if not, the fallback is split drivers everywhere with eBPF used selectively for the simplest subsystems.
+**What this RFC does not claim:** It does not promise DPDK's <1μs latency on unproven mobile hardware. It does not claim eBPF can replace every driver hot path today. It does not treat a restartable GPU daemon as part of Expose v1; GPU access stays on the standard Linux DRM/Mesa path unless a later, dedicated RFC and benchmark results justify something more exotic. It treats Phase 2 (eBPF touch input on Nothing Phone) as a strict validation gate for the broader adaptive-signaling pattern — if eBPF touch achieves the latency target, the architecture expands where justified; if not, the fallback is a simpler mix of standard Linux paths, selective split drivers, and eBPF used only for the simplest subsystems.
 
 ## Motivation
 
@@ -59,6 +59,8 @@ Android has `PowerHint` and `ADPF` (Android Dynamic Performance Framework), but 
 
 The compositor maintains a system-wide **interaction mode** that reflects the current state of user engagement. All subsystems — drivers, IPC, scheduling, interrupt coalescing — observe this mode and adjust their behavior.
 
+This signal is intentionally coarse. It informs power policy, batching, short wait strategy, and wake-latency tuning. It is **not** the authoritative model for per-interaction deadlines, admission control, or refresh-rate selection; those remain with LLP 0030 and LLP 0048, with conflicts arbitrated by LLP 0072.
+
 | Mode | Trigger | Duration | Characteristics |
 |------|---------|----------|-----------------|
 | **Active** | Touch-down, gesture start, keyboard input | While interaction continues + a short trailing hold (~100ms before downgrade to `Animating` if motion continues, up to ~500ms before full idle downgrade to `Attentive`) | Poll mode. Minimum latency. All cores available. Touch prediction active. GPU at max clock. Interrupt coalescing disabled. |
@@ -75,7 +77,7 @@ The compositor maintains a system-wide **interaction mode** that reflects the cu
 // Updated atomically by the compositor
 struct InteractionState {
     mode: AtomicU8,           // Active=0, Animating=1, Attentive=2, Dormant=3
-    frame_deadline_ns: AtomicU64,  // Next vsync deadline (0 if no frame pending)
+    next_vsync_ns: AtomicU64,      // Next compositor/display tick hint for display-adjacent consumers (0 if none pending)
     active_touch_count: AtomicU8,  // Number of fingers currently down
     last_update_ns: AtomicU64,     // Monotonic timestamp of latest compositor heartbeat
     sequence: AtomicU64,      // Monotonic counter, incremented on every change
@@ -108,7 +110,7 @@ This gives us most of Fuchsia's core safety property — driver code that is des
 | **Audio** | ⚠ Marginal benefit | PipeWire with RT scheduling already achieves low-latency audio via direct ALSA access. An eBPF audio handler is not obviously an improvement. Deprioritize. |
 | **Modem IPC (QMI/QRTR)** | ⚠ Requires kernel work | Similar story to touch: no standard eBPF hook, but the hot path is simple enough that a thin kernel shim would work. |
 
-**Revised stance:** The split driver model (next section) is the **primary architectural pattern** for Exposé drivers. eBPF is an **optimization used selectively** where it fits — starting with network (proven) and touch input (validation gate for whether the pattern generalizes). For subsystems where eBPF is not a clean fit, the thin kernel shim in the split driver model provides the equivalent isolation and restartability.
+**Revised stance:** Standard Linux drivers remain the baseline. Split drivers are a **targeted architectural option** for subsystems where restartability and explicit user-space ownership buy enough to justify the complexity. eBPF is an **optimization used selectively** where it fits — starting with network (proven) and touch input (validation gate for whether the pattern generalizes).
 
 #### Realistic eBPF roadmap
 
@@ -168,9 +170,9 @@ A production driver architecture requires a clear answer to how eBPF programs ar
 
 **Mitigation:** Phase 2 of the implementation plan treats eBPF touch input as a strict validation gate. If it succeeds, expand the pattern to other subsystems. If it fails or is marginal, stop expanding eBPF usage beyond the proven subsystems (network) and rely on the split driver model for everything else. The rest of the RFC's architecture — interaction mode broadcasting, shared-memory rings, adaptive signaling, unified coalescing — does not depend on eBPF and is valuable regardless.
 
-### 3. Split driver model with IOMMU isolation
+### 3. Selective split driver model with IOMMU isolation
 
-For subsystems where eBPF cannot express the hot path, use a split driver model:
+For subsystems where restartability and explicit user-space ownership are worth the complexity, use a split driver model:
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -205,7 +207,7 @@ The IOMMU restricts each device's DMA access to specific memory regions. In prin
 
 | Subsystem | IOMMU controlled by | Split-driver isolation claim |
 |-----------|---------------------|----------------------------|
-| **GPU (Adreno/Mali/PowerVR)** | Linux kernel (KGSL or Mesa submission path) | ✅ Valid. Per-process IOMMU contexts; crashed daemon cannot corrupt other memory. |
+| **GPU (Adreno/Mali/PowerVR)** | Linux kernel (DRM/Mesa submission path) | ⚠ In principle valid, but Expose v1 does **not** plan to interpose a restartable GPU daemon. Keep the standard per-process DRM/Mesa model unless later benchmarks justify a dedicated GPU-service architecture RFC. |
 | **Camera ISP** | Linux kernel | ✅ Valid. ISP DMA goes through SMMU under kernel control. |
 | **Network controllers (Wi-Fi, Ethernet)** | Linux kernel | ✅ Valid. Standard VFIO-class isolation. |
 | **Display controller** | Mixed: Linux kernel for composition, firmware for secure overlays (DRM content protection) | ⚠ Partial. Non-secure paths are isolated; secure overlays are firmware-controlled. |
@@ -213,7 +215,7 @@ The IOMMU restricts each device's DMA access to specific memory regions. In prin
 | **DSP (Hexagon, audio DSP)** | TrustZone / DSP firmware | ⚠ Limited. Kernel can signal the DSP to stop, but DSP internal state is not directly inspectable or restartable from the kernel. |
 | **Secure hardware (TEE, crypto engines)** | TrustZone | ❌ Not applicable. These are accessed via SMC calls, not DMA. |
 
-**Revised claim:** The split driver model provides meaningful crash isolation for GPU, camera, network, and display composition subsystems. For modem and DSP subsystems, the kernel shim can protect the kernel from a crashed daemon, but the hardware itself is managed by firmware that the shim cannot directly control. Recovery for those subsystems relies on the firmware's own reset and restart mechanisms.
+**Revised claim:** The split driver model is a plausible fit for camera, selected network/display-adjacent subsystems, and other areas where a small kernel shim plus restartable daemon is practical. For GPU, Expose v1 intentionally stays on the standard Linux/Mesa model. For modem and DSP subsystems, the kernel shim can protect the kernel from a crashed daemon, but the hardware itself is managed by firmware that the shim cannot directly control. Recovery for those subsystems relies on the firmware's own reset and restart mechanisms.
 
 #### Crash recovery protocol
 
@@ -233,18 +235,20 @@ The IOMMU restricts each device's DMA access to specific memory regions. In prin
 
 #### When to use split drivers vs. eBPF
 
-| Criterion | eBPF hot path (as optimization) | Split driver (primary pattern) |
+| Criterion | eBPF hot path (as optimization) | Selective split driver |
 |-----------|--------------|--------------|
 | Hot path complexity | Simple, bounded, fits verifier constraints | Complex, stateful, or firmware-coupled |
 | Latency requirement | Sub-microsecond target (where applicable) | Single-digit microseconds acceptable |
-| Example today | XDP-class network fast path | GPU, camera ISP, modem, most mobile drivers |
+| Example today | XDP-class network fast path | Camera ISP and selected firmware-coupled/mobile drivers after per-subsystem validation |
 | Example with new work | Touch IRQ formatting (via kernel module tailcall) | — |
 | Additional kernel code | Verified bytecode + small attachment shim | 500-2000 lines of audited C per subsystem |
 | Crash isolation | eBPF verifier prevents most crash classes | IOMMU + safe-state + restart |
 
 ### 4. Shared-memory ring buffers with adaptive signaling
 
-All data paths — driver-to-service, app-to-compositor, service-to-service — use a common ring buffer architecture. This is a generalization of the scene graph transport already planned in LLP 0013.
+High-rate and bulk data paths can use a common ring buffer architecture. This is a generalization of the compositor fast-path transport work discussed in LLP 0013.
+
+This is **not** the control plane. Binder remains the canonical mechanism for app-to-service and service-to-service RPC, capability checks, revocation, and QoS/deadline propagation. Rings are side channels for streams and bulk data once that control plane has established and authorized them.
 
 #### Ring buffer design
 
@@ -346,7 +350,7 @@ Apple's iOS achieves DPDK-class interaction latency partly through hardware co-d
 | Ring | Producer | Consumer | Typical rate |
 |------|----------|----------|-------------|
 | Touch input | Touch kernel shim (+ optional eBPF) | Compositor | 120-240 Hz during touch |
-| Scene graph | App (Fabric renderer) | Render service | 120 Hz during animation |
+| Layer / motion metadata | App runtime | Render service | 120 Hz during animation |
 | Sensor data | Sensor kernel shim | Sensor service | 50-200 Hz when active |
 | Audio | PipeWire | Audio hardware (DMA) | 48 kHz continuous during playback |
 | Modem events | Kernel shim | Telephony service | Sporadic |
@@ -389,17 +393,17 @@ This RFC updates the interaction mode design to be a *coarse system hint consume
 
 Cross-system arbitration of interaction mode, QoS, refresh-rate policy, thermal limits, and app lifecycle is owned by LLP 0072. This RFC defines the interaction-mode signal and the low-level consumers of that signal; it does not try to be the final arbiter when multiple policy systems disagree.
 
-### 6. Compositor as the system clock
+### 6. Compositor as a display-adjacent timing source
 
-The compositor doesn't just broadcast the interaction mode — it is the authoritative source of timing for the entire system during Active and Animating modes.
+The compositor doesn't just broadcast the interaction mode — during `Active` and `Animating`, it also publishes timing hints for subsystems on the critical visual path.
 
-**Frame deadline propagation:** The compositor publishes the next vsync deadline in the `InteractionState` struct. All subsystems that need to deliver data for the next frame (touch input, scene graph updates, GPU completion) use this deadline to schedule their work. This is the deadline-scheduling model from LLP 0030, driven by a concrete hardware signal (vsync) rather than abstract priority levels.
+**Next-vsync propagation:** The compositor publishes the next display tick in the `InteractionState` struct. Display-adjacent consumers that need to deliver data for the next frame (touch input, layer/motion metadata on the compositor path, GPU completion) can use this timestamp to line up work with scanout. This is **not** a replacement for LLP 0030's per-interaction deadlines and admission rules. LLP 0030 still owns the general latency model; this RFC only defines a concrete timing hint for the display pipeline.
 
 **Touch-to-frame pipeline:**
 ```
 Touch IRQ → kernel shim reads registers → (optional eBPF format step) →
 ring buffer write → compositor reads → gesture recognition →
-scene graph update → GPU submit → scanout
+layer / motion transaction update → GPU submit → scanout
 
 Total budget: ~8.3ms at 120 Hz
 Aspiration: < 5ms touch-to-pixel (leaving frame-margin time)
@@ -413,10 +417,10 @@ In this pipeline, the ring buffer read by the compositor happens without a sysca
 
 | Property | Linux (standard) | Fuchsia | DPDK | iOS | **Expose (this RFC, aspirational)** |
 |----------|-----------------|---------|------|-----|----------------------|
-| Driver crash isolation | No | Yes (user-space components) | No | No (monolithic with mitigations) | Yes (split drivers + IOMMU where applicable) |
+| Driver crash isolation | No | Yes (user-space components) | No | No (monolithic with mitigations) | Yes for selected split-driver subsystems |
 | Hot-path latency (steady state) | ~5-20μs (syscall) | ~2-10μs (channel) | < 1μs (continuous poll) | Not publicly documented | Target: single-digit μs in Active mode, to be measured |
 | Power efficiency | Moderate | Moderate | Very poor (100% CPU on polling cores) | Excellent | Target: comparable to iOS, to be measured |
-| Restart driver without reboot | No (kernel modules) | Yes | No | No | Yes (user-space daemon restart) |
+| Restart driver without reboot | No (kernel modules) | Yes | No | No | Yes for selected split-driver subsystems |
 | Low-copy I/O | Sometimes (splice, sendfile) | Yes (VMOs) | Yes (hugepages) | Yes (IOSurface) | Yes (shared-memory rings) |
 | Authoritative system-wide interaction signal | No | No | N/A | Probably yes (undocumented) | Yes (compositor broadcast) |
 
@@ -500,7 +504,7 @@ These values are starting points. Phase 3 tunes them based on measured oscillati
 - [ ] Define the `InteractionState` struct and compositor broadcast mechanism
 - [ ] Implement adaptive signaling (spin/eventfd based on mode) with tunable spin budgets
 - [ ] Compositor publishes interaction mode transitions
-- [ ] Use the ring buffer for scene graph transport (generalizing the work in LLP 0013)
+- [ ] Prototype ring-backed transport for compositor hot-path metadata where it helps, without replacing Binder control-plane setup and authorization
 - [ ] Wake mechanism: mode-transition eventfd / futex broadcast
 - [ ] Kernel watchdog on the compositor heartbeat
 - [ ] **Baseline measurement on Nothing Phone:** touch-to-pixel latency with standard evdev + SurfaceFlinger-style compositing, power draw in idle/active scenarios
@@ -519,13 +523,13 @@ This phase does not depend on eBPF. It validates the core mechanism with pure us
 - [ ] Touch prediction (LLP 0047) in the hot path, implementation chosen based on eBPF measurement results
 - [ ] Report measurements in the RFC and update latency targets with real numbers
 
-### Phase 3: Split driver model for GPU / camera / network (Step 10-15 timeframe)
+### Phase 3: Selective split drivers for camera / validated subsystems (Step 10-15 timeframe)
 
-- [ ] Split driver architecture for Mesa/Turnip GPU submission (thin kernel shim + user-space Mesa driver)
-- [ ] IOMMU isolation validated on Snapdragon 7 Gen 4 SMMU
-- [ ] Crash recovery protocol: Mesa daemon restart within one frame period, compositor shows frozen frame during recovery
-- [ ] Split driver for camera ISP (libcamera stack)
+- [ ] Keep the standard Linux DRM/Mesa GPU stack as the v1 path; do not interpose a GPU daemon
+- [ ] Validate IOMMU isolation and restart behavior on one candidate split-driver subsystem before expanding further
+- [ ] Split driver for camera ISP (libcamera stack), if measurement and bring-up data support it
 - [ ] Network (Wi-Fi) XDP eBPF programs for fast-path classification
+- [ ] If a future GPU-service architecture is ever considered, write a dedicated RFC first and gate it on benchmark evidence
 
 ### Phase 4: Unified coalescing and power measurement (Step 10 timeframe, can run in parallel)
 
@@ -554,7 +558,7 @@ Each phase of the implementation plan is also a validation checkpoint. The archi
 | Phase 1: Ring buffer + interaction mode | Basic ring buffer throughput, mode broadcast correctness, spin-wait power cost on target hardware | Abandon adaptive signaling; use eventfd-only paths. Some performance loss; architecture still viable. |
 | Phase 2: Touch kernel shim + ring buffer | Touch-to-pixel latency beats stock evdev path on Nothing Phone | Fall back to standard Linux input stack. Reconsider whether the adaptive architecture is worth the complexity. |
 | Phase 2b: eBPF on touch hot path | eBPF adds measurable latency improvement over the plain kernel shim | Skip eBPF, use pure kernel shims everywhere. Architecture remains viable with slightly higher CPU cost. |
-| Phase 3: Split drivers (GPU/camera) | IOMMU isolation works as designed; crash recovery happens within one frame | Keep drivers in the kernel initially; revisit split drivers as individual subsystems mature. |
+| Phase 3: Split drivers (camera / selected subsystems) | IOMMU isolation works as designed; crash recovery is meaningfully better than the baseline path | Keep those subsystems on standard Linux paths initially; revisit split drivers as individual subsystems mature. |
 | Phase 4: Unified coalescing | Attentive mode power draw is meaningfully lower than stock Android idle | Individual subsystems tune their own coalescing without a unified policy. |
 
 **Security and correctness concerns** are addressed separately — see LLP 0065 for the formal verification strategy for the ring buffer protocol, kernel shims, and adjacent security-critical code. io_uring-style concurrency bugs are a specific concern that LLP 0065 addresses with TLA+ protocol verification and Kani bounded model checking of the Rust implementation.
@@ -569,7 +573,7 @@ Each phase of the implementation plan is also a validation checkpoint. The archi
 
 4. **Multi-app interaction.** When multiple apps are visible (split screen or future foldable layouts), the interaction mode should reflect the most demanding surface. How does this compose with per-app QoS (LLP 0030)? Open until the multi-app UX model is settled.
 
-5. **eBPF for GPU command submission.** Marked as R&D, not part of the committed architecture. Vulkan command buffers involve runtime-dependent nested pointer arithmetic that current eBPF cannot handle. If eBPF capabilities expand dramatically, this could become viable, but Exposé should not plan for it.
+5. **Should Exposé ever revisit a service-managed GPU stack after v1?** Recommendation: only if benchmark data shows the standard DRM/Mesa path is materially limiting user-visible goals and the compatibility cost is justified. This is future research, not current architecture.
 
 6. **Audio latency vs. ring buffer pattern.** PipeWire with RT scheduling and direct ALSA access already achieves good latency. Whether layering the ring buffer pattern on top adds any benefit is unclear. Recommendation: measure PipeWire's actual latency in Phase 4, then decide.
 
@@ -601,7 +605,7 @@ The adaptive driver architecture is a novel composition, but the individual tech
 
 - **LLP 0005:** Primary Language (Rust as the baseline for memory safety)
 - **LLP 0008:** Compositor-Native Motion
-- **LLP 0013:** IPC Mechanisms (shared-memory scene graph transport)
+- **LLP 0013:** IPC Mechanisms (Binder control plane + shared-memory compositor side channels)
 - **LLP 0017:** Power Management and App Lifecycle
 - **LLP 0030:** Interaction QoS and Deadline Scheduling
 - **LLP 0047:** Touch Prediction and Input Resampling

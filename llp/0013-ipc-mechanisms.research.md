@@ -5,17 +5,18 @@
 **Systems:** OS, Compositor, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004, LLP 0007
+**Revised:** 2026-04-10
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008
 
 ## Summary
 
-Expose has three IPC traffic classes with very different requirements: (1) app-to-render-service scene graph updates at 120Hz, (2) app-to-system-service requests (permissions, notifications, sensors) at low-to-moderate frequency, and (3) service-to-service coordination. This document evaluates the candidate IPC mechanisms and recommends a layered approach.
+Expose has three IPC traffic classes with very different requirements: (1) app-to-render-service fast-path updates at 120Hz, (2) app-to-system-service requests (permissions, notifications, sensors) at low-to-moderate frequency, and (3) service-to-service coordination. This document evaluates the candidate IPC mechanisms and recommends a layered approach.
 
 ## The three traffic classes
 
 | Path | Frequency | Payload | Latency budget | Key constraint |
 |------|-----------|---------|----------------|----------------|
-| App to render service | 120 Hz (8.3ms budget) | Scene graph diffs, 10-500 KB | < 1ms | Zero-copy; must not block render thread |
+| App to render service fast path | 120 Hz (8.3ms budget) | Layer transactions, motion metadata, or future scene-graph diffs; 10-500 KB | < 1ms | Zero-copy; must not block render thread |
 | App to system services | Sporadic, 1-100/sec | Structured messages, 0.1-10 KB | < 5ms | Capability enforcement per call |
 | Service to service | Varies | Structured messages | < 5ms | Discoverable, introspectable |
 
@@ -33,7 +34,7 @@ D-Bus is a message bus daemon. Every IPC message routes through the `dbus-daemon
 
 **Rust ecosystem.** `zbus` is a pure-Rust async D-Bus implementation with good ergonomics. It avoids the C libdbus dependency entirely.
 
-**Verdict.** Good for system service IPC (traffic class 2 and 3). Not suitable for scene graph updates (traffic class 1) due to latency and the daemon hop.
+**Verdict.** Good for system service IPC (traffic class 2 and 3). Not suitable for compositor fast-path updates (traffic class 1) due to latency and the daemon hop.
 
 ## Android Binder
 
@@ -45,7 +46,7 @@ Binder is a kernel driver (`/dev/binder`) that provides synchronous IPC with sha
 
 **Mainline Linux status.** Binder was merged into mainline Linux (drivers/android/binder.c) in 2015. It works without Android patches. However, it expects Android's UID-based security model and is rarely used outside Android. The userspace libraries (libbinder) are Android-specific C++.
 
-**Fit for Expose.** Binder's performance is excellent, but adopting it means taking on Android's IPC model and writing new userspace bindings. It is a kernel driver with Android-shaped assumptions. If Android compatibility is ever pursued in the future, having Binder available in the kernel would be a secondary benefit. For native Expose IPC, there are simpler options at comparable performance.
+**Fit for Expose.** Binder's performance is excellent, and the main cost is taking on Android's IPC model and writing new userspace bindings. It is a kernel driver with Android-shaped assumptions, but it also gives Expose a strong control plane: kernel-verified caller identity, good latency, and a clean place to hang capability checks. If Android compatibility is ever pursued in the future, having Binder available in the kernel would be a secondary benefit rather than the primary reason to choose it.
 
 ## Unix domain sockets
 
@@ -61,13 +62,13 @@ Raw Unix domain sockets (`AF_UNIX`, `SOCK_STREAM` or `SOCK_SEQPACKET`) with a cu
 
 For the render service path (traffic class 1), the dominant cost is data transfer, not signaling. Shared memory eliminates copying entirely.
 
-**Mechanism.** `memfd_create()` creates an anonymous file in memory. Both processes `mmap()` it. The app writes scene graph diffs into the shared region; the render service reads them. Synchronization uses `eventfd` (for signaling "new data available") or futexes (for fine-grained locking on specific regions).
+**Mechanism.** `memfd_create()` creates an anonymous file in memory. Both processes `mmap()` it. The app writes compositor fast-path metadata into the shared region; the render service reads it. Synchronization uses `eventfd` (for signaling "new data available") or futexes (for fine-grained locking on specific regions).
 
-**Performance.** Effectively zero-copy. The only IPC cost is the synchronization signal: an `eventfd` write+read is under 1 us. For a 100 KB scene graph diff at 120 Hz, this avoids 12 MB/sec of unnecessary copies.
+**Performance.** Effectively zero-copy. The only IPC cost is the synchronization signal: an `eventfd` write+read is under 1 us. For a 100 KB compositor metadata update at 120 Hz, this avoids 12 MB/sec of unnecessary copies.
 
-**Design pattern.** A ring buffer or double-buffer in shared memory. The app writes the next frame's scene graph diff into one slot; the render service reads from the other. An `eventfd` signals "slot ready." No locks on the hot path if the protocol is designed correctly (producer-consumer with atomic flip).
+**Design pattern.** A ring buffer or double-buffer in shared memory. The app writes the next frame's metadata update into one slot; the render service reads from the other. An `eventfd` signals "slot ready." No locks on the hot path if the protocol is designed correctly (producer-consumer with atomic flip).
 
-**This is what LLP 0007 implies.** The unified renderer RFC describes apps "submitting scene graph fragments" to the render service. Shared memory is the natural transport: the scene graph arena lives in shared memory, apps write nodes into it, the render service reads them. The IPC is the signaling, not the data transfer.
+**This is the natural transport for Expose's compositor fast path.** LLP 0008 narrows v1 to layer/surface transactions and motion metadata rather than full scene-graph submission. LLP 0007 keeps scene-graph submission as a later option. Either way, shared memory is the natural bulk transport: the hot-path arena lives in shared memory, apps write metadata into it, and the render service reads it. The IPC is the signaling, not the data transfer.
 
 ## io_uring
 
@@ -85,10 +86,10 @@ For the render service path (traffic class 1), the dominant cost is data transfe
 |---------|-------------|-----|
 | **zbus** | Pure-Rust async D-Bus client/server | Best option if we use D-Bus for system services |
 | **tarpc** | Rust RPC framework (serde-based, async) | Good ergonomics, but transport-agnostic (you pick sockets/shmem) |
-| **Cap'n Proto (capnp)** | Zero-copy serialization + RPC | Compelling for scene graph protocol: zero-copy reads from shared memory, schema evolution, capability-based RPC built into the protocol |
+| **Cap'n Proto (capnp)** | Zero-copy serialization + RPC | Compelling for compositor fast-path metadata: zero-copy reads from shared memory, schema evolution, capability-based RPC built into the protocol |
 | **Flatbuffers** | Zero-copy serialization (no RPC) | Alternative to Cap'n Proto for the serialization layer |
 
-**Cap'n Proto deserves attention.** Its wire format is designed to be read directly from memory without deserialization (zero-copy). If the scene graph arena in shared memory uses Cap'n Proto encoding, the render service can read scene graph nodes without any parsing or copying. Cap'n Proto also has a capability-based RPC system (object capabilities over the wire), which aligns with Expose's security model.
+**Cap'n Proto deserves attention.** Its wire format is designed to be read directly from memory without deserialization (zero-copy). If the compositor fast-path arena in shared memory uses Cap'n Proto encoding, the render service can read layer or future scene-graph metadata without any parsing or copying. Cap'n Proto also has a capability-based RPC system (object capabilities over the wire), which aligns with Expose's security model.
 
 ## Capability enforcement in the IPC layer
 
@@ -98,15 +99,15 @@ Expose's security model (LLP 0002, section 7) requires per-app, per-resource cap
 
 **Binder approach.** Binder provides kernel-verified caller UID on every transaction. Android's permission system checks the caller UID against a permission database. This is robust but UID-granularity, not capability-granularity.
 
-**Shared memory approach.** For the render service path, capability enforcement is simpler: the render service validates that a scene graph fragment only references resources (textures, regions) the app is authorized to use. This is a validation step in the render service, not an IPC-layer concern.
+**Shared memory approach.** For the render service path, capability enforcement is simpler: the render service validates that a layer transaction or scene-graph fragment only references resources (textures, regions, surfaces) the app is authorized to use. This is a validation step in the render service, not an IPC-layer concern.
 
-**Recommended pattern.** The capability daemon issues scoped, revocable tokens. System services validate tokens on each call. The IPC transport (D-Bus or sockets) carries the token as metadata. The transport itself does not need to understand capabilities; it just needs to reliably identify the caller (which Unix sockets provide via `SO_PEERCRED`).
+**Recommended pattern.** The capability daemon issues scoped, revocable tokens. System services validate tokens on each call. Binder is the preferred control-plane transport, carrying the caller identity and token-bearing request. If a non-Binder transport is ever used for a specific subsystem, it still needs an equivalent reliable caller-identity mechanism (`SO_PEERCRED`, kernel mediation, or similar).
 
 ## Decision
 
 A two-layer IPC architecture:
 
-**Layer 1 — Scene graph transport (shared memory + eventfd).** A per-app shared memory arena where the app writes scene graph diffs and the render service reads them. Signaling via `eventfd`. Encoding via Cap'n Proto or Flatbuffers for zero-copy reads. This is the hot path; it must be under 1ms per frame including all overhead. No daemon, no sockets, no serialization on the critical path.
+**Layer 1 — Compositor fast-path side channel (shared memory + eventfd).** A per-app shared memory arena where the app writes high-rate render metadata and the render service reads it. In v1 this means layer/surface transactions and motion descriptors from LLP 0008; a future scene-graph protocol from LLP 0007 could reuse the same substrate. Signaling via `eventfd`. Encoding via Cap'n Proto or Flatbuffers for zero-copy reads. This is the hot path; it must be under 1ms per frame including all overhead.
 
 **Layer 2 — System service IPC (Binder).** Binder for all app-to-system-service and service-to-service communication. 5-15 us latency, kernel-verified caller identity. Requires building a Rust Binder userspace stack (kernel ioctl bindings, service manager, serialization format, interface definition macros). This is a one-time investment of a few months that pays off in performance and security for every service interaction.
 
@@ -114,11 +115,11 @@ A two-layer IPC architecture:
 
 **Why Binder over D-Bus for service IPC.** Performance (10-40x faster), stronger security (kernel-verified caller identity vs socket-based), and a clean design that stands on its own merits for Expose's native IPC needs. If Android compatibility is ever pursued in the future, having Binder as native IPC would also simplify that bridge — but this is a secondary benefit, not a driving reason. The cost is building the Rust userspace stack, but this is a one-time investment aligned with Expose's performance-first principle (LLP 0004).
 
-**Why not a single mechanism.** No single IPC mechanism serves both traffic classes well. Shared memory is the only option fast enough for 120Hz scene graph updates, but it is too unstructured for service discovery and capability management. Binder is too slow for scene graph updates but provides the right abstractions for system services.
+**Why not a single mechanism.** No single IPC mechanism serves both traffic classes well. Shared memory side channels are the only realistic way to handle 120Hz compositor-path updates cheaply, but they are too unstructured for service discovery, capability management, and revocation. Binder is the right control plane for those responsibilities, and it can also set up and authorize the shared-memory side channels.
 
 ## Open questions
 
-1. **Cap'n Proto vs Flatbuffers for the scene graph wire format.** Cap'n Proto has capability-based RPC built in; Flatbuffers is simpler and more widely used. Which matters more for the scene graph protocol?
+1. **Cap'n Proto vs Flatbuffers for the compositor fast-path wire format.** Cap'n Proto has capability-based RPC built in; Flatbuffers is simpler and more widely used. Which matters more for layer/motion metadata and any future scene-graph protocol?
 
 2. **D-Bus session bus vs custom bus.** Should Expose run the standard D-Bus session bus, or a custom bus instance with tighter security defaults?
 

@@ -5,11 +5,12 @@
 **Systems:** Compositor, Scheduling, Power Management, Thermal, App Lifecycle
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-09
+**Revised:** 2026-04-10
 **Related:** LLP 0017, LLP 0030, LLP 0048, LLP 0055, LLP 0063
 
 ## Summary
 
-This RFC proposes a dedicated **System Policy Orchestrator** that arbitrates between Exposé's overlapping power/latency policy inputs: app lifecycle (LLP 0017), per-interaction QoS (LLP 0030), display timing policy (LLP 0048), thermal policy (LLP 0055), and compositor-driven interaction mode (LLP 0063).
+This RFC proposes a dedicated **System Policy Orchestrator** that arbitrates between Exposé's overlapping power/latency policy inputs: app lifecycle (LLP 0017), per-interaction QoS (LLP 0030), display timing policy (LLP 0048), thermal policy (LLP 0055), and the compositor's coarse interaction-mode signal (LLP 0063).
 
 The goal is not to replace those LLPs. Each one still owns its own local policy domain. The orchestrator exists because those domains now overlap in real ways, and "everyone makes their own independent decision" is no longer coherent enough.
 
@@ -42,7 +43,7 @@ Each contributing LLP keeps ownership of its own **input model**:
 - LLP 0030 owns per-interaction QoS classes and deadlines
 - LLP 0048 owns content-class-driven display timing rules
 - LLP 0055 owns thermal safety limits and throttling policy
-- LLP 0063 owns system-wide interaction mode and low-level coalescing hints
+- LLP 0063 owns system-wide interaction mode as a coarse power/coalescing signal and low-level wait-strategy hints
 
 This RFC owns only the **arbitration layer** between those inputs.
 
@@ -52,7 +53,7 @@ The orchestrator should evaluate policy in this order:
 
 1. **Safety limits** first. Thermal and hardware-protection limits cap what the system is allowed to do.
 2. **Hard user-visible correctness constraints** next. For example, video cadence requirements and direct-manipulation timing floors cannot be violated just because a lower-priority subsystem wants to save power.
-3. **Latency-sensitive interaction policy** next. QoS classes and interaction mode decide how aggressively to spend the remaining budget.
+3. **Latency-sensitive interaction policy** next. LLP 0030 QoS classes and deadlines decide who is on the critical path; interaction mode only biases how aggressively to spend the remaining budget.
 4. **Background efficiency policy** last. Lifecycle throttling, batch windows, and speculative work use whatever slack remains.
 
 In other words: safety constrains correctness, correctness constrains latency policy, latency policy constrains background work.
@@ -92,7 +93,8 @@ Those outputs should be observable by the compositor, scheduler-facing services,
 Two boundaries matter immediately:
 
 1. **Interaction mode is not the master policy for refresh rate.** LLP 0048 still owns refresh-rate choice; interaction mode is only one input into that policy.
-2. **Content class is not the master policy for system-wide coalescing.** LLP 0063 still owns the interaction-mode signal that many subsystems use for wake-latency tuning.
+2. **Interaction mode is not the master policy for scheduler deadlines.** LLP 0030 still owns deadline propagation, admission, and critical-path promotion; interaction mode only influences coalescing, wake strategy, and power bias.
+3. **Content class is not the master policy for system-wide coalescing.** LLP 0063 still owns the interaction-mode signal that many subsystems use for wake-latency tuning.
 
 The orchestrator composes these without collapsing them into a single axis.
 
@@ -119,7 +121,7 @@ If that proves too coupled, the API boundary should allow it to move into a dedi
 - [ ] Specify direct-manipulation vs. thermal-throttle behavior
 - [ ] Specify video cadence vs. idle downshift behavior
 - [ ] Specify lifecycle throttling exceptions for user-visible critical paths
-- [ ] Specify how interaction mode influences scheduler / coalescing policy without overriding display policy
+- [ ] Specify how interaction mode influences scheduler / coalescing policy without overriding LLP 0030 deadlines or LLP 0048 display policy
 
 ### Phase 3: Wire it into the runtime
 

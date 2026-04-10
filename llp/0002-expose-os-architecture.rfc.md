@@ -5,7 +5,8 @@
 **Systems:** OS, Kernel, Runtime, Graphics, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
+**Revised:** 2026-04-10
+**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0087
 
 ## Summary
 
@@ -85,23 +86,26 @@ The graphics stack is one of the most critical layers for achieving the "feels a
 
 OpenGL ES is available as a compatibility fallback (Mesa provides it), but Vulkan is the primary path.
 
-**Compositor:** A custom compositor purpose-built for mobile, rendering via Vulkan. Two rendering paths:
+**Compositor:** A custom compositor purpose-built for mobile, rendering via Vulkan. Expose's v1 fast path is a **layer/surface transaction model with compositor-native motion**, not a full unified scene-graph renderer.
 
-- **Fast path (Expo apps):** Direct rendering. The Expo framework renders into the compositor's scene graph — no display protocol, no IPC, no buffer handoff. The compositor understands the Expo scene graph and renders system UI + app content in a single GPU pass. This is how iOS's Core Animation works and is a major reason iOS feels smoother than Android.
+- **Primary path (Expo apps):** Apps render their contents using the normal Skia/Vulkan/Mesa stack and commit layer state to the compositor: stable layer identities, transforms, opacity, clipping, corner radius, and motion descriptors. The compositor owns frame scheduling, gestures, and supported transitions, but apps still produce their own pixels. This is the v1 contract described in LLP 0008.
 - **Secondary path (UIKitCompat, standalone binaries, terminal):** Wayland-compatible interface. These apps render to buffers and hand them off via standard Wayland protocol. Slower but provides isolation and compatibility.
+- **Future path (benchmark-gated):** A deeper scene-graph or unified renderer remains a research direction (LLP 0007), not a v1 assumption. Expose should only pursue it if benchmark data shows the layer/surface model leaves significant user-visible performance on the table.
 
 The compositor is designed from the start for:
 - 120Hz+ rendering with frame-perfect vsync
 - Touch input with minimal latency (target: <16ms touch-to-pixel)
 - Smooth, interruptible animations as a first-class primitive
 - System gesture handling (swipe to go back, swipe up for home, etc.)
-- Single-pass rendering for Expo apps (see LLP 0003 for the Wayland vs direct rendering analysis)
+- Atomic layer/surface transactions and compositor-native motion for Expo apps (see LLP 0008)
 
 **Rendering toolkit: Skia over Vulkan.** Skia is the 2D rendering engine used by both Android and Flutter. It has a mature Vulkan backend. On Expose, the stack is: App code -> React Native Fabric renderer -> Skia -> Vulkan -> GPU. Skia handles the 2D drawing (text, paths, images, shadows); Vulkan handles the GPU submission. Alternatively, investigate whether newer GPU-compute renderers (Vello) can achieve better performance for specific workloads (vector graphics, complex path rendering).
 
-**GPU drivers:** Mesa is the open-source GPU driver stack. Key drivers for target hardware:
-- **Nothing Phone (Qualcomm Snapdragon):** Freedreno (OpenGL) / Turnip (Vulkan)
-- **Google Pixel (Tensor/Mali or Qualcomm):** Panfrost (OpenGL) / PanVK (Vulkan) for Mali; Turnip for Qualcomm
+**GPU drivers:** Mesa is the open-source GPU driver stack. Key drivers for current target hardware:
+- **Nothing Phone (Qualcomm Snapdragon):** Freedreno (OpenGL) / Turnip (Vulkan). This is the primary bring-up path and the least risky GPU target.
+- **Pixel-class secondary target:** A less mature non-Turnip path on current Tensor-family hardware. Treat this as a separate feasibility risk rather than assuming parity with the Nothing Phone path.
+
+**GPU access model:** For v1, Expose keeps the standard Linux DRM/Mesa model for both apps and the compositor. Native binaries and Expo apps use normal per-process Vulkan/OpenGL access via Mesa/DRM. Expose is **not** assuming a restartable GPU daemon or service-mediated submission path in v1.
 
 Mesa's mobile Vulkan support is a key feasibility risk to validate in Phase 0.
 
@@ -109,15 +113,15 @@ Mesa's mobile Vulkan support is a key feasibility risk to validate in Phase 0.
 
 System services provide the OS-level capabilities that apps rely on: notifications, permissions, networking, telephony, sensors, camera, storage, accounts, etc.
 
-**Init system:** A lightweight init (likely a custom one, or a stripped-down systemd) that manages service lifecycle, handles boot, and provides process supervision.
+**Init system:** systemd. It manages service lifecycle, handles boot, provides supervision, and supplies the cgroup/logind/power-management integration Expose already relies on elsewhere in the architecture.
 
-**IPC:** Binder for app-to-system-service and service-to-service IPC, paired with shared memory + eventfd for the high-frequency render path. D-Bus remains only for systemd and other Linux plumbing that already speaks it.
+**IPC:** Binder is the control plane for app-to-system-service and service-to-service IPC. Shared memory + eventfd are side channels for the high-frequency compositor/render path and other bulk streams, established and authorized over Binder. D-Bus remains only for systemd and other Linux plumbing that already speaks it.
 
 **Key system services:**
 - **Window manager** — Integrated with the compositor. Manages app lifecycles, multitasking, split-screen.
 - **Notification service** — Push notifications, local notifications, notification management.
 - **Permission service** — The capability-based permission system (see Security section).
-- **Telephony** — Cellular modem management, calls, SMS. This will likely need to interface with Android's RIL (Radio Interface Layer) initially, since modem firmware expects it.
+- **Telephony** — Cellular modem management, calls, SMS, and data. The current direction is ModemManager/libqmi on Qualcomm hardware (Nothing Phone) and a temporary Android-compat bridge on Pixel-class Shannon modem hardware until native support exists.
 - **Camera** — libcamera is the mainline Linux camera framework. Evaluate whether it covers the target hardware.
 - **Sensors** — Accelerometer, gyroscope, ambient light, etc. via IIO (Industrial I/O) subsystem.
 - **Settings** — System preferences, connectivity (Wi-Fi, Bluetooth, NFC), display, sound.
@@ -154,7 +158,7 @@ The terminal is a first-class app with full system access (subject to user autho
 
 Expo is the primary (but not the only) way to build apps for Expose. It is the recommended path for most apps and the framework the OS is optimized around.
 
-**JavaScript engine:** Hermes. It's already optimized for React Native, supports bytecode precompilation (fast startup), and has a small memory footprint. On Expose, Hermes can be more deeply integrated — potentially as a system service that apps share, reducing per-app memory overhead.
+**JavaScript engine:** Hermes. It's already optimized for React Native, supports bytecode precompilation (fast startup), and has a small memory footprint. On Expose, the working assumption is one Hermes instance per app process: simpler isolation, cleaner failure boundaries, and no shared-runtime coupling in v1.
 
 **React Native runtime:** React Native's new architecture (Fabric renderer, TurboModules, bridgeless mode) is the baseline. On Expose, the "bridge" between JS and native is not a bridge to Android/iOS — it's a bridge to Expose's own native APIs. This means:
 - No JNI overhead (Android's current bottleneck for RN)
@@ -233,7 +237,7 @@ The most obvious path: take AOSP, strip out the Google dependencies, improve the
 - "Cleaning up Android" doesn't create a platform people love — it creates a slightly less annoying Android.
 
 ### Build on top of postmarketOS / Alpine Linux
-postmarketOS runs mainline Linux on phones and has solved many of the low-level problems (kernel support, drivers, telephony). Building on top of it could accelerate early development. This is **not rejected** — it may be the right starting point for the kernel and base system, with Expose's app runtime and UI layered on top. The question is whether postmarketOS's choices (musl libc, Alpine base) create problems for Chromium or Hermes/React Native.
+postmarketOS runs mainline Linux on phones and has solved many of the low-level problems (kernel support, drivers, telephony). It remains a useful bring-up and research reference, but it is **rejected as Expose's base system direction**. Expose's current direction is a from-scratch glibc + systemd base because Chromium, service management, and long-term platform control matter more than reusing Alpine/mobile-Linux packaging decisions.
 
 ### Use Flutter instead of Expo/React Native
 Flutter has a mature rendering engine (Skia-based) and compiles to native code. Rejected because:
@@ -252,7 +256,7 @@ Google's Fuchsia uses the Zircon microkernel and has a capability-based security
 ### Phase 0: Feasibility validation (weeks)
 - Boot mainline Linux on the Nothing Phone (4a) Pro, the primary bring-up target
 - Get a Wayland compositor displaying graphics with touch input
-- Run a React Native app (Hermes + Fabric) rendering to the Wayland surface
+- Run a React Native app (Hermes + Fabric) rendering to the Wayland surface as a bootstrap feasibility step, not the final v1 submission contract
 - Validate GPU driver status (Mesa) on target hardware
 - Bring up the Pixel 10 Pro XL as a secondary target once the Nothing path is understood
 
@@ -305,7 +309,7 @@ If any of these steps prove infeasible, the architecture needs revision before p
 Several questions from the first version of this RFC now have current answers in follow-on LLPs. They remain subject to change until those source LLPs move out of `Draft`, but they should no longer appear as architecture-level open questions.
 
 1. **Base system selection.** Current working direction: build from scratch with glibc + systemd, not on postmarketOS. See LLP 0011 and LLP 0016.
-2. **Compositor bootstrap strategy.** Current working direction: bootstrap quickly with existing scaffolding, then replace it with a custom compositor path as the unified renderer work matures. See LLP 0016.
+2. **Compositor bootstrap strategy.** Current working direction: bootstrap quickly with existing scaffolding, then converge on LLP 0008's custom compositor path centered on layer/surface transactions and compositor-native motion. LLP 0007 remains benchmark-gated research, not the default follow-on assumption. See LLP 0008, LLP 0007, and LLP 0016.
 3. **Hermes process model.** Current working direction: per-app Hermes instances, not a shared system runtime. See LLP 0016.
 4. **Telephony backend direction.** Current working direction: a native telephony service over ModemManager/QMI on the Nothing Phone path, with a separate bridge/research story for the Pixel modem. See LLP 0019 and LLP 0016.
 5. **App signing and developer identity.** Current working direction: long-lived app root keys with optional identity binding layered on top, plus explicit trust tiers. See LLP 0015, LLP 0020, and LLP 0016.
@@ -319,6 +323,7 @@ Several questions from the first version of this RFC now have current answers in
 2. **How much of Expo SDK needs to be rewritten vs. adapted?** Expo SDK modules currently have Android and iOS native implementations. Each module needs an Expose native implementation. How much of the iOS implementation logic can inform the Expose implementation?
 
 3. **GPU driver readiness.** How complete is Mesa's support for the GPUs in the target devices? What are the actual frame-rate, power, and feature-coverage limits on the target hardware? This remains a feasibility blocker.
+   See LLP 0087 for the recommended way to turn this from a vague risk into an explicit primary/secondary/research target strategy.
 
 4. **What does "feels like iOS" mean concretely?** We need a more explicit design language, interaction vocabulary, motion system, and typography governance so "polish" is reviewable rather than purely aspirational.
 

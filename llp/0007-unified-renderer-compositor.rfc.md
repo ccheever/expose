@@ -5,13 +5,14 @@
 **Systems:** Graphics, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0003, LLP 0004
 
 ## Summary
 
 This RFC explores what a unified renderer + compositor would look like for Expose — a single GPU pipeline that renders app content and composites the final frame in one pass, rather than the traditional two-pass approach (apps render to buffers, compositor composites buffers). We analyze the concrete performance wins, the engineering cost, and a path to get there incrementally.
 
-The tentative plan is to start with Skia and migrate toward Vello. This RFC asks: what would it take to go further and build a truly unified pipeline? And how much would we gain?
+This is a **research-track** RFC, not the default v1 plan. Expose's chosen v1 contract is LLP 0008's layer/surface compositor model. Work under this RFC should proceed only if benchmark data later shows that compositor-native motion plus the normal app-side renderer still leaves a large, user-visible gap.
 
 ## Motivation
 
@@ -100,6 +101,14 @@ iOS's render server still operates on layers (cached textures). When a layer's c
 2. **GPU-compute rendering.** Using Vello's approach, the entire screen (all apps + system UI) could be rendered in a single GPU compute dispatch. The compute shader walks the merged scene graph and outputs pixels directly to the display framebuffer. Zero intermediate buffers.
 
 3. **Expo integration.** Since we control the Expo framework, we can design the React Native scene graph to be directly consumable by the unified renderer — no format conversion, no serialization.
+
+### Current project stance
+
+Expose should not treat this RFC as an assumed destination. The current direction is:
+
+- ship LLP 0008's layer/surface transaction model first
+- benchmark it using LLP 0010 and the app/runtime investigations in LLP 0031 and LLP 0038
+- only invest in a unified renderer if those measurements show that renderer/compositor architecture, rather than app-side commit/layout/text/image work, is the limiting factor
 
 ## Design
 
@@ -257,11 +266,11 @@ A small team (3-5 experienced graphics engineers) would need **12-18 months** to
 
 ## Alternatives
 
-### Just use Skia + separate compositor (status quo plan)
+### Layer/surface compositor first (chosen v1 path)
 
-This is the Skia → Vello path we've tentatively chosen. Apps render with Skia, compositor composites textures. Simpler, faster to ship, well-understood.
+This is the LLP 0008 path Expose has chosen for v1. Apps render with Skia, the compositor owns motion and transitions, and the app-to-compositor contract is layers/surfaces rather than a full scene graph. Simpler, faster to ship, and directly testable against the benchmark suite.
 
-**Tradeoff:** We leave 1-3ms of latency and ~2.4 GB/s of bandwidth on the table. Animations require app-compositor coordination rather than being compositor-native.
+**Tradeoff:** We leave some potential bandwidth and latency gains on the table, and we do not get the full occlusion/overdraw benefits of a unified scene graph. But we gain a much shorter path to a shippable system and a clearer way to measure whether the harder architecture is actually justified.
 
 ### Use Vello as the unified renderer
 
@@ -277,27 +286,27 @@ A middle ground: apps submit layers (cached textures + transforms), not a scene 
 
 ## Implementation plan
 
-This can be built incrementally alongside the main Skia path:
+This work should be staged only after the motion-first path is implemented and benchmarked. It is a follow-on investment, not a prerequisite for Expose v1.
 
-### Phase A: Scene graph protocol design (during Phase 1 of main plan)
+### Phase A: Scene graph protocol design (only if the benchmark gate is met)
 - Define the scene graph node types
 - Define the IPC mechanism (shared memory, not socket-based)
 - Build a prototype: Expo app → scene graph → simple renderer → display
 - Benchmark against Skia-based rendering on the same content
 
-### Phase B: Render service MVP (during Phase 2)
+### Phase B: Render service MVP
 - Render simple scenes (solid rects, images, text from glyph atlas) from the scene graph
 - Use Skia internally for text rasterization (glyph atlas generation)
 - Basic dirty-region tracking
 - No animations yet — apps still drive rendering per-frame
 
-### Phase C: Animation system (during Phase 3)
+### Phase C: Animation system
 - Declarative animation protocol
 - Render-service-driven animations (opacity, transform, layout)
 - Gesture-driven animations (swipe-to-dismiss, scroll)
 - Test: can an Expo app's animations stay smooth while JS thread is blocked?
 
-### Phase D: Full pipeline (Phase 5+)
+### Phase D: Full pipeline
 - Blur and filter effects
 - Occlusion culling
 - Complete fallback path for non-Expo apps
@@ -312,7 +321,7 @@ This can be built incrementally alongside the main Skia path:
 
 3. **React Native Fabric compatibility.** How much of Fabric's internal representation can we expose directly as scene graph nodes? The closer the mapping, the less translation overhead. But Fabric may make assumptions about being the final renderer that don't hold when we're submitting to an external render service.
 
-4. **When does the unified pipeline become the default?** We ship with Skia initially. At what point do we switch Expo apps to the unified pipeline? It needs to be strictly better — no rendering regressions, no missing features, measurably lower latency.
+4. **What is the benchmark gate?** Before this becomes the default, Expose needs evidence that the layer/surface compositor path from LLP 0008 is materially insufficient on user-visible workloads, and that app-side runtime work from LLP 0031 / LLP 0038 is not the dominant bottleneck.
 
 5. **Vello timeline.** If Vello ships blur/filters and glyph caching in 2026-2027, it could serve as the rasterization engine inside the render service. Should we invest in contributing to Vello to accelerate this, rather than building our own rasterization?
 

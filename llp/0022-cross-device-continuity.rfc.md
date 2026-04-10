@@ -5,6 +5,7 @@
 **Systems:** Connectivity, System Services, Security, SDK
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
+**Revised:** 2026-04-10
 **Related:** LLP 0002
 
 ## Summary
@@ -88,13 +89,14 @@ The user can manage trusted devices in the Expo account dashboard (revoke a lost
 
 #### Clipboard sync protocol
 
-When the user copies something on either device:
+When the active clipboard state changes on either device (user copy, explicit clear, sensitive auto-expiry, or another clipboard-service state transition):
 
 1. The local clipboard service detects the change.
-2. It packages the clipboard payload: MIME type(s), size, and the data itself for inline types (see table below).
-3. It sends a `clipboard-available` message to all connected devices. For inline types, the payload data is included in this message. For lazy types, only metadata is sent.
-4. For lazy types, the receiving device stores the metadata. The actual data is fetched on paste -- this avoids sending large images over the network when you're just copying text for yourself.
-5. On paste of a lazy type, the receiving device sends a `clipboard-fetch` request and receives the data.
+2. It selects the **Continuity-syncable representation subset** and packages that payload: MIME type(s), size, and the data itself for inline types (see table below). App-specific MIME types are omitted in v1.
+3. If the clip has at least one syncable representation, it sends a `clipboard-available` message to all connected devices. For inline types, the payload data is included in this message. For lazy types, only metadata is sent.
+4. If the new active clip is **not** syncable (for example, it is sensitive, custom-only, or otherwise local-only), the source device sends a `clipboard-unavailable` withdrawal message instead of staying silent. This tells peers that the previously synced clipboard from this source is no longer current.
+5. For lazy types, the receiving device stores the metadata. The actual data is fetched on paste -- this avoids sending large images over the network when you're just copying text for yourself.
+6. On paste of a lazy type, the receiving device sends a `clipboard-fetch` request and receives the data.
 
 **Payload limits and types:**
 
@@ -107,7 +109,22 @@ When the user copies something on either device:
 
 Files larger than 50 MB are out of scope for clipboard sync. When a user copies a file >50 MB and pastes on another device, the paste does NOT silently fail. Instead, the receiving device shows a notification: "This file is too large for clipboard sync. Send via file transfer instead?" with a one-tap action that opens the file transfer flow with the file pre-selected. The file transfer plugin is available from Phase 1.
 
+**Continuity-syncable representation subset:** Universal clipboard v1 syncs only standard clipboard representations:
+
+- plain text and URLs (`text/plain`, `text/uri-list` for URL-style payloads)
+- rich text / HTML
+- images
+- files
+
+App-specific clipboard types (for example `application/x-figma-objects`) are **local only** in v1. If a local clip contains both app-specific and standard fallback representations, Continuity syncs only the standard subset and the remote device pastes that fallback. If a clip contains only app-specific representations and no syncable standard fallback, the clip remains local-only and the source device sends a withdrawal update so peers invalidate the previously synced clipboard from that source.
+
+For file-like clipboard content, the sender never forwards device-local `content://` or filesystem identifiers verbatim as remote clipboard text. It materializes the clipboard-owned bytes/metadata and syncs them using the file transport above so the receiving device gets a real file payload rather than a meaningless local URI string.
+
+**Withdrawal / tombstone semantics:** `clipboard-unavailable` carries the source device ID, a timestamp, and a reason such as `sensitive`, `local_only`, `cleared`, or `expired`. A receiving device uses the timestamp with the same last-write-wins rule as `clipboard-available`. If the receiver's active clipboard still points to the older remote clip from that source, it clears that active remote clip. If the receiver has since copied newer local or remote content, the withdrawal is ignored for the active clip but still updates the remembered continuity state for that source. This prevents stale remote clipboard state without clobbering newer local copies.
+
 **Pre-fetch to hide paste latency:** Lazy fetch means paste has network latency for non-inline payloads. To mitigate this, the receiving device **pre-fetches eagerly when conditions are good**: if the payload is <5 MB and the devices are on the same LAN, fetch immediately on `clipboard-available` rather than waiting for paste. Over cloud relay or for larger payloads, fetch on paste but show a brief progress indicator in the paste target (e.g., a shimmer or placeholder). Apple does something similar -- Cmd+V triggers a fetch before the app reads the pasteboard. We should hook into the OS paste event on the desktop side to start fetching as early as possible.
+
+Ordinary foreground clipboard reads do **not** trigger `clipboard-fetch` for unresolved lazy payloads. Network fetch is reserved for (a) explicit paste, or (b) the daemon's opportunistic pre-fetch under the conditions above.
 
 **Multi-device targeting:** When multiple devices are connected to the same Expo account (e.g., work laptop and home desktop), `clipboard-available` is broadcast to all of them. Any device can fetch on paste. If BLE proximity data is available, the message includes signal strength so receiving devices can deprioritize pre-fetching if they're far from the source (e.g., your home desktop doesn't eagerly pre-fetch when you're at the office). This is an optimization, not a filter -- any signed-in device can always paste.
 
@@ -294,7 +311,7 @@ The companion daemon is a lightweight system tray application:
 
 1. **Expo account requirement:** Expo account sign-in is **required** for Continuity. This is the simplest UX (sign in on both devices, they find each other), solves key distribution and device revocation cleanly, and matches industry precedent (Apple requires iCloud, Microsoft requires a Microsoft account). No QR-code / manual pairing fallback for v1.
 
-2. **Rich clipboard types:** Standard types only for now (text, images, files). App-specific clipboard types (Figma objects, spreadsheet selections, etc.) can be a future extension if there's demand.
+2. **Rich clipboard types:** Standard types only for now (plain text/URLs, HTML, images, files). App-specific clipboard types (Figma objects, spreadsheet selections, etc.) stay local unless the writing app also provides a syncable standard fallback representation. Full custom-type sync can be a future extension if there's demand.
 
 3. **Companion daemon as Expo SDK feature:** Yes -- the companion daemon should also be discoverable by `expo start` and usable for dev builds, log streaming, etc. This gives every Expo developer a reason to install it before Expose ships, creating a large installed base. **Critical constraint:** the daemon must stay lightweight -- target <20 MB download, <50 MB RAM at idle. No bloatware. If it starts feeling like gamer keyboard software, we've failed.
 

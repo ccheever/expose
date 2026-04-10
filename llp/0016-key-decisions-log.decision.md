@@ -5,7 +5,7 @@
 **Systems:** OS, Graphics, Runtime, Security, Distribution, Communication, Networking, Input, Performance
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043
 
 ## Summary
@@ -35,11 +35,15 @@ Unless an entry explicitly says `Accepted`, treat it as the current working dire
 
 ### Graphics: Vulkan + Skia (start), Vello (track)
 
-Current working direction from LLP 0003. Vulkan is the GPU API. Start with Skia for 2D rendering and text. Track Vello as a potential replacement once it matures (blur/filters, glyph caching). The unified renderer/compositor (LLP 0007) is the long-term goal.
+Current working direction from LLP 0003. Vulkan is the GPU API. Start with Skia for 2D rendering and text. Track Vello as a potential replacement once it matures (blur/filters, glyph caching). The unified renderer/compositor (LLP 0007) is now a benchmark-gated research track, not an assumed long-term roadmap item.
 
 ### Compositor: custom, but bootstrap fast
 
-Lean toward a custom compositor (for the unified renderer pipeline described in LLP 0007), but start with something that gets pixels on screen quickly — likely an existing compositor or minimal Wayland compositor as scaffolding. The scaffolding gets replaced, not evolved.
+Lean toward a custom compositor, but bootstrap with whatever gets pixels on screen quickly. The current v1 target is LLP 0008's layer/surface transaction model with compositor-native motion, not a full unified renderer by default. Scaffolding should lead toward that motion-first compositor path.
+
+### GPU access model: standard Linux/Mesa in v1
+
+Current working direction from LLP 0002 and LLP 0063. Expose keeps the standard Linux DRM/Mesa model for GPU access in v1. Native apps and Expo apps use normal per-process Vulkan/OpenGL access; Expose is not assuming a restartable GPU daemon or service-mediated submission path.
 
 ### Hermes: per-app, not shared
 
@@ -131,7 +135,7 @@ FCM cannot be used by native Expose apps — it requires Google Play Services, w
 
 Expose will have a Live Activities equivalent — real-time, glanceable UI on the lock screen (and potentially other system surfaces) for tracking ongoing events: delivery status, sports scores, ride tracking, timers, etc.
 
-**Key design:** Live Activities are *not* background execution. The app provides a layout template (scene graph fragment) and data. The render service (LLP 0007) displays and updates it. Updates arrive via the push notification system (WebPush). The app process can remain fully suspended.
+**Key design:** Live Activities are *not* background execution. The app provides a layout template (likely a constrained layer/render fragment in v1, with richer render-service options possible later) and data. The compositor/render-service path displays and updates it. Updates arrive via the push notification system (WebPush). The app process can remain fully suspended.
 
 This pairs naturally with the instant app / URL-based model — a Live Activity could be the entry point for an app loaded from a URL, appearing immediately with minimal code.
 
@@ -158,9 +162,9 @@ Needs to be designed into the UI framework from the start, not bolted on later. 
 
 See LLP 0011 for full research.
 
-### IPC: two-layer architecture (Binder + shared memory)
+### IPC: Binder control plane + shared-memory side channels
 
-**Layer 1 — Scene graph transport: shared memory + eventfd.** A per-app shared memory arena where apps write scene graph diffs and the render service (LLP 0007) reads them. Zero-copy. Signaling via `eventfd` (under 1 microsecond). Encoding via Cap'n Proto or Flatbuffers. This is the hot path — must be under 1ms per frame at 120Hz.
+**Layer 1 — Compositor fast path: shared memory + eventfd.** A per-app shared memory arena where apps write high-rate compositor metadata and the render service reads it. In v1 this means layer/surface transactions and motion descriptors (LLP 0008); a future scene-graph protocol (LLP 0007) could reuse the same substrate. Zero-copy. Signaling via `eventfd` (under 1 microsecond). Encoding via Cap'n Proto or Flatbuffers. This is the hot path — must be under 1ms per frame at 120Hz.
 
 **Layer 2 — System service IPC: Binder.** Binder (mainline Linux kernel driver) for all app-to-system-service and service-to-service communication: permission requests, notifications, sensor data, camera access, etc. 5-15 microsecond latency (10-40x faster than D-Bus). Kernel-verified caller identity on every transaction (stronger security for capability enforcement than D-Bus's socket-based identification).
 
@@ -170,7 +174,7 @@ See LLP 0011 for full research.
 
 **Note:** Binder is also Android's native IPC mechanism. If Android binary compatibility is ever explored as a future addition, having Binder as Expose's native IPC would simplify the integration.
 
-**Capability enforcement:** The capability broker validates tokens on Binder transactions. Binder's kernel-verified caller UID/PID means the broker always knows exactly who's asking — no spoofing possible.
+**Capability enforcement:** The capability broker validates tokens on Binder transactions. Binder's kernel-verified caller UID/PID means the broker always knows exactly who's asking — no spoofing possible. Shared-memory side channels are established and authorized over Binder rather than replacing it.
 
 See LLP 0013 for full research.
 

@@ -287,7 +287,7 @@ Expose supports system-level VPN through a **Network Extension** capability (a p
 - Per-app VPN (route only specific apps through the VPN)
 - Always-on VPN option (all traffic blocked until VPN is established)
 
-**Only one VPN active at a time** (same as iOS/Android). The active VPN is indicated in the status bar.
+**Multiple simultaneous VPNs supported.** Unlike iOS and Android, Exposé allows multiple VPN connections to be active at the same time, each with its own `tun` interface and independent routing. See **LLP 0084** for the full multi-VPN architecture, including route conflict resolution, split-horizon DNS, per-VPN kill switches, and power management.
 
 **VPN kill switch:** When always-on VPN is configured and the VPN drops, all non-local traffic is blocked until the VPN reconnects. No leaks.
 

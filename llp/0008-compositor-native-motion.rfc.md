@@ -5,6 +5,7 @@
 **Systems:** Graphics, Compositor, Runtime, SDK
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0010
 
 ## Summary
@@ -12,6 +13,8 @@
 This RFC proposes that Expose's first platform-defining feature should be **compositor-native motion for Expo apps**. Rather than waiting for a fully unified renderer, Expose should let Expo apps declare transitions, gestures, and animation graphs that are executed by the compositor/render service itself. Once committed, these animations continue smoothly even if the app's JS thread stalls.
 
 The key idea is narrow and pragmatic: **own motion before owning all rendering**. Start with a layer-tree / surface-based model that lets the compositor animate transforms, opacity, clipping, corner radius, shadows, and system gestures independently of app frame production. This creates a user-visible differentiator much sooner than a full scene-graph renderer while also serving as a stepping stone toward the broader renderer/compositor work in LLP 0007.
+
+This layer/surface transaction model is the **chosen v1 render contract** for Expose. Shared-memory scene-graph submission and a fully unified renderer remain later, benchmark-gated options rather than current platform assumptions.
 
 ## Motivation
 
@@ -61,7 +64,7 @@ That is the feature. Everything else in this RFC exists to make that statement m
 
 ### Architecture
 
-The first implementation uses a **layer protocol**, not a full scene-graph protocol.
+The first implementation uses a **layer protocol**, not a full scene-graph protocol. This is the v1 app-to-compositor contract for Expose.
 
 Each Expo app exposes a committed tree of visual layers to the render service:
 
@@ -81,6 +84,8 @@ The render service owns:
 - final composition to screen
 
 This is deliberately closer to iOS Core Animation than to a general-purpose canvas API. The compositor should be able to animate already-rendered content without needing the app to redraw on every animation frame.
+
+The transport can still use shared memory, dmabuf FDs, and other zero-copy primitives where they help, but the semantic contract in v1 is layers/surfaces plus motion descriptors, not arbitrary scene-graph submission.
 
 ### Two data paths
 
@@ -186,14 +191,14 @@ These targets should be measured through the benchmark suite described in LLP 00
 
 ### Relationship to LLP 0007
 
-This RFC is not a replacement for the unified renderer/compositor work in LLP 0007. It is a narrower path that should come first.
+This RFC is not a replacement for the unified renderer/compositor work in LLP 0007. It is the narrower path that should come first, and the one Expose should treat as the default v1 direction.
 
 Recommended order:
 
 1. Build compositor-native motion on top of layer/surface composition
 2. Prove that the SDK and product feel materially better
 3. Measure bottlenecks
-4. Only then decide whether a deeper scene-graph renderer is justified
+4. Only then decide, based on LLP 0010 benchmark results, whether a deeper scene-graph renderer is justified
 
 If LLP 0007 happens, the motion API and transaction model defined here should survive the renderer change.
 
@@ -219,7 +224,7 @@ Rejected. That would improve the shell but not the app experience, which is wher
 
 ### Phase 1: Motion protocol and shell integration
 
-- Define the layer and transaction protocol between Expo runtime and compositor
+- Define the layer and transaction protocol between Expo runtime and compositor; this is the v1 fast path
 - Implement compositor-owned transforms, opacity, and clipping
 - Move launcher and app switcher transitions onto the protocol
 - Implement swipe home and edge back as compositor-owned gestures
