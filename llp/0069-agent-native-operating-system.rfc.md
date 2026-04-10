@@ -5,7 +5,7 @@
 **Systems:** OS, SDK, Compositor, Runtime, Security, Accessibility, AI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0080
 
 ## Summary
 
@@ -387,7 +387,7 @@ Following the "AI is default-on" principle established in conversations about no
 
 1. **Automatic image descriptions.** Every image the developer did not manually label gets an AI-generated description, on-device, at render time. The description is attached to the semantic tree as the image's label. No opt-in; no per-app toggle.
 2. **Automatic content summarization.** Long text content (articles, messages, emails) can be summarized by an agent on demand, and the summary is offered to accessibility consumers as well (read-aloud with summary first, full content on request).
-3. **Automatic workflow suggestions.** The system assistant can suggest the next step in a cross-app workflow based on context ("You just booked a flight — should I add it to your calendar?"). The user can accept or dismiss.
+3. **Automatic workflow suggestions.** The system assistant can suggest the next step in a cross-app workflow based on context ("You just booked a flight — should I add it to your calendar?"). The user can accept or dismiss. LLP 0080 extends this further with proactive ambient intelligence: the device learns behavioral patterns over time and surfaces suggestions before the user asks, all on-device with no data leaving the phone.
 4. **Automatic focus prioritization.** Screen readers and agents can be guided to the most important element on a new screen first, based on AI-driven semantic analysis. Fallback is focus order as defined by the developer.
 5. **Live caption generation.** Any audio playing on the device can be captioned in real time. No opt-in per app.
 6. **Automatic translation.** Labels and content can be translated on the fly to the user's preferred language, on-device.

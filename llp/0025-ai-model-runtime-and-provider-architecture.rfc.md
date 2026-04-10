@@ -5,7 +5,7 @@
 **Systems:** AI, Runtime, System Services
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0010, LLP 0023, LLP 0024
+**Related:** LLP 0010, LLP 0023, LLP 0024, LLP 0080
 
 ## Summary
 
@@ -305,6 +305,16 @@ The runtime should emit metrics such as:
 - energy impact for local inference
 
 Relevant latency and quality targets should eventually fold into the benchmark culture described in LLP 0010.
+
+### Proactive intelligence workloads
+
+LLP 0080 defines a proactive ambient intelligence system that runs continuously on-device, observing behavioral patterns and generating suggestions. This is a distinct workload class for the AI runtime:
+
+- **Pattern matching** uses Tier 0 utility models for lightweight routine detection and relevance scoring. These run at low frequency (every few seconds when screen is on) and must stay within a strict CPU budget (< 1% average daily).
+- **Complex reasoning** uses Tier 1 on-device models for cross-pattern analysis and natural-language suggestion generation. These are deferrable — they run when the device is idle.
+- **Cloud models are never used** for proactive observation or reasoning. This is a hard architectural constraint, not a routing preference. The observation layer and reasoning engine run in an isolated process with no network access.
+
+The runtime should treat proactive intelligence as the lowest-priority inference consumer — below the system assistant, below accessibility AI features, and below any user-initiated task. If the device is thermally constrained or the inference budget is exhausted, proactive workloads are the first to be deferred.
 
 ### Third-party app access
 

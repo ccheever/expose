@@ -5,7 +5,7 @@
 **Systems:** AI, SDK, System Services, UX
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0009, LLP 0021, LLP 0023, LLP 0025
+**Related:** LLP 0009, LLP 0021, LLP 0023, LLP 0025, LLP 0080
 
 ## Summary
 
@@ -389,6 +389,14 @@ This implies:
 - clear separation between user request and retrieved content
 - explicit confirmation on risky actions
 - no hidden instruction channels from app content into privileged execution
+
+### Proactive context enrichment
+
+The assistant does not operate in a vacuum. LLP 0080 defines a proactive ambient intelligence system that continuously learns user patterns and context on-device. When the user invokes the assistant, the proactive system can supply relevant context: "the user usually leaves for work at 8:15 and traffic is heavy today," "the user was researching flights to New York yesterday and didn't finish booking." This makes the assistant's responses more useful without the user having to provide background.
+
+The assistant is also the **action path** for proactive suggestions. When the proactive system surfaces a suggestion ("Traffic is bad — leave 25 minutes early") and the user accepts it, the proactive system constructs an assistant request and hands off to the planner. From that point, the normal assistant flow applies — confirmation, prepare/commit, audit trail.
+
+Apps that declare proactive categories in their assistant action manifest can participate in the proactive system's suggestion pipeline. The same signed-manifest, capability-reviewed pipeline governs proactive categories as governs other assistant actions.
 
 ### Conversation context and memory
 
