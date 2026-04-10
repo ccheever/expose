@@ -1,11 +1,11 @@
-# LLP 0074: In-App Purchases, Subscriptions, and StoreKit Compatibility
+# LLP 0076: In-App Purchases, Subscriptions, and StoreKit Compatibility
 
 **Type:** RFC
 **Status:** Draft
 **Systems:** Distribution, SDK, Security, Account, Developer Experience, Monetization
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0073
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0075
 
 ## Summary
 
@@ -556,7 +556,7 @@ As with other foundational RFCs, this design should be verifiable against specif
 - LLP 0022: Cross-Device Continuity
 - LLP 0061: iOS Source Compatibility Layer (UIKitCompat)
 - LLP 0068: OTA System Updates (key hierarchy for receipt signing)
-- LLP 0073: Game Engine Support Strategy (companion RFC)
+- LLP 0075: Game Engine Support Strategy (companion RFC)
 - Apple StoreKit documentation: https://developer.apple.com/documentation/storekit
 - Apple StoreKit 2: https://developer.apple.com/documentation/storekit/in-app_purchase/implementing_a_store_in_your_app_using_the_storekit_api
 - Google Play Billing Library: https://developer.android.com/google/play/billing

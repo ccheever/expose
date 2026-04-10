@@ -1,11 +1,11 @@
-# LLP 0073: Game Engine Support Strategy
+# LLP 0075: Game Engine Support Strategy
 
 **Type:** RFC
 **Status:** Draft
 **Systems:** SDK, Runtime, Graphics, Audio, Distribution, Developer Experience
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0003, LLP 0009, LLP 0017, LLP 0026, LLP 0042, LLP 0046, LLP 0061, LLP 0063, LLP 0074
+**Related:** LLP 0002, LLP 0003, LLP 0009, LLP 0017, LLP 0026, LLP 0042, LLP 0046, LLP 0061, LLP 0063, LLP 0076
 
 ## Summary
 
@@ -22,7 +22,7 @@ Beyond the engines themselves, this RFC covers the Exposé **game platform SDK**
 
 It also covers **game-oriented platform features** that are not engine-specific but matter for games: external controller support, screen-on-while-playing hints, haptic integration, audio ducking, low-latency input, high-refresh-rate rendering, the TestFlight-equivalent beta distribution flow, and the relationship between games and the content-addressed package store (LLP 0067).
 
-Monetization (IAP, subscriptions, StoreKit compatibility) is large enough to deserve its own RFC — see LLP 0074.
+Monetization (IAP, subscriptions, StoreKit compatibility) is large enough to deserve its own RFC — see LLP 0076.
 
 ## Motivation
 
@@ -51,7 +51,7 @@ Games have specific requirements that non-game apps usually don't:
 - **GPU performance.** Mesa/Turnip on Adreno 722 (per LLP 0003) needs to meet or exceed Metal-on-iOS performance for equivalent scenes.
 - **Background suspend discipline.** When the user switches away, the game is paused and memory is preserved. When they return, resumption is instant. LLP 0017 covers this.
 - **Storage for large assets.** A modern mobile game can be 2-5 GB of assets. The content-addressed store (LLP 0067) handles this well if we integrate properly.
-- **Monetization.** IAP, subscriptions, ads. Covered by LLP 0074.
+- **Monetization.** IAP, subscriptions, ads. Covered by LLP 0076.
 - **Stability under thermal pressure.** Games push the thermal envelope harder than any other app category. LLP 0055's thermal degradation policy applies.
 
 All of these are addressable with Exposé's existing architectural decisions. This RFC builds on them.
@@ -81,7 +81,7 @@ The SDK provides:
 │  - Haptics: Exposé haptic service                         │
 │  - Lifecycle: pause, resume, suspend, resume-from-suspend │
 │  - Storage: content-addressed assets, save games, cache   │
-│  - IAP: Exposé native IAP (see LLP 0074)                  │
+│  - IAP: Exposé native IAP (see LLP 0076)                  │
 │  - Push: Exposé push service                              │
 │  - Account: Exposé account integration                    │
 │  - System: screen-on hint, performance hint, thermal hint │
@@ -156,7 +156,7 @@ Godot is the strategic bet. Open source (MIT), growing rapidly, and architectura
 - **Lifecycle.** Godot's `NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_APPLICATION_RESUMED`, etc. are wired to Exposé's pause/resume signals.
 - **Export template.** Godot uses "export templates" — a pre-built engine binary for each target platform that games bundle against when exporting. Exposé's export template is the Godot engine built for Exposé, ready to be combined with a game's project files.
 - **Export plugin.** In the Godot editor, under Project → Export, there is an "Exposé" option that produces a .xpk file.
-- **Exposé-specific APIs.** Godot bindings for Exposé-native features: IAP (LLP 0074), push notifications (LLP 0016), cross-device save sync (LLP 0022), haptics (LLP 0046), the capability broker (LLP 0021).
+- **Exposé-specific APIs.** Godot bindings for Exposé-native features: IAP (LLP 0076), push notifications (LLP 0016), cross-device save sync (LLP 0022), haptics (LLP 0046), the capability broker (LLP 0021).
 - **Icon and splash handling.** Godot's project settings for icons, splash screens, and launch images are mapped to Exposé manifest fields.
 - **Asset compression.** Godot already has per-platform texture compression. Exposé supports ASTC as the primary mobile format.
 
@@ -425,7 +425,7 @@ These are ambitious targets that mean Exposé has to be genuinely good at GPU an
 - [ ] Lifecycle hooks
 - [ ] Export template build pipeline
 - [ ] Godot editor export plugin (Project → Export → Exposé)
-- [ ] Godot → Exposé IAP binding (LLP 0074)
+- [ ] Godot → Exposé IAP binding (LLP 0076)
 - [ ] Godot → Exposé push notification binding
 - [ ] Godot → Exposé haptics binding
 - [ ] Performance benchmarks vs. Godot on iOS/Android
@@ -504,7 +504,7 @@ No specific timeline. Revisit if demand materializes.
 - LLP 0063: Adaptive Driver Architecture
 - LLP 0067: System-Wide Package Cache
 - LLP 0068: OTA System Updates
-- **LLP 0074: In-App Purchases and StoreKit Compatibility** (companion to this RFC)
+- **LLP 0076: In-App Purchases and StoreKit Compatibility** (companion to this RFC)
 - Godot source tree: https://github.com/godotengine/godot
 - love2d source: https://github.com/love2d/love
 - Unity Platform Partner Program (public info): https://unity.com/
