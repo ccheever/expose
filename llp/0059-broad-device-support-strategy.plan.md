@@ -10,9 +10,9 @@
 
 ## Summary
 
-Expose starts with two devices (Nothing Phone 4a Pro, Pixel 10 Pro XL). The planning assumption should be a **small number of deeply supported devices plus opportunistic community ports**, not near-term support for most new Android phones. This document maps out what wider support would require: the SoC landscape, the hard per-device subsystems, the architectural decisions that need to happen early, and a phased plan for going from 2 devices to a broader but still economically realistic ecosystem.
+Expose starts with one primary bring-up device (Nothing Phone 4a Pro) and one bounded non-primary research track. The current secondary candidate is Pixel 10 Pro XL, but it is not a guaranteed supported device unless it clears LLP 0087's gates. The planning assumption should be a **small number of deeply supported devices plus opportunistic community ports**, not near-term support for most new Android phones. This document maps out what wider support would require: the SoC landscape, the hard per-device subsystems, the architectural decisions that need to happen early, and a phased plan for going from a strong primary path plus one bounded secondary effort to a broader but still economically realistic ecosystem.
 
-The core insight is that GPU and display scale well through open standards (Vulkan/Mesa, DRM/KMS). The real bottleneck is modems and cameras, which are the most proprietary and least standardized subsystems. If Android compatibility is pursued in the future, the Android compat layer could potentially serve as a per-subsystem fallback — letting Expose ship on a device before every proprietary interface has been reverse-engineered. This possible per-subsystem compat strategy would warrant its own architectural RFC if and when the compat layer itself is designed (Step 16 in LLP 0058).
+The core insight is that GPU and display scale well through open standards (Vulkan/Mesa, DRM/KMS). The real bottleneck is modems and cameras, which are the most proprietary and least standardized subsystems. If Android compatibility is pursued in the future, the Android compat layer could potentially serve as a per-subsystem fallback — letting Expose ship on a device before every proprietary interface has been reverse-engineered. This possible per-subsystem compat strategy would warrant its own architectural RFC and its own dedicated implementation plan if and when the compat layer itself is designed.
 
 The plan is designed to deliver value at every phase. Even if Expose never advances past Phase 2 (a handful of devices done extremely well), the architecture should be sound and the product should be excellent. Phases 3 and 4 are opportunities, not requirements.
 
@@ -100,6 +100,8 @@ LLP 0018's "thin, device-specific HAL" approach is right for 2 devices but will 
 
 The camera readiness service (LLP 0018) should be designed to be extensible. If Android compatibility is pursued in the future, it could route to either a native libcamera backend or a compat bridge. Do not hardwire it to only a single backend path.
 
+For Reference-tier devices, "camera support" must include **camera feel**, not just image capture. Bring-up should measure and tune preview startup latency, preview frame stability, shutter feedback timing, and capture-to-gallery smoothness in addition to raw photo quality.
+
 ### 4. Power Management — Per-SoC and non-trivial
 
 Power management is one of the hardest problems in mobile Linux and varies significantly per SoC. It is not just about individual subsystem drivers — it is about system-level coordination:
@@ -179,7 +181,7 @@ This architecture is essentially what Halium provides for Ubuntu Touch, Lomiri, 
 
 ### Design implications
 
-The compat layer (Step 16 in LLP 0058) should be designed with per-subsystem granularity from the start. A device backend manifest (see below) declares which subsystems use native vs. compat backends. The system reads this at boot and wires up the right backends.
+Any future compat layer should be designed with per-subsystem granularity from the start. A device backend manifest (see below) declares which subsystems use native vs. compat backends. The system reads this at boot and wires up the right backends.
 
 **Important boundary:** this document does **not** adopt a compat-first device strategy. Native backends remain the primary path for Reference and Supported devices. If Android compatibility is pursued, compat backends are fallback tools for specific subsystems or community ports until a dedicated RFC proves that a broader compat-heavy strategy is acceptable on memory, power, latency, and maintenance cost.
 
@@ -194,7 +196,7 @@ Before the per-subsystem compat strategy can be validated:
 - What is the call setup latency through the compat modem path vs. native?
 - What is the camera viewfinder latency through the compat camera path?
 
-These measurements should happen during Step 16 (Android Compatibility Layer) in LLP 0058.
+These measurements should happen during an explicit future Android-compatibility spike or plan, not be assumed to fall out of the current LLP 0058 sequence.
 
 ## Architectural Decisions to Make Early
 
@@ -270,7 +272,7 @@ Define Rust trait interfaces for the subsystems that vary per device:
 - `HapticBackend` — actuator-specific amplitude/frequency mapping
 - `AudioRoutingBackend` — codec-specific routing via UCM or compat bridge
 
-These do not need full implementations yet. But having the traits defined early means the Pixel 10 port (Step 27 in LLP 0058) tests whether the abstraction actually works before it has been committed to across 50 devices.
+These do not need full implementations yet. But having the traits defined early means the first promoted non-primary validation port (Step 28 in LLP 0058, if a candidate clears LLP 0087) tests whether the abstractions actually work before they have been committed to across 50 devices.
 
 ### Kernel strategy: per-SoC-family, not unified
 
@@ -286,7 +288,7 @@ This scales to 50+ devices while preserving per-SoC optimization. If at some poi
 
 ### Build system that scales
 
-The current approach (custom scripts for Nothing Phone) is correct for Phase 1 but will not scale to 20+ device images. Build artifacts (kernel config fragments, device tree overlays, firmware manifests, rootfs overlays) should be structured so that a future Yocto layer or equivalent can consume them. The transition to a proper multi-device build system should happen at the start of Phase 2, not Phase 4.
+The current approach (custom scripts for Nothing Phone and a bounded non-primary research path) is correct for Phase 1 but will not scale to 20+ device images. Build artifacts (kernel config fragments, device tree overlays, firmware manifests, rootfs overlays) should be structured so that a future Yocto layer or equivalent can consume them. The transition to a proper multi-device build system should happen at the start of Phase 2, not Phase 4.
 
 ### Structured device porting workflow
 
@@ -319,6 +321,8 @@ Define what "supported" means at different levels. Tiers should be defined by au
 
 **Tier promotion:** Moving a device from Basic to Community or Community to Supported requires passing the higher tier's test suite and having a committed maintainer. The test suite is the source of truth, not a human judgment call.
 
+**Developer contract bar:** compat-backed devices may use different backend implementations, but app-visible behavior must remain consistent. A backend that matches the API shape while changing permission semantics, lifecycle ordering, or event behavior has not actually passed the tier bar.
+
 **Maintainer disappearance:** When a Community or Basic tier device's sole maintainer is inactive for two consecutive releases without a test report, the device is demoted: Community drops to Basic, Basic is removed from the build matrix. This prevents shipping broken images. The device can be re-promoted when a new maintainer appears and passes the test suite.
 
 **Carrier certification:** Reference and Supported tier devices may achieve carrier certification through OEM partnerships. Community and Basic tier devices will almost certainly not be carrier-certified. This means VoLTE/VoWiFi may not work on all carriers even if the modem driver is functional. This limitation should be documented per device.
@@ -349,11 +353,11 @@ This means supporting 5 Reference + 10 Supported devices requires roughly 3.5-4.
 
 ## Phased Roadmap
 
-### Phase 1: Foundation (current — 2 devices)
+### Phase 1: Foundation (current — primary device plus bounded secondary research)
 
 **Assumed team:** 2-5 people total (not just device work).
 
-This is Steps 0-27 in LLP 0058. The key output is not just "it works on 2 phones" — it is clean abstraction boundaries that were tested by porting from device 1 to device 2. Step 27 (Pixel 10 port) is the most important architectural validation in the project. Every place where the port requires restructuring generic code reveals a missing abstraction.
+This is Steps 0-27 in LLP 0058 plus the bounded secondary-candidate work in Step 0b. The key output is a strong primary path and explicit evidence about whether a non-primary device deserves deeper investment. If a candidate is later promoted into Step 28, that port becomes the first serious abstraction validation across device families. If no candidate is promoted yet, Phase 1 can still succeed as long as the repo records the blocked areas honestly.
 
 Deliverables for scaling:
 - [ ] Device support package directory structure established
@@ -361,7 +365,8 @@ Deliverables for scaling:
 - [ ] Declarative device backend manifest format defined (`device.toml`)
 - [ ] Parameter bundle format defined with SoC family inheritance (LLP 0054)
 - [ ] Display geometry metadata consumed by compositor (cutouts, corner radii)
-- [ ] Compositor verified to work on two different GPU families (Turnip + PanVK or PowerVR)
+- [ ] At least one non-primary candidate receives a written `Advance`, `Park`, or `Drop for now` result under LLP 0087's gates
+- [ ] If a secondary validation target is promoted, the compositor is verified on two different GPU families
 - [ ] Telephony service verified to work with ModemManager and at least one fallback path
 - [ ] If Android compat is pursued: per-subsystem compat bridge overhead measured (memory, battery, latency)
 
@@ -442,8 +447,8 @@ In rough order of "cheapest to get right early, most expensive to fix later":
 
 1. **Do not use Adreno-specific Vulkan extensions** in the compositor. Code to Vulkan 1.1 core.
 2. **Define the Rust trait interfaces** for device-varying subsystems (modem, camera, keystore, haptics, audio routing) even if only one implementation exists.
-3. **Design the telephony service** to accept either a ModemManager backend or an Android-compat-bridge backend.
-4. **Design the camera service** to accept either a native libcamera backend or an Android-compat-bridge backend.
+3. **Design the telephony service** to accept either a ModemManager backend or an Android-compat-bridge backend, with behavioral-conformance tests shared across implementations.
+4. **Design the camera service** to accept either a native libcamera backend or an Android-compat-bridge backend, with app-visible semantics kept consistent across backends.
 5. **Establish the device support package directory structure** and the `device.toml` manifest format.
 6. **Define the parameter bundle format** with SoC family inheritance (LLP 0054).
 7. **Include display geometry metadata** (cutouts, corner radii) in the device package and consume it in the compositor.
@@ -480,7 +485,7 @@ This effectively excludes Unisoc budget devices and very old phones, which is ac
 
 2. **How much of self-calibration can replace human tuning?** Auto-detection handles objective facts (resolution, refresh rate, sensor list). Parameter inheritance from SoC family defaults handles most feel parameters. Human tuning is reserved for Reference/Supported devices. The remaining question is whether community maintainers can reliably submit tuned parameters through a structured process.
 
-3. **Should Expose invest in reverse-engineering MediaTek modem protocols?** MediaTek is roughly 40% of the market. A native driver would be a significant competitive advantage and contribution to the Linux mobile ecosystem. This is likely a Phase 2-3 investment. If Android compat is pursued in the future, a compat modem fallback could serve as an interim path, but native drivers remain the preferred approach.
+3. **How should Expose pursue the recommended MediaTek-first non-Qualcomm expansion track?** MediaTek is roughly 40% of the market, so the strategic direction is to treat it as the first serious non-Qualcomm family if Expose expands. The remaining question is execution: native reverse engineering, vendor partnership, or a bounded compat fallback as an interim bridge.
    See LLP 0088 for the broader non-Qualcomm expansion framing and why this is the strategic blocker.
 
 4. **What is the per-subsystem compat bridge architecture?** If Android compat is pursued, this would need its own RFC. Key questions would include: container lifecycle management, privilege scoping, audio bridge design, power management integration, AOSP version tracking strategy.
@@ -488,4 +493,4 @@ This effectively excludes Unisoc budget devices and very old phones, which is ac
 
 5. **What does the OTA update pipeline look like at 20+ devices?** Per-device update channels, per-SoC-family kernel updates, compat container AOSP version bumps, and the testing matrix before release all need design. This is a Phase 2 concern but should be sketched during Phase 1.
 
-6. **How does the app developer experience differ across device tiers?** If some devices use compat camera and others use native camera, does the Expo camera API behave identically? If not, app developers must test on multiple tiers, which undermines the "write once" value proposition. The trait interfaces should enforce behavioral parity, not just API parity.
+6. **How does the app developer experience differ across device tiers?** If some devices use compat camera and others use native camera, does the Expo camera API behave identically? If not, app developers must test on multiple tiers, which undermines the "write once" value proposition. The trait interfaces and tier test suites should enforce behavioral parity, not just API parity.

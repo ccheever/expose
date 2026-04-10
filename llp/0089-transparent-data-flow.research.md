@@ -5,7 +5,7 @@
 **Systems:** Security, Privacy, Networking, Sandbox, Apps
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0021, LLP 0023
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0021, LLP 0023, LLP 0058, LLP 0073, LLP 0084
 
 ## Summary
 
@@ -111,14 +111,16 @@ A top-level view shows aggregate statistics:
 
 ### Real-time mode
 
-For power users and security researchers, a real-time view shows network connections as they happen — like a simplified Wireshark for your phone:
+For power users and security researchers, a real-time view shows network connections as they happen — like a simplified Wireshark for your phone. In Phase 1 (DNS + traffic accounting), the view shows domain-level activity and byte volumes, not HTTP paths or payloads (which are inside TLS):
 
 ```
-12:03:41  Slack → slack.com:443         2.1 KB   POST /api/chat.postMessage
-12:03:42  Slack → segment.io:443       0.4 KB   POST /v1/track
-12:03:45  Photos → storage.expo.dev    14.2 MB  PUT /upload/photo-2026-04-10
-12:04:01  System → push.expose.dev     0.1 KB   GET /poll (keep-alive)
+12:03:41  Slack → slack.com:443         2.1 KB ↑  3.4 KB ↓
+12:03:42  Slack → segment.io:443       0.4 KB ↑  0.1 KB ↓
+12:03:45  Photos → storage.expo.dev    14.2 MB ↑  0.2 KB ↓
+12:04:01  System → push.expose.dev     0.1 KB ↑  0.1 KB ↓  (keep-alive)
 ```
+
+With optional deep inspection mode (Phase 3 / opt-in TLS interposition), the view can show HTTP methods and paths. But the default dashboard never requires TLS inspection — domain + byte volume is the privacy-preserving baseline.
 
 ## Technical approach
 
@@ -133,7 +135,8 @@ There are several points in the network stack where data flow can be observed:
 - **Verdict:** Necessary but not sufficient. This is the baseline.
 
 **Option B: Network namespace + traffic accounting**
-- Each app runs in its own network namespace (already implied by the sandbox model).
+- Each app runs in its own network namespace or cgroup, with per-app iptables/nftables rules for traffic accounting.
+- **Prerequisite:** Per-app network isolation is not yet established in any existing LLP. LLP 0021 covers capability-based permissions; the sandbox model's process isolation is referenced but not fully designed. This RFC assumes per-app network accounting is feasible via Linux cgroups (net_cls/net_prio) or network namespaces — both are standard Linux kernel features — but the specific isolation mechanism must be decided as part of the sandbox architecture. This is a prerequisite for the dashboard, not an assumption we can take for granted.
 - The OS tracks per-app, per-destination bytes sent/received.
 - Pros: Accurate traffic accounting. Low overhead.
 - Cons: Doesn't see inside TLS-encrypted payloads, so can't detect PII in transit.
@@ -158,6 +161,34 @@ There are several points in the network stack where data flow can be observed:
 **Phase 2: Manifest-declared domains.** Apps declare their expected backend domains. Traffic to undeclared domains is flagged as unexpected. This shifts the burden to app developers: if your app contacts a domain you didn't declare, the user sees a warning.
 
 **Phase 3 (optional): Taint tracking for Expo apps.** For apps running on Hermes, instrument the runtime to track sensitive data flow. This is the most useful and the most expensive. Feasibility depends on Hermes performance overhead.
+
+### VPN interaction
+
+If the user has an always-on VPN active (LLP 0084), the raw traffic accounting shows all traffic going to a single VPN endpoint. This is technically correct but useless for privacy analysis.
+
+**Resolution:** The dashboard hooks into DNS resolution *before* the VPN tunnel. Even with a VPN, apps still resolve domain names via the system resolver (which routes through the VPN, but the resolution request is visible to the OS before it enters the tunnel). So the dashboard can still attribute connections to destination domains via DNS, even though the IP-level traffic all goes through the VPN. The byte-volume accounting would be per-VPN-endpoint (less useful), but the domain-contact frequency and domain-reputation flagging still work.
+
+If the VPN provides split tunneling (some traffic goes through VPN, some direct), the dashboard can account for both paths.
+
+### DNS-over-HTTPS and DNS evasion
+
+A growing number of apps and SDKs use DNS-over-HTTPS (DoH) or DNS-over-TLS (DoT) to bypass the system resolver. Firefox does this by default. Some analytics and advertising SDKs do it to evade DNS-level blocking. If an app resolves domains via its own DoH endpoint, the system DNS monitor sees nothing.
+
+**Mitigation options:**
+1. **Policy: all DNS must go through the system resolver.** The OS firewall blocks outbound DNS traffic (port 53, and known DoH endpoints) from app network namespaces, forcing resolution through the system resolver. This is aggressive but effective. It mirrors what enterprise networks and parental control systems do.
+2. **Detection without blocking.** If an app makes HTTPS connections to IP addresses that were never resolved via the system DNS, flag it in the dashboard as "resolved DNS externally." This doesn't block the behavior but makes it visible.
+3. **DoH interception.** If the OS provides a DoH-capable system resolver (which it should for privacy on untrusted networks), apps have less reason to bundle their own. The system resolver is already private; the app's DoH adds no benefit and the dashboard can explain this.
+
+**Recommended approach:** Option 3 (system-level DoH) as the primary mitigation, combined with Option 2 (detection and flagging) as the dashboard layer. The OS should ship with a high-quality DoH-capable system resolver (configurable: Cloudflare, Quad9, or custom), making app-level DoH redundant for privacy. Apps that bypass the system resolver are flagged in the dashboard — "This app resolved DNS externally" — so the user can see it happening. Outright blocking (Option 1) should be available as an opt-in policy, useful for enterprise profiles (LLP 0086) and parental controls, but not the default. Blocking by default would alienate privacy-conscious users (the exact audience Exposé appeals to) and break apps like Firefox that use DoH for legitimate privacy reasons.
+
+### Web apps and declared domains
+
+Phase 2 proposes that apps declare expected backend domains in their manifest. For web apps (LLP 0073), which are URL-based and don't have an xpk manifest, the model is different:
+
+- A web app's **origin** (e.g., `https://app.example.com`) implicitly declares its primary domain. Traffic to the origin domain is expected by definition.
+- Third-party domains contacted by a web app (analytics, CDNs, APIs) are visible via the same DNS + traffic accounting used for native apps. Since web apps run inside Chromium, and Chromium's network stack goes through the system resolver, DNS monitoring works the same way.
+- Web apps cannot declare additional "expected" domains in the way native apps can. Instead, the dashboard treats the web app's origin as expected and flags all other domains as third-party — which is exactly how browser privacy tools (uBlock Origin, Privacy Badger) already work.
+- The Chromium integration should expose per-tab/per-origin traffic attribution to the dashboard, so that traffic from `app.example.com` is attributed to that web app, not to "Chromium" generically.
 
 ### Performance cost
 

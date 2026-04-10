@@ -5,7 +5,7 @@
 **Systems:** Kernel, Drivers, Compositor, Power Management, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-10 (narrowed v1 scope, GPU path clarified, Binder/control-plane boundaries tightened)
+**Revised:** 2026-04-10 (narrowed v1 scope, GPU path clarified, Binder/control-plane boundaries tightened, ring lifecycle corrected)
 **Related:** LLP 0002, LLP 0004, LLP 0008, LLP 0013, LLP 0017, LLP 0030, LLP 0048, LLP 0055, LLP 0066, LLP 0068, LLP 0072
 
 ## Summary
@@ -223,9 +223,9 @@ The IOMMU restricts each device's DMA access to specific memory regions. In prin
 
 1. Kernel shim detects user-space daemon is unresponsive (missed heartbeat or process exit).
 2. Kernel shim puts the hardware in a safe idle state **where possible** (stop DMA, mask interrupts, flush queues). For firmware-controlled hardware (modem, DSP), the shim signals the firmware to halt its current operation and waits for acknowledgement; it cannot force-stop the hardware.
-3. Kernel shim preserves ring buffer state (last known good position).
+3. Kernel shim records the last published positions for diagnostics, allocates a **fresh ring generation**, and, if the protocol supports bounded replay, copies any unread tail into that new generation before publication.
 4. systemd restarts the daemon. Restart policy is per-subsystem: exponential backoff for repeated failures, with a max-restart-count that escalates to a user-visible error if the daemon keeps crashing.
-5. Daemon re-initializes its state from the ring buffer and resumes.
+5. Daemon attaches to the new ring generation, reconstructs its state from hardware / firmware state plus any bounded replay data, and resumes.
 6. For firmware-controlled hardware, the daemon may need to re-negotiate with the firmware (e.g., re-establish QMI channels with the modem) before resuming.
 
 **Target recovery time:**
@@ -252,6 +252,8 @@ High-rate and bulk data paths can use a common ring buffer architecture. This is
 
 This is **not** the control plane. Binder remains the canonical mechanism for app-to-service and service-to-service RPC, capability checks, revocation, and QoS/deadline propagation. Rings are side channels for streams and bulk data once that control plane has established and authorized them.
 
+Ring setup therefore happens over Binder (or an equivalent privileged control-plane path): Binder hands each endpoint the ring `memfd`, the initial generation ID, and any wake handles or futex-backed wait addresses. The shared ring itself carries only shared data and atomic indices; it does **not** try to serialize process-local objects such as raw file descriptor numbers into the ring header.
+
 #### Ring buffer design
 
 ```
@@ -262,8 +264,8 @@ This is **not** the control plane. Binder remains the canonical mechanism for ap
 │  │  Ring header (cache-line aligned) │  │
 │  │  - write_pos: AtomicU64          │  │
 │  │  - read_pos: AtomicU64           │  │
-│  │  - interaction_mode: AtomicU8    │  │
-│  │  - eventfd: FileDescriptor       │  │
+│  │  - generation_id: AtomicU64      │  │
+│  │  - status_flags: AtomicU32       │  │
 │  └──────────────────────────────────┘  │
 │                                        │
 │  ┌──────────────────────────────────┐  │
@@ -275,6 +277,8 @@ This is **not** the control plane. Binder remains the canonical mechanism for ap
 └────────────────────────────────────────┘
 ```
 
+The wait path reads the separately mapped `InteractionState` defined earlier in this RFC. Wake primitives (`eventfd` or futex wait addresses) are negotiated during ring setup and refreshed on generation change; they are deliberately out-of-band from the shared ring header.
+
 #### Ownership and teardown contract
 
 To keep the ring protocol verifiable, each ring is deliberately **single-producer / single-consumer**. Exposé does not use a general-purpose MPMC queue here.
@@ -285,6 +289,7 @@ To keep the ring protocol verifiable, each ring is deliberately **single-produce
 - The consumer never reads beyond the most recently observed `write_pos`.
 - A ring is bound to a **generation ID**. If a driver daemon or service restarts, the kernel shim allocates or resets a new generation and publishes the new generation ID before any new writes occur.
 - Consumers that observe a generation change discard any cached pointers into the old ring, re-map if needed, and resume from the new ring header. Stale writers are treated as failed and ignored.
+- Wake handles are setup-time capabilities, not ring contents. If a generation is replaced, the control plane re-establishes any eventfd registrations or futex wait state associated with the old generation before consumers resume.
 
 This matters for crash recovery: the kernel shim must not "reuse" a ring in place while a restarted daemon or compositor still has stale mapped state. The recovery protocol is therefore "new generation, then resume," not "blindly continue from the old pointers."
 
@@ -294,7 +299,7 @@ The consumer side adapts its wait strategy based on the interaction mode. The ke
 
 ```rust
 fn wait_for_data(ring: &RingBuffer) -> &[u8] {
-    let mode = ring.interaction_mode();
+    let mode = ring.interaction_state().mode();
 
     match mode {
         Mode::Active => {

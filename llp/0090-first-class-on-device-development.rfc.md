@@ -5,7 +5,7 @@
 **Systems:** Runtime, SDK, Terminal, Compositor, Apps, Distribution
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0036, LLP 0067, LLP 0073, LLP 0088
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0088
 
 ## Summary
 
@@ -67,9 +67,22 @@ The gap between "preview an app on your phone while editing on a laptop" and "ed
 
 ## Design
 
-### The editor: Expose Studio
+### The editor: Exposé Studio
 
-The first-party development app is called **Expose Studio**. It is an Expo app — built with the same framework developers use to build their own apps. This is deliberate: the editor is a proof that Expo apps can be sophisticated productivity tools, and any improvements made to the editor's components (text editing, file management, terminal) benefit the broader Expo ecosystem.
+(Note on naming: the product name uses the accent to match the OS name. In code identifiers and URLs where the accent is impractical, `ExposeStudio` or `expose-studio` is acceptable.)
+
+The first-party development app is called **Exposé Studio**. It is a **system app** built with Expo — shipped in the OS image with elevated entitlements, but written using the same framework developers use to build their own apps. This dual nature is deliberate:
+
+- **It proves the framework.** If Expo can power a code editor with file management, process spawning, and real-time preview, it can power anything. Exposé Studio is the most demanding Expo app on the platform and serves as both a showcase and a stress test.
+- **Its components benefit the ecosystem.** The text editor component, file tree, terminal emulator, and git UI are all Expo components that can be extracted and reused by third-party apps.
+
+**Why system-app status is required:** Exposé Studio needs capabilities that normal sandboxed apps cannot have:
+- **Filesystem access outside its sandbox** — reading and writing to `/data/developer/projects/`, a shared directory accessible to multiple apps (Studio, Terminal, file manager).
+- **Process spawning** — launching the preview Hermes instance and the Rust bundler as child processes in isolated sandboxes.
+- **Dev certificate management** — creating and storing local development certificates in the system keychain.
+- **Privileged IPC** — communicating with the preview process via Binder or Unix domain sockets.
+
+These entitlements are declared in Studio's manifest and granted because it ships as part of the OS image (same trust level as Settings, Phone, or Camera). Third-party apps cannot request these entitlements. This is consistent with LLP 0021's capability model — system apps have a higher trust tier than user-installed apps.
 
 #### Core features
 
@@ -188,10 +201,10 @@ Metro is the standard React Native bundler. It's a Node.js application. Running 
 **Option B: A lightweight custom bundler.**
 For on-device use, a full Metro may be overkill. A simpler bundler that handles JSX transformation, module resolution, and Fast Refresh injection — the minimum viable bundler for Expo apps — would be faster and more reliable. This could be written in Rust for speed and compiled for the target SoC.
 
-**Option C: A Rust-based bundler (SWC/OXC-derived).**
-SWC (Rust-based JS/TS compiler) and OXC (Rust-based JS toolchain) are fast enough to run on mobile hardware. A bundler built on these tools would be the fastest option and would avoid the Node.js dependency entirely.
+**Option C: A Rust-based toolchain.**
+SWC and OXC are Rust-based JS/TS *compilers and transformers* — they handle parsing, JSX transformation, and TypeScript stripping, but they are not bundlers. A bundler also needs module resolution, dependency graph construction, code splitting, and asset handling. The Rust ecosystem has bundlers that build on these tools: **Rolldown** (OXC-based, Vite's planned Rust bundler) and the internal bundler used by **Turbopack**. A minimal on-device bundler would combine SWC/OXC for transformation with a custom module resolver and dependency graph walker — a simpler problem than a general-purpose bundler because we control the module format (Expo conventions) and the target (a single Hermes instance, not browser compatibility).
 
-**Recommended approach:** Start with Option C (Rust-based bundler) for the transform/bundle pipeline. It's the most performant path and avoids the Node.js-on-Hermes compatibility risk. Use SWC for JSX/TS transformation and a simple module resolver for bundling. If full Metro compatibility is needed for advanced features, pursue Option A as a later enhancement.
+**Recommended approach:** Start with Option C — SWC or OXC for JSX/TS transformation, plus a purpose-built Rust module resolver that understands Expo's conventions (metro.config.js resolver algorithm, platform extensions, asset registration). This is narrower than a full Metro port but sufficient for the development loop. The bundler doesn't need code splitting, tree shaking, or minification for development builds — those are production concerns handled at publish time. For dev builds, the hot path is: resolve imports → transform JSX/TS → concatenate → inject Fast Refresh wrapper → send to Hermes. A Rust implementation of this pipeline should run in under 200ms for incremental builds on mobile hardware. If full Metro compatibility is needed for advanced features, pursue Option A as a later enhancement.
 
 #### TypeScript
 
@@ -207,9 +220,39 @@ Developers need to install npm packages. Options:
 
 **Recommended approach:** Use the content-addressed store as the primary package source. Fall back to npm registry fetch for packages not in the store. This makes common dependencies instant and uncommon ones still available.
 
+### Preview isolation
+
+The app-under-development must run in a **separate Hermes instance in a separate process**, not inside Exposé Studio's process. This is non-negotiable:
+
+- A buggy app (infinite loop, crash, memory leak) must not take down the editor. The editor process remains responsive even when the preview crashes.
+- The preview process runs in a lightweight sandbox — it can read project files and access the network, but it does not have access to Exposé Studio's state or the user's broader filesystem.
+- **Fast Refresh IPC:** Exposé Studio communicates with the preview process via a local IPC channel (Unix domain socket or Binder). When a file changes, Studio sends the transformed module to the preview process, which hot-swaps it. This is the same mechanism Expo's development client uses today over a network socket, just local.
+- **Crash recovery:** When the preview process crashes, Studio shows the error (red box with stack trace, familiar to React Native developers) and offers "Reload" to restart the preview. The editor's state is unaffected.
+
+### Project filesystem
+
+Development projects live in a dedicated directory: `/data/developer/projects/`. This directory is:
+
+- **Accessible to both Exposé Studio and the Terminal app.** A developer can edit in Studio and run git commands in Terminal on the same files. This requires the developer directory to be outside any single app's sandbox — it is a shared user-space directory, similar to the Downloads or Documents directory.
+- **Owned by the user, not by an app.** If Exposé Studio is uninstalled, projects are not deleted. If the Terminal app is uninstalled, projects are not deleted.
+- **Included in backup (LLP 0080)** as an opt-in category (developer projects can be large; the user chooses whether to back them up).
+- **Git-aware.** The OS's file manager can recognize git repositories and show basic status (modified files, branch name).
+
+Projects are created here by default. `git clone` in the terminal also targets this directory. The developer can organize subdirectories however they like.
+
+### Dev signing and trust model
+
+During development, apps run unsigned in the preview sandbox. This interacts with the trust model (LLP 0009, LLP 0020):
+
+- **Preview mode:** The app runs inside Exposé Studio's preview process, which is a privileged development context. No signing required. The app cannot access capabilities beyond what the preview sandbox provides (basic rendering, network access, limited device APIs). This is equivalent to Expo Go's current model.
+- **Device testing ("install to home screen"):** For testing outside the editor (real home screen launch, push notifications, background modes), the developer installs a **dev build** signed with an auto-generated local development certificate. This cert is created automatically on first use and stored in the device's keychain. Apps signed with dev certs show a "Development Build" badge in the launcher and cannot be shared with other devices.
+- **Publishing:** When the developer taps "Publish," the app is signed with their Sigstore identity (LLP 0020). If they haven't set up Sigstore signing, the app walks them through it — sign in with GitHub or email, get a signing certificate, done. The published .xpk is signed with a real identity, not the local dev cert.
+
+This three-tier model (unsigned preview → local dev cert → Sigstore-signed release) mirrors the development flow on other platforms (Xcode's automatic signing, Android's debug keystore) but with less friction.
+
 ### Publishing from device
 
-The development loop ends with publishing. From Expose Studio:
+The development loop ends with publishing. From Exposé Studio:
 
 1. **Build.** The bundler produces a production bundle (minified, tree-shaken).
 2. **Package.** The bundle is wrapped in an .xpk package (LLP 0009) with the app's manifest.
@@ -220,7 +263,7 @@ This means a developer can go from "I have an idea" to "my app is published and 
 
 ### Templates and learning
 
-Expose Studio ships with:
+Exposé Studio ships with:
 
 - **Starter templates.** "Hello World," "Todo App," "Counter," "API Fetch," "Navigation Example." Each is a complete, runnable project that teaches a concept.
 - **Interactive tutorials.** Step-by-step guides that live alongside the editor. "Build your first app in 10 minutes" — with each step showing what to type and what to expect in the preview.
@@ -236,11 +279,19 @@ On a Snapdragon 7 Gen 4 (Nothing Phone 4a Pro):
 - **Editor responsiveness.** Typing latency should be indistinguishable from the system keyboard's latency. The editor is an Expo app rendered by the compositor — it benefits from all the same performance infrastructure as any other app.
 - **Bundler speed.** A small-to-medium Expo app (50-200 source files) should bundle in under 3 seconds for a full build, under 200ms for an incremental Fast Refresh. A Rust-based bundler (SWC) should achieve this easily — SWC transforms hundreds of files per second even on modest hardware.
 - **Preview startup.** The preview app (a Hermes instance running the bundled code) should start in under 1 second for a typical app.
-- **Memory.** The editor + bundler + preview together should stay under 500 MB of RAM. This is feasible: VS Code on desktop uses ~300-500 MB, and Expose Studio is simpler. The preview app is a standard Expo app (~50-150 MB).
+- **Memory.** Honest budget for the full development stack:
+  - Exposé Studio (editor, file tree, git UI): ~150-250 MB
+  - Bundler (Rust process for SWC + module resolution): ~50-100 MB
+  - Preview (Hermes instance running the app): ~50-150 MB (depends on app complexity)
+  - TypeScript language service (Phase 3): ~200-400 MB (this is the expensive part — tsc is memory-hungry)
+  - **Total without TypeScript (Phase 1-2):** ~300-500 MB. Comfortable.
+  - **Total with TypeScript (Phase 3):** ~500 MB-900 MB. Tight on an 8 GB device with other apps, but feasible.
 
-On the phone screen, the total memory budget for editor + preview + system is ~3-4 GB (on an 8 GB device), which is comfortable.
+  For comparison, VS Code bare uses ~300-500 MB, but with the TypeScript language server and a medium project it easily reaches 1-1.5 GB. Exposé Studio can be leaner (no Electron, native rendering, simpler extension model), but the TypeScript language service is an inherently memory-hungry component regardless of the host.
 
-In desktop mode with an external display, memory pressure increases (more windows, larger editor viewport, potentially a terminal and debugger running simultaneously), but 8-12 GB should handle a typical development session.
+On the phone screen, the total memory budget for editor + preview + system is ~3-4 GB (on an 8 GB device). Without TypeScript, this is comfortable. With TypeScript, the OS's app suspension model (LLP 0017) helps — other apps are suspended and their memory can be reclaimed.
+
+In desktop mode with an external display, memory pressure increases (more windows, larger editor viewport, potentially a terminal and debugger running simultaneously). 8 GB is workable for Phase 1-2. Phase 3 (full TypeScript) benefits from 12 GB devices.
 
 ### Limitations (honest)
 
@@ -253,22 +304,23 @@ Things on-device development will not do well, at least initially:
 
 ## Implementation priority
 
-On-device development is a headline feature that distinguishes Exposé from every other mobile OS. It should ship with the platform, not be added later:
+On-device development is a headline feature that distinguishes Exposé from every other mobile OS. It should ship with the platform or shortly after — but a code editor is a substantial project that should not compete with the core OS bring-up (LLP 0058 Phases 0-4). Realistic phasing:
 
-**Phase 1 (pre-launch): Minimal editor + preview.**
+**Phase 1 (launch): Minimal editor + preview.**
 - Code editor with syntax highlighting and basic autocomplete.
 - Bundler (SWC-based) running on device.
 - Live preview with Fast Refresh.
 - Create new project from template.
 - No git, no publishing, no debugger.
 - Target: "a student can write and run their first Expo app on-device."
+- **Timing reality check:** This phase is itself a significant project — a performant code editor with syntax highlighting, a working on-device bundler, and Fast Refresh integration. Work can begin in parallel with Phase 4-5 of LLP 0058 (Hermes + React Native bring-up), since the bundler and editor depend on Hermes being functional. Shipping at launch is ambitious but appropriate for a headline feature.
 
-**Phase 2 (launch): Full editor + git + publishing.**
+**Phase 2 (launch or shortly after): Full editor + git + publishing.**
 - Git integration (clone, commit, push, pull).
 - Publish to Exposé Directory from device.
 - Terminal panel.
 - JavaScript console/debugger.
-- Desktop-mode layout.
+- Desktop-mode layout (LLP 0088).
 - Target: "a developer can build and ship a real app without a laptop."
 
 **Phase 3 (post-launch): Advanced features.**
@@ -305,10 +357,10 @@ Accept that development requires a separate computer, as every other mobile OS d
 
 ## Open questions
 
-1. **Should Expose Studio support languages other than JavaScript/TypeScript?** Python, Rust, and Go are reasonable on ARM64. But the primary use case is Expo app development, and expanding to general-purpose development dilutes the focus. Initial answer: JavaScript/TypeScript only in v1. The terminal supports any language that runs on ARM64 Linux.
+1. **Should Exposé Studio support languages other than JavaScript/TypeScript?** Python, Rust, and Go are reasonable on ARM64. But the primary use case is Expo app development, and expanding to general-purpose development dilutes the focus. Initial answer: JavaScript/TypeScript only in v1. The terminal supports any language that runs on ARM64 Linux.
 
 2. **How does on-device development interact with EAS (Expo Application Services)?** EAS Build and EAS Submit are cloud services. On-device development should integrate: "build locally for quick iteration, use EAS for production builds and submissions." The on-device bundler is for development; EAS is for release engineering.
 
-3. **Should there be an "Expose Studio for desktop" companion?** A macOS/Windows/Linux app that provides the same editor experience, syncing projects via git. This would let developers switch seamlessly between phone and desktop. Worth considering post-launch.
+3. **Should there be an "Exposé Studio for desktop" companion?** A macOS/Windows/Linux app that provides the same editor experience, syncing projects via git. This would let developers switch seamlessly between phone and desktop. Worth considering post-launch.
 
 4. **What about debugging on-device performance issues?** A built-in performance profiler (frame timing, JS execution time, memory usage) would be valuable for on-device development. This overlaps with the golden interactions benchmark suite (LLP 0010) — the profiler could use the same measurement infrastructure.

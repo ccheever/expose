@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
 **Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0073
 
 ## Summary
 
@@ -27,7 +27,7 @@ Unless an entry explicitly says `Accepted`, treat it as the current working dire
 
 ### Target hardware
 
-**Nothing Phone (4a) Pro** (Pink, 12+256GB) and **Pixel 10 Pro XL** (Porcelain, 512GB, Unlocked) are the initial development devices. All Phase 0 feasibility work targets these two devices.
+**Nothing Phone (4a) Pro** (Pink, 12+256GB) is the primary bring-up and shipping target. **Pixel 10 Pro XL** (Porcelain, 512GB, Unlocked) is the current non-primary research device. Phase 0 targets the Nothing path directly and runs a bounded secondary-candidate feasibility probe in parallel per LLP 0087; Pixel is not treated as a guaranteed second supported device unless it clears the gates.
 
 ### Primary language: Rust
 
@@ -49,13 +49,29 @@ Current working direction from LLP 0002 and LLP 0063. Expose keeps the standard 
 
 Each Expo app runs its own Hermes instance. Simpler security model, simpler isolation, no shared-state complexity. The memory cost is acceptable.
 
+### Perceived speed: readiness over residency
+
+Current working direction from LLP 0029, LLP 0032, LLP 0050, and LLP 0056. The system should spend CPU and memory budget on first visible response, first useful frame, snapshots, bounded prewarm, and interaction shielding rather than maximizing the count of resident background apps. Warm background retention is a tool, not the objective.
+
+### Runtime performance strategy: public hot-path primitives first
+
+Current working direction from LLP 0031, LLP 0037, LLP 0051, LLP 0052, and LLP 0057. A smoother compositor is necessary but not sufficient. Prioritize public fast paths for feeds, lists, text editing, sheets/navigation, and other dominant workloads before betting on deeper renderer/runtime rewrites. Compiled reactive rendering remains analysis-first and benchmark-gated.
+
 ### Web browser: ship full Chromium
 
 Embedded WebView or stripped-down browser is unlikely to be good enough. Ship a full Chromium port. This is a large dependency but non-negotiable for a usable OS.
 
+### Installed web apps: basic tier first, deep Chromium integration later
+
+Current working direction from LLP 0073. Expose should support installable web apps with launcher presence, isolated process/accounting, lifecycle, notifications, and capability bridging. Full Chromium compositor/input unification is a later, benchmark-gated optimization rather than a launch assumption.
+
 ### Expo SDK: adapters for Expose
 
 The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The existing iOS and Android implementations provide reference but Expose implementations will be native.
+
+### UIKitCompat scope: Level 0/1 first
+
+Current working direction from LLP 0061. v1 planning assumes Swift/Objective-C toolchain support plus Foundation-level portability first. Level 2 UIKit-style app portability is a later expansion and must not block core Expo SDK, browser, telephony, camera, or readiness work.
 
 ### Fonts and text rendering
 
@@ -76,6 +92,10 @@ Current working direction: pursue this as a key differentiator for the platform 
 ### Architecture principles
 
 Current working direction from LLP 0004. Performance is foundational. Use our stack-control advantage. Beautiful and intentional. User owns the device. Secure by default, open by choice. Native-first.
+
+### Open execution path: raw binaries are not ordinary installed apps
+
+Current working direction from LLP 0002, LLP 0009, LLP 0020, and LLP 0021. Expose allows raw executable launch through terminal, developer, and expert paths, but ordinary launcher-visible apps remain package-based with `app_id`, signed/capability manifests, and system-managed lifecycle identity.
 
 ### Kernel foundation: mainline Linux
 
@@ -153,12 +173,12 @@ Needs to be designed into the UI framework from the start, not bolted on later. 
 
 **Why not postmarketOS:** musl libc breaks Chromium builds, which is a core Expose feature. postmarketOS also doesn't have ports for either target device (Nothing Phone (4a) Pro or Pixel 10 Pro XL), so the main value proposition (reusing device support work) doesn't apply.
 
-**Why from scratch over hybrid:** Since we'd need to do kernel/device bringup for both devices ourselves anyway, going from scratch lets us learn the hardware deeply (essential for power management tuning), optimize the kernel and boot chain for exactly two devices, and pursue direct vendor relationships (Nothing, Google) that postmarketOS can't. The upfront cost is higher but the long-term position is better.
+**Why from scratch over hybrid:** Since we'd need to do kernel/device bringup for the Nothing path ourselves anyway, and likely for any non-primary validation target that survives feasibility, going from scratch lets us learn the hardware deeply (essential for power management tuning), optimize the kernel and boot chain for a very small set of serious devices, and pursue direct vendor relationships where they exist. The upfront cost is higher but the long-term position is better.
 
 **Key choices:**
 - **glibc** — binary compatibility with Chromium and the broader Linux ecosystem. musl's size advantages are irrelevant on 256GB devices with 12GB RAM.
 - **systemd** — service management, udev, logind, power management (sleep targets, inhibit system), cgroup resource management. postmarketOS itself migrated to systemd in v25.06 because OpenRC lacked these.
-- **Nothing Phone (4a) Pro is device #1.** Snapdragon 7 Gen 4 with Adreno 722 GPU — Mesa's Turnip driver is the most mature mobile Vulkan driver. The Pixel 10 Pro XL has a Imagination DXT-48-1536 GPU (PowerVR) with no mature open-source Vulkan driver, making it the riskier target.
+- **Nothing Phone (4a) Pro is device #1.** Snapdragon 7 Gen 4 with Adreno 722 GPU — Mesa's Turnip driver is the most mature mobile Vulkan driver. The Pixel 10 Pro XL has a Imagination DXT-48-1536 GPU (PowerVR) with no mature open-source Vulkan driver, so it remains a research candidate rather than an assumed second validation device unless LLP 0087's gates are met.
 
 See LLP 0011 for full research.
 
@@ -182,7 +202,7 @@ See LLP 0013 for full research.
 
 **Nothing Phone (Qualcomm): ModemManager.** The Qualcomm modem speaks QMI over QRTR (mainlined in Linux). ModemManager + libqmi is proven for voice calls, SMS, and cellular data on Snapdragon hardware. This is the Phase 3 telephony target.
 
-**Pixel 10 (Samsung Shannon modem): reverse engineer.** The Exynos 5400 modem uses a proprietary Samsung IPC protocol — not QMI, not MBIM, not AT commands. No open-source driver exists. Near-term, route telephony through the Android compat layer. Long-term, reverse-engineer the Shannon IPC protocol using AI-assisted decompilation (Ghidra + LLM analysis of the extracted Android RIL blob). Previous Shannon RE efforts took years manually; with AI tooling, weeks-to-months is plausible. This work would also be a major open-source contribution.
+**Pixel 10 / Tensor-class Shannon modem path (research):** The Exynos 5400 modem uses a proprietary Samsung IPC protocol — not QMI, not MBIM, not AT commands. No open-source driver exists. If a Pixel/Tensor-class device survives the secondary-target gates, near-term telephony may require an Android compat bridge while longer-term work reverse-engineers the Shannon IPC protocol using AI-assisted decompilation (Ghidra + LLM analysis of the extracted Android RIL blob). Previous Shannon RE efforts took years manually; with AI tooling, weeks-to-months is plausible. This would be a major open-source contribution, but it is not a v1 planning assumption.
 
 **Scope:** "Telephony" means the entire modem — voice calls, SMS, *and* cellular data. Without a working modem driver, the device is a WiFi-only tablet.
 
@@ -191,6 +211,10 @@ See LLP 0013 for full research.
 **VoLTE is non-negotiable** — 2G/3G networks are shutting down globally. Validate VoLTE on the Nothing Phone early.
 
 See LLP 0019 (telephony research) for full analysis.
+
+### Camera responsiveness: tier-1 performance goal
+
+Current working direction from LLP 0018. Camera startup latency, zero-copy preview, zero-shutter-lag, and instant shutter feedback are core parts of the platform smoothness story, not camera-app polish.
 
 ### App trust, developer identity, and attestation
 

@@ -5,7 +5,7 @@
 **Systems:** Distribution, Runtime, SDK, Storage, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09 (trust model, measurement methodology, and store-budget refinements incorporated)
+**Revised:** 2026-04-10 (trust model, measurement methodology, store-budget refinements, and LLP 0032 boundary clarified)
 **Related:** LLP 0002, LLP 0009, LLP 0032, LLP 0037, LLP 0062, LLP 0066, LLP 0068
 
 ## Summary
@@ -185,7 +185,7 @@ Modify Metro to make a per-library decision based on "how much of this library d
 
 #### 4. Hermes bytecode sharing below the bundle level
 
-Even when two apps bundle different subsets of the same library, they may share individual function implementations at the Hermes bytecode level. If the derived artifact cache (LLP 0032) content-addresses bytecode at the function or module level, shared bytecode recovers some of the deduplication benefit even for apps that bundled differently.
+Even when two apps bundle different subsets of the same library, they may share individual function implementations at the Hermes bytecode level. If the derived artifact cache (LLP 0032) content-addresses **deterministic** bytecode artifacts at the function or module level, shared bytecode recovers some of the deduplication benefit even for apps that bundled differently.
 
 **Pros:**
 - Transparent. Works regardless of bundler decisions.
@@ -193,6 +193,7 @@ Even when two apps bundle different subsets of the same library, they may share 
 
 **Cons:**
 - Hermes bytecode is currently cached at the bundle level, not the function level. Requires Hermes changes.
+- Only deterministic artifacts are eligible for this kind of sharing. LLP 0032's adaptive / learned artifacts remain per-install and per-user, not global store entries.
 - Marginal benefit if the bundler already shares chunks aggressively.
 
 **Verdict:** Interesting as a future optimization, not Phase 1.
@@ -202,7 +203,7 @@ Even when two apps bundle different subsets of the same library, they may share 
 Rather than choosing a mitigation strategy up front, Phase 1 and Phase 2 of the implementation plan should answer the empirical question: *for real apps, how much sharing do we actually get under various policies?*
 
 1. Build a corpus of 20-50 realistic Expo apps (a mix of simple and complex, covering the most popular SDK modules and libraries).
-2. Measure bundling results under three policies: per-app with tree shaking (baseline), per-package sharing, chunk-based sharing.
+2. Measure bundling results under the policies we are actually considering for v1: per-app with tree shaking (baseline), raw per-package sharing, grouped per-package sharing, and a size-aware grouped heuristic. Chunk-based sharing can be measured as an exploratory control, but it is no longer sufficient on its own because it is not the leading v1 candidate.
 3. For each policy, compute: total storage used, per-install download size (assuming apps install in random order with cache warming), first-launch latency.
 4. Pick the policy that wins on first-launch latency for a typical multi-app device, and use the storage impact as the secondary criterion.
 
@@ -271,7 +272,7 @@ The level at which we share matters. Options:
 3. **Chunk-based sharing.** Split the JS bundle into fixed-size chunks (like BitTorrent or rsync), hash each chunk, share at the chunk level. Maximum deduplication, but breaks tree shaking and dead code elimination.
 4. **Package-group sharing.** Group related packages into logical units (e.g., "all of the React Native core" as one blob, "the Expo SDK modules the app uses" as another blob) and share at that level.
 
-**Recommendation:** Start with **per-package sharing with logical grouping**, but keep trust rooted in the signed app manifest. The Metro bundler (Expo's build tool) already knows which npm packages are in the graph. Emit one blob per package, with common grouping heuristics (e.g., all `@react-native/*` packages as a single group). Address each blob by content hash and list those hashes in the app manifest.
+**Recommendation:** The default v1 candidate, pending Phase 0 results, is **grouped per-package sharing with an optional size-aware local-bundle fallback for lightly-used libraries**. Keep trust rooted in the signed app manifest. The Metro bundler (Expo's build tool) already knows which npm packages are in the graph. Emit one blob per package or package-group, with common grouping heuristics (e.g., all `@react-native/*` packages as a single group); let the bundler keep tiny or lightly-used libraries app-local when the heuristic says sharing loses. Address each emitted blob by content hash and list those hashes in the app manifest.
 
 **Who defines the groups?** For v1, groups are defined by a bundler-side configuration file maintained by the Exposé/Expo team. The initial list is small and hand-curated: React Native core, Expo SDK, react-navigation, and a handful of other high-impact packages. The bundler reads this configuration and emits grouped blobs for listed packages; unlisted packages are emitted individually. Over time, telemetry from Phase 5 cache-hit-rate metrics can inform which packages should be grouped or split. The grouping config ships as part of the Expo CLI / EAS Build toolchain, not as a runtime concern.
 
@@ -319,7 +320,7 @@ The shared cache introduces some security considerations:
 
 LLP 0016 establishes that each Expo app runs its own Hermes instance. This is orthogonal to the shared package cache: the *code* (Hermes bytecode) is what gets shared, not the *runtime*.
 
-LLP 0032 (Derived Artifact Cache) already proposes ahead-of-time compilation of JS bundles to Hermes bytecode at install time. The natural extension is that the derived-artifact cache keys off the content hash of the source bundle **plus runtime/device/OS state**. If two apps bundle the same React Native version on the same device/runtime combination, they may share the compiled bytecode too, but that sharing is a LLP 0032 concern rather than a raw package-store concern.
+LLP 0032 (Derived Artifact Cache) already proposes ahead-of-time compilation of JS bundles to Hermes bytecode at install time. The natural extension is that the derived-artifact cache keys off the content hash of the source bundle **plus runtime/device/OS state**. If two apps bundle the same React Native version on the same device/runtime combination, they may share the resulting **deterministic** compiled bytecode too, but that sharing is a LLP 0032 concern rather than a raw package-store concern. Learned warm sets or other adaptive artifacts remain per-install and per-user.
 
 This is a significant additional win: Hermes bytecode compilation is slow, and avoiding redundant compilation means faster first-launch for shared dependencies. The important boundary is that compiled bytecode is a derived artifact, not a portable install object.
 
@@ -345,7 +346,7 @@ Compare to the current model (Android or iOS): download the full app bundle (10-
 - [ ] Assemble a corpus of 20-50 realistic Expo apps covering a mix of complexity and dependency patterns, sourced from official examples, open-source production apps, and Exposé-owned prototypes.
 - [ ] Freeze dependency resolution to a dated registry snapshot so measurements are reproducible.
 - [ ] Verify representativeness: cover common Expo SDK modules, small/medium/large bundle sizes, navigation-heavy apps, media-heavy apps, and at least a few native-module-heavy apps.
-- [ ] Build each app with three policies: per-app with tree shaking (baseline), per-package sharing, chunk-based sharing.
+- [ ] Build each app with the policies we are seriously considering for v1: per-app with tree shaking (baseline), raw per-package sharing, grouped per-package sharing, and a size-aware grouped heuristic. Chunk-based sharing may be included as an exploratory control.
 - [ ] Measure for each policy: total storage for N=1, 5, 10, 20 apps installed; per-install incremental download size; first-launch latency with a simulated cold cache and a warm cache.
 - [ ] Simulate both uniform-random and popularity-weighted install orders; report median and p90 results rather than a single sequence.
 - [ ] Compare results. Pick the policy that wins on first-launch latency, with storage as the tiebreaker.

@@ -5,7 +5,7 @@
 **Systems:** OS, Settings, Distribution, Security, Enterprise
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0021, LLP 0066, LLP 0067, LLP 0068, LLP 0080
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0021, LLP 0058, LLP 0066, LLP 0067, LLP 0068, LLP 0070, LLP 0080
 
 ## Summary
 
@@ -67,6 +67,7 @@ The enterprise value alone justifies this feature:
 - **Kiosk mode.** A restaurant uses phones as ordering terminals. The profile specifies: install the ordering app, lock the home screen, disable the browser, enforce always-on display. The profile is a few lines of TOML.
 - **Classroom deployment.** A school distributes tablets to students. The profile installs educational apps, enforces content filtering, and disables app installation. A teacher can update the profile to add a new app and push it to all devices.
 - **Compliance.** A security team requires all company devices to have disk encryption, a minimum passcode length, and no sideloading. The profile enforces these as non-negotiable. Auditing is trivial: diff the device's effective configuration against the required profile.
+- **Accessibility presets.** A profile for low-vision users with bold text, large fonts, high contrast, and VoiceOver enabled. A profile for motor-impaired users with dwell control and switch access configured. These are high-value, shareable archetypes — "my grandmother got an Exposé phone, what profile should I apply?"
 - **Developer environments.** An open-source project publishes a profile for contributors: "install these tools, set up these developer options, enable USB debugging." New contributors get a working environment in minutes.
 
 ### How hard is this?
@@ -79,9 +80,11 @@ This RFC is feasible because Exposé already has most of the prerequisites:
 - **Atomic OTA updates (LLP 0068).** The OS already knows how to atomically apply system-level changes. Profile application extends this to user-level configuration.
 - **Backup format (LLP 0080).** The backup system already enumerates every category of device state. The profile system needs to manipulate the same categories, just declaratively rather than as opaque blobs.
 
+**Shared prerequisite: a structured settings service.** Both this RFC and LLP 0090 (on-device development) depend on the settings service storing preferences as typed, enumerable key-value pairs — not opaque blobs or scattered config files. The settings service must support: enumerating all settings and their current values, reading/writing settings programmatically, and subscribing to changes. This is a core system service that should be designed with profile support in mind from the start, even if profiles ship later.
+
 The genuinely new work is:
 
-1. Designing the profile schema.
+1. Designing the profile schema (and keeping it aligned with the settings service's key namespace).
 2. Building the profile application engine (convergence logic).
 3. Building `expose profile export`.
 4. Enterprise profile signing and delivery.
@@ -106,18 +109,21 @@ author = "charlie@expo.dev"
 # Apps
 # ──────────────────────────────────────────────
 [apps]
-# Apps to install. The OS resolves the latest signed version unless pinned.
-install = [
-  "dev.expo.messages",
-  "dev.expo.camera",
-  "dev.expo.photos",
-  "dev.expo.browser",
+# Apps to add on top of whatever the base layer provides.
+# Using install_append (not install) so this extends the base list
+# rather than replacing it. System apps are always present regardless,
+# but install_append is the right default for personal profiles —
+# you're saying "also install these," not "install only these."
+install_append = [
   "com.slack.app",
   "com.linear.app",
   "com.spotify.app",
   "org.signal.app",
   "dev.expo.terminal",
 ]
+
+# To replace the base layer's app list entirely (e.g., for kiosk):
+# install = ["com.example.kiosk"]
 
 # Optional: pin a specific version (for kiosk/enterprise)
 # [apps.pins]
@@ -167,6 +173,15 @@ keyboard.default = "dev.expo.keyboard"   # app ID of preferred keyboard
 
 accessibility.bold_text = false
 accessibility.reduce_motion = false
+accessibility.screen_reader = false
+accessibility.font_scale = 1.0           # 1.0 = default, 1.5 = 150%, etc.
+
+notifications.default_sound = "builtin:chime"
+# Per-app notification channel overrides (mirrors LLP 0070 channel model)
+# [notifications.channels."com.slack.app"]
+# "direct-messages" = { sound = "builtin:note", vibrate = true }
+# "mentions" = { sound = "builtin:note", vibrate = true }
+# "marketing" = { enabled = false }
 
 privacy.analytics = false                # opt out of anonymized telemetry
 privacy.crash_reports = true
@@ -251,7 +266,7 @@ passcode_min_length = 6
 biometric_allowed = true
 encryption_required = true             # enforced: cannot disable
 auto_lock_seconds = 300
-max_failed_attempts = 10               # wipe after 10 failed attempts
+max_failed_attempts = 10               # lock device + require recovery, not wipe
 
 # ──────────────────────────────────────────────
 # App policy
@@ -336,7 +351,10 @@ Layer 2: Enterprise/MDM profile (if enrolled)
 
 Merge rules:
 - **Scalars** (strings, numbers, booleans): higher layer wins.
-- **Lists** (apps.install, dock): higher layer replaces the list entirely, unless the key uses `+=` append syntax.
+- **Lists** have two merge modes, controlled by a `_mode` suffix key:
+  - **Replace (default):** `dock = [...]` in a higher layer replaces the lower layer's dock entirely.
+  - **Append:** `install_append = [...]` adds to the lower layer's `install` list without removing existing entries. This is the common case for app lists — a personal profile adds apps on top of the system defaults, not instead of them.
+  - System apps (those shipped in the OS image) are always-installed and cannot be removed by any profile layer. They can be hidden from the home screen but not uninstalled.
 - **Enforced fields**: cannot be overridden by lower-priority layers from the user's perspective. In practice, the enterprise layer is higher priority, so its values always win for locked sections.
 - **Conflicts**: if a user profile installs an app that an enterprise profile blocks, the enterprise profile wins and the user is told why.
 
@@ -384,6 +402,8 @@ Enterprise profiles are delivered and managed via a lightweight MDM protocol:
    - Enterprise app data may be wiped (per organization policy, declared in the profile).
    - The MDM server is notified, and can revoke access to corporate resources (email, VPN, etc.).
    - The device is never bricked or wiped as punishment for unenrollment. The user's personal data is never touched.
+
+**A note on `max_failed_attempts`:** When the threshold is reached, the device locks and requires recovery (recovery key or Exposé account), not a wipe. An enterprise profile can optionally request remote wipe of *enterprise-managed data* (the corporate app sandbox, enterprise-provisioned credentials), but cannot wipe user data (photos, messages, personal apps). Full-device wipe requires physical user action via recovery mode. This is a deliberate constraint: the enterprise profile controls the corporate data boundary, not the entire device.
 
 This is a critical philosophical choice: **the device belongs to the user, even when managed.** An enterprise profile is a contract — "we will provide you with corporate resources if you accept these policies" — not a seizure of control. The user can always walk away, and the worst consequence is losing access to corporate services.
 
@@ -501,3 +521,7 @@ These are infrastructure-as-code tools that describe desired state and converge 
 3. **How do profiles interact with the setup wizard?** On first boot, the setup wizard could offer to apply a profile (from a URL, QR code, or nearby device). This is the smoothest onboarding path for enterprise and "friend recommended Exposé" scenarios. This interaction should be designed when the setup wizard is built.
 
 4. **Should there be a public profile registry?** A place where users share profiles — "here's my privacy-focused setup," "here's a good config for elderly users," "here's a developer setup." This is a community feature, not a technical one, and can be a simple GitHub repo or a section of the Exposé community site.
+
+5. **Where does this land in the implementation sequence (LLP 0058)?** Phase 1 (dev-team tool) could begin as early as Phase 5 of LLP 0058 (system services), since it depends on the settings service and package store. Enterprise features (Phase 3) are post-launch. If this RFC is accepted, LLP 0058 should be updated to include profile support in its timeline.
+
+6. **How do profiles handle device-specific settings?** A profile created on a Nothing Phone might reference display settings that don't exist on a Pixel (different display hardware, different refresh rate options). The profile engine should silently skip settings that don't apply to the current device, with a warning in `expose profile plan` output. This is analogous to NixOS's `config.hardware` module.

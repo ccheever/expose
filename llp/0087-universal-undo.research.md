@@ -5,7 +5,7 @@
 **Systems:** Compositor, Semantic Tree, IPC, Storage, Apps
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0023, LLP 0069
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0023, LLP 0033, LLP 0069, LLP 0085
 
 ## Summary
 
@@ -37,12 +37,16 @@ These are actions the OS itself performs. Exposé controls the implementation, s
 | Clear all notifications | Same, batch | Easy |
 | Remove app from recents | Keep in recents list, un-hide | Easy |
 | Toggle a quick setting | Reverse the toggle | Easy |
-| Grant/deny a permission | Reverse the decision | Easy |
 | Delete a contact | Soft-delete with grace period | Easy |
 | Delete a photo | Trash with 30-day retention (standard) | Easy |
 | Change a system setting | Store previous value, revert | Easy |
+| Clipboard overwrite | Keep previous clipboard entry in a short stack | Easy |
 | Uninstall an app | Keep package in store briefly | Medium |
 | Dismiss an alarm | Tricky — time-sensitive, cannot truly "undo" | Hard |
+
+Note: **"Undo permission grant" is intentionally omitted.** If you granted camera access and the app already captured a photo, "undoing" the grant doesn't undo the capture. Revoking a permission is already available in Settings; calling it "undo" would be misleading. Permissions are decisions, not actions — they belong in Settings, not the undo stack.
+
+Clipboard operations deserve a callout: overwriting the clipboard is one of the most common "I wish I could undo that" moments on mobile. Keeping a short clipboard history (3-5 entries, LLP 0085) is trivially cheap and high-value.
 
 All of these are individually straightforward. The system-level undo stack is the mechanism that unifies them: a chronological log of reversible system actions, accessible via a consistent gesture (e.g., two-finger swipe left, or a persistent undo button in the navigation bar).
 
@@ -54,13 +58,15 @@ Exposé's built-in apps (Messages, Camera, Photos, Settings, etc.) are under our
 
 | Action | Undo mechanism | Difficulty |
 |--------|---------------|------------|
-| Send a message | Delay send by N seconds (like Gmail) | Medium |
+| Send a message | **Deferred send** — hold for N seconds before transmitting (like Gmail's "undo send") | Medium |
 | Delete a message | Soft-delete | Easy |
 | Edit a message | Store previous version | Easy |
 | Move a photo to album | Reverse the move | Easy |
 | Apply a photo edit | Store original | Easy (standard) |
 | Archive an email | Reverse the archive | Easy |
 | Mark as read | Reverse | Easy |
+
+**An important distinction:** "Undo send" is not truly undo — it is *deferred commit*. Gmail's "undo send" works because the email hasn't been sent yet; a countdown runs, and "undo" cancels the pending send. Exposé Messages should use the same pattern: a brief hold window (5-10 seconds) before the message is transmitted. Once the message has been delivered to the recipient's device, reversal requires server-side cooperation (delete-for-everyone, as in LLP 0028). The undo stack should present both patterns — deferred commit and server-side reversal — but be honest about which one is happening. "Cancel send" (within the window) is reliable. "Delete for everyone" (after delivery) is best-effort.
 
 This requires a convention: every first-party app registers undoable actions with the system undo service, which provides the UI and the gesture. The app provides the reversal logic.
 
@@ -112,15 +118,15 @@ This is genuinely hard and probably not worth pursuing in v1 or v2. But it's wor
 
 1. **System undo service.** A lightweight service that maintains a bounded, chronological stack of undoable actions. Each entry has: timestamp, source (app or system), human-readable description, TTL, and a reversal mechanism (inline for system actions, IPC callback for app actions).
 
-2. **Undo gesture / UI.** A consistent, discoverable way to invoke undo. Options:
-   - Two-finger swipe from left edge (dedicated gesture).
-   - A persistent "undo" affordance in the navigation bar (always visible, grayed when stack is empty).
-   - Toast-style "Undo" button that appears briefly after destructive actions (like Android Snackbar, but system-level).
-   - Some combination.
+2. **Undo gesture / UI.** A consistent, discoverable way to invoke undo. The gesture must be chosen in coordination with the system gesture model (LLP 0033), which already reserves edge swipes and multi-finger gestures for system navigation. Options:
+   - A persistent "undo" affordance in the navigation bar (always visible, grayed when stack is empty). Safest — no gesture conflicts, always discoverable. Costs navigation bar space.
+   - Toast-style "Undo" button that appears briefly after destructive actions (like Android Snackbar, but system-level). Familiar, low-friction, but not truly "universal" — only appears when the system detects a destructive action.
+   - A combination: toast after destructive actions (primary path) + a navigation-bar or pull-down entry for the full undo history (power-user path).
+   - Two-finger swipe from left edge is appealing but likely conflicts with Tier A system gestures (LLP 0033) and app-level pan/zoom. Avoid claiming scarce gesture real estate for this.
 
 3. **SDK API for third-party apps.** `Expose.Undo.register()` and `Expose.Undo.revoke()`. Must be serializable for persistence across suspension.
 
-4. **Undo history viewer.** A system UI (perhaps in Settings or accessible via long-press on the undo gesture) that shows recent undoable actions, their source, and allows selective undo of any entry — not just the most recent.
+4. **Undo history viewer (selective undo).** A system UI accessible from the notification shade or via long-press on the undo toast. Shows recent undoable actions with their source and timestamp, and allows selective undo of *any* entry — not just the most recent. This is important because the stack model breaks for cross-app undo: dismiss a Slack notification, then delete a photo, then realize you wanted that notification back. Pure stack undo would require undoing the photo delete first. Selective undo lets the user undo the notification dismiss directly without touching the photo delete. Selective undo is harder to implement correctly (later actions may depend on earlier ones), but for Tier 1 system actions, most are independent — dismissing a notification and deleting a photo have no causal relationship. The system should allow selective undo for independent actions and warn when actions have dependencies.
 
 ## Recommendation
 

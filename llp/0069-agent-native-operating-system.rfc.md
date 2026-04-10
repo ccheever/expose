@@ -5,6 +5,7 @@
 **Systems:** OS, SDK, Compositor, Runtime, Security, Accessibility, AI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0082
 
 ## Summary
@@ -22,7 +23,7 @@ This has several concrete consequences for the OS:
 1. **Every UI element is expressible in non-visual terms.** Every Expo component, every native primitive, every system surface has to carry semantic metadata — role, label, value, state, actions — that is machine-readable without pixel inspection.
 2. **The compositor owns the authoritative semantic tree.** It lives alongside the scene graph (LLP 0007, LLP 0008) and is guaranteed consistent with what is rendered. Agents and assistive technology never see stale or divergent state.
 3. **Accessibility is a consumer class, not a feature bundle.** Screen reader, switch control, voice control, and magnification-with-focus-tracking are clients of the unified substrate, not parallel systems. This is the opposite of how iOS and Android evolved, and it is the whole point.
-4. **AI capabilities are default-on for agent features** that enhance accessibility — image description, audio captioning, content summarization, smart grouping. No opt-out toggles that hide the feature from users who would benefit most.
+4. **AI capabilities are default-on for agent features** that enhance accessibility — image description, audio captioning, content summarization, smart grouping. No opt-out toggles that hide the feature from users who would benefit most. But these enrichments are asynchronous, cacheable, and shed under pressure; they do not get to sit on render or interaction deadlines.
 5. **OS-level agent workflows span apps and shell surfaces.** An agent can read mail, check calendar, invoke maps, configure settings, and confirm an action with the user in a single session — crossing the boundaries that per-app platforms can't.
 6. **Safety is explicit, not implicit.** Agent actions that affect sensitive state require explicit user handoff. Protected surfaces remain protected. Prompt injection is treated as an adversarial input. Audit trails exist for every agent session.
 
@@ -364,7 +365,7 @@ For the foundational principle to hold at scale, the Expo SDK has to make the ri
 
 **Opt-in enrichment:**
 
-- `agentSummary` prop (or method) — a string that summarizes what this component does for an agent ("Credit card payment form with $45.00 total"). Used by AI assistants to understand context without reading every field. Default-on AI generation available if the developer does not supply one.
+- `agentSummary` prop (or method) — a string that summarizes what this component does for an agent ("Credit card payment form with $45.00 total"). Used by AI assistants to understand context without reading every field. Default-on AI generation may fill this in asynchronously and from cache if the developer does not supply one.
 - `agentHint` prop — suggestions for agents on what a typical workflow is ("After filling this form, the submit button appears at the bottom").
 - `disabledReason` prop — when a control is disabled, this explains why ("Sign in required", "Item out of stock"). Huge for agents because "the button doesn't do anything" is a common agent failure mode.
 - `agentId` — a stable, semantic action name that agents can reference ("book-flight", "save-draft"). Fallback is automatic based on component tree, but stable IDs are better.
@@ -385,7 +386,9 @@ For the foundational principle to hold at scale, the Expo SDK has to make the ri
 
 Following the "AI is default-on" principle established in conversations about notifications and reinforced here:
 
-1. **Automatic image descriptions.** Every image the developer did not manually label gets an AI-generated description, on-device, at render time. The description is attached to the semantic tree as the image's label. No opt-in; no per-app toggle.
+These enrichments must never block the base semantic contract or the interaction pipeline. The semantic tree still needs a usable non-AI fallback immediately; inference augments it when ready.
+
+1. **Automatic image descriptions.** Every image the developer did not manually label can get an AI-generated description, on-device, asynchronously. The description is cached and attached to the semantic tree as enrichment metadata when ready. No opt-in; no per-app toggle.
 2. **Automatic content summarization.** Long text content (articles, messages, emails) can be summarized by an agent on demand, and the summary is offered to accessibility consumers as well (read-aloud with summary first, full content on request).
 3. **Automatic workflow suggestions.** The system assistant can suggest the next step in a cross-app workflow based on context ("You just booked a flight — should I add it to your calendar?"). The user can accept or dismiss. LLP 0082 extends this further with proactive ambient intelligence: the device learns behavioral patterns over time and surfaces suggestions before the user asks, all on-device with no data leaving the phone.
 4. **Automatic focus prioritization.** Screen readers and agents can be guided to the most important element on a new screen first, based on AI-driven semantic analysis. Fallback is focus order as defined by the developer.

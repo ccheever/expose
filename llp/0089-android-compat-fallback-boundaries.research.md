@@ -16,6 +16,7 @@ This document recommends a strict default:
 - **native-first**
 - **compat only behind explicit backend interfaces**
 - **no compat ownership of core platform policy**
+- **behavioral parity across native and compat backends for any app-visible API**
 
 The most plausible near-term compat role is a **targeted subsystem fallback** for things like modem or camera on some non-reference devices. A compat-first device strategy should remain out of scope unless measurements later prove it is acceptable.
 
@@ -167,6 +168,7 @@ Examples:
 - `AudioRoutingBackend` only if required to bridge a compat modem path cleanly
 
 The rest of the system talks to these traits, not to the compat container directly.
+Those traits need conformance tests that enforce behavioral parity, not just matching method signatures.
 
 ### 3. The compat container must not become a silent policy authority
 
@@ -182,9 +184,9 @@ Native Expose services remain authoritative for:
 Plausible policy:
 
 - **Reference:** native-only for critical subsystems
-- **Supported:** native-first, compat fallback only by explicit exception
-- **Community:** compat fallbacks allowed where bounded and documented
-- **Basic:** compat-heavy paths may be acceptable if the device is clearly labeled rough
+- **Supported:** native-first, compat fallback only by explicit exception and only if the backend passes behavioral-parity tests
+- **Community:** compat fallbacks allowed where bounded and documented, but app-visible semantics must still match the native contract
+- **Basic:** compat-heavy paths may be acceptable if the device is clearly labeled rough, but any capability that exists must still follow the same API and lifecycle semantics
 
 ## The measurements required before any decision
 
@@ -214,14 +216,16 @@ Minimum required measurements:
 - effect on LLP 0010 golden interactions
 - crash isolation behavior
 - Android-version and vendor-HAL maintenance burden
+- backend conformance against the native contract: permission semantics, lifecycle transitions, error surface, and event ordering
 
 ## How to solve it in practice
 
 ### Immediate actions
 
 1. Keep LLP 0059's current native-first stance.
-2. Define which backend traits are allowed to have compat implementations.
-3. For each candidate compat backend, define a measurement plan before implementation begins.
+2. Define which backend traits are allowed to have compat implementations and write the behavioral contract for each.
+3. Define conformance tests for every compat-capable trait before implementation begins.
+4. For each candidate compat backend, define a measurement plan before implementation begins.
 
 ### Medium-term actions
 
@@ -231,11 +235,12 @@ Minimum required measurements:
    - research only
    - community tier
    - supported tier
+   only if it also passes the behavioral-parity suite.
 
 ### Long-term actions
 
 1. If compat proves viable in a bounded role, codify the allowed boundary in a real RFC.
-2. If compat repeatedly exceeds power, memory, or latency budgets, stop treating it as a general fallback strategy.
+2. If compat repeatedly exceeds power, memory, latency, or behavioral-parity budgets, stop treating it as a general fallback strategy.
 
 ## What this document does not decide
 

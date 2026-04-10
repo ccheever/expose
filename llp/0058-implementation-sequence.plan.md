@@ -5,8 +5,8 @@
 - **Systems:** All
 - **Author:** Charlie Cheever
 - **Date:** 2026-04-08
-- **Revised:** 2026-04-08
-- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0056, LLP 0087, LLP 0089
+- **Revised:** 2026-04-10
+- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0073, LLP 0087, LLP 0089
 
 ---
 
@@ -16,11 +16,11 @@ Rough step-by-step order for turning the Expose design documents into a working 
 
 ---
 
-## Step 0: Boot Linux and Dual-Device Feasibility
+## Step 0: Boot Linux and Secondary-Target Feasibility
 
 **You are here.** Scripts and docs exist (`phase0-getting-started.md`).
 
-Both the Nothing Phone (4a) Pro and the Pixel 10 Pro XL are Phase 0 feasibility targets (LLP 0016). Nothing Phone is device #1 (Adreno 722 / Turnip is the most mature mobile Vulkan driver). Pixel 10 is device #2 but its GPU feasibility must be validated in parallel — don't defer it to Step 28.
+Nothing Phone is the only assumed primary bring-up target in Phase 0. In parallel, run a bounded feasibility probe for one non-primary research candidate per LLP 0087. The current candidate is Pixel 10 Pro XL, but it is not treated as device #2 unless it advances through the documented gates.
 
 > **Refs:** LLP 0039 (Kernel Foundation Rationale), LLP 0011 (Base System Selection), LLP 0016 (Key Decisions Log)
 
@@ -32,22 +32,22 @@ Both the Nothing Phone (4a) Pro and the Pixel 10 Pro XL are Phase 0 feasibility 
 - [ ] Create minimal initramfs (BusyBox shell)
 - [ ] `fastboot boot` — get to a shell prompt over serial/framebuffer
 
-### 0b: Pixel 10 Pro XL — GPU feasibility gate (parallel)
+### 0b: Current non-primary research candidate (Pixel 10 Pro XL) — Gate 1 feasibility probe (parallel)
 - [ ] Unlock bootloader, extract firmware blobs
 - [ ] Build mainline kernel with Tensor G5 defconfig
 - [ ] **GPU driver validation:** The Pixel 10 uses an **Imagination DXT-48-1536 (PowerVR) GPU** — not Mali. There is no mature open-source Vulkan driver in Mesa for this GPU. Evaluate: (a) Mesa PowerVR/imagination driver maturity, (b) proprietary blob from Imagination/Google, (c) defer Pixel 10 if neither path works.
-- [ ] If Vulkan works: run `vulkaninfo`, simple triangle demo — same validation as Step 1 for Nothing Phone
-- [ ] If Vulkan doesn't work: document the gap, escalate, and continue with Nothing Phone as sole target until resolved
+- [ ] If Vulkan works: run `vulkaninfo`, simple triangle demo, and record whether the device should `Advance` as the active research candidate for Gate 2 work
+- [ ] If Vulkan doesn't work: document the gap, `Park` or `Drop for now`, and continue with Nothing Phone as the sole schedule-driving target
 
-**Done when:** Nothing Phone kernel boots and you see a `#` prompt. Pixel 10 GPU feasibility is assessed with a clear go/no-go.
+**Done when:** Nothing Phone kernel boots and you see a `#` prompt. The current non-primary research candidate has an explicit `Advance`, `Park`, or `Drop for now` state from the Gate 1 probe.
 
-**Risk:** Pixel 10 GPU driver is the open question. If the open Vulkan path is not viable, the device should move to research-target status rather than distorting the primary schedule. See LLP 0087 for the target-class split and promotion gate.
+**Risk:** The current non-primary GPU path is the open question. If the open Vulkan path is not viable, the device should be parked or dropped rather than distorting the primary schedule. See LLP 0087 for the target-class split and promotion gate.
 
 ---
 
 ## Step 1: Display, Touch, GPU
 
-Still bare-metal Linux on the Nothing Phone. No userspace yet beyond BusyBox. (Pixel 10 display/touch/GPU work proceeds in parallel if Step 0b passed.)
+Still bare-metal Linux on the Nothing Phone. No userspace yet beyond BusyBox. (Non-primary display/touch/GPU work proceeds in parallel only if Step 0b advanced the current research candidate.)
 
 > **Refs:** LLP 0003 (Graphics Stack Research)
 
@@ -113,24 +113,24 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 
 This is the big integration milestone. Expo's rendering stack talks to your compositor. It's also the hardest single step — nobody has done this before. Break it into sub-milestones.
 
-> **Refs:** LLP 0008 (layer protocol for motion), LLP 0013 (IPC — shared-memory scene graph path), LLP 0031 (Scene Graph Native Runtime)
+> **Refs:** LLP 0008 (layer protocol for motion), LLP 0013 (IPC — shared-memory fast path), LLP 0031 (future runtime fast paths)
 
 ### 4a: Hermes runs on the phone
 - [ ] Build Hermes for ARM64 Linux (not Android, not iOS — bare Linux)
 - [ ] Run a JS script that prints to stdout — proves the engine works
 
-### 4b: Fabric renders offscreen
-- [ ] Build React Native Fabric renderer targeting a headless buffer (no platform UI yet)
+### 4b: Fabric renders into app-owned surfaces
+- [ ] Build React Native Fabric renderer targeting app-owned headless surfaces (no platform UI yet)
 - [ ] "Hello World" component tree renders to an in-memory surface
 - [ ] Verify: View, Text, Image, ScrollView produce the expected layout
 
-### 4c: Shared-memory scene graph transport
-This is the hot-path IPC from LLP 0013 — the most performance-critical communication channel in the entire system. Build it properly here; don't prototype something throwaway that gets replaced in Step 5.
+### 4c: Shared-memory layer transaction transport
+This is the hot-path IPC for LLP 0008's v1 contract and the most performance-critical communication channel in the entire system. Build the memfd/eventfd path for surfaces, stable layer identities, transforms, clips, and motion descriptors. Do **not** make general scene-graph submission the baseline assumption here.
 
-- [ ] Define the shared-memory scene graph protocol: memfd arena per app, eventfd signaling, Cap'n Proto or Flatbuffers encoding (LLP 0013)
-- [ ] Write a custom `RendererBinding` that submits Fabric output to the compositor via this protocol
+- [ ] Define the shared-memory layer transaction protocol: memfd arena per app, eventfd signaling, encoding for stable layer identities, transforms, clips, and motion descriptors (LLP 0013)
+- [ ] Write a custom `RendererBinding` that submits Fabric-backed surfaces plus layer state to the compositor via this protocol
 - [ ] React Native content appears on the phone screen for the first time
-- [ ] Measure: scene graph submission latency must be <1ms including all overhead
+- [ ] Measure: layer-transaction submission latency must be <1ms including all overhead
 
 ### 4d: Touch events flow back
 - [ ] Touch events from compositor → React Native → re-render
@@ -140,7 +140,7 @@ This is the hot-path IPC from LLP 0013 — the most performance-critical communi
 - [ ] Basic Expo module loading (just enough to run a simple Expo app)
 - [ ] `expo start` on your Mac → app appears on the phone (dev workflow)
 
-**Done when:** A React Native component tree renders on the phone screen and responds to touch.
+**Done when:** A React Native component tree renders on the phone screen and responds to touch through the v1 layer/surface contract.
 
 **Dev tooling starts here.** From this point on, you need a fast build-deploy-debug loop: build on Mac, push to phone, see logs, iterate. Don't treat dev tooling as a Step 27 concern — it's infrastructure that makes everything after this step possible.
 
@@ -150,7 +150,7 @@ This is the "it's real" moment. Everything before this is plumbing; everything a
 
 ## Step 5: IPC and System Service Foundation
 
-The shared-memory scene graph path was built in Step 4c. This step builds the structured service layer on top.
+The shared-memory layer transaction path was built in Step 4c. This step builds the structured service layer on top.
 
 > **Refs:** LLP 0013 (IPC Mechanisms — Binder layer), LLP 0021 (Capability Broker — service identity model)
 
@@ -183,6 +183,8 @@ Make it possible to run multiple apps safely. The App Readiness Service (LLP 002
 - [ ] Sandbox enforcement: Landlock + seccomp profiles per app
 - [ ] Background task completion (~30s grace period, the first regulated background mode from LLP 0017)
 - [ ] Kill and reclaim: OOM policy that kills background apps by priority
+- [ ] **Memory / readiness budget baseline** (LLP 0050): establish `active_interaction`, `foreground_ready`, `warm_background`, and `cold_background` classes. Protect the foreground milestone path first; do not optimize for maximum resident app count.
+- [ ] **Interaction shield baseline** (LLP 0050): avoid synchronous reclaim, compaction, large writeback, and broad speculative work during active interaction timelines from LLP 0030 whenever possible.
 - [ ] **App Readiness Service** (LLP 0029) — built in phases. The architecture for all four subsystems is designed here; implementation is incremental:
   - **Phase 1 (build now):** Snapshot manager — capture app state on suspend, redact secure text, invalidate on update/permission-revocation/logout. This is the minimum for instant-feeling app resume.
   - **Phase 2 (build now):** Activation coordinator — handoff from snapshot to live content without visible gap.
@@ -394,21 +396,22 @@ A browser makes the device usable for everyday tasks — more critical than came
 
 ---
 
-## Step 17: iOS Source Compatibility Layer
+## Step 17: Swift / Objective-C Portability Foundation
 
-Make it practical for iOS developers to port Swift/Objective-C apps to Expose. See LLP 0061 for full design.
+Make it practical to bring Swift and Objective-C code to Expose without turning broad UIKit compatibility into a launch-critical milestone. See LLP 0061 for the longer-term design and guardrails.
 
 - [ ] Swift toolchain targeting Expose (native ARM64 Linux binaries)
 - [ ] Objective-C runtime (libobjc2) and Swift interop
 - [ ] Foundation and Dispatch support (swift-corelibs-foundation)
-- [ ] UIKitCompat subset: app lifecycle, view/controller hierarchy, common controls, navigation, scroll views
-- [ ] Auto Layout via embedded constraint solver
-- [ ] Platform adapters: notifications → Expose notification service, permissions → capability broker
-- [ ] Compatibility renderer on the secondary (non-Expo) compositor path
-- [ ] Port at least two real open-source UIKit apps as validation
-- [ ] Compatibility audit tooling: report supported/unsupported APIs before any code changes
+- [ ] Compatibility packaging and metadata translation: Xcode/Info.plist inputs, capability-manifest generation, `.xpk` output
+- [ ] Compatibility audit tooling: report supported/unsupported APIs, entitlement mappings, and likely porting work before any code changes
+- [ ] Validate one Foundation-heavy library or utility app as a normal Expose package
+- [ ] Validate at least one real Xcode-origin project through the audit + package flow
+- [ ] Prove notification and permission mapping on a small end-to-end sample
 
-**Done when:** A medium-complexity UIKit app can be recompiled for Expose with modest `#if os(Expose)` changes, packaged as `.xpk`, and runs with correct lifecycle and permission behavior.
+Broad UIKitCompat, Auto Layout, and medium-complexity UIKit app portability are **not** launch-critical at this stage. Treat them as follow-on work once phone fundamentals (browser, telephony, camera, power, readiness) are stable.
+
+**Done when:** Real Swift / Objective-C code and at least one Xcode-origin project build into correct `.xpk` packages with reviewable capability manifests, working Foundation/Dispatch behavior, and audited compatibility gaps.
 
 ---
 
@@ -418,14 +421,17 @@ Make it practical for iOS developers to port Swift/Objective-C apps to Expose. S
 
 > **Refs:** LLP 0018 (Camera Pipeline), LLP 0043 (Video Recording Pipeline)
 
+- [ ] Camera readiness service integration: prewarm on lock-screen gesture, icon tap, and other explicit camera intents; keep bounded AE/AF/ISP standby where privacy and power policy allow (LLP 0018)
 - [ ] libcamera integration for Nothing Phone's camera sensors
-- [ ] Viewfinder (live preview surface from camera → compositor, with hardware plane offload for power per LLP 0049)
-- [ ] Photo capture (JPEG/HEIF)
+- [ ] Zero-copy viewfinder path (camera → DMA-BUF → compositor), with hardware plane offload where possible for power per LLP 0049
+- [ ] Preview startup and stability targets: live preview should feel prewarmed, maintain frame stability, and avoid preview-first-frame stalls during ordinary launch paths
+- [ ] Photo capture with zero-shutter-lag ring buffer and instant perceptual feedback (haptic, screen flash, thumbnail animation) per LLP 0018
+- [ ] Progressive photo availability: immediate preview-quality result, fast minimally processed result, later final processed result
 - [ ] Video recording (H.265 hardware encode from Step 15, fragmented MP4 per LLP 0043)
 - [ ] Basic camera app (switch front/rear, capture, record)
 - [ ] Camera permission enforcement (capability-gated per LLP 0021)
 
-**Done when:** Camera app takes photos and records video.
+**Done when:** Camera app launches into a live preview that feels prewarmed, shutter feedback lands immediately, photos appear progressively without blocking the next shot, and video recording works.
 
 ---
 
@@ -524,13 +530,16 @@ The gesture, scroll, and readiness foundations were built in Steps 3 and 6, and 
 > **Refs:** LLP 0010 (Golden Interactions), LLP 0029 (App Readiness — Phase 3/4 completion), LLP 0030 (Interaction QoS & Deadline Scheduling), LLP 0032 (Derived Artifact Cache — Phase 2), LLP 0033 (Gesture Recognition — full Tier B), LLP 0034 (Scroll Physics — advanced features), LLP 0037 (Compiled Reactive Rendering), LLP 0047 (Touch Prediction — polish), LLP 0050 (Memory Pressure & Anti-Jank), LLP 0051 (Velocity-Aware Feed Pipeline), LLP 0053 (Cross-Modal Interaction Feedback), LLP 0054 (Per-Device Feel Calibration), LLP 0056 (Wake/Unlock/First Interaction Latency), LLP 0057 (System Interaction Primitives)
 
 - [ ] **Interaction QoS / deadline scheduling** (LLP 0030): Interaction timelines with explicit milestones. QoS classes (interaction_critical → frame_critical → user_visible → utility → maintenance). Deadline propagation through input dispatch, render service, Binder IPC, GPU submission, I/O. Admission to critical path based on gesture arena state.
+- [ ] **System interaction primitives completion** (LLP 0057): harden and benchmark sheets, navigation transitions, at least one public feed/list primitive, and at least one public text-entry primitive so the best hot paths are available to third-party apps, not only first-party surfaces.
 - [ ] Full Tier B gesture recognition: app gesture DSL compiled to compositor recognition kernels, compositor arbitration between system and app gestures (LLP 0033)
 - [ ] Scroll physics tuning: snap points (mandatory/proximity/paging), nested scroll arbitration with velocity transfer, scroll-linked animations as compositor-native animated values (LLP 0034)
-- [ ] **Compiled reactive rendering** (LLP 0037): Compile React component trees into direct scene-graph patch instructions at build time. Classify components as fully-static / data-dynamic / structurally-dynamic. Phase 1 = analysis only (measure actual structural staticness in real apps); only move to code generation if hypothesis validated.
+- [ ] **Velocity-aware feed and image pipeline** (LLP 0051): finish scroll-band-aware decode, upload, placeholder, and directional prefetch policy on real app traces and image-heavy feed fixtures.
+- [ ] **Text editing fast path** (LLP 0052): complete stable editor nodes, incremental shaping/relayout around the caret, selection/composition handling, and benchmark coverage for chat, notes, and long-document fixtures.
+- [ ] **Compiled reactive rendering** (LLP 0037): analysis-first only. Measure actual structural staticness and app-side commit cost in real apps, and only proceed to code generation if traces still show renderer/commit work as the dominant bottleneck after LLP 0051/0052/0057 work.
 - [ ] Touch prediction polish: tune extrapolation, measure improvement against baseline
 - [ ] **App readiness — Phase 3/4 completion and tuning** (LLP 0029): refine prediction engine accuracy (better heuristics from usage data), tune prewarm budgets (CPU/memory cost vs. launch latency benefit), adaptive snapshot validity policies. This completes the work architecturally started in Step 6.
 - [ ] **Derived Artifact Service — Phase 2** (LLP 0032): local adaptive artifacts from execution history — startup profiles that optimize code loading order, hot-path shader variants from actual usage patterns, per-user glyph atlas priorities. Builds on Phase 1 (Step 19) deterministic derivation.
-- [ ] Memory pressure anti-jank policy (LLP 0050)
+- [ ] **Memory pressure anti-jank policy** (LLP 0050): tune reclaim, compaction avoidance, and speculative-work shedding around active interactions. Optimize for first visible response and first useful progress, not for maximum resident app count.
 - [ ] Cross-modal feedback synchronization — visual + haptic + audio timing (LLP 0053)
 - [ ] Per-device feel calibration (LLP 0054)
 - [ ] Wake/unlock/first interaction latency optimization — tune the pipeline from Step 8 (LLP 0056)
@@ -541,20 +550,21 @@ The gesture, scroll, and readiness foundations were built in Steps 3 and 6, and 
 
 ---
 
-## Step 24: Unified Renderer Migration
+## Step 24: Conditional Unified Renderer Migration
 
-Once compositor-native motion (Step 3) is proven and the platform is stable, migrate toward the full unified renderer.
+Only begin this if real-app traces still show app-side commit / render cost as a dominant bottleneck after compositor-native motion, readiness, public hot-path primitives, and interaction QoS work are in place.
 
 > **Refs:** LLP 0007 (Unified Renderer-Compositor Pipeline), LLP 0031 (Scene Graph Native Runtime)
 
+- [ ] Collect A/B traces on real apps and prove the remaining bottleneck is the general render/commit path rather than readiness, feed, text, or interaction scheduling
 - [ ] Apps submit scene graph fragments (structured view trees), not pre-rendered textures
 - [ ] Centralized render service merges all scene graphs (app + system UI) into one global scene graph
 - [ ] GPU-compute-based rendering path (Vello) for simple scenes — solid rects, images, text
 - [ ] Expand Vello coverage to blur, filters, complex paths
 - [ ] Non-Expo apps (UIKitCompat, native binaries) continue using texture-compositing fallback
-- [ ] Validate memory savings (~20MB per visible app) and latency savings (~1-3ms per frame)
+- [ ] Validate memory savings (~20MB per visible app) and latency savings (~1-3ms per frame) against the LLP 0008 layer/surface baseline, not against a hypothetical old architecture
 
-**Done when:** Native Expose apps render through the unified pipeline. Measurable improvements in memory and latency over the compositor-native motion baseline.
+**Done when:** Native Expose apps render through the unified pipeline and the improvement is demonstrated on real workloads over the compositor-native motion baseline, not assumed from architectural purity.
 
 ---
 
@@ -607,35 +617,35 @@ Basic dev tooling (build, deploy, logs) has been in use since Step 4. This step 
 
 ---
 
-## Step 28: Second Device (Pixel 10 Pro XL)
+## Step 28: Promoted Secondary Validation Device
 
-GPU feasibility was assessed in Step 0b. This step is the full port — only reachable if the Imagination PowerVR Vulkan driver situation was resolved.
+This step is only for a non-primary device that survived LLP 0087's feasibility process and is worth validating as a real second-family target. The current research branch is Pixel/Tensor-class hardware, but if another device clears the gates first, this step applies to that promoted device instead.
 
-> **Refs:** LLP 0011 (Base System Selection — Imagination DXT-48-1536 GPU), LLP 0019 (Telephony Stack — Shannon modem analysis), LLP 0054 (Per-Device Feel Calibration)
+> **Refs:** LLP 0011 (Base System Selection), LLP 0019 (Telephony Stack), LLP 0054 (Per-Device Feel Calibration), LLP 0087 (Secondary Target GPU Strategy)
 
-- [ ] Port kernel, drivers, DT to Tensor G5
-- [ ] **Imagination PowerVR (DXT-48-1536) Vulkan validation** — this is NOT Mali/PanVK. Depending on Step 0b outcome: Mesa PowerVR driver, proprietary blob, or hybrid approach.
-- [ ] Shannon modem: two paths per LLP 0019 — (a) Android RIL blobs in a thin compatibility shim (fast, proprietary dependency), (b) reverse-engineer Shannon IPC via `shannon-ril` (slow, clean long-term). Decide based on reverse-engineering progress at this point.
+- [ ] Port kernel, drivers, DT, and firmware integration to the promoted device
+- [ ] Validate the non-primary Vulkan/Mesa path on the real Expose stack (for example PowerVR, PanVK, or RADV depending on the promoted family)
+- [ ] Bring up the device's telephony path using the family-appropriate backend strategy from LLP 0019 / LLP 0089
 - [ ] Device-specific calibration: display, touch, camera, sensors, interaction feel tuning (LLP 0054)
 
-**Done when:** Expose runs on the Pixel 10 with display, touch, GPU, telephony, and camera working. Golden Interactions benchmarks pass on both devices.
+**Done when:** Expose runs on the promoted secondary validation device with display, touch, GPU, telephony, and camera working. The device clears LLP 0087 Gate 2 and Gate 3 and produces useful LLP 0010 benchmark data alongside the primary device.
 
 ---
 
 ## Notes on Sequencing
 
 **What can be parallelized:**
-- Steps 0–4 are strictly serial for the Nothing Phone (each depends on the last), but Step 0b (Pixel 10 GPU feasibility) runs in parallel with Steps 0a–1.
+- Steps 0–4 are strictly serial for the Nothing Phone (each depends on the last), but Step 0b (current non-primary candidate feasibility) runs in parallel with Steps 0a–1 and remains time-boxed.
 - Steps 5–9 are somewhat serial but overlap (you need IPC before services, but you can prototype services while finishing IPC)
 - Steps 10–13 (power, audio, networking, sensors) can be parallelized across people
-- Steps 14–18 (telephony, media, browser, iOS compat, camera) can be parallelized — telephony needs audio+networking done, but browser and iOS compat are independent. Media framework (Step 15) should precede browser and camera.
+- Steps 14–18 (telephony, media, browser, Swift/Foundation portability, camera) can be parallelized — telephony needs audio+networking done, but browser, portability foundation work, and camera are largely independent. Media framework (Step 15) should precede browser and camera.
 - **Browser (Step 16) and camera (Step 18) are long-lead items** (LLP 0036). Start specialized work on these as early as team capacity allows, even if they don't ship until their step number. Chromium porting is 8-12 weeks; camera ISP is 8-12 weeks. Both can run in parallel with Steps 10–14 if you have the people.
 - Steps 19–20 (packages, SDK) can happen in parallel with 14–18
 - Steps 23–27 are ongoing polish that starts whenever the foundation is ready
-- Step 24 (unified renderer) can begin once compositor-native motion is stable and the team has bandwidth
+- Step 24 (unified renderer) should wait for evidence that LLP 0008 + LLP 0029 + LLP 0051/0052/0057 still leave meaningful performance on the table
 
 **The hardest parts:**
-1. **Step 0b** — Pixel 10 GPU driver feasibility. Imagination PowerVR has no mature open-source Vulkan driver. This could block the second device indefinitely.
+1. **Step 0b** — current non-primary GPU driver feasibility. A weak non-primary Vulkan path can consume time without producing a usable validation device unless it is time-boxed aggressively.
 2. **Step 1** — Nothing Phone GPU driver validation. If Turnip doesn't work on this Adreno, you're stuck.
 3. **Step 4** — React Native on a custom compositor. Nobody has done this before. This is novel engineering.
 4. **Step 5** — Rust Binder stack. The userspace bindings don't exist; you're writing them from scratch.
@@ -646,16 +656,19 @@ GPU feasibility was assessed in Step 0b. This step is the full port — only rea
 **What to keep in mind:**
 - Always keep the phone bootable. Never go dark for more than a few days.
 - The Golden Interactions benchmark suite starts in Step 3 and runs continuously. Step 23 is when you invest in completeness and tuning, not when you start measuring.
-- The iOS source compatibility layer (Step 17) broadens the app ecosystem by letting developers port existing Swift/Objective-C apps.
+- Step 17 is portability-foundation work first. Broad UIKit compatibility is useful, but it is not a launch blocker and should not outrank browser, telephony, camera, readiness, or power quality.
 - Telephony (Step 14) is what makes it a phone vs. a Wi-Fi tablet. It can come after the core platform is solid, but it's the milestone that changes what the device *is*.
 - Dev tooling is infrastructure, not polish. A fast build-deploy-debug loop should exist from Step 4 onward.
 - The Wayland vs. custom compositor decision (Step 3) is architectural — it affects the layer protocol and long-term compositor control. Decide it deliberately, not by default.
 - Compositor-native motion (LLP 0008) first, unified renderer (LLP 0007) later. Prove motion quality before committing to the full scene graph pipeline.
 - The provisional development install contract (Step 5) bridges the gap until formal packages (Step 19). Plan the migration path so capability grants and Binder identity don't break.
 - App Readiness (LLP 0029) is core launch architecture, not tuning. It's built in Step 6 and refined in Step 23.
+- Optimize for first visible response and first useful progress, not for keeping the maximum number of apps resident. Snapshots, bounded prewarm, derived artifacts, and interaction shielding matter more than raw residency counts.
+- Public hot-path primitives matter more than renderer purity. If third-party apps cannot get excellent feed scrolling, text entry, sheets, and navigation through the public platform, the platform is still missing its highest-value performance work.
 - The system keyboard (Step 7) is deep compositor infrastructure, not a shell subtask. It blocks browser, terminal, account login, and daily-driver use.
 - `Clock` ships early with the audio and alarm stack, not in polish. If suspend wake, notification delivery, and alarm audio are broken, the phone is not ready to claim daily-driver viability.
 - `Terminal` ships early as a first-class launcher app. It is a debugging tool and part of the product identity, not a hidden developer-only surface.
 - Push service (Step 9) is shared platform infrastructure. Messages, notifications, and all real-time features depend on it.
-- Both target devices are Phase 0 feasibility targets (LLP 0016). Don't defer Pixel 10 GPU validation — find out early whether the Imagination driver situation is workable.
+- Run non-primary device feasibility early, but do not let the current research candidate become an unbounded schedule requirement. Promote only after LLP 0087's gates are met.
 - TEE integration (LLP 0012) is not optional — biometric keys, credential storage, E2E identity keys, and PassKeys all require hardware-backed secure storage. Nothing Phone and Pixel 10 have different TEEs (QTEE vs. Trusty); abstract early.
+- Camera feel is a product-level performance feature, not polish. Readiness, zero-copy preview, ZSL, and immediate shutter feedback are among the most visible smoothness wins in the whole system.

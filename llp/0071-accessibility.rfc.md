@@ -5,7 +5,7 @@
 **Systems:** Accessibility, Compositor, SDK, AI, Audio, Input
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09 (review findings on AI fallback, privacy policy, and bridged-content scoping incorporated)
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0004, LLP 0006, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0026, LLP 0033, LLP 0069
 
 ## Summary
@@ -154,7 +154,7 @@ This modal interaction is borrowed from VoiceOver directly. It is the single mos
 **What makes Exposé's screen reader better:**
 
 1. **Tighter native consistency.** For Exposé-native surfaces that participate directly in the scene graph and semantic tree, visual updates and semantic updates commit together, so the classic "UI moved but accessibility tree lagged" failure mode is much rarer. Bridged content (WebViews, compat layers) may still be slightly lossy or lag by a bridge frame, and the system should treat that as a bridge limitation rather than pretending it cannot happen.
-2. **AI-powered fallback context.** When a screen encounters content with missing authored description (for example, an unlabeled user-generated image), the screen reader can use LLP 0025's on-device AI to generate a fallback spoken description in real time. This is an accessibility enrichment layered on top of the base tree, not a replacement for required app-owned labels.
+2. **AI-powered fallback context.** When a screen encounters content with missing authored description (for example, an unlabeled user-generated image), the screen reader can use LLP 0025's on-device AI to generate a cached or background fallback spoken description. This is an accessibility enrichment layered on top of the base tree, not a replacement for required app-owned labels, and focus/announcement must not wait on inference.
 3. **Unified pronunciation.** Because LLP 0006 gives Exposé unified text rendering, the TTS engine has access to the same text layout the visual renderer uses. Complex text (emoji, math, mixed scripts) is handled consistently.
 4. **Semantic labels for agent-native content.** Every component in the Expo SDK carries a semantic label by default. Screen reader users don't get punished by apps that forgot to add labels to common controls.
 
@@ -472,11 +472,11 @@ These features are enabled by default and run on-device via LLP 0025 for privacy
 
 #### Automatic image descriptions
 
-When an image lacks authored alt text or description, the system may generate an AI fallback description. When a screen reader focuses that image, it can speak "image, [generated description]" instead of a useless bare "image." Similarly, agents and the system assistant can read the generated fallback when appropriate.
+When an image lacks authored alt text or description, the system may generate an AI fallback description. When a screen reader focuses that image, it can speak "image, [generated description]" instead of a useless bare "image" when the fallback is already available. If inference has not completed yet, the user still gets the base non-AI announcement immediately. Similarly, agents and the system assistant can read the generated fallback when appropriate.
 
 **Implementation:**
 - LLP 0025 provides a vision-language model for image description
-- When an unlabeled `<Image>` enters the viewport, the image is processed on-device
+- When an unlabeled `<Image>` enters the viewport, the system queues on-device description generation asynchronously; render and accessibility focus never wait on it
 - The generated text is attached as accessibility enrichment metadata on the node, not as a silent replacement for the node's authored base label
 - Results are cached (keyed on image content hash) so the same image doesn't get re-described
 - For user photos (photos app), descriptions can be generated ahead of time during indexing

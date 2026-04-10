@@ -278,6 +278,8 @@ The runtime should not silently run up a bill. If a complex multi-step plan woul
 
 The runtime needs concrete latency budgets, same as LLP 0023.
 
+The runtime also needs a strict **hot-path rule**: AI inference must not sit on render-critical, input-critical, or first-interaction-critical timelines. Features such as image description, summarization, translation, and accessibility enrichments must have a non-AI fallback, run asynchronously, cache results aggressively, and shed or defer work under memory, thermal, or interaction pressure.
+
 End-to-end targets (user-perceived, not just inference time):
 
 | Scenario | Target | Notes |

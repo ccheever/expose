@@ -5,8 +5,8 @@
 **Systems:** OS
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0008, LLP 0009, LLP 0010
+**Revised:** 2026-04-10
+**Related:** LLP 0002, LLP 0008, LLP 0009, LLP 0010, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057
 
 ## Summary
 
@@ -20,17 +20,20 @@ This means:
 - **No unnecessary abstraction layers.** Each layer of indirection adds latency. If we control both sides of an interface, we should ask whether the interface needs to exist at all. A display protocol designed for app isolation between untrusted desktop applications may not be the right choice when we control the app framework and the compositor.
 - **Measure everything.** No architectural decision is settled without numbers. Frame timing, touch-to-pixel latency, startup time, memory usage, battery drain — instrument from day one. If we can't measure it, we can't claim it's fast.
 - **Fast paths for the common case.** The primary app path (Expo) should be as direct as possible — minimal IPC, minimal copying, minimal indirection. Secondary paths (standalone binaries, compatibility layers) can have more overhead if needed.
+- **Perceived speed is first visible response plus first useful progress, not maximum residency.** Snapshots, bounded prewarm, and interaction shielding matter more than keeping the largest possible number of background apps warm.
+- **Attack the dominant hot paths directly.** Feeds, text editing, wake/unlock, and camera preview/capture deserve first-class public fast paths before speculative whole-stack rewrites.
 - **No JVM, no heavy runtimes in the core stack.** The system is native-first. Hermes is acceptable for JS because it's lightweight and AOT-compiles to bytecode. But no layer should impose a runtime tax on every app.
 - **Budget every millisecond.** At 120Hz, a frame budget is 8.3ms. Know where every millisecond goes: input processing, app logic, rendering, compositing, display. If a layer takes 2ms and could take 0.5ms, that's 1.5ms we get back for everything else.
 
 ### How to apply this principle
 
 When evaluating any architectural choice, ask:
-1. What latency does this add to the critical path (touch → pixel)?
-2. What memory overhead does this add per-app?
-3. Is there a way to do this with fewer copies, fewer context switches, fewer allocations?
-4. Are we adding this layer because it genuinely helps, or because it's conventional?
-5. Can we measure the difference?
+1. Does this improve the time to first visible response or first useful progress for a real user action?
+2. What latency does this add to the critical path (touch → pixel)?
+3. What memory overhead does this add per-app?
+4. Is there a way to do this with fewer copies, fewer context switches, fewer allocations?
+5. Are we adding this layer because it genuinely helps, or because it's conventional?
+6. Can we measure the difference?
 
 When two approaches are otherwise equivalent, choose the faster one. When a "cleaner" abstraction is slower than a "messier" direct path, prefer the direct path and document why.
 
@@ -39,7 +42,7 @@ When two approaches are otherwise equivalent, choose the faster one. When a "cle
 Expose is not a general-purpose Linux distribution. We control the kernel configuration, the compositor, the app framework, and the primary app runtime. This is the same advantage Apple has with iOS, and we should exploit it the same way.
 
 This means:
-- **Tight integration over clean separation when it improves performance or UX.** The Expo app framework can render directly into the compositor's scene graph rather than going through a display protocol. The compositor can understand Expo's animation primitives natively rather than treating apps as opaque buffers.
+- **Tight integration over clean separation when it improves performance or UX.** The Expo app framework can use a purpose-built layer/surface protocol with compositor-owned motion rather than a generic display protocol. The compositor can understand Expo's animation primitives natively rather than treating apps as opaque buffers.
 - **Co-design across layers.** The compositor, the rendering engine, and the app framework should be designed together, not as independent components with generic interfaces between them.
 - **Optimize for our hardware.** We target specific devices. We can tune the compositor, the rendering pipeline, and the power management for the exact GPU, display, and SoC in those devices.
 - **Linux desktop compatibility is not a goal.** We use Linux for the kernel and driver ecosystem, not for the desktop stack. If a Linux convention (X11, D-Bus, PulseAudio, Wayland) doesn't serve our performance or UX goals, we skip it or replace it.
@@ -78,7 +81,7 @@ Security and openness are not in conflict. The system is locked down by default 
 The system runs native code. No virtual machine layer between apps and hardware.
 
 - **Rust, C++, Swift, Zig are first-class.** These languages should work exceptionally well on Expose.
-- **You can just run binaries.** If it compiles for ARM Linux, it runs.
+- **Users can execute binaries, but app integration remains explicit.** Raw binaries can run, but ordinary launcher-visible apps still need explicit package identity, sandbox, and capability contracts.
 - **Expo/Hermes is the primary app framework, not a sandbox.** JS runs on a lightweight engine (Hermes), not a heavyweight VM. Native modules in any compiled language.
 - **FFI is cheap.** Calling between languages (Rust ↔ C ↔ Swift) is function calls, not serialization.
 

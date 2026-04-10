@@ -6,11 +6,13 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-10
-**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0087
+**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0073, LLP 0087
 
 ## Summary
 
-This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware (initially Nothing Phone and Google Pixel), replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, provides an iOS source compatibility layer for porting Swift/Objective-C apps, and ships with an iOS-inspired security model and a macOS-inspired distribution model.
+This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with one deeply supported Qualcomm device path and only bounded secondary-device research, replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, provides an iOS source compatibility layer for porting Swift/Objective-C apps, and ships with an iOS-inspired security model and a macOS-inspired distribution model.
+
+The v1 performance strategy is broader than "build a fast compositor." It centers on compositor-native motion plus app readiness, wake/unlock latency, text-editing and feed/image hot paths, and camera responsiveness. Expose should optimize for first visible response and first useful progress rather than maximizing the number of resident background apps.
 
 ## Motivation
 
@@ -99,6 +101,8 @@ The compositor is designed from the start for:
 - System gesture handling (swipe to go back, swipe up for home, etc.)
 - Atomic layer/surface transactions and compositor-native motion for Expo apps (see LLP 0008)
 
+**Perceived speed is broader than compositor smoothness.** Expose's speed story also depends on app readiness, wake/unlock latency, text editing, image-heavy feeds, and camera preview/capture responsiveness. The compositor is necessary but not sufficient; LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, and LLP 0018 are co-equal parts of the v1 performance architecture.
+
 **Rendering toolkit: Skia over Vulkan.** Skia is the 2D rendering engine used by both Android and Flutter. It has a mature Vulkan backend. On Expose, the stack is: App code -> React Native Fabric renderer -> Skia -> Vulkan -> GPU. Skia handles the 2D drawing (text, paths, images, shadows); Vulkan handles the GPU submission. Alternatively, investigate whether newer GPU-compute renderers (Vello) can achieve better performance for specific workloads (vector graphics, complex path rendering).
 
 **GPU drivers:** Mesa is the open-source GPU driver stack. Key drivers for current target hardware:
@@ -121,10 +125,12 @@ System services provide the OS-level capabilities that apps rely on: notificatio
 - **Window manager** — Integrated with the compositor. Manages app lifecycles, multitasking, split-screen.
 - **Notification service** — Push notifications, local notifications, notification management.
 - **Permission service** — The capability-based permission system (see Security section).
-- **Telephony** — Cellular modem management, calls, SMS, and data. The current direction is ModemManager/libqmi on Qualcomm hardware (Nothing Phone) and a temporary Android-compat bridge on Pixel-class Shannon modem hardware until native support exists.
-- **Camera** — libcamera is the mainline Linux camera framework. Evaluate whether it covers the target hardware.
+- **Telephony** — Cellular modem management, calls, SMS, and data. The working direction is ModemManager/libqmi on Qualcomm hardware (Nothing Phone) and only a bounded compat fallback on some non-primary Shannon modem paths until native support exists.
+- **Camera** — A camera readiness service plus native device backend. libcamera is relevant infrastructure where it helps, but Expose should not assume libcamera alone solves target-device startup, preview, and capture quality.
 - **Sensors** — Accelerometer, gyroscope, ambient light, etc. via IIO (Industrial I/O) subsystem.
 - **Settings** — System preferences, connectivity (Wi-Fi, Bluetooth, NFC), display, sound.
+
+For shipping-phone viability, the real hardware bottlenecks are telephony, camera ISP integration, power management, and audio routing. GPU/compositor quality matters, but a beautiful shell without those subsystems is still not a credible phone.
 
 **API surface:** The system API should feel familiar to iOS developers. This doesn't mean copying UIKit verbatim — it means the conceptual model (view controllers, navigation stacks, lifecycle events, delegate patterns) should be recognizable. An iOS developer reading Expose API docs should think "oh, this is like X" rather than "what is this."
 
@@ -138,7 +144,7 @@ A core principle of Expose: **no JVM in the stack.** The system is native-first.
 - FFI between languages is cheap — Rust calling C calling Swift is just function calls, no JNI-style serialization
 - System libraries are shared via standard dynamic linking
 
-**You can just run binaries.** Like macOS or desktop Linux, Expose lets you run compiled executables. A Rust CLI tool, a Zig program, a C++ daemon — if it compiles for ARM Linux, it runs on Expose. The distribution model (see section 7) supports this: download a binary, run it. The OS provides sandboxing and capability controls, but doesn't gatekeep execution.
+**Open execution is distinct from installable app identity.** Expose lets the user execute compiled executables. A Rust CLI tool, a Zig program, a C++ daemon — if it compiles for ARM Linux, it can run. But that is **not** the same thing as being an ordinary installable Expose app. Installable apps use the signed `.xpk` path with an `app_id`, capability manifest, lifecycle integration, and system-managed identity. Raw executables remain available through terminal, developer workflow, and explicit expert-override paths, but they do not automatically receive launcher presence, background modes, privileged roles, or ordinary capability-broker integration.
 
 **First-class language support:**
 
@@ -174,9 +180,9 @@ Expo is the primary (but not the only) way to build apps for Expose. It is the r
 **Expo may evolve.** The Expo framework itself is a living thing. On Expose, where Expo is the native platform rather than a guest on someone else's OS, the framework may evolve in ways that wouldn't make sense on Android/iOS. New APIs, deeper system integration, new UI primitives — building the OS gives us the freedom to push the framework forward.
 
 **Non-Expo apps are welcome.** Expo is the primary path, not a mandate. Apps can be:
-- Native binaries (Rust, C++, Swift, Zig) using Expose system APIs directly
-- Terminal/CLI tools
-- Anything that compiles and runs on ARM Linux
+- Native binaries packaged as `.xpk` using Expose system APIs directly
+- Terminal and CLI tools, including raw executables launched through the shell
+- Specialized developer or expert-mode programs that intentionally sit outside the ordinary installable-app contract
 
 The ecosystem should feel like macOS: there's a "blessed" framework (SwiftUI/AppKit on Mac, Expo on Expose), but you can always drop down to the metal.
 
@@ -224,7 +230,7 @@ Security is a first-class design concern, not a bolt-on. The model draws heavily
 
 **Expose Directory:** An optional, curated app directory (like Homebrew Cask, not like the Play Store). Listing is not a tollbooth — there's no 30% cut, no multi-week review process. Basic safety checks (malware scanning, permission transparency) with fast turnaround.
 
-**Web-like instant loading:** Explore a model where apps can be loaded and run on-demand from a URL, similar to how websites work. The Expo framework already supports OTA updates — extending this to "load the entire app over the network on first use" is a natural evolution. The app is cached locally after first load.
+**URL-first installation / instant loading:** Explore a model where signed Expose packages can be installed or lazily fetched from a URL, cached locally, and activated with minimal first-open delay. URL is transport, not trust. A parallel installed-web-app tier may exist under its own RFC, but it does not replace signed package identity for native apps.
 
 **Updates:** Apps update themselves (OTA via Expo Updates or similar). The OS provides a system-level update mechanism for OS components.
 

@@ -5,7 +5,7 @@
 **Systems:** Compositor, Window Manager, Input, Display, Apps
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0013, LLP 0014, LLP 0030, LLP 0048, LLP 0073
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0013, LLP 0014, LLP 0017, LLP 0026, LLP 0030, LLP 0048, LLP 0058, LLP 0063, LLP 0073, LLP 0090
 
 ## Summary
 
@@ -131,6 +131,38 @@ The compositor supports two window modes, switchable per-display:
 **Native apps (Rust, C++, Zig):**
 - Render at whatever size they support. Most native apps built for Exposé would use the compositor's surface API and handle resize.
 
+### App lifecycle in desktop mode
+
+This is the hardest design question for convergence, and it arises from a fundamental tension with LLP 0017's iOS-style suspension model.
+
+**The problem:** LLP 0017 establishes that background apps are suspended — zero CPU, process frozen in memory. This is essential for phone battery life. But desktop users expect background windows to keep running: Slack stays connected, terminal processes continue, music plays, downloads proceed. Suspending a window just because it lost focus would make desktop mode feel broken.
+
+**Proposed resolution: desktop mode relaxes the suspension policy.** When an external display is connected and desktop mode is active:
+
+- **Visible windows on any display are never suspended.** An app with an open window on the external display stays active even if the phone screen shows a different app.
+- **Minimized-to-taskbar apps enter a "desktop background" state** — reduced priority but not frozen. They can maintain network connections, run timers, and process events. This is closer to desktop behavior but still subject to memory pressure (the OS can freeze minimized apps if RAM is tight, with a visual indicator on the taskbar).
+- **When the external display is disconnected, the phone reverts to phone-mode suspension rules.** Apps that were running in desktop background mode are suspended as normal. This transition must be smooth — the user sees their phone as they left it, and desktop-mode apps gracefully save state.
+- **Battery impact:** Desktop mode will drain the battery faster than phone mode. This is acceptable because desktop mode typically implies the phone is connected to power (via the USB-C dock). If the phone is running desktop mode on battery (wireless display), the OS should warn about battery drain and optionally apply more aggressive background limits.
+
+This is a pragmatic compromise: desktop mode opts into higher power consumption in exchange for desktop behavior, but only while the display is connected. The phone's default power discipline is preserved for phone-mode use.
+
+### Audio routing
+
+When an external display is connected, audio routing needs explicit policy (interacts with LLP 0026's audio session model):
+
+- **Default priority order:** (1) Connected Bluetooth audio, (2) external display's speakers (via HDMI/DP audio), (3) phone speakers.
+- **The user can override** via a quick-settings audio-output picker (same as phone mode, but with the display as an additional output option).
+- **Per-session routing:** Media audio (music, video) defaults to the highest-priority output. Communication audio (calls) defaults to the phone's earpiece or connected headset, not the display speakers. Notification sounds follow media output by default but can be pinned to the phone.
+- **Disconnect behavior:** If the display disconnects, audio seamlessly falls back to the next available output (Bluetooth → phone speaker). No audio interruption.
+
+### Window state persistence
+
+Users expect their desktop layout to persist across sessions:
+
+- **Disconnect + reconnect:** Windows restore to their previous positions and sizes. The compositor serializes window geometry per-display (identified by EDID) on disconnect and restores on reconnect. This enables the "dock at work, undock for commute, dock at home" workflow.
+- **App termination:** If an app was killed by the OS during phone mode (memory pressure), its window position is still remembered. On relaunch in desktop mode, the window appears where it was.
+- **Per-display memory:** Different displays remember different layouts. The office monitor gets one window arrangement; the home TV gets another.
+
 ### Performance considerations
 
 Modern phone SoCs are powerful enough for desktop workloads in many scenarios:
@@ -185,6 +217,7 @@ This covers a large percentage of knowledge workers, students, and casual users 
 
 ### What's hard
 
+- **USB-C DisplayPort alt-mode detection.** Not all USB-C ports on every SoC support DP alt-mode, and detection is hardware-specific. On the Snapdragon 7 Gen 4, alt-mode support depends on the USB PHY configuration, which requires driver work per device. The document assumes the compositor "detects the new display" but this requires explicit kernel-level support (DRM subsystem hotplug events + USB Type-C connector class drivers + device-specific USB PHY bring-up). This must be validated per-device during bring-up, and is a blocker for desktop mode on any given device. Wireless display (Miracast) avoids this entirely but adds latency. See LLP 0063 for driver architecture implications.
 - **Performance at 4K.** Driving a 4K external display at 60fps with multiple composited windows and transparency effects is GPU-intensive. May need to limit to 1080p/1440p or simplify compositing on the external display.
 - **Thermal management.** Sustained desktop workloads on phone hardware need careful thermal policy. The phone may need to communicate "I'm throttling, close some windows" in a user-friendly way.
 - **Third-party app compatibility.** Some Expo apps will hardcode phone dimensions or use phone-specific navigation patterns (bottom tabs that don't make sense in a desktop window). Encouraging responsive design is a long game.
@@ -194,6 +227,17 @@ This covers a large percentage of knowledge workers, students, and casual users 
 - **x86 emulation.** Not running Windows apps or traditional Linux desktop apps (unless compiled for ARM64 and the Exposé runtime).
 - **GPU compute.** Not targeting desktop-class GPU workloads.
 - **Multi-user.** The phone is a single-user device even in desktop mode.
+
+### Wayland consideration
+
+LLP 0007 treats Wayland vs. custom compositor protocol as an open decision point. Desktop mode is a strong argument *for* Wayland compatibility:
+
+- **Protocol maturity.** Wayland defines well-tested protocols for floating windows (`xdg-shell`), drag-and-drop (`wl_data_device`), clipboard (`wl_data_device`), input method, and multi-display — exactly the primitives desktop mode needs. Building custom equivalents is reinventing well-solved problems.
+- **Desktop Linux app compatibility.** If Exposé ever supports native Linux desktop apps (ARM64 binaries), they'll expect Wayland. GTK4 and Qt6 apps work out of the box on Wayland compositors.
+- **Ecosystem tooling.** Wayland-compatible compositors get display management tools, screen capture protocols, and accessibility hooks for free.
+- **Tradeoff:** Wayland adds protocol complexity to the compositor. For phone-mode (full-screen surfaces, no floating windows), a simpler custom protocol may be faster. A viable hybrid: use a custom fast path for phone-mode Expo apps (shared-memory layer commits, LLP 0013), and support `xdg-shell` for desktop-mode windows and native apps. The compositor can speak both protocols.
+
+This decision should be made explicitly before compositor work proceeds too far. Desktop mode doesn't require Wayland, but it makes the Wayland case significantly stronger.
 
 ## Relationship to other platforms
 

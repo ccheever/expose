@@ -5,13 +5,14 @@
 **Systems:** Exact, Runtime
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010, LLP 0031
+**Revised:** 2026-04-10
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010, LLP 0031, LLP 0051, LLP 0052, LLP 0057
 
-> **Note:** This RFC primarily concerns the **Exact** layout engine / renderer, not the Expose OS itself. The ideas here would benefit Expo apps on all platforms, but Expose's ownership of the full stack (framework + compositor + OS) makes it the natural place to prototype and validate them. If this direction proves out, the gains propagate upstream to Expo on Android and iOS.
+> **Note:** This RFC primarily concerns the **Exact** layout engine / renderer, not the Expose OS itself. The ideas here would benefit Expo apps on all platforms, but Expose's ownership of the full stack (framework + compositor + OS) makes it the natural place to prototype and validate them. If this direction proves out, the gains propagate upstream to Expo on Android and iOS. It is a **later, benchmark-gated runtime optimization**, not the v1 Expose render contract.
 
 ## Summary
 
-React Native's rendering pipeline does a lot of work at runtime that could be done at build time. This RFC proposes compiling React component trees into **direct scene-graph update instructions**, bypassing much of the runtime reconciliation, shadow tree construction, and layout evaluation that currently happens on every render.
+React Native's rendering pipeline does a lot of work at runtime that could be done at build time. This RFC proposes a longer-term compiler path that could lower structurally static component work into more direct update instructions, bypassing much of the runtime reconciliation, shadow tree construction, and layout evaluation that currently happens on every render.
 
 The core observation: most UI is structurally static. A `<View>` with a `<Text>` inside a `<ScrollView>` always produces the same tree shape. What changes between renders is property values (text content, colors, dimensions), not tree structure. A compiler can exploit this by emitting code that patches only the values that changed, directly against the scene graph, without diffing trees at runtime.
 
@@ -54,12 +55,12 @@ Expose is the right place to prototype because:
 
 ### Relationship to LLP 0031 (Scene-Graph-Native Runtime)
 
-LLP 0031 proposes retained-mode native primitives for performance-critical hot paths — feeds, keyboards, text editing. This RFC proposes compiling away the React reconciler for the general case. They are complementary layers, not alternatives:
+LLP 0031 proposes retained-mode native primitives for performance-critical hot paths — feeds, keyboards, text editing. This RFC proposes compiling away the React reconciler for more of the general case. They are complementary layers, not alternatives, but the ordering matters:
 
-- **LLP 0037 (this RFC)** makes the typical component faster by eliminating runtime tree diffing. It works across all structurally static UI without app changes (once the compiler is default-on).
-- **LLP 0031** makes specific extreme workloads native-speed by replacing the JS-side pipeline entirely for those patterns. It requires explicit adoption of native primitives per workload.
+- **LLP 0031 / LLP 0051 / LLP 0052 / LLP 0057** attack the highest-value phone hot paths directly through public primitives and runtime fast paths. These should land first because they move perceived speed most.
+- **LLP 0037 (this RFC)** is only worth pursuing if measurements still show the general render/commit path dominating after those hot-path wins are in place.
 
-The expected outcome: compiled rendering handles 80% of the UI cheaply, and native primitives handle the remaining hot paths (infinite scroll, live text editing) where even compiled JS isn't fast enough. Both build on the same scene graph protocol (LLP 0007) and compositor-native motion (LLP 0008), so they compose naturally.
+The expected outcome, if the benchmark case holds, is that compiled rendering handles ordinary structurally static UI cheaply while native primitives continue to own the extreme hot paths (infinite scroll, live text editing, high-value navigation/sheet flows) where even compiled JS is not enough.
 
 ## Design
 
@@ -187,7 +188,7 @@ This is not an all-or-nothing rewrite. The compiler can operate per-component:
 
 2. **Phase 2 — Opt-in compilation.** Developers annotate components with `"use compiled"` (similar to `"use client"` / `"use server"` in React Server Components). Annotated components use compiled rendering; others use the standard path.
 
-3. **Phase 3 — Default-on.** The compiler runs on all components. Structurally dynamic components fall back automatically. Developers can opt out with `"use runtime"` if the compiler misclassifies something.
+3. **Phase 3 — Benchmark-gated expansion.** Expand beyond opt-in only if real-app traces show clear wins after LLP 0031 / LLP 0051 / LLP 0052 / LLP 0057 work has already landed. Developers can still opt out with `"use runtime"` if the compiler misclassifies something.
 
 ### What changes in React semantics
 

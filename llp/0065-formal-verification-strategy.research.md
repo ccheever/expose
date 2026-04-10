@@ -22,9 +22,10 @@ This document surveys the available verification and correctness techniques and 
 4. **Kani for Rust bounded model checking** of the critical core and update-state validators
 5. **Verus for functional correctness** on the very load-bearing pieces (optional, high effort)
 6. **Continuous fuzzing** (syzkaller-equivalent) of the kernel/user boundary
-7. **Security review and audit** for the small C kernel shims
+7. **Target-device conformance testing** for bootloader / AVB / boot-control behavior
+8. **Security review and audit** for the small C kernel shims
 
-The goal is not formal verification of the entire OS. The goal is to apply the strongest practical technique to each layer of the critical security and concurrency path, in a way that catches the specific bug classes that have historically hurt systems like `io_uring`.
+The goal is not formal verification of the entire OS. The goal is to apply the strongest practical technique to each layer of the critical security and concurrency path, in a way that catches the specific bug classes that have historically hurt systems like `io_uring`. Formal methods stop at the bootloader / firmware boundary, so hardware conformance testing is part of the verification story rather than an optional afterthought.
 
 ## Motivation
 
@@ -327,7 +328,7 @@ These components are load-bearing for the security and correctness of the entire
 | Binder userspace binding (Rust) | Kani proofs on serialization, fuzzing on message handling |
 | Kernel shim for each driver subsystem | Manual audit + fuzzing + small LoC budget |
 | App package signature verification | Kani proofs + fuzzing |
-| OTA slot state machine, boot-success commit, and migration gate | TLA+ protocol spec + Kani proofs on state validators + fuzzing of updater inputs and interrupted-update edges |
+| OTA slot state machine, boot-success commit, and migration gate | TLA+ protocol spec + Kani proofs on state validators + fuzzing of updater inputs and interrupted-update edges + target-device conformance tests for AVB / rollback-index / boot-control behavior |
 
 ### Tier 2: Should verify where possible
 
@@ -354,6 +355,7 @@ Formal verification is only useful if it catches bugs *before* they ship. That r
 - **Loom tests live in the same crate as the concurrent Rust code** and run in CI on every PR that touches ring-buffer or mode-transition logic. Reduced-state harnesses are acceptable; missing Loom coverage on a lock-free component is not.
 - **Kani proofs are in the same crate as the code they verify**, guarded by `#[cfg(kani)]`. A CI job runs `cargo kani` on each critical crate. Failing proofs block the PR.
 - **Fuzzers run continuously** on a dedicated machine or cloud resource. Crash reports go directly to the security triage queue.
+- **Boot/update conformance suites run on real target hardware** (or faithful vendor test rigs) for release candidates and periodically on nightly builds. This is where Exposé validates boot-control block semantics, AVB rollback-index behavior, and "failed new slot reverts cleanly" behavior that no Rust proof can establish on its own.
 - **Audit status is tracked** in a file (`verification/audit-status.md` or similar) listing each shim, its last audit date, and outstanding issues.
 
 ### When verification fails
@@ -383,7 +385,7 @@ Start with the cheapest technique that could catch a bug class, and escalate onl
 - **LLP 0013 (IPC Mechanisms).** The shared-memory ring buffer described in LLP 0013 is the first and most important Tier 1 component. Its protocol should be specified in TLA+ and its Rust implementation checked with Kani.
 - **LLP 0021 (Capability Broker).** The capability broker issues scoped leases and handles. Its token validation logic should be Kani-verified. Its protocol interactions with system services might warrant a TLA+ spec.
 - **LLP 0063 (Adaptive Driver Architecture).** The mode-transition broadcast mechanism, the kernel shim interaction with the ring buffer, and the adaptive signaling protocol all fall into Tier 1. The kernel shims themselves require manual audit plus fuzzing because they are not Rust.
-- **LLP 0068 (OTA System Updates).** The updater / bootloader handshake, slot-commit protocol, rollback-state transitions, and rollback-safe migration gate are Tier 1 correctness work. A bug here can brick devices or silently violate rollback guarantees.
+- **LLP 0068 (OTA System Updates).** The updater / bootloader handshake, slot-commit protocol, rollback-state transitions, and rollback-safe migration gate are Tier 1 correctness work. A bug here can brick devices or silently violate rollback guarantees. TLA+ and Kani can cover Exposé-controlled state machines; target-device conformance testing has to cover the bootloader / AVB half.
 - **LLP 0020 (App Trust & Developer Identity).** Signature verification logic is security-critical and should be Kani-verified.
 
 ## Open questions

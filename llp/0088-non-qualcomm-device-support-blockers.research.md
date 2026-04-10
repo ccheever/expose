@@ -272,7 +272,7 @@ For supported devices:
 ### Immediate actions
 
 1. Keep LLP 0059's planning assumption narrow: small Reference/Supported set plus community ports.
-2. Choose exactly one non-Qualcomm family as the next serious expansion target.
+2. Choose exactly one MediaTek-class device as the first serious non-Qualcomm expansion target unless new evidence overturns the current priority.
 3. Define a written gate for "phone-viable" on that family:
    - calls
    - VoLTE
@@ -283,8 +283,8 @@ For supported devices:
 
 ### Medium-term actions
 
-1. Build or validate one non-Qualcomm modem path.
-2. Build or validate one non-Qualcomm camera Tier 2 path.
+1. Build or validate one MediaTek-class modem path.
+2. Build or validate one MediaTek-class camera Tier 2 path.
 3. Measure real maintenance cost for that family over at least one release cycle.
 4. Decide whether the family belongs in Supported, Community, or stays experimental.
 
@@ -297,7 +297,7 @@ For supported devices:
 
 This document does not decide:
 
-- whether MediaTek or another family should be expanded first
+- which specific MediaTek-class device or program plan should lead the first non-Qualcomm expansion track
 - the exact compat architecture for unsupported subsystems
 - whether Expose should ever aim for true "most Android phones" support
 
@@ -305,6 +305,6 @@ It argues that those decisions need explicit gates and realistic tiering.
 
 ## Open questions
 
-1. Which non-Qualcomm family gives Expose the best leverage-to-effort ratio after Qualcomm?
-2. Is the first viable non-Qualcomm expansion more likely to come from native drivers or a bounded compat fallback?
+1. Which specific MediaTek-class device gives Expose the best leverage-to-effort ratio for the first non-Qualcomm expansion program?
+2. Is the first viable MediaTek-class expansion more likely to come from native drivers or a bounded compat fallback?
 3. What minimum carrier and certification bar should separate Supported from Community?

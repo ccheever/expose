@@ -21,7 +21,8 @@ The practical recommendation is:
 
 - keep the Nothing Phone / Turnip path as the only assumed shipping graphics path until a second device proves itself
 - treat the current Pixel/Tensor-class path as a **research target**, not a schedule assumption, unless it passes a concrete open-driver gate
-- if Expose wants a true secondary validation target in v1 or v1.1 planning, prefer whichever non-primary device first satisfies the open Vulkan gate, even if that ends up being a different device than the current Pixel target
+- use the open Vulkan gate to decide which non-primary device deserves continued research investment
+- promote an official **secondary validation target** only after that device clears all three gates below, even if that ends up being a different device than the current Pixel target
 
 ## Problem
 
@@ -153,12 +154,14 @@ Do not let the secondary path remain a vague "parallel effort" indefinitely.
 
 Recommended rule:
 
-- allocate a bounded feasibility window
-- run the Gate 1 / Gate 2 validation matrix
+- allocate a bounded Gate 1 feasibility window
+- run the Gate 1 validation matrix first
 - at the end, assign one of three states:
-  - `Promote` — becomes an official secondary validation target
-  - `Research` — continue opportunistically, but it does not block planning
+  - `Advance` — continue as the active non-primary research candidate and invest in Gate 2 work
+  - `Park` — keep findings, but do not schedule around the device
   - `Drop for now` — archive the findings and revisit later
+
+Only devices that later clear Gate 2 and Gate 3 become official **secondary validation targets**.
 
 ### 3. Prefer a broader-relevance second family over a more glamorous but narrower one
 
@@ -184,9 +187,9 @@ If a blocked secondary device cannot run that architecture acceptably, the first
 
 ### Immediate actions
 
-1. Define the exact GPU feasibility matrix in LLP 0058 Step 0b terms, but with promotion criteria tied to LLP 0010 interactions rather than one-off demos.
-2. Record one official state for the current Pixel/Tensor path: `validation target` or `research target`.
-3. If it becomes `research target`, nominate a replacement candidate for second-family validation rather than leaving the slot conceptually occupied forever.
+1. Define the exact GPU feasibility matrix in LLP 0058 Step 0b terms as a Gate 1 screen, with later promotion criteria tied to LLP 0010 interactions rather than one-off demos.
+2. Record one official state for the current Pixel/Tensor path after the Gate 1 window: `Advance`, `Park`, or `Drop for now`.
+3. If it does not advance, nominate a replacement candidate for second-family validation rather than leaving the slot conceptually occupied forever.
 
 ### Medium-term actions
 

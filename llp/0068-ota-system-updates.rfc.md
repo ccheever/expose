@@ -5,7 +5,7 @@
 **Systems:** OS, Security, Distribution, Boot, Storage
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09 (trust-chain, activation semantics, and distribution refinements incorporated)
+**Revised:** 2026-04-10 (trust-chain, slot-scoped Tier 2 activation, and hardware-mode refinements incorporated)
 **Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0012, LLP 0020, LLP 0032, LLP 0040, LLP 0063, LLP 0066, LLP 0067
 
 ## Summary
@@ -15,11 +15,12 @@ This RFC proposes Exposé's OTA system update mechanism. The design is intention
 1. **A/B EROFS system partitions** (per LLP 0066) as the transport for the core OS. Two slots, bootloader-managed rollback, atomic commit on boot success.
 2. **Delta payloads** for minimizing download size. The update server knows which version the user is on and sends only the bytes that differ.
 3. **Signed and verified at every step, with separate trust chains.** OTA payload verification, boot-time AVB / `vbmeta` verification, and runtime Tier 2 component verification are distinct mechanisms and are kept separate in the design.
-4. **Component updates via the content-addressed store.** Many "OS" things are actually in the shared package store (LLP 0067): Hermes, Chromium, the Expo SDK, system apps, fonts, ICU data, and potentially some Exposé-owned shared bundles. These update independently of the system partition — smaller downloads, no reboot for most changes, faster security response.
+4. **Component updates via the content-addressed store.** Many "OS" things are actually in the shared package store (LLP 0067): Hermes, Chromium, the Expo SDK, system apps, fonts, ICU data, and potentially some Exposé-owned shared bundles. The object store is shared across the device, but activation is pinned by **slot-scoped component manifests** so A/B rollback remains honest.
 5. **User agency by default, within honest hardware limits.** Exposé does not use server-side signing windows or forced-upgrade policy. Where the boot chain allows it, users can install older signed versions; where secure rollback counters on locked devices block that, the OS says so plainly and routes broader downgrades through explicit recovery / unlocked expert flows instead of pretending the limit does not exist.
-6. **Bootloader-level rollback protection.** The bootloader tracks boot success over N attempts; failures automatically revert to the previous slot. This is the failsafe against a bad update.
-7. **A rollback-safe data migration contract.** A/B only rolls back system/vendor bytes, not `/data`, so routine OTA updates are constrained to backward-compatible migrations while the previous slot remains the rollback target.
-8. **Security patches are a separate channel with faster cadence** than feature updates. Critical security fixes can ship as component updates without a full OS update in most cases.
+6. **Verified mode and unlocked / integrity-only mode are distinct support tiers.** Devices with user-controllable AVB trust anchors can offer full Exposé-owned verified boot. Devices without that support can still use payload signatures, dm-verity, and, where the vendor bootloader supports it, A/B recovery, but they are a different security product and must be labeled as such.
+7. **Bootloader-level rollback protection.** The bootloader tracks boot success over N attempts; failures automatically revert to the previous slot. This is the failsafe against a bad update.
+8. **A rollback-safe data migration contract.** A/B only rolls back system/vendor bytes, not `/data`, so routine OTA updates are constrained to backward-compatible migrations while the previous slot remains the rollback target.
+9. **Security patches are a separate channel with faster cadence** than feature updates. Critical security fixes can ship as component updates without a full OS update in most cases.
 
 Classical A/B is the v1 Tier 1 mechanism. **Virtual A/B** and filesystem-native snapshots (btrfs or similar) remain tracked alternatives per LLP 0066. The design explicitly plans for a future migration if either evaluation proves favorable.
 
@@ -68,6 +69,13 @@ This lives in the EROFS system partitions (A/B slots per LLP 0066). Updates are 
 
 These live under the `/store` namespace on the shared writable pool as content-addressed objects (LLP 0009, LLP 0067). Updates are incremental, can happen without reboot, and use the existing content-addressed machinery.
 
+This yields an important boundary that the rest of this RFC relies on:
+
+- **Object storage is global.** `/store` is one deduplicated object pool shared by the whole device.
+- **Activation is slot-scoped.** Each Tier 1 slot has a small **component activation manifest** in Device Encrypted system state that says which Exposé-managed Tier 2 component hashes that slot should load.
+
+In other words, downloading a Tier 2 object does **not** make it globally active. A/B rollback switches both the Tier 1 slot and that slot's activation manifest together.
+
 **The key architectural decision is: how much do we push into Tier 2?**
 
 Aggressively pushing things into Tier 2 is a win because:
@@ -103,6 +111,17 @@ This RFC therefore treats "A/B versus btrfs" as incomplete. The real sequence is
 2. Evaluate Virtual A/B on the target devices.
 3. Revisit btrfs only if Virtual A/B still leaves unacceptable constraints.
 
+### Tier 2 object storage vs. slot-scoped activation
+
+The design uses a shared `/store`, but it does **not** use a single global "current version" pointer for Exposé-managed Tier 2 system components. Instead:
+
+- Slot `A` has its own component activation manifest.
+- Slot `B` has its own component activation manifest.
+- The running system loads Tier 2 system components according to the manifest for the currently booted slot.
+- A staged Tier 1 update may also stage a different Tier 2 manifest for the target slot without rewriting the old slot's manifest.
+
+This is what makes the shared store compatible with A/B rollback. If the new slot fails boot-success and the bootloader returns to the previous slot, the previous slot also returns to its previous Tier 2 component set. Newly downloaded objects may remain present in `/store`, but they are inert until some slot activation manifest references them.
+
 ### Tier 1: A/B EROFS update flow
 
 This is the classic Android A/B mechanism, adapted for Exposé. LLP 0066 establishes the partition layout:
@@ -130,17 +149,19 @@ vendor_b    EROFS + dm-verity, ~500 MB
 
 7. **Verify the written image.** After writing, the updater computes the dm-verity hash tree of the new slot and compares it against the signed manifest. If the hashes do not match, the write failed or the payload is corrupt; discard and try again.
 
-8. **Set "try next boot" flag.** The updater writes a tiny metadata entry to the bootloader's boot control block: "on next boot, try the inactive slot." This is atomic — a power failure either before or after the write leaves the system in a known state.
+8. **Stage the target slot's Tier 2 activation manifest.** If the release also updates Exposé-managed Tier 2 system components, the updater writes the candidate component activation manifest for the inactive slot into Device Encrypted system state. The currently active slot's manifest is left untouched.
 
-9. **Notify user and reboot.** The user sees "Update ready. Install now / Tonight at 3 AM / Remind me later." On confirmation (or at the scheduled time), the device reboots.
+9. **Set "try next boot" flag.** The updater writes a tiny metadata entry to the bootloader's boot control block: "on next boot, try the inactive slot." This is atomic — a power failure either before or after the write leaves the system in a known state.
 
-10. **Boot from new slot.** The bootloader reads the boot control block, sees the "try next boot" flag, and boots from the new slot. As it boots, it decrements a "attempts remaining" counter in the boot control block.
+10. **Notify user and reboot.** The user sees "Update ready. Install now / Tonight at 3 AM / Remind me later." On confirmation (or at the scheduled time), the device reboots.
 
-11. **Boot success detection.** After the system reaches a defined "boot success" state, the update service signals the bootloader: "this slot is good. Commit." The v1 definition is: boot-complete services healthy, compositor running, home screen shown, no critical-service crash loop, and either (a) an actual user interaction after the updated slot reached the home screen, or (b) 10 minutes of stable idle after that point with watchdog pings still succeeding. This keeps the device in trial mode if it crashes early, but avoids waiting forever when the user updates and then sets the phone down.
+11. **Boot from new slot.** The bootloader reads the boot control block, sees the "try next boot" flag, and boots from the new slot. As it boots, it decrements a "attempts remaining" counter in the boot control block.
 
-12. **Commit.** The bootloader marks the new slot as the permanent active slot and the old slot as inactive. The old slot remains available as the one-step rollback target until a later Tier 1 update overwrites it. Classical A/B reserves both slots up front; this is rollback availability, not reclaimable free space.
+12. **Boot success detection.** After the system reaches a defined "boot success" state, the update service signals the bootloader: "this slot is good. Commit." The v1 definition is: boot-complete services healthy, compositor running, home screen shown, no critical-service crash loop, and either (a) an actual user interaction after the updated slot reached the home screen, or (b) 10 minutes of stable idle after that point with watchdog pings still succeeding. This keeps the device in trial mode if it crashes early, but avoids waiting forever when the user updates and then sets the phone down.
 
-13. **If boot fails.** If the new slot fails to reach the "boot success" state for N consecutive attempts (default: 3), the bootloader automatically reverts to the previous slot. The user sees a notification: "Update failed. Reverted to previous version. Please report this." The failed payload is retained for diagnosis.
+13. **Commit.** The bootloader marks the new slot as the permanent active slot and the old slot as inactive. The old slot remains available as the one-step rollback target until a later Tier 1 update overwrites it. Classical A/B reserves both slots up front; this is rollback availability, not reclaimable free space.
+
+14. **If boot fails.** If the new slot fails to reach the "boot success" state for N consecutive attempts (default: 3), the bootloader automatically reverts to the previous slot. Because the previous slot's Tier 2 activation manifest was never rewritten, rollback restores both Tier 1 and the previous Tier 2 component set together. The user sees a notification: "Update failed. Reverted to previous version. Please report this." The failed payload is retained for diagnosis.
 
 ### Update format: delta payloads
 
@@ -209,7 +230,7 @@ This makes the distribution layer federatable by default. A project outage, mirr
 
 ### Tier 2: Component updates via the content-addressed store
 
-Tier 2 updates use LLP 0009's content-addressed object model, extended with cross-app sharing per LLP 0067. The flow is different from Tier 1 because there is no "slot" and no reboot.
+Tier 2 updates use LLP 0009's content-addressed object model, extended with cross-app sharing per LLP 0067. The flow is different from Tier 1 because there is no separate Tier 2 partition slot and most updates do not require a reboot, even though activation is still scoped to the currently booted Tier 1 slot.
 
 **The flow:**
 
@@ -217,9 +238,11 @@ Tier 2 updates use LLP 0009's content-addressed object model, extended with cros
 2. **Download.** For components that are newer than the local version, download the new object tree. The content-addressed store deduplicates — objects we already have are not re-downloaded.
 3. **Verify signatures.** Each Tier 2 **system component** is signed by Exposé (or another explicitly trusted platform publisher). Signatures are verified before the objects are made visible to applications. Canonical boundary statement: **Exposé-signed Tier 2 components are part of the platform update trust model here; third-party app blobs in `/store` are not.** Ordinary third-party app updates continue to use LLP 0009's app-signing model and LLP 0067's shared-blob rules, not the OTA root of trust.
 4. **Install to store.** New objects are written under `/store`. Old objects remain until GC reclaims them.
-5. **Live activation for most components.** For stateless components (static libraries, fonts, data files), the new version is immediately available to any process that opens it fresh. Processes that already had the old version mapped continue using the old version until they restart or reopen it.
-6. **Restart required for stateful components.** For live services (system apps, the compositor if it were a Tier 2 component), activation requires restarting the process. The update service schedules this at an opportune time (next launch, next device idle). This means "Tier 2 activates quickly" but not "every already-running process is instantly fixed."
-7. **No reboot required.** The kernel does not restart. Other services do not restart. Only the specific component being updated.
+5. **Update the relevant slot activation manifest.** If the component is compatible with the currently running Tier 1 slot, the update service rewrites the current slot's activation manifest to point at the new hash. If the component depends on a newer Tier 1 release, the service may download the objects now but stage the new hash only in the target slot's candidate activation manifest.
+6. **Activate according to component type.** For stateless components (static libraries, fonts, data files), the new version becomes available to any process in that slot that opens it fresh. Processes that already had the old version mapped continue using the old version until they restart or reopen it.
+7. **Restart required for stateful components.** For live services (system apps, the compositor if it were a Tier 2 component), activation requires restarting the process. The update service schedules this at an opportune time (next launch, next device idle). This means "Tier 2 activates quickly" but not "every already-running process is instantly fixed."
+8. **No reboot required for standalone Tier 2 updates.** The kernel does not restart. Other services do not restart. Only the specific component being updated. If the new component is staged only for a not-yet-booted Tier 1 slot, then it activates when that slot boots.
+9. **GC keeps every rollback root alive.** Objects referenced by installed app manifests, the active slot activation manifest, the inactive slot rollback manifest, or an in-progress staged manifest are not reclaimable.
 
 **Example: Chromium security update**
 
@@ -233,8 +256,9 @@ Chromium is huge (several hundred MB) and frequently needs security updates. Wit
 That is the Android model and it is slow (sometimes weeks between upstream fix and user device). With Tier 2 updates:
 - Chromium is a content-addressed component in the store
 - The update manifest lists a new Chromium version
-- Users running the old Chromium see a notification the next time they launch the browser: "Chromium updated"
-- The new version is used from the next launch onward; already-running browser or WebView host processes keep the old version until restart
+- If the new Chromium build is compatible with the current Tier 1 slot, the update service rewrites the current slot's activation manifest and users see a notification the next time they launch the browser: "Chromium updated"
+- If the new Chromium build depends on a newer Tier 1 graphics stack, the objects may be fetched immediately but activation is staged only for the target slot until that system update lands
+- Already-running browser or WebView host processes keep the old version until restart
 - Old version is garbage-collected after a retention period
 
 No reboot, no system update, hours from fix to delivery instead of weeks. Time-to-fix is still bounded by the longest-lived process using the old component, but that is materially better than waiting for a full Tier 1 reboot cycle. This is the payoff of pushing as much as possible into Tier 2.
@@ -253,6 +277,8 @@ That means Exposé cannot promise "rollback always works" unless the data model 
 4. **Derived artifacts are not part of the compatibility contract.** They are disposable caches and may be deleted/rebuilt on either side of the rollback boundary.
 
 The practical consequence is that Exposé's OTA system is conservative by design: if a schema change cannot be made rollback-safe, it should not ship in the normal Tier 1 update path until a stronger data checkpoint mechanism exists.
+
+Slot-scoped Tier 2 activation manifests are part of this rollback boundary too: a trial boot may read a different manifest for the new slot, but it must not rewrite the previous slot's manifest before boot success commit.
 
 ### Signing and verification
 
@@ -274,6 +300,13 @@ Practical device story:
 - On locked devices, everything before the kernel is the OEM / SoC vendor's trust chain, not something Exposé can retrofit in userspace.
 - On Pixel-class devices, advanced users can switch the AVB trust anchor by unlocking the bootloader and provisioning a custom AVB key (for example via `fastboot flash avb_custom_key`).
 - On Nothing / Qualcomm-class devices, equivalent custom-key support depends on what the vendor bootloader and fastboot implementation actually expose. Exposé must characterize that during bring-up rather than assume it exists.
+
+This yields two distinct operating modes that the product and documentation must keep separate:
+
+- **Verified Exposé mode.** The device supports a user-controlled AVB trust anchor for Exposé. In this mode, Exposé can promise that boot-time verification of its own images is anchored before the kernel starts.
+- **Unlocked / integrity-only mode.** The device lacks that trust anchor. Exposé still gets payload signature verification, dm-verity, and whatever A/B retry behavior the vendor bootloader exposes, but the boot chain before the kernel remains OEM- or unlock-state-defined rather than Exposé-owned.
+
+Rollback and downgrade UX should surface this distinction plainly. "Verified rollback to a previously trusted Exposé slot" and "best-effort rollback on an unlocked device" are not equivalent guarantees.
 
 **Keys:**
 
@@ -382,7 +415,7 @@ Until the next Tier 1 update overwrites the inactive slot, the previous slot rem
 1. User confirms the rollback.
 2. Bootloader flag is set to boot from the previous slot.
 3. Reboot.
-4. The previous slot is now active, the current slot is now inactive.
+4. The previous slot is now active, the current slot is now inactive, and the previous slot's Tier 2 activation manifest becomes current again automatically.
 5. The just-abandoned slot becomes the inactive slot, so a second rollback is technically possible but intentionally not something the product should encourage.
 
 Classical A/B does **not** reclaim user-visible free space by "expiring" rollback. The previous slot simply stops being the local rollback target once a newer Tier 1 update overwrites it. After that point, the user can no longer roll back to that specific version through the local slot mechanism, but can:
@@ -416,13 +449,13 @@ The mechanics of Tier 2 are mostly already specified by LLP 0067 (shared package
 Tier 1 and Tier 2 updates are managed by the same update service on the device. The user sees one "Updates" section in Settings that lists both system updates and component updates. They are downloaded, verified, and installed through a unified pipeline, but use different mechanisms underneath:
 
 - Tier 1 → delta payload → A/B slot write → reboot
-- Tier 2 → content-addressed objects → store write → live activation
+- Tier 2 → content-addressed objects → store write → slot-manifest update → activation
 
 LLP 0067's app-level shared dependency blobs participate in the same content-addressed store, but they are still governed by signed app manifests. This OTA RFC is about Exposé-managed system components, not about inventing a second independent trust model for third-party libraries.
 
 **Component dependency model:**
 
-Tier 2 components can depend on Tier 1 versions. A new Chromium version might require kernel 6.12+ or a specific graphics driver. The component's manifest declares this dependency. If the device is on an older system version, the component update is deferred until the system update lands — the existing version of the component continues running normally in the meantime. Users see a notification: "Chromium update available after next system update."
+Tier 2 components can depend on Tier 1 versions. A new Chromium version might require kernel 6.12+ or a specific graphics driver. The component's manifest declares this dependency. If the device is on an older system version, the update service may still fetch the new objects, but activation is deferred to the next compatible slot manifest until the system update lands. The existing version of the component continues running normally in the meantime. Users see a notification: "Chromium update available after next system update."
 
 This means Tier 2 updates are not always strictly independent of Tier 1, but they are as independent as possible. Most Tier 2 updates have no Tier 1 dependency and ship immediately.
 
@@ -430,7 +463,7 @@ This means Tier 2 updates are not always strictly independent of Tier 1, but the
 
 Tier 2 rollback is not one monolithic promise. It depends on whether the component is stateless or carries persistent state:
 
-- **Stateless components** (fonts, ICU data, many shared runtimes, read-only libraries) are freely rollbackable by repointing the runtime to the previous content hash.
+- **Stateless components** (fonts, ICU data, many shared runtimes, read-only libraries) are freely rollbackable by repointing the current slot's activation manifest to the previous content hash.
 - **Stateful components** (system apps or services with on-disk schemas, indexes, or caches) may only advertise rollback if their state remains dual-readable across one component rollback boundary or if they ship an explicit snapshot / restore plan.
 - If a Tier 2 component cannot meet that contract, the update UI must mark it as **forward-only on the local device**. The component may still update live, but immediate rollback is not promised.
 
@@ -438,7 +471,7 @@ This is the Tier 2 analog of the Tier 1 `/data` migration contract: rollback is 
 
 **Rolling back a component:**
 
-Tier 2 components that satisfy the rollback contract above can be rolled back independently of Tier 1. If a new Hermes version has a regression, the user (or the automated regression detector) can roll back just that component by pointing the runtime to the previous content-addressed hash. That rollback is still **global for every consumer of that shared component**: every app using the shared Hermes runtime sees the change. If a component is marked forward-only, the remediation path is "update to a fixed newer version" rather than "roll back immediately."
+Tier 2 components that satisfy the rollback contract above can be rolled back independently of Tier 1 by repointing the current slot's activation manifest to the previous content-addressed hash. If a new Hermes runtime build has a regression, the user (or the automated regression detector) can roll back just that component. That rollback is still **global for every consumer of that shared component in that slot's component set**: every app using that Hermes build sees the change, even though each app still runs its own Hermes instance. If a component is marked forward-only, the remediation path is "update to a fixed newer version" rather than "roll back immediately."
 
 ### Security patch channel
 
@@ -491,11 +524,12 @@ The first boot after an OS update has several responsibilities:
 
 1. **Verify the new system.** dm-verity runs; integrity check on every block read. If this fails, boot aborts and rollback triggers.
 2. **Run only rollback-safe schema migrations before commit.** The `data` partition may contain user data in formats that the new OS needs to migrate, but pre-commit migrations must remain readable by the previous slot.
-3. **Rebuild derived artifact cache if needed.** If the kernel, Hermes version, or graphics stack changed, some cached artifacts (compiled shaders, Hermes bytecode) become invalid. The derived artifact service (LLP 0032) rebuilds them from immutable source objects.
-4. **Update system state in a backward-compatible way.** New settings fields may be added; destructive rewrites are deferred until they are no longer on the rollback path.
-5. **Signal boot success to the bootloader.** Once the user successfully interacts with the new system, the update service signals the bootloader to commit the new slot as permanent.
-6. **Show a "what's new" notification.** Non-intrusive, user-configurable. Tap to see the changelog.
-7. **Defer any non-rollback-safe cleanup.** Compaction or irreversible schema cleanup must wait until the old slot is no longer the active rollback target, or until an explicit backup/restore mechanism exists.
+3. **Load the trial slot's component activation manifest.** The booted slot sees only the Exposé-managed Tier 2 component set staged for that slot; the old slot's manifest remains untouched until commit.
+4. **Rebuild derived artifact cache if needed.** If the kernel, Hermes version, or graphics stack changed, some cached artifacts (compiled shaders, Hermes bytecode) become invalid. The derived artifact service (LLP 0032) rebuilds them from immutable source objects.
+5. **Update system state in a backward-compatible way.** New settings fields may be added; destructive rewrites are deferred until they are no longer on the rollback path.
+6. **Signal boot success to the bootloader.** Once the user successfully interacts with the new system, the update service signals the bootloader to commit the new slot as permanent.
+7. **Show a "what's new" notification.** Non-intrusive, user-configurable. Tap to see the changelog.
+8. **Defer any non-rollback-safe cleanup.** Compaction or irreversible schema cleanup must wait until the old slot is no longer the active rollback target, or until an explicit backup/restore mechanism exists.
 
 If first boot fails (dm-verity error, rollback-safe migration failure, repeated crashes), automatic rollback kicks in. The user sees a prominent "update failed" notification and a prompt to report the failure.
 
@@ -521,7 +555,9 @@ Users who need to update any of the above must use vendor-provided tools (which 
 - [ ] Payload format: Android update_engine-compatible delta format
 - [ ] Ed25519 signing and verification
 - [ ] Define the rollback-safe `/data` migration contract and enforce it in the migration runner
+- [ ] Define slot-scoped Tier 2 activation manifests in DE system state and make rollback / GC root rules explicit
 - [ ] Characterize AVB rollback-index behavior on the target devices and define exactly which rollback / downgrade paths remain possible on locked devices versus recovery / unlocked expert flows
+- [ ] Classify each target device as Verified Exposé mode or unlocked / integrity-only mode based on actual AVB custom-key behavior
 - [ ] First end-to-end update on the Nothing Phone: boot Exposé, apply a no-op update, reboot into the updated slot, commit
 - [ ] Rollback test: apply a known-bad update, verify bootloader fails over to the previous slot
 
@@ -536,7 +572,9 @@ Users who need to update any of the above must use vendor-provided tools (which 
 
 - [ ] Package store GC and versioning (LLP 0067)
 - [ ] Component manifest format: declares dependencies on Tier 1 versions and other Exposé-managed components
-- [ ] Live activation: stateless components activate immediately, stateful components defer to next launch
+- [ ] Slot-scoped Tier 2 activation manifests rooted in DE system state; inactive-slot manifest retained as a rollback root until overwrite
+- [ ] Live activation: stateless components activate immediately within the current slot, stateful components defer to next launch
+- [ ] GC honors all rollback roots: installed app manifests, active slot manifest, inactive slot manifest, and staged target-slot manifest
 - [ ] Per-component rollback for components that satisfy the rollback contract; forward-only marking and remediation policy for those that do not
 - [ ] First Tier 2 update: ship a new Hermes or Chromium version via the store instead of the system partition
 
@@ -597,13 +635,15 @@ This migration is explicitly not in scope for v1. It is mentioned here to ensure
 
 6. **Bootloader partnership.** The bootloader on the Nothing Phone (4a) Pro is Qualcomm's and is not open source. We rely on its boot control block implementation for A/B. If that has bugs or unexpected behavior, we may need to work around them. Phase 1 validation checks this.
 
-7. **Update rate limiting on the server side.** When we ship an update to millions of devices (if we get there), all those devices checking in at once can overwhelm the update server. Need an exponential-backoff strategy, jittered polling, and possibly prioritized rollout (X% of devices per day).
+7. **Release bar for unlocked / integrity-only targets.** If a target device lacks user-provisioned custom AVB key support, is unlocked / integrity-only mode acceptable for general release, or only for developer / preview support? The technical mode is defined above; the shipping bar is still a product/security decision.
 
-8. **Chromium update cadence.** Chromium ships security updates roughly every 2 weeks. Can Exposé's Tier 2 pipeline keep up? This is a team-capacity question as much as a technical one.
+8. **Update rate limiting on the server side.** When we ship an update to millions of devices (if we get there), all those devices checking in at once can overwhelm the update server. Need an exponential-backoff strategy, jittered polling, and possibly prioritized rollout (X% of devices per day).
 
-9. **Recovery / expert escape hatches.** Ordinary developer mode (LLP 0045) does not unlock the boot chain or authorize arbitrary OS images. If Exposé supports installing unsigned or older images, that has to live in explicit recovery / unlocked-bootloader / custom-key expert flows with a clear "you are on an unsigned or non-standard build" indicator.
+9. **Chromium update cadence.** Chromium ships security updates roughly every 2 weeks. Can Exposé's Tier 2 pipeline keep up? This is a team-capacity question as much as a technical one.
 
-10. **Emergency hotfix process.** If a critical vulnerability is actively exploited in the wild, what is the fastest path from "fix committed" to "fix on user devices"? This needs a documented procedure, not just "we'll figure it out when it happens."
+10. **Recovery / expert escape hatches.** Ordinary developer mode (LLP 0045) does not unlock the boot chain or authorize arbitrary OS images. If Exposé supports installing unsigned or older images, that has to live in explicit recovery / unlocked-bootloader / custom-key expert flows with a clear "you are on an unsigned or non-standard build" indicator.
+
+11. **Emergency hotfix process.** If a critical vulnerability is actively exploited in the wild, what is the fastest path from "fix committed" to "fix on user devices"? This needs a documented procedure, not just "we'll figure it out when it happens."
 
 ## References
 

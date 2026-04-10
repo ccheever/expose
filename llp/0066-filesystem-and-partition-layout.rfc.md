@@ -5,7 +5,7 @@
 **Systems:** OS, Kernel, Storage, Security, OTA
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09 (store-layout, space-accounting, and update-path cross-links incorporated)
+**Revised:** 2026-04-10 (store-layout, boot-metadata partitions, and update-path cross-links incorporated)
 **Related:** LLP 0002, LLP 0009, LLP 0011, LLP 0016, LLP 0021, LLP 0063, LLP 0067, LLP 0068
 
 ## Summary
@@ -17,6 +17,8 @@ This RFC proposes Exposé's partition layout and filesystem choices for the Noth
 | Partition | Filesystem | Purpose |
 |-----------|------------|---------|
 | `boot`, `init_boot`, `vendor_boot` | Android boot image format | Kernel, ramdisks, and vendor boot metadata |
+| `vbmeta*` (device-equivalent AVB metadata partitions) | AVB metadata | Boot-time verification descriptors for boot/system/vendor images |
+| `misc` / `metadata` (device-equivalent boot metadata) | Boot-control metadata | Boot control block, slot retry counters, and update metadata |
 | `super` | Dynamic partition container | Holds logical system/vendor partitions |
 | `system_a`, `system_b` | EROFS + zstd + dm-verity | Read-only OS image (A/B slots for atomic OTA) |
 | `vendor_a`, `vendor_b` | EROFS + zstd + dm-verity | Vendor firmware and per-device blobs |
@@ -93,7 +95,7 @@ EROFS is the correct choice for the read-only `system_*` and `vendor_*` logical 
 
 Modern Android-class phones no longer look like "a FAT boot partition plus some ext4 partitions." Three specific realities matter for Exposé:
 
-1. **Kernel handoff uses Android boot images.** The bootloader expects `boot`, `init_boot`, and `vendor_boot` style images, not a generic FAT32 volume full of files.
+1. **Kernel handoff and verified-boot metadata use Android boot artifacts.** The bootloader expects `boot`, `init_boot`, and `vendor_boot` style images plus `vbmeta`-style verification metadata, not a generic FAT32 volume full of files.
 2. **System partitions are typically dynamic logical partitions inside `super`.** That is the ecosystem Exposé is entering on Pixel- and Nothing-class hardware.
 3. **Seamless update space savings are not just "A/B or btrfs."** Android's own answer is now **Virtual A/B** (compressed snapshots layered on top of dynamic partitions), which meaningfully reduces the classic A/B space penalty without switching filesystems.
 
@@ -161,6 +163,9 @@ squashfs is an older read-only compressed filesystem. It would work for the syst
 │ boot / init_boot / vendor_boot                              │
 │   Android boot image containers for kernel + ramdisks        │
 ├─────────────────────────────────────────────────────────────┤
+│ vbmeta* / misc / metadata                                   │
+│   verified-boot descriptors + slot / retry metadata          │
+├─────────────────────────────────────────────────────────────┤
 │ super             dynamic partition container                │
 │   system_a        EROFS+dm-verity  ~3 GB                     │
 │   system_b        EROFS+dm-verity  ~3 GB                     │
@@ -201,6 +206,15 @@ This keeps the lifecycle separation while avoiding stranded-space failures. If a
 **Why Android boot images for `boot` / `init_boot` / `vendor_boot`?**
 
 On the target devices, the bootloader expects Android boot image structures, not a generic FAT32 filesystem. Exposé should conform to that expectation rather than inventing a parallel boot path. The content is still small and unencrypted because the bootloader itself cannot decrypt — secure boot happens via signature/hash verification of the boot images, not via filesystem encryption.
+
+**Why explicit AVB / boot metadata partitions?**
+
+LLP 0068's OTA design depends on two categories of bootloader-visible metadata that are easy to forget if you only think in terms of filesystems:
+
+- **AVB / `vbmeta` descriptors** anchoring boot-time verification of the boot images and dm-verity-protected logical partitions
+- **Boot-control metadata** (typically `misc`, `metadata`, or a vendor equivalent) storing the boot control block, slot retry counters, and related update state
+
+The exact partition names vary by device family, but the roles do not. Exposé therefore treats these partitions as part of the required layout, not as incidental bring-up details left outside the model.
 
 **Why A/B slots?**
 
@@ -256,6 +270,13 @@ The boot chain begins at the SoC's immutable secure boot ROM, which verifies the
 - **Pixel 10 Pro XL:** Google's bootloader supports a "custom AVB key" mode. After bootloader unlock (`fastboot flashing unlock`), a user can enroll a custom Android Verified Boot (AVB) key via `fastboot flash avb_custom_key`. Exposé signs its boot images with its own AVB key and instructs users to enroll it during installation. This gives Exposé a verified boot chain from the bootloader onward — the same mechanism GrapheneOS uses on Pixel devices. The bootloader shows a yellow "custom OS" warning screen; this is expected and documented.
 - **Nothing Phone (4a) Pro:** Bootloader unlock is supported via Nothing's official process. Whether the Nothing bootloader supports custom AVB key enrollment needs to be validated during Phase 0 bring-up. If it does not, Exposé runs with an unlocked bootloader and relies on dm-verity (kernel → system partition) for integrity, accepting that the bootloader-to-kernel chain is not verified. This is the same posture as most custom Android distributions on non-Pixel hardware.
 
+This creates two distinct device-security postures that the project should name explicitly rather than blur together:
+
+- **Verified Exposé mode.** The target supports custom AVB key enrollment (or an equivalent user-controlled boot trust anchor). Exposé can then honestly promise bootloader-to-kernel verification for its own images.
+- **Unlocked / integrity-only mode.** The target lacks a user-controllable boot trust anchor. Exposé still gets OTA payload verification, dm-verity at runtime, and A/B recovery behavior where the bootloader supports it, but it does **not** get Exposé-owned boot-chain verification on locked hardware.
+
+These are both useful, but they are not the same security product. Device support and release messaging should state clearly which posture a target actually provides.
+
 Exposé's OTA signing chain (LLP 0068) begins at the kernel; everything before the kernel is the SoC/OEM vendor's responsibility. The OTA root key, release key, and component keys all live in the verified system partition and are protected by dm-verity at runtime.
 
 ## Interactions with other LLPs
@@ -275,10 +296,11 @@ The proposed OTA flow using A/B EROFS partitions:
 1. **Check for update.** A system service checks a signed update manifest from the Exposé update server.
 2. **Download.** Stream the update directly to the inactive system slot. The update payload is a new EROFS image (or a delta against the current image — dm-snapshot or the Android `update_engine` style).
 3. **Verify.** Compute the dm-verity hash tree root and verify the signature.
-4. **Mark the inactive slot as "try next boot."** This is a tiny metadata write to the bootloader-visible boot control block. Atomic.
-5. **Reboot.** The bootloader boots from the new slot.
-6. **Boot success signal.** If the new system reaches the boot-success criteria defined in LLP 0068, mark the new slot as "confirmed." Otherwise, on next boot, the bootloader reverts to the previous slot.
-7. **Retain the inactive slot unchanged** until the next Tier 1 update overwrites it. Classical A/B reserves both slots up front; rollback availability does not create reclaimable user-data space.
+4. **Stage the inactive slot's Tier 2 activation manifest.** The shared `/store` may already hold newly downloaded Exposé-managed Tier 2 component objects, but the inactive slot gets its own candidate activation manifest. The currently active slot's manifest is left untouched.
+5. **Mark the inactive slot as "try next boot."** This is a tiny metadata write to the bootloader-visible boot control block. Atomic.
+6. **Reboot.** The bootloader boots from the new slot.
+7. **Boot success signal.** If the new system reaches the boot-success criteria defined in LLP 0068, mark the new slot as "confirmed." Otherwise, on next boot, the bootloader reverts to the previous slot and resumes using the previous slot's Tier 2 activation manifest too.
+8. **Retain the inactive slot unchanged** until the next Tier 1 update overwrites it. Classical A/B reserves both slots up front; rollback availability does not create reclaimable user-data space.
 
 Key properties:
 - At no point is the device in a state where a power failure could brick it.

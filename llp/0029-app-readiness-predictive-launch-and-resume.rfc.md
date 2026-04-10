@@ -5,8 +5,8 @@
 **Systems:** Runtime, Compositor, UX, Performance
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
-**Related:** LLP 0008, LLP 0009, LLP 0010, LLP 0016, LLP 0018, LLP 0021, LLP 0030, LLP 0032
+**Revised:** 2026-04-10
+**Related:** LLP 0008, LLP 0009, LLP 0010, LLP 0016, LLP 0018, LLP 0021, LLP 0030, LLP 0032, LLP 0050, LLP 0056
 
 ## Summary
 
@@ -73,6 +73,18 @@ This RFC does not propose:
 - a shared Hermes instance across apps
 
 Readiness must improve feel without reopening Android-style battery drains.
+
+### Readiness over residency
+
+This RFC is **not** a strategy for keeping the maximum number of app processes resident.
+
+The point of readiness state is the opposite:
+
+- snapshots, route skeletons, and primed startup artifacts let Expose protect foreground headroom without making launch feel bad
+- colder background apps should be reclaimable when that preserves the current interaction or the next foreground target
+- a suspended app with a valid snapshot and primed launch path is often more valuable than a half-resident app that forces reclaim during the next user action
+
+LLP 0050 should therefore treat readiness state as the mechanism that makes more aggressive, interaction-aware reclaim acceptable, not as a reason to hoard memory.
 
 ### Core architecture
 

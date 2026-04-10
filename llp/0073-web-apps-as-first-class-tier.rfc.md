@@ -5,6 +5,7 @@
 **Systems:** Distribution, Browser, Runtime, Identity, Compositor, Security, SDK
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
+**Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0007, LLP 0009, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0023, LLP 0029, LLP 0031, LLP 0033, LLP 0034, LLP 0036, LLP 0044, LLP 0046, LLP 0061, LLP 0069, LLP 0070, LLP 0072
 
 ## Summary
@@ -13,7 +14,7 @@ This RFC proposes treating **web apps as a first-class app tier on Expose**, alo
 
 > **A URL is an app identity, not an app store entry.**
 
-Any origin on the web can become an installed Expose app. The launcher shows it, the compositor renders it, the capability broker grants it permissions, the system manages its lifecycle. There is no app store gatekeeper between an HTTPS origin and a real Expose app icon.
+Any origin on the web can become an installed Expose app. The launcher shows it, the system gives it its own install identity and lifecycle, the capability broker grants it permissions, and Expose presents it as its own standalone app surface. There is no app store gatekeeper between an HTTPS origin and a real Expose app icon.
 
 The trust and identity model is modeled on Bluesky's domain handles:
 
@@ -25,11 +26,13 @@ The proposed model gives Expose:
 
 1. A way to make the existing web instantly useful as installed apps — Gmail, Linear, GitHub, Notion, Figma, all the SaaS tools — without waiting for native ports.
 2. A frictionless publishing path for indies and hobbyists: deploy a site → it's an app.
-3. A way to make web apps feel actually native, not "web app shaped," by routing them through the same compositor, input, scroll, haptics, and capability broker as native apps.
+3. A way to make web apps feel first-class instead of "web app shaped," through standalone presentation, lifecycle and capability integration, system keyboard support, session continuity, and deeper rendering/input integration where it is actually justified.
 4. A clean upgrade ramp: web app → installed web app → (optionally) native Expo or Exact app, all keyed to the same identity.
 5. An identity layer that resists capture and doesn't depend on a central store.
 
 This RFC does **not** contradict LLP 0009. LLP 0009 rejected PWA/web-origin trust as the **primary native** model — that's still right; native apps are signed xpk bundles. Web apps are a **parallel tier** with their own trust model and their own capability ceiling. The two coexist.
+
+For v1, Tier 4's minimum viable contract is: install identity, launcher presence, isolated app context, lifecycle and notification participation, capability bridging, session continuity, and polished standalone browser chrome. Deep Chromium compositor/input unification is a **post-v1, benchmark-gated optimization**, not the minimum bar for a first-class installed-web-app tier.
 
 ## Motivation
 
@@ -83,7 +86,7 @@ Anyone who can buy a domain — or anyone who can sign up for an Expose account 
 
 - **Replacing native apps for performance-critical surfaces.** Web apps have a real ceiling. The fast paths in LLP 0031 (scene-graph native feeds), LLP 0008 (compositor-native motion), LLP 0053 (cross-modal feedback), and LLP 0052 (text editing fast path) are not reachable through a web app. Tiers 1–3 exist for a reason.
 - **Replacing the xpk model from LLP 0009.** Native apps are still signed content-addressed bundles. Web apps are a parallel tier, not a replacement.
-- **Becoming a browser company.** We are not trying to compete with Chrome on the desktop. We are taking advantage of the fact that we have a port of Chromium and a unified compositor to make web-origin apps feel native on our device.
+- **Becoming a browser company.** We are not trying to compete with Chrome on the desktop. We are taking advantage of the fact that we ship Chromium to make web-origin apps feel first-class on our device. Deep compositor unification is optional and must earn its complexity with benchmarks.
 - **Supporting arbitrary plugin APIs that only work on Expose.** The Expose Web Extensions defined here are a small, opinionated set of capabilities exposed under a clear namespace, not a sprawling parallel platform. Every one of them must degrade gracefully on other browsers.
 - **Reviewing or curating sites.** There is no app store. The trust signals are (1) the origin's TLS identity, (2) the developer's domain handle, (3) capability prompts at runtime, and (4) the user's own choice to promote a site to an installed app.
 
@@ -98,8 +101,8 @@ For grounding, here is the full tier model this RFC slots into:
 | 1. Exact | Native build | xpk | xpk signer | Own | Highest |
 | 2. Expo | Expo SDK + adapters | xpk | xpk signer | Own Hermes | High |
 | 3. UIKitCompat | iOS source recompile (LLP 0061) | xpk | xpk signer | Own | High |
-| 4. **Installed web app** | URL + manifest | App record (this RFC) | Origin + developer handle | Dedicated Chromium process | Web-bound |
-| 5. Browser-hosted site | URL only | None | Browser profile | Shared browser process | Web-bound |
+| 4. **Installed web app** | URL + manifest | App record (this RFC) | Origin + developer handle | Isolated Chromium app context | Web-bound |
+| 5. Browser-hosted site | URL only | None | Browser profile | Shared browser context | Web-bound |
 
 The dividing line between native and web is the trust principal. Tiers 1–3 are signed xpk packages and trust attaches to the signing identity. Tier 4 is an origin and trust attaches to the origin (and, optionally, the developer handle that origin is bound to). Tier 5 is "just a tab" — no app identity at all.
 
@@ -287,7 +290,7 @@ On install, the system:
 3. Creates an app record (the Tier-4 equivalent of an xpk install record from LLP 0009): origin, scope, manifest snapshot, developer handle, declared capabilities, install timestamp.
 4. Creates a launcher entry with the app icon and name.
 5. Migrates relevant cookies/session storage from the browser profile to the app's isolated storage (§7 below).
-6. Allocates a dedicated process slot and warm-up budget (LLP 0029).
+6. Allocates an isolated app runtime context and a bounded warm-up budget (LLP 0029). Active or prewarmed installs may get their own top-level app process, but install does not imply permanent residency.
 7. Registers any declared deep links, widgets, intents, and notification channels.
 8. Tells the user it's done.
 
@@ -299,14 +302,14 @@ This is symmetric with native apps: install creates state, uninstall removes sta
 
 ### 5. Process model and isolation
 
-Each installed web app runs in a **dedicated Chromium process group**, separate from the general browser process and separate from other installed web apps. This is critical for several reasons:
+Each installed web app has an **isolated installed-app runtime context** separate from the general browser profile and separate from other installed web apps. When active or prewarmed, it normally runs with its own top-level Chromium app process or process group, while shared Chromium utility, GPU, and network processes may still be reused where that does not blur identity or accounting. This is critical for several reasons:
 
 1. **Trust principal isolation.** The capability broker grants permissions to *this app*, not to "Chromium." A grant has to be enforceable at the process level.
 2. **Lifecycle independence.** The system suspends, resumes, and schedules the app independently of the browser. If the user kills the browser, installed web apps keep running.
 3. **Resource accounting.** The app's CPU, memory, and energy use show up under its own name in Settings → Battery and Settings → Storage, not under "Chromium."
-4. **Crash isolation.** A crash in one installed web app doesn't take down the browser or other installed web apps.
+4. **Crash isolation.** A crash in one installed web app shouldn't take down the browser or other installed web apps.
 
-The process model leans on Chromium's existing site isolation, but the *boundary* is "this installed app's origin and scope" rather than Chromium's default behavior.
+The process model leans on Chromium's existing site isolation, but the *boundary* is "this installed app's origin and scope" rather than Chromium's default behavior. The platform is not committing to one permanently resident process group per installed app; it is committing to isolated identity, lifecycle, storage, grants, and accounting.
 
 Each installed web app gets its own:
 - Cookie jar (initially seeded from the browser profile on install — see §7)
@@ -319,34 +322,43 @@ Each installed web app gets its own:
 
 The browser profile and the installed app are deliberately separate trust contexts. The browser profile represents "I'm browsing the web." The installed app represents "I'm using this app."
 
-### 6. Unified rendering and input integration
+### 6. Rendering and input integration
 
-This is the single biggest lever for "web feels native," and the most invasive on the Chromium side.
+Tier 4 does **not** need a full Chromium compositor rewrite to be first-class. The v1 bar is: installed apps get standalone presentation, system lifecycle and notification integration, capability bridging, system keyboard support, readiness hooks, and predictable app-surface behavior inside the Expose compositor.
 
-#### 6.1. Compositor integration
+#### 6.1. V1 surface-level integration
 
-Chromium has its own compositor (Viz). On Android and desktop, that compositor draws to a window or a view and the system compositor blits the result. The web's frame timing, scrolling, and animation all happen one layer below the system compositor, which is why scroll feel and motion feel different.
+In v1, Chromium renders installed web apps into ordinary app surfaces that the Expose compositor already knows how to manage. Specifically:
 
-On Expose, we **plug Chromium's rendering into the unified compositor (LLP 0007)** rather than running a parallel compositor. Specifically:
+- Expose owns app windowing, task switching, snapshots, wake budgets, and app-surface presentation.
+- Chromium renders standalone app content without browser chrome by default.
+- Expose can still apply surface-level frame-phase alignment, launch/resume choreography, and readiness policy at the app boundary.
+- Input, scrolling, and text behavior should use upstream-friendly hooks and targeted integration first, not a deep compositor fork by default.
 
-- Chromium produces compositor layers, not flat framebuffers, that the Expose compositor consumes directly.
-- The Expose compositor owns final frame scheduling, vsync alignment, and touch-frame coupling (LLP 0048).
-- Scroll happens through the unified scroll physics path (LLP 0034), not Chromium's internal scroll. This means web scroll feels exactly like native scroll: same overscroll, same fling decay, same momentum.
-- Touch input goes through the unified input pipeline (LLP 0014, 0033, 0047) with prediction and resampling, then is dispatched to web content as DOM events. The web app receives normal `pointerdown`/`pointermove`/`pointerup`, but the *feel* is system-quality.
+This gives installed web apps a real system identity and a polished app presentation without making "replace Chromium Viz" the minimum viable Tier-4 contract.
 
-This is a real Chromium fork, not a configuration. It is also the single most expensive piece of work in this RFC. It is what separates "we made PWAs feel a bit nicer" from "you cannot tell the difference between a web app and a native app on this device."
+#### 6.2. Optional deeper compositor and input unification (benchmark-gated)
 
-LLP 0044 (YouTube client) already implies a Chromium WebView wrapper that participates in system PiP and media session. The Tier-4 work generalizes that: every installed web app gets the integration the YouTube wrapper gets, by virtue of being installed.
+Longer-term, Expose may integrate Chromium more deeply if benchmarks show the v1 surface model still leaves meaningful gaps in feel for common installed-web-app workloads. The long-term ideal looks like this:
 
-#### 6.2. Text input
+- Chromium produces compositor layers, not only flat framebuffers, that the Expose compositor can consume directly.
+- The Expose compositor owns final frame scheduling, vsync alignment, and tighter touch-frame coupling (LLP 0048).
+- Scroll uses more of the unified scroll-physics path (LLP 0034) rather than relying solely on Chromium defaults.
+- Touch input uses deeper integration with the unified input pipeline (LLP 0014, LLP 0033, LLP 0047) with prediction and resampling before dispatch to DOM events.
+
+This is a real Chromium fork, not a configuration toggle. It should only proceed if measured user-facing gains justify the maintenance burden.
+
+LLP 0044 (YouTube client) already implies a Chromium WebView wrapper that participates in system PiP and media session. Tier 4 generalizes that installed-web-app integration. Deeper compositor unification is an optional follow-on, not the definition of the tier.
+
+#### 6.3. Text input
 
 Web text inputs use the system keyboard (LLP 0014) through the same path as native apps. The keyboard does not know it's talking to a web input vs. a native input; the input service does the bridging. Text editing fast-paths (LLP 0052) apply where they can (single-line inputs, simple textareas); rich editors fall back to the web editing model.
 
-#### 6.3. Haptics
+#### 6.4. Haptics
 
 Web apps can trigger system haptics (LLP 0046) via a small `window.expose.haptics` API. The standard W3C Vibration API is also supported but mapped to coarser haptic patterns. Haptics are a capability — not gated, but rate-limited and respect the user's haptic settings.
 
-#### 6.4. Browser chrome
+#### 6.5. Browser chrome
 
 Installed web apps run **without browser chrome by default**: no address bar, no tab strip, no browser controls. The window is the app.
 
@@ -517,7 +529,7 @@ The progression from "I have a website" to "I have a native app" is a smooth ram
 
 ### What this costs
 
-1. **Chromium fork divergence.** Plugging Chromium into the unified compositor and the unified input stack is a substantial patch set on top of upstream Chromium. It increases the maintenance burden flagged in LLP 0058 and LLP 0036. Every Chromium upgrade has to re-apply those patches. This is the single largest cost in this RFC.
+1. **Deep Chromium fork divergence.** If Expose later plugs Chromium into the unified compositor and the unified input stack, that is a substantial patch set on top of upstream Chromium. It increases the maintenance burden flagged in LLP 0058 and LLP 0036. Every Chromium upgrade would have to re-apply those patches. This is the single largest optional cost in this RFC.
 2. **Capability broker complexity.** The broker has to handle two distinct kinds of clients (xpk apps, web origins) with two slightly different identity models. The internal model needs to be cleanly bifurcated.
 3. **Domain handle infrastructure.** The Expose-provided handle namespace (`*.expose.dev`) needs to be operated. Verification, abuse handling, takedown of impersonators — this is real work.
 4. **Spec surface for Expose Web Extensions.** Once we ship `window.expose.*`, we have to support it forever. Any API we add is a commitment.
@@ -531,13 +543,13 @@ The progression from "I have a website" to "I have a native app" is a smooth ram
 
 ### Why we accept these costs
 
-Because Tier 4 is the only realistic way to have a usable phone with most of the world's software on day one without depending on developers porting things to a brand-new platform. The Chromium fork cost is high but it is *enabling* — it's what lets every web app feel native, not just one or two specially-built apps. The marginal cost per additional web app is near zero once the integration is done.
+Because Tier 4 is the only realistic way to have a usable phone with most of the world's software on day one without depending on developers porting things to a brand-new platform. The base cost of install identity, lifecycle integration, notifications, capability bridging, and standalone presentation is worth paying. The deeper Chromium fork should be paid only if benchmarks show that it materially changes feel across a large class of installed web apps.
 
 ## Alternatives considered
 
 ### Just ship Chromium with PWA install (Android-style)
 
-Rejected. This is what Android does and the result is the second-class experience this RFC exists to fix. Without compositor integration, capability brokering, lifecycle integration, and developer identity, "installed PWA" is a shortcut, not an app.
+Rejected. This is what Android does and the result is the second-class experience this RFC exists to fix. Without system identity, capability brokering, lifecycle integration, polished standalone presentation, and developer identity, an "installed PWA" is a shortcut, not an app.
 
 ### Make web apps a separate "browser feature," not a system tier
 
@@ -559,7 +571,7 @@ Rejected. Auto-installing every visited URL would create launcher chaos and capa
 
 ### Skip Tier 4 entirely and just have a great browser
 
-Rejected. A great browser is necessary (we have one) but not sufficient. A site running in a browser tab cannot have a launcher icon, dedicated process, system-managed lifecycle, real notifications, widgets, deep links, intents, or capability grants. Tier 4 exists because all of those matter for the user experience of "using an app."
+Rejected. A great browser is necessary (we have one) but not sufficient. A site running in a browser tab cannot have a launcher icon, an isolated installed-app runtime context, system-managed lifecycle, real notifications, widgets, deep links, intents, or capability grants. Tier 4 exists because all of those matter for the user experience of "using an app."
 
 ## Open questions
 
@@ -571,7 +583,7 @@ Rejected. A great browser is necessary (we have one) but not sufficient. A site 
 
 4. **Capability ceiling — exact list.** §8.2 lists the categories of capabilities web apps cannot have. The exact line per-capability needs its own decision doc.
 
-5. **Compositor integration scope.** Full unified-compositor integration (every web frame goes through Expose's compositor) is the ideal but it's also the most expensive. Is there a less invasive intermediate that captures most of the value (e.g., system-owned scroll only, with the rest through Chromium)?
+5. **Compositor integration scope.** Full unified-compositor integration (every web frame goes through Expose's compositor) is the ideal but it's also the most expensive. Exactly which incremental steps earn their keep after the v1 surface model?
 
 6. **Cookie migration consent.** When the user installs an app from a logged-in tab, we migrate cookies silently. Should we surface this ("We brought your login over from the browser") so it's not magic? Or is silence the right answer because re-login friction is the thing we're trying to eliminate?
 
@@ -603,16 +615,16 @@ Rejected. A great browser is necessary (we have one) but not sufficient. A site 
 - Implement install flow: app record creation, launcher entry, icon installation, capability grant
 - Implement uninstall: cleanup of records, links, channels, storage
 - Cookie migration on install
-- Basic dedicated-process model (without yet plugging into the unified compositor)
+- Basic isolated app-runtime model with standalone app surfaces, without any deep Chromium compositor fork
 
-### Phase 3 — Compositor and input integration
+### Phase 3 — Optional post-v1 compositor and input integration (benchmark-gated)
 
-- Chromium fork: unified compositor integration
-- Chromium fork: scroll physics through unified scroll path
-- Chromium fork: input through unified input pipeline
-- Chromium fork: text input through system keyboard
+- Only proceed if real installed-web-app traces show meaningful user-facing gaps after Phase 2 + Phase 4 integration
+- Chromium fork: deeper compositor integration
+- Chromium fork: more unified scroll/input behavior where it clearly improves feel
+- Chromium fork: tighter frame scheduling and text-input integration where upstream-friendly hooks are insufficient
 
-This is the heaviest phase. It's also the one that determines whether Tier 4 actually feels native or just feels like "PWAs but slightly nicer."
+This is the heaviest phase. It is deliberately optional until the benchmark evidence says it is worth the maintenance burden.
 
 ### Phase 4 — System integration
 
@@ -642,7 +654,7 @@ This is the heaviest phase. It's also the one that determines whether Tier 4 act
 
 This RFC interacts with a lot of other parts of the system. Quick map:
 
-- **LLP 0007** (unified renderer / compositor): the integration target for Chromium rendering.
+- **LLP 0007** (unified renderer / compositor): a possible longer-term integration target for Chromium rendering, not the v1 minimum.
 - **LLP 0009** (signed content-addressed bundles): the parallel tier for native apps. This RFC explicitly does not replace it.
 - **LLP 0014** (keyboard / text input): web apps use the system keyboard.
 - **LLP 0016** (key decisions): records the "ship full Chromium" decision this RFC depends on.

@@ -5,8 +5,8 @@
 **Systems:** SDK, Runtime, Compatibility, Graphics, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-04-08 (review feedback incorporated)
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0009, LLP 0021
+**Revised:** 2026-04-10
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0009, LLP 0021, LLP 0058
 
 ## Summary
 
@@ -108,6 +108,12 @@ Expose should publish explicit support levels rather than making a vague "UIKit 
 | **Out of scope** | Expose does not try to support these as compatibility promises | IPA binaries, private APIs, Metal, full WebKit parity, App Store services |
 
 The compatibility layer should be judged by whether it makes **selected real apps** portable, not whether it reproduces Apple framework reference docs line by line.
+
+#### Platform planning assumption
+
+Expose's launch-critical compatibility target is **Level 0 and Level 1**. That means strong Swift / Objective-C language support, Foundation / Dispatch portability, packaging, capability mapping, and a realistic audit + porting workflow.
+
+Level 2 and Level 3 work is valuable, but it is **post-core-platform scope**. Broad UIKit portability, Auto Layout maturity, and richer framework adapters must not block the primary phone milestones: Expo quality, browser, telephony, camera, readiness, power, and security fundamentals.
 
 ### 3. Toolchain and runtime foundation
 
@@ -494,6 +500,8 @@ A pure web or React Native migration path is attractive for many apps and should
 Rejected as the only answer because it does not help teams with meaningful existing Swift / Objective-C investments, especially internal tools or apps with years of UIKit structure and non-trivial shared logic.
 
 ## Implementation plan
+
+**Planning note.** Phases 0-2 are the portability foundation the main product plan assumes. Phases 3-5 are follow-on compatibility expansion and should proceed only once core phone fundamentals are stable and the guardrails in section 11 are still being met.
 
 ### Phase 0: Feasibility spike
 
