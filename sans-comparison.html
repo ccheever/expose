@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sans-Serif Font Comparison — Expose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fira+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Inter:ital,opsz,wght@0,14..32,400;0,14..32,600;0,14..32,700;1,14..32,400&family=Lato:ital,wght@0,400;0,700;1,400&family=Manrope:wght@400;600;700&family=Outfit:wght@400;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&family=Urbanist:ital,wght@0,400;0,600;0,700;1,400&family=Work+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f5f5f5;
+    color: #1a1a1a;
+    padding: 2rem;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+
+  .subtitle {
+    color: #666;
+    margin-bottom: 2rem;
+    font-size: 0.95rem;
+  }
+
+  .controls {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .controls label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #444;
+  }
+
+  .controls select, .controls input[type="range"] {
+    margin-left: 0.5rem;
+  }
+
+  .controls select {
+    padding: 0.3rem 0.5rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 0.85rem;
+  }
+
+  .size-display {
+    font-variant-numeric: tabular-nums;
+    min-width: 3ch;
+    display: inline-block;
+    text-align: right;
+  }
+
+  .toggle-group {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .toggle-btn {
+    padding: 0.3rem 0.75rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: white;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .toggle-btn.active {
+    background: #1a1a1a;
+    color: white;
+    border-color: #1a1a1a;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: white;
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .card.dark {
+    background: #1a1a1a;
+    color: #e8e8e8;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #eee;
+  }
+
+  .card.dark .card-header {
+    border-bottom-color: #333;
+  }
+
+  .font-name {
+    font-weight: 600;
+    font-size: 1rem;
+  }
+
+  .font-meta {
+    font-size: 0.75rem;
+    color: #888;
+  }
+
+  .sample-body {
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .sample-italic {
+    font-style: italic;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .sample-semibold {
+    font-weight: 600;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .sample-heading {
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+
+  .sample-sizes {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #eee;
+  }
+
+  .card.dark .sample-sizes {
+    border-top-color: #333;
+  }
+
+  .sample-sizes span {
+    display: block;
+    margin-bottom: 0.25rem;
+  }
+
+  .pangram {
+    color: #666;
+    font-size: 0.8em;
+    margin-top: 0.5rem;
+  }
+
+  .card.dark .pangram {
+    color: #999;
+  }
+
+  .no-italic {
+    font-style: normal;
+    opacity: 0.5;
+  }
+
+  .no-italic::after {
+    content: ' (no true italic)';
+    font-size: 0.75em;
+    opacity: 0.7;
+  }
+
+  /* Font families */
+  .font-inter          { font-family: 'Inter', sans-serif; }
+  .font-roboto         { font-family: 'Roboto', sans-serif; }
+  .font-geist          { font-family: 'Geist', sans-serif; }
+  .font-dm-sans        { font-family: 'DM Sans', sans-serif; }
+  .font-work-sans      { font-family: 'Work Sans', sans-serif; }
+  .font-fira-sans      { font-family: 'Fira Sans', sans-serif; }
+  .font-poppins        { font-family: 'Poppins', sans-serif; }
+  .font-lato           { font-family: 'Lato', sans-serif; }
+  .font-manrope        { font-family: 'Manrope', sans-serif; }
+  .font-plus-jakarta   { font-family: 'Plus Jakarta Sans', sans-serif; }
+  .font-urbanist       { font-family: 'Urbanist', sans-serif; }
+  .font-outfit         { font-family: 'Outfit', sans-serif; }
+</style>
+</head>
+<body>
+
+<h1>Sans-Serif Font Comparison</h1>
+<p class="subtitle">Candidates for Expose's default sans-serif system font. All are open source (SIL OFL).</p>
+
+<div class="controls">
+  <label>
+    Size: <input type="range" id="sizeSlider" min="12" max="32" value="17">
+    <span class="size-display" id="sizeValue">17</span>px
+  </label>
+
+  <div class="toggle-group">
+    <button class="toggle-btn active" data-mode="light">Light</button>
+    <button class="toggle-btn" data-mode="dark">Dark</button>
+  </div>
+
+  <label>
+    Sample:
+    <select id="sampleSelect">
+      <option value="prose">Prose</option>
+      <option value="ui">UI / System text</option>
+      <option value="technical">Technical</option>
+      <option value="mixed">Mixed languages</option>
+    </select>
+  </label>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const fonts = [
+  { name: 'Inter', class: 'font-inter', note: 'Rasmus Andersson. Purpose-built for screens. Variable, optical sizes.', italic: true },
+  { name: 'Roboto', class: 'font-roboto', note: 'Google. Android system font since KitKat. Neo-grotesque.', italic: true },
+  { name: 'Geist Sans', class: 'font-geist', note: 'Vercel. Swiss-inspired. Variable. (Loaded from CDN may not render.)', italic: false },
+  { name: 'DM Sans', class: 'font-dm-sans', note: 'Colophon / Google. Low contrast geometric. Variable, optical sizes.', italic: true },
+  { name: 'Work Sans', class: 'font-work-sans', note: 'Wei Huang. Grotesque with personality. Variable.', italic: true },
+  { name: 'Fira Sans', class: 'font-fira-sans', note: 'Mozilla / Carrois. Humanist. Used in Firefox OS.', italic: true },
+  { name: 'Poppins', class: 'font-poppins', note: 'ITF. Geometric, circular bowls. Wide weight range.', italic: true },
+  { name: 'Lato', class: 'font-lato', note: '\u0141ukasz Dziedzic. Warm humanist. Elegant at body sizes.', italic: true },
+  { name: 'Manrope', class: 'font-manrope', note: 'Mikhail Sharanda. Semi-geometric grotesque. Variable.', italic: false },
+  { name: 'Plus Jakarta Sans', class: 'font-plus-jakarta', note: 'Tokotype. Soft geometric. OpenType stylistic sets.', italic: true },
+  { name: 'Urbanist', class: 'font-urbanist', note: 'Corey Hu. Pure geometric modernist. Variable.', italic: true },
+  { name: 'Outfit', class: 'font-outfit', note: 'Smartsheet / Rodrigo Fuenzalida. Confident geometric. Variable.', italic: false },
+];
+
+const samples = {
+  prose: {
+    heading: 'The Unseen Architecture',
+    body: 'Typography is the craft of endowing human language with a durable visual form. It shapes how we read, what we notice, and how long we stay. A good typeface disappears \u2014 you read through it, not at it. A bad one intrudes, calling attention to itself when you want to be somewhere else entirely.',
+    italic: 'The details matter more than you think. The way a lowercase g curls, the openness of an e, the rhythm of spacing between letters \u2014 these are the things that make reading feel effortless or exhausting.',
+    semibold: 'The best typography is invisible. It creates a feeling of ease without announcing its presence.'
+  },
+  ui: {
+    heading: 'Settings',
+    body: 'Wi-Fi \u00b7 Connected to Home Network. Bluetooth \u00b7 2 devices paired. Battery \u00b7 73% \u2014 About 8 hours remaining. Display brightness set to 65%. Auto-brightness is enabled. Dark mode turns on at sunset. Notifications: 12 unread, 3 from Messages.',
+    italic: 'Last synced 2 minutes ago. Tap to refresh. Your device is up to date \u2014 Expose OS 1.0 (build 2024.04.08).',
+    semibold: 'Do Not Disturb is ON. Alarms and critical alerts will still come through.'
+  },
+  technical: {
+    heading: 'Memory Management in Rust',
+    body: 'The ownership system ensures that each value in Rust has exactly one owner at a time. When the owner goes out of scope, the value is dropped. This eliminates use-after-free bugs and double frees at compile time, without requiring a garbage collector. References allow borrowing values without taking ownership.',
+    italic: 'Note: The borrow checker enforces that references never outlive the data they point to. This is checked statically \u2014 there is no runtime cost.',
+    semibold: 'Key insight: zero-cost abstractions mean you pay only for what you use, at the level of assembly code.'
+  },
+  mixed: {
+    heading: 'Unicode & Multilingual Text',
+    body: 'The quick brown fox jumps over the lazy dog. 0123456789. Fiesta, na\u00efve, r\u00e9sum\u00e9, caf\u00e9. \u00c0 votre sant\u00e9! Stra\u00dfe, Sch\u00f6n, \u00dcbung. El ni\u00f1o corri\u00f3 r\u00e1pido. Dzi\u0119kuj\u0119 bardzo. \u010cesk\u00e1 republika.',
+    italic: 'The \u201csmart quotes\u201d test: \u201cHello,\u201d she said. \u2018It\u2019s fine.\u2019 Ellipsis\u2026 Em dash\u2014and en dash\u2013are important. Ligatures: fi, fl, ffi, ffl.',
+    semibold: 'Figures: 0123456789. Fractions: \u00bd \u00bc \u00be. Symbols: \u00a7 \u00b6 \u00a9 \u00ae \u2122 \u00b0 \u00b1 \u00d7 \u00f7 \u2260 \u2264 \u2265'
+  }
+};
+
+let currentMode = 'light';
+let currentSample = 'prose';
+
+function render() {
+  const size = document.getElementById('sizeSlider').value;
+  const sample = samples[currentSample];
+  const grid = document.getElementById('grid');
+
+  grid.innerHTML = fonts.map(f => `
+    <div class="card ${currentMode === 'dark' ? 'dark' : ''} ${f.class}">
+      <div class="card-header">
+        <span class="font-name" style="font-family: system-ui">${f.name}</span>
+        <span class="font-meta">SIL OFL &middot; ${f.note}${!f.italic ? ' &middot; No true italic' : ''}</span>
+      </div>
+      <div class="sample-heading" style="font-size: ${size * 1.4}px">${sample.heading}</div>
+      <div class="sample-body" style="font-size: ${size}px">${sample.body}</div>
+      <div class="${f.italic ? 'sample-italic' : 'sample-italic no-italic'}" style="font-size: ${size}px">${sample.italic}</div>
+      <div class="sample-semibold" style="font-size: ${size}px">${sample.semibold}</div>
+      <div class="pangram" style="font-size: ${size * 0.8}px">
+        The quick brown fox jumps over the lazy dog. 0123456789
+      </div>
+      <div class="sample-sizes">
+        <span style="font-size: 11px">11px: Wi-Fi connected &middot; 73% &middot; 9:41 AM</span>
+        <span style="font-size: 13px">13px: The quick brown fox jumps over the lazy dog.</span>
+        <span style="font-size: 15px">15px: The quick brown fox jumps over the lazy dog.</span>
+        <span style="font-size: 17px">17px: The quick brown fox jumps over the lazy dog.</span>
+        <span style="font-size: 22px">22px: Section heading</span>
+        <span style="font-size: 28px">28px: Page title</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('sizeSlider').addEventListener('input', (e) => {
+  document.getElementById('sizeValue').textContent = e.target.value;
+  render();
+});
+
+document.querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    render();
+  });
+});
+
+document.getElementById('sampleSelect').addEventListener('change', (e) => {
+  currentSample = e.target.value;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
