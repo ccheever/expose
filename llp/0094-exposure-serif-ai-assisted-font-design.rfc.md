@@ -5,7 +5,8 @@
 **Systems:** Typography, System UI, AI Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0092, LLP 0093
+**Revised:** 2026-04-10
+**Related:** LLP 0006, LLP 0092, LLP 0093
 
 ## Summary
 
@@ -13,7 +14,9 @@ Expose's system serif font will be **Exposure Serif**, a new typeface that synth
 
 The dream font for Expose would have Charter's rendering resilience, Source Serif's screen-tuned metrics, Garamond's elegance, and Lora's warmth. A type designer would call this "having a clear design brief" rather than "crazy."
 
-This RFC also defines a general-purpose **AI font generation pipeline** that can be reused for Exposure Mono (LLP 0093) and future typographic work.
+This RFC also sketches an AI-assisted font exploration pipeline that may later inform Exposure Mono (LLP 0093) and future typographic work, but Exposure Serif should be able to ship without first turning that pipeline into shared infrastructure.
+
+This RFC supersedes LLP 0006's provisional choice of **Literata** as the target system serif. **Source Serif Pro** or **Lora** are the preferred placeholder serifs while Exposure Serif is developed; the older Literata-based stack remains the conservative fallback if this plan proves too ambitious.
 
 ## Motivation
 
@@ -76,7 +79,7 @@ Before generating anything, we need a structured analysis of what each reference
 
 ### AI generation pipeline
 
-The pipeline has four stages. It is designed to be general-purpose — while this RFC uses it for Exposure Serif, the same pipeline applies to any font design project.
+The pipeline has four stages. It is defined here for Exposure Serif first. If parts of it prove useful elsewhere, extract them later; shipping Exposure Serif does not depend on generalizing the pipeline up front.
 
 #### Stage 1: Reference encoding
 
@@ -151,9 +154,9 @@ All four reference fonts permit derivative works:
 
 Since the AI pipeline generates new outlines informed by the style of the references rather than copying or interpolating their actual curves, the output is original work. The same licensing considerations as LLP 0092 apply — ship under OFL or keep proprietary, to be decided.
 
-## Reuse for other Exposure fonts
+## Potential reuse for other Exposure fonts
 
-The AI generation pipeline defined here is not specific to serif design. It can be applied to:
+If the serif pipeline proves effective, parts of it can be applied to:
 
 - **Exposure Mono (LLP 0093):** Instead of four serif references, use 9x15 (rasterized), JetBrains Mono, and other monospace references. The skeleton-blending approach (Approach C) is particularly promising for monospace since stroke consistency is paramount.
 - **Weight expansion:** Generate intermediate weights (Light, Medium, SemiBold) by conditioning on existing Regular and Bold masters.
@@ -171,8 +174,8 @@ The AI generation pipeline defined here is not specific to serif design. It can 
 
 5. **Training data and model selection.** We need to evaluate available font generation models (open-source and commercial) and determine whether fine-tuning on our specific references is necessary or whether zero/few-shot conditioning is sufficient. This is an early research task.
 
-6. **Timeline relative to other fonts.** Exposure Sans (LLP 0092) is a modification of an existing font and can ship sooner. Exposure Mono (LLP 0093) is original design work. Exposure Serif sits between the two in ambition — the AI pipeline accelerates exploration but doesn't eliminate the need for design refinement. A realistic interim plan is to ship with Source Serif Pro or Lora as a placeholder while Exposure Serif is developed.
+6. **Timeline relative to other fonts.** Exposure Sans (LLP 0092) is a modification of an existing font and can ship sooner. Exposure Mono (LLP 0093) is original design work. Exposure Serif sits between the two in ambition — the AI pipeline accelerates exploration but doesn't eliminate the need for design refinement. A realistic interim plan is to ship with Source Serif Pro or Lora as a placeholder while Exposure Serif is developed. If the custom-serif effort proves too ambitious on the launch timeline, the older Literata-based stack from LLP 0006 remains a conservative fallback.
 
 ## Decision
 
-Adopt **Exposure Serif** as the system serif font, designed using an AI-assisted pipeline that synthesizes qualities from EB Garamond (elegance), Source Serif Pro (screen optimization), Lora (warmth), and Charter (rendering resilience). Build the AI generation pipeline as reusable infrastructure for all Exposure font work. Use Lora or Source Serif Pro as a placeholder until Exposure Serif is ready.
+Adopt **Exposure Serif** as the target system serif font, designed using an AI-assisted pipeline that synthesizes qualities from EB Garamond (elegance), Source Serif Pro (screen optimization), Lora (warmth), and Charter (rendering resilience). This supersedes LLP 0006's provisional Literata choice. Build the serif-specific exploration pipeline first and only extract reusable components later if they prove valuable. Use Source Serif Pro or Lora as the preferred placeholder until Exposure Serif is ready, with the older Literata-based stack still available as a conservative fallback.

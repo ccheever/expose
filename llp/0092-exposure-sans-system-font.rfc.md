@@ -5,13 +5,16 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0058
+**Revised:** 2026-04-10
+**Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094
 
 ## Summary
 
 Expose's primary system sans-serif font will be **Exposure Sans**, a derivative of [Inter](https://rsms.me/inter/) customized for Expose's UI. Inter is licensed under the SIL Open Font License 1.1, which permits modification and redistribution under a new name.
 
 The goal is not to clone San Francisco, but to take Inter — already one of the best open-source UI typefaces — and close the gaps that make SF feel more polished as a system font. The key areas of improvement are: grid-aligned metrics, refined tabular figures, opened-up letterforms at small sizes, and eventually optical sizing.
+
+This RFC supersedes LLP 0006's provisional choice of shipping upstream Inter as the long-term system UI font. Upstream Inter remains the conservative fallback if the customization plan slips.
 
 ## Motivation
 
@@ -98,8 +101,8 @@ The font must use a different name from Inter per the SIL OFL requirement. **Exp
 
 ### Relationship to other system fonts
 
-- **Serif:** Lora is the tentative system serif font (see LLP 0092 notes). Exposure Sans's metrics should be checked for harmonious pairing with Lora.
-- **Monospace:** No decision yet. Candidates include JetBrains Mono, Fira Code, or a future Exposure Mono derived from an OFL-licensed monospace.
+- **Serif:** Exposure Serif is the target system serif (LLP 0094). Until it is ready, Source Serif Pro or Lora are the preferred placeholders; the older Literata-based stack from LLP 0006 remains the conservative fallback. Exposure Sans's metrics should be checked first against Exposure Serif's target proportions and then against the placeholder serif we actually ship.
+- **Monospace:** Exposure Mono is the target system monospace (LLP 0093). JetBrains Mono remains the interim and fallback monospace until Exposure Mono is ready.
 
 ## Risks and open questions
 
@@ -111,4 +114,4 @@ The font must use a different name from Inter per the SIL OFL requirement. **Exp
 
 ## Decision
 
-Adopt **Exposure Sans** — a derivative of Inter, customized for Expose — as the system sans-serif font. Begin with Phase 1-2 (metrics and tabular figures) and evaluate further phases based on results and available design bandwidth.
+Adopt **Exposure Sans** — a derivative of Inter, customized for Expose — as the target system sans-serif font. This supersedes LLP 0006's provisional choice of shipping upstream Inter as the default UI font. Begin with Phase 1-2 (metrics and tabular figures) and evaluate further phases based on results and available design bandwidth. If later phases slip, ship upstream Inter or a minimally modified Exposure Sans build as the fallback launch path.

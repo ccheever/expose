@@ -5,11 +5,14 @@
 **Systems:** Graphics, UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0003
+**Revised:** 2026-04-10
+**Related:** LLP 0003, LLP 0092, LLP 0093, LLP 0094, LLP 0095
 
 ## Summary
 
-This RFC defines Expose's font rendering strategy and default font stack. The goal is iOS-quality text rendering on high-DPI mobile screens. The approach: adopt the Apple rendering philosophy (trust the outline, minimal hinting, grayscale antialiasing) on top of the standard open-source text stack (FreeType + HarfBuzz + Skia), and ship a curated set of default fonts that cover system UI, code, reading, emoji, and internationalization.
+This RFC defines Expose's font rendering strategy and the baseline fallback font stack. The goal is iOS-quality text rendering on high-DPI mobile screens. The approach: adopt the Apple rendering philosophy (trust the outline, minimal hinting, grayscale antialiasing) on top of the standard open-source text stack (FreeType + HarfBuzz + Skia), and maintain a curated fallback stack that covers system UI, code, reading, emoji, and internationalization.
+
+The rendering configuration in this RFC remains current. The primary branded font-family direction is now defined in LLP 0092 (Exposure Sans), LLP 0093 (Exposure Mono), LLP 0094 (Exposure Serif), and LLP 0095 (Exposure Emoji). The older Inter / JetBrains Mono / Literata / Noto Color Emoji stack remains the fallback launch stack if that program slips or proves too ambitious.
 
 ## Motivation
 
@@ -41,38 +44,45 @@ These settings define Expose's rendering philosophy. They are system-wide defaul
 
 4. **Stem darkening.** FreeType supports stem darkening (slightly thickening thin strokes at small sizes) to improve readability. This should be enabled with conservative settings — enough to keep small text readable without making it look bold.
 
-### Default font stack
+### Font families
 
-#### System UI font: Inter
+The primary direction for Expose's branded font families now lives in LLP 0092-0095. This section retains the fallback launch stack plus the international coverage strategy:
 
-**Inter** is the default system font. It's open source (SIL OFL), designed for screens, and has:
+- **System UI sans:** Exposure Sans (LLP 0092); fallback Inter
+- **Monospace:** Exposure Mono (LLP 0093); fallback JetBrains Mono
+- **Serif:** Exposure Serif (LLP 0094); preferred placeholders Source Serif Pro or Lora, conservative fallback Literata
+- **Emoji:** Exposure Emoji (LLP 0095); fallback Noto Color Emoji
+
+#### Fallback system UI font: Inter
+
+**Inter** is the fallback system font. It's open source (SIL OFL), designed for screens, and has:
 - Full variable font axes (weight 100-900, optical size)
 - Excellent Latin, Cyrillic, and Greek coverage
 - Tabular and proportional figures
 - Active maintenance
 
-Inter is the starting point. If Expose reaches meaningful adoption, we should commission a custom system font that serves the same role San Francisco does for iOS — a typeface designed specifically for our rendering pipeline, display targets, and brand identity. But Inter is good enough to ship with and shouldn't block anything.
+Inter is the fallback starting point. LLP 0092 supersedes it as the target UI sans with an Inter-derived custom system font, but upstream Inter remains good enough to ship with and should not block launch.
 
-#### Monospace: custom font inspired by 9x15
+#### Fallback monospace: JetBrains Mono
 
-The default monospace/code font should be a new scalable font inspired by the classic **9x15 X11 bitmap font**. The 9x15 has a distinctive, clean look that's highly readable for code while being visually distinct from the wave of modern monospace fonts (JetBrains Mono, Fira Code, Cascadia, etc.) that all share a similar aesthetic.
+The target monospace direction now lives in LLP 0093, but the earlier 9x15-inspired rationale still stands: the default monospace/code font should be a new scalable font inspired by the classic **9x15 X11 bitmap font**. The 9x15 has a distinctive, clean look that's highly readable for code while being visually distinct from the wave of modern monospace fonts (JetBrains Mono, Fira Code, Cascadia, etc.) that all share a similar aesthetic.
 
 The goal is a vector font that captures the proportions and character of 9x15 — its generous spacing, uniform stroke weight, and no-nonsense clarity — while being a proper scalable font with hinting, full Unicode coverage, and variable weight.
 
-This is a medium-term project. In the interim, ship **JetBrains Mono** (SIL OFL) as the default monospace font.
+This is a medium-term project. In the interim, ship **JetBrains Mono** (SIL OFL) as the fallback monospace font.
 
-#### Serif: Literata
+#### Fallback serif: Literata
 
-**Literata** is the default serif font. It was designed by TypeTogether specifically for Google Play Books — reading on mobile screens is its primary use case. It has:
+**Literata** is the fallback serif font. It was designed by TypeTogether specifically for Google Play Books — reading on mobile screens is its primary use case. It has:
 - Variable font axes (weight, optical size)
 - Excellent readability at body text sizes on mobile displays
 - Good language coverage
 
-Literata is a strong choice because it was literally designed for the exact use case we care about: reading long-form text on a phone screen. **Noto Serif** is available as a fallback and provides broader script coverage.
+LLP 0094 supersedes Literata as the target serif direction, but Literata remains a strong conservative fallback because it was literally designed for the exact use case we care about: reading long-form text on a phone screen. **Noto Serif** is available as a fallback and provides broader script coverage.
 
-#### Emoji: Noto Color Emoji (initially), custom set (long-term)
+#### Fallback emoji: Noto Color Emoji
 
-Ship with **Noto Color Emoji** (Apache 2.0) initially. Emoji are a surprisingly important part of how an OS feels — iOS emoji are widely considered the best, and people notice and care about this.
+LLP 0095 supersedes Noto Color Emoji as the target emoji direction, but **Noto Color Emoji** (Apache 2.0) remains the fallback launch set. Emoji are a surprisingly important part of how an OS feels — iOS emoji are widely considered the best, and people notice and care about this.
 
 Long-term, commission a custom color emoji set for Expose. This is a significant investment (thousands of glyphs, each essentially a small illustration) but contributes meaningfully to the OS's personality and perceived quality. Apple, Google, Samsung, and Microsoft all maintain their own emoji sets for this reason.
 
@@ -88,7 +98,7 @@ The **Noto font family** provides coverage for Arabic, Devanagari, Thai, Bengali
 
 The system font stack should be configured so that:
 
-1. Missing glyphs fall back gracefully through the chain (Inter -> Noto Sans -> Noto Sans CJK -> Noto Color Emoji -> last-resort glyph)
+1. Missing glyphs fall back gracefully through the chain (active system Latin font, e.g. Exposure Sans or fallback Inter -> Noto Sans -> Noto Sans CJK -> active emoji font, e.g. Exposure Emoji or fallback Noto Color Emoji -> last-resort glyph)
 2. Script-specific fonts are loaded on demand, not all at boot (CJK fonts alone are 30-40 MB)
 3. Apps can bundle custom fonts, which take precedence over system fonts when specified
 4. The system enforces consistent rendering settings (hinting mode, AA mode) regardless of which font is active — apps should not be able to opt into Windows-style grid-fitted rendering
@@ -96,7 +106,7 @@ The system font stack should be configured so that:
 ### Font API for apps
 
 Apps should be able to:
-- Use the system font (Inter / future custom) without bundling it
+- Use the active system font family without bundling it
 - Bundle custom fonts (.ttf, .otf, variable fonts)
 - Access the full variable font axis (weight, width, optical size) via the style system
 - Request specific OpenType features (tabular figures, ligatures, small caps, etc.)
@@ -131,7 +141,7 @@ Rejected. Full hinting distorts letterforms to fit the pixel grid. This was a re
 - Validate rendering quality on target hardware (Nothing Phone, Pixel)
 - Compare against iOS and Android rendering of the same fonts at the same sizes
 
-### Phase 2: Ship default font stack
+### Phase 2: Ship baseline / fallback font stack
 
 - Bundle Inter (variable, all weights)
 - Bundle JetBrains Mono (interim monospace)
@@ -142,11 +152,12 @@ Rejected. Full hinting distorts letterforms to fit the pixel grid. This was a re
 - Implement font fallback chain
 - Implement on-demand font loading for additional scripts
 
-### Phase 3: Custom fonts (if Expose gains traction)
+### Phase 3: Branded font family (details superseded by LLP 0092-0095)
 
-- Commission custom system font (inspired by Inter, designed for our rendering pipeline)
-- Develop custom monospace font inspired by 9x15
-- Commission custom color emoji set
+- Build Exposure Sans (LLP 0092)
+- Build Exposure Mono (LLP 0093)
+- Build Exposure Serif (LLP 0094)
+- Build Exposure Emoji (LLP 0095)
 
 ## Open questions
 

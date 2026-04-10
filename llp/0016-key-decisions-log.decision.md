@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
 **Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0073
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0073, LLP 0092, LLP 0093, LLP 0094, LLP 0095
 
 ## Summary
 
@@ -75,7 +75,7 @@ Current working direction from LLP 0061. v1 planning assumes Swift/Objective-C t
 
 ### Fonts and text rendering
 
-Current working direction from LLP 0006. FreeType + HarfBuzz + Skia. Slight hinting, grayscale AA, gamma-correct blending. Inter as system UI font, JetBrains Mono (interim monospace), Literata for serif, Noto for emoji and internationalization.
+Current working direction from LLP 0006, LLP 0092, LLP 0093, LLP 0094, and LLP 0095. Rendering stays FreeType + HarfBuzz + Skia with slight hinting, grayscale AA, and gamma-correct blending. Typography direction is Exposure Sans, Exposure Mono, Exposure Serif, and Exposure Emoji. The earlier Inter / JetBrains Mono / Literata / Noto Color Emoji stack remains the fallback launch stack if the custom family slips or proves too ambitious, and the Noto family remains the internationalization coverage strategy.
 
 ### Design philosophy
 

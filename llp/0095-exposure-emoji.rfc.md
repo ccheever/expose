@@ -1,15 +1,20 @@
-# LLP 0094: Exposure Emoji
+# LLP 0095: Exposure Emoji
 
 **Type:** RFC
 **Status:** Draft
 **Systems:** Typography, Rendering, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0092, LLP 0093, LLP 0094 (Exposure Serif)
+**Revised:** 2026-04-10
+**Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0097
 
 ## Summary
 
-**Exposure Emoji** is Expose's original emoji set, completing the Exposure type family (Exposure Sans, Exposure Serif, Exposure Mono). Expose will ship a fully original emoji set from day one — no fallback to an existing open-source set. The entire set of ~5,000 glyphs is generated using an AI pipeline constrained by a strict vector design system, with human art direction throughout. Emoji are designed to match the **de facto meaning** established by Apple's renderings, not the often-misleading Unicode consortium names. The vector-native format enables differentiating features: user-selectable emoji styles, grayscale/color duality, and on-device custom emoji generation.
+**Exposure Emoji** is Expose's target original emoji set, completing the Exposure type family (Exposure Sans, Exposure Serif, Exposure Mono). The primary plan is to ship a fully original set, generated using an AI pipeline constrained by a strict vector design system and guided by human art direction throughout. If the custom set cannot reach launch-ready quality and coverage in time, Expose falls back to Noto Color Emoji while continuing Exposure Emoji as follow-on work. Emoji are designed to match the **de facto meaning** established by Apple's renderings, not the often-misleading Unicode consortium names. The vector-native format enables differentiating features: user-selectable emoji styles, grayscale/color duality, and on-device custom emoji generation.
+
+This RFC supersedes LLP 0006's provisional Noto Color Emoji default as the target direction for system emoji, while retaining Noto as the fallback launch path if the custom set slips.
+
+LLP 0097 defines the current solo-operator implementation plan: AI-first generation, intermittent human review, no dedicated illustrator required up front, and a deliberately tractable vector style.
 
 ## Motivation
 
@@ -67,7 +72,7 @@ AI image generation is currently much better at bitmaps than at direct SVG outpu
 1. Generate bitmap concepts using AI (composition, expression, color, proportions)
 2. Auto-trace to SVG using tools like vtracer or potrace
 3. Snap the traced output onto the design system's constraints (palette, stroke widths, grid)
-4. Human cleanup — the artist fixes what auto-tracing got wrong, especially curves and small details
+4. Human cleanup — the operator fixes what auto-tracing got wrong, especially curves and small details
 
 Step 3 is where consistency gets enforced mechanically. The design system acts as a normalizing filter: freeform AI output goes in, constrained-but-consistent vector comes out.
 
@@ -144,11 +149,11 @@ The point isn't to ship emoji that look like subway signage. It's that seeing th
 
 **Involve Nico and a few others at decision points.** Not for the exploration itself (fast solo work), but for the narrowing. Dot-voting on the Round 1 grid quickly reveals where taste converges.
 
-Output of Phase 0: a concrete visual style target — actual images, not abstract descriptions — that can be used to brief the anchor set artist.
+Output of Phase 0: a concrete visual style target — actual images, not abstract descriptions — that can guide construction of the anchor set, whether by an illustrator or by the solo operator.
 
 #### Phase 1: Anchor set and design system (weeks 1-4)
 
-An illustrator creates 30-50 hand-drawn emoji that realize the style direction chosen in Phase 0. These are the **anchor set** — the source of truth for what every other emoji should feel like.
+Build an anchor set of 30-50 high-quality emoji that realize the style direction chosen in Phase 0. The ideal path uses an illustrator-created set, but LLP 0097 defines a solo-operator fallback that bootstraps this from AI-generated seeds plus intermittent human review. In either case, these are the **anchor set** — the source of truth for what every other emoji should feel like.
 
 How to find the right artist:
 - Brief 3-5 illustrators to each draw the same 10 test emoji (the ones from Phase 0) in the chosen style direction. Pay each for the work (~$500-1000 each). Compare side by side. Pick the one that feels most like Expose.
@@ -161,7 +166,7 @@ The anchor set should cover:
 - 2-3 animals
 - 2-3 food items
 
-From the anchor set, extract the formal design system: measure the actual stroke widths, corner radii, palette values, and grid alignment the artist used, and codify them as rules.
+From the anchor set, extract the formal design system: measure the actual stroke widths, corner radii, palette values, and grid alignment embodied in the selected anchors, and codify them as rules.
 
 #### Phase 2: Full set generation (weeks 4-10)
 
@@ -176,7 +181,7 @@ Generate the remaining ~4,950 emoji using the AI pipeline, constrained by the de
 7. **Skin tone and gender variants** (~3,000) — derived programmatically from base glyphs where possible
 
 Within each batch:
-1. Generate one anchor emoji per sub-category and get artist approval
+1. Generate one anchor emoji per sub-category and get approval on the anchor direction
 2. Generate the rest of the batch, conditioning on the anchor
 3. Run automated consistency validation (palette compliance, stroke weights, grid alignment)
 4. Artist reviews and approves/rejects/adjusts
@@ -206,7 +211,7 @@ The Exposure Emoji style targets the qualities people respond to in Apple's set 
 
 The pipeline produces vector emoji from text descriptions:
 
-1. **Anchor set creation.** Artist draws 30-50 emoji by hand in the Exposure Emoji style. These define the visual language and become training data.
+1. **Anchor set creation.** Create 30-50 anchor emoji in the Exposure Emoji style. Ideally these are hand-drawn, but a solo operator can bootstrap them from AI-generated seeds plus manual selection and cleanup. These define the visual language and become training data or reference conditioning inputs.
 2. **Design system extraction.** From the anchor set, codify the formal rules: palette, stroke weights, grid, corner radii, shadow parameters. Build automated validators.
 3. **LoRA fine-tuning.** Train a LoRA adapter on the anchor set so the generation model produces on-style bitmap concepts.
 4. **Batch generation.** For each emoji, generate 10-20 bitmap candidates using the semantic brief as prompt and the LoRA for style. Generate in category batches, conditioning on a per-category anchor.
@@ -232,11 +237,15 @@ Multiple reinforcing mechanisms ensure the set feels unified:
 - **User-generated emoji (Phase 3):** Users own their creations. Expose retains a license to transmit and render them across devices.
 - **Design system specification:** Consider open-sourcing the design system (grid, palette, stroke rules) to allow third-party emoji sets that are compatible with Expose's rendering pipeline.
 
+## Decision
+
+Adopt **Exposure Emoji** as the target system emoji set, superseding LLP 0006's provisional Noto Color Emoji default. If the custom set cannot meet launch quality, full-coverage, or schedule requirements in time, ship **Noto Color Emoji** as the fallback launch set and continue building Exposure Emoji after launch.
+
 ## Open questions
 
-1. **Who draws the anchor set?** This is the most consequential hire/contract for the emoji effort. The anchor artist defines the entire visual identity. Should this be a known emoji/icon designer, or could we find someone from an adjacent field (animation, pictogram design)?
+1. **Do we later replace the solo-generated anchor set with commissioned anchor art?** The current plan allows bootstrapping without a dedicated illustrator, but a future artist-led pass could still materially improve quality and distinctiveness.
 
-2. **How much face work needs to be fully hand-drawn?** Face emoji are the most important and the hardest to get right with AI — "uncanny valley" risk is highest with facial expressions. We may need the anchor artist to hand-draw all ~80 face emoji, not just a representative sample.
+2. **How much face work eventually needs hand-tuning or commissioned redraws?** Face emoji are the most important and the hardest to get right with AI — "uncanny valley" risk is highest with facial expressions. Even if the set is bootstrapped solo, we may eventually want a more manual pass over the face inventory.
 
 3. **What's the right generation model?** The landscape is moving fast. Evaluate current options (Flux, Stable Diffusion 3, DALL-E, Midjourney) closer to when we start. Also evaluate direct SVG generation models — if they're good enough for this constrained domain, we can skip the bitmap step.
 
