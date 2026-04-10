@@ -216,7 +216,7 @@ The pipeline produces vector emoji from text descriptions:
 3. **LoRA fine-tuning.** Train a LoRA adapter on the anchor set so the generation model produces on-style bitmap concepts.
 4. **Batch generation.** For each emoji, generate 10-20 bitmap candidates using the semantic brief as prompt and the LoRA for style. Generate in category batches, conditioning on a per-category anchor.
 5. **Bitmap-to-vector conversion.** Auto-trace top candidates to SVG. Snap to design system constraints (palette remap, stroke weight normalization, grid alignment).
-6. **Automated validation.** Programmatic checks: palette compliance, stroke weight compliance, grid alignment score, CLIP similarity to semantic brief, outlier detection via embedding distance from category centroid.
+6. **Automated validation.** Programmatic checks: palette compliance, stroke weight compliance, grid alignment score, CLIP similarity to semantic brief, outlier detection via embedding distance from category centroid. Maintain a small human-labeled benchmark for ambiguous faces and gestures, and optionally test secondary evaluators such as TRIBE v2 or successors for "does this read like the intended reaction?" scoring. These models are exploratory only and must outperform simpler VLM or embedding baselines before they influence selection.
 7. **Human curation.** Artist reviews candidates that pass validation, selects best, makes manual adjustments. Faces and people get extra scrutiny.
 8. **Set-level consistency pass.** After each category batch, review as a group. Flag and regenerate outliers.
 9. **Multi-size QA.** Render at 16px, 32px, 64px, and 128px. Verify legibility and quality at each size.
@@ -254,3 +254,5 @@ Adopt **Exposure Emoji** as the target system emoji set, superseding LLP 0006's 
 5. **Should custom emoji (Phase 3) be text-prompt-based or sketch-based?** Users could describe what they want in words, or draw a rough sketch that gets refined. Both are technically feasible. Sketching might produce more intentional results.
 
 6. **Skin tone variant strategy.** Can skin tone variants be derived programmatically from base glyphs (palette remap on skin-colored fills), or do some require distinct artwork? Programmatic derivation is far more efficient but may not handle all cases well.
+
+7. **Can neural-response proxy models help with semantic evaluation?** Models such as TRIBE v2 may be worth testing as a secondary ranking signal for ambiguous faces and gestures where "what reaction does this evoke?" matters more than literal object recognition. This should remain a research track, not a launch dependency, unless it clearly beats simpler embedding or VLM baselines on a human-labeled benchmark.

@@ -517,8 +517,12 @@ The pipeline should score candidates automatically before review. Useful signals
 - center alignment for symmetric faces
 - size of facial features at 16 px
 - overlap / clipping anomalies
+- accuracy on a small human-labeled benchmark for ambiguous faces and gestures
+- optional score from experimental semantic-response proxies such as TRIBE v2, if they correlate with the benchmark better than simpler baselines
 
 The exact formula matters less than having one. If scoring is manual and intuitive only, batch throughput will collapse.
+
+The benchmark comes first. Do **not** make the plan depend on TRIBE v2, any specific neuroscience model, or any gated research stack. The default path is still semantic-brief scoring, anchor-distance scoring, rule-based validation, and human review. Neural-response proxies are sidecar experiments only, and should be kept only if they materially improve candidate ordering on the benchmark.
 
 ## Semantic Brief Generation
 
@@ -607,10 +611,12 @@ Start with this exact order:
 4. Generate broad style boards and choose one tractable style.
 5. Write the design tokens file.
 6. Build the trace -> normalize -> validate -> preview pipeline.
-7. Produce the first 40-60 anchor emoji.
-8. Decide whether a style adapter / LoRA is necessary.
-9. Build the Core 100 and compile the first pilot font.
-10. Review the result in real text UI before scaling further.
+7. Define a small benchmark of ambiguous reaction-heavy emoji, especially faces and gestures, and test simple scorers first.
+8. Optionally compare TRIBE v2 or similar models as secondary rankers, but do not block progress on them.
+9. Produce the first 40-60 anchor emoji.
+10. Decide whether a style adapter / LoRA is necessary.
+11. Build the Core 100 and compile the first pilot font.
+12. Review the result in real text UI before scaling further.
 
 ## Decision
 
