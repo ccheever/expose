@@ -5,7 +5,8 @@
 **Systems:** Accessibility, Compositor, SDK, AI, Audio, Input
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0006, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0033, LLP 0069
+**Revised:** 2026-04-09 (review findings on AI fallback, privacy policy, and bridged-content scoping incorporated)
+**Related:** LLP 0002, LLP 0004, LLP 0006, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0026, LLP 0033, LLP 0069
 
 ## Summary
 
@@ -17,12 +18,14 @@ The architectural principle, stated once more for emphasis:
 
 Exposé does not build a separate accessibility framework. Accessibility services are consumer classes (Class 3 per LLP 0069) of the same unified semantic substrate that AI assistants, DevTools, and test harnesses consume. Building good agent support and building good accessibility support are not two projects — they are one project, and this RFC describes the specific services that ship as part of it.
 
+AI-derived descriptions and summaries are therefore treated as **accessibility enrichments**, not as substitutes for the base semantic contract. The platform still requires authored labels, roles, and actions for app-owned UI.
+
 What this RFC covers:
 
 1. **The accessibility services layer** — screen reader, switch control, voice control, magnification, live captions, sound recognition — all built as clients of LLP 0023's introspection service.
 2. **Display accommodations** — dynamic type, bold text, high contrast, color filters, reduced motion, reduced transparency — implemented at the compositor level so every app inherits them automatically.
 3. **Audio accommodations** — mono audio, balance, hearing aid integration, background sounds — integrated with LLP 0026's audio system.
-4. **AI-powered accessibility** — image description, content summarization, live caption generation, automatic translation — default-on via LLP 0025's on-device AI runtime.
+4. **AI-powered accessibility enrichments** — fallback image description, content summarization, live caption generation, automatic translation — default-on via LLP 0025's on-device AI runtime, but layered on top of required base semantics rather than replacing them.
 5. **Developer API** — how Expo components declare semantics, how custom components plug in, how to test accessibility during development.
 6. **First-party commitment** — every Exposé built-in app ships with audited accessibility; shortcomings are P0 bugs; the platform ships with working accessibility from day one, not as a v2 concern.
 7. **Situational accessibility** — features that help everyone in specific circumstances (driving, loud environments, bright sunlight, one-handed use) treated as first-class rather than niche.
@@ -46,7 +49,7 @@ Exposé is a new OS. It has the opportunity to ship with accessibility that matc
 
 1. **The foundational architecture is agent-native (LLP 0069).** The same forcing function that produces good agent support produces good accessibility. We don't have to build accessibility on top of an API that wasn't designed for it — we're building it on top of an API that was designed for it from the start.
 
-2. **AI is default-on (per the principles).** On-device AI (LLP 0025) makes features that were previously impractical — automatic image descriptions, real-time captioning of any audio, content summarization for cognitively-disabled users, translation across languages — cheap and practical. These are not speculative; they are shipping features on other platforms today.
+2. **AI is default-on (per the principles).** On-device AI (LLP 0025) makes features that were previously impractical — automatic image descriptions, real-time captioning of any audio, content summarization for cognitively-disabled users, translation across languages — cheap and practical. These are not speculative; they are shipping features on other platforms today. But they are fallback enrichments, not permission for developers to omit authored accessibility metadata.
 
 3. **We control the whole stack.** Unlike Android's OEM fragmentation, Exposé ships one set of apps, one SDK, and one enforcement model. We can require accessibility metadata in every shipped component and every distributed app, not merely encourage it.
 
@@ -150,8 +153,8 @@ This modal interaction is borrowed from VoiceOver directly. It is the single mos
 
 **What makes Exposé's screen reader better:**
 
-1. **Guaranteed consistency.** Because the semantic tree is maintained alongside the scene graph in the compositor, the screen reader never reads stale labels or misses focus changes. On iOS and Android, there are edge cases where the accessibility tree lags behind the visual UI; on Exposé, they cannot drift by design.
-2. **AI-powered context.** When a screen encounters content with no label (an unlabeled image, untranslated UI), the screen reader uses LLP 0025's on-device AI to generate a description in real-time. The screen reader speaks "image, [AI description]" — automatically, no developer action required.
+1. **Tighter native consistency.** For Exposé-native surfaces that participate directly in the scene graph and semantic tree, visual updates and semantic updates commit together, so the classic "UI moved but accessibility tree lagged" failure mode is much rarer. Bridged content (WebViews, compat layers) may still be slightly lossy or lag by a bridge frame, and the system should treat that as a bridge limitation rather than pretending it cannot happen.
+2. **AI-powered fallback context.** When a screen encounters content with missing authored description (for example, an unlabeled user-generated image), the screen reader can use LLP 0025's on-device AI to generate a fallback spoken description in real time. This is an accessibility enrichment layered on top of the base tree, not a replacement for required app-owned labels.
 3. **Unified pronunciation.** Because LLP 0006 gives Exposé unified text rendering, the TTS engine has access to the same text layout the visual renderer uses. Complex text (emoji, math, mixed scripts) is handled consistently.
 4. **Semantic labels for agent-native content.** Every component in the Expo SDK carries a semantic label by default. Screen reader users don't get punished by apps that forgot to add labels to common controls.
 
@@ -255,7 +258,11 @@ Real-time speech-to-text for any audio playing on the device, overlaid on the sc
 - No audio leaves the device
 - Captions are ephemeral — not recorded, not saved
 
-**Default-on:** When a user enables Live Captions once, it applies to all audio without requiring per-app opt-in. Per-app suppression is possible for privacy-sensitive contexts (banking calls) via developer opt-in, but the default is that everything is captioned.
+**Protected-audio policy:** When a user enables Live Captions once, it applies system-wide by default. But caption visibility is still governed by **system-owned privacy policy**, not by app discretion alone:
+
+- The audio system and secure-surface model may suppress or redact captions for protected sessions or surfaces (for example, explicitly protected communication contexts or secure regions bridged from another platform).
+- The suppression decision is keyed off LLP 0026 session metadata and LLP 0023 / LLP 0069 protected-surface semantics, not merely whether an app developer remembered to opt in.
+- Apps may request **stricter** suppression for their own audio, but they are not the sole authority on whether protected content is captionable.
 
 #### Sound Recognition
 
@@ -290,7 +297,7 @@ Notifies the user when specific sounds are detected in the environment. Primaril
 
 #### Read-Aloud / Spoken Content
 
-Select any text anywhere in the system and have it spoken. Works in every app, not just apps that opt in.
+Select text on any Exposé-native text surface, and on bridged content where the source platform exposes text ranges or selection actions through the bridge, and have it spoken.
 
 **How it works:**
 - Long-press on any text to invoke the text interaction menu
@@ -300,9 +307,9 @@ Select any text anywhere in the system and have it spoken. Works in every app, n
 
 **Why it's better on Exposé:**
 - LLP 0006 gives the system unified text rendering across Expo and native apps
-- The system knows where every character is because it rendered them
-- "Select any text" works everywhere because the text selection model is unified
-- On iOS, some apps have text selection that doesn't integrate with Spoken Content; on Exposé, they all do
+- On Exposé-native surfaces, the system knows where every character is because it rendered them
+- On Exposé-native surfaces, the text selection model is unified
+- Bridged content can participate when it exposes text ranges / selection through the semantic bridge; if it cannot, Read Aloud falls back to the text the source surface explicitly exposes rather than pretending arbitrary pixels are selectable text
 
 **Use cases beyond visual impairment:**
 - Cognitively disabled users who process audio better than text
@@ -461,18 +468,20 @@ System-provided ambient sounds (white noise, pink noise, brown noise, rain, ocea
 
 ### AI-powered accessibility (default-on)
 
-These features are enabled by default. No opt-out. Run on-device via LLP 0025 for privacy.
+These features are enabled by default and run on-device via LLP 0025 for privacy. They are **enrichments layered on top of the base semantic tree**; they do not replace the required authored semantics for shipped UI.
 
 #### Automatic image descriptions
 
-Every image the developer did not manually label gets an AI-generated description. When a screen reader focuses an unlabeled image, it speaks the AI description instead of "image." Similarly, agents and the system assistant can read AI-generated descriptions.
+When an image lacks authored alt text or description, the system may generate an AI fallback description. When a screen reader focuses that image, it can speak "image, [generated description]" instead of a useless bare "image." Similarly, agents and the system assistant can read the generated fallback when appropriate.
 
 **Implementation:**
 - LLP 0025 provides a vision-language model for image description
 - When an unlabeled `<Image>` enters the viewport, the image is processed on-device
-- The description is attached to the semantic tree as the image's label
+- The generated text is attached as accessibility enrichment metadata on the node, not as a silent replacement for the node's authored base label
 - Results are cached (keyed on image content hash) so the same image doesn't get re-described
 - For user photos (photos app), descriptions can be generated ahead of time during indexing
+
+**Audit rule:** AI-generated descriptions do **not** satisfy the authored-accessibility contract for app-owned UI or shipped product assets. First-party apps and Directory-gated third-party apps still need real labels / alt text for the UI they ship. The AI fallback exists so users are not left with a blank experience when content is missing metadata, especially for user-generated or remote content.
 
 **Privacy:**
 - On-device inference
@@ -559,7 +568,7 @@ The same semantic metadata API is available to native (Rust/C++) components that
 
 - **Accessibility inspector** — DevTools surface that shows the semantic tree for the current screen
 - **Agent simulator** — as described in LLP 0069, an interactive surface that drives the app as an agent would, useful for testing both agent and accessibility support
-- **Automated audits** — CI runs a set of rules against the semantic tree: every interactive element has a label, every image has alt text or an AI-generated description, every screen has a heading, focus order is sensible
+- **Automated audits** — CI runs a set of rules against the semantic tree: every interactive element has a label, every app-owned image / media element that needs description has authored alt text, every screen has a heading, focus order is sensible. AI-generated fallback descriptions are visible in tooling but do not waive missing authored metadata for shipped UI.
 
 ### First-party commitment
 
@@ -575,7 +584,7 @@ Exposé's first-party apps (Settings, Phone, Messages, Camera, Photos, Files, No
 
 **Third-party apps:**
 
-- Apps in the Directory-verified tier (LLP 0020) must pass the accessibility audit
+- Apps in the Directory-verified tier (LLP 0020) must pass the accessibility audit, including the requirement that app-owned UI not rely on AI fallback in place of authored semantics
 - Apps in the Identity-bound tier get audit reports but are not blocked
 - Apps in lower tiers are self-signed; users are warned if accessibility is poor
 - The Expo SDK provides defaults strong enough that any app built with SDK primitives passes the audit with minimal developer work
