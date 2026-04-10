@@ -5,8 +5,8 @@
 **Systems:** Distribution, Runtime, SDK, Storage, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09 (trust model, derived-artifact boundary, and review findings incorporated)
-**Related:** LLP 0002, LLP 0009, LLP 0032, LLP 0037, LLP 0062, LLP 0066
+**Revised:** 2026-04-09 (trust model, measurement methodology, and store-budget refinements incorporated)
+**Related:** LLP 0002, LLP 0009, LLP 0032, LLP 0037, LLP 0062, LLP 0066, LLP 0068
 
 ## Summary
 
@@ -200,11 +200,18 @@ Rather than choosing a mitigation strategy up front, Phase 1 and Phase 2 of the 
 
 This empirical approach protects LLP 0067 against both the optimist's bias ("sharing must be great!") and the pessimist's critique ("tree shaking is better!"). The answer depends on the realistic mix of apps and libraries, and that data does not exist yet for Exposé.
 
+The corpus methodology needs to be explicit, because every downstream design choice depends on it being representative:
+
+- Source apps from three buckets: official Expo examples, real open-source Expo apps, and Exposé-owned prototype / product-style apps.
+- Freeze dependency resolution to a dated snapshot so the experiment is reproducible rather than drifting with npm.
+- Judge representativeness by coverage of common Expo SDK modules, bundle-size distribution (small / medium / large), navigation patterns, and inclusion of both pure-JS apps and native-module-heavy apps.
+- Simulate install order in two ways: uniform-random permutations and popularity-weighted orderings. Report median and p90 incremental download / first-launch results across those runs, not just a single cherry-picked sequence.
+
 ## Design
 
 ### The core idea
 
-LLP 0009 already describes apps as trees of content-addressed objects: blobs (JS bundles, binaries, assets), trees (directory structures), manifests, and signatures. The local store (on the `store` partition per LLP 0066) holds these objects indexed by content hash. **Every object is already shareable by construction** — two apps that reference a blob with the same hash automatically share that blob.
+LLP 0009 already describes apps as trees of content-addressed objects: blobs (JS bundles, binaries, assets), trees (directory structures), manifests, and signatures. The local store (under the `/store` namespace per LLP 0066) holds these objects indexed by content hash. **Every object is already shareable by construction** — two apps that reference a blob with the same hash automatically share that blob.
 
 This RFC adds nothing new to the object format. What it adds is **intentional bundler output that preserves cross-app blob identity**, not a new package format:
 
@@ -221,6 +228,8 @@ Instead, there are two valid sharing paths:
 1. **App-published shared blobs.** A third-party app manifest references dependency blobs by digest. The blobs may be fetched from any transport URL or mirror, but they are trusted only because the signed app manifest pins their digests.
 2. **Exposé-published shared components.** The OS may ship Exposé-signed Tier 2 component manifests for platform-owned shared bases such as Hermes, Chromium, Expo SDK core bundles, fonts, and ICU data. These *are* independent update streams because Exposé is the publisher and signing authority.
 
+Canonical boundary statement: **Exposé-signed Tier 2 components are part of LLP 0068's platform update trust model; third-party app blobs in `/store` are not.** Third-party blobs remain authorized only through LLP 0009's signed app manifests, even when the bytes are shared across apps.
+
 What is explicitly out of scope for v1:
 
 - a separate signing identity for arbitrary third-party libraries
@@ -231,9 +240,9 @@ If Exposé later wants third-party libraries to become first-class independently
 
 ### The store is already the right abstraction
 
-LLP 0066's `store` partition is the physical home. LLP 0009's content-addressed object model is the data format. This RFC is a policy layer on top: use the existing infrastructure for cross-app sharing, not just per-app caching.
+LLP 0066's `/store` namespace on the shared writable pool is the physical home. LLP 0009's content-addressed object model is the data format. This RFC is a policy layer on top: use the existing infrastructure for cross-app sharing, not just per-app caching.
 
-No new filesystem, no Blobfs port, no new storage format. The F2FS partition holds objects named by their content hash; the installer writes them; the runtime reads them. The store is the cache.
+No new filesystem, no Blobfs port, no new storage format. The F2FS-backed store holds objects named by their content hash; the installer writes them; the runtime reads them. The store is the cache.
 
 ### Why not Blobfs?
 
@@ -310,11 +319,12 @@ The full "instant app" flow with shared cache:
 
 1. User taps a URL (or a link in a message, or a shortcut). The URL points to an Exposé app manifest.
 2. The runtime fetches the manifest (small, < 10 KB).
-3. The manifest lists the content hashes of every dependency blob group the app needs.
-4. The runtime checks the local store for each hash. Most are already present because other apps use them.
-5. For hashes not in the store, the runtime fetches them in parallel. These are typically the app-specific bundles, which are small.
-6. As soon as the minimum viable set is present, the runtime starts the app. Non-critical resources (less commonly used routes, lazy-loaded chunks) can fetch in the background.
-7. The app is usable. Typical first-launch time on a good connection: 1-3 seconds for a typical app whose dependencies are already cached.
+3. If this is a first install or the signed contract changed materially, LLP 0009's review/install flow still runs before privileged execution: resolve signer identity, present capability diffs where required, and create the install record atomically.
+4. The manifest lists the content hashes of every dependency blob group the app needs.
+5. The runtime checks the local store for each hash. Most are already present because other apps use them.
+6. For hashes not in the store, the runtime fetches them in parallel. These are typically the app-specific bundles, which are small.
+7. Once the install record has committed and the minimum viable blob set is present, the runtime starts the app. Non-critical resources (less commonly used routes, lazy-loaded chunks) can fetch in the background.
+8. The app is usable. Typical first-launch time on a good connection: 1-3 seconds for a typical app whose dependencies are already cached.
 
 Compare to the current model (Android or iOS): download the full app bundle (10-30 MB), wait 10-60 seconds, install, launch, wait for cold start. 30-90 seconds vs. 1-3 seconds.
 
@@ -322,9 +332,12 @@ Compare to the current model (Android or iOS): download the full app bundle (10-
 
 ### Phase 0: Measurement corpus (before committing to a sharing policy)
 
-- [ ] Assemble a corpus of 20-50 realistic Expo apps covering a mix of complexity and dependency patterns.
+- [ ] Assemble a corpus of 20-50 realistic Expo apps covering a mix of complexity and dependency patterns, sourced from official examples, open-source production apps, and Exposé-owned prototypes.
+- [ ] Freeze dependency resolution to a dated registry snapshot so measurements are reproducible.
+- [ ] Verify representativeness: cover common Expo SDK modules, small/medium/large bundle sizes, navigation-heavy apps, media-heavy apps, and at least a few native-module-heavy apps.
 - [ ] Build each app with three policies: per-app with tree shaking (baseline), per-package sharing, chunk-based sharing.
 - [ ] Measure for each policy: total storage for N=1, 5, 10, 20 apps installed; per-install incremental download size; first-launch latency with a simulated cold cache and a warm cache.
+- [ ] Simulate both uniform-random and popularity-weighted install orders; report median and p90 results rather than a single sequence.
 - [ ] Compare results. Pick the policy that wins on first-launch latency, with storage as the tiebreaker.
 - [ ] Document the findings. This is the empirical foundation the rest of LLP 0067 depends on.
 
@@ -334,7 +347,7 @@ Compare to the current model (Android or iOS): download the full app bundle (10-
 
 - [ ] Clarify in LLP 0009 that content-addressed blobs are shared across apps by default (not just across versions of the same app), while trust still comes from the signed top-level manifest that references them.
 - [ ] Add garbage collection: reference counting on blobs, periodic sweep for unreferenced blobs, with configurable retention policies (keep recently-referenced blobs for some grace period after their last reference is removed).
-- [ ] Store layout on the `store` partition: directory structure, naming scheme, ACLs.
+- [ ] Store layout in the `/store` namespace on the shared writable pool: directory structure, naming scheme, ACLs, quotas, and reservations.
 - [ ] The installer has write access to the store; apps have read-only access via broker-mediated open handles.
 - [ ] Define Exposé-signed Tier 2 base components separately from app-published dependency blobs.
 
@@ -354,7 +367,7 @@ Compare to the current model (Android or iOS): download the full app bundle (10-
 ### Phase 4: Instant app URL flow
 
 - [ ] URL-based app invocation: user taps a URL, runtime fetches the manifest, resolves blobs against the store, fetches missing ones, launches the app.
-- [ ] Cache warming: when the user installs popular apps, pre-populate the cache with common dependencies so subsequent instant apps have maximum hit rates.
+- [ ] Cache warming: pre-populate Exposé-signed shared bases (Hermes, Expo SDK core bundles, ICU data, fonts) and blobs already authorized by installed / user-approved manifests; do not silently fetch arbitrary third-party library blobs just because they are popular.
 - [ ] User experience: progress indication during initial fetches, smooth transition from "loading" to "running."
 
 ### Phase 5: Metrics and tuning
@@ -399,7 +412,7 @@ Verdict: Rejected as the primary model because JavaScript does not have a stable
 
 2. **GC policy tuning.** Reference-counted GC on the store is conceptually simple but the policies matter. How long do we keep unused blobs? What about blobs that were popular but have not been referenced in a week? Measure and tune.
 
-3. **Store size growth.** Without good GC, the store could grow unbounded as apps come and go. Need hard caps and visible user control ("Exposé is using 8 GB for shared app data — clear old unused packages?").
+3. **Store size growth.** LLP 0066 owns the top-level `/store` quota / reservation policy. LLP 0067 still needs to tune GC and retention *within* that budget, plus visible user control ("Exposé is using 8 GB for shared app data — clear old unused packages?").
 
 4. **Instant app trust model.** Loading an app from a URL raises the same trust questions as visiting a website. The signature model (LLP 0020) tells us the package is authentic, but it does not tell us whether the user wanted to run this specific app. How do we prevent drive-by-install from malicious URLs? This is partially addressed in LLP 0009 (no automatic execution without user interaction) but deserves more thought in the instant-app context.
 
@@ -411,7 +424,7 @@ Verdict: Rejected as the primary model because JavaScript does not have a stable
 
 8. **Native module ABI compatibility.** When a shared native module blob is updated, existing apps that reference the old hash continue to use the old binary. This is fine — no ABI break can happen. But it means multiple versions of the same native module coexist in memory if multiple apps are running. Memory cost of this is bounded but should be measured.
 
-9. **Blob ownership vs. delivery URL.** When a user installs an Exposé app, where does the runtime fetch missing dependency blobs from? A dedicated Exposé CDN mirror? The app publisher's CDN? The original npm registry? The design answer should be: the manifest may list transport URLs or mirrors, but trust comes from digest pinning, not from the origin server.
+9. **Blob transport discovery policy.** The trust boundary is already chosen: manifests may list transport URLs or mirrors, and trust comes from digest pinning rather than the origin server. The remaining design work is operational: which mirrors are listed by default, how aggressive prefetching should be, and how the runtime ranks candidate transports.
 
 10. **Version fragmentation mitigation.** The Expo SDK release cadence is the main lever, but how do we actively encourage apps to use the blessed versions? Incentives (smaller downloads, faster startup) and nudges in the developer tooling are options. Not a blocker, but worth thinking about.
 

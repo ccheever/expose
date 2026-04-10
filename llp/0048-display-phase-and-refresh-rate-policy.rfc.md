@@ -5,7 +5,7 @@
 **Systems:** Compositor, Display, Power, Performance
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0003, LLP 0010, LLP 0030, LLP 0035, LLP 0038, LLP 0042
+**Related:** LLP 0003, LLP 0010, LLP 0030, LLP 0035, LLP 0038, LLP 0042, LLP 0063, LLP 0071
 
 ## Summary
 
@@ -71,6 +71,8 @@ Rules:
 - lower-precedence classes may still contribute constraints, but they do not drag the system below the active higher-priority interaction target
 - video cadence policy applies only when no higher-precedence interactive class is active
 - once the higher-precedence class clears, the next eligible class resumes subject to hysteresis
+
+LLP 0063's interaction mode is a valid **coarse hint** into this policy, but only as a tiebreaker within the range already allowed by the active content class. It may bias the choice toward the lower- or higher-power end of that range; it does not override content-class precedence.
 
 This means, for example, that a sheet drag over video follows `direct_manipulation` timing while the drag is active, then returns to `video_playback` cadence once the interaction settles.
 

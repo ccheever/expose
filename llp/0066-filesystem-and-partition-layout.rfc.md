@@ -5,8 +5,8 @@
 **Systems:** OS, Kernel, Storage, Security, OTA
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-09
-**Related:** LLP 0002, LLP 0009, LLP 0011, LLP 0016, LLP 0021, LLP 0063, LLP 0067
+**Revised:** 2026-04-09 (store-layout, space-accounting, and update-path cross-links incorporated)
+**Related:** LLP 0002, LLP 0009, LLP 0011, LLP 0016, LLP 0021, LLP 0063, LLP 0067, LLP 0068
 
 ## Summary
 
@@ -20,8 +20,7 @@ This RFC proposes Exposé's partition layout and filesystem choices for the Noth
 | `super` | Dynamic partition container | Holds logical system/vendor partitions |
 | `system_a`, `system_b` | EROFS + zstd + dm-verity | Read-only OS image (A/B slots for atomic OTA) |
 | `vendor_a`, `vendor_b` | EROFS + zstd + dm-verity | Vendor firmware and per-device blobs |
-| `store` | F2FS with fscrypt | Content-addressed package store (LLP 0009) and system-wide package cache (LLP 0067) |
-| `data` | F2FS with fscrypt | User data, app private storage, settings |
+| `userdata` | F2FS with fscrypt, quotas, and CE/DE policies | Shared growable writable pool containing `/store` and `/data` namespaces |
 | `tmp` | tmpfs | In-memory scratch |
 
 **Key decisions:**
@@ -29,8 +28,8 @@ This RFC proposes Exposé's partition layout and filesystem choices for the Noth
 1. **F2FS, not ext4, for writable partitions.** F2FS is flash-optimized and is Google's choice for Pixel devices.
 2. **EROFS, not squashfs or ext4, for read-only system/vendor logical partitions.** EROFS compresses better than ext4 and is specifically designed for Android-style verified system images.
 3. **Classical A/B logical partitions in v1, with Virtual A/B explicitly tracked and btrfs kept as a longer-horizon alternative.** The tradeoff is discussed in detail below. Classical A/B is the conservative default for first bring-up; Virtual A/B is the first space-saving alternative to evaluate; btrfs snapshots remain plausible but more radical.
-4. **A dedicated `store` volume** for the content-addressed package store. This is separate from `data` because it has different backup, encryption, and sharing requirements — see LLP 0009 and LLP 0067.
-5. **No dedicated cache partition.** Regenerable caches live either on the `store` volume (when keyed to immutable content) or in wipeable directories on `data`. Modern seamless-update Android devices do not need a separate OTA cache partition.
+4. **A dedicated `store` namespace and quota domain, not a fixed GPT partition.** The content-addressed package store remains logically separate from user data, but both live inside one growable `userdata` filesystem so free space is not stranded by an early partition-size guess.
+5. **No dedicated cache partition.** Regenerable caches live either under `/store` (when keyed to immutable content) or in wipeable directories under `/data`. Modern seamless-update Android devices do not need a separate OTA cache partition.
 6. **Full-disk encryption is not the model.** File-based encryption via fscrypt, matching modern Android (Credential Encrypted / Device Encrypted storage classes).
 
 ## Motivation
@@ -169,13 +168,11 @@ squashfs is an older read-only compressed filesystem. It would work for the syst
 │   vendor_b        EROFS+dm-verity  ~500 MB                   │
 │   Exposé OS image + per-device vendor blobs                  │
 ├─────────────────────────────────────────────────────────────┤
-│ store             F2FS+fscrypt    ~20 GB (grows)             │
-│   Content-addressed package store (LLP 0009)                 │
-│   System-wide package cache (LLP 0067)                       │
-│   Derived artifact cache (LLP 0032)                          │
-├─────────────────────────────────────────────────────────────┤
-│ data              F2FS+fscrypt    (remaining space)          │
-│   User data, app private storage, settings, media            │
+│ userdata          F2FS+fscrypt    (shared growable pool)     │
+│   /store  -> content-addressed package store, shared cache,  │
+│              deterministic derived artifacts                  │
+│   /data   -> user data, app private storage, settings, media │
+│   quotas/reservations keep store growth from starving users  │
 └─────────────────────────────────────────────────────────────┘
 
 Ephemeral caches live under wipeable directories on `data`
@@ -184,16 +181,22 @@ tmpfs mounted at /tmp, /run, /var/run — in memory only
 
 ### Rationale for specific choices
 
-**Why a separate `store` partition?**
+**Why a separate `store` namespace instead of a separate fixed partition?**
 
 The content-addressed package store (LLP 0009) and the shared package cache (LLP 0067) have several properties that make them distinct from user data:
 
 - **Different lifecycle.** Store contents are immutable once written. Only a privileged installer writes to it; apps only read from it. This is closer to the system partition semantically, but it grows with app installs, so it cannot be read-only.
 - **Different encryption model.** Store contents are already signed and content-addressed. They do not need per-user encryption (the signatures provide integrity, and the content is not secret — same apps on every device would share the same bytes). But they still benefit from fscrypt-style encryption against offline attacks.
 - **Different backup story.** You do not back up the store — the packages can be re-downloaded. User data you back up.
-- **Different size characteristics.** The store grows with installed apps. User data grows with photos, messages, downloaded files. Keeping them separate lets the system reason about "how much space are apps consuming" vs. "how much space is the user consuming" cleanly.
+- **Different size characteristics.** The store grows with installed apps. User data grows with photos, messages, downloaded files. Keeping them logically separate lets the system reason about "how much space are apps consuming" vs. "how much space is the user consuming" cleanly.
 
-Separating `store` from `data` is optional — you could put the store in a subdirectory of `data`. The partition split makes the distinction explicit in the layout, simplifies space accounting, and allows different mount options (e.g., `noatime` on the store, different encryption settings).
+The important distinction is therefore **logical and policy-level**, not "must be a fixed-size GPT partition." A hard 20 GB `store` partition would create the wrong failure mode: `store` fills while `data` has free space, or vice versa. Exposé should instead use one growable `userdata` filesystem with:
+
+- a `/store` namespace writable only by the installer and Tier 2 updater
+- quota / reservation controls so store growth cannot silently consume all user-visible free space
+- separate fscrypt policies and backup rules where appropriate
+
+This keeps the lifecycle separation while avoiding stranded-space failures. If a future device class offers cheap, reliable dynamic repartitioning for writable volumes, Exposé can revisit separate physical store/data volumes later.
 
 **Why Android boot images for `boot` / `init_boot` / `vendor_boot`?**
 
@@ -246,13 +249,13 @@ This matches the Android design and leans on LLP 0012 (Hardware Security TEE) fo
 
 ## Interactions with other LLPs
 
-- **LLP 0009 (Signed Content-Addressed App Bundles):** The content-addressed package store lives on the `store` partition. LLP 0009's deduplication and object model fit naturally on F2FS — each object is a file named by its content hash.
-- **LLP 0067 (System-Wide Package Cache):** Builds on LLP 0009's content-addressed model to share common dependencies across apps. The immutable shared source objects live on the `store` volume.
+- **LLP 0009 (Signed Content-Addressed App Bundles):** The content-addressed package store lives under the `/store` namespace on the shared `userdata` filesystem. LLP 0009's deduplication and object model fit naturally on F2FS — each object is a file named by its content hash.
+- **LLP 0067 (System-Wide Package Cache):** Builds on LLP 0009's content-addressed model to share common dependencies across apps. The immutable shared source objects live under `/store`.
 - **LLP 0011 (Base System Selection):** The glibc + systemd decision is unaffected by this layout.
 - **LLP 0012 (Hardware Security TEE):** Provides the root keys for fscrypt. Without a working TEE, encryption falls back to a software-only root (less secure but still meaningful).
 - **LLP 0021 (Capability Broker):** File access is mediated by the broker for picker-first flows. The filesystem layout does not directly affect this, but the separation of `store` (shared) from `data` (per-app) simplifies the broker's access control logic.
-- **LLP 0032 (Derived Artifact Cache):** Deterministic derived artifacts are keyed more narrowly than source package hashes and primarily live on the `store` volume. Wipeable transient scratch for derivation jobs lives on `data` rather than in a separate cache partition.
-- **LLP 0063 (Adaptive Driver Architecture):** Block device I/O goes through the kernel. The adaptive driver architecture applies to the block device driver the same way it applies to other subsystems: adaptive coalescing based on interaction mode, flash controller wake behavior tuned for mobile duty cycles.
+- **LLP 0032 (Derived Artifact Cache):** Deterministic derived artifacts are keyed more narrowly than source package hashes and primarily live under `/store`. Wipeable transient scratch for derivation jobs lives on `/data` rather than in a separate cache partition.
+- **LLP 0063 (Adaptive Driver Architecture):** Block device I/O goes through the kernel. The adaptive driver architecture applies to the block device driver the same way it applies to other subsystems: adaptive coalescing based on interaction mode, flash controller wake behavior tuned for mobile duty cycles. LLP 0063's eBPF objects live in `/lib/expose/bpf/` on the verified system image, so they are Tier 1 bytes updated via LLP 0068 rather than through `/store`.
 
 ## OTA update flow (A/B scheme)
 
@@ -263,7 +266,7 @@ The proposed OTA flow using A/B EROFS partitions:
 3. **Verify.** Compute the dm-verity hash tree root and verify the signature.
 4. **Mark the inactive slot as "try next boot."** This is a tiny metadata write to the bootloader-visible boot control block. Atomic.
 5. **Reboot.** The bootloader boots from the new slot.
-6. **Boot success signal.** If the new system boots and the user successfully interacts with it within some time window (or the update service confirms success), mark the new slot as "confirmed." Otherwise, on next boot, the bootloader reverts to the previous slot.
+6. **Boot success signal.** If the new system reaches the boot-success criteria defined in LLP 0068, mark the new slot as "confirmed." Otherwise, on next boot, the bootloader reverts to the previous slot.
 7. **Retain the inactive slot unchanged** until the next Tier 1 update overwrites it. Classical A/B reserves both slots up front; rollback availability does not create reclaimable user-data space.
 
 Key properties:
@@ -298,17 +301,17 @@ Filesystem development is ongoing. Specific things to watch:
 
 ## Open questions
 
-1. **Exact partition sizes.** The proposed sizes (3 GB per system slot, 20 GB for store) are starting points. Measure the actual OS image size after Phase 1 bring-up and adjust.
+1. **Exact slot sizes and writable-space policy.** The proposed system/vendor sizes are starting points. Measure the actual OS image size after Phase 1 bring-up and define the right `userdata` quota / reservation policy for `/store` versus `/data`.
 
 2. **F2FS compression for `data`?** F2FS supports per-file compression. Enabling it by default for the data partition would save space at the cost of some CPU on reads. Is this worth the complexity?
 
 3. **Block size alignment for EROFS vs. UFS/eMMC.** Storage controllers have their own block sizes. EROFS block size should be aligned to the hardware for best performance. Measure during bring-up.
 
-4. **TRIM/discard policy.** The data partition needs periodic TRIM to let the FTL reclaim freed blocks. Mount option `discard` runs TRIM on every delete (simpler but more overhead); `fstrim` cron job runs batches (more efficient). Android uses the latter; Exposé should too.
+4. **TRIM/discard policy.** The writable `userdata` filesystem needs periodic TRIM to let the FTL reclaim freed blocks. Mount option `discard` runs TRIM on every delete (simpler but more overhead); `fstrim` cron job runs batches (more efficient). Android uses the latter; Exposé should too.
 
 5. **Per-user encryption.** Initially, Exposé is single-user. If we later support multiple user profiles, each profile needs its own fscrypt keys. Plan for this in the key management design now, even if we do not implement it until later.
 
-6. **`.xpk` package contents vs. content-addressed objects.** LLP 0009 describes apps as a tree of content-addressed objects. When a user downloads an `.xpk` from a URL, those objects land on the `store` partition. Is there a distinction between "the `.xpk` file" and "the objects it contains"? Implementation detail, but needs to be clear in the installer.
+6. **`.xpk` package contents vs. content-addressed objects.** LLP 0009 describes apps as a tree of content-addressed objects. When a user downloads an `.xpk` from a URL, those objects land under `/store`. Is there a distinction between "the `.xpk` file" and "the objects it contains"? Implementation detail, but needs to be clear in the installer.
 
 7. **Virtual A/B and btrfs evaluation timeline.** When exactly do we compare classical A/B, Virtual A/B, and btrfs on the target devices? This RFC now commits to "Virtual A/B first, btrfs second," but the concrete milestone still needs to be assigned.
 

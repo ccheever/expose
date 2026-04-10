@@ -5,8 +5,8 @@
 **Systems:** Kernel, Drivers, Compositor, Power Management, Performance
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-09 (review findings incorporated)
-**Related:** LLP 0002, LLP 0004, LLP 0008, LLP 0013, LLP 0017, LLP 0030, LLP 0048, LLP 0055
+**Revised:** 2026-04-09 (review findings, state-struct fixes, and orchestration cross-links incorporated)
+**Related:** LLP 0002, LLP 0004, LLP 0008, LLP 0013, LLP 0017, LLP 0030, LLP 0048, LLP 0055, LLP 0066, LLP 0068, LLP 0071
 
 ## Summary
 
@@ -61,7 +61,7 @@ The compositor maintains a system-wide **interaction mode** that reflects the cu
 
 | Mode | Trigger | Duration | Characteristics |
 |------|---------|----------|-----------------|
-| **Active** | Touch-down, gesture start, keyboard input | While interaction continues + ~100ms after last event | Poll mode. Minimum latency. All cores available. Touch prediction active. GPU at max clock. Interrupt coalescing disabled. |
+| **Active** | Touch-down, gesture start, keyboard input | While interaction continues + a short trailing hold (~100ms before downgrade to `Animating` if motion continues, up to ~500ms before full idle downgrade to `Attentive`) | Poll mode. Minimum latency. All cores available. Touch prediction active. GPU at max clock. Interrupt coalescing disabled. |
 | **Animating** | Compositor-driven animation running, scroll deceleration | Until animation completes or is interrupted | Frame-paced. CPU/GPU clocked to meet frame deadline, no higher. Interrupt coalescing = 1 frame period. |
 | **Attentive** | Screen on, no active interaction, no animation | Until screen timeout or new interaction | Interrupt-driven. CPU at minimum frequency. GPU idle. Interrupt coalescing = 16-50ms. Timer coalescing aggressive. |
 | **Dormant** | Screen off | Until wake event (button, modem, alarm, lift-to-wake) | Deep sleep (suspend-to-RAM or s2idle). Only modem, RTC, and sensor hub can wake. |
@@ -77,6 +77,7 @@ struct InteractionState {
     mode: AtomicU8,           // Active=0, Animating=1, Attentive=2, Dormant=3
     frame_deadline_ns: AtomicU64,  // Next vsync deadline (0 if no frame pending)
     active_touch_count: AtomicU8,  // Number of fingers currently down
+    last_update_ns: AtomicU64,     // Monotonic timestamp of latest compositor heartbeat
     sequence: AtomicU64,      // Monotonic counter, incremented on every change
 }
 ```
@@ -156,8 +157,8 @@ Note: the earlier version of this pseudocode batched touch events in Attentive m
 A production driver architecture requires a clear answer to how eBPF programs are deployed, versioned, and updated:
 
 - **Source of truth:** eBPF programs live in the Exposé source tree alongside the kernel module shims they attach to. They are compiled as part of the OS image build.
-- **Deployment:** Programs ship as part of the OS image in `/lib/expose/bpf/`. systemd unit files at boot attach each program to its kernel hook via `bpftool` or an Exposé-specific loader.
-- **Updates:** OS updates atomically replace the BPF object files. The loader detaches the old program and attaches the new one. Because programs are stateless (all state lives in BPF maps, which persist across program swaps), updates are seamless.
+- **Deployment:** Programs ship as part of the verified system image in `/lib/expose/bpf/` (per LLP 0066). systemd unit files at boot attach each program to its kernel hook via `bpftool` or an Exposé-specific loader.
+- **Updates:** Tier 1 OTA updates (LLP 0068) atomically replace the BPF object files along with the rest of the slot contents. The loader detaches the old program and attaches the new one. Because programs are stateless (all state lives in BPF maps, which persist across program swaps), updates are seamless.
 - **Failure to load:** If a new program fails verification after an OS update, the loader reverts to the previous version and logs an error. If the previous version also fails (unlikely), the system falls back to a pure-kernel-module path with the eBPF optimization disabled. The device remains functional.
 - **Fallback mode:** Every driver subsystem must be usable without its eBPF optimization. eBPF is *always* an optimization layered on top of a working kernel shim, never the only path.
 
@@ -357,11 +358,11 @@ The interaction mode drives a single, system-wide coalescing policy. Instead of 
 
 #### Implementation
 
-A kernel module (or eBPF program attached to the timer subsystem) adjusts coalescing parameters when the interaction mode changes:
+The interaction mode drives a policy layer that applies the right knob in the right place: kernel knobs for IRQ moderation and CPU-idle hints, and user-space policy for per-thread timer slack and service-level batching. This is intentionally not modeled as a single magical "timer subsystem hook," because some of the relevant controls are kernel-global while others are per-process or per-thread.
 
 | Parameter | Active | Animating | Attentive | Dormant |
 |-----------|--------|-----------|-----------|---------|
-| Touch interrupt coalescing | Disabled (immediate) | Disabled (immediate) | 50ms | N/A (suspended) |
+| Touch interrupt coalescing | Disabled (immediate) | Disabled (immediate) | Disabled on the wake-critical path (first touch must arrive immediately) | N/A (suspended) |
 | Sensor interrupt coalescing | Disabled | 1 frame | 100ms | N/A |
 | Network interrupt coalescing | 50μs | 1ms | 10ms | N/A |
 | Timer slack (`PR_SET_TIMERSLACK`) | 0 | 1ms | 50ms | N/A |
@@ -369,7 +370,7 @@ A kernel module (or eBPF program attached to the timer subsystem) adjusts coales
 | GPU power state | Active, max clock | Active, frame-paced clock | Idle (power gated) | Off |
 | Display refresh rate | Governed by LLP 0048 | Governed by LLP 0048 | Governed by LLP 0048 | Off |
 
-Touch input is special in `Animating`: a new finger-down is often the event that **interrupts** the animation and pushes the system back to `Active`. Coalescing touch by one frame in this mode would directly add visible "why didn't it stop scrolling yet?" latency, so touch remains immediate even while other subsystems become frame-paced.
+Touch input is special in both `Attentive` and `Animating`. In `Attentive`, the first finger-down is the event that exits the low-power state, so the wake-critical path cannot add a 50ms batch delay. In `Animating`, a new finger-down is often the event that **interrupts** the animation and pushes the system back to `Active`. Coalescing touch by one frame in this mode would directly add visible "why didn't it stop scrolling yet?" latency, so touch remains immediate even while other subsystems become frame-paced.
 
 #### Display refresh rate: defer to LLP 0048
 
@@ -385,6 +386,8 @@ An earlier draft of this RFC attempted to map interaction mode directly to displ
 **Example:** A user is passively watching a video with no active touch input. Interaction mode is Attentive (no active touch, screen on). LLP 0048's content class for this surface is `video_playback`. The refresh rate should be cadence-friendly to the video's frame rate (e.g., 24 Hz for film content), *not* 1 Hz as a naive interaction-mode mapping would suggest. Dropping video to 1 Hz in Attentive mode would cause visible jank — a failure mode the content-class policy already prevents.
 
 This RFC updates the interaction mode design to be a *coarse system hint consumed by many subsystems*, including LLP 0048, but it no longer attempts to make refresh rate decisions directly.
+
+Cross-system arbitration of interaction mode, QoS, refresh-rate policy, thermal limits, and app lifecycle is owned by LLP 0071. This RFC defines the interaction-mode signal and the low-level consumers of that signal; it does not try to be the final arbiter when multiple policy systems disagree.
 
 ### 6. Compositor as the system clock
 
@@ -431,7 +434,7 @@ This section addresses "what happens when something breaks" — questions the ea
 
 1. **Compositor runs at elevated priority.** The compositor process uses real-time scheduling (`SCHED_FIFO` or `SCHED_RR`) with a priority above all normal workloads. This reduces the likelihood of priority inversion causing a stall.
 
-2. **Compositor heartbeat.** The compositor updates a monotonic `sequence` counter in the `InteractionState` struct on every event loop iteration. A kernel watchdog observes the sequence counter; if it fails to advance for more than 500ms while the compositor process is runnable, the watchdog forcibly transitions the interaction mode to Attentive. This ensures the worst case is degraded latency, not runaway power cost.
+2. **Compositor heartbeat.** The compositor updates both the monotonic `sequence` counter and `last_update_ns` timestamp in the `InteractionState` struct on every event loop iteration. A kernel watchdog observes the sequence counter; if it fails to advance for more than 500ms while the compositor process is runnable, the watchdog forcibly transitions the interaction mode to Attentive. This ensures the worst case is degraded latency, not runaway power cost.
 
 3. **Hard failure handling.** If the compositor process dies or is killed, systemd restarts it. The kernel watchdog transitions the system to Attentive immediately. When the compositor comes back, it re-reads persistent state (window positions, open apps) and resumes. Users see a brief black screen but not a crash.
 
@@ -441,7 +444,7 @@ This section addresses "what happens when something breaks" — questions the ea
 
 **Scenario:** A subsystem is in Attentive mode, its consumer thread is blocked in `eventfd_read()`, waiting for data. The compositor broadcasts an Active mode transition. How does the consumer wake up and switch to spin-wait behavior?
 
-**Mitigation:** The `InteractionState` struct includes an `eventfd` that is signaled on every mode transition. Consumers that are blocked in `eventfd_read()` for their own data ring are *also* registered to wake on the mode-transition eventfd (via `epoll` or `io_uring` waiting on multiple fds). When the mode changes to Active, the compositor signals the transition eventfd, all sleeping consumers wake, and each one re-enters its wait loop which now uses the spin-wait path.
+**Mitigation:** The shared `InteractionState` is paired with a mode-transition wake primitive (an `eventfd` or futex-address broadcast) that is signaled on every mode transition. Consumers that are blocked in `eventfd_read()` for their own data ring are *also* registered to wake on the mode-transition eventfd (via `epoll` or `io_uring` waiting on multiple fds). When the mode changes to Active, the compositor signals the transition eventfd, all sleeping consumers wake, and each one re-enters its wait loop which now uses the spin-wait path.
 
 Alternative implementation: the compositor could use a `futex` broadcast on the mode field. All consumers that have called `futex(..., FUTEX_WAIT, ...)` on that address wake simultaneously. This is lower-overhead than eventfd fan-out for large numbers of waiters.
 
@@ -491,7 +494,7 @@ These values are starting points. Phase 3 tunes them based on measured oscillati
 
 ## Implementation plan
 
-### Phase 1: Ring buffer library, interaction mode, and baseline measurement (Step 3-4 timeframe)
+### Phase 1: Ring buffer library, interaction mode, and baseline measurement (Step 3 through early Step 4 timeframe)
 
 - [ ] Implement the shared-memory ring buffer library in Rust
 - [ ] Define the `InteractionState` struct and compositor broadcast mechanism
@@ -505,7 +508,7 @@ These values are starting points. Phase 3 tunes them based on measured oscillati
 
 This phase does not depend on eBPF. It validates the core mechanism with pure user-space work plus a ring buffer.
 
-### Phase 2: Touch input via kernel shim + optional eBPF (Step 3 timeframe, validation gate)
+### Phase 2: Touch input via kernel shim + optional eBPF (late Step 3 / early Step 4 validation gate)
 
 - [ ] Write a minimal kernel module for the Nothing Phone touch controller (Goodix/Focaltech)
 - [ ] Module owns the hardware IRQ, reads registers, writes raw touch events to the ring buffer
@@ -572,7 +575,7 @@ Each phase of the implementation plan is also a validation checkpoint. The archi
 
 7. **Firmware-controlled subsystem crash recovery.** For modem and DSP subsystems, the kernel shim cannot force-stop the hardware on daemon crash — it must rely on the firmware's own reset mechanism. What is the actual recovery time? How do we signal the user gracefully during recovery?
 
-8. **Cross-cutting tuning coordination.** Interaction mode, per-interaction QoS (LLP 0030), content class (LLP 0048), thermal policy (LLP 0055), and app lifecycle (LLP 0017) are five different systems that all influence power and latency. Who arbitrates when they conflict? A dedicated "policy orchestrator" service, or does the compositor play that role?
+8. **Initial implementation shape for policy orchestration.** LLP 0071 now owns the arbitration policy between interaction mode, per-interaction QoS, content class, thermal policy, and app lifecycle. The remaining question for this RFC is only whether the first orchestrator implementation lives inside the compositor process or as a sibling privileged service.
 
 ## Prior art and references
 
