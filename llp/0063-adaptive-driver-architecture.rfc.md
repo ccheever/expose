@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-09 (review findings, state-struct fixes, and orchestration cross-links incorporated)
-**Related:** LLP 0002, LLP 0004, LLP 0008, LLP 0013, LLP 0017, LLP 0030, LLP 0048, LLP 0055, LLP 0066, LLP 0068, LLP 0071
+**Related:** LLP 0002, LLP 0004, LLP 0008, LLP 0013, LLP 0017, LLP 0030, LLP 0048, LLP 0055, LLP 0066, LLP 0068, LLP 0072
 
 ## Summary
 
@@ -387,7 +387,7 @@ An earlier draft of this RFC attempted to map interaction mode directly to displ
 
 This RFC updates the interaction mode design to be a *coarse system hint consumed by many subsystems*, including LLP 0048, but it no longer attempts to make refresh rate decisions directly.
 
-Cross-system arbitration of interaction mode, QoS, refresh-rate policy, thermal limits, and app lifecycle is owned by LLP 0071. This RFC defines the interaction-mode signal and the low-level consumers of that signal; it does not try to be the final arbiter when multiple policy systems disagree.
+Cross-system arbitration of interaction mode, QoS, refresh-rate policy, thermal limits, and app lifecycle is owned by LLP 0072. This RFC defines the interaction-mode signal and the low-level consumers of that signal; it does not try to be the final arbiter when multiple policy systems disagree.
 
 ### 6. Compositor as the system clock
 
@@ -575,7 +575,7 @@ Each phase of the implementation plan is also a validation checkpoint. The archi
 
 7. **Firmware-controlled subsystem crash recovery.** For modem and DSP subsystems, the kernel shim cannot force-stop the hardware on daemon crash — it must rely on the firmware's own reset mechanism. What is the actual recovery time? How do we signal the user gracefully during recovery?
 
-8. **Initial implementation shape for policy orchestration.** LLP 0071 now owns the arbitration policy between interaction mode, per-interaction QoS, content class, thermal policy, and app lifecycle. The remaining question for this RFC is only whether the first orchestrator implementation lives inside the compositor process or as a sibling privileged service.
+8. **Initial implementation shape for policy orchestration.** LLP 0072 now owns the arbitration policy between interaction mode, per-interaction QoS, content class, thermal policy, and app lifecycle. The remaining question for this RFC is only whether the first orchestrator implementation lives inside the compositor process or as a sibling privileged service.
 
 ## Prior art and references
 

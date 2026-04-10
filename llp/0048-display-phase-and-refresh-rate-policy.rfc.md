@@ -5,7 +5,7 @@
 **Systems:** Compositor, Display, Power, Performance
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0003, LLP 0010, LLP 0030, LLP 0035, LLP 0038, LLP 0042, LLP 0063, LLP 0071
+**Related:** LLP 0003, LLP 0010, LLP 0030, LLP 0035, LLP 0038, LLP 0042, LLP 0063, LLP 0072
 
 ## Summary
 
