@@ -5,11 +5,13 @@
 **Systems:** Runtime, SDK, Terminal, Compositor, Apps, Distribution
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0088
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0099, LLP 0104
 
 ## Summary
 
 This RFC proposes that Exposé should support developing Expo apps **on the device itself** — a complete author-to-run loop that does not require a laptop, desktop, or external computer. A user should be able to write an Expo app, run it, debug it, iterate on it, and publish it, entirely on their Exposé phone.
+
+This remains an important differentiator, but it is a **parallel launch-adjacent program**, not part of the minimum reference-phone bar in LLP 0104. The first credible phone should not slip because Exposé Studio is still catching up.
 
 This is not about bolting a code editor onto a phone as a novelty. It is about three things:
 
@@ -31,7 +33,7 @@ This is not about bolting a code editor onto a phone as a novelty. It is about t
 
 5. **Publishing is one tap.** From the editor, the developer can build a signed .xpk bundle (LLP 0009) and publish it to the Exposé Directory or any URL. No CI/CD pipeline required for simple apps.
 
-6. **Desktop mode (LLP 0088) is the power mode.** On-device development works on the phone screen (for quick edits, small projects, learning), but the serious experience is with a keyboard, mouse, and external display. The editor adapts its layout for desktop mode: file tree sidebar, tabbed editor, terminal panel, preview pane.
+6. **Desktop mode (LLP 0099) is the power mode.** On-device development works on the phone screen (for quick edits, small projects, learning), but the serious experience is with a keyboard, mouse, and external display. The editor adapts its layout for desktop mode: file tree sidebar, tabbed editor, terminal panel, preview pane.
 
 ## Motivation
 
@@ -304,23 +306,23 @@ Things on-device development will not do well, at least initially:
 
 ## Implementation priority
 
-On-device development is a headline feature that distinguishes Exposé from every other mobile OS. It should ship with the platform or shortly after — but a code editor is a substantial project that should not compete with the core OS bring-up (LLP 0058 Phases 0-4). Realistic phasing:
+On-device development is a headline feature that distinguishes Exposé from every other mobile OS. It should advance in parallel and ideally land close to launch, but a code editor is a substantial project that should not compete with the core OS bring-up or delay the reference phone (LLP 0058, LLP 0104). Realistic phasing:
 
-**Phase 1 (launch): Minimal editor + preview.**
+**Phase 1 (launch-adjacent, non-blocking): Minimal editor + preview.**
 - Code editor with syntax highlighting and basic autocomplete.
 - Bundler (SWC-based) running on device.
 - Live preview with Fast Refresh.
 - Create new project from template.
 - No git, no publishing, no debugger.
 - Target: "a student can write and run their first Expo app on-device."
-- **Timing reality check:** This phase is itself a significant project — a performant code editor with syntax highlighting, a working on-device bundler, and Fast Refresh integration. Work can begin in parallel with Phase 4-5 of LLP 0058 (Hermes + React Native bring-up), since the bundler and editor depend on Hermes being functional. Shipping at launch is ambitious but appropriate for a headline feature.
+- **Timing reality check:** This phase is itself a significant project — a performant code editor with syntax highlighting, a working on-device bundler, and Fast Refresh integration. Work can begin in parallel with Phase 4-5 of LLP 0058 (Hermes + React Native bring-up), since the bundler and editor depend on Hermes being functional. Shipping at launch is ambitious; shipping shortly after a credible reference phone is acceptable.
 
-**Phase 2 (launch or shortly after): Full editor + git + publishing.**
+**Phase 2 (shortly after reference-phone credibility): Full editor + git + publishing.**
 - Git integration (clone, commit, push, pull).
 - Publish to Exposé Directory from device.
 - Terminal panel.
 - JavaScript console/debugger.
-- Desktop-mode layout (LLP 0088).
+- Desktop-mode layout (LLP 0099).
 - Target: "a developer can build and ship a real app without a laptop."
 
 **Phase 3 (post-launch): Advanced features.**
@@ -353,7 +355,7 @@ VS Code's *concepts* are the right model (file tree, tabs, terminal, extensions)
 
 Accept that development requires a separate computer, as every other mobile OS does.
 
-**Why not:** This concedes a core value of the project. If the phone is a real computer (LLP 0004, LLP 0088), it should be able to build software for itself. And practically, requiring a laptop excludes the demographics most likely to adopt a new, open mobile OS.
+**Why not:** This concedes a core value of the project. If the phone is a real computer (LLP 0004, LLP 0099), it should be able to build software for itself. And practically, requiring a laptop excludes the demographics most likely to adopt a new, open mobile OS.
 
 ## Open questions
 

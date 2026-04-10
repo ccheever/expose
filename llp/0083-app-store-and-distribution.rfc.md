@@ -5,11 +5,13 @@
 **Systems:** Distribution, Developer Experience, Monetization, Trust, Discovery
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0004, LLP 0009, LLP 0020, LLP 0036, LLP 0073, LLP 0076, LLP 0077
+**Related:** LLP 0004, LLP 0009, LLP 0020, LLP 0036, LLP 0073, LLP 0076, LLP 0077, LLP 0101, LLP 0102
 
 ## Summary
 
 This RFC defines the Expose App Directory: the primary (but not exclusive) surface for discovering, installing, and updating apps on Expose. The design follows from decisions already made elsewhere in the system — content-addressed bundles (LLP 0009), open developer identity (LLP 0020), web apps as first-class citizens (LLP 0073), 4.7% IAP fee with opt-out (LLP 0076), and optional accounts (LLP 0077).
+
+Per LLP 0101, the directory is a cloud convenience service and discovery surface, not the trust root of installation and not a prerequisite for a usable phone.
 
 The central framing:
 
@@ -245,7 +247,7 @@ Developers provide:
 
 #### Developer analytics
 
-What analytics the directory provides to developers — crash reporting, usage metrics, and the privacy implications of those features — will be addressed in a separate LLP on telemetry and analytics policy.
+What analytics the directory provides to developers — crash reporting, usage metrics, and the privacy implications of those features — is governed by LLP 0102 rather than being an ad hoc directory-local policy.
 
 ### Pricing and payments
 

@@ -6,11 +6,11 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-10
-**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0073, LLP 0087
+**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0087, LLP 0091, LLP 0101, LLP 0104
 
 ## Summary
 
-This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with one deeply supported Qualcomm device path and only bounded secondary-device research, replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, provides an iOS source compatibility layer for porting Swift/Objective-C apps, and ships with an iOS-inspired security model and a macOS-inspired distribution model.
+This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with **one deeply supported Qualcomm-family reference phone** and only bounded secondary-device research. It replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, and ships with an iOS-inspired security model plus an open, non-gatekeeping distribution model. Installed web apps and iOS source compatibility remain important secondary tiers, but they are **not** coequal v1 schedule drivers for the first credible phone.
 
 The v1 performance strategy is broader than "build a fast compositor." It centers on compositor-native motion plus app readiness, wake/unlock latency, text-editing and feed/image hot paths, and camera responsiveness. Expose should optimize for first visible response and first useful progress rather than maximizing the number of resident background apps.
 
@@ -134,6 +134,8 @@ For shipping-phone viability, the real hardware bottlenecks are telephony, camer
 
 **API surface:** The system API should feel familiar to iOS developers. This doesn't mean copying UIKit verbatim — it means the conceptual model (view controllers, navigation stacks, lifecycle events, delegate patterns) should be recognizable. An iOS developer reading Expose API docs should think "oh, this is like X" rather than "what is this."
 
+**Reference-phone discipline:** The architecture distinguishes between work required to make one device a credible daily-driver phone and work that expands the platform afterward. The reference-phone bar is defined in LLP 0104 and grounded in LLP 0091's Bar B / Bar C split. Broad UIKit portability, deeper installed-web-app identity services, and other expansion tracks should not distort the primary phone schedule.
+
 ### 4. Native runtime and process model
 
 A core principle of Expose: **no JVM in the stack.** The system is native-first. Apps are either compiled native binaries or run in lightweight runtimes (Hermes for JS). The OS should be fast to run code written in Rust, C++, Swift, and Zig — these four languages are first-class citizens.
@@ -195,7 +197,7 @@ See LLP 0061 for the full design. Key points:
 - Swift and Objective-C are first-class languages on Expose
 - Foundation, Dispatch, and a constrained UIKit subset (`UIKitCompat`) provide familiar APIs
 - Compatibility apps are native Expose apps — they use the same compositor, capability broker, and packaging as Expo apps
-- `UIKitCompat` is a supported secondary SDK, not a replacement for Expo as the primary app framework
+- `UIKitCompat` is a supported secondary SDK, not a replacement for Expo as the primary app framework, and v1 planning assumes Level 0/1 portability before any broader UIKit ambition
 - Metal is not supported; rendering goes through Expose's Vulkan/Skia stack
 
 **Why source compat over binary compat:** iOS binaries depend on Apple-signed frameworks, proprietary runtime behavior, and an ABI contract Expose doesn't control. Source compatibility is realistic; binary compatibility is not.
@@ -228,11 +230,13 @@ Security is a first-class design concern, not a bolt-on. The model draws heavily
 
 **No mandatory app store.** Apps can be installed from any source — a website, a file share, ADB-style sideloading, an app directory. The OS warns about risks (unverified developer, unusual permissions) but does not block installation.
 
-**Expose Directory:** An optional, curated app directory (like Homebrew Cask, not like the Play Store). Listing is not a tollbooth — there's no 30% cut, no multi-week review process. Basic safety checks (malware scanning, permission transparency) with fast turnaround.
+**Expose Directory:** An optional app directory. It is a discovery and convenience service, not the trust root of the device and not a requirement for app installation. Listing is not a tollbooth — there's no 30% cut, no multi-week review process. Basic safety checks (malware scanning, permission transparency) with fast turnaround.
 
 **URL-first installation / instant loading:** Explore a model where signed Expose packages can be installed or lazily fetched from a URL, cached locally, and activated with minimal first-open delay. URL is transport, not trust. A parallel installed-web-app tier may exist under its own RFC, but it does not replace signed package identity for native apps.
 
 **Updates:** Apps update themselves (OTA via Expo Updates or similar). The OS provides a system-level update mechanism for OS components.
+
+**Cloud boundary:** Expose-operated services such as optional accounts, push, directory infrastructure, and hosted backup are convenience/control-plane services governed by LLP 0101. Core phone viability must not depend on signing into Expose cloud services.
 
 ## Alternatives considered
 
@@ -264,47 +268,43 @@ Google's Fuchsia uses the Zircon microkernel and has a capability-based security
 - Get a Wayland compositor displaying graphics with touch input
 - Run a React Native app (Hermes + Fabric) rendering to the Wayland surface as a bootstrap feasibility step, not the final v1 submission contract
 - Validate GPU driver status (Mesa) on target hardware
-- Bring up the Pixel 10 Pro XL as a secondary target once the Nothing path is understood
+- Run only a bounded secondary-target feasibility probe (currently Pixel 10 Pro XL) once the Nothing path is understood
 
 If any of these steps prove infeasible, the architecture needs revision before proceeding.
 
-### Phase 1: Skeleton OS (months)
+### Phase 1: Skeleton OS and semantic foundations (months)
 - Minimal bootable system: kernel + init + compositor + shell
 - Touch input, basic gestures
+- Compositor-owned semantic tree and accessibility / agent substrate foundations
 - A single React Native app running as the "launcher"
 - Basic system services: Wi-Fi, display brightness, battery
 - No telephony, no camera yet
 
-### Phase 2: App platform (months)
+### Phase 2: Reference-phone app platform (months)
 - Expo SDK targeting Expose's native APIs
 - Multiple apps running simultaneously
 - App lifecycle management (background, suspend, kill)
 - Permission system (basic capability model)
 - File system, storage, basic sharing between apps
+- Shell surfaces and core components audited for semantic correctness
 
-### Phase 3: Phone functionality (months)
+### Phase 3: Reference-phone functionality and supportability (months)
 - Telephony (calls, SMS/MMS)
 - Cellular data
 - Camera
 - Notifications (local + push)
 - Bluetooth, NFC
 - GPS / location services
+- OTA system updates, recovery, and factory reset
+- Accessibility launch baseline for core shell and first-party apps
 
-### Phase 4: iOS source compatibility (parallel with Phase 2-3)
-- Swift toolchain targeting Expose
-- Foundation and Dispatch support
-- UIKitCompat subset for common app patterns
-- Port reference apps to validate the compatibility layer
+### Phase 4: Expansion programs (parallel, non-blocking)
+- Swift toolchain targeting Expose plus Level 0/1 iOS portability groundwork
+- Installed-web-app tier with basic first-class integration
+- Optional account/cloud services beyond core phone viability
+- Other platform-expansion work that does not distort the reference-phone schedule
 
-### Phase 5: Polish and daily-driver readiness
-- Settings app with full system configuration
-- OTA system updates
-- App directory
-- Extensive testing on target devices
-- Performance optimization (startup time, frame rate, battery)
-- Accessibility
-
-### Phase 6: Broader hardware and audience
+### Phase 5: Broader hardware and audience
 - Additional device support
 - Developer documentation and tooling
 - Community building
@@ -318,9 +318,12 @@ Several questions from the first version of this RFC now have current answers in
 2. **Compositor bootstrap strategy.** Current working direction: bootstrap quickly with existing scaffolding, then converge on LLP 0008's custom compositor path centered on layer/surface transactions and compositor-native motion. LLP 0007 remains benchmark-gated research, not the default follow-on assumption. See LLP 0008, LLP 0007, and LLP 0016.
 3. **Hermes process model.** Current working direction: per-app Hermes instances, not a shared system runtime. See LLP 0016.
 4. **Telephony backend direction.** Current working direction: a native telephony service over ModemManager/QMI on the Nothing Phone path, with a separate bridge/research story for the Pixel modem. See LLP 0019 and LLP 0016.
-5. **App signing and developer identity.** Current working direction: long-lived app root keys with optional identity binding layered on top, plus explicit trust tiers. See LLP 0015, LLP 0020, and LLP 0016.
-6. **Browser strategy.** Current working direction: ship full Chromium rather than a thin WebView shell or a from-scratch browser. See LLP 0016.
-7. **Battery management direction.** Current working direction: iOS-style suspension, OS-scheduled background work, timer coalescing, and deep suspend when the hardware path allows it. See LLP 0017 and LLP 0016.
+5. **Accessibility and semantic architecture.** Current working direction: the compositor owns a unified semantic substrate and accessibility is built into the platform from the start, not bolted on later. See LLP 0069, LLP 0071, and LLP 0016.
+6. **App signing and developer identity.** Current working direction: long-lived app root keys with optional identity binding layered on top, plus explicit trust tiers. See LLP 0015, LLP 0020, and LLP 0016.
+7. **Browser strategy.** Current working direction: ship full Chromium rather than a thin WebView shell or a from-scratch browser. See LLP 0016.
+8. **Battery management direction.** Current working direction: iOS-style suspension, OS-scheduled background work, timer coalescing, and deep suspend when the hardware path allows it. See LLP 0017 and LLP 0016.
+9. **Reference-phone-first execution discipline.** Current working direction: one deeply supported primary device clears the reference-phone bar before expansion programs become schedule drivers. See LLP 0091 and LLP 0104.
+10. **Cloud service boundary.** Current working direction: Expose-operated cloud services are optional conveniences layered on top of a device that still works without them. See LLP 0101.
 
 ## Remaining open questions
 
@@ -333,6 +336,4 @@ Several questions from the first version of this RFC now have current answers in
 
 4. **What does "feels like iOS" mean concretely?** We need a more explicit design language, interaction vocabulary, motion system, and typography governance so "polish" is reviewable rather than purely aspirational.
 
-5. **Accessibility architecture.** Accessibility is required, but the concrete architecture is still open: semantics pipeline, screen reader model, switch access, magnification, and how these cut across the compositor, SDK, and built-in surfaces.
-
-6. **Instant app loading model.** How does the "load apps like websites" model work in practice? What is the security model for apps loaded from arbitrary URLs, and how does that interact with signing, capabilities, caching, and updates?
+5. **Instant app loading model.** How does the "load apps like websites" model work in practice? What is the security model for apps loaded from arbitrary URLs, and how does that interact with signing, capabilities, caching, and updates?

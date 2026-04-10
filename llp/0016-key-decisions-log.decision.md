@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
 **Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0073, LLP 0092, LLP 0093, LLP 0094, LLP 0095
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104
 
 ## Summary
 
@@ -28,6 +28,10 @@ Unless an entry explicitly says `Accepted`, treat it as the current working dire
 ### Target hardware
 
 **Nothing Phone (4a) Pro** (Pink, 12+256GB) is the primary bring-up and shipping target. **Pixel 10 Pro XL** (Porcelain, 512GB, Unlocked) is the current non-primary research device. Phase 0 targets the Nothing path directly and runs a bounded secondary-candidate feasibility probe in parallel per LLP 0087; Pixel is not treated as a guaranteed second supported device unless it clears the gates.
+
+### Reference phone first
+
+Current working direction from LLP 0091 and LLP 0104. The schedule-driving goal is one credible reference phone on the primary device, not simultaneous closure of every attractive platform idea in the repo. The spine is the work needed to clear daily-driver viability plus honest supportability; other programs are real, but non-blocking until the first phone is credible.
 
 ### Primary language: Rust
 
@@ -63,7 +67,7 @@ Embedded WebView or stripped-down browser is unlikely to be good enough. Ship a 
 
 ### Installed web apps: basic tier first, deep Chromium integration later
 
-Current working direction from LLP 0073. Expose should support installable web apps with launcher presence, isolated process/accounting, lifecycle, notifications, and capability bridging. Full Chromium compositor/input unification is a later, benchmark-gated optimization rather than a launch assumption.
+Current working direction from LLP 0073. Expose should support installable web apps with launcher presence, isolated process/accounting, lifecycle, notifications, and capability bridging. Full Chromium compositor/input unification is a later, benchmark-gated optimization rather than a launch assumption. The Expose-provided developer-handle namespace and other hosted identity conveniences are valuable, but they are not allowed to become reference-phone blockers.
 
 ### Expo SDK: adapters for Expose
 
@@ -72,6 +76,10 @@ The Expo SDK will target Expose via adapters — each SDK module gets an Expose 
 ### UIKitCompat scope: Level 0/1 first
 
 Current working direction from LLP 0061. v1 planning assumes Swift/Objective-C toolchain support plus Foundation-level portability first. Level 2 UIKit-style app portability is a later expansion and must not block core Expo SDK, browser, telephony, camera, or readiness work.
+
+### On-device development: launch-adjacent, non-blocking
+
+Current working direction from LLP 0090. A strong on-device development story is desirable and aligned with the product identity, but it should advance as a parallel program and must not outrank reference-phone credibility work.
 
 ### Fonts and text rendering
 
@@ -145,11 +153,19 @@ FCM cannot be used by native Expose apps — it requires Google Play Services, w
 
 **Protocol:** WebPush (RFC 8030) / UnifiedPush compatible. Open standard, not proprietary. App backends send pushes via standard HTTP POST to a WebPush endpoint. Libraries exist in every language.
 
-**Default server: Expo-operated.** Out of the box, the device connects to a push relay server run by Expo. It just works, no configuration needed.
+**Default server: Expo-operated.** Out of the box, the device connects to a push relay server run by Expo. It just works, no configuration needed, but this is a convenience default rather than a mandatory sign-in path.
 
 **User-configurable.** In Settings, users can see which push relay servers they're connected to, add additional ones (self-hosted ntfy, corporate server, etc.), or remove the Expo default. Multiple relay servers can be active simultaneously.
 
 **Server implementation:** ntfy (open source, production-ready) or a fork of it. The system push daemon is a straightforward system service.
+
+### Cloud service boundary
+
+Current working direction from LLP 0101. Expose-operated cloud services are convenience and control-plane services layered on top of a device that still works without them. Push, optional account identity, the directory backend, model updates, and hosted backup may default to Expo-operated services, but the device's core phone viability, local install path, and security model do not depend on those services being mandatory or exclusive.
+
+### Telemetry, crash reporting, and diagnostics
+
+Current working direction from LLP 0102. Stable-channel telemetry and crash upload are explicit user-consent features, not ambient entitlements the platform silently assumes. Rollout gating should rely on opt-in cohorts, dogfood, and preview channels rather than pretending universal diagnostics upload exists. Cross-app tracking is out of bounds.
 
 ### Live Activities (real-time glanceable UI)
 
@@ -165,7 +181,7 @@ Required from day one. The OS batches CPU wakes aggressively — instead of each
 
 ### Accessibility
 
-Needs to be designed into the UI framework from the start, not bolted on later. No specific model chosen yet.
+Current working direction from LLP 0069 and LLP 0071. The compositor owns a unified semantic substrate; accessibility is a first consumer of that substrate, not a separate retrofit stack. Dynamic type, contrast accommodations, screen reader, and other non-visual interaction paths are launch architecture, not Phase 5 polish.
 
 ### Base system: from scratch, glibc, systemd
 
@@ -179,6 +195,10 @@ Needs to be designed into the UI framework from the start, not bolted on later. 
 - **glibc** — binary compatibility with Chromium and the broader Linux ecosystem. musl's size advantages are irrelevant on 256GB devices with 12GB RAM.
 - **systemd** — service management, udev, logind, power management (sleep targets, inhibit system), cgroup resource management. postmarketOS itself migrated to systemd in v25.06 because OpenRC lacked these.
 - **Nothing Phone (4a) Pro is device #1.** Snapdragon 7 Gen 4 with Adreno 722 GPU — Mesa's Turnip driver is the most mature mobile Vulkan driver. The Pixel 10 Pro XL has a Imagination DXT-48-1536 GPU (PowerVR) with no mature open-source Vulkan driver, so it remains a research candidate rather than an assumed second validation device unless LLP 0087's gates are met.
+
+### Recovery, factory reset, and supportability
+
+Current working direction from LLP 0103. OTA rollback, recovery mode, safe mode, factory reset, and diagnosable failure paths are part of launch readiness for a real phone. They are not cleanup work for "later when the OS is stable."
 
 See LLP 0011 for full research.
 

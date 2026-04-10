@@ -1,4 +1,4 @@
-# LLP 0087: Universal Undo — System-Wide Reversibility as an OS Primitive
+# LLP 0098: Universal Undo — System-Wide Reversibility as an OS Primitive
 
 **Type:** Research
 **Status:** Draft

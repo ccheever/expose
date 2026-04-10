@@ -5,7 +5,7 @@
 **Systems:** Identity, Accounts, Security, Sync, SDK, Distribution
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0012, LLP 0021, LLP 0022, LLP 0028, LLP 0040, LLP 0066, LLP 0069, LLP 0070, LLP 0076
+**Related:** LLP 0002, LLP 0004, LLP 0012, LLP 0021, LLP 0022, LLP 0028, LLP 0040, LLP 0066, LLP 0069, LLP 0070, LLP 0076, LLP 0080, LLP 0101, LLP 0103
 
 ## Summary
 
@@ -13,7 +13,7 @@ This RFC defines Exposé's OS-level account framework — how users sign into th
 
 The design is structured in three layers:
 
-1. **Exposé account (optional device identity).** An Expo account signed into the device itself. Unlocks settings sync, IAP entitlement sync (LLP 0076), cross-device continuity (LLP 0022), cloud backup, subscription family sharing, and app installation sync across devices. **Strictly optional** — the device is fully functional without one, in the same way a Mac works without an Apple ID. Setup nudges the user to sign in because it genuinely improves the experience, but the skip path is always a single tap and is never labeled as degraded.
+1. **Exposé account (optional device identity).** An Expo account signed into the device itself. Unlocks settings sync, IAP entitlement sync (LLP 0076), cross-device continuity (LLP 0022), cloud backup, subscription family sharing, and app installation sync across devices. **Strictly optional** — the device is fully functional without one, in the same way a Mac works without an Apple ID. Setup nudges the user to sign in because it genuinely improves the experience, but the skip path is always a single tap and is never labeled as degraded. Per LLP 0101, this is a default cloud identity service, not the mandatory root of device operation.
 
 2. **OS-level account framework.** A general mechanism for adding third-party accounts (Google, Microsoft, GitHub, Discord, Apple, Proton, and others) at the OS level. Apps access these accounts through the capability broker (LLP 0021) rather than each app prompting for its own credentials. Multiple accounts per service are first-class. The framework supports both data access mode (apps read/write the account's data) and identity-only mode (apps authenticate the user without data access).
 
@@ -27,7 +27,7 @@ Key design commitments:
 - **Privileged secure OAuth browser.** OAuth flows do not run in app-owned WebViews. A system-managed secure browser surface handles them, preventing apps from tampering with the authentication flow.
 - **Refresh tokens in the TEE.** Long-lived authentication material is stored in hardware-backed secure storage (LLP 0012), non-extractable.
 - **Offer-don't-auto-pull for linked accounts from Expo cloud.** When you sign into an Exposé account that already has linked Google/GitHub/etc. accounts from Expo's web integration, the device offers to add them, with clear messaging. It never pulls them automatically.
-- **Clean sign-out.** When a user removes an Exposé account, the associated cached data is deleted locally (short-term behavior). A cloud backup system will eventually let users back up before sign-out, but that is a future RFC.
+- **Clean sign-out.** When a user removes an Exposé account, the associated cached data is deleted locally (short-term behavior). Backup / recovery behavior before sign-out follows LLP 0080 and LLP 0103 rather than being left implicit.
 
 ## Motivation
 
@@ -112,7 +112,7 @@ This RFC fills that gap by defining the account framework that all of those depe
 
 ### Layer 1: The Exposé account
 
-The Exposé account is the optional primary device identity. Under the hood it is an Expo account — Expo (the company) already operates an account system for their cloud services, and Exposé (the OS) uses it as the canonical identity rather than building a second one. This makes Expo the central identity provider for the OS, similar to Apple ID for Apple devices.
+The Exposé account is the optional primary device identity. Under the hood it is an Expo account — Expo (the company) already operates an account system for their cloud services, and Exposé (the OS) uses it as the default cloud identity rather than building a second one. Per LLP 0101, this makes Expo the default convenience provider for cloud-backed identity services, not the mandatory control point for device operation.
 
 **What signing in provides:**
 
@@ -121,7 +121,7 @@ The Exposé account is the optional primary device identity. Under the hood it i
 - **Family sharing** for subscriptions and select content (LLP 0076).
 - **Cross-device continuity** (LLP 0022): handoff, universal clipboard, AirDrop-equivalent, call/SMS continuity.
 - **Installation sync.** When you sign into a new Exposé device, your app list is offered for restoration.
-- **Cloud backup** (future). End-to-end encrypted backups of user data to Expo-operated or user-selected storage.
+- **Cloud backup** (per LLP 0080 / LLP 0101). End-to-end encrypted backups of user data to Expo-operated or user-selected storage.
 - **Device find / locate.** Find a lost phone via the Expo account.
 - **Push identity.** The device registers with Expo's push service under the user's account, enabling per-user push routing.
 - **Directory purchase history.** What apps you have bought, past installs, refund history.
@@ -171,7 +171,7 @@ Kiosk devices skip account setup entirely. The account framework is optional, an
 
 From Settings → Account → Sign Out, the user can remove the Exposé account. The current design (short-term) deletes all locally cached sync data: downloaded app purchase history, sync metadata, continuity pairing records. App data itself (photos, documents, messages) is not deleted — that belongs to the user regardless of their Exposé account status.
 
-The long-term design includes a cloud backup flow: before sign-out, the user is offered to back up their device to Expo-operated or user-configured storage. Sign-out then proceeds safely. That backup system is a future RFC (probably LLP 0078 or similar).
+The long-term design includes a cloud backup flow: before sign-out, the user is offered backup options per LLP 0080 and recovery/support flows per LLP 0103. Sign-out then proceeds safely.
 
 ### Layer 2: The OS-level account framework
 
@@ -691,38 +691,33 @@ Default checkmarks on for accounts that are likely useful (Google, GitHub), off 
 - [ ] Slack, Zoom, Dropbox
 - [ ] Others as demand emerges
 
-### Phase 9: Cloud backup and safe sign-out (future RFC)
+### Phase 9: Cloud backup and safe sign-out (LLP 0080 / LLP 0103)
 
 - [ ] Backup flow before Exposé account sign-out
 - [ ] User-selectable backup target (Expo cloud, user-owned storage)
 - [ ] Restore flow on new device
-- [ ] This is a future LLP — see Open Questions
 
 ## Open questions
 
-1. **Cloud backup RFC.** Long-term sign-out should offer backup before deleting local data. This is a separate RFC (probably next). What does Exposé's backup model look like? End-to-end encrypted, user-selected storage location, Expo-operated optional? Lots of design space.
+1. **iCloud Drive access.** Apple provides no third-party API. Users with significant iCloud Drive usage cannot access their files from Exposé. Documented as a known limitation. Is there a workaround (e.g., a macOS companion app that syncs iCloud Drive to a user-accessible location)?
 
-2. **iCloud Drive access.** Apple provides no third-party API. Users with significant iCloud Drive usage cannot access their files from Exposé. Documented as a known limitation. Is there a workaround (e.g., a macOS companion app that syncs iCloud Drive to a user-accessible location)?
+2. **Proton Bridge implementation.** Proton's end-to-end encryption model means some data is only decryptable client-side. The "Proton Bridge" is an app that runs locally and decrypts data for standard IMAP/SMTP clients. Do we embed Proton Bridge logic into Exposé's mail service, or require users to run Bridge on a separate device? The former is better UX but requires engaging with Proton for API or source access.
 
-3. **Proton Bridge implementation.** Proton's end-to-end encryption model means some data is only decryptable client-side. The "Proton Bridge" is an app that runs locally and decrypts data for standard IMAP/SMTP clients. Do we embed Proton Bridge logic into Exposé's mail service, or require users to run Bridge on a separate device? The former is better UX but requires engaging with Proton for API or source access.
+3. **Default account conflicts.** If a user has multiple accounts and multiple apps want a "default" mail account, what happens when different apps want different defaults? User picks per-app? Single global default? Probably per-app with a global default as fallback.
 
-4. **Default account conflicts.** If a user has multiple accounts and multiple apps want a "default" mail account, what happens when different apps want different defaults? User picks per-app? Single global default? Probably per-app with a global default as fallback.
+4. **Account sync frequency under power constraints.** LLP 0017 and LLP 0063 define aggressive power saving. How often do mail accounts sync when the phone is in Attentive or Dormant mode? Push delivery (Gmail, Exchange) is cheap; polling is expensive. Need concrete policies.
 
-5. **Account sync frequency under power constraints.** LLP 0017 and LLP 0063 define aggressive power saving. How often do mail accounts sync when the phone is in Attentive or Dormant mode? Push delivery (Gmail, Exchange) is cheap; polling is expensive. Need concrete policies.
+5. **Shared accounts.** Can two users share an Exposé device and each have their own set of linked accounts? This depends on multi-user support, which is a future concern. For now, one user per device, but the framework should not paint itself into a corner.
 
-6. **Shared accounts.** Can two users share an Exposé device and each have their own set of linked accounts? This depends on multi-user support, which is a future concern. For now, one user per device, but the framework should not paint itself into a corner.
+6. **Rate limit handling.** Google and Microsoft APIs have rate limits. When the user is actively syncing and hits a limit, what's the UX? Silent backoff? Error? Notification? Need clear policy.
 
-7. **Device transfer.** When a user sells or gives away their Exposé device, signing out and wiping is the obvious flow. Is there a "factory reset with no data recovery possible" option that deletes both local and Expo cloud data?
+7. **Offline account operations.** If the user composes an email offline, it queues for sending. If they edit a calendar event offline, it queues for update. Conflict resolution when sync resumes and the server has changed in the meantime — LWW? Merge? Ask the user? Per-provider answer.
 
-8. **Rate limit handling.** Google and Microsoft APIs have rate limits. When the user is actively syncing and hits a limit, what's the UX? Silent backoff? Error? Notification? Need clear policy.
+8. **Developer account type registration.** In the future, third-party apps may want to register new account types (e.g., a decentralized identity provider). Does the framework allow this, and if so, what are the security rules?
 
-9. **Offline account operations.** If the user composes an email offline, it queues for sending. If they edit a calendar event offline, it queues for update. Conflict resolution when sync resumes and the server has changed in the meantime — LWW? Merge? Ask the user? Per-provider answer.
+9. **Credentials import from other platforms.** Moving from Android or iOS, the user may want to import their existing accounts rather than re-adding each one. Can we read the Android AccountManager or iOS Keychain? Probably not directly (different security models) but there may be paths via OAuth account handoff.
 
-10. **Developer account type registration.** In the future, third-party apps may want to register new account types (e.g., a decentralized identity provider). Does the framework allow this, and if so, what are the security rules?
-
-11. **Credentials import from other platforms.** Moving from Android or iOS, the user may want to import their existing accounts rather than re-adding each one. Can we read the Android AccountManager or iOS Keychain? Probably not directly (different security models) but there may be paths via OAuth account handoff.
-
-12. **Kids and restricted accounts.** If a child has an Exposé account under family sharing, are there restrictions on what accounts they can add? Probably yes — parental controls should allow/deny specific providers. Out of scope for v1 but worth noting.
+10. **Kids and restricted accounts.** If a child has an Exposé account under family sharing, are there restrictions on what accounts they can add? Probably yes — parental controls should allow/deny specific providers. Out of scope for v1 but worth noting.
 
 ## Commitment tests
 

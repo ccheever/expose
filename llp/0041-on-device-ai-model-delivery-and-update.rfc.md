@@ -5,8 +5,8 @@
 **Systems:** AI, Runtime, System Services, Updates
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
-**Related:** LLP 0025
+**Revised:** 2026-04-10
+**Related:** LLP 0025, LLP 0101, LLP 0102
 
 ## Summary
 
@@ -107,7 +107,7 @@ The baseline model updates only with OS updates. It is the floor, not the ceilin
 
 ### Model update channel
 
-An independent update channel delivers model packages to devices. This channel operates outside the OS update mechanism, similar to how Google Play Services updates independently from Android.
+An independent update channel delivers model packages to devices. This channel operates outside the OS update mechanism, similar to how Google Play Services updates independently from Android. Per LLP 0101, it is a default Expo-operated control-plane service rather than part of the local trust root of the device.
 
 The update flow:
 
@@ -140,7 +140,7 @@ Quality signals monitored during rollout:
 - Fallback-to-cloud rate (a spike means the local model is failing tasks it previously handled)
 - User correction rate where measurable (e.g., assistant retries, explicit "that's wrong" signals)
 
-Devices opt into telemetry reporting as part of the standard system telemetry consent. Rollout decisions are made server-side by the update service.
+Devices opt into telemetry reporting under the system diagnostics policy defined in LLP 0102. Rollout decisions are made server-side by the update service using only those consented signals.
 
 ### Compatibility contract
 

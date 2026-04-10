@@ -5,7 +5,7 @@
 **Systems:** Storage, Security, Identity, Cloud, Migration
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0012, LLP 0022, LLP 0066, LLP 0068, LLP 0077, LLP 0078
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0012, LLP 0022, LLP 0066, LLP 0068, LLP 0077, LLP 0078, LLP 0101, LLP 0103
 
 ## Summary
 
@@ -33,7 +33,7 @@ This RFC defines Exposé's backup and restore system — how users protect their
 
 - **Phase 1 (pre-launch):** Local USB backup only. Enough to protect against "I bricked my phone during development."
 - **Phase 2 (around launch):** User-chosen cloud storage (Google Drive, OneDrive). Enough for early adopters to have real backup.
-- **Phase 3 (post-launch):** Expo-operated cloud backup with free tier + paid tiers. The default experience for most users.
+- **Phase 3 (post-launch):** Expo-operated cloud backup with free tier + paid tiers, governed by LLP 0101's cloud-service boundary. The default experience for most users.
 - **Phase 4 (post-launch):** Social recovery, device migration wizards, cross-platform import.
 
 ## Motivation
@@ -498,25 +498,23 @@ Backups take space. The system provides tools to manage this:
 
 ## Open questions
 
-1. **Expo cloud infrastructure.** Who runs it? AWS? GCP? Self-hosted? Multi-region for reliability? GDPR compliance for EU users (data must stay in EU)? These are infrastructure/ops questions, not backup design questions, but they need answers before Phase 3.
+1. **Companion tool for USB backup.** The USB companion needs to run on Mac, Windows, and Linux. What technology? Electron is heavy. A native CLI is lightweight. A web-based tool (connect via USB + WebSerial) is interesting but limited. For v1, a CLI (`expose-backup` command) is probably sufficient; a GUI comes later.
 
-2. **Companion tool for USB backup.** The USB companion needs to run on Mac, Windows, and Linux. What technology? Electron is heavy. A native CLI is lightweight. A web-based tool (connect via USB + WebSerial) is interesting but limited. For v1, a CLI (`expose-backup` command) is probably sufficient; a GUI comes later.
+2. **App data backup opt-in rate.** Android's experience shows that when app data backup is opt-in, most apps don't bother. The Expo SDK should make backup opt-in trivially easy (default directories are backed up unless explicitly excluded) so the opt-in rate is high. Apps that use the standard Expo data storage automatically get backup. Apps that use custom storage locations need to declare them.
 
-3. **App data backup opt-in rate.** Android's experience shows that when app data backup is opt-in, most apps don't bother. The Expo SDK should make backup opt-in trivially easy (default directories are backed up unless explicitly excluded) so the opt-in rate is high. Apps that use the standard Expo data storage automatically get backup. Apps that use custom storage locations need to declare them.
+3. **Message backup for E2E encrypted messages.** Exposé Messages (LLP 0028) uses E2E encryption. Backing up the message database means backing up the decrypted messages (since they're only decryptable on the sending/receiving devices). The backup itself is encrypted, but this means the backup contains messages in a form that could theoretically be decrypted by someone with the backup key. Is this acceptable? The alternative — not backing up messages — means messages are lost on device loss. iOS and Signal both back up messages (encrypted) and accept this tradeoff. We should too.
 
-4. **Message backup for E2E encrypted messages.** Exposé Messages (LLP 0028) uses E2E encryption. Backing up the message database means backing up the decrypted messages (since they're only decryptable on the sending/receiving devices). The backup itself is encrypted, but this means the backup contains messages in a form that could theoretically be decrypted by someone with the backup key. Is this acceptable? The alternative — not backing up messages — means messages are lost on device loss. iOS and Signal both back up messages (encrypted) and accept this tradeoff. We should too.
+4. **Backup size growth over time.** A user who never deletes messages and takes lots of photos will have an ever-growing backup. The 30-day rolling window for cloud backups helps (old full backups are deleted), but the latest backup keeps growing. At what point do we warn the user or suggest cleanup?
 
-5. **Backup size growth over time.** A user who never deletes messages and takes lots of photos will have an ever-growing backup. The 30-day rolling window for cloud backups helps (old full backups are deleted), but the latest backup keeps growing. At what point do we warn the user or suggest cleanup?
+5. **Multi-device backup.** If a user has two Exposé devices (phone + tablet), each has its own backup. Should they be managed separately (simpler) or as a unified family backup (more complex but avoids double-counting shared data)? Start with separate; unify later if the product needs it.
 
-6. **Multi-device backup.** If a user has two Exposé devices (phone + tablet), each has its own backup. Should they be managed separately (simpler) or as a unified family backup (more complex but avoids double-counting shared data)? Start with separate; unify later if the product needs it.
+6. **Backup during OTA update.** Should the system take a backup before an OTA update (LLP 0068)? iOS does this automatically. It's a good safety net — if the update fails and the rollback also fails, the user can at least restore from the pre-update backup. This adds time to the update flow but is worth it. Probably yes.
 
-7. **Backup during OTA update.** Should the system take a backup before an OTA update (LLP 0068)? iOS does this automatically. It's a good safety net — if the update fails and the rollback also fails, the user can at least restore from the pre-update backup. This adds time to the update flow but is worth it. Probably yes.
+7. **Legal/regulatory.** Some jurisdictions may have requirements about backup data storage, retention, and deletion. GDPR right to be deleted applies to backup data on Expo's cloud. If a user requests deletion, all backup copies must be purged. Need a clear data deletion flow.
 
-8. **Legal/regulatory.** Some jurisdictions may have requirements about backup data storage, retention, and deletion. GDPR right to be deleted applies to backup data on Expo's cloud. If a user requests deletion, all backup copies must be purged. Need a clear data deletion flow.
+8. **Backup of backup settings.** Meta-question: if the user's backup configuration (which destination, which categories, schedule) is stored on-device, it's lost if the device is lost. Should backup configuration itself be synced via the Exposé account (separate from the backup itself)? Probably yes — minimal data, high value.
 
-9. **Backup of backup settings.** Meta-question: if the user's backup configuration (which destination, which categories, schedule) is stored on-device, it's lost if the device is lost. Should backup configuration itself be synced via the Exposé account (separate from the backup itself)? Probably yes — minimal data, high value.
-
-10. **Testing backup reliability.** Backups that fail silently are worse than no backups (false sense of security). The backup service should periodically test a restore (decrypt a portion of the latest backup and verify integrity) and alert the user if something is wrong. "Your backup may be corrupted — please create a new one" is better than discovering this during an actual restore.
+9. **Testing backup reliability.** Backups that fail silently are worse than no backups (false sense of security). The backup service should periodically test a restore (decrypt a portion of the latest backup and verify integrity) and alert the user if something is wrong. "Your backup may be corrupted — please create a new one" is better than discovering this during an actual restore.
 
 ## Commitment tests
 

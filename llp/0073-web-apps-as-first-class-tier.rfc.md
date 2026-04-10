@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
 **Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0007, LLP 0009, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0023, LLP 0029, LLP 0031, LLP 0033, LLP 0034, LLP 0036, LLP 0044, LLP 0046, LLP 0061, LLP 0069, LLP 0070, LLP 0072
+**Related:** LLP 0002, LLP 0007, LLP 0009, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0023, LLP 0029, LLP 0031, LLP 0033, LLP 0034, LLP 0036, LLP 0044, LLP 0046, LLP 0061, LLP 0069, LLP 0070, LLP 0072, LLP 0101, LLP 0104
 
 ## Summary
 
@@ -16,10 +16,12 @@ This RFC proposes treating **web apps as a first-class app tier on Expose**, alo
 
 Any origin on the web can become an installed Expose app. The launcher shows it, the system gives it its own install identity and lifecycle, the capability broker grants it permissions, and Expose presents it as its own standalone app surface. There is no app store gatekeeper between an HTTPS origin and a real Expose app icon.
 
+For planning purposes, Tier 4 is a **secondary near-term platform tier**, not a coequal launch blocker with the reference-phone spine from LLP 0104. The v1 contract is intentionally narrow: install identity, launcher presence, isolated runtime, lifecycle, notifications, and capability bridging. Hosted handle namespaces, free hosting, and deeper Chromium/compositor fusion are follow-on service layers, not requirements for the first credible phone.
+
 The trust and identity model is modeled on Bluesky's domain handles:
 
 - **Apps are identified by their origin** — that's the durable trust principal, the same boundary the web platform already uses for cookies, storage, and service workers.
-- **Developers are identified by a domain handle** — `@charlie.cheever.com` if they own a domain, `@charlie.expose.dev` if they don't. Domain control is proven via DNS or `.well-known`. Expose provides free subdomains for users without their own domain so the path from "I made a thing" to "I shipped an app" doesn't require buying a domain.
+- **Developers are identified by a domain handle** — `@charlie.cheever.com` if they own a domain, `@charlie.expose.dev` if they don't. Domain control is proven via DNS or `.well-known`. An Expose-provided namespace is useful, but custom-domain handles should not depend on that namespace shipping on day one.
 - **No app store account is required** to publish. The barrier to ship an Expose app is the barrier to put up a website.
 
 The proposed model gives Expose:
@@ -605,7 +607,7 @@ Rejected. A great browser is necessary (we have one) but not sufficient. A site 
 
 - Define the manifest extension format (`expose` block in the W3C manifest)
 - Define the developer handle format and verification (DNS + `.well-known`)
-- Stand up the `*.expose.dev` namespace and basic verification service
+- Support custom-domain handles first; treat the `*.expose.dev` namespace as an optional service rollout rather than a prerequisite for Tier 4
 - Define the app record format for Tier 4 (the analog of LLP 0009's install record)
 - Decide on the capability list for Tier 4 (the explicit allow/deny lists)
 

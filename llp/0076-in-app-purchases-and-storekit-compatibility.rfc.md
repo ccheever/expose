@@ -5,7 +5,7 @@
 **Systems:** Distribution, SDK, Security, Account, Developer Experience, Monetization
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0075
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0075, LLP 0102
 
 ## Summary
 
@@ -390,7 +390,7 @@ Ad networks like AdMob and Unity Ads need to port their SDKs to Exposé (ARM64 L
 
 ### Analytics and crash reporting
 
-Game and app developers depend on analytics (DAU, retention, funnels, ARPU) and crash reporting (Crashlytics, Sentry, Bugsnag). Exposé provides optional first-party services for both.
+Game and app developers depend on analytics (DAU, retention, funnels, ARPU) and crash reporting (Crashlytics, Sentry, Bugsnag). Exposé may provide optional first-party services for both, but their collection and consent model is governed by LLP 0102 rather than by payment infrastructure alone.
 
 **Exposé Analytics (first-party, opt-in by developer):**
 - Standard app metrics: launches, DAU, MAU, session length, retention

@@ -1,18 +1,22 @@
 # LLP 0058: Implementation Sequence
 
-- **Type:** Plan
-- **Status:** Draft
-- **Systems:** All
-- **Author:** Charlie Cheever
-- **Date:** 2026-04-08
-- **Revised:** 2026-04-10
-- **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0073, LLP 0087, LLP 0089
+**Type:** Plan
+**Status:** Draft
+**Systems:** All
+**Author:** Charlie Cheever
+**Date:** 2026-04-08
+**Revised:** 2026-04-10
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0101, LLP 0102, LLP 0103, LLP 0104
 
 ---
 
 ## Overview
 
 Rough step-by-step order for turning the Expose design documents into a working phone OS. Each step builds on the previous one. The goal is to always have something runnable — never go more than a week or two without being able to boot and see progress.
+
+This plan is now explicitly organized around **one schedule-driving goal**: clear the **Reference Phone** bar from LLP 0104 on one primary Qualcomm-family device. That means clearing LLP 0091's Bar B ("real phone viability") and enough of Bar C to make honest support claims, before treating broader platform ambitions as launch blockers.
+
+The schedule-driving spine is: Steps 0-20, Step 23, and the supportability / final-user-critical work in Step 25. Valuable expansion programs such as broader UIKit portability, richer installed-web-app identity services, first-party cloud suites, on-device development, deep AI integration, and promoted secondary-device support should advance in parallel only when they do not distort the reference-phone schedule.
 
 ---
 
@@ -22,7 +26,7 @@ Rough step-by-step order for turning the Expose design documents into a working 
 
 Nothing Phone is the only assumed primary bring-up target in Phase 0. In parallel, run a bounded feasibility probe for one non-primary research candidate per LLP 0087. The current candidate is Pixel 10 Pro XL, but it is not treated as device #2 unless it advances through the documented gates.
 
-> **Refs:** LLP 0039 (Kernel Foundation Rationale), LLP 0011 (Base System Selection), LLP 0016 (Key Decisions Log)
+> **Refs:** LLP 0039 (Kernel Foundation Rationale), LLP 0011 (Base System Selection), LLP 0016 (Key Decisions Log), LLP 0091 (Hardware Reality and Device Priorities), LLP 0104 (Reference Phone Exit Criteria)
 
 ### 0a: Nothing Phone (4a) Pro — primary target
 - [ ] Set up the build machine (Ubuntu 24.04 on mini PC)
@@ -82,11 +86,11 @@ Move from BusyBox to a real-ish Linux system.
 
 ---
 
-## Step 3: Compositor and Interaction Foundations
+## Step 3: Compositor, Semantics, and Interaction Foundations
 
 The first real Expose code. Write it in Rust. This step builds the compositor-native motion layer (LLP 0008) — not the full unified renderer (LLP 0007), which comes later once motion quality is proven. The focus is: own motion at the compositor level, prove it feels great.
 
-> **Refs:** LLP 0007 (Unified Renderer — future target), LLP 0008 (Compositor-Native Motion — build this first), LLP 0010 (Golden Interactions), LLP 0014 (Keyboard — privileged compositor surface), LLP 0033 (Gesture Recognition), LLP 0034 (Scroll Physics), LLP 0046 (Haptics), LLP 0047 (Touch Prediction), LLP 0048 (Display Refresh Rate)
+> **Refs:** LLP 0007 (Unified Renderer — future target), LLP 0008 (Compositor-Native Motion — build this first), LLP 0010 (Golden Interactions), LLP 0014 (Keyboard — privileged compositor surface), LLP 0033 (Gesture Recognition), LLP 0034 (Scroll Physics), LLP 0046 (Haptics), LLP 0047 (Touch Prediction), LLP 0048 (Display Refresh Rate), LLP 0069 (Agent-Native Operating System), LLP 0071 (Accessibility)
 
 **Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means you get a working compositor skeleton faster and better compatibility with existing Linux apps. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work. **Decide this before writing code** — it affects Step 4 and the compositor's long-term architecture.
 
@@ -96,6 +100,9 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 - [ ] Target 120fps from the start — measure frame timing, log dropped frames
 - [ ] Basic Skia integration: render text, rounded rectangles, simple UI primitives via Skia + Vulkan backend
 - [ ] Display a clock or status bar — something that looks like a phone UI
+- [ ] **Compositor semantic tree skeleton:** stable node IDs, roles, labels, state, and actions live alongside the rendered scene from the start (LLP 0069 / LLP 0071)
+- [ ] **Semantic-first core primitives:** buttons, text fields, lists, dialogs, status items, and gesture surfaces emit semantics by default rather than treating accessibility as later metadata
+- [ ] **Semantics inspection and audit tooling:** dump the semantic tree, highlight focus order, and fail obvious missing-label / missing-role cases on system surfaces during development
 - [ ] Touch prediction prototype: extrapolate touch position to reduce perceived latency (LLP 0047) — build this early, don't defer to polish
 - [ ] Adaptive refresh rate: switch between 60/120Hz based on activity, drop to low rate when idle (LLP 0048) — critical for power
 - [ ] Gesture recognition — Tier A system gestures (swipe directions, tap vs. long-press, pinch) as compositor-native primitives (LLP 0033). Basic Tier B pan recognizer for scroll. Full Tier B (app-declared gesture DSL compiled to compositor kernels) comes in Steps 4–23.
@@ -105,7 +112,7 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 - [ ] Crude on-screen keyboard stub (grid of buttons, no autocorrect) — needed for Wi-Fi passwords, dev testing, and anything requiring text input before the real keyboard (Step 7). Not the final architecture; just enough to unblock Steps 4–6.
 - [ ] **Start the Golden Interactions benchmark suite** (LLP 0010) — even if you only have 3 tests (scroll latency, gesture recognition timing, frame pacing). Run continuously from here on.
 
-**Done when:** Compositor draws UI primitives at 120fps, responds to touch, handles basic gestures, scrolls smoothly with haptic feedback, and you can type text. Benchmark suite is running.
+**Done when:** Compositor draws UI primitives at 120fps, responds to touch, handles basic gestures, scrolls smoothly with haptic feedback, and exposes a coherent semantic tree for those same surfaces. Benchmark suite and semantic inspection tooling are running.
 
 ---
 
@@ -113,7 +120,7 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 
 This is the big integration milestone. Expo's rendering stack talks to your compositor. It's also the hardest single step — nobody has done this before. Break it into sub-milestones.
 
-> **Refs:** LLP 0008 (layer protocol for motion), LLP 0013 (IPC — shared-memory fast path), LLP 0031 (future runtime fast paths)
+> **Refs:** LLP 0008 (layer protocol for motion), LLP 0013 (IPC — shared-memory fast path), LLP 0031 (future runtime fast paths), LLP 0069 (Agent-Native Operating System), LLP 0071 (Accessibility)
 
 ### 4a: Hermes runs on the phone
 - [ ] Build Hermes for ARM64 Linux (not Android, not iOS — bare Linux)
@@ -123,6 +130,8 @@ This is the big integration milestone. Expo's rendering stack talks to your comp
 - [ ] Build React Native Fabric renderer targeting app-owned headless surfaces (no platform UI yet)
 - [ ] "Hello World" component tree renders to an in-memory surface
 - [ ] Verify: View, Text, Image, ScrollView produce the expected layout
+- [ ] Fabric-to-compositor semantic emission for standard components: roles, labels, value/state, focus order, and action affordances ship with the first working component set
+- [ ] Missing-semantic warnings for standard controls in development builds so Expo apps fail loudly when they fall off the semantic contract
 
 ### 4c: Shared-memory layer transaction transport
 This is the hot-path IPC for LLP 0008's v1 contract and the most performance-critical communication channel in the entire system. Build the memfd/eventfd path for surfaces, stable layer identities, transforms, clips, and motion descriptors. Do **not** make general scene-graph submission the baseline assumption here.
@@ -140,7 +149,7 @@ This is the hot-path IPC for LLP 0008's v1 contract and the most performance-cri
 - [ ] Basic Expo module loading (just enough to run a simple Expo app)
 - [ ] `expo start` on your Mac → app appears on the phone (dev workflow)
 
-**Done when:** A React Native component tree renders on the phone screen and responds to touch through the v1 layer/surface contract.
+**Done when:** A React Native component tree renders on the phone screen, responds to touch through the v1 layer/surface contract, and contributes correct semantic nodes to the compositor-owned tree.
 
 **Dev tooling starts here.** From this point on, you need a fast build-deploy-debug loop: build on Mac, push to phone, see logs, iterate. Don't treat dev tooling as a Step 27 concern — it's infrastructure that makes everything after this step possible.
 
@@ -222,13 +231,14 @@ The system keyboard is a **privileged compositor surface** (LLP 0014) — it ren
 
 The "launcher" — the app you see when you swipe home. The lock screen requires notification service and biometric auth (LLP 0036), so those are built here too, not deferred.
 
-> **Refs:** LLP 0002 (Expose OS Architecture — terminal as product identity), LLP 0012 (Hardware Security TEE), LLP 0033 (Gesture Recognition — system gestures), LLP 0036 (Built-in Apps — lock screen dependencies and early Terminal), LLP 0029 (App Readiness — unlock depends on readiness), LLP 0056 (Wake/Unlock Latency)
+> **Refs:** LLP 0002 (Expose OS Architecture — terminal as product identity), LLP 0012 (Hardware Security TEE), LLP 0033 (Gesture Recognition — system gestures), LLP 0036 (Built-in Apps — lock screen dependencies and early Terminal), LLP 0029 (App Readiness — unlock depends on readiness), LLP 0056 (Wake/Unlock Latency), LLP 0069 (Agent-Native Operating System), LLP 0071 (Accessibility)
 
 - [ ] Home screen app (Expo app, runs in a privileged surface)
 - [ ] App grid/list with icons
 - [ ] System gestures wired up: swipe up for home, swipe from edge for back, swipe down for notification shade (uses the Tier A gesture recognition built in Step 3)
 - [ ] Status bar: time, battery, Wi-Fi/cellular indicators
 - [ ] Quick settings panel
+- [ ] Shell semantic audit: home screen, notification shade, quick settings, and lock screen all expose correct traversal order, labels, actions, and protected-surface redaction rules from first implementation
 - [ ] **Terminal app:** launcher-visible terminal emulator backed by a real PTY and shell environment. This is an early debugging surface and part of the product identity, not a hidden developer-only tool.
 - [ ] **Notification system service** (LLP 0036 Phase 2 enabler): daemon that accepts notifications from apps and system services, manages shade/banners/badges. Must be functional before lock screen — lock screen displays notifications.
 - [ ] **Biometric auth service:** Fingerprint reader bring-up + enrollment + unlock. LLP 0036 lists this as a lock screen dependency, not daily-driver polish. If fingerprint hardware bring-up is blocked, fall back to PIN-only but build the auth service abstraction now.
@@ -248,13 +258,13 @@ The "launcher" — the app you see when you swipe home. The lock screen requires
 
 Build out the services that apps actually need. The capability broker uses the provisional development install contract from Step 5 until the formal package system (Step 19) is ready.
 
-> **Refs:** LLP 0021 (Capability Broker), LLP 0009 (App Bundles — capability manifest schema), LLP 0020 (App Trust & Developer Identity), LLP 0028 (Messaging — push service dependency)
+> **Refs:** LLP 0021 (Capability Broker), LLP 0009 (App Bundles — capability manifest schema), LLP 0020 (App Trust & Developer Identity), LLP 0028 (Messaging — push service dependency), LLP 0101 (Cloud Services and Federation)
 
 - [ ] **Capability broker:** Declaration → grant → runtime lease model (LLP 0021). Default-deny, picker-first for photos/contacts/files. System-owned prompt UI. Binder caller identity as root of authorization. Only foreground-visible apps can trigger permission prompts.
 - [ ] **Capability-broker bridge for provisional dev manifests:** until `.xpk` installs land, the broker enforces declared capabilities from Step 5's provisional signed manifests. This is a compatibility bridge, not a separate security model.
 - [ ] **Contacts provider and contact picker** (LLP 0036 Phase 3, but the system layer is needed before Messages/Phone): contacts database, SIM import, capability-gated picker flow via broker. Distinct from the Contacts app UI (Step 22).
-- [ ] **Push service** — first-party platform infrastructure, not Messages-specific (LLP 0028). Architecture: one persistent TLS connection per device to Expose push gateway (WebPush/UnifiedPush-compatible, ntfy or equivalent). All system services and third-party apps use this. Push content never includes message plaintext — push only signals "app X has data, fetch it." At-least-once delivery, 30-day retention window. **This is load-bearing infrastructure for notifications, messaging, and all real-time features.**
-- [ ] **Account / session service** (LLP 0036 Phase 2 enabler): device sign-in, token management, account-linked device identity. Required for Contacts sync, Messages, Expose Call, cross-device features. Minimal version here; full account system in Step 21 adds signup flow and cross-device continuity.
+- [ ] **Push service** — first-party platform infrastructure, not Messages-specific (LLP 0028). Architecture: one persistent TLS connection per device to the default Expose push gateway using a WebPush/UnifiedPush-compatible model per LLP 0101. Push content never includes message plaintext — push only signals "app X has data, fetch it." At-least-once delivery, 30-day retention window. **This is load-bearing infrastructure for notifications, messaging, and all real-time features, but it must remain independent from whether the user signs into an Expose account.**
+- [ ] **Account / session service** (LLP 0036 Phase 2 enabler): optional device sign-in, token management, account-linked device identity. Required for contacts sync, Messages, Expose Call, and cross-device features, but **not** for core phone viability. Minimal version here; full account system in Step 21 adds signup flow and cross-device continuity.
 - [ ] **Settings app:** Wi-Fi, Bluetooth, display, sound, about — the basics
 - [ ] **File system access:** Scoped storage, media picker, document picker (brokered object access per LLP 0021)
 - [ ] **Clipboard:** System clipboard service
@@ -477,13 +487,13 @@ Make the standard Expo SDK modules work on Expose.
 
 ---
 
-## Step 21: Identity and Account System
+## Step 21: Optional Identity and Account Cloud Services
 
-Full account system, building on the minimal account/session service from Step 9. Prerequisite for messaging, calling, cross-device sync, and app directory.
+Full account system, building on the minimal account/session service from Step 9. This is important platform work, but it is **not** a reference-phone blocker as long as the device remains fully functional without an Expose account per LLP 0077 / LLP 0101.
 
-> **Refs:** LLP 0012 (Hardware Security TEE — key material for E2E and PassKeys), LLP 0020 (App Trust & Developer Identity), LLP 0022 (Cross-Device Continuity)
+> **Refs:** LLP 0012 (Hardware Security TEE — key material for E2E and PassKeys), LLP 0020 (App Trust & Developer Identity), LLP 0022 (Cross-Device Continuity), LLP 0077 (Accounts and Identity Framework), LLP 0101 (Cloud Services and Federation)
 
-- [ ] Expo account integration (or new Expose account system) — upgrade the minimal session service from Step 9
+- [ ] Expose account integration as the default optional cloud identity — upgrade the minimal session service from Step 9 without making sign-in mandatory for core device use
 - [ ] Full authentication flow (sign up, sign in, token management, password reset)
 - [ ] Account-linked device identity (for E2E encryption key exchange, cross-device continuity per LLP 0022) — **identity keys stored in TEE** (Step 8's hardware-backed keystore). E2E key exchange material must be non-extractable.
 - [ ] **PassKey support:** FIDO2/WebAuthn credential creation and assertion backed by TEE key storage (LLP 0012). Required for passwordless login in browser and apps.
@@ -494,9 +504,9 @@ Full account system, building on the minimal account/session service from Step 9
 
 ---
 
-## Step 22: Communication Apps
+## Step 22: Post-Reference-Phone Communication Apps
 
-First-party messaging and calling. Requires identity (Step 21), telephony (Step 14), contacts provider (Step 9), and push service (Step 9).
+First-party messaging and calling. Requires identity (Step 21), telephony (Step 14), contacts provider (Step 9), and push service (Step 9). This is a major product track, but it should not delay the reference phone reaching daily-driver credibility.
 
 > **Refs:** LLP 0028 (Messaging — EMP protocol), LLP 0027 (Video Calling)
 
@@ -568,19 +578,22 @@ Only begin this if real-app traces still show app-side commit / render cost as a
 
 ---
 
-## Step 25: Daily-Driver Polish
+## Step 25: Reference-Phone Finish and Supportability
 
-The long tail of things you need to actually use it as your phone.
+The long tail of things you need to actually use it as your phone, plus the supportability work required to keep a real device recoverable and diagnosable.
 
-> **Refs:** LLP 0036 (Built-in Apps), LLP 0045 (Developer Mode)
+> **Refs:** LLP 0036 (Built-in Apps), LLP 0045 (Developer Mode), LLP 0071 (Accessibility), LLP 0102 (Telemetry, Crash Reporting, and Diagnostics Policy), LLP 0103 (Recovery, Factory Reset, and Device Supportability), LLP 0104 (Reference Phone Exit Criteria)
 
 - [ ] Calculator
 - [ ] Photos app (gallery, albums, basic editing)
 - [ ] Maps integration (web-based initially, native app later)
 - [ ] OTA updates (atomic, rollback-safe)
+- [ ] Recovery mode, factory reset flow, and rollback-safe rescue path
+- [ ] Safe mode / third-party-app disable path for support and debugging
 - [ ] Battery management UI
-- [ ] Accessibility basics (font scaling, high contrast, screen reader stub)
-- [ ] Crash reporting / diagnostics
+- [ ] Accessibility launch baseline: dynamic type, high contrast / contrast accommodations, screen reader, and the minimum non-visual shell traversal required by LLP 0071
+- [ ] Crash reporting / diagnostics policy implementation and user consent flows
+- [ ] User-visible support bundle export with redaction and explicit consent
 - [ ] First-run setup wizard (Wi-Fi, account, SIM, transfer data)
 
 **Done when:** You can use it as your only phone for a day without reaching for another device.
@@ -588,6 +601,8 @@ The long tail of things you need to actually use it as your phone.
 ---
 
 ## Step 26: AI Integration
+
+This is a post-reference-phone product program unless a specific accessibility or supportability requirement from LLP 0071 / LLP 0104 pulls a subset of the work earlier.
 
 > **Refs:** LLP 0024 (System Intelligent Assistant), LLP 0025 (AI Model Runtime), LLP 0041 (On-Device AI Model Delivery), LLP 0023 (Agent Introspection)
 
@@ -605,13 +620,14 @@ The long tail of things you need to actually use it as your phone.
 
 Basic dev tooling (build, deploy, logs) has been in use since Step 4. This step is about the polished public-facing developer experience.
 
-> **Refs:** LLP 0045 (Developer Mode & Expert Overrides)
+> **Refs:** LLP 0045 (Developer Mode & Expert Overrides), LLP 0083 (App Directory and Distribution), LLP 0090 (First-Class On-Device Development)
 
 - [ ] Developer mode: USB debug bridge (host pairing), network debug bridge, DevTools transport (LLP 0045)
 - [ ] Expose CLI / SDK for building and packaging apps
 - [ ] App directory (optional, curated, not a gatekeeper)
 - [ ] Documentation site
 - [ ] Expo integration: `expo run:expose` works
+- [ ] On-device development, if pursued for launch or launch-adjacent timing, remains a parallel non-blocking track until the reference phone is already credible
 
 **Done when:** A third-party developer can build, package, sign, install, and debug an Expo app on Expose using public documentation.
 
@@ -644,6 +660,10 @@ This step is only for a non-primary device that survived LLP 0087's feasibility 
 - Steps 23–27 are ongoing polish that starts whenever the foundation is ready
 - Step 24 (unified renderer) should wait for evidence that LLP 0008 + LLP 0029 + LLP 0051/0052/0057 still leave meaningful performance on the table
 
+**What is on the critical path:**
+- The schedule-driving path is whatever is required to satisfy LLP 0104 on the primary device. In practice that means Steps 0-20, Step 23 tuning, and the user-critical / supportability subset of Step 25.
+- Steps 21-22, Step 24, Steps 26-28, and LLP 0090's on-device-development program are valuable, but they are not allowed to silently become launch blockers for the first credible phone.
+
 **The hardest parts:**
 1. **Step 0b** — current non-primary GPU driver feasibility. A weak non-primary Vulkan path can consume time without producing a usable validation device unless it is time-boxed aggressively.
 2. **Step 1** — Nothing Phone GPU driver validation. If Turnip doesn't work on this Adreno, you're stuck.
@@ -657,6 +677,7 @@ This step is only for a non-primary device that survived LLP 0087's feasibility 
 - Always keep the phone bootable. Never go dark for more than a few days.
 - The Golden Interactions benchmark suite starts in Step 3 and runs continuously. Step 23 is when you invest in completeness and tuning, not when you start measuring.
 - Step 17 is portability-foundation work first. Broad UIKit compatibility is useful, but it is not a launch blocker and should not outrank browser, telephony, camera, readiness, or power quality.
+- Accessibility and semantic infrastructure are launch architecture, not late polish. LLP 0069 / LLP 0071 work starts in Steps 3-4 and is audited again in Steps 8 and 25.
 - Telephony (Step 14) is what makes it a phone vs. a Wi-Fi tablet. It can come after the core platform is solid, but it's the milestone that changes what the device *is*.
 - Dev tooling is infrastructure, not polish. A fast build-deploy-debug loop should exist from Step 4 onward.
 - The Wayland vs. custom compositor decision (Step 3) is architectural — it affects the layer protocol and long-term compositor control. Decide it deliberately, not by default.
@@ -669,6 +690,7 @@ This step is only for a non-primary device that survived LLP 0087's feasibility 
 - `Clock` ships early with the audio and alarm stack, not in polish. If suspend wake, notification delivery, and alarm audio are broken, the phone is not ready to claim daily-driver viability.
 - `Terminal` ships early as a first-class launcher app. It is a debugging tool and part of the product identity, not a hidden developer-only surface.
 - Push service (Step 9) is shared platform infrastructure. Messages, notifications, and all real-time features depend on it.
+- Cloud convenience services are not the trust root of the device. Keep the account / push / directory / backup boundary from LLP 0101 explicit so local phone viability is never entangled with Expose-operated services.
 - Run non-primary device feasibility early, but do not let the current research candidate become an unbounded schedule requirement. Promote only after LLP 0087's gates are met.
 - TEE integration (LLP 0012) is not optional — biometric keys, credential storage, E2E identity keys, and PassKeys all require hardware-backed secure storage. Nothing Phone and Pixel 10 have different TEEs (QTEE vs. Trusty); abstract early.
 - Camera feel is a product-level performance feature, not polish. Readiness, zero-copy preview, ZSL, and immediate shutter feedback are among the most visible smoothness wins in the whole system.
