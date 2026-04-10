@@ -405,51 +405,72 @@ Rejected for v1. Agents must re-request authorization when their grants expire. 
 
 Rejected. Racing face and fingerprint is the right design on hardware that has both. The power cost is small (sensors are armed only briefly on wake) and the latency win is meaningful.
 
+### Pixel-first implementation sequence
+
+Considered and rejected for this RFC. LLP 0012 §9 recommends starting the security subsystem on Pixel because Trusty is documented and the custom-ROM precedent is strong. That argument is correct for security *research* — understanding the hardware, validating attestation behavior, and proving that a non-stock OS can still reach the vendor TAs. But for the authentication *implementation sequence*, the more important property is that the device people are actually holding becomes pleasant to use as quickly as possible. LLP 0016 makes Nothing Phone the primary bring-up device, and authentication should follow that prioritization. Pixel adapters arrive in Phase 4 and 5, close enough behind that the security research work is not starved. See the implementation plan preamble for the full argument.
+
 ## Implementation plan
 
-### Phase 1 — `credentiald` and the passcode-only path
+### Device prioritization
+
+LLP 0012 §9 suggested starting the security subsystem on Pixel because Trusty is documented and the custom-ROM precedent is strong. This RFC takes a different position for the authentication implementation sequence specifically: **Nothing Phone (4a) Pro is device #1 for the auth stack**, matching the overall bring-up priority in LLP 0016. The reasoning:
+
+1. **Daily-driver value.** Authentication is one of the features that makes a device actually usable. Whoever is dogfooding Exposé will be holding a Nothing phone first; making that device pleasant to use is a higher priority than mapping Pixel's Trusty internals.
+2. **Front-load the risk.** The QTEE transport via `qcomtee` is the less-understood path. Doing it first flushes out the unknowns while there is still room to adjust the service boundary in `credentiald`, rather than discovering the surprises after the Pixel adapter has already calcified the interfaces.
+3. **Security research can proceed in parallel.** The Pixel adapter remains important as a validation target for attestation, StrongBox-class properties, and as the platform where LLP 0012's deeper security research happens. That work is not blocked by moving Pixel later in this sequence — it happens alongside the Nothing bring-up, not after it.
+4. **Fingerprint is a cleaner first biometric than face.** On Nothing, fingerprint via QTEE is architecturally straightforward (sensor + TA matcher + signed result). Face on Nothing is probably camera-only `Weak` or cut entirely, so it does not belong in the early phases regardless.
+
+The consequence is that `Strong` face unlock — the Pixel-exclusive capability — arrives later than it would under a Pixel-first plan. That is an acceptable tradeoff: face unlock is a convenience layer over the already-working passcode + fingerprint path, not the foundation of the security model.
+
+### Phase 1 — `credentiald` and the passcode-only path (Nothing)
 
 - Define the `AuthToken` format.
-- Implement `credentiald` with secure-world passcode verification through the Pixel adapter only.
+- Implement `credentiald` as a device-agnostic daemon with a pluggable adapter interface.
+- Implement the Nothing adapter for secure-world passcode verification: `qcomtee` transport, Gatekeeper-equivalent TA invocation, HMAC key rooted in QTEE-backed storage.
 - First-run setup with passcode enrollment.
-- Lockscreen unlock with passcode only.
+- Lockscreen unlock with passcode only (no biometrics yet).
 - CE storage unlock on first successful passcode entry.
 - Auth log MVP.
 
-### Phase 2 — Fingerprint on Pixel
+### Phase 2 — Fingerprint on Nothing
 
-- Pixel UDFP adapter.
+- Nothing fingerprint adapter (QTEE-backed matcher, signed result returned to `credentiald`).
 - Fingerprint enrollment UI.
-- Race pipeline with passcode fallthrough.
-- Strength tier reporting in Settings.
+- Race pipeline: fingerprint + passcode keypad armed in parallel on wake, per §5.
+- Strength tier reporting in Settings, with truthful labeling if the matcher cannot reach `Strong`.
 
-### Phase 3 — Face on Pixel
-
-- Pixel face adapter.
-- Face enrollment UI.
-- Face + fingerprint race.
-- Integration with LLP 0056 wake/unlock pipeline benchmarks.
-
-### Phase 4 — Action authorization and keystore binding
+### Phase 3 — Action authorization, keystore binding, and lockdown (Nothing)
 
 - Capability broker integration (LLP 0021).
-- System auth prompt surface.
+- System auth prompt surface (compositor-owned, unspoofable).
 - Keystore `authValidityDuration` enforcement.
 - Passkey integration (LLP 0077).
-- Lockdown mode.
+- Lockdown mode with quick-settings tile.
+- Fallback-to-passcode trigger enforcement (BFU, inactivity, failed attempts).
 
-### Phase 5 — Nothing adapter
+At the end of Phase 3, Nothing Phone is a daily-drivable device for the auth use cases people care about: unlocking, paying, signing in with passkeys, and triggering lockdown mode. Further phases add Pixel parity and extend the feature surface.
 
-- QTEE adapter for Gatekeeper-equivalent verification.
-- Fingerprint adapter for the Nothing sensor.
-- Decide whether the Nothing face unlock ships as `Weak` or not at all.
-- Strength tier honesty in first-run setup on Nothing.
+### Phase 4 — Pixel adapters (passcode + fingerprint)
 
-### Phase 6 — Agent authorization and audit
+- Pixel passcode adapter: Trusty host-side path to the existing Gatekeeper TA, not a generic `/dev/tee*` assumption per LLP 0012 §6.
+- Pixel UDFP adapter.
+- Attestation validation on Pixel to confirm `Strong` fingerprint on real hardware.
+- Settings parity.
+
+### Phase 5 — Face unlock on Pixel
+
+- Pixel face adapter (Tensor + Trusty host-side pipeline).
+- Face enrollment UI.
+- Full face + fingerprint + passcode race per §5.
+- Integration with LLP 0056 wake/unlock pipeline benchmarks.
+- Decide whether to ship Nothing face unlock as `Weak` or omit it entirely; if shipping, add the Nothing face adapter here.
+
+### Phase 6 — Agent authorization and full audit surface
 
 - Agent grant flows (LLP 0069).
 - Full auditable auth log surface in Settings.
 - Export and search tools.
+- Continuity unlock hooks for LLP 0022 (future).
 
 ## Open questions
 
