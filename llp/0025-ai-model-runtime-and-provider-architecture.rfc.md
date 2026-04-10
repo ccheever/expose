@@ -5,7 +5,7 @@
 **Systems:** AI, Runtime, System Services
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0010, LLP 0023, LLP 0024, LLP 0080
+**Related:** LLP 0010, LLP 0023, LLP 0024, LLP 0082
 
 ## Summary
 
@@ -308,7 +308,7 @@ Relevant latency and quality targets should eventually fold into the benchmark c
 
 ### Proactive intelligence workloads
 
-LLP 0080 defines a proactive ambient intelligence system that runs continuously on-device, observing behavioral patterns and generating suggestions. This is a distinct workload class for the AI runtime:
+LLP 0082 defines a proactive ambient intelligence system that runs continuously on-device, observing behavioral patterns and generating suggestions. This is a distinct workload class for the AI runtime:
 
 - **Pattern matching** uses Tier 0 utility models for lightweight routine detection and relevance scoring. These run at low frequency (every few seconds when screen is on) and must stay within a strict CPU budget (< 1% average daily).
 - **Complex reasoning** uses Tier 1 on-device models for cross-pattern analysis and natural-language suggestion generation. These are deferrable — they run when the device is idle.

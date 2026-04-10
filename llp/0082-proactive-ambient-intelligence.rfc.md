@@ -1,4 +1,4 @@
-# LLP 0080: Proactive Ambient Intelligence
+# LLP 0082: Proactive Ambient Intelligence
 
 **Type:** RFC
 **Status:** Draft

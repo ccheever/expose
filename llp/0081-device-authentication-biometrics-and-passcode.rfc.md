@@ -1,4 +1,4 @@
-# LLP 0078: Device Authentication — Biometrics and Passcode
+# LLP 0081: Device Authentication — Biometrics and Passcode
 
 **Type:** RFC
 **Status:** Draft

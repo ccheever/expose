@@ -5,7 +5,7 @@
 **Systems:** Notifications, Compositor, Push, Assistant, AI, Privacy
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0016, LLP 0021, LLP 0022, LLP 0024, LLP 0025, LLP 0028, LLP 0036, LLP 0045, LLP 0069, LLP 0080
+**Related:** LLP 0002, LLP 0016, LLP 0021, LLP 0022, LLP 0024, LLP 0025, LLP 0028, LLP 0036, LLP 0045, LLP 0069, LLP 0082
 
 ## Summary
 
@@ -537,7 +537,7 @@ The Expo SDK wraps this with React-friendly bindings. Declarative Live Activity 
 
 7. **Snooze duration defaults.** "Remind me later" — how long? iOS uses one-size-fits-all (until later today, tonight, tomorrow). Exposé could be smarter with AI (snooze until the user typically checks notifications from this app).
 
-8. **Relationship to proactive intelligence (LLP 0080).** The proactive ambient intelligence system learns from notification interaction patterns (which channels the user engages with, which they dismiss) to improve notification-related suggestions. It also uses the Passive notification tier to surface proactive suggestions. The two systems are complementary: notification AI summarization condenses what's there; proactive intelligence predicts what matters and suggests actions. The boundary between "smart notification" and "proactive suggestion delivered as a notification" needs to stay clear to the user.
+8. **Relationship to proactive intelligence (LLP 0082).** The proactive ambient intelligence system learns from notification interaction patterns (which channels the user engages with, which they dismiss) to improve notification-related suggestions. It also uses the Passive notification tier to surface proactive suggestions. The two systems are complementary: notification AI summarization condenses what's there; proactive intelligence predicts what matters and suggests actions. The boundary between "smart notification" and "proactive suggestion delivered as a notification" needs to stay clear to the user.
 
 8. **Third-party notification channels.** What if a third-party app (not the notification source) wants to display notifications from other apps — e.g., a wearable companion app? Needs a structured "delegate display" API.
 
