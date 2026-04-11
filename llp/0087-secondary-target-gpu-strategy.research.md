@@ -5,6 +5,7 @@
 **Systems:** Graphics, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-10
+**Revised:** 2026-04-11
 **Related:** LLP 0002, LLP 0003, LLP 0010, LLP 0011, LLP 0016, LLP 0058, LLP 0059
 
 ## Summary
@@ -172,6 +173,16 @@ In practice that means:
 - a working Mali/PanVK path may be more strategically useful than a one-off difficult Pixel GPU path
 - a second Qualcomm device is still useful for abstraction and integration validation, but it is weaker evidence for broader support
 
+### 3a. Current premium fallback ladder if Pixel/Tensor stalls
+
+If the current Pixel/Tensor research path returns `Park` or `Drop for now`, Expose should not leave the slot conceptually occupied forever. The most realistic premium fallback is currently a **OnePlus** device:
+
+- **OnePlus 11** is the highest-confidence premium replacement candidate from public evidence. Official LineageOS device, install, and build documentation exists today, which strongly suggests a tractable unlock/recovery/custom-OS workflow.
+- **OnePlus 13** is the more desirable current-hardware fallback -- better long-term product fit, better "cool phone" factor, still Snapdragon/Adreno -- but as of 2026-04-11 the public alt-OS evidence found during this research is thinner than for OnePlus 11. It is a sensible successor candidate, not the safer bring-up bet.
+- **Fairphone 5 and PinePhone** remain useful as Linux experimentation devices, but they do not satisfy the same product-fit goal. They should not replace the Pixel/Tensor slot merely because they are easier to justify from an openness standpoint.
+
+This fallback ladder does **not** solve the cross-family-validation problem. A OnePlus replacement is still Qualcomm/Adreno, so it mainly validates that Expose's abstractions generalize beyond the specific Nothing Phone board. That is still materially better than letting a blocked Pixel path distort the schedule indefinitely.
+
 ### 4. Do not let the secondary target rewrite the primary architecture
 
 The primary path should remain:
@@ -189,7 +200,7 @@ If a blocked secondary device cannot run that architecture acceptably, the first
 
 1. Define the exact GPU feasibility matrix in LLP 0058 Step 0b terms as a Gate 1 screen, with later promotion criteria tied to LLP 0010 interactions rather than one-off demos.
 2. Record one official state for the current Pixel/Tensor path after the Gate 1 window: `Advance`, `Park`, or `Drop for now`.
-3. If it does not advance, nominate a replacement candidate for second-family validation rather than leaving the slot conceptually occupied forever.
+3. If it does not advance, nominate a replacement candidate for second-family validation rather than leaving the slot conceptually occupied forever. Today the default premium fallback candidate should be OnePlus -- OnePlus 11 first if confidence matters most, OnePlus 13 if hardware desirability matters more and the project is willing to absorb more bring-up uncertainty.
 
 ### Medium-term actions
 
@@ -220,3 +231,11 @@ Those depend on actual feasibility data, not wording.
 1. Is there a realistic open Vulkan path for the current Pixel/Tensor-class target within the project's timeline?
 2. If not, which second-family device gives Expose the most leverage for the least product risk?
 3. Should Expose ever allow a proprietary GPU path for research-only bring-up, and if so, under what explicit restrictions?
+
+## Sources
+
+- [OnePlus 11 device page - LineageOS](https://wiki.lineageos.org/devices/salami/)
+- [OnePlus 11 install guide - LineageOS](https://wiki.lineageos.org/devices/salami/install/)
+- [OnePlus 13 specs - OnePlus North America](https://www.oneplus.com/us/13/specs)
+- [OnePlus 11 specs - OnePlus](https://www.oneplus.com/us_es/11/specs)
+- [ASUS bootloader unlock tool discontinuation statement (2026-01-13)](https://zentalk.asus.com/t5/zenfone-10/release-bootloader-unlock-tool-discontinuation-products-eol/td-p/500937)

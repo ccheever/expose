@@ -5,7 +5,7 @@
 **Systems:** OS, Kernel, Hardware, Telephony, Camera, Graphics, Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
+**Revised:** 2026-04-11
 **Related:** LLP 0002, LLP 0003, LLP 0011, LLP 0012, LLP 0017, LLP 0018, LLP 0019, LLP 0054, LLP 0058, LLP 0088, LLP 0089
 
 ## Summary
@@ -351,6 +351,27 @@ Bring-up is a one-time cost. Maintenance is perpetual. Every supported device is
 
 This means supporting 5 Reference + 10 Supported devices requires roughly 3.5-4.5 FTEs dedicated to device maintenance alone. This is a meaningful commitment and should inform how aggressively Expose expands the Supported tier.
 
+## Near-Term Candidate Reality Check (April 2026 snapshot)
+
+The current evidence supports several distinct roles rather than one undifferentiated "other phone" bucket:
+
+- **Nothing Phone remains the primary reference target.** It still best matches the product ambition: modern Android-class hardware that people might actually want to daily-drive, with a Qualcomm/Adreno stack aligned to Expose's strongest open path.
+- **OnePlus is the most realistic premium fallback family.** If Expose needs another phone that is both technically plausible and still feels like a desirable flagship-class device, OnePlus is the clearest near-term answer. It keeps Expose on the Qualcomm/Adreno path, preserves the "cool phone" bar better than Fairphone or PinePhone, and fits the bootloader-unlock requirement better than many Samsung or ASUS options.
+- **OnePlus 11 is the safest currently-evidenced fallback.** Official LineageOS device, install, and build documentation exists today, which is the strongest public signal found in this research that unlocking, recovery, and custom-OS iteration are tractable on a premium recent OnePlus device. It is older than the OnePlus 13, but the public bring-up evidence is stronger.
+- **OnePlus 13 is the aspirational premium fallback.** It is the more compelling hardware target -- Snapdragon 8 Elite, Adreno 830, large battery, current-flagship industrial design -- and it remains a sensible future Snapdragon validation device. But as of 2026-04-11, the public alt-OS evidence found during this research is thinner than for OnePlus 11. Treat it as promising, not as the better-proven bring-up choice.
+- **Fairphone 5 and PinePhone are still useful for narrower goals.** They make sense if the immediate goal is "boot Linux quickly" or "have a known-open experimentation box." They are weaker if the goal is to shape Expose around hardware that feels like a modern premium consumer phone. This is a product-fit judgment, not a claim that those devices are technically uninteresting.
+- **ASUS/ROG and many Samsung variants are weaker near-term bets.** The bootloader story is less stable. On 2026-01-13, an ASUS moderator stated that phones released after January 2024 would no longer actively receive the bootloader unlock tool. Samsung remains highly variant- and region-dependent for unlockability, which raises acquisition risk before technical work even starts.
+
+**Phase 1 implication:** Keep Nothing Phone as the schedule-driving primary target. If the Pixel/Tensor path is parked or dropped and Expose wants a premium fallback rather than a bring-up-only box, nominate a OnePlus device first. Prefer **OnePlus 11** when optimizing for bring-up confidence; prefer **OnePlus 13** when optimizing for longer-lived hardware desirability.
+
+Supporting references for this snapshot:
+
+- [OnePlus 11 device page - LineageOS](https://wiki.lineageos.org/devices/salami/)
+- [OnePlus 11 install guide - LineageOS](https://wiki.lineageos.org/devices/salami/install/)
+- [OnePlus 11 specs - OnePlus](https://www.oneplus.com/us_es/11/specs)
+- [OnePlus 13 specs - OnePlus North America](https://www.oneplus.com/us/13/specs)
+- [ASUS bootloader unlock tool discontinuation statement (2026-01-13)](https://zentalk.asus.com/t5/zenfone-10/release-bootloader-unlock-tool-discontinuation-products-eol/td-p/500937)
+
 ## Phased Roadmap
 
 ### Phase 1: Foundation (current — primary device plus bounded secondary research)
@@ -376,7 +397,7 @@ Deliverables for scaling:
 
 Pick 2-3 more devices that each prove something new:
 
-- **Another Snapdragon phone** (e.g. OnePlus 13 or Samsung Galaxy with Snapdragon) — validates that Qualcomm support generalizes beyond Nothing Phone. Should be substantially less work than the Nothing Phone bring-up if the abstractions are right.
+- **Another Snapdragon phone** (e.g. OnePlus 13 or Samsung Galaxy with Snapdragon) — validates that Qualcomm support generalizes beyond Nothing Phone. Should be substantially less work than the Nothing Phone bring-up if the abstractions are right. In practice, OnePlus should be the default premium Snapdragon family to try first: OnePlus 11 is the highest-confidence near-term bring-up candidate from publicly visible modding evidence; OnePlus 13 is the more compelling longer-lived flagship if Expose chooses to spend more risk budget for better hardware.
 - **A MediaTek Dimensity device** — first new GPU family (Mali / PanVK), first new modem family, first new power management architecture (SCPSYS). This is the highest-value expansion target because it opens up ~40% of the market. MediaTek modem support (native or via future compat path) is a key challenge.
 - **A Samsung Galaxy with Exynos** (if Exynos variant is available with unlockable bootloader) — tests Xclipse/RDNA GPU (RADV) + Shannon modem.
 
