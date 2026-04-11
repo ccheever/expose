@@ -1,0 +1,5 @@
+export async function loadConfig(path = "./config.json") {
+  const response = await fetch(path, { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return JSON.parse(await response.text());
+}

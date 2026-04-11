@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni2014" format="2">
+  <advance width="1229"/>
+  <unicode hex="2014"/>
+  <outline>
+    <contour>
+      <point x="-9.557333333333334" y="700.4826666666667" type="qcurve" smooth="yes"/>
+      <point x="-9.557333333333334" y="801.5173333333333" type="line" smooth="yes"/>
+      <point x="-9.557333333333334" y="828.824"/>
+      <point x="17.691103678227535" y="830.6063369130006" type="qcurve" smooth="yes"/>
+      <point x="109.30711854399468" y="836.5989964203327" type="line" smooth="yes"/>
+      <point x="136.55555555555554" y="838.3813333333334"/>
+      <point x="163.86222222222221" y="838.3813333333334" type="qcurve" smooth="yes"/>
+      <point x="1065.1377777777777" y="838.3813333333334" type="line" smooth="yes"/>
+      <point x="1092.4444444444443" y="838.3813333333334"/>
+      <point x="1119.6928814560051" y="836.5989964203327" type="qcurve" smooth="yes"/>
+      <point x="1211.3088963217726" y="830.6063369130006" type="line" smooth="yes"/>
+      <point x="1238.5573333333334" y="828.824"/>
+      <point x="1238.5573333333334" y="801.5173333333333" type="qcurve" smooth="yes"/>
+      <point x="1238.5573333333334" y="700.4826666666667" type="line" smooth="yes"/>
+      <point x="1238.5573333333334" y="673.176"/>
+      <point x="1211.3088963217726" y="671.3936630869994" type="qcurve" smooth="yes"/>
+      <point x="1119.6928814560051" y="665.4010035796673" type="line" smooth="yes"/>
+      <point x="1092.4444444444443" y="663.6186666666666"/>
+      <point x="1065.1377777777777" y="663.6186666666666" type="qcurve" smooth="yes"/>
+      <point x="163.86222222222221" y="663.6186666666666" type="line" smooth="yes"/>
+      <point x="136.55555555555554" y="663.6186666666666"/>
+      <point x="109.30711854399468" y="665.4010035796673" type="qcurve" smooth="yes"/>
+      <point x="17.691103678227535" y="671.3936630869994" type="line" smooth="yes"/>
+      <point x="-9.557333333333334" y="673.176"/>
+    </contour>
+  </outline>
+</glyph>

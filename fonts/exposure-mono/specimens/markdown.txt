@@ -1,0 +1,10 @@
+# Exposure Mono Review
+
+- build script: `scripts/fonts/exposure_mono/build_font.py`
+- fallback: `JetBrains Mono`
+- status: **bootstrap**
+
+| Key | Value |
+| --- | --- |
+| UPM | 2048 |
+| Cell | 9 x 15 |

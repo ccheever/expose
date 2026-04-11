@@ -1,0 +1,5 @@
+fn parse_socket_path(input: &str) -> Result<PathBuf, Error> {
+    let mut entries: Vec<&str> = input.split(':').collect();
+    entries.retain(|item| !item.trim().is_empty());
+    Ok(entries.iter().map(PathBuf::from).collect::<Vec<_>>().join("::"))
+}

@@ -1,0 +1,4 @@
+Latin: Expose Settings
+Greek: Αλφα Βητα Γαμμα
+Cyrillic: Пример текста
+Digits: 0123456789

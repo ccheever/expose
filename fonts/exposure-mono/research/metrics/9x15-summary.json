@@ -1,0 +1,1218 @@
+{
+  "ascii_pixel_mean": 18.49473684210526,
+  "ascii_pixel_median": 19,
+  "ascii_present": 95,
+  "ascii_total": 95,
+  "control_rows": [
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "H",
+      "codepoint": "U+0048",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER H",
+      "pixel_count": 25,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        2,
+        2,
+        6,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "I",
+      "codepoint": "U+0049",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER I",
+      "pixel_count": 18,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "M",
+      "codepoint": "U+004D",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER M",
+      "pixel_count": 28,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "N",
+      "codepoint": "U+004E",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER N",
+      "pixel_count": 25,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "O",
+      "codepoint": "U+004F",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER O",
+      "pixel_count": 26,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "S",
+      "codepoint": "U+0053",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER S",
+      "pixel_count": 25,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "W",
+      "codepoint": "U+0057",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER W",
+      "pixel_count": 26,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "X",
+      "codepoint": "U+0058",
+      "dwidth": 9,
+      "name": "LATIN CAPITAL LETTER X",
+      "pixel_count": 18,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "a",
+      "codepoint": "U+0061",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER A",
+      "pixel_count": 23,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "c",
+      "codepoint": "U+0063",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER C",
+      "pixel_count": 17,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "e",
+      "codepoint": "U+0065",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER E",
+      "pixel_count": 23,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        14
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "g",
+      "codepoint": "U+0067",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER G",
+      "pixel_count": 30,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        2,
+        2,
+        6,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "i",
+      "codepoint": "U+0069",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER I",
+      "pixel_count": 15,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        6,
+        14
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "j",
+      "codepoint": "U+006A",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER J",
+      "pixel_count": 20,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "m",
+      "codepoint": "U+006D",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER M",
+      "pixel_count": 22,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "n",
+      "codepoint": "U+006E",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER N",
+      "pixel_count": 18,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "o",
+      "codepoint": "U+006F",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER O",
+      "pixel_count": 20,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "r",
+      "codepoint": "U+0072",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER R",
+      "pixel_count": 13,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "s",
+      "codepoint": "U+0073",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER S",
+      "pixel_count": 21,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        3,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "t",
+      "codepoint": "U+0074",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER T",
+      "pixel_count": 17,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "w",
+      "codepoint": "U+0077",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER W",
+      "pixel_count": 19,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "x",
+      "codepoint": "U+0078",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER X",
+      "pixel_count": 13,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        5,
+        6,
+        14
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "y",
+      "codepoint": "U+0079",
+      "dwidth": 9,
+      "name": "LATIN SMALL LETTER Y",
+      "pixel_count": 24,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "0",
+      "codepoint": "U+0030",
+      "dwidth": 9,
+      "name": "DIGIT ZERO",
+      "pixel_count": 22,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "1",
+      "codepoint": "U+0031",
+      "dwidth": 9,
+      "name": "DIGIT ONE",
+      "pixel_count": 19,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "2",
+      "codepoint": "U+0032",
+      "dwidth": 9,
+      "name": "DIGIT TWO",
+      "pixel_count": 22,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "5",
+      "codepoint": "U+0035",
+      "dwidth": 9,
+      "name": "DIGIT FIVE",
+      "pixel_count": 27,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "6",
+      "codepoint": "U+0036",
+      "dwidth": 9,
+      "name": "DIGIT SIX",
+      "pixel_count": 26,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "8",
+      "codepoint": "U+0038",
+      "dwidth": 9,
+      "name": "DIGIT EIGHT",
+      "pixel_count": 23,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "9",
+      "codepoint": "U+0039",
+      "dwidth": 9,
+      "name": "DIGIT NINE",
+      "pixel_count": 26,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        4,
+        10,
+        5,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": ".",
+      "codepoint": "U+002E",
+      "dwidth": 9,
+      "name": "FULL STOP",
+      "pixel_count": 4,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        4,
+        10,
+        5,
+        14
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": ",",
+      "codepoint": "U+002C",
+      "dwidth": 9,
+      "name": "COMMA",
+      "pixel_count": 7,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        4,
+        5,
+        5,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": ":",
+      "codepoint": "U+003A",
+      "dwidth": 9,
+      "name": "COLON",
+      "pixel_count": 8,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        4,
+        5,
+        5,
+        14
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": ";",
+      "codepoint": "U+003B",
+      "dwidth": 9,
+      "name": "SEMICOLON",
+      "pixel_count": 11,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        4,
+        2,
+        4,
+        4
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "'",
+      "codepoint": "U+0027",
+      "dwidth": 9,
+      "name": "APOSTROPHE",
+      "pixel_count": 3,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        3,
+        2,
+        6,
+        4
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "\"",
+      "codepoint": "U+0022",
+      "dwidth": 9,
+      "name": "QUOTATION MARK",
+      "pixel_count": 6,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        3,
+        1,
+        5,
+        3
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "`",
+      "codepoint": "U+0060",
+      "dwidth": 9,
+      "name": "GRAVE ACCENT",
+      "pixel_count": 3,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        7,
+        7,
+        7
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "-",
+      "codepoint": "U+002D",
+      "dwidth": 9,
+      "name": "HYPHEN-MINUS",
+      "pixel_count": 7,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        0,
+        12,
+        7,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "_",
+      "codepoint": "U+005F",
+      "dwidth": 9,
+      "name": "LOW LINE",
+      "pixel_count": 8,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        4,
+        7,
+        10
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "+",
+      "codepoint": "U+002B",
+      "dwidth": 9,
+      "name": "PLUS SIGN",
+      "pixel_count": 13,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        6,
+        7,
+        9
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "=",
+      "codepoint": "U+003D",
+      "dwidth": 9,
+      "name": "EQUALS SIGN",
+      "pixel_count": 14,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "/",
+      "codepoint": "U+002F",
+      "dwidth": 9,
+      "name": "SOLIDUS",
+      "pixel_count": 10,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "\\",
+      "codepoint": "U+005C",
+      "dwidth": 9,
+      "name": "REVERSE SOLIDUS",
+      "pixel_count": 10,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        4,
+        1,
+        4,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "|",
+      "codepoint": "U+007C",
+      "dwidth": 9,
+      "name": "VERTICAL LINE",
+      "pixel_count": 12,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        4,
+        1,
+        4,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "!",
+      "codepoint": "U+0021",
+      "dwidth": 9,
+      "name": "EXCLAMATION MARK",
+      "pixel_count": 9,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "?",
+      "codepoint": "U+003F",
+      "dwidth": 9,
+      "name": "QUESTION MARK",
+      "pixel_count": 15,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        3,
+        1,
+        5,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "(",
+      "codepoint": "U+0028",
+      "dwidth": 9,
+      "name": "LEFT PARENTHESIS",
+      "pixel_count": 12,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        3,
+        1,
+        5,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": ")",
+      "codepoint": "U+0029",
+      "dwidth": 9,
+      "name": "RIGHT PARENTHESIS",
+      "pixel_count": 12,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        3,
+        1,
+        6,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "[",
+      "codepoint": "U+005B",
+      "dwidth": 9,
+      "name": "LEFT SQUARE BRACKET",
+      "pixel_count": 18,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        2,
+        1,
+        5,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "]",
+      "codepoint": "U+005D",
+      "dwidth": 9,
+      "name": "RIGHT SQUARE BRACKET",
+      "pixel_count": 18,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        3,
+        1,
+        7,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "{",
+      "codepoint": "U+007B",
+      "dwidth": 9,
+      "name": "LEFT CURLY BRACKET",
+      "pixel_count": 18,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        1,
+        5,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "}",
+      "codepoint": "U+007D",
+      "dwidth": 9,
+      "name": "RIGHT CURLY BRACKET",
+      "pixel_count": 18,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        2,
+        2,
+        6,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "<",
+      "codepoint": "U+003C",
+      "dwidth": 9,
+      "name": "LESS-THAN SIGN",
+      "pixel_count": 10,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        2,
+        2,
+        6,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": ">",
+      "codepoint": "U+003E",
+      "dwidth": 9,
+      "name": "GREATER-THAN SIGN",
+      "pixel_count": 10,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "@",
+      "codepoint": "U+0040",
+      "dwidth": 9,
+      "name": "COMMERCIAL AT",
+      "pixel_count": 32,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "%",
+      "codepoint": "U+0025",
+      "dwidth": 9,
+      "name": "PERCENT SIGN",
+      "pixel_count": 22,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        11
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "&",
+      "codepoint": "U+0026",
+      "dwidth": 9,
+      "name": "AMPERSAND",
+      "pixel_count": 24,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        8
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "*",
+      "codepoint": "U+002A",
+      "dwidth": 9,
+      "name": "ASTERISK",
+      "pixel_count": 17,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        3,
+        6,
+        10
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "#",
+      "codepoint": "U+0023",
+      "dwidth": 9,
+      "name": "NUMBER SIGN",
+      "pixel_count": 24,
+      "present": true
+    },
+    {
+      "active_bounds": [
+        1,
+        2,
+        7,
+        12
+      ],
+      "bbx": [
+        9,
+        15,
+        0,
+        -3
+      ],
+      "char": "$",
+      "codepoint": "U+0024",
+      "dwidth": 9,
+      "name": "DOLLAR SIGN",
+      "pixel_count": 29,
+      "present": true
+    }
+  ],
+  "dominant_dwidth": 9,
+  "font_bbox": [
+    9,
+    15,
+    0,
+    -3
+  ],
+  "glyph_count": 4777,
+  "proposed_advance_width": 1229,
+  "proposed_upm": 2048
+}

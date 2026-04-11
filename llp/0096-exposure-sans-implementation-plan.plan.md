@@ -5,6 +5,7 @@
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
+**Revised:** 2026-04-10
 **Related:** LLP 0092, LLP 0006
 
 ## Summary
@@ -24,10 +25,13 @@ git clone https://github.com/rsms/inter.git vendor/inter
 Inter's source files are in Glyphs 3 format (`.glyphspackage`), with older UFO sources also available. The Glyphs package format is the canonical source — it contains all masters, instances, and OpenType features in a structured directory.
 
 Key source locations in the Inter repo:
-- `src/Inter.glyphspackage/` — master source (Glyphs 3 package format)
+- `src/Inter-Roman.glyphspackage/` — non-italic source (Glyphs 3 package format)
+- `src/Inter-Italic.glyphspackage/` — italic source (Glyphs 3 package format)
 - `build/` — build scripts and configuration
 - `docs/` — specimen and documentation
 - `fonts/` — pre-built binaries (useful for comparison but we won't use these directly)
+
+The upstream repo used to document a single `Inter.glyphspackage`, but the current source tree is split into Roman and Italic packages. Any implementation should follow the actual upstream layout rather than assuming the older single-package path.
 
 ### Python font toolchain
 
@@ -78,7 +82,8 @@ Copy Inter's source into our project tree so we can modify it independently:
 
 ```bash
 mkdir -p fonts/exposure-sans/src
-cp -r vendor/inter/src/Inter.glyphspackage fonts/exposure-sans/src/ExposureSans.glyphspackage
+cp -r vendor/inter/src/Inter-Roman.glyphspackage fonts/exposure-sans/src/ExposureSans-Roman.glyphspackage
+cp -r vendor/inter/src/Inter-Italic.glyphspackage fonts/exposure-sans/src/ExposureSans-Italic.glyphspackage
 ```
 
 Rename inside the source files — the font family name, menu name, and postscript name all need to change from "Inter" to "Exposure Sans" per OFL requirements. This is metadata, not glyph data:
@@ -87,16 +92,16 @@ Rename inside the source files — the font family name, menu name, and postscri
 # scripts/fonts/rename_family.py
 from glyphsLib import GSFont
 
-font = GSFont("fonts/exposure-sans/src/ExposureSans.glyphspackage")
+font = GSFont("fonts/exposure-sans/src/ExposureSans-Roman.glyphspackage")
 font.familyName = "Exposure Sans"
 # Update each instance's name
 for instance in font.instances:
     instance.familyName = "Exposure Sans"
     # Preserve style name (Regular, Bold, etc.)
-font.save("fonts/exposure-sans/src/ExposureSans.glyphspackage")
+font.save("fonts/exposure-sans/src/ExposureSans-Roman.glyphspackage")
 ```
 
-Build the renamed font and verify it installs and displays correctly with the new name.
+Repeat the same rename step for the italic package. Build the renamed fonts and verify they install and display correctly with the new name.
 
 ## Phase 1: Metric alignment and grid tuning
 

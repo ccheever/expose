@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<!-- @ref LLP 0096#comparison-specimens — keep a browser proof wired directly to the generated build outputs -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exposure Sans Proof</title>
+  <style>
+    @font-face {
+      font-family: "Exposure Sans";
+      src: url("../build/ExposureSansVariable.ttf") format("truetype");
+      font-style: normal;
+      font-weight: 100 900;
+    }
+
+    @font-face {
+      font-family: "Exposure Sans";
+      src: url("../build/ExposureSansVariableItalic.ttf") format("truetype");
+      font-style: italic;
+      font-weight: 100 900;
+    }
+
+    :root {
+      color-scheme: light dark;
+      --bg: #f1efe9;
+      --panel: rgba(255, 255, 255, 0.82);
+      --ink: #15120d;
+      --muted: #5e564d;
+      --grid: rgba(0, 0, 0, 0.08);
+      --accent: #b14e2d;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #17130f;
+        --panel: rgba(28, 24, 20, 0.86);
+        --ink: #f3ede4;
+        --muted: #b3a89b;
+        --grid: rgba(255, 255, 255, 0.07);
+        --accent: #ff8e63;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(177, 78, 45, 0.16), transparent 38%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 28%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "Exposure Sans", system-ui, sans-serif;
+      padding: 32px;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+
+    .hero,
+    .panel {
+      background: var(--panel);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 24px;
+      padding: 24px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.08);
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 4vw, 4rem);
+      font-weight: 720;
+      letter-spacing: -0.05em;
+      line-height: 0.95;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 68ch;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .grid {
+      display: grid;
+      gap: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    }
+
+    .panel h2 {
+      margin: 0 0 16px;
+      font-size: 0.9rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .baseline {
+      padding: 18px 16px;
+      border-radius: 18px;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent 3px,
+          var(--grid) 3px,
+          var(--grid) 4px
+        ),
+        rgba(255, 255, 255, 0.4);
+    }
+
+    .ui-line {
+      font-size: 16px;
+      line-height: 24px;
+      margin: 0;
+    }
+
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      font-size: 32px;
+      line-height: 40px;
+      letter-spacing: -0.03em;
+      margin: 0 0 8px;
+    }
+
+    .status {
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--muted);
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    .weights {
+      display: grid;
+      gap: 10px;
+    }
+
+    .weights span {
+      display: block;
+      font-size: 24px;
+      line-height: 32px;
+      letter-spacing: -0.04em;
+    }
+
+    .copy {
+      font-size: 15px;
+      line-height: 24px;
+      margin: 0;
+      max-width: 40ch;
+    }
+
+    .italic {
+      font-style: italic;
+    }
+
+    .meta {
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      line-height: 20px;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    .table td {
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .table td:last-child {
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <h1>Exposure Sans proof</h1>
+      <p>
+        This specimen points at the locally generated variable fonts in
+        <code>fonts/exposure-sans/build/</code>. If the build has not run yet, your browser will
+        fall back to a system sans-serif.
+      </p>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Grid Alignment</h2>
+        <div class="baseline">
+          <p class="ui-line">Settings</p>
+          <p class="ui-line">Wi-Fi connected to Home Network</p>
+          <p class="ui-line">Bluetooth 2 devices paired</p>
+          <p class="ui-line">Battery 73 percent</p>
+          <p class="ui-line">Dark mode turns on at sunset</p>
+        </div>
+        <p class="meta">The background grid is 4px. The current build uses the upstream Inter metrics until LLP 0096 metric targets are finalized.</p>
+      </article>
+
+      <article class="panel">
+        <h2>Status And Clock</h2>
+        <div class="baseline">
+          <p class="clock">10:42 AM</p>
+          <p class="status">Battery 87 percent</p>
+          <p class="status">Alarm 6:30 AM</p>
+          <p class="status">Build finished in 09:59</p>
+        </div>
+      </article>
+
+      <article class="panel">
+        <h2>Weight Ramp</h2>
+        <div class="weights">
+          <span style="font-weight: 100;">Thin</span>
+          <span style="font-weight: 200;">ExtraLight</span>
+          <span style="font-weight: 300;">Light</span>
+          <span style="font-weight: 400;">Regular</span>
+          <span style="font-weight: 500;">Medium</span>
+          <span style="font-weight: 600;">SemiBold</span>
+          <span style="font-weight: 700;">Bold</span>
+          <span style="font-weight: 800;">ExtraBold</span>
+          <span style="font-weight: 900;">Black</span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <h2>Reading Copy</h2>
+        <p class="copy">
+          Typography is one of the quickest ways an operating system communicates intent. When the
+          metrics, spacing, and numerals feel deliberate, the whole interface feels more trustworthy.
+        </p>
+        <p class="copy italic">
+          The first implementation pass keeps the pipeline executable so the design work can iterate
+          on a real build instead of a hypothetical one.
+        </p>
+      </article>
+
+      <article class="panel">
+        <h2>Tabular Figures</h2>
+        <table class="table">
+          <tr><td>09:59</td><td>12.45</td><td>1,024</td></tr>
+          <tr><td>10:00</td><td>9.70</td><td>9,876</td></tr>
+          <tr><td>10:01</td><td>14.22</td><td>128</td></tr>
+        </table>
+      </article>
+
+      <article class="panel">
+        <h2>Basic Coverage</h2>
+        <p class="copy">Latin: Expose Settings</p>
+        <p class="copy">Greek: Αλφα Βητα Γαμμα</p>
+        <p class="copy">Cyrillic: Пример текста</p>
+        <p class="copy">Digits: 0123456789</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,224 @@
+{
+  "design_tokens": {
+    "canvas_size": 128,
+    "safe_area_inset": 8,
+    "stroke_widths": [
+      2,
+      3,
+      4
+    ],
+    "corner_radii": [
+      2,
+      4,
+      999
+    ],
+    "shadow_model": {
+      "type": "single-step",
+      "x": 0,
+      "y": 2,
+      "opacity": 1.0
+    },
+    "palette": [
+      {
+        "name": "ink",
+        "hex": "#2E261F"
+      },
+      {
+        "name": "shadow-brown",
+        "hex": "#6B4C34"
+      },
+      {
+        "name": "warm-gray-900",
+        "hex": "#3B342E"
+      },
+      {
+        "name": "warm-gray-700",
+        "hex": "#6D645D"
+      },
+      {
+        "name": "warm-gray-500",
+        "hex": "#9D938B"
+      },
+      {
+        "name": "warm-gray-300",
+        "hex": "#D8D0C9"
+      },
+      {
+        "name": "warm-gray-100",
+        "hex": "#F4EEE8"
+      },
+      {
+        "name": "emoji-gold",
+        "hex": "#F3C84B"
+      },
+      {
+        "name": "emoji-gold-shadow",
+        "hex": "#D5A832"
+      },
+      {
+        "name": "emoji-gold-highlight",
+        "hex": "#FFE08A"
+      },
+      {
+        "name": "peach-light",
+        "hex": "#F6C8A8"
+      },
+      {
+        "name": "peach-medium",
+        "hex": "#D89A72"
+      },
+      {
+        "name": "peach-deep",
+        "hex": "#8B5C43"
+      },
+      {
+        "name": "rose",
+        "hex": "#E76F6D"
+      },
+      {
+        "name": "red",
+        "hex": "#D94841"
+      },
+      {
+        "name": "pink",
+        "hex": "#F39AC5"
+      },
+      {
+        "name": "orange",
+        "hex": "#F28B3C"
+      },
+      {
+        "name": "amber",
+        "hex": "#F4B942"
+      },
+      {
+        "name": "green",
+        "hex": "#48A36D"
+      },
+      {
+        "name": "mint",
+        "hex": "#7BC9A7"
+      },
+      {
+        "name": "blue",
+        "hex": "#5A8FD8"
+      },
+      {
+        "name": "sky",
+        "hex": "#84C5F4"
+      },
+      {
+        "name": "violet",
+        "hex": "#8F74D6"
+      },
+      {
+        "name": "brown",
+        "hex": "#8B633D"
+      },
+      {
+        "name": "white",
+        "hex": "#FFFFFF"
+      },
+      {
+        "name": "black",
+        "hex": "#111111"
+      }
+    ],
+    "quality_limits": {
+      "max_path_count": 48,
+      "max_path_commands": 240,
+      "disallow_filters": true,
+      "disallow_embedded_raster": true
+    }
+  },
+  "style": [
+    "flat-plus vector emoji",
+    "warm palette",
+    "clean silhouette",
+    "minimal shading",
+    "limited detail",
+    "coherent stroke system",
+    "rounded corners",
+    "128x128 canvas",
+    "legible at 16px"
+  ],
+  "group_tokens": {
+    "Smileys & Emotion": [
+      "expressive face grammar",
+      "clear eye and mouth shapes",
+      "balanced facial proportions"
+    ],
+    "People & Body": [
+      "gesture-first silhouette",
+      "consistent hand anatomy",
+      "clear limb construction"
+    ],
+    "Animals & Nature": [
+      "strong silhouette",
+      "friendly warmth",
+      "simplified organic forms"
+    ],
+    "Food & Drink": [
+      "appetizing color blocking",
+      "simple iconic shape"
+    ],
+    "Travel & Places": [
+      "simplified icon geometry",
+      "clear object silhouette"
+    ],
+    "Activities": [
+      "prop-led recognition",
+      "clear motion read"
+    ],
+    "Objects": [
+      "clean object silhouette",
+      "restrained detail"
+    ],
+    "Symbols": [
+      "system-icon clarity",
+      "balanced geometry"
+    ],
+    "Flags": [
+      "flat flag geometry",
+      "high color separation"
+    ]
+  },
+  "subgroup_tokens": {
+    "face-smiling": [
+      "friendly warmth",
+      "clear positive expression"
+    ],
+    "face-hand": [
+      "hand and face read together",
+      "avoid cramped composition"
+    ],
+    "face-neutral-skeptical": [
+      "subtle brow tension",
+      "side-eye clarity"
+    ],
+    "face-concerned": [
+      "distinct stressed emotion",
+      "avoid generic sadness"
+    ],
+    "hand-fingers-open": [
+      "strong finger spacing",
+      "clean palm silhouette"
+    ],
+    "hand-fingers-closed": [
+      "clear thumb logic",
+      "firm silhouette"
+    ],
+    "hands": [
+      "readable two-hand relationship"
+    ],
+    "emotion": [
+      "symbol-like simplicity"
+    ],
+    "warning": [
+      "high-alert readability"
+    ],
+    "arrow": [
+      "crisp directional geometry"
+    ]
+  }
+}

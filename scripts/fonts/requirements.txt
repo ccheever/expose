@@ -1,0 +1,13 @@
+fonttools[lxml,ufo,unicode,woff]>=4.59,<4.61
+fontmake>=3.11,<3.12
+glyphsLib>=6.12,<6.13
+glyphspkg>=0.2.1,<0.3
+skia-pathops>=0.8,<0.9
+fontbakery>=0.12,<0.13
+ttfautohint-py>=0.5,<0.6
+uharfbuzz>=0.51,<0.52
+ufoLib2>=0.18.1,<0.19
+ufo2ft>=3.5,<3.7
+freetype-py>=2.3,<2.4
+Pillow>=11.2,<11.4
+fontPens>=0.2,<0.3

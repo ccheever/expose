@@ -1,0 +1,29 @@
+{
+  "inter_repo_url": "https://github.com/rsms/inter.git",
+  "family_name": "Exposure Sans",
+  "target_sizes_px": [12, 14, 16, 20, 24, 32],
+  "grid_module_px": 4,
+  "default_dpi": 440,
+  "static_opsz": 14,
+  "source_packages": [
+    {
+      "upstream": "Inter-Roman.glyphspackage",
+      "local": "ExposureSans-Roman.glyphspackage",
+      "italic": false
+    },
+    {
+      "upstream": "Inter-Italic.glyphspackage",
+      "local": "ExposureSans-Italic.glyphspackage",
+      "italic": true
+    }
+  ],
+  "tabular_test_pairs": [
+    ["9:59 AM", "10:00 AM"],
+    ["11:11", "00:00"],
+    ["99", "100"],
+    ["$1,234.56", "$9,876.54"]
+  ],
+  "metric_override": {
+    "enabled": false
+  }
+}

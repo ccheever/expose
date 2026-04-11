@@ -1,0 +1,685 @@
+{
+  "groups": [
+    {
+      "group": "Activities",
+      "count": 85,
+      "base_count": 85,
+      "derived_count": 0,
+      "subgroups": [
+        {
+          "subgroup": "arts & crafts",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "award-medal",
+          "count": 6,
+          "base_count": 6,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "event",
+          "count": 21,
+          "base_count": 21,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "game",
+          "count": 24,
+          "base_count": 24,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "sport",
+          "count": 27,
+          "base_count": 27,
+          "derived_count": 0
+        }
+      ]
+    },
+    {
+      "group": "Animals & Nature",
+      "count": 160,
+      "base_count": 155,
+      "derived_count": 5,
+      "subgroups": [
+        {
+          "subgroup": "animal-amphibian",
+          "count": 1,
+          "base_count": 1,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "animal-bird",
+          "count": 22,
+          "base_count": 20,
+          "derived_count": 2
+        },
+        {
+          "subgroup": "animal-bug",
+          "count": 16,
+          "base_count": 16,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "animal-mammal",
+          "count": 66,
+          "base_count": 63,
+          "derived_count": 3
+        },
+        {
+          "subgroup": "animal-marine",
+          "count": 18,
+          "base_count": 18,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "animal-reptile",
+          "count": 8,
+          "base_count": 8,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "plant-flower",
+          "count": 12,
+          "base_count": 12,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "plant-other",
+          "count": 17,
+          "base_count": 17,
+          "derived_count": 0
+        }
+      ]
+    },
+    {
+      "group": "Component",
+      "count": 9,
+      "base_count": 0,
+      "derived_count": 9,
+      "subgroups": [
+        {
+          "subgroup": "hair-style",
+          "count": 4,
+          "base_count": 0,
+          "derived_count": 4
+        },
+        {
+          "subgroup": "skin-tone",
+          "count": 5,
+          "base_count": 0,
+          "derived_count": 5
+        }
+      ]
+    },
+    {
+      "group": "Flags",
+      "count": 270,
+      "base_count": 5,
+      "derived_count": 265,
+      "subgroups": [
+        {
+          "subgroup": "country-flag",
+          "count": 259,
+          "base_count": 0,
+          "derived_count": 259
+        },
+        {
+          "subgroup": "flag",
+          "count": 8,
+          "base_count": 5,
+          "derived_count": 3
+        },
+        {
+          "subgroup": "subdivision-flag",
+          "count": 3,
+          "base_count": 0,
+          "derived_count": 3
+        }
+      ]
+    },
+    {
+      "group": "Food & Drink",
+      "count": 131,
+      "base_count": 129,
+      "derived_count": 2,
+      "subgroups": [
+        {
+          "subgroup": "dishware",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "drink",
+          "count": 20,
+          "base_count": 20,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "food-asian",
+          "count": 17,
+          "base_count": 17,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "food-fruit",
+          "count": 20,
+          "base_count": 19,
+          "derived_count": 1
+        },
+        {
+          "subgroup": "food-prepared",
+          "count": 34,
+          "base_count": 34,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "food-sweet",
+          "count": 14,
+          "base_count": 14,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "food-vegetable",
+          "count": 19,
+          "base_count": 18,
+          "derived_count": 1
+        }
+      ]
+    },
+    {
+      "group": "Objects",
+      "count": 266,
+      "base_count": 265,
+      "derived_count": 1,
+      "subgroups": [
+        {
+          "subgroup": "book-paper",
+          "count": 17,
+          "base_count": 17,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "clothing",
+          "count": 47,
+          "base_count": 47,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "computer",
+          "count": 14,
+          "base_count": 14,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "household",
+          "count": 25,
+          "base_count": 25,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "light & video",
+          "count": 16,
+          "base_count": 16,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "lock",
+          "count": 6,
+          "base_count": 6,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "mail",
+          "count": 13,
+          "base_count": 13,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "medical",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "money",
+          "count": 11,
+          "base_count": 11,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "music",
+          "count": 9,
+          "base_count": 9,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "musical-instrument",
+          "count": 13,
+          "base_count": 13,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "office",
+          "count": 23,
+          "base_count": 23,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "other-object",
+          "count": 9,
+          "base_count": 9,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "phone",
+          "count": 6,
+          "base_count": 6,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "science",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "sound",
+          "count": 9,
+          "base_count": 9,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "tool",
+          "count": 27,
+          "base_count": 26,
+          "derived_count": 1
+        },
+        {
+          "subgroup": "writing",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        }
+      ]
+    },
+    {
+      "group": "People & Body",
+      "count": 2418,
+      "base_count": 158,
+      "derived_count": 2260,
+      "subgroups": [
+        {
+          "subgroup": "body-parts",
+          "count": 48,
+          "base_count": 18,
+          "derived_count": 30
+        },
+        {
+          "subgroup": "family",
+          "count": 337,
+          "base_count": 5,
+          "derived_count": 332
+        },
+        {
+          "subgroup": "hand-fingers-closed",
+          "count": 36,
+          "base_count": 6,
+          "derived_count": 30
+        },
+        {
+          "subgroup": "hand-fingers-open",
+          "count": 66,
+          "base_count": 11,
+          "derived_count": 55
+        },
+        {
+          "subgroup": "hand-fingers-partial",
+          "count": 54,
+          "base_count": 9,
+          "derived_count": 45
+        },
+        {
+          "subgroup": "hand-prop",
+          "count": 18,
+          "base_count": 3,
+          "derived_count": 15
+        },
+        {
+          "subgroup": "hand-single-finger",
+          "count": 42,
+          "base_count": 7,
+          "derived_count": 35
+        },
+        {
+          "subgroup": "hands",
+          "count": 62,
+          "base_count": 7,
+          "derived_count": 55
+        },
+        {
+          "subgroup": "person",
+          "count": 168,
+          "base_count": 12,
+          "derived_count": 156
+        },
+        {
+          "subgroup": "person-activity",
+          "count": 408,
+          "base_count": 12,
+          "derived_count": 396
+        },
+        {
+          "subgroup": "person-fantasy",
+          "count": 158,
+          "base_count": 14,
+          "derived_count": 144
+        },
+        {
+          "subgroup": "person-gesture",
+          "count": 180,
+          "base_count": 10,
+          "derived_count": 170
+        },
+        {
+          "subgroup": "person-resting",
+          "count": 30,
+          "base_count": 3,
+          "derived_count": 27
+        },
+        {
+          "subgroup": "person-role",
+          "count": 492,
+          "base_count": 17,
+          "derived_count": 475
+        },
+        {
+          "subgroup": "person-sport",
+          "count": 308,
+          "base_count": 17,
+          "derived_count": 291
+        },
+        {
+          "subgroup": "person-symbol",
+          "count": 11,
+          "base_count": 7,
+          "derived_count": 4
+        }
+      ]
+    },
+    {
+      "group": "Smileys & Emotion",
+      "count": 171,
+      "base_count": 163,
+      "derived_count": 8,
+      "subgroups": [
+        {
+          "subgroup": "cat-face",
+          "count": 9,
+          "base_count": 9,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "emotion",
+          "count": 15,
+          "base_count": 14,
+          "derived_count": 1
+        },
+        {
+          "subgroup": "face-affection",
+          "count": 9,
+          "base_count": 9,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-concerned",
+          "count": 27,
+          "base_count": 27,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-costume",
+          "count": 8,
+          "base_count": 8,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-glasses",
+          "count": 3,
+          "base_count": 3,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-hand",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-hat",
+          "count": 3,
+          "base_count": 3,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-negative",
+          "count": 8,
+          "base_count": 8,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-neutral-skeptical",
+          "count": 16,
+          "base_count": 12,
+          "derived_count": 4
+        },
+        {
+          "subgroup": "face-sleepy",
+          "count": 6,
+          "base_count": 6,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-smiling",
+          "count": 14,
+          "base_count": 14,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-tongue",
+          "count": 6,
+          "base_count": 6,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "face-unwell",
+          "count": 12,
+          "base_count": 11,
+          "derived_count": 1
+        },
+        {
+          "subgroup": "heart",
+          "count": 25,
+          "base_count": 23,
+          "derived_count": 2
+        },
+        {
+          "subgroup": "monkey-face",
+          "count": 3,
+          "base_count": 3,
+          "derived_count": 0
+        }
+      ]
+    },
+    {
+      "group": "Symbols",
+      "count": 224,
+      "base_count": 210,
+      "derived_count": 14,
+      "subgroups": [
+        {
+          "subgroup": "alphanum",
+          "count": 39,
+          "base_count": 39,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "arrow",
+          "count": 21,
+          "base_count": 21,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "av-symbol",
+          "count": 25,
+          "base_count": 25,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "currency",
+          "count": 2,
+          "base_count": 2,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "gender",
+          "count": 3,
+          "base_count": 1,
+          "derived_count": 2
+        },
+        {
+          "subgroup": "geometric",
+          "count": 34,
+          "base_count": 34,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "keycap",
+          "count": 13,
+          "base_count": 1,
+          "derived_count": 12
+        },
+        {
+          "subgroup": "math",
+          "count": 6,
+          "base_count": 6,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "other-symbol",
+          "count": 22,
+          "base_count": 22,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "punctuation",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "religion",
+          "count": 13,
+          "base_count": 13,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "transport-sign",
+          "count": 13,
+          "base_count": 13,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "warning",
+          "count": 13,
+          "base_count": 13,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "zodiac",
+          "count": 13,
+          "base_count": 13,
+          "derived_count": 0
+        }
+      ]
+    },
+    {
+      "group": "Travel & Places",
+      "count": 219,
+      "base_count": 219,
+      "derived_count": 0,
+      "subgroups": [
+        {
+          "subgroup": "hotel",
+          "count": 2,
+          "base_count": 2,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "place-building",
+          "count": 27,
+          "base_count": 27,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "place-geographic",
+          "count": 10,
+          "base_count": 10,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "place-map",
+          "count": 7,
+          "base_count": 7,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "place-other",
+          "count": 17,
+          "base_count": 17,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "place-religious",
+          "count": 6,
+          "base_count": 6,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "sky & weather",
+          "count": 47,
+          "base_count": 47,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "time",
+          "count": 31,
+          "base_count": 31,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "transport-air",
+          "count": 13,
+          "base_count": 13,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "transport-ground",
+          "count": 50,
+          "base_count": 50,
+          "derived_count": 0
+        },
+        {
+          "subgroup": "transport-water",
+          "count": 9,
+          "base_count": 9,
+          "derived_count": 0
+        }
+      ]
+    }
+  ],
+  "total_groups": 10
+}

@@ -1,0 +1,510 @@
+{
+  "version": 1,
+  "description": "Small human-reviewed benchmark for ambiguous reaction-heavy emoji. This is the control set for prompt tuning and future candidate scorers.",
+  "samples": [
+    {
+      "label": "awkward-discomfort",
+      "unicode_sequence": "1F62C",
+      "id": "emoji_1f62c",
+      "short_name": "grimacing face",
+      "emoji": "😬",
+      "notes": "Social cringe with clenched teeth. Should not drift into a happy grin.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F601",
+          "id": "emoji_1f601",
+          "short_name": "beaming face with smiling eyes",
+          "emoji": "😁"
+        },
+        {
+          "unicode_sequence": "1F600",
+          "id": "emoji_1f600",
+          "short_name": "grinning face",
+          "emoji": "😀"
+        },
+        {
+          "unicode_sequence": "1F62E",
+          "id": "emoji_1f62e",
+          "short_name": "face with open mouth",
+          "emoji": "😮"
+        }
+      ]
+    },
+    {
+      "label": "nervous-relief",
+      "unicode_sequence": "1F605",
+      "id": "emoji_1f605",
+      "short_name": "grinning face with sweat",
+      "emoji": "😅",
+      "notes": "Happy but stressed, like barely getting away with something.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F606",
+          "id": "emoji_1f606",
+          "short_name": "grinning squinting face",
+          "emoji": "😆"
+        },
+        {
+          "unicode_sequence": "1F600",
+          "id": "emoji_1f600",
+          "short_name": "grinning face",
+          "emoji": "😀"
+        },
+        {
+          "unicode_sequence": "1F622",
+          "id": "emoji_1f622",
+          "short_name": "crying face",
+          "emoji": "😢"
+        }
+      ]
+    },
+    {
+      "label": "flat-blankness",
+      "unicode_sequence": "1F611",
+      "id": "emoji_1f611",
+      "short_name": "expressionless face",
+      "emoji": "😑",
+      "notes": "Emotionally blank and over it, not sleepy.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F610",
+          "id": "emoji_1f610",
+          "short_name": "neutral face",
+          "emoji": "😐"
+        },
+        {
+          "unicode_sequence": "1F636",
+          "id": "emoji_1f636",
+          "short_name": "face without mouth",
+          "emoji": "😶"
+        },
+        {
+          "unicode_sequence": "1F614",
+          "id": "emoji_1f614",
+          "short_name": "pensive face",
+          "emoji": "😔"
+        }
+      ]
+    },
+    {
+      "label": "caught-off-guard",
+      "unicode_sequence": "1F633",
+      "id": "emoji_1f633",
+      "short_name": "flushed face",
+      "emoji": "😳",
+      "notes": "Embarrassed or shocked with visible flush.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F632",
+          "id": "emoji_1f632",
+          "short_name": "astonished face",
+          "emoji": "😲"
+        },
+        {
+          "unicode_sequence": "1F62E",
+          "id": "emoji_1f62e",
+          "short_name": "face with open mouth",
+          "emoji": "😮"
+        },
+        {
+          "unicode_sequence": "1F628",
+          "id": "emoji_1f628",
+          "short_name": "fearful face",
+          "emoji": "😨"
+        }
+      ]
+    },
+    {
+      "label": "thinking",
+      "unicode_sequence": "1F914",
+      "id": "emoji_1f914",
+      "short_name": "thinking face",
+      "emoji": "🤔",
+      "notes": "Deliberate skepticism or analysis, not generic confusion.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F928",
+          "id": "emoji_1f928",
+          "short_name": "face with raised eyebrow",
+          "emoji": "🤨"
+        },
+        {
+          "unicode_sequence": "1F9D0",
+          "id": "emoji_1f9d0",
+          "short_name": "face with monocle",
+          "emoji": "🧐"
+        },
+        {
+          "unicode_sequence": "1F914",
+          "id": "emoji_1f914",
+          "short_name": "thinking face",
+          "emoji": "🤔"
+        }
+      ]
+    },
+    {
+      "label": "covering-reaction",
+      "unicode_sequence": "1F92D",
+      "id": "emoji_1f92d",
+      "short_name": "face with hand over mouth",
+      "emoji": "🤭",
+      "notes": "Trying to hide a laugh or gasp behind a hand.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1FAE2",
+          "id": "emoji_1fae2",
+          "short_name": "face with open eyes and hand over mouth",
+          "emoji": "🫢"
+        },
+        {
+          "unicode_sequence": "1F92B",
+          "id": "emoji_1f92b",
+          "short_name": "shushing face",
+          "emoji": "🤫"
+        },
+        {
+          "unicode_sequence": "1F917",
+          "id": "emoji_1f917",
+          "short_name": "smiling face with open hands",
+          "emoji": "🤗"
+        }
+      ]
+    },
+    {
+      "label": "open-mouth-gasp",
+      "unicode_sequence": "1FAE2",
+      "id": "emoji_1fae2",
+      "short_name": "face with open eyes and hand over mouth",
+      "emoji": "🫢",
+      "notes": "Startled open-eyed gasp with hand over mouth.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F92D",
+          "id": "emoji_1f92d",
+          "short_name": "face with hand over mouth",
+          "emoji": "🤭"
+        },
+        {
+          "unicode_sequence": "1F92B",
+          "id": "emoji_1f92b",
+          "short_name": "shushing face",
+          "emoji": "🤫"
+        },
+        {
+          "unicode_sequence": "1F633",
+          "id": "emoji_1f633",
+          "short_name": "flushed face",
+          "emoji": "😳"
+        }
+      ]
+    },
+    {
+      "label": "peeking-dread",
+      "unicode_sequence": "1FAE3",
+      "id": "emoji_1fae3",
+      "short_name": "face with peeking eye",
+      "emoji": "🫣",
+      "notes": "Looking through fingers during cringe or dread.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F440",
+          "id": "emoji_1f440",
+          "short_name": "eyes",
+          "emoji": "👀"
+        },
+        {
+          "unicode_sequence": "1F62C",
+          "id": "emoji_1f62c",
+          "short_name": "grimacing face",
+          "emoji": "😬"
+        },
+        {
+          "unicode_sequence": "1F92D",
+          "id": "emoji_1f92d",
+          "short_name": "face with hand over mouth",
+          "emoji": "🤭"
+        }
+      ]
+    },
+    {
+      "label": "eye-roll",
+      "unicode_sequence": "1F644",
+      "id": "emoji_1f644",
+      "short_name": "face with rolling eyes",
+      "emoji": "🙄",
+      "notes": "Annoyed dismissal or sarcasm.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F611",
+          "id": "emoji_1f611",
+          "short_name": "expressionless face",
+          "emoji": "😑"
+        },
+        {
+          "unicode_sequence": "1F610",
+          "id": "emoji_1f610",
+          "short_name": "neutral face",
+          "emoji": "😐"
+        },
+        {
+          "unicode_sequence": "1F928",
+          "id": "emoji_1f928",
+          "short_name": "face with raised eyebrow",
+          "emoji": "🤨"
+        }
+      ]
+    },
+    {
+      "label": "pleading",
+      "unicode_sequence": "1F97A",
+      "id": "emoji_1f97a",
+      "short_name": "pleading face",
+      "emoji": "🥺",
+      "notes": "Vulnerable ask with large wet eyes.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F622",
+          "id": "emoji_1f622",
+          "short_name": "crying face",
+          "emoji": "😢"
+        },
+        {
+          "unicode_sequence": "1F979",
+          "id": "emoji_1f979",
+          "short_name": "face holding back tears",
+          "emoji": "🥹"
+        },
+        {
+          "unicode_sequence": "1F972",
+          "id": "emoji_1f972",
+          "short_name": "smiling face with tear",
+          "emoji": "🥲"
+        }
+      ]
+    },
+    {
+      "label": "holding-back-tears",
+      "unicode_sequence": "1F979",
+      "id": "emoji_1f979",
+      "short_name": "face holding back tears",
+      "emoji": "🥹",
+      "notes": "Trying not to cry. Emotional restraint is the key difference.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F97A",
+          "id": "emoji_1f97a",
+          "short_name": "pleading face",
+          "emoji": "🥺"
+        },
+        {
+          "unicode_sequence": "1F622",
+          "id": "emoji_1f622",
+          "short_name": "crying face",
+          "emoji": "😢"
+        },
+        {
+          "unicode_sequence": "1F972",
+          "id": "emoji_1f972",
+          "short_name": "smiling face with tear",
+          "emoji": "🥲"
+        }
+      ]
+    },
+    {
+      "label": "smiling-through-emotion",
+      "unicode_sequence": "1F972",
+      "id": "emoji_1f972",
+      "short_name": "smiling face with tear",
+      "emoji": "🥲",
+      "notes": "Tender or grateful smile with one tear.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F60A",
+          "id": "emoji_1f60a",
+          "short_name": "smiling face with smiling eyes",
+          "emoji": "😊"
+        },
+        {
+          "unicode_sequence": "1F622",
+          "id": "emoji_1f622",
+          "short_name": "crying face",
+          "emoji": "😢"
+        },
+        {
+          "unicode_sequence": "1F979",
+          "id": "emoji_1f979",
+          "short_name": "face holding back tears",
+          "emoji": "🥹"
+        }
+      ]
+    },
+    {
+      "label": "loudly-crying",
+      "unicode_sequence": "1F62D",
+      "id": "emoji_1f62d",
+      "short_name": "loudly crying face",
+      "emoji": "😭",
+      "notes": "Full sobbing, much bigger than a single tear.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F622",
+          "id": "emoji_1f622",
+          "short_name": "crying face",
+          "emoji": "😢"
+        },
+        {
+          "unicode_sequence": "1F630",
+          "id": "emoji_1f630",
+          "short_name": "anxious face with sweat",
+          "emoji": "😰"
+        },
+        {
+          "unicode_sequence": "1F97A",
+          "id": "emoji_1f97a",
+          "short_name": "pleading face",
+          "emoji": "🥺"
+        }
+      ]
+    },
+    {
+      "label": "folded-hands",
+      "unicode_sequence": "1F64F",
+      "id": "emoji_1f64f",
+      "short_name": "folded hands",
+      "emoji": "🙏",
+      "notes": "Thank you / please / prayer. Gratitude is often the default read.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F91D",
+          "id": "emoji_1f91d",
+          "short_name": "handshake",
+          "emoji": "🤝"
+        },
+        {
+          "unicode_sequence": "1F64C",
+          "id": "emoji_1f64c",
+          "short_name": "raising hands",
+          "emoji": "🙌"
+        },
+        {
+          "unicode_sequence": "1F44F",
+          "id": "emoji_1f44f",
+          "short_name": "clapping hands",
+          "emoji": "👏"
+        }
+      ]
+    },
+    {
+      "label": "thumbs-up",
+      "unicode_sequence": "1F44D",
+      "id": "emoji_1f44d",
+      "short_name": "thumbs up",
+      "emoji": "👍",
+      "notes": "Quick approval or acknowledgment.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F44C",
+          "id": "emoji_1f44c",
+          "short_name": "OK hand",
+          "emoji": "👌"
+        },
+        {
+          "unicode_sequence": "1F91F",
+          "id": "emoji_1f91f",
+          "short_name": "love-you gesture",
+          "emoji": "🤟"
+        },
+        {
+          "unicode_sequence": "2705",
+          "id": "emoji_2705",
+          "short_name": "check mark button",
+          "emoji": "✅"
+        }
+      ]
+    },
+    {
+      "label": "thumbs-down",
+      "unicode_sequence": "1F44E",
+      "id": "emoji_1f44e",
+      "short_name": "thumbs down",
+      "emoji": "👎",
+      "notes": "Clear disapproval rather than anger.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "274C",
+          "id": "emoji_274c",
+          "short_name": "cross mark",
+          "emoji": "❌"
+        },
+        {
+          "unicode_sequence": "1F595",
+          "id": "emoji_1f595",
+          "short_name": "middle finger",
+          "emoji": "🖕"
+        },
+        {
+          "unicode_sequence": "270B",
+          "id": "emoji_270b",
+          "short_name": "raised hand",
+          "emoji": "✋"
+        }
+      ]
+    },
+    {
+      "label": "watching",
+      "unicode_sequence": "1F440",
+      "id": "emoji_1f440",
+      "short_name": "eyes",
+      "emoji": "👀",
+      "notes": "Eyes used as a reaction: watching, noticing, waiting for the tea.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1FAE3",
+          "id": "emoji_1fae3",
+          "short_name": "face with peeking eye",
+          "emoji": "🫣"
+        },
+        {
+          "unicode_sequence": "1F441 FE0F",
+          "id": "emoji_1f441_fe0f",
+          "short_name": "eye",
+          "emoji": "👁️"
+        },
+        {
+          "unicode_sequence": "1F914",
+          "id": "emoji_1f914",
+          "short_name": "thinking face",
+          "emoji": "🤔"
+        }
+      ]
+    },
+    {
+      "label": "melting",
+      "unicode_sequence": "1FAE0",
+      "id": "emoji_1fae0",
+      "short_name": "melting face",
+      "emoji": "🫠",
+      "notes": "Embarrassment or existential collapse, not horror.",
+      "confusable_with": [
+        {
+          "unicode_sequence": "1F62E",
+          "id": "emoji_1f62e",
+          "short_name": "face with open mouth",
+          "emoji": "😮"
+        },
+        {
+          "unicode_sequence": "1F625",
+          "id": "emoji_1f625",
+          "short_name": "sad but relieved face",
+          "emoji": "😥"
+        },
+        {
+          "unicode_sequence": "1F971",
+          "id": "emoji_1f971",
+          "short_name": "yawning face",
+          "emoji": "🥱"
+        }
+      ]
+    }
+  ]
+}

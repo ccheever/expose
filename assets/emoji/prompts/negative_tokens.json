@@ -1,0 +1,43 @@
+{
+  "default": [
+    "photorealistic",
+    "painterly",
+    "glossy 3d plastic",
+    "busy texture",
+    "soft blur",
+    "tiny text",
+    "background scene",
+    "watermark",
+    "muddy gradients",
+    "over-rendered reflections"
+  ],
+  "group_tokens": {
+    "Smileys & Emotion": [
+      "uncanny realistic portrait",
+      "human skin pores"
+    ],
+    "People & Body": [
+      "anatomically dense detail",
+      "foreshortened perspective"
+    ],
+    "Symbols": [
+      "decorative border",
+      "tiny ornament"
+    ],
+    "Flags": [
+      "wrinkled cloth realism",
+      "complex shading"
+    ]
+  },
+  "subgroup_tokens": {
+    "face-hand": [
+      "hand covering entire face"
+    ],
+    "country-flag": [
+      "micro-details in flag pattern"
+    ],
+    "keycap": [
+      "uneven enclosure shape"
+    ]
+  }
+}

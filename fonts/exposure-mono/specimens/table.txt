@@ -1,0 +1,4 @@
+PID   RSS_MB  STATE   CMD
+4711   72.4  RUN     compositor
+5120   18.7  IDLE    terminal
+7312  105.9  RUN     build-font

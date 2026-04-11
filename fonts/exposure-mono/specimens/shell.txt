@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PS1='\u@expose \W %# '
+for target in src docs tests; do
+  printf '%s\n' "$target"
+done

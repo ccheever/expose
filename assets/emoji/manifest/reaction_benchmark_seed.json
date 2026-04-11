@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "description": "Small human-reviewed benchmark for ambiguous reaction-heavy emoji. This is the control set for prompt tuning and future candidate scorers.",
+  "samples": [
+    {
+      "label": "awkward-discomfort",
+      "unicode_sequence": "1F62C",
+      "notes": "Social cringe with clenched teeth. Should not drift into a happy grin.",
+      "confusable_with": [
+        "1F601",
+        "1F600",
+        "1F62E"
+      ]
+    },
+    {
+      "label": "nervous-relief",
+      "unicode_sequence": "1F605",
+      "notes": "Happy but stressed, like barely getting away with something.",
+      "confusable_with": [
+        "1F606",
+        "1F600",
+        "1F622"
+      ]
+    },
+    {
+      "label": "flat-blankness",
+      "unicode_sequence": "1F611",
+      "notes": "Emotionally blank and over it, not sleepy.",
+      "confusable_with": [
+        "1F610",
+        "1F636",
+        "1F614"
+      ]
+    },
+    {
+      "label": "caught-off-guard",
+      "unicode_sequence": "1F633",
+      "notes": "Embarrassed or shocked with visible flush.",
+      "confusable_with": [
+        "1F632",
+        "1F62E",
+        "1F628"
+      ]
+    },
+    {
+      "label": "thinking",
+      "unicode_sequence": "1F914",
+      "notes": "Deliberate skepticism or analysis, not generic confusion.",
+      "confusable_with": [
+        "1F928",
+        "1F9D0",
+        "1F914"
+      ]
+    },
+    {
+      "label": "covering-reaction",
+      "unicode_sequence": "1F92D",
+      "notes": "Trying to hide a laugh or gasp behind a hand.",
+      "confusable_with": [
+        "1FAE2",
+        "1F92B",
+        "1F917"
+      ]
+    },
+    {
+      "label": "open-mouth-gasp",
+      "unicode_sequence": "1FAE2",
+      "notes": "Startled open-eyed gasp with hand over mouth.",
+      "confusable_with": [
+        "1F92D",
+        "1F92B",
+        "1F633"
+      ]
+    },
+    {
+      "label": "peeking-dread",
+      "unicode_sequence": "1FAE3",
+      "notes": "Looking through fingers during cringe or dread.",
+      "confusable_with": [
+        "1F440",
+        "1F62C",
+        "1F92D"
+      ]
+    },
+    {
+      "label": "eye-roll",
+      "unicode_sequence": "1F644",
+      "notes": "Annoyed dismissal or sarcasm.",
+      "confusable_with": [
+        "1F611",
+        "1F610",
+        "1F928"
+      ]
+    },
+    {
+      "label": "pleading",
+      "unicode_sequence": "1F97A",
+      "notes": "Vulnerable ask with large wet eyes.",
+      "confusable_with": [
+        "1F622",
+        "1F979",
+        "1F972"
+      ]
+    },
+    {
+      "label": "holding-back-tears",
+      "unicode_sequence": "1F979",
+      "notes": "Trying not to cry. Emotional restraint is the key difference.",
+      "confusable_with": [
+        "1F97A",
+        "1F622",
+        "1F972"
+      ]
+    },
+    {
+      "label": "smiling-through-emotion",
+      "unicode_sequence": "1F972",
+      "notes": "Tender or grateful smile with one tear.",
+      "confusable_with": [
+        "1F60A",
+        "1F622",
+        "1F979"
+      ]
+    },
+    {
+      "label": "loudly-crying",
+      "unicode_sequence": "1F62D",
+      "notes": "Full sobbing, much bigger than a single tear.",
+      "confusable_with": [
+        "1F622",
+        "1F630",
+        "1F97A"
+      ]
+    },
+    {
+      "label": "folded-hands",
+      "unicode_sequence": "1F64F",
+      "notes": "Thank you / please / prayer. Gratitude is often the default read.",
+      "confusable_with": [
+        "1F91D",
+        "1F64C",
+        "1F44F"
+      ]
+    },
+    {
+      "label": "thumbs-up",
+      "unicode_sequence": "1F44D",
+      "notes": "Quick approval or acknowledgment.",
+      "confusable_with": [
+        "1F44C",
+        "1F91F",
+        "2705"
+      ]
+    },
+    {
+      "label": "thumbs-down",
+      "unicode_sequence": "1F44E",
+      "notes": "Clear disapproval rather than anger.",
+      "confusable_with": [
+        "274C",
+        "1F595",
+        "270B"
+      ]
+    },
+    {
+      "label": "watching",
+      "unicode_sequence": "1F440",
+      "notes": "Eyes used as a reaction: watching, noticing, waiting for the tea.",
+      "confusable_with": [
+        "1FAE3",
+        "1F441 FE0F",
+        "1F914"
+      ]
+    },
+    {
+      "label": "melting",
+      "unicode_sequence": "1FAE0",
+      "notes": "Embarrassment or existential collapse, not horror.",
+      "confusable_with": [
+        "1F62E",
+        "1F625",
+        "1F971"
+      ]
+    }
+  ]
+}

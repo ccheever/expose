@@ -1,0 +1,2 @@
+Typography is one of the quickest ways an operating system communicates intent.
+When the metrics, spacing, and numerals feel deliberate, the whole interface feels more trustworthy.

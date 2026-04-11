@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "status": "locked",
+  "name": "round-1-style-directions",
+  "description": "Eight deliberately different but still tractable vector directions for LLP 0097 round-1 style exploration. Every direction must be rendered against the same locked exploration set.",
+  "generation_defaults": {
+    "candidates_per_job": 4,
+    "image_size_px": 1024,
+    "review_sizes_px": [
+      16,
+      20,
+      32,
+      64
+    ],
+    "single_subject": true,
+    "transparent_background": true,
+    "deliverables": [
+      "single isolated emoji candidate",
+      "centered on canvas",
+      "no text labels",
+      "no decorative background"
+    ]
+  },
+  "directions": [
+    {
+      "slug": "warm-balanced",
+      "display_name": "Warm Balanced",
+      "thesis": "The baseline target: warm, premium, slightly dimensional, and restrained enough to normalize into a production vector set.",
+      "axes": {
+        "dimensionality": "minimal shading",
+        "geometry": "gently organic",
+        "line_weight": "medium",
+        "texture": "clean",
+        "warmth": "warm"
+      },
+      "prompt_tokens": [
+        "slight dimensionality",
+        "warm premium feel",
+        "gently organic geometry",
+        "restrained highlights",
+        "balanced stroke emphasis"
+      ],
+      "negative_prompt_tokens": [
+        "clinical flatness",
+        "toy-like 3d volume"
+      ],
+      "review_focus": [
+        "Could plausibly be the default Exposure direction.",
+        "Feels distinctive without becoming fragile or overly ornate."
+      ]
+    },
+    {
+      "slug": "bold-outline",
+      "display_name": "Bold Outline",
+      "thesis": "Push silhouette and family resemblance through a strong outline system while staying warm and modern rather than comic-book loud.",
+      "axes": {
+        "dimensionality": "very low",
+        "geometry": "soft geometric",
+        "line_weight": "bold",
+        "texture": "clean",
+        "warmth": "warm"
+      },
+      "prompt_tokens": [
+        "bold controlled outline",
+        "clear interior shapes",
+        "high silhouette readability",
+        "minimal shadowing",
+        "warm modern icon character"
+      ],
+      "negative_prompt_tokens": [
+        "cartoon mascot look",
+        "childish sticker style"
+      ],
+      "review_focus": [
+        "Check whether hands and symbols become stronger without faces becoming too cute or comic."
+      ]
+    },
+    {
+      "slug": "soft-shadow",
+      "display_name": "Soft Shadow",
+      "thesis": "Explore a more premium soft-shadow direction without slipping into glossy Apple imitation or hard-to-normalize rendering.",
+      "axes": {
+        "dimensionality": "soft shadow",
+        "geometry": "organic",
+        "line_weight": "light-to-medium",
+        "texture": "smooth",
+        "warmth": "warm"
+      },
+      "prompt_tokens": [
+        "single soft shadow system",
+        "gentle depth",
+        "smooth fill transitions",
+        "premium but restrained rendering",
+        "no hard specular highlights"
+      ],
+      "negative_prompt_tokens": [
+        "high gloss reflections",
+        "plastic toy rendering",
+        "complex gradient stack"
+      ],
+      "review_focus": [
+        "Find out whether slight depth improves emotional warmth or just creates normalization pain."
+      ]
+    },
+    {
+      "slug": "geometric-constructed",
+      "display_name": "Geometric Constructed",
+      "thesis": "Push a more built, grid-conscious pictographic language to see whether a clearer system can still feel emotionally rich.",
+      "axes": {
+        "dimensionality": "flat",
+        "geometry": "constructed geometric",
+        "line_weight": "medium",
+        "texture": "clean",
+        "warmth": "neutral-to-warm"
+      },
+      "prompt_tokens": [
+        "constructed geometry",
+        "grid-conscious forms",
+        "simplified shape grammar",
+        "precise alignment",
+        "still emotionally readable"
+      ],
+      "negative_prompt_tokens": [
+        "cold transit icon austerity",
+        "engineering diagram look"
+      ],
+      "review_focus": [
+        "Useful for discovering whether the set wants more system and less illustration."
+      ]
+    },
+    {
+      "slug": "folk-cut-paper",
+      "display_name": "Folk Cut Paper",
+      "thesis": "Borrow warmth and charm from cut-paper / folk illustration while keeping shapes simple enough to survive vector normalization.",
+      "axes": {
+        "dimensionality": "flat layered",
+        "geometry": "organic cut shapes",
+        "line_weight": "light",
+        "texture": "paper-like simplicity",
+        "warmth": "very warm"
+      },
+      "prompt_tokens": [
+        "cut-paper shape language",
+        "folk illustration warmth",
+        "layered simple forms",
+        "friendly handcrafted geometry",
+        "no fine texture"
+      ],
+      "negative_prompt_tokens": [
+        "scrapbook clutter",
+        "visible paper grain",
+        "craft-store cuteness"
+      ],
+      "review_focus": [
+        "This is mainly testing warmth and personality, not whether we literally want paper texture."
+      ]
+    },
+    {
+      "slug": "transit-pictogram-plus",
+      "display_name": "Transit Pictogram Plus",
+      "thesis": "Start from wayfinding clarity, then add enough warmth and dimensional nuance to avoid sterile signage.",
+      "axes": {
+        "dimensionality": "very low",
+        "geometry": "pictographic",
+        "line_weight": "medium-to-bold",
+        "texture": "clean",
+        "warmth": "neutral"
+      },
+      "prompt_tokens": [
+        "wayfinding clarity",
+        "pictogram discipline",
+        "simple reduced forms",
+        "small-size robustness",
+        "subtle warmth over strict signage"
+      ],
+      "negative_prompt_tokens": [
+        "sterile signage icon",
+        "bureaucratic UI symbol"
+      ],
+      "review_focus": [
+        "See how far reduction can go before emoji lose emotional meaning."
+      ]
+    },
+    {
+      "slug": "enamel-pin",
+      "display_name": "Enamel Pin",
+      "thesis": "Use the clarity and collectibility of enamel-pin graphics while avoiding metal shine or merch-store kitsch.",
+      "axes": {
+        "dimensionality": "low",
+        "geometry": "clean enclosed shapes",
+        "line_weight": "bold contained edges",
+        "texture": "smooth",
+        "warmth": "warm saturated"
+      },
+      "prompt_tokens": [
+        "enamel-pin graphic language",
+        "contained color regions",
+        "confident edges",
+        "collectible object feel",
+        "simple premium color blocking"
+      ],
+      "negative_prompt_tokens": [
+        "metal pin reflections",
+        "merchandise logo energy",
+        "tourist souvenir look"
+      ],
+      "review_focus": [
+        "Good test for whether tighter edge control makes the set feel more ownable and iconic."
+      ]
+    },
+    {
+      "slug": "riso-poster",
+      "display_name": "Riso Poster",
+      "thesis": "Probe a limited-palette editorial print direction with strong color blocking and slightly offbeat warmth.",
+      "axes": {
+        "dimensionality": "flat",
+        "geometry": "graphic",
+        "line_weight": "variable but controlled",
+        "texture": "print-inspired simplicity",
+        "warmth": "warm experimental"
+      },
+      "prompt_tokens": [
+        "limited-palette editorial print feel",
+        "graphic color blocking",
+        "slightly offbeat but readable",
+        "poster-like confidence",
+        "no actual halftone texture"
+      ],
+      "negative_prompt_tokens": [
+        "heavy print noise",
+        "hipster poster parody",
+        "grungy texture"
+      ],
+      "review_focus": [
+        "This is intentionally the most opinionated direction. Keep it only if it still reads clearly as system emoji."
+      ]
+    }
+  ]
+}

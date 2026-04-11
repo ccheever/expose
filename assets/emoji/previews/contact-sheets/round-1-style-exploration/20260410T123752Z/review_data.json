@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "run": {
+    "run_id": "20260410T123752Z",
+    "mode": "dry-run",
+    "created_at_utc": "2026-04-10T12:37:52.518089+00:00",
+    "selected_job_count": 1,
+    "generation_config": {
+      "model": "gpt-image-1.5",
+      "quality": "medium",
+      "size": "1024x1024",
+      "output_format": "png",
+      "background": "transparent",
+      "moderation": "auto",
+      "sleep_seconds": 1.0,
+      "max_retries": 2
+    },
+    "filters": {
+      "direction": [
+        "warm-balanced"
+      ],
+      "emoji_id": [],
+      "job_id": [],
+      "max_jobs": 1
+    }
+  },
+  "summary": {
+    "job_count": 1,
+    "jobs_with_images": 0,
+    "jobs_without_images": 1,
+    "direction_count": 1,
+    "bucket_count": 1,
+    "directions": [
+      "warm-balanced"
+    ],
+    "buckets": [
+      "faces"
+    ]
+  },
+  "jobs": [
+    {
+      "job_id": "round-1-style-exploration__warm-balanced__emoji_1f642",
+      "style_direction_slug": "warm-balanced",
+      "style_direction_name": "Warm Balanced",
+      "style_direction_thesis": "The baseline target: warm, premium, slightly dimensional, and restrained enough to normalize into a production vector set.",
+      "emoji_id": "emoji_1f642",
+      "unicode_sequence": "1F642",
+      "emoji": "🙂",
+      "short_name": "slightly smiling face",
+      "bucket": "faces",
+      "role": "simple-friendly-baseline",
+      "why_included": "Anchor for restrained positive warmth. If this looks off, the whole face system will feel wrong.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ],
+      "priority_tier": "core-100",
+      "priority_rank": 14,
+      "semantic_brief": "",
+      "prompt": "Create a single emoji concept for the Exposure Emoji round-1 style exploration.\nSubject: slightly smiling face 🙂\nSemantic brief: Small sincere warmth. Gentle friendliness rather than big excitement.\nStyle direction: Warm Balanced. The baseline target: warm, premium, slightly dimensional, and restrained enough to normalize into a production vector set.\nRender requirements:\n- single isolated emoji only\n- centered composition on a transparent background\n- square composition suitable for a 128x128 vector emoji source\n- clear silhouette and internal structure at small sizes\n- no text, labels, border, badge, or decorative background\n- must pass: expression-clarity, works-at-16px\n- review sizes: 16px, 20px, 32px, 64px\nStyle tokens:\n- flat-plus vector emoji; warm palette; clean silhouette; minimal shading; limited detail; coherent stroke system; rounded corners; 128x128 canvas; legible at 16px; expressive face grammar; clear eye and mouth shapes; balanced facial proportions; friendly warmth; clear positive expression; emoji for slightly smiling face; face centered on canvas; slight dimensionality; warm premium feel; gently organic geometry; restrained highlights; balanced stroke emphasis\nRole in exploration set: simple-friendly-baseline. Anchor for restrained positive warmth. If this looks off, the whole face system will feel wrong.",
+      "negative_prompt": "photorealistic, painterly, glossy 3d plastic, busy texture, soft blur, tiny text, background scene, watermark, muddy gradients, over-rendered reflections, uncanny realistic portrait, human skin pores, clinical flatness, toy-like 3d volume",
+      "review_sizes_px": [
+        16,
+        20,
+        32,
+        64
+      ],
+      "candidate_count": 0,
+      "images": [],
+      "output_dir": "/Users/ccheever/projects/expose/assets/emoji/candidates/raw/round-1-style-exploration/20260410T123752Z/warm-balanced/emoji_1f642"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "family_name": "Exposure Mono",
+  "analysis_grid": {
+    "columns": 9,
+    "rows": 15
+  },
+  "upm": 2048,
+  "advance_width": 1229,
+  "ascender": 1775,
+  "descender": -273,
+  "x_height": 1092,
+  "cap_height": 1499,
+  "line_gap": 0,
+  "outline_generation": {
+    "default_mode": "smoothed",
+    "pixel_categories": ["box-drawing", "block-elements", "braille"],
+    "corner_radius_ratio": 0.24,
+    "bold_corner_radius_ratio": 0.2,
+    "bold_expand_ratio": 0.07
+  },
+  "default_dpi": 440,
+  "target_phone_sizes_px": [11, 12, 13, 14, 16, 18],
+  "target_desktop_sizes_px": [12, 13, 14, 15, 16],
+  "styles": [
+    {
+      "name": "Regular",
+      "weight_class": 400,
+      "italic_angle": 0
+    },
+    {
+      "name": "Bold",
+      "weight_class": 700,
+      "italic_angle": 0
+    }
+  ],
+  "reference_repos": {
+    "xorg_misc_misc": "https://gitlab.freedesktop.org/xorg/font/misc-misc.git",
+    "jetbrains_mono": "https://github.com/JetBrains/JetBrainsMono.git"
+  },
+  "reference_files": {
+    "xorg_misc_misc": [
+      "9x15.bdf",
+      "COPYING",
+      "README.md"
+    ],
+    "jetbrains_mono": [
+      "fonts/ttf/JetBrainsMono-Regular.ttf",
+      "fonts/ttf/JetBrainsMono-Bold.ttf",
+      "OFL.txt",
+      "README.md"
+    ]
+  },
+  "control_codepoints": [
+    72, 73, 77, 78, 79, 83, 87, 88,
+    97, 99, 101, 103, 105, 106, 109, 110, 111, 114, 115, 116, 119, 120, 121,
+    48, 49, 50, 53, 54, 56, 57,
+    46, 44, 58, 59, 39, 34, 96, 45, 95, 43, 61, 47, 92, 124, 33, 63,
+    40, 41, 91, 93, 123, 125, 60, 62, 64, 37, 38, 42, 35, 36
+  ],
+  "coverage_tiers": {
+    "A": [
+      {
+        "start": 32,
+        "end": 126,
+        "category": "ascii"
+      }
+    ],
+    "B": [
+      {
+        "start": 160,
+        "end": 255,
+        "category": "latin-1"
+      },
+      {
+        "codepoints": [338, 339, 352, 353, 376, 381, 382, 402, 710, 732, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8364, 8482, 8592, 8593, 8594, 8595, 8596],
+        "category": "developer-punctuation"
+      }
+    ],
+    "C": [
+      {
+        "start": 9472,
+        "end": 9599,
+        "category": "box-drawing"
+      },
+      {
+        "start": 9600,
+        "end": 9631,
+        "category": "block-elements"
+      },
+      {
+        "start": 10240,
+        "end": 10495,
+        "category": "braille"
+      },
+      {
+        "codepoints": [57520, 57521, 57522, 57523],
+        "category": "powerline"
+      }
+    ]
+  }
+}

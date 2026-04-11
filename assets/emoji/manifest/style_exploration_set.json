@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "status": "locked",
+  "name": "round-1-style-exploration",
+  "description": "Fixed subject set for LLP 0097 round-1 style exploration boards. Every candidate style must render this exact set with no substitutions so results stay comparable across directions.",
+  "source_manifest": "assets/emoji/manifest/emoji_manifest.json",
+  "selection_rules": [
+    "Use only base sequences for round 1.",
+    "Do not add skin-tone, gender, or family/ZWJ variants in round 1.",
+    "Every style direction must render every item in this set.",
+    "Review each item at 16, 20, 32, and 64 px before narrowing styles.",
+    "Do not replace a weak item with an easier one mid-round; comparability matters more than convenience."
+  ],
+  "review_focus": [
+    "expression clarity",
+    "hand silhouette",
+    "symbol legibility",
+    "object generalization",
+    "works at 16px"
+  ],
+  "items": [
+    {
+      "unicode_sequence": "1F642",
+      "id": "emoji_1f642",
+      "emoji": "🙂",
+      "short_name": "slightly smiling face",
+      "bucket": "faces",
+      "role": "simple-friendly-baseline",
+      "why_included": "Anchor for restrained positive warmth. If this looks off, the whole face system will feel wrong.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F602",
+      "id": "emoji_1f602",
+      "emoji": "😂",
+      "short_name": "face with tears of joy",
+      "bucket": "faces",
+      "role": "high-frequency-laughter",
+      "why_included": "One of the highest-frequency emoji and a strong signal of whether the set feels alive.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F605",
+      "id": "emoji_1f605",
+      "emoji": "😅",
+      "short_name": "grinning face with sweat",
+      "bucket": "faces",
+      "role": "nuanced-reaction",
+      "why_included": "Tests whether the style can carry nervous-relief nuance instead of collapsing into generic happy.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F62C",
+      "id": "emoji_1f62c",
+      "emoji": "😬",
+      "short_name": "grimacing face",
+      "bucket": "faces",
+      "role": "awkward-discomfort",
+      "why_included": "Important semantic stress test. Easy to get wrong as a cheerful grin.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F633",
+      "id": "emoji_1f633",
+      "emoji": "😳",
+      "short_name": "flushed face",
+      "bucket": "faces",
+      "role": "embarrassed-shock",
+      "why_included": "Tests blush, eye scale, and small-size emotional readability.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F914",
+      "id": "emoji_1f914",
+      "emoji": "🤔",
+      "short_name": "thinking face",
+      "bucket": "faces",
+      "role": "skeptical-analysis",
+      "why_included": "Checks side-eye, brow logic, and hand-to-face composition.",
+      "must_pass": [
+        "expression-clarity",
+        "hand-silhouette",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F644",
+      "id": "emoji_1f644",
+      "emoji": "🙄",
+      "short_name": "face with rolling eyes",
+      "bucket": "faces",
+      "role": "sarcasm-dismissal",
+      "why_included": "Useful for testing whether subtle eye positioning survives the style system.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F97A",
+      "id": "emoji_1f97a",
+      "emoji": "🥺",
+      "short_name": "pleading face",
+      "bucket": "faces",
+      "role": "vulnerable-appeal",
+      "why_included": "High-risk face for uncanniness. Good discriminator for emotional taste.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1FAE0",
+      "id": "emoji_1fae0",
+      "emoji": "🫠",
+      "short_name": "melting face",
+      "bucket": "faces",
+      "role": "shape-system-stress-test",
+      "why_included": "Tests whether the style can handle deformation without breaking family resemblance.",
+      "must_pass": [
+        "expression-clarity",
+        "object-generalization",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F62D",
+      "id": "emoji_1f62d",
+      "emoji": "😭",
+      "short_name": "loudly crying face",
+      "bucket": "faces",
+      "role": "big-negative-emotion",
+      "why_included": "Checks whether high-intensity sadness reads cleanly and strongly at small sizes.",
+      "must_pass": [
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F44D",
+      "id": "emoji_1f44d",
+      "emoji": "👍",
+      "short_name": "thumbs up",
+      "bucket": "hands",
+      "role": "approval-gesture",
+      "why_included": "Core hand silhouette test and future base for skin-tone derivation.",
+      "must_pass": [
+        "hand-silhouette",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F44B",
+      "id": "emoji_1f44b",
+      "emoji": "👋",
+      "short_name": "waving hand",
+      "bucket": "hands",
+      "role": "open-hand-gesture",
+      "why_included": "Tests finger spacing and whether an open hand stays clean instead of turning into a blob.",
+      "must_pass": [
+        "hand-silhouette",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F64F",
+      "id": "emoji_1f64f",
+      "emoji": "🙏",
+      "short_name": "folded hands",
+      "bucket": "hands",
+      "role": "two-hand-gesture",
+      "why_included": "Checks multi-hand composition and whether gratitude/prayer reads instantly.",
+      "must_pass": [
+        "hand-silhouette",
+        "expression-clarity",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "2764 FE0F",
+      "id": "emoji_2764_fe0f",
+      "emoji": "❤️",
+      "short_name": "red heart",
+      "bucket": "symbols",
+      "role": "top-symbol-baseline",
+      "why_included": "A must-have symbol. The shape has to feel distinctly Exposure, not clipart or generic UI icon.",
+      "must_pass": [
+        "symbol-legibility",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F525",
+      "id": "emoji_1f525",
+      "emoji": "🔥",
+      "short_name": "fire",
+      "bucket": "symbols",
+      "role": "organic-symbol",
+      "why_included": "Tests whether an organic symbol can stay simple, warm, and alive.",
+      "must_pass": [
+        "symbol-legibility",
+        "object-generalization",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "2728",
+      "id": "emoji_2728",
+      "emoji": "✨",
+      "short_name": "sparkles",
+      "bucket": "symbols",
+      "role": "pure-geometry-check",
+      "why_included": "Good test for crisp geometry, spacing, and whether simple symbols feel premium instead of sterile.",
+      "must_pass": [
+        "symbol-legibility",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F355",
+      "id": "emoji_1f355",
+      "emoji": "🍕",
+      "short_name": "pizza",
+      "bucket": "food",
+      "role": "food-generalization",
+      "why_included": "Tests appetizing shape language, color blocking, and moderate internal detail.",
+      "must_pass": [
+        "object-generalization",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F6B2",
+      "id": "emoji_1f6b2",
+      "emoji": "🚲",
+      "short_name": "bicycle",
+      "bucket": "objects",
+      "role": "complex-object-stress-test",
+      "why_included": "Checks whether the style can handle a more intricate object without collapsing into noise.",
+      "must_pass": [
+        "object-generalization",
+        "works-at-16px"
+      ]
+    },
+    {
+      "unicode_sequence": "1F431",
+      "id": "emoji_1f431",
+      "emoji": "🐱",
+      "short_name": "cat face",
+      "bucket": "animals",
+      "role": "non-human-face-check",
+      "why_included": "Tests whether the face system generalizes to a non-human character while staying in-family.",
+      "must_pass": [
+        "expression-clarity",
+        "object-generalization",
+        "works-at-16px"
+      ]
+    }
+  ]
+}
