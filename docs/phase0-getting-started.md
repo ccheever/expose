@@ -58,50 +58,37 @@ adb devices
 
 ### Step 2: Collect device information
 
-Before unlocking anything, gather info about the stock system:
+Before unlocking anything, gather info about the stock system.
+Run this on whichever computer the phone is currently plugged into:
 
 ```bash
-# What SoC, what kernel, what hardware
-adb shell getprop ro.hardware
-adb shell getprop ro.board.platform
-adb shell cat /proc/cpuinfo
-adb shell cat /proc/version
-adb shell cat /proc/device-tree/model
-
-# GPU info
-adb shell getprop ro.hardware.egl
-adb shell dumpsys SurfaceFlinger | head -50
-
-# Display panel
-adb shell cat /sys/class/drm/card0-DSI-1/modes 2>/dev/null || \
-adb shell cat /sys/class/graphics/fb0/modes 2>/dev/null
-
-# Touch controller
-adb shell getevent -l | head -20
-# (touch the screen a few times, then Ctrl+C)
-
-# Modem info
-adb shell getprop gsm.version.baseband
-adb shell getprop ro.telephony.default_network
-
-# Save all properties
-adb shell getprop > ~/expose-build/firmware/device-props.txt
+./scripts/collect-nothing-phone-device-info.sh
 ```
 
-Save all of this output — it tells us exactly what hardware we're dealing with and what kernel drivers we need.
+This saves a timestamped stock-state bundle under:
+
+```bash
+~/expose-build/firmware/nothing-4a-pro/stock-state/<timestamp>/
+```
+
+It captures the important non-destructive metadata: SoC / board platform, kernel version, display modes from Android services, touch device inventory, hardware-relevant `logcat` snippets, service inventory, `getprop`, and whatever of `/proc/device-tree` is readable on the stock build.
 
 ### Step 3: Extract firmware blobs
 
 ```bash
-# Copy the extraction script to the build machine
-scp scripts/extract-nothing-phone-firmware.sh user@build-machine:~/expose-build/
+# If the phone is attached to this computer:
+./scripts/extract-nothing-phone-firmware.sh
 
-# Run it (pulls firmware from the phone via adb)
-cd ~/expose-build
-./extract-nothing-phone-firmware.sh
+# If adb says the vendor firmware paths are permission denied,
+# use an unpacked stock image instead:
+./scripts/extract-nothing-phone-firmware.sh /path/to/unpacked-stock-image-dir
+
+# At minimum, the unpacked directory should contain vendor.img.
+# Ideally it also contains boot.img / vendor_boot.img / dtbo.img
+# so you can keep the stock boot metadata around for reference.
 ```
 
-This extracts GPU, WiFi, Bluetooth, modem, and DSP firmware from the phone's vendor partition. It also pulls the stock boot image and device tree for reference.
+On some stock user builds, direct `adb` reads of `/vendor/firmware*`, `/vendor/dsp`, and block devices are permission-gated. In that case, the `adb` path is still useful for capturing readable system metadata, but the actual firmware blobs and stock boot images need to come from an unpacked OTA / factory image or a rooted shell.
 
 **Important:** Keep the stock Android system intact until firmware extraction is complete. After unlocking the bootloader, the phone will factory reset.
 
@@ -124,6 +111,7 @@ fastboot flashing unlock
 After the phone reboots into Android:
 1. Skip through setup (don't sign into Google, just get to the home screen)
 2. Re-enable Developer Options and USB Debugging (same as Step 1)
+3. Re-accept the "Allow USB debugging?" prompt if Android asks again after the reboot
 
 Verify bootloader is unlocked:
 ```bash
@@ -146,6 +134,8 @@ dtc -I dtb -O dts -o dtb/stock-readable.dts dtb/stock.dtb 2>/dev/null
 less dtb/stock-readable.dts
 ```
 
+On this Nothing device class, the useful board-description payload may be split across `vendor_boot.img` and `dtbo.img` rather than living in a single boot-appended DTB. If `dtb/stock.dtb` is missing after extraction, that usually means you still need the stock `vendor_boot` / `dtbo` artifacts from an unpacked OTA.
+
 Key things to look for in the device tree:
 - **Display panel:** What panel model, what DSI interface, what resolution
 - **Touch controller:** I2C address, interrupt line, controller model (Goodix? Focaltech?)
@@ -158,11 +148,9 @@ Key things to look for in the device tree:
 ```bash
 cd ~/expose-build/kernel/linux
 
-# Start with Qualcomm's defconfig (gets you most of the platform support)
-make-kernel defconfig qcom_defconfig
-
-# Or if there's no qcom_defconfig, use the generic ARM64 one:
-# make-kernel defconfig
+# Current upstream on the build machine does not ship qcom_defconfig here.
+# Start with the generic ARM64 baseline, then add the Qualcomm bits you need.
+make-kernel defconfig
 
 # Open the interactive config to enable/disable specific drivers
 make-menuconfig
@@ -171,133 +159,54 @@ make-menuconfig
 Key things to enable in menuconfig:
 - `CONFIG_ARCH_QCOM=y` — Qualcomm platform support
 - `CONFIG_DRM_MSM=y` — Qualcomm display driver
-- `CONFIG_QCOM_QRTR=y` — Qualcomm IPC router (for modem)
+- `CONFIG_QRTR=y` — Qualcomm IPC router (for modem)
 - `CONFIG_ATH11K` or `CONFIG_ATH12K` — WiFi (check which one the device uses)
-- `CONFIG_TOUCHSCREEN_*` — enable the touch controller driver (Goodix/Focaltech)
+- `CONFIG_TOUCHSCREEN_*` — check whether the needed touch controller driver actually exists upstream
 - `CONFIG_INPUT_TOUCHSCREEN=y`
 - Disable things we don't need (NFS, SCSI, etc.) to speed up boot
+
+Reality check:
+- The current upstream tree on the build machine does not contain a `qcom,sm7750` / Nothing Phone device tree yet.
+- That means Phase 0 is not "compile the final Nothing DT and boot it." The immediate experiment is narrower: boot a generic ARM64 + Qualcomm-friendly kernel far enough to learn whether the stock `vendor_boot` / `dtbo` path can carry the board description for a temporary `fastboot boot` test.
+- The specific FocalTech SPI touchscreen driver used by stock (`fts_ts`) does not appear to have an obvious upstream equivalent in this tree yet, so touch support is likely follow-on driver work rather than just a config toggle.
+- Full mainline support for this phone will still require either extracted stock DT material or upstream `sm7750` device-tree work.
+
+Shortcut for the current generic probe-kernel recipe:
+
+```bash
+./scripts/build-phase0-kernel.sh
+```
 
 ### Step 7: Build the kernel
 
 ```bash
-cd ~/expose-build/kernel/linux
-
-# Build kernel and device tree blobs
-make-kernel Image.gz dtbs
+./scripts/build-phase0-kernel.sh
 
 # The kernel image will be at:
-#   arch/arm64/boot/Image.gz
-#
-# Device tree blobs will be at:
-#   arch/arm64/boot/dts/qcom/*.dtb
+#   ~/expose-build/linux/arch/arm64/boot/Image.gz
 ```
+
+If you later gain an upstream-capable DTS for this device, rebuild with `dtbs` as well. For the current Nothing Phone path, `Image.gz` is the only guaranteed artifact from vanilla upstream.
 
 ### Step 8: Create a minimal initramfs
 
 ```bash
-cd ~/expose-build/rootfs
-
-# Create a minimal root filesystem
-mkdir -p initramfs/{bin,sbin,dev,proc,sys,tmp,etc}
-
-# Download and install a static BusyBox for ARM64
-wget https://busybox.net/downloads/binaries/1.35.0-x86_64-linux-musl/busybox
-# (You'll need the ARM64 version — build from source or find a prebuilt one)
-
-# For now, use the cross-compiler to build BusyBox from source:
-cd ~/expose-build
-git clone https://git.busybox.net/busybox
-cd busybox
-make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
-# Enable static build:
-sed -i 's/# CONFIG_STATIC is not set/CONFIG_STATIC=y/' .config
-make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc)
-cp busybox ../rootfs/initramfs/bin/
-
-# Create symlinks for common commands
-cd ../rootfs/initramfs/bin
-for cmd in sh ls cat echo mount mkdir mknod; do
-    ln -sf busybox "$cmd"
-done
-cd ../sbin
-for cmd in init reboot poweroff; do
-    ln -sf ../bin/busybox "$cmd"
-done
-
-# Create init script
-cat > ../init <<'INITEOF'
-#!/bin/sh
-echo "=== Expose OS Phase 0 ==="
-echo ""
-
-# Mount essential filesystems
-mount -t proc proc /proc
-mount -t sysfs sysfs /sys
-mount -t devtmpfs devtmpfs /dev
-mount -t tmpfs tmpfs /tmp
-
-# Display kernel info
-echo "Kernel: $(uname -r)"
-echo "Machine: $(uname -m)"
-echo ""
-
-# Show what hardware we can see
-echo "CPU:"
-cat /proc/cpuinfo | head -10
-echo ""
-
-echo "Display:"
-ls /sys/class/drm/ 2>/dev/null
-echo ""
-
-echo "Input devices:"
-cat /proc/bus/input/devices 2>/dev/null | head -30
-echo ""
-
-echo "GPU:"
-ls /sys/class/gpu/ 2>/dev/null || ls /sys/bus/platform/drivers/adreno/ 2>/dev/null
-echo ""
-
-echo "=== Boot complete. Dropping to shell. ==="
-echo ""
-
-# Start a shell
-exec /bin/sh
-INITEOF
-chmod +x ../init
-
-# Pack the initramfs
-cd ~/expose-build/rootfs/initramfs
-find . | cpio -o --format=newc | gzip > ~/expose-build/images/initramfs.cpio.gz
-echo "Created initramfs at ~/expose-build/images/initramfs.cpio.gz"
+./scripts/build-phase0-initramfs.sh
 ```
 
 ### Step 9: Create a boot image and flash it
 
 ```bash
-cd ~/expose-build/images
+./scripts/build-nothing-phone-boot-image.sh
 
-# Create an Android-format boot image
-# (the Nothing Phone's bootloader expects this format)
-mkbootimg \
-    --kernel ../kernel/linux/arch/arm64/boot/Image.gz \
-    --ramdisk initramfs.cpio.gz \
-    --dtb ../kernel/linux/arch/arm64/boot/dts/qcom/YOUR_DEVICE.dtb \
-    --cmdline "console=ttyMSM0,115200n8 earlycon root=/dev/ram0 rdinit=/init" \
-    --header_version 4 \
-    --os_version 14.0.0 \
-    --os_patch_level 2026-04 \
-    -o boot-expose.img
+# First, boot it without writing anything persistent:
+./scripts/fastboot-boot-phase0.sh
 
-# Flash it (phone should be in bootloader mode)
-# First, just boot it without writing to flash (safe, temporary):
-fastboot boot boot-expose.img
-
-# If it works, you can flash it permanently:
-# fastboot flash boot boot-expose.img
+# Only after repeated successful temporary boots should you even consider:
+# fastboot flash boot ~/expose-build/images/boot-expose.img
 ```
 
-**Note:** The `--header_version`, `--cmdline`, and DTB path will need adjustment based on what we learn from the stock boot image. The values above are starting points.
+**Note:** On modern GKI-style Android devices like this one, the temporary boot image only carries the kernel + ramdisk. The existing flashed `vendor_boot` / `dtbo` partitions remain in place and are part of what makes the experiment viable at all. The boot wrapper deliberately uses `fastboot boot` first so we are not writing persistent partitions while the board-description path is still experimental.
 
 ### Step 10: See if it boots
 

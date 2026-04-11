@@ -32,7 +32,7 @@ Nothing Phone is the only assumed primary bring-up target in Phase 0. In paralle
 - [ ] Set up the build machine (Ubuntu 24.04 on mini PC)
 - [ ] Extract firmware blobs from stock Nothing OS
 - [ ] Unlock bootloader
-- [ ] Build mainline kernel with Qualcomm defconfig
+- [ ] Build an ARM64 kernel with the required Qualcomm paths enabled; if upstream still lacks `sm7750` DT support, use the stock `vendor_boot` / `dtbo` path as the temporary board-description substrate for the first boot experiment
 - [ ] Create minimal initramfs (BusyBox shell)
 - [ ] `fastboot boot` — get to a shell prompt over serial/framebuffer
 

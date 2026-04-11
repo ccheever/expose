@@ -10,19 +10,65 @@
 #   - The phone connected via USB with adb access (alternative path)
 #   - Run on the build machine (Ubuntu 24.04)
 #
-# Usage: ./extract-nothing-phone-firmware.sh <path-to-stock-image>
+# Usage: ./extract-nothing-phone-firmware.sh [path-to-vendor.img-or-image-dir]
 #
-# If no image is provided, the script will attempt to pull firmware
-# directly from the phone via adb.
+# If no image is provided, the script will attempt to pull what it can
+# directly from the phone via adb. On stock user builds, vendor firmware
+# directories are often permission-gated, so the reliable fallback is an
+# unpacked stock image directory containing vendor.img (and ideally boot.img,
+# vendor_boot.img, and dtbo.img for reference).
 
 set -euo pipefail
 
-FIRMWARE_DIR="$HOME/expose-build/firmware/nothing-4a-pro"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+FIRMWARE_DIR="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro"
 mkdir -p "$FIRMWARE_DIR"/{gpu,wifi,bluetooth,modem,dsp,boot,dtb}
 
 echo "=== Nothing Phone (4a) Pro — Firmware Extraction ==="
 echo "Output directory: $FIRMWARE_DIR"
 echo ""
+
+note() {
+    echo "$@"
+}
+
+find_first_matching_image() {
+    local search_root="$1"
+    shift
+    find "$search_root" -maxdepth 3 -type f \( "$@" \) -print -quit 2>/dev/null || true
+}
+
+copy_reference_image() {
+    local source_path="$1"
+    local target_path="$2"
+    if [ -f "$source_path" ]; then
+        cp -f "$source_path" "$target_path"
+        note "    Saved reference image: $target_path"
+    fi
+}
+
+adb_pull_with_report() {
+    local label="$1"
+    local source_path="$2"
+    local dest_path="$3"
+    local log_file
+    log_file="$(mktemp)"
+
+    if adb pull "$source_path" "$dest_path" >"$log_file" 2>&1; then
+        sed 's/^/    /' "$log_file"
+        rm -f "$log_file"
+        return 0
+    fi
+
+    if grep -q "Permission denied" "$log_file"; then
+        note "    $label: permission denied over adb on this stock build."
+    elif grep -q "does not exist" "$log_file"; then
+        note "    $label: not present at $source_path."
+    fi
+
+    rm -f "$log_file"
+    return 1
+}
 
 # --- Helper: extract from a mounted partition image ---
 extract_from_image() {
@@ -79,13 +125,61 @@ extract_from_image() {
     rmdir "$MOUNT_DIR"
 }
 
+extract_from_path() {
+    local INPUT_PATH="$1"
+
+    if [ -d "$INPUT_PATH" ]; then
+        note "[*] Scanning image directory: $INPUT_PATH"
+
+        local VENDOR_IMG=""
+        local BOOT_IMG=""
+        local VENDOR_BOOT_IMG=""
+        local DTBO_IMG=""
+
+        VENDOR_IMG="$(find_first_matching_image "$INPUT_PATH" -name 'vendor.img' -o -name 'vendor_*.img' -o -name 'vendor*.img')"
+        VENDOR_BOOT_IMG="$(find_first_matching_image "$INPUT_PATH" -name 'vendor_boot.img' -o -name 'vendor_boot*.img')"
+        BOOT_IMG="$(find_first_matching_image "$INPUT_PATH" -name 'boot.img' -o -name 'boot_*.img' -o -name 'boot-*.img')"
+        DTBO_IMG="$(find_first_matching_image "$INPUT_PATH" -name 'dtbo.img' -o -name 'dtbo*.img')"
+
+        if [ -n "$VENDOR_IMG" ]; then
+            extract_from_image "$VENDOR_IMG"
+        else
+            note "    WARNING: No vendor image found under $INPUT_PATH"
+        fi
+
+        [ -n "$BOOT_IMG" ] && copy_reference_image "$BOOT_IMG" "$FIRMWARE_DIR/boot/boot.img"
+        [ -n "$VENDOR_BOOT_IMG" ] && copy_reference_image "$VENDOR_BOOT_IMG" "$FIRMWARE_DIR/boot/vendor_boot.img"
+        [ -n "$DTBO_IMG" ] && copy_reference_image "$DTBO_IMG" "$FIRMWARE_DIR/dtb/stock.dtbo"
+        return 0
+    fi
+
+    case "$(basename "$INPUT_PATH")" in
+        boot*.img)
+            copy_reference_image "$INPUT_PATH" "$FIRMWARE_DIR/boot/boot.img"
+            return 0
+            ;;
+        vendor_boot*.img)
+            copy_reference_image "$INPUT_PATH" "$FIRMWARE_DIR/boot/vendor_boot.img"
+            return 0
+            ;;
+        dtbo*.img)
+            copy_reference_image "$INPUT_PATH" "$FIRMWARE_DIR/dtb/stock.dtbo"
+            return 0
+            ;;
+        *)
+            extract_from_image "$INPUT_PATH"
+            return 0
+            ;;
+    esac
+}
+
 # --- Alternative: pull firmware directly from the phone via adb ---
 extract_via_adb() {
     echo "[*] Extracting firmware via adb from connected device..."
     echo ""
 
     # Check adb connection
-    if ! adb devices | grep -q "device$"; then
+    if ! adb get-state >/dev/null 2>&1; then
         echo "ERROR: No device found. Make sure:"
         echo "  1. USB debugging is enabled on the phone"
         echo "  2. The phone is connected via USB"
@@ -98,47 +192,47 @@ extract_via_adb() {
 
     # GPU firmware
     echo "    Pulling GPU firmware..."
-    adb pull /vendor/firmware/a7xx_gmu.bin "$FIRMWARE_DIR/gpu/" 2>/dev/null || true
-    adb pull /vendor/firmware/a7xx_sqe.fw "$FIRMWARE_DIR/gpu/" 2>/dev/null || true
-    adb pull /vendor/firmware/a7xx_zap.elf "$FIRMWARE_DIR/gpu/" 2>/dev/null || true
-    # Also try generic paths
-    adb shell "ls /vendor/firmware/a*" 2>/dev/null | while read -r f; do
-        adb pull "$f" "$FIRMWARE_DIR/gpu/" 2>/dev/null || true
-    done
+    adb_pull_with_report "GPU firmware directory" /vendor/firmware/gpu/ "$FIRMWARE_DIR/gpu/" || true
+    adb_pull_with_report "GPU firmware blob" /vendor/firmware/a7xx_gmu.bin "$FIRMWARE_DIR/gpu/" || true
+    adb_pull_with_report "GPU firmware blob" /vendor/firmware/a7xx_sqe.fw "$FIRMWARE_DIR/gpu/" || true
+    adb_pull_with_report "GPU firmware blob" /vendor/firmware/a7xx_zap.elf "$FIRMWARE_DIR/gpu/" || true
 
     # WiFi firmware
     echo "    Pulling WiFi firmware..."
-    adb pull /vendor/firmware/wlan/ "$FIRMWARE_DIR/wifi/" 2>/dev/null || true
+    adb_pull_with_report "WiFi firmware directory" /vendor/firmware/wlan/ "$FIRMWARE_DIR/wifi/" || true
 
     # Bluetooth firmware
     echo "    Pulling Bluetooth firmware..."
-    adb shell "ls /vendor/firmware/bt*" 2>/dev/null | while read -r f; do
-        adb pull "$f" "$FIRMWARE_DIR/bluetooth/" 2>/dev/null || true
-    done
+    adb_pull_with_report "Bluetooth firmware directory" /vendor/firmware/qca/ "$FIRMWARE_DIR/bluetooth/" || true
+    adb_pull_with_report "Bluetooth firmware blob" /vendor/firmware/bt_firmware.bin "$FIRMWARE_DIR/bluetooth/" || true
 
     # Modem firmware
     echo "    Pulling modem firmware..."
-    adb pull /vendor/firmware_mnt/ "$FIRMWARE_DIR/modem/" 2>/dev/null || true
-    adb pull /vendor/firmware/modem "$FIRMWARE_DIR/modem/" 2>/dev/null || true
+    adb_pull_with_report "Modem firmware directory" /vendor/firmware_mnt/ "$FIRMWARE_DIR/modem/" || true
+    adb_pull_with_report "Modem firmware blob" /vendor/firmware/modem "$FIRMWARE_DIR/modem/" || true
 
     # DSP firmware
     echo "    Pulling DSP firmware..."
-    adb pull /vendor/dsp/ "$FIRMWARE_DIR/dsp/" 2>/dev/null || true
+    adb_pull_with_report "DSP firmware directory" /vendor/dsp/ "$FIRMWARE_DIR/dsp/" || true
 
     # Boot image (contains kernel and DTB)
     echo "    Pulling boot image..."
-    BOOT_PARTITION=$(adb shell "readlink /dev/block/by-name/boot" 2>/dev/null || echo "")
-    if [ -n "$BOOT_PARTITION" ]; then
+    local ADB_UID=""
+    ADB_UID="$(adb shell id -u 2>/dev/null | tr -d '\r' || true)"
+    local BOOT_PARTITION=""
+    BOOT_PARTITION="$(adb shell "readlink /dev/block/by-name/boot" 2>/dev/null | tr -d '\r' || true)"
+    if [ "$ADB_UID" = "0" ] && [ -n "$BOOT_PARTITION" ]; then
         adb shell "dd if=$BOOT_PARTITION of=/data/local/tmp/boot.img bs=4096" 2>/dev/null || true
         adb pull /data/local/tmp/boot.img "$FIRMWARE_DIR/boot/" 2>/dev/null || true
         adb shell "rm /data/local/tmp/boot.img" 2>/dev/null || true
     else
-        echo "    WARNING: Could not find boot partition. May need root access."
+        note "    Boot partition: not readable via unrooted adb on stock builds."
+        note "    Supply boot.img from an unpacked OTA/factory image if you need DTB/header metadata."
     fi
 
     # Device tree from /proc (if accessible)
     echo "    Pulling device tree from /proc..."
-    adb pull /proc/device-tree/ "$FIRMWARE_DIR/dtb/proc-device-tree/" 2>/dev/null || true
+    adb_pull_with_report "Device tree directory" /proc/device-tree/ "$FIRMWARE_DIR/dtb/proc-device-tree/" || true
 
     # Useful system info
     echo "    Pulling device info..."
@@ -192,8 +286,8 @@ extract_dtb_from_boot() {
 # --- Main ---
 
 if [ $# -ge 1 ]; then
-    # Image path provided
-    extract_from_image "$1"
+    # Image path or unpacked image directory provided
+    extract_from_path "$1"
 else
     # No image — try adb
     extract_via_adb
@@ -209,18 +303,20 @@ echo ""
 echo "Firmware directory: $FIRMWARE_DIR"
 echo ""
 echo "Contents:"
-find "$FIRMWARE_DIR" -type f | head -50
+find "$FIRMWARE_DIR" -type f | sed -n '1,50p'
 TOTAL_FILES=$(find "$FIRMWARE_DIR" -type f | wc -l)
 echo ""
 echo "Total files extracted: $TOTAL_FILES"
 echo ""
 if [ "$TOTAL_FILES" -eq 0 ]; then
     echo "WARNING: No files extracted. Possible causes:"
-    echo "  - Phone needs root (adb) or USB debugging enabled"
+    echo "  - Stock user build blocks vendor firmware paths over adb"
     echo "  - Stock image format not recognized"
     echo "  - Firmware paths differ on this device"
     echo ""
-    echo "Alternative: download the stock OTA from Nothing's site and re-run:"
+    echo "Preferred fallback: unpack the stock OTA / factory image and re-run with:"
+    echo "  $0 <path-to-image-directory>"
+    echo "or at minimum:"
     echo "  $0 <path-to-vendor.img>"
 fi
 echo ""
