@@ -1,6 +1,7 @@
 #!/bin/bash
 # Expose OS Phase 0 — build a minimal ARM64 initramfs
 # @ref LLP 0058#step-0-boot-linux-and-secondary-target-feasibility — step 0 uses a BusyBox shell initramfs as the first boot target
+# @ref LLP 0099#stock-bootargs-clues — this device's stock path is effectively blind on serial and lacks framebuffer console support, so the initramfs needs to leave evidence in kmsg/pstore
 
 set -euo pipefail
 
@@ -13,6 +14,7 @@ BUSYBOX_GIT_URL="${BUSYBOX_GIT_URL:-https://git.busybox.net/busybox}"
 BUSYBOX_GIT_FALLBACK_URL="${BUSYBOX_GIT_FALLBACK_URL:-https://github.com/mirror/busybox.git}"
 BUSYBOX_BIN="$BUSYBOX_SRC_DIR/busybox"
 OUTPUT_IMAGE="$IMAGES_DIR/initramfs.cpio.gz"
+PANIC_AFTER_SECONDS="${PANIC_AFTER_SECONDS:-15}"
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -68,7 +70,7 @@ mkdir -p "$INITRAMFS_DIR"/{bin,sbin,dev,proc,sys,tmp,etc}
 
 install -m 0755 "$BUSYBOX_BIN" "$INITRAMFS_DIR/bin/busybox"
 
-for cmd in sh ls cat echo mount mkdir mknod uname dmesg head sleep; do
+for cmd in sh ls cat echo mount mkdir mknod uname dmesg head sleep cut tr; do
     ln -sf busybox "$INITRAMFS_DIR/bin/$cmd"
 done
 
@@ -79,38 +81,76 @@ done
 cat >"$INITRAMFS_DIR/init" <<'EOF'
 #!/bin/sh
 # @ref LLP 0058#step-0-boot-linux-and-secondary-target-feasibility — the first success condition is reaching a shell with enough visibility to inspect display, input, and GPU bring-up
+# @ref LLP 0099#stock-bootargs-clues — stock booting on this device is blind enough that Phase 0 needs explicit kmsg breadcrumbs
 
-echo "=== Expose OS Phase 0 ==="
-echo
+PANIC_AFTER_SECONDS="__PANIC_AFTER_SECONDS__"
+
+log() {
+    echo "EXPOSE: $*"
+    if [ -w /dev/kmsg ]; then
+        echo "<6>EXPOSE: $*" >/dev/kmsg
+    fi
+}
 
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 mount -t tmpfs tmpfs /tmp
 
-echo "Kernel: $(uname -r)"
-echo "Machine: $(uname -m)"
-echo
+log "phase0 initramfs entered"
+log "kernel=$(uname -r)"
+log "machine=$(uname -m)"
 
-echo "CPU:"
-head -10 /proc/cpuinfo 2>/dev/null || true
-echo
+if [ -r /proc/cmdline ]; then
+    log "cmdline=$(cat /proc/cmdline)"
+fi
 
-echo "DRM:"
-ls /sys/class/drm 2>/dev/null || true
-echo
+if [ -r /proc/sys/kernel/tainted ]; then
+    log "taint=$(cat /proc/sys/kernel/tainted)"
+fi
 
-echo "Input devices:"
-head -40 /proc/bus/input/devices 2>/dev/null || true
-echo
+if [ -r /proc/cpuinfo ]; then
+    head -10 /proc/cpuinfo 2>/dev/null | while IFS= read -r line; do
+        log "cpuinfo $line"
+    done
+fi
 
-echo "GPU:"
-ls /sys/class/gpu 2>/dev/null || ls /sys/bus/platform/drivers/adreno 2>/dev/null || true
-echo
+if [ -d /sys/class/drm ]; then
+    ls /sys/class/drm 2>/dev/null | while IFS= read -r line; do
+        log "drm $line"
+    done
+else
+    log "drm unavailable"
+fi
 
-echo "Boot complete. Dropping to shell."
+if [ -r /proc/bus/input/devices ]; then
+    head -40 /proc/bus/input/devices 2>/dev/null | while IFS= read -r line; do
+        log "input $line"
+    done
+fi
+
+if [ -d /sys/class/gpu ]; then
+    ls /sys/class/gpu 2>/dev/null | while IFS= read -r line; do
+        log "gpu $line"
+    done
+elif [ -d /sys/bus/platform/drivers/adreno ]; then
+    ls /sys/bus/platform/drivers/adreno 2>/dev/null | while IFS= read -r line; do
+        log "gpu $line"
+    done
+else
+    log "gpu unavailable"
+fi
+
+log "sleeping ${PANIC_AFTER_SECONDS}s before intentional panic for pstore capture"
+/bin/sleep "${PANIC_AFTER_SECONDS}"
+log "triggering intentional panic via sysrq"
+echo c >/proc/sysrq-trigger
+
+log "sysrq panic did not trigger; dropping to shell"
 exec /bin/sh
 EOF
+
+sed -i "s/__PANIC_AFTER_SECONDS__/$PANIC_AFTER_SECONDS/" "$INITRAMFS_DIR/init"
 
 chmod 0755 "$INITRAMFS_DIR/init"
 

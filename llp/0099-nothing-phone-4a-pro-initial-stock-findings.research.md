@@ -5,8 +5,8 @@
 **Systems:** Hardware, Boot, Display, Touch, Connectivity
 **Author:** OpenAI Codex
 **Date:** 2026-04-10
-**Revised:** 2026-04-11
-**Related:** LLP 0002, LLP 0058, LLP 0066, LLP 0091, docs/phase0-getting-started.md
+**Revised:** 2026-04-12
+**Related:** LLP 0002, LLP 0058, LLP 0066, LLP 0091, LLP 0106, LLP 0107, docs/phase0-getting-started.md
 
 ## Summary
 
@@ -173,6 +173,21 @@ One useful clue did leak through the stock logs even though `/proc/cmdline` itse
 
 Practical implication: a naive Phase 0 boot image that assumes a live serial console on `ttyMSM0` is likely to be blind on this device, even if the kernel is actually running. The panel selector also appears in boot metadata, which reinforces the idea that current experiments are leaning on stock `vendor_boot` / bootconfig behavior rather than on a complete upstream device tree.
 
+## Stock Boot Bundle Findings
+
+An unpacked `FroggerPro_B4.1-260323-1635` stock image bundle from the Nothing archive provides a much clearer picture of the boot layout:
+
+- `boot.img` is header-v4 and contains the kernel only; its ramdisk is empty
+- `init_boot.img` is header-v4 and contains the generic ramdisk only; its kernel payload is empty
+- `vendor_boot.img` is header-v4 and contains:
+  - vendor ramdisk: about `8.6 MiB`
+  - DTB payload: about `8.0 MiB`
+  - vendor cmdline including `video=vfb:640x400,bpp=32,memsize=3072000`, `console=ttynull`, `qcom_geni_serial.con_enabled=0`, `ignore_loglevel`, and `bootconfig`
+- `vendor_boot` strings confirm `qcom,sun` and Qualcomm/Adreno display bindings in the shipped board description
+- the first-stage fstab explicitly mounts `/boot`, `/init_boot`, `/vendor_boot`, and `/dtbo`, which matches the split-partition GKI layout already implied by fastboot
+
+Practical implication: on this device, boot experiments need to treat `boot.img` and `init_boot.img` as separate control points. Replacing `boot.img` alone changes the kernel and boot cmdline, but not necessarily the generic ramdisk that executes `/init`.
+
 ## Practical Implications For Phase 0
 
 1. **Do not rely on direct `adb pull` for firmware extraction on this device.**
@@ -202,6 +217,21 @@ Practical implication: the current Phase 0 path cannot honestly assume "compile 
 
 That is a useful probe, but it is not the same thing as full upstream device support.
 
+## Stock Kernel Config Clues
+
+The extracted stock kernel config adds two important constraints:
+
+- `CONFIG_VT`, `CONFIG_FB`, and `CONFIG_DRM_FBDEV_EMULATION` are not set
+- `CONFIG_PSTORE`, `CONFIG_PSTORE_CONSOLE`, and `CONFIG_PSTORE_RAM` are set
+- `CONFIG_USB_CONFIGFS` and `CONFIG_USB_F_FS` are set
+- `CONFIG_BLK_DEV_INITRD`, `CONFIG_RD_GZIP`, and `CONFIG_RD_LZ4` are set
+
+Practical implication:
+
+- do not expect a text console on the phone panel from the stock kernel path
+- prefer `kmsg` / `pstore` breadcrumbs or Android-side log capture for observability
+- a custom initramfs is structurally viable, but the right partition to carry it is likely `init_boot`, not `boot`
+
 ## First Temporary Boot Probe
 
 On April 11, 2026, a first `fastboot boot` probe was attempted with:
@@ -224,9 +254,66 @@ Inference: the bootloader accepted the image and jumped into it, but the probe r
 
 That outcome is still progress. It narrows the failure from "bootloader rejects the image" to "post-handoff visibility and bring-up are incomplete."
 
+## Second Temporary Boot Probe
+
+On April 11, 2026, a second probe reused the stock Nothing kernel from the extracted boot bundle, paired it with a custom Phase 0 ramdisk, and booted it with `fastboot boot`.
+
+Result:
+
+- `fastboot boot` again succeeded
+- the phone returned all the way to stock Android instead of hanging at the splash screen
+- Android logcat showed that the custom boot-image cmdline was appended and active, including:
+  - `rdinit=/init`
+  - `init=/init`
+  - `qcom_geni_serial.con_enabled=1`
+  - `panic=30`
+- the custom ramdisk's `EXPOSE:` breadcrumbs did not appear, and Android reported no panic-derived `console-ramoops-0` file afterward
+
+Inference: on this device, a transient custom `boot.img` can influence the kernel and cmdline, but it does **not** appear to replace the generic ramdisk path that ultimately runs early userspace. That strongly suggests that future initramfs probes should target `init_boot.img`, while `boot.img` remains useful for temporary kernel and cmdline experiments.
+
+## Third Temporary Boot Probe
+
+On April 11, 2026, a third probe combined:
+
+- a flashed `init_boot` overlay built on top of the stock generic ramdisk
+- a temporary stock-kernel `boot.img` whose cmdline changed `init=` and `rdinit=` to `/first_stage_init`
+- a handoff from `/first_stage_init` back to the stock Android `/init`
+
+Result:
+
+- the phone booted all the way back to Android successfully
+- Android logcat captured kernel lines showing:
+  - `rdinit=/first_stage_init init=/first_stage_init`
+  - `Run /first_stage_init as init process`
+- `sys.boot_completed=1` afterward, which means the handoff back to stock Android init completed cleanly
+
+Inference: Expose now has a working early-userspace hook on this device without needing a fully custom kernel or a full partition flash set. The next bring-up step is no longer "can we intercept early init at all?" It is "what is the highest-value instrumentation or control to add inside that first-stage hook before handing off to stock Android?"
+
+## `init_boot` Flash Failure Mode
+
+On April 12, 2026, a later `init_boot` probe changed from a temporary cmdline handoff to a wrapper-style replacement of the stock generic ramdisk's `/init`, then flashed that image to the active slot's `init_boot`.
+
+Result:
+
+- the phone stopped reaching Android
+- it cycled between the unlocked-warning page, the Nothing splash screen, and the bootloader
+- after additional attempts it dropped to a black-screen state and only reappeared on the Linux host as Qualcomm `05c6:9008` EDL / QDL mode
+- a raw Sahara reset packet was accepted, but the device returned immediately to `9008`
+- the closest public Nothing firehose loader in the current `bkerler/edl` loader set was rejected during upload with Sahara error `0x29`
+
+Inference: flashing `init_boot` on this device is **not** a routine probe step. A malformed generic-ramdisk wrapper can remove every easy recovery path except EDL, and EDL recovery is gated on an exact model-matched signed firehose / Nothing flash package for `FroggerPro`.
+
+Practical implication:
+
+- keep `fastboot boot` as the default Phase 0 experiment mechanism
+- do not treat `fastboot flash init_boot_*` as safe unless an exact `FroggerPro` EDL rescue path has already been obtained and tested
+- if the phone falls to a black screen, `Volume Up + Volume Down` while attaching USB can still force host-visible `9008`, but that is only useful if the matching EDL package exists
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?
 2. Does the unpacked stock image confirm the WLAN chip as `qca6750`, `wcn7750`, or a board-specific packaging of the same family?
 3. Where are the relevant panel and touch DT fragments split between `boot.img`, `vendor_boot.img`, and `dtbo.img` on this device?
-4. Does `fastbootd` expose any additional read-only inspection path that the bootloader fastboot screen does not?
+4. What is the most useful next payload for `/first_stage_init`: richer kmsg breadcrumbs, persistent artifact capture, a minimal rescue shell, or an early `adbd` path?
+5. Does `fastbootd` expose any additional read-only inspection path that the bootloader fastboot screen does not?
+6. Where can we obtain the exact `FroggerPro` EDL / NothingFlashTool package or matching signed firehose loader for HWID `002d80e101cf0000` and PK hash prefix `3118d4be87c9eea4`?

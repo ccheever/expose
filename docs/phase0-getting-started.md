@@ -199,6 +199,10 @@ If you later gain an upstream-capable DTS for this device, rebuild with `dtbs` a
 ```bash
 ./scripts/build-nothing-phone-boot-image.sh
 
+# For a stock-kernel probe that keeps the real Nothing kernel but swaps the
+# cmdline in a temporary boot image:
+./scripts/build-phase0-stock-kernel-probe-image.sh
+
 # First, boot it without writing anything persistent:
 ./scripts/fastboot-boot-phase0.sh
 
@@ -206,11 +210,39 @@ If you later gain an upstream-capable DTS for this device, rebuild with `dtbs` a
 # fastboot flash boot ~/expose-build/images/boot-expose.img
 ```
 
-**Note:** On modern GKI-style Android devices like this one, the temporary boot image only carries the kernel + ramdisk. The existing flashed `vendor_boot` / `dtbo` partitions remain in place and are part of what makes the experiment viable at all. The boot wrapper deliberately uses `fastboot boot` first so we are not writing persistent partitions while the board-description path is still experimental.
+**Note:** Live testing on this Nothing device refined the model further. A temporary `boot.img` is useful for kernel and cmdline probes, and the existing flashed `vendor_boot` / `dtbo` partitions do remain in place. But because this device also has a separate `init_boot` partition, a custom ramdisk inside a transient `boot.img` does not appear to replace the generic ramdisk that actually runs `/init`. In practice:
+
+- use temporary `boot.img` experiments for kernel and cmdline changes
+- use `init_boot` if the goal is to replace early userspace with a custom Phase 0 initramfs
+- keep `fastboot boot` as the first step for kernel probes because it avoids writing persistent partitions while the board-description path is still experimental
+
+If you want to build the `init_boot` side of that probe, use:
+
+```bash
+./scripts/build-phase0-init-boot-probe-image.sh
+```
+
+**Do not flash that `init_boot` probe casually.** Live testing on `FroggerPro` showed that a bad generic-ramdisk wrapper can push the phone out of Android, past ordinary fastboot recovery, and down into Qualcomm `9008` EDL mode. At that point, recovery depends on an exact model-matched Nothing / firehose package. Until that rescue path exists locally, treat persistent `init_boot` flashing as out of scope for routine Phase 0 experiments.
+
+If you ever do need to force host-visible EDL from a black-screen state, the working hardware sequence on this device was:
+
+```text
+hold Volume Up + Volume Down
+then attach USB
+```
+
+That is a recovery entry path, not a recovery solution by itself.
 
 ### Step 10: See if it boots
 
-If `fastboot boot boot-expose.img` works, you should see kernel boot messages. If connected via USB serial:
+If a temporary `boot.img` probe works, the most realistic success criteria on this device are:
+
+- Android boots with the modified kernel cmdline in effect, or
+- the phone leaves recoverable crash evidence in `pstore` / logcat after reboot
+
+Do not assume you will see text on the phone display. The stock kernel config for this device does not enable a traditional framebuffer console (`CONFIG_VT` / `CONFIG_FB` / `CONFIG_DRM_FBDEV_EMULATION` are not set).
+
+If you later gain real serial access, use it:
 
 ```bash
 # On the build machine, open a serial console
@@ -218,20 +250,26 @@ If `fastboot boot boot-expose.img` works, you should see kernel boot messages. I
 screen /dev/ttyUSB0 115200
 ```
 
-If you don't have serial access, look at the phone's screen — the framebuffer console may show kernel messages and eventually drop to a shell prompt.
+If you do not have serial access, use `adb logcat -b all` after the phone reboots and look for:
+
+- the effective kernel command line
+- `pstore` / `ramoops` registration
+- missing or present `console-ramoops-0`
+- any explicit markers your probe ramdisk wrote into `kmsg`
 
 **What success looks like:**
-- Kernel boot messages scrolling by
-- "=== Expose OS Phase 0 ===" message
-- A `# ` shell prompt where you can type commands
-- `ls /sys/class/drm/` shows a display device
+- Your custom cmdline appears in Android logcat after the probe boot
+- A custom `init_boot` probe reaches its own `/init`
+- `pstore` contains breadcrumbs from the probe after reboot
+- `adb` or another reliable channel becomes available from the probe environment
 
 **What failure looks like:**
 - Phone reboots to bootloader (kernel panic early in boot)
-- Black screen (kernel booted but display driver didn't initialize)
+- Nothing splash followed by fallback to stock Android
+- Black screen (kernel booted but no visible console path exists)
 - Bootloop (kernel loaded but crashed)
 
-In all failure cases: kernel logs are the debugging tool. If you can get serial access, you'll see exactly where it fails.
+In all failure cases, kernel logs are still the debugging tool. On this device, that usually means `pstore`, Android-side logcat, or eventually a real serial path rather than expecting the panel to show text.
 
 ## What to do if things go wrong
 
