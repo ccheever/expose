@@ -5,8 +5,8 @@
 **Systems:** All
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0101, LLP 0102, LLP 0103, LLP 0104
+**Revised:** 2026-04-12
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0105
 
 ---
 
@@ -37,6 +37,8 @@ Nothing Phone is the only assumed primary bring-up target in Phase 0. In paralle
 - [ ] `fastboot boot` — get to a shell prompt over serial/framebuffer
 
 ### 0b: Current non-primary research candidate (Pixel 10 Pro XL) — Gate 1 feasibility probe (parallel)
+Detailed bounded attack plan: LLP 0105.
+
 - [ ] Unlock bootloader, extract firmware blobs
 - [ ] Build mainline kernel with Tensor G5 defconfig
 - [ ] **GPU driver validation:** The Pixel 10 uses an **Imagination DXT-48-1536 (PowerVR) GPU** — not Mali. There is no mature open-source Vulkan driver in Mesa for this GPU. Evaluate: (a) Mesa PowerVR/imagination driver maturity, (b) proprietary blob from Imagination/Google, (c) defer Pixel 10 if neither path works.
