@@ -406,11 +406,34 @@ The Pixel-specific wrapper is:
 
 This wrapper also works if the phone is already sitting in fastboot after a failed probe. It does not require a live `adb` session in that case.
 
-Current limitation:
+Current recommended builder:
 
-- this is only a transport wrapper around `fastboot boot`
-- the repo does **not** yet have a Pixel-specific stock-derived probe-image builder equivalent to the Nothing Phone helper scripts
-- until that exists, treat probe-image creation as a separate explicit task and avoid clever ad hoc ramdisk surgery
+- first, prove the transport path with the untouched staged stock image:
+
+```bash
+./scripts/fastboot-boot-pixel-10-pro-xl-probe.sh \
+    ~/expose-build/firmware/pixel-10-pro-xl/factory-images/<bundle-name>/unpacked/image/boot.img
+```
+
+- on live `mustang` hardware, that untouched stock `boot.img` does return to Android when booted transiently from an unlocked bootloader
+- do **not** assume a rebuilt `boot.img` is equivalent just because it was produced from the same kernel payload
+
+- the current repo builder is:
+
+```bash
+./scripts/build-pixel-10-pro-xl-boot-probe-image.sh
+```
+
+- this builder now follows the working hardware-proven path:
+  - reconstruct the stock `boot.img` with `unpack_bootimg --format=mkbootimg`
+  - change only the `boot.img` cmdline marker
+  - append an unsigned AVB hash footer with `algorithm NONE`
+  - preserve the stock partition size, rollback index, salt, and `com.android.build.boot.*` properties from the staged stock image
+- on live `mustang` hardware, that footer-aware repack returns to normal Android and exposes the custom marker in `/proc/cmdline`
+- by default the builder makes a **cmdline breadcrumb probe**, not a custom initramfs probe
+- the builder also accepts `RAMDISK_IMAGE_OVERRIDE=/path/to/ramdisk` for research, but live testing still did **not** show evidence that a custom `boot.img` ramdisk executed even when `rdinit=/init` survived into runtime `/proc/cmdline`
+- `avbtool` is required for this path; either install it or point `AVBTOOL_PY` at an official AOSP `avbtool.py`
+- because modern Pixels also use a separate `init_boot` partition, this proves a reversible `boot.img` cmdline control point, not full early-userspace control
 
 Right after the phone reboots or returns to Android, collect evidence:
 
@@ -428,6 +451,28 @@ This captures:
 - `getprop`
 - `/sys/fs/pstore` if available
 - current boot command line
+
+Current `init_boot` status on live `mustang` hardware:
+
+- the Pixel-specific `init_boot` builder is:
+
+```bash
+./scripts/build-pixel-10-pro-xl-init-boot-probe-image.sh
+```
+
+- this builder now defaults to `WRAPPER_MODE=minimal`, which uses the same footer-aware repack path but only:
+  - preserves the stock `init_boot` ramdisk device nodes under `fakeroot`
+  - installs static BusyBox plus `/bin/sh`
+  - replaces `/init` with a minimal shell wrapper that immediately `exec`s the stock `/init`
+- on live hardware, an exact-stock `init_boot` repack built with the same footer metadata does return to Android
+- on live hardware, the default minimal wrapper also returns to Android, so `init_boot` repacking and shell-wrapper handoff are both viable
+- `WRAPPER_MODE=deferred-kmsg` and `WRAPPER_MODE=deferred-data-marker` are narrower research modes layered on top of that minimal wrapper; they also return to Android, but still did **not** leave durable breadcrumbs
+- `WRAPPER_MODE=rc-write-data-marker` is the first non-wrapper control path: it keeps stock `/init` and injects a ramdisk rc file under `system/etc/init/`; that also returned to Android, but it still did **not** update the expected `/data/local/tmp` marker even in a pre-seeded-file control
+- `WRAPPER_MODE=ramdisk-build-prop` is the first mode aimed at the AOSP-preserved generic-ramdisk property path: it leaves stock `/init` untouched and changes `system/etc/ramdisk/build.prop`
+- on live hardware, that mode also returns to Android, and it produced the first durable Android-visible effect from an `init_boot` payload change: during the probe boot, the normal `ro.bootimage.*` and `ro.product.bootimage.*` property family disappeared entirely, then came back immediately after restoring stock `init_boot`
+- `WRAPPER_MODE=aggressive` keeps the earlier mount/background/marker behavior for research, but that mode is currently known to fall back to fastboot on this device
+- even with those extra research modes, no tested `init_boot` path has yet produced a durable Android-visible breadcrumb, so this is still a control-path result, not a finished observability path
+- `avbtool` and `fakeroot` are required for this path
 
 ## Step 8.5: Minimum probe-success criterion
 

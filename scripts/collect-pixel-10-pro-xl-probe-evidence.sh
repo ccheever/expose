@@ -115,6 +115,8 @@ ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
 {
     echo "timestamp_utc=$STAMP"
     echo "serial=$(adb get-serialno)"
+    echo "adb_state=$(adb get-state 2>/dev/null | trim_cr || true)"
+    echo "bootmode=$(adb shell getprop ro.bootmode | trim_cr)"
     echo "build_fingerprint=$(adb shell getprop ro.build.fingerprint | trim_cr)"
     echo "slot_suffix=$(adb shell getprop ro.boot.slot_suffix | trim_cr)"
     echo "verifiedbootstate=$(adb shell getprop ro.boot.verifiedbootstate | trim_cr)"
