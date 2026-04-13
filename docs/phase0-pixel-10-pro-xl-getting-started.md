@@ -460,6 +460,14 @@ Current `init_boot` status on live `mustang` hardware:
 ./scripts/build-pixel-10-pro-xl-init-boot-probe-image.sh
 ```
 
+- for repeated property-only `init_boot` probes, use the higher-level runner:
+
+```bash
+./scripts/run-pixel-10-pro-xl-init-boot-prop-probe.sh ro.product.bootimage.device musxang
+```
+
+  It builds the probe image, flashes the active-slot `init_boot`, captures evidence, restores stock `init_boot`, and writes a timestamped summary under `~/expose-build/images/`. If `avbtool` is not installed in the host PATH, it caches the official AOSP `avbtool.py` under `~/expose-build/tools/avbtool.py` automatically.
+
 - this builder now defaults to `WRAPPER_MODE=minimal`, which uses the same footer-aware repack path but only:
   - preserves the stock `init_boot` ramdisk device nodes under `fakeroot`
   - installs static BusyBox plus `/bin/sh`
@@ -469,9 +477,20 @@ Current `init_boot` status on live `mustang` hardware:
 - `WRAPPER_MODE=deferred-kmsg` and `WRAPPER_MODE=deferred-data-marker` are narrower research modes layered on top of that minimal wrapper; they also return to Android, but still did **not** leave durable breadcrumbs
 - `WRAPPER_MODE=rc-write-data-marker` is the first non-wrapper control path: it keeps stock `/init` and injects a ramdisk rc file under `system/etc/init/`; that also returned to Android, but it still did **not** update the expected `/data/local/tmp` marker even in a pre-seeded-file control
 - `WRAPPER_MODE=ramdisk-build-prop` is the first mode aimed at the AOSP-preserved generic-ramdisk property path: it leaves stock `/init` untouched and changes `system/etc/ramdisk/build.prop`
-- on live hardware, that mode also returns to Android, and it produced the first durable Android-visible effect from an `init_boot` payload change: during the probe boot, the normal `ro.bootimage.*` and `ro.product.bootimage.*` property family disappeared entirely, then came back immediately after restoring stock `init_boot`
+- `WRAPPER_MODE=ramdisk-build-prop-comment` is a pure comment-only control; on live hardware it also returns to Android and leaves the full bootimage-property family intact
+- the builder now preserves the original `build.prop` mode on rewrite; this turned out to matter on live hardware because the earlier negative property probes had accidentally recreated the file as `0664` instead of the stock `0644`
+- with that mode fix in place, an in-place same-length change to `ro.bootimage.build.uuid` returns to Android, keeps the full `ro.bootimage.*` / `ro.product.bootimage.*` family intact, and exposes the modified uuid value in Android
+- with that same mode fix in place, changing `ro.bootimage.build.id` to `CP1A.260405.006` also returns to Android, keeps the full bootimage-property family intact, and exposes the modified bootimage build-id value in Android while `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` stay stock
+- with that same mode fix in place, changing `ro.bootimage.build.tags` to `releaze-keys` also returns to Android, keeps the full bootimage-property family intact, and exposes the modified bootimage build-tags value in Android while `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` stay stock
+- with that same mode fix in place, changing `ro.bootimage.build.version.incremental` to `15001964` also returns to Android, keeps the full bootimage-property family intact, and exposes the modified bootimage build-version value in Android while `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` stay stock
+- with that same mode fix in place, changing `ro.product.bootimage.brand` to `foogle` also returns to Android, keeps the full bootimage-property family intact, and exposes the modified bootimage-brand value in Android while `ro.bootimage.build.uuid` stays stock
+- with that same mode fix in place, changing `ro.product.bootimage.device` to `musxang` also returns to Android, keeps the full bootimage-property family intact, and exposes the modified bootimage-device value in Android while `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` stay stock
+- with that same mode fix in place, changing `ro.product.bootimage.manufacturer` to `Foogle` also returns to Android, keeps the full bootimage-property family intact, and exposes the modified bootimage-manufacturer value in Android while `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` stay stock
+- with that same mode fix in place, changing `ro.product.bootimage.name` to `mustxng` also returns to Android, keeps the full bootimage-property family intact, and exposes the modified bootimage-name value in Android while `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` stay stock
+- with that same mode fix in place, changing `ro.product.brand_for_attestation` to `foogle` also returns to Android and keeps the full bootimage-property family intact, but the runtime attestation property still reads back as stock `google`
+- staged stock image inspection shows that the attestation properties also exist in later partition `build.prop` files (`product`, `system_ext`, `vendor`, `vendor_dlkm`, `system_dlkm`), so they are not good `init_boot` breadcrumbs
 - `WRAPPER_MODE=aggressive` keeps the earlier mount/background/marker behavior for research, but that mode is currently known to fall back to fastboot on this device
-- even with those extra research modes, no tested `init_boot` path has yet produced a durable Android-visible breadcrumb, so this is still a control-path result, not a finished observability path
+- `ro.bootimage.build.uuid`, `ro.bootimage.build.id`, `ro.bootimage.build.tags`, `ro.bootimage.build.version.incremental`, `ro.product.bootimage.brand`, `ro.product.bootimage.device`, `ro.product.bootimage.manufacturer`, and `ro.product.bootimage.name` are now all proven Android-visible `init_boot` breadcrumbs on this device
 - `avbtool` and `fakeroot` are required for this path
 
 ## Step 8.5: Minimum probe-success criterion

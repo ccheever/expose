@@ -201,7 +201,7 @@ The most important new caution from the locked fastboot capture is that `fastboo
 
 This conflicts with the Android-side properties, which reported the older `deepspace-1.0-13704183` / `g5400i-250625-250626-B-13698361` pair.
 
-Practical implication:
+Broader implication:
 
 - the archived `bd1a.250702.001` bundle remains useful for partition-layout and restore-flow inspection
 - it should **not** yet be treated as the trusted active restore target for this phone
@@ -692,11 +692,206 @@ Live result:
 - direct post-boot `getprop ro.bootimage.build.uuid` on that probe boot returned empty
 - after restoring stock `init_boot`, the normal stock `ro.bootimage.build.uuid` value came back immediately
 
+That first result still left one weaker explanation open: perhaps the disappearance was caused by deleting the stock `ro.bootimage.build.uuid` line and re-appending a modified copy at the end of the file, rather than by the value change itself.
+
+To test that, the builder was tightened so `ramdisk-build-prop` replaced an existing property in place when it already existed, preserving the rest of the file layout. A second live probe then changed only the existing stock `ro.bootimage.build.uuid` value in place, using a same-length replacement string:
+
+- `ro.bootimage.build.uuid=ExposeProbeUuid20260413T093500ZSameLenSeed1`
+
+Live result:
+
+- the in-place property-mode probe also returned to Android
+- the probe evidence bundle at `20260413T094243Z` again contained **none** of the normal `ro.bootimage.*` or `ro.product.bootimage.*` properties
+- the five `ro.product.*_for_attestation` properties from that same `system/etc/ramdisk/build.prop` file were still present in the same evidence bundle
+- after restoring stock `init_boot`, the normal stock `ro.bootimage.build.uuid` value came back immediately
+
+That still left one narrower question open: was the effect specific to editing the `ro.bootimage.build.*` block, or would any mutation to `system/etc/ramdisk/build.prop` trigger it?
+
+To test that, a third live probe changed a non-bootimage property from the same file:
+
+- `ro.product.brand_for_attestation=foogle`
+
+Live result:
+
+- the probe again returned to Android
+- the post-boot evidence bundle at `20260413T095043Z` again contained **none** of the normal `ro.bootimage.*` or `ro.product.bootimage.*` properties
+- the changed non-bootimage property did **not** surface in Android; `ro.product.brand_for_attestation` still read back as the stock value `google`
+- after restoring stock `init_boot`, the stock `ro.bootimage.build.uuid` and `ro.product.brand_for_attestation` values were both present again
+
+Those two negative probes turned out to share one builder artifact rather than one device-side semantic boundary. Direct inspection of the rebuilt probe images showed:
+
+- the stock `system/etc/ramdisk/build.prop` inside `init_boot.img` had mode `0644`
+- a comment-only probe that appended `# expose-probe-comment ...` to that same file also preserved mode `0644`
+- both of those paths booted back to Android with the full `ro.bootimage.*` / `ro.product.bootimage.*` property family intact
+- but the property-rewrite path had recreated `build.prop` as mode `0664`
+
+After the builder was fixed to preserve the original mode on rewrite, the live results changed completely.
+
+First, the same `ro.bootimage.build.uuid` probe was rerun with the mode-preserving builder:
+
+- the probe returned to Android
+- the evidence bundle at `20260413T101822Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.bootimage.build.uuid` in Android changed to `ExposeProbeUuid20260413T093500ZSameLenSeed1`
+- after restoring stock `init_boot`, the stock `ro.bootimage.build.uuid` value returned immediately
+
+Then the non-bootimage control was rerun with the same fix:
+
+- `ro.product.brand_for_attestation=foogle`
+- the probe returned to Android
+- the evidence bundle at `20260413T102047Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.product.brand_for_attestation` still read back as the stock value `google`
+
+Source-guided image inspection then explained that last result. Extracting staged stock partition images showed that the attestation properties are not unique to `init_boot`:
+
+- `product.img`
+- `system_ext.img`
+- `vendor.img`
+- `vendor_dlkm.img`
+- `system_dlkm.img`
+
+all carry the same `ro.product.*_for_attestation` lines in their partition `build.prop` files, while the `ro.bootimage.*` / `ro.product.bootimage.*` family did **not** appear in those later partitions.
+
 Practical implication:
 
-- the AOSP-preserved `build.prop` path is almost certainly the right conceptual control point
-- but on this Pixel, naively rewriting that preserved `build.prop` does **not** yield a clean breadcrumb; instead it causes the entire bootimage-property family to disappear during the probe boot
-- this is still valuable evidence: it is the first durable Android-visible effect tied to an `init_boot` payload change on this device, even though the effect is negative rather than the intended positive marker
+- the earlier “mutated ramdisk build.prop makes bootimage props disappear” boundary was real as an observation, but its cause was the builder accidentally relaxing `build.prop` from stock `0644` to `0664`
+- a pure comment-only mutation of the ramdisk `build.prop` is safe on this Pixel and does not suppress the bootimage-property family
+- a property rewrite is also safe when the original file mode is preserved
+- `ro.bootimage.build.uuid` is now a proven reversible `init_boot` breadcrumb on this device
+- `ro.product.*_for_attestation` values are **not** useful breadcrumbs for this path because later partition property files override them back to stock values
+
+One narrower open question remained after that: whether the surviving breadcrumb path was limited to the `ro.bootimage.build.*` block, or whether the sibling `ro.product.bootimage.*` block would also survive into Android.
+
+To answer that, a fourth mode-preserving live `init_boot` probe changed:
+
+- `ro.product.bootimage.brand=foogle`
+
+Live result:
+
+- the probe returned to Android
+- the post-boot evidence bundle at `20260413T103655Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.product.bootimage.brand` in Android changed to `foogle`
+- `ro.bootimage.build.uuid` stayed at the stock value during the same probe boot
+- after restoring stock `init_boot`, `ro.product.bootimage.brand` immediately returned to `google`
+
+The build-machine cycle summary for that probe is:
+
+- `~/expose-build/images/pixel-init-boot-product-bootimage-brand-permfix-20260413T103547Z.summary.txt`
+
+That materially tightens the current boundary:
+
+- the surviving breadcrumb path is not limited to `ro.bootimage.build.uuid`
+- at least one `ro.product.bootimage.*` key also survives later property loading on this device
+- the attestation-family override model remains the best explanation for why `ro.product.*_for_attestation` mutations disappear while `ro.bootimage.*` and `ro.product.bootimage.*` mutations survive
+
+To make the next rounds reproducible, a dedicated property-probe runner was added:
+
+- `./scripts/run-pixel-10-pro-xl-init-boot-prop-probe.sh <property-key> <property-value>`
+
+That runner now performs the whole property-only cycle on the build host:
+
+- build the footer-aware `init_boot` probe image
+- cache official AOSP `avbtool.py` under `~/expose-build/tools/avbtool.py` if `avbtool` is missing from PATH
+- flash the active-slot `init_boot`
+- capture the post-boot evidence bundle
+- restore staged stock `init_boot`
+- wait for `sys.boot_completed=1`
+- write a timestamped cycle summary under `~/expose-build/images/`
+
+The first live run through that runner targeted a second key from the same family:
+
+- `ro.product.bootimage.device=musxang`
+
+Live result:
+
+- the probe returned to Android
+- the post-boot evidence bundle at `20260413T181252Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.product.bootimage.device` in Android changed to `musxang`
+- `ro.product.bootimage.brand` stayed at the stock value `google` during the same probe boot
+- `ro.bootimage.build.uuid` stayed at the stock value during the same probe boot
+- after restoring stock `init_boot`, `ro.product.bootimage.device` immediately returned to `mustang`
+
+The build-machine cycle summary for that runner-driven probe is:
+
+- `~/expose-build/images/pixel-init-boot-prop-probe-ro.product.bootimage.device-20260413T181238Z.summary.txt`
+
+The next runner-driven live probe targeted a second key from the `ro.bootimage.build.*` family:
+
+- `ro.bootimage.build.version.incremental=15001964`
+
+Live result:
+
+- the probe returned to Android
+- the post-boot evidence bundle at `20260413T181547Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.bootimage.build.version.incremental` in Android changed to `15001964`
+- `ro.product.bootimage.brand` stayed at the stock value `google` during the same probe boot
+- `ro.bootimage.build.uuid` stayed at the stock value during the same probe boot
+- after restoring stock `init_boot`, `ro.bootimage.build.version.incremental` immediately returned to `15001963`
+
+The build-machine cycle summary for that runner-driven probe is:
+
+- `~/expose-build/images/pixel-init-boot-prop-probe-ro.bootimage.build.version.incremental-20260413T181534Z.summary.txt`
+
+The next two runner-driven live probes expanded both surviving families again:
+
+- `ro.product.bootimage.manufacturer=Foogle`
+- `ro.bootimage.build.id=CP1A.260405.006`
+
+Live result for `ro.product.bootimage.manufacturer`:
+
+- the probe returned to Android
+- the post-boot evidence bundle at `20260413T181920Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.product.bootimage.manufacturer` in Android changed to `Foogle`
+- `ro.product.bootimage.brand` stayed at the stock value `google` during the same probe boot
+- `ro.bootimage.build.uuid` stayed at the stock value during the same probe boot
+- after restoring stock `init_boot`, `ro.product.bootimage.manufacturer` immediately returned to `Google`
+
+Build-machine cycle summary:
+
+- `~/expose-build/images/pixel-init-boot-prop-probe-ro.product.bootimage.manufacturer-20260413T181906Z.summary.txt`
+
+Live result for `ro.bootimage.build.id`:
+
+- the probe returned to Android
+- the post-boot evidence bundle at `20260413T182112Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.bootimage.build.id` in Android changed to `CP1A.260405.006`
+- `ro.product.bootimage.brand` stayed at the stock value `google` during the same probe boot
+- `ro.bootimage.build.uuid` stayed at the stock value during the same probe boot
+- after restoring stock `init_boot`, `ro.bootimage.build.id` immediately returned to `CP1A.260405.005`
+
+Build-machine cycle summary:
+
+- `~/expose-build/images/pixel-init-boot-prop-probe-ro.bootimage.build.id-20260413T182058Z.summary.txt`
+
+The next two runner-driven live probes continued the same-length sweep:
+
+- `ro.product.bootimage.name=mustxng`
+- `ro.bootimage.build.tags=releaze-keys`
+
+Live result for `ro.product.bootimage.name`:
+
+- the probe returned to Android
+- the post-boot evidence bundle at `20260413T182445Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.product.bootimage.name` in Android changed to `mustxng`
+- `ro.product.bootimage.brand` stayed at the stock value `google` during the same probe boot
+- `ro.bootimage.build.uuid` stayed at the stock value during the same probe boot
+- after restoring stock `init_boot`, `ro.product.bootimage.name` immediately returned to `mustang`
+
+Build-machine cycle summary:
+
+- `~/expose-build/images/pixel-init-boot-prop-probe-ro.product.bootimage.name-20260413T182431Z.summary.txt`
+
+Live result for `ro.bootimage.build.tags`:
+
+- the probe returned to Android
+- the post-boot evidence bundle at `20260413T182636Z` retained the full `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- `ro.bootimage.build.tags` in Android changed to `releaze-keys`
+- `ro.product.bootimage.brand` stayed at the stock value `google` during the same probe boot
+- `ro.bootimage.build.uuid` stayed at the stock value during the same probe boot
+- after restoring stock `init_boot`, `ro.bootimage.build.tags` immediately returned to `release-keys`
+
+Build-machine cycle summary:
+
+- `~/expose-build/images/pixel-init-boot-prop-probe-ro.bootimage.build.tags-20260413T182623Z.summary.txt`
 
 ## Stock Access Constraints
 
@@ -766,8 +961,19 @@ That is consistent with LLP 0105's rule not to plan around custom-key support un
 21. An rc-injection `init_boot` image that keeps stock `/init` and adds `system/etc/init/expose-initboot-marker.rc` also returns to Android.
 22. The rc-injection image really does contain the added rc file, but neither a normal run nor a pre-seeded-marker control caused the expected `/data/local/tmp` marker update.
 23. The current blocker is therefore no longer image construction or safe bootability; it is understanding what observability hook stock Pixel init will actually honor from this repacked `init_boot` ramdisk.
-24. A `ramdisk-build-prop` probe that changes only `system/etc/ramdisk/build.prop` also returns to Android and produces the first durable Android-visible effect from an `init_boot` payload change on this device.
-25. That effect is negative: during the probe boot, the usual `ro.bootimage.*` and `ro.product.bootimage.*` property family disappears entirely, and then returns immediately after restoring stock `init_boot`.
+24. A comment-only mutation of `system/etc/ramdisk/build.prop` returns to Android and leaves the full `ro.bootimage.*` / `ro.product.bootimage.*` property family intact.
+25. The earlier disappearing-bootimage-property result was caused by the builder rewriting `system/etc/ramdisk/build.prop` with mode `0664` instead of the stock `0644`.
+26. After preserving the stock file mode on rewrite, an in-place same-length replacement of `ro.bootimage.build.uuid` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified uuid value in Android.
+27. Later partition `build.prop` files in `product`, `system_ext`, `vendor`, `vendor_dlkm`, and `system_dlkm` also carry the attestation properties, so those values are expected to override the ramdisk copy.
+28. After preserving the stock file mode on rewrite, changing `ro.product.brand_for_attestation` to `foogle` returns to Android and keeps the bootimage-property family intact, but the runtime attestation property still reads back as stock `google`, matching that later-partition override model.
+29. After preserving the stock file mode on rewrite, changing `ro.product.bootimage.brand` to `foogle` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified bootimage-brand value in Android, so the durable breadcrumb set includes at least one `ro.product.bootimage.*` key as well as `ro.bootimage.build.uuid`.
+30. The dedicated property-probe runner now automates the full build/flash/capture/restore cycle for these narrow `init_boot` experiments and can cache official AOSP `avbtool.py` locally when the host PATH does not provide `avbtool`.
+31. After preserving the stock file mode on rewrite, changing `ro.product.bootimage.device` to `musxang` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified bootimage-device value in Android while sibling `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` remain stock during that same probe boot.
+32. After preserving the stock file mode on rewrite, changing `ro.bootimage.build.version.incremental` to `15001964` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified bootimage build-version value in Android while sibling `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` remain stock during that same probe boot.
+33. After preserving the stock file mode on rewrite, changing `ro.product.bootimage.manufacturer` to `Foogle` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified bootimage-manufacturer value in Android while sibling `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` remain stock during that same probe boot.
+34. After preserving the stock file mode on rewrite, changing `ro.bootimage.build.id` to `CP1A.260405.006` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified bootimage build-id value in Android while sibling `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` remain stock during that same probe boot.
+35. After preserving the stock file mode on rewrite, changing `ro.product.bootimage.name` to `mustxng` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified bootimage-name value in Android while sibling `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` remain stock during that same probe boot.
+36. After preserving the stock file mode on rewrite, changing `ro.bootimage.build.tags` to `releaze-keys` returns to Android, keeps the full bootimage-property family intact, and surfaces the modified bootimage build-tags value in Android while sibling `ro.product.bootimage.brand` and `ro.bootimage.build.uuid` remain stock during that same probe boot.
 
 ## Open Questions
 
@@ -781,4 +987,5 @@ That is consistent with LLP 0105's rule not to plan around custom-key support un
 8. Now that a minimal `init_boot` wrapper boots but still leaves no durable breadcrumb, what is the safest next increment that can produce evidence without reintroducing the aggressive wrapper's failure mode?
 9. Why did the minimal wrapper's direct `/dev/kmsg` write fail to survive into captured Android evidence even though the wrapper itself appears to have booted successfully?
 10. Why did the injected `system/etc/init/expose-initboot-marker.rc` file, confirmed present in the repacked image, fail to update even a pre-existing marker file on `/data/local/tmp` after `sys.boot_completed=1`?
-11. Why does changing `system/etc/ramdisk/build.prop` in the repacked `init_boot` image make the whole `ro.bootimage.*` property family disappear during the probe boot instead of exposing the modified value?
+11. Is the mode-sensitive behavior of the preserved ramdisk `build.prop` enforced by stock `init` itself, by a Pixel-specific patch, or by some later property-loading path?
+12. Beyond `ro.bootimage.build.uuid`, `ro.bootimage.build.id`, `ro.bootimage.build.tags`, `ro.bootimage.build.version.incremental`, and the now-proven `ro.product.bootimage.brand` / `ro.product.bootimage.device` / `ro.product.bootimage.manufacturer` / `ro.product.bootimage.name` keys, which additional ramdisk-sourced properties can survive later overrides and serve as durable `init_boot` breadcrumbs on this device?
