@@ -165,3 +165,7 @@ fonts/exposure-mono/qa/diffs/
 # they are large (multi-GB), change per device/build, and are often
 # license-encumbered in ways that complicate public repo hosting.
 roms-etc/
+
+# Local Claude Code runtime state: per-machine permission overrides and
+# scheduled-task lock files. Not source, not portable.
+.claude/
