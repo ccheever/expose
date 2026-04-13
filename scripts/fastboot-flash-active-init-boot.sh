@@ -26,17 +26,25 @@ if ! command -v fastboot >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Rebooting device to bootloader"
-adb reboot bootloader
+fastboot_has_device() {
+    fastboot devices | grep -q .
+}
+
+if fastboot_has_device; then
+    echo "Device already visible in fastboot; skipping adb reboot"
+else
+    echo "Rebooting device to bootloader"
+    adb reboot bootloader
+fi
 
 for _ in $(seq 1 45); do
-    if fastboot devices | grep -q .; then
+    if fastboot_has_device; then
         break
     fi
     sleep 1
 done
 
-if ! fastboot devices | grep -q .; then
+if ! fastboot_has_device; then
     echo "ERROR: Device did not appear in fastboot mode." >&2
     exit 1
 fi

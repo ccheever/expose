@@ -31,6 +31,7 @@ DEFERRED_DATA_MARKER_MAX_ATTEMPTS="${DEFERRED_DATA_MARKER_MAX_ATTEMPTS:-60}"
 DEFERRED_DATA_MARKER_INTERVAL_SECONDS="${DEFERRED_DATA_MARKER_INTERVAL_SECONDS:-1}"
 RAMDISK_PROP_KEY="${RAMDISK_PROP_KEY:-ro.bootimage.build.uuid}"
 RAMDISK_PROP_VALUE="${RAMDISK_PROP_VALUE:-$PROBE_TAG}"
+RAMDISK_PROP_COMMENT="${RAMDISK_PROP_COMMENT:-# expose-probe-comment $PROBE_TAG}"
 METADATA_MARKER_PATH="${METADATA_MARKER_PATH:-/metadata/expose/init-boot-wrapper-ran.txt}"
 DATA_MARKER_PATH="${DATA_MARKER_PATH:-/data/local/tmp/expose-init-boot-wrapper-ran.txt}"
 FAKEROOT_STATE_FILE="$WORK_DIR/fakeroot.state"
@@ -223,6 +224,12 @@ $RAMDISK_PROP_KEY=$RAMDISK_PROP_VALUE
 EOF
         BUSYBOX_COMMANDS=()
         ;;
+    ramdisk-build-prop-comment)
+        cat >"$RAMDISK_PROP_TEMPLATE" <<EOF
+$RAMDISK_PROP_COMMENT
+EOF
+        BUSYBOX_COMMANDS=()
+        ;;
     aggressive)
         cat >"$WRAPPER_TEMPLATE" <<EOF
 #!/bin/sh
@@ -288,7 +295,7 @@ EOF
         ;;
     *)
         echo "ERROR: Unsupported WRAPPER_MODE: $WRAPPER_MODE" >&2
-        echo "Use WRAPPER_MODE=minimal, WRAPPER_MODE=deferred-kmsg, WRAPPER_MODE=deferred-data-marker, WRAPPER_MODE=rc-write-data-marker, WRAPPER_MODE=ramdisk-build-prop, or WRAPPER_MODE=aggressive." >&2
+        echo "Use WRAPPER_MODE=minimal, WRAPPER_MODE=deferred-kmsg, WRAPPER_MODE=deferred-data-marker, WRAPPER_MODE=rc-write-data-marker, WRAPPER_MODE=ramdisk-build-prop, WRAPPER_MODE=ramdisk-build-prop-comment, or WRAPPER_MODE=aggressive." >&2
         exit 1
         ;;
 esac
@@ -319,11 +326,31 @@ if [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then
 elif [ "$WRAPPER_MODE" = "ramdisk-build-prop" ]; then
     mkdir -p system/etc/ramdisk
     if [ -f system/etc/ramdisk/build.prop ]; then
-        grep -F -v "$RAMDISK_PROP_KEY=" system/etc/ramdisk/build.prop \
-            >system/etc/ramdisk/build.prop.expose-tmp || true
+        awk -F= -v OFS='=' -v key="$RAMDISK_PROP_KEY" -v value="$RAMDISK_PROP_VALUE" '
+            \$1 == key {
+                print key, value
+                seen=1
+                next
+            }
+            { print }
+            END {
+                if (!seen) {
+                    print key, value
+                }
+            }
+        ' system/etc/ramdisk/build.prop >system/etc/ramdisk/build.prop.expose-tmp
+        chmod --reference=system/etc/ramdisk/build.prop system/etc/ramdisk/build.prop.expose-tmp
         mv system/etc/ramdisk/build.prop.expose-tmp system/etc/ramdisk/build.prop
+    else
+        cat "$RAMDISK_PROP_TEMPLATE" >system/etc/ramdisk/build.prop
     fi
-    cat "$RAMDISK_PROP_TEMPLATE" >>system/etc/ramdisk/build.prop
+elif [ "$WRAPPER_MODE" = "ramdisk-build-prop-comment" ]; then
+    mkdir -p system/etc/ramdisk
+    if [ -f system/etc/ramdisk/build.prop ]; then
+        cat "$RAMDISK_PROP_TEMPLATE" >>system/etc/ramdisk/build.prop
+    else
+        cat "$RAMDISK_PROP_TEMPLATE" >system/etc/ramdisk/build.prop
+    fi
 else
     mv init "$STOCK_INIT_BACKUP_NAME"
     mkdir -p bin
@@ -377,6 +404,8 @@ elif [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then
 elif [ "$WRAPPER_MODE" = "ramdisk-build-prop" ]; then
     echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
     echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "ramdisk-build-prop-comment" ]; then
+    echo "  prop comment:   $RAMDISK_PROP_COMMENT"
 fi
 echo "  partition size: $PARTITION_SIZE"
 mkbootimg "${MKBOOTIMG_ARGS[@]}"
@@ -403,6 +432,7 @@ $(if [ "$WRAPPER_MODE" = "deferred-kmsg" ]; then printf 'Deferred delay: %s seco
 $(if [ "$WRAPPER_MODE" = "deferred-data-marker" ]; then printf 'Data marker path: %s\nData attempts: %s\nData interval: %s seconds\n' "$DATA_MARKER_PATH" "$DEFERRED_DATA_MARKER_MAX_ATTEMPTS" "$DEFERRED_DATA_MARKER_INTERVAL_SECONDS"; fi)
 $(if [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then printf 'Data marker path: %s\n' "$DATA_MARKER_PATH"; fi)
 $(if [ "$WRAPPER_MODE" = "ramdisk-build-prop" ]; then printf 'Ramdisk property: %s=%s\n' "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "ramdisk-build-prop-comment" ]; then printf 'Ramdisk comment: %s\n' "$RAMDISK_PROP_COMMENT"; fi)
 
 Suggested next steps:
   ./scripts/fastboot-flash-active-init-boot.sh $OUTPUT_IMAGE
