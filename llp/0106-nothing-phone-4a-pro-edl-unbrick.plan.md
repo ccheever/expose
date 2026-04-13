@@ -444,7 +444,7 @@ Those branches may be real, but they are outside the scope of this LLP. Reaching
 If this plan succeeds, the repo should end up with:
 
 - this LLP
-- a short operator-facing unbrick guide
+- a short operator-facing unbrick guide (Windows host: [docs/nothing-phone-4a-pro-windows-unbrick.md](../docs/nothing-phone-4a-pro-windows-unbrick.md))
 - a recorded manifest of the exact rescue package and stock bundle used
 - a pre-write snapshot bundle and reviewed partition allowlist / denylist
 - archived logs from the successful programmer handshake and restore
