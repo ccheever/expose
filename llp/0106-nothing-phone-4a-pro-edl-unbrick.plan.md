@@ -5,7 +5,7 @@
 **Systems:** Boot, Recovery, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-12
-**Revised:** 2026-04-12
+**Revised:** 2026-04-13
 **Related:** LLP 0058, LLP 0066, LLP 0068, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0107, docs/phase0-getting-started.md
 
 ## Summary
@@ -190,6 +190,123 @@ Questions to settle here:
 4. Which coherent stock boot-chain set is the leading recovery candidate, and why?
 
 **Done when:** the project has a clean, non-hand-wavy record of the current brick state, the last known slot/build state, and the exact artifacts already available.
+
+### New local candidate asset (2026-04-13)
+
+A new local archive now exists at:
+
+- `roms-etc/Nothing Phone (4a) Pro (A069P) (FroggerPro) 25111Pro [Nothing OS4.1 Android 16] Unbrick Firmware & FRP Reset File [20260204_221542]_Filewale.com.rar`
+- SHA-256: `9d6488d580533b612314887440c0a60d787b14a995f6e222e31137723ce1d6d3`
+
+What is already knowable from archive metadata alone:
+
+- the filename explicitly names `Nothing Phone (4a) Pro`, retail model `A069P`, and codename `FroggerPro`
+- the archive structure is service-tool-shaped rather than OTA-shaped: it contains `NothingFlashTool.exe`, `flash.dll`, `imageChecker.dll`, `Nothing Flash Tool guide v1.5.pdf`, and one large `.ntpi` payload named `25111Pro_release_user_20260204_221542.ntpi`
+- the `.ntpi` payload is about `7.9 GB`, which is consistent with a full bundled service image rather than a narrow boot-only patch
+
+Archive password (shared by Filewale.com with the download):
+
+- `Filewale.com_Phone4aProA16@`
+
+Extracted locally on 2026-04-13 to:
+
+- `roms-etc/nothing-4a-pro-unbrick-20260204/Nothing Phone (4a) Pro (A069P) (FroggerPro) 25111Pro [Nothing OS4.1 Android 16] Unbrick Firmware & FRP Reset File [20260204_221542]_Filewale-2.com/Nothing Phone(4a) Pro_25111Pro_release_user_ntpi_20260204_221542/`
+
+Payload contents (confirmed after extraction):
+
+- `25111Pro_release_user_20260204_221542.ntpi` (7,910,777,584 B) — the full service image
+- `NothingFlashTool.exe` (28,429,824 B) — Windows service tool
+- `flash.dll`, `imageChecker.dll` — tool DLLs
+- `Nothing Flash Tool guide v1.5.pdf` (5,795,375 B) — operator guide
+
+Guide/tool findings now confirmed locally:
+
+- `NothingFlashTool` is explicitly described as a low-level service flasher comparable to `QFIL` / `SP_Flash_Tool`, not a normal consumer updater
+- the tool supports at least these modes:
+  - `Flash`
+  - `ReadBack Logs`
+  - `ReadBack` specific partitions
+  - `Check Status`
+  - `Update Battery Information`
+  - `Change Board`
+- the binary strings confirm Qualcomm `Sahara` / `Firehose` flows plus explicit `NTProjectVerify` / `DeviceVerify` checks, which is consistent with the earlier hypothesis that the device requires a signer-matched programmer path
+- the guide says the tool should be run from the same directory as the `NTPI` image and its companion DLLs, and warns that the full path should be plain English / ASCII only
+- the guide's host prerequisites are Windows plus the relevant drivers; it explicitly calls out Qualcomm-related driver installation through Windows driver updates
+
+Operational implication from the guide:
+
+- the first supported actions should be `Check Status` and then `ReadBack` specific partitions
+- `Update Battery Information` and `Change Board` are not part of this recovery job and should be treated as out of scope unless a later vendor instruction requires them
+- if the tool reaches any flashing UI, leave `userdata` unchecked on the first pass unless and until there is an explicit reason to wipe it
+- if the tool allows flashing specific partitions, that strengthens the existing Phase 4 preference for a coherent boot-chain restore before any full-device rewrite
+
+Immediate operator prerequisites now known:
+
+- use a Windows machine or Windows VM with reliable direct USB passthrough; `NothingFlashTool.exe` is native Windows software
+- keep the tool, DLLs, and `.ntpi` together in one ASCII-only directory
+- confirm the phone is enumerating in Qualcomm `9008` / EDL and that the Windows host has the needed Qualcomm driver before treating tool launch failures as package failures
+
+Suggested first read-only pass with this package:
+
+1. Open `NothingFlashTool.exe` from the extracted package directory on the Windows host.
+2. Let the tool auto-detect the project from the folder / `NTPI`, or select the matching project if prompted.
+3. Put the phone into EDL / flash mode and verify the tool shows `Connected`.
+4. Run `Action > Check Status` first and save the generated `*DeveiceStatus.txt`.
+5. Run `Action > ReadBack` / `Partitions > Choose Partitions to ReadBack` next and capture the critical boot-chain / metadata set if the tool exposes it:
+   - `boot_a`, `boot_b`
+   - `init_boot_a`, `init_boot_b`
+   - `vendor_boot_a`, `vendor_boot_b`
+   - `dtbo_a`, `dtbo_b`
+   - `vbmeta*`
+   - `misc`, `metadata`
+   - any GPT / partition-table export the tool supports
+6. Do not allow writes yet. Review the resulting status and readback artifacts first.
+
+### NTPI container format (from static analysis of `NothingFlashTool.exe`, 2026-04-13)
+
+Static analysis of the EXE strings and class names tells us the following about the `.ntpi` payload format itself, even before running the tool:
+
+- the file begins with a 48-byte plaintext header starting with the 4-byte ASCII magic `NTPI`, followed by uint64 fields including a `1`/`3`/`1`/`0x10030` pattern that looks like version, count/type, and an offset to the next region
+- everything after byte `0x30` is high-entropy (~7.99/8.0 bits per byte across 64KB windows sampled across the entire 7.4 GB payload) with no repeating zero blocks, no block-aligned sub-headers, and no plaintext strings; this is consistent with **AES- or stream-cipher-encrypted content**, not raw or merely compressed data
+- the EXE uses a statically linked OpenSSL build with AES-NI / vector AES, SHA-256, RSA, and ChaCha20 routines, plus internal class names `SparseReader` and `SparseReaderNtpi`, and dedicated functions `LoadBinaryByNtpi`, `ReadNextChunk`, and `ReadNextChunkHeader`; the format is therefore a custom Nothing wrapper around an Android-sparse-style chunked layout, decrypted on the fly through `SparseReaderNtpi`
+- the EXE's PDB string `D:\4_DT\NothingDownloadTool\NothingDownloadTool\NothingDownloadTool\Release\NothingFlashTool.pdb` confirms the original internal name was `NothingDownloadTool` and that this is a full release build with debug references stripped from the binary itself
+- `flash.dll` is the Sahara/Firehose / DA transport layer (it contains MTK `DA magic invalid`, `images_sha256`, and `MUX worker` strings) and `imageChecker.dll` only computes per-image SHA-256 against an `<images_sha256>` manifest. **Neither DLL is the NTPI decryptor.** All NTPI parsing and decryption logic lives in `NothingFlashTool.exe` itself
+
+The internal NTPI directory layout (referenced by name from the EXE) includes at least:
+
+- `MetaData.xml` — top-level metadata describing the package
+- `project_info.xml`, `tool_info.xml`, `flash_info.xml` — project / tool / flash configuration
+- `download_agent/flash.xml` — DA flow config (also used for the MTK-based Nothing Phone 1/2 paths the tool supports)
+- `*_DA_BR.bin` — MTK download agents for those other phones
+- `25111Pro_DP_Full.melf` and `25111Pro_DP_Lite.melf` — **the Qualcomm Sahara download programmers for this exact device, signed (`.melf` = signed/wrapped ELF)**
+- `rawprogram0.xml` … `rawprogram5.xml`, `rawprogram_unsparse*.xml`, plus `_no_persist` variants — Qualcomm partition layout files
+- `patch0.xml` … `patch5.xml`, `patch_all.xml` — Qualcomm patch lists
+- the actual partition image data, parsed through `SparseReaderNtpi`
+
+The tool supports these device codenames as projects: Nothing Phone (1), (2), (2a), (2a) Plus, (3), (3a) Lite, (3a) Series, (25111), and **(25111Pro)**. `25111Pro` is the project name for `FroggerPro` / `A069P`, so the package directly names this device.
+
+This is the strongest provenance signal so far that this archive is exact-enough-to-test for the bricked phone.
+
+### Implications for an offline / Linux-side path
+
+- a pure Linux extraction of the `.ntpi` is not achievable today without reverse-engineering the NTPI decryptor inside `NothingFlashTool.exe`; the entropy and class layout make clear that a one-line `unar` / `7z` / `unzip` will not work and there is no obvious zip-like central directory in the file
+- the realistic ways to obtain the decrypted `25111Pro_DP_*.melf` programmer for use with `bkerler/edl` are, in increasing effort:
+  1. **Run the tool on Windows once with USB capture** (USBPcap + Wireshark) and recover the Sahara `hello`-stage upload — the bytes the tool sends to the device IS the decrypted, signer-matched programmer, and it can be saved straight off the wire, then replayed from Linux with `edl` or `qdl`
+  2. **Run the tool on Windows under API hooking / process memory dumping** (e.g. ProcDump or a Frida-style hook on the file/IO path) to capture decrypted region buffers as they are produced by `SparseReaderNtpi`
+  3. **Static reverse engineering of `NothingFlashTool.exe`** in Ghidra or IDA, focused on `LoadBinaryByNtpi` → `SparseReaderNtpi::ReadNextChunkHeader` → the AES key derivation, to write a standalone Python NTPI extractor; substantial work, but tractable since the EXE is only ~28 MB and uses standard OpenSSL primitives
+  4. **Ask the community channel** for already-extracted `25111Pro_DP_Full.melf` / `25111Pro_DP_Lite.melf` shares
+- option 1 is the cheapest and lowest-risk, and it produces exactly the artifact this LLP says is needed. It is also the closest in spirit to "discover and validate the exact signed programmer this device family accepts" without requiring trust in any random reverse-engineered output. **Plan to run option 1 the first time the Windows tool is exercised against the brick or against a healthy fleet unit.**
+
+Current limitations:
+
+- this package is **not yet exact enough to write** by this LLP's definition; the encrypted `.ntpi` payload still needs to be unwrapped (live or by RE) so the actual rawprogram / patch manifests, the included `.melf` programmer, and the exact partition images can be audited against the `002d80e101cf0000` / `3118d4be87c9eea4` signer family
+- `NothingFlashTool.exe` is a Windows-native tool, so dry-running it requires a Windows or Wine host — the Linux build machine alone is not sufficient for the tool-capability channel
+- it is, however, the strongest local Phase 1 candidate so far and appears **exact enough to test next** now that the payload structure is understood and a USB-capture extraction path is identified
+
+Practical implication:
+
+- treat this archive as a high-priority Phase 1 candidate for the `Nothing service tooling channel`
+- do not flash anything from it until the `.ntpi` internals are unwrapped (preferably via the option-1 USB capture above), the `NothingFlashTool` dry-run plan is in place, and the write set is audited per Phases 2 and 3
 
 ## Phase 1: Run the rescue-asset search in parallel
 
