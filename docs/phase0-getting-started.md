@@ -260,6 +260,8 @@ The canonical reversible-probe bundle is written under:
 ~/expose-build/firmware/nothing-4a-pro/probe-bundles/<timestamp>-stock-kernel-probe/
 ```
 
+That stock-kernel runner now appends a unique `expose_probe=<timestamped-marker>` token automatically and verifies that the returned Android logs contain it.
+
 If the Linux build machine has more than one Android phone attached, export the Nothing serial first so the `adb`-driven Nothing runners do not target the wrong handset:
 
 ```bash

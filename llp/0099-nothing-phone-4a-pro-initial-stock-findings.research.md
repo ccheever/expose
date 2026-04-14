@@ -455,6 +455,8 @@ Artifacts:
   `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260414T121006Z-stock-kernel-probe/`
 - corrected end-to-end bundle after fixing the runner packaging and handoff logic:
   `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260414T121600Z-stock-kernel-probe/`
+- stricter breadcrumb-verifying bundle after adding a per-run `expose_probe=` marker and waiting for completed boot:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260414T212201Z-stock-kernel-probe/`
 
 Observed result:
 
@@ -470,7 +472,11 @@ Observed result:
   - post-probe slot suffix still `_a`
   - post-probe bootloader string still `00324-PAKALA-1`
   - post-probe verified-boot device state still `orange` / unlocked
-- an immediate direct host check after the bundle capture confirmed `sys.boot_completed=1`
+- the stricter runner then captured a second canonical bundle with:
+  - `probe_marker=froggerpro_stock_kernel_probe_20260414T212201Z`
+  - `probe_marker_observed=yes`
+  - postboot `sys_boot_completed=1` inside the bundle summary itself
+  - the same unchanged fingerprint / slot / bootloader state after return to Android
 
 Probe evidence:
 
@@ -484,6 +490,10 @@ Probe evidence:
   - `Unknown kernel command line parameters ...`
   - `Run /init as init process`
   - `Registered ramoops as persistent store backend`
+- the stricter runner's `probe-marker-hits.txt` records the same unique marker in three distinct places:
+  - the `Unknown kernel command line parameters ...` line
+  - a direct `expose_probe=...` log line
+  - a later vendor haptics `bootargs:` echo
 
 Important negative evidence:
 
@@ -494,6 +504,7 @@ Important negative evidence:
 Interpretation:
 
 - the canonical stock-kernel probe clearly ran at the kernel / cmdline level and returned cleanly to stock Android without any persistent partition write
+- the stricter 20260414T212201Z run shows that the canonical Linux-side stock-kernel runner can now leave a per-run recoverable breadcrumb, not just a generic cmdline delta
 - the evidence still does **not** prove that the custom BusyBox initramfs actually became the effective early userspace on this device
 - this keeps the stock-kernel path aligned with the earlier device-family finding: on `FroggerPro`, a transient custom `boot.img` is a good control point for kernel and cmdline influence, but not yet a proven control point for taking over early userspace
 - the first runner attempt also exposed one tooling bug: the postboot collector initially treated brief fastboot visibility during the normal handoff back to Android as a terminal failure; that behavior was then corrected so the canonical runner can complete end to end on the Linux host

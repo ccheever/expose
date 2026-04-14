@@ -15,6 +15,7 @@ PROBE_IMAGE="${PROBE_IMAGE:-$EXPOSE_BUILD_ROOT/images/boot-expose-stock-kernel.i
 ARCHIVE_ROOT_EFFECTIVE="${ARCHIVE_ROOT:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635}"
 STOCK_KERNEL_IMAGE_EFFECTIVE="${STOCK_KERNEL_IMAGE:-$ARCHIVE_ROOT_EFFECTIVE/unpacked/boot/kernel}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
+PROBE_MARKER="${PROBE_MARKER:-froggerpro_stock_kernel_probe_$STAMP}"
 ADB_SERIAL="${ANDROID_SERIAL:-}"
 FASTBOOT_SERIAL_EFFECTIVE="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 
@@ -55,6 +56,25 @@ assert_adb_product() {
 require_command adb
 require_command sha256sum
 
+find_probe_marker_hits() {
+    local output_file="$1"
+
+    if command -v rg >/dev/null 2>&1; then
+        rg -n --fixed-strings "$PROBE_MARKER" \
+            "$BUNDLE_DIR/postboot/logcat-all.txt" \
+            "$BUNDLE_DIR/postboot/logcat-filtered.txt" \
+            "$BUNDLE_DIR/postboot/proc-cmdline.txt" \
+            >"$output_file" 2>/dev/null
+        return $?
+    fi
+
+    grep -RnF "$PROBE_MARKER" \
+        "$BUNDLE_DIR/postboot/logcat-all.txt" \
+        "$BUNDLE_DIR/postboot/logcat-filtered.txt" \
+        "$BUNDLE_DIR/postboot/proc-cmdline.txt" \
+        >"$output_file" 2>/dev/null
+}
+
 if [ -z "$ADB_SERIAL" ] && [ "$(adb_device_count)" -gt 1 ]; then
     echo "ERROR: Multiple adb devices are connected. Set ANDROID_SERIAL to the Nothing device." >&2
     exit 1
@@ -78,6 +98,7 @@ ln -sfn "$(basename "$BUNDLE_DIR")" "$OUTPUT_ROOT/latest"
     echo "device_model=$(adb shell getprop ro.product.model | trim_cr)"
     echo "android_serial_env=${ADB_SERIAL:-}"
     echo "fastboot_serial_env=${FASTBOOT_SERIAL_EFFECTIVE:-}"
+    echo "probe_marker=$PROBE_MARKER"
     echo "build_fingerprint_pre=$(adb shell getprop ro.build.fingerprint | trim_cr)"
     echo "slot_suffix_pre=$(adb shell getprop ro.boot.slot_suffix | trim_cr)"
     echo "probe_image=$PROBE_IMAGE"
@@ -96,12 +117,14 @@ ln -sfn "$(basename "$BUNDLE_DIR")" "$OUTPUT_ROOT/latest"
     echo "expose_build_root=$EXPOSE_BUILD_ROOT"
     echo "android_serial=${ADB_SERIAL:-}"
     echo "fastboot_serial=${FASTBOOT_SERIAL_EFFECTIVE:-}"
+    echo "probe_marker=$PROBE_MARKER"
     echo "archive_root=$ARCHIVE_ROOT_EFFECTIVE"
     echo "stock_kernel_image=$STOCK_KERNEL_IMAGE_EFFECTIVE"
     echo "probe_image=$PROBE_IMAGE"
 } >"$BUNDLE_DIR/inputs.txt"
 
-"$SCRIPT_DIR/build-phase0-stock-kernel-probe-image.sh" >"$BUNDLE_DIR/build.log" 2>&1
+PROBE_MARKER="$PROBE_MARKER" \
+    "$SCRIPT_DIR/build-phase0-stock-kernel-probe-image.sh" >"$BUNDLE_DIR/build.log" 2>&1
 
 if [ ! -f "$PROBE_IMAGE" ]; then
     echo "ERROR: Probe image was not created: $PROBE_IMAGE" >&2
@@ -118,5 +141,14 @@ ANDROID_SERIAL="$ADB_SERIAL" FASTBOOT_SERIAL="$FASTBOOT_SERIAL_EFFECTIVE" \
 
 OUTPUT_DIR="$BUNDLE_DIR/postboot" ANDROID_SERIAL="$ADB_SERIAL" FASTBOOT_SERIAL="$FASTBOOT_SERIAL_EFFECTIVE" \
     "$SCRIPT_DIR/collect-nothing-phone-probe-evidence.sh" >"$BUNDLE_DIR/postboot.log" 2>&1
+
+if find_probe_marker_hits "$BUNDLE_DIR/postboot/probe-marker-hits.txt"; then
+    echo "probe_marker_observed=yes" >>"$BUNDLE_DIR/summary.txt"
+else
+    echo "probe_marker_observed=no" >>"$BUNDLE_DIR/summary.txt"
+    echo "ERROR: Probe marker '$PROBE_MARKER' was not observed in the postboot evidence bundle." >&2
+    cat "$BUNDLE_DIR/summary.txt"
+    exit 1
+fi
 
 cat "$BUNDLE_DIR/summary.txt"

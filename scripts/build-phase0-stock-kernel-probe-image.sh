@@ -12,6 +12,7 @@ STOCK_KERNEL_IMAGE="${STOCK_KERNEL_IMAGE:-$ARCHIVE_ROOT/unpacked/boot/kernel}"
 OUTPUT_IMAGE="${OUTPUT_IMAGE:-$EXPOSE_BUILD_ROOT/images/boot-expose-stock-kernel.img}"
 PROBE_INIT_PATH="${PROBE_INIT_PATH:-/init}"
 PROBE_CMDLINE="${PROBE_CMDLINE:-rdinit=$PROBE_INIT_PATH init=$PROBE_INIT_PATH rootwait ro ignore_loglevel printk.devkmsg=on printk.console_no_auto_verbose=1 qcom_geni_serial.con_enabled=1 msm_drm.dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe panic=30}"
+PROBE_MARKER="${PROBE_MARKER:-}"
 
 if [ ! -f "$STOCK_KERNEL_IMAGE" ]; then
     echo "ERROR: Stock kernel image not found: $STOCK_KERNEL_IMAGE" >&2
@@ -19,9 +20,14 @@ if [ ! -f "$STOCK_KERNEL_IMAGE" ]; then
     exit 1
 fi
 
+PROBE_CMDLINE_EFFECTIVE="$PROBE_CMDLINE"
+if [ -n "$PROBE_MARKER" ]; then
+    PROBE_CMDLINE_EFFECTIVE="$PROBE_CMDLINE_EFFECTIVE expose_probe=$PROBE_MARKER"
+fi
+
 "$SCRIPT_DIR/build-phase0-initramfs.sh"
 
 KERNEL_IMAGE="$STOCK_KERNEL_IMAGE" \
 OUTPUT_IMAGE="$OUTPUT_IMAGE" \
-CMDLINE="$PROBE_CMDLINE" \
+CMDLINE="$PROBE_CMDLINE_EFFECTIVE" \
 "$SCRIPT_DIR/build-nothing-phone-boot-image.sh"

@@ -86,6 +86,8 @@ Optional additions:
   host/
     adb-devices-before.txt
     fastboot-devices-before.txt
+  postboot/
+    probe-marker-hits.txt
 ```
 
 The bundle root may include more files, but the required ones above define the reviewable minimum.
@@ -102,6 +104,7 @@ Required fields:
 - `label`
 - `device_product`
 - `device_model`
+- `probe_marker`
 - `build_fingerprint_pre`
 - `slot_suffix_pre`
 - `probe_image`
@@ -110,6 +113,10 @@ Required fields:
 - `build_log`
 - `boot_log`
 - `postboot_dir`
+
+Recommended additional fields when a runner verifies a unique breadcrumb:
+
+- `probe_marker_observed`
 
 ### `inputs.txt`
 
@@ -153,6 +160,7 @@ The following are strongly preferred and should be attempted:
 - `pstore-ls.txt`
 - pulled `pstore/`
 - `proc-last-kmsg.txt`
+- `probe-marker-hits.txt` when the runner injects a unique `expose_probe=` marker
 
 If any of these fail, the failure must be recorded in `capture-failures.txt` rather than silently ignored.
 

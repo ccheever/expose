@@ -187,6 +187,23 @@ The Nothing boot helper and postboot collector now:
 - reject ambiguous multi-device `adb` usage when no target serial is set
 - continue waiting through transient fastboot visibility until `adb` stabilizes or the overall timeout expires
 
+### 7. The canonical stock-kernel runner now leaves a self-identifying breadcrumb
+
+After the handoff fix, the next live run tightened the proof bar further:
+
+- `build-phase0-stock-kernel-probe-image.sh` now appends a unique `expose_probe=<marker>` token to the probe cmdline
+- `run-nothing-phone-stock-kernel-probe.sh` records that marker in the bundle summary
+- the runner now fails if the marker is not recovered from the postboot evidence
+- `collect-nothing-phone-probe-evidence.sh` now waits briefly for `sys.boot_completed=1` before writing the postboot summary
+
+That moved the canonical stock-kernel path from:
+
+- "the cmdline changed somehow"
+
+to:
+
+- "this exact Linux-side stock-kernel probe run left a recoverable breadcrumb and the phone completed boot back into stock Android"
+
 ## Findings that remain intentionally unresolved
 
 ### 1. BusyBox source provenance is still too soft
@@ -205,18 +222,16 @@ Several builders assume the operator has already staged an unpacked Nothing stoc
 - explicit in the evidence bundle
 - explicit in operator docs
 
-### 3. Post-return readiness is still slightly soft
+### 3. Early-userspace proof is still absent
 
-The canonical Nothing stock-kernel bundle now exists and works, but the first successful live run still showed one softer gap:
+Even after the marker-bearing canonical stock-kernel run succeeded, the same limitation remains:
 
-- `adb` can become usable again before `sys.boot_completed=1`
+- the bundle proves kernel / cmdline influence
+- it does **not** prove that the custom BusyBox initramfs actually became the effective early userspace
 
-That means the bundle's immediate postboot summary may capture a slightly earlier Android-return state than the later steady state.
+The remaining gap is therefore no longer "can the runner leave evidence?" It is:
 
-The better long-term answer is probably one of:
-
-- an optional wait for `sys.boot_completed=1` before the summary is written, or
-- a two-stage summary that records both "adb returned" and "boot completed"
+- how to prove or disprove early-userspace takeover on `FroggerPro` while staying on the reversible path
 
 ## Implications
 
@@ -240,8 +255,8 @@ Those should remain connected by documented evidence, not conflated by path assu
 
 The next work item should be:
 
-- keep `run-nothing-phone-stock-kernel-probe.sh` as the reversible probe baseline
-- decide whether the canonical postboot capture should wait for `sys.boot_completed=1` by default
-- continue tightening the bundle quality rather than inventing more ad hoc Nothing runners
+- keep `run-nothing-phone-stock-kernel-probe.sh` as the reversible stock-kernel baseline
+- treat the footer-aware cmdline breadcrumb path and the stock-kernel breadcrumb path as the two proven reversible evidence paths
+- choose the next reversible question specifically around early-userspace proof, not generic cmdline proof
 
 That is the shortest honest path from the audit into the next usable engineering milestone.
