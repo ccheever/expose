@@ -1,5 +1,5 @@
 #!/bin/bash
-# Expose OS — Nothing Phone (4a) Pro stock-state capture
+# Expose OS - Nothing Phone (4a) Pro stock-state capture
 #
 # Capture the non-destructive hardware and software state that is readable
 # over adb before modifying the device further.
@@ -12,6 +12,8 @@ EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/stock-state"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTPUT_DIR="$OUTPUT_ROOT/$STAMP"
+EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
+FAILURES=()
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -20,26 +22,64 @@ require_command() {
     fi
 }
 
-capture() {
+capture_optional() {
     local target="$1"
+    local label="$2"
+    shift
     shift
     if "$@" >"$target" 2>&1; then
         return 0
     fi
+    FAILURES+=("$label")
     return 0
 }
 
-capture_exec_out_text() {
+capture_exec_out_text_optional() {
     local remote_path="$1"
     local target="$2"
+    local label="$3"
+
     if adb exec-out cat "$remote_path" 2>/dev/null | perl -0pe 's/\0//g' >"$target"; then
         return 0
     fi
+
+    FAILURES+=("$label")
     return 0
+}
+
+capture_filtered_logcat() {
+    local target="$1"
+    local pattern
+    pattern='fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|a7|ath1|wlan|bluetooth|qca|qrtr|qmi|modem|sun'
+
+    if command -v rg >/dev/null 2>&1; then
+        capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -d | rg -i '$pattern' || true"
+    else
+        capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -d | grep -Ei '$pattern' || true"
+    fi
 }
 
 trim_cr() {
     tr -d '\r'
+}
+
+assert_adb_product() {
+    local product
+
+    if [ -z "$EXPECTED_ADB_PRODUCT" ]; then
+        return 0
+    fi
+
+    product="$(adb shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
+    if [ -z "$product" ]; then
+        echo "ERROR: Could not determine adb product." >&2
+        exit 1
+    fi
+
+    if [ "$product" != "$EXPECTED_ADB_PRODUCT" ]; then
+        echo "ERROR: Refusing to capture adb device product '$product'; expected '$EXPECTED_ADB_PRODUCT'." >&2
+        exit 1
+    fi
 }
 
 require_command adb
@@ -50,6 +90,8 @@ if ! adb get-state >/dev/null 2>&1; then
     echo "Enable USB debugging, connect the phone, and accept the host key prompt." >&2
     exit 1
 fi
+
+assert_adb_product
 
 mkdir -p "$OUTPUT_DIR"
 ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
@@ -72,23 +114,27 @@ ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
     echo "default_network=$(adb shell getprop ro.telephony.default_network | trim_cr)"
 } >"$OUTPUT_DIR/summary.txt"
 
-capture "$OUTPUT_DIR/getprop.txt" adb shell getprop
-capture "$OUTPUT_DIR/cpuinfo.txt" adb shell cat /proc/cpuinfo
-capture "$OUTPUT_DIR/proc-version.txt" adb shell cat /proc/version
-capture "$OUTPUT_DIR/proc-cmdline.txt" adb shell cat /proc/cmdline
-capture "$OUTPUT_DIR/dumpsys-display.txt" adb shell dumpsys display
-capture "$OUTPUT_DIR/surfaceflinger.txt" adb shell dumpsys SurfaceFlinger
-capture "$OUTPUT_DIR/wm-size.txt" adb shell wm size
-capture "$OUTPUT_DIR/wm-density.txt" adb shell wm density
-capture "$OUTPUT_DIR/getevent-lp.txt" adb shell getevent -lp
-capture "$OUTPUT_DIR/service-list.txt" adb shell service list
-capture "$OUTPUT_DIR/logcat-hardware-snippets.txt" bash -lc "adb logcat -d | rg -i 'fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|a7|ath1|wlan|bluetooth|qca|qrtr|qmi|modem|sun' || true"
-capture "$OUTPUT_DIR/display-modes.txt" adb shell cat /sys/class/drm/card0-DSI-1/modes
+capture_optional "$OUTPUT_DIR/getprop.txt" "getprop" adb shell getprop
+capture_optional "$OUTPUT_DIR/cpuinfo.txt" "cpuinfo" adb shell cat /proc/cpuinfo
+capture_optional "$OUTPUT_DIR/proc-version.txt" "proc-version" adb shell cat /proc/version
+capture_optional "$OUTPUT_DIR/proc-cmdline.txt" "proc-cmdline" adb shell cat /proc/cmdline
+capture_optional "$OUTPUT_DIR/dumpsys-display.txt" "dumpsys-display" adb shell dumpsys display
+capture_optional "$OUTPUT_DIR/surfaceflinger.txt" "surfaceflinger" adb shell dumpsys SurfaceFlinger
+capture_optional "$OUTPUT_DIR/wm-size.txt" "wm-size" adb shell wm size
+capture_optional "$OUTPUT_DIR/wm-density.txt" "wm-density" adb shell wm density
+capture_optional "$OUTPUT_DIR/getevent-lp.txt" "getevent-lp" adb shell getevent -lp
+capture_optional "$OUTPUT_DIR/service-list.txt" "service-list" adb shell service list
+capture_filtered_logcat "$OUTPUT_DIR/logcat-hardware-snippets.txt"
+capture_optional "$OUTPUT_DIR/display-modes.txt" "display-modes-drm" adb shell cat /sys/class/drm/card0-DSI-1/modes
 if [ ! -s "$OUTPUT_DIR/display-modes.txt" ]; then
-    capture "$OUTPUT_DIR/display-modes.txt" adb shell cat /sys/class/graphics/fb0/modes
+    capture_optional "$OUTPUT_DIR/display-modes.txt" "display-modes-fb" adb shell cat /sys/class/graphics/fb0/modes
 fi
-capture_exec_out_text /proc/device-tree/model "$OUTPUT_DIR/device-tree-model.txt"
-capture_exec_out_text /proc/device-tree/compatible "$OUTPUT_DIR/device-tree-compatible.txt"
-capture "$OUTPUT_DIR/proc-device-tree-ls.txt" adb shell ls -R /proc/device-tree
+capture_exec_out_text_optional /proc/device-tree/model "$OUTPUT_DIR/device-tree-model.txt" "device-tree-model"
+capture_exec_out_text_optional /proc/device-tree/compatible "$OUTPUT_DIR/device-tree-compatible.txt" "device-tree-compatible"
+capture_optional "$OUTPUT_DIR/proc-device-tree-ls.txt" "proc-device-tree-ls" adb shell ls -R /proc/device-tree
+
+if [ "${#FAILURES[@]}" -gt 0 ]; then
+    printf '%s\n' "${FAILURES[@]}" >"$OUTPUT_DIR/capture-failures.txt"
+fi
 
 echo "Saved stock-state bundle to: $OUTPUT_DIR"

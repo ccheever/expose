@@ -5,8 +5,8 @@
 **Systems:** Boot, Recovery, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-12
-**Revised:** 2026-04-13
-**Related:** LLP 0058, LLP 0066, LLP 0068, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0107, docs/phase0-getting-started.md
+**Revised:** 2026-04-14
+**Related:** LLP 0058, LLP 0066, LLP 0068, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0107, LLP 0109, docs/phase0-getting-started.md, docs/nothing-phone-4a-pro-windows-unbrick.md
 
 ## Summary
 
@@ -406,6 +406,28 @@ Rules:
 **Done when:** there is a validated programmer path that can inspect the device read-only and the intended write set is understood.
 
 If repeated credible Phase 1 candidates still cannot clear Sahara, treat that as evidence that normal software recovery may be blocked on unavailable OEM assets rather than on operator skill.
+
+### Read-only validation status (2026-04-14)
+
+The staged Windows service path has now cleared the "validated programmer path can inspect the device read-only" bar on a healthy silver `FroggerPro` unit without performing any writes.
+
+Observed on the silver unit:
+
+- `NothingFlashTool` identified the package as `Nothing Phone (25111Pro)` and connected over Qualcomm `9008` on `COM3`
+- `Check Status` and `ReadBack` completed successfully using the staged `25111Pro_release_user_20260204_221542.ntpi` package
+- the readback set included GPT, `misc`, `metadata`, `xbl_*`, `xbl_config_*`, `boot_*`, `vendor_boot_*`, `dtbo_*`, `vbmeta*`, and `init_boot_b`
+- after `Task Complete`, the phone disconnected from EDL and later reappeared normally over `adb`, so the read-only round-trip was reversible on a known-good unit
+
+Important correction to the earlier pink-unit reasoning:
+
+- the same `NothingFlashTool` readback view exposes zero-filled `slot b` images for the healthy silver unit's `boot_b`, `init_boot_b`, `vendor_boot_b`, `dtbo_b`, `vbmeta_b`, `xbl_b`, and `xbl_config_b`
+- that means zero-filled `*_b` readbacks from this tool are not, by themselves, evidence that the bricked pink unit's inactive slot is corrupted
+
+Remaining gap from the silver validation:
+
+- `init_boot_a` was not captured in the first silver-unit read-only pass and can be collected later with one small read-only rerun if a fully symmetric comparison set is needed
+
+See [LLP 0109](./0109-nothing-phone-4a-pro-windows-read-only-validation.research.md) for the artifact paths and the full interpretation.
 
 ## Phase 3: Capture pre-write snapshots and approve the flash plan
 

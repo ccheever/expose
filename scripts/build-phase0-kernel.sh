@@ -6,7 +6,14 @@
 set -euo pipefail
 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
-KERNEL_SRC_DIR="${KERNEL_SRC_DIR:-$EXPOSE_BUILD_ROOT/linux}"
+if [ -n "${KERNEL_SRC_DIR:-}" ]; then
+    KERNEL_SRC_DIR="$KERNEL_SRC_DIR"
+elif [ -d "$EXPOSE_BUILD_ROOT/kernel/linux" ]; then
+    KERNEL_SRC_DIR="$EXPOSE_BUILD_ROOT/kernel/linux"
+else
+    # Backward-compatible fallback for older local layouts.
+    KERNEL_SRC_DIR="$EXPOSE_BUILD_ROOT/linux"
+fi
 KERNEL_IMAGE="$KERNEL_SRC_DIR/arch/arm64/boot/Image.gz"
 
 require_command() {

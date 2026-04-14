@@ -5,7 +5,8 @@
 **Systems:** Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
-**Related:** LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0106
+**Revised:** 2026-04-14
+**Related:** LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109
 
 ## Summary
 
@@ -60,10 +61,10 @@ This is the single most important rule in this document. It is the direct operat
 | Label | Color | Model | Capacity | SKU | Manufacture date | Tier | Status |
 |---|---|---|---|---|---|---|---|
 | **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Bricked** | **EDL-bricked per LLP 0106; recovery in progress** |
-| **Unit 2** | TBD | A069P | TBD | TBD | TBD | Known-good reserve (on arrival) | Ordered 2026-04-12, not yet delivered |
+| **Silver** | Silver | A069P | TBD | TBD | TBD | **Known-good reserve** | **Present and stable after reversible boot probes and read-only Windows EDL validation per LLP 0109** |
 | **Unit 3** | TBD | A069P | TBD | TBD | TBD | Deep reserve (on arrival) | Ordered 2026-04-12, not yet delivered |
 
-**Current fleet state (2026-04-12):** no working unit. The only physically present device is the pink unit and it is in Qualcomm `9008` EDL. Experimentation, Known-good reserve, and Deep reserve tiers are all effectively empty until either (a) LLP 0106 recovery succeeds on the pink unit, or (b) Units 2 and 3 are delivered and registered. Hardware-dependent primary-track work is blocked until one of those happens.
+**Current fleet state (2026-04-14):** there is now one working unit and one bricked unit. The silver unit is the active Known-good reserve and must stay on the reversible-only side of the risk policy. The pink unit remains in Qualcomm `9008` EDL under LLP 0106. This improves schedule safety, but it does not lift the hard rule against persistent `init_boot` flashes: the rescue path still has not been proven end to end on a different unit.
 
 ### Pink unit (current primary)
 
@@ -110,12 +111,24 @@ These are the identifiers that an EDL recovery programmer must match. They are p
 
 Recovery work on this unit is tracked in LLP 0106. This LLP should not duplicate that plan; it should only reflect the outcome (recovered / blocked / written off) once LLP 0106 closes.
 
-### Unit 2 (incoming)
+### Silver unit (current reserve)
 
-- Second color, purchased as fleet redundancy on 2026-04-12
-- Update this section on delivery with the full identifier block from the retail box
-- Default role on arrival: **Known-good reserve**
-- If the pink unit is currently bricked and LLP 0106 is still open, this unit becomes the working primary instead, and the pink unit's recovery work moves onto the `blocked-on-rescue-assets` track from LLP 0106
+- Physically present by 2026-04-14 and attached to the Windows validation host
+- Confirmed over `adb` as model `A069P` / device `FroggerPro`
+- Confirmed on stock build family `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- Confirmed on active slot `_a` before the read-only EDL round-trip
+- Completed the LLP 0109 read-only Windows validation using the staged `25111Pro` service package and returned to normal `adb`
+
+Known missing registry data:
+
+- retail box identifiers for this unit have not yet been copied into the repo
+- capacity, SKU, serial number, IMEIs, and manufacture date still need to be recorded if this unit is going to remain in the long-term fleet registry
+
+Operational rule for this unit:
+
+- keep it in the Known-good reserve tier until LLP 0106 has a proven end-to-end rescue recipe on some other unit
+- reversible `fastboot boot` style probes are acceptable
+- no persistent partition writes outside stock restore
 
 ### Unit 3 (incoming)
 

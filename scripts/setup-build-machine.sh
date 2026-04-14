@@ -44,11 +44,13 @@ apt install -y \
     ccache \
     rsync \
     cpio \
+    ripgrep \
     unzip \
     zip \
     lz4 \
     zstd \
-    xz-utils
+    xz-utils \
+    device-tree-compiler
 
 # --- ARM64 cross-compilation toolchain ---
 echo "[3/8] Installing ARM64 cross-compilation toolchain..."

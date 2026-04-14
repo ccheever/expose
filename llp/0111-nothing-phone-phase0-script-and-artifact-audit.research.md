@@ -1,0 +1,217 @@
+# LLP 0111: Nothing Phone Phase 0 Script and Artifact Audit
+
+**Type:** Research
+**Status:** Active
+**Systems:** Boot, Recovery, Build, Device Support, Operations
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-04-14
+**Related:** LLP 0099, LLP 0106, LLP 0107, LLP 0109, LLP 0110, docs/phase0-getting-started.md
+
+## Summary
+
+This document records the first full audit of the current Nothing Phone Phase 0 scripts and the artifact layout they assume.
+
+The main result is:
+
+> The core Phase 0 script set is still directionally usable, but it was carrying several concrete mismatches between the repo's documented Linux build-machine workflow and the real artifacts now present in the project.
+
+The most important mismatches were:
+
+- one real path bug in `build-phase0-kernel.sh`
+- one dangerous stale helper that treated persistent `init_boot` flashing too casually
+- weaker-than-needed evidence capture on the Nothing stock-state side
+- drift between the older Linux build-root assumptions and the newer Windows-side recovery artifact layout
+
+The audit also confirms that the current Nothing artifact universe is now split into two distinct domains:
+
+- **Linux build / bring-up artifacts** under `~/expose-build` on the build machine
+- **Windows recovery artifacts** under `roms-etc/NothingPhoneUnbrickFiles/` in the repo workspace
+
+Those are both real and useful, but scripts must not blur them together.
+
+## Scope
+
+Audited scripts:
+
+- `scripts/setup-build-machine.sh`
+- `scripts/build-phase0-kernel.sh`
+- `scripts/build-phase0-initramfs.sh`
+- `scripts/build-phase0-stock-kernel-probe-image.sh`
+- `scripts/build-phase0-init-boot-probe-image.sh`
+- `scripts/build-nothing-phone-boot-image.sh`
+- `scripts/fastboot-boot-phase0.sh`
+- `scripts/fastboot-flash-active-init-boot.sh`
+- `scripts/collect-nothing-phone-device-info.sh`
+- `scripts/extract-nothing-phone-firmware.sh`
+
+Audited docs / artifact assumptions:
+
+- `docs/phase0-getting-started.md`
+- the live repo `roms-etc/` layout
+- the current Windows recovery staging under `roms-etc/NothingPhoneUnbrickFiles/`
+
+## Artifact reality on 2026-04-14
+
+### Linux build-root assumptions
+
+Most Nothing Phase 0 scripts assume a Linux host layout rooted at:
+
+- `~/expose-build`
+
+with subtrees such as:
+
+- `~/expose-build/kernel/linux`
+- `~/expose-build/firmware/nothing-4a-pro`
+- `~/expose-build/images`
+- `~/expose-build/rootfs`
+
+This is still the correct conceptual home for build-machine artifacts.
+
+### Real Windows recovery artifacts
+
+The currently active Windows recovery assets live in:
+
+- `roms-etc/NothingPhoneUnbrickFiles/`
+
+with important contents:
+
+- `NothingFlashTool.exe`
+- `25111Pro_release_user_20260204_221542.ntpi`
+- dated `ReadBackFiles-*`
+- dated `LogFiles-*`
+
+These are rescue / validation artifacts, not the same thing as the Linux build root.
+
+### Missing local stock-bundle path
+
+The old probe helpers still assume a local stock archive rooted under something like:
+
+- `~/expose-build/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/`
+
+On the current workstation, that path is not present.
+
+That does **not** make those scripts wrong in principle, but it does mean:
+
+- the scripts are not self-sufficient from repo state alone
+- the operator must stage the stock bundle explicitly
+- the docs should stop implying that the archived stock bundle is already present everywhere
+
+## Classification
+
+| Script / doc | Classification | Why |
+|---|---|---|
+| `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep` and `device-tree-compiler`, which better matches the actual Phase 0 toolchain |
+| `build-phase0-kernel.sh` | **Current after patch** | Had a real default-path bug; now supports `~/expose-build/kernel/linux` and falls back to the older layout |
+| `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
+| `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
+| `build-phase0-init-boot-probe-image.sh` | **Usable only on Experiment-tier hardware** | Technically aligned with the boot-layout findings, but not appropriate as a routine reserve-device step after LLP 0106 / LLP 0107 |
+| `build-nothing-phone-boot-image.sh` | **Current but generic** | Still useful as a shared builder, but its defaults are less evidence-first than the current Nothing-specific probe needs |
+| `fastboot-boot-phase0.sh` | **Current but missing bundle discipline** | Good primitive, but it only performs the boot; it does not create a structured evidence bundle |
+| `fastboot-flash-active-init-boot.sh` | **Dangerous stale helper, now gated** | Previously too casual for current fleet and rescue reality; now requires explicit dangerous confirmation and device checks |
+| `collect-nothing-phone-device-info.sh` | **Current after patch** | Now records capture failures explicitly, supports `grep` fallback when `rg` is absent, and asserts the Nothing device identity |
+| `extract-nothing-phone-firmware.sh` | **Current but operationally fragile** | Useful hybrid extractor, but mixes adb, loop-mount, and package-install fallback behavior in one script and depends heavily on local host state |
+| `docs/phase0-getting-started.md` | **Current after patch** | Kernel output path now matches the actual build-root layout; tool-install note is more consistent with setup |
+
+## Concrete fixes applied during the audit
+
+### 1. Kernel source path bug fixed
+
+Before the audit:
+
+- `build-phase0-kernel.sh` defaulted to `~/expose-build/linux`
+
+But both the setup script and the getting-started doc use:
+
+- `~/expose-build/kernel/linux`
+
+This mismatch was a real bug. It is now fixed with:
+
+- preferred default: `~/expose-build/kernel/linux`
+- backward-compatible fallback: `~/expose-build/linux`
+
+### 2. Stock-state capture made more explicit
+
+`collect-nothing-phone-device-info.sh` now:
+
+- asserts the Nothing device identity by default
+- records optional-capture failures in `capture-failures.txt`
+- falls back from `rg` to `grep` for filtered logcat capture
+
+This moves the script closer to the Pixel evidence-capture quality bar.
+
+### 3. Dangerous `init_boot` flash helper now requires an explicit gate
+
+`fastboot-flash-active-init-boot.sh` now:
+
+- requires `--i-understand-edl-risk`
+- defaults to checking `ro.product.device=FroggerPro` over adb
+- can optionally check the fastboot product too
+
+This does not make the operation safe. It only makes the danger harder to trigger casually.
+
+### 4. Build-machine tool coverage improved
+
+`setup-build-machine.sh` now installs:
+
+- `ripgrep`
+- `device-tree-compiler`
+
+which better matches the scripts and docs actually used during Nothing bring-up.
+
+## Findings that remain intentionally unresolved
+
+### 1. BusyBox source provenance is still too soft
+
+`build-phase0-initramfs.sh` still clones BusyBox from a moving remote by default. That is acceptable for a first bring-up script but not ideal for reproducibility.
+
+The better long-term answer is:
+
+- pin the BusyBox revision explicitly
+- record the chosen revision in the evidence bundle
+
+### 2. Stock bundle presence is not standardized
+
+Several builders assume the operator has already staged an unpacked Nothing stock bundle in the expected Linux build-root path. That is fine operationally, but it should become:
+
+- explicit in the evidence bundle
+- explicit in operator docs
+
+### 3. Phase 0 still lacks a canonical Nothing probe bundle
+
+The biggest remaining gap after this audit is not a broken shell script. It is the lack of one standard Nothing probe bundle containing:
+
+- preflight identity
+- image path and hash
+- build transcript
+- boot transcript
+- post-return adb evidence
+- failure manifest
+
+That is the next piece of work because it turns reversible probes into repeatable engineering evidence.
+
+## Implications
+
+### For LLP 0110
+
+The audit validates LLP 0110's Week 1 framing:
+
+- script and artifact audit was the right first task
+- the main remaining deliverable is now the evidence bundle, not another round of ad hoc script cleanup
+
+### For Nothing bring-up policy
+
+The current scripts support two distinct realities:
+
+1. Linux build-machine bring-up
+2. Windows-side recovery and validation
+
+Those should remain connected by documented evidence, not conflated by path assumptions.
+
+## Recommendation
+
+The next work item should be:
+
+- define one canonical Nothing probe evidence bundle format
+- implement one Nothing-specific runner that produces it for the safest reversible temporary probe path
+
+That is the shortest honest path from the audit into the next usable engineering milestone.

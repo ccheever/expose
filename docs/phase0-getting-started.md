@@ -37,6 +37,8 @@ This takes a few minutes. `--depth=1` skips history to save time and disk.
 sudo apt install device-tree-compiler
 ```
 
+`setup-build-machine.sh` now installs this too, so this step is only needed if you skipped the setup script or are working on another host.
+
 ## When the phone arrives
 
 ### Step 1: Enable developer mode and USB debugging
@@ -183,7 +185,7 @@ Shortcut for the current generic probe-kernel recipe:
 ./scripts/build-phase0-kernel.sh
 
 # The kernel image will be at:
-#   ~/expose-build/linux/arch/arm64/boot/Image.gz
+#   ~/expose-build/kernel/linux/arch/arm64/boot/Image.gz
 ```
 
 If you later gain an upstream-capable DTS for this device, rebuild with `dtbs` as well. For the current Nothing Phone path, `Image.gz` is the only guaranteed artifact from vanilla upstream.
@@ -206,8 +208,18 @@ If you later gain an upstream-capable DTS for this device, rebuild with `dtbs` a
 # First, boot it without writing anything persistent:
 ./scripts/fastboot-boot-phase0.sh
 
+# Preferred: use the Nothing-specific runner that builds the stock-kernel
+# probe image, boots it temporarily, and captures one canonical evidence bundle:
+./scripts/run-nothing-phone-stock-kernel-probe.sh
+
 # Only after repeated successful temporary boots should you even consider:
 # fastboot flash boot ~/expose-build/images/boot-expose.img
+```
+
+The canonical reversible-probe bundle is written under:
+
+```bash
+~/expose-build/firmware/nothing-4a-pro/probe-bundles/<timestamp>-stock-kernel-probe/
 ```
 
 **Note:** Live testing on this Nothing device refined the model further. A temporary `boot.img` is useful for kernel and cmdline probes, and the existing flashed `vendor_boot` / `dtbo` partitions do remain in place. But because this device also has a separate `init_boot` partition, a custom ramdisk inside a transient `boot.img` does not appear to replace the generic ramdisk that actually runs `/init`. In practice:
