@@ -11,6 +11,8 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTPUT_DIR="${OUTPUT_DIR:-$OUTPUT_ROOT/$STAMP}"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-120}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
+ADB_SERIAL="${ANDROID_SERIAL:-}"
+FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 FAILURES=()
 
 require_command() {
@@ -49,14 +51,43 @@ trim_cr() {
     tr -d '\r'
 }
 
-fastboot_has_device() {
-    command -v fastboot >/dev/null 2>&1 && fastboot devices 2>/dev/null | grep -q .
+adb_cmd() {
+    if [ -n "$ADB_SERIAL" ]; then
+        adb -s "$ADB_SERIAL" "$@"
+    else
+        adb "$@"
+    fi
+}
+
+fastboot_has_target() {
+    if ! command -v fastboot >/dev/null 2>&1; then
+        return 1
+    fi
+
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot devices 2>/dev/null | awk '{ print $1 }' | grep -Fx -q "$FASTBOOT_SERIAL"
+        return
+    fi
+
+    fastboot devices 2>/dev/null | grep -q .
+}
+
+adb_device_count() {
+    adb devices 2>/dev/null | awk 'NR > 1 && NF >= 2 { count += 1 } END { print count + 0 }'
+}
+
+resolve_adb_state() {
+    if [ -n "$ADB_SERIAL" ]; then
+        adb devices 2>/dev/null | awk -v serial="$ADB_SERIAL" '$1 == serial { print $2; exit }'
+    else
+        adb devices 2>/dev/null | awk 'NR > 1 && NF >= 2 { print $2; exit }'
+    fi
 }
 
 assert_adb_product_if_available() {
     local product
 
-    product="$(adb shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
+    product="$(adb_cmd shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
     if [ -n "$product" ] && [ "$product" != "$EXPECTED_ADB_PRODUCT" ]; then
         echo "ERROR: Refusing to use adb device product '$product'; expected '$EXPECTED_ADB_PRODUCT'." >&2
         exit 1
@@ -66,7 +97,7 @@ assert_adb_product_if_available() {
 capture_filtered_logcat() {
     local target="$1"
     local pattern
-    pattern='fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|a7|wlan|wifi|bluetooth|qca|qrtr|qmi|modem|pstore|ramoops|panic|bootloader|vendor_boot|init_boot'
+    pattern='fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|a7|wlan|wifi|bluetooth|qca|qrtr|qmi|modem|pstore|ramoops|panic|bootloader|vendor_boot|init_boot|bootargs|cmdline|rdinit='
 
     if command -v rg >/dev/null 2>&1; then
         capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -b all -d | rg -i '$pattern' || true"
@@ -78,18 +109,26 @@ capture_filtered_logcat() {
 wait_for_adb_shell() {
     local deadline=$((SECONDS + WAIT_FOR_ADB_SECONDS))
     local last_state=""
+    local saw_fastboot=0
+    local noted_fastboot=0
 
     while [ "$SECONDS" -lt "$deadline" ]; do
-        if adb get-state >/dev/null 2>&1 && adb shell true >/dev/null 2>&1; then
+        if adb_cmd get-state >/dev/null 2>&1 && adb_cmd shell true >/dev/null 2>&1; then
             return 0
         fi
 
-        if fastboot_has_device; then
-            echo "ERROR: Probe did not return to Android; device is visible in fastboot mode." >&2
-            exit 1
+        if fastboot_has_target; then
+            saw_fastboot=1
+            last_state="fastboot"
+            if [ "$noted_fastboot" -eq 0 ]; then
+                echo "Fastboot observed during handoff; continuing to wait for adb..." >&2
+                noted_fastboot=1
+            fi
+            sleep 2
+            continue
         fi
 
-        last_state="$(adb devices 2>/dev/null | awk 'NR > 1 && NF >= 2 { print $2; exit }')"
+        last_state="$(resolve_adb_state)"
         if [ "$last_state" = "unauthorized" ]; then
             echo "Waiting for adb authorization prompt to be accepted on the phone..." >&2
         fi
@@ -97,13 +136,22 @@ wait_for_adb_shell() {
     done
 
     echo "ERROR: Timed out waiting for adb after probe (${WAIT_FOR_ADB_SECONDS}s)." >&2
-    if [ -n "$last_state" ]; then
+    if [ "$last_state" = "fastboot" ]; then
+        echo "Last state observed: fastboot remained visible instead of returning to adb." >&2
+    elif [ -n "$last_state" ]; then
         echo "Last adb state observed: $last_state" >&2
+    elif [ "$saw_fastboot" -eq 1 ]; then
+        echo "Fastboot was observed during handoff, but adb never stabilized afterward." >&2
     fi
     exit 1
 }
 
 require_command adb
+
+if [ -z "$ADB_SERIAL" ] && [ "$(adb_device_count)" -gt 1 ]; then
+    echo "ERROR: Multiple adb devices are connected. Set ANDROID_SERIAL to the target device." >&2
+    exit 1
+fi
 
 echo "Waiting for device to become reachable over adb"
 wait_for_adb_shell
@@ -116,28 +164,28 @@ fi
 
 {
     echo "timestamp_utc=$STAMP"
-    echo "serial=$(adb get-serialno)"
-    echo "adb_state=$(adb get-state 2>/dev/null | trim_cr || true)"
-    echo "bootmode=$(adb shell getprop ro.bootmode | trim_cr)"
-    echo "build_fingerprint=$(adb shell getprop ro.build.fingerprint | trim_cr)"
-    echo "slot_suffix=$(adb shell getprop ro.boot.slot_suffix | trim_cr)"
-    echo "verifiedbootstate=$(adb shell getprop ro.boot.verifiedbootstate | trim_cr)"
-    echo "flash_locked=$(adb shell getprop ro.boot.flash.locked | trim_cr)"
-    echo "bootloader=$(adb shell getprop ro.boot.bootloader | trim_cr)"
-    echo "sys_boot_completed=$(adb shell getprop sys.boot_completed | trim_cr)"
+    echo "serial=$(adb_cmd get-serialno)"
+    echo "adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
+    echo "bootmode=$(adb_cmd shell getprop ro.bootmode | trim_cr)"
+    echo "build_fingerprint=$(adb_cmd shell getprop ro.build.fingerprint | trim_cr)"
+    echo "slot_suffix=$(adb_cmd shell getprop ro.boot.slot_suffix | trim_cr)"
+    echo "verifiedbootstate=$(adb_cmd shell getprop ro.boot.verifiedbootstate | trim_cr)"
+    echo "flash_locked=$(adb_cmd shell getprop ro.boot.flash.locked | trim_cr)"
+    echo "bootloader=$(adb_cmd shell getprop ro.boot.bootloader | trim_cr)"
+    echo "sys_boot_completed=$(adb_cmd shell getprop sys.boot_completed | trim_cr)"
 } >"$OUTPUT_DIR/summary.txt"
 
-capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb shell getprop
-capture_optional "$OUTPUT_DIR/proc-cmdline.txt" "proc-cmdline" adb shell cat /proc/cmdline
-capture_optional "$OUTPUT_DIR/proc-version.txt" "proc-version" adb shell cat /proc/version
-capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb logcat -b all -d
-capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb shell dmesg
+capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb_cmd shell getprop
+capture_optional "$OUTPUT_DIR/proc-cmdline.txt" "proc-cmdline" adb_cmd shell cat /proc/cmdline
+capture_optional "$OUTPUT_DIR/proc-version.txt" "proc-version" adb_cmd shell cat /proc/version
+capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb_cmd logcat -b all -d
+capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb_cmd shell dmesg
 capture_filtered_logcat "$OUTPUT_DIR/logcat-filtered.txt"
-capture_optional "$OUTPUT_DIR/pstore-ls.txt" "pstore-ls" adb shell ls -R /sys/fs/pstore
-capture_optional "$OUTPUT_DIR/proc-last-kmsg.txt" "proc-last-kmsg" adb shell cat /proc/last_kmsg
+capture_optional "$OUTPUT_DIR/pstore-ls.txt" "pstore-ls" adb_cmd shell ls -R /sys/fs/pstore
+capture_optional "$OUTPUT_DIR/proc-last-kmsg.txt" "proc-last-kmsg" adb_cmd shell cat /proc/last_kmsg
 
 mkdir -p "$OUTPUT_DIR/pstore"
-adb pull /sys/fs/pstore "$OUTPUT_DIR/pstore" >"$OUTPUT_DIR/pstore-pull.txt" 2>&1 || true
+adb_cmd pull /sys/fs/pstore "$OUTPUT_DIR/pstore" >"$OUTPUT_DIR/pstore-pull.txt" 2>&1 || true
 
 if [ "${#FAILURES[@]}" -gt 0 ]; then
     printf '%s\n' "${FAILURES[@]}" >"$OUTPUT_DIR/capture-failures.txt"

@@ -5,7 +5,7 @@
 **Systems:** Hardware, Boot, Display, Touch, Connectivity
 **Author:** OpenAI Codex
 **Date:** 2026-04-10
-**Revised:** 2026-04-12
+**Revised:** 2026-04-14
 **Related:** LLP 0002, LLP 0058, LLP 0066, LLP 0091, LLP 0106, LLP 0107, docs/phase0-getting-started.md
 
 ## Summary
@@ -31,9 +31,14 @@ $HOME/expose-build/firmware/nothing-4a-pro/bootloader-state/
 Use:
 
 - `./scripts/collect-nothing-phone-device-info.sh`
+- `./scripts/capture-nothing-phone-bootloader-state.sh`
+- `./scripts/collect-nothing-phone-probe-evidence.sh`
+- `./scripts/build-nothing-phone-boot-probe-image.sh`
+- `./scripts/run-nothing-phone-boot-probe.sh`
 - `./scripts/extract-nothing-phone-firmware.sh`
+- `./scripts/run-nothing-phone-stock-boot-control-probe.sh`
 
-These are the canonical Phase 0 probe tools for this device.
+These are the canonical Phase 0 capture and low-risk transient probe tools for this device.
 
 ## Observed Device Identity
 
@@ -308,6 +313,190 @@ Practical implication:
 - keep `fastboot boot` as the default Phase 0 experiment mechanism
 - do not treat `fastboot flash init_boot_*` as safe unless an exact `FroggerPro` EDL rescue path has already been obtained and tested
 - if the phone falls to a black screen, `Volume Up + Volume Down` while attaching USB can still force host-visible `9008`, but that is only useful if the matching EDL package exists
+
+## Silver Unit Stock `boot.img` Control Probe
+
+On April 14, 2026, the silver `FroggerPro` unit (LLP 0107 Unit 2) took the first post-incident control probe under LLP 0109's transient-only rules.
+
+Inputs and artifacts:
+
+- transient command path: `./scripts/run-nothing-phone-stock-boot-control-probe.sh`
+- input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/boot.img`
+- pre-probe bootloader bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260414T055136Z-pre-stock-boot-control-fastboot/`
+- post-probe Android evidence bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260414T055231Z-stock-boot-control/`
+- post-probe bootloader bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260414T055233Z-post-stock-boot-control-fastboot/`
+
+Important limitation:
+
+- the transient image came from staged stock bundle `FroggerPro_B4.1-260323-1635`
+- the running silver-unit build remained `FroggerPro_B4.1-260128-1407`
+- this was therefore a same-device adjacent-build control image, not an exact-build match
+
+Result:
+
+- `fastboot boot` accepted the stock image and transferred about `96 MiB`
+- the phone returned to Android and was visible again over `adb`
+- the post-probe Android evidence still reported:
+  - product `FroggerPro`
+  - model `A069P`
+  - build fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+  - bootloader `00324-PAKALA-1`
+  - slot suffix `_a`
+  - device state `unlocked`
+- the post-probe bootloader bundle again reported `unlocked=yes`, `current_slot=a`, and `slot_count=2`
+- no persistent partition write was performed
+
+One tooling lesson also fell out of this run: the first version of the probe runner briefly misclassified the outcome as a fastboot return because the phone remained host-visible in fastboot during the normal post-`fastboot boot` handoff window. The runner was then corrected to require an observed fastboot exit before treating later fastboot visibility as the final result.
+
+Inference:
+
+- a transient `fastboot boot` of a same-device stock `boot.img` is compatible with a clean return to Android on the silver unit
+- `boot.img` remains the right low-risk control point for future kernel / cmdline probes
+- an adjacent-build stock `boot.img` may be good enough for a transient control test, but this is still **not** evidence that it is safe as a persistent flash target or as an exact stock-restore substitute
+
+## Silver Unit Footer-Aware Repack Control
+
+After the stock-image control succeeded, the next question was whether the project could rebuild a Nothing `boot.img` while preserving enough stock footer metadata to keep the transient path honest.
+
+Artifacts:
+
+- repack-control builder summary:
+  `/home/ccheever/expose-build/images/nothing-phone-boot-repack-control-20260414T060458Z-work/summary.txt`
+- repack-control image:
+  `/home/ccheever/expose-build/images/nothing-phone-boot-repack-control-20260414T060458Z.img`
+- probe runner bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260414T060511Z-nothing-repack-control-20260414T060458Z/`
+- post-probe Android evidence bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260414T060546Z-nothing-repack-control-20260414T060458Z/`
+- post-probe bootloader bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260414T060547Z-post-nothing-repack-control-20260414T060458Z-fastboot/`
+
+Construction details:
+
+- source image: staged same-device stock `FroggerPro_B4.1-260323-1635` `boot.img`
+- reconstruction method:
+  - `unpack_bootimg --format=mkbootimg`
+  - `mkbootimg`
+  - `avbtool add_hash_footer --algorithm NONE` with the stock partition size, rollback index, salt, and `com.android.build.boot.*` properties preserved
+- embedded `boot.img` cmdline: empty, matching the staged stock image
+- persistent partition writes: none
+
+Observed result:
+
+- the footer-aware exact repack booted transiently and returned directly to Android
+- the silver unit remained on build fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- the bootloader-visible post-probe state remained `unlocked=yes`, `current_slot=a`, `slot_count=2`
+
+Interpretation:
+
+- unlike the earlier ad hoc `mkbootimg` experiments, the repo now has a stock-metadata-preserving Nothing `boot.img` repack path that is proven on real hardware
+- that repack control is the right baseline for later cmdline-only Nothing probes
+
+## Silver Unit Footer-Aware Cmdline Breadcrumb Success
+
+With the exact repack control proven, the next transient probe changed only the rebuilt `boot.img` cmdline by adding a unique marker.
+
+Artifacts:
+
+- cmdline-probe builder summary:
+  `/home/ccheever/expose-build/images/nothing-phone-boot-cmdline-probe-20260414T060458Z-work/summary.txt`
+- cmdline-probe image:
+  `/home/ccheever/expose-build/images/nothing-phone-boot-cmdline-probe-20260414T060458Z.img`
+- probe runner bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260414T060633Z-froggerpro-cmdline-probe-20260414T060458Z/`
+- post-probe Android evidence bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260414T060710Z-froggerpro-cmdline-probe-20260414T060458Z/`
+- post-probe bootloader bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260414T060711Z-post-froggerpro-cmdline-probe-20260414T060458Z-fastboot/`
+
+Probe marker:
+
+- `expose_probe=froggerpro_cmdline_probe_20260414T060458Z`
+
+Observed result:
+
+- the footer-aware cmdline image booted transiently and returned directly to Android
+- the post-probe Android evidence still reported the same unlocked silver-unit baseline:
+  - product `FroggerPro`
+  - model `A069P`
+  - build fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+  - slot suffix `_a`
+  - bootloader `00324-PAKALA-1`
+- the marker was recovered in Android-visible logs, including:
+  - the kernel `Kernel command line:` line
+  - the `Unknown kernel command line parameters ...` line
+  - a direct `expose_probe=...` log line
+  - a later vendor haptics `bootargs:` echo
+- the post-probe bootloader bundle again reported `unlocked=yes`, `current_slot=a`, and `slot_count=2`
+- no persistent partition write was performed
+
+Interpretation:
+
+- the project has now cleared the minimum reversible-probe success bar on the Nothing silver unit
+- a footer-aware rebuilt `boot.img` with a cmdline marker can produce a recoverable breadcrumb on real `FroggerPro` hardware without persistent writes
+- for this device, the preferred low-risk `boot.img` path is now:
+  - build with `./scripts/build-nothing-phone-boot-probe-image.sh`
+  - boot with `./scripts/run-nothing-phone-boot-probe.sh`
+  - treat the older blind `mkbootimg` path as scratch tooling, not the main live-device path
+
+## Canonical Linux Stock-Kernel Probe Runner
+
+On April 14, 2026, the first canonical Linux-side stock-kernel probe flow was exercised on the silver unit through:
+
+- `./scripts/build-phase0-stock-kernel-probe-image.sh`
+- `./scripts/run-nothing-phone-stock-kernel-probe.sh`
+
+Artifacts:
+
+- first bundle from the initial runner attempt:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260414T121006Z-stock-kernel-probe/`
+- corrected end-to-end bundle after fixing the runner packaging and handoff logic:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260414T121600Z-stock-kernel-probe/`
+
+Observed result:
+
+- the stock-kernel builder completed successfully on the Linux build machine and produced:
+  `/home/ccheever/expose-build/images/boot-expose-stock-kernel.img`
+- the boot transcript shows a successful temporary handoff:
+  - `Sending 'boot.img' (36968 KB) OKAY`
+  - `Booting OKAY`
+  - total fastboot time about `11.3s`
+- the corrected runner then captured a full canonical probe bundle with:
+  - pre-probe fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+  - post-probe fingerprint unchanged
+  - post-probe slot suffix still `_a`
+  - post-probe bootloader string still `00324-PAKALA-1`
+  - post-probe verified-boot device state still `orange` / unlocked
+- an immediate direct host check after the bundle capture confirmed `sys.boot_completed=1`
+
+Probe evidence:
+
+- the post-probe logcat contains the kernel `Kernel command line:` line showing the injected stock-kernel probe arguments, including:
+  - `rdinit=/init`
+  - `init=/init`
+  - `qcom_geni_serial.con_enabled=1`
+  - `msm_drm.dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe`
+  - the probe's `panic=` override
+- the post-probe logcat also records:
+  - `Unknown kernel command line parameters ...`
+  - `Run /init as init process`
+  - `Registered ramoops as persistent store backend`
+
+Important negative evidence:
+
+- no `EXPOSE:` breadcrumbs were recovered from the custom initramfs
+- `proc-cmdline`, `dmesg`, `pstore-ls`, and `proc-last-kmsg` remained unavailable from the returned Android userspace capture
+- `pstore-pull.txt` reports `0 files pulled`
+
+Interpretation:
+
+- the canonical stock-kernel probe clearly ran at the kernel / cmdline level and returned cleanly to stock Android without any persistent partition write
+- the evidence still does **not** prove that the custom BusyBox initramfs actually became the effective early userspace on this device
+- this keeps the stock-kernel path aligned with the earlier device-family finding: on `FroggerPro`, a transient custom `boot.img` is a good control point for kernel and cmdline influence, but not yet a proven control point for taking over early userspace
+- the first runner attempt also exposed one tooling bug: the postboot collector initially treated brief fastboot visibility during the normal handoff back to Android as a terminal failure; that behavior was then corrected so the canonical runner can complete end to end on the Linux host
 
 ## Open Questions
 

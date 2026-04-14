@@ -40,9 +40,12 @@ Audited scripts:
 - `scripts/build-phase0-init-boot-probe-image.sh`
 - `scripts/build-nothing-phone-boot-image.sh`
 - `scripts/fastboot-boot-phase0.sh`
+- `scripts/fastboot-boot-nothing-phone-probe.sh`
 - `scripts/fastboot-flash-active-init-boot.sh`
 - `scripts/collect-nothing-phone-device-info.sh`
+- `scripts/collect-nothing-phone-probe-evidence.sh`
 - `scripts/extract-nothing-phone-firmware.sh`
+- `scripts/run-nothing-phone-stock-kernel-probe.sh`
 
 Audited docs / artifact assumptions:
 
@@ -158,6 +161,32 @@ This does not make the operation safe. It only makes the danger harder to trigge
 
 which better matches the scripts and docs actually used during Nothing bring-up.
 
+### 5. Canonical stock-kernel runner scripts are now actually runnable
+
+The first Linux stock-kernel probe attempt exposed a packaging bug:
+
+- `run-nothing-phone-stock-kernel-probe.sh`
+- `fastboot-boot-nothing-phone-probe.sh`
+- `collect-nothing-phone-probe-evidence.sh`
+
+were all tracked without execute bits.
+
+That meant the new canonical runner existed in-tree but could not actually be launched as documented. Those scripts are now marked executable.
+
+### 6. Transient fastboot handoff no longer counts as a failed return
+
+The first live stock-kernel runner bundle showed a second real bug:
+
+- `fastboot boot` succeeded
+- the phone later returned to `adb`
+- but the postboot collector failed early because it treated any fastboot visibility during the normal handoff window as a terminal failure
+
+The Nothing boot helper and postboot collector now:
+
+- carry explicit `ANDROID_SERIAL` / `FASTBOOT_SERIAL` targeting through the canonical runner
+- reject ambiguous multi-device `adb` usage when no target serial is set
+- continue waiting through transient fastboot visibility until `adb` stabilizes or the overall timeout expires
+
 ## Findings that remain intentionally unresolved
 
 ### 1. BusyBox source provenance is still too soft
@@ -176,18 +205,18 @@ Several builders assume the operator has already staged an unpacked Nothing stoc
 - explicit in the evidence bundle
 - explicit in operator docs
 
-### 3. Phase 0 still lacks a canonical Nothing probe bundle
+### 3. Post-return readiness is still slightly soft
 
-The biggest remaining gap after this audit is not a broken shell script. It is the lack of one standard Nothing probe bundle containing:
+The canonical Nothing stock-kernel bundle now exists and works, but the first successful live run still showed one softer gap:
 
-- preflight identity
-- image path and hash
-- build transcript
-- boot transcript
-- post-return adb evidence
-- failure manifest
+- `adb` can become usable again before `sys.boot_completed=1`
 
-That is the next piece of work because it turns reversible probes into repeatable engineering evidence.
+That means the bundle's immediate postboot summary may capture a slightly earlier Android-return state than the later steady state.
+
+The better long-term answer is probably one of:
+
+- an optional wait for `sys.boot_completed=1` before the summary is written, or
+- a two-stage summary that records both "adb returned" and "boot completed"
 
 ## Implications
 
@@ -211,7 +240,8 @@ Those should remain connected by documented evidence, not conflated by path assu
 
 The next work item should be:
 
-- define one canonical Nothing probe evidence bundle format
-- implement one Nothing-specific runner that produces it for the safest reversible temporary probe path
+- keep `run-nothing-phone-stock-kernel-probe.sh` as the reversible probe baseline
+- decide whether the canonical postboot capture should wait for `sys.boot_completed=1` by default
+- continue tightening the bundle quality rather than inventing more ad hoc Nothing runners
 
 That is the shortest honest path from the audit into the next usable engineering milestone.

@@ -15,6 +15,8 @@ PROBE_IMAGE="${PROBE_IMAGE:-$EXPOSE_BUILD_ROOT/images/boot-expose-stock-kernel.i
 ARCHIVE_ROOT_EFFECTIVE="${ARCHIVE_ROOT:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635}"
 STOCK_KERNEL_IMAGE_EFFECTIVE="${STOCK_KERNEL_IMAGE:-$ARCHIVE_ROOT_EFFECTIVE/unpacked/boot/kernel}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
+ADB_SERIAL="${ANDROID_SERIAL:-}"
+FASTBOOT_SERIAL_EFFECTIVE="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 
 trim_cr() {
     tr -d '\r'
@@ -25,6 +27,10 @@ require_command() {
         echo "ERROR: Missing required command: $1" >&2
         exit 1
     fi
+}
+
+adb_device_count() {
+    adb devices 2>/dev/null | awk 'NR > 1 && NF >= 2 { count += 1 } END { print count + 0 }'
 }
 
 assert_adb_product() {
@@ -49,6 +55,11 @@ assert_adb_product() {
 require_command adb
 require_command sha256sum
 
+if [ -z "$ADB_SERIAL" ] && [ "$(adb_device_count)" -gt 1 ]; then
+    echo "ERROR: Multiple adb devices are connected. Set ANDROID_SERIAL to the Nothing device." >&2
+    exit 1
+fi
+
 if ! adb get-state >/dev/null 2>&1; then
     echo "ERROR: Device is not reachable over adb." >&2
     exit 1
@@ -65,6 +76,8 @@ ln -sfn "$(basename "$BUNDLE_DIR")" "$OUTPUT_ROOT/latest"
     echo "device_serial=$(adb get-serialno)"
     echo "device_product=$(adb shell getprop ro.product.device | trim_cr)"
     echo "device_model=$(adb shell getprop ro.product.model | trim_cr)"
+    echo "android_serial_env=${ADB_SERIAL:-}"
+    echo "fastboot_serial_env=${FASTBOOT_SERIAL_EFFECTIVE:-}"
     echo "build_fingerprint_pre=$(adb shell getprop ro.build.fingerprint | trim_cr)"
     echo "slot_suffix_pre=$(adb shell getprop ro.boot.slot_suffix | trim_cr)"
     echo "probe_image=$PROBE_IMAGE"
@@ -81,6 +94,8 @@ ln -sfn "$(basename "$BUNDLE_DIR")" "$OUTPUT_ROOT/latest"
     echo "script_boot=$SCRIPT_DIR/fastboot-boot-nothing-phone-probe.sh"
     echo "script_postboot=$SCRIPT_DIR/collect-nothing-phone-probe-evidence.sh"
     echo "expose_build_root=$EXPOSE_BUILD_ROOT"
+    echo "android_serial=${ADB_SERIAL:-}"
+    echo "fastboot_serial=${FASTBOOT_SERIAL_EFFECTIVE:-}"
     echo "archive_root=$ARCHIVE_ROOT_EFFECTIVE"
     echo "stock_kernel_image=$STOCK_KERNEL_IMAGE_EFFECTIVE"
     echo "probe_image=$PROBE_IMAGE"
@@ -98,8 +113,10 @@ sha256sum "$PROBE_IMAGE" >"$BUNDLE_DIR/artifacts/boot-image.sha256"
     echo "probe_image_sha256=$(awk '{print $1}' "$BUNDLE_DIR/artifacts/boot-image.sha256")"
 } >>"$BUNDLE_DIR/summary.txt"
 
-"$SCRIPT_DIR/fastboot-boot-nothing-phone-probe.sh" "$PROBE_IMAGE" >"$BUNDLE_DIR/boot.log" 2>&1
+ANDROID_SERIAL="$ADB_SERIAL" FASTBOOT_SERIAL="$FASTBOOT_SERIAL_EFFECTIVE" \
+    "$SCRIPT_DIR/fastboot-boot-nothing-phone-probe.sh" "$PROBE_IMAGE" >"$BUNDLE_DIR/boot.log" 2>&1
 
-OUTPUT_DIR="$BUNDLE_DIR/postboot" "$SCRIPT_DIR/collect-nothing-phone-probe-evidence.sh" >"$BUNDLE_DIR/postboot.log" 2>&1
+OUTPUT_DIR="$BUNDLE_DIR/postboot" ANDROID_SERIAL="$ADB_SERIAL" FASTBOOT_SERIAL="$FASTBOOT_SERIAL_EFFECTIVE" \
+    "$SCRIPT_DIR/collect-nothing-phone-probe-evidence.sh" >"$BUNDLE_DIR/postboot.log" 2>&1
 
 cat "$BUNDLE_DIR/summary.txt"

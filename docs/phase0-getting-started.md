@@ -75,6 +75,28 @@ This saves a timestamped stock-state bundle under:
 
 It captures the important non-destructive metadata: SoC / board platform, kernel version, display modes from Android services, touch device inventory, hardware-relevant `logcat` snippets, service inventory, `getprop`, and whatever of `/proc/device-tree` is readable on the stock build.
 
+### Step 2b: Capture the locked bootloader-visible state
+
+Before unlocking anything, capture a separate fastboot-visible bundle:
+
+```bash
+./scripts/capture-nothing-phone-bootloader-state.sh --label locked
+```
+
+This saves a timestamped bootloader-state bundle under:
+
+```bash
+~/expose-build/firmware/nothing-4a-pro/bootloader-state/<timestamp>-locked/
+```
+
+It captures:
+
+- `fastboot getvar all`
+- the visible lock / slot / partition inventory
+- bootloader version strings and other recovery-relevant fastboot variables
+
+This is the bundle you will want later if the unlocked or post-probe state becomes ambiguous.
+
 ### Step 3: Extract firmware blobs
 
 ```bash
@@ -96,7 +118,7 @@ On some stock user builds, direct `adb` reads of `/vendor/firmware*`, `/vendor/d
 
 ### Step 4: Unlock the bootloader
 
-**WARNING: This will wipe all data on the phone.** Make sure firmware extraction (Step 3) is done first.
+**WARNING: This will wipe all data on the phone.** Make sure the stock captures and firmware extraction (Steps 2, 2b, and 3) are done first.
 
 ```bash
 # Reboot into bootloader
@@ -121,6 +143,15 @@ adb reboot bootloader
 fastboot getvar unlocked
 # Should show: unlocked: yes
 ```
+
+Then capture the unlocked state as its own baseline:
+
+```bash
+./scripts/collect-nothing-phone-device-info.sh
+./scripts/capture-nothing-phone-bootloader-state.sh --label unlocked
+```
+
+Treat that unlocked pair of bundles as the starting point for any later transient `fastboot boot` probe work.
 
 ### Step 5: Examine the stock device tree
 
@@ -199,6 +230,13 @@ If you later gain an upstream-capable DTS for this device, rebuild with `dtbs` a
 ### Step 9: Create a boot image and flash it
 
 ```bash
+# Preferred live-device path for a reversible cmdline breadcrumb probe:
+./scripts/build-nothing-phone-boot-probe-image.sh
+BOOT_IMAGE=~/expose-build/images/nothing-phone-boot-<probe-tag>.img \
+PROBE_LABEL=<probe-tag> \
+./scripts/run-nothing-phone-boot-probe.sh
+
+# Older scratch builder for ad hoc boot.img assembly:
 ./scripts/build-nothing-phone-boot-image.sh
 
 # For a stock-kernel probe that keeps the real Nothing kernel but swaps the
@@ -222,11 +260,18 @@ The canonical reversible-probe bundle is written under:
 ~/expose-build/firmware/nothing-4a-pro/probe-bundles/<timestamp>-stock-kernel-probe/
 ```
 
+If the Linux build machine has more than one Android phone attached, export the Nothing serial first so the `adb`-driven Nothing runners do not target the wrong handset:
+
+```bash
+export ANDROID_SERIAL=<nothing-phone-serial>
+```
+
 **Note:** Live testing on this Nothing device refined the model further. A temporary `boot.img` is useful for kernel and cmdline probes, and the existing flashed `vendor_boot` / `dtbo` partitions do remain in place. But because this device also has a separate `init_boot` partition, a custom ramdisk inside a transient `boot.img` does not appear to replace the generic ramdisk that actually runs `/init`. In practice:
 
 - use temporary `boot.img` experiments for kernel and cmdline changes
 - use `init_boot` if the goal is to replace early userspace with a custom Phase 0 initramfs
 - keep `fastboot boot` as the first step for kernel probes because it avoids writing persistent partitions while the board-description path is still experimental
+- prefer the footer-aware `build-nothing-phone-boot-probe-image.sh` + `run-nothing-phone-boot-probe.sh` path for live cmdline probes, because that path is now proven to return to Android and leave a recoverable marker in Android-visible logs on the silver unit
 
 If you want to build the `init_boot` side of that probe, use:
 
