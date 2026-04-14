@@ -262,6 +262,22 @@ The canonical reversible-probe bundle is written under:
 
 That stock-kernel runner now appends a unique `expose_probe=<timestamped-marker>` token automatically and verifies that the returned Android logs contain it.
 
+For a one-shot reversible discriminator around early userspace, the same runner also accepts an alternate init target:
+
+```bash
+ANDROID_SERIAL=<nothing-phone-serial> \
+LABEL=stock-kernel-expose-init-probe \
+PROBE_INIT_PATH=/expose-init \
+./scripts/run-nothing-phone-stock-kernel-probe.sh
+```
+
+That mode builds a temporary image with both:
+
+- `rdinit=/expose-init init=/expose-init` in the boot-image cmdline
+- `/expose-init -> /init` inside the probe ramdisk
+
+On the silver reserve unit, that probe still returned cleanly to stock Android but did **not** preserve the probe marker in the returned Android evidence. Treat that as support for the current model: temporary `boot.img` probes are good for kernel and cmdline experiments, while the authoritative generic-ramdisk / early-userspace path still appears to live behind `init_boot`.
+
 If the Linux build machine has more than one Android phone attached, export the Nothing serial first so the `adb`-driven Nothing runners do not target the wrong handset:
 
 ```bash

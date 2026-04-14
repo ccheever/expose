@@ -15,6 +15,7 @@ BUSYBOX_GIT_FALLBACK_URL="${BUSYBOX_GIT_FALLBACK_URL:-https://github.com/mirror/
 BUSYBOX_BIN="$BUSYBOX_SRC_DIR/busybox"
 OUTPUT_IMAGE="$IMAGES_DIR/initramfs.cpio.gz"
 PANIC_AFTER_SECONDS="${PANIC_AFTER_SECONDS:-15}"
+EXTRA_INIT_PATHS="${EXTRA_INIT_PATHS:-}"
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -82,6 +83,7 @@ cat >"$INITRAMFS_DIR/init" <<'EOF'
 #!/bin/sh
 # @ref LLP 0058#step-0-boot-linux-and-secondary-target-feasibility — the first success condition is reaching a shell with enough visibility to inspect display, input, and GPU bring-up
 # @ref LLP 0099#stock-bootargs-clues — stock booting on this device is blind enough that Phase 0 needs explicit kmsg breadcrumbs
+# @ref LLP 0099#stock-kernel-init-path-discriminator — reversible boot.img experiments can test alternate init paths by adding matching aliases inside the probe ramdisk
 
 PANIC_AFTER_SECONDS="__PANIC_AFTER_SECONDS__"
 
@@ -153,6 +155,29 @@ EOF
 sed -i "s/__PANIC_AFTER_SECONDS__/$PANIC_AFTER_SECONDS/" "$INITRAMFS_DIR/init"
 
 chmod 0755 "$INITRAMFS_DIR/init"
+
+if [ -n "$EXTRA_INIT_PATHS" ]; then
+    OLD_IFS="$IFS"
+    IFS=',:'
+    for extra_path in $EXTRA_INIT_PATHS; do
+        IFS="$OLD_IFS"
+
+        if [ -z "$extra_path" ] || [ "$extra_path" = "/init" ]; then
+            continue
+        fi
+
+        if [ "${extra_path#/}" = "$extra_path" ]; then
+            echo "ERROR: EXTRA_INIT_PATHS entries must be absolute paths: $extra_path" >&2
+            exit 1
+        fi
+
+        extra_target="$INITRAMFS_DIR$extra_path"
+        mkdir -p "$(dirname "$extra_target")"
+        # Keep alternate absolute init targets pointing at the same Phase 0 entrypoint.
+        ln -sf init "$extra_target"
+    done
+    IFS="$OLD_IFS"
+fi
 
 echo "Packing initramfs to $OUTPUT_IMAGE"
 (

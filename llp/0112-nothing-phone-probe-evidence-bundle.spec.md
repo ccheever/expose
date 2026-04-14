@@ -105,6 +105,7 @@ Required fields:
 - `device_product`
 - `device_model`
 - `probe_marker`
+- `probe_init_path`
 - `build_fingerprint_pre`
 - `slot_suffix_pre`
 - `probe_image`
@@ -132,6 +133,8 @@ Should include:
 ### `build.log`
 
 Full stdout/stderr transcript from probe-image construction.
+
+When a probe varies the init path or kernel cmdline, the build log should print the effective values so the bundle can prove what was actually built without re-unpacking the image later.
 
 ### `boot.log`
 

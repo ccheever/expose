@@ -2,6 +2,7 @@
 # Expose OS Phase 0 — build a temporary boot image using the stock Nothing kernel
 # @ref LLP 0058#step-0-boot-linux-and-secondary-target-feasibility — early bring-up should prefer temporary boot images before touching persistent partitions
 # @ref LLP 0099#first-temporary-boot-probe — the blind upstream-kernel probe reached the splash screen but gave poor observability, so the next probe reuses the stock kernel while keeping stock vendor_boot and dtbo in place
+# @ref LLP 0099#stock-kernel-init-path-discriminator — the stock-kernel builder also supports alternate init-path discrimination without writing any partition
 
 set -euo pipefail
 
@@ -25,7 +26,13 @@ if [ -n "$PROBE_MARKER" ]; then
     PROBE_CMDLINE_EFFECTIVE="$PROBE_CMDLINE_EFFECTIVE expose_probe=$PROBE_MARKER"
 fi
 
-"$SCRIPT_DIR/build-phase0-initramfs.sh"
+echo "Stock-kernel probe parameters:"
+echo "  stock kernel: $STOCK_KERNEL_IMAGE"
+echo "  init path:    $PROBE_INIT_PATH"
+echo "  marker:       ${PROBE_MARKER:-<none>}"
+echo "  cmdline:      $PROBE_CMDLINE_EFFECTIVE"
+
+EXTRA_INIT_PATHS="$PROBE_INIT_PATH" "$SCRIPT_DIR/build-phase0-initramfs.sh"
 
 KERNEL_IMAGE="$STOCK_KERNEL_IMAGE" \
 OUTPUT_IMAGE="$OUTPUT_IMAGE" \

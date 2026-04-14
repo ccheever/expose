@@ -16,6 +16,7 @@ ARCHIVE_ROOT_EFFECTIVE="${ARCHIVE_ROOT:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-p
 STOCK_KERNEL_IMAGE_EFFECTIVE="${STOCK_KERNEL_IMAGE:-$ARCHIVE_ROOT_EFFECTIVE/unpacked/boot/kernel}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
 PROBE_MARKER="${PROBE_MARKER:-froggerpro_stock_kernel_probe_$STAMP}"
+PROBE_INIT_PATH="${PROBE_INIT_PATH:-/init}"
 ADB_SERIAL="${ANDROID_SERIAL:-}"
 FASTBOOT_SERIAL_EFFECTIVE="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 
@@ -99,6 +100,7 @@ ln -sfn "$(basename "$BUNDLE_DIR")" "$OUTPUT_ROOT/latest"
     echo "android_serial_env=${ADB_SERIAL:-}"
     echo "fastboot_serial_env=${FASTBOOT_SERIAL_EFFECTIVE:-}"
     echo "probe_marker=$PROBE_MARKER"
+    echo "probe_init_path=$PROBE_INIT_PATH"
     echo "build_fingerprint_pre=$(adb shell getprop ro.build.fingerprint | trim_cr)"
     echo "slot_suffix_pre=$(adb shell getprop ro.boot.slot_suffix | trim_cr)"
     echo "probe_image=$PROBE_IMAGE"
@@ -118,12 +120,13 @@ ln -sfn "$(basename "$BUNDLE_DIR")" "$OUTPUT_ROOT/latest"
     echo "android_serial=${ADB_SERIAL:-}"
     echo "fastboot_serial=${FASTBOOT_SERIAL_EFFECTIVE:-}"
     echo "probe_marker=$PROBE_MARKER"
+    echo "probe_init_path=$PROBE_INIT_PATH"
     echo "archive_root=$ARCHIVE_ROOT_EFFECTIVE"
     echo "stock_kernel_image=$STOCK_KERNEL_IMAGE_EFFECTIVE"
     echo "probe_image=$PROBE_IMAGE"
 } >"$BUNDLE_DIR/inputs.txt"
 
-PROBE_MARKER="$PROBE_MARKER" \
+PROBE_MARKER="$PROBE_MARKER" PROBE_INIT_PATH="$PROBE_INIT_PATH" \
     "$SCRIPT_DIR/build-phase0-stock-kernel-probe-image.sh" >"$BUNDLE_DIR/build.log" 2>&1
 
 if [ ! -f "$PROBE_IMAGE" ]; then

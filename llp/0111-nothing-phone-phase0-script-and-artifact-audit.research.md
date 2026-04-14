@@ -204,6 +204,37 @@ to:
 
 - "this exact Linux-side stock-kernel probe run left a recoverable breadcrumb and the phone completed boot back into stock Android"
 
+### 8. The stock-kernel runner can now discriminate alternate init paths cleanly
+
+The next reversible question was narrower:
+
+- does a temporary `boot.img` ramdisk actually supply the early-userspace path on `FroggerPro`, or is `init_boot` still the effective generic-ramdisk control point?
+
+To answer that without writing any partition:
+
+- `build-phase0-initramfs.sh` now supports extra absolute init aliases inside the probe ramdisk
+- `run-nothing-phone-stock-kernel-probe.sh` now accepts `PROBE_INIT_PATH=...`
+- `build-phase0-stock-kernel-probe-image.sh` now prints the effective init path and cmdline into the bundle's `build.log`
+
+The live discriminator run used:
+
+- `LABEL=stock-kernel-expose-init-probe`
+- `PROBE_INIT_PATH=/expose-init`
+- the canonical Linux-side stock-kernel runner on the reserve silver unit
+
+Result:
+
+- the built temporary image carried `rdinit=/expose-init init=/expose-init ... expose_probe=<marker>`
+- the probe ramdisk contained `/expose-init -> /init`
+- `fastboot boot` still succeeded and the phone returned cleanly to stock Android
+- but the returned Android evidence no longer contained the unique marker and instead showed stock-style `init=/init`
+
+Inference:
+
+- this differential result is consistent with the earlier split-boot finding from LLP 0099
+- `boot.img` remains a proven reversible control point for kernel and cmdline breadcrumbs
+- the effective generic-ramdisk / early-userspace path still appears to come from `init_boot`, not from the transient `boot.img` ramdisk
+
 ## Findings that remain intentionally unresolved
 
 ### 1. BusyBox source provenance is still too soft
@@ -222,16 +253,17 @@ Several builders assume the operator has already staged an unpacked Nothing stoc
 - explicit in the evidence bundle
 - explicit in operator docs
 
-### 3. Early-userspace proof is still absent
+### 3. Early-userspace proof is still absent, but the reserve-device question is narrower now
 
-Even after the marker-bearing canonical stock-kernel run succeeded, the same limitation remains:
+Even after the marker-bearing canonical stock-kernel run and the later `/expose-init` discriminator, the same limitation remains:
 
 - the bundle proves kernel / cmdline influence
-- it does **not** prove that the custom BusyBox initramfs actually became the effective early userspace
+- the `/expose-init` differential strongly suggests that `init_boot` still owns the generic ramdisk path
+- it still does **not** prove that the custom BusyBox initramfs actually became the effective early userspace
 
 The remaining gap is therefore no longer "can the runner leave evidence?" It is:
 
-- how to prove or disprove early-userspace takeover on `FroggerPro` while staying on the reversible path
+- how to get an honest early-userspace proof on `FroggerPro` without reintroducing unsafe `init_boot` behavior on reserve hardware
 
 ## Implications
 
@@ -257,6 +289,7 @@ The next work item should be:
 
 - keep `run-nothing-phone-stock-kernel-probe.sh` as the reversible stock-kernel baseline
 - treat the footer-aware cmdline breadcrumb path and the stock-kernel breadcrumb path as the two proven reversible evidence paths
-- choose the next reversible question specifically around early-userspace proof, not generic cmdline proof
+- treat the `/expose-init` discriminator as sufficient reserve-device evidence that `boot.img` is not the right place to keep pushing for early-userspace takeover
+- reserve future early-userspace work for an experiment-tier device or for a safer `init_boot`-aware method
 
 That is the shortest honest path from the audit into the next usable engineering milestone.

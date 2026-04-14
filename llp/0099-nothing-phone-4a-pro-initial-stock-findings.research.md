@@ -509,11 +509,60 @@ Interpretation:
 - this keeps the stock-kernel path aligned with the earlier device-family finding: on `FroggerPro`, a transient custom `boot.img` is a good control point for kernel and cmdline influence, but not yet a proven control point for taking over early userspace
 - the first runner attempt also exposed one tooling bug: the postboot collector initially treated brief fastboot visibility during the normal handoff back to Android as a terminal failure; that behavior was then corrected so the canonical runner can complete end to end on the Linux host
 
+## Stock-Kernel Init-Path Discriminator
+
+On April 14, 2026, the next reversible question on the silver reserve unit was whether the canonical stock-kernel runner could prove anything stronger about early userspace without writing `init_boot`.
+
+Inputs and artifacts:
+
+- runner invocation:
+  `ANDROID_SERIAL=00339362A000940 LABEL=stock-kernel-expose-init-probe PROBE_INIT_PATH=/expose-init ./scripts/run-nothing-phone-stock-kernel-probe.sh`
+- evidence bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260414T212740Z-stock-kernel-expose-init-probe/`
+
+Construction details:
+
+- the built temporary `boot.img` contained:
+  - `rdinit=/expose-init`
+  - `init=/expose-init`
+  - `expose_probe=froggerpro_stock_kernel_probe_20260414T212740Z`
+- the probe ramdisk also contained:
+  - `/expose-init -> /init`
+
+Observed result:
+
+- `fastboot boot` again succeeded:
+  - `Sending 'boot.img' (36968 KB) OKAY`
+  - `Booting OKAY`
+- the phone still returned cleanly to stock Android with:
+  - unchanged fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+  - unchanged slot suffix `_a`
+  - unchanged unlocked / `orange` boot state
+  - `sys_boot_completed=1`
+- but the returned Android evidence differed sharply from the earlier `/init` control run:
+  - `probe-marker-hits.txt` was empty
+  - the recovered kernel `Kernel command line:` line showed stock-style `init=/init`
+  - the later vendor `bootargs:` echo also showed stock-style `init=/init`
+  - the unique `expose_probe=` marker was absent
+
+Important comparison point:
+
+- the earlier canonical `/init` stock-kernel bundle at:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260414T212201Z-stock-kernel-probe/`
+  did recover the same style of per-run marker in the returned Android evidence
+
+Inference:
+
+- because the transient image definitely carried both the non-stock init path and a matching ramdisk alias, the missing marker is not best explained by a packaging mistake
+- the differential result is instead most consistent with the device continuing to source effective early userspace from the stock generic ramdisk path associated with `init_boot`
+- put differently: `boot.img` remains a good reversible control point for kernel and cmdline breadcrumbs, but it still does **not** look like the authoritative control point for the generic ramdisk that satisfies `init=...` on `FroggerPro`
+- that makes the reserve-device answer narrower and more useful: the project no longer needs more boot-only init-path variants on the silver unit to justify the `init_boot` hypothesis
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?
 2. Does the unpacked stock image confirm the WLAN chip as `qca6750`, `wcn7750`, or a board-specific packaging of the same family?
 3. Where are the relevant panel and touch DT fragments split between `boot.img`, `vendor_boot.img`, and `dtbo.img` on this device?
-4. What is the most useful next payload for `/first_stage_init`: richer kmsg breadcrumbs, persistent artifact capture, a minimal rescue shell, or an early `adbd` path?
+4. On experiment-tier hardware with a tested rescue path, what is the most useful next payload for `/first_stage_init`: richer kmsg breadcrumbs, persistent artifact capture, a minimal rescue shell, or an early `adbd` path?
 5. Does `fastbootd` expose any additional read-only inspection path that the bootloader fastboot screen does not?
 6. Where can we obtain the exact `FroggerPro` EDL / NothingFlashTool package or matching signed firehose loader for HWID `002d80e101cf0000` and PK hash prefix `3118d4be87c9eea4`?
