@@ -395,6 +395,41 @@ Current Linux-host restore-set review on the silver reserve unit:
 - staged `init_boot` footer and ramdisk `build.prop` both point at bootimage build `2603231635`
 - no staged source archive or unpacked archive directory matches the live build incremental `2601281407`
 
+If you need to turn the pink-unit readbacks plus the recovered `init_boot_a`
+payload into a concrete first-write review, run:
+
+```bash
+bash ./scripts/review-nothing-phone-pink-restore-write-set.sh
+```
+
+That writes a summary under:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/pink-restore-write-set-review/<timestamp>/summary.txt
+```
+
+Current local result:
+
+- `status=known-overwrite-adjacent-stock-only`
+- known overwritten partition: `init_boot_a`
+- pink `boot_a`, `vendor_boot_a`, `dtbo_a`, `vbmeta_a`, `vbmeta_system_a`, and `vbmeta_vendor_a` all match the healthy silver readbacks
+- evidence-based first-write set:
+  - `boot_a`
+  - `init_boot_a`
+  - `vendor_boot_a`
+  - `dtbo_a`
+  - `vbmeta_a`
+  - `vbmeta_system_a`
+  - `vbmeta_vendor_a`
+- still blocked by:
+  - no exact-build local stock assets for `2601281407`
+  - no readable staged `rawprogram*.xml` / `patch*.xml` manifests
+
+Interpret that correctly:
+
+- the repo now knows the smallest honest first-write scope
+- it still does **not** know enough to approve a write today
+
 Current Linux-host result on the silver reserve unit:
 
 - summary: `~/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T033319Z/summary.txt`

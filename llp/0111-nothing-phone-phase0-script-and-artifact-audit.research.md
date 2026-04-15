@@ -36,6 +36,7 @@ Audited scripts:
 - `scripts/setup-build-machine.sh`
 - `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
 - `scripts/analyze-nothing-phone-init-boot-readback.sh`
+- `scripts/review-nothing-phone-pink-restore-write-set.sh`
 - `scripts/review-nothing-phone-stock-restore-set.sh`
 - `scripts/review-nothing-phone-service-package.sh`
 - `scripts/review-nothing-phone-windows-readback-set.sh`
@@ -112,6 +113,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep`, `device-tree-compiler`, and `fakeroot`, which better matches the actual Phase 0 toolchain |
 | `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
 | `analyze-nothing-phone-init-boot-readback.sh` | **Current** | Produces the offline pink-init_boot comparison bundle: readback vs stock vs historical local probe, including ramdisk hashes, archive deltas, and footer shape |
+| `review-nothing-phone-pink-restore-write-set.sh` | **Current** | Produces the offline pink restore-write-set bundle: pink-vs-silver boot-chain comparison, exact overwritten partition identity, first-write recommendation, and current blockers |
 | `review-nothing-phone-stock-restore-set.sh` | **Current** | Produces the host-side restore-set review bundle: staged boot-chain completeness, staged `init_boot` identity, live-device comparison, and exact-vs-adjacent archive inventory |
 | `review-nothing-phone-service-package.sh` | **Current** | Produces the local static service-package review bundle: extracted-tool inventory, NTPI header evidence, EXE capability markers, and whether any plaintext exact-build proof exists locally |
 | `review-nothing-phone-windows-readback-set.sh` | **Current** | Produces the local Windows-readback staging review bundle: whether the dated `ReadBackFiles-*` / `LogFiles-*` snapshots are staged at all, and whether the silver slot-a readback set is locally reviewable |
@@ -567,6 +569,66 @@ Practical consequence:
   - missing stock `dev/*` special files
 - the repo now also carries the corresponding builder fix:
   - runtime shell substitutions inside the wrapper template are escaped correctly, so future wrapper-mode forensic rebuilds do not silently embed the host's current `/proc/cmdline`
+
+### 18. The pink first-write review is now explicit, and it is still blocked for the right reasons
+
+Once the exact pink `init_boot_a` payload was identified, the next safe follow-on
+step was to encode the first-write review directly instead of leaving it split
+between the readback analysis, the stock restore-set review, and LLP prose.
+
+Artifact:
+
+- `scripts/review-nothing-phone-pink-restore-write-set.sh`
+
+The first local run produced:
+
+- summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/pink-restore-write-set-review/20260415T080814Z/summary.txt`
+- `status=known-overwrite-adjacent-stock-only`
+- `known_overwritten_partition=init_boot_a`
+- the pink `init_boot_a` payload still matches the historical local wrapper probe exactly
+- the observed slot-a AVB-chain members outside `init_boot_a` match the healthy silver readbacks exactly for:
+  - `boot_a`
+  - `vendor_boot_a`
+  - `dtbo_a`
+  - `vbmeta_a`
+  - `vbmeta_system_a`
+  - `vbmeta_vendor_a`
+- the observed per-device or per-state differences remain:
+  - `metadata_1`
+  - `metadata_2`
+  - `metadata_3`
+  - `gpt_main0`
+  - `gpt_backup0`
+- the evidence-based first-write recommendation is:
+  - `boot_a`
+  - `init_boot_a`
+  - `vendor_boot_a`
+  - `dtbo_a`
+  - `vbmeta_a`
+  - `vbmeta_system_a`
+  - `vbmeta_vendor_a`
+- the explicit defer/preserve set for the first pass is:
+  - `xbl_a`
+  - `xbl_config_a`
+  - `misc`
+  - `metadata_1`
+  - `metadata_2`
+  - `metadata_3`
+  - `gpt_main0`
+  - `gpt_backup0`
+- the remaining blockers are:
+  - no exact-build local stock assets for `2601281407`
+  - no readable staged `rawprogram*.xml` / `patch*.xml` manifests
+
+Practical consequence:
+
+- the repo now carries a reviewable first-write scope grounded in the actual readbacks
+- the current blocker is no longer "we do not know what to write first"
+- it is now specifically:
+  - missing exact-build stock assets
+  - missing readable OEM manifest surface
+- that is progress, because any future write approval can now argue against one concrete artifact instead of against several disconnected LLP claims
 
 ## Findings that remain intentionally unresolved
 

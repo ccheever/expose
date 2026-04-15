@@ -932,6 +932,80 @@ Interpretation:
 - that means the remaining blocker is no longer vague "asset uncertainty"
 - it is the explicit absence of an exact `2601281407` staged restore set on the Linux host
 
+## Pink Restore Write-Set Review
+
+Once the exact pink `init_boot_a` payload was identified, the next safe step was
+to turn that into a concrete first-write review artifact rather than leave it as
+an implied conclusion spread across multiple LLPs.
+
+Artifacts:
+
+- restore write-set review script:
+  `bash ./scripts/review-nothing-phone-pink-restore-write-set.sh`
+- reference summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/pink-restore-write-set-review/20260415T080814Z/summary.txt`
+
+Method:
+
+- compare the pink and healthy silver readback sets for the specific partitions
+  that matter to the first repair write
+- carry forward the exact `init_boot_a` result from the offline readback
+  analysis bundle
+- search the local build root for exact-build `2601281407` stock assets
+- search the staged Windows recovery tree for readable `rawprogram*.xml` or
+  `patch*.xml` manifests
+
+Observed result:
+
+- `status=known-overwrite-adjacent-stock-only`
+- the known overwritten partition is now explicit:
+  - `init_boot_a`
+- the pink `init_boot_a` payload still matches the historical local wrapper
+  probe exactly
+- the pink slot-a AVB-chain members outside `init_boot_a` match the healthy
+  silver unit exactly for:
+  - `boot_a`
+  - `vendor_boot_a`
+  - `dtbo_a`
+  - `vbmeta_a`
+  - `vbmeta_system_a`
+  - `vbmeta_vendor_a`
+- the per-device or per-state differences remain:
+  - `metadata_1`
+  - `metadata_2`
+  - `metadata_3`
+  - `gpt_main0`
+  - `gpt_backup0`
+- the evidence-based first-write set is therefore:
+  - `boot_a`
+  - `init_boot_a`
+  - `vendor_boot_a`
+  - `dtbo_a`
+  - `vbmeta_a`
+  - `vbmeta_system_a`
+  - `vbmeta_vendor_a`
+- the explicit defer/preserve set for the first pass is:
+  - `xbl_a`
+  - `xbl_config_a`
+  - `misc`
+  - `metadata_1`
+  - `metadata_2`
+  - `metadata_3`
+  - `gpt_main0`
+  - `gpt_backup0`
+- the remaining blockers are now narrow and concrete:
+  - no exact-build local stock assets for `2601281407`
+  - no readable staged `rawprogram*.xml` / `patch*.xml` service manifests
+
+Interpretation:
+
+- the project now has an evidence-based first-write review rather than just a
+  general policy statement
+- the smallest honest first repair target is still a coherent slot-a AVB chain,
+  not an isolated `init_boot_a` write
+- but that review is still not write-ready, because the exact-build stock set
+  and readable OEM manifest surface are both missing locally
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?
