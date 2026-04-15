@@ -314,6 +314,76 @@ Practical implication:
 - do not treat `fastboot flash init_boot_*` as safe unless an exact `FroggerPro` EDL rescue path has already been obtained and tested
 - if the phone falls to a black screen, `Volume Up + Volume Down` while attaching USB can still force host-visible `9008`, but that is only useful if the matching EDL package exists
 
+## Pink `init_boot_a` Offline Readback Comparison
+
+On April 15, 2026, the next safe step was to compare the pink unit's captured
+`init_boot_a` readback against the staged stock `init_boot` image and the
+historical local wrapper probe image, entirely offline and without moving any
+device.
+
+Artifacts:
+
+- comparison script:
+  `./scripts/analyze-nothing-phone-init-boot-readback.sh`
+- comparison summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-readback-analysis/20260415T080101Z/summary.txt`
+
+Method:
+
+- unpack the pink readback:
+  `roms-etc/NothingPhoneUnbrickFiles/ReadBackFiles-pink-20260413/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`
+- unpack the staged stock image:
+  `/Users/ccheever/expose-build/images/init_boot-stock-FroggerPro_B4.1-260323-1635.img`
+- unpack the historical local wrapper image:
+  `/Users/ccheever/expose-build/images/init_boot-expose-probe.img`
+- compare:
+  - boot-image header facts
+  - ramdisk SHA-256
+  - archive member sets
+  - key file hashes for `/init`, `init.expose-stock`, `build.prop`, `snapuserd.rc`, `snapuserd_ramdisk`, and BusyBox
+  - AVB-footer shape at the end of the full image
+
+Observed result:
+
+- the pink readback and the local wrapper probe both unpack as:
+  - header version `4`
+  - empty kernel
+  - ramdisk size `4708685`
+- the pink readback ramdisk SHA-256 is exactly the same as the local wrapper probe ramdisk SHA-256:
+  `390db77a280130136ce5693678b19c2ed922abfc488c0e31e51a746340993918`
+- the pink readback archive listing matches the local wrapper probe archive listing exactly
+- the pink readback image begins with the local wrapper probe image byte-for-byte, then continues as zero padding out to the 8 MiB partition size with the same `AVBf` footer shape as staged stock
+- the pink wrapper `/init` hash matches the local wrapper probe `/init` hash exactly:
+  `de79ffa4c3c2f10c8ce4666a16c78752829a9b977897b96329e7495eb016ec00`
+- the pink `init.expose-stock` hash matches the staged stock `/init` hash exactly:
+  `4c7d5cd1dc0b3846a398a06672925fccec26e2015372fb4f190563600777493b`
+- the pink `build.prop`, `snapuserd.rc`, and `snapuserd_ramdisk` all still match staged stock exactly
+- compared with stock, the pink image adds:
+  - `bin/busybox`
+  - BusyBox symlinked helper commands under `bin/`
+  - `init.expose-stock`
+- compared with stock, the pink image omits:
+  - `dev/null`
+  - `dev/console`
+  - `dev/urandom`
+- the recovered wrapper `/init` contains a literal Linux host boot cmdline string rather than the runtime shell substitution `$(cat /proc/cmdline)`
+
+Inference:
+
+- the pink unit's flashed `init_boot_a` was not merely "some wrapper-style image"; it matches the historical local `init_boot-expose-probe.img` payload exactly
+- the destructive delta was narrow:
+  - stock `/init` moved to `init.expose-stock`
+  - wrapper `/init` plus BusyBox payload added
+  - stock `build.prop` and `snapuserd*` content preserved
+  - stock special files under `dev/` lost from the archive
+- the literal host cmdline in the recovered wrapper reveals a real builder bug in the historical template generation, not just a runtime logging quirk
+
+Practical implication:
+
+- the project now has exact artifact-level evidence for what was flashed into the pink unit's `init_boot_a`
+- future recovery planning can treat the failure as a concrete generic-ramdisk-wrapper replacement with preserved stock footer shape, not as unexplained broad corruption of unrelated boot-chain content
+- the current repo should no longer generate wrapper-mode `init_boot` probes with host-expanded shell substitutions
+
 ## Silver Unit Stock `boot.img` Control Probe
 
 On April 14, 2026, the silver `FroggerPro` unit (LLP 0107 Unit 2) took the first post-incident control probe under LLP 0109's transient-only rules.

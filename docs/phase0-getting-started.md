@@ -430,6 +430,22 @@ So the safest future `init_boot` breadcrumb candidate is an in-place edit of an 
 
 **Do not flash that `init_boot` probe casually.** Live testing on `FroggerPro` showed that a bad generic-ramdisk wrapper can push the phone out of Android, past ordinary fastboot recovery, and down into Qualcomm `9008` EDL mode. At that point, recovery depends on an exact model-matched Nothing / firehose package. Until that rescue path exists locally, treat persistent `init_boot` flashing as out of scope for routine Phase 0 experiments.
 
+The later offline pink-unit readback comparison narrowed that warning further:
+
+- the captured pink `init_boot_a` matches the historical local wrapper probe image payload, not just the general idea of a wrapper
+- stock `build.prop` and `snapuserd*` content were preserved
+- stock `/init` was moved to `init.expose-stock`
+- wrapper `/init` plus BusyBox helpers were added
+- `dev/null`, `dev/console`, and `dev/urandom` were absent from the flashed archive
+
+If you need to review that failure shape again offline, use:
+
+```bash
+bash ./scripts/analyze-nothing-phone-init-boot-readback.sh
+```
+
+Treat wrapper-mode `init_boot` images as historical evidence and recovery input, not as a recommended workflow for the reserve device.
+
 If you ever do need to force host-visible EDL from a black-screen state, the working hardware sequence on this device was:
 
 ```text

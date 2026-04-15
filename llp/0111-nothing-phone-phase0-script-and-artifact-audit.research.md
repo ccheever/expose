@@ -35,6 +35,7 @@ Audited scripts:
 
 - `scripts/setup-build-machine.sh`
 - `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
+- `scripts/analyze-nothing-phone-init-boot-readback.sh`
 - `scripts/review-nothing-phone-stock-restore-set.sh`
 - `scripts/review-nothing-phone-service-package.sh`
 - `scripts/review-nothing-phone-windows-readback-set.sh`
@@ -110,6 +111,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 |---|---|---|
 | `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep`, `device-tree-compiler`, and `fakeroot`, which better matches the actual Phase 0 toolchain |
 | `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
+| `analyze-nothing-phone-init-boot-readback.sh` | **Current** | Produces the offline pink-init_boot comparison bundle: readback vs stock vs historical local probe, including ramdisk hashes, archive deltas, and footer shape |
 | `review-nothing-phone-stock-restore-set.sh` | **Current** | Produces the host-side restore-set review bundle: staged boot-chain completeness, staged `init_boot` identity, live-device comparison, and exact-vs-adjacent archive inventory |
 | `review-nothing-phone-service-package.sh` | **Current** | Produces the local static service-package review bundle: extracted-tool inventory, NTPI header evidence, EXE capability markers, and whether any plaintext exact-build proof exists locally |
 | `review-nothing-phone-windows-readback-set.sh` | **Current** | Produces the local Windows-readback staging review bundle: whether the dated `ReadBackFiles-*` / `LogFiles-*` snapshots are staged at all, and whether the silver slot-a readback set is locally reviewable |
@@ -528,6 +530,43 @@ Practical consequence:
 - that narrows the next Windows-evidence milestone to one concrete choice:
   - rerun one more read-only capture for the silver unit's `init_boot_a`, or
   - explicitly accept that the staged silver `14/15` set plus the pink `init_boot_a` readback is sufficient for current rescue planning
+
+### 17. The pink `init_boot_a` failure image is now identified exactly, and the wrapper builder bug is explicit
+
+The next safe follow-on step after staging the Windows readbacks was to compare
+the pink unit's captured `init_boot_a` against:
+
+- the staged stock `init_boot` image
+- the historical local wrapper probe image
+
+Artifact:
+
+- `scripts/analyze-nothing-phone-init-boot-readback.sh`
+
+The first local run produced:
+
+- summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-readback-analysis/20260415T080101Z/summary.txt`
+- pink and probe both unpack as header-v4 `init_boot` images with empty kernel and ramdisk size `4708685`
+- the pink readback ramdisk SHA-256 matches the local wrapper probe ramdisk SHA-256 exactly
+- the pink archive listing matches the local wrapper probe archive listing exactly
+- the pink full image begins with the local probe image byte-for-byte, then extends to the 8 MiB partition size with the same `AVBf` footer shape as staged stock
+- the pink wrapper `/init` matches the local wrapper probe `/init` exactly
+- `init.expose-stock` matches staged stock `/init` exactly
+- `build.prop`, `snapuserd.rc`, and `snapuserd_ramdisk` still match stock exactly
+- `dev/null`, `dev/console`, and `dev/urandom` are missing from the pink/probe archive relative to stock
+- the recovered wrapper `/init` contains a literal Linux host boot cmdline string, which exposes a real nested-heredoc expansion bug in `build-phase0-init-boot-probe-image.sh`
+
+Practical consequence:
+
+- the pink failure image is no longer an inferred class of mistake; it is now the exact historical local wrapper probe payload recovered from storage
+- that narrows the destructive delta to:
+  - wrapper `/init`
+  - BusyBox helper payload
+  - stock `/init` relocated to `init.expose-stock`
+  - missing stock `dev/*` special files
+- the repo now also carries the corresponding builder fix:
+  - runtime shell substitutions inside the wrapper template are escaped correctly, so future wrapper-mode forensic rebuilds do not silently embed the host's current `/proc/cmdline`
 
 ## Findings that remain intentionally unresolved
 

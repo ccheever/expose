@@ -282,14 +282,14 @@ mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 
 log() {
     if [ -w /dev/kmsg ]; then
-        echo "<6>EXPOSE-HOOK: $*" >/dev/kmsg
+        echo "<6>EXPOSE-HOOK: \$*" >/dev/kmsg
     fi
 }
 
 log "init wrapper entered"
 
 if [ -r /proc/cmdline ]; then
-    log "cmdline=$(cat /proc/cmdline)"
+    log "cmdline=\$(cat /proc/cmdline)"
 fi
 
 if [ -x /init.expose-stock ]; then
@@ -328,7 +328,7 @@ fi
     done
 ) &
 
-        exec /init.expose-stock "$@"
+        exec /init.expose-stock "\$@"
 EOS
         chmod 0755 init
         ;;
