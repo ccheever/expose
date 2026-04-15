@@ -111,7 +111,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
 | `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
 | `build-phase0-init-boot-probe-image.sh` | **Usable only on Experiment-tier hardware** | Technically aligned with the boot-layout findings, but not appropriate as a routine reserve-device step after LLP 0106 / LLP 0107 |
-| `preflight-nothing-phone-init-boot-write.sh` | **Current after patch** | Adds the missing fail-closed write gate: it proves the probe image, staged rescue assets, target device identity, and operator assertions are all present before any future persistent `init_boot` write is even considered |
+| `preflight-nothing-phone-init-boot-write.sh` | **Current after patch** | Adds the missing fail-closed write gate: it now requires a reviewable operator manifest naming the target slot, target partition, write action, rescue docs, staged stock fingerprint, and operator assertions before any future persistent `init_boot` write is even considered |
 | `build-nothing-phone-boot-image.sh` | **Current but generic** | Still useful as a shared builder, but its defaults are less evidence-first than the current Nothing-specific probe needs |
 | `fastboot-boot-phase0.sh` | **Current but missing bundle discipline** | Good primitive, but it only performs the boot; it does not create a structured evidence bundle |
 | `fastboot-flash-active-init-boot.sh` | **Dangerous stale helper, now gated** | Previously too casual for current fleet and rescue reality; now requires explicit dangerous confirmation and device checks |
@@ -374,6 +374,43 @@ Practical consequence:
 
 - the repo now encodes the real `init_boot` persistence blocker directly
 - "do not flash this on the silver unit" is no longer just a sentence in an LLP; it is a reproducible failing preflight
+
+### 13. The write gate now has a reviewable manifest surface
+
+The next safe tightening was to move the future experiment-tier write plan out of ambient shell variables and into a concrete manifest plus runbook.
+
+Artifacts:
+
+- `scripts/preflight-nothing-phone-init-boot-write.sh`
+- `docs/nothing-phone-4a-pro-init-boot-experiment-tier-manifest.example.env`
+- `docs/nothing-phone-4a-pro-init-boot-experiment-tier-runbook.md`
+- Linux-host reference summary:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T033319Z/summary.txt`
+
+The preflight now blocks `ready` unless the manifest explicitly names:
+
+- the target device serial and expected live build
+- the target slot, target partition, and exact `fastboot flash init_boot_<slot> ...` action
+- the exact probe image path
+- the rescue runbook and rescue validation record in the repo checkout
+- the reviewed staged-stock fingerprint the operator believes they have staged
+
+The first manifest-driven Linux-host run on the connected silver unit set those fields coherently and flipped all operator assertions to `yes`.
+
+Result:
+
+- host-side probe image / stock archive / service archive checks all passed
+- write-plan coherence checks all passed
+- rescue-document resolution checks all passed
+- the run still blocked, correctly, on only two remaining facts:
+  - reserve serial `00339362A000940`
+  - staged-stock `init_boot` footer mismatch (`2603231635` vs live `2601281407`)
+
+Practical consequence:
+
+- the gate now distinguishes "plan is malformed" from "plan is coherent but still disallowed"
+- that makes future experiment-tier `init_boot` approval reviewable and reproducible
+- it does not weaken LLP 0107; the silver reserve unit stays blocked even under a fully populated manifest
 
 ## Findings that remain intentionally unresolved
 

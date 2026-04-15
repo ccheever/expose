@@ -333,18 +333,22 @@ Current offline verified result on the Linux build machine:
 
 That still does **not** make the image safe to flash on the silver reserve unit. It only means the host-side property-only path is now honest about both ramdisk fidelity and AVB footer preservation.
 
-Before any future persistent Nothing `init_boot` write, run the explicit preflight gate:
+Before any future persistent Nothing `init_boot` write, use the committed manifest template and runbook so the slot target, write action, and rescue story are reviewable instead of living in ad hoc shell state:
 
 ```bash
-ANDROID_SERIAL=<target-serial> \
-DEVICE_RISK_TIER=experiment \
-RESCUE_PATH_EXERCISED_ON_OTHER_HARDWARE=yes \
-REDUNDANCY_READY=yes \
-STOCK_RESTORE_SET_REVIEWED=yes \
-WRITE_PLAN_REVIEWED=yes \
+cp docs/nothing-phone-4a-pro-init-boot-experiment-tier-manifest.example.env \
+  ~/nothing-phone-init-boot-experiment-tier.env
+
+$EDITOR ~/nothing-phone-init-boot-experiment-tier.env
+
 ./scripts/preflight-nothing-phone-init-boot-write.sh \
-  --probe-image ~/expose-build/images/init_boot-expose-buildid-probe-footer-aware.img
+  --manifest ~/nothing-phone-init-boot-experiment-tier.env
 ```
+
+See also:
+
+- `docs/nothing-phone-4a-pro-init-boot-experiment-tier-runbook.md`
+- `docs/nothing-phone-4a-pro-init-boot-experiment-tier-manifest.example.env`
 
 That writes a summary under:
 
@@ -354,21 +358,26 @@ That writes a summary under:
 
 The gate is intentionally fail-closed. It checks:
 
+- that an explicit operator manifest was provided
 - that the staged probe image exists and still parses as an `init_boot` image with an AVB footer
+- that the write plan names a coherent target slot, target partition, and `fastboot flash init_boot_<slot> ...` action
 - that staged stock rescue assets are present locally
+- that the rescue runbook and rescue validation record are present in the repo checkout
 - that the connected device is actually a `FroggerPro`
+- that the connected device matches the expected live build recorded in the manifest
 - that the connected serial is not one of the known-good reserve serials
+- that the staged stock `init_boot` footer matches the reviewed rescue-manifest fingerprint
 - that the staged stock `init_boot` footer fingerprint matches the live device, unless the operator explicitly allows an adjacent reviewed stock set
 - that the operator has explicitly asserted the experiment-tier and rescue-path prerequisites
 
 Current Linux-host result on the silver reserve unit:
 
-- summary: `~/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T030524Z/summary.txt`
+- summary: `~/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T033319Z/summary.txt`
 - status: `blocked`
+- the manifest-driven run did satisfy the write-plan, rescue-reference, and operator-assertion fields
 - blockers:
   - the connected serial `00339362A000940` is the known-good reserve unit
   - the staged stock `init_boot` footer fingerprint `.../2603231635` does not match the live bootimage fingerprint `.../2601281407`
-  - the experiment-tier, rescue-repeatability, redundancy, restore-review, and write-plan assertions were not provided
 
 That is the correct outcome today. If this preflight ever returns `ready` for the silver unit before the fleet and rescue facts have changed, assume the gate is wrong.
 

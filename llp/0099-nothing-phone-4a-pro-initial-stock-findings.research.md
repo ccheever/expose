@@ -760,6 +760,56 @@ Interpretation:
 - the silver unit is blocked not by hand-wavy caution, but by concrete mismatches and unmet recovery-policy prerequisites
 - that is the correct result for the current fleet state
 
+## Manifest-Driven Experiment-Tier Write Plan
+
+Later on April 15, 2026, the next safe follow-on step was to stop treating the preflight inputs as ambient shell state and make the future experiment-tier write plan reviewable as a manifest.
+
+Artifacts:
+
+- manifest template:
+  `docs/nothing-phone-4a-pro-init-boot-experiment-tier-manifest.example.env`
+- runbook:
+  `docs/nothing-phone-4a-pro-init-boot-experiment-tier-runbook.md`
+- manifest-driven silver-unit preflight summary:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T033319Z/summary.txt`
+
+Method:
+
+- extend the dry-run preflight so a missing manifest keeps the result blocked
+- require the manifest to name:
+  - the exact connected device and expected live build
+  - the exact `TARGET_SLOT`, `TARGET_PARTITION`, and `WRITE_ACTION`
+  - the exact probe image path
+  - the rescue runbook and validation record in the repo checkout
+  - the reviewed rescue-manifest fingerprint for the staged stock `init_boot`
+- run that manifest-driven preflight against the connected silver unit with:
+  - `DEVICE_RISK_TIER=experiment`
+  - all operator assertions set to `yes`
+  - the real staged Linux-host artifact paths
+
+Observed result:
+
+- `status=blocked`
+- the host-side and paperwork-side gates now pass cleanly:
+  - the manifest was present
+  - the write action matched `init_boot_b` and the intended probe image
+  - the rescue runbook and validation record both resolved
+  - the staged stock footer matched the reviewed rescue-manifest fingerprint
+  - the live build matched the expected build in the manifest
+- the remaining blockers were the true reserve-device disqualifiers:
+  - connected serial `00339362A000940` is still the known-good reserve unit
+  - staged stock `init_boot` footer fingerprint `.../2603231635` still does not match live bootimage fingerprint `.../2601281407`
+
+Interpretation:
+
+- the repo now distinguishes between:
+  - missing operator paperwork
+  - a coherent but still ineligible reserve-device plan
+- that is a meaningful tightening of the safety model:
+  - a future experiment-tier `init_boot` write cannot become "ready" accidentally through copied shell variables alone
+  - the silver reserve unit remains blocked even when the manifest is fully populated
+  - the next remaining gaps are fleet / hardware reality, not host ambiguity
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?
