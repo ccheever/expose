@@ -197,6 +197,51 @@ Interpretation:
   - static local inspection still does **not** prove that the package contains the silver unit's exact `2601281407` build
 - the package therefore remains a candidate rescue asset, not an exact-build restore proof
 
+## Local Readback-Snapshot Staging Review
+
+The next safe follow-on step was to review whether the dated Windows readback snapshots themselves are actually staged anywhere reachable from the current workspace.
+
+Artifacts:
+
+- review script:
+  `./scripts/review-nothing-phone-windows-readback-set.sh`
+- local readback-staging review summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-readback-review/20260415T054818Z/summary.txt`
+
+Method:
+
+- search the reachable `roms-etc/` tree for:
+  - `ReadBackFiles-silver-20260414`
+  - `LogFiles-silver-20260414`
+  - `ReadBackFiles-pink-20260413`
+  - `LogFiles-pink-20260413`
+- inventory whether the previously referenced extracted `25111Pro` service-package directory is present
+- if silver readbacks are present, check whether the slot-a critical set is staged, especially:
+  - `boot_a`
+  - `init_boot_a`
+  - `vendor_boot_a`
+  - `dtbo_a`
+  - `vbmeta_a`
+  - `vbmeta_system_a`
+  - `vbmeta_vendor_a`
+  - GPT and metadata files
+
+Observed result:
+
+- `status=readback-snapshots-unstaged`
+- the extracted `25111Pro` service package directory is present locally
+- the dated silver and pink `ReadBackFiles-*` / `LogFiles-*` directories are not staged anywhere reachable from the current workspace
+- because the snapshot directories are absent, the local review cannot independently verify the prior LLP claim that only `init_boot_a` is missing from the silver-unit symmetric set
+
+Interpretation:
+
+- the project now distinguishes between:
+  - a staged service package
+  - staged Windows readback evidence
+- only the first is locally reviewable today
+- the exact Windows readback-set proof is therefore still unstaged and non-reproducible from the current workspace alone
+- the clean next step for Windows evidence is to stage the dated readback/log snapshot directories or rerun one more read-only capture for `init_boot_a`
+
 ## Implications
 
 ### For LLP 0106

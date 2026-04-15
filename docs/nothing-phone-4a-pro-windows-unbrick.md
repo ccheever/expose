@@ -159,6 +159,31 @@ Interpret that correctly:
 - it is **not** yet an exact-build proof for the silver unit from static local inspection alone
 - exact-build confirmation still requires either decrypted package internals, a Windows-side live tool capture, or some other stronger provenance channel
 
+Before relying on prior Windows readback evidence, also review whether the dated
+snapshot directories are actually staged in the reachable workspace:
+
+```bash
+./scripts/review-nothing-phone-windows-readback-set.sh
+```
+
+That writes a summary under:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/windows-readback-review/<timestamp>/
+```
+
+Current local result:
+
+- the extracted `25111Pro` service package is present
+- the dated `ReadBackFiles-silver-20260414`, `LogFiles-silver-20260414`, `ReadBackFiles-pink-20260413`, and `LogFiles-pink-20260413` snapshot directories are **not** staged in the reachable workspace
+- so the repo-side Windows evidence is currently an LLP claim plus operator notes, not a locally reviewable exact readback set
+
+Interpret that correctly:
+
+- the validated Windows path is still useful evidence
+- but if you want to rely on those readbacks for exact restore-set review, you need the snapshot directories themselves staged and preserved
+- until then, the missing `init_boot_a` / full exact-readback-set gap remains operationally open
+
 ## Step 4 - Do not flash yet. Read first.
 
 This is the step operators skip and regret. It is called out explicitly in LLP 0106 Phase 2 and Phase 3.

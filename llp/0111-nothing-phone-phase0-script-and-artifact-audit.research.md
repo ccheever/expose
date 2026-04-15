@@ -37,6 +37,7 @@ Audited scripts:
 - `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
 - `scripts/review-nothing-phone-stock-restore-set.sh`
 - `scripts/review-nothing-phone-service-package.sh`
+- `scripts/review-nothing-phone-windows-readback-set.sh`
 - `scripts/build-phase0-kernel.sh`
 - `scripts/build-phase0-initramfs.sh`
 - `scripts/build-phase0-stock-kernel-probe-image.sh`
@@ -111,6 +112,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
 | `review-nothing-phone-stock-restore-set.sh` | **Current** | Produces the host-side restore-set review bundle: staged boot-chain completeness, staged `init_boot` identity, live-device comparison, and exact-vs-adjacent archive inventory |
 | `review-nothing-phone-service-package.sh` | **Current** | Produces the local static service-package review bundle: extracted-tool inventory, NTPI header evidence, EXE capability markers, and whether any plaintext exact-build proof exists locally |
+| `review-nothing-phone-windows-readback-set.sh` | **Current** | Produces the local Windows-readback staging review bundle: whether the dated `ReadBackFiles-*` / `LogFiles-*` snapshots are staged at all, and whether the silver slot-a readback set is locally reviewable |
 | `build-phase0-kernel.sh` | **Current after patch** | Had a real default-path bug; now supports `~/expose-build/kernel/linux` and falls back to the older layout |
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
 | `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
@@ -478,6 +480,41 @@ Practical consequence:
   - "this is plainly a real 25111Pro service-tool bundle"
   - "this bundle is statically proven to contain the exact silver-unit build"
 - only the first statement is true today
+
+### 16. The Windows readback gap is now encoded as missing staged evidence, not just memory
+
+The next safe follow-on step was to separate "we once ran a read-only Windows pass" from "the dated snapshot directories are actually staged and reviewable here."
+
+Artifact:
+
+- `scripts/review-nothing-phone-windows-readback-set.sh`
+
+The script searches the reachable workspace for:
+
+- `ReadBackFiles-silver-20260414`
+- `LogFiles-silver-20260414`
+- `ReadBackFiles-pink-20260413`
+- `LogFiles-pink-20260413`
+
+and, when present, checks whether the silver slot-a critical set includes `init_boot_a`.
+
+The first local run produced:
+
+- summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-readback-review/20260415T054818Z/summary.txt`
+- `status=readback-snapshots-unstaged`
+- local `25111Pro` service package present
+- no staged dated readback/log snapshot directories found in the reachable workspace
+
+Practical consequence:
+
+- the repo now distinguishes between:
+  - validated Windows behavior described in LLP prose
+  - locally staged Windows evidence that can be reviewed file-by-file
+- only the first exists in the current workspace
+- that makes the next Windows-evidence milestone concrete:
+  - stage the dated snapshot directories, or
+  - rerun one more read-only capture for `init_boot_a` and preserve it properly
 
 ## Findings that remain intentionally unresolved
 
