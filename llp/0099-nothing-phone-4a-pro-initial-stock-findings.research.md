@@ -670,6 +670,52 @@ Interpretation:
   - no phone was flashed or booted
   - the resulting image remains for experiment-tier hardware only until a tested rescue path exists
 
+## Offline Footer-Aware `init_boot` Property Probe Prep
+
+Later on April 15, 2026, the next safe follow-on step was to make that property-only builder preserve the stock `init_boot` AVB footer as well, so the staged output would at least be structurally flash-shaped rather than a footerless placeholder.
+
+Artifacts:
+
+- footer-aware output image:
+  `/home/ccheever/expose-build/images/init_boot-expose-buildid-probe-footer-aware.img`
+- footer-aware build summary:
+  `/home/ccheever/expose-build/images/init_boot-expose-buildid-probe-footer-aware.summary.txt`
+
+Method:
+
+- reuse the same archive-level `system/etc/ramdisk/build.prop` member replacement path
+- recover the stock `mkbootimg` argument vector from `init_boot.img`
+- parse the stock AVB footer from the staged stock `init_boot.img`
+- re-add a stock-style hash footer with:
+  - partition name `init_boot`
+  - partition size `8388608`
+  - rollback index `0`
+  - the stock `com.android.build.init_boot.*` properties
+
+Observed result:
+
+- the rebuilt summary now reports:
+  - `avb_footer_preserved=yes`
+  - `mkbootimg_strategy=stock-init_boot-args`
+  - `archive_mutation_strategy=newc-member-replace`
+- direct `avbtool info_image` on the rebuilt output shows:
+  - partition name `init_boot`
+  - image size `8388608`
+  - original image size `2977792`
+  - the stock `com.android.build.init_boot.{os_version,fingerprint,security_patch}` property set preserved in the footer
+- offline unpack verification still shows:
+  - `ro.bootimage.build.id=AQ3A.250924.909`
+  - stock `/init` SHA unchanged at `4c7d5cd1dc0b3846a398a06672925fccec26e2015372fb4f190563600777493b`
+  - stock device nodes `dev/null`, `dev/console`, and `dev/urandom` still present
+
+Interpretation:
+
+- the host-side property-only Nothing `init_boot` path is now accurate in two separate ways:
+  - it preserves the stock generic-ramdisk shape closely enough for offline inspection
+  - it preserves the stock-style AVB footer metadata instead of silently producing a footerless image
+- this still does **not** open the reserve-device gate
+- the remaining blocker is no longer "can the host build a structurally plausible image?" It is "is there an experiment-tier device plus a proven rescue path that justify writing it anywhere?"
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?

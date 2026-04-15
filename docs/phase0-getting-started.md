@@ -312,8 +312,26 @@ In `ramdisk-build-prop` mode it:
 - leaves stock `/init` byte-identical
 - rewrites only an existing `system/etc/ramdisk/build.prop` key inside the staged stock ramdisk
 - patches the `newc` archive directly so device nodes and other special ramdisk entries survive the rebuild
+- rebuilds `init_boot.img` with the stock mkbootimg arguments and re-adds the stock-style AVB hash footer when `avbtool` is available
 
-The older wrapper mode still exists for experiment-tier work, but it uses a full filesystem repack and therefore depends on `fakeroot`. `setup-build-machine.sh` now installs that too.
+The default footer-aware path now expects either:
+
+- `avbtool` on `PATH`, or
+- an official `avbtool.py` staged at `~/expose-build/tools/avbtool.py`
+
+`setup-build-machine.sh` now creates `~/expose-build/tools/` for that purpose. The older wrapper mode still exists for experiment-tier work, but it uses a full filesystem repack and therefore depends on `fakeroot`.
+
+Current offline verified result on the Linux build machine:
+
+- output image: `~/expose-build/images/init_boot-expose-buildid-probe-footer-aware.img`
+- summary: `~/expose-build/images/init_boot-expose-buildid-probe-footer-aware.summary.txt`
+- summary fields:
+  - `avb_footer_preserved=yes`
+  - `archive_mutation_strategy=newc-member-replace`
+  - `init_changed=no`
+  - `ramdisk_prop_value_after=AQ3A.250924.909`
+
+That still does **not** make the image safe to flash on the silver reserve unit. It only means the host-side property-only path is now honest about both ramdisk fidelity and AVB footer preservation.
 
 Before planning any future Nothing `init_boot` experiment, run the stock-component pass first:
 

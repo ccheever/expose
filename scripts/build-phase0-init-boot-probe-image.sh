@@ -21,6 +21,10 @@ MERGED_RAMDISK="$WORK_DIR/merged-ramdisk.lz4"
 FAKEROOT_STATE_FILE="$WORK_DIR/fakeroot.state"
 FAKEROOT_SCRIPT="$WORK_DIR/fakeroot-repack.sh"
 OUTPUT_IMAGE="${OUTPUT_IMAGE:-$IMAGES_DIR/init_boot-expose-probe.img}"
+AVBTOOL_PY="${AVBTOOL_PY:-$EXPOSE_BUILD_ROOT/tools/avbtool.py}"
+AVB_INFO_FILE="$WORK_DIR/stock-avb-info.txt"
+VERIFY_INFO_FILE="$WORK_DIR/verify-info.txt"
+OUTPUT_AVB_INFO_FILE="$WORK_DIR/output-avb-info.txt"
 SUMMARY_FILE_DEFAULT="${OUTPUT_IMAGE%.img}.summary.txt"
 if [ "$SUMMARY_FILE_DEFAULT" = "$OUTPUT_IMAGE" ]; then
     SUMMARY_FILE_DEFAULT="${OUTPUT_IMAGE}.summary.txt"
@@ -50,6 +54,20 @@ require_file() {
 
 sha256_file() {
     sha256sum "$1" | awk '{print $1}'
+}
+
+parse_avb_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F': *' -v key="$key" '$1 == key { print $2; exit }' "$file"
+}
+
+parse_avb_prop() {
+    local key="$1"
+    local file="$2"
+
+    sed -n "s/^    Prop: $key -> '\\(.*\\)'$/\\1/p" "$file" | head -1
 }
 
 read_prop_value() {
@@ -95,6 +113,18 @@ set_mkbootimg_arg() {
     MKBOOTIMG_ARGS=("${updated[@]}")
 }
 
+ensure_avbtool() {
+    if command -v avbtool >/dev/null 2>&1; then
+        AVBTOOL=(avbtool)
+        AVBTOOL_SOURCE="command:avbtool"
+        return
+    fi
+
+    require_file "$AVBTOOL_PY"
+    AVBTOOL=(python3 "$AVBTOOL_PY")
+    AVBTOOL_SOURCE="$AVBTOOL_PY"
+}
+
 require_command cpio
 require_command lz4
 require_command sha256sum
@@ -104,8 +134,11 @@ require_command find
 require_command mkbootimg
 require_command python3
 require_command stat
+require_command unpack_bootimg
 
+require_file "$STOCK_INIT_BOOT_IMAGE"
 require_file "$STOCK_RAMDISK_IMAGE"
+ensure_avbtool
 
 if [ "$PROBE_MODE" = "init-wrapper" ] && [ ! -x "$BUSYBOX_BIN" ]; then
     "$SCRIPT_DIR/build-phase0-initramfs.sh"
@@ -156,6 +189,15 @@ REBUILT_INIT_SHA256="$STOCK_INIT_SHA256"
 INIT_CHANGED="no"
 ARCHIVE_MUTATION_STRATEGY=""
 FAKEROOT_USED="no"
+AVB_FOOTER_PRESERVED="no"
+PARTITION_SIZE=""
+ORIGINAL_IMAGE_SIZE=""
+ROLLBACK_INDEX=""
+SALT=""
+PARTITION_NAME=""
+INIT_BOOT_OS_VERSION=""
+INIT_BOOT_FINGERPRINT=""
+INIT_BOOT_SECURITY_PATCH=""
 
 if [ "$PROBE_MODE" = "ramdisk-build-prop" ]; then
     require_file "$CPIO_PATCHER"
@@ -323,29 +365,55 @@ fi
 
 lz4 -l -z -f "$MERGED_CPIO" "$MERGED_RAMDISK" >/dev/null
 
-MKBOOTIMG_STRATEGY="header-only-fallback"
+MKBOOTIMG_STRATEGY="stock-init_boot-args"
 declare -a MKBOOTIMG_ARGS=()
-if [ -f "$STOCK_INIT_BOOT_IMAGE" ] && command -v unpack_bootimg >/dev/null 2>&1; then
-    mkdir -p "$UNPACK_DIR"
-    unpack_bootimg --boot_img "$STOCK_INIT_BOOT_IMAGE" --out "$UNPACK_DIR" --format=mkbootimg -0 >"$WORK_DIR/mkbootimg.args"
-    while IFS= read -r -d '' arg; do
-        MKBOOTIMG_ARGS+=("$arg")
-    done <"$WORK_DIR/mkbootimg.args"
+mkdir -p "$UNPACK_DIR"
+unpack_bootimg --boot_img "$STOCK_INIT_BOOT_IMAGE" --out "$UNPACK_DIR" --format=mkbootimg -0 >"$WORK_DIR/mkbootimg.args"
+while IFS= read -r -d '' arg; do
+    MKBOOTIMG_ARGS+=("$arg")
+done <"$WORK_DIR/mkbootimg.args"
 
-    if [ "${#MKBOOTIMG_ARGS[@]}" -gt 0 ]; then
-        set_mkbootimg_arg "--ramdisk" "$MERGED_RAMDISK"
-        set_mkbootimg_arg "--output" "$OUTPUT_IMAGE"
-        mkbootimg "${MKBOOTIMG_ARGS[@]}"
-        MKBOOTIMG_STRATEGY="stock-init_boot-args"
-    fi
+if [ "${#MKBOOTIMG_ARGS[@]}" -eq 0 ]; then
+    echo "ERROR: Could not recover mkbootimg arguments from $STOCK_INIT_BOOT_IMAGE" >&2
+    exit 1
 fi
 
-if [ "$MKBOOTIMG_STRATEGY" = "header-only-fallback" ]; then
-    mkbootimg \
-        --header_version "$HEADER_VERSION" \
-        --ramdisk "$MERGED_RAMDISK" \
-        --output "$OUTPUT_IMAGE"
+set_mkbootimg_arg "--ramdisk" "$MERGED_RAMDISK"
+set_mkbootimg_arg "--output" "$OUTPUT_IMAGE"
+
+"${AVBTOOL[@]}" info_image --image "$STOCK_INIT_BOOT_IMAGE" >"$AVB_INFO_FILE"
+
+PARTITION_SIZE="$(parse_avb_value "Image size" "$AVB_INFO_FILE" | awk '{ print $1 }')"
+ORIGINAL_IMAGE_SIZE="$(parse_avb_value "Original image size" "$AVB_INFO_FILE" | awk '{ print $1 }')"
+ROLLBACK_INDEX="$(parse_avb_value "Rollback Index" "$AVB_INFO_FILE" | awk '{ print $1 }')"
+SALT="$(sed -n 's/^      Salt: *//p' "$AVB_INFO_FILE" | head -1)"
+PARTITION_NAME="$(sed -n 's/^      Partition Name: *//p' "$AVB_INFO_FILE" | head -1)"
+INIT_BOOT_OS_VERSION="$(parse_avb_prop "com.android.build.init_boot.os_version" "$AVB_INFO_FILE")"
+INIT_BOOT_FINGERPRINT="$(parse_avb_prop "com.android.build.init_boot.fingerprint" "$AVB_INFO_FILE")"
+INIT_BOOT_SECURITY_PATCH="$(parse_avb_prop "com.android.build.init_boot.security_patch" "$AVB_INFO_FILE")"
+
+if [ -z "$PARTITION_SIZE" ] || [ -z "$ORIGINAL_IMAGE_SIZE" ] || [ -z "$ROLLBACK_INDEX" ] || [ -z "$SALT" ] || [ -z "$PARTITION_NAME" ]; then
+    echo "ERROR: Could not parse required AVB footer metadata from $STOCK_INIT_BOOT_IMAGE" >&2
+    exit 1
 fi
+
+mkbootimg "${MKBOOTIMG_ARGS[@]}"
+
+unpack_bootimg --boot_img "$OUTPUT_IMAGE" --out "$WORK_DIR/verify" >"$VERIFY_INFO_FILE"
+
+"${AVBTOOL[@]}" add_hash_footer \
+    --image "$OUTPUT_IMAGE" \
+    --partition_name "$PARTITION_NAME" \
+    --partition_size "$PARTITION_SIZE" \
+    --algorithm NONE \
+    --rollback_index "$ROLLBACK_INDEX" \
+    --salt "$SALT" \
+    --prop "com.android.build.init_boot.os_version:$INIT_BOOT_OS_VERSION" \
+    --prop "com.android.build.init_boot.fingerprint:$INIT_BOOT_FINGERPRINT" \
+    --prop "com.android.build.init_boot.security_patch:$INIT_BOOT_SECURITY_PATCH"
+
+"${AVBTOOL[@]}" info_image --image "$OUTPUT_IMAGE" >"$OUTPUT_AVB_INFO_FILE"
+AVB_FOOTER_PRESERVED="yes"
 
 require_file "$OUTPUT_IMAGE"
 
@@ -362,8 +430,16 @@ OUTPUT_IMAGE_SHA256="$(sha256_file "$OUTPUT_IMAGE")"
     echo "output_image=$OUTPUT_IMAGE"
     echo "output_image_sha256=$OUTPUT_IMAGE_SHA256"
     echo "summary_file=$SUMMARY_FILE"
-    echo "avb_footer_preserved=no"
+    echo "avb_footer_preserved=$AVB_FOOTER_PRESERVED"
     echo "bootability_status=offline-build-only"
+    echo "avbtool_source=$AVBTOOL_SOURCE"
+    echo "avb_partition_name=$PARTITION_NAME"
+    echo "avb_partition_size=$PARTITION_SIZE"
+    echo "avb_original_image_size=$ORIGINAL_IMAGE_SIZE"
+    echo "avb_rollback_index=$ROLLBACK_INDEX"
+    echo "avb_init_boot_os_version=$INIT_BOOT_OS_VERSION"
+    echo "avb_init_boot_fingerprint=$INIT_BOOT_FINGERPRINT"
+    echo "avb_init_boot_security_patch=$INIT_BOOT_SECURITY_PATCH"
     echo "stock_init_sha256=$STOCK_INIT_SHA256"
     echo "rebuilt_init_sha256=$REBUILT_INIT_SHA256"
     echo "init_changed=$INIT_CHANGED"
@@ -376,6 +452,9 @@ OUTPUT_IMAGE_SHA256="$(sha256_file "$OUTPUT_IMAGE")"
     echo "ramdisk_prop_value_before=$BUILD_PROP_VALUE_BEFORE"
     echo "ramdisk_prop_value_after=$BUILD_PROP_VALUE_AFTER"
     echo "fakeroot_used=$FAKEROOT_USED"
+    echo "verify_info_file=$VERIFY_INFO_FILE"
+    echo "avb_info_file=$AVB_INFO_FILE"
+    echo "output_avb_info_file=$OUTPUT_AVB_INFO_FILE"
 } >"$SUMMARY_FILE"
 
 echo "Built Nothing init_boot probe image:"

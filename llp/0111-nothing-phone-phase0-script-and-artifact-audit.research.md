@@ -308,6 +308,38 @@ Practical consequence:
 - this still does **not** make `init_boot` flashing a reserve-device step
 - the builder's safe claim is narrower and more honest: preserve stock `/init`, preserve special files, and stop at staged image generation until hardware and rescue prerequisites justify more
 
+### 11. The Nothing property-only builder now preserves AVB footer metadata too
+
+After the archive-level ramdisk fix, one more gap remained:
+
+- the rebuilt property-only `init_boot` image still reported `avb_footer_preserved=no`
+
+That meant the staged image was useful for internal archive validation, but it still was not honest as a flash-shaped `init_boot` artifact.
+
+The builder was then tightened again to:
+
+- require `unpack_bootimg`
+- consume the stock `init_boot` mkbootimg argument vector directly
+- parse the stock AVB footer from `init_boot.img`
+- re-add the stock-style hash footer and `com.android.build.init_boot.*` properties after rebuilding
+
+The Linux-host verification after that change showed:
+
+- `avb_footer_preserved=yes`
+- `partition_name=init_boot`
+- `partition_size=8388608`
+- stock `/init` still unchanged
+- the property-only `ro.bootimage.build.id` mutation still present
+- stock device nodes still present
+
+Practical consequence:
+
+- the builder now distinguishes correctly between:
+  - a merely archive-correct ramdisk mutation
+  - a staged `init_boot` image that also preserves the stock AVB footer shape
+- this closes the host-side image-construction gap for the first experiment-tier property-only probe
+- it does **not** change the operational gate from LLP 0107: the silver reserve unit is still not allowed to take persistent `init_boot` risk
+
 ## Findings that remain intentionally unresolved
 
 ### 1. BusyBox source provenance is still too soft

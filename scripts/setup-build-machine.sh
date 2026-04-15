@@ -144,7 +144,7 @@ ENVEOF
 
 # --- Create workspace directories ---
 WORKSPACE="/home/${SUDO_USER:-$USER}/expose-build"
-su - "${SUDO_USER:-$USER}" -c "mkdir -p $WORKSPACE/{kernel,mesa,firmware,rootfs,images}"
+su - "${SUDO_USER:-$USER}" -c "mkdir -p $WORKSPACE/{kernel,mesa,firmware,rootfs,images,tools}"
 
 echo ""
 echo "=== Setup complete ==="
@@ -155,6 +155,7 @@ echo "  mesa/      — Mesa GPU driver source and builds"
 echo "  firmware/  — Extracted firmware blobs from stock Android"
 echo "  rootfs/    — Root filesystem for the phone"
 echo "  images/    — Flashable boot images"
+echo "  tools/     — Staged helper tools such as avbtool.py"
 echo ""
 echo "Quick start:"
 echo "  1. Log out and back in (or run: source /etc/profile.d/expose-build.sh)"
