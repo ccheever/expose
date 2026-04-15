@@ -1006,6 +1006,92 @@ Interpretation:
 - but that review is still not write-ready, because the exact-build stock set
   and readable OEM manifest surface are both missing locally
 
+## Service-Manifest Surface Review
+
+Once the pink first-write set was explicit, the next safe step was to review the
+staged `25111Pro` service package again, but this time against the concrete
+first-write recommendation instead of against a generic "service package exists"
+question.
+
+Artifacts:
+
+- service-manifest surface review script:
+  `bash ./scripts/review-nothing-phone-service-manifest-surface.sh`
+- reference summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/service-manifest-surface-review/20260415T081851Z/summary.txt`
+
+Method:
+
+- inventory the extracted `25111Pro` service-package directory
+- extract manifest-related capability strings from `NothingFlashTool.exe`
+- enumerate the rawprogram, patch, and programmer filename variants exposed by
+  those strings
+- search both the extracted service-package directory and all of `roms-etc/`
+  for readable `rawprogram*.xml` / `patch*.xml` files
+- try a cheap host-side archive listing of the `.ntpi` payload
+- compare the readable local surface against the current evidence-based
+  first-write set:
+  - `boot_a`
+  - `init_boot_a`
+  - `vendor_boot_a`
+  - `dtbo_a`
+  - `vbmeta_a`
+  - `vbmeta_system_a`
+  - `vbmeta_vendor_a`
+
+Observed result:
+
+- `status=service-manifest-surface-opaque`
+- `NothingFlashTool.exe` clearly exposes:
+  - `LoadBinaryByNtpi`
+  - `ReadBack`
+  - rawprogram / patch parsing logic
+  - rawprogram variants:
+    - `rawprogram0.xml`
+    - `rawprogram1.xml`
+    - `rawprogram2.xml`
+    - `rawprogram3.xml`
+    - `rawprogram4.xml`
+    - `rawprogram5.xml`
+    - `rawprogram_unsparse0.xml`
+    - `rawprogram_unsparse_all.xml`
+    - `rawprogram_unsparse0_no_persist.xml`
+    - `rawprogram_unsparse_all_no_persist.xml`
+  - patch variants:
+    - `patch0.xml`
+    - `patch1.xml`
+    - `patch2.xml`
+    - `patch3.xml`
+    - `patch4.xml`
+    - `patch5.xml`
+    - `patch_all.xml`
+  - programmer variants:
+    - `25111Pro_DP_Full.melf`
+    - `25111Pro_DP_Lite.melf`
+    - `25111_DP_Full.melf`
+    - `25111_DP_Lite.melf`
+- there are still no readable `rawprogram*.xml` or `patch*.xml` files:
+  - inside the extracted service-package directory
+  - anywhere under staged `roms-etc/`
+- `NothingFlashTool.exe` strings do **not** expose slot-specific names for the
+  current evidence-based first-write set
+- cheap host-side archive probing still cannot enumerate the `.ntpi` payload
+  contents
+
+Interpretation:
+
+- the staged OEM bundle now exposes a **variant-level** manifest hint surface,
+  not a readable partition write map
+- the `_no_persist` filenames are useful: they imply the OEM tool likely has at
+  least one write-plan variant meant to avoid `persist`
+- that hint is still weaker than a reviewed manifest, because the current local
+  surface does not show which partitions each rawprogram / patch variant
+  actually targets
+- the blocker is now narrower than before:
+  - not "we have no OEM surface at all"
+  - but "the OEM surface is still capability-only and must be promoted either by
+    dynamic Windows capture or deeper static reverse engineering"
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?
@@ -1014,3 +1100,4 @@ Interpretation:
 4. On experiment-tier hardware with a tested rescue path, which existing `system/etc/ramdisk/build.prop` key is the best first Nothing `init_boot` breadcrumb target: `ro.bootimage.build.id`, `ro.bootimage.build.version.incremental`, or some other same-file in-place edit?
 5. Does `fastbootd` expose any additional read-only inspection path that the bootloader fastboot screen does not?
 6. Where can we obtain the exact `FroggerPro` EDL / NothingFlashTool package or matching signed firehose loader for HWID `002d80e101cf0000` and PK hash prefix `3118d4be87c9eea4`?
+7. Can a future Windows-side dynamic capture or deeper static RE recover the actual `rawprogram*.xml` / `patch*.xml` partition targets from the staged `25111Pro` service package?

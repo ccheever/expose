@@ -159,6 +159,47 @@ Interpret that correctly:
 - it is **not** yet an exact-build proof for the silver unit from static local inspection alone
 - exact-build confirmation still requires either decrypted package internals, a Windows-side live tool capture, or some other stronger provenance channel
 
+Before treating the staged OEM bundle as a reviewed write plan, also run:
+
+```bash
+bash ./scripts/review-nothing-phone-service-manifest-surface.sh
+```
+
+That writes a summary under:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/service-manifest-surface-review/<timestamp>/
+```
+
+Current local result:
+
+- `status=service-manifest-surface-opaque`
+- `NothingFlashTool.exe` exposes manifest-variant hints, including:
+  - `rawprogram0.xml` through `rawprogram5.xml`
+  - `rawprogram_unsparse0.xml`
+  - `rawprogram_unsparse_all.xml`
+  - `rawprogram_unsparse0_no_persist.xml`
+  - `rawprogram_unsparse_all_no_persist.xml`
+  - `patch0.xml` through `patch5.xml`
+  - `patch_all.xml`
+- the same strings also confirm:
+  - `LoadBinaryByNtpi`
+  - `ReadBack`
+  - rawprogram / patch parsing logic inside the Windows tool
+- the staged package still does **not** expose:
+  - readable `rawprogram*.xml` or `patch*.xml` files
+  - slot-specific names for the current evidence-based first-write set
+  - a host-readable archive listing of the `.ntpi` payload
+
+Interpret that correctly:
+
+- the staged Windows path now exposes **capability and variant hints**, not a reviewed partition write map
+- the `_no_persist` rawprogram names are useful evidence that multiple manifest variants likely exist
+- the repo still needs either:
+  - a dynamic Windows capture of the tool's effective rawprogram / patch selection, or
+  - deeper static reverse engineering of the `.ntpi` container
+- until then, the first-write review remains blocked even though the current likely write scope is narrower
+
 Before relying on prior Windows readback evidence, also review whether the dated
 snapshot directories are actually staged in the reachable workspace:
 

@@ -430,6 +430,54 @@ Interpret that correctly:
 - the repo now knows the smallest honest first-write scope
 - it still does **not** know enough to approve a write today
 
+If you need to review how much OEM write-manifest surface is actually exposed by
+the staged `25111Pro` service package, run:
+
+```bash
+bash ./scripts/review-nothing-phone-service-manifest-surface.sh
+```
+
+That writes a summary under:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/service-manifest-surface-review/<timestamp>/summary.txt
+```
+
+Current local result:
+
+- `status=service-manifest-surface-opaque`
+- `NothingFlashTool.exe` exposes:
+  - `rawprogram0.xml` through `rawprogram5.xml`
+  - `rawprogram_unsparse0.xml`
+  - `rawprogram_unsparse_all.xml`
+  - `rawprogram_unsparse0_no_persist.xml`
+  - `rawprogram_unsparse_all_no_persist.xml`
+  - `patch0.xml` through `patch5.xml`
+  - `patch_all.xml`
+  - `25111Pro_DP_Full.melf`
+  - `25111Pro_DP_Lite.melf`
+- the tool strings also show:
+  - `LoadBinaryByNtpi`
+  - `ReadBack`
+  - rawprogram / patch parsing error paths
+- still missing:
+  - any readable `rawprogram*.xml` or `patch*.xml` file in the extracted service package
+  - any readable `rawprogram*.xml` or `patch*.xml` staged anywhere under `roms-etc`
+  - any slot-specific partition names for the current first-write set in `NothingFlashTool.exe`
+  - any host-side archive listing of the `.ntpi` payload
+
+Interpret that correctly:
+
+- the staged OEM bundle now gives a **variant-level** hint surface, not a
+  reviewable write manifest
+- the `_no_persist` filenames are useful evidence that the tool likely has more
+  than one write-plan variant
+- the repo still does **not** have a readable OEM partition write map for the
+  current first-write recommendation
+- the next honest step is still:
+  - dynamic Windows capture of the tool's effective manifest surface, or
+  - deeper static reverse engineering of the `.ntpi` / tool internals
+
 Current Linux-host result on the silver reserve unit:
 
 - summary: `~/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T033319Z/summary.txt`

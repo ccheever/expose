@@ -37,6 +37,7 @@ Audited scripts:
 - `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
 - `scripts/analyze-nothing-phone-init-boot-readback.sh`
 - `scripts/review-nothing-phone-pink-restore-write-set.sh`
+- `scripts/review-nothing-phone-service-manifest-surface.sh`
 - `scripts/review-nothing-phone-stock-restore-set.sh`
 - `scripts/review-nothing-phone-service-package.sh`
 - `scripts/review-nothing-phone-windows-readback-set.sh`
@@ -114,6 +115,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
 | `analyze-nothing-phone-init-boot-readback.sh` | **Current** | Produces the offline pink-init_boot comparison bundle: readback vs stock vs historical local probe, including ramdisk hashes, archive deltas, and footer shape |
 | `review-nothing-phone-pink-restore-write-set.sh` | **Current** | Produces the offline pink restore-write-set bundle: pink-vs-silver boot-chain comparison, exact overwritten partition identity, first-write recommendation, and current blockers |
+| `review-nothing-phone-service-manifest-surface.sh` | **Current** | Produces the offline OEM-manifest surface bundle: readable-manifest presence, rawprogram / patch variant hints, NTPI archive-probe result, and whether the staged service package exposes a reviewable write plan for the current first-write set |
 | `review-nothing-phone-stock-restore-set.sh` | **Current** | Produces the host-side restore-set review bundle: staged boot-chain completeness, staged `init_boot` identity, live-device comparison, and exact-vs-adjacent archive inventory |
 | `review-nothing-phone-service-package.sh` | **Current** | Produces the local static service-package review bundle: extracted-tool inventory, NTPI header evidence, EXE capability markers, and whether any plaintext exact-build proof exists locally |
 | `review-nothing-phone-windows-readback-set.sh` | **Current** | Produces the local Windows-readback staging review bundle: whether the dated `ReadBackFiles-*` / `LogFiles-*` snapshots are staged at all, and whether the silver slot-a readback set is locally reviewable |
@@ -629,6 +631,75 @@ Practical consequence:
   - missing exact-build stock assets
   - missing readable OEM manifest surface
 - that is progress, because any future write approval can now argue against one concrete artifact instead of against several disconnected LLP claims
+
+### 19. The staged OEM bundle now exposes variant hints, but the manifest surface is still opaque
+
+Once the first-write set itself was explicit, the next safe follow-on step was
+to ask a narrower question:
+
+- does the staged `25111Pro` service package expose a **reviewable** OEM
+  manifest surface for that write set, or only capability hints?
+
+Artifact:
+
+- `scripts/review-nothing-phone-service-manifest-surface.sh`
+
+The first local run produced:
+
+- summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/service-manifest-surface-review/20260415T081851Z/summary.txt`
+- `status=service-manifest-surface-opaque`
+- `NothingFlashTool.exe` clearly exposes:
+  - `LoadBinaryByNtpi`
+  - `ReadBack`
+  - rawprogram / patch parsing logic
+  - rawprogram variants:
+    - `rawprogram0.xml`
+    - `rawprogram1.xml`
+    - `rawprogram2.xml`
+    - `rawprogram3.xml`
+    - `rawprogram4.xml`
+    - `rawprogram5.xml`
+    - `rawprogram_unsparse0.xml`
+    - `rawprogram_unsparse_all.xml`
+    - `rawprogram_unsparse0_no_persist.xml`
+    - `rawprogram_unsparse_all_no_persist.xml`
+  - patch variants:
+    - `patch0.xml`
+    - `patch1.xml`
+    - `patch2.xml`
+    - `patch3.xml`
+    - `patch4.xml`
+    - `patch5.xml`
+    - `patch_all.xml`
+  - programmer variants:
+    - `25111Pro_DP_Full.melf`
+    - `25111Pro_DP_Lite.melf`
+    - `25111_DP_Full.melf`
+    - `25111_DP_Lite.melf`
+- the extracted service-package directory still contains **no** readable
+  `rawprogram*.xml` / `patch*.xml` files
+- staged `roms-etc/` still contains **no** readable `rawprogram*.xml` /
+  `patch*.xml` files anywhere
+- `NothingFlashTool.exe` strings do **not** expose slot-specific names for the
+  current evidence-based first-write set
+- cheap host-side archive probing still cannot enumerate the `.ntpi` payload
+
+Practical consequence:
+
+- the repo no longer treats "missing OEM manifest surface" as a vague blocker
+- the local OEM surface is now classified more precisely:
+  - capability and variant hints present
+  - readable partition write map absent
+- the `_no_persist` rawprogram names are useful evidence that the OEM tool
+  likely has more than one write-plan variant
+- but they are still not enough to approve a write, because the current local
+  evidence does not show which partitions each rawprogram / patch variant
+  actually touches
+- the remaining honest next step is now explicit:
+  - dynamic Windows capture of the tool's effective rawprogram / patch choice,
+    or
+  - deeper static reverse engineering of the `.ntpi` container and loader path
 
 ## Findings that remain intentionally unresolved
 
