@@ -558,11 +558,71 @@ Inference:
 - put differently: `boot.img` remains a good reversible control point for kernel and cmdline breadcrumbs, but it still does **not** look like the authoritative control point for the generic ramdisk that satisfies `init=...` on `FroggerPro`
 - that makes the reserve-device answer narrower and more useful: the project no longer needs more boot-only init-path variants on the silver unit to justify the `init_boot` hypothesis
 
+## Stock `init_boot` Component Analysis
+
+On April 14, 2026, the next safe step was to stop using the silver reserve unit for early-userspace takeovers and instead analyze the staged stock `init_boot` ramdisk plus the live stock Android file surface.
+
+Artifacts:
+
+- analyzer script:
+  `./scripts/analyze-nothing-phone-init-boot-stock-components.sh`
+- analysis summary:
+  `/home/ccheever/expose-build/images/nothing-init-boot-stock-component-analysis-20260415T011601Z/summary.txt`
+
+Method:
+
+- unpack the staged `FroggerPro_B4.1-260323-1635` stock `init_boot` ramdisk on the Linux build machine
+- inventory its regular files, symlinks, build properties, and key binary strings
+- compare that staged ramdisk shape against a read-only `adb` view of the live silver unit running build `FroggerPro_B4.1-260128-1407`
+
+Observed staged ramdisk shape:
+
+- regular files:
+  - `/init`
+  - `/system/bin/snapuserd_ramdisk`
+  - `/system/etc/init/snapuserd.rc`
+  - `/system/etc/ramdisk/build.prop`
+- symlink:
+  - `/system/bin/snapuserd -> snapuserd_ramdisk`
+- `system/etc/ramdisk/build.prop` contains exactly the 15-key bootimage property family:
+  - `ro.product.bootimage.{brand,device,manufacturer,model,name}`
+  - `ro.bootimage.build.{date,date.utc,fingerprint,id,tags,type,version.incremental,version.release,version.release_or_codename,version.sdk}`
+- the staged ramdisk `/init` is a static AArch64 Android binary that references:
+  - `system/etc/ramdisk/build.prop`
+  - `second_stage_resources`
+  - `debug_ramdisk`
+  - `snapuserd`
+
+Observed live stock Android surface:
+
+- `getprop` on the silver unit exposes the same 15 bootimage property keys under:
+  - `ro.bootimage.*`
+  - `ro.product.bootimage.*`
+- the live phone also reports active virtual A/B properties such as:
+  - `ro.virtual_ab.enabled=true`
+  - `ro.virtual_ab.userspace.snapshots.enabled=true`
+- `/system/etc/init/snapuserd.rc` is visible on the live phone and matches the staged stock file exactly
+- `/system/etc/ramdisk/build.prop` is **not** present on the live phone
+- `/system/bin/snapuserd_ramdisk` is **not** present on the live phone
+- `/debug_ramdisk` and `/second_stage_resources` both exist as directories, but both are empty in the steady-state Android view
+
+Interpretation:
+
+- on `FroggerPro`, the stock generic ramdisk clearly contributes a durable Android-visible breadcrumb surface already: the `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- by contrast, passive filesystem residue from the ramdisk is weak:
+  - the ramdisk `build.prop` file itself is not left behind as a readable live file
+  - the ramdisk-only `snapuserd_ramdisk` helper is not visible after a normal boot
+  - the two obvious scratch directories are empty in the steady-state view
+- the visible live `snapuserd.rc` file is therefore not yet a strong breadcrumb target; even though it matches the staged stock file, that does not prove a harmless mutation there would survive into Android in a uniquely attributable way
+- the safest future `init_boot` breadcrumb candidate is now much narrower:
+  - on experiment-tier hardware only, start with an in-place mutation of an existing `system/etc/ramdisk/build.prop` bootimage property while leaving stock `/init` untouched
+  - do **not** go back to wrapper-style `/init` replacement on the reserve unit
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?
 2. Does the unpacked stock image confirm the WLAN chip as `qca6750`, `wcn7750`, or a board-specific packaging of the same family?
 3. Where are the relevant panel and touch DT fragments split between `boot.img`, `vendor_boot.img`, and `dtbo.img` on this device?
-4. On experiment-tier hardware with a tested rescue path, what is the most useful next payload for `/first_stage_init`: richer kmsg breadcrumbs, persistent artifact capture, a minimal rescue shell, or an early `adbd` path?
+4. On experiment-tier hardware with a tested rescue path, which existing `system/etc/ramdisk/build.prop` key is the best first Nothing `init_boot` breadcrumb target: `ro.bootimage.build.id`, `ro.bootimage.build.version.incremental`, or some other same-file in-place edit?
 5. Does `fastbootd` expose any additional read-only inspection path that the bootloader fastboot screen does not?
 6. Where can we obtain the exact `FroggerPro` EDL / NothingFlashTool package or matching signed firehose loader for HWID `002d80e101cf0000` and PK hash prefix `3118d4be87c9eea4`?

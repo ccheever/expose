@@ -297,6 +297,28 @@ If you want to build the `init_boot` side of that probe, use:
 ./scripts/build-phase0-init-boot-probe-image.sh
 ```
 
+Before planning any future Nothing `init_boot` experiment, run the stock-component pass first:
+
+```bash
+ANDROID_SERIAL=<nothing-phone-serial> \
+./scripts/analyze-nothing-phone-init-boot-stock-components.sh
+```
+
+That writes a summary under:
+
+```bash
+~/expose-build/images/nothing-init-boot-stock-component-analysis-<timestamp>/summary.txt
+```
+
+Current result on `FroggerPro`:
+
+- the staged stock `init_boot` ramdisk contains only `/init`, `snapuserd_ramdisk`, `snapuserd.rc`, and `system/etc/ramdisk/build.prop`, plus the `snapuserd -> snapuserd_ramdisk` symlink
+- the live phone already exposes the full `ro.bootimage.*` / `ro.product.bootimage.*` property family in Android
+- the live phone does **not** expose `/system/etc/ramdisk/build.prop` or `/system/bin/snapuserd_ramdisk` after a normal boot
+- `/system/etc/init/snapuserd.rc` is visible and matches stock, but that alone does not prove it is the best durable breadcrumb surface
+
+So the safest future `init_boot` breadcrumb candidate is an in-place edit of an existing bootimage property in `system/etc/ramdisk/build.prop` on experiment-tier hardware, not another `/init` wrapper on the silver reserve unit.
+
 **Do not flash that `init_boot` probe casually.** Live testing on `FroggerPro` showed that a bad generic-ramdisk wrapper can push the phone out of Android, past ordinary fastboot recovery, and down into Qualcomm `9008` EDL mode. At that point, recovery depends on an exact model-matched Nothing / firehose package. Until that rescue path exists locally, treat persistent `init_boot` flashing as out of scope for routine Phase 0 experiments.
 
 If you ever do need to force host-visible EDL from a black-screen state, the working hardware sequence on this device was:

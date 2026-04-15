@@ -34,6 +34,7 @@ Those are both real and useful, but scripts must not blur them together.
 Audited scripts:
 
 - `scripts/setup-build-machine.sh`
+- `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
 - `scripts/build-phase0-kernel.sh`
 - `scripts/build-phase0-initramfs.sh`
 - `scripts/build-phase0-stock-kernel-probe-image.sh`
@@ -104,6 +105,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | Script / doc | Classification | Why |
 |---|---|---|
 | `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep` and `device-tree-compiler`, which better matches the actual Phase 0 toolchain |
+| `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
 | `build-phase0-kernel.sh` | **Current after patch** | Had a real default-path bug; now supports `~/expose-build/kernel/linux` and falls back to the older layout |
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
 | `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
@@ -235,6 +237,29 @@ Inference:
 - `boot.img` remains a proven reversible control point for kernel and cmdline breadcrumbs
 - the effective generic-ramdisk / early-userspace path still appears to come from `init_boot`, not from the transient `boot.img` ramdisk
 
+### 9. The next safe Nothing `init_boot` step is now an offline stock-component pass
+
+After the `/expose-init` discriminator closed the reserve-device `boot.img` question, the project added:
+
+- `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
+
+That script uses only:
+
+- the staged Nothing stock archive
+- optional read-only `adb` against a live phone
+
+The first live run showed:
+
+- the staged `init_boot` ramdisk has only four regular files and one symlink
+- the staged `system/etc/ramdisk/build.prop` carries the 15-key `ro.bootimage.*` / `ro.product.bootimage.*` property family
+- the live silver unit already exposes that same property-key family in Android
+- the live phone does **not** expose the ramdisk `build.prop` file or `snapuserd_ramdisk` as readable steady-state filesystem residue
+
+Practical consequence:
+
+- the safest future experiment-tier `init_boot` breadcrumb is no longer "replace `/init` again"
+- it is "mutate an existing bootimage property in `system/etc/ramdisk/build.prop` while leaving stock `/init` untouched"
+
 ## Findings that remain intentionally unresolved
 
 ### 1. BusyBox source provenance is still too soft
@@ -290,6 +315,7 @@ The next work item should be:
 - keep `run-nothing-phone-stock-kernel-probe.sh` as the reversible stock-kernel baseline
 - treat the footer-aware cmdline breadcrumb path and the stock-kernel breadcrumb path as the two proven reversible evidence paths
 - treat the `/expose-init` discriminator as sufficient reserve-device evidence that `boot.img` is not the right place to keep pushing for early-userspace takeover
+- use `analyze-nothing-phone-init-boot-stock-components.sh` before any future Nothing `init_boot` work so the planned breadcrumb surface is justified from stock evidence first
 - reserve future early-userspace work for an experiment-tier device or for a safer `init_boot`-aware method
 
 That is the shortest honest path from the audit into the next usable engineering milestone.
