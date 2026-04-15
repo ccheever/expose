@@ -135,6 +135,30 @@ The current staged `NothingFlashTool` path is the preferred Windows path for thi
 
 Setup is tool-specific. Do not guess. Use the tool's own documentation, and stage it on the Windows box in a way that matches whatever provenance you have for it. Record the exact version and origin in your notes.
 
+Before treating the staged package as an exact-build rescue set, run the local static review:
+
+```bash
+./scripts/review-nothing-phone-service-package.sh
+```
+
+That writes a summary under:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/service-package-review/<timestamp>/
+```
+
+Current local result:
+
+- the extracted service bundle is complete enough to identify the tool path
+- `NothingFlashTool.exe` clearly references `LoadBinaryByNtpi`, `25111Pro_DP_Full.melf`, `25111Pro_DP_Lite.melf`, `rawprogram*.xml`, `patch*.xml`, and `ReadBack`
+- the `.ntpi` file exposes the `NTPI` plaintext header, but simple plaintext search does **not** reveal the silver unit's exact build incremental `2601281407`
+
+Interpret that correctly:
+
+- the package remains a strong **service-tool candidate**
+- it is **not** yet an exact-build proof for the silver unit from static local inspection alone
+- exact-build confirmation still requires either decrypted package internals, a Windows-side live tool capture, or some other stronger provenance channel
+
 ## Step 4 - Do not flash yet. Read first.
 
 This is the step operators skip and regret. It is called out explicitly in LLP 0106 Phase 2 and Phase 3.

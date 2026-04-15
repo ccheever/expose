@@ -140,6 +140,63 @@ That gap does not invalidate the main result, because the Windows path itself wa
 
 If a future comparison needs complete symmetry, the right follow-up is one more read-only EDL pass on the silver unit for `init_boot_a` only.
 
+## Local Static Service-Package Review
+
+After the read-only validation, the next safe follow-on step was to review the staged service package locally without launching the Windows tool again.
+
+Artifacts:
+
+- review script:
+  `./scripts/review-nothing-phone-service-package.sh`
+- local static review summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/service-package-review/20260415T054312Z/summary.txt`
+
+Method:
+
+- inventory the extracted Windows tool directory under `roms-etc/nothing-4a-pro-unbrick-20260204/...`
+- verify the `.ntpi` begins with the expected `NTPI` plaintext header
+- search `NothingFlashTool.exe` strings for:
+  - `LoadBinaryByNtpi`
+  - `25111Pro_DP_Full.melf`
+  - `25111Pro_DP_Lite.melf`
+  - `rawprogram*.xml`
+  - `patch*.xml`
+  - `ReadBack`
+- search the raw `.ntpi` payload for plaintext occurrences of:
+  - `2601281407`
+  - `2603231635`
+  - `FroggerPro`
+  - `A069P`
+  - `25111Pro`
+  - boot-chain partition names
+
+Observed result:
+
+- `status=service-package-candidate-opaque`
+- the extracted tool bundle is structurally complete:
+  - `.ntpi`
+  - `NothingFlashTool.exe`
+  - `flash.dll`
+  - `imageChecker.dll`
+  - the guide PDF
+- the `.ntpi` does expose the `NTPI` header
+- the EXE clearly references:
+  - `LoadBinaryByNtpi`
+  - `25111Pro_DP_Full.melf`
+  - `25111Pro_DP_Lite.melf`
+  - `rawprogram*.xml`
+  - `patch*.xml`
+  - `ReadBack`
+- the raw `.ntpi` payload does **not** expose the live silver-unit build incremental `2601281407` through simple plaintext search
+
+Interpretation:
+
+- this strengthens the staged-package story in one way:
+  - it is plainly a real Nothing service-tool bundle for `25111Pro`
+- and weakens overconfidence in another:
+  - static local inspection still does **not** prove that the package contains the silver unit's exact `2601281407` build
+- the package therefore remains a candidate rescue asset, not an exact-build restore proof
+
 ## Implications
 
 ### For LLP 0106

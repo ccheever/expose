@@ -36,6 +36,7 @@ Audited scripts:
 - `scripts/setup-build-machine.sh`
 - `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
 - `scripts/review-nothing-phone-stock-restore-set.sh`
+- `scripts/review-nothing-phone-service-package.sh`
 - `scripts/build-phase0-kernel.sh`
 - `scripts/build-phase0-initramfs.sh`
 - `scripts/build-phase0-stock-kernel-probe-image.sh`
@@ -109,6 +110,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep`, `device-tree-compiler`, and `fakeroot`, which better matches the actual Phase 0 toolchain |
 | `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
 | `review-nothing-phone-stock-restore-set.sh` | **Current** | Produces the host-side restore-set review bundle: staged boot-chain completeness, staged `init_boot` identity, live-device comparison, and exact-vs-adjacent archive inventory |
+| `review-nothing-phone-service-package.sh` | **Current** | Produces the local static service-package review bundle: extracted-tool inventory, NTPI header evidence, EXE capability markers, and whether any plaintext exact-build proof exists locally |
 | `build-phase0-kernel.sh` | **Current after patch** | Had a real default-path bug; now supports `~/expose-build/kernel/linux` and falls back to the older layout |
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
 | `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
@@ -446,6 +448,36 @@ Practical consequence:
   - coherent adjacent set present
   - exact live-build set absent
 - this gives future experiment-tier review a concrete prerequisite instead of a remembered caveat
+
+### 15. The service package is now reviewable as a local opaque candidate
+
+The next safe follow-on step was to make the staged Windows service package reviewable from local disk without pretending that local disk inspection can decrypt NTPI.
+
+Artifact:
+
+- `scripts/review-nothing-phone-service-package.sh`
+
+The script verifies:
+
+- the extracted tool bundle is present
+- the `.ntpi` starts with the expected `NTPI` header
+- `NothingFlashTool.exe` references `LoadBinaryByNtpi`, `25111Pro_DP_*.melf`, `rawprogram*.xml`, `patch*.xml`, and `ReadBack`
+- the raw `.ntpi` payload does or does not expose exact-build markers in plaintext
+
+The first local run produced:
+
+- summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/service-package-review/20260415T054312Z/summary.txt`
+- `status=service-package-candidate-opaque`
+- EXE capability markers present
+- no plaintext hit for exact silver-unit build incremental `2601281407`
+
+Practical consequence:
+
+- the repo now distinguishes between:
+  - "this is plainly a real 25111Pro service-tool bundle"
+  - "this bundle is statically proven to contain the exact silver-unit build"
+- only the first statement is true today
 
 ## Findings that remain intentionally unresolved
 
