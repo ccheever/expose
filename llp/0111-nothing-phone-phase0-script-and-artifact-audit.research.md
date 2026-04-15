@@ -39,6 +39,7 @@ Audited scripts:
 - `scripts/build-phase0-initramfs.sh`
 - `scripts/build-phase0-stock-kernel-probe-image.sh`
 - `scripts/build-phase0-init-boot-probe-image.sh`
+- `scripts/preflight-nothing-phone-init-boot-write.sh`
 - `scripts/build-nothing-phone-boot-image.sh`
 - `scripts/fastboot-boot-phase0.sh`
 - `scripts/fastboot-boot-nothing-phone-probe.sh`
@@ -110,6 +111,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
 | `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
 | `build-phase0-init-boot-probe-image.sh` | **Usable only on Experiment-tier hardware** | Technically aligned with the boot-layout findings, but not appropriate as a routine reserve-device step after LLP 0106 / LLP 0107 |
+| `preflight-nothing-phone-init-boot-write.sh` | **Current after patch** | Adds the missing fail-closed write gate: it proves the probe image, staged rescue assets, target device identity, and operator assertions are all present before any future persistent `init_boot` write is even considered |
 | `build-nothing-phone-boot-image.sh` | **Current but generic** | Still useful as a shared builder, but its defaults are less evidence-first than the current Nothing-specific probe needs |
 | `fastboot-boot-phase0.sh` | **Current but missing bundle discipline** | Good primitive, but it only performs the boot; it does not create a structured evidence bundle |
 | `fastboot-flash-active-init-boot.sh` | **Dangerous stale helper, now gated** | Previously too casual for current fleet and rescue reality; now requires explicit dangerous confirmation and device checks |
@@ -339,6 +341,39 @@ Practical consequence:
   - a staged `init_boot` image that also preserves the stock AVB footer shape
 - this closes the host-side image-construction gap for the first experiment-tier property-only probe
 - it does **not** change the operational gate from LLP 0107: the silver reserve unit is still not allowed to take persistent `init_boot` risk
+
+### 12. The write gate is now encoded as a dry-run preflight instead of a memory test
+
+Once the builder was footer-aware, the next real risk was human ambiguity:
+
+- a future operator could look at the now-plausible image and forget that host-side image correctness is still not permission to write it
+
+The fix was to add:
+
+- `scripts/preflight-nothing-phone-init-boot-write.sh`
+
+That script is intentionally dry-run only. It:
+
+- checks that the staged probe image exists and still parses as an `init_boot` image with an AVB footer
+- checks that the staged stock archive and staged Nothing service archive exist locally
+- checks the connected device identity over adb
+- blocks known-good reserve serials explicitly
+- compares the staged stock `init_boot` footer fingerprint against the live bootimage fingerprint
+- requires explicit operator assertions for the fleet / rescue / restore-review gates that cannot be inferred safely from the host
+
+The first Linux-host run against the connected silver unit produced the desired result:
+
+- `status=blocked`
+- the script confirmed the host-side image and rescue assets are present
+- then it blocked on:
+  - reserve-unit serial `00339362A000940`
+  - staged-stock footer fingerprint mismatch (`2603231635` vs live `2601281407`)
+  - missing experiment-tier and rescue-repeatability assertions
+
+Practical consequence:
+
+- the repo now encodes the real `init_boot` persistence blocker directly
+- "do not flash this on the silver unit" is no longer just a sentence in an LLP; it is a reproducible failing preflight
 
 ## Findings that remain intentionally unresolved
 

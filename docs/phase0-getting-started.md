@@ -333,6 +333,45 @@ Current offline verified result on the Linux build machine:
 
 That still does **not** make the image safe to flash on the silver reserve unit. It only means the host-side property-only path is now honest about both ramdisk fidelity and AVB footer preservation.
 
+Before any future persistent Nothing `init_boot` write, run the explicit preflight gate:
+
+```bash
+ANDROID_SERIAL=<target-serial> \
+DEVICE_RISK_TIER=experiment \
+RESCUE_PATH_EXERCISED_ON_OTHER_HARDWARE=yes \
+REDUNDANCY_READY=yes \
+STOCK_RESTORE_SET_REVIEWED=yes \
+WRITE_PLAN_REVIEWED=yes \
+./scripts/preflight-nothing-phone-init-boot-write.sh \
+  --probe-image ~/expose-build/images/init_boot-expose-buildid-probe-footer-aware.img
+```
+
+That writes a summary under:
+
+```bash
+~/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/<timestamp>/summary.txt
+```
+
+The gate is intentionally fail-closed. It checks:
+
+- that the staged probe image exists and still parses as an `init_boot` image with an AVB footer
+- that staged stock rescue assets are present locally
+- that the connected device is actually a `FroggerPro`
+- that the connected serial is not one of the known-good reserve serials
+- that the staged stock `init_boot` footer fingerprint matches the live device, unless the operator explicitly allows an adjacent reviewed stock set
+- that the operator has explicitly asserted the experiment-tier and rescue-path prerequisites
+
+Current Linux-host result on the silver reserve unit:
+
+- summary: `~/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T030524Z/summary.txt`
+- status: `blocked`
+- blockers:
+  - the connected serial `00339362A000940` is the known-good reserve unit
+  - the staged stock `init_boot` footer fingerprint `.../2603231635` does not match the live bootimage fingerprint `.../2601281407`
+  - the experiment-tier, rescue-repeatability, redundancy, restore-review, and write-plan assertions were not provided
+
+That is the correct outcome today. If this preflight ever returns `ready` for the silver unit before the fleet and rescue facts have changed, assume the gate is wrong.
+
 Before planning any future Nothing `init_boot` experiment, run the stock-component pass first:
 
 ```bash

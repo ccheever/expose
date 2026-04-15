@@ -716,6 +716,50 @@ Interpretation:
 - this still does **not** open the reserve-device gate
 - the remaining blocker is no longer "can the host build a structurally plausible image?" It is "is there an experiment-tier device plus a proven rescue path that justify writing it anywhere?"
 
+## Persistent `init_boot` Write Preflight Gate
+
+On April 15, 2026, the next safe follow-on step was to encode that remaining blocker directly in a dry-run preflight instead of leaving it as LLP prose and operator memory.
+
+Artifacts:
+
+- preflight script:
+  `./scripts/preflight-nothing-phone-init-boot-write.sh`
+- silver-unit blocked preflight summary:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-write-preflight/20260415T030524Z/summary.txt`
+
+Method:
+
+- inspect the staged footer-aware property-only probe image
+- inspect the staged stock `init_boot` AVB footer
+- confirm that the Linux host has the staged stock archive and staged Nothing service archive
+- compare the connected device's live `ro.bootimage.build.fingerprint` against the staged stock `init_boot` footer fingerprint
+- require explicit operator assertions for:
+  - experiment-tier hardware
+  - rescue-path repeatability on other hardware
+  - fleet redundancy readiness
+  - reviewed restore set
+  - reviewed write / slot plan
+
+Observed result against the connected silver unit:
+
+- `status=blocked`
+- the preflight did confirm several host-side prerequisites:
+  - the probe image exists
+  - the probe image still parses as `init_boot`
+  - `avb_footer_preserved=yes`
+  - the staged stock archive and staged service archive are both present
+  - the connected device is a live unlocked `FroggerPro`
+- the preflight then blocked for exactly the right reasons:
+  - the connected serial is `00339362A000940`, which is the known-good reserve unit
+  - the staged stock `init_boot` footer fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2603231635:user/release-keys` does **not** match the live bootimage fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`
+  - none of the experiment-tier / rescue-repeatability / restore-review operator assertions were provided
+
+Interpretation:
+
+- the project now has an explicit fail-closed write gate for Nothing `init_boot`
+- the silver unit is blocked not by hand-wavy caution, but by concrete mismatches and unmet recovery-policy prerequisites
+- that is the correct result for the current fleet state
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?
