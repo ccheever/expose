@@ -618,6 +618,58 @@ Interpretation:
   - on experiment-tier hardware only, start with an in-place mutation of an existing `system/etc/ramdisk/build.prop` bootimage property while leaving stock `/init` untouched
   - do **not** go back to wrapper-style `/init` replacement on the reserve unit
 
+## Offline `init_boot` Property-Only Probe Prep
+
+On April 15, 2026, the next safe step was to prove that the first experiment-tier `init_boot` breadcrumb could be prepared offline without mutating stock `/init` or losing ramdisk special files.
+
+Artifacts:
+
+- builder:
+  `./scripts/build-phase0-init-boot-probe-image.sh`
+- archive patch helper:
+  `./scripts/patch-cpio-newc.py`
+- offline output image:
+  `/home/ccheever/expose-build/images/init_boot-expose-buildid-probe.img`
+- offline build summary:
+  `/home/ccheever/expose-build/images/init_boot-expose-buildid-probe.summary.txt`
+
+Method:
+
+- use `PROBE_MODE=ramdisk-build-prop`
+- read the staged stock `init_boot` ramdisk only far enough to hash `/init` and inspect `system/etc/ramdisk/build.prop`
+- replace only the existing `ro.bootimage.build.id` line inside the `newc` archive
+- rebuild `init_boot.img` using the stock `init_boot` mkbootimg argument set
+- verify the rebuilt ramdisk contents offline without touching the phone
+
+Observed result:
+
+- the rebuilt image summary records:
+  - `mkbootimg_strategy=stock-init_boot-args`
+  - `archive_mutation_strategy=newc-member-replace`
+  - `bootability_status=offline-build-only`
+  - `avb_footer_preserved=no`
+- the targeted property changed:
+  - `ro.bootimage.build.id`
+  - from `AQ3A.250924.001`
+  - to `AQ3A.250924.909`
+- stock `/init` stayed byte-identical:
+  - `stock_init_sha256=4c7d5cd1dc0b3846a398a06672925fccec26e2015372fb4f190563600777493b`
+  - `rebuilt_init_sha256=4c7d5cd1dc0b3846a398a06672925fccec26e2015372fb4f190563600777493b`
+  - `init_changed=no`
+- unpacking the rebuilt ramdisk offline still showed the stock device nodes:
+  - `dev/null`
+  - `dev/console`
+  - `dev/urandom`
+
+Interpretation:
+
+- a filesystem unpack / repack is not the right primitive for the first Nothing property-only `init_boot` breadcrumb on an unprivileged Linux host, because it can lose special-file fidelity
+- archive-level member replacement is the right safe-preparation primitive for this specific experiment
+- this is still only a staging result, not a device result:
+  - no partition was written
+  - no phone was flashed or booted
+  - the resulting image remains for experiment-tier hardware only until a tested rescue path exists
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Expose OS Phase 0 — build a temporary init_boot image that wraps the stock Android init binary
+# Expose OS Phase 0 — build a temporary Nothing init_boot probe image
 # @ref LLP 0066#why-android-boot-images-for-boot-init_boot-vendor_boot — modern Android devices split boot metadata across boot, init_boot, and vendor_boot
-# @ref LLP 0099#second-temporary-boot-probe — live testing showed that a transient boot.img can alter cmdline but does not replace the generic ramdisk on this device, so init_boot is the right control point for initramfs probes
+# @ref LLP 0099#stock-init_boot-component-analysis — the safest future Nothing init_boot breadcrumb starts with a stock-/init property mutation, not another reserve-unit init wrapper
 
 set -euo pipefail
 
@@ -9,16 +9,30 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 IMAGES_DIR="$EXPOSE_BUILD_ROOT/images"
 ARCHIVE_ROOT="${ARCHIVE_ROOT:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635}"
+STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$ARCHIVE_ROOT/image-boot/init_boot.img}"
 STOCK_RAMDISK_IMAGE="${STOCK_RAMDISK_IMAGE:-$ARCHIVE_ROOT/unpacked/init_boot/ramdisk}"
 BUSYBOX_BIN="${BUSYBOX_BIN:-$EXPOSE_BUILD_ROOT/busybox/busybox}"
 WORK_DIR="${WORK_DIR:-$EXPOSE_BUILD_ROOT/rootfs/init_boot_probe}"
-OVERLAY_DIR="$WORK_DIR/overlay"
+PREVIEW_ROOT_DIR="$WORK_DIR/preview-root"
 ROOT_DIR="$WORK_DIR/root"
+UNPACK_DIR="$WORK_DIR/unpack"
+MERGED_CPIO="$WORK_DIR/merged.cpio"
 MERGED_RAMDISK="$WORK_DIR/merged-ramdisk.lz4"
+FAKEROOT_STATE_FILE="$WORK_DIR/fakeroot.state"
+FAKEROOT_SCRIPT="$WORK_DIR/fakeroot-repack.sh"
 OUTPUT_IMAGE="${OUTPUT_IMAGE:-$IMAGES_DIR/init_boot-expose-probe.img}"
-MKBOOTIMG_PY="${MKBOOTIMG_PY:-$EXPOSE_BUILD_ROOT/mkbootimg/mkbootimg.py}"
+SUMMARY_FILE_DEFAULT="${OUTPUT_IMAGE%.img}.summary.txt"
+if [ "$SUMMARY_FILE_DEFAULT" = "$OUTPUT_IMAGE" ]; then
+    SUMMARY_FILE_DEFAULT="${OUTPUT_IMAGE}.summary.txt"
+fi
+SUMMARY_FILE="${SUMMARY_FILE:-$SUMMARY_FILE_DEFAULT}"
 HEADER_VERSION="${HEADER_VERSION:-4}"
 STOCK_INIT_BACKUP_NAME="${STOCK_INIT_BACKUP_NAME:-init.expose-stock}"
+PROBE_MODE="${PROBE_MODE:-init-wrapper}"
+PROBE_TAG="${PROBE_TAG:-nothing_init_boot_probe_$(date -u +%Y%m%dT%H%M%SZ)}"
+RAMDISK_PROP_KEY="${RAMDISK_PROP_KEY:-ro.bootimage.build.id}"
+RAMDISK_PROP_VALUE="${RAMDISK_PROP_VALUE:-AQ3A.250924.909}"
+CPIO_PATCHER="${CPIO_PATCHER:-$SCRIPT_DIR/patch-cpio-newc.py}"
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -27,67 +41,196 @@ require_command() {
     fi
 }
 
+require_file() {
+    if [ ! -f "$1" ]; then
+        echo "ERROR: Required file not found: $1" >&2
+        exit 1
+    fi
+}
+
+sha256_file() {
+    sha256sum "$1" | awk '{print $1}'
+}
+
+read_prop_value() {
+    local path="$1"
+    local key="$2"
+
+    awk -F= -v key="$key" '
+        $1 == key {
+            sub(/^[^=]*=/, "", $0)
+            print
+            exit
+        }
+    ' "$path"
+}
+
+set_mkbootimg_arg() {
+    local key="$1"
+    local value="$2"
+    local -a updated=()
+    local found=0
+    local skip_next=0
+
+    for ((i = 0; i < ${#MKBOOTIMG_ARGS[@]}; i++)); do
+        if [ "$skip_next" -eq 1 ]; then
+            skip_next=0
+            continue
+        fi
+
+        if [ "${MKBOOTIMG_ARGS[$i]}" = "$key" ]; then
+            updated+=("$key" "$value")
+            found=1
+            skip_next=1
+            continue
+        fi
+
+        updated+=("${MKBOOTIMG_ARGS[$i]}")
+    done
+
+    if [ "$found" -eq 0 ]; then
+        updated+=("$key" "$value")
+    fi
+
+    MKBOOTIMG_ARGS=("${updated[@]}")
+}
+
 require_command cpio
 require_command lz4
+require_command sha256sum
+require_command awk
+require_command chmod
+require_command find
+require_command mkbootimg
+require_command python3
+require_command stat
 
-if [ ! -f "$STOCK_RAMDISK_IMAGE" ]; then
-    echo "ERROR: Stock init_boot ramdisk not found: $STOCK_RAMDISK_IMAGE" >&2
-    echo "Unpack a stock FroggerPro boot bundle first." >&2
-    exit 1
-fi
+require_file "$STOCK_RAMDISK_IMAGE"
 
-if [ ! -x "$BUSYBOX_BIN" ]; then
+if [ "$PROBE_MODE" = "init-wrapper" ] && [ ! -x "$BUSYBOX_BIN" ]; then
     "$SCRIPT_DIR/build-phase0-initramfs.sh"
 fi
 
-if [ ! -x "$BUSYBOX_BIN" ]; then
+if [ "$PROBE_MODE" = "init-wrapper" ] && [ ! -x "$BUSYBOX_BIN" ]; then
     echo "ERROR: BusyBox binary not found: $BUSYBOX_BIN" >&2
     exit 1
 fi
 
-if [ -x "$MKBOOTIMG_PY" ]; then
-    MKBOOTIMG=(python3 "$MKBOOTIMG_PY")
-elif command -v mkbootimg >/dev/null 2>&1; then
-    MKBOOTIMG=(mkbootimg)
-else
-    echo "ERROR: mkbootimg not found. Install it or set MKBOOTIMG_PY." >&2
-    exit 1
-fi
-
 mkdir -p "$IMAGES_DIR" "$WORK_DIR"
-rm -rf "$OVERLAY_DIR"
-rm -rf "$ROOT_DIR"
-rm -f "$WORK_DIR/merged.cpio" "$MERGED_RAMDISK"
-mkdir -p "$ROOT_DIR"
+rm -rf "$PREVIEW_ROOT_DIR" "$ROOT_DIR" "$UNPACK_DIR"
+rm -f "$MERGED_CPIO" "$MERGED_RAMDISK" "$FAKEROOT_STATE_FILE" "$FAKEROOT_SCRIPT"
+mkdir -p "$PREVIEW_ROOT_DIR" "$ROOT_DIR"
 
 (
-    cd "$ROOT_DIR"
+    cd "$PREVIEW_ROOT_DIR"
     set +e
-    lz4 -dc "$STOCK_RAMDISK_IMAGE" | cpio -idmu --quiet
+    lz4 -dc "$STOCK_RAMDISK_IMAGE" | cpio -idmu --quiet >/dev/null 2>&1
     status=$?
     set -e
     if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
-        echo "ERROR: failed to extract stock init_boot ramdisk (cpio exit $status)" >&2
+        echo "ERROR: failed to inspect stock init_boot ramdisk (cpio exit $status)" >&2
         exit "$status"
     fi
 )
 
-if [ ! -x "$ROOT_DIR/init" ]; then
+if [ ! -x "$PREVIEW_ROOT_DIR/init" ]; then
     echo "ERROR: Stock ramdisk did not contain an executable /init" >&2
     exit 1
 fi
 
-mv "$ROOT_DIR/init" "$ROOT_DIR/$STOCK_INIT_BACKUP_NAME"
+PREVIEW_BUILD_PROP_PATH="$PREVIEW_ROOT_DIR/system/etc/ramdisk/build.prop"
+BUILD_PROP_EXISTS="no"
+BUILD_PROP_MODE_BEFORE=""
+BUILD_PROP_VALUE_BEFORE=""
+if [ -f "$PREVIEW_BUILD_PROP_PATH" ]; then
+    BUILD_PROP_EXISTS="yes"
+    BUILD_PROP_MODE_BEFORE="$(stat -c '%a' "$PREVIEW_BUILD_PROP_PATH")"
+    BUILD_PROP_VALUE_BEFORE="$(read_prop_value "$PREVIEW_BUILD_PROP_PATH" "$RAMDISK_PROP_KEY")"
+fi
 
-mkdir -p "$ROOT_DIR/bin"
-install -m 0755 "$BUSYBOX_BIN" "$ROOT_DIR/bin/busybox"
-for cmd in sh mount cat sleep mkdir ls touch grep echo; do
-    ln -sf busybox "$ROOT_DIR/bin/$cmd"
-done
+STOCK_INIT_SHA256="$(sha256_file "$PREVIEW_ROOT_DIR/init")"
+BUILD_PROP_CHANGED="no"
+BUILD_PROP_MODE_AFTER="$BUILD_PROP_MODE_BEFORE"
+BUILD_PROP_VALUE_AFTER="$BUILD_PROP_VALUE_BEFORE"
+REBUILT_INIT_SHA256="$STOCK_INIT_SHA256"
+INIT_CHANGED="no"
+ARCHIVE_MUTATION_STRATEGY=""
+FAKEROOT_USED="no"
 
-cat >"$ROOT_DIR/init" <<EOF
+if [ "$PROBE_MODE" = "ramdisk-build-prop" ]; then
+    require_file "$CPIO_PATCHER"
+
+    if [ "$BUILD_PROP_EXISTS" != "yes" ]; then
+        echo "ERROR: Stock ramdisk build.prop not found: $PREVIEW_BUILD_PROP_PATH" >&2
+        exit 1
+    fi
+
+    awk -F= -v OFS='=' -v key="$RAMDISK_PROP_KEY" -v value="$RAMDISK_PROP_VALUE" '
+        $1 == key {
+            print key, value
+            seen=1
+            next
+        }
+        { print }
+        END {
+            if (!seen) {
+                exit 19
+            }
+        }
+    ' "$PREVIEW_BUILD_PROP_PATH" >"$WORK_DIR/build.prop.modified" || {
+        status=$?
+        rm -f "$WORK_DIR/build.prop.modified"
+        if [ "$status" -eq 19 ]; then
+            echo "ERROR: Existing property not found in stock ramdisk build.prop: $RAMDISK_PROP_KEY" >&2
+            exit 1
+        fi
+        exit "$status"
+    }
+
+    BUILD_PROP_VALUE_AFTER="$(read_prop_value "$WORK_DIR/build.prop.modified" "$RAMDISK_PROP_KEY")"
+    if [ "$BUILD_PROP_VALUE_BEFORE" != "$BUILD_PROP_VALUE_AFTER" ]; then
+        BUILD_PROP_CHANGED="yes"
+    fi
+
+    lz4 -dc "$STOCK_RAMDISK_IMAGE" >"$WORK_DIR/stock-ramdisk.cpio"
+    python3 "$CPIO_PATCHER" \
+        --input "$WORK_DIR/stock-ramdisk.cpio" \
+        --output "$MERGED_CPIO" \
+        --replace "system/etc/ramdisk/build.prop=$WORK_DIR/build.prop.modified"
+
+    ARCHIVE_MUTATION_STRATEGY="newc-member-replace"
+else
+    require_command fakeroot
+    cat >"$FAKEROOT_SCRIPT" <<EOF
+#!/bin/bash
+set -euo pipefail
+cd "$ROOT_DIR"
+set +e
+lz4 -dc "$STOCK_RAMDISK_IMAGE" | cpio -idmu --quiet
+status=\$?
+set -e
+if [ "\$status" -ne 0 ] && [ "\$status" -ne 2 ]; then
+    echo "ERROR: failed to extract stock init_boot ramdisk (cpio exit \$status)" >&2
+    exit "\$status"
+fi
+
+if [ ! -x init ]; then
+    echo "ERROR: Stock ramdisk did not contain an executable /init" >&2
+    exit 1
+fi
+
+case "$PROBE_MODE" in
+    init-wrapper)
+        mv init "$STOCK_INIT_BACKUP_NAME"
+        mkdir -p bin
+        install -m 0755 "$BUSYBOX_BIN" bin/busybox
+        for cmd in sh mount cat sleep mkdir ls touch grep echo; do
+            ln -sf busybox "bin/\$cmd"
+        done
+
+        cat >init <<'EOS'
 #!/bin/sh
-# @ref LLP 0099#third-temporary-boot-probe — a stable early-userspace hook on this device is more reliable when it wraps /init inside init_boot instead of depending on temporary boot cmdline overrides
+# @ref LLP 0099#third-temporary-boot-probe — the historical Nothing init_boot path used a wrapper around stock /init after boot.img-only cmdline control proved insufficient
 
 PATH=/bin
 
@@ -107,10 +250,10 @@ if [ -r /proc/cmdline ]; then
     log "cmdline=$(cat /proc/cmdline)"
 fi
 
-if [ -x /$STOCK_INIT_BACKUP_NAME ]; then
-    log "handoff target /$STOCK_INIT_BACKUP_NAME present"
+if [ -x /init.expose-stock ]; then
+    log "handoff target /init.expose-stock present"
 else
-    log "handoff target /$STOCK_INIT_BACKUP_NAME missing"
+    log "handoff target /init.expose-stock missing"
 fi
 
 (
@@ -143,28 +286,102 @@ fi
     done
 ) &
 
-exec /$STOCK_INIT_BACKUP_NAME "$@"
+        exec /init.expose-stock "$@"
+EOS
+        chmod 0755 init
+        ;;
+    *)
+        echo "ERROR: Unsupported PROBE_MODE: $PROBE_MODE" >&2
+        echo "Use PROBE_MODE=init-wrapper." >&2
+        exit 1
+        ;;
+esac
+
+find . -print0 | cpio --null -o --format=newc >"$MERGED_CPIO"
 EOF
+    chmod 0755 "$FAKEROOT_SCRIPT"
 
-chmod 0755 "$ROOT_DIR/init"
+    fakeroot -s "$FAKEROOT_STATE_FILE" bash "$FAKEROOT_SCRIPT"
+    FAKEROOT_USED="yes"
+    ARCHIVE_MUTATION_STRATEGY="filesystem-repack"
 
-(
-    cd "$ROOT_DIR"
-    find . -print0 | cpio --null -o --format=newc >"$WORK_DIR/merged.cpio"
-)
+    BUILD_PROP_PATH="$ROOT_DIR/system/etc/ramdisk/build.prop"
+    if [ -f "$BUILD_PROP_PATH" ]; then
+        BUILD_PROP_MODE_AFTER="$(stat -c '%a' "$BUILD_PROP_PATH")"
+        BUILD_PROP_VALUE_AFTER="$(read_prop_value "$BUILD_PROP_PATH" "$RAMDISK_PROP_KEY")"
+    fi
 
-lz4 -l -z -f "$WORK_DIR/merged.cpio" "$MERGED_RAMDISK" >/dev/null
+    if [ "$BUILD_PROP_VALUE_BEFORE" != "$BUILD_PROP_VALUE_AFTER" ]; then
+        BUILD_PROP_CHANGED="yes"
+    fi
 
-echo "Building Android init_boot image:"
-echo "  stock ramdisk: $STOCK_RAMDISK_IMAGE"
-echo "  merged root:   $ROOT_DIR"
-echo "  merged ramdisk: $MERGED_RAMDISK"
-echo "  header:  v$HEADER_VERSION"
-echo "  output:  $OUTPUT_IMAGE"
+    REBUILT_INIT_SHA256="$(sha256_file "$ROOT_DIR/init")"
+    if [ "$STOCK_INIT_SHA256" != "$REBUILT_INIT_SHA256" ]; then
+        INIT_CHANGED="yes"
+    fi
+fi
 
-"${MKBOOTIMG[@]}" \
-    --header_version "$HEADER_VERSION" \
-    --ramdisk "$MERGED_RAMDISK" \
-    --output "$OUTPUT_IMAGE"
+lz4 -l -z -f "$MERGED_CPIO" "$MERGED_RAMDISK" >/dev/null
 
-sha256sum "$OUTPUT_IMAGE"
+MKBOOTIMG_STRATEGY="header-only-fallback"
+declare -a MKBOOTIMG_ARGS=()
+if [ -f "$STOCK_INIT_BOOT_IMAGE" ] && command -v unpack_bootimg >/dev/null 2>&1; then
+    mkdir -p "$UNPACK_DIR"
+    unpack_bootimg --boot_img "$STOCK_INIT_BOOT_IMAGE" --out "$UNPACK_DIR" --format=mkbootimg -0 >"$WORK_DIR/mkbootimg.args"
+    while IFS= read -r -d '' arg; do
+        MKBOOTIMG_ARGS+=("$arg")
+    done <"$WORK_DIR/mkbootimg.args"
+
+    if [ "${#MKBOOTIMG_ARGS[@]}" -gt 0 ]; then
+        set_mkbootimg_arg "--ramdisk" "$MERGED_RAMDISK"
+        set_mkbootimg_arg "--output" "$OUTPUT_IMAGE"
+        mkbootimg "${MKBOOTIMG_ARGS[@]}"
+        MKBOOTIMG_STRATEGY="stock-init_boot-args"
+    fi
+fi
+
+if [ "$MKBOOTIMG_STRATEGY" = "header-only-fallback" ]; then
+    mkbootimg \
+        --header_version "$HEADER_VERSION" \
+        --ramdisk "$MERGED_RAMDISK" \
+        --output "$OUTPUT_IMAGE"
+fi
+
+require_file "$OUTPUT_IMAGE"
+
+OUTPUT_IMAGE_SHA256="$(sha256_file "$OUTPUT_IMAGE")"
+
+{
+    echo "timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+    echo "probe_mode=$PROBE_MODE"
+    echo "probe_tag=$PROBE_TAG"
+    echo "stock_init_boot_image=$STOCK_INIT_BOOT_IMAGE"
+    echo "stock_ramdisk_image=$STOCK_RAMDISK_IMAGE"
+    echo "mkbootimg_strategy=$MKBOOTIMG_STRATEGY"
+    echo "archive_mutation_strategy=$ARCHIVE_MUTATION_STRATEGY"
+    echo "output_image=$OUTPUT_IMAGE"
+    echo "output_image_sha256=$OUTPUT_IMAGE_SHA256"
+    echo "summary_file=$SUMMARY_FILE"
+    echo "avb_footer_preserved=no"
+    echo "bootability_status=offline-build-only"
+    echo "stock_init_sha256=$STOCK_INIT_SHA256"
+    echo "rebuilt_init_sha256=$REBUILT_INIT_SHA256"
+    echo "init_changed=$INIT_CHANGED"
+    echo "build_prop_path=system/etc/ramdisk/build.prop"
+    echo "build_prop_exists=$BUILD_PROP_EXISTS"
+    echo "build_prop_changed=$BUILD_PROP_CHANGED"
+    echo "build_prop_mode_before=$BUILD_PROP_MODE_BEFORE"
+    echo "build_prop_mode_after=$BUILD_PROP_MODE_AFTER"
+    echo "ramdisk_prop_key=$RAMDISK_PROP_KEY"
+    echo "ramdisk_prop_value_before=$BUILD_PROP_VALUE_BEFORE"
+    echo "ramdisk_prop_value_after=$BUILD_PROP_VALUE_AFTER"
+    echo "fakeroot_used=$FAKEROOT_USED"
+} >"$SUMMARY_FILE"
+
+echo "Built Nothing init_boot probe image:"
+echo "  stock init_boot: $STOCK_INIT_BOOT_IMAGE"
+echo "  stock ramdisk:   $STOCK_RAMDISK_IMAGE"
+echo "  probe mode:      $PROBE_MODE"
+echo "  output image:    $OUTPUT_IMAGE"
+echo "  summary:         $SUMMARY_FILE"
+cat "$SUMMARY_FILE"

@@ -44,6 +44,7 @@ apt install -y \
     ccache \
     rsync \
     cpio \
+    fakeroot \
     ripgrep \
     unzip \
     zip \

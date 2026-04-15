@@ -291,11 +291,29 @@ export ANDROID_SERIAL=<nothing-phone-serial>
 - keep `fastboot boot` as the first step for kernel probes because it avoids writing persistent partitions while the board-description path is still experimental
 - prefer the footer-aware `build-nothing-phone-boot-probe-image.sh` + `run-nothing-phone-boot-probe.sh` path for live cmdline probes, because that path is now proven to return to Android and leave a recoverable marker in Android-visible logs on the silver unit
 
-If you want to build the `init_boot` side of that probe, use:
+If you want to prepare the next experiment-tier `init_boot` breadcrumb offline without touching the phone, build the property-only variant:
 
 ```bash
+PROBE_MODE=ramdisk-build-prop \
+RAMDISK_PROP_KEY=ro.bootimage.build.id \
+RAMDISK_PROP_VALUE=AQ3A.250924.909 \
+OUTPUT_IMAGE=~/expose-build/images/init_boot-expose-buildid-probe.img \
 ./scripts/build-phase0-init-boot-probe-image.sh
 ```
+
+That builder now writes a sibling summary file such as:
+
+```bash
+~/expose-build/images/init_boot-expose-buildid-probe.summary.txt
+```
+
+In `ramdisk-build-prop` mode it:
+
+- leaves stock `/init` byte-identical
+- rewrites only an existing `system/etc/ramdisk/build.prop` key inside the staged stock ramdisk
+- patches the `newc` archive directly so device nodes and other special ramdisk entries survive the rebuild
+
+The older wrapper mode still exists for experiment-tier work, but it uses a full filesystem repack and therefore depends on `fakeroot`. `setup-build-machine.sh` now installs that too.
 
 Before planning any future Nothing `init_boot` experiment, run the stock-component pass first:
 

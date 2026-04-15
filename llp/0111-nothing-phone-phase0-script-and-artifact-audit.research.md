@@ -104,7 +104,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 
 | Script / doc | Classification | Why |
 |---|---|---|
-| `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep` and `device-tree-compiler`, which better matches the actual Phase 0 toolchain |
+| `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep`, `device-tree-compiler`, and `fakeroot`, which better matches the actual Phase 0 toolchain |
 | `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
 | `build-phase0-kernel.sh` | **Current after patch** | Had a real default-path bug; now supports `~/expose-build/kernel/linux` and falls back to the older layout |
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
@@ -160,6 +160,7 @@ This does not make the operation safe. It only makes the danger harder to trigge
 
 - `ripgrep`
 - `device-tree-compiler`
+- `fakeroot`
 
 which better matches the scripts and docs actually used during Nothing bring-up.
 
@@ -259,6 +260,53 @@ Practical consequence:
 
 - the safest future experiment-tier `init_boot` breadcrumb is no longer "replace `/init` again"
 - it is "mutate an existing bootimage property in `system/etc/ramdisk/build.prop` while leaving stock `/init` untouched"
+
+### 10. The first property-only `init_boot` builder now preserves stock ramdisk fidelity
+
+The next follow-on bug was in the builder implementation itself.
+
+An initial Linux-host attempt to stage that property-only `init_boot` breadcrumb by unpacking and repacking the ramdisk through the filesystem produced `mknod` failures for:
+
+- `dev/null`
+- `dev/console`
+- `dev/urandom`
+
+That meant the builder could change `build.prop`, but it could not honestly claim to preserve the stock ramdisk shape on an unprivileged host.
+
+The fix was to add:
+
+- `scripts/patch-cpio-newc.py`
+
+and update:
+
+- `scripts/build-phase0-init-boot-probe-image.sh`
+
+so that `PROBE_MODE=ramdisk-build-prop` now:
+
+- inspects the staged stock ramdisk in a preview directory only
+- rewrites the targeted `system/etc/ramdisk/build.prop` line in a temporary file
+- patches the existing `newc` archive member in place instead of unpacking the full archive to disk
+- rebuilds `init_boot.img` with the stock `init_boot` mkbootimg arguments when available
+- records an explicit summary marking the result as `offline-build-only`
+
+The first draft of that archive helper still had one real bug:
+
+- it padded rebuilt `newc` headers incorrectly
+- Linux-host verification then caught a broken output where `system/etc/ramdisk/build.prop` silently disappeared from the rebuilt ramdisk
+
+That alignment bug was corrected before treating the property-only path as valid.
+
+The resulting offline verification on the Linux build machine showed:
+
+- stock `/init` SHA unchanged
+- `ro.bootimage.build.id` changed from `AQ3A.250924.001` to `AQ3A.250924.909`
+- stock device nodes still present in the rebuilt ramdisk listing
+
+Practical consequence:
+
+- the project now has a credible offline-prep path for the first experiment-tier Nothing `init_boot` breadcrumb
+- this still does **not** make `init_boot` flashing a reserve-device step
+- the builder's safe claim is narrower and more honest: preserve stock `/init`, preserve special files, and stop at staged image generation until hardware and rescue prerequisites justify more
 
 ## Findings that remain intentionally unresolved
 
