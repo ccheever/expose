@@ -336,6 +336,9 @@ That still does **not** make the image safe to flash on the silver reserve unit.
 Before any future persistent Nothing `init_boot` write, use the committed manifest template and runbook so the slot target, write action, and rescue story are reviewable instead of living in ad hoc shell state:
 
 ```bash
+ANDROID_SERIAL=<target-serial> \
+./scripts/review-nothing-phone-stock-restore-set.sh
+
 cp docs/nothing-phone-4a-pro-init-boot-experiment-tier-manifest.example.env \
   ~/nothing-phone-init-boot-experiment-tier.env
 
@@ -347,6 +350,7 @@ $EDITOR ~/nothing-phone-init-boot-experiment-tier.env
 
 See also:
 
+- `scripts/review-nothing-phone-stock-restore-set.sh`
 - `docs/nothing-phone-4a-pro-init-boot-experiment-tier-runbook.md`
 - `docs/nothing-phone-4a-pro-init-boot-experiment-tier-manifest.example.env`
 
@@ -369,6 +373,27 @@ The gate is intentionally fail-closed. It checks:
 - that the staged stock `init_boot` footer matches the reviewed rescue-manifest fingerprint
 - that the staged stock `init_boot` footer fingerprint matches the live device, unless the operator explicitly allows an adjacent reviewed stock set
 - that the operator has explicitly asserted the experiment-tier and rescue-path prerequisites
+
+Before you mark `STOCK_RESTORE_SET_REVIEWED=yes`, generate the restore-set review bundle:
+
+```bash
+ANDROID_SERIAL=<nothing-phone-serial> \
+./scripts/review-nothing-phone-stock-restore-set.sh
+```
+
+That writes a summary under:
+
+```bash
+~/expose-build/firmware/nothing-4a-pro/restore-set-review/<timestamp>/summary.txt
+```
+
+Current Linux-host restore-set review on the silver reserve unit:
+
+- summary: `~/expose-build/firmware/nothing-4a-pro/restore-set-review/20260415T040403Z/summary.txt`
+- status: `adjacent-staged-set-only`
+- staged boot-chain images are present for `boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta`, `vbmeta_system`, and `vbmeta_vendor`
+- staged `init_boot` footer and ramdisk `build.prop` both point at bootimage build `2603231635`
+- no staged source archive or unpacked archive directory matches the live build incremental `2601281407`
 
 Current Linux-host result on the silver reserve unit:
 

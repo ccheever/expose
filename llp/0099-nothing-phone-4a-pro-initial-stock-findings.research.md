@@ -810,6 +810,58 @@ Interpretation:
   - the silver reserve unit remains blocked even when the manifest is fully populated
   - the next remaining gaps are fleet / hardware reality, not host ambiguity
 
+## Staged Stock Restore-Set Review
+
+The next safe follow-on step was to turn the remaining stock-asset question into its own host-side review artifact:
+
+- do we actually have an exact staged stock restore set for the live silver unit
+- or only a coherent but adjacent `FroggerPro_B4.1-260323-1635` set
+
+Artifacts:
+
+- restore-set review script:
+  `./scripts/review-nothing-phone-stock-restore-set.sh`
+- Linux-host reference summary:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/restore-set-review/20260415T040403Z/summary.txt`
+
+Method:
+
+- inventory the staged `image-boot/` chain under:
+  - `boot.img`
+  - `init_boot.img`
+  - `vendor_boot.img`
+  - `dtbo.img`
+  - `vbmeta.img`
+  - `vbmeta_system.img`
+  - `vbmeta_vendor.img`
+- parse the staged `init_boot` AVB footer
+- read the staged `system/etc/ramdisk/build.prop` preview when present
+- compare that staged bootimage identity against the connected device's live:
+  - `ro.build.fingerprint`
+  - `ro.bootimage.build.fingerprint`
+- search the Linux host for any staged source archive or unpacked archive directory matching the live build incremental
+
+Observed result:
+
+- `status=adjacent-staged-set-only`
+- the staged boot-chain image set is complete for the currently unpacked `FroggerPro_B4.1-260323-1635` archive
+- staged `init_boot` AVB footer fingerprint is:
+  - `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2603231635:user/release-keys`
+- staged ramdisk `build.prop` preview also points at:
+  - `ro.bootimage.build.version.incremental=2603231635`
+- the connected silver unit still reports:
+  - live build fingerprint incremental `2601281407`
+  - live bootimage fingerprint incremental `2601281407`
+- no staged source archive file or unpacked archive directory on the Linux host matches live incremental `2601281407`
+
+Interpretation:
+
+- the project now has a concrete answer to the remaining restore-set question:
+  - we have one coherent adjacent stock set staged locally
+  - we do **not** yet have an exact staged stock set for the live silver unit
+- that means the remaining blocker is no longer vague "asset uncertainty"
+- it is the explicit absence of an exact `2601281407` staged restore set on the Linux host
+
 ## Open Questions
 
 1. Which stock OTA / factory package corresponds exactly to build `B4.1-260128-1407`?

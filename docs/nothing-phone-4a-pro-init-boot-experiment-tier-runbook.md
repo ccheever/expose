@@ -24,6 +24,22 @@ The committed example stays fail-closed on purpose.
 
 ## Step 2 - Fill the required fields
 
+Before filling the manifest, review the staged stock set on the Linux host:
+
+```bash
+ANDROID_SERIAL=<nothing-phone-serial> \
+./scripts/review-nothing-phone-stock-restore-set.sh
+```
+
+That writes a summary under:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/restore-set-review/<timestamp>/
+```
+
+Use that summary to decide whether you actually have an exact staged stock set or only an adjacent one.
+Do not mark `STOCK_RESTORE_SET_REVIEWED=yes` from memory.
+
 Review and update these fields before you run the preflight:
 
 - `ANDROID_SERIAL`
@@ -96,6 +112,11 @@ It still returned `status=blocked`, which is the correct outcome, because:
 
 - the connected serial was the known-good reserve unit `00339362A000940`
 - the staged stock `init_boot` footer fingerprint `.../2603231635` still did not match the live bootimage fingerprint `.../2601281407`
+
+The preceding restore-set review on the same host should also show:
+
+- one coherent staged boot chain for `FroggerPro_B4.1-260323-1635`
+- no exact staged source archive or unpacked archive directory matching live incremental `2601281407`
 
 ## Current reserve-device rule
 

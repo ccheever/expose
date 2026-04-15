@@ -35,6 +35,7 @@ Audited scripts:
 
 - `scripts/setup-build-machine.sh`
 - `scripts/analyze-nothing-phone-init-boot-stock-components.sh`
+- `scripts/review-nothing-phone-stock-restore-set.sh`
 - `scripts/build-phase0-kernel.sh`
 - `scripts/build-phase0-initramfs.sh`
 - `scripts/build-phase0-stock-kernel-probe-image.sh`
@@ -107,6 +108,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 |---|---|---|
 | `setup-build-machine.sh` | **Current after patch** | Correct overall role; now installs `ripgrep`, `device-tree-compiler`, and `fakeroot`, which better matches the actual Phase 0 toolchain |
 | `analyze-nothing-phone-init-boot-stock-components.sh` | **Current** | Codifies the next safe Nothing step after the reserve-device boot.img discriminator: staged stock-ramdisk analysis plus optional read-only adb comparison |
+| `review-nothing-phone-stock-restore-set.sh` | **Current** | Produces the host-side restore-set review bundle: staged boot-chain completeness, staged `init_boot` identity, live-device comparison, and exact-vs-adjacent archive inventory |
 | `build-phase0-kernel.sh` | **Current after patch** | Had a real default-path bug; now supports `~/expose-build/kernel/linux` and falls back to the older layout |
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
 | `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
@@ -411,6 +413,39 @@ Practical consequence:
 - the gate now distinguishes "plan is malformed" from "plan is coherent but still disallowed"
 - that makes future experiment-tier `init_boot` approval reviewable and reproducible
 - it does not weaken LLP 0107; the silver reserve unit stays blocked even under a fully populated manifest
+
+### 14. The exact-vs-adjacent stock-set question is now its own host artifact
+
+The next safe follow-on step was to separate restore-set review from the write gate itself.
+
+Artifact:
+
+- `scripts/review-nothing-phone-stock-restore-set.sh`
+
+The script inventories:
+
+- the staged `image-boot/` chain
+- the staged `init_boot` AVB footer
+- the staged ramdisk `build.prop` preview when available
+- the live device's current build and bootimage fingerprints
+- the Linux host's staged source archives and unpacked archive directories
+
+The first Linux-host run against the connected silver unit produced:
+
+- summary:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/restore-set-review/20260415T040403Z/summary.txt`
+- `status=adjacent-staged-set-only`
+- staged boot-chain completeness `yes`
+- staged `init_boot` footer still on incremental `2603231635`
+- no exact staged source archive or unpacked archive directory for live incremental `2601281407`
+
+Practical consequence:
+
+- the project now has a reproducible answer to "what stock restore set is actually staged here?"
+- that answer is narrower than before:
+  - coherent adjacent set present
+  - exact live-build set absent
+- this gives future experiment-tier review a concrete prerequisite instead of a remembered caveat
 
 ## Findings that remain intentionally unresolved
 
