@@ -215,6 +215,7 @@ Method:
   - `LogFiles-silver-20260414`
   - `ReadBackFiles-pink-20260413`
   - `LogFiles-pink-20260413`
+- operate on extracted directories only, not ZIP archives
 - inventory whether the previously referenced extracted `25111Pro` service-package directory is present
 - if silver readbacks are present, check whether the slot-a critical set is staged, especially:
   - `boot_a`
@@ -226,21 +227,35 @@ Method:
   - `vbmeta_vendor_a`
   - GPT and metadata files
 
-Observed result:
+Initial local run:
 
 - `status=readback-snapshots-unstaged`
 - the extracted `25111Pro` service package directory is present locally
 - the dated silver and pink `ReadBackFiles-*` / `LogFiles-*` directories are not staged anywhere reachable from the current workspace
 - because the snapshot directories are absent, the local review cannot independently verify the prior LLP claim that only `init_boot_a` is missing from the silver-unit symmetric set
 
+Follow-up after staging the dated snapshot directories from `WindowsLogFiles.zip` under `roms-etc/NothingPhoneUnbrickFiles/`:
+
+- rerun summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-readback-review/20260415T065416Z/summary.txt`
+- `status=silver-readback-set-incomplete`
+- all four dated snapshot directories are now staged and locally reviewable
+- the reviewer now confirms `silver_required_partition_present_count=14` out of `15`
+- the only missing silver slot-a artifact is `init_boot_a`
+- the pink readback set includes `init_boot_a`
+
 Interpretation:
 
 - the project now distinguishes between:
   - a staged service package
   - staged Windows readback evidence
-- only the first is locally reviewable today
-- the exact Windows readback-set proof is therefore still unstaged and non-reproducible from the current workspace alone
-- the clean next step for Windows evidence is to stage the dated readback/log snapshot directories or rerun one more read-only capture for `init_boot_a`
+- both are now locally reviewable
+- the prior LLP claim is now independently reproduced from staged artifacts rather than remembered from operator notes
+- the exact remaining Windows evidence gap is narrow:
+  - a silver-unit `init_boot_a` readback is still missing
+- the clean next Windows step is therefore no longer "stage the snapshot set"; it is:
+  - capture only the missing `init_boot_a` readback on a read-only pass, or
+  - decide that the staged `14/15` silver set plus the pink `init_boot_a` readback is sufficient for current planning
 
 ## Implications
 

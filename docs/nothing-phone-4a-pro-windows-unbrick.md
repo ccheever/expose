@@ -172,17 +172,23 @@ That writes a summary under:
 ~/expose-build/firmware/nothing-4a-pro/windows-readback-review/<timestamp>/
 ```
 
+It reviews extracted directories only. If you received the snapshot set as a ZIP,
+extract it under `roms-etc/` first.
+
 Current local result:
 
 - the extracted `25111Pro` service package is present
-- the dated `ReadBackFiles-silver-20260414`, `LogFiles-silver-20260414`, `ReadBackFiles-pink-20260413`, and `LogFiles-pink-20260413` snapshot directories are **not** staged in the reachable workspace
-- so the repo-side Windows evidence is currently an LLP claim plus operator notes, not a locally reviewable exact readback set
+- the dated `ReadBackFiles-silver-20260414`, `LogFiles-silver-20260414`, `ReadBackFiles-pink-20260413`, and `LogFiles-pink-20260413` snapshot directories are staged and locally reviewable
+- the silver required slot-a readback set is present for `boot_a`, `vendor_boot_a`, `dtbo_a`, `vbmeta_a`, `vbmeta_system_a`, `vbmeta_vendor_a`, `xbl_a`, `xbl_config_a`, `misc`, `metadata_1`, `metadata_2`, `metadata_3`, `gpt_main0`, and `gpt_backup0`
+- the remaining silver gap is `init_boot_a`
+- the pink readback set includes `init_boot_a`
 
 Interpret that correctly:
 
 - the validated Windows path is still useful evidence
-- but if you want to rely on those readbacks for exact restore-set review, you need the snapshot directories themselves staged and preserved
-- until then, the missing `init_boot_a` / full exact-readback-set gap remains operationally open
+- the snapshot directories themselves are now staged and preserved
+- the repo-side Windows evidence now independently reproduces the old LLP claim that the silver symmetric set is missing only `init_boot_a`
+- the remaining exact-readback-set gap is therefore narrow and concrete, not ambiguous
 
 ## Step 4 - Do not flash yet. Read first.
 

@@ -21,7 +21,8 @@ snapshots such as:
   LogFiles-pink-20260413
 
 and reports whether the expected silver slot-a readback set is actually staged
-in the reachable workspace.
+in the reachable workspace. ZIP archives are not inspected directly; extract the
+snapshot directories under the search root first.
 EOF
 }
 
@@ -63,8 +64,27 @@ collect_file_basenames() {
 partition_present() {
     local partition="$1"
     local basename_file="$2"
+    local pattern=""
 
-    if grep -E -q "^${partition}$|^${partition}[._-].*" "$basename_file"; then
+    case "$partition" in
+        gpt_main0)
+            pattern='^ReadBack_COM3_[^_]+_PrimaryGPT_gpt_main0([._-]|$)'
+            ;;
+        gpt_backup0)
+            pattern='^ReadBack_COM3_[^_]+_BackupGPT_gpt_backup0([._-]|$)'
+            ;;
+        metadata_1|metadata_2|metadata_3)
+            pattern="^ReadBack_COM3_[^_]+_metadata_${partition}([._-]|$)"
+            ;;
+        misc)
+            pattern='^ReadBack_COM3_[^_]+_misc_misc([._-]|$)'
+            ;;
+        *)
+            pattern="^ReadBack_COM3_[^_]+_${partition}([._-]|$)"
+            ;;
+    esac
+
+    if grep -E -q "$pattern" "$basename_file"; then
         printf 'yes\n'
     else
         printf 'no\n'

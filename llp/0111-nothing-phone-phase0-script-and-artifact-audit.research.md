@@ -481,7 +481,7 @@ Practical consequence:
   - "this bundle is statically proven to contain the exact silver-unit build"
 - only the first statement is true today
 
-### 16. The Windows readback gap is now encoded as missing staged evidence, not just memory
+### 16. The Windows readback gap is now encoded as staged evidence, with one remaining silver artifact missing
 
 The next safe follow-on step was to separate "we once ran a read-only Windows pass" from "the dated snapshot directories are actually staged and reviewable here."
 
@@ -506,15 +506,28 @@ The first local run produced:
 - local `25111Pro` service package present
 - no staged dated readback/log snapshot directories found in the reachable workspace
 
+After the operator staged the dated snapshot directories from `WindowsLogFiles.zip`
+and the reviewer was corrected to parse Windows `ReadBack_COM3_*` filenames
+properly, the rerun produced:
+
+- summary:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-readback-review/20260415T065416Z/summary.txt`
+- `status=silver-readback-set-incomplete`
+- all four dated snapshot directories present and reviewable under `roms-etc/NothingPhoneUnbrickFiles/`
+- `silver_required_partition_present_count=14` out of `15`
+- the only missing silver artifact is `init_boot_a`
+- the pink staged set includes `init_boot_a`
+
 Practical consequence:
 
 - the repo now distinguishes between:
   - validated Windows behavior described in LLP prose
   - locally staged Windows evidence that can be reviewed file-by-file
-- only the first exists in the current workspace
-- that makes the next Windows-evidence milestone concrete:
-  - stage the dated snapshot directories, or
-  - rerun one more read-only capture for `init_boot_a` and preserve it properly
+- both now exist in the current workspace
+- the old LLP claim has been reproduced from staged artifacts, not just memory
+- that narrows the next Windows-evidence milestone to one concrete choice:
+  - rerun one more read-only capture for the silver unit's `init_boot_a`, or
+  - explicitly accept that the staged silver `14/15` set plus the pink `init_boot_a` readback is sufficient for current rescue planning
 
 ## Findings that remain intentionally unresolved
 
