@@ -316,7 +316,7 @@ Stop condition:
 
 Outcome:
 
-- status: blocked on source-built kernel compatibility; diagnostic stock-kernel payload mutation passed
+- status: source-built kernel now reaches Android with full ABI exports, but M4 acceptance remains blocked because Android does not reach `sys.boot_completed=1`
 - stock kernel source baseline investigated: Android common kernel tag `android15-6.6-2025-07_r10`, commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`, with stock release string `6.6.92-android15-8-g3637f4904cf5-ab13944661-4k`
 - `bootimg-kprint-001`: source-built kernel with a `pr_info()` marker in `start_kernel()`, built with Ubuntu clang/lld 20; boot image SHA-256 `f68ed4e755e2fa6738e4d0ee22591ba02fdbe1aa56806e1491695e0d4529e9a5`
 - `bootimg-kprint-002`: same marker rebuilt with Android clang `r510928`, exact `KBUILD_BUILD_USER=kleaf`, `KBUILD_BUILD_HOST=build-host`, stock timestamp, stock local version, and `KCFLAGS=-D__ANDROID_COMMON_KERNEL__`; boot image SHA-256 `c95ef8257d753bc6e53c0cca3fb356210bc63ea20f681afa63577662c4d13bb1`
@@ -328,12 +328,22 @@ Outcome:
 - combined evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260427T225159Z-llp0114-m4-kernel-probes-mac/`
 - build-machine evidence copy: `~/expose-build/firmware/nothing-4a-pro/probe-bundles/20260427T225159Z-llp0114-m4-kernel-probes-mac/`
 - Windows evidence copy: `C:\Users\cchee\projects\expose\roms-etc\pink-probe-20260427T225159Z-llp0114-m4-kernel-probes-mac`
+- follow-up audit found the likely reason the first two source-built kernels fell back before Android evidence capture: `bootimg-kprint-002` had only 1,842 `Module.symvers` lines and 6,272 missing vendor-boot module import references, because it used too narrow an ABI symbol list
+- `bootimg-noop-allabi-001`: clean no-op source-built kernel from the same Android common commit, using Android clang `r510928`, stock build metadata, and all AOSP arm64 ABI symbol lists (`android/abi_gki_aarch64*` except `.stg` and `.allowed_breaks`); boot image SHA-256 `b8e2e263daa5bd9a55bf8db500e4f859f87c4b9999a88ae221492e8cd561d5b6`
+- `bootimg-noop-allabi-001` kernel image SHA-256 was `47871b6b1884736e0337ff9de865162b360deec4b6c5b108ebd71889739ac5a2`, size `36,792,832` bytes, with 9,155 `Module.symvers` lines; remaining vendor-module unresolved references dropped to 1,669 and were mostly vendor-module-to-vendor-module symbols rather than generic GKI exports
+- `bootimg-noop-allabi-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-noop-allabi-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-noop-allabi-001/`, Windows `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-noop-allabi-001\`
+- `bootimg-noop-allabi-001` did execute the source-built kernel: `fastboot boot` returned `OKAY`, Android returned to authorized `adb`, `/proc/version` showed the source-built Android clang `11209041` kernel, the build fingerprint remained stock, and the slot remained `_a`
+- `bootimg-noop-allabi-001` did not satisfy M4 acceptance: `sys.boot_completed` remained unset after a 240 second wait; logcat showed repeated framework restarts/watchdog traces and repeated `vendor.cnd` / `libcne.so` Scudo aborts before boot completed
+- all-ABI follow-up evidence bundles: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260427T232903Z-bootimg-noop-allabi-001/` and `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260427T232937Z/`
+- module/build audit bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/kernel-build-audit/20260427T231119Z-module-build-inputs/`
 
 Interpretation:
 
 - the temporary-boot handoff, boot image assembly, AVB footer restoration, and kernel payload replacement path are working
-- the remaining M4 blocker is source/config/build compatibility for a fresh kernel image, not the Mac-to-device `fastboot boot` path
-- do not move to M5 or M6 until either exact Nothing kernel build inputs are available or earlier boot-failure observability is improved enough to explain why the source-built kernel does not reach Android evidence capture
+- source-built kernels must preserve the broad arm64 ABI export whitelist; the narrower Nothing-only ABI list is not compatible with this stock vendor module set
+- the remaining M4 blocker has moved from "custom kernel does not reach Android evidence" to "custom all-ABI kernel reaches Android, but userspace does not complete boot"
+- current evidence points at Qualcomm/Nothing vendor userspace compatibility, especially `vendor.cnd` / `libcne.so`, or at an exact stock kernel/toolchain/config delta that is still missing from the Android common build
+- do not move to M5 or M6 until `bootimg-noop-allabi-001` or a closer exact Nothing kernel build reaches `sys.boot_completed=1`
 
 ### M5: Controlled Kernel Delta
 
