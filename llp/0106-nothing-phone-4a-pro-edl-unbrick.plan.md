@@ -1,14 +1,16 @@
 # LLP 0106: Nothing Phone (4a) Pro EDL Unbrick Plan
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Superseded
 **Systems:** Boot, Recovery, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-12
-**Revised:** 2026-04-14
-**Related:** LLP 0058, LLP 0066, LLP 0068, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0107, LLP 0109, docs/phase0-getting-started.md, docs/nothing-phone-4a-pro-windows-unbrick.md
+**Revised:** 2026-04-27
+**Related:** LLP 0058, LLP 0066, LLP 0068, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0107, LLP 0109, LLP 0113, docs/phase0-getting-started.md, docs/nothing-phone-4a-pro-windows-unbrick.md
 
 ## Summary
+
+**2026-04-27 outcome:** the pink unit was recovered from Qualcomm `9008` to stock Android with authorized `adb` using the staged Windows `NothingFlashTool` / `25111Pro` service package. This plan is now historical incident context. Current operational recovery guidance lives in LLP 0113.
 
 This plan defines how to recover the Nothing Phone (4a) Pro (`FroggerPro`) from the current likely brick state: **Qualcomm EDL / QDL `9008` after a bad `init_boot` flash**.
 

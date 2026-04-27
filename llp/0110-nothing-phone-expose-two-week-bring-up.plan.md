@@ -5,8 +5,8 @@
 **Systems:** Boot, Recovery, Device Support, Build, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
-**Revised:** 2026-04-14
-**Related:** LLP 0058, LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, docs/phase0-getting-started.md
+**Revised:** 2026-04-27
+**Related:** LLP 0058, LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, docs/phase0-getting-started.md
 
 ## Summary
 
@@ -27,16 +27,16 @@ This plan therefore focuses on:
 
 ## Current starting point
 
-As of 2026-04-14, the repo knows the following:
+As of 2026-04-27, the repo knows the following:
 
-- the pink unit is still bricked and tracked by LLP 0106
+- the pink unit was recovered from Qualcomm `9008` to stock Android / authorized `adb` per LLP 0113
 - the silver unit is healthy, stable, and must remain the Known-good reserve per LLP 0107
-- the staged Windows `NothingFlashTool` + `25111Pro` path has now been validated in **read-only** mode on the silver unit per LLP 0109
+- the staged Windows `NothingFlashTool` + `25111Pro` path has now been validated in read-only mode on the silver unit per LLP 0109 and in recovery/write mode on the pink unit per LLP 0113
 - the Nothing boot layout is split across `boot`, `init_boot`, `vendor_boot`, `dtbo`, and `vbmeta*` per LLP 0099
 - temporary `boot.img` probes can influence kernel / cmdline, but the real generic ramdisk path on this device lives in `init_boot`
 - a bad persistent `init_boot` write can push the phone into Qualcomm `9008` EDL and remove ordinary recovery surfaces
 
-That means the project is no longer blocked on "do we have any plausible rescue path at all?" The repo now has a credible read-only rescue path, but it still does **not** have permission to treat the reserve phone as expendable.
+That means the project is no longer blocked on "do we have any plausible rescue path at all?" The repo now has a documented path back from `9008`, but persistent early-boot writes still require deliberate experiment approval and evidence capture.
 
 ## Goal
 
@@ -104,8 +104,8 @@ This two-week plan is intended to complete **M0** and **M1**, and to prepare **M
 Per LLP 0107:
 
 - the silver unit remains the Known-good reserve
-- the pink unit remains the active rescue incident
-- no persistent `init_boot` flashing on the silver unit during this plan
+- the pink unit is recovered and is an Experiment candidate, not a free-for-all target
+- no routine persistent `init_boot` flashing on any unit during this plan
 
 ### 2. Favor temporary boots over persistent writes
 

@@ -5,8 +5,8 @@
 **Systems:** Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
-**Revised:** 2026-04-14
-**Related:** LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109
+**Revised:** 2026-04-27
+**Related:** LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113
 
 ## Summary
 
@@ -34,7 +34,7 @@ Three units is the minimum useful number:
 - 1 reserve / known-good unit (must not be risked until the primary brick recovers)
 - 1 deep reserve (absorbs the case where both an experiment and the recovery go wrong)
 
-Two is too few: the moment the experimental unit bricks, the reserve is immediately consumed and there is no longer any redundancy. One is the current state, and LLP 0106 is the result.
+Two is too few: the moment the experimental unit bricks, the reserve is immediately consumed and there is no longer any redundancy. One was the state that produced LLP 0106; the recovered pink unit does not erase that lesson.
 
 ### Risk policy
 
@@ -42,7 +42,7 @@ At any given time, each unit has exactly one **risk tier**:
 
 | Tier | Meaning | Allowed operations |
 |---|---|---|
-| **Experiment** | This unit is expected to take persistent-flash risk. | All reversible probes; persistent `init_boot` / `boot` / `vendor_boot` flashes allowed once the rescue path from LLP 0106 has been proven end-to-end on *some other* unit. |
+| **Experiment** | This unit is expected to take persistent-flash risk. | All reversible probes; persistent `init_boot` / `boot` / `vendor_boot` flashes allowed only after the LLP 0113 rescue path is understood, current baselines are captured, and the specific flash is approved as worth possible EDL recovery. |
 | **Known-good reserve** | This unit must remain bootable. | Stock capture, unlock, temporary `fastboot boot` probes only. No persistent partition writes outside stock restore. |
 | **Deep reserve** | Sealed or minimally touched. | Unboxing, OEM unlock, first `adb` handshake. Ideally held at stock for as long as possible. |
 
@@ -50,7 +50,7 @@ Exactly one unit occupies each tier at a time. When the Experiment unit bricks o
 
 ### Hard rule
 
-**No persistent `init_boot` flash on any unit until the LLP 0106 rescue path has been successfully exercised on at least one other unit and the `dangerous`-gated flash flow from LLP 0106 Phase 6 is in place.**
+**No routine persistent `init_boot` flash on any unit.** Future `init_boot` writes require an explicit experiment decision, a fresh evidence bundle, and confidence that the LLP 0113 recovery path is still available.
 
 This is the single most important rule in this document. It is the direct operational consequence of the incident recorded in LLP 0106.
 
@@ -60,11 +60,11 @@ This is the single most important rule in this document. It is the direct operat
 
 | Label | Color | Model | Capacity | SKU | Manufacture date | Tier | Status |
 |---|---|---|---|---|---|---|---|
-| **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Bricked** | **EDL-bricked per LLP 0106; recovery in progress** |
+| **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment candidate** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; persistent `init_boot` remains gated** |
 | **Silver** | Silver | A069P | TBD | TBD | TBD | **Known-good reserve** | **Present and stable after reversible boot probes and read-only Windows EDL validation per LLP 0109** |
 | **Unit 3** | TBD | A069P | TBD | TBD | TBD | Deep reserve (on arrival) | Ordered 2026-04-12, not yet delivered |
 
-**Current fleet state (2026-04-14):** there is now one working unit and one bricked unit. The silver unit is the active Known-good reserve and must stay on the reversible-only side of the risk policy. The pink unit remains in Qualcomm `9008` EDL under LLP 0106. This improves schedule safety, but it does not lift the hard rule against persistent `init_boot` flashes: the rescue path still has not been proven end to end on a different unit.
+**Current fleet state (2026-04-27):** the pink unit has been recovered from Qualcomm `9008` EDL to stock Android with authorized `adb` per LLP 0113. The silver unit remains the Known-good reserve. Recovery is now proven on the originally bricked pink unit, but the hard rule against casual persistent `init_boot` flashes still stands: future early-boot writes must be deliberate, evidenced, and tied to a known restore path.
 
 ### Pink unit (current primary)
 
@@ -102,14 +102,16 @@ SoC and bootloader identity are inherited from LLP 0099 because this device is p
 
 These are the identifiers that an EDL recovery programmer must match. They are pinned here in addition to LLP 0106 because LLP 0107 is the canonical per-unit registry and LLP 0106 is scoped to a single recovery incident.
 
-**Current status (confirmed 2026-04-12):** this is the unit documented as EDL-bricked in LLP 0106. The incident timeline is:
+**Current status (updated 2026-04-27):** this is the unit documented as EDL-bricked in LLP 0106 and recovered in LLP 0113. The incident timeline is:
 
 1. **2026-02-10** — manufactured (per box label)
 2. **2026-04-10** — first stock capture recorded in LLP 0099; device was unlocked and booting normally
 3. **Between 2026-04-10 and 2026-04-12** — a modified `init_boot` image was flashed; device fell out of Android and ordinary fastboot and landed in host-visible Qualcomm `05c6:9008` EDL / QDL mode
 4. **2026-04-12** — LLP 0106 opened to define the recovery plan; `bkerler/edl` with a near-match Nothing programmer was rejected with Sahara error `0x29`
 
-Recovery work on this unit is tracked in LLP 0106. This LLP should not duplicate that plan; it should only reflect the outcome (recovered / blocked / written off) once LLP 0106 closes.
+5. **2026-04-27** - Windows `NothingFlashTool` with the staged `25111Pro` service package recovered the unit to stock Android / authorized `adb`; see LLP 0113 for the field guide and evidence paths
+
+Recovery work on this unit is now tracked by LLP 0113. LLP 0106 remains historical context for the original EDL-brick plan.
 
 ### Silver unit (current reserve)
 
@@ -126,7 +128,7 @@ Known missing registry data:
 
 Operational rule for this unit:
 
-- keep it in the Known-good reserve tier until LLP 0106 has a proven end-to-end rescue recipe on some other unit
+- keep it in the Known-good reserve tier unless a deliberate tier rotation is recorded
 - reversible `fastboot boot` style probes are acceptable
 - no persistent partition writes outside stock restore
 
@@ -152,7 +154,7 @@ Operational rule for this unit:
 
 1. Stop. Do not attempt random recovery.
 2. Capture host-visible USB state (`lsusb`, Qualcomm `9008` presence, enumeration logs).
-3. Record the failure sequence in LLP 0106 (or a new Issue LLP if a second incident occurs) and update this LLP's unit status.
+3. Record the failure sequence in a new Issue LLP, or in LLP 0113 if it is a repeat of the same recovery class, and update this LLP's unit status.
 4. Rotate tiers: the previous Known-good reserve becomes the new Experiment unit only once the brick recovery path has been re-validated or explicitly accepted as blocked.
 5. Never let a brick silently promote the Deep reserve into the working unit without going through this checklist.
 
@@ -169,7 +171,8 @@ If a larger SKU (e.g., 16 GB or higher storage) is chosen later, note explicitly
 ## Cross-references
 
 - **LLP 0099** — initial stock findings for this device family. This LLP inherits all device-class facts (SoC, GPU, panel, touch, partition layout, stock fingerprint) from there. That document is research-scoped and should not collect per-unit registry data.
-- **LLP 0106** — the EDL unbrick plan for the currently bricked `FroggerPro` unit. This LLP's Hard Rule exists because of the incident documented there.
+- **LLP 0106** - the historical EDL unbrick plan for the original pink-unit brick. This LLP's Hard Rule exists because of the incident documented there.
+- **LLP 0113** - the current pink-unit recovery field guide and the first successful path from Qualcomm `9008` back to Android/ADB.
 - **LLP 0105** — the Pixel 10 Pro XL parallel bring-up plan. When this fleet is fully populated, the Pixel slot can return to its intended bounded-research role rather than being the only non-blocked hardware track.
 - **LLP 0091** — reference-phone scope and three-bar hardware-reality classification. Fleet sizing should never distort that scope.
 - **LLP 0104** — reference-phone exit criteria. Fleet redundancy is an operational precondition, not a product feature.
@@ -190,4 +193,4 @@ Until then, the full identifiers are recorded inline so they are usable from the
 1. Which colors are Unit 2 and Unit 3? Update the registry on delivery.
 2. Does Nothing's retail packaging reliably include the factory build fingerprint, or do we always have to boot the device once to capture it? If the latter, add a Phase -1 step to unit-arrival procedure.
 3. Should the fleet eventually include a fourth "dissection" unit whose sole purpose is destructive physical inspection (serial / UART probing, test-point identification) rather than software experiments?
-4. If the pink unit is not recoverable through LLP 0106 and has to be written off, does Unit 2 inherit the Experiment tier or does the fleet stay at "no Experiment unit" until Unit 3 also arrives, to preserve redundancy from the start?
+4. After the pink unit's recovery, should it formally become the Experiment tier again, or should it stay "Experiment candidate" until one more recovery rehearsal or boot-probe evidence bundle is captured?
