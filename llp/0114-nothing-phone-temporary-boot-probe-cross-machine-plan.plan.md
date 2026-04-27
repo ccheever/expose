@@ -174,6 +174,8 @@ Acceptance:
 
 ### M2: No-Op Repacked Boot Image
 
+Status: complete on 2026-04-27.
+
 Goal:
 
 > Prove our unpack/repack tooling can produce a boot image the phone accepts.
@@ -207,7 +209,27 @@ Stop condition:
 
 - If a no-op repack does not boot, do not try a custom kernel. Fix the boot-image reconstruction first.
 
+Outcome:
+
+- artifact label: `noop-repack-001`
+- repo commit: `070f86d5237eb90ac75fe0591f2ab52f13cc07d3`
+- stock input SHA-256: `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- repacked output SHA-256: `b24e622c22b96c29fe4d74108c9ecea517552d356745c107b614aa062f77accd`
+- input and output size: `100663296` bytes
+- Mac-side execution evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260427T210059Z-noop-repack-001-mac/`
+- Windows evidence copy: `C:\Users\cchee\projects\expose\roms-etc\pink-probe-20260427T210059Z-noop-repack-001-mac\`
+
+Observed result:
+
+- `fastboot boot` reported `OKAY`
+- Android returned to authorized `adb`
+- `sys.boot_completed=1`
+- slot remained `_a`
+- build fingerprint remained `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`
+
 ### M3: Boot-Image Metadata / Cmdline Marker Probe
+
+Status: complete on 2026-04-27.
 
 Goal:
 
@@ -234,6 +256,25 @@ Acceptance:
 Stop condition:
 
 - If adding a metadata/cmdline marker breaks boot, return to M2 and inspect the exact header fields that changed.
+
+Outcome:
+
+- artifact label: `bootimg-marker-001`
+- cmdline marker: `expose.probe=bootimg-marker-001`
+- repo commit: `070f86d5237eb90ac75fe0591f2ab52f13cc07d3`
+- stock input SHA-256: `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- marker output SHA-256: `8b1ee3f56173c30f65ddd07643dd794b71667eede48379d7c2b36b8881458a1f`
+- input and output size: `100663296` bytes
+- Mac-side execution evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260427T221355Z-bootimg-marker-001-mac/`
+
+Observed result:
+
+- `fastboot boot` reported `OKAY`
+- Android returned to authorized `adb`
+- `sys.boot_completed=1`
+- slot remained `_a`
+- build fingerprint remained `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`
+- marker was observed in Android-visible logs at `postboot/probe-marker-hits.txt`; `logcat-all.txt` and `logcat-filtered.txt` both exposed `expose.probe=bootimg-marker-001` in bootargs / kernel command line output
 
 ### M4: Kernel Printk Marker Probe
 
