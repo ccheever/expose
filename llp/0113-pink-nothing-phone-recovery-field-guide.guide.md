@@ -5,7 +5,7 @@
 **Systems:** Boot, Recovery, Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-27
-**Related:** LLP 0099, LLP 0103, LLP 0106, LLP 0107, LLP 0109, LLP 0110, LLP 0111, LLP 0112
+**Related:** LLP 0099, LLP 0103, LLP 0106, LLP 0107, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0114
 
 ## Summary
 

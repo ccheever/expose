@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
 **Revised:** 2026-04-27
-**Related:** LLP 0058, LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, docs/phase0-getting-started.md
+**Related:** LLP 0058, LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, LLP 0114, docs/phase0-getting-started.md
 
 ## Summary
 

@@ -1,0 +1,462 @@
+# LLP 0114: Nothing Phone Temporary Boot Probe Cross-Machine Plan
+
+**Type:** Plan
+**Status:** Active
+**Systems:** Boot, Recovery, Build, Device Support, Operations
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-04-27
+**Related:** LLP 0099, LLP 0103, LLP 0107, LLP 0110, LLP 0111, LLP 0112, LLP 0113
+
+## Summary
+
+This plan defines the next execution path for moving the recovered pink Nothing Phone (4a) Pro (`FroggerPro` / `A069P`) toward booting Expose-controlled software.
+
+The key split is:
+
+> **Build and repack boot artifacts on the Linux build machine. Operate the phone, run `fastboot boot`, and recover from failures on the Windows machine.**
+
+That is the least awkward path because:
+
+- Android boot-image tooling, kernel builds, `mkbootimg`, `unpack_bootimg`, `dtc`, Clang/LLVM, and shell evidence tooling are Linux-native.
+- The phone is currently attached to Windows and the proven Qualcomm `9008` recovery route is Windows `NothingFlashTool` with the staged `25111Pro` service package.
+- Windows can run `adb` / `fastboot` reliably enough for the device operation step, but it should not become the primary kernel build environment.
+
+The immediate milestone is not "install Expose." It is:
+
+> **Prove that a boot image built by our toolchain can be temporarily booted with `fastboot boot` and return the phone to stock Android.**
+
+Only after that should we move to custom kernels, early userspace hooks, or persistent partition writes.
+
+## Current Starting Point
+
+As of 2026-04-27:
+
+- the pink unit has been recovered from Qualcomm `9008` to stock Android / authorized `adb` per LLP 0113
+- the bootloader is unlocked
+- current Android slot is `_a`
+- `fastboot boot` of the stock readback `boot_a` image succeeds and returns to Android
+- post-boot Android reports `sys.boot_completed=1`
+- verified boot state is `orange`
+- `veritymode` remains `enforcing`
+
+The successful temporary boot used:
+
+```text
+C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\ReadBackFiles-pink-20260425-slot-a-bootchain\ReadBack_COM3_0x43cb8c00_boot_a_boot.img
+```
+
+Stock boot image facts:
+
+- size: `100663296` bytes
+- SHA-256: `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- Windows evidence bundle from the successful stock temporary boot: `roms-etc/pink-fastboot-boot-stock-bootimg-20260427-044410/`
+
+This proves the most important operational point:
+
+> The phone can execute a non-persistent boot image supplied over fastboot.
+
+## Host Roles
+
+### Linux build machine
+
+The Linux build machine owns:
+
+- unpacking stock boot images
+- no-op repacking
+- building or assembling probe boot images
+- building custom kernels
+- computing artifact hashes
+- writing artifact manifests
+- producing LLP 0112-style build-side evidence bundles
+
+Preferred build root:
+
+```text
+~/expose-build/
+```
+
+Preferred Nothing workspace under the build root:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/
+~/expose-build/images/
+~/expose-build/probes/nothing-4a-pro/
+```
+
+Useful repo scripts already exist, but some assume the device is attached to Linux:
+
+- `scripts/build-phase0-kernel.sh`
+- `scripts/build-phase0-stock-kernel-probe-image.sh`
+- `scripts/build-nothing-phone-boot-image.sh`
+- `scripts/run-nothing-phone-stock-kernel-probe.sh`
+- `scripts/fastboot-boot-nothing-phone-probe.sh`
+- `scripts/collect-nothing-phone-probe-evidence.sh`
+
+For this cross-machine plan, use the build portions on Linux and the device portions on Windows until we intentionally move USB device operations to Linux.
+
+### Windows device bench
+
+The Windows machine owns:
+
+- keeping the phone visible over USB
+- running `adb.exe` and `fastboot.exe`
+- running temporary `fastboot boot` probes
+- capturing Windows USB state
+- preserving post-boot `adb` evidence
+- running `NothingFlashTool` if the phone falls back to Qualcomm `9008`
+
+Known-good tools:
+
+```text
+C:\Users\cchee\Android\platform-tools\adb.exe
+C:\Users\cchee\Android\platform-tools\fastboot.exe
+C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\NothingFlashTool.exe
+```
+
+Do not move first device-operation attempts into WSL just to keep everything on one terminal. USB passthrough is an unnecessary variable while Windows native platform-tools are already working.
+
+## Artifact Handoff
+
+Large boot artifacts should not be committed to the repo.
+
+The handoff unit from Linux to Windows is a small directory containing:
+
+```text
+<probe-label>/
+  boot.img
+  manifest.txt
+  boot.img.sha256
+  build.log
+  inputs.txt
+```
+
+The manifest must include:
+
+- probe label
+- build timestamp
+- repo commit used to build scripts
+- Linux host name
+- stock input image path
+- stock input SHA-256
+- output boot image SHA-256
+- intended Windows command
+- expected success condition
+- rollback / recovery note
+
+Recommended Windows inbox:
+
+```text
+C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\
+```
+
+That directory is local operational state, not source. Commit only scripts, docs, and small manifests when they are useful as project history.
+
+## Milestone Ladder
+
+### M1: Stock Temporary Boot
+
+Status: complete on 2026-04-27.
+
+Command used:
+
+```powershell
+C:\Users\cchee\Android\platform-tools\adb.exe reboot bootloader
+C:\Users\cchee\Android\platform-tools\fastboot.exe boot "C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\ReadBackFiles-pink-20260425-slot-a-bootchain\ReadBack_COM3_0x43cb8c00_boot_a_boot.img"
+```
+
+Acceptance:
+
+- `fastboot boot` reports `OKAY`
+- phone returns to Android
+- `adb devices -l` reports `device`
+- `sys.boot_completed=1`
+- no Qualcomm `9008`
+
+### M2: No-Op Repacked Boot Image
+
+Goal:
+
+> Prove our unpack/repack tooling can produce a boot image the phone accepts.
+
+Linux tasks:
+
+1. Copy the known-good stock `boot_a` image to the Linux build machine.
+2. Record its SHA-256 and size.
+3. Unpack it with Android boot-image tooling.
+4. Repack it without intentional semantic changes.
+5. Produce `manifest.txt`, `boot.img.sha256`, and `build.log`.
+
+Windows tasks:
+
+1. Copy the repacked `boot.img` into the Windows probe inbox.
+2. Capture `adb devices -l` before the run.
+3. Run `adb reboot bootloader`.
+4. Run `fastboot boot <repacked boot.img>`.
+5. Wait for Android ADB to return.
+6. Capture post-boot props and logs.
+
+Acceptance:
+
+- the repacked image temporarily boots
+- Android returns to authorized `adb`
+- build fingerprint remains stock
+- slot remains `_a`
+- `sys.boot_completed=1`
+
+Stop condition:
+
+- If a no-op repack does not boot, do not try a custom kernel. Fix the boot-image reconstruction first.
+
+### M3: Boot-Image Metadata / Cmdline Marker Probe
+
+Goal:
+
+> Prove a controlled boot-image change can be observed after a temporary boot.
+
+Preferred first marker:
+
+- a harmless boot-image metadata or cmdline marker, if the bootloader and Android logs expose it
+
+Example marker:
+
+```text
+expose.probe=bootimg-marker-001
+```
+
+This may not be visible from unrooted Android because `/proc/cmdline` is permission-gated on this stock user build. If the marker cannot be observed in `logcat` or another available source, treat that as an observability limitation rather than a boot failure.
+
+Acceptance:
+
+- image boots temporarily
+- Android returns to ADB
+- at least one post-boot evidence source shows the marker, or the evidence bundle explicitly records why the marker was not observable
+
+Stop condition:
+
+- If adding a metadata/cmdline marker breaks boot, return to M2 and inspect the exact header fields that changed.
+
+### M4: Kernel Printk Marker Probe
+
+Goal:
+
+> Prove that a kernel built by us can boot while still using stock Android userspace and stock `init_boot` / `vendor_boot`.
+
+Preferred kernel marker:
+
+- a tiny `pr_info()` breadcrumb in a low-risk init path
+
+Avoid changing `CONFIG_LOCALVERSION` as the first marker unless module compatibility is understood. Changing the kernel release string can affect module vermagic and make failures harder to interpret.
+
+Linux tasks:
+
+1. Identify the closest matching kernel source and config for the recovered build.
+2. Build an arm64 kernel image with minimal deltas.
+3. Add one printk breadcrumb that does not change the kernel release string.
+4. Assemble a boot image that preserves the stock boot image format and compatible metadata.
+5. Record the source commit, config, diff, and output hash.
+
+Windows tasks:
+
+1. Run the image with `fastboot boot`.
+2. Capture `logcat -b all -d`.
+3. Look for the marker in kernel logs surfaced through Android logging.
+4. Confirm Android returns to normal ADB.
+
+Acceptance:
+
+- temporary boot succeeds
+- Android reaches `sys.boot_completed=1`
+- marker appears in evidence, or absence is explained by logging access limitations
+- no persistent partitions are changed
+
+Stop condition:
+
+- If Android does not return, use fastboot or the LLP 0113 recovery path before trying another custom kernel.
+
+### M5: Controlled Kernel Delta
+
+Goal:
+
+> Make a small real kernel change while preserving the stock Android boot path.
+
+Candidate deltas:
+
+- enable a diagnostic config that does not affect ABI-sensitive vendor modules
+- add additional early printk breadcrumbs
+- add debugfs or trace instrumentation only if accessible and low-risk
+
+Do not start with:
+
+- large defconfig rewrites
+- mainline kernel replacement
+- vendor module ABI changes
+- display/touch driver rewrites
+
+Acceptance:
+
+- temporary boot succeeds
+- Android reaches ADB
+- the intended delta is observable
+- evidence bundle is complete
+
+### M6: Early Userspace / init_boot Gate
+
+Goal:
+
+> Decide whether and how to run Expose-controlled early userspace.
+
+This is the dangerous boundary. On this Android generation, the generic ramdisk path lives in `init_boot`, and the original brick likely came from a bad persistent `init_boot` experiment.
+
+Before M6:
+
+- M2 must pass
+- M4 or M5 should pass
+- the Windows recovery path from LLP 0113 must be ready
+- a fresh Android baseline must be captured
+- a fresh fastboot `getvar all` capture must be captured
+- the exact `init_boot` image to be written must be archived with hashes
+- the operator must explicitly accept possible Qualcomm `9008` recovery
+
+Open question:
+
+- Is there any non-persistent way on this device to override or supplement `init_boot` ramdisk behavior?
+
+If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
+
+## Windows Execution Template
+
+Use this for each temporary boot probe:
+
+```powershell
+$adb = 'C:\Users\cchee\Android\platform-tools\adb.exe'
+$fastboot = 'C:\Users\cchee\Android\platform-tools\fastboot.exe'
+$image = 'C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\<probe-label>\boot.img'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$out = "C:\Users\cchee\projects\expose\roms-etc\pink-probe-$stamp"
+
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+& $adb devices -l | Tee-Object -FilePath (Join-Path $out 'adb-devices-before.txt')
+Get-FileHash -Algorithm SHA256 $image | Tee-Object -FilePath (Join-Path $out 'boot-image.sha256.txt')
+
+& $adb reboot bootloader
+Start-Sleep -Seconds 3
+& $fastboot devices | Tee-Object -FilePath (Join-Path $out 'fastboot-devices.txt')
+& $fastboot boot $image 2>&1 | Tee-Object -FilePath (Join-Path $out 'fastboot-boot.txt')
+
+& $adb wait-for-device
+& $adb devices -l | Tee-Object -FilePath (Join-Path $out 'adb-devices-after.txt')
+& $adb shell getprop | Out-File -Encoding utf8 (Join-Path $out 'getprop.txt')
+& $adb shell uname -a | Out-File -Encoding utf8 (Join-Path $out 'uname.txt')
+& $adb shell logcat -d -b all | Out-File -Encoding utf8 (Join-Path $out 'logcat-all.txt')
+```
+
+If `adb wait-for-device` does not return promptly, do not improvise. Check Windows USB state:
+
+```powershell
+Get-PnpDevice -PresentOnly | Where-Object {
+  $_.InstanceId -match 'VID_05C6&PID_9008|VID_18D1|VID_05C6|VID_2A70' -or
+  $_.FriendlyName -match 'Qualcomm|QDLoader|Android|ADB|Fastboot|Nothing|MTP|Bootloader'
+} | Format-Table -AutoSize Status,Class,FriendlyName,InstanceId
+```
+
+Then choose the recovery route based on the observed mode:
+
+- Android ADB: continue capture
+- fastboot: capture `fastboot getvar all`, then `fastboot reboot`
+- Qualcomm `9008`: use LLP 0113
+
+## Linux Build Template
+
+The exact script may change as the repo tooling improves, but the build machine should produce this shape:
+
+```bash
+export EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+export NOTHING_ROOT="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro"
+export PROBE_ROOT="$EXPOSE_BUILD_ROOT/probes/nothing-4a-pro"
+export LABEL="noop-repack-001"
+export OUT="$PROBE_ROOT/$LABEL"
+
+mkdir -p "$OUT"
+
+cp /path/to/stock/ReadBack_COM3_0x43cb8c00_boot_a_boot.img "$OUT/stock-boot.img"
+sha256sum "$OUT/stock-boot.img" > "$OUT/stock-boot.img.sha256"
+
+# Unpack and repack with AOSP boot image tools or an equivalent pinned tool.
+# The first implementation task is to turn this section into a repo script
+# that preserves header version, page size, cmdline, OS version, and image layout.
+
+sha256sum "$OUT/boot.img" > "$OUT/boot.img.sha256"
+```
+
+The first repo script this plan wants is:
+
+```text
+scripts/repack-nothing-phone-stock-boot-image.sh
+```
+
+It should:
+
+- require an explicit input boot image
+- require an explicit output directory
+- print the input SHA-256
+- unpack the boot image
+- preserve all boot header fields that `unpack_bootimg` exposes
+- repack without semantic changes
+- print the output SHA-256
+- write a manifest
+
+Do not hide boot-image metadata in transient terminal output. It must land in a manifest that can travel with the artifact.
+
+## Stop-Loss Rules
+
+Stop and reassess if any of these happen:
+
+- a no-op repack fails to boot
+- Windows sees Qualcomm `9008`
+- the phone stops reaching ADB after a temporary boot
+- fastboot reports a boot failure for a custom image after accepting stock
+- the probe requires persistent `init_boot` modification earlier than M6
+- evidence capture cannot explain what was booted
+
+In a stop-loss state, the next move is documentation and recovery, not a second random image.
+
+## Why Not Build Everything On Windows
+
+Windows can run `adb` and `fastboot`, but it is the wrong default for boot artifact production.
+
+Reasons:
+
+- most Android boot-image tooling assumes Linux paths, shell semantics, and Python environments
+- kernel build instructions and dependencies are Linux-first
+- reproducing exact build environments is easier under the existing `~/expose-build` convention
+- WSL adds USB and filesystem boundary questions without solving recovery
+
+Windows remains essential because the proven service recovery tool is Windows-native and already configured.
+
+## Why Not Operate The Phone From Linux
+
+Operating the phone from Linux is reasonable later, especially once a Linux workstation is physically attached to the device and `adb` / `fastboot` are proven there.
+
+It is not the best next step because:
+
+- the phone is currently stable on Windows
+- Windows platform-tools already proved `fastboot boot`
+- the Qualcomm `9008` recovery path is Windows-native
+- moving USB hosts now adds an extra variable before the no-op repack milestone
+
+Once M2 and M3 are boring, a Linux-attached execution path can be added for convenience and automation.
+
+## Execution Order
+
+1. Commit this plan.
+2. Copy the stock `boot_a` readback image to the Linux build machine.
+3. Implement or run the no-op repack tooling on Linux.
+4. Copy the no-op repack artifact directory to the Windows probe inbox.
+5. Run the Windows execution template.
+6. If M2 passes, try a metadata/cmdline marker probe.
+7. If marker observability is insufficient, move to a kernel printk marker.
+8. Only after those are repeatable, discuss `init_boot` and early userspace.
+
+The operating principle is simple:
+
+> Every step should either boot and leave evidence, or fail in a way that sends us back to a known-good Android or LLP 0113 recovery path.
