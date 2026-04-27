@@ -314,6 +314,27 @@ Stop condition:
 
 - If Android does not return, use fastboot or the LLP 0113 recovery path before trying another custom kernel.
 
+Outcome:
+
+- status: blocked on source-built kernel compatibility; diagnostic stock-kernel payload mutation passed
+- stock kernel source baseline investigated: Android common kernel tag `android15-6.6-2025-07_r10`, commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`, with stock release string `6.6.92-android15-8-g3637f4904cf5-ab13944661-4k`
+- `bootimg-kprint-001`: source-built kernel with a `pr_info()` marker in `start_kernel()`, built with Ubuntu clang/lld 20; boot image SHA-256 `f68ed4e755e2fa6738e4d0ee22591ba02fdbe1aa56806e1491695e0d4529e9a5`
+- `bootimg-kprint-002`: same marker rebuilt with Android clang `r510928`, exact `KBUILD_BUILD_USER=kleaf`, `KBUILD_BUILD_HOST=build-host`, stock timestamp, stock local version, and `KCFLAGS=-D__ANDROID_COMMON_KERNEL__`; boot image SHA-256 `c95ef8257d753bc6e53c0cca3fb356210bc63ea20f681afa63577662c4d13bb1`
+- both source-built images returned `OKAY` from `fastboot boot`, Android returned to authorized `adb`, `sys.boot_completed=1`, slot remained `_a`, and the build fingerprint remained stock
+- neither source-built image satisfied M4 acceptance: Android-visible evidence showed the installed stock kernel (`kleaf@build-host`, Android clang build `11368308`) and the printk marker was absent, indicating the custom source-built kernel did not reach Android evidence capture and the device subsequently booted the installed stock kernel
+- `stock-kernel-string-001`: diagnostic boot image made by same-size patching the stock kernel payload string `kleaf@build-host` to `expose-kprint002`; boot image SHA-256 `cf31fe4f6d91eb7d339b1caa8e890feb25355d86d8b3bf3727b436b4ae15975c`
+- the diagnostic image did satisfy the temporary-boot path: `fastboot boot` returned `OKAY`, Android returned to authorized `adb`, `sys.boot_completed=1`, slot remained `_a`, fingerprint remained stock, and `expose-kprint002` appeared in both `proc-version.txt` and `logcat-all.txt`
+- common capture failures for `proc-cmdline`, `dmesg`, `pstore-ls`, and `proc-last-kmsg` were recorded as expected unrooted-user-build permission gaps
+- combined evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-bundles/20260427T225159Z-llp0114-m4-kernel-probes-mac/`
+- build-machine evidence copy: `~/expose-build/firmware/nothing-4a-pro/probe-bundles/20260427T225159Z-llp0114-m4-kernel-probes-mac/`
+- Windows evidence copy: `C:\Users\cchee\projects\expose\roms-etc\pink-probe-20260427T225159Z-llp0114-m4-kernel-probes-mac`
+
+Interpretation:
+
+- the temporary-boot handoff, boot image assembly, AVB footer restoration, and kernel payload replacement path are working
+- the remaining M4 blocker is source/config/build compatibility for a fresh kernel image, not the Mac-to-device `fastboot boot` path
+- do not move to M5 or M6 until either exact Nothing kernel build inputs are available or earlier boot-failure observability is improved enough to explain why the source-built kernel does not reach Android evidence capture
+
 ### M5: Controlled Kernel Delta
 
 Goal:
