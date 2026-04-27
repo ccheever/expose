@@ -5,11 +5,13 @@
 **Systems:** OS, Kernel, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016
+**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0060, LLP 0113
 
 ## Summary
 
 This document records the rationale for using **mainline Linux** as Expose's kernel foundation rather than XNU, FreeBSD, or another BSD. The short answer is that Linux is the only option that simultaneously gives us target-device viability, a real mobile driver ecosystem, Binder, modern Linux sandboxing primitives, and Mesa/Vulkan momentum. Linux also leaves the door open for potential future Android compatibility, though that is not a current project goal.
+
+The parallel question of whether **HarmonyOS/OpenHarmony** would be a better starting point is handled separately in LLP 0113. The short version is no: HarmonyOS 5/NEXT is effectively Huawei-only at the phone level, OpenHarmony's third-party hardware story concentrates on Rockchip SBCs, MCU/IoT silicon, and Chinese smart-home/industrial gear rather than modern phone-class ARM64, and Expose's fleet has no OpenHarmony bring-up path. Switching bases would not remove driver work; it would only move that work further from where it compounds.
 
 XNU and the BSDs are still worth studying. XNU is a useful example of a hybrid kernel paired with a ruthlessly integrated product stack. FreeBSD in particular has strong ideas around capabilities and compartmentalization that should influence Expose's security model. But those systems are useful mainly as sources of ideas, not as the execution substrate for the first several years of the project.
 
