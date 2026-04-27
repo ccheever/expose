@@ -183,7 +183,7 @@ OUTPUT_SHA_FILE="$OUT_DIR/boot.img.sha256"
 LABEL="${LABEL:-$(basename "$OUT_DIR")}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 REPO_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 REPO_DIRTY="unknown"
 
