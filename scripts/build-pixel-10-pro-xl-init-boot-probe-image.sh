@@ -22,6 +22,7 @@ OUTPUT_IMAGE="${OUTPUT_IMAGE:-$EXPOSE_BUILD_ROOT/images/pixel-10-pro-xl-init-boo
 AVB_INFO_FILE="$WORK_DIR/stock-init-boot-avb-info.txt"
 VERIFY_INFO_FILE="$WORK_DIR/verify-info.txt"
 AVBTOOL_PY="${AVBTOOL_PY:-}"
+AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 BUSYBOX_BIN="${BUSYBOX_BIN:-$EXPOSE_BUILD_ROOT/busybox/busybox}"
 STOCK_INIT_BACKUP_NAME="${STOCK_INIT_BACKUP_NAME:-init.expose-stock}"
 PROBE_TAG="${PROBE_TAG:-pixel10xl_init_boot_wrapper_$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -29,11 +30,35 @@ WRAPPER_MODE="${WRAPPER_MODE:-minimal}"
 DEFERRED_KMSG_DELAY_SECONDS="${DEFERRED_KMSG_DELAY_SECONDS:-20}"
 DEFERRED_DATA_MARKER_MAX_ATTEMPTS="${DEFERRED_DATA_MARKER_MAX_ATTEMPTS:-60}"
 DEFERRED_DATA_MARKER_INTERVAL_SECONDS="${DEFERRED_DATA_MARKER_INTERVAL_SECONDS:-1}"
+DEFERRED_DEBUG_PROP_MAX_ATTEMPTS="${DEFERRED_DEBUG_PROP_MAX_ATTEMPTS:-60}"
+DEFERRED_DEBUG_PROP_INTERVAL_SECONDS="${DEFERRED_DEBUG_PROP_INTERVAL_SECONDS:-1}"
+BUSYBOX_LINGER_SECONDS="${BUSYBOX_LINGER_SECONDS:-180}"
+BUSYBOX_KMSG_DELAY_SECONDS="${BUSYBOX_KMSG_DELAY_SECONDS:-20}"
+BUSYBOX_TMP_MARKER_DELAY_SECONDS="${BUSYBOX_TMP_MARKER_DELAY_SECONDS:-20}"
+BUSYBOX_DELAYED_LINGER_DELAY_SECONDS="${BUSYBOX_DELAYED_LINGER_DELAY_SECONDS:-20}"
+BUSYBOX_HELPER_DELAY_SECONDS="${BUSYBOX_HELPER_DELAY_SECONDS:-20}"
+NATIVE_LINGER_SECONDS="${NATIVE_LINGER_SECONDS:-180}"
+NATIVE_LINGER_DELAY_SECONDS="${NATIVE_LINGER_DELAY_SECONDS:-0}"
+NATIVE_LINGER_DELAY_MILLISECONDS="${NATIVE_LINGER_DELAY_MILLISECONDS:-$((NATIVE_LINGER_DELAY_SECONDS * 1000))}"
+NATIVE_STAGE2_EXEC_PATH="${NATIVE_STAGE2_EXEC_PATH:-/bin/expose-native-stage2}"
+NATIVE_MARKER_PATH="${NATIVE_MARKER_PATH:-/tmp/expose-native-linger-marker.txt}"
+NATIVE_MARKER_DELAY_SECONDS="${NATIVE_MARKER_DELAY_SECONDS:-20}"
+NATIVE_MARKER_LINGER_SECONDS="${NATIVE_MARKER_LINGER_SECONDS:-180}"
+NATIVE_MARKER_CONTENT="${NATIVE_MARKER_CONTENT:-probe=$PROBE_TAG}"
 RAMDISK_PROP_KEY="${RAMDISK_PROP_KEY:-ro.bootimage.build.uuid}"
 RAMDISK_PROP_VALUE="${RAMDISK_PROP_VALUE:-$PROBE_TAG}"
 RAMDISK_PROP_COMMENT="${RAMDISK_PROP_COMMENT:-# expose-probe-comment $PROBE_TAG}"
+DEBUG_PROP_KEY="${DEBUG_PROP_KEY:-debug.expose.init_boot}"
+DEBUG_PROP_VALUE="${DEBUG_PROP_VALUE:-$PROBE_TAG}"
+RAMDISK_RC_PATH="${RAMDISK_RC_PATH:-system/etc/init/snapuserd.rc}"
+RAMDISK_RC_COMMENT="${RAMDISK_RC_COMMENT:-# expose-probe-rc-comment $PROBE_TAG}"
+RC_SET_PROP_KEY="${RC_SET_PROP_KEY:-snapuserd.ready}"
+RC_SET_PROP_VALUE="${RC_SET_PROP_VALUE:-true}"
+RAMDISK_FILE_PATH="${RAMDISK_FILE_PATH:-debug_ramdisk/expose-probe.txt}"
+RAMDISK_FILE_CONTENT="${RAMDISK_FILE_CONTENT:-$PROBE_TAG}"
 METADATA_MARKER_PATH="${METADATA_MARKER_PATH:-/metadata/expose/init-boot-wrapper-ran.txt}"
 DATA_MARKER_PATH="${DATA_MARKER_PATH:-/data/local/tmp/expose-init-boot-wrapper-ran.txt}"
+TMP_MARKER_PATH="${TMP_MARKER_PATH:-/tmp/expose-initboot-busybox-marker.txt}"
 FAKEROOT_STATE_FILE="$WORK_DIR/fakeroot.state"
 
 require_command() {
@@ -126,6 +151,824 @@ EOF
     exit 1
 }
 
+build_delayed_linger_helper_binary() {
+    local source="$1"
+    local output="$2"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$source" <<EOF
+#include <unistd.h>
+
+static const unsigned helper_delay_seconds = ${BUSYBOX_HELPER_DELAY_SECONDS}u;
+static const char *linger_seconds = "${BUSYBOX_LINGER_SECONDS}";
+
+int main(void) {
+    sleep(helper_delay_seconds);
+    execl("/bin/busybox", "busybox", "sleep", linger_seconds, (char *)0);
+    return 111;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$output" "$source"
+}
+
+build_native_linger_binary() {
+    local source="$1"
+    local output="$2"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$source" <<EOF
+#include <unistd.h>
+
+static const unsigned linger_delay_seconds = ${NATIVE_LINGER_DELAY_SECONDS}u;
+static const unsigned linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+
+int main(void) {
+    sleep(linger_delay_seconds);
+    sleep(linger_seconds);
+    return 0;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$output" "$source"
+}
+
+build_native_handoff_binaries() {
+    local stage1_source="$1"
+    local stage1_output="$2"
+    local stage2_source="$3"
+    local stage2_output="$4"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$stage2_source" <<EOF
+#include <sys/prctl.h>
+#include <unistd.h>
+
+static const unsigned linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+
+int main(void) {
+    prctl(PR_SET_NAME, "enh2_live", 0, 0, 0);
+    sleep(linger_seconds);
+    return 0;
+}
+EOF
+
+    cat >"$stage1_source" <<EOF
+#include <errno.h>
+#include <stdio.h>
+#include <sys/prctl.h>
+#include <unistd.h>
+
+static const unsigned handoff_delay_seconds = ${NATIVE_LINGER_DELAY_SECONDS}u;
+static const unsigned failure_linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+static const char *stage2_exec_path = "${NATIVE_STAGE2_EXEC_PATH}";
+
+static void set_comm_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+}
+
+static void set_errno_name(int error_value) {
+    char name[16];
+
+    snprintf(name, sizeof(name), "enh1_ex_%d", error_value);
+    set_comm_name(name);
+}
+
+int main(void) {
+    set_comm_name("enh1_init");
+    sleep(handoff_delay_seconds);
+    set_comm_name("enh1_exec");
+    execl(stage2_exec_path, "expose-native-stage2", (char *)0);
+    set_errno_name(errno);
+    sleep(failure_linger_seconds);
+    return 111;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$stage1_output" "$stage1_source"
+    "$AARCH64_CC" -static -Os -s -o "$stage2_output" "$stage2_source"
+}
+
+build_native_fexec_handoff_binaries() {
+    local stage1_source="$1"
+    local stage1_output="$2"
+    local stage2_source="$3"
+    local stage2_output="$4"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$stage2_source" <<EOF
+#include <sys/prctl.h>
+#include <unistd.h>
+
+static const unsigned linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+
+int main(void) {
+    prctl(PR_SET_NAME, "ehf2_live", 0, 0, 0);
+    sleep(linger_seconds);
+    return 0;
+}
+EOF
+
+    cat >"$stage1_source" <<EOF
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <sys/prctl.h>
+#include <unistd.h>
+
+extern char **environ;
+
+static const unsigned handoff_delay_seconds = ${NATIVE_LINGER_DELAY_SECONDS}u;
+static const unsigned failure_linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+static const char *stage2_exec_path = "${NATIVE_STAGE2_EXEC_PATH}";
+
+static void set_comm_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+}
+
+static void set_errno_name(const char *prefix, int error_value) {
+    char name[16];
+
+    snprintf(name, sizeof(name), "ehf1_%s_%d", prefix, error_value);
+    set_comm_name(name);
+}
+
+int main(void) {
+    char *const argv[] = { "expose-native-stage2", 0 };
+    int fd;
+
+    set_comm_name("ehf1_open");
+    fd = open(stage2_exec_path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        set_errno_name("op", errno);
+        sleep(failure_linger_seconds);
+        return 111;
+    }
+
+    set_comm_name("ehf1_wait");
+    sleep(handoff_delay_seconds);
+    set_comm_name("ehf1_exec");
+    fexecve(fd, argv, environ);
+    set_errno_name("fx", errno);
+    close(fd);
+    sleep(failure_linger_seconds);
+    return 112;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$stage1_output" "$stage1_source"
+    "$AARCH64_CC" -static -Os -s -o "$stage2_output" "$stage2_source"
+}
+
+build_native_self_fexec_binary() {
+    local source="$1"
+    local output="$2"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$source" <<EOF
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <time.h>
+#include <unistd.h>
+
+extern char **environ;
+
+static const unsigned handoff_delay_milliseconds = ${NATIVE_LINGER_DELAY_MILLISECONDS}u;
+static const unsigned linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+static const char *self_exec_path = "/bin/expose-native-self-fexec";
+static const char *stage2_env_key = "EXPOSE_SELF_STAGE";
+static const char *stage2_env_value = "2";
+
+static void set_comm_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+}
+
+static void set_errno_name(const char *prefix, int error_value) {
+    char name[16];
+
+    snprintf(name, sizeof(name), "ehs1_%s_%d", prefix, error_value);
+    set_comm_name(name);
+}
+
+static int env_has_stage2(void) {
+    size_t key_len = strlen(stage2_env_key);
+    char **cursor;
+
+    for (cursor = environ; cursor != 0 && *cursor != 0; cursor++) {
+        if (strncmp(*cursor, stage2_env_key, key_len) == 0 && (*cursor)[key_len] == '=') {
+            return strcmp(*cursor + key_len + 1, stage2_env_value) == 0;
+        }
+    }
+
+    return 0;
+}
+
+static void delay_before_exec(void) {
+    struct timespec request;
+
+    request.tv_sec = handoff_delay_milliseconds / 1000u;
+    request.tv_nsec = (long)(handoff_delay_milliseconds % 1000u) * 1000000L;
+    while (nanosleep(&request, &request) != 0 && errno == EINTR) {
+    }
+}
+
+int main(void) {
+    char stage2_env[32];
+    char *const argv[] = { "expose-native-self-fexec", 0 };
+    char **envp;
+    size_t env_count = 0;
+    int fd;
+
+    if (env_has_stage2()) {
+        set_comm_name("ehs2_live");
+        sleep(linger_seconds);
+        return 0;
+    }
+
+    set_comm_name("ehs1_open");
+    fd = open(self_exec_path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        set_errno_name("op", errno);
+        sleep(linger_seconds);
+        return 131;
+    }
+
+    set_comm_name("ehs1_wait");
+    delay_before_exec();
+    set_comm_name("ehs1_exec");
+
+    snprintf(stage2_env, sizeof(stage2_env), "%s=%s", stage2_env_key, stage2_env_value);
+    while (environ != 0 && environ[env_count] != 0) {
+        env_count++;
+    }
+
+    envp = calloc(env_count + 2, sizeof(char *));
+    if (envp == 0) {
+        close(fd);
+        set_comm_name("ehs1_oom");
+        sleep(linger_seconds);
+        return 132;
+    }
+
+    for (size_t i = 0; i < env_count; i++) {
+        envp[i] = environ[i];
+    }
+    envp[env_count] = stage2_env;
+    envp[env_count + 1] = 0;
+
+    fexecve(fd, argv, envp);
+    free(envp);
+    set_errno_name("fx", errno);
+    close(fd);
+    sleep(linger_seconds);
+    return 133;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$output" "$source"
+}
+
+build_native_self_execveat_binary() {
+    local source="$1"
+    local output="$2"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$source" <<EOF
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <unistd.h>
+
+extern char **environ;
+
+static const unsigned handoff_delay_milliseconds = ${NATIVE_LINGER_DELAY_MILLISECONDS}u;
+static const unsigned linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+static const char *self_exec_path = "/bin/expose-native-self-execveat";
+static const char *stage2_env_key = "EXPOSE_SELF_STAGE";
+static const char *stage2_env_value = "2";
+
+static void set_comm_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+}
+
+static void set_errno_name(const char *prefix, int error_value) {
+    char name[16];
+
+    snprintf(name, sizeof(name), "eha1_%s_%d", prefix, error_value);
+    set_comm_name(name);
+}
+
+static int env_has_stage2(void) {
+    size_t key_len = strlen(stage2_env_key);
+    char **cursor;
+
+    for (cursor = environ; cursor != 0 && *cursor != 0; cursor++) {
+        if (strncmp(*cursor, stage2_env_key, key_len) == 0 && (*cursor)[key_len] == '=') {
+            return strcmp(*cursor + key_len + 1, stage2_env_value) == 0;
+        }
+    }
+
+    return 0;
+}
+
+static void delay_before_exec(void) {
+    struct timespec request;
+
+    request.tv_sec = handoff_delay_milliseconds / 1000u;
+    request.tv_nsec = (long)(handoff_delay_milliseconds % 1000u) * 1000000L;
+    while (nanosleep(&request, &request) != 0 && errno == EINTR) {
+    }
+}
+
+static int raw_execveat_empty_path(int fd, char *const argv[], char *const envp[]) {
+#ifdef SYS_execveat
+    return syscall(SYS_execveat, fd, "", argv, envp, AT_EMPTY_PATH);
+#else
+    errno = ENOSYS;
+    return -1;
+#endif
+}
+
+int main(void) {
+    char stage2_env[32];
+    char *const argv[] = { "expose-native-self-execveat", 0 };
+    char **envp;
+    size_t env_count = 0;
+    int fd;
+
+    if (env_has_stage2()) {
+        set_comm_name("eha2_live");
+        sleep(linger_seconds);
+        return 0;
+    }
+
+    set_comm_name("eha1_open");
+    fd = open(self_exec_path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        set_errno_name("op", errno);
+        sleep(linger_seconds);
+        return 141;
+    }
+
+    set_comm_name("eha1_wait");
+    delay_before_exec();
+    set_comm_name("eha1_exec");
+
+    snprintf(stage2_env, sizeof(stage2_env), "%s=%s", stage2_env_key, stage2_env_value);
+    while (environ != 0 && environ[env_count] != 0) {
+        env_count++;
+    }
+
+    envp = calloc(env_count + 2, sizeof(char *));
+    if (envp == 0) {
+        close(fd);
+        set_comm_name("eha1_oom");
+        sleep(linger_seconds);
+        return 142;
+    }
+
+    for (size_t i = 0; i < env_count; i++) {
+        envp[i] = environ[i];
+    }
+    envp[env_count] = stage2_env;
+    envp[env_count + 1] = 0;
+
+    raw_execveat_empty_path(fd, argv, envp);
+    free(envp);
+    set_errno_name("ex", errno);
+    close(fd);
+    sleep(linger_seconds);
+    return 143;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$output" "$source"
+}
+
+build_native_self_proc_fd_binary() {
+    local source="$1"
+    local output="$2"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$source" <<EOF
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <time.h>
+#include <unistd.h>
+
+extern char **environ;
+
+static const unsigned handoff_delay_milliseconds = ${NATIVE_LINGER_DELAY_MILLISECONDS}u;
+static const unsigned linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+static const char *self_exec_path = "/bin/expose-native-self-proc-fd";
+static const char *stage2_env_key = "EXPOSE_SELF_STAGE";
+static const char *stage2_env_value = "2";
+
+static void set_comm_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+}
+
+static void set_errno_name(const char *prefix, int error_value) {
+    char name[16];
+
+    snprintf(name, sizeof(name), "ehp1_%s_%d", prefix, error_value);
+    set_comm_name(name);
+}
+
+static int env_has_stage2(void) {
+    size_t key_len = strlen(stage2_env_key);
+    char **cursor;
+
+    for (cursor = environ; cursor != 0 && *cursor != 0; cursor++) {
+        if (strncmp(*cursor, stage2_env_key, key_len) == 0 && (*cursor)[key_len] == '=') {
+            return strcmp(*cursor + key_len + 1, stage2_env_value) == 0;
+        }
+    }
+
+    return 0;
+}
+
+static void delay_before_exec(void) {
+    struct timespec request;
+
+    request.tv_sec = handoff_delay_milliseconds / 1000u;
+    request.tv_nsec = (long)(handoff_delay_milliseconds % 1000u) * 1000000L;
+    while (nanosleep(&request, &request) != 0 && errno == EINTR) {
+    }
+}
+
+int main(void) {
+    char proc_fd_path[64];
+    char stage2_env[32];
+    char *const argv[] = { "expose-native-self-proc-fd", 0 };
+    char **envp;
+    size_t env_count = 0;
+    int fd;
+
+    if (env_has_stage2()) {
+        set_comm_name("ehp2_live");
+        sleep(linger_seconds);
+        return 0;
+    }
+
+    set_comm_name("ehp1_open");
+    fd = open(self_exec_path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        set_errno_name("op", errno);
+        sleep(linger_seconds);
+        return 151;
+    }
+
+    set_comm_name("ehp1_wait");
+    delay_before_exec();
+    set_comm_name("ehp1_path");
+
+    if (snprintf(proc_fd_path, sizeof(proc_fd_path), "/proc/self/fd/%d", fd) < 0) {
+        close(fd);
+        set_comm_name("ehp1_fmt");
+        sleep(linger_seconds);
+        return 152;
+    }
+
+    snprintf(stage2_env, sizeof(stage2_env), "%s=%s", stage2_env_key, stage2_env_value);
+    while (environ != 0 && environ[env_count] != 0) {
+        env_count++;
+    }
+
+    envp = calloc(env_count + 2, sizeof(char *));
+    if (envp == 0) {
+        close(fd);
+        set_comm_name("ehp1_oom");
+        sleep(linger_seconds);
+        return 153;
+    }
+
+    for (size_t i = 0; i < env_count; i++) {
+        envp[i] = environ[i];
+    }
+    envp[env_count] = stage2_env;
+    envp[env_count + 1] = 0;
+
+    set_comm_name("ehp1_exec");
+    execve(proc_fd_path, argv, envp);
+    free(envp);
+    set_errno_name("ex", errno);
+    close(fd);
+    sleep(linger_seconds);
+    return 154;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$output" "$source"
+}
+
+build_native_memfd_handoff_binaries() {
+    local stage1_source="$1"
+    local stage1_output="$2"
+    local stage2_source="$3"
+    local stage2_output="$4"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$stage2_source" <<EOF
+#include <sys/prctl.h>
+#include <unistd.h>
+
+static const unsigned linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+
+int main(void) {
+    prctl(PR_SET_NAME, "ehm2_live", 0, 0, 0);
+    sleep(linger_seconds);
+    return 0;
+}
+EOF
+
+    cat >"$stage1_source" <<EOF
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+extern char **environ;
+
+static const unsigned handoff_delay_seconds = ${NATIVE_LINGER_DELAY_SECONDS}u;
+static const unsigned failure_linger_seconds = ${NATIVE_LINGER_SECONDS}u;
+static const char *stage2_exec_path = "${NATIVE_STAGE2_EXEC_PATH}";
+
+static void set_comm_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+}
+
+static void set_errno_name(const char *prefix, int error_value) {
+    char name[16];
+
+    snprintf(name, sizeof(name), "ehm1_%s_%d", prefix, error_value);
+    set_comm_name(name);
+}
+
+static int create_memfd(const char *name) {
+#ifdef SYS_memfd_create
+    return syscall(SYS_memfd_create, name, 0);
+#else
+    errno = ENOSYS;
+    return -1;
+#endif
+}
+
+int main(void) {
+    char buffer[4096];
+    char *const argv[] = { "expose-native-stage2", 0 };
+    int source_fd;
+    int memfd;
+    ssize_t bytes_read;
+
+    set_comm_name("ehm1_open");
+    source_fd = open(stage2_exec_path, O_RDONLY | O_CLOEXEC);
+    if (source_fd < 0) {
+        set_errno_name("op", errno);
+        sleep(failure_linger_seconds);
+        return 121;
+    }
+
+    set_comm_name("ehm1_mem");
+    memfd = create_memfd("expose-stage2");
+    if (memfd < 0) {
+        set_errno_name("mf", errno);
+        close(source_fd);
+        sleep(failure_linger_seconds);
+        return 122;
+    }
+
+    set_comm_name("ehm1_copy");
+    while ((bytes_read = read(source_fd, buffer, sizeof(buffer))) > 0) {
+        char *cursor = buffer;
+        ssize_t remaining = bytes_read;
+
+        while (remaining > 0) {
+            ssize_t written = write(memfd, cursor, (size_t)remaining);
+            if (written < 0) {
+                set_errno_name("wr", errno);
+                close(source_fd);
+                close(memfd);
+                sleep(failure_linger_seconds);
+                return 123;
+            }
+            cursor += written;
+            remaining -= written;
+        }
+    }
+
+    if (bytes_read < 0) {
+        set_errno_name("rd", errno);
+        close(source_fd);
+        close(memfd);
+        sleep(failure_linger_seconds);
+        return 124;
+    }
+
+    close(source_fd);
+
+    if (lseek(memfd, 0, SEEK_SET) < 0) {
+        set_errno_name("sk", errno);
+        close(memfd);
+        sleep(failure_linger_seconds);
+        return 125;
+    }
+
+    set_comm_name("ehm1_wait");
+    sleep(handoff_delay_seconds);
+    set_comm_name("ehm1_exec");
+    fexecve(memfd, argv, environ);
+    set_errno_name("fx", errno);
+    close(memfd);
+    sleep(failure_linger_seconds);
+    return 126;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$stage1_output" "$stage1_source"
+    "$AARCH64_CC" -static -Os -s -o "$stage2_output" "$stage2_source"
+}
+
+build_native_marker_binary() {
+    local source="$1"
+    local output="$2"
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    cat >"$source" <<EOF
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+static const unsigned marker_delay_seconds = ${NATIVE_MARKER_DELAY_SECONDS}u;
+static const unsigned linger_seconds = ${NATIVE_MARKER_LINGER_SECONDS}u;
+static const char *marker_path = "${NATIVE_MARKER_PATH}";
+static const char *marker_content = "${NATIVE_MARKER_CONTENT}";
+
+static void set_comm_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+}
+
+static void set_errno_name(const char *prefix, int error_value) {
+    char name[16];
+
+    snprintf(name, sizeof(name), "enm_%s_%d", prefix, error_value);
+    set_comm_name(name);
+}
+
+int main(void) {
+    char buffer[256];
+    char parent_dir[256];
+    char *last_slash;
+    int fd;
+    int len;
+    ssize_t written;
+    struct stat st;
+
+    set_comm_name("enm_init");
+    sleep(marker_delay_seconds);
+
+    if (snprintf(parent_dir, sizeof(parent_dir), "%s", marker_path) < 0) {
+        set_comm_name("enm_pfmt");
+        sleep(linger_seconds);
+        return 6;
+    }
+
+    last_slash = strrchr(parent_dir, '/');
+    if (last_slash == 0) {
+        snprintf(parent_dir, sizeof(parent_dir), ".");
+    } else if (last_slash == parent_dir) {
+        last_slash[1] = '\\0';
+    } else {
+        *last_slash = '\\0';
+    }
+
+    if (stat(parent_dir, &st) < 0) {
+        set_errno_name("dir", errno);
+        sleep(linger_seconds);
+        return 7;
+    }
+
+    if (!S_ISDIR(st.st_mode)) {
+        set_comm_name("enm_notdir");
+        sleep(linger_seconds);
+        return 8;
+    }
+
+    len = snprintf(
+        buffer,
+        sizeof(buffer),
+        "%s\\npid=%ld\\nppid=%ld\\n",
+        marker_content,
+        (long)getpid(),
+        (long)getppid()
+    );
+
+    fd = open(marker_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        set_errno_name("opn", errno);
+        sleep(linger_seconds);
+        return 1;
+    }
+
+    if (len < 0) {
+        set_comm_name("enm_fmt");
+        close(fd);
+        sleep(linger_seconds);
+        return 2;
+    }
+
+    written = write(fd, buffer, (size_t)len);
+    if (written < 0) {
+        set_errno_name("wri", errno);
+        close(fd);
+        sleep(linger_seconds);
+        return 3;
+    }
+    if (written != (ssize_t)len) {
+        set_comm_name("enm_wri_shrt");
+        close(fd);
+        sleep(linger_seconds);
+        return 4;
+    }
+
+    if (fsync(fd) < 0) {
+        set_errno_name("syn", errno);
+        close(fd);
+        sleep(linger_seconds);
+        return 5;
+    }
+
+    set_comm_name("enm_ok");
+    close(fd);
+    sleep(linger_seconds);
+    return 0;
+}
+EOF
+
+    "$AARCH64_CC" -static -Os -s -o "$output" "$source"
+}
+
 require_command unpack_bootimg
 require_command mkbootimg
 require_command python3
@@ -163,6 +1006,31 @@ STOCK_RAMDISK_IMAGE="$UNPACK_DIR/ramdisk"
 require_file "$STOCK_RAMDISK_IMAGE"
 
 WRAPPER_TEMPLATE="$WORK_DIR/init.wrapper"
+HELPER_TEMPLATE="$WORK_DIR/init.helper"
+HELPER_ELF_SOURCE="$WORK_DIR/expose-delayed-linger.c"
+HELPER_ELF_BINARY="$WORK_DIR/expose-delayed-linger"
+NATIVE_LINGER_ELF_SOURCE="$WORK_DIR/expose-native-linger.c"
+NATIVE_LINGER_ELF_BINARY="$WORK_DIR/expose-native-linger"
+NATIVE_STAGE1_ELF_SOURCE="$WORK_DIR/expose-native-stage1.c"
+NATIVE_STAGE1_ELF_BINARY="$WORK_DIR/expose-native-stage1"
+NATIVE_STAGE2_ELF_SOURCE="$WORK_DIR/expose-native-stage2.c"
+NATIVE_STAGE2_ELF_BINARY="$WORK_DIR/expose-native-stage2"
+NATIVE_FEXEC_STAGE1_ELF_SOURCE="$WORK_DIR/expose-native-stage1-fexec.c"
+NATIVE_FEXEC_STAGE1_ELF_BINARY="$WORK_DIR/expose-native-stage1-fexec"
+NATIVE_FEXEC_STAGE2_ELF_SOURCE="$WORK_DIR/expose-native-stage2-fexec.c"
+NATIVE_FEXEC_STAGE2_ELF_BINARY="$WORK_DIR/expose-native-stage2-fexec"
+NATIVE_SELF_FEXEC_ELF_SOURCE="$WORK_DIR/expose-native-self-fexec.c"
+NATIVE_SELF_FEXEC_ELF_BINARY="$WORK_DIR/expose-native-self-fexec"
+NATIVE_SELF_EXECVEAT_ELF_SOURCE="$WORK_DIR/expose-native-self-execveat.c"
+NATIVE_SELF_EXECVEAT_ELF_BINARY="$WORK_DIR/expose-native-self-execveat"
+NATIVE_SELF_PROC_FD_ELF_SOURCE="$WORK_DIR/expose-native-self-proc-fd.c"
+NATIVE_SELF_PROC_FD_ELF_BINARY="$WORK_DIR/expose-native-self-proc-fd"
+NATIVE_MEMFD_STAGE1_ELF_SOURCE="$WORK_DIR/expose-native-stage1-memfd.c"
+NATIVE_MEMFD_STAGE1_ELF_BINARY="$WORK_DIR/expose-native-stage1-memfd"
+NATIVE_MEMFD_STAGE2_ELF_SOURCE="$WORK_DIR/expose-native-stage2-memfd.c"
+NATIVE_MEMFD_STAGE2_ELF_BINARY="$WORK_DIR/expose-native-stage2-memfd"
+NATIVE_MARKER_ELF_SOURCE="$WORK_DIR/expose-native-marker.c"
+NATIVE_MARKER_ELF_BINARY="$WORK_DIR/expose-native-marker"
 RC_MARKER_TEMPLATE="$WORK_DIR/expose-initboot-marker.rc"
 RAMDISK_PROP_TEMPLATE="$WORK_DIR/ramdisk-build.prop"
 case "$WRAPPER_MODE" in
@@ -211,6 +1079,203 @@ exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
 EOF
         BUSYBOX_COMMANDS=(sh sleep)
         ;;
+    deferred-debug-prop-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+DEBUG_PROP_KEY='$DEBUG_PROP_KEY'
+DEBUG_PROP_VALUE='$DEBUG_PROP_VALUE'
+
+(
+    attempts=0
+    while [ "\$attempts" -lt "$DEFERRED_DEBUG_PROP_MAX_ATTEMPTS" ]; do
+        if [ -x /system/bin/setprop ] && [ -x /system/bin/getprop ]; then
+            /system/bin/setprop "\$DEBUG_PROP_KEY" "\$DEBUG_PROP_VALUE" 2>/dev/null || true
+            if [ "\$(/system/bin/getprop "\$DEBUG_PROP_KEY" 2>/dev/null)" = "\$DEBUG_PROP_VALUE" ]; then
+                if [ -w /dev/kmsg ]; then
+                    echo "<6>EXPOSE-INITBOOT: debug property set key=\$DEBUG_PROP_KEY probe=$PROBE_TAG" >/dev/kmsg
+                fi
+                break
+            fi
+        fi
+        attempts=\$((attempts + 1))
+        sleep "$DEFERRED_DEBUG_PROP_INTERVAL_SECONDS"
+    done
+) &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        BUSYBOX_COMMANDS=(sh sleep)
+        ;;
+    linger-busybox-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/busybox sleep "$BUSYBOX_LINGER_SECONDS" &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    linger-busybox-delayed-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+(
+    /bin/busybox sleep "$BUSYBOX_DELAYED_LINGER_DELAY_SECONDS"
+    exec /bin/busybox sleep "$BUSYBOX_LINGER_SECONDS"
+) &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    linger-busybox-helper-delayed-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-delayed-linger &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        cat >"$HELPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/busybox sleep "$BUSYBOX_HELPER_DELAY_SECONDS"
+exec /bin/busybox sleep "$BUSYBOX_LINGER_SECONDS"
+EOF
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    linger-busybox-elf-helper-delayed-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-delayed-linger &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_delayed_linger_helper_binary "$HELPER_ELF_SOURCE" "$HELPER_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    linger-native-elf-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-linger &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_linger_binary "$NATIVE_LINGER_ELF_SOURCE" "$NATIVE_LINGER_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    handoff-native-elf-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-stage1 &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_handoff_binaries \
+            "$NATIVE_STAGE1_ELF_SOURCE" "$NATIVE_STAGE1_ELF_BINARY" \
+            "$NATIVE_STAGE2_ELF_SOURCE" "$NATIVE_STAGE2_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    handoff-native-fexec-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-stage1-fexec &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_fexec_handoff_binaries \
+            "$NATIVE_FEXEC_STAGE1_ELF_SOURCE" "$NATIVE_FEXEC_STAGE1_ELF_BINARY" \
+            "$NATIVE_FEXEC_STAGE2_ELF_SOURCE" "$NATIVE_FEXEC_STAGE2_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    handoff-native-self-fexec-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-self-fexec &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_self_fexec_binary \
+            "$NATIVE_SELF_FEXEC_ELF_SOURCE" "$NATIVE_SELF_FEXEC_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    handoff-native-self-execveat-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-self-execveat &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_self_execveat_binary \
+            "$NATIVE_SELF_EXECVEAT_ELF_SOURCE" "$NATIVE_SELF_EXECVEAT_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    handoff-native-self-proc-fd-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-self-proc-fd &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_self_proc_fd_binary \
+            "$NATIVE_SELF_PROC_FD_ELF_SOURCE" "$NATIVE_SELF_PROC_FD_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    handoff-native-memfd-ps-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-stage1-memfd &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_memfd_handoff_binaries \
+            "$NATIVE_MEMFD_STAGE1_ELF_SOURCE" "$NATIVE_MEMFD_STAGE1_ELF_BINARY" \
+            "$NATIVE_MEMFD_STAGE2_ELF_SOURCE" "$NATIVE_MEMFD_STAGE2_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    linger-native-elf-tmp-marker-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+/bin/expose-native-marker &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        build_native_marker_binary "$NATIVE_MARKER_ELF_SOURCE" "$NATIVE_MARKER_ELF_BINARY"
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    linger-busybox-kmsg-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+(
+    /bin/busybox sleep "$BUSYBOX_KMSG_DELAY_SECONDS"
+    if [ -w /dev/kmsg ]; then
+        echo "<6>EXPOSE-INITBOOT: busybox lingering kmsg marker probe=$PROBE_TAG delay=$BUSYBOX_KMSG_DELAY_SECONDS" >/dev/kmsg
+    fi
+    exec /bin/busybox sleep "$BUSYBOX_LINGER_SECONDS"
+) &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        BUSYBOX_COMMANDS=(sh)
+        ;;
+    linger-busybox-tmp-marker-with-build-prop)
+        cat >"$WRAPPER_TEMPLATE" <<EOF
+#!/bin/sh
+TMP_MARKER_PATH='$TMP_MARKER_PATH'
+TMP_MARKER_DELAY='$BUSYBOX_TMP_MARKER_DELAY_SECONDS'
+PROBE_TAG='$PROBE_TAG'
+
+(
+    /bin/busybox sleep "\$TMP_MARKER_DELAY"
+    umask 022
+
+    attr=''
+    cgroup=''
+    if [ -r /proc/self/attr/current ]; then
+        IFS= read -r attr </proc/self/attr/current || true
+    fi
+    if [ -r /proc/self/cgroup ]; then
+        IFS= read -r cgroup </proc/self/cgroup || true
+    fi
+
+    {
+        echo "probe=\$PROBE_TAG"
+        echo "mode=linger-busybox-tmp-marker-with-build-prop"
+        echo "pid=\$\$"
+        echo "ppid=\$PPID"
+        echo "attr=\$attr"
+        echo "cgroup=\$cgroup"
+    } >"\$TMP_MARKER_PATH" 2>/dev/null || true
+
+    exec /bin/busybox sleep "$BUSYBOX_LINGER_SECONDS"
+) &
+exec "/$STOCK_INIT_BACKUP_NAME" "\$@"
+EOF
+        BUSYBOX_COMMANDS=(sh)
+        ;;
     rc-write-data-marker)
         cat >"$RC_MARKER_TEMPLATE" <<EOF
 on property:sys.boot_completed=1
@@ -228,6 +1293,15 @@ EOF
         cat >"$RAMDISK_PROP_TEMPLATE" <<EOF
 $RAMDISK_PROP_COMMENT
 EOF
+        BUSYBOX_COMMANDS=()
+        ;;
+    existing-rc-comment)
+        BUSYBOX_COMMANDS=()
+        ;;
+    existing-rc-setprop-with-build-prop)
+        BUSYBOX_COMMANDS=()
+        ;;
+    ramdisk-marker-file)
         BUSYBOX_COMMANDS=()
         ;;
     aggressive)
@@ -295,7 +1369,7 @@ EOF
         ;;
     *)
         echo "ERROR: Unsupported WRAPPER_MODE: $WRAPPER_MODE" >&2
-        echo "Use WRAPPER_MODE=minimal, WRAPPER_MODE=deferred-kmsg, WRAPPER_MODE=deferred-data-marker, WRAPPER_MODE=rc-write-data-marker, WRAPPER_MODE=ramdisk-build-prop, WRAPPER_MODE=ramdisk-build-prop-comment, or WRAPPER_MODE=aggressive." >&2
+        echo "Use WRAPPER_MODE=minimal, WRAPPER_MODE=deferred-kmsg, WRAPPER_MODE=deferred-data-marker, WRAPPER_MODE=deferred-debug-prop-with-build-prop, WRAPPER_MODE=linger-busybox-ps-with-build-prop, WRAPPER_MODE=linger-busybox-delayed-ps-with-build-prop, WRAPPER_MODE=linger-busybox-helper-delayed-ps-with-build-prop, WRAPPER_MODE=linger-busybox-elf-helper-delayed-ps-with-build-prop, WRAPPER_MODE=linger-native-elf-ps-with-build-prop, WRAPPER_MODE=handoff-native-elf-ps-with-build-prop, WRAPPER_MODE=handoff-native-fexec-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-fexec-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-execveat-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-proc-fd-ps-with-build-prop, WRAPPER_MODE=handoff-native-memfd-ps-with-build-prop, WRAPPER_MODE=linger-native-elf-tmp-marker-with-build-prop, WRAPPER_MODE=linger-busybox-kmsg-with-build-prop, WRAPPER_MODE=linger-busybox-tmp-marker-with-build-prop, WRAPPER_MODE=rc-write-data-marker, WRAPPER_MODE=ramdisk-build-prop, WRAPPER_MODE=ramdisk-build-prop-comment, WRAPPER_MODE=existing-rc-comment, WRAPPER_MODE=existing-rc-setprop-with-build-prop, WRAPPER_MODE=ramdisk-marker-file, or WRAPPER_MODE=aggressive." >&2
         exit 1
         ;;
 esac
@@ -351,6 +1425,146 @@ elif [ "$WRAPPER_MODE" = "ramdisk-build-prop-comment" ]; then
     else
         cat "$RAMDISK_PROP_TEMPLATE" >system/etc/ramdisk/build.prop
     fi
+elif [ "$WRAPPER_MODE" = "deferred-debug-prop-with-build-prop" ]; then
+    mkdir -p system/etc/ramdisk
+    if [ -f system/etc/ramdisk/build.prop ]; then
+        awk -F= -v OFS='=' -v key="$RAMDISK_PROP_KEY" -v value="$RAMDISK_PROP_VALUE" '
+            \$1 == key {
+                print key, value
+                seen=1
+                next
+            }
+            { print }
+            END {
+                if (!seen) {
+                    print key, value
+                }
+            }
+        ' system/etc/ramdisk/build.prop >system/etc/ramdisk/build.prop.expose-tmp
+        chmod --reference=system/etc/ramdisk/build.prop system/etc/ramdisk/build.prop.expose-tmp
+        mv system/etc/ramdisk/build.prop.expose-tmp system/etc/ramdisk/build.prop
+    else
+        cat "$RAMDISK_PROP_TEMPLATE" >system/etc/ramdisk/build.prop
+    fi
+
+    mv init "$STOCK_INIT_BACKUP_NAME"
+    mkdir -p bin
+    install -m 0755 "$BUSYBOX_BIN" bin/busybox
+    for cmd in $BUSYBOX_COMMANDS_STR; do
+        ln -sf busybox "bin/\$cmd"
+    done
+    install -m 0755 "$WRAPPER_TEMPLATE" init
+elif [ "$WRAPPER_MODE" = "linger-busybox-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-helper-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-elf-helper-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-native-elf-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-elf-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-fexec-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-fexec-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then
+    mkdir -p system/etc/ramdisk
+    if [ -f system/etc/ramdisk/build.prop ]; then
+        awk -F= -v OFS='=' -v key="$RAMDISK_PROP_KEY" -v value="$RAMDISK_PROP_VALUE" '
+            \$1 == key {
+                print key, value
+                seen=1
+                next
+            }
+            { print }
+            END {
+                if (!seen) {
+                    print key, value
+                }
+            }
+        ' system/etc/ramdisk/build.prop >system/etc/ramdisk/build.prop.expose-tmp
+        chmod --reference=system/etc/ramdisk/build.prop system/etc/ramdisk/build.prop.expose-tmp
+        mv system/etc/ramdisk/build.prop.expose-tmp system/etc/ramdisk/build.prop
+    else
+        cat "$RAMDISK_PROP_TEMPLATE" >system/etc/ramdisk/build.prop
+    fi
+
+    mv init "$STOCK_INIT_BACKUP_NAME"
+    mkdir -p bin
+    install -m 0755 "$BUSYBOX_BIN" bin/busybox
+    for cmd in $BUSYBOX_COMMANDS_STR; do
+        ln -sf busybox "bin/\$cmd"
+    done
+    if [ "$WRAPPER_MODE" = "linger-busybox-helper-delayed-ps-with-build-prop" ]; then
+        install -m 0755 "$HELPER_TEMPLATE" bin/expose-delayed-linger
+    elif [ "$WRAPPER_MODE" = "linger-busybox-elf-helper-delayed-ps-with-build-prop" ]; then
+        install -m 0755 "$HELPER_ELF_BINARY" bin/expose-delayed-linger
+    elif [ "$WRAPPER_MODE" = "linger-native-elf-ps-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_LINGER_ELF_BINARY" bin/expose-native-linger
+    elif [ "$WRAPPER_MODE" = "handoff-native-elf-ps-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_STAGE1_ELF_BINARY" bin/expose-native-stage1
+        install -m 0755 "$NATIVE_STAGE2_ELF_BINARY" bin/expose-native-stage2
+    elif [ "$WRAPPER_MODE" = "handoff-native-fexec-ps-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_FEXEC_STAGE1_ELF_BINARY" bin/expose-native-stage1-fexec
+        install -m 0755 "$NATIVE_FEXEC_STAGE2_ELF_BINARY" bin/expose-native-stage2
+    elif [ "$WRAPPER_MODE" = "handoff-native-self-fexec-ps-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_SELF_FEXEC_ELF_BINARY" bin/expose-native-self-fexec
+    elif [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_SELF_EXECVEAT_ELF_BINARY" bin/expose-native-self-execveat
+    elif [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_SELF_PROC_FD_ELF_BINARY" bin/expose-native-self-proc-fd
+    elif [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_MEMFD_STAGE1_ELF_BINARY" bin/expose-native-stage1-memfd
+        install -m 0755 "$NATIVE_MEMFD_STAGE2_ELF_BINARY" bin/expose-native-stage2
+    elif [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then
+        install -m 0755 "$NATIVE_MARKER_ELF_BINARY" bin/expose-native-marker
+    fi
+    install -m 0755 "$WRAPPER_TEMPLATE" init
+elif [ "$WRAPPER_MODE" = "existing-rc-comment" ]; then
+    if [ ! -f "$RAMDISK_RC_PATH" ]; then
+        echo "ERROR: Existing rc file not found in stock ramdisk: $RAMDISK_RC_PATH" >&2
+        exit 1
+    fi
+    printf '\n%s\n' "$RAMDISK_RC_COMMENT" >>"$RAMDISK_RC_PATH"
+elif [ "$WRAPPER_MODE" = "existing-rc-setprop-with-build-prop" ]; then
+    if [ ! -f "$RAMDISK_RC_PATH" ]; then
+        echo "ERROR: Existing rc file not found in stock ramdisk: $RAMDISK_RC_PATH" >&2
+        exit 1
+    fi
+    if [ ! -f system/etc/ramdisk/build.prop ]; then
+        echo "ERROR: Expected ramdisk build.prop missing from stock ramdisk" >&2
+        exit 1
+    fi
+
+    awk -F= -v OFS='=' -v key="$RAMDISK_PROP_KEY" -v value="$RAMDISK_PROP_VALUE" '
+        \$1 == key {
+            print key, value
+            seen=1
+            next
+        }
+        { print }
+        END {
+            if (!seen) {
+                print key, value
+            }
+        }
+    ' system/etc/ramdisk/build.prop >system/etc/ramdisk/build.prop.expose-tmp
+    chmod --reference=system/etc/ramdisk/build.prop system/etc/ramdisk/build.prop.expose-tmp
+    mv system/etc/ramdisk/build.prop.expose-tmp system/etc/ramdisk/build.prop
+
+    awk -v key="$RC_SET_PROP_KEY" -v value="$RC_SET_PROP_VALUE" '
+        \$1 == "setprop" && \$2 == key {
+            print "    setprop " key " " value
+            seen=1
+            next
+        }
+        { print }
+        END {
+            if (!seen) {
+                exit 19
+            }
+        }
+    ' "$RAMDISK_RC_PATH" >"$RAMDISK_RC_PATH.expose-tmp" || {
+        status=\$?
+        rm -f "$RAMDISK_RC_PATH.expose-tmp"
+        if [ "\$status" -eq 19 ]; then
+            echo "ERROR: Existing rc setprop target not found: $RC_SET_PROP_KEY in $RAMDISK_RC_PATH" >&2
+            exit 1
+        fi
+        exit "\$status"
+    }
+    chmod --reference="$RAMDISK_RC_PATH" "$RAMDISK_RC_PATH.expose-tmp"
+    mv "$RAMDISK_RC_PATH.expose-tmp" "$RAMDISK_RC_PATH"
+elif [ "$WRAPPER_MODE" = "ramdisk-marker-file" ]; then
+    mkdir -p "$(dirname "$RAMDISK_FILE_PATH")"
+    printf '%s\n' "$RAMDISK_FILE_CONTENT" >"$RAMDISK_FILE_PATH"
 else
     mv init "$STOCK_INIT_BACKUP_NAME"
     mkdir -p bin
@@ -399,6 +1613,104 @@ elif [ "$WRAPPER_MODE" = "deferred-data-marker" ]; then
     echo "  data attempts:  $DEFERRED_DATA_MARKER_MAX_ATTEMPTS"
     echo "  data interval:  $DEFERRED_DATA_MARKER_INTERVAL_SECONDS"
     echo "  data marker:    $DATA_MARKER_PATH"
+elif [ "$WRAPPER_MODE" = "deferred-debug-prop-with-build-prop" ]; then
+    echo "  debug prop:     $DEBUG_PROP_KEY"
+    echo "  debug value:    $DEBUG_PROP_VALUE"
+    echo "  debug attempts: $DEFERRED_DEBUG_PROP_MAX_ATTEMPTS"
+    echo "  debug interval: $DEFERRED_DEBUG_PROP_INTERVAL_SECONDS"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-busybox-ps-with-build-prop" ]; then
+    echo "  busybox linger: $BUSYBOX_LINGER_SECONDS"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-busybox-delayed-ps-with-build-prop" ]; then
+    echo "  busybox delay:  $BUSYBOX_DELAYED_LINGER_DELAY_SECONDS"
+    echo "  busybox linger: $BUSYBOX_LINGER_SECONDS"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-busybox-helper-delayed-ps-with-build-prop" ]; then
+    echo "  busybox delay:  $BUSYBOX_HELPER_DELAY_SECONDS"
+    echo "  busybox linger: $BUSYBOX_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-delayed-linger"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-busybox-elf-helper-delayed-ps-with-build-prop" ]; then
+    echo "  busybox delay:  $BUSYBOX_HELPER_DELAY_SECONDS"
+    echo "  busybox linger: $BUSYBOX_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-delayed-linger (ELF)"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-native-elf-ps-with-build-prop" ]; then
+    echo "  native delay:   $NATIVE_LINGER_DELAY_SECONDS"
+    echo "  native linger:  $NATIVE_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-native-linger"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "handoff-native-elf-ps-with-build-prop" ]; then
+    echo "  handoff delay:  $NATIVE_LINGER_DELAY_SECONDS"
+    echo "  stage2 linger:  $NATIVE_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-native-stage1 -> /bin/expose-native-stage2"
+    echo "  stage2 exec:    $NATIVE_STAGE2_EXEC_PATH"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "handoff-native-fexec-ps-with-build-prop" ]; then
+    echo "  handoff delay:  $NATIVE_LINGER_DELAY_SECONDS"
+    echo "  stage2 linger:  $NATIVE_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-native-stage1-fexec -> fexecve(stage2)"
+    echo "  stage2 open:    $NATIVE_STAGE2_EXEC_PATH"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "handoff-native-self-fexec-ps-with-build-prop" ]; then
+    echo "  handoff delay:  $NATIVE_LINGER_DELAY_SECONDS"
+    echo "  handoff ms:     $NATIVE_LINGER_DELAY_MILLISECONDS"
+    echo "  self linger:    $NATIVE_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-native-self-fexec -> delayed self-fexec"
+    echo "  self open:      /bin/expose-native-self-fexec"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ]; then
+    echo "  handoff delay:  $NATIVE_LINGER_DELAY_SECONDS"
+    echo "  handoff ms:     $NATIVE_LINGER_DELAY_MILLISECONDS"
+    echo "  self linger:    $NATIVE_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-native-self-execveat -> delayed execveat(AT_EMPTY_PATH)"
+    echo "  self open:      /bin/expose-native-self-execveat"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ]; then
+    echo "  handoff delay:  $NATIVE_LINGER_DELAY_SECONDS"
+    echo "  handoff ms:     $NATIVE_LINGER_DELAY_MILLISECONDS"
+    echo "  self linger:    $NATIVE_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-native-self-proc-fd -> execve(/proc/self/fd/N)"
+    echo "  self open:      /bin/expose-native-self-proc-fd"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ]; then
+    echo "  handoff delay:  $NATIVE_LINGER_DELAY_SECONDS"
+    echo "  stage2 linger:  $NATIVE_LINGER_SECONDS"
+    echo "  helper path:    /bin/expose-native-stage1-memfd -> memfd(stage2)"
+    echo "  stage2 source:  $NATIVE_STAGE2_EXEC_PATH"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then
+    echo "  native delay:   $NATIVE_MARKER_DELAY_SECONDS"
+    echo "  native linger:  $NATIVE_MARKER_LINGER_SECONDS"
+    echo "  marker path:    $NATIVE_MARKER_PATH"
+    echo "  marker content: $NATIVE_MARKER_CONTENT"
+    echo "  helper path:    /bin/expose-native-marker"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ]; then
+    echo "  busybox delay:  $BUSYBOX_KMSG_DELAY_SECONDS"
+    echo "  busybox linger: $BUSYBOX_LINGER_SECONDS"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then
+    echo "  busybox delay:  $BUSYBOX_TMP_MARKER_DELAY_SECONDS"
+    echo "  busybox linger: $BUSYBOX_LINGER_SECONDS"
+    echo "  tmp marker:     $TMP_MARKER_PATH"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
 elif [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then
     echo "  data marker:    $DATA_MARKER_PATH"
 elif [ "$WRAPPER_MODE" = "ramdisk-build-prop" ]; then
@@ -406,6 +1718,17 @@ elif [ "$WRAPPER_MODE" = "ramdisk-build-prop" ]; then
     echo "  prop value:     $RAMDISK_PROP_VALUE"
 elif [ "$WRAPPER_MODE" = "ramdisk-build-prop-comment" ]; then
     echo "  prop comment:   $RAMDISK_PROP_COMMENT"
+elif [ "$WRAPPER_MODE" = "existing-rc-comment" ]; then
+    echo "  rc path:        $RAMDISK_RC_PATH"
+    echo "  rc comment:     $RAMDISK_RC_COMMENT"
+elif [ "$WRAPPER_MODE" = "existing-rc-setprop-with-build-prop" ]; then
+    echo "  rc path:        $RAMDISK_RC_PATH"
+    echo "  rc setprop:     $RC_SET_PROP_KEY=$RC_SET_PROP_VALUE"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "ramdisk-marker-file" ]; then
+    echo "  file path:      $RAMDISK_FILE_PATH"
+    echo "  file content:   $RAMDISK_FILE_CONTENT"
 fi
 echo "  partition size: $PARTITION_SIZE"
 mkbootimg "${MKBOOTIMG_ARGS[@]}"
@@ -430,9 +1753,27 @@ Created Pixel init_boot probe image: $OUTPUT_IMAGE
 Wrapper mode: $WRAPPER_MODE
 $(if [ "$WRAPPER_MODE" = "deferred-kmsg" ]; then printf 'Deferred delay: %s seconds\n' "$DEFERRED_KMSG_DELAY_SECONDS"; fi)
 $(if [ "$WRAPPER_MODE" = "deferred-data-marker" ]; then printf 'Data marker path: %s\nData attempts: %s\nData interval: %s seconds\n' "$DATA_MARKER_PATH" "$DEFERRED_DATA_MARKER_MAX_ATTEMPTS" "$DEFERRED_DATA_MARKER_INTERVAL_SECONDS"; fi)
+$(if [ "$WRAPPER_MODE" = "deferred-debug-prop-with-build-prop" ]; then printf 'Debug property: %s=%s\nDebug attempts: %s\nDebug interval: %s seconds\nRamdisk property: %s=%s\n' "$DEBUG_PROP_KEY" "$DEBUG_PROP_VALUE" "$DEFERRED_DEBUG_PROP_MAX_ATTEMPTS" "$DEFERRED_DEBUG_PROP_INTERVAL_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-busybox-ps-with-build-prop" ]; then printf 'BusyBox linger: %s seconds\nRamdisk property: %s=%s\n' "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-busybox-delayed-ps-with-build-prop" ]; then printf 'BusyBox delayed-linger delay: %s seconds\nBusyBox linger: %s seconds\nRamdisk property: %s=%s\n' "$BUSYBOX_DELAYED_LINGER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-busybox-helper-delayed-ps-with-build-prop" ]; then printf 'BusyBox helper delay: %s seconds\nBusyBox linger: %s seconds\nHelper path: /bin/expose-delayed-linger\nRamdisk property: %s=%s\n' "$BUSYBOX_HELPER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-busybox-elf-helper-delayed-ps-with-build-prop" ]; then printf 'BusyBox ELF helper delay: %s seconds\nBusyBox linger: %s seconds\nHelper path: /bin/expose-delayed-linger (ELF)\nRamdisk property: %s=%s\n' "$BUSYBOX_HELPER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-native-elf-ps-with-build-prop" ]; then printf 'Native ELF delay: %s seconds\nNative ELF linger: %s seconds\nHelper path: /bin/expose-native-linger\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "handoff-native-elf-ps-with-build-prop" ]; then printf 'Native handoff delay: %s seconds\nNative stage2 linger: %s seconds\nHelper path: /bin/expose-native-stage1 -> /bin/expose-native-stage2\nStage2 exec path: %s\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$NATIVE_STAGE2_EXEC_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "handoff-native-fexec-ps-with-build-prop" ]; then printf 'Native fexec handoff delay: %s seconds\nNative stage2 linger: %s seconds\nHelper path: /bin/expose-native-stage1-fexec -> fexecve(stage2)\nStage2 open path: %s\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$NATIVE_STAGE2_EXEC_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "handoff-native-self-fexec-ps-with-build-prop" ]; then printf 'Native self-fexec handoff delay: %s seconds\nNative self-fexec handoff delay: %s ms\nNative self linger: %s seconds\nHelper path: /bin/expose-native-self-fexec -> delayed self-fexec\nSelf open path: /bin/expose-native-self-fexec\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_DELAY_MILLISECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ]; then printf 'Native self-execveat handoff delay: %s seconds\nNative self-execveat handoff delay: %s ms\nNative self linger: %s seconds\nHelper path: /bin/expose-native-self-execveat -> delayed execveat(AT_EMPTY_PATH)\nSelf open path: /bin/expose-native-self-execveat\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_DELAY_MILLISECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ]; then printf 'Native self-proc-fd handoff delay: %s seconds\nNative self-proc-fd handoff delay: %s ms\nNative self linger: %s seconds\nHelper path: /bin/expose-native-self-proc-fd -> execve(/proc/self/fd/N)\nSelf open path: /bin/expose-native-self-proc-fd\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_DELAY_MILLISECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ]; then printf 'Native memfd handoff delay: %s seconds\nNative stage2 linger: %s seconds\nHelper path: /bin/expose-native-stage1-memfd -> memfd(stage2)\nStage2 source path: %s\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$NATIVE_STAGE2_EXEC_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then printf 'Native marker delay: %s seconds\nNative marker linger: %s seconds\nMarker path: %s\nMarker content: %s\nHelper path: /bin/expose-native-marker\nRamdisk property: %s=%s\n' "$NATIVE_MARKER_DELAY_SECONDS" "$NATIVE_MARKER_LINGER_SECONDS" "$NATIVE_MARKER_PATH" "$NATIVE_MARKER_CONTENT" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ]; then printf 'BusyBox kmsg delay: %s seconds\nBusyBox linger: %s seconds\nRamdisk property: %s=%s\n' "$BUSYBOX_KMSG_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then printf 'BusyBox tmp-marker delay: %s seconds\nBusyBox linger: %s seconds\nTmp marker path: %s\nRamdisk property: %s=%s\n' "$BUSYBOX_TMP_MARKER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$TMP_MARKER_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then printf 'Data marker path: %s\n' "$DATA_MARKER_PATH"; fi)
 $(if [ "$WRAPPER_MODE" = "ramdisk-build-prop" ]; then printf 'Ramdisk property: %s=%s\n' "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "ramdisk-build-prop-comment" ]; then printf 'Ramdisk comment: %s\n' "$RAMDISK_PROP_COMMENT"; fi)
+$(if [ "$WRAPPER_MODE" = "existing-rc-comment" ]; then printf 'Ramdisk rc path: %s\nRamdisk rc comment: %s\n' "$RAMDISK_RC_PATH" "$RAMDISK_RC_COMMENT"; fi)
+$(if [ "$WRAPPER_MODE" = "existing-rc-setprop-with-build-prop" ]; then printf 'Ramdisk rc path: %s\nRamdisk rc setprop: %s=%s\nRamdisk property: %s=%s\n' "$RAMDISK_RC_PATH" "$RC_SET_PROP_KEY" "$RC_SET_PROP_VALUE" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "ramdisk-marker-file" ]; then printf 'Ramdisk file path: %s\nRamdisk file content: %s\n' "$RAMDISK_FILE_PATH" "$RAMDISK_FILE_CONTENT"; fi)
 
 Suggested next steps:
   ./scripts/fastboot-flash-active-init-boot.sh $OUTPUT_IMAGE

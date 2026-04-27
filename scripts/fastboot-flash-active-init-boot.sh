@@ -8,6 +8,8 @@ set -euo pipefail
 
 CONFIRM_FLAG="${1:-}"
 IMAGE_PATH="${2:-}"
+ADB_SERIAL="${ANDROID_SERIAL:-}"
+FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-}"
 
@@ -38,7 +40,35 @@ trim_cr() {
     tr -d '\r'
 }
 
-fastboot_has_device() {
+adb_cmd() {
+    if [ -n "$ADB_SERIAL" ]; then
+        adb -s "$ADB_SERIAL" "$@"
+    else
+        adb "$@"
+    fi
+}
+
+fastboot_cmd() {
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot -s "$FASTBOOT_SERIAL" "$@"
+    else
+        fastboot "$@"
+    fi
+}
+
+adb_device_count() {
+    adb devices 2>/dev/null | awk 'NR > 1 && NF >= 2 { count += 1 } END { print count + 0 }'
+}
+
+fastboot_device_count() {
+    fastboot devices 2>/dev/null | awk 'NF >= 1 { count += 1 } END { print count + 0 }'
+}
+
+fastboot_has_target() {
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot devices 2>/dev/null | awk '{ print $1 }' | grep -Fx -q "$FASTBOOT_SERIAL"
+        return
+    fi
     fastboot devices 2>/dev/null | grep -q .
 }
 
@@ -49,7 +79,7 @@ assert_adb_product() {
         return 0
     fi
 
-    product="$(adb shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
+    product="$(adb_cmd shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
     if [ -z "$product" ]; then
         echo "ERROR: Could not determine adb product before rebooting to bootloader." >&2
         exit 1
@@ -69,7 +99,7 @@ assert_fastboot_product() {
     fi
 
     product="$(
-        fastboot getvar product 2>&1 |
+        fastboot_cmd getvar product 2>&1 |
             awk -F': ' '$1 ~ /product/ { print $2; exit }' |
             trim_cr
     )"
@@ -85,22 +115,34 @@ assert_fastboot_product() {
     fi
 }
 
-if fastboot_has_device; then
+if [ -z "$ADB_SERIAL" ] && [ "$(adb_device_count)" -gt 1 ]; then
+    echo "ERROR: Multiple adb devices are connected. Set ANDROID_SERIAL to the target device." >&2
+    exit 1
+fi
+
+if [ -z "$FASTBOOT_SERIAL" ] && [ "$(fastboot_device_count)" -gt 0 ]; then
+    # @ref LLP 0108#busybox-wrapper-process-proof-on-normal-boot - once the build host had a second device sitting in fastboot, unqualified fastboot commands became unsafe enough to target the wrong handset
+    echo "ERROR: A device is already visible in fastboot, but FASTBOOT_SERIAL/ANDROID_SERIAL is not set." >&2
+    echo "Refusing to guess which fastboot target to use." >&2
+    exit 1
+fi
+
+if fastboot_has_target; then
     echo "Device already visible in fastboot; skipping adb reboot"
 else
     assert_adb_product
     echo "Rebooting device to bootloader"
-    adb reboot bootloader
+    adb_cmd reboot bootloader
 fi
 
 for _ in $(seq 1 45); do
-    if fastboot_has_device; then
+    if fastboot_has_target; then
         break
     fi
     sleep 1
 done
 
-if ! fastboot_has_device; then
+if ! fastboot_has_target; then
     echo "ERROR: Device did not appear in fastboot mode." >&2
     exit 1
 fi
@@ -108,7 +150,7 @@ fi
 assert_fastboot_product
 
 ACTIVE_SLOT="$(
-    fastboot getvar current-slot 2>&1 |
+    fastboot_cmd getvar current-slot 2>&1 |
         awk -F': ' '/current-slot/ {gsub(/\r/, "", $2); print $2}'
 )"
 
@@ -120,7 +162,7 @@ fi
 PARTITION="init_boot_${ACTIVE_SLOT}"
 
 echo "Flashing $IMAGE_PATH to $PARTITION"
-fastboot flash "$PARTITION" "$IMAGE_PATH"
+fastboot_cmd flash "$PARTITION" "$IMAGE_PATH"
 
 echo "Rebooting device"
-fastboot reboot
+fastboot_cmd reboot

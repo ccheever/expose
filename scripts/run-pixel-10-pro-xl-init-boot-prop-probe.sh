@@ -60,7 +60,7 @@ restore_stock_if_needed() {
 
     {
         echo "Restoring stock init_boot (trap)"
-        "$SCRIPT_DIR/fastboot-flash-active-init-boot.sh" "$STOCK_IMAGE"
+        "$SCRIPT_DIR/fastboot-flash-pixel-10-pro-xl-init-boot.sh" "$STOCK_IMAGE"
     } >>"$SUMMARY_PATH" 2>&1 || true
 }
 
@@ -124,7 +124,7 @@ RAMDISK_PROP_VALUE="$PROP_VALUE" \
 
 {
     echo "Flashing property probe"
-    "$SCRIPT_DIR/fastboot-flash-active-init-boot.sh" "$PROBE_IMAGE"
+    "$SCRIPT_DIR/fastboot-flash-pixel-10-pro-xl-init-boot.sh" "$PROBE_IMAGE"
 } >>"$SUMMARY_PATH" 2>&1
 PROBE_FLASHED=1
 
@@ -144,7 +144,7 @@ EVIDENCE_DIR="$(readlink -f "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-e
     echo "Restoring stock init_boot"
 } >>"$SUMMARY_PATH"
 
-"$SCRIPT_DIR/fastboot-flash-active-init-boot.sh" "$STOCK_IMAGE" >>"$SUMMARY_PATH" 2>&1
+"$SCRIPT_DIR/fastboot-flash-pixel-10-pro-xl-init-boot.sh" "$STOCK_IMAGE" >>"$SUMMARY_PATH" 2>&1
 PROBE_FLASHED=0
 
 adb wait-for-device

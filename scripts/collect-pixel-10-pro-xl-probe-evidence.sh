@@ -10,6 +10,9 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTPUT_DIR="$OUTPUT_ROOT/$STAMP"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-120}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
+TARGET_PROCESS_NAME="${TARGET_PROCESS_NAME:-busybox}"
+TARGET_PROCESS_PREFIX="${TARGET_PROCESS_PREFIX:-busybox}"
+TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-}"
 FAILURES=()
 
 require_command() {
@@ -48,6 +51,69 @@ trim_cr() {
     tr -d '\r'
 }
 
+capture_process_details() {
+    local prefix="$1"
+    local pid="$2"
+
+    if [ -z "$pid" ]; then
+        return 0
+    fi
+
+    printf '%s\n' "$pid" >"$OUTPUT_DIR/${prefix}-pid.txt"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-attr-current.txt" "${prefix}-proc-attr-current" adb shell sh -c "cat /proc/$pid/attr/current | tr -d '\\000'"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-status.txt" "${prefix}-proc-status" adb shell cat "/proc/$pid/status"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-cmdline.txt" "${prefix}-proc-cmdline" adb shell sh -c "cat /proc/$pid/cmdline | tr '\\000' ' '"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-environ.txt" "${prefix}-proc-environ" adb shell sh -c "cat /proc/$pid/environ | tr '\\000' '\n'"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-exe.txt" "${prefix}-proc-exe" adb shell ls -l "/proc/$pid/exe"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-cwd.txt" "${prefix}-proc-cwd" adb shell ls -ld "/proc/$pid/cwd"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-root.txt" "${prefix}-proc-root" adb shell ls -ld "/proc/$pid/root"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-ns.txt" "${prefix}-proc-ns" adb shell ls -l "/proc/$pid/ns"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-fd.txt" "${prefix}-proc-fd" adb shell ls -la "/proc/$pid/fd"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-mountinfo.txt" "${prefix}-proc-mountinfo" adb shell cat "/proc/$pid/mountinfo"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-mounts.txt" "${prefix}-proc-mounts" adb shell cat "/proc/$pid/mounts"
+    capture_optional "$OUTPUT_DIR/${prefix}-proc-cgroup.txt" "${prefix}-proc-cgroup" adb shell cat "/proc/$pid/cgroup"
+}
+
+capture_target_process_details() {
+    local pid=""
+    local ppid=""
+
+    if [ -f "$OUTPUT_DIR/ps-all.txt" ]; then
+        pid="$(
+            awk -v needle="$TARGET_PROCESS_NAME" '
+                index($0, needle) {
+                    print $2
+                    exit
+                }
+            ' "$OUTPUT_DIR/ps-all.txt" | trim_cr || true
+        )"
+    fi
+
+    if [ -z "$pid" ]; then
+        pid="$(
+            adb shell sh -c "
+                ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null |
+                    awk 'index(\$0, \"$TARGET_PROCESS_NAME\") { print \$2; exit }'
+            " 2>/dev/null | trim_cr || true
+        )"
+    fi
+
+    if [ -z "$pid" ]; then
+        return 0
+    fi
+
+    capture_process_details "$TARGET_PROCESS_PREFIX" "$pid"
+
+    ppid="$(
+        adb shell sh -c "
+            awk '/^PPid:/ { print \$2; exit }' /proc/$pid/status
+        " 2>/dev/null | trim_cr || true
+    )"
+    if [ -n "$ppid" ] && [ "$ppid" != "0" ]; then
+        capture_process_details "${TARGET_PROCESS_PREFIX}-parent" "$ppid"
+    fi
+}
+
 fastboot_has_device() {
     command -v fastboot >/dev/null 2>&1 && fastboot devices 2>/dev/null | grep -q .
 }
@@ -65,7 +131,7 @@ assert_adb_product_if_available() {
 capture_filtered_logcat() {
     local target="$1"
     local pattern
-    pattern='avb|verifiedboot|verity|ramoops|pstore|console-ramoops|panic|oops|kernel panic|bootloader|vendor_kernel_boot|vendor_boot|powervr|pvr|drm|dsi|panel|touch|fingerprint|trusty|titan'
+    pattern='EXPOSE-INITBOOT|busybox|avb|verifiedboot|verity|ramoops|pstore|console-ramoops|panic|oops|kernel panic|bootloader|vendor_kernel_boot|vendor_boot|powervr|pvr|drm|dsi|panel|touch|fingerprint|trusty|titan'
 
     if command -v rg >/dev/null 2>&1; then
         capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -b all -d | rg -i '$pattern' || true"
@@ -116,21 +182,42 @@ ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
     echo "timestamp_utc=$STAMP"
     echo "serial=$(adb get-serialno)"
     echo "adb_state=$(adb get-state 2>/dev/null | trim_cr || true)"
+    echo "boot_completed=$(adb shell getprop sys.boot_completed | trim_cr)"
     echo "bootmode=$(adb shell getprop ro.bootmode | trim_cr)"
     echo "build_fingerprint=$(adb shell getprop ro.build.fingerprint | trim_cr)"
     echo "slot_suffix=$(adb shell getprop ro.boot.slot_suffix | trim_cr)"
     echo "verifiedbootstate=$(adb shell getprop ro.boot.verifiedbootstate | trim_cr)"
     echo "flash_locked=$(adb shell getprop ro.boot.flash.locked | trim_cr)"
+    if [ -n "$TARGET_MARKER_PATH" ]; then
+        echo "target_marker_path=$TARGET_MARKER_PATH"
+    fi
 } >"$OUTPUT_DIR/summary.txt"
 
 capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb shell getprop
+capture_optional "$OUTPUT_DIR/proc-uptime.txt" "proc-uptime" adb shell cat /proc/uptime
 capture_optional "$OUTPUT_DIR/proc-cmdline.txt" "proc-cmdline" adb shell cat /proc/cmdline
 capture_optional "$OUTPUT_DIR/proc-version.txt" "proc-version" adb shell cat /proc/version
+capture_optional "$OUTPUT_DIR/system-etc-init-snapuserd.rc.txt" "system-etc-init-snapuserd.rc" adb shell cat /system/etc/init/snapuserd.rc
+capture_optional "$OUTPUT_DIR/second-stage-resources-ls.txt" "second-stage-resources-ls" adb shell ls -la /second_stage_resources
+capture_optional "$OUTPUT_DIR/debug-ramdisk-ls.txt" "debug-ramdisk-ls" adb shell ls -la /debug_ramdisk
+capture_optional "$OUTPUT_DIR/second-stage-resources-tree.txt" "second-stage-resources-tree" adb shell ls -laR /second_stage_resources
+capture_optional "$OUTPUT_DIR/debug-ramdisk-tree.txt" "debug-ramdisk-tree" adb shell ls -laR /debug_ramdisk
+capture_optional "$OUTPUT_DIR/tmp-ls.txt" "tmp-ls" adb shell ls -la /tmp
+capture_optional "$OUTPUT_DIR/tmp-expose-marker-ls.txt" "tmp-expose-marker-ls" adb shell ls -l /tmp/expose-initboot-busybox-marker.txt
+capture_optional "$OUTPUT_DIR/tmp-expose-marker.txt" "tmp-expose-marker" adb shell cat /tmp/expose-initboot-busybox-marker.txt
+if [ -n "$TARGET_MARKER_PATH" ]; then
+    capture_optional "$OUTPUT_DIR/target-marker-ls.txt" "target-marker-ls" adb shell ls -l "$TARGET_MARKER_PATH"
+    capture_optional "$OUTPUT_DIR/target-marker.txt" "target-marker" adb shell cat "$TARGET_MARKER_PATH"
+fi
+capture_optional "$OUTPUT_DIR/ps-all.txt" "ps-all" adb shell sh -c 'ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A 2>/dev/null || ps 2>/dev/null'
+capture_optional "$OUTPUT_DIR/ps-selinux.txt" "ps-selinux" adb shell sh -c 'ps -A -Z -o LABEL,USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A -Z 2>/dev/null || ps -AZ 2>/dev/null'
 capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb logcat -b all -d
+capture_optional "$OUTPUT_DIR/logcat-kernel.txt" "logcat-kernel" adb logcat -b kernel -d
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb shell dmesg
 capture_filtered_logcat "$OUTPUT_DIR/logcat-filtered.txt"
 capture_optional "$OUTPUT_DIR/pstore-ls.txt" "pstore-ls" adb shell ls -R /sys/fs/pstore
 capture_optional "$OUTPUT_DIR/proc-last-kmsg.txt" "proc-last-kmsg" adb shell cat /proc/last_kmsg
+capture_target_process_details
 
 mkdir -p "$OUTPUT_DIR/pstore"
 adb pull /sys/fs/pstore "$OUTPUT_DIR/pstore" >"$OUTPUT_DIR/pstore-pull.txt" 2>&1 || true
