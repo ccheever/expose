@@ -1,4 +1,4 @@
-# LLP 0113: HarmonyOS - Lessons For Expose
+# LLP 0115: HarmonyOS - Lessons For Expose
 
 **Type:** Research
 **Status:** Draft

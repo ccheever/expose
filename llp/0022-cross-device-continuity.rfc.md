@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude / Opencode
 **Date:** 2026-04-08
 **Revised:** 2026-04-14
-**Related:** LLP 0002, LLP 0099, LLP 0113
+**Related:** LLP 0002, LLP 0099, LLP 0115
 
 ## Summary
 
