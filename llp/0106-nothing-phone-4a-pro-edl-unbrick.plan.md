@@ -82,6 +82,12 @@ The repo already knows the following:
 6. The currently available public loader set did not contain an acceptable programmer for this exact phone; the attempted near-match failed during Sahara upload with `0x29`.
 7. The last known stock build fingerprint captured in LLP 0099 is `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`, and that should be the first exact-build target for any coherent stock restore set.
 
+Update on 2026-04-14:
+
+- a direct search of local archives, build-machine archives, the public `spike0en/nothing_archive` release list, and the `nothing-archive` Internet Archive metadata did **not** find a public `FroggerPro_B4.1-260128-1407` package
+- the only currently confirmed public `FroggerPro` full OTA remains `FroggerPro_B4.1-260323-1635`
+- therefore the "exact-build target" remains the right requirement, but it is still unmet in the currently known public archive set
+
 This is enough to say the plan should focus on **EDL asset discovery, validation, and controlled restore**, not on more kernel probing.
 
 ## Guardrails
