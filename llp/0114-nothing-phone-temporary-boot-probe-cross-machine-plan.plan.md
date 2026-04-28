@@ -757,6 +757,32 @@ Interpretation:
 - this scout crossed a separate risk boundary and failed; the likely destabilizing factors are pre-mounting first-stage pseudo-filesystems, holding PID 1 for `60` seconds before stock init, or both
 - do not repeat the pre-mount scout as a default step; the next increment should be smaller than this failure, such as an immediate-handoff wrapper with a single log-only side effect or a very short no-mount delay, followed by the same stock restore discipline
 
+Persistent `init_boot_a` short no-mount delay wrapper, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `ed20fb3` with `PROBE_MODE=init-wrapper-short-delay-with-build-prop`
+- artifact label: `initboot-short-delay-001`
+- Linux artifact directory: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-short-delay-001/`
+- Mac artifact directory: `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-short-delay-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-short-delay-001/init_boot.img`, SHA-256 `23fe6be0bd38920f649d72f24f3e95ec9ffbc9ea8772c27038cd5be065ae2bfa`, size `8388608`
+- wrapper shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added with `/bin/sh`, `/bin/mkdir`, `/bin/mknod`, and `/bin/sleep`; new `/init` creates `/dev/kmsg` if needed, logs `EXPOSE-DELAYWRAP`, sleeps for `5` seconds, then `exec`s stock `/init`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP004`; file mode stayed `0644`
+- AVB result: output partition name stayed `init_boot`, total image size stayed `8388608`, output AVB original image size became `4714496`, rollback index stayed `0`, salt stayed `8325fc7a82a98c40646fcb24182dacf10cd9e740b0924fd800ea498e71533c43`, and the stock `com.android.build.init_boot.*` properties stayed unchanged
+- Windows flash/restore label: `init-boot-a-short-delay-001-windows`
+- Windows evidence bundle: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T094502Z-init-boot-a-short-delay-001-windows\`
+- Mac evidence copy: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T094502Z-init-boot-a-short-delay-001-windows/`
+- pre-flash Android state: `sys.boot_completed=1`, slot `_a`, and `ro.bootimage.build.id=AQ3A.250924.001`
+- flash result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, and exited `0`; `fastboot reboot` also exited `0`
+- probe boot result: Android returned with `sys.boot_completed=1` after about `35` seconds, slot `_a`, verified boot state `orange`, `ro.bootimage.build.id=AQ3A.250924.EXP004`, stock bootimage fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`, and stock Android fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`
+- execution marker result: `post-probe-logcat-all.txt` recorded `EXPOSE-DELAYWRAP: tag=short-delay-001 event=entered delay_seconds=5`, `event=sleep-before-handoff seconds=5`, and `event=handoff target=/init.expose-stock`
+- stock restore result: Windows fastboot flashed the fresh stock `init_boot_a`, rebooted, and Android returned with `sys.boot_completed=1`, slot `_a`, verified boot state `orange`, `ro.bootimage.build.id=AQ3A.250924.001`, and the same stock fingerprints
+
+Interpretation:
+
+- holding custom PID 1 for `5` seconds without mounting `/proc`, `/sys`, `/devtmpfs`, or `/tmp` is tolerated on this unit
+- this narrows the failed scout's likely cause to the pseudo-filesystem mounting sequence, the much longer `60` second hold, or the combined amount of pre-handoff work rather than any nonzero PID 1 delay
+- the next risk boundary can either extend the no-mount delay in small increments or add one read-only observation that does not mount first-stage pseudo-filesystems before stock init
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
