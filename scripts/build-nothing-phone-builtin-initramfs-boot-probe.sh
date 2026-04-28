@@ -1,6 +1,7 @@
 #!/bin/bash
 # Expose OS - Nothing Phone (4a) Pro built-in initramfs boot probe builder
 # @ref LLP 0114#m7-built-in-initramfs-probe - codifies the reversible Linux-side built-in initramfs lane after the first silver success
+# @ref LLP 0114#m8-deterministic-initramfs-userspace-payload - M8 embeds a repo-defined payload with a label-independent manifest
 
 set -euo pipefail
 
@@ -40,9 +41,6 @@ Important optional environment:
   NATIVE_INIT_STAGE0_PAYLOAD
                             Set to 1 to embed /expose-tool and /expose-rc, then run them in the control loop.
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
-  STAGE0_PAYLOAD_TOOL_SOURCE
-                            Source file for the static /expose-tool payload interpreter.
-  STAGE0_PAYLOAD_RC         Rc file to embed as /expose-rc. Defaults to the repo payload rc.
   VENDOR_MODULES_DIR        Stock vendor ramdisk /lib/modules directory.
   VENDOR_MODULE_LOAD_LIST   Module load list to embed. Defaults to VENDOR_MODULES_DIR/modules.load.
   VENDOR_MODULE_EXPAND_DEPS Set to 1 to embed a modules.dep-expanded dependency-first load list.
@@ -212,8 +210,9 @@ NATIVE_INIT_STAGE0_STORAGE_PROBE="${NATIVE_INIT_STAGE0_STORAGE_PROBE:-0}"
 NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
 NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
-STAGE0_PAYLOAD_TOOL_SOURCE="${STAGE0_PAYLOAD_TOOL_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c}"
-STAGE0_PAYLOAD_RC="${STAGE0_PAYLOAD_RC:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rc}"
+STAGE0_PAYLOAD_SOURCE_DIR="$REPO_ROOT/src/phase0/nothing-builtin-init/payload"
+STAGE0_PAYLOAD_TOOL_SOURCE="$STAGE0_PAYLOAD_SOURCE_DIR/expose-tool.c"
+STAGE0_PAYLOAD_RC="$STAGE0_PAYLOAD_SOURCE_DIR/expose-rc"
 STAGE0_MODULE_LOAD_PASSES="${STAGE0_MODULE_LOAD_PASSES:-4}"
 if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
     if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
@@ -296,6 +295,7 @@ NATIVE_INIT_BINARY="$NATIVE_INIT_BUILD_DIR/expose-init"
 STAGE0_PAYLOAD_BUILD_DIR="$OUTPUT_DIR/payload"
 STAGE0_PAYLOAD_TOOL_BINARY="$STAGE0_PAYLOAD_BUILD_DIR/expose-tool"
 STAGE0_PAYLOAD_RC_BUILD="$STAGE0_PAYLOAD_BUILD_DIR/expose-rc"
+STAGE0_PAYLOAD_MANIFEST="$OUTPUT_DIR/stage0-payload.manifest"
 
 case "$INITRAMFS_ROOT" in
     "$EXPOSE_BUILD_ROOT"/initramfs/*/root)
@@ -376,8 +376,9 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_storage_probe=$NATIVE_INIT_STAGE0_STORAGE_PROBE"
     echo "native_init_stage0_control_plane=$NATIVE_INIT_STAGE0_CONTROL_PLANE"
     echo "native_init_stage0_payload=$NATIVE_INIT_STAGE0_PAYLOAD"
-    echo "stage0_payload_tool_source=$STAGE0_PAYLOAD_TOOL_SOURCE"
-    echo "stage0_payload_rc=$STAGE0_PAYLOAD_RC"
+    echo "stage0_payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
+    echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
+    echo "stage0_payload_rc=${STAGE0_PAYLOAD_RC#$REPO_ROOT/}"
     echo "vendor_modules_dir=$VENDOR_MODULES_DIR"
     echo "vendor_module_load_list=$VENDOR_MODULE_LOAD_LIST"
     echo "vendor_module_expand_deps=$VENDOR_MODULE_EXPAND_DEPS"
@@ -398,7 +399,6 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
         -s
         -Wall
         -Wextra
-        "-DEXPOSE_TOOL_TAG=\"$PROBE_TAG\""
     )
 
     "$AARCH64_CC" \
@@ -420,13 +420,35 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     install -m 0644 "$STAGE0_PAYLOAD_RC" "$STAGE0_PAYLOAD_RC_BUILD"
     sha256sum "$STAGE0_PAYLOAD_RC_BUILD" >"$STAGE0_PAYLOAD_BUILD_DIR/expose-rc.sha256"
     {
-        echo "stage0_payload_tool_source=$STAGE0_PAYLOAD_TOOL_SOURCE"
-        echo "stage0_payload_rc_source=$STAGE0_PAYLOAD_RC"
+        echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
+        echo "stage0_payload_rc_source=${STAGE0_PAYLOAD_RC#$REPO_ROOT/}"
         echo "stage0_payload_rc_build=$STAGE0_PAYLOAD_RC_BUILD"
         printf 'payload_cflags='
         printf ' %q' "${PAYLOAD_CFLAGS[@]}"
         printf '\n'
     } >"$STAGE0_PAYLOAD_BUILD_DIR/inputs.txt"
+
+    {
+        echo "stage0_payload_manifest_version=1"
+        echo "payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
+        printf 'payload_cflags='
+        printf ' %q' "${PAYLOAD_CFLAGS[@]}"
+        printf '\n'
+        printf 'source_sha256 %s  %s\n' \
+            "$(sha256sum "$STAGE0_PAYLOAD_TOOL_SOURCE" | awk '{ print $1 }')" \
+            "${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
+        printf 'source_sha256 %s  %s\n' \
+            "$(sha256sum "$STAGE0_PAYLOAD_RC" | awk '{ print $1 }')" \
+            "${STAGE0_PAYLOAD_RC#$REPO_ROOT/}"
+        printf 'initramfs_file %s %s %s\n' \
+            "0755" \
+            "$(sha256sum "$STAGE0_PAYLOAD_TOOL_BINARY" | awk '{ print $1 }')" \
+            "expose-tool"
+        printf 'initramfs_file %s %s %s\n' \
+            "0644" \
+            "$(sha256sum "$STAGE0_PAYLOAD_RC_BUILD" | awk '{ print $1 }')" \
+            "expose-rc"
+    } >"$STAGE0_PAYLOAD_MANIFEST"
 fi
 
 echo "Assembling built-in initramfs root: $INITRAMFS_ROOT"
@@ -522,5 +544,6 @@ echo "  native_init=$NATIVE_INIT_BINARY"
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     echo "  payload_tool=$STAGE0_PAYLOAD_TOOL_BINARY"
     echo "  payload_rc=$STAGE0_PAYLOAD_RC_BUILD"
+    echo "  payload_manifest=$STAGE0_PAYLOAD_MANIFEST"
 fi
 echo "  initramfs_root=$INITRAMFS_ROOT"
