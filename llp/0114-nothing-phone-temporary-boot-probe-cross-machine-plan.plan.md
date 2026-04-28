@@ -1654,10 +1654,154 @@ Storage parse/mount interpretation:
   cleanly unmount before stock init starts
 - this crosses the practical "storage-backed own OS substrate" boundary without
   persistent writes
-- the next fastest step is a bounded no-stock-init control plane after storage
-  comes up: keep the same module and read-only mount path, write no partitions,
-  start a minimal shell/supervisor environment from the built-in initramfs, and
-  reboot or hand off after a fixed timeout
+- this made a bounded no-stock-init control plane the next fastest step; that
+  follow-up probe is recorded below
+
+Native stage0 bounded control-plane result, 2026-04-28:
+
+- code change: `src/phase0/nothing-builtin-init/expose-init.c` now has an
+  `EXPOSE_ENABLE_STAGE0_CONTROL_PLANE` path that runs after stage0 storage
+  appears; the builder exposes it as `NATIVE_INIT_STAGE0_CONTROL_PLANE=1` and
+  records `STAGE0_CONTROL_SECONDS`
+- guardrail: the builder and native source now require
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1` / `EXPOSE_ENABLE_STAGE0_STORAGE_PROBE`
+  whenever the control plane is enabled, because the control-plane path reuses
+  the read-only metadata mount helper
+- control-plane behavior: mount `/dev/block/by-name/metadata` read-only at
+  `/expose-control-metadata`, create a private tmpfs-backed
+  `/tmp/expose-control`, count key directories once per second for a fixed
+  duration, unmount metadata, remove temporary directories, then hand off to
+  stock `/init`
+- label: `bootimg-builtin-native-stage0-control-008-001-silver`
+- probe tag: `builtin-native-stage0-control-008-001`
+- builder input: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_DWELL_SECONDS=3`, and
+  `STAGE0_CONTROL_SECONDS=8`
+- boot image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-control-008-001-silver/boot.img`
+- boot image SHA-256:
+  `b2fe92a7ea7d11b1f19d0171b475a68cb60e61c0721428fe727d9e24ca9bbcef`
+- native init SHA-256:
+  `b3f0ddb2d05e1b79118d47013aec3c3f573bd001c4999281ed269c44572c8e97`
+- replacement kernel SHA-256:
+  `bccf60784cab03e2238079bdb27fd163225b53a548b573236bc3576d4d0633e8`
+- runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T213905Z-bootimg-builtin-native-stage0-control-008-001-silver`
+- Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T213952Z`
+- post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T213957Z-post-bootimg-builtin-native-stage0-control-008-001-silver-fastboot`
+
+Bounded control-plane result:
+
+- `fastboot boot` succeeded, the runner observed the expected fastboot handoff,
+  and Android returned with `sys_boot_completed=1`, slot `_a`, verified boot
+  state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` in same-boot evidence showed
+  `kleaf@expose-stage0-control-008`
+- logcat retained `303` `EXPOSE-BUILTIN-NATIVE-INIT` lines
+- dependency-expanded loading again succeeded in one pass:
+  `event=stage0_module_load_pass_done pass=1 requested=120 loaded=120 existed=0
+  failed=0 skipped=0`
+- storage appeared at poll tick `1` with
+  `sys_block=154 dev_block=155 by_name=115` and `synth_failures=0`
+- the storage-probe phase again parsed `boot_a`, `init_boot_a`,
+  `vendor_boot_a`, and `super`, and mounted `/metadata` read-only as f2fs
+- the control plane mounted the same metadata partition read-only at
+  `/expose-control-metadata` and began with
+  `event=stage0_control_begin seconds=8 metadata_mounted=1`
+- control ticks `0` through `8` held a stable no-stock-init window with
+  `by_name=115`, `metadata_entries=11`, and `tmp_entries=0`; uptime moved from
+  about `1.59` seconds to `9.59` seconds while stock init was still paused
+- metadata unmount succeeded with
+  `event=umount target=/expose-control-metadata result=ok`, then native PID 1
+  logged `event=stage0_control_done seconds=8 metadata_mounted=1`
+- cleanup unmounted the stage0 private filesystems and stock handoff logged
+  `event=handoff target=/init argv_count=1`
+- after the runner's post-probe bootloader-state capture rebooted the phone,
+  silver returned to installed stock Android with `adb` state `device`,
+  `sys.boot_completed=1`, slot `_a`, and installed stock `/proc/version`
+  `kleaf@build-host`
+
+Native stage0 30-second control-plane extension, 2026-04-28:
+
+- label: `bootimg-builtin-native-stage0-control-plane-001-silver`
+- probe tag: `builtin-native-stage0-control-plane-001`
+- builder input: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_DWELL_SECONDS=10`, and
+  `STAGE0_CONTROL_SECONDS=30`
+- boot image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-control-plane-001-silver/boot.img`
+- boot image SHA-256:
+  `5c5e98ce9d1edd97ee4a27b23c47110a44cad9f5a4b56c8252d68635c42cd765`
+- native init SHA-256:
+  `ff88698dfa1f3ee783badef89fa22249e06e71d825f4c1db4839e2513fb07e4e`
+- replacement kernel SHA-256:
+  `c428541175b85a3b58d537239f7af7fb8a31a33ac04aef043912eee712751aee`
+- runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T214056Z-bootimg-builtin-native-stage0-control-plane-001-silver`
+- Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T214213Z`
+- post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T214218Z-post-bootimg-builtin-native-stage0-control-plane-001-silver-fastboot`
+- Mac copies:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-control-plane-001-silver/`,
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T214056Z-bootimg-builtin-native-stage0-control-plane-001-silver/`,
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T214213Z/`, and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T214218Z-post-bootimg-builtin-native-stage0-control-plane-001-silver-fastboot/`
+
+30-second result:
+
+- `fastboot boot` sent `98304 KB`, booted `OKAY`, and the runner observed the
+  expected fastboot handoff
+- Android returned with `sys_boot_completed=1`, slot `_a`, verified boot state
+  `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- same-boot evidence showed the source kernel marker
+  `kleaf@expose-stage0-control-030`
+- logcat retained `350` `EXPOSE-BUILTIN-NATIVE-INIT` lines
+- dependency-expanded loading again succeeded in one pass:
+  `event=stage0_module_load_done requested_per_pass=120 loaded=120 existed=0
+  failed=0 skipped=0`
+- storage and metadata setup succeeded again: `/dev/block/by-name/metadata`
+  mounted read-only as f2fs at `/expose-metadata`, and the control-plane mount
+  of the same partition at `/expose-control-metadata` also succeeded
+- control ticks `0` through `30` held a stable no-stock-init window with
+  `by_name=115`, `metadata_entries=11`, and `tmp_entries=0`
+- stage0 uptime moved from about `1.64` seconds at control tick `0` to about
+  `31.66` seconds at control tick `30`; stock init did not run until after the
+  control loop and subsequent stage0 cleanup
+- cleanup unmounted `/tmp`, `/dev`, `/sys`, and `/proc`, then stock handoff
+  logged `event=handoff target=/init argv_count=1`
+- after the runner's post-probe bootloader-state capture rebooted the phone,
+  silver returned to installed stock Android with `sys.boot_completed=1`, slot
+  `_a`, stock fingerprint, and installed stock `/proc/version`
+  `kleaf@build-host`
+
+Bounded control-plane interpretation:
+
+- this is meaningful progress toward running our own OS: native PID 1 now
+  controls the machine for a measured post-storage window of at least `30`
+  seconds, with stock init not running, while using a private `/dev`, loading
+  the vendor storage stack, mounting real persistent storage read-only, running
+  an initramfs-resident loop, cleaning up, and handing off
+- the next fastest step is to replace the observation loop with a deterministic
+  initramfs-resident userspace payload: static tool binary plus an `expose-rc`
+  script that performs real OS work from tmpfs, reads storage read-only, logs to
+  kmsg, and still hands off after a bounded timeout
+- after that payload is reproducible, the aggressive branch is a no-handoff
+  stage0 that reboots after its own timeout, giving us a self-contained
+  temporary OS boot rather than a stock-Android-assisted evidence path
 
 ## Windows Execution Template
 
