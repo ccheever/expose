@@ -60,6 +60,14 @@ This is also the right time to do this. The Nothing track just proved the source
 
 This is the part the build machine can chew on independent of phone state. Each milestone produces an artifact that is reviewable without a Pixel attached.
 
+### Progress note: 2026-04-28
+
+The first M1 source-discovery and build pass is recorded in `docs/pixel-10-pro-xl-stage0-portability-m1-notes.md`. It confirmed the Pixel 10 Pro XL codename `mustang`, range-fetched the active CP1A stock `boot.img` from Google's factory-image zip without downloading the whole archive, and matched the CP1A stock kernel release to Android common-kernel tag `android15-6.6-2025-10_r22` / commit `6eb5b2a8c46b6393ccde67a51f2e2f56277791c6`.
+
+The build machine then reproduced the common/GKI side from `common-android15-6.6-2025-10` plus the `android15-6.6-2025-10_r22` pin. A plain Kleaf build succeeded as a toolchain smoke test, and a stamped build with `BUILD_NUMBER=14739656` produced `Image`, `Image.lz4`, `boot.img`, and `vmlinux` artifacts whose kernel release string matches the stock CP1A kernel exactly: `6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k`.
+
+M1 therefore stays open only for the Pixel/Tensor device-source question. Do not substitute Pixel 9 / Pixel 9a GS branches, Android Common branches, or the identified common-kernel tag as if any of them were proven Pixel 10 Pro XL device source. The repo now has `scripts/fetch-android-factory-boot-image.mjs`, `scripts/inspect-android-boot-kernel.sh`, and `scripts/setup-pixel-10-pro-xl-common-kernel-source.sh` for repeatable stock-kernel provenance, common-source checkout setup, and stamped common/GKI builds. The next build-machine decision is whether M2 waits for a real `mustang` / Tensor G5 device manifest or deliberately proceeds as a labeled common/GKI comparison artifact.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.

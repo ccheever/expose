@@ -1,6 +1,7 @@
 #!/bin/bash
 # Expose OS - Pixel 10 Pro XL post-probe evidence capture
 # @ref LLP 0105#phase-1-boot-chain-and-observability — early Pixel probe work only pays off if each experiment leaves recoverable evidence
+# @ref LLP 0116#m3-evidence-and-runner-contract-update — Pixel built-in-initramfs probes need source-kernel and boot-image provenance in one bundle
 
 set -euo pipefail
 
@@ -13,6 +14,9 @@ EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
 TARGET_PROCESS_NAME="${TARGET_PROCESS_NAME:-busybox}"
 TARGET_PROCESS_PREFIX="${TARGET_PROCESS_PREFIX:-busybox}"
 TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-}"
+PROBE_LABEL="${PROBE_LABEL:-}"
+PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-${BOOT_IMAGE:-}}"
+PROBE_BOOT_IMAGE_SHA256="${PROBE_BOOT_IMAGE_SHA256:-}"
 FAILURES=()
 
 require_command() {
@@ -49,6 +53,18 @@ capture_optional() {
 
 trim_cr() {
     tr -d '\r'
+}
+
+sha256_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{ print $1 }'
+        return
+    fi
+    if command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{ print $1 }'
+        return
+    fi
+    return 1
 }
 
 capture_process_details() {
@@ -128,16 +144,32 @@ assert_adb_product_if_available() {
     fi
 }
 
+capture_logcat_pattern() {
+    local target="$1"
+    local label="$2"
+    local pattern="$3"
+
+    if command -v rg >/dev/null 2>&1; then
+        capture_optional "$target" "$label" bash -lc "adb logcat -b all -d | rg -i '$pattern' || true"
+    else
+        capture_optional "$target" "$label" bash -lc "adb logcat -b all -d | grep -Ei '$pattern' || true"
+    fi
+}
+
 capture_filtered_logcat() {
     local target="$1"
     local pattern
-    pattern='EXPOSE-INITBOOT|busybox|avb|verifiedboot|verity|ramoops|pstore|console-ramoops|panic|oops|kernel panic|bootloader|vendor_kernel_boot|vendor_boot|powervr|pvr|drm|dsi|panel|touch|fingerprint|trusty|titan'
+    pattern='EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-INITBOOT|expose-init|expose\\.probe|rdinit=/expose-init|init=/expose-init|busybox|avb|verifiedboot|verity|ramoops|pstore|console-ramoops|panic|oops|kernel panic|bootloader|vendor_kernel_boot|vendor_boot|powervr|pvr|drm|dsi|panel|touch|fingerprint|trusty|titan'
 
-    if command -v rg >/dev/null 2>&1; then
-        capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -b all -d | rg -i '$pattern' || true"
-    else
-        capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -b all -d | grep -Ei '$pattern' || true"
-    fi
+    capture_logcat_pattern "$target" "logcat-filtered" "$pattern"
+}
+
+capture_builtin_initramfs_logcat() {
+    local target="$1"
+    local pattern
+    pattern='EXPOSE-BUILTIN-NATIVE-INIT|expose-init|expose\\.probe|rdinit=/expose-init|init=/expose-init|Run /expose-init as init process'
+
+    capture_logcat_pattern "$target" "logcat-builtin-initramfs" "$pattern"
 }
 
 wait_for_adb_shell() {
@@ -188,6 +220,21 @@ ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
     echo "slot_suffix=$(adb shell getprop ro.boot.slot_suffix | trim_cr)"
     echo "verifiedbootstate=$(adb shell getprop ro.boot.verifiedbootstate | trim_cr)"
     echo "flash_locked=$(adb shell getprop ro.boot.flash.locked | trim_cr)"
+    echo "proc_version=$(adb shell cat /proc/version 2>/dev/null | trim_cr || true)"
+    echo "proc_cmdline=$(adb shell cat /proc/cmdline 2>/dev/null | trim_cr || true)"
+    if [ -n "$PROBE_LABEL" ]; then
+        echo "probe_label=$PROBE_LABEL"
+    fi
+    if [ -n "$PROBE_BOOT_IMAGE" ]; then
+        echo "probe_boot_image=$PROBE_BOOT_IMAGE"
+    fi
+    if [ -n "$PROBE_BOOT_IMAGE_SHA256" ]; then
+        echo "probe_boot_image_sha256=$PROBE_BOOT_IMAGE_SHA256"
+    elif [ -n "$PROBE_BOOT_IMAGE" ] && [ -f "$PROBE_BOOT_IMAGE" ]; then
+        if computed_probe_sha256="$(sha256_file "$PROBE_BOOT_IMAGE" 2>/dev/null)"; then
+            echo "probe_boot_image_sha256=$computed_probe_sha256"
+        fi
+    fi
     if [ -n "$TARGET_MARKER_PATH" ]; then
         echo "target_marker_path=$TARGET_MARKER_PATH"
     fi
@@ -215,6 +262,7 @@ capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb logcat -b all -d
 capture_optional "$OUTPUT_DIR/logcat-kernel.txt" "logcat-kernel" adb logcat -b kernel -d
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb shell dmesg
 capture_filtered_logcat "$OUTPUT_DIR/logcat-filtered.txt"
+capture_builtin_initramfs_logcat "$OUTPUT_DIR/logcat-builtin-initramfs.txt"
 capture_optional "$OUTPUT_DIR/pstore-ls.txt" "pstore-ls" adb shell ls -R /sys/fs/pstore
 capture_optional "$OUTPUT_DIR/proc-last-kmsg.txt" "proc-last-kmsg" adb shell cat /proc/last_kmsg
 capture_target_process_details
