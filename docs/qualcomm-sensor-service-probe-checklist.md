@@ -49,7 +49,7 @@ That baseline means an Expose Linux probe should treat direct I2C/SPI discovery 
 
 Bundle:
 
-`/Users/ccheever/expose-build/firmware/nothing-4a-pro/sensor-service-probe/20260428T232834Z`
+`/Users/ccheever/expose-build/firmware/nothing-4a-pro/sensor-service-probe/20260428T233625Z`
 
 The analyzer result is:
 
@@ -58,7 +58,7 @@ The analyzer result is:
 - sensor/SSC daemons: present, including `sscrpcd sensorspd adsp`, `android.hardware.sensors-service.multihal`, `vendor.noth.hardware.sensor.sensor_extension-service`, `qsap_sensors`, and `sensors.qti`
 - init/logcat evidence: present for `android.hardware.sensors-service-multihal.rc`, `init.vendor.sensors.rc`, `vendor.qsap.sensors.rc`, and `vendor.noth.hardware.sensor.sensor_extension-service.rc`
 - transport surface: present in process and platform-device evidence, including QRTR, GLINK, FastRPC, ADSP remoteproc, and QMI-like platform names
-- QRTR service inventory: not readable from stock Android through the current adb permissions
+- QRTR service inventory: not readable from stock Android through the current adb permissions; `ss` reports netlink permission denial, `/proc/net/qrtr` is absent, and transport nodes such as `/dev/qrtr-tun` / GLINK packet devices are not shell-readable
 - direct buses: visible I2C/SPI client entries exist, but without names or chip IDs and therefore do not justify direct driver work yet
 
 The most useful new evidence is registry/config metadata for the three physical sensors:
@@ -72,6 +72,8 @@ The most useful new evidence is registry/config metadata for the three physical 
 | `/vendor/etc/sensors/hals.conf` | 45 | `bc557b49cb701087efcf16281e9e394c80a11e49693f144e84fed8e74b2f4f9b` |
 
 This does not make these files source material for Expose. It gives us names, sizes, and hashes for local provenance and for comparing native Linux failures against stock Android.
+
+The stock permission result matters: the next QRTR step needs a native Linux shell/control surface, not another ordinary production-Android adb capture.
 
 ## Layer 1: Remote Processors
 

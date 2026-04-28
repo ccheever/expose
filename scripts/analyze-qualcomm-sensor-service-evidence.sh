@@ -130,8 +130,11 @@ service_list="$BUNDLE_DIR/service-list.txt"
 dumpsys_sensorservice="$BUNDLE_DIR/dumpsys-sensorservice.txt"
 ps_sensor="$BUNDLE_DIR/ps-sensor-service-filtered.txt"
 logcat_sensor="$BUNDLE_DIR/logcat-sensor-service-filtered.txt"
+ss_sensor="$BUNDLE_DIR/ss-sensor-service-filtered.txt"
 platform_names="$BUNDLE_DIR/platform-sensor-device-names.txt"
 sensor_metadata="$BUNDLE_DIR/sensor-artifact-metadata.txt"
+dev_transport="$BUNDLE_DIR/dev-transport-nodes.txt"
+proc_net_list="$BUNDLE_DIR/proc-net-list.txt"
 qrtr_lookup="$BUNDLE_DIR/qrtr-lookup.txt"
 qrtr_lookup_verbose="$BUNDLE_DIR/qrtr-lookup-verbose.txt"
 proc_net_qrtr="$BUNDLE_DIR/proc-net-qrtr.txt"
@@ -173,6 +176,8 @@ fi
 if file_has "$platform_names" 'qrtr|qmi|fastrpc|glink' ||
     file_has "$ps_sensor" 'qrtr|qmi|fastrpc|glink|sscrpcd|sensorspd' ||
     file_has "$logcat_sensor" 'qsh|suid|qrtr|qmi|ssc|sns' ||
+    file_has "$ss_sensor" 'qrtr|qmi|glink|fastrpc|ssgqmig' ||
+    file_has "$dev_transport" 'qrtr|qmi|glink|fastrpc|smd|adsp|ssgqmig' ||
     file_has "$qrtr_lookup" '[0-9]' ||
     file_has "$qrtr_lookup_verbose" '[0-9]' ||
     { file_nonempty "$proc_net_qrtr" && ! file_has "$proc_net_qrtr" 'No such file|Permission denied'; }; then
@@ -183,6 +188,13 @@ if { file_nonempty "$qrtr_lookup" && ! file_has "$qrtr_lookup" 'not found|No suc
     { file_nonempty "$qrtr_lookup_verbose" && ! file_has "$qrtr_lookup_verbose" 'not found|No such file|Permission denied'; } ||
     { file_nonempty "$proc_net_qrtr" && ! file_has "$proc_net_qrtr" 'No such file|Permission denied'; }; then
     has_readable_qrtr_inventory=yes
+fi
+
+has_stock_qrtr_permission_block=no
+if file_has "$ss_sensor" 'Cannot open netlink socket: Permission denied' ||
+    file_has "$proc_net_qrtr" 'No such file or directory|Permission denied' ||
+    ! file_has_fixed "$proc_net_list" 'qrtr'; then
+    has_stock_qrtr_permission_block=yes
 fi
 
 if [ "$(count_matching_lines "$iio_devices" '/sys/bus/iio/devices/iio:device')" -gt 0 ]; then
@@ -253,6 +265,8 @@ fi
 
 if [ "$has_readable_qrtr_inventory" = yes ]; then
     status_line PASS "qrtr-service-inventory" "A QRTR service inventory appears readable."
+elif [ "$has_stock_qrtr_permission_block" = yes ]; then
+    status_line WARN "qrtr-service-inventory" "No readable QRTR inventory from this shell; stock Android blocks the current path."
 else
     status_line WARN "qrtr-service-inventory" "No readable QRTR service inventory; this is expected on locked-down stock Android."
 fi
@@ -286,6 +300,12 @@ first_matches "$ps_sensor" 'sscrpcd|sensorspd|qsap_sensors|sensors\.qti|android\
 
 echo "Sensor service logs:"
 first_matches "$logcat_sensor" 'qsh|suid|sensor|sensors|sns|ssc|registry|icm536|och191|stk6b' 12 |
+    sed 's/^/  /'
+
+echo "Transport access checks:"
+first_matches "$ss_sensor" 'Permission denied|qrtr|qmi|glink|fastrpc|ssgqmig' 10 |
+    sed 's/^/  /'
+first_matches "$dev_transport" 'qrtr|qmi|glink|fastrpc|smd|adsp|ssgqmig|qcrild' 10 |
     sed 's/^/  /'
 
 echo "Physical sensor config metadata:"

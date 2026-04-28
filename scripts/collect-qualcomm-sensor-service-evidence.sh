@@ -97,6 +97,15 @@ capture_remote_filtered_logcat() {
         remote_sh "command -v logcat >/dev/null 2>&1 && logcat -b all -d 2>/dev/null | grep -Ei '$pattern' || true"
 }
 
+capture_remote_filtered_ss() {
+    local target="$1"
+    local pattern
+    pattern='qrtr|qmi|qipcrtr|sensor|sns|ssc|glink|fastrpc|unix|netlink'
+
+    capture_optional "$target" "ss-sensor-service-filtered" \
+        remote_sh "command -v ss >/dev/null 2>&1 && ss -a 2>&1 | grep -Ei '$pattern' || true"
+}
+
 capture_iio_summary() {
     local target="$1"
 
@@ -167,8 +176,11 @@ capture_optional "$OUTPUT_DIR/getprop.txt" "getprop" remote_sh "getprop"
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" remote_sh "dmesg"
 capture_remote_filtered_dmesg "$OUTPUT_DIR/dmesg-sensor-service-filtered.txt"
 capture_remote_filtered_logcat "$OUTPUT_DIR/logcat-sensor-service-filtered.txt"
+capture_remote_filtered_ss "$OUTPUT_DIR/ss-sensor-service-filtered.txt"
 capture_optional "$OUTPUT_DIR/ps-all.txt" "ps-all" remote_sh "ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -ef 2>/dev/null || ps 2>/dev/null"
 capture_remote_filtered_ps "$OUTPUT_DIR/ps-sensor-service-filtered.txt"
+capture_optional "$OUTPUT_DIR/proc-net-list.txt" "proc-net-list" remote_sh "ls -1 /proc/net 2>/dev/null | sort"
+capture_optional "$OUTPUT_DIR/dev-transport-nodes.txt" "dev-transport-nodes" remote_sh "ls -l /dev/* /dev/socket/* 2>/dev/null | grep -Ei 'qrtr|qmi|smd|rpmsg|glink|fastrpc|adsp|sns|ssc|sensor|ssgqmig|qcrild' || true"
 capture_optional "$OUTPUT_DIR/remoteproc-ls.txt" "remoteproc-ls" remote_sh "for path in /sys/class/remoteproc /sys/kernel/debug/remoteproc; do [ -e \"\$path\" ] && echo \"## \$path\" && ls -la \"\$path\"; done"
 capture_optional "$OUTPUT_DIR/remoteproc-state.txt" "remoteproc-state" remote_sh "for f in /sys/class/remoteproc/remoteproc*/name /sys/class/remoteproc/remoteproc*/state /sys/class/remoteproc/remoteproc*/firmware; do [ -e \"\$f\" ] && echo \"## \$f\" && cat \"\$f\"; done"
 capture_optional "$OUTPUT_DIR/rpmsg-devices.txt" "rpmsg-devices" remote_sh "find /sys/bus/rpmsg/devices -maxdepth 2 -print 2>/dev/null | sort"
