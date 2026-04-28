@@ -1795,10 +1795,9 @@ Bounded control-plane interpretation:
   seconds, with stock init not running, while using a private `/dev`, loading
   the vendor storage stack, mounting real persistent storage read-only, running
   an initramfs-resident loop, cleaning up, and handing off
-- the next fastest step is to replace the observation loop with a deterministic
-  initramfs-resident userspace payload: static tool binary plus an `expose-rc`
-  script that performs real OS work from tmpfs, reads storage read-only, logs to
-  kmsg, and still hands off after a bounded timeout
+- the next fastest step was to replace the observation loop with a deterministic
+  initramfs-resident userspace payload; that follow-up probe is recorded in M8
+  below
 - after that payload is reproducible, the aggressive branch is a no-handoff
   stage0 that reboots after its own timeout, giving us a self-contained
   temporary OS boot rather than a stock-Android-assisted evidence path
@@ -1855,7 +1854,7 @@ Clear interpretation:
 
 ### M8: Deterministic Initramfs Userspace Payload
 
-Status: In implementation.
+Status: Complete on silver and Clear, 2026-04-28.
 
 Goal:
 
@@ -1872,9 +1871,10 @@ is fine for boundary-finding but bad as a basis for an actual OS payload.
 
 M8 lifts the work out of `expose-init.c` and into a payload defined by repo
 files: one or more static native helper binaries, an `expose-rc` driver
-(shell or native) that runs them in a fixed sequence, and explicit input/output
-contracts on tmpfs. `expose-init.c` becomes a thin supervisor that mounts the
-substrate, executes `expose-rc`, captures its evidence, then hands off.
+(native-interpreted for the first implementation) that runs them in a fixed
+sequence, and explicit input/output contracts on tmpfs. `expose-init.c` becomes
+a thin supervisor that mounts the substrate, executes the payload, captures its
+evidence, then hands off.
 
 Linux tasks:
 
@@ -1888,11 +1888,14 @@ Linux tasks:
    structured progress markers to `/dev/kmsg`, and exits with a deterministic
    status.
 4. Update `scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh` to
-   embed the payload tree in the built-in initramfs without further per-build
-   environment-variable shaping; the only knobs should be evidence label and
-   dwell.
-5. Reduce the compile-time flags inside `expose-init.c` accordingly; the
-   payload, not the C source, should drive what runs.
+   embed the fixed repo payload tree in the built-in initramfs; per-build flags
+   may enable the stage0 lane, but the payload contents must come from repo
+   files and must not be overridden by environment-specific source paths.
+   `stage0-payload.manifest` records payload identity using repo-relative paths
+   and label-independent hashes; the broader boot artifact may still vary by
+   evidence label, runtime marker, or dwell.
+5. Keep compile-time flags inside `expose-init.c` limited to selecting the
+   stage0 lane; the payload rc, not PID 1, should drive the concrete work.
 
 Silver tasks (Linux bench):
 
@@ -1905,18 +1908,185 @@ Silver tasks (Linux bench):
 
 Acceptance:
 
-- the payload tree is defined in repo source, not in a builder flag matrix
+- the payload tree is defined in repo source, not generated from a builder flag
+  matrix
 - temporary boot succeeds and Android returns to authorized ADB
 - `expose-rc` markers are present in same-boot logcat in the expected order
 - stage0 cleanup and stock handoff still log successfully
 - a second probe built from the same repo state produces a byte-identical
-  initramfs payload manifest
+  `stage0-payload.manifest`
 
 Stop condition:
 
 - if the payload destabilizes stock init handoff, reduce scope (fewer helpers,
   shorter sequence) before retrying
 - do not advance to M9 (no-handoff) until M8 is repeatable on silver
+
+M8 implementation:
+
+- payload source tree:
+  `src/phase0/nothing-builtin-init/payload/`
+- static payload tool source:
+  `src/phase0/nothing-builtin-init/payload/expose-tool.c`
+- payload rc source:
+  `src/phase0/nothing-builtin-init/payload/expose-rc`
+- builder switch:
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`, requiring `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`
+  and `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`
+- PID 1 behavior: after storage appears and read-only metadata is mounted at
+  `/expose-control-metadata`, fork/exec `/expose-tool /expose-rc`, wait up to
+  `STAGE0_CONTROL_SECONDS`, kill on timeout, snapshot `/tmp/expose-control`,
+  unmount, clean up, and hand off to stock `/init`
+
+M8 source-backed payload result, 2026-04-28:
+
+- label: `bootimg-builtin-native-stage0-payload-030-002-silver`
+- probe tag: `builtin-native-stage0-payload-030-002`
+- builder input: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_DWELL_SECONDS=3`, and
+  `STAGE0_CONTROL_SECONDS=30`
+- boot image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-payload-030-002-silver/boot.img`
+- boot image SHA-256:
+  `d722a06ef81e3f975a4adbbaa78cd8ad0ca624082eaad76486eaa4f67a9793a4`
+- native init SHA-256:
+  `c93f5f1522949e14574bd3c9fa78e34db9f3c41b96453c711d97587750435960`
+- payload tool SHA-256:
+  `c100f9354328e4089a569c84939ab3c7b6a408ef7c33fb7fe8ef3e7fa4a096c7`
+- embedded `expose-rc` SHA-256:
+  `f5a801b70bf239d37d269d4e4a2863b411f99eb60985fe2e281ba60fc8efdfa2`
+- replacement kernel SHA-256:
+  `57e725e09bc9b9b46d6152c0d61d0ab4c411ac600711e885227b8e4cdf3b95a5`
+- runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T220218Z-bootimg-builtin-native-stage0-payload-030-002-silver`
+- Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T220257Z`
+- post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T220304Z-post-bootimg-builtin-native-stage0-payload-030-002-silver-fastboot`
+
+M8 result:
+
+- `fastboot boot` succeeded, the runner observed the expected fastboot handoff,
+  and Android returned with `sys_boot_completed=1`, slot `_a`, verified boot
+  state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- same-boot evidence showed the source kernel marker
+  `kleaf@expose-stage0-payload-030`
+- logcat retained `315` `EXPOSE-BUILTIN-NATIVE-INIT` lines and `36`
+  `EXPOSE-STAGE0-PAYLOAD` lines
+- dependency-expanded loading succeeded in one pass:
+  `event=stage0_module_load_pass_done pass=1 requested=120 loaded=120 existed=0
+  failed=0 skipped=0`
+- storage appeared at poll tick `1` with
+  `sys_block=154 dev_block=155 by_name=115`, and `/dev/block/by-name/metadata`
+  mounted read-only as f2fs at both `/expose-metadata` and
+  `/expose-control-metadata`
+- `/expose-tool /expose-rc` ran under PID 1's `30` second timeout and completed
+  with `event=payload_done script=/expose-rc lines=12 failures=0`; PID 1 then
+  logged `event=stage0_payload_exit pid=184 timed_out=0 status=0
+  elapsed_seconds=1`
+- the payload wrote bounded tmpfs outputs under `/tmp/expose-control`; PID 1's
+  post-payload snapshot saw `tmp_entries=8`
+- payload storage reads included `super` at offset `4096` with first 16 bytes
+  `67446c613400000012ff55f0aba7b506`, and `misc` at offset `0` with first 16
+  bytes `626f6f746f6e63652d626f6f746c6f61`
+- metadata root listing from the payload saw `11` entries, including `vold`,
+  `password_slots`, `bootstat`, `ota`, `watchdog`, `tradeinmode`, `prefetch`,
+  and `apex`
+- cleanup unmounted the stage0 private filesystems and stock handoff logged
+  `event=handoff target=/init argv_count=1`
+- after the runner's post-probe bootloader-state capture rebooted the phone,
+  silver returned to installed stock Android with `adb` state `device`,
+  `sys.boot_completed=1`, slot `_a`, stock fingerprint, and installed stock
+  `/proc/version` `kleaf@build-host`
+
+M8 interpretation:
+
+- this proves that the temporary OS path can run a distinct repo-defined
+  initramfs-resident userspace program, execute a deterministic rc file, create
+  tmpfs state, read persistent storage read-only, and still return to stock
+  Android without persistent writes
+- this is stronger than the M7 observation loop because the control-plane work
+  is now data-driven by an embedded rc file and a separate tool binary, not
+  hard-coded entirely inside PID 1
+- post-review hardening now makes the payload source paths fixed to the repo,
+  removes evidence-label dependence from the payload tool, emits
+  `stage0-payload.manifest`, and sorts payload directory listings before
+  logging or writing them
+- M9 design work can proceed, but the first no-handoff execution should wait for
+  a repeat M8 build/run on silver that records the hardened
+  `stage0-payload.manifest` and confirms it is byte-identical across a second
+  same-repo build
+
+Clear M8 confirmation, 2026-04-28:
+
+- code commit: `fbbf967f8002c71af6da15be4806ec7e51ee9e4a`
+- build state: Linux builder clean worktree, `repo_dirty=no`
+- device serial: `00339362A001843`
+- label: `clear-unit3-stage0-payload-010-001`
+- probe tag: `builtin-native-stage0-payload-010-001`
+- boot image:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-payload-010-001-clear/boot.img`
+- boot image SHA-256:
+  `d03e88b65f50b4f03bcc0f7f34d7f9f39e7846bbef23662bb14aab162c0a89e6`
+- replacement kernel SHA-256:
+  `8bf4f3b3d46f7872283e4709848567ef78d4c378be1e0482ba51bf1e618bce17`
+- built-in initramfs manifest SHA-256:
+  `4b7a6840ebd8691cd769c1315b286733b70cfeccfa82643a68b2e50ac8c28d7c`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T220320Z-clear-unit3-stage0-payload-010-001/`
+- Android-side evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T220406Z/`
+- pre-probe bootloader-state evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T220320Z-pre-clear-unit3-stage0-payload-010-001-fastboot/`
+- post-probe bootloader-state evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T220414Z-post-clear-unit3-stage0-payload-010-001-fastboot/`
+
+Clear result:
+
+- `fastboot boot` succeeded, Android returned with `sys_boot_completed=1`,
+  slot `_a`, verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- same-boot evidence showed the source kernel marker
+  `kleaf@expose-stage0-payload-010`
+- logcat retained `318` `EXPOSE-BUILTIN-NATIVE-INIT` lines and `36`
+  `EXPOSE-STAGE0-PAYLOAD` lines
+- dependency-expanded module loading succeeded in one pass:
+  `event=stage0_module_load_done requested_per_pass=120 loaded=120 existed=0
+  failed=0 skipped=0`
+- metadata mounted read-only at `/expose-metadata` and
+  `/expose-control-metadata`
+- `/expose-tool /expose-rc` ran under PID 1's `10` second timeout and completed
+  with `event=payload_done script=/expose-rc lines=12 failures=0`; PID 1 then
+  logged `event=stage0_payload_exit pid=195 timed_out=0 status=0
+  elapsed_seconds=1`
+- the payload read `/proc/version`, sampled uptime, statted
+  `/dev/block/by-name/metadata`, listed `/dev/block/by-name`, listed
+  `/expose-control-metadata`, read the `super` metadata geometry at offset
+  `4096`, read the `misc` prefix, wrote seven tmpfs output files under
+  `/tmp/expose-control`, and logged completion
+- payload reads confirmed the expected source kernel marker, `metadata` block
+  device major/minor `8:11`, `super` geometry first 16 bytes
+  `67446c613400000012ff55f0aba7b506`, and `misc` first 16 bytes
+  `626f6f746f6e63652d626f6f746c6f61`
+- PID 1's post-payload snapshot saw `by_name=115`, `metadata_entries=11`, and
+  `tmp_entries=8`, then stock handoff logged
+  `event=handoff target=/init argv_count=1`
+- post-probe bootloader-state capture still reported `unlocked=yes`, current
+  slot `a`, slot count `2`, and `is-userspace=no`
+
+Clear interpretation:
+
+- M8 is no longer a single-unit success: the repo-defined deterministic
+  initramfs payload ran cleanly on Clear after also running on silver
+- this increases confidence that M9 can focus on no-handoff exit behavior
+  rather than re-proving the storage substrate or payload interpreter
 
 ### M9: Self-Contained Temporary OS Session
 
@@ -1946,9 +2116,13 @@ Linux tasks:
    unmount, with a `sysrq`-trigger fallback if the orderly reboot fails.
 2. Pick a durable evidence channel that survives no-handoff exit. Candidates,
    in order of preference: pstore/ramoops with a kernel config that enables
-   `/sys/fs/pstore` on the next boot; a tmpfs dump committed via short
-   read-only mount of `metadata` or another partition before exit; a
-   serial-console capture if a UART is reachable.
+   `/sys/fs/pstore` on the next boot; an external host capture such as serial
+   console if a UART is reachable; or another kernel/bootloader-retained buffer
+   that does not require writing a persistent Android partition. A read-only
+   `metadata` mount may be used to inspect state, but it cannot be counted as a
+   durable evidence channel because it cannot commit data. Any write to
+   `metadata`, `misc`, or another persistent partition is a separate
+   write-scoped experiment, not M9.
 3. Build a probe that reuses M8's deterministic payload but exits via the
    no-handoff path instead of `execve`-ing stock `/init`.
 
@@ -1971,6 +2145,8 @@ Acceptance:
 
 Stop condition:
 
+- do not run M9 until a non-persistent durable evidence channel is selected and
+  its next-boot retrieval command is written into the runbook
 - if the device requires manual recovery (button combo, Windows tooling,
   or USB host change) to return to stock Android, treat this as a stop-loss
   event
