@@ -5,8 +5,8 @@
 **Systems:** All
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
-**Revised:** 2026-04-12
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0105
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0105, LLP 0119
 
 ---
 
@@ -408,22 +408,25 @@ A browser makes the device usable for everyday tasks — more critical than came
 
 ---
 
-## Step 17: Swift / Objective-C Portability Foundation
+## Step 17: Swift / Objective-C Source-Port Foundation
 
-Make it practical to bring Swift and Objective-C code to Expose without turning broad UIKit compatibility into a launch-critical milestone. See LLP 0061 for the longer-term design and guardrails.
+Make it practical for a developer who owns an iOS source repo to target Expose without turning broad UIKit compatibility into a launch-critical milestone. See LLP 0061 for the runtime/SDK contract and LLP 0119 for the source-port workflow. This strengthens the developer story, but it must not displace the Expo/Exact path as the primary app strategy.
 
 - [ ] Swift toolchain targeting Expose (native ARM64 Linux binaries)
 - [ ] Objective-C runtime (libobjc2) and Swift interop
 - [ ] Foundation and Dispatch support (swift-corelibs-foundation)
-- [ ] Compatibility packaging and metadata translation: Xcode/Info.plist inputs, capability-manifest generation, `.xpk` output
-- [ ] Compatibility audit tooling: report supported/unsupported APIs, entitlement mappings, and likely porting work before any code changes
+- [ ] `expose ios doctor`: inspect Xcode/SwiftPM/CocoaPods inputs, target graph, Info.plist, entitlements, assets, and likely blockers
+- [ ] `expose ios import`: generate `.expose/ios/` state, package manifest draft, capability manifest draft, target map, extension plan, and recipe lock
+- [ ] `expose ios build`: reach structured build failures with normalized compatibility error codes
+- [ ] Patch queue and migration recipe scaffolding for reviewable source adaptations
+- [ ] Compatibility packaging metadata from LLP 0009: profile requirements, runtime-pack digest, adapter pack requirements, recipe lock digest, and source-port report digest
 - [ ] Validate one Foundation-heavy library or utility app as a normal Expose package
-- [ ] Validate at least one real Xcode-origin project through the audit + package flow
+- [ ] Validate at least one real Xcode-origin project through doctor/import/build/package
 - [ ] Prove notification and permission mapping on a small end-to-end sample
 
-Broad UIKitCompat, Auto Layout, and medium-complexity UIKit app portability are **not** launch-critical at this stage. Treat them as follow-on work once phone fundamentals (browser, telephony, camera, power, readiness) are stable.
+Broad UIKitCompat, Auto Layout, SwiftUI source compatibility, and medium-complexity UIKit app portability are **not** launch-critical at this stage. Treat them as follow-on work once phone fundamentals (browser, telephony, camera, power, readiness) are stable.
 
-**Done when:** Real Swift / Objective-C code and at least one Xcode-origin project build into correct `.xpk` packages with reviewable capability manifests, working Foundation/Dispatch behavior, and audited compatibility gaps.
+**Done when:** Real Swift / Objective-C code and at least one Xcode-origin project reach a signed `.xpk` or a structured build-to-first-failure report with reviewable capability manifests, working Foundation/Dispatch behavior, and clear source-port gaps.
 
 ---
 

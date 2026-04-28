@@ -5,11 +5,12 @@
 **Systems:** Distribution, SDK, Security, Account, Developer Experience, Monetization
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0075, LLP 0102
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0075, LLP 0102, LLP 0119
 
 ## Summary
 
-This RFC defines Exposé's in-app purchase (IAP), subscription, and payment processing infrastructure, including a StoreKit-compatible compatibility layer for iOS developers porting their apps via LLP 0061 (UIKitCompat).
+This RFC defines Exposé's in-app purchase (IAP), subscription, and payment processing infrastructure, including a StoreKit-compatible compatibility layer for iOS developers porting developer-owned source via LLP 0061 and LLP 0119.
 
 The central product decision, which colors every other part of the design:
 
@@ -28,7 +29,7 @@ The 4.7% fee is for developers who want to use Exposé's built-in IAP, which han
 
 Other key design points:
 
-1. **StoreKit-compatible API via UIKitCompat.** iOS developers can include `<StoreKit/StoreKit.h>` in their Swift/ObjC code, compile for Exposé, and their existing IAP code runs. No rewrite needed.
+1. **StoreKit-compatible API via source porting.** iOS developers can include `<StoreKit/StoreKit.h>` in Objective-C code or `import StoreKit` in Swift, compile for Expose, and preserve the common IAP shape. Some apps will need migration recipes for receipts, refunds, family sharing, product metadata, or Apple-service-specific assumptions.
 2. **Native Exposé IAP API for non-iOS developers.** Idiomatic for Expo/React Native apps, with bindings for Swift, Rust, C++, and Zig.
 3. **Receipts are cryptographically signed by Exposé's payment backend** with a format that is clearly different from Apple's (to avoid confusion) but carries equivalent semantic information.
 4. **Subscription management is first-class** with support for introductory pricing, promotional offers, family sharing, grace periods, and billing retry.
@@ -46,9 +47,9 @@ The App Store and Play Store approach — a 30% platform fee with strict enforce
 
 ### Why iOS porting needs StoreKit
 
-Per LLP 0061, Exposé's iOS source compatibility layer lets developers recompile their iOS apps with minimal changes. But compatibility for UIKit and Foundation is not enough if StoreKit — the framework iOS apps use for IAP — is missing. A game ported from iOS still has to monetize. If it cannot monetize through its existing StoreKit code, the developer has to rewrite the entire payment flow for Exposé, which is a significant barrier that defeats the purpose of source compatibility.
+Per LLP 0061 and LLP 0119, Exposé's iOS source compatibility layer lets developers recompile developer-owned iOS source with targeted changes. But compatibility for UIKit and Foundation is not enough if StoreKit — the framework iOS apps use for IAP — is missing. A game ported from iOS still has to monetize. If it cannot preserve the common shape of its existing StoreKit code, the developer may have to rewrite the entire payment flow for Exposé, which is a significant barrier that defeats the purpose of source compatibility.
 
-The answer: provide a StoreKit-compatible layer that lets iOS IAP code compile and run on Exposé with the same API surface the developer already knows. Underneath, it translates to Exposé's native IAP system.
+The answer: provide a StoreKit-compatible layer that lets common iOS IAP code compile and run on Exposé with a familiar API surface. Underneath, it translates to Exposé's native IAP system, while LLP 0119's source-port tooling surfaces migration recipes or explicit failures for Apple-service-specific assumptions.
 
 ### Why 4.7%
 
@@ -183,7 +184,9 @@ const receiptValid = await IAP.validateReceipt(transaction.receipt);
 
 ### StoreKit compatibility layer
 
-For iOS apps ported via LLP 0061's UIKitCompat, Exposé provides a StoreKit-compatible API. Developers include `<StoreKit/StoreKit.h>` in their Objective-C code or `import StoreKit` in Swift, and their existing IAP code compiles and runs.
+For iOS apps ported from developer-owned source via LLP 0061 and LLP 0119, Expose provides a StoreKit-compatible API. Developers include `<StoreKit/StoreKit.h>` in Objective-C code or `import StoreKit` in Swift. The common purchase, restore, subscription, and transaction-observer shapes should compile with modest adaptation.
+
+This is source compatibility, not an Apple commerce clone. The Expose build links against `libexpose-storekit-compat` and translates to Expose IAP. If app code depends on Apple receipt formats, App Store server validation, App Store Connect product behavior, Family Sharing edge cases, or exact StoreKit Testing semantics, the source-port workflow should surface a migration recipe or a build/test failure rather than silently pretending parity.
 
 The supported StoreKit surface:
 
@@ -215,7 +218,7 @@ The supported StoreKit surface:
 - `SKCloudServiceController` — iOS-specific for Apple Music access
 - Apple-specific receipt validation against Apple's servers (receipts are validated against Exposé's servers)
 
-When an iOS app is compiled against Exposé's StoreKit layer, the API calls are translated to the Exposé native IAP API under the hood. The developer's code is unchanged; the build system links against `libexpose-storekit-compat` instead of Apple's framework.
+When an iOS app is compiled against Expose's StoreKit layer, API calls are translated to the Expose native IAP API under the hood. The build system links against `libexpose-storekit-compat` instead of Apple's framework. The goal is to keep ordinary purchase flow changes small and reviewable, not to guarantee unchanged behavior for every Apple-specific commerce edge case.
 
 ### Receipt format
 
@@ -466,6 +469,8 @@ International payouts are subject to currency conversion; Exposé uses mid-marke
 - [ ] StoreKit 2 API shim (`Product.purchase`, `Transaction.updates`, etc.)
 - [ ] StoreKit Testing support
 - [ ] Receipt format translation for iOS code
+- [ ] Source-port migration recipes for receipt validation, product metadata, restore flows, and subscription management
+- [ ] `expose ios build` diagnostics for unsupported Apple-specific StoreKit assumptions
 - [ ] Documentation: "Porting your iOS IAP to Exposé"
 - [ ] Reference port of an open-source iOS app with StoreKit integration
 
@@ -557,6 +562,7 @@ As with other foundational RFCs, this design should be verifiable against specif
 - LLP 0061: iOS Source Compatibility Layer (UIKitCompat)
 - LLP 0068: OTA System Updates (key hierarchy for receipt signing)
 - LLP 0075: Game Engine Support Strategy (companion RFC)
+- LLP 0119: Developer-Owned iOS Source Porting Strategy
 - Apple StoreKit documentation: https://developer.apple.com/documentation/storekit
 - Apple StoreKit 2: https://developer.apple.com/documentation/storekit/in-app_purchase/implementing_a_store_in_your_app_using_the_storekit_api
 - Google Play Billing Library: https://developer.android.com/google/play/billing

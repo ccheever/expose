@@ -5,7 +5,8 @@
 **Systems:** SDK, Runtime, Graphics, Audio, Distribution, Developer Experience
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0002, LLP 0003, LLP 0009, LLP 0017, LLP 0026, LLP 0042, LLP 0046, LLP 0061, LLP 0063, LLP 0076
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0003, LLP 0009, LLP 0017, LLP 0026, LLP 0042, LLP 0046, LLP 0061, LLP 0063, LLP 0076, LLP 0119
 
 ## Summary
 
@@ -18,7 +19,7 @@ This RFC defines Exposé's approach to game engine support, ordered from "easies
 3. **Unity (Phase 3, partnership-dependent):** Dominant mobile game engine. Closed source, controlled by Unity Technologies. Path forward is a combination of a business partnership and an unofficial compatibility shim.
 4. **Unreal (Phase 4, deferred):** Heavy, AAA-oriented, less common on mobile. Deferred until there is demonstrated demand.
 
-Beyond the engines themselves, this RFC covers the Exposé **game platform SDK** — the set of APIs, tools, and conventions that any game engine (not just the four above) can use to integrate with Exposé cleanly. A game ported from iOS or written against Unity on Android should be able to target Exposé through this SDK with minimal platform-specific code.
+Beyond the engines themselves, this RFC covers the Exposé **game platform SDK** — the set of APIs, tools, and conventions that any game engine (not just the four above) can use to integrate with Exposé cleanly. A game with developer-owned source, whether originally shipped on iOS, Android, desktop, or web, should be able to target Exposé through this SDK with bounded platform-specific code.
 
 It also covers **game-oriented platform features** that are not engine-specific but matter for games: external controller support, screen-on-while-playing hints, haptic integration, audio ducking, low-latency input, high-refresh-rate rendering, the TestFlight-equivalent beta distribution flow, and the relationship between games and the content-addressed package store (LLP 0067).
 
@@ -34,7 +35,7 @@ The opportunity:
 
 1. **Game developers already target multiple platforms.** Porting is a known quantity for them. Adding "Exposé" to their build matrix is plausible if the effort is small.
 2. **Most mobile games use a small number of engines.** Unity alone probably represents over half of new mobile games shipped. Godot is growing. love2d has a small but loyal community. If we support these engines well, we support most new games.
-3. **iOS game developers are an especially valuable wedge.** Per LLP 0061, Exposé is investing heavily in iOS source compatibility. Combining that with first-class game engine support means iOS game developers can bring their games to Exposé with minimal effort — a differentiated position versus Android (which requires rewriting StoreKit, rewriting iOS frameworks, etc.).
+3. **iOS game developers are an especially valuable wedge.** Per LLP 0061 and LLP 0119, Exposé can make developer-owned iOS source ports substantially easier without promising IPA execution or perfect Apple framework parity. Combining source-port tooling, StoreKit migration recipes, and first-class game engine support gives iOS game developers a credible path to Exposé with reviewable changes rather than a rewrite.
 4. **Exposé's technical architecture is well-suited to games.** The compositor-native motion (LLP 0008), low-latency input (LLP 0063), adaptive driver architecture (LLP 0063), high refresh rate support (LLP 0048), and on-device performance tuning all serve game use cases directly.
 
 ### What games need from an OS
@@ -505,6 +506,7 @@ No specific timeline. Revisit if demand materializes.
 - LLP 0067: System-Wide Package Cache
 - LLP 0068: OTA System Updates
 - **LLP 0076: In-App Purchases and StoreKit Compatibility** (companion to this RFC)
+- LLP 0119: Developer-Owned iOS Source Porting Strategy
 - Godot source tree: https://github.com/godotengine/godot
 - love2d source: https://github.com/love2d/love
 - Unity Platform Partner Program (public info): https://unity.com/

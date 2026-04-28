@@ -5,7 +5,8 @@
 **Systems:** AI, SDK, System Services, UX
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0009, LLP 0021, LLP 0023, LLP 0025, LLP 0082
+**Revised:** 2026-04-28
+**Related:** LLP 0009, LLP 0021, LLP 0023, LLP 0025, LLP 0082, LLP 0119
 
 ## Summary
 
@@ -321,7 +322,10 @@ The assistant integration model should not create a two-tier ecosystem where one
 Policy:
 
 - Expo apps get first-class SDK support
+- Exact-backed Expo apps should get the same action declaration path as other Expo apps
 - native apps should be able to register the same action schema through a stable system API
+- UIKitCompat/source-ported iOS apps should be able to emit assistant action manifests through the same stable native registration path
+- source-port tooling from LLP 0119 may offer migration recipes from App Intents, Siri Shortcuts, or intent extensions into Expose assistant action manifests, but those generated manifests remain reviewable signed package metadata
 - UI automation fallback works across runtimes through LLP 0023
 
 That means "Exact apps" should not get a uniquely privileged assistant lane just because they are structurally easier to inspect.
@@ -469,14 +473,15 @@ Rejected. That recreates the current ecosystem's fragmentation and makes broad c
 This RFC depends on LLP 0023 (introspection substrate) being at least partially implemented for the UI automation fallback path, and on LLP 0025 (AI runtime) for the planner/executor's model access.
 
 1. Define the assistant privileged role, confirmation surfaces, and audit trail schema.
-2. Add app action, state query, and authority metadata declarations to the Expo SDK.
+2. Add app action, state query, and authority metadata declarations to the Expo SDK, including Exact-backed Expo apps.
 3. Add a stable registration API for native apps.
-4. Build the system entity index and entity resolver pipeline.
-5. Build the action registry, invocation path, and prepare/commit protocol.
-6. Build the multi-step plan executor with dependency tracking, deferred scheduling, and failure handling.
-7. Implement the fulfillment ladder: system APIs, app actions, then LLP 0023 fallback.
-8. Build the conversation context manager, learned preferences store, and cross-session action recall.
-9. Ship the first-party assistant on top of that stack and dogfood it aggressively.
+4. Add a source-port migration path for iOS App Intents / Siri Shortcuts where source is available, emitting reviewable assistant action manifests.
+5. Build the system entity index and entity resolver pipeline.
+6. Build the action registry, invocation path, and prepare/commit protocol.
+7. Build the multi-step plan executor with dependency tracking, deferred scheduling, and failure handling.
+8. Implement the fulfillment ladder: system APIs, app actions, then LLP 0023 fallback.
+9. Build the conversation context manager, learned preferences store, and cross-session action recall.
+10. Ship the first-party assistant on top of that stack and dogfood it aggressively.
 
 ## Open questions
 

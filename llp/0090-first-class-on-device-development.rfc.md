@@ -5,13 +5,16 @@
 **Systems:** Runtime, SDK, Terminal, Compositor, Apps, Distribution
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0099, LLP 0104
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0099, LLP 0104, LLP 0119
 
 ## Summary
 
-This RFC proposes that Exposé should support developing Expo apps **on the device itself** — a complete author-to-run loop that does not require a laptop, desktop, or external computer. A user should be able to write an Expo app, run it, debug it, iterate on it, and publish it, entirely on their Exposé phone.
+This RFC proposes that Expose should support developing Expo and future Exact-backed apps **on the device itself** — a complete author-to-run loop that does not require a laptop, desktop, or external computer. A user should be able to write an Expo app, run it, debug it, iterate on it, and publish it, entirely on their Expose phone.
 
 This remains an important differentiator, but it is a **parallel launch-adjacent program**, not part of the minimum reference-phone bar in LLP 0104. The first credible phone should not slip because Exposé Studio is still catching up.
+
+LLP 0119 defines a different workflow: porting developer-owned iOS source. Expose Studio should strengthen the primary Expo/Exact path first. It may later inspect `.expose/ios/` state, edit source-port patches, run Expose build checks, and package `.xpk`s, but full Xcode-origin import remains Mac-assisted or CI-assisted unless proven otherwise.
 
 This is not about bolting a code editor onto a phone as a novelty. It is about three things:
 
@@ -332,6 +335,7 @@ On-device development is a headline feature that distinguishes Exposé from ever
 - Extensions/plugins for the editor.
 - Collaborative features (shared projects, code review).
 - Native module development support (stretch).
+- iOS source-port helper mode: inspect `.expose/ios/`, edit patch queues, run `expose ios build` for already-imported projects, and package source ports. Full Xcode project import remains a desktop/Mac-assisted workflow from LLP 0119.
 
 ## Alternatives considered
 

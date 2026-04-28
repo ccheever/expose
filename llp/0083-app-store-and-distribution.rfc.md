@@ -5,7 +5,8 @@
 **Systems:** Distribution, Developer Experience, Monetization, Trust, Discovery
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0004, LLP 0009, LLP 0020, LLP 0036, LLP 0073, LLP 0076, LLP 0077, LLP 0101, LLP 0102
+**Revised:** 2026-04-28
+**Related:** LLP 0004, LLP 0009, LLP 0020, LLP 0036, LLP 0073, LLP 0076, LLP 0077, LLP 0101, LLP 0102, LLP 0119
 
 ## Summary
 
@@ -173,6 +174,8 @@ Every app listing displays:
 | **Capability summary** | Plain-language list: "Uses camera, location, internet" |
 | **Build reproducibility** | Whether the published bundle can be reproduced from the declared source |
 | **Source available** | Link to source repo if the developer provides one |
+| **Compatibility profile** | Runtime profile for source-ported apps, such as `ios-uikit-basic`, when declared |
+| **Porting provenance** | Optional source-port summary for developer-owned ports, without implying Apple binary compatibility |
 | **Install count** | Total installs (not inflatable — counted by the directory service) |
 | **Rating** | Average user rating + count |
 | **First published** | When the app first appeared |
@@ -182,6 +185,18 @@ Every app listing displays:
 | **Warning tier** | Current warning tier (0-3) and reason, if any |
 
 No opaque "Editor's Choice" or "Verified" badges that conflate multiple signals into one. Each signal is independent and visible.
+
+#### iOS-origin source ports
+
+The Directory may label apps built from developer-owned iOS source as source ports when the developer opts in or when the package manifest declares a compatibility profile from LLP 0009 / LLP 0119.
+
+Rules:
+
+- Use labels such as "Built from iOS source" or "Uses `ios-uikit-basic` compatibility profile."
+- Do not say "runs iOS apps", "runs IPAs", "App Store compatible", or anything that implies Apple review, Apple services, or Apple binary compatibility.
+- Show capability manifests and compatibility profiles as normal package signals.
+- Treat source-ported apps as ordinary `.xpk` packages for install, update, review, and warning policy.
+- If the app uses StoreKit compatibility, disclose that purchases use Expose IAP or the developer's own payment processor, not Apple commerce.
 
 ### Discovery and search
 

@@ -5,7 +5,8 @@
 **Systems:** Security, Distribution, Runtime
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0009, LLP 0012, LLP 0015, LLP 0016, LLP 0045
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0009, LLP 0012, LLP 0015, LLP 0016, LLP 0045, LLP 0119
 
 ## Summary
 
@@ -129,6 +130,18 @@ The **root signing key set** defines the long-term authority for the app. It is 
 - delegated release signing
 
 Expose should not make pure ephemeral signing the root of package continuity. Short-lived or CI-issued signing keys are fine, but they must be delegated by a long-lived root signing authority.
+
+### 2.1 Source-port provenance and imported identifiers
+
+Apps ported from developer-owned iOS source may carry source-port provenance from LLP 0119: original bundle identifier, source-port report digest, recipe lock digest, and compatibility profile metadata. These are useful review and developer-experience signals, but they are **not** signing authority.
+
+Rules:
+
+- An iOS bundle identifier may seed an Expose `app_id`, but it does not prove ownership.
+- Apple signing certificates, provisioning profiles, App Store status, TestFlight status, or bundle IDs do not authorize an Expose package.
+- The Expose `app_id` is owned by the Expose root signing key set and any publisher identity binding defined in this LLP.
+- Directory labels may say an app is source-ported only when the developer claims that provenance or the package declares it; the label is descriptive, not a trust root.
+- If a source-port provenance claim conflicts with another developer's verified identity or signing continuity, ordinary Expose app-identity and impersonation rules win.
 
 ### 3. Signing model
 

@@ -5,7 +5,8 @@
 **Systems:** Distribution, Security, Runtime, SDK
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0004, LLP 0119
 
 ## Summary
 
@@ -143,9 +144,28 @@ The package manifest declares:
 - referenced object digests
 - capability manifest digest
 - optional assistant action manifest digest
+- optional compatibility profile requirements
+- optional source-port provenance digest
 - optional update channel metadata
 
 It should be intentionally small and inspectable.
+
+### Compatibility and source-port metadata
+
+Some apps are built through compatibility profiles rather than a single greenfield native SDK path. For example, an iOS-origin source port from LLP 0119 may require `ios-foundation-compat`, `ios-uikit-basic`, specific adapter packs, and a locked migration recipe set.
+
+The package manifest should therefore support optional compatibility metadata:
+
+- compatibility profile ID and semantic version
+- compatibility runtime-pack digest
+- adapter pack IDs and digests
+- toolchain identity and target triple
+- source-port import/audit report digest
+- recipe lock digest
+- minimum Expose OS version
+- whether the profile is stable, preview, or experimental
+
+This metadata is descriptive and enforceable. The package manager can reject an install if required runtime packs or adapters are unavailable, and the Directory can display source-port provenance without implying that Expose runs Apple binaries.
 
 ### Capability manifest
 

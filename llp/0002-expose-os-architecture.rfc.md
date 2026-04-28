@@ -5,12 +5,12 @@
 **Systems:** OS, Kernel, Runtime, Graphics, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0087, LLP 0091, LLP 0101, LLP 0104
+**Revised:** 2026-04-28
+**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0087, LLP 0091, LLP 0101, LLP 0104, LLP 0119
 
 ## Summary
 
-This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with **one deeply supported Qualcomm-family reference phone** and only bounded secondary-device research. It replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, and ships with an iOS-inspired security model plus an open, non-gatekeeping distribution model. Installed web apps and iOS source compatibility remain important secondary tiers, but they are **not** coequal v1 schedule drivers for the first credible phone.
+This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with **one deeply supported Qualcomm-family reference phone** and only bounded secondary-device research. It replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, and ships with an iOS-inspired security model plus an open, non-gatekeeping distribution model. Expo/Exact should be strengthened as the primary app path. Installed web apps and developer-owned iOS source ports remain important secondary tiers, but they are **not** coequal v1 schedule drivers for the first credible phone.
 
 The v1 performance strategy is broader than "build a fast compositor." It centers on compositor-native motion plus app readiness, wake/unlock latency, text-editing and feed/image hot paths, and camera responsiveness. Expose should optimize for first visible response and first useful progress rather than maximizing the number of resident background apps.
 
@@ -177,7 +177,7 @@ Expo is the primary (but not the only) way to build apps for Expose. It is the r
 
 **Expo Router:** Navigation is a core OS concern on mobile. Expo Router's file-based routing could integrate deeply with the OS — system-level back navigation, deep linking, URL-based app addressing.
 
-**Exact:** If Exact (a layout engine) matures, evaluate it as the layout system for Expose's UI layer, replacing Yoga or similar.
+**Exact:** If Exact (a layout engine) matures, evaluate it as the layout system for Expose's UI layer, replacing Yoga or similar. Exact should be treated as a way to make the Expo path stronger, not as a reason to shift platform energy toward compatibility layers. A successful Exact integration would make Expo apps more predictable, faster to lay out, and easier for the compositor to schedule.
 
 **Expo may evolve.** The Expo framework itself is a living thing. On Expose, where Expo is the native platform rather than a guest on someone else's OS, the framework may evolve in ways that wouldn't make sense on Android/iOS. New APIs, deeper system integration, new UI primitives — building the OS gives us the freedom to push the framework forward.
 
@@ -190,21 +190,21 @@ The ecosystem should feel like macOS: there's a "blessed" framework (SwiftUI/App
 
 ### 6. iOS source compatibility layer
 
-Expose provides an iOS source compatibility layer (`UIKitCompat`) that enables developers to recompile Swift and Objective-C apps for Expose as native `.xpk` packages. This is source compatibility, not binary compatibility — developers compile their code for Expose, and the output is a native ARM64 binary running under Expose's process model and security sandbox.
+Expose provides an iOS source compatibility layer (`UIKitCompat`) that enables developers to recompile Swift and Objective-C apps for Expose as native `.xpk` packages. This is source compatibility, not binary compatibility — developers compile their code for Expose, and the output is a native ARM64 binary running under Expose's process model and security sandbox. LLP 0119 defines the developer-owned source workflow around this: `expose ios doctor`, import, build, fix, compare, and package.
 
 See LLP 0061 for the full design. Key points:
 
 - Swift and Objective-C are first-class languages on Expose
 - Foundation, Dispatch, and a constrained UIKit subset (`UIKitCompat`) provide familiar APIs
 - Compatibility apps are native Expose apps — they use the same compositor, capability broker, and packaging as Expo apps
-- `UIKitCompat` is a supported secondary SDK, not a replacement for Expo as the primary app framework, and v1 planning assumes Level 0/1 portability before any broader UIKit ambition
+- `UIKitCompat` is a supported secondary SDK, not a replacement for Expo/Exact as the primary app framework, and v1 planning assumes Level 0/1 portability plus source-port tooling before any broader UIKit ambition
 - Metal is not supported; rendering goes through Expose's Vulkan/Skia stack
 
 **Why source compat over binary compat:** iOS binaries depend on Apple-signed frameworks, proprietary runtime behavior, and an ABI contract Expose doesn't control. Source compatibility is realistic; binary compatibility is not.
 
 ### Android compatibility (future consideration)
 
-Android binary compatibility (running APKs via a containerized runtime like Waydroid) is not a current goal. The Linux kernel's support for namespaces, cgroups, and Binder means the technical path exists if the need arises, but the project's focus is on building a strong native ecosystem around Expo and iOS source portability. Android compatibility may be explored in the future as a community contribution or if market needs demand it.
+Android binary compatibility (running APKs via a containerized runtime like Waydroid) is not a current goal. The Linux kernel's support for namespaces, cgroups, and Binder means the technical path exists if the need arises, but the project's focus is on building a strong native ecosystem around Expo/Exact and developer-owned source portability. Android compatibility may be explored in the future as a community contribution or if market needs demand it.
 
 ### 7. Security model
 

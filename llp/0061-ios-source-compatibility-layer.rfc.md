@@ -5,20 +5,21 @@
 **Systems:** SDK, Runtime, Compatibility, Graphics, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0009, LLP 0021, LLP 0058
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0009, LLP 0021, LLP 0058, LLP 0119
 
 ## Summary
 
 This RFC proposes an **iOS source compatibility layer** for Expose: a way for developers to recompile selected Swift and Objective-C apps for Expose as native `.xpk` apps, using a compatibility SDK that preserves familiar APIs where practical.
 
-This is **not** a plan to run `.ipa` binaries, emulate iOS, or implement full Apple framework compatibility. The goal is narrower and more realistic:
+This is **not** a plan to run `.ipa` binaries, emulate iOS, or implement full Apple framework compatibility. It is also not a replacement for the Expo/Exact path. The goal is narrower and more realistic:
 
 - Swift and Objective-C should be first-class languages on Expose
 - common iOS app structure should be portable with modest changes
 - a constrained UIKit-style compatibility layer should exist for apps that are worth porting
 - `UIKitCompat` should be a supported secondary compatibility SDK, not Expose's primary app model
 - Expose should remain Expo-first and native-first rather than turning into "iOS on Linux"
+- LLP 0119 should provide the developer-owned source workflow around this SDK
 
 The proposed model is:
 
@@ -357,23 +358,27 @@ Apple private entitlements, privileged Apple-only roles, or unsupported authorit
 
 ### 7. Developer workflow
 
-Expose should make this feel like a porting workflow, not like reverse engineering.
+Expose should make this feel like adding an Expose source-port target to an existing iOS repo, not like reverse engineering. LLP 0119 owns the detailed developer workflow; this RFC owns the runtime and SDK contract.
 
 SwiftPM-only success is **not** sufficient evidence that this RFC is valuable. Most meaningful UIKit / Objective-C apps will come from Xcode-managed projects, mixed-language builds, and Apple-centric metadata.
 
-Initial workflow:
+The canonical workflow is:
 
-1. point the Expose build tool at a SwiftPM package, compatibility project, or imported Xcode-origin project
-2. derive or import build metadata into an Expose compatibility manifest
+1. run `expose ios doctor` in a developer-owned source repo
+2. import project metadata into `.expose/ios/`
 3. compile for the Expose target
-4. run a compatibility audit that reports unsupported frameworks, symbols, entitlements, and capability mappings
-5. generate an `.xpk`
-6. run the app as a normal Expose package
+4. classify build failures into structured compatibility errors
+5. apply reviewable fixes or migration recipes where appropriate
+6. compare behavior against the original iOS app when tests/traces are available
+7. generate a signed `.xpk`
+8. run the app as a normal Expose package
 
 Later workflow improvements may include:
 
 - broader Xcode project and asset import coverage
-- generating fix-it style porting advice
+- generating fix-it style porting advice and patch queues
+- source-port CI checks
+- Mac-assisted neutral export for Xcode metadata
 - compatibility test fixtures for common UIKit behaviors
 - automated conversion of common metadata and asset formats
 
@@ -451,7 +456,7 @@ The iOS source compatibility layer should be designed and built independently, b
 The iOS compatibility layer must not absorb attention that should go to Expose's primary Expo and native SDK paths. Concrete guardrails:
 
 - **Staffing constraint:** iOS compatibility work should not exceed 20% of total SDK engineering effort. If it approaches this threshold, scope should be cut rather than expanding the team.
-- **Blocking rule:** UIKitCompat work is paused if it blocks or delays milestones on the native Expose SDK or Expo integration path.
+- **Blocking rule:** UIKitCompat work is paused if it blocks or delays milestones on the native Expose SDK or Expo/Exact integration path.
 - **Scope gate:** adding a new framework bridge (beyond Foundation, UIKit, and the platform adapters defined in this RFC) requires a separate RFC with its own justification and cost analysis.
 - **Success metric:** the compatibility layer is succeeding if it makes 3–5 selected real apps portable with modest effort. It is failing if it becomes an open-ended reimplementation project with no clear stopping point.
 

@@ -5,12 +5,12 @@
 **Systems:** Distribution, Browser, Runtime, Identity, Compositor, Security, SDK
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0007, LLP 0009, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0023, LLP 0029, LLP 0031, LLP 0033, LLP 0034, LLP 0036, LLP 0044, LLP 0046, LLP 0061, LLP 0069, LLP 0070, LLP 0072, LLP 0101, LLP 0104
+**Revised:** 2026-04-28
+**Related:** LLP 0002, LLP 0007, LLP 0009, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0023, LLP 0029, LLP 0031, LLP 0033, LLP 0034, LLP 0036, LLP 0044, LLP 0046, LLP 0061, LLP 0069, LLP 0070, LLP 0072, LLP 0101, LLP 0104, LLP 0119
 
 ## Summary
 
-This RFC proposes treating **web apps as a first-class app tier on Expose**, alongside Exact apps, Expo apps, and UIKitCompat apps. The core design idea:
+This RFC proposes treating **web apps as a first-class app tier on Expose**, alongside Exact-optimized Expo apps, baseline Expo apps, and UIKitCompat source ports. The core design idea:
 
 > **A URL is an app identity, not an app store entry.**
 
@@ -29,7 +29,7 @@ The proposed model gives Expose:
 1. A way to make the existing web instantly useful as installed apps — Gmail, Linear, GitHub, Notion, Figma, all the SaaS tools — without waiting for native ports.
 2. A frictionless publishing path for indies and hobbyists: deploy a site → it's an app.
 3. A way to make web apps feel first-class instead of "web app shaped," through standalone presentation, lifecycle and capability integration, system keyboard support, session continuity, and deeper rendering/input integration where it is actually justified.
-4. A clean upgrade ramp: web app → installed web app → (optionally) native Expo or Exact app, all keyed to the same identity.
+4. A clean upgrade ramp: web app → installed web app → (optionally) baseline Expo app or Exact-optimized Expo app, all keyed to the same identity.
 5. An identity layer that resists capture and doesn't depend on a central store.
 
 This RFC does **not** contradict LLP 0009. LLP 0009 rejected PWA/web-origin trust as the **primary native** model — that's still right; native apps are signed xpk bundles. Web apps are a **parallel tier** with their own trust model and their own capability ceiling. The two coexist.
@@ -100,13 +100,13 @@ For grounding, here is the full tier model this RFC slots into:
 
 | Tier | Source | Package | Trust principal | Process | Perf ceiling |
 |---|---|---|---|---|---|
-| 1. Exact | Native build | xpk | xpk signer | Own | Highest |
-| 2. Expo | Expo SDK + adapters | xpk | xpk signer | Own Hermes | High |
+| 1. Exact-optimized Expo | Expo SDK + Exact-backed layout/rendering where available | xpk | xpk signer | Own Hermes | Highest |
+| 2. Expo baseline | Expo SDK + adapters | xpk | xpk signer | Own Hermes | High |
 | 3. UIKitCompat | iOS source recompile (LLP 0061) | xpk | xpk signer | Own | High |
 | 4. **Installed web app** | URL + manifest | App record (this RFC) | Origin + developer handle | Isolated Chromium app context | Web-bound |
 | 5. Browser-hosted site | URL only | None | Browser profile | Shared browser context | Web-bound |
 
-The dividing line between native and web is the trust principal. Tiers 1–3 are signed xpk packages and trust attaches to the signing identity. Tier 4 is an origin and trust attaches to the origin (and, optionally, the developer handle that origin is bound to). Tier 5 is "just a tab" — no app identity at all.
+The dividing line between native and web is the trust principal. Tiers 1–3 are signed xpk packages and trust attaches to the signing identity. Tier 1 is the direction Expose should optimize hardest: Expo strengthened by Exact or equivalent native layout/runtime improvements, rather than a separate non-Expo app model. Tier 4 is an origin and trust attaches to the origin (and, optionally, the developer handle that origin is bound to). Tier 5 is "just a tab" — no app identity at all.
 
 The dividing line between Tiers 4 and 5 is **promotion** (§4 below). Tier 5 is what every URL starts as. Tier 4 is what a URL becomes when the user installs it.
 
@@ -676,7 +676,7 @@ This RFC interacts with a lot of other parts of the system. Quick map:
 - **LLP 0050** (memory pressure): web apps are tier-equivalent to native.
 - **LLP 0052** (text editing fast path): applies where it can.
 - **LLP 0055** (thermal degradation): web apps observe the same policy.
-- **LLP 0061** (iOS source compatibility): a peer tier (Tier 3).
+- **LLP 0061 / LLP 0119** (iOS source compatibility): a source-port tier (Tier 3), secondary to the Expo/Exact path.
 - **LLP 0067** (system-wide package cache): web apps' static asset caches can opt into the shared cache.
 - **LLP 0069** (agent-native OS): web apps participate in the agent substrate.
 - **LLP 0070** (notifications): installed web apps are first-class notification producers with channels.
