@@ -589,6 +589,33 @@ M6 gate attempt, 2026-04-28:
 - post-raw-fastboot stock-state capture: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T050748Z/`; the phone again returned to installed stock Android with `sys.boot_completed=1`, slot `_a`, stock fingerprint, and `/proc/version` `kleaf@build-host`
 - post-live-extraction-attempt stock-state capture: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T055835Z/`; the phone again returned to installed stock Android with `sys.boot_completed=1`, slot `_a`, stock fingerprint, and `/proc/version` `kleaf@build-host`
 
+Windows fresh boot-chain readback, 2026-04-28:
+
+- Windows archive: `C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback\`
+- matching Windows logs: `C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\LogFiles-pink-20260428-0024-fresh-bootchain-readback\`
+- Mac archive: `/Users/ccheever/projects/expose/roms-etc/NothingPhoneUnbrickFiles/ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback/`
+- Mac build-root copy: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/`
+- Linux build-machine copy: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/`
+- `Check Status` evidence in `COM3_0x43cb8c00_DeviceStatus.txt`: `SKU: ROW`, `Ever Unlocked: Yes`
+- fresh `init_boot_a`: `ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, size `8388608`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- fresh `boot_a`: `ReadBack_COM3_0x43cb8c00_boot_a_boot.img`, size `100663296`, SHA-256 `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- fresh `vendor_boot_a`: `ReadBack_COM3_0x43cb8c00_vendor_boot_a_vendor_boot.img`, size `100663296`, SHA-256 `7a6b16e71ccfa4c5c071cd74a43d0beeccbf0c2bf0f177c4459f933ba47b0f36`
+- fresh `dtbo_a`: `ReadBack_COM3_0x43cb8c00_dtbo_a_dtbo.img`, size `52428800`, SHA-256 `3dd46f9a9b85f84d00ed224f69552ac91115cb1f224241e5dd361d7a2d346ce2`
+- fresh `vbmeta_a`: `ReadBack_COM3_0x43cb8c00_vbmeta_a_vbmeta.img`, size `65536`, SHA-256 `9ed660e28de524d6d955ba84a57de99ce9ab7dafe65922c308c2429786d5b119`
+- fresh `vbmeta_system_a`: `ReadBack_COM3_0x43cb8c00_vbmeta_system_a_vbmeta_system.img`, size `65536`, SHA-256 `3fa706e9bdae1930b69ed5d72ae8d4f89875af92248ab3cb7ada21b499e68d7e`
+- fresh `vbmeta_vendor_a`: `ReadBack_COM3_0x43cb8c00_vbmeta_vendor_a_vbmeta_vendor.img`, size `65536`, SHA-256 `738731a9a02b08560579cdc5b857acf21f563e5926fcbb72f59a155a5bc75bc2`
+- `init_boot_a-compare-to-20260425.txt` records that this fresh `init_boot_a` is byte-identical to the 2026-04-25 slot-A boot-chain readback, with the same SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- `unpack_bootimg` / `avbtool` inspection on the Linux build machine identified the image as Android boot image header v4 with AVB partition name `init_boot`, image size `8388608`, original image size `2498560`, rollback index `0`, salt `8325fc7a82a98c40646fcb24182dacf10cd9e740b0924fd800ea498e71533c43`, and footer fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`
+- the extracted ramdisk regular-file inventory is the expected minimal stock shape: `/init`, `/system/bin/snapuserd_ramdisk`, `/system/etc/init/snapuserd.rc`, and `/system/etc/ramdisk/build.prop`; the `build.prop` contains `ro.bootimage.build.fingerprint=Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`
+- Windows-side ADB after the readback still showed stock Android: `sys.boot_completed=1`, slot `_a`, build fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, bootimage fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`, device state `unlocked`, verified boot state `orange`, and `ro.boot.flash.locked=0`
+- Windows-side fastboot after the readback still showed `current-slot: a`, `is-userspace: no`, `unlocked: yes`, and `partition-size:init_boot_a: 0x800000`; rebooting back to Android returned `sys.boot_completed=1`
+
+Interpretation:
+
+- the exact current `init_boot_a` restore image is now archived with hashes on Windows, Mac, and the Linux build machine
+- the previous Mac-only blocker for M6 is removed; the remaining blocker is explicit operator acceptance of persistent `init_boot_a` risk and the choice of first write
+- the next prudent step is a stock-control persistent `init_boot_a` flash of this exact image, followed by Android evidence capture; only after that should any repacked or modified `init_boot_a` image be considered
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
