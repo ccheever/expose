@@ -370,6 +370,8 @@ Interpretation:
 
 ### M5: Controlled Kernel Delta
 
+Status: complete on 2026-04-28 UTC.
+
 Goal:
 
 > Make a small real kernel change while preserving the stock Android boot path.
@@ -393,6 +395,26 @@ Acceptance:
 - Android reaches ADB
 - the intended delta is observable
 - evidence bundle is complete
+
+Outcome:
+
+- `bootimg-m5-prinfo-001`: exact-clang all-ABI rebuild from Android common commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`, carrying the known-booting diagnostic config delta `CONFIG_MODULE_SIG_PROTECT=n`, `KBUILD_BUILD_HOST=expose-m5-prinfo`, and one source delta in `init/main.c`
+- source delta: `pr_info("expose.m5.prinfo.001: start_kernel reached controlled delta\n");` inserted immediately after the stock `linux_banner` notice in `start_kernel()`; recorded diff: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-m5-prinfo-001/kernel-source.diff`
+- kernel image SHA-256: `8878ab7b41c6e3168ddc9be7e9313e03e83d9c4ea4506fced268e94ff27647ef`
+- boot image SHA-256: `e756f1418705fa1e652f5eb0c58b320b09f334c91fa2792ee69caa9581f7b0d4`
+- artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-m5-prinfo-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-m5-prinfo-001/`
+- execution evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T010621Z-bootimg-m5-prinfo-001/`
+- observed result: `fastboot boot` returned `OKAY`, Android returned to authorized ADB, `sys.boot_completed=1`, slot remained `_a`, verified boot state remained `orange`, and the current stock build fingerprint remained `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`
+- `/proc/version` showed `Linux version 6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+ (kleaf@expose-m5-prinfo) ...`, proving the observable source-built M5 kernel stayed active through evidence capture
+- logcat observed the source marker at early kernel log line 15: `expose.m5.prinfo.001: start_kernel reached controlled delta`
+- WLAN/module path remained healthy: logcat showed `qca_cld3_qca6750: Loading driver v5.2.1.123K`, `wlan_hdd_state wlan major(475) initialized`, `cnss-daemon: nl80211 response handler invoked`, and `wificond: createClientInterface: wiphy_index 0 iface_name wlan0`; no protected-export rejection lines were observed
+- `cnd`, `cnss-daemon`, and `wificond` were running after boot; the remaining fatal log lines were `qti-testscripts` / `vendor-qti-testscripts` SELinux context failures already seen on the passing diagnostic path, not the earlier `vendor.cnd` / `libcne.so` Scudo loop
+
+Interpretation:
+
+- the first real source-built kernel delta has passed the temporary-boot acceptance path
+- continuing with temporary boot probes is now reasonable for small, reviewable kernel instrumentation changes, as long as the build keeps the all-ABI export whitelist and deliberately handles the module-signing/protected-export issue
+- persistent `boot`, `init_boot`, or `vendor_boot` writes are still outside this milestone; the next risk boundary remains the production-compatible module signing strategy and any future early-userspace experiment
 
 ### M6: Early Userspace / init_boot Gate
 
