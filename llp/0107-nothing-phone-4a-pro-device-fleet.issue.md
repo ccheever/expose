@@ -95,7 +95,7 @@ This is the single most important rule in this document. It is the direct operat
 |---|---|---|---|---|---|---|---|
 | **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; now primary early-userspace experiment unit per LLP 0114** |
 | **Silver / Unit 2** | Silver | A069P | TBD | TBD | TBD | **Experiment** | **Linux-side baseline captured; non-persistent source-kernel built-in initramfs PID 1 probes, including native `/expose-init`, succeeded on 2026-04-28 per LLP 0114; persistent writes still require explicit write-scope record** |
-| **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Replacement reserve** | Silver phone in clear case; retail-box identifiers and first stock Android / locked bootloader captures recorded on 2026-04-28; bootloader remains locked |
+| **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Replacement reserve** | Silver phone in clear case; retail-box identifiers and first stock Android / locked bootloader captures recorded on 2026-04-28; device-side unlock confirmation selected but unlocked state not yet re-verified after wipe/setup |
 
 **Current fleet state (2026-04-28):** the pink unit has been recovered from
 Qualcomm `9008` EDL to stock Android with authorized `adb` per LLP 0113 and has
@@ -106,7 +106,10 @@ initramfs payloads ran both shell and native `/expose-init` as PID 1 via
 non-persistent `fastboot boot` and returned to stock Android. The newly arrived
 third unit is another silver unit in a clear case, so its bench name is
 **Clear**. Clear's first stock Android and locked bootloader captures are now
-recorded, so it is the active replacement reserve.
+recorded, so it is the active replacement reserve. The first unlock attempt
+eventually reached a device-side confirmation prompt, but the host has not yet
+seen `adb` or `fastboot` return after the post-unlock wipe/setup transition, so
+no source-kernel probe has run on Clear yet.
 
 ### Pink unit (current primary)
 
@@ -204,7 +207,7 @@ Full identity from the retail-box photo recorded on 2026-04-28:
 
 Operational record and rule for this unit:
 
-- Developer Options and USB debugging have been enabled, and the OEM-unlocking toggle may be enabled, but `fastboot getvar unlocked` still reports `no`
+- Developer Options and USB debugging were enabled before the unlock attempt, and the OEM-unlocking toggle was reported enabled by the operator
 - first stock Android capture: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T192857Z/`
 - first locked bootloader capture: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T192910Z-clear-unit3/`
 - captured stock state matches the box serial `00339362A001843`, model `A069P`, device `FroggerPro`, platform `sun`, SoC `SM7750`, build fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`, bootloader `00324-PAKALA-1`, slot `_a`, and Android bootloader state `locked`
@@ -212,8 +215,9 @@ Operational record and rule for this unit:
 - after the bootloader capture, the phone returned to Android with `sys.boot_completed=1`
 - stock-state capture failures were limited to `proc-cmdline`, `display-modes-drm`, and `proc-device-tree-ls`, matching the stock user-build access limits already seen on this device family
 - unlock / source-kernel attempt on 2026-04-28: `fastboot flashing unlock`, `fastboot flashing unlock_critical`, and `fastboot --force flashing unlock` all returned `OKAY`, while `fastboot getvar unlocked` still reported `no`; `fastboot flashing get_unlock_ability` reported `1`; a non-persistent `fastboot boot` of `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-stockcert-clean-001/boot.img` was therefore rejected with `Fastboot boot command is not available in locked device`; the phone returned to stock Android with `sys.boot_completed=1`
+- second unlock attempt on 2026-04-28: the operator selected **Unlock the bootloader** on the device confirmation screen; afterward the Mac briefly still saw the Nothing USB identity for serial `00339362A001843`, but neither `adb` nor `fastboot` re-enumerated during the watch window; treat Clear's unlocked state as pending until `fastboot getvar unlocked` reports `yes`
 - keep the clear case on while using **Clear** as its bench name; if the case comes off, add a different physical label before bench work
-- keep it at stock and locked for as long as plausible unless the fleet deliberately accepts three simultaneous experiment-capable units
+- do not count Clear as a source-kernel probe host until the post-wipe setup is complete, USB debugging or fastboot access is restored, and the unlocked state is captured
 
 ## Operational rules
 
