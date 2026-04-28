@@ -1,0 +1,49 @@
+diff --git a/kernel/module/main.c b/kernel/module/main.c
+index ea1b4e116..32cdda162 100644
+--- a/kernel/module/main.c
++++ b/kernel/module/main.c
+@@ -1118,6 +1118,7 @@ static const struct kernel_symbol *resolve_symbol(struct module *mod,
+ {
+ 	bool is_vendor_module;
+ 	bool is_vendor_exported_symbol;
++	bool is_unprotected_symbol;
+ 	struct find_symbol_arg fsa = {
+ 		.name	= name,
+ 		.gplok	= !(mod->taints & (1 << TAINT_PROPRIETARY_MODULE)),
+@@ -1164,10 +1165,14 @@ static const struct kernel_symbol *resolve_symbol(struct module *mod,
+ 	 */
+ 	is_vendor_module = !mod->sig_ok;
+ 	is_vendor_exported_symbol = fsa.owner && !fsa.owner->sig_ok;
++	is_unprotected_symbol = gki_is_module_unprotected_symbol(name);
+ 
+ 	if (is_vendor_module &&
+ 	    !is_vendor_exported_symbol &&
+-	    !gki_is_module_unprotected_symbol(name)) {
++	    !is_unprotected_symbol) {
++		pr_warn("%s: expose.modsig.diag import denied symbol=%s mod_sig_ok=%d owner=%s owner_sig_ok=%d unprotected=%d\n",
++			mod->name, name, mod->sig_ok, module_name(fsa.owner),
++			fsa.owner ? fsa.owner->sig_ok : 1, is_unprotected_symbol);
+ 		fsa.sym = ERR_PTR(-EACCES);
+ 		goto getname;
+ 	}
+@@ -1367,6 +1372,9 @@ static int verify_exported_symbols(struct module *mod)
+ 						kernel_symbol_name(s))) {
+ 				pr_err("%s: exports protected symbol %s\n",
+ 				       mod->name, kernel_symbol_name(s));
++				pr_err("%s: expose.modsig.diag export denied symbol=%s mod_sig_ok=%d protected_export=1\n",
++				       mod->name, kernel_symbol_name(s),
++				       mod->sig_ok);
+ 				return -EACCES;
+ 			}
+ 
+@@ -2082,6 +2090,10 @@ static void module_augment_kernel_taints(struct module *mod, struct load_info *i
+ 	}
+ #ifdef CONFIG_MODULE_SIG
+ 	mod->sig_ok = info->sig_ok;
++#ifdef CONFIG_MODULE_SIG_PROTECT
++	pr_info("%s: expose.modsig.diag module sig_ok=%d module_sig_protect=1\n",
++		mod->name, mod->sig_ok);
++#endif
+ #ifndef CONFIG_MODULE_SIG_PROTECT
+ 	if (!mod->sig_ok) {
+ 		pr_notice_once("%s: module verification failed: signature "

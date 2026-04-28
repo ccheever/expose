@@ -414,12 +414,21 @@ Outcome:
 - `bootimg-m5-script-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-m5-script-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-m5-script-001/`
 - `bootimg-m5-script-001` execution evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T011559Z-bootimg-m5-script-001/`
 - scripted-probe observed result: `fastboot boot` returned `OKAY`, Android returned to authorized ADB, `sys.boot_completed=1`, slot remained `_a`, `/proc/version` showed `kleaf@expose-m5-script`, and logcat observed `expose.m5.script.001: start_kernel reached controlled delta`; WLAN/NL80211 and `cnd`/`cnss-daemon`/`wificond` remained healthy
+- `scripts/kernel-patches/nothing-phone-module-sigprotect-diagnostics.patch`: temporary Android GKI module-loader instrumentation that logs module `sig_ok` under `CONFIG_MODULE_SIG_PROTECT=y` and logs protected import/export denials
+- `bootimg-modsigdiag-001`: scripted diagnostic build using the exact-clang all-ABI source baseline, `KBUILD_BUILD_HOST=expose-modsigdiag`, `PRINFO_MARKER=expose.modsigdiag.001`, the module-loader diagnostics patch, and preserved `CONFIG_MODULE_SIG_PROTECT=y`; kernel image SHA-256 `f54d2f9d394308da8136f2e83b15d3441c7d0e39d5e8efce02570f955def1122`, boot image SHA-256 `ebe9b17ef2dd66d00844a31bcd548fbb2e372894ede29effeefcae7477eebe1e`
+- `bootimg-modsigdiag-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-modsigdiag-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-modsigdiag-001/`
+- `bootimg-modsigdiag-001` evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T012428Z-bootimg-modsigdiag-001/`
+- diagnostic result: `fastboot boot` returned `OKAY` and Android returned to ADB on slot `_a`, but `sys.boot_completed` remained unset as expected; `/proc/version` showed `kleaf@expose-modsigdiag`
+- the diagnostic logs showed `expose.modsig.diag module sig_ok=0 module_sig_protect=1` for 99 loaded modules and no `sig_ok=1` module hits; `rfkill` was rejected twice for exporting protected symbol `rfkill_alloc` with `mod_sig_ok=0`; no protected import-denial lines were observed before capture
+- the same downstream failure reproduced: `qca_cld3_qca6750` did not load, `wificond` logged `NL80211_CMD_GET_PROTOCOL_FEATURES failed`, and `vendor.cnd` re-entered the `libcne.so` Scudo crash loop before boot completion
+- after capture, a normal reboot returned the phone to installed stock Android with `sys.boot_completed=1`, slot `_a`, stock fingerprint, and `/proc/version` showing `kleaf@build-host`
 
 Interpretation:
 
 - the first real source-built kernel delta has passed the temporary-boot acceptance path
 - the passing source-kernel build path is now reproducible from a repo script rather than an ad hoc terminal transcript
 - continuing with temporary boot probes is now reasonable for small, reviewable kernel instrumentation changes, as long as the build keeps the all-ABI export whitelist and deliberately handles the module-signing/protected-export issue
+- the protected-export failure is now proven to be a module trust problem, not merely an ABI-list problem: the stock modules are present and load far enough to be classified, but the source-built kernel does not trust their signing key, so `sig_ok=0` makes protected exports such as `rfkill_alloc` illegal under Android GKI policy
 - persistent `boot`, `init_boot`, or `vendor_boot` writes are still outside this milestone; the next risk boundary remains the production-compatible module signing strategy and any future early-userspace experiment
 
 ### M6: Early Userspace / init_boot Gate
