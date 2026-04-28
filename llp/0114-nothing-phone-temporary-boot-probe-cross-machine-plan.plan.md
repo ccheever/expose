@@ -808,6 +808,24 @@ Interpretation:
 - the failed pre-Android scout is now unlikely to have failed merely because custom PID 1 held control for `60` seconds; the more likely culprit is the scout's pseudo-filesystem mounting sequence, the inventory work performed before stock init, or interaction between those two
 - the next aggressive but informative step is a single read-only observation before handoff that still avoids mounting first-stage pseudo-filesystems, followed by stock restore
 
+Persistent `init_boot_a` no-mount `uname` observation, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `830d939` with `PROBE_MODE=init-wrapper-uname-observe-with-build-prop`
+- artifact label: `initboot-uname-observe-001`
+- artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-uname-observe-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-uname-observe-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-uname-observe-001/init_boot.img`, SHA-256 `c2c76a0f1807a6f323bcb54ecee92bbe64cacfbb791d996754768549cb664182`, size `8388608`
+- wrapper shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added with `/bin/sh`, `/bin/mkdir`, `/bin/mknod`, and `/bin/uname`; new `/init` creates `/dev/kmsg` only if needed, logs `EXPOSE-OBSWRAP`, runs `uname -a`, logs the output, then immediately `exec`s stock `/init`; it does not mount `/proc`, `/sys`, `/devtmpfs`, or `/tmp`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP007`; file mode stayed `0644`
+- Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T100850Z-init-boot-a-uname-observe-001-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T100850Z-init-boot-a-uname-observe-001-windows/`
+- result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1` at the runner's `30` second poll, slot `_a`, verified boot `orange`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP007`; the stock restore then returned at the `30` second poll with `ro.bootimage.build.id=AQ3A.250924.001`
+- execution marker result: `post-probe-logcat-all.txt` recorded `EXPOSE-OBSWRAP: tag=uname-observe-001 event=entered observation=uname`, `uname=Linux (none) 6.6.92-android15-8-g3637f4904cf5-ab13944661-4k #1 SMP PREEMPT Sat Aug 16 00:04:49 UTC 2025 aarch64 GNU/Linux`, and `event=handoff target=/init.expose-stock`
+
+Interpretation:
+
+- a single no-mount syscall-backed observation before stock init is tolerated and can be captured through normal Android logcat after handoff
+- this suggests the next boundary can add one similarly bounded observation or one narrowly scoped filesystem setup action at a time; the failed scout should not be repeated wholesale because it combined pseudo-filesystem mounting, inventory enumeration, and a long hold
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
