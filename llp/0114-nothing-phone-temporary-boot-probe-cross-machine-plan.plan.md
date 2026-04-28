@@ -614,7 +614,28 @@ Interpretation:
 
 - the exact current `init_boot_a` restore image is now archived with hashes on Windows, Mac, and the Linux build machine
 - the previous Mac-only blocker for M6 is removed; the remaining blocker is explicit operator acceptance of persistent `init_boot_a` risk and the choice of first write
-- the next prudent step is a stock-control persistent `init_boot_a` flash of this exact image, followed by Android evidence capture; only after that should any repacked or modified `init_boot_a` image be considered
+
+Persistent `init_boot_a` stock-control drill, 2026-04-28:
+
+- script: `scripts/run-nothing-phone-init-boot-stock-control-drill.sh`
+- label: `init-boot-a-stock-control-003-linux`
+- Linux evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T081601Z-init-boot-a-stock-control-003-linux/`
+- Mac evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T081601Z-init-boot-a-stock-control-003-linux/`
+- input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`
+- input image SHA-256: `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- input image size: `8388608`
+- pre-flash Android state: `sys.boot_completed=1`, slot `_a`, system fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, bootimage fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`
+- pre-flash fastboot state: `current-slot: a`, `is-userspace: no`, `unlocked: yes`, `partition-size:init_boot_a: 0x800000`
+- flash result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, and exited `0`
+- reboot result: `fastboot reboot` returned `OKAY` and exited `0`
+- post-flash Android state: `sys.boot_completed=1`, slot `_a`, same stock system fingerprint, same stock bootimage fingerprint, and `/proc/version` `kleaf@build-host`
+
+Interpretation:
+
+- persistent exact-stock `init_boot_a` write and reboot works from the Linux build machine on this unit
+- this proves the fastboot write logistics and stock restore image for `init_boot_a`; it does not prove any repacked or modified `init_boot_a` image is bootable
+- `fastboot getvar all` should be avoided in this drill path because it previously wedged the bootloader USB transport; the passing script uses only bounded targeted `getvar` calls before flashing
+- the next prudent step is a repacked-stock `init_boot_a` control built from the same fresh image, followed by the same flash/evidence/restore discipline; only after that should a modified `build.prop` breadcrumb be considered
 
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
