@@ -3,9 +3,10 @@
 # @ref LLP 0066#why-android-boot-images-for-boot-init_boot-vendor_boot — modern Android devices split boot metadata across boot, init_boot, and vendor_boot
 # @ref LLP 0114#m6-early-userspace-init_boot-gate — after the property-only
 # init_boot breadcrumb passed, the minimal wrapper mode pairs a build.prop
-# control with immediate stock /init handoff. The short-delay and uname-observe
-# modes isolate no-mount PID 1 work, while the pre-Android scout mode is
-# deliberately guarded because its first run caused a bootloader/logo loop.
+# control with immediate stock /init handoff. The short-delay, uname-observe,
+# and private-mount modes isolate bounded PID 1 work, while the pre-Android
+# scout mode is deliberately guarded because its first run caused a
+# bootloader/logo loop.
 
 set -euo pipefail
 
@@ -155,7 +156,7 @@ if [ "$PROBE_MODE" = "init-wrapper-preandroid-scout-with-build-prop" ] &&
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
         NEED_BUSYBOX="yes"
         ;;
     *)
@@ -285,7 +286,7 @@ if [ ! -x init ]; then
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
     BUILD_PROP_PATH="system/etc/ramdisk/build.prop"
     if [ ! -f "\$BUILD_PROP_PATH" ]; then
         echo "ERROR: Stock ramdisk build.prop not found: \$BUILD_PROP_PATH" >&2
@@ -529,6 +530,113 @@ EOS
             init
         chmod 0755 init
         ;;
+    init-wrapper-private-mount-inventory-with-build-prop)
+        mv init "$STOCK_INIT_BACKUP_NAME"
+        mkdir -p bin dev expose-proc expose-sys expose-dev
+        install -m 0755 "$BUSYBOX_BIN" bin/busybox
+        for cmd in sh mkdir mknod mount umount head ls; do
+            ln -sf busybox "bin/\$cmd"
+        done
+
+        cat >init <<'EOS'
+#!/bin/sh
+# @ref LLP 0114#m6-early-userspace-init_boot-gate - private proc/sys/devtmpfs
+# inventory before stock /init handoff, avoiding stock first-stage mountpoints.
+
+PATH=/bin
+PROBE_TAG="__PROBE_TAG__"
+
+ensure_kmsg() {
+    [ -e /dev/kmsg ] && return 0
+    mkdir -p /dev 2>/dev/null || true
+    mknod /dev/kmsg c 1 11 2>/dev/null || true
+    [ -e /dev/kmsg ]
+}
+
+log() {
+    if ensure_kmsg; then
+        echo "<6>EXPOSE-PRIVMOUNT: tag=\$PROBE_TAG \$*" >/dev/kmsg 2>/dev/null || true
+    fi
+}
+
+mount_one() {
+    target="\$1"
+    fstype="\$2"
+    source="\$3"
+    mkdir -p "\$target" 2>/dev/null || true
+    if mount -t "\$fstype" "\$source" "\$target" 2>/dev/null; then
+        log "mount target=\$target type=\$fstype result=mounted"
+    else
+        log "mount target=\$target type=\$fstype result=failed"
+    fi
+}
+
+unmount_one() {
+    target="\$1"
+    if umount "\$target" 2>/dev/null; then
+        log "umount target=\$target result=unmounted"
+    else
+        log "umount target=\$target result=skipped-or-failed"
+    fi
+}
+
+log_lines() {
+    label="\$1"
+    path="\$2"
+    limit="\$3"
+    if [ -r "\$path" ]; then
+        head -n "\$limit" "\$path" 2>/dev/null | while IFS= read -r line; do
+            log "\$label=\$line"
+        done
+    else
+        log "\$label=unreadable path=\$path"
+    fi
+}
+
+log_list() {
+    label="\$1"
+    path="\$2"
+    limit="\$3"
+    if [ -d "\$path" ]; then
+        ls -1 "\$path" 2>/dev/null | head -n "\$limit" | while IFS= read -r line; do
+            log "\$label=\$line"
+        done
+    else
+        log "\$label=missing path=\$path"
+    fi
+}
+
+log "event=entered observation=private-mount-inventory"
+
+mount_one /expose-proc proc proc
+mount_one /expose-sys sysfs sysfs
+mount_one /expose-dev devtmpfs devtmpfs
+
+log_lines "cmdline" /expose-proc/cmdline 1
+log_lines "mounts" /expose-proc/mounts 12
+log_list "drm" /expose-sys/class/drm 30
+log_list "graphics" /expose-sys/class/graphics 30
+log_list "input_class" /expose-sys/class/input 40
+log_list "block_by_name" /expose-dev/block/by-name 60
+
+unmount_one /expose-dev
+unmount_one /expose-sys
+unmount_one /expose-proc
+
+if [ -x /__STOCK_INIT_BACKUP_NAME__ ]; then
+    log "event=handoff target=/__STOCK_INIT_BACKUP_NAME__"
+    exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+fi
+
+log "event=missing-target target=/__STOCK_INIT_BACKUP_NAME__"
+exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+EOS
+        sed -i \
+            -e "s|__PROBE_TAG__|$PROBE_TAG|g" \
+            -e "s|__STOCK_INIT_BACKUP_NAME__|$STOCK_INIT_BACKUP_NAME|g" \
+            init
+        chmod 0755 init
+        ;;
     init-wrapper-preandroid-scout-with-build-prop)
         mv init "$STOCK_INIT_BACKUP_NAME"
         mkdir -p bin dev proc sys tmp config
@@ -634,7 +742,7 @@ EOS
         ;;
     *)
         echo "ERROR: Unsupported PROBE_MODE: $PROBE_MODE" >&2
-        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-short-delay-with-build-prop, init-wrapper-uname-observe-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
+        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-short-delay-with-build-prop, init-wrapper-uname-observe-with-build-prop, init-wrapper-private-mount-inventory-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
         exit 1
         ;;
 esac
