@@ -409,10 +409,16 @@ Outcome:
 - logcat observed the source marker at early kernel log line 15: `expose.m5.prinfo.001: start_kernel reached controlled delta`
 - WLAN/module path remained healthy: logcat showed `qca_cld3_qca6750: Loading driver v5.2.1.123K`, `wlan_hdd_state wlan major(475) initialized`, `cnss-daemon: nl80211 response handler invoked`, and `wificond: createClientInterface: wiphy_index 0 iface_name wlan0`; no protected-export rejection lines were observed
 - `cnd`, `cnss-daemon`, and `wificond` were running after boot; the remaining fatal log lines were `qti-testscripts` / `vendor-qti-testscripts` SELinux context failures already seen on the passing diagnostic path, not the earlier `vendor.cnd` / `libcne.so` Scudo loop
+- follow-up reproducibility step: `scripts/build-nothing-phone-source-kernel-boot-probe.sh` now turns the passing source-kernel probe shape into a repo script that creates a detached kernel worktree, applies an optional `pr_info()` marker or patch, builds with the exact stock clang, keeps the all-ABI whitelist, optionally disables `CONFIG_MODULE_SIG_PROTECT`, restores the stock boot AVB footer, and emits the standard handoff files
+- `bootimg-m5-script-001`: first end-to-end validation of that script, using `PRINFO_MARKER=expose.m5.script.001` and `KBUILD_BUILD_HOST=expose-m5-script`; kernel image SHA-256 `02d92ee131f9b9490a55ecdfbe7101d60e3450ab58edb5e99c6b04bf707ae735`, boot image SHA-256 `0a1b0d46431df4701602ddfcabaf36d6287657a1ab4aaf9038e73af872132f1a`
+- `bootimg-m5-script-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-m5-script-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-m5-script-001/`
+- `bootimg-m5-script-001` execution evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T011559Z-bootimg-m5-script-001/`
+- scripted-probe observed result: `fastboot boot` returned `OKAY`, Android returned to authorized ADB, `sys.boot_completed=1`, slot remained `_a`, `/proc/version` showed `kleaf@expose-m5-script`, and logcat observed `expose.m5.script.001: start_kernel reached controlled delta`; WLAN/NL80211 and `cnd`/`cnss-daemon`/`wificond` remained healthy
 
 Interpretation:
 
 - the first real source-built kernel delta has passed the temporary-boot acceptance path
+- the passing source-kernel build path is now reproducible from a repo script rather than an ad hoc terminal transcript
 - continuing with temporary boot probes is now reasonable for small, reviewable kernel instrumentation changes, as long as the build keeps the all-ABI export whitelist and deliberately handles the module-signing/protected-export issue
 - persistent `boot`, `init_boot`, or `vendor_boot` writes are still outside this milestone; the next risk boundary remains the production-compatible module signing strategy and any future early-userspace experiment
 
