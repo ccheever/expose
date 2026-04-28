@@ -34,6 +34,7 @@ Important optional environment:
   KERNEL_OUT                 O= output path. Defaults under $EXPOSE_BUILD_ROOT/kernel/out/.
   PRINFO_MARKER              If set, inserts a pr_info marker after the stock linux_banner notice.
   KERNEL_PATCH_FILE          Optional git-apply patch to apply after the pr_info marker.
+  SYSTEM_TRUSTED_KEYS        Optional PEM certificate bundle for CONFIG_SYSTEM_TRUSTED_KEYS.
   DISABLE_MODULE_SIG_PROTECT Defaults to 1; set to 0 to preserve CONFIG_MODULE_SIG_PROTECT.
   KBUILD_BUILD_USER          Defaults to kleaf.
   KBUILD_BUILD_HOST          Defaults to the probe label.
@@ -238,6 +239,11 @@ if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
     require_file "$KERNEL_PATCH_FILE"
 fi
 
+if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
+    require_file "$SYSTEM_TRUSTED_KEYS"
+    require_command openssl
+fi
+
 if [ -n "${CLANG_DIR:-}" ]; then
     require_dir "$CLANG_DIR"
     require_dir "$CLANG_DIR/bin"
@@ -268,6 +274,9 @@ REPO_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 REPO_DIRTY="unknown"
 KERNEL_BASE_DIR="$(realpath "$KERNEL_BASE_DIR")"
 KERNEL_CONFIG="$(realpath "$KERNEL_CONFIG")"
+if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
+    SYSTEM_TRUSTED_KEYS="$(realpath "$SYSTEM_TRUSTED_KEYS")"
+fi
 KERNEL_COMMIT="${KERNEL_COMMIT:-$(git -C "$KERNEL_BASE_DIR" rev-parse HEAD)}"
 KERNEL_TREE_SLUG="$(basename "$KERNEL_BASE_DIR")-$LABEL"
 KERNEL_WORKTREE="${KERNEL_WORKTREE:-$EXPOSE_BUILD_ROOT/kernel/worktrees/$KERNEL_TREE_SLUG}"
@@ -279,6 +288,15 @@ KERNEL_BUILD_USER="${KBUILD_BUILD_USER:-kleaf}"
 KERNEL_BUILD_HOST="${KBUILD_BUILD_HOST:-$LABEL}"
 KERNEL_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Sat Aug 16 00:04:49 UTC 2025}"
 MAKE_JOBS="${MAKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+SYSTEM_TRUSTED_KEYS_SHA256=""
+SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT=""
+SYSTEM_TRUSTED_KEYS_SUBJECT=""
+
+if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
+    SYSTEM_TRUSTED_KEYS_SHA256="$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{ print $1 }')"
+    SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT="$(openssl x509 -in "$SYSTEM_TRUSTED_KEYS" -noout -fingerprint -sha256 | sed 's/^[^=]*=//')"
+    SYSTEM_TRUSTED_KEYS_SUBJECT="$(openssl x509 -in "$SYSTEM_TRUSTED_KEYS" -noout -subject | sed 's/^subject=//')"
+fi
 
 if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     if git -C "$REPO_ROOT" diff-index --quiet HEAD --; then
@@ -337,6 +355,11 @@ fi
 if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
     echo "  patch_file:     $(realpath "$KERNEL_PATCH_FILE")"
 fi
+if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
+    echo "  trusted_keys:   $SYSTEM_TRUSTED_KEYS"
+    echo "  trusted_keys_sha256: $SYSTEM_TRUSTED_KEYS_SHA256"
+    echo "  trusted_keys_x509_sha256: $SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
+fi
 echo "  repo_commit:    $REPO_COMMIT"
 echo "  repo_dirty:     $REPO_DIRTY"
 echo
@@ -367,6 +390,10 @@ if [ -n "${ABI_SYMLIST:-}" ]; then
     cp "$ABI_SYMLIST" "$KERNEL_OUT/abi_symbollist.raw"
 fi
 
+if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-str SYSTEM_TRUSTED_KEYS "$SYSTEM_TRUSTED_KEYS"
+fi
+
 if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --disable MODULE_SIG_PROTECT
 fi
@@ -383,7 +410,7 @@ echo "Preparing kernel config"
 make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig >/dev/null
 
 echo "Kernel config summary:"
-grep -E '^(# )?CONFIG_(MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST)' "$KERNEL_OUT/.config" || true
+grep -E '^(# )?CONFIG_(MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|SYSTEM_TRUSTED_KEYS|SYSTEM_TRUSTED_KEYRING|SECONDARY_TRUSTED_KEYRING|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST)' "$KERNEL_OUT/.config" || true
 echo
 
 echo "Building kernel image"
@@ -506,6 +533,10 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "abi_symbollist=${ABI_SYMLIST:-}"
     echo "kernel_patch_file=${KERNEL_PATCH_FILE:-}"
     echo "prinfo_marker=${PRINFO_MARKER:-}"
+    echo "system_trusted_keys=${SYSTEM_TRUSTED_KEYS:-}"
+    echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
+    echo "system_trusted_keys_x509_sha256=$SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
+    echo "system_trusted_keys_subject=$SYSTEM_TRUSTED_KEYS_SUBJECT"
     echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
     echo "kbuild_build_user=$KERNEL_BUILD_USER"
     echo "kbuild_build_host=$KERNEL_BUILD_HOST"
@@ -541,6 +572,10 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kernel_source_diff=$KERNEL_SOURCE_DIFF"
     echo "kernel_source_diff_stat=$KERNEL_DIFF_STAT"
     echo "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=$(if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then echo n; else echo preserved; fi)"
+    echo "system_trusted_keys=${SYSTEM_TRUSTED_KEYS:-}"
+    echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
+    echo "system_trusted_keys_x509_sha256=$SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
+    echo "system_trusted_keys_subject=$SYSTEM_TRUSTED_KEYS_SUBJECT"
     echo "replacement_kernel_module_symvers_lines=$MODULE_SYMVERS_LINES"
     echo "replacement_kernel_abi_symbols=$ABI_SYMBOLS"
     echo "toolchain_version=$TOOLCHAIN_VERSION"
