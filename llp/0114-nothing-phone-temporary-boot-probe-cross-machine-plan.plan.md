@@ -637,6 +637,32 @@ Interpretation:
 - `fastboot getvar all` should be avoided in this drill path because it previously wedged the bootloader USB transport; the passing script uses only bounded targeted `getvar` calls before flashing
 - the next prudent step is a repacked-stock `init_boot_a` control built from the same fresh image, followed by the same flash/evidence/restore discipline; only after that should a modified `build.prop` breadcrumb be considered
 
+Persistent `init_boot_a` repacked-stock control, 2026-04-28:
+
+- repacker script: `scripts/repack-nothing-phone-stock-init-boot-image.sh`
+- flash runner: `scripts/run-nothing-phone-init-boot-stock-control-drill.sh`
+- artifact label: `initboot-repack-stock-001`
+- Linux artifact directory: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-repack-stock-001/`
+- Mac artifact directory: `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-repack-stock-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- repacked output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-repack-stock-001/init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`, size `8388608`
+- result: the no-op repack was byte-identical to the fresh stock input; the unpacked ramdisk SHA-256 stayed `9809c41e778c1e6b20fb7c1ae1d507907624d096ef81f1efaf18eca90c73ff00`
+- preserved header/footer fields: header version `4`, empty cmdline, no emitted pagesize/os_version/os_patch_level, AVB partition name `init_boot`, partition size `8388608`, original image size `2498560`, rollback index `0`, salt `8325fc7a82a98c40646fcb24182dacf10cd9e740b0924fd800ea498e71533c43`, and stock `com.android.build.init_boot.*` properties
+- flash drill label: `init-boot-a-repack-stock-001-linux`
+- Linux flash evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T082221Z-init-boot-a-repack-stock-001-linux/`
+- Mac flash evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T082221Z-init-boot-a-repack-stock-001-linux/`
+- pre-flash Android state: `sys.boot_completed=1`, slot `_a`, system fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, bootimage fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`
+- pre-flash fastboot state: `current-slot: a`, `is-userspace: no`, `unlocked: yes`, `partition-size:init_boot_a: 0x800000`
+- flash result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, and exited `0`
+- reboot result: `fastboot reboot` returned `OKAY` and exited `0`
+- post-flash Android state: `sys.boot_completed=1`, slot `_a`, same stock system fingerprint, same stock bootimage fingerprint, and `/proc/version` `kleaf@build-host`
+
+Interpretation:
+
+- the AOSP unpack/repack/footer path can reproduce the current stock `init_boot_a` byte-for-byte on this image
+- flashing that repacked artifact path is accepted by the device and returns to stock Android
+- the next risk boundary is a minimal semantic mutation, preferably a single `system/etc/ramdisk/build.prop` breadcrumb that preserves stock `/init`, stock helper binaries, stock rc files, special-file metadata, and the same AVB footer shape
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
