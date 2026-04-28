@@ -95,7 +95,7 @@ This is the single most important rule in this document. It is the direct operat
 |---|---|---|---|---|---|---|---|
 | **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; now primary early-userspace experiment unit per LLP 0114** |
 | **Silver / Unit 2** | Silver | A069P | TBD | TBD | TBD | **Experiment** | **Linux-side baseline captured; non-persistent source-kernel built-in initramfs PID 1 probes, including native `/expose-init`, succeeded on 2026-04-28 per LLP 0114; persistent writes still require explicit write-scope record** |
-| **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Replacement reserve candidate** | Silver phone in clear case; retail-box identifiers recorded from photo on 2026-04-28; capture stock Android and bootloader state before using it as the reserve |
+| **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Replacement reserve** | Silver phone in clear case; retail-box identifiers and first stock Android / locked bootloader captures recorded on 2026-04-28; bootloader remains locked |
 
 **Current fleet state (2026-04-28):** the pink unit has been recovered from
 Qualcomm `9008` EDL to stock Android with authorized `adb` per LLP 0113 and has
@@ -105,8 +105,8 @@ Linux-side reversible boot work: source-built `boot.img` probes with built-in
 initramfs payloads ran both shell and native `/expose-init` as PID 1 via
 non-persistent `fastboot boot` and returned to stock Android. The newly arrived
 third unit is another silver unit in a clear case, so its bench name is
-**Clear**; it should absorb the reserve role once its first stock captures
-exist.
+**Clear**. Clear's first stock Android and locked bootloader captures are now
+recorded, so it is the active replacement reserve.
 
 ### Pink unit (current primary)
 
@@ -181,7 +181,7 @@ Operational rule for this unit:
 - persistent partition writes are allowed only when the target partition, slot, input image, stock restore image, and host recovery path are recorded in the evidence bundle
 - do not treat old "silver reserve" language in LLP 0109 as current policy after this revision
 
-### Clear / Unit 3 (replacement reserve candidate)
+### Clear / Unit 3 (replacement reserve)
 
 Full identity from the retail-box photo recorded on 2026-04-28:
 
@@ -202,11 +202,17 @@ Full identity from the retail-box photo recorded on 2026-04-28:
 - **Charger spec on box:** 2.5-50 W USB PD
 - **Country of manufacture:** China
 
-Operational rule for this unit:
+Operational record and rule for this unit:
 
-- run first stock Android and locked bootloader captures before treating it as the active replacement reserve
+- Developer Options and USB debugging have been enabled, and the OEM-unlocking toggle may be enabled, but `fastboot getvar unlocked` still reports `no`
+- first stock Android capture: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T192857Z/`
+- first locked bootloader capture: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T192910Z-clear-unit3/`
+- captured stock state matches the box serial `00339362A001843`, model `A069P`, device `FroggerPro`, platform `sun`, SoC `SM7750`, build fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`, bootloader `00324-PAKALA-1`, slot `_a`, and Android bootloader state `locked`
+- captured fastboot state reports product `FroggerPro`, serial `00339362A001843`, `unlocked=no`, current slot `a`, slot count `2`, and `is-userspace=no`
+- after the bootloader capture, the phone returned to Android with `sys.boot_completed=1`
+- stock-state capture failures were limited to `proc-cmdline`, `display-modes-drm`, and `proc-device-tree-ls`, matching the stock user-build access limits already seen on this device family
 - keep the clear case on while using **Clear** as its bench name; if the case comes off, add a different physical label before bench work
-- keep it at stock for as long as plausible unless the fleet deliberately accepts three simultaneous experiment units
+- keep it at stock and locked for as long as plausible unless the fleet deliberately accepts three simultaneous experiment-capable units
 
 ## Operational rules
 
@@ -268,5 +274,4 @@ Until then, the full identifiers are recorded inline so they are usable from the
 1. Record the Silver / Unit 2 retail-box identifiers if that box label is still available.
 2. Does Nothing's retail packaging reliably include the factory build fingerprint, or do we always have to boot the device once to capture it? If the latter, add a Phase -1 step to unit-arrival procedure.
 3. Should the fleet eventually include a fourth "dissection" unit whose sole purpose is destructive physical inspection (serial / UART probing, test-point identification) rather than software experiments?
-4. Record Clear / Unit 3's first stock Android and bootloader capture bundle paths after onboarding.
-5. Once Clear / Unit 3's baseline is captured, should it stay reserve-only, or does the fleet deliberately accept three simultaneous experiment-capable units?
+4. Should Clear / Unit 3 stay reserve-only now that its baseline is captured, or does the fleet deliberately accept three simultaneous experiment-capable units?
