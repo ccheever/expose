@@ -2483,6 +2483,72 @@ Silver structured-pmsg result:
   checks `logcat -L`; otherwise move to the M10 same-boot USB control surface,
   which does not depend on post-reboot production-Android access.
 
+Clear pmsg/ramoops discriminator, 2026-04-28:
+
+- Clear Unit 3 serial: `00339362A001843`
+- stock structured-pmsg control still passed on Clear: evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/structured-pmsg-stock-test-20260428T225234Z/`
+  retained `EXPOSE-STOCK-PMSG` through `logcat -L` after a normal reboot
+- pmsg no-handoff attempts without explicit ramoops parameters returned safely
+  to stock Android but produced no previous-boot logcat evidence:
+  `bootimg-builtin-native-stage0-m9-pmsg-panic-001-clear` returned with
+  `vendor.restart_reason=sysrq triggered crash`, while
+  `bootimg-builtin-native-stage0-m9-pmsg-reboot-001-clear` clean-rebooted; both
+  post-return `logcat-last-all.txt` captures failed with
+  `logcat: Logcat read failure: No such file or directory`
+- M10 handoff inspection without ramoops parameters showed why those attempts
+  could not work from the source-kernel stage0 path:
+  `event=pmsg_node_probe_failed path=/sys/class/pmsg/pmsg0/dev errno=2`
+- the same M10 image loaded the expanded `141`-module set successfully but still
+  saw `/sys/class/udc` remain empty; it also mounted configfs and handed off
+  without unmounting `/config`, which stock init later reported as a busy
+  configfs mount
+- adding explicit ramoops command-line parameters to a handoff image fixed the
+  pmsg frontend:
+  `ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000
+  ramoops.record_size=0x10000 ramoops.console_size=0x100000
+  ramoops.pmsg_size=0x100000 ramoops.ftrace_size=0`
+- artifact:
+  `bootimg-builtin-native-stage0-m10-pmsg-ramoops-params-001-clear`, boot image
+  SHA-256 `19d17b590dd22326af7601d32f9a7899a31ed320a38c4d74ec133731b194ef1c`
+- evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T232041Z-clear-unit3-stage0-m10-pmsg-ramoops-params-001/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T232121Z/`
+- result: the source kernel logged `pstore : Registered ramoops as persistent
+  store backend`, `ramoops : using module parameters`, created `/dev/pmsg0`,
+  and retained same-boot `event=pmsg_node_ready path=/dev/pmsg0 major=253
+  minor=0` through stock handoff
+- no-handoff M9 with the same explicit ramoops parameters returned safely:
+  `bootimg-builtin-native-stage0-m9-pmsg-ramoops-reboot-001-clear`, boot image
+  SHA-256 `35825ea8458e1e2661a736223d7aa12f0c098a75f2b29285eaf44f0055ae1438`
+- no-handoff evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T232603Z-clear-unit3-stage0-m9-pmsg-ramoops-reboot-001/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T232700Z/`
+- no-handoff result: `fastboot boot` returned `OKAY`, stock Android returned
+  with `sys_boot_completed=1`, slot `_a`, stock fingerprint, and
+  `logcat-last-all.txt` changed from `No such file or directory` to
+  `logcat: Unexpected EOF!`
+
+Interpretation:
+
+- pmsg is still the best non-persistent durable-evidence candidate, but the
+  source-kernel path needs explicit `ramoops.*` parameters before `/dev/pmsg0`
+  exists
+- full kmsg mirroring is the likely cause of the `Unexpected EOF!` result:
+  either the pmsg zone wrapped through a record boundary or a long mirrored
+  kernel-log string created a malformed previous-boot log stream
+- `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1` now means sparse marker records, not
+  full log mirroring; the stage0 and payload binaries write only compact
+  milestone records capped at `240` bytes
+- M10's USB configfs probe now detaches `/config` before stock handoff whenever
+  it mounted configfs and did not bind a gadget
+- the next M9 run should use the same explicit ramoops parameters and the sparse
+  pmsg marker implementation. Acceptance remains: stock Android returns and
+  `logcat -L` contains at least `EXPOSE-STAGE0` enter/payload/cleanup markers
+  without `Unexpected EOF!`
+
 ### M10: Same-Boot USB Control Surface
 
 Status: Clear handoff inspection and silver role-force handoff completed; no

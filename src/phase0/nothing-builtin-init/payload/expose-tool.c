@@ -36,6 +36,8 @@ static int kmsg_fd = -1;
 #define ANDROID_LOGGER_MAGIC 'l'
 #define ANDROID_LOG_ID_MAIN 0
 #define ANDROID_LOG_INFO_PRIORITY 4
+#define EXPOSE_PMSG_MAX_TAG_BYTES 64
+#define EXPOSE_PMSG_MAX_MESSAGE_BYTES 240
 
 struct android_pmsg_log_header {
     uint8_t magic;
@@ -74,10 +76,12 @@ static void pmsg_write_record(const char *tag, const char *message) {
     size_t tag_len = strlen(tag) + 1;
     size_t message_len = strlen(message) + 1;
     size_t payload_len = sizeof(priority) + tag_len + message_len;
-    ssize_t ignored;
+    ssize_t expected_len;
+    ssize_t written_len;
 
     ensure_pmsg();
-    if (pmsg_fd < 0 || payload_len > 4000) {
+    if (pmsg_fd < 0 || tag_len > EXPOSE_PMSG_MAX_TAG_BYTES ||
+            message_len > EXPOSE_PMSG_MAX_MESSAGE_BYTES || payload_len > 4000) {
         return;
     }
 
@@ -107,8 +111,27 @@ static void pmsg_write_record(const char *tag, const char *message) {
     vec[4].iov_base = (char *)message;
     vec[4].iov_len = message_len;
 
-    ignored = writev(pmsg_fd, vec, sizeof(vec) / sizeof(vec[0]));
-    (void)ignored;
+    expected_len = (ssize_t)(sizeof(pmsg_header) + sizeof(log_header) + payload_len);
+    written_len = writev(pmsg_fd, vec, sizeof(vec) / sizeof(vec[0]));
+    if (written_len == expected_len) {
+        (void)fsync(pmsg_fd);
+    }
+}
+
+static void pmsg_markerf(const char *format, ...) {
+    char buffer[EXPOSE_PMSG_MAX_MESSAGE_BYTES];
+    va_list args;
+    int written;
+
+    va_start(args, format);
+    written = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    if (written < 0) {
+        return;
+    }
+    buffer[sizeof(buffer) - 1] = '\0';
+
+    pmsg_write_record("EXPOSE-STAGE0-PAYLOAD", buffer);
 }
 #endif
 
@@ -149,9 +172,6 @@ static void kmsgf(const char *format, ...) {
     strncat(buffer, "\n", sizeof(buffer) - strlen(buffer) - 1);
     ignored = write(kmsg_fd, buffer, strlen(buffer));
     (void)ignored;
-#if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_write_record("EXPOSE-STAGE0-PAYLOAD", buffer);
-#endif
 }
 
 static void trim_line(char *line) {
@@ -524,10 +544,16 @@ int main(int argc, char **argv) {
     int failures = 0;
 
     kmsgf("event=payload_enter script=%s argc=%d", script_path, argc);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_enter argc=%d", argc);
+#endif
 
     script = fopen(script_path, "r");
     if (script == 0) {
         kmsgf("event=payload_open_failed script=%s errno=%d", script_path, errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_open_failed errno=%d", errno);
+#endif
         return 1;
     }
 
@@ -549,5 +575,8 @@ int main(int argc, char **argv) {
     (void)fclose(script);
 
     kmsgf("event=payload_done script=%s lines=%d failures=%d", script_path, line_number, failures);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_done lines=%d failures=%d", line_number, failures);
+#endif
     return failures == 0 ? 0 : 1;
 }

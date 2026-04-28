@@ -37,7 +37,7 @@ Important optional environment:
   NATIVE_INIT_STAGE0_DURABLE_EVIDENCE
                             Set to 1 only after the M9 durable evidence channel is selected and documented.
   NATIVE_INIT_STAGE0_PMSG_EVIDENCE
-                            Set to 1 to mirror PID1 and payload logs into Android pmsg for logcat -L retrieval.
+                            Set to 1 to write sparse PID1/payload markers into Android pmsg for logcat -L retrieval.
   NATIVE_INIT_STAGE0_EXPLICIT_DEV
                             Set to 1 to use tmpfs /dev plus explicit device-node creation in stage0.
   NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES
@@ -453,6 +453,9 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_no_handoff_panic_exit=$NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT"
     echo "native_init_stage0_durable_evidence=$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE"
     echo "native_init_stage0_pmsg_evidence=$NATIVE_INIT_STAGE0_PMSG_EVIDENCE"
+    if [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" = "1" ]; then
+        echo "native_init_stage0_pmsg_mode=sparse-markers"
+    fi
     echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
     echo "native_init_stage0_load_vendor_modules=$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES"
     echo "native_init_stage0_inspect_by_name=$NATIVE_INIT_STAGE0_INSPECT_BY_NAME"
