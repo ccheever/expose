@@ -278,6 +278,8 @@ Observed result:
 
 ### M4: Kernel Printk Marker Probe
 
+Status: diagnostic source-built kernel acceptance complete on 2026-04-28 UTC.
+
 Goal:
 
 > Prove that a kernel built by us can boot while still using stock Android userspace and stock `init_boot` / `vendor_boot`.
@@ -346,15 +348,25 @@ Outcome:
 - `bootimg-buildhost-marker-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-buildhost-marker-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-buildhost-marker-001/`, Windows `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-buildhost-marker-001\`
 - `bootimg-buildhost-marker-001` proved the exact-clang source-built kernel reaches Android evidence: `/proc/version` showed `kleaf@expose-0114`, the build fingerprint remained stock, and the slot remained `_a`
 - `bootimg-buildhost-marker-001` still did not satisfy M4 acceptance: `sys.boot_completed` remained unset after the evidence wait, and logcat again showed repeated `vendor.cnd` / `libcne.so` Scudo aborts before boot completed; evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T001537Z/`
+- CNE/WLAN failure audit bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/cne-audit/20260428T002237Z-vendor-cnd/`
+- the audit found `vendor.cnd` starts `/system/vendor/bin/cnd`; `libcne.so` imports NL80211/WLAN/QMI-facing libraries and `WifiQosProvider::initialize()` constructs a `CneDriverInterface`; when that initialization fails, cleanup calls `CneDriverInterface::~CneDriverInterface()` / `NetlinkInterface::~NetlinkInterface()`, matching the repeated Scudo abort backtrace in the blocked source-built probes
+- log comparison narrowed the failure below CNE: `bootimg-buildhost-marker-001` logged `6lowpan : exports protected symbol lowpan_nhc_add` and repeated `rfkill : exports protected symbol rfkill_alloc`, did not log `qca_cld3_qca6750: Loading driver v5.2.1.123K`, and later had `wificond: NL80211_CMD_GET_PROTOCOL_FEATURES failed`; stock boot had no protected-export rejections and did load `qca_cld3_qca6750`
+- kernel module loader audit showed `CONFIG_MODULE_SIG_PROTECT=y`; under Android GKI protected exports, modules considered unsigned cannot import or export protected symbols, so stock vendor/system modules signed for the OEM stock kernel are treated as unsigned by a source-built kernel with a different generated signing key
+- `bootimg-sigprotect-off-001`: exact-clang all-ABI rebuild from Android common commit `3637f4904cf55eb3e7eccb9d747d754a4e199740` with diagnostic config delta `CONFIG_MODULE_SIG_PROTECT=n` and marker `KBUILD_BUILD_HOST=expose-sigprot`; kernel image SHA-256 `4f03281ab7121698fbb70fdad28444dec278bfd57e0bf56f83cc4b972d551834`, boot image SHA-256 `7782d9d77bb4d4a8a6458bc0ee3c038657913ab2dce32d35e83929987249d1f8`
+- `bootimg-sigprotect-off-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-sigprotect-off-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-sigprotect-off-001/`
+- `bootimg-sigprotect-off-001` satisfied M4 acceptance: `fastboot boot` returned `OKAY`, Android returned to authorized ADB, `sys.boot_completed=1`, slot remained `_a`, current stock build fingerprint remained `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, and `/proc/version` showed `kleaf@expose-sigprot`
+- `bootimg-sigprotect-off-001` logcat showed the expected WLAN recovery path: no `exports protected symbol` lines, `qca_cld3_qca6750: Loading driver v5.2.1.123K`, `wlan_hdd_state wlan major(472) initialized`, `cnss-daemon: nl80211 response handler invoked`, and `wificond: createClientInterface: wiphy_index 0 iface_name wlan0`; `cnd`, `cnss-daemon`, and `wificond` were running after boot
+- `bootimg-sigprotect-off-001` evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T004501Z-bootimg-sigprotect-off-001/`
 
 Interpretation:
 
 - the temporary-boot handoff, boot image assembly, AVB footer restoration, and kernel payload replacement path are working
 - source-built kernels must preserve the broad arm64 ABI export whitelist; the narrower Nothing-only ABI list is not compatible with this stock vendor module set
-- exact stock clang and stock-extracted config remove the obvious compiler/config mismatch, but do not by themselves clear the userspace boot-completion blocker
+- exact stock clang and stock-extracted config remove the obvious compiler/config mismatch, but do not by themselves clear the userspace boot-completion blocker when `CONFIG_MODULE_SIG_PROTECT=y`
 - stock-identical no-op builds are useful for narrowing inputs but are poor runtime proof because `/proc/version` cannot distinguish them from the installed stock kernel after a reboot fallback
-- the remaining M4 blocker is now specific and reproducible: an observable exact-clang source-built kernel reaches Android and ADB, then fails to complete boot while `vendor.cnd` / `libcne.so` repeatedly aborts
-- do not move to M5 or M6 until an observable source-built kernel, such as a build-host marker or printk marker build, reaches `sys.boot_completed=1`
+- the earlier `vendor.cnd` / `libcne.so` Scudo loop was downstream of WLAN/NL80211 bring-up failing because protected-export module loading rejected stock modules under the source-built kernel's non-OEM module signing key
+- `CONFIG_MODULE_SIG_PROTECT=n` is not yet a final product policy, but it proves an observable source-built kernel can temporarily boot this device to stock Android completion when the protected-export signing mismatch is removed
+- M4 is unblocked; the next kernel work should keep the observable `KBUILD_BUILD_HOST` marker and either carry this diagnostic config delta deliberately or choose a production-compatible module signing / stock-module strategy before any persistent boot-chain experiment
 
 ### M5: Controlled Kernel Delta
 
