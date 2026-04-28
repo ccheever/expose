@@ -5,9 +5,9 @@
 # init_boot breadcrumb passed, the minimal wrapper mode pairs a build.prop
 # control with immediate stock /init handoff. The short-delay, uname-observe,
 # private-mount, private-dev-tmpfs-isolation, private substrate, substrate
-# observe, and native substrate modes isolate bounded PID 1 work, while the
-# pre-Android scout mode is deliberately guarded because its first run caused a
-# bootloader/logo loop.
+# observe, native substrate, and native stage0 supervisor modes isolate bounded
+# PID 1 work, while the pre-Android scout mode is deliberately guarded because
+# its first run caused a bootloader/logo loop.
 
 set -euo pipefail
 
@@ -20,11 +20,16 @@ STOCK_RAMDISK_IMAGE="${STOCK_RAMDISK_IMAGE:-$ARCHIVE_ROOT/unpacked/init_boot/ram
 BUSYBOX_BIN="${BUSYBOX_BIN:-$EXPOSE_BUILD_ROOT/busybox/busybox}"
 WORK_DIR="${WORK_DIR:-$EXPOSE_BUILD_ROOT/rootfs/init_boot_probe}"
 NATIVE_HELPER_CC="${NATIVE_HELPER_CC:-aarch64-linux-gnu-gcc}"
+NATIVE_STAGE0_DWELL_SECONDS="${NATIVE_STAGE0_DWELL_SECONDS:-30}"
+NATIVE_STAGE0_CHILD_SECONDS="${NATIVE_STAGE0_CHILD_SECONDS:-3}"
+NATIVE_STAGE0_HEARTBEAT_SECONDS="${NATIVE_STAGE0_HEARTBEAT_SECONDS:-5}"
 PREVIEW_ROOT_DIR="$WORK_DIR/preview-root"
 ROOT_DIR="$WORK_DIR/root"
 UNPACK_DIR="$WORK_DIR/unpack"
 NATIVE_SUBSTRATE_HELPER_SOURCE="$WORK_DIR/expose-substrate-native-helper.c"
 NATIVE_SUBSTRATE_HELPER_BINARY="$WORK_DIR/expose-substrate-native-helper"
+NATIVE_STAGE0_SUPERVISOR_SOURCE="$WORK_DIR/expose-stage0-supervisor.c"
+NATIVE_STAGE0_SUPERVISOR_BINARY="$WORK_DIR/expose-stage0-supervisor"
 MERGED_CPIO="$WORK_DIR/merged.cpio"
 MERGED_RAMDISK="$WORK_DIR/merged-ramdisk.lz4"
 FAKEROOT_STATE_FILE="$WORK_DIR/fakeroot.state"
@@ -297,6 +302,239 @@ EOS
         "$source"
 }
 
+build_native_stage0_supervisor() {
+    local source="$1"
+    local output="$2"
+
+    require_command "$NATIVE_HELPER_CC"
+
+    cat >"$source" <<'EOS'
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <sys/types.h>
+#include <sys/utsname.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#ifndef PROBE_TAG
+#define PROBE_TAG "unknown"
+#endif
+
+#ifndef NATIVE_STAGE0_DWELL_SECONDS
+#define NATIVE_STAGE0_DWELL_SECONDS 30
+#endif
+
+#ifndef NATIVE_STAGE0_CHILD_SECONDS
+#define NATIVE_STAGE0_CHILD_SECONDS 3
+#endif
+
+#ifndef NATIVE_STAGE0_HEARTBEAT_SECONDS
+#define NATIVE_STAGE0_HEARTBEAT_SECONDS 5
+#endif
+
+static void log_marker(const char *fmt, ...) {
+    char body[768];
+    char line[896];
+    va_list ap;
+    int fd;
+    int body_len;
+    int line_len;
+    ssize_t written;
+
+    va_start(ap, fmt);
+    body_len = vsnprintf(body, sizeof(body), fmt, ap);
+    va_end(ap);
+    if (body_len < 0) {
+        return;
+    }
+
+    line_len = snprintf(
+        line,
+        sizeof(line),
+        "<6>EXPOSE-STAGE0-SUPERVISOR: tag=%s %s\n",
+        PROBE_TAG,
+        body);
+    if (line_len <= 0) {
+        return;
+    }
+    if ((size_t)line_len >= sizeof(line)) {
+        line_len = (int)sizeof(line) - 1;
+        line[line_len] = '\n';
+    }
+
+    fd = open("/expose-devtmp/kmsg", O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+    }
+    if (fd >= 0) {
+        written = write(fd, line, (size_t)line_len);
+        (void)written;
+        close(fd);
+    }
+}
+
+static void log_file_lines(const char *label, const char *path, int max_lines) {
+    char buf[4096];
+    ssize_t n;
+    int fd;
+    int lines = 0;
+    char *cursor;
+    char *start;
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        log_marker("%s=unreadable path=%s errno=%d", label, path, errno);
+        return;
+    }
+
+    n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n < 0) {
+        log_marker("%s=read-failed path=%s errno=%d", label, path, errno);
+        return;
+    }
+    buf[n] = '\0';
+
+    start = buf;
+    for (cursor = buf; *cursor != '\0' && lines < max_lines; cursor++) {
+        if (*cursor == '\n') {
+            *cursor = '\0';
+            log_marker("%s=%s", label, start);
+            start = cursor + 1;
+            lines++;
+        }
+    }
+    if (*start != '\0' && lines < max_lines) {
+        log_marker("%s=%s", label, start);
+    }
+}
+
+static void log_devnode(const char *name) {
+    char path[128];
+    struct stat st;
+
+    snprintf(path, sizeof(path), "/expose-devtmp/%s", name);
+    if (lstat(path, &st) != 0) {
+        log_marker("devnode name=%s result=missing errno=%d", name, errno);
+        return;
+    }
+
+    if (!S_ISCHR(st.st_mode)) {
+        log_marker("devnode name=%s result=present type=not-char mode=%o", name, st.st_mode & 07777);
+        return;
+    }
+
+    log_marker(
+        "devnode name=%s result=present type=char major=%u minor=%u mode=%o",
+        name,
+        major(st.st_rdev),
+        minor(st.st_rdev),
+        st.st_mode & 07777);
+}
+
+static void log_mount_and_nodes(void) {
+    log_file_lines("self_status", "/expose-proc/self/status", 10);
+    log_file_lines("mounts", "/expose-proc/mounts", 12);
+    log_devnode("null");
+    log_devnode("zero");
+    log_devnode("random");
+    log_devnode("urandom");
+    log_devnode("kmsg");
+}
+
+static void run_child(void) {
+    log_marker(
+        "role=child event=entered pid=%ld ppid=%ld sleep_seconds=%d",
+        (long)getpid(),
+        (long)getppid(),
+        NATIVE_STAGE0_CHILD_SECONDS);
+    sleep(NATIVE_STAGE0_CHILD_SECONDS);
+    log_marker("role=child event=exiting status=0");
+    _exit(0);
+}
+
+int main(void) {
+    struct utsname uts;
+    pid_t child;
+    pid_t waited;
+    int status = 0;
+    int elapsed = 0;
+
+    log_marker(
+        "role=supervisor event=entered pid=%ld ppid=%ld native=1 dwell_seconds=%d",
+        (long)getpid(),
+        (long)getppid(),
+        NATIVE_STAGE0_DWELL_SECONDS);
+
+    if (uname(&uts) == 0) {
+        log_marker(
+            "role=supervisor uname=sysname:%s release:%s version:%s machine:%s",
+            uts.sysname,
+            uts.release,
+            uts.version,
+            uts.machine);
+    } else {
+        log_marker("role=supervisor uname=failed errno=%d", errno);
+    }
+
+    log_mount_and_nodes();
+
+    child = fork();
+    if (child < 0) {
+        log_marker("role=supervisor child event=fork-failed errno=%d", errno);
+        return 21;
+    }
+
+    if (child == 0) {
+        run_child();
+    }
+
+    log_marker("role=supervisor child event=started pid=%ld", (long)child);
+    waited = waitpid(child, &status, 0);
+    if (waited == child) {
+        if (WIFEXITED(status)) {
+            log_marker("role=supervisor child event=reaped pid=%ld exit_status=%d", (long)child, WEXITSTATUS(status));
+        } else if (WIFSIGNALED(status)) {
+            log_marker("role=supervisor child event=reaped pid=%ld signal=%d", (long)child, WTERMSIG(status));
+        } else {
+            log_marker("role=supervisor child event=reaped pid=%ld status=%d", (long)child, status);
+        }
+    } else {
+        log_marker("role=supervisor child event=wait-failed pid=%ld errno=%d", (long)child, errno);
+        return 22;
+    }
+
+    while (elapsed < NATIVE_STAGE0_DWELL_SECONDS) {
+        int remaining = NATIVE_STAGE0_DWELL_SECONDS - elapsed;
+        int step = remaining < NATIVE_STAGE0_HEARTBEAT_SECONDS ? remaining : NATIVE_STAGE0_HEARTBEAT_SECONDS;
+
+        log_marker("role=supervisor event=heartbeat elapsed_seconds=%d remaining_seconds=%d", elapsed, remaining);
+        sleep(step);
+        elapsed += step;
+    }
+
+    log_marker("role=supervisor event=exiting status=0 elapsed_seconds=%d", elapsed);
+    return 0;
+}
+EOS
+
+    "$NATIVE_HELPER_CC" \
+        -static \
+        -Os \
+        -s \
+        -DPROBE_TAG="\"$PROBE_TAG\"" \
+        -DNATIVE_STAGE0_DWELL_SECONDS="$NATIVE_STAGE0_DWELL_SECONDS" \
+        -DNATIVE_STAGE0_CHILD_SECONDS="$NATIVE_STAGE0_CHILD_SECONDS" \
+        -DNATIVE_STAGE0_HEARTBEAT_SECONDS="$NATIVE_STAGE0_HEARTBEAT_SECONDS" \
+        -o "$output" \
+        "$source"
+}
+
 require_command cpio
 require_command lz4
 require_command sha256sum
@@ -320,7 +558,7 @@ if [ "$PROBE_MODE" = "init-wrapper-preandroid-scout-with-build-prop" ] &&
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-private-dev-tmpfs-isolation-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-observe-with-build-prop|init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-private-dev-tmpfs-isolation-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-observe-with-build-prop|init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop|init-wrapper-private-proc-dev-tmpfs-native-stage0-supervisor-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
         NEED_BUSYBOX="yes"
         ;;
     *)
@@ -343,9 +581,13 @@ rm -f "$MERGED_CPIO" "$MERGED_RAMDISK" "$FAKEROOT_STATE_FILE" "$FAKEROOT_SCRIPT"
 mkdir -p "$PREVIEW_ROOT_DIR" "$ROOT_DIR"
 
 NATIVE_SUBSTRATE_HELPER_SHA256=""
+NATIVE_STAGE0_SUPERVISOR_SHA256=""
 if [ "$PROBE_MODE" = "init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop" ]; then
     build_native_substrate_helper "$NATIVE_SUBSTRATE_HELPER_SOURCE" "$NATIVE_SUBSTRATE_HELPER_BINARY"
     NATIVE_SUBSTRATE_HELPER_SHA256="$(sha256_file "$NATIVE_SUBSTRATE_HELPER_BINARY")"
+elif [ "$PROBE_MODE" = "init-wrapper-private-proc-dev-tmpfs-native-stage0-supervisor-with-build-prop" ]; then
+    build_native_stage0_supervisor "$NATIVE_STAGE0_SUPERVISOR_SOURCE" "$NATIVE_STAGE0_SUPERVISOR_BINARY"
+    NATIVE_STAGE0_SUPERVISOR_SHA256="$(sha256_file "$NATIVE_STAGE0_SUPERVISOR_BINARY")"
 fi
 
 (
@@ -456,7 +698,7 @@ if [ ! -x init ]; then
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-private-dev-tmpfs-isolation-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-observe-with-build-prop|init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-private-dev-tmpfs-isolation-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-with-build-prop|init-wrapper-private-proc-dev-tmpfs-substrate-observe-with-build-prop|init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop|init-wrapper-private-proc-dev-tmpfs-native-stage0-supervisor-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
     BUILD_PROP_PATH="system/etc/ramdisk/build.prop"
     if [ ! -f "\$BUILD_PROP_PATH" ]; then
         echo "ERROR: Stock ramdisk build.prop not found: \$BUILD_PROP_PATH" >&2
@@ -1354,6 +1596,129 @@ EOS
             init
         chmod 0755 init
         ;;
+    init-wrapper-private-proc-dev-tmpfs-native-stage0-supervisor-with-build-prop)
+        mv init "$STOCK_INIT_BACKUP_NAME"
+        mkdir -p bin dev expose-proc expose-devtmp
+        install -m 0755 "$BUSYBOX_BIN" bin/busybox
+        install -m 0755 "$NATIVE_STAGE0_SUPERVISOR_BINARY" bin/expose-stage0-supervisor
+        for cmd in sh mkdir mknod mount umount chmod rm; do
+            ln -sf busybox "bin/\$cmd"
+        done
+
+        cat >init <<'EOS'
+#!/bin/sh
+# @ref LLP 0114#m6-early-userspace-init_boot-gate - bounded native stage0
+# supervisor inside the proven private proc + private tmpfs device substrate.
+
+PATH=/bin
+PROBE_TAG="__PROBE_TAG__"
+
+ensure_kmsg() {
+    [ -e /dev/kmsg ] && return 0
+    mkdir -p /dev 2>/dev/null || true
+    mknod /dev/kmsg c 1 11 2>/dev/null || true
+    [ -e /dev/kmsg ]
+}
+
+log_primary() {
+    if ensure_kmsg; then
+        echo "<6>EXPOSE-STAGE0-WRAP: tag=\$PROBE_TAG \$*" >/dev/kmsg 2>/dev/null || true
+    fi
+}
+
+log_private() {
+    if [ -e /expose-devtmp/kmsg ]; then
+        echo "<6>EXPOSE-STAGE0-WRAP-PRIVATE: tag=\$PROBE_TAG \$*" >/expose-devtmp/kmsg 2>/dev/null || true
+    fi
+}
+
+dual_log() {
+    log_primary "\$*"
+    log_private "\$*"
+}
+
+unmount_one() {
+    target="\$1"
+    if umount "\$target" 2>/dev/null; then
+        dual_log "umount target=\$target result=unmounted"
+    else
+        dual_log "umount target=\$target result=skipped-or-failed"
+    fi
+}
+
+make_node() {
+    path="\$1"
+    major="\$2"
+    minor="\$3"
+    mode="\$4"
+    rm -f "\$path" 2>/dev/null || true
+    if mknod "\$path" c "\$major" "\$minor" 2>/dev/null; then
+        chmod "\$mode" "\$path" 2>/dev/null || true
+        dual_log "mknod path=\$path major=\$major minor=\$minor mode=\$mode result=created"
+    else
+        dual_log "mknod path=\$path major=\$major minor=\$minor mode=\$mode result=failed"
+    fi
+}
+
+log_primary "event=entered observation=private-proc-dev-tmpfs-native-stage0-supervisor"
+
+proc_mounted=no
+dev_mounted=no
+mkdir -p /expose-proc /expose-devtmp 2>/dev/null || true
+
+if mount -t proc proc /expose-proc 2>/dev/null; then
+    proc_mounted=yes
+    log_primary "mount target=/expose-proc type=proc result=mounted"
+else
+    log_primary "mount target=/expose-proc type=proc result=failed"
+fi
+
+if mount -t tmpfs -o mode=0755,size=64k tmpfs /expose-devtmp 2>/dev/null; then
+    dev_mounted=yes
+    log_primary "mount target=/expose-devtmp type=tmpfs result=mounted"
+    make_node /expose-devtmp/null 1 3 0666
+    make_node /expose-devtmp/zero 1 5 0666
+    make_node /expose-devtmp/random 1 8 0666
+    make_node /expose-devtmp/urandom 1 9 0666
+    make_node /expose-devtmp/kmsg 1 11 0600
+    dual_log "private_kmsg path=/expose-devtmp/kmsg result=available"
+else
+    log_primary "mount target=/expose-devtmp type=tmpfs result=failed"
+fi
+
+if [ "\$proc_mounted" = yes ] && [ "\$dev_mounted" = yes ]; then
+    dual_log "stage0 event=start-request path=/bin/expose-stage0-supervisor"
+    /bin/expose-stage0-supervisor &
+    stage0_pid="\$!"
+    dual_log "stage0 event=started pid=\$stage0_pid"
+    wait "\$stage0_pid"
+    stage0_status="\$?"
+    dual_log "stage0 event=exited pid=\$stage0_pid status=\$stage0_status"
+else
+    dual_log "stage0 event=skipped proc_mounted=\$proc_mounted dev_mounted=\$dev_mounted"
+fi
+
+if [ "\$dev_mounted" = yes ]; then
+    unmount_one /expose-devtmp
+fi
+if [ "\$proc_mounted" = yes ]; then
+    unmount_one /expose-proc
+fi
+
+if [ -x /__STOCK_INIT_BACKUP_NAME__ ]; then
+    log_primary "event=handoff target=/__STOCK_INIT_BACKUP_NAME__"
+    exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+fi
+
+log_primary "event=missing-target target=/__STOCK_INIT_BACKUP_NAME__"
+exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+EOS
+        sed -i \
+            -e "s|__PROBE_TAG__|$PROBE_TAG|g" \
+            -e "s|__STOCK_INIT_BACKUP_NAME__|$STOCK_INIT_BACKUP_NAME|g" \
+            init
+        chmod 0755 init
+        ;;
     init-wrapper-preandroid-scout-with-build-prop)
         mv init "$STOCK_INIT_BACKUP_NAME"
         mkdir -p bin dev proc sys tmp config
@@ -1459,7 +1824,7 @@ EOS
         ;;
     *)
         echo "ERROR: Unsupported PROBE_MODE: $PROBE_MODE" >&2
-        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-short-delay-with-build-prop, init-wrapper-uname-observe-with-build-prop, init-wrapper-private-mount-inventory-with-build-prop, init-wrapper-private-dev-tmpfs-isolation-with-build-prop, init-wrapper-private-proc-dev-tmpfs-substrate-with-build-prop, init-wrapper-private-proc-dev-tmpfs-substrate-observe-with-build-prop, init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
+        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-short-delay-with-build-prop, init-wrapper-uname-observe-with-build-prop, init-wrapper-private-mount-inventory-with-build-prop, init-wrapper-private-dev-tmpfs-isolation-with-build-prop, init-wrapper-private-proc-dev-tmpfs-substrate-with-build-prop, init-wrapper-private-proc-dev-tmpfs-substrate-observe-with-build-prop, init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop, init-wrapper-private-proc-dev-tmpfs-native-stage0-supervisor-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
         exit 1
         ;;
 esac
@@ -1582,6 +1947,12 @@ OUTPUT_IMAGE_SHA256="$(sha256_file "$OUTPUT_IMAGE")"
     echo "native_substrate_helper_source=$NATIVE_SUBSTRATE_HELPER_SOURCE"
     echo "native_substrate_helper_binary=$NATIVE_SUBSTRATE_HELPER_BINARY"
     echo "native_substrate_helper_sha256=$NATIVE_SUBSTRATE_HELPER_SHA256"
+    echo "native_stage0_supervisor_source=$NATIVE_STAGE0_SUPERVISOR_SOURCE"
+    echo "native_stage0_supervisor_binary=$NATIVE_STAGE0_SUPERVISOR_BINARY"
+    echo "native_stage0_supervisor_sha256=$NATIVE_STAGE0_SUPERVISOR_SHA256"
+    echo "native_stage0_dwell_seconds=$NATIVE_STAGE0_DWELL_SECONDS"
+    echo "native_stage0_child_seconds=$NATIVE_STAGE0_CHILD_SECONDS"
+    echo "native_stage0_heartbeat_seconds=$NATIVE_STAGE0_HEARTBEAT_SECONDS"
     echo "fakeroot_used=$FAKEROOT_USED"
     echo "verify_info_file=$VERIFY_INFO_FILE"
     echo "avb_info_file=$AVB_INFO_FILE"
