@@ -8,7 +8,7 @@ param(
     [string]$Label = "bootimg-persistent-boot-a-stage0-handoff-001-pink",
     [string]$ProbeImage = "",
     [string]$StockBootImage = "",
-    [string]$ExpectedProbeSha256 = "",
+    [string]$ExpectedProbeSha256 = "cefeb5f4ba27a62326bdff6c3ff50e903146117463ce5a799050d438ab93a821",
     [string]$ExpectedStockSha256 = "ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87",
     [Int64]$ExpectedProbeLength = 100663296,
     [Int64]$ExpectedStockLength = 100663296,
