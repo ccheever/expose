@@ -2,6 +2,7 @@
 # Expose OS - Nothing Phone (4a) Pro built-in initramfs boot probe builder
 # @ref LLP 0114#m7-built-in-initramfs-probe - codifies the reversible Linux-side built-in initramfs lane after the first silver success
 # @ref LLP 0114#m8-deterministic-initramfs-userspace-payload - M8 embeds a repo-defined payload with a label-independent manifest
+# @ref LLP 0114#m9-self-contained-temporary-os-session - M9 uses the same payload without stock handoff
 
 set -euo pipefail
 
@@ -28,6 +29,10 @@ Important optional environment:
                             Set to 1 to mount/inventory canonical early filesystems, dwell, unmount, then hand off.
   NATIVE_INIT_STAGE0_POLL_HANDOFF
                             Set to 1 to poll early block/USB/power surfaces, then unmount and hand off.
+  NATIVE_INIT_STAGE0_POLL_NO_HANDOFF
+                            Set to 1 to run the same poll/payload path, then reboot instead of handing off.
+  NATIVE_INIT_STAGE0_DURABLE_EVIDENCE
+                            Set to 1 only after the M9 durable evidence channel is selected and documented.
   NATIVE_INIT_STAGE0_EXPLICIT_DEV
                             Set to 1 to use tmpfs /dev plus explicit device-node creation in stage0.
   NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES
@@ -203,6 +208,8 @@ NATIVE_INIT_OBSERVE_PRIVATE_FS="${NATIVE_INIT_OBSERVE_PRIVATE_FS:-0}"
 NATIVE_INIT_STAGE0_DWELL="${NATIVE_INIT_STAGE0_DWELL:-0}"
 NATIVE_INIT_STAGE0_DWELL_HANDOFF="${NATIVE_INIT_STAGE0_DWELL_HANDOFF:-0}"
 NATIVE_INIT_STAGE0_POLL_HANDOFF="${NATIVE_INIT_STAGE0_POLL_HANDOFF:-0}"
+NATIVE_INIT_STAGE0_POLL_NO_HANDOFF="${NATIVE_INIT_STAGE0_POLL_NO_HANDOFF:-0}"
+NATIVE_INIT_STAGE0_DURABLE_EVIDENCE="${NATIVE_INIT_STAGE0_DURABLE_EVIDENCE:-0}"
 NATIVE_INIT_STAGE0_EXPLICIT_DEV="${NATIVE_INIT_STAGE0_EXPLICIT_DEV:-0}"
 NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES="${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:-0}"
 NATIVE_INIT_STAGE0_INSPECT_BY_NAME="${NATIVE_INIT_STAGE0_INSPECT_BY_NAME:-0}"
@@ -215,7 +222,7 @@ STAGE0_PAYLOAD_TOOL_SOURCE="$STAGE0_PAYLOAD_SOURCE_DIR/expose-tool.c"
 STAGE0_PAYLOAD_RC="$STAGE0_PAYLOAD_SOURCE_DIR/expose-rc"
 STAGE0_MODULE_LOAD_PASSES="${STAGE0_MODULE_LOAD_PASSES:-4}"
 if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
-    if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
+    if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ] || [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ]; then
         STAGE0_DWELL_SECONDS=10
     elif [ "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" = "1" ]; then
         STAGE0_DWELL_SECONDS=3
@@ -229,6 +236,14 @@ if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ] && [ "$NATIVE_INIT_STAGE0_STORA
 fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ] && [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_PAYLOAD requires NATIVE_INIT_STAGE0_CONTROL_PLANE=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] && [ "$NATIVE_INIT_STAGE0_PAYLOAD" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_POLL_NO_HANDOFF requires NATIVE_INIT_STAGE0_PAYLOAD=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] && [ "$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_POLL_NO_HANDOFF requires NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1" >&2
     exit 1
 fi
 
@@ -249,13 +264,13 @@ BOOT_CMDLINE_APPEND="${BOOT_CMDLINE_APPEND:-rdinit=/expose-init init=/expose-ini
 
 require_command "$AARCH64_CC"
 stage0_mode_count=0
-for stage0_mode in "$NATIVE_INIT_STAGE0_DWELL" "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" "$NATIVE_INIT_STAGE0_POLL_HANDOFF"; do
+for stage0_mode in "$NATIVE_INIT_STAGE0_DWELL" "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" "$NATIVE_INIT_STAGE0_POLL_HANDOFF" "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF"; do
     if [ "$stage0_mode" = "1" ]; then
         stage0_mode_count=$((stage0_mode_count + 1))
     fi
 done
 if [ "$stage0_mode_count" -gt 1 ]; then
-    echo "ERROR: NATIVE_INIT_STAGE0_DWELL, NATIVE_INIT_STAGE0_DWELL_HANDOFF, and NATIVE_INIT_STAGE0_POLL_HANDOFF are mutually exclusive" >&2
+    echo "ERROR: NATIVE_INIT_STAGE0_DWELL, NATIVE_INIT_STAGE0_DWELL_HANDOFF, NATIVE_INIT_STAGE0_POLL_HANDOFF, and NATIVE_INIT_STAGE0_POLL_NO_HANDOFF are mutually exclusive" >&2
     exit 1
 fi
 require_file "$NATIVE_INIT_SOURCE"
@@ -329,6 +344,12 @@ fi
 if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_POLL_HANDOFF=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
 fi
+if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
+fi
+if [ "$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1)
+fi
 if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1)
 fi
@@ -370,6 +391,8 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_dwell=$NATIVE_INIT_STAGE0_DWELL"
     echo "native_init_stage0_dwell_handoff=$NATIVE_INIT_STAGE0_DWELL_HANDOFF"
     echo "native_init_stage0_poll_handoff=$NATIVE_INIT_STAGE0_POLL_HANDOFF"
+    echo "native_init_stage0_poll_no_handoff=$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF"
+    echo "native_init_stage0_durable_evidence=$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE"
     echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
     echo "native_init_stage0_load_vendor_modules=$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES"
     echo "native_init_stage0_inspect_by_name=$NATIVE_INIT_STAGE0_INSPECT_BY_NAME"

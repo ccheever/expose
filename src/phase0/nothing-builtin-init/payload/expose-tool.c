@@ -1,5 +1,5 @@
 // Expose OS - bounded initramfs payload runner for Nothing Phone stage0 probes
-// @ref LLP 0114#m7-built-in-initramfs-probe - scripted payload runs from tmpfs before stock handoff
+// @ref LLP 0114#m8-deterministic-initramfs-userspace-payload - scripted payload runs from tmpfs before stock handoff
 
 #define _GNU_SOURCE
 
@@ -20,6 +20,7 @@
 #endif
 
 #define MAX_IO_BYTES 512
+#define MAX_DIR_ENTRIES 512
 
 static int kmsg_fd = -1;
 
@@ -174,6 +175,13 @@ static int write_file(const char *path, const void *data, size_t length) {
     return result;
 }
 
+static int compare_string_ptrs(const void *left, const void *right) {
+    const char *const *left_string = (const char *const *)left;
+    const char *const *right_string = (const char *const *)right;
+
+    return strcmp(*left_string, *right_string);
+}
+
 static int cmd_log(int line_number, char *message) {
     trim_line(message);
     kmsgf("event=payload_log line=%d message=%s", line_number, message);
@@ -284,10 +292,13 @@ static int cmd_list_dir(int line_number, char **argv) {
     const char *out_path = argv[3];
     DIR *dir;
     struct dirent *entry;
-    char output[2048];
+    char output[8192];
+    char *names[MAX_DIR_ENTRIES];
     size_t output_len = 0;
     size_t max_entries;
+    size_t observed = 0;
     size_t count = 0;
+    size_t i;
 
     if (parse_size(argv[2], &max_entries, 128) != 0) {
         kmsgf("event=payload_arg_failed line=%d command=list-dir arg=max_entries value=%s",
@@ -302,35 +313,60 @@ static int cmd_list_dir(int line_number, char **argv) {
         return -1;
     }
 
-    while ((entry = readdir(dir)) != 0 && count < max_entries) {
-        int written;
+    memset(names, 0, sizeof(names));
+    while ((entry = readdir(dir)) != 0 && observed < MAX_DIR_ENTRIES) {
+        char *name;
 
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
             continue;
         }
 
+        name = strdup(entry->d_name);
+        if (name == 0) {
+            kmsgf("event=payload_list_dir_failed line=%d label=%s path=%s errno=%d",
+                line_number, label, path, errno);
+            (void)closedir(dir);
+            for (i = 0; i < observed; i++) {
+                free(names[i]);
+            }
+            return -1;
+        }
+        names[observed++] = name;
+    }
+    (void)closedir(dir);
+
+    qsort(names, observed, sizeof(names[0]), compare_string_ptrs);
+
+    for (i = 0; i < observed && count < max_entries; i++) {
+        int written;
+
         written = snprintf(output + output_len, sizeof(output) - output_len,
-            "%s\n", entry->d_name);
+            "%s\n", names[i]);
         if (written < 0 || (size_t)written >= sizeof(output) - output_len) {
             break;
         }
         output_len += (size_t)written;
         if (count < 8) {
             kmsgf("event=payload_list_dir_entry line=%d label=%s path=%s name=%s",
-                line_number, label, path, entry->d_name);
+                line_number, label, path, names[i]);
         }
         count++;
     }
-    (void)closedir(dir);
 
     if (write_file(out_path, output, output_len) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
+        for (i = 0; i < observed; i++) {
+            free(names[i]);
+        }
         return -1;
     }
 
-    kmsgf("event=payload_list_dir line=%d label=%s path=%s entries=%zu out=%s",
-        line_number, label, path, count, out_path);
+    kmsgf("event=payload_list_dir line=%d label=%s path=%s entries=%zu observed=%zu out=%s",
+        line_number, label, path, count, observed, out_path);
+    for (i = 0; i < observed; i++) {
+        free(names[i]);
+    }
     return 0;
 }
 

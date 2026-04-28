@@ -333,9 +333,13 @@ fi
 
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     {
-        echo "builtin_initramfs_dir=$BUILTIN_INITRAMFS_DIR"
-        find "$BUILTIN_INITRAMFS_DIR" -printf '%M\t%u\t%g\t%s\t%P -> %l\n' | sort
-        find "$BUILTIN_INITRAMFS_DIR" -type f -print0 | sort -z | xargs -0 --no-run-if-empty sha256sum
+        echo "builtin_initramfs_manifest_version=2"
+        echo "builtin_initramfs_dir=<normalized>"
+        find "$BUILTIN_INITRAMFS_DIR" -printf '%M\t%s\t%P -> %l\n' | sort
+        while IFS= read -r -d '' rel_path; do
+            file_path="$BUILTIN_INITRAMFS_DIR/$rel_path"
+            printf '%s  %s\n' "$(sha256sum "$file_path" | awk '{ print $1 }')" "$rel_path"
+        done < <(cd "$BUILTIN_INITRAMFS_DIR" && find . -type f -printf '%P\0' | sort -z)
     } >"$BUILTIN_INITRAMFS_MANIFEST"
     BUILTIN_INITRAMFS_MANIFEST_SHA256="$(sha256sum "$BUILTIN_INITRAMFS_MANIFEST" | awk '{ print $1 }')"
 fi

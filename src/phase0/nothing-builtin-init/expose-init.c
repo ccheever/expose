@@ -1,5 +1,6 @@
 // Expose OS - built-in initramfs native PID 1 probe for Nothing Phone (4a) Pro
 // @ref LLP 0114#m7-built-in-initramfs-probe - native PID 1 runs from a source-kernel built-in initramfs and hands off to stock init_boot /init
+// @ref LLP 0114#m9-self-contained-temporary-os-session - no-handoff payload exits by bounded self-reboot
 
 #define _GNU_SOURCE
 
@@ -39,6 +40,14 @@
 
 #ifndef EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
 #define EXPOSE_ENABLE_STAGE0_POLL_HANDOFF 0
+#endif
+
+#ifndef EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#define EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF 0
+#endif
+
+#ifndef EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
+#define EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE 0
 #endif
 
 #ifndef EXPOSE_ENABLE_STAGE0_EXPLICIT_DEV
@@ -101,7 +110,16 @@
 #define EXPOSE_STAGE0_CONTROL_SECONDS 8
 #endif
 
-#if (EXPOSE_ENABLE_STAGE0_DWELL + EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_HANDOFF) > 1
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_PAYLOAD
+#error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF requires EXPOSE_ENABLE_STAGE0_PAYLOAD
+#endif
+
+// @ref LLP 0114#m9-self-contained-temporary-os-session - no-handoff runs need post-reboot evidence
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
+#error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF requires EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
+#endif
+
+#if (EXPOSE_ENABLE_STAGE0_DWELL + EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF) > 1
 #error stage0 execution modes are mutually exclusive
 #endif
 
@@ -307,7 +325,7 @@ static void run_private_observation(void) {
     }
 }
 
-#if EXPOSE_ENABLE_STAGE0_DWELL
+#if EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 static void write_text_file(const char *path, const char *content) {
     int fd;
     ssize_t ignored;
@@ -324,7 +342,7 @@ static void write_text_file(const char *path, const char *content) {
 }
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
+#if EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 struct stage0_mounts {
     int proc;
     int sys;
@@ -797,7 +815,7 @@ static void load_stage0_vendor_modules(void) {
 #endif
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
+#if EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 static int count_dir_entries(const char *label, const char *path, int sample_limit) {
     DIR *dir;
     struct dirent *entry;
@@ -1344,21 +1362,45 @@ static void run_stage0_dwell_countdown(const char *exit_action) {
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_DWELL
-static void trigger_stage0_exit(void) {
-    kmsgf("event=stage0_exit action=sysrq_crash");
+static void trigger_stage0_exit(const char *mode) {
+    kmsgf("event=stage0_exit mode=%s action=sysrq_crash", mode);
     write_text_file("/proc/sys/kernel/sysrq", "1\n");
     write_text_file("/proc/sysrq-trigger", "c\n");
 
-    kmsgf("event=stage0_exit_fallback action=reboot_auto");
+    kmsgf("event=stage0_exit_fallback mode=%s action=reboot_auto", mode);
     sync();
     (void)reboot(RB_AUTOBOOT);
 
-    kmsgf("event=stage0_exit_failed errno=%d", errno);
+    kmsgf("event=stage0_exit_failed mode=%s errno=%d", mode, errno);
     for (;;) {
         sleep(30);
     }
 }
+#endif
 
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+static void trigger_stage0_exit_after_cleanup(const char *mode) {
+    int reboot_errno;
+
+    kmsgf("event=stage0_exit mode=%s action=reboot_auto after_cleanup=1", mode);
+    sync();
+    (void)reboot(RB_AUTOBOOT);
+    reboot_errno = errno;
+
+    kmsgf("event=stage0_exit_fallback mode=%s action=sysrq_crash after_cleanup=1 reboot_errno=%d",
+        mode, reboot_errno);
+    (void)mount("proc", "/proc", "proc", MS_NOSUID | MS_NODEV | MS_NOEXEC, "");
+    write_text_file("/proc/sys/kernel/sysrq", "1\n");
+    write_text_file("/proc/sysrq-trigger", "c\n");
+
+    kmsgf("event=stage0_exit_failed mode=%s errno=%d", mode, errno);
+    for (;;) {
+        sleep(30);
+    }
+}
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_DWELL
 static void run_stage0_dwell(void) {
     kmsgf("event=stage0_enter mode=no_handoff dwell_seconds=%d", EXPOSE_STAGE0_DWELL_SECONDS);
 
@@ -1366,11 +1408,11 @@ static void run_stage0_dwell(void) {
     run_stage0_inventory();
     run_stage0_dwell_countdown("sysrq_crash");
 
-    trigger_stage0_exit();
+    trigger_stage0_exit("no_handoff");
 }
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
+#if EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 static void unmount_stage0_fs(const char *target, int reset_kmsg_after) {
     if (umount2(target, MNT_DETACH) == 0) {
         kmsgf("event=stage0_umount target=%s result=ok", target);
@@ -1418,10 +1460,16 @@ static void run_stage0_dwell_handoff(void) {
 }
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
-static void run_stage0_poll_handoff(void) {
+#if EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+static void run_stage0_poll(void) {
     struct stage0_mounts mounts;
     int tick;
+    const char *mode =
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+        "poll_no_handoff";
+#else
+        "poll_handoff";
+#endif
 #if EXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME
     int inspected_by_name = 0;
 #endif
@@ -1432,7 +1480,7 @@ static void run_stage0_poll_handoff(void) {
     int ran_control_plane = 0;
 #endif
 
-    kmsgf("event=stage0_enter mode=poll_handoff poll_seconds=%d", EXPOSE_STAGE0_DWELL_SECONDS);
+    kmsgf("event=stage0_enter mode=%s poll_seconds=%d", mode, EXPOSE_STAGE0_DWELL_SECONDS);
 
     mounts = mount_stage0_filesystems();
 #if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
@@ -1508,9 +1556,13 @@ static void run_stage0_poll_handoff(void) {
     }
 #endif
 
-    kmsgf("event=stage0_cleanup_begin mode=poll_handoff");
+    kmsgf("event=stage0_cleanup_begin mode=%s", mode);
     unmount_stage0_filesystems(mounts);
-    kmsgf("event=stage0_cleanup_done mode=poll_handoff");
+    kmsgf("event=stage0_cleanup_done mode=%s", mode);
+
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+    trigger_stage0_exit_after_cleanup(mode);
+#endif
 }
 #endif
 
@@ -1534,8 +1586,8 @@ int main(int argc, char **argv) {
     run_stage0_dwell_handoff();
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
-    run_stage0_poll_handoff();
+#if EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+    run_stage0_poll();
 #endif
 
     stock_argv[out_argc++] = (char *)"/init";
