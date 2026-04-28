@@ -783,6 +783,31 @@ Interpretation:
 - this narrows the failed scout's likely cause to the pseudo-filesystem mounting sequence, the much longer `60` second hold, or the combined amount of pre-handoff work rather than any nonzero PID 1 delay
 - the next risk boundary can either extend the no-mount delay in small increments or add one read-only observation that does not mount first-stage pseudo-filesystems before stock init
 
+Persistent `init_boot_a` no-mount delay extensions, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `1166c4f` with `PROBE_MODE=init-wrapper-short-delay-with-build-prop`
+- shared shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added with `/bin/sh`, `/bin/mkdir`, `/bin/mknod`, and `/bin/sleep`; new `/init` creates `/dev/kmsg` only if needed, logs `EXPOSE-DELAYWRAP`, sleeps for the configured delay, then `exec`s stock `/init`; it does not mount `/proc`, `/sys`, `/devtmpfs`, or `/tmp`
+- 30-second artifact label: `initboot-no-mount-delay-030`
+- 30-second artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-no-mount-delay-030/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-no-mount-delay-030/`
+- 30-second output image SHA-256: `8f43342b4467d339ef2c15cb6e870f9580fb98a9bbacacdcae4be8b80c43bd1f`, size `8388608`
+- 30-second control mutation: `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP005`
+- 30-second Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T095316Z-init-boot-a-no-mount-delay-030-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T095316Z-init-boot-a-no-mount-delay-030-windows/`
+- 30-second result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1` at the runner's `125` second poll, slot `_a`, verified boot `orange`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP005`; the stock restore then returned at the `30` second poll with `ro.bootimage.build.id=AQ3A.250924.001`
+- 30-second note: the post-probe logcat bundle did not retain the early `EXPOSE-DELAYWRAP` lines, so this pass is evidenced by the EXP005 control property, successful Android boot, and stock restore rather than retained kmsg markers
+- 60-second artifact label: `initboot-no-mount-delay-060`
+- 60-second artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-no-mount-delay-060/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-no-mount-delay-060/`
+- 60-second output image SHA-256: `709e4eb3fe294d3c1686c12c82528040849f7db23538ae2d43ba66c83fbc8a76`, size `8388608`
+- 60-second control mutation: `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP006`
+- 60-second Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T095907Z-init-boot-a-no-mount-delay-060-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T095907Z-init-boot-a-no-mount-delay-060-windows/`
+- 60-second result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1` at the runner's `175` second poll, slot `_a`, verified boot `orange`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP006`; the stock restore then returned at the `30` second poll with `ro.bootimage.build.id=AQ3A.250924.001`
+- 60-second execution marker result: `post-probe-logcat-all.txt` recorded `EXPOSE-DELAYWRAP: tag=no-mount-delay-060 event=entered delay_seconds=60`, `event=sleep-before-handoff seconds=60`, and `event=handoff target=/init.expose-stock` exactly `60` seconds later
+
+Interpretation:
+
+- a no-mount PID 1 hold up to `60` seconds is tolerated on this device
+- the failed pre-Android scout is now unlikely to have failed merely because custom PID 1 held control for `60` seconds; the more likely culprit is the scout's pseudo-filesystem mounting sequence, the inventory work performed before stock init, or interaction between those two
+- the next aggressive but informative step is a single read-only observation before handoff that still avoids mounting first-stage pseudo-filesystems, followed by stock restore
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
