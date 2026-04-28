@@ -826,6 +826,25 @@ Interpretation:
 - a single no-mount syscall-backed observation before stock init is tolerated and can be captured through normal Android logcat after handoff
 - this suggests the next boundary can add one similarly bounded observation or one narrowly scoped filesystem setup action at a time; the failed scout should not be repeated wholesale because it combined pseudo-filesystem mounting, inventory enumeration, and a long hold
 
+Persistent `init_boot_a` private mount inventory, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `4dd4b22` with `PROBE_MODE=init-wrapper-private-mount-inventory-with-build-prop`
+- artifact label: `initboot-private-mount-inventory-001`
+- artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-mount-inventory-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-mount-inventory-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-mount-inventory-001/init_boot.img`, SHA-256 `b6aaeaa150502fd2e490201a0ed03937d00362c7dec0ca43f6bbd209b52724fb`, size `8388608`
+- wrapper shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added with private mount/inventory helpers; new `/init` creates `/dev/kmsg` only if needed, mounts private `/expose-proc`, `/expose-sys`, and `/expose-dev`, logs bounded inventory, unmounts in reverse order, then immediately `exec`s stock `/init`; it does not mount over stock `/proc`, `/sys`, `/dev`, or `/tmp`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP008`; file mode stayed `0644`
+- Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T102456Z-init-boot-a-private-mount-inventory-001-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T102456Z-init-boot-a-private-mount-inventory-001-windows/`
+- result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1` at the runner's `30` second poll, slot `_a`, verified boot `orange`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP008`; the stock restore then returned with `ro.bootimage.build.id=AQ3A.250924.001`
+- execution marker result: `post-probe-logcat-all.txt` recorded private `proc` mounted on `/expose-proc`, private `sysfs` mounted on `/expose-sys`, private `devtmpfs` mount on `/expose-dev` failed, bounded `/proc/mounts` lines, `drm=version`, missing `/expose-sys/class/graphics`, missing `/expose-dev/block/by-name`, successful unmount of `/expose-sys` and `/expose-proc`, and handoff to `/init.expose-stock`
+
+Interpretation:
+
+- private `proc` and `sysfs` setup before stock init is tolerated when unmounted before handoff
+- private `devtmpfs` did not mount in this context, so the failed scout's `/dev` behavior remains a separate risk boundary
+- this result makes canonical mountpoint pollution less likely to be the only issue; next steps should isolate either private `/dev` setup or one additional private `sysfs` observation rather than reintroducing the full scout
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
