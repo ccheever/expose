@@ -31,6 +31,8 @@ Important optional environment:
                             Set to 1 to poll early block/USB/power surfaces, then unmount and hand off.
   NATIVE_INIT_STAGE0_POLL_NO_HANDOFF
                             Set to 1 to run the same poll/payload path, then reboot instead of handing off.
+  NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT
+                            Set to 1 to make the no-handoff path exit by sysrq panic instead of clean reboot.
   NATIVE_INIT_STAGE0_DURABLE_EVIDENCE
                             Set to 1 only after the M9 durable evidence channel is selected and documented.
   NATIVE_INIT_STAGE0_EXPLICIT_DEV
@@ -209,6 +211,7 @@ NATIVE_INIT_STAGE0_DWELL="${NATIVE_INIT_STAGE0_DWELL:-0}"
 NATIVE_INIT_STAGE0_DWELL_HANDOFF="${NATIVE_INIT_STAGE0_DWELL_HANDOFF:-0}"
 NATIVE_INIT_STAGE0_POLL_HANDOFF="${NATIVE_INIT_STAGE0_POLL_HANDOFF:-0}"
 NATIVE_INIT_STAGE0_POLL_NO_HANDOFF="${NATIVE_INIT_STAGE0_POLL_NO_HANDOFF:-0}"
+NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT="${NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT:-0}"
 NATIVE_INIT_STAGE0_DURABLE_EVIDENCE="${NATIVE_INIT_STAGE0_DURABLE_EVIDENCE:-0}"
 NATIVE_INIT_STAGE0_EXPLICIT_DEV="${NATIVE_INIT_STAGE0_EXPLICIT_DEV:-0}"
 NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES="${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:-0}"
@@ -244,6 +247,10 @@ if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] && [ "$NATIVE_INIT_STAGE0_PAY
 fi
 if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] && [ "$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_POLL_NO_HANDOFF requires NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT" = "1" ] && [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT requires NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1" >&2
     exit 1
 fi
 
@@ -347,6 +354,9 @@ fi
 if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
 fi
+if [ "$NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT=1)
+fi
 if [ "$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1)
 fi
@@ -392,6 +402,7 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_dwell_handoff=$NATIVE_INIT_STAGE0_DWELL_HANDOFF"
     echo "native_init_stage0_poll_handoff=$NATIVE_INIT_STAGE0_POLL_HANDOFF"
     echo "native_init_stage0_poll_no_handoff=$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF"
+    echo "native_init_stage0_no_handoff_panic_exit=$NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT"
     echo "native_init_stage0_durable_evidence=$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE"
     echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
     echo "native_init_stage0_load_vendor_modules=$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES"

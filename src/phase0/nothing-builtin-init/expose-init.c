@@ -46,6 +46,10 @@
 #define EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
+#define EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
 #define EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE 0
 #endif
@@ -117,6 +121,10 @@
 // @ref LLP 0114#m9-self-contained-temporary-os-session - no-handoff runs need post-reboot evidence
 #if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
 #error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF requires EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT requires EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 #endif
 
 #if (EXPOSE_ENABLE_STAGE0_DWELL + EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF) > 1
@@ -1361,7 +1369,7 @@ static void run_stage0_dwell_countdown(const char *exit_action) {
 }
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_DWELL
+#if EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
 static void trigger_stage0_exit(const char *mode) {
     kmsgf("event=stage0_exit mode=%s action=sysrq_crash", mode);
     write_text_file("/proc/sys/kernel/sysrq", "1\n");
@@ -1378,7 +1386,7 @@ static void trigger_stage0_exit(const char *mode) {
 }
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
 static void trigger_stage0_exit_after_cleanup(const char *mode) {
     int reboot_errno;
 
@@ -1412,7 +1420,8 @@ static void run_stage0_dwell(void) {
 }
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#if EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || \
+        (EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT)
 static void unmount_stage0_fs(const char *target, int reset_kmsg_after) {
     if (umount2(target, MNT_DETACH) == 0) {
         kmsgf("event=stage0_umount target=%s result=ok", target);
@@ -1483,6 +1492,9 @@ static void run_stage0_poll(void) {
     kmsgf("event=stage0_enter mode=%s poll_seconds=%d", mode, EXPOSE_STAGE0_DWELL_SECONDS);
 
     mounts = mount_stage0_filesystems();
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
+    (void)mounts;
+#endif
 #if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
     load_stage0_vendor_modules();
 #endif
@@ -1556,12 +1568,16 @@ static void run_stage0_poll(void) {
     }
 #endif
 
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
+    kmsgf("event=stage0_no_handoff_exit_begin mode=%s exit_action=sysrq_crash before_cleanup=1", mode);
+    trigger_stage0_exit(mode);
+#else
     kmsgf("event=stage0_cleanup_begin mode=%s", mode);
     unmount_stage0_filesystems(mounts);
     kmsgf("event=stage0_cleanup_done mode=%s", mode);
-
 #if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
     trigger_stage0_exit_after_cleanup(mode);
+#endif
 #endif
 }
 #endif

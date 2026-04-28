@@ -426,7 +426,7 @@ echo "  repo_commit:    $REPO_COMMIT"
 echo "  repo_dirty:     $REPO_DIRTY"
 echo
 
-if [ ! -d "$KERNEL_WORKTREE/.git" ]; then
+if [ ! -e "$KERNEL_WORKTREE/.git" ]; then
     git -C "$KERNEL_BASE_DIR" worktree add --detach "$KERNEL_WORKTREE" "$KERNEL_COMMIT"
 fi
 

@@ -2203,7 +2203,10 @@ Linux tasks:
 
 1. Add a no-handoff exit path to `expose-init`: a configured-duration session
    that ends by syscalling `reboot(LINUX_REBOOT_CMD_RESTART)` after explicit
-   unmount, with a `sysrq`-trigger fallback if the orderly reboot fails.
+   unmount, with a `sysrq`-trigger fallback if the orderly reboot fails. The
+   builder also exposes `NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT=1` for the
+   evidence-focused variant that intentionally exits by `sysrq` panic before
+   cleanup, so pstore/ramoops can be tested directly.
 2. Pick a durable evidence channel that survives no-handoff exit. The first M9
    silver attempt uses the existing non-persistent post-return collector as the
    retrieval path:
