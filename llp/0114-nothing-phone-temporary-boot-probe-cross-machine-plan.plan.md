@@ -2417,9 +2417,75 @@ Structured pmsg control, 2026-04-28:
   `expose-init` and `expose-tool` mirror their kmsg lines into structured
   Android pmsg records before the no-handoff exit
 
+Silver structured-pmsg stage0 attempts, 2026-04-28:
+
+- implementation: `expose-init` and `expose-tool` gained gated structured
+  Android pmsg mirroring with `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`; the
+  collector now captures `logcat -L -b all -d` as `logcat-last-all.txt` and a
+  filtered previous-boot log
+- pmsg record format follows the AOSP liblog pmsg writer shape already proven
+  by the stock control: `android_pmsg_log_header_t`, `android_log_header_t`,
+  priority byte, NUL-terminated tag, and NUL-terminated message
+- panic-exit label:
+  `bootimg-builtin-native-stage0-payload-nohandoff-pmsg-panic-010-001-silver`
+- panic-exit probe tag:
+  `builtin-native-stage0-payload-nohandoff-pmsg-panic-010-001`
+- panic-exit boot image SHA-256:
+  `38fedb8b95661ebe6411e6a8759ce64c5e608ec50941dd45100c26dd4e0fdd60`
+- panic-exit native init SHA-256:
+  `9f9de0782a68f9d9db2a9dbfb91178fda0ef5d001da19c3c1ef48188944564de`
+- panic-exit replacement kernel SHA-256:
+  `9f32bebf5341d2782cd375bedaf881e82fdae7df8994af03d1040934b57146f8`
+- clean-reboot label:
+  `bootimg-builtin-native-stage0-payload-nohandoff-pmsg-clean-010-001-silver`
+- clean-reboot probe tag:
+  `builtin-native-stage0-payload-nohandoff-pmsg-clean-010-001`
+- clean-reboot boot image SHA-256:
+  `bede3bc9b964ff42ac8b036df12716ca58a983f16a8635c8cd09249a27dd62a3`
+- clean-reboot native init SHA-256:
+  `5aa2087dbb62e17f85048f7556aadaa4172cb1a168192e7ba6765aac170db451`
+- clean-reboot replacement kernel SHA-256:
+  `42f011cf32a770537e23057a98df510c54903b872962ef0c7144e0bf7ee00dfa`
+- shared payload tool SHA-256:
+  `e81c3df41f49b785122043182ee50c53cc3c8f98670327f78c5621f00e9fb653`
+- shared embedded `expose-rc` SHA-256:
+  `f5a801b70bf239d37d269d4e4a2863b411f99eb60985fe2e281ba60fc8efdfa2`
+- shared `stage0-payload.manifest` SHA-256:
+  `af0f03e34013cb939fe517e7a4465f01e732570c5396006e2bf8337c8693476e`
+- panic-exit Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T225743Z/`
+- panic-exit runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T225602Z-bootimg-builtin-native-stage0-payload-nohandoff-pmsg-panic-010-001-silver/`
+- clean-reboot Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T230858Z/`
+- clean-reboot runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T230801Z-bootimg-builtin-native-stage0-payload-nohandoff-pmsg-clean-010-001-silver/`
+
+Silver structured-pmsg result:
+
+- both pmsg-enabled no-handoff variants returned to installed stock Android;
+  runner result was `android`, post-return `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, and stock `/proc/version` `kleaf@build-host`
+- the panic-exit variant still proved the intended panic path fired:
+  post-return evidence recorded `vendor.restart_reason=sysrq triggered crash`
+- neither variant produced retrievable previous-boot pmsg evidence:
+  `logcat-last-all.txt` contained only
+  `logcat: Logcat read failure: No such file or directory`, and
+  `logcat-last-filtered.txt` was empty
+- the clean-reboot variant's current-boot logcat explicitly reported
+  `NT_EVENT_LOG: reboot not because of kernel panic`, so the failed pmsg
+  retrieval is not specific to the sysrq panic path
+- interpretation: structured pmsg is proven from stock Android but is not yet
+  a proven M9 durable-evidence channel from the temporary source-kernel
+  stage0 path. Do not repeat no-handoff pmsg runs as the default evidence
+  tactic. The only pmsg follow-up worth doing is a discriminator that writes
+  pmsg from stage0, hands off to stock `/init`, then reboots stock Android and
+  checks `logcat -L`; otherwise move to the M10 same-boot USB control surface,
+  which does not depend on post-reboot production-Android access.
+
 ### M10: Same-Boot USB Control Surface
 
-Status: Implementation staged for Clear.
+Status: Clear handoff inspection completed; role-force follow-up staged.
 
 Goal:
 
@@ -2450,7 +2516,13 @@ Clear task:
 1. First run a handoff inspection image with extra USB module requests and
    `NATIVE_INIT_STAGE0_USB_CONTROL=1`, but no gadget bind. This gives normal
    Android logcat evidence about configfs, UDC presence, and module behavior.
-2. Only if a UDC appears, run a second no-handoff bind image with
+2. If the first run still has no UDC, run a second handoff image with
+   `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`. This one-shot probe logs and writes
+   the Qualcomm USB role/mode sysfs knobs observed under stock Android:
+   `/sys/class/usb_role/a600000.ssusb-role-switch/role`,
+   `/sys/class/usb_role/a600000.dwc3-role-switch/role`, and
+   `/sys/devices/platform/soc/a600000.ssusb/mode`.
+3. Only if a UDC appears, run a no-handoff bind image with
    `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1` and a watchdog/reboot fallback.
 
 Acceptance:
@@ -2461,6 +2533,49 @@ Acceptance:
 - if a UDC exists, the no-handoff bind image creates an ACM gadget and writes
   heartbeat/status text to `/dev/ttyGS0`
 - Clear still returns to stock Android without manual recovery
+
+Clear M10 handoff inspection result, 2026-04-28:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-inspect-001-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-inspect-001`
+- repo commit:
+  `4ba9c2fd4767b672394e3d72b0e246e8e1575943`
+- boot image SHA-256:
+  `2c9faef3b333041e667e7e4c486a1c65ca4b48e258342999d6e769b0693a1a81`
+- replacement kernel SHA-256:
+  `ae5517e3938c88a25025ee029e76e60124de26351ee324c731dc4cad43f37e84`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-inspect-001-clear/`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T231046Z-clear-unit3-stage0-m10-usb-inspect-001/`
+- Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T231136Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T231046Z-pre-clear-unit3-stage0-m10-usb-inspect-001-fastboot/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T231143Z-post-clear-unit3-stage0-m10-usb-inspect-001-fastboot/`
+- runner result: `android`; post-return Android evidence recorded
+  `sys_boot_completed=1`, slot `_a`, verified boot state `orange`, and
+  `flash_locked=0`
+- module result: the explicit USB/Type-C requests all loaded successfully,
+  including `qti_pmic_glink.ko`, `ucsi_qti_glink.ko`, `dwc3-msm.ko`,
+  `phy-msm-m31-eusb2.ko`, `phy-msm-snps-eusb2.ko`,
+  `phy-msm-ssusb-qmp.ko`, `repeater-qti-pmic-eusb2.ko`, `fsa4480-i2c.ko`,
+  `altmode-glink.ko`, `usb_f_gsi.ko`, `usb_f_cdev.ko`, and
+  `usb_f_qdss.ko`
+- USB result: configfs mounted successfully and `/config/usb_gadget` existed,
+  but `/sys/class/udc` stayed empty from ticks 0 through 15:
+  `event=stage0_usb_control_snapshot tick=15 udc=0 gadgets=0`
+- stock-Android discriminator after return: with the same cable connected,
+  Android eventually exposed `/sys/class/udc/a600000.dwc3`, two USB role
+  switches under `/sys/class/usb_role/`, and
+  `ro.boot.usbcontroller=sys.usb.controller=a600000.dwc3`
+- interpretation: the basic M10 plumbing works, but a bind attempt is not yet
+  justified. The next aggressive but reversible run should force/log the
+  stock-observed USB role and mode surfaces in a handoff image before trying a
+  no-handoff gadget bind.
 
 ### Successor sketches
 

@@ -52,6 +52,8 @@ Important optional environment:
                             Set to 1 to inspect configfs/UDC and prepare a same-boot USB control surface.
   NATIVE_INIT_STAGE0_USB_CONTROL_BIND
                             Set to 1 to bind a CDC ACM gadget; only allowed with no-handoff mode.
+  NATIVE_INIT_STAGE0_USB_ROLE_FORCE
+                            Set to 1 to try one-shot Qualcomm USB role/mode activation before UDC polling.
   NATIVE_INIT_STAGE0_PAYLOAD
                             Set to 1 to embed /expose-tool and /expose-rc, then run them in the control loop.
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
@@ -230,6 +232,7 @@ NATIVE_INIT_STAGE0_STORAGE_PROBE="${NATIVE_INIT_STAGE0_STORAGE_PROBE:-0}"
 NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL="${NATIVE_INIT_STAGE0_USB_CONTROL:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL_BIND="${NATIVE_INIT_STAGE0_USB_CONTROL_BIND:-0}"
+NATIVE_INIT_STAGE0_USB_ROLE_FORCE="${NATIVE_INIT_STAGE0_USB_ROLE_FORCE:-0}"
 NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
 STAGE0_PAYLOAD_SOURCE_DIR="$REPO_ROOT/src/phase0/nothing-builtin-init/payload"
@@ -279,6 +282,10 @@ if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ] && [ "$NATIVE_INIT_STAGE0_US
 fi
 if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ] && [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_USB_CONTROL_BIND is only allowed with NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_CONTROL" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_ROLE_FORCE requires NATIVE_INIT_STAGE0_USB_CONTROL=1" >&2
     exit 1
 fi
 
@@ -413,6 +420,9 @@ fi
 if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1)
 fi
+if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1)
+fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PAYLOAD=1)
 fi
@@ -450,6 +460,7 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_control_plane=$NATIVE_INIT_STAGE0_CONTROL_PLANE"
     echo "native_init_stage0_usb_control=$NATIVE_INIT_STAGE0_USB_CONTROL"
     echo "native_init_stage0_usb_control_bind=$NATIVE_INIT_STAGE0_USB_CONTROL_BIND"
+    echo "native_init_stage0_usb_role_force=$NATIVE_INIT_STAGE0_USB_ROLE_FORCE"
     echo "native_init_stage0_payload=$NATIVE_INIT_STAGE0_PAYLOAD"
     echo "stage0_payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
     echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"

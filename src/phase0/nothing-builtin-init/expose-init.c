@@ -89,6 +89,10 @@
 #define EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
+#define EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_PAYLOAD
 #define EXPOSE_ENABLE_STAGE0_PAYLOAD 0
 #endif
@@ -156,6 +160,10 @@
 
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 #error EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND is only allowed in no-handoff mode
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && !EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#error EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE requires EXPOSE_ENABLE_STAGE0_USB_CONTROL
 #endif
 
 #if (EXPOSE_ENABLE_STAGE0_DWELL + EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF) > 1
@@ -1068,7 +1076,7 @@ static int stage0_mount_configfs(void) {
     return -1;
 }
 
-#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND || EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
 static int stage0_write_config(const char *path, const char *content) {
     int fd;
     ssize_t written;
@@ -1092,7 +1100,9 @@ static int stage0_write_config(const char *path, const char *content) {
     kmsgf("event=stage0_usb_write path=%s bytes=%zu result=ok", path, length);
     return 0;
 }
+#endif
 
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
 static int stage0_symlink_logged(const char *target, const char *path) {
     if (symlink(target, path) == 0) {
         kmsgf("event=stage0_usb_symlink path=%s target=%s result=ok", path, target);
@@ -1139,6 +1149,55 @@ static int stage0_create_char_node_from_sysfs(const char *dev_path, const char *
 
 static int stage0_usb_control_bound = 0;
 static int stage0_usb_control_attempted = 0;
+
+#if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
+static int stage0_usb_role_force_attempted = 0;
+
+static void stage0_log_usb_role_surface(const char *phase) {
+    char label[96];
+
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_ssusb", phase);
+    log_path_state(label, "/sys/devices/platform/soc/a600000.ssusb");
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_dwc3", phase);
+    log_path_state(label, "/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3");
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_role_root", phase);
+    log_path_state(label, "/sys/class/usb_role");
+
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_ssusb_mode", phase);
+    log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/mode", 64);
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_ssusb_role", phase);
+    log_file_prefix(label, "/sys/class/usb_role/a600000.ssusb-role-switch/role", 64);
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_dwc3_role", phase);
+    log_file_prefix(label, "/sys/class/usb_role/a600000.dwc3-role-switch/role", 64);
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_dynamic_disable", phase);
+    log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/dynamic_disable", 64);
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_bus_vote", phase);
+    log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/bus_vote", 64);
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_orientation", phase);
+    log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/orientation", 64);
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_speed", phase);
+    log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/speed", 64);
+}
+
+static void stage0_force_usb_device_role(int tick) {
+    if (stage0_usb_role_force_attempted) {
+        return;
+    }
+
+    stage0_usb_role_force_attempted = 1;
+    kmsgf("event=stage0_usb_role_force_begin tick=%d", tick);
+    stage0_log_usb_role_surface("before");
+
+    (void)stage0_write_config("/sys/class/usb_role/a600000.ssusb-role-switch/role", "device\n");
+    (void)stage0_write_config("/sys/class/usb_role/a600000.dwc3-role-switch/role", "device\n");
+    (void)stage0_write_config("/sys/devices/platform/soc/a600000.ssusb/mode", "peripheral\n");
+    (void)stage0_write_config("/sys/devices/platform/soc/a600000.ssusb/dynamic_disable", "0\n");
+    (void)stage0_write_config("/sys/devices/platform/soc/a600000.ssusb/bus_vote", "1\n");
+
+    stage0_log_usb_role_surface("after");
+    kmsgf("event=stage0_usb_role_force_done tick=%d", tick);
+}
+#endif
 
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
 static int stage0_bind_acm_gadget(const char *udc_name) {
@@ -1239,6 +1298,13 @@ static int run_stage0_usb_control_probe(int tick) {
 
     log_path_state("stage0_usb_sys_udc", "/sys/class/udc");
     udc_count = count_dir_entries("stage0_usb_sys_udc", "/sys/class/udc", 8);
+
+#if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
+    if (udc_count <= 0) {
+        stage0_force_usb_device_role(tick);
+        udc_count = count_dir_entries("stage0_usb_sys_udc_after_role_force", "/sys/class/udc", 8);
+    }
+#endif
 
     if (stage0_mount_configfs() != 0) {
         return 0;
