@@ -2644,6 +2644,93 @@ Clear M10 handoff inspection result, 2026-04-28:
   stock-observed USB role and mode surfaces in a handoff image before trying a
   no-handoff gadget bind.
 
+Clear M10 role-force handoff result, 2026-04-28:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-role-force-001-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-role-force-001`
+- repo commit:
+  `77102fc7d15d2445864c3d6a45f7e29341152eef`
+- boot image SHA-256:
+  `762d41edf73b58e3fab087c265bb42b89687aa8127cfad03f0bbe1d0059c7b28`
+- replacement kernel SHA-256:
+  `352c353764a265b42c70e32c5ce604f0bcd9b7947b12b0c055695d172bc537a8`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-role-force-001-clear/`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T233017Z-clear-unit3-stage0-m10-usb-role-force-001/`
+- Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T233113Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T233017Z-pre-clear-unit3-stage0-m10-usb-role-force-001-fastboot/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T233120Z-post-clear-unit3-stage0-m10-usb-role-force-001-fastboot/`
+- runner result: `android`; post-return Android evidence recorded
+  `sys_boot_completed=1`
+- USB result: role-force gave a more precise negative result. During stage0,
+  `/sys/devices/platform/soc/a600000.ssusb` existed, but
+  `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3` did not; the
+  stock-observed role and mode files all failed with `errno=2`, including
+  `/sys/class/usb_role/a600000.ssusb-role-switch/role`,
+  `/sys/class/usb_role/a600000.dwc3-role-switch/role`, and
+  `/sys/devices/platform/soc/a600000.ssusb/mode`
+- UDC result: `/sys/class/udc` stayed empty through tick 20:
+  `event=stage0_usb_control_snapshot tick=20 udc=0 gadgets=0`
+- interpretation: the blocker is below configfs and below role selection. The
+  Qualcomm `ssusb` platform device is present, but the driver-created DWC3
+  child and sysfs controls are not present during our stage0 dwell.
+
+Clear M10 recovery-module handoff result, 2026-04-28:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-recovery-modules-001-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-recovery-modules-001`
+- repo commit:
+  `77102fc7d15d2445864c3d6a45f7e29341152eef`
+- boot image SHA-256:
+  `828ad9190af4b2a13a06d1d22216fa9914f992d75a40b251bf5fdb050c774b18`
+- replacement kernel SHA-256:
+  `1a108050b37f14395a2944e6044c12f65645225d967263e9c52f434fa85fe2dd`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-recovery-modules-001-clear/`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T234129Z-clear-unit3-stage0-m10-usb-recovery-modules-001/`
+- failed first Android capture:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T234249Z/`
+- delayed manual Android capture:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T234734Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T234129Z-pre-clear-unit3-stage0-m10-usb-recovery-modules-001-fastboot/`
+- module list: `_peek_vendor/lib/modules/modules.load.recovery`, expanded from
+  347 requested entries to 341 dependency-first entries
+- runner result: `fastboot boot` succeeded and the runner saw `result=android`,
+  but the first postboot capture timed out waiting for stable ADB; the phone
+  later reappeared, briefly showed fastboot, and returned to stock Android
+  without manual recovery
+- delayed manual evidence: stock Android reported `sys_boot_completed=1`,
+  slot `_a`, verified boot state `orange`, `flash_locked=0`, and boot reason
+  `bootloader`
+- no `EXPOSE` stage0 lines were retrievable from the delayed capture, but the
+  stock-side log recorded useful USB driver errors before eventual stock
+  DWC3 bring-up:
+  `msm-dwc3 a600000.ssusb: error -ENXIO: IRQ hs_phy_irq not found`,
+  `msm-dwc3 a600000.ssusb: error -EINVAL: error finding dst node`,
+  `msm-dwc3 a600000.ssusb: unable to get hsphy device`,
+  `msm-dwc3 a600000.ssusb: Unable to get vbus regulator err: -19`, and
+  `pmic_glink soc: qcom,pmic_glink: Failed to create device link (0x180) with a600000.ssusb`
+- the later stock boot did eventually show
+  `msm-dwc3 a600000.ssusb: DWC3 exited from low power mode` and
+  `dwc3 a600000.dwc3: Adding to iommu group 48`
+- interpretation: preloading the whole recovery module set is too blunt for
+  the handoff lane. It probably perturbs stock init enough to cause an init
+  abort/reboot, and it still did not give us same-boot stage0 USB evidence.
+  The next M10 follow-up should be targeted driver/probe diagnostics: log
+  platform driver bind/deferred-probe state for `a600000.ssusb`, mount/read
+  debugfs if available, and test a smaller supplier-focused module subset
+  rather than embedding all recovery modules.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
@@ -2707,6 +2794,93 @@ Silver M10 role-force handoff result, 2026-04-28:
   identify the dependency stock init/userspace satisfies before `a600000.dwc3`
   becomes a UDC.
 
+Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
+
+- label:
+  `bootimg-persistent-boot-a-stage0-handoff-001-pink`
+- probe tag:
+  `persistent-boot-a-stage0-handoff-001`
+- repo commit:
+  `d376c64b9ff5a8f7ca4eceb104a330295146b054`
+- build worktree:
+  `/home/ccheever/expose-build/worktrees/expose-persist-boot-a-d376-20260428T234116Z/`
+- Linux build artifact:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-stage0-handoff-001-pink/`
+- Mac / Windows inbox staging path:
+  `/Users/ccheever/projects/expose/roms-etc/nothing-probe-inbox/bootimg-persistent-boot-a-stage0-handoff-001-pink/`
+- boot image SHA-256:
+  `cefeb5f4ba27a62326bdff6c3ff50e903146117463ce5a799050d438ab93a821`
+- replacement kernel SHA-256:
+  `aca87a7879f8c069dc44abd41e1d8fc0044315d6e130372fc0803a444148245e`
+- built-in initramfs manifest SHA-256:
+  `ff76a6d66ea19c877a8c777ed38096e20a1deb382b369f2e086e22a2ce107dd1`
+- kernel marker:
+  `KBUILD_BUILD_HOST=expose-persist-stage0-001`
+- boot cmdline append:
+  `rdinit=/expose-init init=/expose-init expose.probe=persistent-boot-a-stage0-handoff-001 panic=30`
+- stage0 inputs: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`,
+  `VENDOR_MODULE_EXPAND_DEPS=1`, `STAGE0_MODULE_LOAD_PASSES=1`,
+  `STAGE0_CONTROL_SECONDS=10`, and `STAGE0_DWELL_SECONDS=10`
+- stock `boot_a` restore image:
+  `/Users/ccheever/projects/expose/roms-etc/NothingPhoneUnbrickFiles/ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_boot_a_boot.img`
+- stock `boot_a` restore SHA-256:
+  `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- execution helper:
+  `scripts/run-nothing-phone-persistent-boot-a-handoff-drill.ps1`
+- intended Windows command:
+  `powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 -Label bootimg-persistent-boot-a-stage0-handoff-001-pink -ExpectedProbeSha256 cefeb5f4ba27a62326bdff6c3ff50e903146117463ce5a799050d438ab93a821`
+- execution status: staged but not yet flashed from this Mac session; the pink
+  unit serial `003163628001520` is not visible to this host, and no direct
+  Windows bench shell is configured. ADB on this Mac briefly exposed Clear /
+  Unit 3 serial `00339362A001843`, which is not the pink target for this
+  restore set, so no persistent write was attempted.
+- interpretation: this is the aggressive `boot_a` candidate that directly
+  moves toward a persistent Expose-controlled stage0 while preserving a known
+  stock `boot_a` restore path. It deliberately avoids persistent `init_boot_a`
+  and no-handoff boot loops for the first source-kernel persistence attempt.
+
+Silver accelerated persistent `boot_a` write scope, 2026-04-28:
+
+- target unit: Silver / Unit 2
+- target serial:
+  `00339362A000940`
+- target host:
+  Linux build machine
+- approved write set:
+  `boot_a` only
+- persistent probe image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-stage0-handoff-001-pink/boot.img`
+- persistent probe SHA-256:
+  `cefeb5f4ba27a62326bdff6c3ff50e903146117463ce5a799050d438ab93a821`
+- stock restore image:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/ReadBackFiles-silver-20260414/ReadBack_COM3_-0x7085ea1d_boot_a_boot.img`
+- stock restore SHA-256:
+  `b15be8573819b82f2ecd16f54417e7a922279fe7cbcd8d91caec7f6ba2e23219`
+- stock restore AVB boot fingerprint:
+  `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`
+- expected live pre-state: Android `sys.boot_completed=1`, slot `_a`, system
+  fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`,
+  bootimage fingerprint
+  `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`,
+  bootloader fastboot `unlocked: yes`, and `partition-size:boot_a:
+  0x6000000`
+- planned sequence: capture pre-state, flash the probe image to `boot_a`,
+  reboot and capture Android evidence, then flash the stock restore image back
+  to `boot_a` and capture post-restore evidence
+- rationale: pink remains the preferred target for the documented successor
+  step, but it is not reachable from this Mac/Linux session. Silver is already
+  on the Linux bench and has a matching `boot_a` readback for its live
+  `2601281407` bootimage, so this is the fastest executable persistent
+  source-kernel stage0 handoff drill toward running Expose-controlled OS code
+  on a device.
+
 ### Successor sketches
 
 These are deliberately not numbered milestones yet. They are recorded so the
@@ -2715,9 +2889,11 @@ plan does not pretend the ladder ends at M9.
 - **Persistent source-kernel `boot_a` on pink.** Take the silver
   source-kernel + built-in initramfs path and persist its `boot.img` to
   `boot_a` on the pink unit, with the existing stock-image restore path
-  staged. This is the first time the project relies on a non-stock kernel
-  surviving a reboot. It must follow the LLP 0107 hard rule and include a
-  fresh stock-`boot_a` archive plus an evidence-rich rollback drill.
+  staged. The first candidate is now built and staged above; the remaining
+  step is the Windows-side flash/evidence/restore drill. This is the first
+  time the project relies on a non-stock kernel surviving a reboot. It must
+  follow the LLP 0107 hard rule and include a fresh stock-`boot_a` archive plus
+  an evidence-rich rollback drill.
 - **Persistent stage0 on `init_boot_a` for pink.** Once M9 is repeatable on
   silver and the persistent `boot_a` step above has succeeded and been
   reverted at least once, consider re-attempting a stage0 supervisor in
