@@ -93,6 +93,14 @@
 #define EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
+#define EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG 0
+#endif
+
+#ifndef EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND
+#define EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND 0
+#endif
+
 #ifndef EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS
 #define EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS 5
 #endif
@@ -168,6 +176,14 @@
 
 #if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && !EXPOSE_ENABLE_STAGE0_USB_CONTROL
 #error EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE requires EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG && !EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
+#error EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG requires EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND && !EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
+#error EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND requires EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS < 1
@@ -397,6 +413,20 @@ static void log_path_state(const char *label, const char *path) {
     }
 
     kmsgf("event=path label=%s path=%s exists=0 errno=%d", label, path, errno);
+}
+
+static void log_symlink_target(const char *label, const char *path) {
+    char target[257];
+    ssize_t target_len;
+
+    target_len = readlink(path, target, sizeof(target) - 1);
+    if (target_len < 0) {
+        kmsgf("event=symlink_read_failed label=%s path=%s errno=%d", label, path, errno);
+        return;
+    }
+
+    sanitize_text(target, target_len);
+    kmsgf("event=symlink label=%s path=%s target=%s", label, path, target);
 }
 
 static int mount_private_fs(const char *type, const char *target) {
@@ -1037,6 +1067,38 @@ static int count_dir_entries(const char *label, const char *path, int sample_lim
     return count;
 }
 
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
+static int count_dir_entries_with_prefix(const char *label, const char *path, const char *prefix, int sample_limit) {
+    DIR *dir;
+    struct dirent *entry;
+    int count = 0;
+    int samples = 0;
+    size_t prefix_len = strlen(prefix);
+
+    dir = opendir(path);
+    if (dir == 0) {
+        kmsgf("event=poll_dir_open_failed label=%s path=%s errno=%d", label, path, errno);
+        return -1;
+    }
+
+    while ((entry = readdir(dir)) != 0) {
+        if (strncmp(entry->d_name, prefix, prefix_len) != 0) {
+            continue;
+        }
+        if (samples < sample_limit) {
+            kmsgf("event=poll_dir_sample label=%s path=%s name=%s", label, path, entry->d_name);
+            samples++;
+        }
+        count++;
+    }
+
+    (void)closedir(dir);
+    kmsgf("event=poll_dir_prefix_count label=%s path=%s prefix=%s count=%d samples=%d",
+        label, path, prefix, count, samples);
+    return count;
+}
+#endif
+
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL
 // @ref LLP 0114#m10-same-boot-usb-control-surface - USB gadget bind is gated behind an explicit no-handoff build flag
 static int stage0_mkdir_logged(const char *path, mode_t mode) {
@@ -1204,6 +1266,97 @@ static int stage0_create_char_node_from_sysfs(const char *dev_path, const char *
 static int stage0_usb_role_force_attempts = 0;
 static int stage0_usb_role_force_last_tick = -EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS;
 
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
+// @ref LLP 0114#m10-same-boot-usb-control-surface - driver diagnostics explain missing UDC before stock userspace
+static int stage0_usb_debugfs_mount_attempted = 0;
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND
+static int stage0_usb_driver_bind_attempted = 0;
+#endif
+
+static void stage0_mount_usb_debugfs_once(void) {
+    if (stage0_usb_debugfs_mount_attempted) {
+        return;
+    }
+    stage0_usb_debugfs_mount_attempted = 1;
+
+    (void)mkdir("/sys/kernel/debug", 0755);
+    if (mount("debugfs", "/sys/kernel/debug", "debugfs", MS_NOSUID | MS_NODEV | MS_NOEXEC, "") == 0) {
+        kmsgf("event=stage0_usb_debugfs_mount target=/sys/kernel/debug result=ok");
+        return;
+    }
+
+    if (errno == EBUSY) {
+        kmsgf("event=stage0_usb_debugfs_mount target=/sys/kernel/debug result=busy");
+        return;
+    }
+
+    kmsgf("event=stage0_usb_debugfs_mount_failed target=/sys/kernel/debug errno=%d", errno);
+}
+
+static void stage0_log_usb_driver_diagnostics(const char *phase, int tick, int attempt) {
+    char label[128];
+    int supplier_count;
+    int consumer_count;
+
+    stage0_mount_usb_debugfs_once();
+
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_debugfs", phase);
+    log_path_state(label, "/sys/kernel/debug");
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_deferred", phase);
+    log_file_prefix(label, "/sys/kernel/debug/devices_deferred", 256);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_regulators", phase);
+    log_file_prefix(label, "/sys/kernel/debug/regulator/regulator_summary", 256);
+
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_platform_drivers", phase);
+    log_path_state(label, "/sys/bus/platform/drivers");
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_msm_dwc3", phase);
+    log_path_state(label, "/sys/bus/platform/drivers/msm-dwc3");
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_msm_dwc3_bind", phase);
+    log_path_state(label, "/sys/bus/platform/drivers/msm-dwc3/bind");
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_dwc3", phase);
+    log_path_state(label, "/sys/bus/platform/drivers/dwc3");
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_dwc3_bind", phase);
+    log_path_state(label, "/sys/bus/platform/drivers/dwc3/bind");
+
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_ssusb_driver_link", phase);
+    log_symlink_target(label, "/sys/bus/platform/devices/a600000.ssusb/driver");
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_soc_ssusb_driver_link", phase);
+    log_symlink_target(label, "/sys/devices/platform/soc/a600000.ssusb/driver");
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_dwc3_driver_link", phase);
+    log_symlink_target(label, "/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/driver");
+
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_ssusb_modalias", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/a600000.ssusb/modalias", 128);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_ssusb_compatible", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/a600000.ssusb/of_node/compatible", 192);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_ssusb_status", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/a600000.ssusb/of_node/status", 64);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_ssusb_override", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/a600000.ssusb/driver_override", 64);
+
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_suppliers", phase);
+    supplier_count = count_dir_entries_with_prefix(label, "/sys/bus/platform/devices/a600000.ssusb", "supplier:", 8);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_consumers", phase);
+    consumer_count = count_dir_entries_with_prefix(label, "/sys/bus/platform/devices/a600000.ssusb", "consumer:", 8);
+    kmsgf("event=stage0_usb_driver_diag phase=%s tick=%d attempt=%d suppliers=%d consumers=%d",
+        phase, tick, attempt, supplier_count, consumer_count);
+}
+
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND
+static void stage0_try_usb_driver_bind(int tick, int attempt) {
+    if (stage0_usb_driver_bind_attempted) {
+        return;
+    }
+    stage0_usb_driver_bind_attempted = 1;
+
+    kmsgf("event=stage0_usb_driver_bind_begin tick=%d attempt=%d", tick, attempt);
+    (void)stage0_write_config("/sys/bus/platform/drivers/msm-dwc3/bind", "a600000.ssusb\n");
+    (void)stage0_write_config("/sys/bus/platform/drivers/dwc3/bind", "a600000.dwc3\n");
+    kmsgf("event=stage0_usb_driver_bind_done tick=%d attempt=%d", tick, attempt);
+}
+#endif
+#endif
+
 static void stage0_log_usb_role_surface(const char *phase, int tick, int attempt) {
     char label[96];
     int ssusb_children;
@@ -1245,6 +1398,10 @@ static void stage0_log_usb_role_surface(const char *phase, int tick, int attempt
     log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/orientation", 64);
     snprintf(label, sizeof(label), "stage0_usb_role_%s_speed", phase);
     log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/speed", 64);
+
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
+    stage0_log_usb_driver_diagnostics(phase, tick, attempt);
+#endif
 }
 
 static void stage0_force_usb_device_role(int tick) {
@@ -1264,6 +1421,10 @@ static void stage0_force_usb_device_role(int tick) {
 
     snprintf(phase, sizeof(phase), "before_t%d", tick);
     stage0_log_usb_role_surface(phase, tick, attempt);
+
+#if EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND
+    stage0_try_usb_driver_bind(tick, attempt);
+#endif
 
     (void)stage0_write_config("/sys/class/usb_role/a600000.ssusb-role-switch/role", "device\n");
     (void)stage0_write_config("/sys/class/usb_role/a600000.dwc3-role-switch/role", "device\n");

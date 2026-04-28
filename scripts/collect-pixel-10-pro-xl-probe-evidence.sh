@@ -156,10 +156,28 @@ capture_logcat_pattern() {
     fi
 }
 
+filter_log_file() {
+    local source="$1"
+    local target="$2"
+    local label="$3"
+    local pattern="$4"
+
+    if [ ! -f "$source" ]; then
+        FAILURES+=("$label")
+        return 0
+    fi
+
+    if command -v rg >/dev/null 2>&1; then
+        rg -i "$pattern" "$source" >"$target" || true
+    else
+        grep -Ei "$pattern" "$source" >"$target" || true
+    fi
+}
+
 capture_filtered_logcat() {
     local target="$1"
     local pattern
-    pattern='EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-INITBOOT|expose-init|expose\\.probe|rdinit=/expose-init|init=/expose-init|busybox|avb|verifiedboot|verity|ramoops|pstore|console-ramoops|panic|oops|kernel panic|bootloader|vendor_kernel_boot|vendor_boot|powervr|pvr|drm|dsi|panel|touch|fingerprint|trusty|titan'
+    pattern='EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-STAGE0|EXPOSE-INITBOOT|expose-init|expose\\.probe|rdinit=/expose-init|init=/expose-init|busybox|avb|verifiedboot|verity|ramoops|pstore|console-ramoops|panic|oops|kernel panic|bootloader|vendor_kernel_boot|vendor_boot|powervr|pvr|drm|dsi|panel|touch|fingerprint|trusty|titan'
 
     capture_logcat_pattern "$target" "logcat-filtered" "$pattern"
 }
@@ -167,7 +185,7 @@ capture_filtered_logcat() {
 capture_builtin_initramfs_logcat() {
     local target="$1"
     local pattern
-    pattern='EXPOSE-BUILTIN-NATIVE-INIT|expose-init|expose\\.probe|rdinit=/expose-init|init=/expose-init|Run /expose-init as init process'
+    pattern='EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-STAGE0|expose-init|expose\\.probe|rdinit=/expose-init|init=/expose-init|Run /expose-init as init process'
 
     capture_logcat_pattern "$target" "logcat-builtin-initramfs" "$pattern"
 }
@@ -259,10 +277,14 @@ fi
 capture_optional "$OUTPUT_DIR/ps-all.txt" "ps-all" adb shell sh -c 'ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A 2>/dev/null || ps 2>/dev/null'
 capture_optional "$OUTPUT_DIR/ps-selinux.txt" "ps-selinux" adb shell sh -c 'ps -A -Z -o LABEL,USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A -Z 2>/dev/null || ps -AZ 2>/dev/null'
 capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb logcat -b all -d
+capture_optional "$OUTPUT_DIR/logcat-last-all.txt" "logcat-last-all" adb logcat -L -b all -d
 capture_optional "$OUTPUT_DIR/logcat-kernel.txt" "logcat-kernel" adb logcat -b kernel -d
+capture_optional "$OUTPUT_DIR/logcat-last-kernel.txt" "logcat-last-kernel" adb logcat -L -b kernel -d
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb shell dmesg
 capture_filtered_logcat "$OUTPUT_DIR/logcat-filtered.txt"
 capture_builtin_initramfs_logcat "$OUTPUT_DIR/logcat-builtin-initramfs.txt"
+filter_log_file "$OUTPUT_DIR/logcat-last-all.txt" "$OUTPUT_DIR/logcat-last-filtered.txt" "logcat-last-filtered" 'EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-STAGE0|EXPOSE-INITBOOT|expose-init|expose\.probe|rdinit=/expose-init|init=/expose-init|ramoops|pstore|panic|bootloader|vendor_kernel_boot|vendor_boot'
+filter_log_file "$OUTPUT_DIR/logcat-last-all.txt" "$OUTPUT_DIR/logcat-last-builtin-initramfs.txt" "logcat-last-builtin-initramfs" 'EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-STAGE0|expose-init|expose\.probe|rdinit=/expose-init|init=/expose-init|Run /expose-init as init process'
 capture_optional "$OUTPUT_DIR/pstore-ls.txt" "pstore-ls" adb shell ls -R /sys/fs/pstore
 capture_optional "$OUTPUT_DIR/proc-last-kmsg.txt" "proc-last-kmsg" adb shell cat /proc/last_kmsg
 capture_target_process_details

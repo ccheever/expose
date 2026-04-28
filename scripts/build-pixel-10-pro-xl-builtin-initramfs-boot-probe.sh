@@ -23,6 +23,16 @@ Important optional environment:
   INITRAMFS_ROOT     Built-in initramfs root assembled for CONFIG_INITRAMFS_SOURCE.
   AARCH64_CC         AArch64 static C compiler. Defaults to aarch64-linux-gnu-gcc.
   NATIVE_INIT_SOURCE Source file for /expose-init.
+  NATIVE_INIT_STAGE0_DWELL_HANDOFF
+                     Set to 1 for a short /expose-init delay before handing to stock /init.
+  NATIVE_INIT_STAGE0_POLL_HANDOFF
+                     Set to 1 for a bounded stage0 inventory/pmsg probe before handing to stock /init.
+  NATIVE_INIT_STAGE0_PMSG_EVIDENCE
+                     Set to 1 to write sparse markers to /dev/pmsg0 when available.
+  NATIVE_INIT_STAGE0_EXPLICIT_DEV
+                     Set to 1 to synthesize early /dev nodes, including /dev/pmsg0 when sysfs exposes it.
+  STAGE0_DWELL_SECONDS
+                     Stage0 handoff dwell/poll duration. Defaults to 10 for poll handoff, 3 for dwell handoff.
   BUILD_NUMBER       Defaults to 14739656, the CP1A stock kernel ab build number.
   BAZEL_TARGET       Defaults to //common:kernel_aarch64_dist.
   BOOT_CMDLINE_APPEND
@@ -237,6 +247,19 @@ OUTPUT_DIR="${OUTPUT_DIR:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-imag
 INITRAMFS_ROOT="${INITRAMFS_ROOT:-$EXPOSE_BUILD_ROOT/initramfs/pixel-10-pro-xl-$LABEL_SAFE/root}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 NATIVE_INIT_SOURCE="${NATIVE_INIT_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/expose-init.c}"
+NATIVE_INIT_STAGE0_DWELL_HANDOFF="${NATIVE_INIT_STAGE0_DWELL_HANDOFF:-0}"
+NATIVE_INIT_STAGE0_POLL_HANDOFF="${NATIVE_INIT_STAGE0_POLL_HANDOFF:-0}"
+NATIVE_INIT_STAGE0_PMSG_EVIDENCE="${NATIVE_INIT_STAGE0_PMSG_EVIDENCE:-0}"
+NATIVE_INIT_STAGE0_EXPLICIT_DEV="${NATIVE_INIT_STAGE0_EXPLICIT_DEV:-0}"
+if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
+    if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
+        STAGE0_DWELL_SECONDS=10
+    elif [ "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" = "1" ]; then
+        STAGE0_DWELL_SECONDS=3
+    else
+        STAGE0_DWELL_SECONDS=20
+    fi
+fi
 BUILD_NUMBER="${BUILD_NUMBER:-14739656}"
 BAZEL_TARGET="${BAZEL_TARGET:-//common:kernel_aarch64_dist}"
 RUN_KLEAF_BUILD="${RUN_KLEAF_BUILD:-1}"
@@ -258,6 +281,16 @@ INSPECTION_DIR="$OUTPUT_DIR/kernel-inspection"
 REPACK_TMP_PARENT="${TMPDIR:-/tmp}"
 
 require_command "$AARCH64_CC"
+stage0_mode_count=0
+for stage0_mode in "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" "$NATIVE_INIT_STAGE0_POLL_HANDOFF"; do
+    if [ "$stage0_mode" = "1" ]; then
+        stage0_mode_count=$((stage0_mode_count + 1))
+    fi
+done
+if [ "$stage0_mode_count" -gt 1 ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_DWELL_HANDOFF and NATIVE_INIT_STAGE0_POLL_HANDOFF are mutually exclusive" >&2
+    exit 1
+fi
 require_dir "$CHECKOUT_DIR"
 require_file "$CHECKOUT_DIR/tools/bazel"
 require_file "$NATIVE_INIT_SOURCE"
@@ -348,6 +381,18 @@ declare -a AARCH64_CFLAGS=(
     -Wextra
     "-DEXPOSE_INIT_TAG=\"$PROBE_TAG\""
 )
+if [ "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_DWELL_HANDOFF=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
+fi
+if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_POLL_HANDOFF=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
+fi
+if [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1)
+fi
+if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1)
+fi
 "$AARCH64_CC" "${AARCH64_CFLAGS[@]}" -o "$NATIVE_INIT_BINARY" "$NATIVE_INIT_SOURCE"
 file "$NATIVE_INIT_BINARY" | tee "$NATIVE_INIT_BUILD_DIR/expose-init.file.txt"
 if ! file "$NATIVE_INIT_BINARY" | grep -q 'ARM aarch64'; then
@@ -366,6 +411,14 @@ NATIVE_INIT_SIZE="$(stat -c '%s' "$NATIVE_INIT_BINARY")"
     echo "probe_tag=$PROBE_TAG"
     echo "native_init_source=$NATIVE_INIT_SOURCE"
     echo "native_init_source_sha256=$(sha256_file "$NATIVE_INIT_SOURCE")"
+    echo "native_init_stage0_dwell_handoff=$NATIVE_INIT_STAGE0_DWELL_HANDOFF"
+    echo "native_init_stage0_poll_handoff=$NATIVE_INIT_STAGE0_POLL_HANDOFF"
+    echo "native_init_stage0_pmsg_evidence=$NATIVE_INIT_STAGE0_PMSG_EVIDENCE"
+    if [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" = "1" ]; then
+        echo "native_init_stage0_pmsg_mode=sparse-markers"
+    fi
+    echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
+    echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
     echo "aarch64_cc=$AARCH64_CC"
     printf 'aarch64_cflags='
     printf ' %q' "${AARCH64_CFLAGS[@]}"
@@ -560,6 +613,11 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kleaf_dist_dir=$KLEAF_DIST_DIR"
     echo "kleaf_log=$KLEAF_LOG"
     echo "native_init_source=$NATIVE_INIT_SOURCE"
+    echo "native_init_stage0_dwell_handoff=$NATIVE_INIT_STAGE0_DWELL_HANDOFF"
+    echo "native_init_stage0_poll_handoff=$NATIVE_INIT_STAGE0_POLL_HANDOFF"
+    echo "native_init_stage0_pmsg_evidence=$NATIVE_INIT_STAGE0_PMSG_EVIDENCE"
+    echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
+    echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
     echo "native_init_binary=$NATIVE_INIT_BINARY"
     echo "native_init_sha256=$NATIVE_INIT_SHA256"
     echo "builtin_initramfs_root=$INITRAMFS_ROOT"
@@ -600,6 +658,11 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kleaf_boot_image_sha256=$KLEAF_BOOT_IMAGE_SHA256"
     echo "kleaf_boot_image_size_bytes=$KLEAF_BOOT_IMAGE_SIZE"
     echo "native_init_source=$NATIVE_INIT_SOURCE"
+    echo "native_init_stage0_dwell_handoff=$NATIVE_INIT_STAGE0_DWELL_HANDOFF"
+    echo "native_init_stage0_poll_handoff=$NATIVE_INIT_STAGE0_POLL_HANDOFF"
+    echo "native_init_stage0_pmsg_evidence=$NATIVE_INIT_STAGE0_PMSG_EVIDENCE"
+    echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
+    echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
     echo "native_init_binary=$NATIVE_INIT_BINARY"
     echo "native_init_sha256=$NATIVE_INIT_SHA256"
     echo "native_init_size_bytes=$NATIVE_INIT_SIZE"
@@ -622,7 +685,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "stock_original_image_size=$ORIGINAL_IMAGE_SIZE"
     echo "rollback_index=$ROLLBACK_INDEX"
     echo "salt=$SALT"
-    echo "expected_success_condition=fastboot boot OKAY; adb returns; sys.boot_completed=1; /proc/version shows replacement_kernel_release; logcat contains EXPOSE-BUILTIN-NATIVE-INIT entered and handoff markers"
+    echo "expected_success_condition=fastboot boot OKAY; adb returns; sys.boot_completed=1; /proc/version shows replacement_kernel_release; logcat/logcat -L contains EXPOSE-BUILTIN-NATIVE-INIT or EXPOSE-STAGE0 entered and handoff markers"
     echo "risk_note=No persistent partitions are written by this artifact. Do not flash it. Treat a failed Android return as a boot-chain result to inspect from fastboot before retry."
     echo "suggested_fastboot_command=EXPECTED_FASTBOOT_PRODUCT=mustang $SCRIPT_DIR/fastboot-boot-pixel-10-pro-xl-probe.sh $OUTPUT_BOOT_IMAGE"
     echo "suggested_evidence_command=PROBE_LABEL=$LABEL PROBE_BOOT_IMAGE=$OUTPUT_BOOT_IMAGE $SCRIPT_DIR/collect-pixel-10-pro-xl-probe-evidence.sh"

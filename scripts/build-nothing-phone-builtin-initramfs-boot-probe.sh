@@ -54,6 +54,10 @@ Important optional environment:
                             Set to 1 to bind a CDC ACM gadget; only allowed with no-handoff mode.
   NATIVE_INIT_STAGE0_USB_ROLE_FORCE
                             Set to 1 to retry/log Qualcomm USB role/mode activation before UDC polling.
+  NATIVE_INIT_STAGE0_USB_DRIVER_DIAG
+                            Set to 1 to log Qualcomm USB platform-driver/deferred-probe state.
+  NATIVE_INIT_STAGE0_USB_DRIVER_BIND
+                            Set to 1 to try one risky platform-driver bind poke during driver diagnostics.
   STAGE0_USB_ROLE_FORCE_INTERVAL
                             Role-force retry interval in poll ticks. Defaults to 5.
   NATIVE_INIT_STAGE0_PAYLOAD
@@ -235,6 +239,8 @@ NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL="${NATIVE_INIT_STAGE0_USB_CONTROL:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL_BIND="${NATIVE_INIT_STAGE0_USB_CONTROL_BIND:-0}"
 NATIVE_INIT_STAGE0_USB_ROLE_FORCE="${NATIVE_INIT_STAGE0_USB_ROLE_FORCE:-0}"
+NATIVE_INIT_STAGE0_USB_DRIVER_DIAG="${NATIVE_INIT_STAGE0_USB_DRIVER_DIAG:-0}"
+NATIVE_INIT_STAGE0_USB_DRIVER_BIND="${NATIVE_INIT_STAGE0_USB_DRIVER_BIND:-0}"
 STAGE0_USB_ROLE_FORCE_INTERVAL="${STAGE0_USB_ROLE_FORCE_INTERVAL:-5}"
 NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
@@ -289,6 +295,14 @@ if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ] && [ "$NATIVE_INIT_STAGE0_PO
 fi
 if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_CONTROL" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_USB_ROLE_FORCE requires NATIVE_INIT_STAGE0_USB_CONTROL=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_DRIVER_DIAG" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_DRIVER_DIAG requires NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_DRIVER_BIND" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_DRIVER_DIAG" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_DRIVER_BIND requires NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1" >&2
     exit 1
 fi
 if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ]; then
@@ -441,6 +455,12 @@ if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ]; then
         "-DEXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS=$STAGE0_USB_ROLE_FORCE_INTERVAL"
     )
 fi
+if [ "$NATIVE_INIT_STAGE0_USB_DRIVER_DIAG" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG=1)
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_DRIVER_BIND" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND=1)
+fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PAYLOAD=1)
 fi
@@ -482,6 +502,8 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_usb_control=$NATIVE_INIT_STAGE0_USB_CONTROL"
     echo "native_init_stage0_usb_control_bind=$NATIVE_INIT_STAGE0_USB_CONTROL_BIND"
     echo "native_init_stage0_usb_role_force=$NATIVE_INIT_STAGE0_USB_ROLE_FORCE"
+    echo "native_init_stage0_usb_driver_diag=$NATIVE_INIT_STAGE0_USB_DRIVER_DIAG"
+    echo "native_init_stage0_usb_driver_bind=$NATIVE_INIT_STAGE0_USB_DRIVER_BIND"
     echo "stage0_usb_role_force_interval=$STAGE0_USB_ROLE_FORCE_INTERVAL"
     echo "native_init_stage0_payload=$NATIVE_INIT_STAGE0_PAYLOAD"
     echo "stage0_payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
