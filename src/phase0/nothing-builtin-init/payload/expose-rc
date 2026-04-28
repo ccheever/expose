@@ -1,0 +1,12 @@
+# Expose stage0 payload rc. Interpreted by /expose-tool, not by a shell.
+log begin deterministic initramfs payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+stat metadata_block /dev/block/by-name/metadata
+list-dir by_name /dev/block/by-name 16 /tmp/expose-control/by-name.txt
+list-dir metadata_root /expose-control-metadata 16 /tmp/expose-control/metadata-root.txt
+read-block super_geometry /dev/block/by-name/super 4096 64 /tmp/expose-control/super-geometry.hex
+read-block misc_prefix /dev/block/by-name/misc 0 64 /tmp/expose-control/misc-prefix.hex
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+list-dir workdir /tmp/expose-control 16 /tmp/expose-control/workdir.txt
+log done deterministic initramfs payload

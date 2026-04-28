@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,7 @@
 #include <sys/sysmacros.h>
 #include <sys/types.h>
 #include <sys/utsname.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #ifndef EXPOSE_INIT_TAG
@@ -59,8 +61,24 @@
 #define EXPOSE_ENABLE_STAGE0_CONTROL_PLANE 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_PAYLOAD
+#define EXPOSE_ENABLE_STAGE0_PAYLOAD 0
+#endif
+
 #if EXPOSE_ENABLE_STAGE0_CONTROL_PLANE && !EXPOSE_ENABLE_STAGE0_STORAGE_PROBE
 #error EXPOSE_ENABLE_STAGE0_CONTROL_PLANE requires EXPOSE_ENABLE_STAGE0_STORAGE_PROBE
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_PAYLOAD && !EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
+#error EXPOSE_ENABLE_STAGE0_PAYLOAD requires EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
+#endif
+
+#ifndef EXPOSE_STAGE0_PAYLOAD_TOOL
+#define EXPOSE_STAGE0_PAYLOAD_TOOL "/expose-tool"
+#endif
+
+#ifndef EXPOSE_STAGE0_PAYLOAD_RC
+#define EXPOSE_STAGE0_PAYLOAD_RC "/expose-rc"
 #endif
 
 #ifndef EXPOSE_MODULE_LOAD_LIST
@@ -1177,10 +1195,81 @@ static void run_stage0_storage_probe(void) {
 }
 
 #if EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
+#if EXPOSE_ENABLE_STAGE0_PAYLOAD
+static void run_stage0_payload(int metadata_mounted) {
+    char *payload_argv[] = {
+        (char *)EXPOSE_STAGE0_PAYLOAD_TOOL,
+        (char *)EXPOSE_STAGE0_PAYLOAD_RC,
+        0,
+    };
+    pid_t pid;
+    int status = 0;
+    int elapsed;
+    int exited = 0;
+    int timed_out = 0;
+
+    kmsgf("event=stage0_payload_begin tool=%s rc=%s timeout_seconds=%d metadata_mounted=%d",
+        EXPOSE_STAGE0_PAYLOAD_TOOL, EXPOSE_STAGE0_PAYLOAD_RC,
+        EXPOSE_STAGE0_CONTROL_SECONDS, metadata_mounted);
+
+    pid = fork();
+    if (pid < 0) {
+        kmsgf("event=stage0_payload_fork_failed errno=%d", errno);
+        return;
+    }
+
+    if (pid == 0) {
+        execve(EXPOSE_STAGE0_PAYLOAD_TOOL, payload_argv, environ);
+        _exit(127);
+    }
+
+    for (elapsed = 0; elapsed < EXPOSE_STAGE0_CONTROL_SECONDS; elapsed++) {
+        pid_t result = waitpid(pid, &status, WNOHANG);
+
+        if (result == pid) {
+            exited = 1;
+            break;
+        }
+        if (result < 0) {
+            kmsgf("event=stage0_payload_wait_failed pid=%d errno=%d", (int)pid, errno);
+            return;
+        }
+        sleep(1);
+    }
+
+    if (!exited) {
+        pid_t result = waitpid(pid, &status, WNOHANG);
+
+        if (result == pid) {
+            exited = 1;
+        } else {
+            timed_out = 1;
+            (void)kill(pid, SIGKILL);
+            if (waitpid(pid, &status, 0) == pid) {
+                exited = 1;
+            }
+        }
+    }
+
+    if (exited && WIFEXITED(status)) {
+        kmsgf("event=stage0_payload_exit pid=%d timed_out=%d status=%d elapsed_seconds=%d",
+            (int)pid, timed_out, WEXITSTATUS(status), elapsed);
+    } else if (exited && WIFSIGNALED(status)) {
+        kmsgf("event=stage0_payload_signal pid=%d timed_out=%d signal=%d elapsed_seconds=%d",
+            (int)pid, timed_out, WTERMSIG(status), elapsed);
+    } else {
+        kmsgf("event=stage0_payload_exit_unknown pid=%d timed_out=%d elapsed_seconds=%d",
+            (int)pid, timed_out, elapsed);
+    }
+}
+#endif
+
 static void run_stage0_control_plane(void) {
     const char *metadata_target = "/expose-control-metadata";
     int metadata_mounted;
+#if !EXPOSE_ENABLE_STAGE0_PAYLOAD
     int tick;
+#endif
 
     (void)mkdir("/tmp/expose-control", 0755);
     metadata_mounted = mount_stage0_metadata_ro(metadata_target, 8);
@@ -1188,6 +1277,23 @@ static void run_stage0_control_plane(void) {
     kmsgf("event=stage0_control_begin seconds=%d metadata_mounted=%d tmp=/tmp/expose-control",
         EXPOSE_STAGE0_CONTROL_SECONDS, metadata_mounted);
 
+#if EXPOSE_ENABLE_STAGE0_PAYLOAD
+    {
+        int by_name_count;
+        int metadata_count = -1;
+        int tmp_count;
+
+        run_stage0_payload(metadata_mounted);
+        log_file_prefix("stage0_control_uptime", "/proc/uptime", 64);
+        by_name_count = count_dir_entries("stage0_control_by_name", "/dev/block/by-name", 8);
+        if (metadata_mounted) {
+            metadata_count = count_dir_entries("stage0_control_metadata", metadata_target, 8);
+        }
+        tmp_count = count_dir_entries("stage0_control_tmp", "/tmp/expose-control", 16);
+        kmsgf("event=stage0_control_payload_snapshot by_name=%d metadata_entries=%d tmp_entries=%d",
+            by_name_count, metadata_count, tmp_count);
+    }
+#else
     for (tick = 0; tick <= EXPOSE_STAGE0_CONTROL_SECONDS; tick++) {
         int by_name_count;
         int metadata_count = -1;
@@ -1209,6 +1315,7 @@ static void run_stage0_control_plane(void) {
             sleep(1);
         }
     }
+#endif
 
     if (metadata_mounted) {
         unmount_private_fs(metadata_target);

@@ -37,7 +37,12 @@ Important optional environment:
                             Set to 1 to parse slot-aware boot-chain targets and try a read-only metadata mount.
   NATIVE_INIT_STAGE0_CONTROL_PLANE
                             Set to 1 to run a bounded no-stock-init control loop after storage appears.
+  NATIVE_INIT_STAGE0_PAYLOAD
+                            Set to 1 to embed /expose-tool and /expose-rc, then run them in the control loop.
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
+  STAGE0_PAYLOAD_TOOL_SOURCE
+                            Source file for the static /expose-tool payload interpreter.
+  STAGE0_PAYLOAD_RC         Rc file to embed as /expose-rc. Defaults to the repo payload rc.
   VENDOR_MODULES_DIR        Stock vendor ramdisk /lib/modules directory.
   VENDOR_MODULE_LOAD_LIST   Module load list to embed. Defaults to VENDOR_MODULES_DIR/modules.load.
   VENDOR_MODULE_EXPAND_DEPS Set to 1 to embed a modules.dep-expanded dependency-first load list.
@@ -205,7 +210,10 @@ NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES="${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES
 NATIVE_INIT_STAGE0_INSPECT_BY_NAME="${NATIVE_INIT_STAGE0_INSPECT_BY_NAME:-0}"
 NATIVE_INIT_STAGE0_STORAGE_PROBE="${NATIVE_INIT_STAGE0_STORAGE_PROBE:-0}"
 NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
+NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
+STAGE0_PAYLOAD_TOOL_SOURCE="${STAGE0_PAYLOAD_TOOL_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c}"
+STAGE0_PAYLOAD_RC="${STAGE0_PAYLOAD_RC:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rc}"
 STAGE0_MODULE_LOAD_PASSES="${STAGE0_MODULE_LOAD_PASSES:-4}"
 if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
     if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
@@ -218,6 +226,10 @@ if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
 fi
 if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ] && [ "$NATIVE_INIT_STAGE0_STORAGE_PROBE" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_CONTROL_PLANE requires NATIVE_INIT_STAGE0_STORAGE_PROBE=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ] && [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_PAYLOAD requires NATIVE_INIT_STAGE0_CONTROL_PLANE=1" >&2
     exit 1
 fi
 
@@ -248,6 +260,10 @@ if [ "$stage0_mode_count" -gt 1 ]; then
     exit 1
 fi
 require_file "$NATIVE_INIT_SOURCE"
+if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
+    require_file "$STAGE0_PAYLOAD_TOOL_SOURCE"
+    require_file "$STAGE0_PAYLOAD_RC"
+fi
 require_file "$STOCK_BOOT_IMAGE"
 require_dir "$KERNEL_BASE_DIR"
 require_file "$KERNEL_CONFIG"
@@ -277,6 +293,9 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
 fi
 NATIVE_INIT_BUILD_DIR="$OUTPUT_DIR/native-init"
 NATIVE_INIT_BINARY="$NATIVE_INIT_BUILD_DIR/expose-init"
+STAGE0_PAYLOAD_BUILD_DIR="$OUTPUT_DIR/payload"
+STAGE0_PAYLOAD_TOOL_BINARY="$STAGE0_PAYLOAD_BUILD_DIR/expose-tool"
+STAGE0_PAYLOAD_RC_BUILD="$STAGE0_PAYLOAD_BUILD_DIR/expose-rc"
 
 case "$INITRAMFS_ROOT" in
     "$EXPOSE_BUILD_ROOT"/initramfs/*/root)
@@ -287,7 +306,7 @@ case "$INITRAMFS_ROOT" in
         ;;
 esac
 
-mkdir -p "$OUTPUT_DIR" "$NATIVE_INIT_BUILD_DIR"
+mkdir -p "$OUTPUT_DIR" "$NATIVE_INIT_BUILD_DIR" "$STAGE0_PAYLOAD_BUILD_DIR"
 
 echo "Building native /expose-init"
 declare -a AARCH64_CFLAGS=(
@@ -325,6 +344,9 @@ fi
 if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 "-DEXPOSE_STAGE0_CONTROL_SECONDS=$STAGE0_CONTROL_SECONDS")
 fi
+if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PAYLOAD=1)
+fi
 
 "$AARCH64_CC" \
     "${AARCH64_CFLAGS[@]}" \
@@ -353,6 +375,9 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_inspect_by_name=$NATIVE_INIT_STAGE0_INSPECT_BY_NAME"
     echo "native_init_stage0_storage_probe=$NATIVE_INIT_STAGE0_STORAGE_PROBE"
     echo "native_init_stage0_control_plane=$NATIVE_INIT_STAGE0_CONTROL_PLANE"
+    echo "native_init_stage0_payload=$NATIVE_INIT_STAGE0_PAYLOAD"
+    echo "stage0_payload_tool_source=$STAGE0_PAYLOAD_TOOL_SOURCE"
+    echo "stage0_payload_rc=$STAGE0_PAYLOAD_RC"
     echo "vendor_modules_dir=$VENDOR_MODULES_DIR"
     echo "vendor_module_load_list=$VENDOR_MODULE_LOAD_LIST"
     echo "vendor_module_expand_deps=$VENDOR_MODULE_EXPAND_DEPS"
@@ -365,10 +390,53 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     printf '\n'
 } >"$NATIVE_INIT_BUILD_DIR/inputs.txt"
 
+if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
+    echo "Building stage0 /expose-tool payload"
+    declare -a PAYLOAD_CFLAGS=(
+        -static
+        -Os
+        -s
+        -Wall
+        -Wextra
+        "-DEXPOSE_TOOL_TAG=\"$PROBE_TAG\""
+    )
+
+    "$AARCH64_CC" \
+        "${PAYLOAD_CFLAGS[@]}" \
+        -o "$STAGE0_PAYLOAD_TOOL_BINARY" \
+        "$STAGE0_PAYLOAD_TOOL_SOURCE"
+
+    file "$STAGE0_PAYLOAD_TOOL_BINARY" | tee "$STAGE0_PAYLOAD_BUILD_DIR/expose-tool.file.txt"
+    if ! file "$STAGE0_PAYLOAD_TOOL_BINARY" | grep -q 'ARM aarch64'; then
+        echo "ERROR: Stage0 payload tool is not an AArch64 binary: $STAGE0_PAYLOAD_TOOL_BINARY" >&2
+        exit 1
+    fi
+    if ! file "$STAGE0_PAYLOAD_TOOL_BINARY" | grep -q 'statically linked'; then
+        echo "ERROR: Stage0 payload tool is not statically linked: $STAGE0_PAYLOAD_TOOL_BINARY" >&2
+        exit 1
+    fi
+    sha256sum "$STAGE0_PAYLOAD_TOOL_BINARY" >"$STAGE0_PAYLOAD_BUILD_DIR/expose-tool.sha256"
+
+    install -m 0644 "$STAGE0_PAYLOAD_RC" "$STAGE0_PAYLOAD_RC_BUILD"
+    sha256sum "$STAGE0_PAYLOAD_RC_BUILD" >"$STAGE0_PAYLOAD_BUILD_DIR/expose-rc.sha256"
+    {
+        echo "stage0_payload_tool_source=$STAGE0_PAYLOAD_TOOL_SOURCE"
+        echo "stage0_payload_rc_source=$STAGE0_PAYLOAD_RC"
+        echo "stage0_payload_rc_build=$STAGE0_PAYLOAD_RC_BUILD"
+        printf 'payload_cflags='
+        printf ' %q' "${PAYLOAD_CFLAGS[@]}"
+        printf '\n'
+    } >"$STAGE0_PAYLOAD_BUILD_DIR/inputs.txt"
+fi
+
 echo "Assembling built-in initramfs root: $INITRAMFS_ROOT"
 rm -rf "$INITRAMFS_ROOT"
 mkdir -p "$INITRAMFS_ROOT/dev" "$INITRAMFS_ROOT/proc" "$INITRAMFS_ROOT/sys"
 install -m 0755 "$NATIVE_INIT_BINARY" "$INITRAMFS_ROOT/expose-init"
+if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
+    install -m 0755 "$STAGE0_PAYLOAD_TOOL_BINARY" "$INITRAMFS_ROOT/expose-tool"
+    install -m 0644 "$STAGE0_PAYLOAD_RC_BUILD" "$INITRAMFS_ROOT/expose-rc"
+fi
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
     MODULE_LOAD_OUTPUT="$INITRAMFS_ROOT/expose-modules.load"
     MODULE_LOAD_SOURCE="$VENDOR_MODULE_LOAD_LIST"
@@ -421,6 +489,10 @@ fi
 find "$INITRAMFS_ROOT" -maxdepth 3 -printf '%M %u %g %s %p -> %l\n' |
     sort >"$OUTPUT_DIR/initramfs-root-tree.txt"
 sha256sum "$INITRAMFS_ROOT/expose-init" >"$OUTPUT_DIR/initramfs-expose-init.sha256"
+if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
+    sha256sum "$INITRAMFS_ROOT/expose-tool" >"$OUTPUT_DIR/initramfs-expose-tool.sha256"
+    sha256sum "$INITRAMFS_ROOT/expose-rc" >"$OUTPUT_DIR/initramfs-expose-rc.sha256"
+fi
 
 echo "Building source-kernel boot image"
 LABEL="$LABEL" \
@@ -447,4 +519,8 @@ echo "  probe_tag=$PROBE_TAG"
 echo "  output_dir=$OUTPUT_DIR"
 echo "  boot_img=$OUTPUT_DIR/boot.img"
 echo "  native_init=$NATIVE_INIT_BINARY"
+if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
+    echo "  payload_tool=$STAGE0_PAYLOAD_TOOL_BINARY"
+    echo "  payload_rc=$STAGE0_PAYLOAD_RC_BUILD"
+fi
 echo "  initramfs_root=$INITRAMFS_ROOT"

@@ -95,7 +95,7 @@ This is the single most important rule in this document. It is the direct operat
 |---|---|---|---|---|---|---|---|
 | **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; now primary early-userspace experiment unit per LLP 0114** |
 | **Silver / Unit 2** | Silver | A069P | TBD | TBD | TBD | **Experiment** | **Linux-side baseline captured; non-persistent source-kernel built-in initramfs PID 1 probes, including native `/expose-init`, succeeded on 2026-04-28 per LLP 0114; persistent writes still require explicit write-scope record** |
-| **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Experiment-capable reserve** | Silver phone in clear case; retail-box identifiers and first stock captures recorded on 2026-04-28; bootloader unlocked and the first non-persistent stock-cert source-kernel `fastboot boot` probe returned to Android |
+| **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Experiment-capable reserve** | Silver phone in clear case; retail-box identifiers and first stock captures recorded on 2026-04-28; bootloader unlocked; non-persistent source-kernel and 30-second stage0 control-plane probes returned to Android |
 
 **Current fleet state (2026-04-28):** the pink unit has been recovered from
 Qualcomm `9008` EDL to stock Android with authorized `adb` per LLP 0113 and has
@@ -107,9 +107,10 @@ non-persistent `fastboot boot` and returned to stock Android. The newly arrived
 third unit is another silver unit in a clear case, so its bench name is
 **Clear**. Clear's first stock Android and locked bootloader captures are now
 recorded, and its bootloader was unlocked after the operator confirmed the
-device-side prompt. Clear has also completed one non-persistent source-kernel
-`fastboot boot` probe and returned to stock Android, so it is now an
-experiment-capable reserve rather than a sealed or locked reserve.
+device-side prompt. Clear has completed both a clean source-kernel
+`fastboot boot` probe and a 30-second native PID 1 stage0 control-plane probe,
+then returned to stock Android, so it is now an experiment-capable reserve
+rather than a sealed or locked reserve.
 
 ### Pink unit (current primary)
 
@@ -220,6 +221,9 @@ Operational record and rule for this unit:
 - first Clear source-kernel probe on 2026-04-28: non-persistent `fastboot boot` of `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-stockcert-clean-001/boot.img` (`sha256=f609233de0d7c32b3814abac80463e3451b778760f072c79a97c688112d2510d`) returned to Android; runner bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T214447Z-clear-unit3-stockcert-clean-001/`
 - probe evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T214522Z/`; `/proc/version` showed `kleaf@expose-stockcert-clean`, `sys_boot_completed=1`, verified boot remained `orange`, `ro.boot.flash.locked=0`, slot remained `_a`, and the stock build fingerprint remained `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
 - pre-probe bootloader bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T214447Z-pre-clear-unit3-stockcert-clean-001-fastboot/`; post-probe bootloader bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T214530Z-post-clear-unit3-stockcert-clean-001-fastboot/`; both report product `FroggerPro`, serial `00339362A001843`, `unlocked=yes`, current slot `a`, slot count `2`, and `is-userspace=no`
+- Clear 30-second stage0 control-plane probe on 2026-04-28: non-persistent `fastboot boot` of `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-control-plane-001-silver/boot.img` (`sha256=5c5e98ce9d1edd97ee4a27b23c47110a44cad9f5a4b56c8252d68635c42cd765`) returned to Android; runner bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T215233Z-clear-unit3-stage0-control-plane-030-001/`
+- control-plane evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T215347Z/`; `/proc/version` showed `kleaf@expose-stage0-control-030`; logcat retained `350` `EXPOSE-BUILTIN-NATIVE-INIT` lines; one-pass module loading reported `requested_per_pass=120 loaded=120 existed=0 failed=0 skipped=0`; storage reached `by_name=115` at poll tick `1`; `/dev/block/by-name/metadata` mounted read-only at `/expose-metadata` and `/expose-control-metadata`; control ticks `0` through `30` held `by_name=115`, `metadata_entries=11`, and `tmp_entries=0`; stock handoff logged `event=handoff target=/init argv_count=1`
+- control-plane pre-probe bootloader bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T215233Z-pre-clear-unit3-stage0-control-plane-030-001-fastboot/`; post-probe bootloader bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T215352Z-post-clear-unit3-stage0-control-plane-030-001-fastboot/`; both report product `FroggerPro`, serial `00339362A001843`, `unlocked=yes`, current slot `a`, slot count `2`, and `is-userspace=no`
 - keep the clear case on while using **Clear** as its bench name; if the case comes off, add a different physical label before bench work
 - keep persistent partition writes on Clear behind an explicit write-scope record with target partition, slot, input image, stock restore image, and host recovery path
 

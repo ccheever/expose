@@ -1803,6 +1803,203 @@ Bounded control-plane interpretation:
   stage0 that reboots after its own timeout, giving us a self-contained
   temporary OS boot rather than a stock-Android-assisted evidence path
 
+Clear 30-second control-plane confirmation, 2026-04-28:
+
+- device serial: `00339362A001843`
+- label: `clear-unit3-stage0-control-plane-030-001`
+- boot image:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-control-plane-001-silver/boot.img`
+- boot image SHA-256:
+  `5c5e98ce9d1edd97ee4a27b23c47110a44cad9f5a4b56c8252d68635c42cd765`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T215233Z-clear-unit3-stage0-control-plane-030-001/`
+- Android-side evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T215347Z/`
+- pre-probe bootloader-state evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T215233Z-pre-clear-unit3-stage0-control-plane-030-001-fastboot/`
+- post-probe bootloader-state evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T215352Z-post-clear-unit3-stage0-control-plane-030-001-fastboot/`
+
+Clear result:
+
+- `fastboot boot` handed off and Android returned with `sys_boot_completed=1`,
+  slot `_a`, verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- same-boot evidence showed the source kernel marker
+  `kleaf@expose-stage0-control-030`
+- logcat retained `350` `EXPOSE-BUILTIN-NATIVE-INIT` lines
+- dependency-expanded module loading succeeded in one pass:
+  `event=stage0_module_load_done requested_per_pass=120 loaded=120 existed=0
+  failed=0 skipped=0`
+- storage reached `by_name=115` at poll tick `1`, current-slot boot-chain
+  headers were parsed for `boot_a`, `init_boot_a`, and `vendor_boot_a`, and
+  `super` metadata geometry read `magic_le=0x616c4467`
+- `/dev/block/by-name/metadata` mounted read-only as f2fs at both
+  `/expose-metadata` and `/expose-control-metadata`
+- control ticks `0` through `30` held a stable no-stock-init window with
+  `by_name=115`, `metadata_entries=11`, and `tmp_entries=0`
+- cleanup and stock handoff completed with
+  `event=handoff target=/init argv_count=1`
+- post-probe bootloader-state capture still reported `unlocked=yes`, current
+  slot `a`, slot count `2`, and `is-userspace=no`
+
+Clear interpretation:
+
+- the meaningful M7 control-plane frontier is now reproduced on the new Clear
+  unit, not only on silver
+- this gives the project a second unlocked handset that can run the
+  non-persistent native PID 1 storage/control-plane lane before stock Android
+  starts
+- M8 can now move from plan to implementation without depending on a single
+  device's behavior
+
+### M8: Deterministic Initramfs Userspace Payload
+
+Status: In implementation.
+
+Goal:
+
+> Replace the M7 bounded observation loop with a deterministic, repo-defined
+> userspace payload that performs reproducible work from the silver stage0
+> window and still hands off cleanly to stock init.
+
+The M7 control-plane probes proved that native PID 1 can hold the machine for
+30 seconds with private `/dev`, the stock vendor storage stack loaded, and a
+read-only `metadata` mount. What they did not prove is that we can run
+**reproducible userspace work** from initramfs — every probe so far has
+embedded its work directly in `expose-init.c` behind compile-time flags, which
+is fine for boundary-finding but bad as a basis for an actual OS payload.
+
+M8 lifts the work out of `expose-init.c` and into a payload defined by repo
+files: one or more static native helper binaries, an `expose-rc` driver
+(shell or native) that runs them in a fixed sequence, and explicit input/output
+contracts on tmpfs. `expose-init.c` becomes a thin supervisor that mounts the
+substrate, executes `expose-rc`, captures its evidence, then hands off.
+
+Linux tasks:
+
+1. Define the payload contents in repo source under
+   `src/phase0/nothing-builtin-init/payload/` rather than as builder flags.
+2. Provide static AArch64 binaries for whatever the payload needs (initial set
+   suggested: a tiny boot-chain header parser, a metadata directory walker, and
+   a kmsg logger). Do not depend on BusyBox alone — at least one helper must
+   be Expose-compiled.
+3. Add an `expose-rc` driver that runs the helpers in a fixed order, writes
+   structured progress markers to `/dev/kmsg`, and exits with a deterministic
+   status.
+4. Update `scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh` to
+   embed the payload tree in the built-in initramfs without further per-build
+   environment-variable shaping; the only knobs should be evidence label and
+   dwell.
+5. Reduce the compile-time flags inside `expose-init.c` accordingly; the
+   payload, not the C source, should drive what runs.
+
+Silver tasks (Linux bench):
+
+1. Run the probe with the existing `fastboot boot` flow.
+2. Capture the standard runner + Android evidence bundles.
+3. Confirm the `expose-rc` markers appear in same-boot logcat in the order the
+   driver ran them.
+4. Confirm stock Android returns with `sys.boot_completed=1`, slot `_a`, and
+   the stock fingerprint.
+
+Acceptance:
+
+- the payload tree is defined in repo source, not in a builder flag matrix
+- temporary boot succeeds and Android returns to authorized ADB
+- `expose-rc` markers are present in same-boot logcat in the expected order
+- stage0 cleanup and stock handoff still log successfully
+- a second probe built from the same repo state produces a byte-identical
+  initramfs payload manifest
+
+Stop condition:
+
+- if the payload destabilizes stock init handoff, reduce scope (fewer helpers,
+  shorter sequence) before retrying
+- do not advance to M9 (no-handoff) until M8 is repeatable on silver
+
+### M9: Self-Contained Temporary OS Session
+
+Status: Planned.
+
+Goal:
+
+> Prove silver can run a bounded session under our PID 1 without handing off
+> to stock `/init`, then end deterministically without manual recovery.
+
+This is the first milestone where the project owns the machine without stock
+Android running underneath. The session must end on its own — by clean
+`reboot()`, by `sysrq` panic, or by a kernel-watchdog reset triggered before
+any persistent state is touched — so the device returns to installed stock
+Android afterward without a cable, button combo, or Windows-side recovery.
+
+M6's persistent stage0 supervisor failure is the cautionary precedent: a
+no-handoff path on persistent `init_boot_a` already produced one Windows-side
+restore. M9 keeps the no-handoff property but stays on silver's
+non-persistent `fastboot boot` lane, so a worst-case crash recovers by a
+single power-cycle plus reboot to stock — not by reflashing.
+
+Linux tasks:
+
+1. Add a no-handoff exit path to `expose-init`: a configured-duration session
+   that ends by syscalling `reboot(LINUX_REBOOT_CMD_RESTART)` after explicit
+   unmount, with a `sysrq`-trigger fallback if the orderly reboot fails.
+2. Pick a durable evidence channel that survives no-handoff exit. Candidates,
+   in order of preference: pstore/ramoops with a kernel config that enables
+   `/sys/fs/pstore` on the next boot; a tmpfs dump committed via short
+   read-only mount of `metadata` or another partition before exit; a
+   serial-console capture if a UART is reachable.
+3. Build a probe that reuses M8's deterministic payload but exits via the
+   no-handoff path instead of `execve`-ing stock `/init`.
+
+Silver tasks:
+
+1. Run the probe.
+2. Confirm the device returns to installed stock Android after the bounded
+   session, without manual key intervention.
+3. Pull the durable evidence channel after the next stock boot and confirm
+   it captured what stage0 actually did.
+
+Acceptance:
+
+- silver does not require manual recovery to return to stock Android
+- the bounded session held PID 1 for the configured duration
+- stock Android returns under the next boot with `sys.boot_completed=1`,
+  slot `_a`, stock fingerprint, and stock `/proc/version`
+- post-reboot evidence shows the stage0 sequence that ran, despite same-boot
+  Android logcat being unavailable
+
+Stop condition:
+
+- if the device requires manual recovery (button combo, Windows tooling,
+  or USB host change) to return to stock Android, treat this as a stop-loss
+  event
+- do not retry without an additional safety margin: shorter timeout, more
+  conservative cleanup, or a pre-tested kernel panic path that the bootloader
+  is known to recover from
+
+### Successor sketches
+
+These are deliberately not numbered milestones yet. They are recorded so the
+plan does not pretend the ladder ends at M9.
+
+- **Persistent source-kernel `boot_a` on pink.** Take the silver
+  source-kernel + built-in initramfs path and persist its `boot.img` to
+  `boot_a` on the pink unit, with the existing stock-image restore path
+  staged. This is the first time the project relies on a non-stock kernel
+  surviving a reboot. It must follow the LLP 0107 hard rule and include a
+  fresh stock-`boot_a` archive plus an evidence-rich rollback drill.
+- **Persistent stage0 on `init_boot_a` for pink.** Once M9 is repeatable on
+  silver and the persistent `boot_a` step above has succeeded and been
+  reverted at least once, consider re-attempting a stage0 supervisor in
+  persistent `init_boot_a`. The M6 supervisor failure (EXP013) is the
+  benchmark to beat: any persistent stage0 must demonstrably exit before stock
+  init's watchdog window and must have a durable rollback signal.
+- **Hardware bring-up axis.** Display panel, touch input, and a usable
+  console are not part of this ladder. They will need their own plan once
+  there is a stable enough custom userspace to host them. Do not let M-numbers
+  on this plan grow to cover them; start a sibling plan instead.
+
 ## Windows Execution Template
 
 Use this for each temporary boot probe:
