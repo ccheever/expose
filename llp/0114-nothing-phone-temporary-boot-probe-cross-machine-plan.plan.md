@@ -845,6 +845,26 @@ Interpretation:
 - private `devtmpfs` did not mount in this context, so the failed scout's `/dev` behavior remains a separate risk boundary
 - this result makes canonical mountpoint pollution less likely to be the only issue; next steps should isolate either private `/dev` setup or one additional private `sysfs` observation rather than reintroducing the full scout
 
+Persistent `init_boot_a` private dev tmpfs isolation, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `60f5495` with `PROBE_MODE=init-wrapper-private-dev-tmpfs-isolation-with-build-prop`
+- artifact label: `initboot-private-dev-tmpfs-isolation-001`
+- artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-dev-tmpfs-isolation-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-dev-tmpfs-isolation-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-dev-tmpfs-isolation-001/init_boot.img`, SHA-256 `2afb0d5310e080730265dd90ec8096b3c7c0522cbe0c37f0cd7acdd602200fb1`, size `8388608`
+- wrapper shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added with private tmpfs/device-node helpers; new `/init` creates `/dev/kmsg` only if needed, mounts private tmpfs at `/expose-devtmp`, creates `null`, `zero`, `random`, `urandom`, and `kmsg` character devices there, writes one marker through private `/expose-devtmp/kmsg`, unmounts `/expose-devtmp`, then immediately `exec`s stock `/init`; it does not mount over stock `/proc`, `/sys`, `/dev`, or `/tmp`, and it does not mount `devtmpfs`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP009`; file mode stayed `0644`
+- Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T103632Z-init-boot-a-private-dev-tmpfs-isolation-001-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T103632Z-init-boot-a-private-dev-tmpfs-isolation-001-windows/`
+- runner note: the first stdin-backed PowerShell run stopped after `adb reboot bootloader` because `adb` consumed the remaining stdin; the phone was in fastboot, and the drill resumed with a file-backed PowerShell runner
+- result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1` at the runner's `30` second poll, slot `_a`, verified boot `orange`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP009`; the stock restore then returned at the `30` second poll with `ro.bootimage.build.id=AQ3A.250924.001`
+- execution marker result: `post-probe-logcat-all.txt` recorded private tmpfs mounted on `/expose-devtmp`, successful creation of private `null`, `zero`, `random`, `urandom`, and `kmsg` character devices, a successful write through `/expose-devtmp/kmsg`, successful unmount of `/expose-devtmp`, and handoff to `/init.expose-stock`; `post-restore-expose-markers.txt` was empty
+
+Interpretation:
+
+- a private tmpfs-backed device skeleton before stock init is tolerated when unmounted before handoff
+- the earlier private `devtmpfs` failure is not a general inability to create device nodes from the wrapper; it is narrower to `devtmpfs` availability/permissions or to canonical `/dev` side effects
+- the next boundary can be either a tiny private `/proc` + private dev tmpfs combined service substrate, or a direct but still short-lived handoff experiment that starts one controlled helper before returning to stock init
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
