@@ -4,9 +4,9 @@
 # @ref LLP 0114#m6-early-userspace-init_boot-gate — after the property-only
 # init_boot breadcrumb passed, the minimal wrapper mode pairs a build.prop
 # control with immediate stock /init handoff. The short-delay, uname-observe,
-# and private-mount modes isolate bounded PID 1 work, while the pre-Android
-# scout mode is deliberately guarded because its first run caused a
-# bootloader/logo loop.
+# private-mount, and private-dev-tmpfs-isolation modes isolate bounded PID 1
+# work, while the pre-Android scout mode is deliberately guarded because its
+# first run caused a bootloader/logo loop.
 
 set -euo pipefail
 
@@ -156,7 +156,7 @@ if [ "$PROBE_MODE" = "init-wrapper-preandroid-scout-with-build-prop" ] &&
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-private-dev-tmpfs-isolation-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
         NEED_BUSYBOX="yes"
         ;;
     *)
@@ -286,7 +286,7 @@ if [ ! -x init ]; then
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-uname-observe-with-build-prop|init-wrapper-private-mount-inventory-with-build-prop|init-wrapper-private-dev-tmpfs-isolation-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
     BUILD_PROP_PATH="system/etc/ramdisk/build.prop"
     if [ ! -f "\$BUILD_PROP_PATH" ]; then
         echo "ERROR: Stock ramdisk build.prop not found: \$BUILD_PROP_PATH" >&2
@@ -637,6 +637,100 @@ EOS
             init
         chmod 0755 init
         ;;
+    init-wrapper-private-dev-tmpfs-isolation-with-build-prop)
+        mv init "$STOCK_INIT_BACKUP_NAME"
+        mkdir -p bin dev expose-devtmp
+        install -m 0755 "$BUSYBOX_BIN" bin/busybox
+        for cmd in sh mkdir mknod mount umount ls chmod rm; do
+            ln -sf busybox "bin/\$cmd"
+        done
+
+        cat >init <<'EOS'
+#!/bin/sh
+# @ref LLP 0114#m6-early-userspace-init_boot-gate - isolate the /dev boundary
+# by using a private tmpfs device skeleton, never canonical /dev or devtmpfs.
+
+PATH=/bin
+PROBE_TAG="__PROBE_TAG__"
+
+ensure_kmsg() {
+    [ -e /dev/kmsg ] && return 0
+    mkdir -p /dev 2>/dev/null || true
+    mknod /dev/kmsg c 1 11 2>/dev/null || true
+    [ -e /dev/kmsg ]
+}
+
+log() {
+    if ensure_kmsg; then
+        echo "<6>EXPOSE-PRIVDEV: tag=\$PROBE_TAG \$*" >/dev/kmsg 2>/dev/null || true
+    fi
+}
+
+log_list() {
+    label="\$1"
+    path="\$2"
+    if [ -d "\$path" ]; then
+        ls -l "\$path" 2>/dev/null | while IFS= read -r line; do
+            log "\$label=\$line"
+        done
+    else
+        log "\$label=missing path=\$path"
+    fi
+}
+
+make_node() {
+    path="\$1"
+    major="\$2"
+    minor="\$3"
+    mode="\$4"
+    rm -f "\$path" 2>/dev/null || true
+    if mknod "\$path" c "\$major" "\$minor" 2>/dev/null; then
+        chmod "\$mode" "\$path" 2>/dev/null || true
+        log "mknod path=\$path major=\$major minor=\$minor mode=\$mode result=created"
+    else
+        log "mknod path=\$path major=\$major minor=\$minor mode=\$mode result=failed"
+    fi
+}
+
+log "event=entered observation=private-dev-tmpfs-isolation"
+
+mkdir -p /expose-devtmp 2>/dev/null || true
+if mount -t tmpfs -o mode=0755,size=64k tmpfs /expose-devtmp 2>/dev/null; then
+    log "mount target=/expose-devtmp type=tmpfs result=mounted"
+    make_node /expose-devtmp/null 1 3 0666
+    make_node /expose-devtmp/zero 1 5 0666
+    make_node /expose-devtmp/random 1 8 0666
+    make_node /expose-devtmp/urandom 1 9 0666
+    make_node /expose-devtmp/kmsg 1 11 0600
+    log_list "private_devtmp" /expose-devtmp
+    if echo "<6>EXPOSE-PRIVDEVKMSG: tag=\$PROBE_TAG event=private-kmsg-write" >/expose-devtmp/kmsg 2>/dev/null; then
+        log "private_kmsg path=/expose-devtmp/kmsg result=wrote"
+    else
+        log "private_kmsg path=/expose-devtmp/kmsg result=failed"
+    fi
+    if umount /expose-devtmp 2>/dev/null; then
+        log "umount target=/expose-devtmp result=unmounted"
+    else
+        log "umount target=/expose-devtmp result=failed"
+    fi
+else
+    log "mount target=/expose-devtmp type=tmpfs result=failed"
+fi
+
+if [ -x /__STOCK_INIT_BACKUP_NAME__ ]; then
+    log "event=handoff target=/__STOCK_INIT_BACKUP_NAME__"
+    exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+fi
+
+log "event=missing-target target=/__STOCK_INIT_BACKUP_NAME__"
+exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+EOS
+        sed -i \
+            -e "s|__PROBE_TAG__|$PROBE_TAG|g" \
+            -e "s|__STOCK_INIT_BACKUP_NAME__|$STOCK_INIT_BACKUP_NAME|g" \
+            init
+        chmod 0755 init
+        ;;
     init-wrapper-preandroid-scout-with-build-prop)
         mv init "$STOCK_INIT_BACKUP_NAME"
         mkdir -p bin dev proc sys tmp config
@@ -742,7 +836,7 @@ EOS
         ;;
     *)
         echo "ERROR: Unsupported PROBE_MODE: $PROBE_MODE" >&2
-        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-short-delay-with-build-prop, init-wrapper-uname-observe-with-build-prop, init-wrapper-private-mount-inventory-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
+        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-short-delay-with-build-prop, init-wrapper-uname-observe-with-build-prop, init-wrapper-private-mount-inventory-with-build-prop, init-wrapper-private-dev-tmpfs-isolation-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
         exit 1
         ;;
 esac
