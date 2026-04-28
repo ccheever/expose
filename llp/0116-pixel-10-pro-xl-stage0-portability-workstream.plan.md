@@ -1,0 +1,247 @@
+# LLP 0116: Pixel 10 Pro XL Stage0 Portability Workstream
+
+**Type:** Plan
+**Status:** Draft
+**Systems:** Boot, Build, Device Support, Stage0
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-04-28
+**Revised:** 2026-04-28
+**Related:** LLP 0091, LLP 0105, LLP 0108, LLP 0110, LLP 0111, LLP 0114
+
+## Summary
+
+This plan defines a single, bounded parallel workstream the Linux build machine can run on the **Pixel 10 Pro XL** (`mustang`, Tensor G5) while the Nothing Phone (4a) Pro fleet remains the primary stage0 target.
+
+The job is narrow: **port the Nothing source-kernel built-in-initramfs `expose-init` / `expose-tool` probe to the Pixel kernel and prove the same stage0 binary can run on Tensor.**
+
+This is deliberately not the ordinary Pixel `boot.img` ramdisk path. LLP 0108 already showed that Pixel `boot.img` cmdline changes work, but that `boot.img` ramdisk swaps did not prove early-userspace control. This workstream tests the newer Nothing M7 mechanism from LLP 0114: a source-built kernel with `/expose-init` embedded through `CONFIG_INITRAMFS_SOURCE`, selected with `rdinit=/expose-init init=/expose-init`, and handed to the phone through non-persistent `fastboot boot`.
+
+This is not a graphics, modem, camera, or daily-driver track. It is a portability and toolchain track. It uses the Pixel because:
+
+- the Pixel's restore path is already proven (LLP 0108) - recovery is a fastboot/Android Flash Tool round-trip, not an EDL rescue exercise
+- the Pixel kernel sources are public and Bazel/Kleaf-built
+- it forces stage0 code and boot-image packaging to expose their device-abstraction boundary now, while there is still only one device they target
+
+The Pixel does not get promoted to a primary device on the strength of this work. If portability fails, that is also a useful answer.
+
+## Motivation
+
+The current `src/phase0/nothing-builtin-init/` tree is implicitly Qualcomm/Nothing-shaped:
+
+- `scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh` is one ~550-line script that knows about `FroggerPro` partition layout, vendor modules from the Nothing ramdisk, Qualcomm clang prebuilts, direct `make` kernel builds, and Nothing's stock `boot.img` repack rules.
+- `expose-init.c` (~1550 lines) has few hard-coded Nothing facts, but its `STAGE0_*` knobs were exercised only against `FroggerPro` reality: Qualcomm storage modules, `/dev/block/by-name` shape, slot suffix discovery, metadata mounting, and source-kernel handoff timing.
+- The boundary between *what stage0 does on every Expose phone* and *what stage0 does because the device is Nothing* is currently invisible.
+
+A second device target is the cheapest test of that boundary. If `expose-init` runs unmodified on Tensor with a different kernel build system, partition layout, and vendor module set, that tells us the stage0 design is portable. If it does not, the failure is exactly the design feedback we want before the Nothing path ossifies.
+
+This is also the right time to do this. The Nothing track just proved the source-kernel built-in-initramfs lane through M7, including native PID 1 execution, short dwell-then-handoff evidence, explicit `/dev`, storage bring-up, read-only metadata mounting, and a bounded control-plane window. The Pixel is restored to stock and confirmed bootable from `fastboot boot`; the build machine can explore the Tensor build path without consuming phone time.
+
+## Scope
+
+### In scope
+
+- A Pixel-targeted source-kernel built-in-initramfs builder that preserves the Nothing builder's artifact contract while using the Pixel/Tensor kernel build system.
+- A Tensor kernel source checkout and reproducible local build, producing the kernel artifact that the Pixel `boot.img` accepts.
+- A footer-aware Pixel `boot.img` packaging path that preserves the LLP 0108 AVB/header metadata requirements while replacing the kernel with the Tensor source-built output.
+- Transient `fastboot boot` probes on Pixel that first prove evidence-preserving native handoff, then optionally test the same lifecycle modes Nothing already exercised.
+- An evidence bundle equivalent in spirit to the Nothing M7 evidence, captured with Pixel-specific marker handling.
+- A later refactor pass on `src/phase0/nothing-builtin-init/` after hardware proves the Pixel path is real, extracting only the device boundary that has actually been observed.
+
+### Out of scope
+
+- Persistent flashing of any Pixel partition.
+- First-probe no-handoff dwell without a proven durable evidence channel.
+- GPU bring-up of any kind. LLP 0110 owns that question.
+- Modem, camera, sensors.
+- Pixel vendor-module loading or storage/control-plane work until the basic source-kernel built-in-initramfs handoff is proven.
+- Any change to the Nothing critical path. If this workstream ever needs Nothing engineering attention, it yields immediately per LLP 0105's guardrails.
+
+## Build-Machine Workstream
+
+This is the part the build machine can chew on independent of phone state. Each milestone produces an artifact that is reviewable without a Pixel attached.
+
+### M1. Tensor kernel source build (build-machine only)
+
+Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.
+
+Tasks:
+
+1. Identify the kernel source tag matching the current Pixel stock build `CP1A.260405.005` (the active stock reference per LLP 0108). Google publishes Pixel kernel sources at `kernel.googlesource.com`; the Tensor G5 / `laguna` tree is the relevant one.
+2. Stage the source under `$HOME/expose-build/kernel/pixel-10-pro-xl/<tag>/` using the upstream workflow the tree expects.
+3. Get the Google clang prebuilts and any other toolchain dependencies onto the build machine. Do not assume the Nothing `CLANG_DIR` layout is sufficient; record the Pixel build's actual toolchain contract.
+4. Run an unmodified vendor build to confirm the toolchain works end-to-end. The artifact at this point is just "we can build *some* Tensor kernel image."
+5. Capture the build command line, environment, source ref, toolchain version, output artifact names, image sizes, and `sha256` values into a Phase 0-style notes file under `docs/`.
+
+Done when: `$HOME/expose-build/kernel/pixel-10-pro-xl/<tag>/out/` contains a Pixel kernel artifact the build machine produced from source, and the recipe is recorded.
+
+### M2. Pixel/Kleaf built-in-initramfs builder
+
+Goal: a `scripts/build-pixel-10-pro-xl-builtin-initramfs-boot-probe.sh` that produces a non-persistent Pixel `boot.img` containing a Tensor source-built kernel with `/expose-init` embedded through `CONFIG_INITRAMFS_SOURCE`.
+
+This builder should reuse the **contract** of the Nothing builder, not blindly copy its implementation. The Nothing path assumes direct `make olddefconfig`, `scripts/config`, and `arch/arm64/boot/Image`; the Pixel path is expected to be Bazel/Kleaf-shaped and must have its own adapter.
+
+Tasks:
+
+1. Define the Pixel builder interface to match the Nothing artifact contract where useful: `LABEL`, `PROBE_TAG`, `OUTPUT_DIR`, built-in-initramfs manifest, `inputs.txt`, `manifest.txt`, `boot.img.sha256`, kernel build log, and source diff/config summary.
+2. Add a Pixel/Tensor kernel adapter that answers these questions explicitly:
+   - how `CONFIG_INITRAMFS_SOURCE` is injected into the Pixel build
+   - which Pixel build target produces the bootable kernel payload
+   - whether the output is `Image`, `Image.lz4`, or another artifact
+   - how KMI/vendor expectations are preserved or intentionally changed
+3. Reuse `src/phase0/nothing-builtin-init/expose-init.c` and `payload/expose-tool.c` unmodified for the first build. Compile the native userspace binaries with the Tensor/AArch64 toolchain used by the Pixel kernel path.
+4. Package the source-built kernel into the staged `CP1A.260405.005` Pixel `boot.img` container using the footer-aware recipe from LLP 0108: preserve stock header fields and append an unsigned AVB hash footer with the stock partition size, rollback index, salt, and `com.android.build.boot.*` properties.
+5. Output to `$HOME/expose-build/firmware/pixel-10-pro-xl/probe-images/<label>/boot.img` and record the resulting size and `sha256`.
+
+Done when: a Pixel `boot.img` exists on disk that contains a Tensor source-built kernel with `/expose-init` embedded as a built-in initramfs payload, and the manifest proves both the kernel artifact and the initramfs manifest are known inputs.
+
+If this milestone needs `expose-init.c` to change to compile for Tensor, that is the first portability finding. Capture the diff and the reason in a `docs/` note before continuing. Do not refactor the shared stage0 tree yet.
+
+### M3. Evidence and runner contract update
+
+Goal: make the Pixel evidence path first-class for the source-kernel built-in-initramfs lane before the phone session starts.
+
+Tasks:
+
+1. Update the Pixel runner/evidence contract so it records:
+   - `EXPOSE-BUILTIN-NATIVE-INIT` logcat lines
+   - source-kernel `/proc/version` marker
+   - `/proc/cmdline` with `rdinit=/expose-init init=/expose-init`
+   - probe label, boot image path, and boot image `sha256`
+   - fastboot-visible failure capture instructions if Android does not return
+2. Keep `EXPECTED_FASTBOOT_PRODUCT=mustang` and serial pinning mandatory when more than one Android/fastboot target is attached.
+3. Treat absence of same-boot evidence as an inconclusive run, not as success.
+
+Done when: the phone-side P1 acceptance criteria can be checked from a single Pixel evidence bundle and the build manifest.
+
+## Phone-Side Workstream
+
+Phone interaction is bounded and only happens when there is a concrete artifact from M2 to test. Each phone session is a single round-trip.
+
+### P1. First Pixel source-kernel built-in-initramfs handoff
+
+Preconditions:
+
+- M2 has produced a `boot.img`
+- M3 has updated the evidence contract for built-in-initramfs markers
+- The Pixel is in unlocked, restored stock state per LLP 0108
+- `fastboot` sees the device, with `ANDROID_SERIAL` or `FASTBOOT_SERIAL` pinned if any other device is attached
+
+Steps:
+
+1. Build the most conservative evidence-preserving image: native `/expose-init` enters, writes `EXPOSE-BUILTIN-NATIVE-INIT` markers, and immediately `execve`s stock `/init`. No stage0 dwell, no storage probe, no vendor-module loading, no control-plane payload.
+2. `fastboot boot <image>` with the M2 artifact.
+3. Wait for Android to return and reach `sys.boot_completed=1`.
+4. Capture probe evidence using the Pixel evidence bundle contract from M3.
+5. Confirm stock Android returns and verified-boot state is the expected `orange` (unlocked) / not `red`.
+
+Acceptance:
+
+- same-boot evidence shows the source-kernel marker in `/proc/version`
+- logcat contains `EXPOSE-BUILTIN-NATIVE-INIT` entry and handoff markers
+- `/proc/cmdline` shows `rdinit=/expose-init init=/expose-init`
+- Android returns with the stock system fingerprint and expected slot state
+
+Outcomes:
+
+- **Markers present and stock returns under the source kernel:** built-in-initramfs stage0 entry is proven on Tensor.
+- **Stock returns but markers are absent:** inconclusive. Check whether the source kernel actually booted, whether log retention filtered the evidence, or whether the boot chain ignored the built-in initramfs path.
+- **Does not return to Android but remains fastboot-visible:** capture bootloader state before retrying.
+- **Falls below fastboot visibility:** stop the Pixel workstream and recover through the LLP 0108 recovery ladder.
+
+### P2. Basic lifecycle parity probes
+
+Once P1 succeeds, walk only the lifecycle modes that do not depend on Tensor storage/module bring-up:
+
+- short dwell-then-handoff (`NATIVE_INIT_STAGE0_DWELL_HANDOFF=1`, default to the short Nothing-proven dwell rather than 20 seconds)
+- poll handoff without storage/control-plane expectations (`NATIVE_INIT_STAGE0_POLL_HANDOFF=1`)
+- explicit-dev substrate (`NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`) if the prior poll indicates `/dev` behavior needs the same isolation Nothing needed
+
+Each mode produces an evidence bundle with source-kernel `/proc/version`, retained native PID 1 markers, cleanup markers, stock handoff, and clean Android return.
+
+Do not run no-handoff dwell as part of P2 unless P4's durable evidence requirement has already been satisfied. A clean reboot without same-boot markers is not enough to prove what stage0 did.
+
+### P3. Tensor storage and module frontier
+
+Only after P1 and the basic P2 handoff probes succeed should the Pixel path ask whether the Nothing storage/control-plane sequence ports to Tensor.
+
+Tasks:
+
+1. Determine whether `/dev/block/by-name` appears before stock init without Pixel vendor-module loading.
+2. If not, inspect the Pixel `vendor_boot` / vendor ramdisk module layout and define a Tensor module-loading milestone rather than reusing the Nothing module list mechanically.
+3. If a module load list is required, document the module source, `modules.load` / `modules.dep` shape, dependency strategy, and failure mode before running it on hardware.
+4. Once real by-name storage exists, test read-only boot-chain inspection and a read-only metadata mount using Pixel-safe partition names.
+
+Control-plane and payload probes are gated on this milestone. They are not basic lifecycle parity tests.
+
+Done when: the workstream can say either:
+
+- Tensor stage0 storage is available without Pixel module loading, or
+- Tensor stage0 storage requires a Pixel-specific module path that has its own documented plan, or
+- Tensor storage bring-up is not worth pursuing in this bounded workstream.
+
+### P4. No-handoff dwell or self-contained session (optional)
+
+No-handoff Pixel probes are optional and only happen if there is a durable evidence channel that does not depend on same-boot Android logcat.
+
+Acceptable evidence channels include:
+
+- proven pstore/ramoops retention for the source-kernel Pixel lane
+- a demonstrated serial/debug accessory path
+- a deliberately scoped read-only storage evidence write that has its own risk review
+
+Without one of those, no-handoff dwell is an operational survivability test, not a stage0 correctness test, and should stay out of the main success path.
+
+## Refactor Gate
+
+Only refactor the shared stage0 tree after P1 proves that Pixel actually runs native `/expose-init` from a source-kernel built-in initramfs and returns under the source kernel.
+
+Goal: identify what is genuinely device-agnostic in stage0 and what is Nothing-specific or Pixel-specific.
+
+Tasks:
+
+1. Diff the Nothing and Pixel builders to find what duplicated.
+2. Move shared code into `src/phase0/builtin-init/` or similar only where the duplication is real and the hardware evidence supports the boundary.
+3. Leave Nothing-specific glue in `src/phase0/nothing-builtin-init/` and Pixel-specific glue in `src/phase0/pixel-builtin-init/`.
+4. Update both builder scripts to consume the shared source.
+5. Both builders must continue to produce byte-identical or knowably-equivalent initramfs payload manifests to their pre-refactor versions.
+
+Done when: both Nothing and Pixel build images from a shared `expose-init` core, and the boundary between shared code and per-device code is documented in the file layout itself.
+
+If the diff turns out to be tiny (the device-specific surface is genuinely just build/packaging), the refactor may be unnecessary. Recording that is a valid outcome.
+
+## Coordination With The Nothing Track
+
+This workstream **must not** consume Nothing-track engineering attention. Concretely:
+
+- M1, M2, and M3 are build-machine-only and can run while the Nothing track does literally anything else.
+- P1 through P4 require focused operator time and a working Pixel. Schedule them when the Nothing track is between phone sessions, not during them.
+- If `expose-init.c` is being actively modified for Nothing reasons, do not concurrently modify it for Pixel reasons. Either land Nothing first and rebase Pixel onto it, or vice versa. Keeping shared code stable is more important than keeping both tracks moving.
+- If a portability finding suggests `expose-init.c` should change in a way that affects Nothing behavior, that change goes through the Nothing track's review, not around it.
+
+If at any point this workstream starts to cost Nothing progress, park it. The Pixel does not have a deadline of its own.
+
+## Done When
+
+This workstream is "done" - meaning it has produced enough information to justify either continuing or parking - when:
+
+1. M1 recipe is recorded and reproducible on `build-machine`.
+2. M2 produces a Pixel `boot.img` containing a source-built Tensor kernel with built-in `/expose-init`, with checksums recorded.
+3. P1 has run at least once with an evidence bundle proving native `/expose-init` entry, source-kernel Android return, and stock handoff.
+4. The repo has either:
+   - a documented "stage0 entry is portable" finding, with any P2/P3 limits called out
+   - a documented Tensor build/boot-chain portability failure with concrete next steps
+   - a documented decision to park Pixel because the cost would pull focus from Nothing
+5. If a refactor was performed, Nothing and Pixel builder outputs remain reviewably equivalent to the pre-refactor path for their respective devices.
+
+If the answer is "stage0 entry is portable," the Pixel can sit idle until Expose has a real reason to come back to it (for example, when the security/TEE adapter from LLP 0105 Phase 3 needs a second device, or when the GPU question from LLP 0110 reopens). If the answer is "stage0 is not portable," that goes to the Nothing track as input to whatever the next stage0 design iteration is.
+
+## Open Questions
+
+1. Which exact Pixel kernel source tag matches `CP1A.260405.005`, and is the build reproducible from public sources alone?
+2. What is the correct Tensor/Kleaf mechanism for injecting `CONFIG_INITRAMFS_SOURCE` without creating an unreviewable local build fork?
+3. Which Pixel kernel artifact should replace the stock `boot.img` kernel payload, and does it need compression or signing treatment beyond the LLP 0108 footer-aware repack?
+4. Does Pixel's verified-boot enforcement on an unlocked device with `fastboot boot` of a source-built kernel work with the footer-aware `boot.img` recipe, or does it require any persistent `vbmeta` change that would disqualify this as a pure transient probe?
+5. Does same-boot Android logcat retain `EXPOSE-BUILTIN-NATIVE-INIT` markers on Pixel when `/expose-init` immediately hands off to stock `/init`?
+6. Does Tensor expose by-name storage before stock init without Pixel vendor-module loading?
+7. If Tensor needs vendor-module loading, is the module dependency surface simple enough to keep in this bounded workstream?
+8. After the first proven Pixel handoff, is the device-specific surface small enough that a third device target becomes a builder-only addition?
