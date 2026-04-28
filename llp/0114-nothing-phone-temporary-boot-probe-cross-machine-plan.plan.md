@@ -2731,6 +2731,74 @@ Clear M10 recovery-module handoff result, 2026-04-28:
   debugfs if available, and test a smaller supplier-focused module subset
   rather than embedding all recovery modules.
 
+Clear M10 role-force retry handoff result, 2026-04-28:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-role-retry-001-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-role-retry-001`
+- repo commit:
+  `afbcbac0456b64b2a38521be4007c089c1ba8221`
+- boot image SHA-256:
+  `6604ed6fb43454162086d4e30c6dd1ed816055b03eeeb600b0faa5a1451b80b7`
+- replacement kernel SHA-256:
+  `c22ef16637814afeac43aee8325d74c945e94eeea1ac95d655bb23d6c9b3ec6d`
+- native init SHA-256:
+  `57605ae7bec05419f62c7ce14886017c921d063bcfc2dad20cb49825dbffa5f1`
+- built-in initramfs manifest SHA-256:
+  `4c15d3345e09f6933ce88631219f068dfe361f4a98b1bd6cf19f69a3c29c5bb8`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-role-retry-001-clear/`
+- manual runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T235445Z-bootimg-builtin-native-stage0-m10-usb-role-retry-001-clear-manual/`
+- Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T235602Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T235207Z-debug-pre-capture-test/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T235620Z-post-bootimg-builtin-native-stage0-m10-usb-role-retry-001-clear-fastboot/`
+- build inputs: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `VENDOR_MODULE_EXPAND_DEPS=1`, `STAGE0_MODULE_LOAD_PASSES=1`,
+  `STAGE0_DWELL_SECONDS=30`, and `STAGE0_USB_ROLE_FORCE_INTERVAL=5`
+- runner note: the scripted pre-capture hit a transient fastboot/getvar hang, so
+  the image was booted with a manual runner sequence using the successful
+  standalone pre-capture. `fastboot boot` returned `OKAY`, Android returned,
+  post-return evidence recorded `sys_boot_completed=1`, slot `_a`, verified
+  boot state `orange`, and the post-bootloader capture returned to Android.
+- module result: the expanded 141-module list loaded successfully in one pass,
+  including `qti_pmic_glink.ko`, `ucsi_qti_glink.ko`, `dwc3-msm.ko`,
+  `phy-msm-m31-eusb2.ko`, `phy-msm-snps-eusb2.ko`,
+  `phy-msm-ssusb-qmp.ko`, `repeater-qti-pmic-eusb2.ko`, `fsa4480-i2c.ko`,
+  `altmode-glink.ko`, `usb_f_gsi.ko`, `usb_f_cdev.ko`, and
+  `usb_f_qdss.ko`
+- role-retry result: stage0 attempted the stock-like role/mode writes at ticks
+  `0`, `5`, `10`, `15`, `20`, `25`, and `30`. Every attempt still saw
+  `/sys/devices/platform/soc/a600000.ssusb` and `/sys/class/usb_role`, but no
+  `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3`, no
+  `/sys/bus/platform/devices/a600000.dwc3`, no `ssusb` driver symlink, no DWC3
+  driver symlink, no role-switch entries, and no `mode`, `dynamic_disable`,
+  `bus_vote`, `orientation`, or `speed` files. All role/mode writes therefore
+  failed open with `errno=2`.
+- UDC result: `/sys/class/udc` stayed empty through tick `30`:
+  `event=stage0_usb_control_snapshot tick=30 udc=0 gadgets=0`
+- stock-Android discriminator after handoff: with the same cable and host,
+  stock Android exposed `/sys/class/udc/a600000.dwc3`,
+  `/sys/class/usb_role/a600000.ssusb-role-switch`,
+  `/sys/class/usb_role/a600000.dwc3-role-switch`, the `ssusb` driver symlink to
+  `msm-dwc3`, and the DWC3 child driver symlink to `dwc3`.
+- interpretation: this closes the "maybe the role files appear later in our
+  30-second stage0 window" branch. A no-handoff bind is still not justified.
+  The next useful M10 work is not another role write; it is targeted probe
+  diagnostics for why `msm-dwc3` does not bind/create `a600000.dwc3` under our
+  PID 1 even after the module stack is loaded, especially driver bind state,
+  deferred-probe state, required supplier links/regulators, and debugfs if
+  available.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
