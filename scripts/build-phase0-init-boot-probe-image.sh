@@ -1,7 +1,9 @@
 #!/bin/bash
 # Expose OS Phase 0 — build a temporary Nothing init_boot probe image
 # @ref LLP 0066#why-android-boot-images-for-boot-init_boot-vendor_boot — modern Android devices split boot metadata across boot, init_boot, and vendor_boot
-# @ref LLP 0099#stock-init_boot-component-analysis — the safest future Nothing init_boot breadcrumb starts with a stock-/init property mutation, not another reserve-unit init wrapper
+# @ref LLP 0114#m6-early-userspace-init_boot-gate — after the property-only
+# init_boot breadcrumb passed, the minimal wrapper mode pairs a build.prop
+# control with immediate stock /init handoff.
 
 set -euo pipefail
 
@@ -140,11 +142,20 @@ require_file "$STOCK_INIT_BOOT_IMAGE"
 require_file "$STOCK_RAMDISK_IMAGE"
 ensure_avbtool
 
-if [ "$PROBE_MODE" = "init-wrapper" ] && [ ! -x "$BUSYBOX_BIN" ]; then
+case "$PROBE_MODE" in
+    init-wrapper|init-wrapper-minimal-with-build-prop)
+        NEED_BUSYBOX="yes"
+        ;;
+    *)
+        NEED_BUSYBOX="no"
+        ;;
+esac
+
+if [ "$NEED_BUSYBOX" = "yes" ] && [ ! -x "$BUSYBOX_BIN" ]; then
     "$SCRIPT_DIR/build-phase0-initramfs.sh"
 fi
 
-if [ "$PROBE_MODE" = "init-wrapper" ] && [ ! -x "$BUSYBOX_BIN" ]; then
+if [ "$NEED_BUSYBOX" = "yes" ] && [ ! -x "$BUSYBOX_BIN" ]; then
     echo "ERROR: BusyBox binary not found: $BUSYBOX_BIN" >&2
     exit 1
 fi
@@ -261,6 +272,38 @@ if [ ! -x init ]; then
     exit 1
 fi
 
+if [ "$PROBE_MODE" = "init-wrapper-minimal-with-build-prop" ]; then
+    BUILD_PROP_PATH="system/etc/ramdisk/build.prop"
+    if [ ! -f "\$BUILD_PROP_PATH" ]; then
+        echo "ERROR: Stock ramdisk build.prop not found: \$BUILD_PROP_PATH" >&2
+        exit 1
+    fi
+    BUILD_PROP_MODE="\$(stat -c '%a' "\$BUILD_PROP_PATH")"
+    awk -F= -v OFS='=' -v key="$RAMDISK_PROP_KEY" -v value="$RAMDISK_PROP_VALUE" '
+        \$1 == key {
+            print key, value
+            seen=1
+            next
+        }
+        { print }
+        END {
+            if (!seen) {
+                exit 19
+            }
+        }
+    ' "\$BUILD_PROP_PATH" >"\$BUILD_PROP_PATH.tmp" || {
+        status=\$?
+        rm -f "\$BUILD_PROP_PATH.tmp"
+        if [ "\$status" -eq 19 ]; then
+            echo "ERROR: Existing property not found in stock ramdisk build.prop: $RAMDISK_PROP_KEY" >&2
+            exit 1
+        fi
+        exit "\$status"
+    }
+    chmod "\$BUILD_PROP_MODE" "\$BUILD_PROP_PATH.tmp"
+    mv "\$BUILD_PROP_PATH.tmp" "\$BUILD_PROP_PATH"
+fi
+
 case "$PROBE_MODE" in
     init-wrapper)
         mv init "$STOCK_INIT_BACKUP_NAME"
@@ -332,9 +375,54 @@ fi
 EOS
         chmod 0755 init
         ;;
+    init-wrapper-minimal-with-build-prop)
+        mv init "$STOCK_INIT_BACKUP_NAME"
+        mkdir -p bin dev
+        install -m 0755 "$BUSYBOX_BIN" bin/busybox
+        for cmd in sh mkdir mknod; do
+            ln -sf busybox "bin/\$cmd"
+        done
+
+        cat >init <<'EOS'
+#!/bin/sh
+# @ref LLP 0114#m6-early-userspace-init_boot-gate - this high-risk probe keeps
+# stock /init handoff immediate while proving whether custom init_boot code runs.
+
+PATH=/bin
+PROBE_TAG="__PROBE_TAG__"
+
+ensure_kmsg() {
+    [ -e /dev/kmsg ] && return 0
+    mkdir -p /dev 2>/dev/null || true
+    mknod /dev/kmsg c 1 11 2>/dev/null || true
+    [ -e /dev/kmsg ]
+}
+
+log() {
+    if ensure_kmsg; then
+        echo "<6>EXPOSE-INITWRAP: tag=\$PROBE_TAG \$*" >/dev/kmsg 2>/dev/null || true
+    fi
+}
+
+log "event=entered"
+
+if [ -x /__STOCK_INIT_BACKUP_NAME__ ]; then
+    log "event=handoff target=/__STOCK_INIT_BACKUP_NAME__"
+    exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+fi
+
+log "event=missing-target target=/__STOCK_INIT_BACKUP_NAME__"
+exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+EOS
+        sed -i \
+            -e "s|__PROBE_TAG__|$PROBE_TAG|g" \
+            -e "s|__STOCK_INIT_BACKUP_NAME__|$STOCK_INIT_BACKUP_NAME|g" \
+            init
+        chmod 0755 init
+        ;;
     *)
         echo "ERROR: Unsupported PROBE_MODE: $PROBE_MODE" >&2
-        echo "Use PROBE_MODE=init-wrapper." >&2
+        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, or ramdisk-build-prop." >&2
         exit 1
         ;;
 esac

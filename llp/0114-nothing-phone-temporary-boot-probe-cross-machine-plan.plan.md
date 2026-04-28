@@ -696,6 +696,36 @@ Interpretation:
 - because stock `/init` and the stock helper/rc inventory were preserved, this is a property-loader proof, not yet proof that custom early-userspace code can execute from `init_boot`
 - the next M6 risk boundary can move from "can any modified `init_boot_a` boot?" to a narrowly scoped execution probe, such as an rc-file breadcrumb or minimal `/init` wrapper, with the same immediate stock-restore discipline
 
+Persistent `init_boot_a` minimal `/init` wrapper, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` with `PROBE_MODE=init-wrapper-minimal-with-build-prop`
+- flash runner: `scripts/run-nothing-phone-init-boot-stock-control-drill.sh`
+- artifact label: `initboot-initwrap-minimal-001`
+- Linux artifact directory: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-initwrap-minimal-001/`
+- Mac artifact directory: `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-initwrap-minimal-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-initwrap-minimal-001/init_boot.img`, SHA-256 `e0a36873ea952fb18ae84ae9b46f7e7d3ea121eeab9beed0d038bf779ec6b0c5`, size `8388608`
+- wrapper shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added at `/bin/busybox` with `/bin/sh`, `/bin/mkdir`, and `/bin/mknod` symlinks; new `/init` creates `/dev/kmsg` only if needed, logs two `EXPOSE-INITWRAP` lines, and immediately `exec`s `/init.expose-stock "$@"`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP002`; file mode stayed `0644`
+- AVB result: output partition name stayed `init_boot`, total image size stayed `8388608`, output AVB original image size became `4714496`, rollback index stayed `0`, salt stayed `8325fc7a82a98c40646fcb24182dacf10cd9e740b0924fd800ea498e71533c43`, and the stock `com.android.build.init_boot.*` properties stayed unchanged
+- flash drill label: `init-boot-a-initwrap-minimal-001-linux`
+- Linux flash evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T084548Z-init-boot-a-initwrap-minimal-001-linux/`
+- Mac flash evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T084548Z-init-boot-a-initwrap-minimal-001-linux/`
+- pre-flash Android state: `sys.boot_completed=1`, slot `_a`, system fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, bootimage fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`
+- flash result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, and exited `0`
+- post-flash Android state: `sys.boot_completed=1`, slot `_a`, same stock system fingerprint, same stock bootimage fingerprint, verified boot state `orange`, and `/proc/version` `kleaf@build-host`
+- control marker result: Android-visible `ro.bootimage.build.id` reported `AQ3A.250924.EXP002`
+- execution marker result: logcat recorded `EXPOSE-INITWRAP: tag=initwrap-minimal-001 event=entered` and `EXPOSE-INITWRAP: tag=initwrap-minimal-001 event=handoff target=/init.expose-stock`
+- stock restore label: `restore-stock-after-initwrap-minimal-001-linux`
+- stock restore evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T084703Z-restore-stock-after-initwrap-minimal-001-linux/`
+- stock restore result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, Android returned with `sys.boot_completed=1`, slot `_a`, stock fingerprints, verified boot state `orange`, `ro.bootimage.build.id` reverted to `AQ3A.250924.001`, and a fresh post-restore logcat check had zero `EXPOSE-INITWRAP` hits
+
+Interpretation:
+
+- custom code in persistent `init_boot_a` executed as PID 1 before stock first-stage init and handed off successfully to stock Android
+- this clears the most important M6 execution boundary: the device can run Expose-controlled early userspace from `init_boot` without breaking normal stock boot, at least for an immediate wrapper handoff
+- the next risk boundary is no longer "can custom early userspace run?" but "how much work can happen before handoff without destabilizing first-stage init?"; the next increment should keep the EXP build.prop control and immediate stock restore discipline while adding exactly one bounded side effect
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
