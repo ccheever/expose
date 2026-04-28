@@ -93,6 +93,10 @@
 #define EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE 0
 #endif
 
+#ifndef EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS
+#define EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS 5
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_PAYLOAD
 #define EXPOSE_ENABLE_STAGE0_PAYLOAD 0
 #endif
@@ -164,6 +168,10 @@
 
 #if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && !EXPOSE_ENABLE_STAGE0_USB_CONTROL
 #error EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE requires EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS < 1
+#error EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS must be positive
 #endif
 
 #if (EXPOSE_ENABLE_STAGE0_DWELL + EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF) > 1
@@ -1192,10 +1200,14 @@ static int stage0_create_char_node_from_sysfs(const char *dev_path, const char *
 }
 
 #if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
-static int stage0_usb_role_force_attempted = 0;
+// @ref LLP 0114#m10-same-boot-usb-control-surface - retry/log the role surface because DWC3 appears only after stock userspace
+static int stage0_usb_role_force_attempts = 0;
+static int stage0_usb_role_force_last_tick = -EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS;
 
-static void stage0_log_usb_role_surface(const char *phase) {
+static void stage0_log_usb_role_surface(const char *phase, int tick, int attempt) {
     char label[96];
+    int ssusb_children;
+    int role_children;
 
     snprintf(label, sizeof(label), "stage0_usb_role_%s_ssusb", phase);
     log_path_state(label, "/sys/devices/platform/soc/a600000.ssusb");
@@ -1203,6 +1215,21 @@ static void stage0_log_usb_role_surface(const char *phase) {
     log_path_state(label, "/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3");
     snprintf(label, sizeof(label), "stage0_usb_role_%s_role_root", phase);
     log_path_state(label, "/sys/class/usb_role");
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_platform_ssusb", phase);
+    log_path_state(label, "/sys/bus/platform/devices/a600000.ssusb");
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_platform_dwc3", phase);
+    log_path_state(label, "/sys/bus/platform/devices/a600000.dwc3");
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_ssusb_driver", phase);
+    log_path_state(label, "/sys/devices/platform/soc/a600000.ssusb/driver");
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_dwc3_driver", phase);
+    log_path_state(label, "/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/driver");
+
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_ssusb_children", phase);
+    ssusb_children = count_dir_entries(label, "/sys/devices/platform/soc/a600000.ssusb", 12);
+    snprintf(label, sizeof(label), "stage0_usb_role_%s_role_children", phase);
+    role_children = count_dir_entries(label, "/sys/class/usb_role", 12);
+    kmsgf("event=stage0_usb_role_surface phase=%s tick=%d attempt=%d ssusb_children=%d role_children=%d",
+        phase, tick, attempt, ssusb_children, role_children);
 
     snprintf(label, sizeof(label), "stage0_usb_role_%s_ssusb_mode", phase);
     log_file_prefix(label, "/sys/devices/platform/soc/a600000.ssusb/mode", 64);
@@ -1221,13 +1248,22 @@ static void stage0_log_usb_role_surface(const char *phase) {
 }
 
 static void stage0_force_usb_device_role(int tick) {
-    if (stage0_usb_role_force_attempted) {
+    char phase[32];
+    int attempt;
+
+    if (stage0_usb_role_force_attempts > 0 &&
+            tick - stage0_usb_role_force_last_tick < EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS) {
         return;
     }
 
-    stage0_usb_role_force_attempted = 1;
-    kmsgf("event=stage0_usb_role_force_begin tick=%d", tick);
-    stage0_log_usb_role_surface("before");
+    stage0_usb_role_force_attempts++;
+    stage0_usb_role_force_last_tick = tick;
+    attempt = stage0_usb_role_force_attempts;
+    kmsgf("event=stage0_usb_role_force_begin tick=%d attempt=%d interval=%d",
+        tick, attempt, EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS);
+
+    snprintf(phase, sizeof(phase), "before_t%d", tick);
+    stage0_log_usb_role_surface(phase, tick, attempt);
 
     (void)stage0_write_config("/sys/class/usb_role/a600000.ssusb-role-switch/role", "device\n");
     (void)stage0_write_config("/sys/class/usb_role/a600000.dwc3-role-switch/role", "device\n");
@@ -1235,8 +1271,9 @@ static void stage0_force_usb_device_role(int tick) {
     (void)stage0_write_config("/sys/devices/platform/soc/a600000.ssusb/dynamic_disable", "0\n");
     (void)stage0_write_config("/sys/devices/platform/soc/a600000.ssusb/bus_vote", "1\n");
 
-    stage0_log_usb_role_surface("after");
-    kmsgf("event=stage0_usb_role_force_done tick=%d", tick);
+    snprintf(phase, sizeof(phase), "after_t%d", tick);
+    stage0_log_usb_role_surface(phase, tick, attempt);
+    kmsgf("event=stage0_usb_role_force_done tick=%d attempt=%d", tick, attempt);
 }
 #endif
 

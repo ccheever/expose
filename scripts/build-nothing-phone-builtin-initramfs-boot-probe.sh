@@ -53,7 +53,9 @@ Important optional environment:
   NATIVE_INIT_STAGE0_USB_CONTROL_BIND
                             Set to 1 to bind a CDC ACM gadget; only allowed with no-handoff mode.
   NATIVE_INIT_STAGE0_USB_ROLE_FORCE
-                            Set to 1 to try one-shot Qualcomm USB role/mode activation before UDC polling.
+                            Set to 1 to retry/log Qualcomm USB role/mode activation before UDC polling.
+  STAGE0_USB_ROLE_FORCE_INTERVAL
+                            Role-force retry interval in poll ticks. Defaults to 5.
   NATIVE_INIT_STAGE0_PAYLOAD
                             Set to 1 to embed /expose-tool and /expose-rc, then run them in the control loop.
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
@@ -233,6 +235,7 @@ NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL="${NATIVE_INIT_STAGE0_USB_CONTROL:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL_BIND="${NATIVE_INIT_STAGE0_USB_CONTROL_BIND:-0}"
 NATIVE_INIT_STAGE0_USB_ROLE_FORCE="${NATIVE_INIT_STAGE0_USB_ROLE_FORCE:-0}"
+STAGE0_USB_ROLE_FORCE_INTERVAL="${STAGE0_USB_ROLE_FORCE_INTERVAL:-5}"
 NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
 STAGE0_PAYLOAD_SOURCE_DIR="$REPO_ROOT/src/phase0/nothing-builtin-init/payload"
@@ -287,6 +290,18 @@ fi
 if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_CONTROL" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_USB_ROLE_FORCE requires NATIVE_INIT_STAGE0_USB_CONTROL=1" >&2
     exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ]; then
+    case "$STAGE0_USB_ROLE_FORCE_INTERVAL" in
+        ''|*[!0-9]*)
+            echo "ERROR: STAGE0_USB_ROLE_FORCE_INTERVAL must be a positive integer" >&2
+            exit 1
+            ;;
+    esac
+    if [ "$STAGE0_USB_ROLE_FORCE_INTERVAL" -lt 1 ]; then
+        echo "ERROR: STAGE0_USB_ROLE_FORCE_INTERVAL must be positive" >&2
+        exit 1
+    fi
 fi
 
 KERNEL_BASE_DIR="${KERNEL_BASE_DIR:-$EXPOSE_BUILD_ROOT/kernel/android-common-6.6-2025-07_r10}"
@@ -421,7 +436,10 @@ if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1)
 fi
 if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ]; then
-    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1)
+    AARCH64_CFLAGS+=(
+        -DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1
+        "-DEXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS=$STAGE0_USB_ROLE_FORCE_INTERVAL"
+    )
 fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PAYLOAD=1)
@@ -464,6 +482,7 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_usb_control=$NATIVE_INIT_STAGE0_USB_CONTROL"
     echo "native_init_stage0_usb_control_bind=$NATIVE_INIT_STAGE0_USB_CONTROL_BIND"
     echo "native_init_stage0_usb_role_force=$NATIVE_INIT_STAGE0_USB_ROLE_FORCE"
+    echo "stage0_usb_role_force_interval=$STAGE0_USB_ROLE_FORCE_INTERVAL"
     echo "native_init_stage0_payload=$NATIVE_INIT_STAGE0_PAYLOAD"
     echo "stage0_payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
     echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
