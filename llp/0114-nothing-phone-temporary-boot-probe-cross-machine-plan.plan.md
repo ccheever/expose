@@ -2881,6 +2881,45 @@ Silver accelerated persistent `boot_a` write scope, 2026-04-28:
   source-kernel stage0 handoff drill toward running Expose-controlled OS code
   on a device.
 
+Silver accelerated persistent `boot_a` result, 2026-04-28:
+
+- execution label:
+  `persistent-boot-a-stage0-handoff-001-silver-fastboot-retry`
+- evidence bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/persistent-boot-drill/20260428T235139Z-persistent-boot-a-stage0-handoff-001-silver-fastboot-retry/`
+- Mac evidence copy:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/persistent-boot-drill/20260428T235139Z-persistent-boot-a-stage0-handoff-001-silver-fastboot-retry/`
+- pre-state bundle:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/persistent-boot-drill/20260428T235023Z-persistent-boot-a-stage0-handoff-001-silver/`
+- note: the `20260428T235023Z` run stopped before any flash because the
+  script's exact `partition-size:boot_a` string check did not allow fastboot's
+  two-space formatting. The retry began from bootloader fastboot using the
+  already captured pre-state.
+- probe flash command result: `fastboot flash boot_a` sent `98304 KB`, wrote
+  `boot_a` `OKAY`, and exited `0`
+- probe boot result: Android returned with `sys.boot_completed=1`, slot `_a`,
+  bootimage fingerprint
+  `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`,
+  and `/proc/version`
+  `kleaf@expose-persist-stage0-001`
+- probe marker result: `post-probe-expose-markers.txt` contains `402` marker
+  lines, including `Run /expose-init as init process`,
+  `event=stage0_enter mode=poll_handoff`, private `/proc`, `/sys`, `/dev`,
+  and `/dev/pts` mounts, explicit device node creation, vendor module loading,
+  and the `rdinit=/expose-init init=/expose-init
+  expose.probe=persistent-boot-a-stage0-handoff-001` kernel command line
+- stock restore command result: `fastboot flash boot_a` sent `98304 KB`, wrote
+  `boot_a` `OKAY`, and exited `0`
+- post-restore result: Android returned with `sys.boot_completed=1`, slot
+  `_a`, bootimage fingerprint
+  `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`,
+  and `/proc/version` `kleaf@build-host`
+- interpretation: this is meaningful progress. A non-stock source kernel with
+  an Expose-controlled built-in native PID 1 stage0 has now survived a
+  persistent `boot_a` flash, run from installed boot storage, handed off to
+  stock Android, and been reverted to the stock `boot_a` image. The project no
+  longer only has temporary `fastboot boot` evidence for this path.
+
 ### Successor sketches
 
 These are deliberately not numbered milestones yet. They are recorded so the
