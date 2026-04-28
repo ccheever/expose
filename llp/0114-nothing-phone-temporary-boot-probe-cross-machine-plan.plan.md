@@ -920,6 +920,32 @@ Interpretation:
 - the native helper confirms the private substrate is sufficient for a minimal service process without relying on shell semantics inside the helper
 - the next step should keep this same envelope and add one small native capability, such as a private file-backed state handoff or a bounded native supervisor loop that exits before stock handoff
 
+Persistent `init_boot_a` native stage0 supervisor failure and recovery, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `0485d43` with `PROBE_MODE=init-wrapper-private-proc-dev-tmpfs-native-stage0-supervisor-with-build-prop`
+- artifact label: `initboot-private-proc-dev-tmpfs-native-stage0-supervisor-001`
+- artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-native-stage0-supervisor-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-native-stage0-supervisor-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-native-stage0-supervisor-001/init_boot.img`, SHA-256 `ced1484152bc5e6c5a21e0af08429fcc5715cdcb9b962cb1c9ba31d6b4d67aff`, size `8388608`
+- native supervisor: static AArch64 ELF `/bin/expose-stage0-supervisor`, SHA-256 `60af367722cb862eec97e40cc6e99f1bc99028aa87c0070dacfce011c6db2735`
+- wrapper shape: same private substrate envelope as EXP012, but the native ELF forks and reaps a child, logs heartbeat markers for a `30` second dwell, exits, then the wrapper is expected to unmount private filesystems and hand off to stock `/init`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP013`; file mode stayed `0644`
+- Windows drill evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T182951Z-init-boot-a-private-proc-dev-tmpfs-native-stage0-supervisor-001-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T182951Z-init-boot-a-private-proc-dev-tmpfs-native-stage0-supervisor-001-windows/`
+- flash result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, and exited `0`; `fastboot reboot` also returned `OKAY`
+- failure result: Android did not return to ADB during the runner window, the runner could not enter fastboot for automatic restore, `probe_boot_ok=False`, `restore_boot_ok=False`, `post_probe_marker_count=0`, and `post_restore_marker_count=0`
+- recovery screen: after physical key intervention the phone reached the bootloader fastboot menu with `Restart Bootloader` selected; Windows fastboot saw serial `003163628001520`
+- manual Windows restore image: `C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback\ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`
+- manual Windows restore evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-recovery-evidence\20260428T1138Z-windows-fastboot-restore-stock-after-stage0-supervisor-001\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-recovery-evidence/20260428T1138Z-windows-fastboot-restore-stock-after-stage0-supervisor-001/`
+- manual Windows restore result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, `fastboot reboot` returned `OKAY`, and Android returned over ADB
+- post-restore Android state: `sys.boot_completed=1`, slot `_a`, `ro.bootimage.build.id=AQ3A.250924.001`, `ro.bootimage.build.fingerprint=Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`, and `ro.build.fingerprint=Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`
+
+Interpretation:
+
+- EXP013 crossed the safe persistent `init_boot_a` envelope found by EXP011 and EXP012; a fork/reap native supervisor with a `30` second dwell did not produce a stock handoff observable by Android
+- because no post-probe markers were captured, the failure cannot distinguish supervisor entry failure, child/supervisor failure, wrapper wait failure, handoff failure, or early reboot before log retention
+- the phone remained recoverable through bootloader fastboot and stock `init_boot_a` restore, but this is now a known high-risk boundary for the pink unit
+- do not repeat this exact supervisor probe as a default step; future persistent `init_boot_a` work should either shorten the dwell dramatically and add a marker before supervisor launch, or continue risky stage0 work through the silver temporary-boot source-kernel lane where recovery is less dependent on persistent partition restore
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
