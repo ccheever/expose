@@ -726,6 +726,37 @@ Interpretation:
 - this clears the most important M6 execution boundary: the device can run Expose-controlled early userspace from `init_boot` without breaking normal stock boot, at least for an immediate wrapper handoff
 - the next risk boundary is no longer "can custom early userspace run?" but "how much work can happen before handoff without destabilizing first-stage init?"; the next increment should keep the EXP build.prop control and immediate stock restore discipline while adding exactly one bounded side effect
 
+Persistent `init_boot_a` pre-Android scout failure and recovery, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` with `PROBE_MODE=init-wrapper-preandroid-scout-with-build-prop`
+- safety guard after failure: rebuilding this mode now requires `ALLOW_PREANDROID_SCOUT_RISK=yes`
+- artifact label: `initboot-preandroid-scout-001`
+- Linux artifact directory: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-preandroid-scout-001/`
+- Mac artifact directory: `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-preandroid-scout-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-preandroid-scout-001/init_boot.img`, SHA-256 `e341272e6335527c5849ad675350d12a76aee2d0a9d5ba5de61616b95e019d07`, size `8388608`
+- wrapper shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added with `/bin/sh`, `/bin/mkdir`, `/bin/mknod`, `/bin/mount`, `/bin/cat`, `/bin/uname`, `/bin/ls`, `/bin/sleep`, and `/bin/head`; new `/init` created or mounted `/dev`, `/proc`, `/sys`, and `/tmp`, logged early inventory to `/dev/kmsg`, slept for `60` seconds, then attempted to `exec` stock `/init`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP003`; file mode stayed `0644`
+- AVB result: output partition name stayed `init_boot`, total image size stayed `8388608`, output AVB original image size became `4714496`, rollback index stayed `0`, salt stayed `8325fc7a82a98c40646fcb24182dacf10cd9e740b0924fd800ea498e71533c43`, and the stock `com.android.build.init_boot.*` properties stayed unchanged
+- flash drill label: `init-boot-a-preandroid-scout-001-linux`
+- Linux flash evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T085450Z-init-boot-a-preandroid-scout-001-linux/`
+- Mac flash evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T085450Z-init-boot-a-preandroid-scout-001-linux/`
+- pre-flash Android state: `sys.boot_completed=1`, slot `_a`, system fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, bootimage fingerprint `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`
+- flash result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, and exited `0`; `fastboot reboot` also returned `OKAY`
+- failure result: Android did not return to `sys.boot_completed=1`; the user observed the device cycling between the Nothing logo and bootloader, and later paused on the bootloader menu with `Power Off` selected
+- failed Linux restore attempts: `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T090238Z-restore-stock-after-preandroid-scout-001-linux/` and `/home/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-stock-control-drill/20260428T091213Z-manual-fastboot-restore-stock-after-preandroid-scout-001-linux/`; the Linux bench did not regain useful USB visibility, so these did not restore the phone
+- Windows restore image: `C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback\ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`
+- Windows restore evidence bundle: `C:\Users\cchee\projects\expose\roms-etc\nothing-recovery-evidence\20260428T0918Z-windows-fastboot-restore-stock-after-preandroid-scout-001\`
+- Mac copy of Windows restore evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-recovery-evidence/20260428T0918Z-windows-fastboot-restore-stock-after-preandroid-scout-001/`
+- Windows restore result: `fastboot flash init_boot_a` sent `8192 KB`, wrote `init_boot_a` `OKAY`, and `fastboot reboot` returned `OKAY`
+- post-restore Android state: Windows ADB returned with `sys.boot_completed=1`, slot `_a`, `ro.bootimage.build.id=AQ3A.250924.001`, `ro.bootimage.build.fingerprint=Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`, `ro.build.fingerprint=Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, and verified boot state `orange`
+
+Interpretation:
+
+- the immediate minimal wrapper result remains valid: custom PID 1 code can run from persistent `init_boot_a` and hand off to stock Android
+- this scout crossed a separate risk boundary and failed; the likely destabilizing factors are pre-mounting first-stage pseudo-filesystems, holding PID 1 for `60` seconds before stock init, or both
+- do not repeat the pre-mount scout as a default step; the next increment should be smaller than this failure, such as an immediate-handoff wrapper with a single log-only side effect or a very short no-mount delay, followed by the same stock restore discipline
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
