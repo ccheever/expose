@@ -2180,8 +2180,8 @@ Clear interpretation:
 
 ### M9: Self-Contained Temporary OS Session
 
-Status: First Clear panic-lane run complete; operational return succeeded, but
-post-reboot stage0 evidence is still incomplete.
+Status: Silver and Clear no-handoff return succeeded; post-reboot stage0 trace
+evidence is still incomplete.
 
 Goal:
 
@@ -2331,6 +2331,136 @@ Clear M9 result:
   creation of `/data/vendor/minidump/panic_log_2026-04-28-15-40-11`, and the
   extractor created `/mnt/vendor/nt_log/panic_log/NTpanic_1_2026-04-28-15-40-11`;
   those paths were not readable from unrooted ADB
+
+Silver M9 clean-reboot and panic-exit attempts, 2026-04-28:
+
+- clean-reboot label:
+  `bootimg-builtin-native-stage0-payload-nohandoff-010-001-silver`
+- clean-reboot probe tag:
+  `builtin-native-stage0-payload-nohandoff-010-001`
+- clean-reboot boot image SHA-256:
+  `0467ddd520de57b75c0e80fcd0e27c185554c1ffbe66bc325e2079c3edd60f00`
+- clean-reboot native init SHA-256:
+  `ad9299df257b8df934001f6289b529027a03ea1c1382ec0b21a6a5a07dcefbd1`
+- clean-reboot replacement kernel SHA-256:
+  `48e4fe87d95427d35f30fae3c5fe4ca97c758f8b20df4269cf5453fbc9926d77`
+- clean-reboot runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T221848Z-bootimg-builtin-native-stage0-payload-nohandoff-010-001-silver/`
+- clean-reboot Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T221943Z/`
+- panic-exit label:
+  `bootimg-builtin-native-stage0-payload-nohandoff-panic-010-001-silver`
+- panic-exit probe tag:
+  `builtin-native-stage0-payload-nohandoff-panic-010-001`
+- panic-exit builder input added
+  `NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT=1`
+- panic-exit boot image SHA-256:
+  `28d53f381ebbbc3a9bb2a2b0c0cd129b3a24f124d0ed6953fb049116d6cdc940`
+- panic-exit native init SHA-256:
+  `e28780d6c7c44adcb21af2a8e5280b97dd8bed917721288e93c2d424be5cd2d4`
+- panic-exit replacement kernel SHA-256:
+  `430211f13042b786082484d52a521c3d6fea5075966fd9363b4deb64f05e96a9`
+- shared payload tool SHA-256:
+  `5ecb4360d958119576928d199fae23af6cd79f2867d1c10122e5a42d5b65ce17`
+- shared embedded `expose-rc` SHA-256:
+  `f5a801b70bf239d37d269d4e4a2863b411f99eb60985fe2e281ba60fc8efdfa2`
+- shared `stage0-payload.manifest` SHA-256:
+  `b5a7fac6bd0a3485f8ed466fa7aa966fbd26e1c0f06e149903ba07c713cdcc5f`
+- panic-exit runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T224054Z-bootimg-builtin-native-stage0-payload-nohandoff-panic-010-001-silver/`
+- panic-exit Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T224235Z/`
+- panic-exit post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T224243Z-post-bootimg-builtin-native-stage0-payload-nohandoff-panic-010-001-silver-fastboot/`
+
+Silver M9 result:
+
+- both silver M9 variants returned to installed stock Android without manual
+  recovery; runner result was `android`
+- post-return Android reported `sys_boot_completed=1`, slot `_a`, verified
+  boot state `orange`, and stock `/proc/version` `kleaf@build-host`
+- the panic-exit variant proved the intended panic path fired: post-return
+  `getprop` recorded `vendor.restart_reason=sysrq triggered crash`
+- post-probe bootloader-state capture still reported `unlocked=yes`, current
+  slot `a`, slot count `2`, and `is-userspace=no`
+- unrooted post-return collection still did not retain stage0 internals:
+  `/proc/cmdline`, `dmesg`, `/proc/last_kmsg`, and `/sys/fs/pstore` failed or
+  were permission-denied, `adb pull /sys/fs/pstore` pulled `0` files, and no
+  `EXPOSE-BUILTIN-NATIVE-INIT` or `EXPOSE-STAGE0-PAYLOAD` lines survived into
+  post-return logcat
+- the source-kernel config has `CONFIG_PSTORE=y`, `CONFIG_PSTORE_CONSOLE=y`,
+  `CONFIG_PSTORE_PMSG=y`, and `CONFIG_PSTORE_RAM=y`; the lack of files after a
+  confirmed `sysrq` panic means the current pstore/ramoops retrieval path is
+  not sufficient for M9 trace acceptance
+- the next evidence-focused move should be a persistent-log channel that stock
+  Android can expose after reboot, most likely a minimal `/dev/pmsg0` writer or
+  another bootloader/vendor minidump retrieval path that does not require root
+  or writes to Android storage
+
+Structured pmsg control, 2026-04-28:
+
+- stock Android exposes `/dev/pmsg0` as writable to shell/log users, and
+  `adb shell id` includes group `log`
+- raw text written to `/dev/pmsg0` did not appear in post-reboot logcat, which
+  meant the first test had not used Android's pmsg record protocol
+- a host-built binary record matching AOSP liblog's pmsg layout
+  (`android_pmsg_log_header_t`, `android_log_header_t`, priority byte,
+  NUL-terminated tag, NUL-terminated message) was written from stock Android to
+  `/dev/pmsg0`, followed by a normal reboot
+- evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/structured-pmsg-stock-test-20260428T225234Z/`
+- marker:
+  `EXPOSE-PMSG-STRUCTURED-20260428T225234Z`
+- result: post-reboot `logcat -L -b all -d` retained
+  `EXPOSE-STOCK-PMSG: EXPOSE-PMSG-STRUCTURED-20260428T225234Z structured android pmsg test`
+- interpretation: M9 has a viable non-persistent durable-evidence channel if
+  `expose-init` and `expose-tool` mirror their kmsg lines into structured
+  Android pmsg records before the no-handoff exit
+
+### M10: Same-Boot USB Control Surface
+
+Status: Implementation staged for Clear.
+
+Goal:
+
+> Move from post-reboot inference to a live host-visible control path while
+> Expose PID 1 is the only userspace running.
+
+M9 proved no-handoff execution and self-return. Its remaining gap is
+observability: stock production Android does not expose pstore, last-kmsg,
+dmesg, or the vendor minidump bundle to unrooted ADB. M10 therefore targets a
+same-boot channel instead of another reboot artifact.
+
+Linux tasks:
+
+1. Add a gated `expose-init` USB control probe behind
+   `NATIVE_INIT_STAGE0_USB_CONTROL=1`. The probe mounts configfs, samples
+   `/sys/class/udc` and `/config/usb_gadget`, and logs whether a gadget bind is
+   possible.
+2. Add a stricter `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1` gate for the CDC ACM
+   attempt. The builder refuses this mode unless the image is also no-handoff,
+   so a custom gadget cannot accidentally be handed to stock Android.
+3. Allow the built-in initramfs builder to append USB-related vendor module
+   requests before dependency expansion. The first Clear M10 run should request
+   the USB controller/type-C stack explicitly rather than relying on stock
+   `modules.load`, because M8 showed `udc=0` after the default module list.
+
+Clear task:
+
+1. First run a handoff inspection image with extra USB module requests and
+   `NATIVE_INIT_STAGE0_USB_CONTROL=1`, but no gadget bind. This gives normal
+   Android logcat evidence about configfs, UDC presence, and module behavior.
+2. Only if a UDC appears, run a second no-handoff bind image with
+   `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1` and a watchdog/reboot fallback.
+
+Acceptance:
+
+- configfs mounts successfully under stage0
+- the probe records whether `/sys/class/udc` is still empty after loading the
+  explicit USB module set
+- if a UDC exists, the no-handoff bind image creates an ACM gadget and writes
+  heartbeat/status text to `/dev/ttyGS0`
+- Clear still returns to stock Android without manual recovery
 
 ### Successor sketches
 

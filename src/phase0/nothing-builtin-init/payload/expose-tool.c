@@ -7,22 +7,110 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <sys/types.h>
+#include <sys/uio.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef EXPOSE_TOOL_TAG
 #define EXPOSE_TOOL_TAG "builtin-native-initramfs-tool"
 #endif
 
+#ifndef EXPOSE_ENABLE_PMSG_EVIDENCE
+#define EXPOSE_ENABLE_PMSG_EVIDENCE 0
+#endif
+
 #define MAX_IO_BYTES 512
 #define MAX_DIR_ENTRIES 512
 
 static int kmsg_fd = -1;
+
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+#define ANDROID_LOGGER_MAGIC 'l'
+#define ANDROID_LOG_ID_MAIN 0
+#define ANDROID_LOG_INFO_PRIORITY 4
+
+struct android_pmsg_log_header {
+    uint8_t magic;
+    uint16_t len;
+    uint16_t uid;
+    uint16_t pid;
+} __attribute__((packed));
+
+struct android_log_time {
+    uint32_t tv_sec;
+    uint32_t tv_nsec;
+} __attribute__((packed));
+
+struct android_log_header {
+    uint8_t id;
+    uint16_t tid;
+    struct android_log_time realtime;
+} __attribute__((packed));
+
+static int pmsg_fd = -1;
+
+static void ensure_pmsg(void) {
+    if (pmsg_fd >= 0) {
+        return;
+    }
+
+    pmsg_fd = open("/dev/pmsg0", O_WRONLY | O_CLOEXEC);
+}
+
+static void pmsg_write_record(const char *tag, const char *message) {
+    struct android_pmsg_log_header pmsg_header;
+    struct android_log_header log_header;
+    struct timespec now;
+    char priority = ANDROID_LOG_INFO_PRIORITY;
+    struct iovec vec[5];
+    size_t tag_len = strlen(tag) + 1;
+    size_t message_len = strlen(message) + 1;
+    size_t payload_len = sizeof(priority) + tag_len + message_len;
+    ssize_t ignored;
+
+    ensure_pmsg();
+    if (pmsg_fd < 0 || payload_len > 4000) {
+        return;
+    }
+
+    if (clock_gettime(CLOCK_REALTIME, &now) != 0) {
+        now.tv_sec = 0;
+        now.tv_nsec = 0;
+    }
+
+    pmsg_header.magic = ANDROID_LOGGER_MAGIC;
+    pmsg_header.len = (uint16_t)(sizeof(pmsg_header) + sizeof(log_header) + payload_len);
+    pmsg_header.uid = (uint16_t)getuid();
+    pmsg_header.pid = (uint16_t)getpid();
+
+    log_header.id = ANDROID_LOG_ID_MAIN;
+    log_header.tid = (uint16_t)syscall(SYS_gettid);
+    log_header.realtime.tv_sec = (uint32_t)now.tv_sec;
+    log_header.realtime.tv_nsec = (uint32_t)now.tv_nsec;
+
+    vec[0].iov_base = &pmsg_header;
+    vec[0].iov_len = sizeof(pmsg_header);
+    vec[1].iov_base = &log_header;
+    vec[1].iov_len = sizeof(log_header);
+    vec[2].iov_base = &priority;
+    vec[2].iov_len = sizeof(priority);
+    vec[3].iov_base = (char *)tag;
+    vec[3].iov_len = tag_len;
+    vec[4].iov_base = (char *)message;
+    vec[4].iov_len = message_len;
+
+    ignored = writev(pmsg_fd, vec, sizeof(vec) / sizeof(vec[0]));
+    (void)ignored;
+}
+#endif
 
 static void ensure_kmsg(void) {
     if (kmsg_fd >= 0) {
@@ -61,6 +149,9 @@ static void kmsgf(const char *format, ...) {
     strncat(buffer, "\n", sizeof(buffer) - strlen(buffer) - 1);
     ignored = write(kmsg_fd, buffer, strlen(buffer));
     (void)ignored;
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_write_record("EXPOSE-STAGE0-PAYLOAD", buffer);
+#endif
 }
 
 static void trim_line(char *line) {

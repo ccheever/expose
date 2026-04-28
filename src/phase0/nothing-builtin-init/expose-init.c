@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,8 +19,10 @@
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <sys/types.h>
+#include <sys/uio.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef EXPOSE_INIT_TAG
@@ -54,6 +57,10 @@
 #define EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+#define EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_EXPLICIT_DEV
 #define EXPOSE_ENABLE_STAGE0_EXPLICIT_DEV 0
 #endif
@@ -72,6 +79,14 @@
 
 #ifndef EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
 #define EXPOSE_ENABLE_STAGE0_CONTROL_PLANE 0
+#endif
+
+#ifndef EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#define EXPOSE_ENABLE_STAGE0_USB_CONTROL 0
+#endif
+
+#ifndef EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#define EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND 0
 #endif
 
 #ifndef EXPOSE_ENABLE_STAGE0_PAYLOAD
@@ -127,6 +142,22 @@
 #error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT requires EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 #endif
 
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL && !(EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF)
+#error EXPOSE_ENABLE_STAGE0_USB_CONTROL requires a poll stage0 mode
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL && !EXPOSE_ENABLE_STAGE0_EXPLICIT_DEV
+#error EXPOSE_ENABLE_STAGE0_USB_CONTROL requires EXPOSE_ENABLE_STAGE0_EXPLICIT_DEV
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#error EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND requires EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#error EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND is only allowed in no-handoff mode
+#endif
+
 #if (EXPOSE_ENABLE_STAGE0_DWELL + EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_HANDOFF + EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF) > 1
 #error stage0 execution modes are mutually exclusive
 #endif
@@ -136,6 +167,94 @@
 extern char **environ;
 
 static int kmsg_fd = -1;
+
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+// @ref LLP 0114#m9-self-contained-temporary-os-session - Android pmsg survives into logcat -L when pstore exposes it
+#define ANDROID_LOGGER_MAGIC 'l'
+#define ANDROID_LOG_ID_MAIN 0
+#define ANDROID_LOG_INFO_PRIORITY 4
+
+struct android_pmsg_log_header {
+    uint8_t magic;
+    uint16_t len;
+    uint16_t uid;
+    uint16_t pid;
+} __attribute__((packed));
+
+struct android_log_time {
+    uint32_t tv_sec;
+    uint32_t tv_nsec;
+} __attribute__((packed));
+
+struct android_log_header {
+    uint8_t id;
+    uint16_t tid;
+    struct android_log_time realtime;
+} __attribute__((packed));
+
+static int pmsg_fd = -1;
+
+static void reset_pmsg_fd(void) {
+    if (pmsg_fd >= 0) {
+        (void)close(pmsg_fd);
+        pmsg_fd = -1;
+    }
+}
+
+static void ensure_pmsg(void) {
+    if (pmsg_fd >= 0) {
+        return;
+    }
+
+    pmsg_fd = open("/dev/pmsg0", O_WRONLY | O_CLOEXEC);
+}
+
+static void pmsg_write_record(const char *tag, const char *message) {
+    struct android_pmsg_log_header pmsg_header;
+    struct android_log_header log_header;
+    struct timespec now;
+    char priority = ANDROID_LOG_INFO_PRIORITY;
+    struct iovec vec[5];
+    size_t tag_len = strlen(tag) + 1;
+    size_t message_len = strlen(message) + 1;
+    size_t payload_len = sizeof(priority) + tag_len + message_len;
+    ssize_t ignored;
+
+    ensure_pmsg();
+    if (pmsg_fd < 0 || payload_len > 4000) {
+        return;
+    }
+
+    if (clock_gettime(CLOCK_REALTIME, &now) != 0) {
+        now.tv_sec = 0;
+        now.tv_nsec = 0;
+    }
+
+    pmsg_header.magic = ANDROID_LOGGER_MAGIC;
+    pmsg_header.len = (uint16_t)(sizeof(pmsg_header) + sizeof(log_header) + payload_len);
+    pmsg_header.uid = (uint16_t)getuid();
+    pmsg_header.pid = (uint16_t)getpid();
+
+    log_header.id = ANDROID_LOG_ID_MAIN;
+    log_header.tid = (uint16_t)syscall(SYS_gettid);
+    log_header.realtime.tv_sec = (uint32_t)now.tv_sec;
+    log_header.realtime.tv_nsec = (uint32_t)now.tv_nsec;
+
+    vec[0].iov_base = &pmsg_header;
+    vec[0].iov_len = sizeof(pmsg_header);
+    vec[1].iov_base = &log_header;
+    vec[1].iov_len = sizeof(log_header);
+    vec[2].iov_base = &priority;
+    vec[2].iov_len = sizeof(priority);
+    vec[3].iov_base = (char *)tag;
+    vec[3].iov_len = tag_len;
+    vec[4].iov_base = (char *)message;
+    vec[4].iov_len = message_len;
+
+    ignored = writev(pmsg_fd, vec, ARRAY_LEN(vec));
+    (void)ignored;
+}
+#endif
 
 static void ensure_kmsg(void) {
     if (kmsg_fd >= 0) {
@@ -179,6 +298,9 @@ static void kmsgf(const char *format, ...) {
     strncat(buffer, "\n", sizeof(buffer) - strlen(buffer) - 1);
     ignored = write(kmsg_fd, buffer, strlen(buffer));
     (void)ignored;
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+    pmsg_write_record("EXPOSE-STAGE0", buffer);
+#endif
 }
 
 static void reset_kmsg_fd(void) {
@@ -261,6 +383,9 @@ static int mount_real_fs(const char *type, const char *target, unsigned long fla
 
     if (strcmp(target, "/dev") == 0) {
         reset_kmsg_fd();
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+        reset_pmsg_fd();
+#endif
     }
 
     kmsgf("event=stage0_mount target=%s type=%s result=ok", target, type);
@@ -333,7 +458,7 @@ static void run_private_observation(void) {
     }
 }
 
-#if EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#if EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF || EXPOSE_ENABLE_STAGE0_USB_CONTROL
 static void write_text_file(const char *path, const char *content) {
     int fd;
     ssize_t ignored;
@@ -443,6 +568,25 @@ static void create_char_node(const char *path, mode_t mode, unsigned int major, 
     kmsgf("event=explicit_dev_node_failed type=char path=%s major=%u minor=%u errno=%d",
         path, major, minor, errno);
 }
+
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+static void create_pmsg_node_from_sysfs(void) {
+    char dev_text[64];
+    unsigned int major;
+    unsigned int minor;
+
+    if (read_small_file("/sys/class/pmsg/pmsg0/dev", dev_text, sizeof(dev_text)) != 0 ||
+            parse_major_minor(dev_text, &major, &minor) != 0) {
+        kmsgf("event=pmsg_node_probe_failed path=/sys/class/pmsg/pmsg0/dev errno=%d", errno);
+        return;
+    }
+
+    create_char_node("/dev/pmsg0", 0222, major, minor);
+    reset_pmsg_fd();
+    pmsg_write_record("EXPOSE-STAGE0", "event=pmsg_node_ready path=/dev/pmsg0");
+    kmsgf("event=pmsg_node_ready path=/dev/pmsg0 major=%u minor=%u", major, minor);
+}
+#endif
 
 static int create_block_node(const char *path, mode_t mode, unsigned int major, unsigned int minor, int log_detail) {
     if (mknod(path, S_IFBLK | mode, makedev(major, minor)) == 0) {
@@ -606,6 +750,9 @@ static void setup_explicit_dev_nodes(void) {
     create_char_node("/dev/tty", 0666, 5, 0);
     create_char_node("/dev/console", 0600, 5, 1);
     create_char_node("/dev/ptmx", 0666, 5, 2);
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+    create_pmsg_node_from_sysfs();
+#endif
 
     if (mount("devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC, "mode=0620,ptmxmode=0666") == 0) {
         kmsgf("event=stage0_mount target=/dev/pts type=devpts result=ok");
@@ -620,6 +767,9 @@ static int mount_stage0_dev(void) {
     (void)mkdir("/dev", 0755);
     if (mount("tmpfs", "/dev", "tmpfs", MS_NOSUID | MS_NOEXEC, "mode=0755") == 0) {
         reset_kmsg_fd();
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+        reset_pmsg_fd();
+#endif
         kmsgf("event=stage0_mount target=/dev type=tmpfs mode=explicit result=ok");
         setup_explicit_dev_nodes();
         return 1;
@@ -850,6 +1000,285 @@ static int count_dir_entries(const char *label, const char *path, int sample_lim
     (void)closedir(dir);
     return count;
 }
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL
+// @ref LLP 0114#m10-same-boot-usb-control-surface - USB gadget bind is gated behind an explicit no-handoff build flag
+static int stage0_mkdir_logged(const char *path, mode_t mode) {
+    if (mkdir(path, mode) == 0) {
+        kmsgf("event=stage0_usb_mkdir path=%s result=ok", path);
+        return 0;
+    }
+
+    if (errno == EEXIST) {
+        kmsgf("event=stage0_usb_mkdir path=%s result=exists", path);
+        return 0;
+    }
+
+    kmsgf("event=stage0_usb_mkdir_failed path=%s errno=%d", path, errno);
+    return -1;
+}
+
+static int stage0_first_dir_entry(const char *path, char *name, size_t name_size) {
+    DIR *dir;
+    struct dirent *entry;
+
+    dir = opendir(path);
+    if (dir == 0) {
+        kmsgf("event=stage0_usb_first_entry_failed path=%s errno=%d", path, errno);
+        return -1;
+    }
+
+    while ((entry = readdir(dir)) != 0) {
+        size_t length;
+
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+
+        length = strlen(entry->d_name);
+        if (length >= name_size) {
+            length = name_size - 1;
+        }
+        memcpy(name, entry->d_name, length);
+        name[length] = '\0';
+        (void)closedir(dir);
+        return 0;
+    }
+
+    (void)closedir(dir);
+    return -1;
+}
+
+static int stage0_mount_configfs(void) {
+    if (stage0_mkdir_logged("/config", 0755) != 0) {
+        return -1;
+    }
+
+    if (mount("configfs", "/config", "configfs", MS_NOSUID | MS_NODEV | MS_NOEXEC, "") == 0) {
+        kmsgf("event=stage0_usb_configfs_mount target=/config result=ok");
+        return 0;
+    }
+
+    if (errno == EBUSY) {
+        kmsgf("event=stage0_usb_configfs_mount target=/config result=busy");
+        return 0;
+    }
+
+    kmsgf("event=stage0_usb_configfs_mount_failed target=/config errno=%d", errno);
+    return -1;
+}
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+static int stage0_write_config(const char *path, const char *content) {
+    int fd;
+    ssize_t written;
+    size_t length = strlen(content);
+
+    fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=stage0_usb_write_open_failed path=%s errno=%d", path, errno);
+        return -1;
+    }
+
+    written = write(fd, content, length);
+    if (written != (ssize_t)length) {
+        kmsgf("event=stage0_usb_write_failed path=%s requested=%zu written=%zd errno=%d",
+            path, length, written, errno);
+        (void)close(fd);
+        return -1;
+    }
+
+    (void)close(fd);
+    kmsgf("event=stage0_usb_write path=%s bytes=%zu result=ok", path, length);
+    return 0;
+}
+
+static int stage0_symlink_logged(const char *target, const char *path) {
+    if (symlink(target, path) == 0) {
+        kmsgf("event=stage0_usb_symlink path=%s target=%s result=ok", path, target);
+        return 0;
+    }
+
+    if (errno == EEXIST) {
+        kmsgf("event=stage0_usb_symlink path=%s target=%s result=exists", path, target);
+        return 0;
+    }
+
+    kmsgf("event=stage0_usb_symlink_failed path=%s target=%s errno=%d", path, target, errno);
+    return -1;
+}
+#endif
+
+static int stage0_create_char_node_from_sysfs(const char *dev_path, const char *node_path) {
+    char dev_text[64];
+    unsigned int major;
+    unsigned int minor;
+
+    if (read_small_file(dev_path, dev_text, sizeof(dev_text)) != 0 ||
+            parse_major_minor(dev_text, &major, &minor) != 0) {
+        kmsgf("event=stage0_usb_tty_dev_failed path=%s errno=%d", dev_path, errno);
+        return -1;
+    }
+
+    if (mknod(node_path, S_IFCHR | 0666, makedev(major, minor)) == 0) {
+        kmsgf("event=stage0_usb_tty_node path=%s major=%u minor=%u result=ok",
+            node_path, major, minor);
+        return 0;
+    }
+
+    if (errno == EEXIST) {
+        kmsgf("event=stage0_usb_tty_node path=%s major=%u minor=%u result=exists",
+            node_path, major, minor);
+        return 0;
+    }
+
+    kmsgf("event=stage0_usb_tty_node_failed path=%s major=%u minor=%u errno=%d",
+        node_path, major, minor, errno);
+    return -1;
+}
+
+static int stage0_usb_control_bound = 0;
+static int stage0_usb_control_attempted = 0;
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+static int stage0_bind_acm_gadget(const char *udc_name) {
+    const char *gadget = "/config/usb_gadget/expose";
+    int failures = 0;
+
+    failures += stage0_mkdir_logged(gadget, 0755) != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/idVendor", "0x1d6b\n") != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/idProduct", "0x0104\n") != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/bcdDevice", "0x0001\n") != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/bcdUSB", "0x0200\n") != 0;
+
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/strings", 0755) != 0;
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/strings/0x409", 0755) != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/strings/0x409/serialnumber", "expose-stage0-clear\n") != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/strings/0x409/manufacturer", "Expose OS\n") != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/strings/0x409/product", "Expose Stage0 Console\n") != 0;
+
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs", 0755) != 0;
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1", 0755) != 0;
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings", 0755) != 0;
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings/0x409", 0755) != 0;
+    failures += stage0_write_config("/config/usb_gadget/expose/configs/c.1/strings/0x409/configuration",
+        "Expose CDC ACM\n") != 0;
+
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/functions", 0755) != 0;
+    failures += stage0_mkdir_logged("/config/usb_gadget/expose/functions/acm.usb0", 0755) != 0;
+    failures += stage0_symlink_logged("../../functions/acm.usb0",
+        "/config/usb_gadget/expose/configs/c.1/acm.usb0") != 0;
+
+    if (failures != 0) {
+        kmsgf("event=stage0_usb_bind_skipped reason=setup_failures failures=%d", failures);
+        return -1;
+    }
+
+    if (stage0_write_config("/config/usb_gadget/expose/UDC", udc_name) != 0) {
+        kmsgf("event=stage0_usb_bind_failed udc=%s", udc_name);
+        return -1;
+    }
+
+    kmsgf("event=stage0_usb_bind udc=%s function=acm.usb0 result=ok", udc_name);
+    stage0_usb_control_bound = 1;
+    return 0;
+}
+#endif
+
+static void stage0_usb_control_tick(int tick) {
+    int fd;
+    char message[128];
+    char buffer[128];
+    ssize_t result;
+    int saved_errno;
+
+    if (!stage0_usb_control_bound) {
+        return;
+    }
+
+    (void)stage0_create_char_node_from_sysfs("/sys/class/tty/ttyGS0/dev", "/dev/ttyGS0");
+    fd = open("/dev/ttyGS0", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=stage0_usb_console_open_failed path=/dev/ttyGS0 errno=%d tick=%d", errno, tick);
+        return;
+    }
+
+    snprintf(message, sizeof(message), "EXPOSE stage0 tick=%d command=status|reboot|panic\n", tick);
+    result = write(fd, message, strlen(message));
+    saved_errno = errno;
+    kmsgf("event=stage0_usb_console_write tick=%d result=%zd errno=%d", tick, result, saved_errno);
+
+    result = read(fd, buffer, sizeof(buffer) - 1);
+    saved_errno = errno;
+    if (result > 0) {
+        sanitize_text(buffer, result);
+        kmsgf("event=stage0_usb_console_read tick=%d bytes=%zd data=%s", tick, result, buffer);
+        if (strstr(buffer, "panic") != 0) {
+            write_text_file("/proc/sys/kernel/sysrq", "1\n");
+            write_text_file("/proc/sysrq-trigger", "c\n");
+        }
+        if (strstr(buffer, "reboot") != 0) {
+            sync();
+            (void)reboot(RB_AUTOBOOT);
+        }
+    } else {
+        kmsgf("event=stage0_usb_console_read tick=%d result=%zd errno=%d", tick, result, saved_errno);
+    }
+
+    (void)close(fd);
+}
+
+static int run_stage0_usb_control_probe(int tick) {
+    char udc_name[128];
+    int udc_count;
+    int gadget_count;
+
+    kmsgf("event=stage0_usb_control_begin tick=%d bind=%d attempted=%d bound=%d",
+        tick, EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND, stage0_usb_control_attempted,
+        stage0_usb_control_bound);
+
+    log_path_state("stage0_usb_sys_udc", "/sys/class/udc");
+    udc_count = count_dir_entries("stage0_usb_sys_udc", "/sys/class/udc", 8);
+
+    if (stage0_mount_configfs() != 0) {
+        return 0;
+    }
+
+    log_path_state("stage0_usb_configfs", "/config");
+    log_path_state("stage0_usb_gadget_root", "/config/usb_gadget");
+    gadget_count = count_dir_entries("stage0_usb_gadget_root", "/config/usb_gadget", 8);
+    kmsgf("event=stage0_usb_control_snapshot tick=%d udc=%d gadgets=%d",
+        tick, udc_count, gadget_count);
+
+    if (udc_count <= 0 || stage0_first_dir_entry("/sys/class/udc", udc_name, sizeof(udc_name)) != 0) {
+        kmsgf("event=stage0_usb_control_wait tick=%d reason=no_udc", tick);
+        return 0;
+    }
+
+    {
+        char udc_state_path[192];
+
+        kmsgf("event=stage0_usb_udc_selected tick=%d name=%s", tick, udc_name);
+        if (snprintf(udc_state_path, sizeof(udc_state_path), "/sys/class/udc/%s/state", udc_name) <
+                (int)sizeof(udc_state_path)) {
+            log_file_prefix("stage0_usb_udc_state", udc_state_path, 64);
+        }
+    }
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+    if (!stage0_usb_control_attempted) {
+        stage0_usb_control_attempted = 1;
+        (void)stage0_bind_acm_gadget(udc_name);
+    }
+    stage0_usb_control_tick(tick);
+#else
+    kmsgf("event=stage0_usb_bind_skipped reason=bind_disabled udc=%s", udc_name);
+    stage0_usb_control_attempted = 1;
+#endif
+
+    return stage0_usb_control_attempted || stage0_usb_control_bound;
+}
+#endif
 
 #if EXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME || EXPOSE_ENABLE_STAGE0_STORAGE_PROBE
 static void bytes_to_hex(const unsigned char *bytes, ssize_t byte_count, char *output, size_t output_size) {
@@ -1427,6 +1856,9 @@ static void unmount_stage0_fs(const char *target, int reset_kmsg_after) {
         kmsgf("event=stage0_umount target=%s result=ok", target);
         if (reset_kmsg_after) {
             reset_kmsg_fd();
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+            reset_pmsg_fd();
+#endif
         }
         return;
     }
@@ -1488,6 +1920,9 @@ static void run_stage0_poll(void) {
 #if EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
     int ran_control_plane = 0;
 #endif
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL
+    int usb_control_ready = 0;
+#endif
 
     kmsgf("event=stage0_enter mode=%s poll_seconds=%d", mode, EXPOSE_STAGE0_DWELL_SECONDS);
 
@@ -1537,6 +1972,14 @@ static void run_stage0_poll(void) {
         if (!probed_storage && by_name_count > 0) {
             run_stage0_storage_probe();
             probed_storage = 1;
+        }
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL
+        if (!usb_control_ready) {
+            usb_control_ready = run_stage0_usb_control_probe(tick);
+        } else {
+            stage0_usb_control_tick(tick);
         }
 #endif
 

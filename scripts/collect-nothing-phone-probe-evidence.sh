@@ -98,12 +98,30 @@ assert_adb_product_if_available() {
 capture_filtered_logcat() {
     local target="$1"
     local pattern
-    pattern='fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|a7|wlan|wifi|bluetooth|qca|qrtr|qmi|modem|pstore|ramoops|panic|bootloader|vendor_boot|init_boot|bootargs|cmdline|rdinit='
+    pattern='EXPOSE|fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|a7|wlan|wifi|bluetooth|qca|qrtr|qmi|modem|pstore|ramoops|panic|bootloader|vendor_boot|init_boot|bootargs|cmdline|rdinit='
 
     if command -v rg >/dev/null 2>&1; then
         capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -b all -d | rg -i '$pattern' || true"
     else
         capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -b all -d | grep -Ei '$pattern' || true"
+    fi
+}
+
+filter_log_file() {
+    local source="$1"
+    local target="$2"
+    local pattern
+    pattern='EXPOSE|pstore|ramoops|panic|bootloader|vendor_boot|init_boot|bootargs|cmdline|rdinit='
+
+    if [ ! -f "$source" ]; then
+        FAILURES+=("$(basename "$target")")
+        return 0
+    fi
+
+    if command -v rg >/dev/null 2>&1; then
+        rg -i "$pattern" "$source" >"$target" || true
+    else
+        grep -Ei "$pattern" "$source" >"$target" || true
     fi
 }
 
@@ -204,8 +222,10 @@ capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb_cmd shell getprop
 capture_optional "$OUTPUT_DIR/proc-cmdline.txt" "proc-cmdline" adb_cmd shell cat /proc/cmdline
 capture_optional "$OUTPUT_DIR/proc-version.txt" "proc-version" adb_cmd shell cat /proc/version
 capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb_cmd logcat -b all -d
+capture_optional "$OUTPUT_DIR/logcat-last-all.txt" "logcat-last-all" adb_cmd logcat -L -b all -d
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb_cmd shell dmesg
 capture_filtered_logcat "$OUTPUT_DIR/logcat-filtered.txt"
+filter_log_file "$OUTPUT_DIR/logcat-last-all.txt" "$OUTPUT_DIR/logcat-last-filtered.txt"
 capture_optional "$OUTPUT_DIR/pstore-ls.txt" "pstore-ls" adb_cmd shell ls -R /sys/fs/pstore
 capture_optional "$OUTPUT_DIR/proc-last-kmsg.txt" "proc-last-kmsg" adb_cmd shell cat /proc/last_kmsg
 

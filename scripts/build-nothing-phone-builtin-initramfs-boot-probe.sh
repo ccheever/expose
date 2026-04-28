@@ -3,6 +3,7 @@
 # @ref LLP 0114#m7-built-in-initramfs-probe - codifies the reversible Linux-side built-in initramfs lane after the first silver success
 # @ref LLP 0114#m8-deterministic-initramfs-userspace-payload - M8 embeds a repo-defined payload with a label-independent manifest
 # @ref LLP 0114#m9-self-contained-temporary-os-session - M9 uses the same payload without stock handoff
+# @ref LLP 0114#m10-same-boot-usb-control-surface - M10 gates the risky USB gadget control path
 
 set -euo pipefail
 
@@ -35,6 +36,8 @@ Important optional environment:
                             Set to 1 to make the no-handoff path exit by sysrq panic instead of clean reboot.
   NATIVE_INIT_STAGE0_DURABLE_EVIDENCE
                             Set to 1 only after the M9 durable evidence channel is selected and documented.
+  NATIVE_INIT_STAGE0_PMSG_EVIDENCE
+                            Set to 1 to mirror PID1 and payload logs into Android pmsg for logcat -L retrieval.
   NATIVE_INIT_STAGE0_EXPLICIT_DEV
                             Set to 1 to use tmpfs /dev plus explicit device-node creation in stage0.
   NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES
@@ -45,12 +48,18 @@ Important optional environment:
                             Set to 1 to parse slot-aware boot-chain targets and try a read-only metadata mount.
   NATIVE_INIT_STAGE0_CONTROL_PLANE
                             Set to 1 to run a bounded no-stock-init control loop after storage appears.
+  NATIVE_INIT_STAGE0_USB_CONTROL
+                            Set to 1 to inspect configfs/UDC and prepare a same-boot USB control surface.
+  NATIVE_INIT_STAGE0_USB_CONTROL_BIND
+                            Set to 1 to bind a CDC ACM gadget; only allowed with no-handoff mode.
   NATIVE_INIT_STAGE0_PAYLOAD
                             Set to 1 to embed /expose-tool and /expose-rc, then run them in the control loop.
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
   VENDOR_MODULES_DIR        Stock vendor ramdisk /lib/modules directory.
   VENDOR_MODULE_LOAD_LIST   Module load list to embed. Defaults to VENDOR_MODULES_DIR/modules.load.
   VENDOR_MODULE_EXPAND_DEPS Set to 1 to embed a modules.dep-expanded dependency-first load list.
+  VENDOR_MODULE_EXTRA_LOAD_ENTRIES
+                            Optional newline-separated module requests appended before dependency expansion.
   STAGE0_MODULE_LOAD_PASSES  Module load-list retry passes. Defaults to 4.
   STAGE0_DWELL_SECONDS      Dwell/poll duration. Defaults to 20 for no-handoff stage0, 3 for handoff stage0, and 10 for poll handoff.
   KERNEL_BASE_DIR          Android common kernel checkout.
@@ -213,11 +222,14 @@ NATIVE_INIT_STAGE0_POLL_HANDOFF="${NATIVE_INIT_STAGE0_POLL_HANDOFF:-0}"
 NATIVE_INIT_STAGE0_POLL_NO_HANDOFF="${NATIVE_INIT_STAGE0_POLL_NO_HANDOFF:-0}"
 NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT="${NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT:-0}"
 NATIVE_INIT_STAGE0_DURABLE_EVIDENCE="${NATIVE_INIT_STAGE0_DURABLE_EVIDENCE:-0}"
+NATIVE_INIT_STAGE0_PMSG_EVIDENCE="${NATIVE_INIT_STAGE0_PMSG_EVIDENCE:-0}"
 NATIVE_INIT_STAGE0_EXPLICIT_DEV="${NATIVE_INIT_STAGE0_EXPLICIT_DEV:-0}"
 NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES="${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:-0}"
 NATIVE_INIT_STAGE0_INSPECT_BY_NAME="${NATIVE_INIT_STAGE0_INSPECT_BY_NAME:-0}"
 NATIVE_INIT_STAGE0_STORAGE_PROBE="${NATIVE_INIT_STAGE0_STORAGE_PROBE:-0}"
 NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
+NATIVE_INIT_STAGE0_USB_CONTROL="${NATIVE_INIT_STAGE0_USB_CONTROL:-0}"
+NATIVE_INIT_STAGE0_USB_CONTROL_BIND="${NATIVE_INIT_STAGE0_USB_CONTROL_BIND:-0}"
 NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
 STAGE0_PAYLOAD_SOURCE_DIR="$REPO_ROOT/src/phase0/nothing-builtin-init/payload"
@@ -253,11 +265,28 @@ if [ "$NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT" = "1" ] && [ "$NATIVE_INIT_STAG
     echo "ERROR: NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT requires NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1" >&2
     exit 1
 fi
+if [ "$NATIVE_INIT_STAGE0_USB_CONTROL" = "1" ] && [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" != "1" ] && [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_CONTROL requires NATIVE_INIT_STAGE0_POLL_HANDOFF=1 or NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_CONTROL" = "1" ] && [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_CONTROL requires NATIVE_INIT_STAGE0_EXPLICIT_DEV=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_CONTROL" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_CONTROL_BIND requires NATIVE_INIT_STAGE0_USB_CONTROL=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ] && [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_CONTROL_BIND is only allowed with NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1" >&2
+    exit 1
+fi
 
 KERNEL_BASE_DIR="${KERNEL_BASE_DIR:-$EXPOSE_BUILD_ROOT/kernel/android-common-6.6-2025-07_r10}"
 VENDOR_MODULES_DIR="${VENDOR_MODULES_DIR:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/unpacked/_peek_vendor/lib/modules}"
 VENDOR_MODULE_LOAD_LIST="${VENDOR_MODULE_LOAD_LIST:-$VENDOR_MODULES_DIR/modules.load}"
 VENDOR_MODULE_EXPAND_DEPS="${VENDOR_MODULE_EXPAND_DEPS:-0}"
+VENDOR_MODULE_EXTRA_LOAD_ENTRIES="${VENDOR_MODULE_EXTRA_LOAD_ENTRIES:-}"
 KERNEL_COMMIT="${KERNEL_COMMIT:-3637f4904cf55eb3e7eccb9d747d754a4e199740}"
 KERNEL_CONFIG="${KERNEL_CONFIG:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/.config}"
 ABI_SYMLIST="${ABI_SYMLIST:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/abi_symbollist.raw}"
@@ -360,6 +389,9 @@ fi
 if [ "$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1)
 fi
+if [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1)
+fi
 if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1)
 fi
@@ -374,6 +406,12 @@ if [ "$NATIVE_INIT_STAGE0_STORAGE_PROBE" = "1" ]; then
 fi
 if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 "-DEXPOSE_STAGE0_CONTROL_SECONDS=$STAGE0_CONTROL_SECONDS")
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_CONTROL" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_CONTROL=1)
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1)
 fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PAYLOAD=1)
@@ -404,11 +442,14 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_poll_no_handoff=$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF"
     echo "native_init_stage0_no_handoff_panic_exit=$NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT"
     echo "native_init_stage0_durable_evidence=$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE"
+    echo "native_init_stage0_pmsg_evidence=$NATIVE_INIT_STAGE0_PMSG_EVIDENCE"
     echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
     echo "native_init_stage0_load_vendor_modules=$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES"
     echo "native_init_stage0_inspect_by_name=$NATIVE_INIT_STAGE0_INSPECT_BY_NAME"
     echo "native_init_stage0_storage_probe=$NATIVE_INIT_STAGE0_STORAGE_PROBE"
     echo "native_init_stage0_control_plane=$NATIVE_INIT_STAGE0_CONTROL_PLANE"
+    echo "native_init_stage0_usb_control=$NATIVE_INIT_STAGE0_USB_CONTROL"
+    echo "native_init_stage0_usb_control_bind=$NATIVE_INIT_STAGE0_USB_CONTROL_BIND"
     echo "native_init_stage0_payload=$NATIVE_INIT_STAGE0_PAYLOAD"
     echo "stage0_payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
     echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
@@ -416,6 +457,11 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "vendor_modules_dir=$VENDOR_MODULES_DIR"
     echo "vendor_module_load_list=$VENDOR_MODULE_LOAD_LIST"
     echo "vendor_module_expand_deps=$VENDOR_MODULE_EXPAND_DEPS"
+    if [ -n "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES" ]; then
+        echo "vendor_module_extra_load_entries_begin"
+        printf '%s\n' "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES"
+        echo "vendor_module_extra_load_entries_end"
+    fi
     echo "stage0_module_load_passes=$STAGE0_MODULE_LOAD_PASSES"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
     echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
@@ -434,6 +480,9 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
         -Wall
         -Wextra
     )
+    if [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" = "1" ]; then
+        PAYLOAD_CFLAGS+=(-DEXPOSE_ENABLE_PMSG_EVIDENCE=1)
+    fi
 
     "$AARCH64_CC" \
         "${PAYLOAD_CFLAGS[@]}" \
@@ -496,6 +545,7 @@ fi
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
     MODULE_LOAD_OUTPUT="$INITRAMFS_ROOT/expose-modules.load"
     MODULE_LOAD_SOURCE="$VENDOR_MODULE_LOAD_LIST"
+    MODULE_LOAD_REQUEST="$VENDOR_MODULE_LOAD_LIST"
     MODULE_MANIFEST="$OUTPUT_DIR/vendor-module-manifest.txt"
     MODULE_HASHES="$OUTPUT_DIR/vendor-module-hashes.sha256"
     module_count=0
@@ -506,12 +556,31 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
     : >"$MODULE_MANIFEST"
     : >"$MODULE_HASHES"
 
+    if [ -n "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES" ]; then
+        MODULE_LOAD_REQUEST="$OUTPUT_DIR/vendor-module-load-request.txt"
+        normalize_module_list "$VENDOR_MODULE_LOAD_LIST" >"$MODULE_LOAD_REQUEST"
+        printf '%s\n' "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES" |
+            awk '
+                {
+                    sub(/#.*/, "")
+                    gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 != "") {
+                        sub(/^\/lib\/modules\//, "")
+                        print
+                    }
+                }
+            ' >>"$MODULE_LOAD_REQUEST"
+        echo "Appended extra vendor module requests to: $MODULE_LOAD_REQUEST"
+    fi
+
     if [ "$VENDOR_MODULE_EXPAND_DEPS" = "1" ]; then
         MODULE_LOAD_SOURCE="$OUTPUT_DIR/vendor-module-load-expanded.txt"
-        expand_module_load_list "$VENDOR_MODULE_LOAD_LIST" "$VENDOR_MODULES_DIR/modules.dep" "$MODULE_LOAD_SOURCE"
-        original_count="$(normalize_module_list "$VENDOR_MODULE_LOAD_LIST" | awk 'END { print NR + 0 }')"
+        expand_module_load_list "$MODULE_LOAD_REQUEST" "$VENDOR_MODULES_DIR/modules.dep" "$MODULE_LOAD_SOURCE"
+        original_count="$(normalize_module_list "$MODULE_LOAD_REQUEST" | awk 'END { print NR + 0 }')"
         expanded_count="$(awk 'END { print NR + 0 }' "$MODULE_LOAD_SOURCE")"
         echo "Expanded vendor module load list: $original_count -> $expanded_count entries"
+    else
+        MODULE_LOAD_SOURCE="$MODULE_LOAD_REQUEST"
     fi
 
     while IFS= read -r module_rel; do
