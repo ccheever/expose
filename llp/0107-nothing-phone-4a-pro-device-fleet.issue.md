@@ -211,6 +211,7 @@ Operational record and rule for this unit:
 - captured fastboot state reports product `FroggerPro`, serial `00339362A001843`, `unlocked=no`, current slot `a`, slot count `2`, and `is-userspace=no`
 - after the bootloader capture, the phone returned to Android with `sys.boot_completed=1`
 - stock-state capture failures were limited to `proc-cmdline`, `display-modes-drm`, and `proc-device-tree-ls`, matching the stock user-build access limits already seen on this device family
+- unlock / source-kernel attempt on 2026-04-28: `fastboot flashing unlock`, `fastboot flashing unlock_critical`, and `fastboot --force flashing unlock` all returned `OKAY`, while `fastboot getvar unlocked` still reported `no`; `fastboot flashing get_unlock_ability` reported `1`; a non-persistent `fastboot boot` of `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-stockcert-clean-001/boot.img` was therefore rejected with `Fastboot boot command is not available in locked device`; the phone returned to stock Android with `sys.boot_completed=1`
 - keep the clear case on while using **Clear** as its bench name; if the case comes off, add a different physical label before bench work
 - keep it at stock and locked for as long as plausible unless the fleet deliberately accepts three simultaneous experiment-capable units
 
@@ -274,4 +275,5 @@ Until then, the full identifiers are recorded inline so they are usable from the
 1. Record the Silver / Unit 2 retail-box identifiers if that box label is still available.
 2. Does Nothing's retail packaging reliably include the factory build fingerprint, or do we always have to boot the device once to capture it? If the latter, add a Phase -1 step to unit-arrival procedure.
 3. Should the fleet eventually include a fourth "dissection" unit whose sole purpose is destructive physical inspection (serial / UART probing, test-point identification) rather than software experiments?
-4. Should Clear / Unit 3 stay reserve-only now that its baseline is captured, or does the fleet deliberately accept three simultaneous experiment-capable units?
+4. Why does Clear / Unit 3 report `get_unlock_ability: 1` but remain `unlocked: no` after successful-returning `fastboot flashing unlock` commands?
+5. Should Clear / Unit 3 stay reserve-only now that its baseline is captured, or does the fleet deliberately accept three simultaneous experiment-capable units?
