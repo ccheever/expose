@@ -865,6 +865,41 @@ Interpretation:
 - the earlier private `devtmpfs` failure is not a general inability to create device nodes from the wrapper; it is narrower to `devtmpfs` availability/permissions or to canonical `/dev` side effects
 - the next boundary can be either a tiny private `/proc` + private dev tmpfs combined service substrate, or a direct but still short-lived handoff experiment that starts one controlled helper before returning to stock init
 
+Persistent `init_boot_a` private proc/dev tmpfs substrate, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `f8d5e88` with `PROBE_MODE=init-wrapper-private-proc-dev-tmpfs-substrate-with-build-prop`
+- artifact label: `initboot-private-proc-dev-tmpfs-substrate-001`
+- artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-substrate-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-substrate-001/`
+- output image SHA-256: `e730468419d016229544ade7ebd2836711d35c7d5beec574614aa47dc603616b`, size `8388608`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP010`
+- Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T104828Z-init-boot-a-private-proc-dev-tmpfs-substrate-001-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T104828Z-init-boot-a-private-proc-dev-tmpfs-substrate-001-windows/`
+- result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1` at the runner's `30` second poll, slot `_a`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP010`; the stock restore then returned at the `30` second poll with `ro.bootimage.build.id=AQ3A.250924.001`
+- marker result: `post-probe-expose-markers.txt` was empty, and `post-probe-logcat-all.txt` did not retain `EXPOSE-SUBSTRATE` or helper markers
+
+Interpretation:
+
+- EXP010 proved the image could boot and restore, but it did not prove the helper substrate because the marker path was negative
+- the right follow-up was an observability-only rerun with duplicated marker writes and a short hold, not a larger functional step
+
+Persistent `init_boot_a` private substrate observe rerun, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `39325c7` with `PROBE_MODE=init-wrapper-private-proc-dev-tmpfs-substrate-observe-with-build-prop`
+- artifact label: `initboot-private-proc-dev-tmpfs-substrate-observe-001`
+- artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-substrate-observe-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-substrate-observe-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-substrate-observe-001/init_boot.img`, SHA-256 `50f2524b97804eb7f80f3bbc1efd12fc94ae6471212d3c088c5f4ca70e41a251`, size `8388608`
+- wrapper shape: stock `/init` moved to `/init.expose-stock`; static ARM64 BusyBox added with `/bin/sh`, mount helpers, private device-node helpers, `head`, and `sleep`; new `/init` mounts private `/expose-proc` and private tmpfs `/expose-devtmp`, creates `null`, `zero`, `random`, `urandom`, and `kmsg`, starts one short-lived helper, waits for it, holds for `2` seconds, unmounts both private filesystems, then `exec`s stock `/init`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP011`; file mode stayed `0644`
+- Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T175642Z-init-boot-a-private-proc-dev-tmpfs-substrate-observe-001-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T175642Z-init-boot-a-private-proc-dev-tmpfs-substrate-observe-001-windows/`
+- result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1`, slot `_a`, verified boot `orange`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP011`; the stock restore then returned with `sys.boot_completed=1`, slot `_a`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.001`
+- execution marker result: `post-probe-expose-markers.txt` recorded `46` marker lines, including private `proc` mounted on `/expose-proc`, private tmpfs mounted on `/expose-devtmp`, all five private device nodes present, the helper running with parent PID `1`, helper reads of `/expose-proc/self/status` and `/expose-proc/mounts`, helper exit status `0`, successful unmounts of `/expose-devtmp` and `/expose-proc`, and handoff to `/init.expose-stock`; the post-restore marker file contained no real marker lines
+
+Interpretation:
+
+- a tiny private `/proc` + private tmpfs device substrate can run a short-lived shell helper before stock init and still boot/restore cleanly
+- this establishes a minimal service substrate boundary for future early-userspace work: one controlled helper, private mountpoints only, explicit unmount before handoff
+- the next persistent `init_boot` step should add one small behavior inside this substrate, not expand to canonical mountpoints or a no-handoff OS session
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
