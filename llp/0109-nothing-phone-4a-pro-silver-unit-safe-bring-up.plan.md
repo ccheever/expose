@@ -1,20 +1,28 @@
 # LLP 0109: Nothing Phone (4a) Pro Silver Unit Safe Bring-Up
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Superseded
 **Systems:** Hardware, Boot, Recovery, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-13
-**Revised:** 2026-04-14
-**Related:** LLP 0058, LLP 0066, LLP 0099, LLP 0103, LLP 0106, LLP 0107, docs/phase0-getting-started.md
+**Revised:** 2026-04-28
+**Related:** LLP 0058, LLP 0066, LLP 0099, LLP 0103, LLP 0106, LLP 0107, LLP 0114, docs/phase0-getting-started.md
 
 ## Summary
 
-This plan defines how to work on the newly arrived **silver Nothing Phone (4a) Pro** without repeating the failure mode that EDL-bricked the pink unit.
+This plan records the original conservative bring-up path for the **silver
+Nothing Phone (4a) Pro**. It is now superseded by the accelerated fleet posture
+in LLP 0107 and the active cross-machine execution plan in LLP 0114.
 
-The key conclusion from LLP 0099, LLP 0106, and LLP 0107 is simple:
+The old key conclusion from LLP 0099, LLP 0106, and LLP 0107 was:
 
 > **The silver phone is not currently allowed to take persistent-flash risk.**
+
+That conclusion is no longer current as of 2026-04-28. The operator accepted a
+higher hardware-risk posture to move faster toward running Expose-controlled
+software, including replacing a bricked phone if needed. The current rule is:
+
+> **Silver may become a second experiment lane after a fresh Linux-side baseline capture and an explicit write-scope record.**
 
 That is not caution for caution's sake. It is a direct operational consequence of what already happened:
 
@@ -22,13 +30,42 @@ That is not caution for caution's sake. It is a direct operational consequence o
 - the current recovery path still depends on a partially validated Windows/EDL service-tool workflow
 - Unit 2 is the only working Nothing unit currently in hand
 
-So the right plan is:
+The original conservative plan was:
 
 1. capture far more stock and bootloader evidence than we had before
 2. prove the recovery ladder as far as the current hardware state allows
 3. keep all experiments transient until the rescue path is validated elsewhere
 
 If this plan is followed well and the silver phone still later bricks, the project should at least gain a much richer record of the exact device state, exact build, exact slot state, exact boot-chain assets, and exact recovery options than it had for the pink incident.
+
+## Supersession Snapshot
+
+As of 2026-04-28:
+
+- pink is the primary early-userspace experiment unit and has already proven
+  persistent `init_boot_a` stock-control, build-prop breadcrumb, and minimal
+  `/init` wrapper flows per LLP 0114
+- silver is no longer protected as the permanent known-good reserve
+- the fresh Linux-side Android and bootloader baseline capture completed under
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T100812Z/`
+  and
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T100822Z-silver-linux-20260428/`
+- the matching restore-set review is
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/restore-set-review/20260428T100915Z/`
+  with `status=adjacent-staged-set-only`
+- the first Linux-only aggressive reversible probe succeeded: a source-built
+  `boot.img` with a built-in initramfs ran `/expose-init` as PID 1 via
+  non-persistent `fastboot boot`, logged `EXPOSE-BUILTIN-INITRAMFS`, handed off
+  to stock `/init`, and returned Android with `sys.boot_completed=1`
+- the immediate follow-up replaced the shell `/expose-init` with a static native
+  AArch64 binary from `src/phase0/nothing-builtin-init/expose-init.c`; it logged
+  `EXPOSE-BUILTIN-NATIVE-INIT`, handed off to stock `/init`, and returned to
+  installed stock Android
+- the black Nothing phone should become the replacement reserve candidate once
+  its first stock captures exist
+
+The remaining content in this LLP is useful historical guidance and a checklist
+source. Where it conflicts with LLP 0107 or LLP 0114, the newer documents win.
 
 ## Progress Snapshot
 
@@ -39,11 +76,15 @@ As of 2026-04-14, the silver-unit track has already completed several of the pla
 - **Phase 2 complete:** the silver unit has been unlocked, wiped, and re-captured in Android and bootloader-fastboot states
 - **Phase 3 started successfully:** a transient stock-`boot.img` control probe returned cleanly to Android, a footer-aware exact repack control also returned cleanly, and a footer-aware cmdline-marker probe returned cleanly with a recoverable Android-visible breadcrumb
 
-That means the plan's remaining work is no longer "establish a baseline." It is:
+Before supersession, the plan's remaining work was no longer "establish a baseline." It was:
 
 1. strengthen the restore story
 2. keep later Unit 2 experiments transient and tightly scoped
 3. continue to avoid persistent boot-chain writes until the rescue gate actually opens
+
+Under the accelerated posture, item 3 is replaced by: persistent writes on
+silver are allowed only after a fresh baseline, explicit target-slot/write-scope
+record, and a named recovery route.
 
 Most recent restore-story update:
 
@@ -423,6 +464,6 @@ That stopping point is intentional. The project does not need to rush from "new 
 
 1. Which exact stock image bundle matches the silver unit's live build fingerprint?
 2. Will fastboot expose HWID / PK-family clues on a healthy silver unit, or will those remain EDL-only facts?
-3. What is the smallest useful transient probe after unlock: cmdline-only, stock-kernel control, or a first breadcrumb initramfs?
+3. Historical: what is the smallest useful transient probe after unlock? Answered by LLP 0114: ordinary `boot.img` ramdisks were ignored, but a source-kernel built-in initramfs successfully ran both shell and native `/expose-init` non-persistently on silver.
 4. Can the `NothingFlashTool` candidate package from LLP 0106 be validated read-only on the pink-unit recovery path before Unit 2 ever takes persistent risk?
 5. Should the repo grow a guarded Nothing restore wrapper analogous to the Pixel wrapper before any silver-unit experiments advance beyond pure transient boots?

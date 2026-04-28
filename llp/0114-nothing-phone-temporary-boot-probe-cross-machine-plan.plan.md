@@ -10,17 +10,22 @@
 
 ## Summary
 
-This plan defines the next execution path for moving the recovered pink Nothing Phone (4a) Pro (`FroggerPro` / `A069P`) toward booting Expose-controlled software.
+This plan defines the execution path for moving Nothing Phone (4a) Pro
+(`FroggerPro` / `A069P`) hardware toward booting Expose-controlled software.
 
-The key split is:
+The original key split was:
 
 > **Build and repack boot artifacts on the Linux build machine. Operate the phone, run `fastboot boot`, and recover from failures on the Windows machine.**
 
-That is the least awkward path because:
+That remains the right split for the pink unit because:
 
 - Android boot-image tooling, kernel builds, `mkbootimg`, `unpack_bootimg`, `dtc`, Clang/LLVM, and shell evidence tooling are Linux-native.
 - The phone is currently attached to Windows and the proven Qualcomm `9008` recovery route is Windows `NothingFlashTool` with the staged `25111Pro` service package.
 - Windows can run `adb` / `fastboot` reliably enough for the device operation step, but it should not become the primary kernel build environment.
+
+As of 2026-04-28, LLP 0107 also allows a second experiment lane:
+
+> **Pink remains the primary `init_boot` / early-userspace unit; silver may run Linux-side device-operation experiments after a fresh baseline capture; black becomes the replacement reserve candidate.**
 
 The immediate milestone is not "install Expose." It is:
 
@@ -149,7 +154,38 @@ Useful repo scripts already exist, but some assume the device is attached to Lin
 - `scripts/fastboot-boot-nothing-phone-probe.sh`
 - `scripts/collect-nothing-phone-probe-evidence.sh`
 
-For this cross-machine plan, use the build portions on Linux and the device portions on Windows until we intentionally move USB device operations to Linux.
+For the pink unit, keep using Linux for builds and Windows for device operation
+unless a later entry says otherwise. For the silver unit, Linux can now own both
+build and device operation once the fresh baseline capture succeeds. Do not mix
+pink and silver in the same evidence bundle.
+
+### Linux silver device bench
+
+The silver unit is connected to the Linux build machine as of the accelerated
+2026-04-28 posture. Its first job was to produce fresh local evidence:
+
+```bash
+adb devices -l
+export ANDROID_SERIAL=<silver-serial>
+./scripts/collect-nothing-phone-device-info.sh
+./scripts/capture-nothing-phone-bootloader-state.sh --label silver-linux-20260428
+ANDROID_SERIAL=$ANDROID_SERIAL ./scripts/review-nothing-phone-stock-restore-set.sh
+```
+
+Only after those artifacts exist should silver take new persistent write risk.
+The target slot, target partition, input image, stock restore image, and recovery
+route must be named before the write.
+
+Initial result, 2026-04-28:
+
+- serial: `00339362A000940`
+- stock-state bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T100812Z/`
+- bootloader-state bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T100822Z-silver-linux-20260428/`
+- restore-set review: `/home/ccheever/expose-build/firmware/nothing-4a-pro/restore-set-review/20260428T100915Z/`
+- Android state after capture: `sys.boot_completed=1`, slot `_a`
+- live system fingerprint: `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- live bootimage fingerprint: `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`
+- restore review status: `adjacent-staged-set-only`; the staged `2603231635` archive is not an exact restore set for silver's live `2601281407` bootimage
 
 ### Windows device bench
 
@@ -946,7 +982,682 @@ Interpretation:
 - the phone remained recoverable through bootloader fastboot and stock `init_boot_a` restore, but this is now a known high-risk boundary for the pink unit
 - do not repeat this exact supervisor probe as a default step; future persistent `init_boot_a` work should either shorten the dwell dramatically and add a marker before supervisor launch, or continue risky stage0 work through the silver temporary-boot source-kernel lane where recovery is less dependent on persistent partition restore
 
-If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
+### M7: Built-In Initramfs Probe
+
+Goal:
+
+> Test whether a source-built kernel can provide an early userspace path through
+> `CONFIG_INITRAMFS_SOURCE`, without flashing `init_boot`.
+
+This is different from the negative M6 ramdisk probes above. Those supplied an
+external `boot.img` or raw fastboot ramdisk and were ignored in favor of the
+installed `init_boot` generic ramdisk. A built-in kernel initramfs is unpacked by
+the kernel before init selection, so it can add a unique `/expose-init` path
+without replacing the installed stock `/init`.
+
+Builder/tooling update:
+
+- `scripts/build-nothing-phone-source-kernel-boot-probe.sh` now supports
+  `BUILTIN_INITRAMFS_DIR`, `BOOT_CMDLINE_APPEND`, and `BOOT_CMDLINE_OVERRIDE`
+- the builder records the built-in initramfs manifest and boot cmdline inputs in
+  `inputs.txt` and `manifest.txt`
+- the manifest path now preserves source boot-header fields separately from the
+  repacked output fields for future builds
+- `scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh` codifies the
+  silver built-in initramfs lane by compiling a static native `/expose-init`,
+  assembling the initramfs root, and delegating boot-image packaging to
+  `scripts/build-nothing-phone-source-kernel-boot-probe.sh`
+- the same builder can now embed stock vendor-ramdisk modules, optionally
+  expand `modules.load` through `modules.dep` into dependency-first load order,
+  and compile read-only by-name inspection plus storage parse/mount hooks into
+  the native PID 1
+- `src/phase0/nothing-builtin-init/expose-init.c` is the first native PID 1
+  payload for this lane; it logs to `/dev/kmsg` and immediately `execve`s stock
+  `/init`
+
+Silver Linux probe, 2026-04-28:
+
+- device serial: `00339362A000940`
+- stock baseline before probe: `/home/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T100812Z/`
+- pre-probe bootloader capture:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T103253Z-pre-bootimg-builtin-initramfs-001-silver-fastboot/`
+- stock boot container: `/home/ccheever/expose-build/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/boot.img`, SHA-256 `119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4`
+- built-in initramfs root: `/home/ccheever/expose-build/initramfs/nothing-builtin-initramfs-001/root`
+- initramfs shape: static ARM64 BusyBox at `/bin/busybox`, `/bin/sh`, `/bin/mkdir`, `/bin/mknod`, `/bin/sleep`, and `/expose-init`
+- boot artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-initramfs-001-silver/boot.img`
+- boot artifact SHA-256: `c7b32eba14a69b6a82e38c308659db6f66c820c4fa21c861cd2ed137d948869b`
+- replacement kernel SHA-256: `e586783373a960f60265de4bfee71e2ed8bdff37b41983d94bc11590a8bcf6de`
+- config deltas: `CONFIG_INITRAMFS_SOURCE=/home/ccheever/expose-build/initramfs/nothing-builtin-initramfs-001/root`, `CONFIG_MODULE_SIG_PROTECT=n`, `CONFIG_SYSTEM_TRUSTED_KEYS` set to the extracted stock module-signing cert
+- boot cmdline append: `rdinit=/expose-init init=/expose-init expose.probe=builtin-initramfs-001 panic=30`
+- runner evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T103253Z-bootimg-builtin-initramfs-001-silver/`
+- Android evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T103330Z/`
+- post-probe bootloader capture: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T103335Z-post-bootimg-builtin-initramfs-001-silver-fastboot/`
+
+Result:
+
+- `fastboot boot` handed off and Android returned
+- post-probe Android summary reported `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` during the probe showed the source-built kernel marker
+  `kleaf@expose-builtin-initramfs`
+- logcat recorded the kernel selecting `/expose-init`, then:
+  `EXPOSE-BUILTIN-INITRAMFS: tag=builtin-initramfs-001 event=entered argv=`
+  and
+  `EXPOSE-BUILTIN-INITRAMFS: tag=builtin-initramfs-001 event=handoff target=/init`
+- stock first-stage init started immediately afterward
+- after the post-probe bootloader-state capture rebooted the device, silver was
+  back in installed stock Android with `sys.boot_completed=1`, slot `_a`, and
+  `/proc/version` `kleaf@build-host`
+
+Interpretation:
+
+- the earlier M6 "no non-persistent path" conclusion is superseded for
+  source-built kernels with a built-in initramfs; it remains true for ordinary
+  external `boot.img` and raw fastboot ramdisk inputs
+- silver now has a Linux-only reversible early-userspace lane: custom PID 1 code
+  can run from a non-persistent `fastboot boot` image and hand off to installed
+  stock `init_boot`
+- this does not install Expose and does not prove a persistent source-kernel or
+  `init_boot` image on silver; it does provide the fastest low-write path for
+  iterating early userspace on the Linux bench
+
+Native `/expose-init` follow-up, 2026-04-28:
+
+- builder: `scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh`
+- native source: `src/phase0/nothing-builtin-init/expose-init.c`
+- label: `bootimg-builtin-native-initramfs-001-silver`
+- probe tag: `builtin-native-initramfs-001`
+- boot artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-initramfs-001-silver/boot.img`
+- boot artifact SHA-256: `cf92f3be5d0cf349ce83ab74d8e836ef138ae906244e617dda80e826d913b5e1`
+- native `/expose-init` artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-initramfs-001-silver/native-init/expose-init`
+- native `/expose-init` SHA-256: `63eaabdbb0d7d432ae7572e855fe37eb8fa2008d191eaed9e2393b0963f3ec6d`
+- replacement kernel SHA-256: `b6bc7da558dd3c2a42f0d5c463424cb839f90492d4d49b68fe7bdd8dcf156aee`
+- initramfs shape: only static native `/expose-init` plus empty `/dev`, `/proc`,
+  and `/sys`; no BusyBox shell is present
+- boot cmdline append: `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-initramfs-001 panic=30`
+- runner evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T104503Z-bootimg-builtin-native-initramfs-001-silver/`
+- Android evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T104539Z/`
+- post-probe bootloader capture: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T104546Z-post-bootimg-builtin-native-initramfs-001-silver-fastboot/`
+
+Native result:
+
+- `fastboot boot` sent `98304 KB`, booted `OKAY`, and Android returned
+- post-probe Android summary reported `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` during the probe showed `kleaf@expose-builtin-native`
+- logcat recorded `Run /expose-init as init process`, then
+  `EXPOSE-BUILTIN-NATIVE-INIT: tag=builtin-native-initramfs-001 event=entered native=1 argc=1 argv0=/expose-init`
+  and
+  `EXPOSE-BUILTIN-NATIVE-INIT: tag=builtin-native-initramfs-001 event=handoff target=/init argv_count=1`
+- stock first-stage init started immediately afterward
+- after the post-probe bootloader-state capture rebooted the phone, silver was
+  back on installed stock Android with `sys.boot_completed=1`, slot `_a`, stock
+  fingerprint, and `/proc/version` `kleaf@build-host`
+
+Native interpretation:
+
+- the built-in initramfs lane now runs Expose-compiled native AArch64 code as
+  PID 1, not just a BusyBox shell script
+- the handoff path is reproducible from repo scripts, so future M7 iterations
+  should modify the native payload in small increments rather than hand-editing
+  initramfs roots on the Linux host
+
+Native private observation follow-up, 2026-04-28:
+
+- code change: `src/phase0/nothing-builtin-init/expose-init.c` now has an
+  `EXPOSE_ENABLE_PRIVATE_OBSERVATION` compile-time path that performs one
+  bounded observation before handoff
+- builder input: `NATIVE_INIT_OBSERVE_PRIVATE_FS=1`
+- label: `bootimg-builtin-native-private-observe-001-silver`
+- probe tag: `builtin-native-private-observe-001`
+- boot artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-private-observe-001-silver/boot.img`
+- boot artifact SHA-256: `94780b3e98f6468d9359ca7a617c475e5dc699d25f37fc54ce93d06c4e60fedd`
+- native `/expose-init` SHA-256: `e883d8082f7ac66ab00f4138560869ad47142dad784e1d23787d34b05534055c`
+- replacement kernel SHA-256: `13099c80058148c2f3ef82eada4718cd5e14ae3ebbb47c5fe2d3079aa4e57d11`
+- boot cmdline append: `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-private-observe-001 panic=30`
+- runner evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T174811Z-bootimg-builtin-native-private-observe-001-silver/`
+- Android evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T174848Z/`
+- post-probe bootloader capture: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T174853Z-post-bootimg-builtin-native-private-observe-001-silver-fastboot/`
+
+Private observation result:
+
+- `fastboot boot` sent `98304 KB`, booted `OKAY`, and Android returned
+- post-probe Android summary reported `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` during the probe showed `kleaf@expose-builtin-observe`
+- native PID 1 logged `uname` as
+  `Linux 6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+ aarch64`
+- private `proc` mounted on `/expose-proc` and private `sysfs` mounted on
+  `/expose-sys`
+- native PID 1 read bounded prefixes of `/expose-proc/cmdline`,
+  `/expose-proc/version`, and `/expose-proc/mounts`
+- `/expose-sys/class/graphics` was absent, while `/expose-sys/class/drm` and
+  `/expose-sys/class/power_supply` existed
+- both `/expose-sys` and `/expose-proc` unmounted successfully before handoff
+- stock first-stage init started immediately afterward
+- after the post-probe bootloader-state capture rebooted the phone, silver was
+  back on installed stock Android with `sys.boot_completed=1`, slot `_a`, stock
+  fingerprint, and `/proc/version` `kleaf@build-host`
+
+Private observation interpretation:
+
+- native PID 1 can mount private `proc` and `sysfs`, read useful bounded Linux
+  state, unmount those filesystems, and hand off to stock init without breaking
+  Android boot
+- this keeps the failed M6 pre-Android scout isolated: private `proc`/`sysfs`
+  observation is safe when it avoids canonical mountpoints and unmounts before
+  handoff
+- the conservative next boundary would be private `/dev` behavior or one more
+  private `sysfs` observation; the silver-only stage0 dwell below deliberately
+  tested the riskier no-handoff boundary because silver is now an aggressive
+  Linux bench unit
+
+Native no-handoff stage0 dwell probe, 2026-04-28:
+
+- code change: `src/phase0/nothing-builtin-init/expose-init.c` now has an
+  `EXPOSE_ENABLE_STAGE0_DWELL` compile-time path that does not hand off to
+  stock `/init`; it mounts canonical early filesystems, runs bounded inventory
+  probes, sleeps briefly, then tries `sysrq` crash with clean reboot fallback
+- builder input: `NATIVE_INIT_STAGE0_DWELL=1`, `STAGE0_DWELL_SECONDS=20`
+- label: `bootimg-builtin-native-stage0-dwell-001-silver`
+- probe tag: `builtin-native-stage0-dwell-001`
+- boot artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-dwell-001-silver/boot.img`
+- boot artifact SHA-256: `5302a3d69db633213e46f3f6f4ca232084df5031341c934a2f327a7a01d4c18b`
+- native `/expose-init` SHA-256: `6724ec5e256f667b1d32aeb386746a6d212716b9a352586dd55f3c9f19732fec`
+- replacement kernel SHA-256: `da7b1666bea6e61baea3f2d2ed3de874cba6f1768199ee0f3457fb259cc7fcb0`
+- boot cmdline append: `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-stage0-dwell-001 panic=30`
+- runner evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T180423Z-bootimg-builtin-native-stage0-dwell-001-silver/`
+- Android evidence bundle after stock return: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T180604Z/`
+- post-return bootloader capture: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T180609Z-post-bootimg-builtin-native-stage0-dwell-001-silver-fastboot/`
+
+Stage0 dwell result:
+
+- `fastboot boot` sent `98304 KB`, booted `OKAY`, and the runner observed the
+  device leave fastboot
+- the runner later observed installed Android return within the configured
+  timeout; subsequent ADB checks reported slot `_a`, stock system fingerprint,
+  and stock `/proc/version` `kleaf@build-host`
+- Android post-return logs showed `ramoops` registering a pstore backend, but
+  `/sys/fs/pstore` yielded `0` pulled files, unrooted shell `ls` hit permission
+  denied, and stock init reported no `console-ramoops-0` file to copy
+- no retained `EXPOSE-BUILTIN-NATIVE-INIT` lines were found in the post-return
+  Android evidence
+
+Stage0 dwell interpretation:
+
+- a silver-only no-handoff stage0 attempt did not leave the phone stuck in
+  fastboot, crash-only recovery, or a non-booting Android state; the phone
+  returned to installed stock Android without persistent writes
+- the evidence channel is insufficient for no-handoff internals: because the
+  current path exits through crash/reboot instead of stock handoff, logcat did
+  not retain the native PID 1 inventory lines and pstore did not provide
+  console output
+- do not treat this as proof that every stage0 inventory probe ran; treat it as
+  proof that the no-handoff boundary is operationally survivable on silver and
+  needs a better evidence channel before adding more OS behavior
+- the next aggressive-but-useful M7 step should either add a durable evidence
+  channel for no-handoff runs or use a dwell-then-handoff mode so the same-boot
+  Android log path can capture the stage0 observations
+
+Native stage0 dwell-then-handoff probe plan, 2026-04-28:
+
+- code change: `src/phase0/nothing-builtin-init/expose-init.c` now also has an
+  `EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF` compile-time path
+- builder input: `NATIVE_INIT_STAGE0_DWELL_HANDOFF=1`,
+  `STAGE0_DWELL_SECONDS=20`
+- planned label: `bootimg-builtin-native-stage0-handoff-001-silver`
+- planned probe tag: `builtin-native-stage0-handoff-001`
+- expected behavior: native PID 1 mounts canonical `/proc`, `/sys`, `/dev`, and
+  `/tmp`; runs the same bounded private and canonical inventory as the
+  no-handoff stage0 probe; waits briefly; unmounts those canonical filesystems
+  in reverse; then `execve`s stock `/init`
+- acceptance: silver returns to installed stock Android and the same-boot
+  Android evidence contains `EXPOSE-BUILTIN-NATIVE-INIT` lines for stage0
+  entry, canonical mount results, inventory, dwell countdown, cleanup, and
+  stock handoff
+- risk note: this probe touches canonical mountpoints before stock first-stage
+  init, but unlike the no-handoff probe it explicitly unmounts them before
+  handoff and does not write persistent partitions
+
+Native stage0 dwell-then-handoff long result, 2026-04-28:
+
+- label: `bootimg-builtin-native-stage0-handoff-001-silver`
+- probe tag: `builtin-native-stage0-handoff-001`
+- dwell: `20` seconds
+- boot artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-handoff-001-silver/boot.img`
+- boot artifact SHA-256: `b325720035c0eddb3a6cd1bed2ac85b2e14c1401ad9e0927448d01bedf81f213`
+- native `/expose-init` SHA-256: `d69b4bd80e9ead292b0536c4282ae41092acadc01c297611e75caba0c67db9ad`
+- replacement kernel SHA-256: `feb8767ce6c444c8c3dd0c3a993e9785fac3fa7ad58389af03f60f30b7e35a2d`
+- runner evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T182138Z-bootimg-builtin-native-stage0-handoff-001-silver/`
+- Android evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T182235Z/`
+- post-return bootloader capture: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T182327Z-post-bootimg-builtin-native-stage0-handoff-001-silver-fastboot/`
+
+Long result:
+
+- `fastboot boot` sent `98304 KB`, booted `OKAY`, and the runner observed
+  Android return
+- the Android evidence was not from the source kernel: `/proc/version` reported
+  stock `kleaf@build-host`, the kernel command line was the installed stock
+  command line, and no retained `EXPOSE-BUILTIN-NATIVE-INIT` lines were found
+- pstore did not provide a crash record: `/sys/fs/pstore` yielded `0` pulled
+  files and unrooted shell `ls` was denied
+
+Long interpretation:
+
+- the 20-second dwell-then-handoff image did not strand silver, but it also did
+  not produce a surviving source-kernel Android boot
+- the most likely boundary is timing before stock first-stage init rather than
+  the mere existence of the handoff path; the short isolation below tested that
+  directly
+
+Native stage0 dwell-then-handoff short result, 2026-04-28:
+
+- label: `bootimg-builtin-native-stage0-handoff-short-001-silver`
+- probe tag: `builtin-native-stage0-handoff-short-001`
+- dwell: `3` seconds
+- boot artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-handoff-short-001-silver/boot.img`
+- boot artifact SHA-256: `f62a44e1209971dbd4ef332dbccd4d38a9cb8165e27ed71e3424769b5f3641f2`
+- native `/expose-init` SHA-256: `3ef363ad00b30317594ab9074c9e310679ea197865b7b2a1fb81f8720123f13b`
+- replacement kernel SHA-256: `81edce7105ec4e74165e1abcf0891b2b074abbf197bc5ed82c2053c6f02fd1e0`
+- boot cmdline append: `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-stage0-handoff-short-001 panic=30`
+- runner evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T183232Z-bootimg-builtin-native-stage0-handoff-short-001-silver/`
+- Android evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T183311Z/`
+- post-return bootloader capture: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T183317Z-post-bootimg-builtin-native-stage0-handoff-short-001-silver-fastboot/`
+
+Short result:
+
+- `fastboot boot` sent `98304 KB`, booted `OKAY`, and Android returned under the
+  source kernel
+- post-probe Android summary reported `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` reported `kleaf@expose-stage0-handoff-short`
+- logcat retained `37` `EXPOSE-BUILTIN-NATIVE-INIT` lines from native PID 1
+- retained markers included `event=entered`, `event=stage0_enter mode=handoff
+  dwell_seconds=3`, successful canonical mounts for `/proc`, `/sys`, and `/tmp`,
+  `event=stage0_mount_failed target=/dev type=devtmpfs errno=19`, private
+  `/expose-proc` and `/expose-sys` observations, `3`, `2`, and `1` second dwell
+  countdown markers, cleanup, and `event=handoff target=/init argv_count=1`
+- canonical inventory found `/sys/class/udc`, `/sys/class/drm`, and
+  `/sys/class/power_supply`; `/dev/block` and `/dev/block/by-name` were absent
+  before stock `ueventd`
+- cleanup unmounted `/tmp`, `/sys`, and `/proc` before stock handoff
+- after the post-probe bootloader-state capture rebooted the phone, silver was
+  back on installed stock Android with `sys.boot_completed=1`, slot `_a`, and
+  stock `/proc/version` `kleaf@build-host`
+
+Short interpretation:
+
+- a short source-kernel native PID 1 stage0 window can touch canonical `/proc`,
+  `/sys`, and `/tmp`, inventory useful early surfaces, clean up, and hand off to
+  stock init while preserving same-boot evidence
+- `devtmpfs` is not available in this early environment (`errno=19`), so the
+  next own-OS step should not assume canonical `/dev` can be populated by simply
+  mounting `devtmpfs`
+- the 20-second variant likely crossed a boot timing/watchdog boundary; future
+  handoff-mode probes should default to the short `3` second dwell unless they
+  intentionally test timing limits
+- this gives a practical bound for moving toward our own OS: stage0 can run
+  native code and inspect early kernel state, but the first no-stock-init control
+  plane must come up quickly and should use explicit device-node creation or
+  another known-good `/dev` strategy
+
+Native explicit `/dev` substrate probe plan, 2026-04-28:
+
+- code change: `src/phase0/nothing-builtin-init/expose-init.c` now has an
+  `EXPOSE_ENABLE_STAGE0_EXPLICIT_DEV` compile-time path for stage0 runs
+- builder input: `NATIVE_INIT_STAGE0_DWELL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`
+- planned label: `bootimg-builtin-native-stage0-explicit-dev-001-silver`
+- planned probe tag: `builtin-native-stage0-explicit-dev-001`
+- expected behavior: native PID 1 mounts canonical `/proc`, `/sys`, tmpfs-backed
+  `/dev`, and `/tmp`; creates core character devices explicitly; attempts a
+  `devpts` mount; synthesizes `/dev/block/*` nodes and `/dev/block/by-name/*`
+  symlinks from `/sys/class/block`; runs the existing stage0 inventory; cleans
+  up; then hands off to stock `/init`
+- acceptance: silver returns to installed stock Android under the source kernel,
+  logcat retains the explicit `/dev` node and block-device synthesis markers,
+  and cleanup unmounts `/dev` before stock handoff
+- reason: `devtmpfs` is unavailable in the proven early stage0 window, so own-OS
+  work needs an explicit `/dev` path before trying a no-stock-init control plane
+
+Native explicit `/dev` substrate result, 2026-04-28:
+
+- label: `bootimg-builtin-native-stage0-explicit-dev-001-silver`
+- probe tag: `builtin-native-stage0-explicit-dev-001`
+- builder input: `NATIVE_INIT_STAGE0_DWELL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`, `STAGE0_DWELL_SECONDS=3`
+- boot artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-explicit-dev-001-silver/boot.img`
+- boot artifact SHA-256: `5969da4a81a1970fe7ee8f1a3dda49f9335ec5b2b2d1ebf3023cae32fe715af3`
+- native `/expose-init` SHA-256: `2227fa74f177bfe3d58450104d1fea9f8202d55962d49b9334870c83071ce87a`
+- replacement kernel SHA-256: `8857e0467ae8945ac81c7a643e6d1aa7aadf2a4e76d0cc0d5ed47f5be4ca51a8`
+- runner evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T184353Z-bootimg-builtin-native-stage0-explicit-dev-001-silver/`
+- Android evidence bundle: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T184432Z/`
+- post-return bootloader capture: `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T184439Z-post-bootimg-builtin-native-stage0-explicit-dev-001-silver-fastboot/`
+
+Explicit `/dev` result:
+
+- `fastboot boot` sent `98304 KB`, booted `OKAY`, and Android returned under the
+  source kernel
+- post-probe Android summary reported `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` reported `kleaf@expose-stage0-explicit-dev`
+- logcat retained `85` `EXPOSE-BUILTIN-NATIVE-INIT` lines from native PID 1
+- canonical `/dev` mounted as tmpfs with `event=stage0_mount target=/dev
+  type=tmpfs mode=explicit result=ok`
+- native PID 1 created `/dev/null`, `/dev/zero`, `/dev/full`, `/dev/random`,
+  `/dev/urandom`, `/dev/tty`, `/dev/console`, `/dev/ptmx`, and observed
+  `/dev/kmsg` already present after the kmsg logger reopened on tmpfs `/dev`
+- `/dev/pts` mounted successfully as `devpts`
+- `/sys/class/block` synthesis created `32` block device nodes with `0`
+  failures, all for early `loop*` and `ram*` devices; no partition by-name
+  symlinks were created
+- stage0 inventory saw `/dev/block` and `/dev/block/by-name` exist, but
+  `/dev/block/by-name` was empty
+- cleanup unmounted `/tmp`, `/dev`, `/sys`, and `/proc` before handoff; stock
+  handoff then logged `event=handoff target=/init argv_count=1`
+- after the post-probe bootloader-state capture rebooted the phone, silver was
+  back on installed stock Android with `sys.boot_completed=1`, slot `_a`, and
+  stock `/proc/version` `kleaf@build-host`
+
+Explicit `/dev` interpretation:
+
+- a tmpfs-backed explicit `/dev` substrate is viable inside the short stage0
+  window and survives cleanup plus stock handoff
+- this gives future no-stock-init probes the basic character-device surface they
+  need without `devtmpfs`
+- real UFS/block partitions were not visible in this early window; own-OS work
+  must either wait for storage enumeration, load/trigger the missing device
+  path, or initially avoid depending on `/dev/block/by-name`
+- `/sys/class/udc` still exists but has no entries at this point, so a USB
+  gadget control plane also needs a later/probed bring-up step rather than an
+  immediate configfs assumption
+
+Native own-userspace poll handoff probe result, 2026-04-28:
+
+- code change: `src/phase0/nothing-builtin-init/expose-init.c` now has an
+  `EXPOSE_ENABLE_STAGE0_POLL_HANDOFF` compile-time path
+- builder input: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`, `STAGE0_DWELL_SECONDS=10`
+- label: `bootimg-builtin-native-stage0-poll-010-001-silver`
+- probe tag: `builtin-native-stage0-poll-010-001`
+- boot image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-poll-010-001-silver/boot.img`
+- boot image SHA-256:
+  `ffe5c735b569bfa8c46339442dbe3974b4c698093d430211daec69d433f346fe`
+- native init SHA-256:
+  `32e2b80941e45756e2bd3cda57af6b3c5322a8422f7aacdfe869a338015fec83`
+- replacement kernel SHA-256:
+  `758386bb4df2bb0d7be28c227430670be81a24cd570763b145135d5b6a69a9f7`
+- runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T190444Z-bootimg-builtin-native-stage0-poll-010-001-silver`
+- Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T190531Z`
+- post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T190536Z-post-bootimg-builtin-native-stage0-poll-010-001-silver-fastboot`
+- result: `fastboot boot` succeeded; Android returned with
+  `sys.boot_completed=1` and `/proc/version` showing
+  `kleaf@expose-stage0-poll-010` in the Android-side evidence bundle
+- retained evidence: logcat preserved `124` native-init lines including
+  `event=stage0_enter mode=poll_handoff poll_seconds=10`, ticks `0` through
+  `10`, clean unmount of `/tmp`, `/dev`, `/sys`, and `/proc`, and
+  `event=handoff target=/init argv_count=1`
+- stage0 poll result: every tick reported
+  `sys_block=32 dev_block=33 by_name=0 udc=0 power=0`, and repeated explicit
+  block synthesis reported `nodes=32 by_name=0 failures=0`
+- after the runner's post-probe bootloader-state capture rebooted the phone,
+  silver was back on installed stock Android with `sys.boot_completed=1`, slot
+  `_a`, and installed stock `/proc/version` `kleaf@build-host`
+
+Poll interpretation:
+
+- a 10-second own-PID-1 observation window is viable and evidence-preserving
+  when it cleans up and hands off to stock init
+- waiting from 3 seconds to 10 seconds does not make UFS partitions,
+  `/dev/block/by-name`, UDC entries, or power-supply entries appear before
+  stock first-stage init runs
+- the fastest path toward our own OS is therefore not another passive dwell; it
+  is to identify and trigger the missing storage/USB initialization path from
+  our initramfs, or to carry enough stock first-stage behavior forward into a
+  controlled custom init handoff
+
+Native stage0 stock-module loading probe result, 2026-04-28:
+
+- code change: `scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh`
+  can now copy the stock vendor-ramdisk `modules.load` set into the built-in
+  initramfs when `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`; the native init can
+  `finit_module` that list before polling
+- copied module source:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/unpacked/_peek_vendor/lib/modules`
+- load-list size: `121` stock vendor module entries, about `9.44 MiB` of `.ko`
+  payload
+- single-pass label: `bootimg-builtin-native-stage0-modload-poll-010-001-silver`
+  with boot image SHA-256
+  `7ece52b5294b0646c3e833bf5dd80fdc9196d957a3c0f67314fd0ed34d46f7d3`
+- single-pass Android evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T191714Z`
+- single-pass result: Android returned under `kleaf@expose-stage0-modload-010`;
+  direct `finit_module` loaded `48` modules, saw `1` already loaded, failed
+  `72` with `errno=2`/unknown-symbol evidence, and did not expose UFS
+- four-pass label: `bootimg-builtin-native-stage0-modpass-poll-010-001-silver`
+  with boot image SHA-256
+  `d285d8db6d56a212c9e519faf5b19f2f979441ddb9d3b4b14c72ce2c988a1c75`
+- four-pass Android evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T192302Z`
+- four-pass result: Android returned under `kleaf@expose-stage0-modpass-010`;
+  `ufshcd-crypto-qti.ko` loaded, but `ufs-qcom.ko` still failed and polling
+  stayed at `by_name=0`
+- eight-pass label: `bootimg-builtin-native-stage0-modpass8-poll-010-001-silver`
+- eight-pass boot image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-modpass8-poll-010-001-silver/boot.img`
+- eight-pass boot image SHA-256:
+  `d97bc7cec5b3f62fb674deeb1cd5547cfdb55e83c99f477b0a42ef9b8729dd05`
+- eight-pass native init SHA-256:
+  `93ff7527b792d81dcea10e4d857c1f5d652dda8b58be24b8765ce4ea2258dc6c`
+- eight-pass replacement kernel SHA-256:
+  `c93f15f62f04cffa9151558acc1d1c4a79f835fdda3ae44001492cc3392b1fae`
+- eight-pass runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T192720Z-bootimg-builtin-native-stage0-modpass8-poll-010-001-silver`
+- eight-pass Android evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T192807Z`
+- eight-pass post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T192812Z-post-bootimg-builtin-native-stage0-modpass8-poll-010-001-silver-fastboot`
+- eight-pass result: Android returned under
+  `kleaf@expose-stage0-modpass8-010`; pass `7` loaded `ufs-qcom.ko`, and the
+  next poll tick jumped from `sys_block=33 dev_block=34 by_name=0` to
+  `sys_block=154 dev_block=155 by_name=115`
+- eight-pass retained evidence: logcat preserved `641` native-init lines,
+  `event=stage0_module_load_pass_done pass=7 requested=121 loaded=22 existed=99
+  failed=0`, `event=stage0_module_load_done requested_per_pass=121 loaded=120
+  existed=419 failed=308 skipped=0`, poll ticks `0` through `10`, and clean
+  `event=handoff target=/init argv_count=1`
+- after the runner's post-probe bootloader-state capture rebooted the phone,
+  silver was back on installed stock Android with `sys.boot_completed=1`, slot
+  `_a`, and installed stock `/proc/version` `kleaf@build-host`
+
+Module-loading interpretation:
+
+- this is the first probe where our own PID 1 brought up real UFS/block
+  partitions before stock init ran
+- stock `modules.load` is not topologically sorted for raw `finit_module`; a
+  single pass and even four passes leave critical dependencies unresolved
+- eight retry passes are enough to reproduce the storage side of stock
+  first-stage module loading: `ufs-qcom.ko` loads, `/sys/class/block` grows to
+  real storage devices, and synthesized `/dev/block/by-name` reaches `115`
+  entries
+- USB gadget and power-supply surfaces still reported `udc=0 power=0`, so
+  storage is now the nearer custom-OS path than USB gadget console
+- the next fastest custom-OS step is to make the module load phase cleaner
+  (dependency-expanded or recursive rather than retry-pass), then mount a
+  read-only known partition such as `/dev/block/by-name/metadata` or inspect
+  selected by-name targets from our init before stock handoff
+
+Native stage0 dependency-expanded storage inspection result, 2026-04-28:
+
+- code change: `scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh`
+  can now turn `modules.load` plus `modules.dep` into a dependency-first
+  effective load list when `VENDOR_MODULE_EXPAND_DEPS=1`; the native init can
+  read-only inspect selected `/dev/block/by-name` targets when
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`
+- builder input: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, and `STAGE0_DWELL_SECONDS=10`
+- label: `bootimg-builtin-native-stage0-depexp-inspect-010-001-silver`
+- probe tag: `builtin-native-stage0-depexp-inspect-010-001`
+- boot image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-depexp-inspect-010-001-silver/boot.img`
+- boot image SHA-256:
+  `75c7b7e2e502bf4e36586f5697d6f74769360be13beef15dd75a23fcf250382d`
+- native init SHA-256:
+  `2e31e818625177e0f42d399f5cfdc1f98a6aa8d30c4b539e037f4c78933ce560`
+- replacement kernel SHA-256:
+  `45d42e21de0a8d25a5863bdab60968d1178baef04917b2fa7d6bf0a9fa99e5b5`
+- dependency-expanded module list:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-depexp-inspect-010-001-silver/vendor-module-load-expanded.txt`,
+  `120` entries from the `121` entry stock request list
+- runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T200416Z-bootimg-builtin-native-stage0-depexp-inspect-010-001-silver`
+- Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T200503Z`
+- post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T200508Z-post-bootimg-builtin-native-stage0-depexp-inspect-010-001-silver-fastboot`
+
+Dependency-expanded result:
+
+- `fastboot boot` succeeded and Android returned with `sys_boot_completed=1`,
+  slot `_a`, verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` in the same-boot evidence showed
+  `kleaf@expose-stage0-depexp-010`
+- logcat retained `259` `EXPOSE-BUILTIN-NATIVE-INIT` lines
+- dependency-expanded loading succeeded in one pass:
+  `event=stage0_module_load_pass_done pass=1 requested=120 loaded=120 existed=0
+  failed=0 skipped=0` and
+  `event=stage0_module_load_done requested_per_pass=120 loaded=120 existed=0
+  failed=0 skipped=0`
+- `qcom_ice.ko`, `ufshcd-crypto-qti.ko`, and `ufs-qcom.ko` loaded at indices
+  `63`, `98`, and `100`, respectively, rather than requiring seven retry
+  passes
+- poll tick `0` matched the earlier pre-storage shape:
+  `sys_block=33 dev_block=34 by_name=0`
+- poll tick `1` and all later ticks reported real storage:
+  `sys_block=154 dev_block=155 by_name=115`, with `synth_failures=0`
+- native PID 1 performed successful read-only block inspections before stock
+  handoff:
+  `/dev/block/by-name/misc -> ../sda3` read `32` bytes beginning with hex
+  `626f6f746f6e63652d626f6f746c6f61646572`,
+  `/dev/block/by-name/metadata -> ../sda11` read `32` zero bytes, and
+  `/dev/block/by-name/super -> ../sda6` read `32` zero bytes
+- unsuffixed `boot`, `init_boot`, and `vendor_boot` inspection paths returned
+  `errno=2`; later Android listing confirmed this device exposes those as
+  `boot_a`/`boot_b`, `init_boot_a`/`init_boot_b`, and
+  `vendor_boot_a`/`vendor_boot_b`
+- cleanup unmounted `/tmp`, `/dev`, `/sys`, and `/proc`, then stock handoff
+  logged `event=handoff target=/init argv_count=1`
+- after the runner's post-probe bootloader-state capture rebooted the phone,
+  silver was back on installed stock Android with `sys.boot_completed=1`, slot
+  `_a`, stock fingerprint, and installed stock `/proc/version`
+  `kleaf@build-host`
+
+Dependency-expanded interpretation:
+
+- the retry-pass module loader was a diagnostic bridge, not a necessary
+  mechanism: dependency-first ordering from stock `modules.dep` brings up UFS
+  cleanly in one pass with no failed module loads
+- this is meaningful custom-OS progress because our own PID 1 now creates its
+  own `/dev`, loads the storage driver stack, observes real UFS partitions, and
+  reads raw block-device prefixes before stock init runs
+- the read-only block target code should switch boot-chain probes to suffixed
+  names (`boot_a`, `init_boot_a`, `vendor_boot_a` on the current slot) before
+  using it to inspect exact boot-chain images
+- the next fastest step toward running our own OS is to stop handing off after
+  storage appears and instead mount a known read-only filesystem or launch a
+  minimal no-stock-init control plane with bounded timeout/reboot recovery
+
+Native stage0 read-only storage parse/mount result, 2026-04-28:
+
+- code change: `src/phase0/nothing-builtin-init/expose-init.c` now has an
+  `EXPOSE_ENABLE_STAGE0_STORAGE_PROBE` path; the builder exposes it as
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`
+- storage probe behavior: derive current slot from `/proc/bootconfig`, parse
+  suffixed `boot`, `init_boot`, and `vendor_boot` headers, read the `super`
+  dynamic-partition metadata geometry at offset `4096`, then mount `/metadata`
+  read-only and unmount it before stock handoff
+- final label: `bootimg-builtin-native-stage0-storage-probe-010-002-silver`
+- probe tag: `builtin-native-stage0-storage-probe-010-002`
+- builder input: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, and `STAGE0_DWELL_SECONDS=10`
+- boot image:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-storage-probe-010-002-silver/boot.img`
+- boot image SHA-256:
+  `b972e1c0d88b26987e20cc12307228117e79a9bedd56e215f566c14ff4b4e60b`
+- native init SHA-256:
+  `c9bd6b1f7291ef80e5df706fc3ac9985a27309ce1d5628f5394a173f1a1920ef`
+- replacement kernel SHA-256:
+  `01fd4bc5c4bf4c9d275b13c8ecd8dbd506ad495ca10c81ef1b3fa6b1072c9084`
+- dependency-expanded module list remained `120` entries; one-pass module load
+  again reported `requested=120 loaded=120 existed=0 failed=0 skipped=0`
+- runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T210307Z-bootimg-builtin-native-stage0-storage-probe-010-002-silver`
+- Android-side evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T210354Z`
+- post-probe bootloader-state evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T210359Z-post-bootimg-builtin-native-stage0-storage-probe-010-002-silver-fastboot`
+
+Storage parse/mount result:
+
+- `fastboot boot` succeeded and Android returned with `sys_boot_completed=1`,
+  slot `_a`, verified boot state `orange`, and the stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- `/proc/version` in same-boot evidence showed
+  `kleaf@expose-stage0-storage-010`
+- logcat retained `276` `EXPOSE-BUILTIN-NATIVE-INIT` lines
+- poll tick `1` exposed real storage:
+  `sys_block=154 dev_block=155 by_name=115`
+- slot detection worked from `/proc/bootconfig`: `suffix=_a`
+- native PID 1 parsed the current-slot boot-chain headers:
+  `boot_a` had `magic=ANDROID`, `kernel_size=36596224`,
+  `ramdisk_size=0`, `header_version=4`;
+  `init_boot_a` had `magic=ANDROID`, `kernel_size=0`,
+  `ramdisk_size=2492962`, `header_version=4`; and `vendor_boot_a` had
+  `magic=VNDRBOOT`, `header_version=4`, `page_size=4096`, and
+  `vendor_ramdisk_size=9048305`
+- native PID 1 parsed `super` at offset `4096`; the little-endian magic was
+  `0x616c4467`, matching Android logical-partition metadata geometry
+- native PID 1 mounted `/dev/block/by-name/metadata` read-only as f2fs at
+  `/expose-metadata`, listed root entries `vold`, `password_slots`,
+  `bootstat`, `ota`, `watchdog`, `tradeinmode`, `prefetch`, `apex`,
+  `staged-install`, `aconfig`, and `gsi`, then unmounted successfully
+- the fallback `dsp` mount did not run because `/dev/block/by-name/dsp` was not
+  synthesized in this stage0 by-name view; the successful metadata mount is the
+  relevant acceptance point
+- cleanup unmounted `/tmp`, `/dev`, `/sys`, and `/proc`, then stock handoff
+  logged `event=handoff target=/init argv_count=1`
+- after the runner's post-probe bootloader-state capture rebooted the phone,
+  silver returned to installed stock Android with `sys.boot_completed=1`, slot
+  `_a`, stock fingerprint, and installed stock `/proc/version`
+  `kleaf@build-host`
+
+Storage parse/mount interpretation:
+
+- our own PID 1 can now bring up storage, parse boot-chain and dynamic-partition
+  metadata, mount a real f2fs filesystem read-only, enumerate files from it, and
+  cleanly unmount before stock init starts
+- this crosses the practical "storage-backed own OS substrate" boundary without
+  persistent writes
+- the next fastest step is a bounded no-stock-init control plane after storage
+  comes up: keep the same module and read-only mount path, write no partitions,
+  start a minimal shell/supervisor environment from the built-in initramfs, and
+  reboot or hand off after a fixed timeout
 
 ## Windows Execution Template
 
@@ -1058,18 +1769,20 @@ Reasons:
 
 Windows remains essential because the proven service recovery tool is Windows-native and already configured.
 
-## Why Not Operate The Phone From Linux
+## Why Not Operate The Pink Phone From Linux
 
-Operating the phone from Linux is reasonable later, especially once a Linux workstation is physically attached to the device and `adb` / `fastboot` are proven there.
+Operating the pink phone from Linux is reasonable later, especially once a Linux workstation is physically attached to the device and `adb` / `fastboot` are proven there.
 
-It is not the best next step because:
+It is not the best next step for pink because:
 
 - the phone is currently stable on Windows
 - Windows platform-tools already proved `fastboot boot`
 - the Qualcomm `9008` recovery path is Windows-native
 - moving USB hosts now adds an extra variable before the no-op repack milestone
 
-Once M2 and M3 are boring, a Linux-attached execution path can be added for convenience and automation.
+For silver, that tradeoff is different: the phone is already attached to Linux,
+and the point of using it as a second experiment lane is to validate Linux-side
+automation and reduce the Windows bench bottleneck.
 
 ## Execution Order
 
@@ -1081,6 +1794,15 @@ Once M2 and M3 are boring, a Linux-attached execution path can be added for conv
 6. If M2 passes, try a metadata/cmdline marker probe.
 7. If marker observability is insufficient, move to a kernel printk marker.
 8. Only after those are repeatable, discuss `init_boot` and early userspace.
+
+Parallel silver lane:
+
+1. Capture fresh Linux-side Android and bootloader baselines for silver.
+2. Review the staged stock restore set against the live silver build.
+3. If the baseline is coherent, repeat the least risky already-proven drills on
+   silver before inventing a new one.
+4. Escalate silver to persistent writes only with a named stock restore image
+   and an evidence directory for the specific write.
 
 The operating principle is simple:
 

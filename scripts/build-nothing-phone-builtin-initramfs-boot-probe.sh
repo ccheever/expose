@@ -1,0 +1,450 @@
+#!/bin/bash
+# Expose OS - Nothing Phone (4a) Pro built-in initramfs boot probe builder
+# @ref LLP 0114#m7-built-in-initramfs-probe - codifies the reversible Linux-side built-in initramfs lane after the first silver success
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh
+
+Builds a source-kernel boot.img with a native /expose-init embedded through
+CONFIG_INITRAMFS_SOURCE. The output is intended for non-persistent fastboot boot.
+
+Important optional environment:
+  LABEL                    Artifact label. Defaults to bootimg-builtin-native-initramfs-001-silver.
+  PROBE_TAG                Runtime marker tag. Defaults to builtin-native-initramfs-001.
+  STOCK_BOOT_IMAGE         Stock boot.img container to repack.
+  OUTPUT_DIR               Artifact directory.
+  INITRAMFS_ROOT           Directory to assemble for CONFIG_INITRAMFS_SOURCE.
+  AARCH64_CC               AArch64 cross compiler. Defaults to aarch64-linux-gnu-gcc.
+  NATIVE_INIT_SOURCE       Source file for the native /expose-init.
+  NATIVE_INIT_OBSERVE_PRIVATE_FS
+                            Set to 1 to mount private proc/sysfs, log bounded observations, then unmount before handoff.
+  NATIVE_INIT_STAGE0_DWELL  Set to 1 to run a bounded no-handoff stage0 dwell, then crash/reboot for stock return.
+  NATIVE_INIT_STAGE0_DWELL_HANDOFF
+                            Set to 1 to mount/inventory canonical early filesystems, dwell, unmount, then hand off.
+  NATIVE_INIT_STAGE0_POLL_HANDOFF
+                            Set to 1 to poll early block/USB/power surfaces, then unmount and hand off.
+  NATIVE_INIT_STAGE0_EXPLICIT_DEV
+                            Set to 1 to use tmpfs /dev plus explicit device-node creation in stage0.
+  NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES
+                            Set to 1 to copy and load stock vendor-ramdisk modules before stage0 polling.
+  NATIVE_INIT_STAGE0_INSPECT_BY_NAME
+                            Set to 1 to read-only inspect selected /dev/block/by-name nodes during stage0 polling.
+  NATIVE_INIT_STAGE0_STORAGE_PROBE
+                            Set to 1 to parse slot-aware boot-chain targets and try a read-only metadata mount.
+  NATIVE_INIT_STAGE0_CONTROL_PLANE
+                            Set to 1 to run a bounded no-stock-init control loop after storage appears.
+  STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
+  VENDOR_MODULES_DIR        Stock vendor ramdisk /lib/modules directory.
+  VENDOR_MODULE_LOAD_LIST   Module load list to embed. Defaults to VENDOR_MODULES_DIR/modules.load.
+  VENDOR_MODULE_EXPAND_DEPS Set to 1 to embed a modules.dep-expanded dependency-first load list.
+  STAGE0_MODULE_LOAD_PASSES  Module load-list retry passes. Defaults to 4.
+  STAGE0_DWELL_SECONDS      Dwell/poll duration. Defaults to 20 for no-handoff stage0, 3 for handoff stage0, and 10 for poll handoff.
+  KERNEL_BASE_DIR          Android common kernel checkout.
+  KERNEL_CONFIG            Seed kernel .config.
+  ABI_SYMLIST              abi_symbollist.raw copied beside .config.
+  CLANG_DIR                Android clang prebuilt root for kernel build.
+  SYSTEM_TRUSTED_KEYS      Optional stock module-signing PEM.
+  DISABLE_MODULE_SIG_PROTECT Defaults to 1 for the diagnostic silver lane.
+  BOOT_CMDLINE_APPEND      Defaults to rdinit/init selection for /expose-init.
+
+The script only builds an image. Run scripts/run-nothing-phone-boot-probe.sh
+with BOOT_IMAGE pointing at OUTPUT_DIR/boot.img to execute it.
+EOF
+}
+
+require_command() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "ERROR: Missing required command: $1" >&2
+        exit 1
+    fi
+}
+
+require_file() {
+    if [ ! -f "$1" ]; then
+        echo "ERROR: Required file not found: $1" >&2
+        exit 1
+    fi
+}
+
+require_dir() {
+    if [ ! -d "$1" ]; then
+        echo "ERROR: Required directory not found: $1" >&2
+        exit 1
+    fi
+}
+
+normalize_module_list() {
+    awk '
+        {
+            sub(/#.*/, "")
+            gsub(/^[ \t]+|[ \t]+$/, "")
+            if ($0 != "") {
+                sub(/^\/lib\/modules\//, "")
+                print
+            }
+        }
+    ' "$1"
+}
+
+expand_module_load_list() {
+    local request_list="$1"
+    local modules_dep="$2"
+    local output_list="$3"
+
+    awk '
+        function trim(value) {
+            sub(/#.*/, "", value)
+            gsub(/^[ \t]+|[ \t]+$/, "", value)
+            return value
+        }
+
+        function normalize(value) {
+            value = trim(value)
+            sub(/^\/lib\/modules\//, "", value)
+            sub(/^\.\//, "", value)
+            return value
+        }
+
+        function visit(module, dep_count, i, dep, dep_parts) {
+            module = normalize(module)
+            if (module == "" || state[module] == 2) {
+                return
+            }
+            if (state[module] == 1) {
+                return
+            }
+
+            state[module] = 1
+            dep_count = split(deps[module], dep_parts, " ")
+            for (i = 1; i <= dep_count; i++) {
+                dep = normalize(dep_parts[i])
+                if (dep != "") {
+                    visit(dep)
+                }
+            }
+            state[module] = 2
+            print module
+        }
+
+        FNR == NR {
+            module = normalize($0)
+            if (module != "") {
+                requests[++request_count] = module
+            }
+            next
+        }
+
+        {
+            line = $0
+            sub(/#.*/, "", line)
+            colon = index(line, ":")
+            if (colon == 0) {
+                next
+            }
+
+            module = normalize(substr(line, 1, colon - 1))
+            dep_line = substr(line, colon + 1)
+            dep_count = split(dep_line, raw_deps, /[ \t]+/)
+            dep_list = ""
+            for (i = 1; i <= dep_count; i++) {
+                dep = normalize(raw_deps[i])
+                if (dep != "") {
+                    dep_list = dep_list " " dep
+                }
+            }
+            deps[module] = dep_list
+        }
+
+        END {
+            for (i = 1; i <= request_count; i++) {
+                visit(requests[i])
+            }
+        }
+    ' "$request_list" "$modules_dep" >"$output_list"
+}
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    usage
+    exit 0
+fi
+
+if [ "$#" -ne 0 ]; then
+    usage
+    exit 1
+fi
+
+require_command file
+require_command find
+require_command install
+require_command ln
+require_command mkdir
+require_command realpath
+require_command rm
+require_command sha256sum
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+LABEL="${LABEL:-bootimg-builtin-native-initramfs-001-silver}"
+PROBE_TAG="${PROBE_TAG:-builtin-native-initramfs-001}"
+STOCK_BOOT_IMAGE="${STOCK_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/boot.img}"
+OUTPUT_DIR="${OUTPUT_DIR:-$EXPOSE_BUILD_ROOT/probes/nothing-4a-pro/$LABEL}"
+INITRAMFS_ROOT="${INITRAMFS_ROOT:-$EXPOSE_BUILD_ROOT/initramfs/nothing-$LABEL/root}"
+AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
+NATIVE_INIT_SOURCE="${NATIVE_INIT_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/expose-init.c}"
+NATIVE_INIT_OBSERVE_PRIVATE_FS="${NATIVE_INIT_OBSERVE_PRIVATE_FS:-0}"
+NATIVE_INIT_STAGE0_DWELL="${NATIVE_INIT_STAGE0_DWELL:-0}"
+NATIVE_INIT_STAGE0_DWELL_HANDOFF="${NATIVE_INIT_STAGE0_DWELL_HANDOFF:-0}"
+NATIVE_INIT_STAGE0_POLL_HANDOFF="${NATIVE_INIT_STAGE0_POLL_HANDOFF:-0}"
+NATIVE_INIT_STAGE0_EXPLICIT_DEV="${NATIVE_INIT_STAGE0_EXPLICIT_DEV:-0}"
+NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES="${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:-0}"
+NATIVE_INIT_STAGE0_INSPECT_BY_NAME="${NATIVE_INIT_STAGE0_INSPECT_BY_NAME:-0}"
+NATIVE_INIT_STAGE0_STORAGE_PROBE="${NATIVE_INIT_STAGE0_STORAGE_PROBE:-0}"
+NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
+STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
+STAGE0_MODULE_LOAD_PASSES="${STAGE0_MODULE_LOAD_PASSES:-4}"
+if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
+    if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
+        STAGE0_DWELL_SECONDS=10
+    elif [ "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" = "1" ]; then
+        STAGE0_DWELL_SECONDS=3
+    else
+        STAGE0_DWELL_SECONDS=20
+    fi
+fi
+if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ] && [ "$NATIVE_INIT_STAGE0_STORAGE_PROBE" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_CONTROL_PLANE requires NATIVE_INIT_STAGE0_STORAGE_PROBE=1" >&2
+    exit 1
+fi
+
+KERNEL_BASE_DIR="${KERNEL_BASE_DIR:-$EXPOSE_BUILD_ROOT/kernel/android-common-6.6-2025-07_r10}"
+VENDOR_MODULES_DIR="${VENDOR_MODULES_DIR:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/unpacked/_peek_vendor/lib/modules}"
+VENDOR_MODULE_LOAD_LIST="${VENDOR_MODULE_LOAD_LIST:-$VENDOR_MODULES_DIR/modules.load}"
+VENDOR_MODULE_EXPAND_DEPS="${VENDOR_MODULE_EXPAND_DEPS:-0}"
+KERNEL_COMMIT="${KERNEL_COMMIT:-3637f4904cf55eb3e7eccb9d747d754a4e199740}"
+KERNEL_CONFIG="${KERNEL_CONFIG:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/.config}"
+ABI_SYMLIST="${ABI_SYMLIST:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/abi_symbollist.raw}"
+CLANG_DIR="${CLANG_DIR:-$EXPOSE_BUILD_ROOT/prebuilts/clang/host/linux-x86/clang-prebuilts-11368308/clang-r510928}"
+SYSTEM_TRUSTED_KEYS="${SYSTEM_TRUSTED_KEYS:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/module-signing-certs/from-stock-kernel/cert-00-020a9b00.pem}"
+DISABLE_MODULE_SIG_PROTECT="${DISABLE_MODULE_SIG_PROTECT:-1}"
+KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-kleaf}"
+KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-expose-builtin-native}"
+KBUILD_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Sat Aug 16 00:04:49 UTC 2025}"
+BOOT_CMDLINE_APPEND="${BOOT_CMDLINE_APPEND:-rdinit=/expose-init init=/expose-init expose.probe=$PROBE_TAG panic=30}"
+
+require_command "$AARCH64_CC"
+stage0_mode_count=0
+for stage0_mode in "$NATIVE_INIT_STAGE0_DWELL" "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" "$NATIVE_INIT_STAGE0_POLL_HANDOFF"; do
+    if [ "$stage0_mode" = "1" ]; then
+        stage0_mode_count=$((stage0_mode_count + 1))
+    fi
+done
+if [ "$stage0_mode_count" -gt 1 ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_DWELL, NATIVE_INIT_STAGE0_DWELL_HANDOFF, and NATIVE_INIT_STAGE0_POLL_HANDOFF are mutually exclusive" >&2
+    exit 1
+fi
+require_file "$NATIVE_INIT_SOURCE"
+require_file "$STOCK_BOOT_IMAGE"
+require_dir "$KERNEL_BASE_DIR"
+require_file "$KERNEL_CONFIG"
+if [ -n "${ABI_SYMLIST:-}" ]; then
+    require_file "$ABI_SYMLIST"
+fi
+if [ -n "${CLANG_DIR:-}" ]; then
+    require_dir "$CLANG_DIR"
+fi
+if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
+    require_file "$SYSTEM_TRUSTED_KEYS"
+fi
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
+    require_dir "$VENDOR_MODULES_DIR"
+    require_file "$VENDOR_MODULE_LOAD_LIST"
+    if [ "$VENDOR_MODULE_EXPAND_DEPS" = "1" ]; then
+        require_file "$VENDOR_MODULES_DIR/modules.dep"
+    fi
+fi
+
+EXPOSE_BUILD_ROOT="$(realpath "$EXPOSE_BUILD_ROOT")"
+OUTPUT_DIR="$(realpath -m "$OUTPUT_DIR")"
+INITRAMFS_ROOT="$(realpath -m "$INITRAMFS_ROOT")"
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
+    VENDOR_MODULES_DIR="$(realpath "$VENDOR_MODULES_DIR")"
+    VENDOR_MODULE_LOAD_LIST="$(realpath "$VENDOR_MODULE_LOAD_LIST")"
+fi
+NATIVE_INIT_BUILD_DIR="$OUTPUT_DIR/native-init"
+NATIVE_INIT_BINARY="$NATIVE_INIT_BUILD_DIR/expose-init"
+
+case "$INITRAMFS_ROOT" in
+    "$EXPOSE_BUILD_ROOT"/initramfs/*/root)
+        ;;
+    *)
+        echo "ERROR: Refusing to recreate INITRAMFS_ROOT outside $EXPOSE_BUILD_ROOT/initramfs/*/root: $INITRAMFS_ROOT" >&2
+        exit 1
+        ;;
+esac
+
+mkdir -p "$OUTPUT_DIR" "$NATIVE_INIT_BUILD_DIR"
+
+echo "Building native /expose-init"
+declare -a AARCH64_CFLAGS=(
+    -static
+    -Os
+    -s
+    -Wall
+    -Wextra
+    "-DEXPOSE_INIT_TAG=\"$PROBE_TAG\""
+)
+if [ "$NATIVE_INIT_OBSERVE_PRIVATE_FS" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_PRIVATE_OBSERVATION=1)
+fi
+if [ "$NATIVE_INIT_STAGE0_DWELL" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_DWELL=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
+fi
+if [ "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_DWELL_HANDOFF=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
+fi
+if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_POLL_HANDOFF=1 "-DEXPOSE_STAGE0_DWELL_SECONDS=$STAGE0_DWELL_SECONDS")
+fi
+if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1)
+fi
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1 "-DEXPOSE_MODULE_LOAD_PASSES=$STAGE0_MODULE_LOAD_PASSES")
+fi
+if [ "$NATIVE_INIT_STAGE0_INSPECT_BY_NAME" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME=1)
+fi
+if [ "$NATIVE_INIT_STAGE0_STORAGE_PROBE" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1)
+fi
+if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 "-DEXPOSE_STAGE0_CONTROL_SECONDS=$STAGE0_CONTROL_SECONDS")
+fi
+
+"$AARCH64_CC" \
+    "${AARCH64_CFLAGS[@]}" \
+    -o "$NATIVE_INIT_BINARY" \
+    "$NATIVE_INIT_SOURCE"
+
+file "$NATIVE_INIT_BINARY" | tee "$NATIVE_INIT_BUILD_DIR/expose-init.file.txt"
+if ! file "$NATIVE_INIT_BINARY" | grep -q 'ARM aarch64'; then
+    echo "ERROR: Native init is not an AArch64 binary: $NATIVE_INIT_BINARY" >&2
+    exit 1
+fi
+if ! file "$NATIVE_INIT_BINARY" | grep -q 'statically linked'; then
+    echo "ERROR: Native init is not statically linked: $NATIVE_INIT_BINARY" >&2
+    exit 1
+fi
+sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
+{
+    echo "probe_tag=$PROBE_TAG"
+    echo "native_init_source=$NATIVE_INIT_SOURCE"
+    echo "native_init_observe_private_fs=$NATIVE_INIT_OBSERVE_PRIVATE_FS"
+    echo "native_init_stage0_dwell=$NATIVE_INIT_STAGE0_DWELL"
+    echo "native_init_stage0_dwell_handoff=$NATIVE_INIT_STAGE0_DWELL_HANDOFF"
+    echo "native_init_stage0_poll_handoff=$NATIVE_INIT_STAGE0_POLL_HANDOFF"
+    echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
+    echo "native_init_stage0_load_vendor_modules=$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES"
+    echo "native_init_stage0_inspect_by_name=$NATIVE_INIT_STAGE0_INSPECT_BY_NAME"
+    echo "native_init_stage0_storage_probe=$NATIVE_INIT_STAGE0_STORAGE_PROBE"
+    echo "native_init_stage0_control_plane=$NATIVE_INIT_STAGE0_CONTROL_PLANE"
+    echo "vendor_modules_dir=$VENDOR_MODULES_DIR"
+    echo "vendor_module_load_list=$VENDOR_MODULE_LOAD_LIST"
+    echo "vendor_module_expand_deps=$VENDOR_MODULE_EXPAND_DEPS"
+    echo "stage0_module_load_passes=$STAGE0_MODULE_LOAD_PASSES"
+    echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
+    echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
+    echo "aarch64_cc=$AARCH64_CC"
+    printf 'aarch64_cflags='
+    printf ' %q' "${AARCH64_CFLAGS[@]}"
+    printf '\n'
+} >"$NATIVE_INIT_BUILD_DIR/inputs.txt"
+
+echo "Assembling built-in initramfs root: $INITRAMFS_ROOT"
+rm -rf "$INITRAMFS_ROOT"
+mkdir -p "$INITRAMFS_ROOT/dev" "$INITRAMFS_ROOT/proc" "$INITRAMFS_ROOT/sys"
+install -m 0755 "$NATIVE_INIT_BINARY" "$INITRAMFS_ROOT/expose-init"
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
+    MODULE_LOAD_OUTPUT="$INITRAMFS_ROOT/expose-modules.load"
+    MODULE_LOAD_SOURCE="$VENDOR_MODULE_LOAD_LIST"
+    MODULE_MANIFEST="$OUTPUT_DIR/vendor-module-manifest.txt"
+    MODULE_HASHES="$OUTPUT_DIR/vendor-module-hashes.sha256"
+    module_count=0
+
+    echo "Copying vendor modules from: $VENDOR_MODULES_DIR"
+    mkdir -p "$INITRAMFS_ROOT/lib/modules"
+    : >"$MODULE_LOAD_OUTPUT"
+    : >"$MODULE_MANIFEST"
+    : >"$MODULE_HASHES"
+
+    if [ "$VENDOR_MODULE_EXPAND_DEPS" = "1" ]; then
+        MODULE_LOAD_SOURCE="$OUTPUT_DIR/vendor-module-load-expanded.txt"
+        expand_module_load_list "$VENDOR_MODULE_LOAD_LIST" "$VENDOR_MODULES_DIR/modules.dep" "$MODULE_LOAD_SOURCE"
+        original_count="$(normalize_module_list "$VENDOR_MODULE_LOAD_LIST" | awk 'END { print NR + 0 }')"
+        expanded_count="$(awk 'END { print NR + 0 }' "$MODULE_LOAD_SOURCE")"
+        echo "Expanded vendor module load list: $original_count -> $expanded_count entries"
+    fi
+
+    while IFS= read -r module_rel; do
+        case "$module_rel" in
+            ""|/*|*..*)
+                echo "ERROR: Unsafe module path in $MODULE_LOAD_SOURCE: $module_rel" >&2
+                exit 1
+                ;;
+        esac
+
+        module_src="$VENDOR_MODULES_DIR/$module_rel"
+        module_dst="$INITRAMFS_ROOT/lib/modules/$module_rel"
+        require_file "$module_src"
+        mkdir -p "$(dirname "$module_dst")"
+        install -m 0644 "$module_src" "$module_dst"
+        echo "$module_rel" >>"$MODULE_LOAD_OUTPUT"
+        sha256sum "$module_src" >>"$MODULE_HASHES"
+        printf '%s -> %s\n' "$module_src" "$module_dst" >>"$MODULE_MANIFEST"
+        module_count=$((module_count + 1))
+    done < <(normalize_module_list "$MODULE_LOAD_SOURCE")
+
+    for module_metadata in modules.dep modules.softdep modules.alias modules.blocklist modules.load; do
+        if [ -f "$VENDOR_MODULES_DIR/$module_metadata" ]; then
+            install -m 0644 "$VENDOR_MODULES_DIR/$module_metadata" "$INITRAMFS_ROOT/lib/modules/$module_metadata"
+        fi
+    done
+
+    echo "Copied $module_count vendor module load entries"
+fi
+
+find "$INITRAMFS_ROOT" -maxdepth 3 -printf '%M %u %g %s %p -> %l\n' |
+    sort >"$OUTPUT_DIR/initramfs-root-tree.txt"
+sha256sum "$INITRAMFS_ROOT/expose-init" >"$OUTPUT_DIR/initramfs-expose-init.sha256"
+
+echo "Building source-kernel boot image"
+LABEL="$LABEL" \
+KERNEL_BASE_DIR="$KERNEL_BASE_DIR" \
+KERNEL_COMMIT="$KERNEL_COMMIT" \
+KERNEL_CONFIG="$KERNEL_CONFIG" \
+ABI_SYMLIST="$ABI_SYMLIST" \
+CLANG_DIR="$CLANG_DIR" \
+SYSTEM_TRUSTED_KEYS="$SYSTEM_TRUSTED_KEYS" \
+DISABLE_MODULE_SIG_PROTECT="$DISABLE_MODULE_SIG_PROTECT" \
+KBUILD_BUILD_USER="$KBUILD_BUILD_USER" \
+KBUILD_BUILD_HOST="$KBUILD_BUILD_HOST" \
+KBUILD_BUILD_TIMESTAMP="$KBUILD_BUILD_TIMESTAMP" \
+BUILTIN_INITRAMFS_DIR="$INITRAMFS_ROOT" \
+BOOT_CMDLINE_APPEND="$BOOT_CMDLINE_APPEND" \
+"$SCRIPT_DIR/build-nothing-phone-source-kernel-boot-probe.sh" \
+    "$STOCK_BOOT_IMAGE" \
+    "$OUTPUT_DIR"
+
+echo
+echo "Created built-in initramfs boot probe:"
+echo "  label=$LABEL"
+echo "  probe_tag=$PROBE_TAG"
+echo "  output_dir=$OUTPUT_DIR"
+echo "  boot_img=$OUTPUT_DIR/boot.img"
+echo "  native_init=$NATIVE_INIT_BINARY"
+echo "  initramfs_root=$INITRAMFS_ROOT"

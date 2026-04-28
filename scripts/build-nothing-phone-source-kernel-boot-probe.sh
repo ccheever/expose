@@ -3,6 +3,7 @@
 # @ref LLP 0114#m5-controlled-kernel-delta - after M5 proved a real source delta can boot, kernel probes need a repeatable artifact builder instead of ad hoc remote shell blocks
 # @ref LLP 0114#artifact-handoff - cross-machine probes travel as a small self-describing artifact directory
 # @ref LLP 0114#m6-early-userspace-init_boot-gate - a boot.img ramdisk override is the reversible test before any init_boot write
+# @ref LLP 0114#m7-built-in-initramfs-probe - built-in initramfs tests early userspace without flashing init_boot
 
 set -euo pipefail
 
@@ -37,6 +38,9 @@ Important optional environment:
   KERNEL_PATCH_FILE          Optional git-apply patch to apply after the pr_info marker.
   SYSTEM_TRUSTED_KEYS        Optional PEM certificate bundle for CONFIG_SYSTEM_TRUSTED_KEYS.
   BOOT_RAMDISK_IMAGE         Optional ramdisk image to place in the repacked boot.img.
+  BUILTIN_INITRAMFS_DIR      Optional directory to embed via CONFIG_INITRAMFS_SOURCE.
+  BOOT_CMDLINE_APPEND        Optional token string appended to stock boot.img cmdline.
+  BOOT_CMDLINE_OVERRIDE      Optional full replacement for boot.img cmdline.
   DISABLE_MODULE_SIG_PROTECT Defaults to 1; set to 0 to preserve CONFIG_MODULE_SIG_PROTECT.
   KBUILD_BUILD_USER          Defaults to kleaf.
   KBUILD_BUILD_HOST          Defaults to the probe label.
@@ -49,6 +53,7 @@ The output directory receives:
   build.log
   inputs.txt
   kernel-source.diff
+  builtin-initramfs.manifest (when BUILTIN_INITRAMFS_DIR is set)
 EOF
 }
 
@@ -250,6 +255,13 @@ if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
     require_file "$BOOT_RAMDISK_IMAGE"
 fi
 
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    require_dir "$BUILTIN_INITRAMFS_DIR"
+    require_command find
+    require_command sort
+    require_command xargs
+fi
+
 if [ -n "${CLANG_DIR:-}" ]; then
     require_dir "$CLANG_DIR"
     require_dir "$CLANG_DIR/bin"
@@ -286,6 +298,9 @@ fi
 if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
     BOOT_RAMDISK_IMAGE="$(realpath "$BOOT_RAMDISK_IMAGE")"
 fi
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    BUILTIN_INITRAMFS_DIR="$(realpath "$BUILTIN_INITRAMFS_DIR")"
+fi
 KERNEL_COMMIT="${KERNEL_COMMIT:-$(git -C "$KERNEL_BASE_DIR" rev-parse HEAD)}"
 KERNEL_TREE_SLUG="$(basename "$KERNEL_BASE_DIR")-$LABEL"
 KERNEL_WORKTREE="${KERNEL_WORKTREE:-$EXPOSE_BUILD_ROOT/kernel/worktrees/$KERNEL_TREE_SLUG}"
@@ -302,6 +317,8 @@ SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT=""
 SYSTEM_TRUSTED_KEYS_SUBJECT=""
 BOOT_RAMDISK_SHA256=""
 BOOT_RAMDISK_SIZE=""
+BUILTIN_INITRAMFS_MANIFEST="$OUT_DIR/builtin-initramfs.manifest"
+BUILTIN_INITRAMFS_MANIFEST_SHA256=""
 
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     SYSTEM_TRUSTED_KEYS_SHA256="$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{ print $1 }')"
@@ -312,6 +329,15 @@ fi
 if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
     BOOT_RAMDISK_SHA256="$(sha256sum "$BOOT_RAMDISK_IMAGE" | awk '{ print $1 }')"
     BOOT_RAMDISK_SIZE="$(stat -c '%s' "$BOOT_RAMDISK_IMAGE")"
+fi
+
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    {
+        echo "builtin_initramfs_dir=$BUILTIN_INITRAMFS_DIR"
+        find "$BUILTIN_INITRAMFS_DIR" -printf '%M\t%u\t%g\t%s\t%P -> %l\n' | sort
+        find "$BUILTIN_INITRAMFS_DIR" -type f -print0 | sort -z | xargs -0 --no-run-if-empty sha256sum
+    } >"$BUILTIN_INITRAMFS_MANIFEST"
+    BUILTIN_INITRAMFS_MANIFEST_SHA256="$(sha256sum "$BUILTIN_INITRAMFS_MANIFEST" | awk '{ print $1 }')"
 fi
 
 if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -381,6 +407,17 @@ if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
     echo "  boot_ramdisk_sha256: $BOOT_RAMDISK_SHA256"
     echo "  boot_ramdisk_size:   $BOOT_RAMDISK_SIZE"
 fi
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    echo "  builtin_initramfs: $BUILTIN_INITRAMFS_DIR"
+    echo "  builtin_initramfs_manifest: $BUILTIN_INITRAMFS_MANIFEST"
+    echo "  builtin_initramfs_manifest_sha256: $BUILTIN_INITRAMFS_MANIFEST_SHA256"
+fi
+if [ -n "${BOOT_CMDLINE_APPEND:-}" ]; then
+    echo "  boot_cmdline_append: $BOOT_CMDLINE_APPEND"
+fi
+if [ -n "${BOOT_CMDLINE_OVERRIDE:-}" ]; then
+    echo "  boot_cmdline_override: $BOOT_CMDLINE_OVERRIDE"
+fi
 echo "  repo_commit:    $REPO_COMMIT"
 echo "  repo_dirty:     $REPO_DIRTY"
 echo
@@ -415,6 +452,13 @@ if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-str SYSTEM_TRUSTED_KEYS "$SYSTEM_TRUSTED_KEYS"
 fi
 
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --enable BLK_DEV_INITRD
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-str INITRAMFS_SOURCE "$BUILTIN_INITRAMFS_DIR"
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-val INITRAMFS_ROOT_UID 0
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-val INITRAMFS_ROOT_GID 0
+fi
+
 if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --disable MODULE_SIG_PROTECT
 fi
@@ -431,7 +475,7 @@ echo "Preparing kernel config"
 make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig >/dev/null
 
 echo "Kernel config summary:"
-grep -E '^(# )?CONFIG_(MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|SYSTEM_TRUSTED_KEYS|SYSTEM_TRUSTED_KEYRING|SECONDARY_TRUSTED_KEYRING|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST)' "$KERNEL_OUT/.config" || true
+grep -E '^(# )?CONFIG_(MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|SYSTEM_TRUSTED_KEYS|SYSTEM_TRUSTED_KEYRING|SECONDARY_TRUSTED_KEYRING|BLK_DEV_INITRD|INITRAMFS|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST)' "$KERNEL_OUT/.config" || true
 echo
 
 echo "Building kernel image"
@@ -487,10 +531,22 @@ declare -a MKBOOTIMG_ARGS=()
 while IFS= read -r -d '' arg; do
     MKBOOTIMG_ARGS+=("$arg")
 done <"$MKBOOTIMG_ARGS_FILE"
+ORIGINAL_MKBOOTIMG_ARGS=("${MKBOOTIMG_ARGS[@]}")
 
 set_mkbootimg_arg --kernel "$KERNEL_IMAGE"
 if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
     set_mkbootimg_arg --ramdisk "$BOOT_RAMDISK_IMAGE"
+fi
+if [ -n "${BOOT_CMDLINE_OVERRIDE:-}" ]; then
+    set_mkbootimg_arg --cmdline "$BOOT_CMDLINE_OVERRIDE"
+elif [ -n "${BOOT_CMDLINE_APPEND:-}" ]; then
+    existing_cmdline_token="$(arg_token --cmdline "${MKBOOTIMG_ARGS[@]}")"
+    existing_cmdline="${existing_cmdline_token#*:}"
+    if [ "$existing_cmdline_token" = "absent:" ] || [ -z "$existing_cmdline" ]; then
+        set_mkbootimg_arg --cmdline "$BOOT_CMDLINE_APPEND"
+    else
+        set_mkbootimg_arg --cmdline "$existing_cmdline $BOOT_CMDLINE_APPEND"
+    fi
 fi
 set_mkbootimg_arg --output "$OUTPUT_BOOT_IMAGE"
 
@@ -564,6 +620,11 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "boot_ramdisk_image=${BOOT_RAMDISK_IMAGE:-}"
     echo "boot_ramdisk_sha256=$BOOT_RAMDISK_SHA256"
     echo "boot_ramdisk_size_bytes=$BOOT_RAMDISK_SIZE"
+    echo "builtin_initramfs_dir=${BUILTIN_INITRAMFS_DIR:-}"
+    echo "builtin_initramfs_manifest=${BUILTIN_INITRAMFS_DIR:+$BUILTIN_INITRAMFS_MANIFEST}"
+    echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
+    echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
+    echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
     echo "kbuild_build_user=$KERNEL_BUILD_USER"
     echo "kbuild_build_host=$KERNEL_BUILD_HOST"
@@ -606,6 +667,11 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "boot_ramdisk_image=${BOOT_RAMDISK_IMAGE:-}"
     echo "boot_ramdisk_sha256=$BOOT_RAMDISK_SHA256"
     echo "boot_ramdisk_size_bytes=$BOOT_RAMDISK_SIZE"
+    echo "builtin_initramfs_dir=${BUILTIN_INITRAMFS_DIR:-}"
+    echo "builtin_initramfs_manifest=${BUILTIN_INITRAMFS_DIR:+$BUILTIN_INITRAMFS_MANIFEST}"
+    echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
+    echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
+    echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "replacement_kernel_module_symvers_lines=$MODULE_SYMVERS_LINES"
     echo "replacement_kernel_abi_symbols=$ABI_SYMBOLS"
     echo "toolchain_version=$TOOLCHAIN_VERSION"
@@ -627,7 +693,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo
     echo "[boot_header_fields]"
     for key in "${HEADER_KEYS[@]}"; do
-        input_token="$(arg_token "$key" "${MKBOOTIMG_ARGS[@]}")"
+        input_token="$(arg_token "$key" "${ORIGINAL_MKBOOTIMG_ARGS[@]}")"
         output_token="$(arg_token "$key" "${VERIFY_MKBOOTIMG_ARGS[@]}")"
         echo "output_${key#--}=$(arg_value_for_manifest "$output_token")"
         echo "source_${key#--}=$(arg_value_for_manifest "$input_token")"
@@ -651,6 +717,9 @@ echo "  manifest=$MANIFEST"
 echo "  build_log=$BUILD_LOG"
 echo "  kernel_build_log=$KERNEL_BUILD_LOG"
 echo "  inputs=$INPUTS"
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    echo "  builtin_initramfs_manifest=$BUILTIN_INITRAMFS_MANIFEST"
+fi
 echo "  kernel_source_diff=$KERNEL_SOURCE_DIFF"
 echo "  replacement_kernel_sha256=$KERNEL_SHA256"
 echo "  output_sha256=$OUTPUT_SHA256"
