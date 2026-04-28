@@ -50,7 +50,7 @@ capture_exec_out_text_optional() {
 capture_filtered_logcat() {
     local target="$1"
     local pattern
-    pattern='fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|a7|ath1|wlan|bluetooth|qca|qrtr|qmi|modem|sun'
+    pattern='fts|focal|goodix|touch|panel|dsi|display|mdss|drm|adreno|kgsl|gpu|ath1|wlan|bluetooth|qca|cnss|wcn|qrtr|qmi|modem|rmtfs|remoteproc|camera|camx|chi|sensor|gyro|accel|proximity|magnet|light'
 
     if command -v rg >/dev/null 2>&1; then
         capture_optional "$target" "logcat-filtered" bash -lc "adb logcat -d | rg -i '$pattern' || true"
@@ -124,6 +124,10 @@ capture_optional "$OUTPUT_DIR/wm-size.txt" "wm-size" adb shell wm size
 capture_optional "$OUTPUT_DIR/wm-density.txt" "wm-density" adb shell wm density
 capture_optional "$OUTPUT_DIR/getevent-lp.txt" "getevent-lp" adb shell getevent -lp
 capture_optional "$OUTPUT_DIR/service-list.txt" "service-list" adb shell service list
+# @ref LLP 0118#9-immediate-driver-study-workstream - clean driver-study evidence
+capture_optional "$OUTPUT_DIR/dumpsys-sensorservice.txt" "dumpsys-sensorservice" adb shell dumpsys sensorservice
+capture_optional "$OUTPUT_DIR/dumpsys-media-camera.txt" "dumpsys-media-camera" adb shell dumpsys media.camera
+capture_optional "$OUTPUT_DIR/dumpsys-connectivity.txt" "dumpsys-connectivity" adb shell dumpsys connectivity
 capture_filtered_logcat "$OUTPUT_DIR/logcat-hardware-snippets.txt"
 capture_optional "$OUTPUT_DIR/display-modes.txt" "display-modes-drm" adb shell cat /sys/class/drm/card0-DSI-1/modes
 if [ ! -s "$OUTPUT_DIR/display-modes.txt" ]; then
