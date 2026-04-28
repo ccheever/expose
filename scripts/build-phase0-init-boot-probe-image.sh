@@ -165,6 +165,7 @@ static void log_marker(const char *fmt, ...) {
     int fd;
     int body_len;
     int line_len;
+    ssize_t written;
 
     va_start(ap, fmt);
     body_len = vsnprintf(body, sizeof(body), fmt, ap);
@@ -192,7 +193,8 @@ static void log_marker(const char *fmt, ...) {
         fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
     }
     if (fd >= 0) {
-        (void)write(fd, line, (size_t)line_len);
+        written = write(fd, line, (size_t)line_len);
+        (void)written;
         close(fd);
     }
 }
