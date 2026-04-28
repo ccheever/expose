@@ -68,6 +68,14 @@ The build machine then reproduced the common/GKI side from `common-android15-6.6
 
 M1 therefore stays open only for the Pixel/Tensor device-source question. Do not substitute Pixel 9 / Pixel 9a GS branches, Android Common branches, or the identified common-kernel tag as if any of them were proven Pixel 10 Pro XL device source. The repo now has `scripts/fetch-android-factory-boot-image.mjs`, `scripts/inspect-android-boot-kernel.sh`, and `scripts/setup-pixel-10-pro-xl-common-kernel-source.sh` for repeatable stock-kernel provenance, common-source checkout setup, and stamped common/GKI builds. The next build-machine decision is whether M2 waits for a real `mustang` / Tensor G5 device manifest or deliberately proceeds as a labeled common/GKI comparison artifact.
 
+### Progress note: M2 common/GKI comparison artifact, 2026-04-28
+
+The first M2 artifact is recorded in `docs/pixel-10-pro-xl-stage0-portability-m2-notes.md`. The repo now has `scripts/build-pixel-10-pro-xl-builtin-initramfs-boot-probe.sh`, which compiles the existing native `/expose-init`, injects a generated Kleaf defconfig fragment for `CONFIG_INITRAMFS_SOURCE`, builds the CP1A-matching public common/GKI kernel with `BUILD_NUMBER=14739656`, and repacks the CP1A stock `boot.img` with the generated `Image.lz4` while preserving the stock boot AVB footer metadata.
+
+The build-machine artifact lives at `$HOME/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-001/boot.img` and has SHA256 `38ee142ef6b41f0451727d3748b4a517a65bec25333f12d577d3270f1a536218`. Inspection confirms the stock-matching kernel release `6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k` and embedded `CONFIG_INITRAMFS_SOURCE="/home/ccheever/expose-build/initramfs/pixel-10-pro-xl-pixel10xl-common-gki-builtin-initramfs-001/root"`.
+
+This is deliberately labeled a common/GKI comparison artifact, not a proven Pixel 10 Pro XL / Tensor G5 production-device kernel. The next phone-side decision is whether to run it as a transient `fastboot boot` probe to answer the narrow question "does built-in `/expose-init` run and hand off on mustang under this common/GKI kernel?", while continuing to treat missing Tensor device source as the main source-coverage gap.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.

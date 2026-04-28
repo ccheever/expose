@@ -1,0 +1,135 @@
+# Pixel 10 Pro XL Stage0 Portability M2 Notes
+
+Date: 2026-04-28
+
+Related: LLP 0116, LLP 0108, LLP 0114, docs/pixel-10-pro-xl-stage0-portability-m1-notes.md
+
+## Summary
+
+This records the first LLP 0116 M2 build-machine artifact: a Pixel 10 Pro XL CP1A `boot.img` that embeds `/expose-init` through `CONFIG_INITRAMFS_SOURCE` in the public Android common/GKI kernel baseline.
+
+This is explicitly a **common/GKI comparison artifact**, not a proven Pixel 10 Pro XL / Tensor G5 production-device kernel. As of this pass, public searches still have not found a `mustang` / `laguna` device manifest or device-kernel source tree.
+
+## Builder
+
+The repo now has:
+
+```bash
+scripts/build-pixel-10-pro-xl-builtin-initramfs-boot-probe.sh
+```
+
+The builder:
+
+1. Compiles the existing native `/expose-init` source as a static AArch64 binary.
+2. Assembles a minimal built-in initramfs root containing `/expose-init`.
+3. Creates a Kleaf defconfig fragment that sets:
+   - `CONFIG_BLK_DEV_INITRD=y`
+   - `CONFIG_INITRAMFS_SOURCE="<initramfs root>"`
+   - `CONFIG_INITRAMFS_ROOT_UID=0`
+   - `CONFIG_INITRAMFS_ROOT_GID=0`
+4. Runs a stamped `//common:kernel_aarch64_dist` build with `BUILD_NUMBER=14739656` and `--defconfig_fragment=<generated fragment>`.
+5. Replaces the CP1A stock `boot.img` kernel payload with the generated `Image.lz4`.
+6. Appends `rdinit=/expose-init init=/expose-init expose.probe=<tag> panic=30` to the boot cmdline.
+7. Restores the stock boot AVB hash footer metadata: partition name, size, rollback index, salt, and `com.android.build.boot.*` properties.
+8. Runs `scripts/inspect-android-boot-kernel.sh` on the final image and records a manifest.
+
+The script adds `$EXPOSE_BUILD_ROOT/tools` to `PATH` before invoking Bazel so Kleaf can find the local `repo` tool. Without that, `--config=stamp` loses SCM metadata and produces a non-stock-like release string such as `6.6.102-android15-8-4k`.
+
+## Artifact
+
+The corrected artifact was built on `build-machine` at:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-001
+```
+
+Key files:
+
+- `boot.img`
+- `boot.img.sha256`
+- `manifest.txt`
+- `inputs.txt`
+- `build.log`
+- `kleaf-build.log`
+- `builtin-initramfs.manifest`
+- `kernel-inspection-summary.txt`
+- `kernel-inspection/kernel-config-selected.txt`
+- `kleaf-dist/Image`
+- `kleaf-dist/Image.lz4`
+- `kleaf-dist/gki-info.txt`
+
+Final `boot.img`:
+
+- size: `67108864`
+- SHA256: `38ee142ef6b41f0451727d3748b4a517a65bec25333f12d577d3270f1a536218`
+- boot header version: `4`
+- kernel compression: `lz4-legacy`
+- kernel payload size: `17523666`
+- decompressed kernel size: `36928000`
+
+Replacement kernel:
+
+- release: `6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k`
+- `Image.lz4` SHA256: `7d49bff24f4edde6cb1b5166f140277fb4cea3dc1f0608ba788d2fc6ed87ce00`
+- Linux version timestamp: `Mon Jan 19 02:06:09 UTC 2026`
+
+The final image preserves the stock boot footer properties:
+
+- `com.android.build.boot.os_version=16`
+- `com.android.build.boot.fingerprint=google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`
+- `com.android.build.boot.security_patch=2026-04-05`
+
+## Built-In Initramfs Evidence
+
+The final `boot.img` inspection reported embedded IKCONFIG and confirmed:
+
+```text
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_INITRAMFS_SOURCE="/home/ccheever/expose-build/initramfs/pixel-10-pro-xl-pixel10xl-common-gki-builtin-initramfs-001/root"
+CONFIG_INITRAMFS_ROOT_UID=0
+CONFIG_INITRAMFS_ROOT_GID=0
+CONFIG_INITRAMFS_COMPRESSION_GZIP=y
+```
+
+The final boot cmdline recorded in the manifest appends:
+
+```text
+rdinit=/expose-init init=/expose-init expose.probe=pixel10xl-common-gki-builtin-initramfs-001 panic=30
+```
+
+Expected same-boot evidence, if this is run with transient `fastboot boot`, is:
+
+- `/proc/version` shows `6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k`
+- `/proc/cmdline` includes `rdinit=/expose-init init=/expose-init`
+- logcat contains `EXPOSE-BUILTIN-NATIVE-INIT` entry and handoff markers
+- Android returns to `sys.boot_completed=1` with the stock CP1A fingerprint
+
+## Run Command
+
+The manifest records the suggested transient boot command:
+
+```bash
+EXPECTED_FASTBOOT_PRODUCT=mustang \
+  /home/ccheever/projects/expose/scripts/fastboot-boot-pixel-10-pro-xl-probe.sh \
+  /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-001/boot.img
+```
+
+If Android returns, capture evidence with:
+
+```bash
+PROBE_LABEL=pixel10xl-common-gki-builtin-initramfs-001 \
+PROBE_BOOT_IMAGE=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-001/boot.img \
+  /home/ccheever/projects/expose/scripts/collect-pixel-10-pro-xl-probe-evidence.sh
+```
+
+## Risk Read
+
+This artifact is structurally ready for review as a transient `fastboot boot` probe:
+
+- no persistent partition write is part of the artifact
+- the stock `boot.img` size and boot AVB footer metadata are preserved
+- the kernel release string matches the CP1A stock common/GKI release string
+- IKCONFIG proves `CONFIG_INITRAMFS_SOURCE` is set
+- the manifest clearly labels the source limitation
+
+The remaining risk is not packaging; it is whether `mustang` will boot a public common/GKI comparison kernel without the missing Tensor G5 device-kernel source and device module path. A failure to return to Android should be treated as source-coverage evidence, not as an OS-bring-up failure.
