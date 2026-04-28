@@ -2180,7 +2180,8 @@ Clear interpretation:
 
 ### M9: Self-Contained Temporary OS Session
 
-Status: Implementation staged for silver.
+Status: First Clear panic-lane run complete; operational return succeeded, but
+post-reboot stage0 evidence is still incomplete.
 
 Goal:
 
@@ -2258,6 +2259,78 @@ Stop condition:
 - do not retry without an additional safety margin: shorter timeout, more
   conservative cleanup, or a pre-tested kernel panic path that the bootloader
   is known to recover from
+
+Clear M9 panic-lane attempt, 2026-04-28:
+
+- code commit: `4211198517e491d52ec18476bccd492554e54aeb`
+- build state: Linux builder clean worktree, `repo_dirty=no`
+- device serial: `00339362A001843`
+- label: `bootimg-builtin-native-stage0-m9-panic-001-clear`
+- probe tag: `builtin-native-stage0-m9-panic-001`
+- builder input: `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_DWELL_SECONDS=5`,
+  `STAGE0_CONTROL_SECONDS=5`, `MAKE_JOBS=24`, and
+  `KBUILD_BUILD_HOST=expose-stage0-m9-panic-001`
+- boot image:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m9-panic-001-clear/boot.img`
+- boot image SHA-256:
+  `7c483366136ad786f62744816d5242c3989eef2b69b02f2d91065bfd0ef2121f`
+- native init SHA-256:
+  `199e165e3736f8b0ac8755f09c7c7885c439a799891c2ea080613ce4d96a7856`
+- payload tool SHA-256:
+  `5ecb4360d958119576928d199fae23af6cd79f2867d1c10122e5a42d5b65ce17`
+- embedded `expose-rc` SHA-256:
+  `f5a801b70bf239d37d269d4e4a2863b411f99eb60985fe2e281ba60fc8efdfa2`
+- replacement kernel SHA-256:
+  `fb8986a58a444b0d03964650c56bc87140b3efd8feb900c8c9e56ddb91411669`
+- built-in initramfs manifest SHA-256:
+  `1e6b01f66bb9c0e41120ad667ba6f4beddccf006bb5c0c6fe04c60cbd7b38044`
+- stage0 payload manifest SHA-256:
+  `b5a7fac6bd0a3485f8ed466fa7aa966fbd26e1c0f06e149903ba07c713cdcc5f`
+- M8 repeatability gate: a second clean current-commit build,
+  `bootimg-builtin-native-stage0-payload-nohandoff-panic-010-001-silver`,
+  produced the same `stage0-payload.manifest` SHA-256
+  `b5a7fac6bd0a3485f8ed466fa7aa966fbd26e1c0f06e149903ba07c713cdcc5f`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T223826Z-clear-unit3-stage0-m9-panic-001/`
+- Android-side evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T224005Z/`
+- pre-probe bootloader-state evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T223826Z-pre-clear-unit3-stage0-m9-panic-001-fastboot/`
+- post-probe bootloader-state evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T224014Z-post-clear-unit3-stage0-m9-panic-001-fastboot/`
+
+Clear M9 result:
+
+- `fastboot boot` succeeded, the runner observed fastboot handoff, and Clear
+  returned to installed stock Android without manual recovery
+- post-return Android evidence showed `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, flash locked `0`, bootloader
+  `00324-PAKALA-1`, and stock system fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- post-probe bootloader-state capture still reported `unlocked=yes`, current
+  slot `a`, slot count `2`, and `is-userspace=no`
+- unrooted post-return collection could not read the intended low-level
+  evidence channels: `/proc/cmdline`, `dmesg`, `/proc/last_kmsg`, and
+  `/sys/fs/pstore` all failed or were permission-denied; `adb root` also failed
+  because the installed build is production `ro.debuggable=0`
+- same-boot `EXPOSE-BUILTIN-NATIVE-INIT` and `EXPOSE-STAGE0-PAYLOAD` lines were
+  not retained in Android logcat after the panic/reboot, so this run proves
+  operational no-handoff return but does not satisfy M9's post-reboot stage0
+  trace evidence acceptance
+- Nothing's stock minidump pipeline did record a new dump after the run:
+  `vendor.nt_dump.last_dump=panic_log_2026-04-28-15-40-11`, logcat showed
+  creation of `/data/vendor/minidump/panic_log_2026-04-28-15-40-11`, and the
+  extractor created `/mnt/vendor/nt_log/panic_log/NTpanic_1_2026-04-28-15-40-11`;
+  those paths were not readable from unrooted ADB
 
 ### Successor sketches
 
