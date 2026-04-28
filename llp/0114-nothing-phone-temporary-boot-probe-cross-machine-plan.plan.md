@@ -336,14 +336,25 @@ Outcome:
 - `bootimg-noop-allabi-001` did not satisfy M4 acceptance: `sys.boot_completed` remained unset after a 240 second wait; logcat showed repeated framework restarts/watchdog traces and repeated `vendor.cnd` / `libcne.so` Scudo aborts before boot completed
 - all-ABI follow-up evidence bundles: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260427T232903Z-bootimg-noop-allabi-001/` and `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260427T232937Z/`
 - module/build audit bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/kernel-build-audit/20260427T231119Z-module-build-inputs/`
+- stock kernel IKCONFIG was extracted successfully from the stock kernel payload; the stock config and `bootimg-noop-allabi-001` config differed only in compiler build id, pahole version, localversion derivation, and `CONFIG_MODULE_SCMVERSION`; audit bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/kernel-build-audit/20260427T234425Z-stock-config-compare/`
+- exact stock clang was staged from AOSP prebuilt commit `42d100b025eb5f4a41781348016c148e9e912cf9`; it reports `Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0`, matching the stock `/proc/version`
+- `bootimg-noop-clang11368308-001`: clean no-op all-ABI kernel rebuilt with the exact stock clang build id; kernel image SHA-256 `c3ae5a8914d89868cff4a39fca4569f9a2c5a18b363f48fe250becd977453373`, boot image SHA-256 `e40ebc39482addd983a01bfd3eca327390d19d53f1dbbbd7a28d4a905acf2d28`
+- `bootimg-noop-clang11368308-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-noop-clang11368308-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-noop-clang11368308-001/`, Windows `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-noop-clang11368308-001\`
+- `bootimg-noop-clang11368308-001` returned to ADB with a stock-identical `/proc/version`, but `sys.boot_completed` remained unset in the direct post-probe bundle; because the runtime version string intentionally matches stock, later `sys.boot_completed=1` evidence after the post-bootloader reboot is ambiguous and must not be counted as proof that the no-op source-built kernel itself completed boot
+- `bootimg-noop-clang11368308-001` evidence bundles: direct post-probe `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T000126Z/`; later stock-identical completion `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T000717Z/`
+- `bootimg-buildhost-marker-001`: exact-clang all-ABI rebuild with `KBUILD_BUILD_HOST=expose-0114` as a metadata-only marker; kernel image SHA-256 `aae1a08c3a8113b9894a840b319c075d75aafe94fbe7c54c8386a610393089f3`, boot image SHA-256 `faccd02ae8403a38bf36d7b817b0ad739e20adbcf4ad61393baae75639b34a97`
+- `bootimg-buildhost-marker-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-buildhost-marker-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-buildhost-marker-001/`, Windows `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-buildhost-marker-001\`
+- `bootimg-buildhost-marker-001` proved the exact-clang source-built kernel reaches Android evidence: `/proc/version` showed `kleaf@expose-0114`, the build fingerprint remained stock, and the slot remained `_a`
+- `bootimg-buildhost-marker-001` still did not satisfy M4 acceptance: `sys.boot_completed` remained unset after the evidence wait, and logcat again showed repeated `vendor.cnd` / `libcne.so` Scudo aborts before boot completed; evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T001537Z/`
 
 Interpretation:
 
 - the temporary-boot handoff, boot image assembly, AVB footer restoration, and kernel payload replacement path are working
 - source-built kernels must preserve the broad arm64 ABI export whitelist; the narrower Nothing-only ABI list is not compatible with this stock vendor module set
-- the remaining M4 blocker has moved from "custom kernel does not reach Android evidence" to "custom all-ABI kernel reaches Android, but userspace does not complete boot"
-- current evidence points at Qualcomm/Nothing vendor userspace compatibility, especially `vendor.cnd` / `libcne.so`, or at an exact stock kernel/toolchain/config delta that is still missing from the Android common build
-- do not move to M5 or M6 until `bootimg-noop-allabi-001` or a closer exact Nothing kernel build reaches `sys.boot_completed=1`
+- exact stock clang and stock-extracted config remove the obvious compiler/config mismatch, but do not by themselves clear the userspace boot-completion blocker
+- stock-identical no-op builds are useful for narrowing inputs but are poor runtime proof because `/proc/version` cannot distinguish them from the installed stock kernel after a reboot fallback
+- the remaining M4 blocker is now specific and reproducible: an observable exact-clang source-built kernel reaches Android and ADB, then fails to complete boot while `vendor.cnd` / `libcne.so` repeatedly aborts
+- do not move to M5 or M6 until an observable source-built kernel, such as a build-host marker or printk marker build, reaches `sys.boot_completed=1`
 
 ### M5: Controlled Kernel Delta
 
