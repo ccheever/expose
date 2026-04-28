@@ -3,8 +3,9 @@
 # @ref LLP 0066#why-android-boot-images-for-boot-init_boot-vendor_boot — modern Android devices split boot metadata across boot, init_boot, and vendor_boot
 # @ref LLP 0114#m6-early-userspace-init_boot-gate — after the property-only
 # init_boot breadcrumb passed, the minimal wrapper mode pairs a build.prop
-# control with immediate stock /init handoff. The pre-Android scout mode is
-# deliberately guarded because its first run caused a bootloader/logo loop.
+# control with immediate stock /init handoff. The short-delay mode isolates a
+# no-mount PID 1 hold, while the pre-Android scout mode is deliberately guarded
+# because its first run caused a bootloader/logo loop.
 
 set -euo pipefail
 
@@ -39,6 +40,7 @@ PROBE_MODE="${PROBE_MODE:-init-wrapper}"
 PROBE_TAG="${PROBE_TAG:-nothing_init_boot_probe_$(date -u +%Y%m%dT%H%M%SZ)}"
 RAMDISK_PROP_KEY="${RAMDISK_PROP_KEY:-ro.bootimage.build.id}"
 RAMDISK_PROP_VALUE="${RAMDISK_PROP_VALUE:-AQ3A.250924.909}"
+WRAPPER_DELAY_SECONDS="${WRAPPER_DELAY_SECONDS:-5}"
 SCOUT_DELAY_SECONDS="${SCOUT_DELAY_SECONDS:-60}"
 ALLOW_PREANDROID_SCOUT_RISK="${ALLOW_PREANDROID_SCOUT_RISK:-no}"
 CPIO_PATCHER="${CPIO_PATCHER:-$SCRIPT_DIR/patch-cpio-newc.py}"
@@ -153,7 +155,7 @@ if [ "$PROBE_MODE" = "init-wrapper-preandroid-scout-with-build-prop" ] &&
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper|init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
         NEED_BUSYBOX="yes"
         ;;
     *)
@@ -283,7 +285,7 @@ if [ ! -x init ]; then
 fi
 
 case "$PROBE_MODE" in
-    init-wrapper-minimal-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
+    init-wrapper-minimal-with-build-prop|init-wrapper-short-delay-with-build-prop|init-wrapper-preandroid-scout-with-build-prop)
     BUILD_PROP_PATH="system/etc/ramdisk/build.prop"
     if [ ! -f "\$BUILD_PROP_PATH" ]; then
         echo "ERROR: Stock ramdisk build.prop not found: \$BUILD_PROP_PATH" >&2
@@ -432,6 +434,55 @@ EOS
             init
         chmod 0755 init
         ;;
+    init-wrapper-short-delay-with-build-prop)
+        mv init "$STOCK_INIT_BACKUP_NAME"
+        mkdir -p bin dev
+        install -m 0755 "$BUSYBOX_BIN" bin/busybox
+        for cmd in sh mkdir mknod sleep; do
+            ln -sf busybox "bin/\$cmd"
+        done
+
+        cat >init <<'EOS'
+#!/bin/sh
+# @ref LLP 0114#m6-early-userspace-init_boot-gate - short no-mount PID 1 hold
+# before stock /init handoff, isolating delay from pseudo-filesystem setup.
+
+PATH=/bin
+PROBE_TAG="__PROBE_TAG__"
+WRAPPER_DELAY_SECONDS="__WRAPPER_DELAY_SECONDS__"
+
+ensure_kmsg() {
+    [ -e /dev/kmsg ] && return 0
+    mkdir -p /dev 2>/dev/null || true
+    mknod /dev/kmsg c 1 11 2>/dev/null || true
+    [ -e /dev/kmsg ]
+}
+
+log() {
+    if ensure_kmsg; then
+        echo "<6>EXPOSE-DELAYWRAP: tag=\$PROBE_TAG \$*" >/dev/kmsg 2>/dev/null || true
+    fi
+}
+
+log "event=entered delay_seconds=\$WRAPPER_DELAY_SECONDS"
+
+if [ -x /__STOCK_INIT_BACKUP_NAME__ ]; then
+    log "event=sleep-before-handoff seconds=\$WRAPPER_DELAY_SECONDS"
+    sleep "\$WRAPPER_DELAY_SECONDS"
+    log "event=handoff target=/__STOCK_INIT_BACKUP_NAME__"
+    exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+fi
+
+log "event=missing-target target=/__STOCK_INIT_BACKUP_NAME__"
+exec /__STOCK_INIT_BACKUP_NAME__ "\$@"
+EOS
+        sed -i \
+            -e "s|__PROBE_TAG__|$PROBE_TAG|g" \
+            -e "s|__WRAPPER_DELAY_SECONDS__|$WRAPPER_DELAY_SECONDS|g" \
+            -e "s|__STOCK_INIT_BACKUP_NAME__|$STOCK_INIT_BACKUP_NAME|g" \
+            init
+        chmod 0755 init
+        ;;
     init-wrapper-preandroid-scout-with-build-prop)
         mv init "$STOCK_INIT_BACKUP_NAME"
         mkdir -p bin dev proc sys tmp config
@@ -537,7 +588,7 @@ EOS
         ;;
     *)
         echo "ERROR: Unsupported PROBE_MODE: $PROBE_MODE" >&2
-        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
+        echo "Use PROBE_MODE=init-wrapper, init-wrapper-minimal-with-build-prop, init-wrapper-short-delay-with-build-prop, init-wrapper-preandroid-scout-with-build-prop, or ramdisk-build-prop." >&2
         exit 1
         ;;
 esac
@@ -654,6 +705,7 @@ OUTPUT_IMAGE_SHA256="$(sha256_file "$OUTPUT_IMAGE")"
     echo "ramdisk_prop_key=$RAMDISK_PROP_KEY"
     echo "ramdisk_prop_value_before=$BUILD_PROP_VALUE_BEFORE"
     echo "ramdisk_prop_value_after=$BUILD_PROP_VALUE_AFTER"
+    echo "wrapper_delay_seconds=$WRAPPER_DELAY_SECONDS"
     echo "scout_delay_seconds=$SCOUT_DELAY_SECONDS"
     echo "fakeroot_used=$FAKEROOT_USED"
     echo "verify_info_file=$VERIFY_INFO_FILE"
