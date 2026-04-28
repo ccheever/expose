@@ -56,6 +56,62 @@ This proves the most important operational point:
 
 > The phone can execute a non-persistent boot image supplied over fastboot.
 
+### Fresh stock boot-chain readback gate
+
+Status: complete on 2026-04-28.
+
+Before any `init_boot_a` restore drill or breadcrumb probe, the project wanted a fresh read-only Windows `NothingFlashTool` readback of the current stock boot-chain inputs.
+
+That gate is now closed.
+
+Fresh baseline artifacts:
+
+- Android baseline: `roms-etc/pink-stock-android-baseline-20260428-001526/`
+- fastboot baseline: `roms-etc/pink-stock-fastboot-baseline-20260428-001554/`
+- readback archive: `roms-etc/NothingPhoneUnbrickFiles/ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback/`
+- log archive: `roms-etc/NothingPhoneUnbrickFiles/LogFiles-pink-20260428-0024-fresh-bootchain-readback/`
+
+The readback archive includes:
+
+- `init_boot_a`
+- `boot_a`
+- `vendor_boot_a`
+- `dtbo_a`
+- `vbmeta_a`
+- `vbmeta_system_a`
+- `vbmeta_vendor_a`
+- accidental extra `vbmeta_system_b`
+
+Critical comparison:
+
+```text
+fresh init_boot_a sha256 = 2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0
+old   init_boot_a sha256 = 2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0
+match = true
+```
+
+Fresh boot-chain hashes:
+
+```text
+ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87  boot_a
+3dd46f9a9b85f84d00ed224f69552ac91115cb1f224241e5dd361d7a2d346ce2  dtbo_a
+2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0  init_boot_a
+9ed660e28de524d6d955ba84a57de99ce9ab7dafe65922c308c2429786d5b119  vbmeta_a
+3fa706e9bdae1930b69ed5d72ae8d4f89875af92248ab3cb7ada21b499e68d7e  vbmeta_system_a
+738731a9a02b08560579cdc5b857acf21f563e5926fcbb72f59a155a5bc75bc2  vbmeta_vendor_a
+7a6b16e71ccfa4c5c071cd74a43d0beeccbf0c2bf0f177c4459f933ba47b0f36  vendor_boot_a
+```
+
+After the readbacks, the phone returned to normal Android ADB:
+
+```text
+sys.boot_completed=1
+ro.boot.slot_suffix=_a
+ro.boot.verifiedbootstate=orange
+```
+
+This improves confidence in a future stock no-op `init_boot_a` restore drill, because the current restore image is now freshly captured and byte-for-byte identical to the older known-good `init_boot_a`. It does **not** remove the gating around modified `init_boot` probes; it only closes the readback prerequisite.
+
 ## Host Roles
 
 ### Linux build machine
