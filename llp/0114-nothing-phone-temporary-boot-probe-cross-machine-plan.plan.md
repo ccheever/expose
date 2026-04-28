@@ -5,6 +5,7 @@
 **Systems:** Boot, Recovery, Build, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-27
+**Revised:** 2026-04-28
 **Related:** LLP 0099, LLP 0103, LLP 0107, LLP 0110, LLP 0111, LLP 0112, LLP 0113
 
 ## Summary
@@ -470,6 +471,23 @@ Before M6:
 Open question:
 
 - Is there any non-persistent way on this device to override or supplement `init_boot` ramdisk behavior?
+
+M6 gate attempt, 2026-04-28:
+
+- fresh Android baseline before the gate: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T043253Z/`
+- fresh fastboot state before the gate: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T043304Z-pre-m6-init-boot-gate-001/`
+- exact live `init_boot_a` could not be archived from the Mac: `fastboot fetch init_boot_a` failed with `Device does not support fetch command` in `/Users/ccheever/expose-build/firmware/nothing-4a-pro/init-boot-live-fetch/20260428T044020Z-pre-m6/`, and normal `adb shell dd if=/dev/block/by-name/init_boot_a` failed with `Permission denied`
+- therefore the persistent M6 write gate is still not satisfied; the current exact live `init_boot` image remains unavailable without a fresh Windows ReadBack-style capture or another privileged extraction route
+- `scripts/build-nothing-phone-source-kernel-boot-probe.sh` now supports `BOOT_RAMDISK_IMAGE` as of repo commit `3ab1fff15908a389a5d92302bb952bb0d4994ae9`; this was used only for a reversible `fastboot boot` test
+- reversible ramdisk marker input: ReadBack `init_boot_a` image `/home/ccheever/expose-build/firmware/nothing-4a-pro/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `1d56cdc52cf677ed3beb18d65decdcf798a11ef03d0062dbe134f2cc3a4ec387`; this is not a live-exact archive for persistent flashing
+- marker ramdisk artifact: Linux `/home/ccheever/expose-build/ramdisk-probes/bootimg-m6-ramdisk-marker-001/ramdisk-marker.lz4`, Mac `/Users/ccheever/expose-build/ramdisk-probes/bootimg-m6-ramdisk-marker-001/ramdisk-marker.lz4`, SHA-256 `66297d36286d0cea57de7f1c679b2e6bbe5047f47ee66dce1c38b989bda1aef8`
+- boot artifact `bootimg-m6-ramdisk-marker-001`: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-m6-ramdisk-marker-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-m6-ramdisk-marker-001/`; boot image SHA-256 `70c32dd1e87cc19610da3b842276e632adc5b4dd50bf39992dcad32ed03d6c2a`
+- standard execution evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T044905Z-bootimg-m6-ramdisk-marker-001/` and `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T044940Z/`
+- marker-specific execution evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T045101Z-bootimg-m6-ramdisk-marker-001-marker-check/` plus collected Android evidence `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T045137Z/`
+- acceptance state for the reversible probe: `fastboot boot` handed off, Android returned to ADB, `sys.boot_completed=1`, slot remained `_a`, build fingerprint remained `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, and `/proc/version` showed the source-built kernel marker `kleaf@expose-ramdisk-marker`
+- ramdisk marker result: `expose_m6_boot_ramdisk_marker.txt` was not present at `/`, `/first_stage_ramdisk`, or `/debug_ramdisk`, and a shallow find did not discover it; logcat still showed init processing its ramdisk resources (`Freeing initrd memory`, `Copied ramdisk prop to /second_stage_resources/system/etc/ramdisk/build.prop`)
+- interpretation: a v4 `boot.img` ramdisk supplied through `fastboot boot` can coexist with a successful temp boot, but it did not provide an observable non-persistent early-userspace file path on this `init_boot`-based device. The simplest non-persistent `boot.img` ramdisk override path should be treated as negative unless a lower-level boot-log capture proves otherwise.
+- post-probe stock-state capture: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T045244Z/`; the phone returned to installed stock Android with `sys.boot_completed=1`, slot `_a`, stock fingerprint, and `/proc/version` `kleaf@build-host`
 
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
