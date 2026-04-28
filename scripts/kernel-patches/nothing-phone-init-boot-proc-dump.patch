@@ -1,0 +1,302 @@
+diff --git a/kernel/Makefile b/kernel/Makefile
+index 5bdf199a5f5b..b45f6ca90623 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -16,6 +16,8 @@ obj-y     = fork.o exec_domain.o panic.o \
+ 	    notifier.o ksysfs.o cred.o reboot.o \
+ 	    async.o range.o smpboot.o ucount.o regset.o ksyms_common.o
+ 
++obj-$(CONFIG_PROC_FS) += expose_init_boot_dump.o
++
+ obj-$(CONFIG_USERMODE_DRIVER) += usermode_driver.o
+ obj-$(CONFIG_MULTIUSER) += groups.o
+ obj-$(CONFIG_VHOST_TASK) += vhost_task.o
+diff --git a/kernel/expose_init_boot_dump.c b/kernel/expose_init_boot_dump.c
+new file mode 100644
+index 000000000000..4e106414c2ef
+--- /dev/null
++++ b/kernel/expose_init_boot_dump.c
+@@ -0,0 +1,283 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * @ref LLP 0114#m6-early-userspace-init_boot-gate - temporary source-kernel
++ * probe to archive the active init_boot image without a persistent write.
++ */
++
++#include <linux/cred.h>
++#include <linux/err.h>
++#include <linux/fs.h>
++#include <linux/gfp.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/miscdevice.h>
++#include <linux/module.h>
++#include <linux/proc_fs.h>
++#include <linux/slab.h>
++#include <linux/tracefs.h>
++#include <linux/uaccess.h>
++#include <linux/workqueue.h>
++
++#define EXPOSE_INIT_BOOT_PATH "/dev/block/by-name/init_boot_a"
++#define EXPOSE_INIT_BOOT_PROC "expose_init_boot_a"
++#define EXPOSE_INIT_BOOT_INFO_PROC "expose_init_boot_a_info"
++#define EXPOSE_INIT_BOOT_DEV "expose_init_boot_a"
++#define EXPOSE_INIT_BOOT_TRACE "expose_init_boot_a"
++#define EXPOSE_INIT_BOOT_OUT "/data/local/tmp/expose_init_boot_a-live.img"
++#define EXPOSE_INIT_BOOT_STATUS "/data/local/tmp/expose_init_boot_a-live.status"
++#define EXPOSE_INIT_BOOT_MAX_BYTES (8 * 1024 * 1024)
++#define EXPOSE_INIT_BOOT_CHUNK_BYTES (128 * 1024)
++#define EXPOSE_INIT_BOOT_DUMP_DELAY_SECONDS 60
++
++extern struct cred init_cred;
++
++static ssize_t expose_init_boot_read(struct file *proc_file, char __user *buf,
++				     size_t count, loff_t *ppos)
++{
++	const struct cred *old_cred;
++	struct file *init_boot;
++	char *kbuf;
++	ssize_t ret;
++
++	if (*ppos < 0)
++		return -EINVAL;
++
++	if (*ppos >= EXPOSE_INIT_BOOT_MAX_BYTES)
++		return 0;
++
++	if (count > EXPOSE_INIT_BOOT_CHUNK_BYTES)
++		count = EXPOSE_INIT_BOOT_CHUNK_BYTES;
++
++	if (count > EXPOSE_INIT_BOOT_MAX_BYTES - *ppos)
++		count = EXPOSE_INIT_BOOT_MAX_BYTES - *ppos;
++
++	if (!count)
++		return 0;
++
++	kbuf = kmalloc(count, GFP_KERNEL);
++	if (!kbuf)
++		return -ENOMEM;
++
++	old_cred = override_creds(&init_cred);
++	init_boot = filp_open(EXPOSE_INIT_BOOT_PATH, O_RDONLY | O_LARGEFILE, 0);
++	revert_creds(old_cred);
++	if (IS_ERR(init_boot)) {
++		ret = PTR_ERR(init_boot);
++		pr_warn("expose_init_boot: open %s failed: %zd\n",
++			EXPOSE_INIT_BOOT_PATH, ret);
++		goto out_free;
++	}
++
++	old_cred = override_creds(&init_cred);
++	ret = kernel_read(init_boot, kbuf, count, ppos);
++	revert_creds(old_cred);
++	filp_close(init_boot, NULL);
++
++	if (ret <= 0)
++		goto out_free;
++
++	if (copy_to_user(buf, kbuf, ret))
++		ret = -EFAULT;
++
++out_free:
++	kfree(kbuf);
++	return ret;
++}
++
++static ssize_t expose_init_boot_info_read(struct file *proc_file,
++					  char __user *buf, size_t count,
++					  loff_t *ppos)
++{
++	char info[512];
++	int len;
++
++	len = scnprintf(info, sizeof(info),
++			"path=%s\n"
++			"proc=%s\n"
++			"max_bytes=%u\n"
++			"chunk_bytes=%u\n"
++			"dev=/dev/%s\n"
++			"tracefs=/sys/kernel/tracing/%s\n"
++			"purpose=temporary LLP 0114 live init_boot_a archive probe\n",
++			EXPOSE_INIT_BOOT_PATH,
++			EXPOSE_INIT_BOOT_PROC,
++			EXPOSE_INIT_BOOT_MAX_BYTES,
++			EXPOSE_INIT_BOOT_CHUNK_BYTES,
++			EXPOSE_INIT_BOOT_DEV,
++			EXPOSE_INIT_BOOT_TRACE);
++
++	return simple_read_from_buffer(buf, count, ppos, info, len);
++}
++
++static const struct proc_ops expose_init_boot_proc_ops = {
++	.proc_read = expose_init_boot_read,
++	.proc_lseek = default_llseek,
++};
++
++static const struct proc_ops expose_init_boot_info_proc_ops = {
++	.proc_read = expose_init_boot_info_read,
++	.proc_lseek = default_llseek,
++};
++
++static const struct file_operations expose_init_boot_fops = {
++	.owner = THIS_MODULE,
++	.read = expose_init_boot_read,
++	.llseek = default_llseek,
++};
++
++static struct miscdevice expose_init_boot_misc = {
++	.minor = MISC_DYNAMIC_MINOR,
++	.name = EXPOSE_INIT_BOOT_DEV,
++	.fops = &expose_init_boot_fops,
++	.mode = 0444,
++};
++
++static void expose_init_boot_write_status(const char *status)
++{
++	const struct cred *old_cred;
++	struct file *status_file;
++	loff_t pos = 0;
++
++	old_cred = override_creds(&init_cred);
++	status_file = filp_open(EXPOSE_INIT_BOOT_STATUS,
++				O_WRONLY | O_CREAT | O_TRUNC | O_LARGEFILE,
++				0644);
++	revert_creds(old_cred);
++	if (IS_ERR(status_file))
++		return;
++
++	old_cred = override_creds(&init_cred);
++	kernel_write(status_file, status, strlen(status), &pos);
++	revert_creds(old_cred);
++	filp_close(status_file, NULL);
++}
++
++static void expose_init_boot_dump_workfn(struct work_struct *work)
++{
++	const struct cred *old_cred;
++	struct file *init_boot;
++	struct file *out;
++	char *kbuf;
++	loff_t in_pos = 0;
++	loff_t out_pos = 0;
++	ssize_t nread;
++	ssize_t nwritten;
++	size_t total = 0;
++	char status[192];
++
++	kbuf = kmalloc(EXPOSE_INIT_BOOT_CHUNK_BYTES, GFP_KERNEL);
++	if (!kbuf) {
++		expose_init_boot_write_status("error=ENOMEM\n");
++		return;
++	}
++
++	old_cred = override_creds(&init_cred);
++	init_boot = filp_open(EXPOSE_INIT_BOOT_PATH, O_RDONLY | O_LARGEFILE, 0);
++	revert_creds(old_cred);
++	if (IS_ERR(init_boot)) {
++		scnprintf(status, sizeof(status), "error=open_input rc=%ld\n",
++			  PTR_ERR(init_boot));
++		expose_init_boot_write_status(status);
++		goto out_free;
++	}
++
++	old_cred = override_creds(&init_cred);
++	out = filp_open(EXPOSE_INIT_BOOT_OUT,
++			O_WRONLY | O_CREAT | O_TRUNC | O_LARGEFILE, 0644);
++	revert_creds(old_cred);
++	if (IS_ERR(out)) {
++		scnprintf(status, sizeof(status), "error=open_output rc=%ld\n",
++			  PTR_ERR(out));
++		expose_init_boot_write_status(status);
++		goto out_close_input;
++	}
++
++	while (total < EXPOSE_INIT_BOOT_MAX_BYTES) {
++		size_t want = EXPOSE_INIT_BOOT_CHUNK_BYTES;
++
++		if (want > EXPOSE_INIT_BOOT_MAX_BYTES - total)
++			want = EXPOSE_INIT_BOOT_MAX_BYTES - total;
++
++		old_cred = override_creds(&init_cred);
++		nread = kernel_read(init_boot, kbuf, want, &in_pos);
++		revert_creds(old_cred);
++		if (nread <= 0)
++			break;
++
++		old_cred = override_creds(&init_cred);
++		nwritten = kernel_write(out, kbuf, nread, &out_pos);
++		revert_creds(old_cred);
++		if (nwritten != nread) {
++			scnprintf(status, sizeof(status),
++				  "error=short_write read=%zd written=%zd total=%zu\n",
++				  nread, nwritten, total);
++			expose_init_boot_write_status(status);
++			goto out_close_output;
++		}
++
++		total += nread;
++	}
++
++	scnprintf(status, sizeof(status),
++		  "status=ok\nbytes=%zu\ninput=%s\noutput=%s\n",
++		  total, EXPOSE_INIT_BOOT_PATH, EXPOSE_INIT_BOOT_OUT);
++	expose_init_boot_write_status(status);
++	pr_info("expose_init_boot: delayed dump wrote %zu bytes to %s\n",
++		total, EXPOSE_INIT_BOOT_OUT);
++
++out_close_output:
++	filp_close(out, NULL);
++out_close_input:
++	filp_close(init_boot, NULL);
++out_free:
++	kfree(kbuf);
++}
++
++static DECLARE_DELAYED_WORK(expose_init_boot_dump_work,
++			    expose_init_boot_dump_workfn);
++
++static int __init expose_init_boot_proc_init(void)
++{
++	struct proc_dir_entry *entry;
++
++	entry = proc_create(EXPOSE_INIT_BOOT_PROC, 0444, NULL,
++			    &expose_init_boot_proc_ops);
++	if (!entry) {
++		pr_warn("expose_init_boot: failed to create /proc/%s\n",
++			EXPOSE_INIT_BOOT_PROC);
++		return 0;
++	}
++
++	proc_create(EXPOSE_INIT_BOOT_INFO_PROC, 0444, NULL,
++		    &expose_init_boot_info_proc_ops);
++
++	if (misc_register(&expose_init_boot_misc))
++		pr_warn("expose_init_boot: failed to register /dev/%s\n",
++			EXPOSE_INIT_BOOT_DEV);
++	else
++		pr_info("expose_init_boot: created /dev/%s mode 0444\n",
++			EXPOSE_INIT_BOOT_DEV);
++
++	if (tracefs_initialized()) {
++		if (!tracefs_create_file(EXPOSE_INIT_BOOT_TRACE, 0444, NULL,
++					 NULL, &expose_init_boot_fops))
++			pr_warn("expose_init_boot: failed to create tracefs %s\n",
++				EXPOSE_INIT_BOOT_TRACE);
++		else
++			pr_info("expose_init_boot: created tracefs %s\n",
++				EXPOSE_INIT_BOOT_TRACE);
++	} else {
++		pr_warn("expose_init_boot: tracefs not initialized\n");
++	}
++
++	schedule_delayed_work(&expose_init_boot_dump_work,
++			      EXPOSE_INIT_BOOT_DUMP_DELAY_SECONDS * HZ);
++	pr_info("expose_init_boot: scheduled delayed dump to %s in %u seconds\n",
++		EXPOSE_INIT_BOOT_OUT, EXPOSE_INIT_BOOT_DUMP_DELAY_SECONDS);
++
++	pr_info("expose_init_boot: created /proc/%s for %s max_bytes=%u\n",
++		EXPOSE_INIT_BOOT_PROC, EXPOSE_INIT_BOOT_PATH,
++		EXPOSE_INIT_BOOT_MAX_BYTES);
++	return 0;
++}
++late_initcall(expose_init_boot_proc_init);
