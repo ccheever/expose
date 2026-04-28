@@ -432,6 +432,13 @@ Outcome:
 - stock-cert diagnostics showed two built-in X.509 certs loaded at boot, `rfkill` changed to `expose.modsig.diag module sig_ok=1 module_sig_protect=1`, and there were zero protected import/export denial lines; 89 stock `system_dlkm` modules logged `sig_ok=1`, while unsigned vendor modules still logged `sig_ok=0` but no longer blocked boot
 - WLAN/NL80211 and CNE recovered on the stock-cert path: `qca_cld3_qca6750` loaded, `wificond` did not log `NL80211_CMD_GET_PROTOCOL_FEATURES failed`, and the previous `vendor.cnd` / `libcne.so` Scudo loop did not recur
 - after stock-cert capture, a normal reboot returned the phone to installed stock Android with `sys.boot_completed=1`, slot `_a`, stock fingerprint, and `/proc/version` showing `kleaf@build-host`
+- `bootimg-stockcert-clean-001`: minimal scripted source build using the same stock cert path but no module-loader diagnostics patch and no `pr_info` source marker; the only runtime marker was `KBUILD_BUILD_HOST=expose-stockcert-clean`, and `kernel-source.diff` was empty
+- `bootimg-stockcert-clean-001` kernel image SHA-256 `d0d3aa63d5336a604f599a51fd162a53c32405177b97df41d2011023bcd924da`; boot image SHA-256 `f609233de0d7c32b3814abac80463e3451b778760f072c79a97c688112d2510d`
+- `bootimg-stockcert-clean-001` artifact locations: Linux `~/expose-build/probes/nothing-4a-pro/bootimg-stockcert-clean-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-stockcert-clean-001/`
+- `bootimg-stockcert-clean-001` evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T042839Z-bootimg-stockcert-clean-001/`
+- `bootimg-stockcert-clean-001` satisfied the clean temporary-boot acceptance path: `fastboot boot` returned `OKAY`, Android returned to authorized ADB, `sys.boot_completed=1`, slot remained `_a`, current stock build fingerprint remained `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, and `/proc/version` showed `kleaf@expose-stockcert-clean`
+- clean stock-cert logs loaded two built-in X.509 certs and had zero `exports protected symbol`, zero `imports protected symbol`, zero `NL80211_CMD_GET_PROTOCOL_FEATURES failed`, zero `vendor.cnd` Scudo aborts, and zero `CANNOT LINK EXECUTABLE` lines; WLAN/NL80211 came up with `qca_cld3_qca6750: Loading driver v5.2.1.123K`, `wlan_hdd_state wlan major(475) initialized`, `cnss-daemon: nl80211 response handler invoked`, and `wificond: createClientInterface: wiphy_index 0 iface_name wlan0`
+- after clean stock-cert capture, a normal reboot returned the phone to installed stock Android with `sys.boot_completed=1`, slot `_a`, stock fingerprint, and `/proc/version` showing `kleaf@build-host`
 
 Interpretation:
 
@@ -439,7 +446,8 @@ Interpretation:
 - the passing source-kernel build path is now reproducible from a repo script rather than an ad hoc terminal transcript
 - continuing with temporary boot probes is now reasonable for small, reviewable kernel instrumentation changes, as long as the build keeps the all-ABI export whitelist and deliberately handles the module-signing/protected-export issue
 - the protected-export failure is now proven and mitigated as a module trust problem, not merely an ABI-list problem: adding the stock boot kernel's module-signing public cert to `CONFIG_SYSTEM_TRUSTED_KEYS` restores `sig_ok=1` for stock `system_dlkm` modules such as `rfkill` while leaving `CONFIG_MODULE_SIG_PROTECT=y`
-- persistent `boot`, `init_boot`, or `vendor_boot` writes are still outside this milestone; the next risk boundary is turning the stock-cert temporary-boot result into a minimal non-diagnostic build and then deciding whether M6 early-userspace work is worth crossing
+- `bootimg-stockcert-clean-001` is the current best temporary-boot baseline for source-kernel work: production-compatible module protection remains enabled, source diffs are empty, and the runtime marker is limited to build metadata
+- persistent `boot`, `init_boot`, or `vendor_boot` writes are still outside this milestone; the next risk boundary is deciding whether M6 early-userspace work is worth crossing and, if so, designing it around this clean stock-cert kernel baseline
 
 ### M6: Early Userspace / init_boot Gate
 
