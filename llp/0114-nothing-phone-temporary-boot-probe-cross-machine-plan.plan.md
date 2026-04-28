@@ -1854,7 +1854,8 @@ Clear interpretation:
 
 ### M8: Deterministic Initramfs Userspace Payload
 
-Status: Complete on silver and Clear, 2026-04-28.
+Status: Hardware path complete on silver and Clear; hardened repeatability
+pending rerun.
 
 Goal:
 
@@ -2085,8 +2086,10 @@ Clear interpretation:
 
 - M8 is no longer a single-unit success: the repo-defined deterministic
   initramfs payload ran cleanly on Clear after also running on silver
-- this increases confidence that M9 can focus on no-handoff exit behavior
-  rather than re-proving the storage substrate or payload interpreter
+- this increases confidence that M9 design can focus on no-handoff exit behavior
+  rather than re-proving the storage substrate or payload interpreter, but the
+  hardened `stage0-payload.manifest` repeatability check still needs a fresh
+  same-repo rebuild before the first no-handoff execution
 
 ### M9: Self-Contained Temporary OS Session
 
