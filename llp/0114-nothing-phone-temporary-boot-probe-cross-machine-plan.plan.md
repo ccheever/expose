@@ -900,6 +900,26 @@ Interpretation:
 - this establishes a minimal service substrate boundary for future early-userspace work: one controlled helper, private mountpoints only, explicit unmount before handoff
 - the next persistent `init_boot` step should add one small behavior inside this substrate, not expand to canonical mountpoints or a no-handoff OS session
 
+Persistent `init_boot_a` native private substrate helper, 2026-04-28:
+
+- builder: `scripts/build-phase0-init-boot-probe-image.sh` at repo commit `7389d53` with `PROBE_MODE=init-wrapper-private-proc-dev-tmpfs-native-substrate-with-build-prop`
+- artifact label: `initboot-private-proc-dev-tmpfs-native-substrate-001`
+- artifact directories: Linux `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-native-substrate-001/`, Mac `/Users/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-native-substrate-001/`
+- stock input image: `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_init_boot_a_init_boot.img`, SHA-256 `2c062e4af85a0a755dc0d82b63644e5cc29fc119fb7d31220555f4147f3db1e0`
+- output image: `/home/ccheever/expose-build/probes/nothing-4a-pro/initboot-private-proc-dev-tmpfs-native-substrate-001/init_boot.img`, SHA-256 `e4573fd57a9ef78f1aeaf92a46aefec556103fff87a0ec6f10ae198c1665c9b6`, size `8388608`
+- native helper: static AArch64 ELF `/bin/expose-substrate-native-helper`, SHA-256 `6d06975cc54d1126ae275b2ec9539bced10032f65890653bbdaed2ced49abe5a`
+- wrapper shape: same private substrate envelope as EXP011, but the helper is the native ELF rather than a shell script; the wrapper mounts private `/expose-proc` and private tmpfs `/expose-devtmp`, creates `null`, `zero`, `random`, `urandom`, and `kmsg`, starts the native helper, waits for it, holds for `2` seconds, unmounts both private filesystems, then `exec`s stock `/init`
+- control mutation: `system/etc/ramdisk/build.prop` changed `ro.bootimage.build.id` from `AQ3A.250924.001` to `AQ3A.250924.EXP012`; file mode stayed `0644`
+- Windows evidence: `C:\Users\cchee\projects\expose\roms-etc\nothing-init-boot-drills\20260428T181611Z-init-boot-a-private-proc-dev-tmpfs-native-substrate-001-windows\`; Mac copy `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-init-boot-drills/20260428T181611Z-init-boot-a-private-proc-dev-tmpfs-native-substrate-001-windows/`
+- result: flash and reboot exited `0`; Android returned with `sys.boot_completed=1`, slot `_a`, verified boot `orange`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.EXP012`; the stock restore then returned with `sys.boot_completed=1`, slot `_a`, stock fingerprints, and `ro.bootimage.build.id=AQ3A.250924.001`
+- execution marker result: `post-probe-expose-markers.txt` recorded `45` marker lines, including native helper PID `130`, parent PID `1`, `native=1`, `uname` for the stock kernel, native reads of `/expose-proc/self/status` and `/expose-proc/mounts`, all five private device nodes present with expected major/minor numbers, native exit status `0`, successful unmounts of `/expose-devtmp` and `/expose-proc`, and handoff to `/init.expose-stock`; the post-restore marker file contained no real marker lines
+
+Interpretation:
+
+- Expose-compiled native AArch64 code can run from persistent `init_boot_a` as an early-userspace helper under PID 1 supervision and return to stock Android cleanly
+- the native helper confirms the private substrate is sufficient for a minimal service process without relying on shell semantics inside the helper
+- the next step should keep this same envelope and add one small native capability, such as a private file-backed state handoff or a bounded native supervisor loop that exits before stock handoff
+
 If no non-persistent path exists, `init_boot` work is a persistent flash experiment, not an ordinary probe.
 
 ## Windows Execution Template
