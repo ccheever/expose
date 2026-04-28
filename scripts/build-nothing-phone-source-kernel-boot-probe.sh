@@ -2,6 +2,7 @@
 # Expose OS - Nothing Phone (4a) Pro source-kernel temporary boot probe builder
 # @ref LLP 0114#m5-controlled-kernel-delta - after M5 proved a real source delta can boot, kernel probes need a repeatable artifact builder instead of ad hoc remote shell blocks
 # @ref LLP 0114#artifact-handoff - cross-machine probes travel as a small self-describing artifact directory
+# @ref LLP 0114#m6-early-userspace-init_boot-gate - a boot.img ramdisk override is the reversible test before any init_boot write
 
 set -euo pipefail
 
@@ -35,6 +36,7 @@ Important optional environment:
   PRINFO_MARKER              If set, inserts a pr_info marker after the stock linux_banner notice.
   KERNEL_PATCH_FILE          Optional git-apply patch to apply after the pr_info marker.
   SYSTEM_TRUSTED_KEYS        Optional PEM certificate bundle for CONFIG_SYSTEM_TRUSTED_KEYS.
+  BOOT_RAMDISK_IMAGE         Optional ramdisk image to place in the repacked boot.img.
   DISABLE_MODULE_SIG_PROTECT Defaults to 1; set to 0 to preserve CONFIG_MODULE_SIG_PROTECT.
   KBUILD_BUILD_USER          Defaults to kleaf.
   KBUILD_BUILD_HOST          Defaults to the probe label.
@@ -244,6 +246,10 @@ if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     require_command openssl
 fi
 
+if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
+    require_file "$BOOT_RAMDISK_IMAGE"
+fi
+
 if [ -n "${CLANG_DIR:-}" ]; then
     require_dir "$CLANG_DIR"
     require_dir "$CLANG_DIR/bin"
@@ -277,6 +283,9 @@ KERNEL_CONFIG="$(realpath "$KERNEL_CONFIG")"
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     SYSTEM_TRUSTED_KEYS="$(realpath "$SYSTEM_TRUSTED_KEYS")"
 fi
+if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
+    BOOT_RAMDISK_IMAGE="$(realpath "$BOOT_RAMDISK_IMAGE")"
+fi
 KERNEL_COMMIT="${KERNEL_COMMIT:-$(git -C "$KERNEL_BASE_DIR" rev-parse HEAD)}"
 KERNEL_TREE_SLUG="$(basename "$KERNEL_BASE_DIR")-$LABEL"
 KERNEL_WORKTREE="${KERNEL_WORKTREE:-$EXPOSE_BUILD_ROOT/kernel/worktrees/$KERNEL_TREE_SLUG}"
@@ -291,11 +300,18 @@ MAKE_JOBS="${MAKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 SYSTEM_TRUSTED_KEYS_SHA256=""
 SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT=""
 SYSTEM_TRUSTED_KEYS_SUBJECT=""
+BOOT_RAMDISK_SHA256=""
+BOOT_RAMDISK_SIZE=""
 
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     SYSTEM_TRUSTED_KEYS_SHA256="$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{ print $1 }')"
     SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT="$(openssl x509 -in "$SYSTEM_TRUSTED_KEYS" -noout -fingerprint -sha256 | sed 's/^[^=]*=//')"
     SYSTEM_TRUSTED_KEYS_SUBJECT="$(openssl x509 -in "$SYSTEM_TRUSTED_KEYS" -noout -subject | sed 's/^subject=//')"
+fi
+
+if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
+    BOOT_RAMDISK_SHA256="$(sha256sum "$BOOT_RAMDISK_IMAGE" | awk '{ print $1 }')"
+    BOOT_RAMDISK_SIZE="$(stat -c '%s' "$BOOT_RAMDISK_IMAGE")"
 fi
 
 if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -359,6 +375,11 @@ if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     echo "  trusted_keys:   $SYSTEM_TRUSTED_KEYS"
     echo "  trusted_keys_sha256: $SYSTEM_TRUSTED_KEYS_SHA256"
     echo "  trusted_keys_x509_sha256: $SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
+fi
+if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
+    echo "  boot_ramdisk:   $BOOT_RAMDISK_IMAGE"
+    echo "  boot_ramdisk_sha256: $BOOT_RAMDISK_SHA256"
+    echo "  boot_ramdisk_size:   $BOOT_RAMDISK_SIZE"
 fi
 echo "  repo_commit:    $REPO_COMMIT"
 echo "  repo_dirty:     $REPO_DIRTY"
@@ -468,6 +489,9 @@ while IFS= read -r -d '' arg; do
 done <"$MKBOOTIMG_ARGS_FILE"
 
 set_mkbootimg_arg --kernel "$KERNEL_IMAGE"
+if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
+    set_mkbootimg_arg --ramdisk "$BOOT_RAMDISK_IMAGE"
+fi
 set_mkbootimg_arg --output "$OUTPUT_BOOT_IMAGE"
 
 echo "Repacking with replacement source-built kernel"
@@ -537,6 +561,9 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
     echo "system_trusted_keys_x509_sha256=$SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
     echo "system_trusted_keys_subject=$SYSTEM_TRUSTED_KEYS_SUBJECT"
+    echo "boot_ramdisk_image=${BOOT_RAMDISK_IMAGE:-}"
+    echo "boot_ramdisk_sha256=$BOOT_RAMDISK_SHA256"
+    echo "boot_ramdisk_size_bytes=$BOOT_RAMDISK_SIZE"
     echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
     echo "kbuild_build_user=$KERNEL_BUILD_USER"
     echo "kbuild_build_host=$KERNEL_BUILD_HOST"
@@ -576,6 +603,9 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
     echo "system_trusted_keys_x509_sha256=$SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
     echo "system_trusted_keys_subject=$SYSTEM_TRUSTED_KEYS_SUBJECT"
+    echo "boot_ramdisk_image=${BOOT_RAMDISK_IMAGE:-}"
+    echo "boot_ramdisk_sha256=$BOOT_RAMDISK_SHA256"
+    echo "boot_ramdisk_size_bytes=$BOOT_RAMDISK_SIZE"
     echo "replacement_kernel_module_symvers_lines=$MODULE_SYMVERS_LINES"
     echo "replacement_kernel_abi_symbols=$ABI_SYMBOLS"
     echo "toolchain_version=$TOOLCHAIN_VERSION"
