@@ -2485,7 +2485,8 @@ Silver structured-pmsg result:
 
 ### M10: Same-Boot USB Control Surface
 
-Status: Clear handoff inspection completed; role-force follow-up staged.
+Status: Clear handoff inspection and silver role-force handoff completed; no
+stage0 UDC yet.
 
 Goal:
 
@@ -2576,6 +2577,69 @@ Clear M10 handoff inspection result, 2026-04-28:
   justified. The next aggressive but reversible run should force/log the
   stock-observed USB role and mode surfaces in a handoff image before trying a
   no-handoff gadget bind.
+
+Silver M10 role-force handoff result, 2026-04-28:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-role-force-001-silver`
+- probe tag:
+  `builtin-native-stage0-m10-usb-role-force-001`
+- repo commit:
+  `01bccf6357d02467f4554c6b5591772726112e15`
+- boot image SHA-256:
+  `8a761cf715e15d240451fe979173c8e6f1903ed54b06fa30bed0274780f677ce`
+- native init SHA-256:
+  `e87643baf35565ae10b655201a8633f533f8e83e7f2d9a39fa8cff741611b730`
+- replacement kernel SHA-256:
+  `3378d2c1cc0b6f640e61c5b432cc4476a3d5370be461a7e230a17563e5de9f8d`
+- built-in initramfs manifest SHA-256:
+  `0fd93102611448f5e9c9bcd749aea48573c7cbd9f46c810f9a936e53e18af1a1`
+- build artifact:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-role-force-001-silver/`
+- runner evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T233039Z-bootimg-builtin-native-stage0-m10-usb-role-force-001-silver/`
+- Android evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T233136Z/`
+- bootloader evidence:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T233039Z-pre-bootimg-builtin-native-stage0-m10-usb-role-force-001-silver-fastboot/`
+  and
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T233141Z-post-bootimg-builtin-native-stage0-m10-usb-role-force-001-silver-fastboot/`
+- runner result: `android`; post-return Android evidence recorded
+  `sys_boot_completed=1`, slot `_a`, verified boot state `orange`,
+  bootloader `00324-PAKALA-1`, and stock `/proc/version` `kleaf@build-host`
+- build inputs: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`,
+  `VENDOR_MODULE_EXPAND_DEPS=1`, `STAGE0_MODULE_LOAD_PASSES=1`, and
+  `STAGE0_DWELL_SECONDS=20`
+- module result: the expanded 141-module load list completed, including
+  `qti_pmic_glink.ko`, `ucsi_qti_glink.ko`, `dwc3-msm.ko`,
+  `phy-msm-m31-eusb2.ko`, `phy-msm-snps-eusb2.ko`,
+  `phy-msm-ssusb-qmp.ko`, `repeater-qti-pmic-eusb2.ko`, `fsa4480-i2c.ko`,
+  `altmode-glink.ko`, `usb_f_gsi.ko`, `usb_f_cdev.ko`, and
+  `usb_f_qdss.ko`
+- role-force result: at tick `0`, `/sys/devices/platform/soc/a600000.ssusb`
+  and `/sys/class/usb_role` existed, but
+  `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3`, both
+  `/sys/class/usb_role/*-role-switch/role` files,
+  `/sys/devices/platform/soc/a600000.ssusb/mode`,
+  `dynamic_disable`, `bus_vote`, `orientation`, and `speed` were absent
+  (`errno=2`), so all role/mode writes failed open
+- USB result: configfs mounted, `/config/usb_gadget` existed, and stage0 kept
+  polling through tick `20`, but `/sys/class/udc` stayed empty:
+  `event=stage0_usb_control_snapshot tick=20 udc=0 gadgets=0`
+- stock-Android discriminator after return: with the same cable and host,
+  Android again exposed `/sys/class/udc/a600000.dwc3` and
+  `ro.boot.usbcontroller=a600000.dwc3`
+- interpretation: a no-handoff gadget bind is still not justified. The missing
+  piece is not just loading the USB/Type-C modules or issuing the stock-like
+  role writes once. The next M10 increment should retry/log the role surface
+  later in stage0, after the DWC3 probe errors appear, and should record enough
+  of `/sys/devices/platform/soc/a600000.ssusb` and the role-switch tree to
+  identify the dependency stock init/userspace satisfies before `a600000.dwc3`
+  becomes a UDC.
 
 ### Successor sketches
 
