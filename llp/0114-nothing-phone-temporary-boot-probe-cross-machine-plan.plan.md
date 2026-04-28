@@ -448,7 +448,33 @@ Interpretation:
 - continuing with temporary boot probes is now reasonable for small, reviewable kernel instrumentation changes, as long as the build keeps the all-ABI export whitelist and deliberately handles the module-signing/protected-export issue
 - the protected-export failure is now proven and mitigated as a module trust problem, not merely an ABI-list problem: adding the stock boot kernel's module-signing public cert to `CONFIG_SYSTEM_TRUSTED_KEYS` restores `sig_ok=1` for stock `system_dlkm` modules such as `rfkill` while leaving `CONFIG_MODULE_SIG_PROTECT=y`
 - `bootimg-stockcert-clean-001` is the current best temporary-boot baseline for source-kernel work: production-compatible module protection remains enabled, source diffs are empty, and the runtime marker is limited to build metadata
-- persistent `boot`, `init_boot`, or `vendor_boot` writes are still outside this milestone; the next risk boundary is deciding whether M6 early-userspace work is worth crossing and, if so, designing it around this clean stock-cert kernel baseline
+- persistent `boot_a` write and restore has now been tested as a separate drill; persistent `init_boot` or `vendor_boot` writes are still outside this milestone. The next risk boundary is deciding whether M6 early-userspace work is worth crossing and, if so, designing it around this clean stock-cert kernel baseline.
+
+### Persistent `boot_a` Flash/Restore Drill
+
+Goal:
+
+> Prove that ordinary persistent `boot_a` writes and stock restore work before considering persistent early-userspace partitions.
+
+Result:
+
+- drill label: `persistent-boot-a-flash-restore-001`
+- evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/persistent-boot-drill/20260428T060951Z-persistent-boot-a-flash-restore-001/`
+- pre-write Android stock-state bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T060951Z/`
+- pre-write bootloader-state bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T060954Z-pre-persistent-boot-a-flash-restore-001/`
+- persistent source image: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-stockcert-clean-001/boot.img`, SHA-256 `f609233de0d7c32b3814abac80463e3451b778760f072c79a97c688112d2510d`
+- stock restore image: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/ReadBack_COM3_0x43cb8c00_boot_a_boot.img`, SHA-256 `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- source flash command result: `fastboot flash boot_a` sent `98304 KB`, wrote `boot_a` `OKAY`, and Android returned with `sys.boot_completed=1`, slot `_a`, stock build fingerprint, and `/proc/version` `kleaf@expose-stockcert-clean`
+- source-installed evidence bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T061039Z/`
+- stock restore command result: `fastboot flash boot_a` sent `98304 KB`, wrote `boot_a` `OKAY`, and Android returned with `sys.boot_completed=1`, slot `_a`, stock build fingerprint, and `/proc/version` `kleaf@build-host`
+- post-restore Android stock-state bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260428T061123Z/`
+- post-restore bootloader-state bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T061137Z-post-persistent-boot-a-flash-restore-001/`
+
+Interpretation:
+
+- the Mac USB + fastboot path can perform a persistent `boot_a` flash and stock restore on this unlocked unit
+- the clean stock-cert source kernel is safe enough for persistent `boot_a` logistics drills, not just `fastboot boot`
+- this does not reduce the M6 `init_boot` risk: `boot_a` contains the kernel, while `init_boot_a` owns the generic ramdisk and remains the partition associated with the earlier brick
 
 ### M6: Early Userspace / init_boot Gate
 
