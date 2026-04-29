@@ -1,6 +1,6 @@
 #!/bin/bash
 # Expose OS - Pixel 10 Pro XL common/GKI kernel plus init_boot wrapper probe
-# @ref LLP 0116#progress-note-p1-common-gki-boot-runs-2026-04-28 - common/GKI boots return cleanly, but native stage0 entry needs a Pixel init_boot entrypoint
+# @ref LLP 0116#progress-note-expose-init-pid-1-init_boot-handoff-under-commongki-2026-04-29 - expose-init can run as PID 1 through Pixel init_boot while source common/GKI is active
 # @ref LLP 0108#operational-implications-for-phase-0 - Pixel init_boot wrapper probes are reversible only when the stock init_boot restore path is part of the run
 
 set -euo pipefail
@@ -32,6 +32,10 @@ NATIVE_LINGER_DELAY_SECONDS="${NATIVE_LINGER_DELAY_SECONDS:-0}"
 EXPOSE_INIT_STAGE0_SECONDS="${EXPOSE_INIT_STAGE0_SECONDS:-3}"
 EXPOSE_INIT_ENABLE_PMSG_EVIDENCE="${EXPOSE_INIT_ENABLE_PMSG_EVIDENCE:-1}"
 EXPOSE_INIT_ENABLE_EXPLICIT_DEV="${EXPOSE_INIT_ENABLE_EXPLICIT_DEV:-1}"
+EXPOSE_INIT_ENABLE_INSPECT_BY_NAME="${EXPOSE_INIT_ENABLE_INSPECT_BY_NAME:-0}"
+EXPOSE_INIT_ENABLE_STORAGE_PROBE="${EXPOSE_INIT_ENABLE_STORAGE_PROBE:-0}"
+EXPOSE_INIT_ENABLE_CONTROL_PLANE="${EXPOSE_INIT_ENABLE_CONTROL_PLANE:-0}"
+EXPOSE_INIT_STAGE0_CONTROL_SECONDS="${EXPOSE_INIT_STAGE0_CONTROL_SECONDS:-8}"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-180}"
 WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-120}"
 POST_BOOT_COMPLETED_SETTLE_SECONDS="${POST_BOOT_COMPLETED_SETTLE_SECONDS:-5}"
@@ -310,6 +314,10 @@ trap restore_stock_if_needed EXIT
     echo "expose_init_stage0_seconds=$EXPOSE_INIT_STAGE0_SECONDS"
     echo "expose_init_enable_pmsg_evidence=$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE"
     echo "expose_init_enable_explicit_dev=$EXPOSE_INIT_ENABLE_EXPLICIT_DEV"
+    echo "expose_init_enable_inspect_by_name=$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME"
+    echo "expose_init_enable_storage_probe=$EXPOSE_INIT_ENABLE_STORAGE_PROBE"
+    echo "expose_init_enable_control_plane=$EXPOSE_INIT_ENABLE_CONTROL_PLANE"
+    echo "expose_init_stage0_control_seconds=$EXPOSE_INIT_STAGE0_CONTROL_SECONDS"
     echo "preflight_adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
     echo "preflight_product=$(getprop_value ro.product.device || true)"
     echo "preflight_build_fingerprint=$(getprop_value ro.build.fingerprint || true)"
@@ -329,6 +337,10 @@ NATIVE_LINGER_DELAY_SECONDS="$NATIVE_LINGER_DELAY_SECONDS" \
 EXPOSE_INIT_STAGE0_SECONDS="$EXPOSE_INIT_STAGE0_SECONDS" \
 EXPOSE_INIT_ENABLE_PMSG_EVIDENCE="$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" \
 EXPOSE_INIT_ENABLE_EXPLICIT_DEV="$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" \
+EXPOSE_INIT_ENABLE_INSPECT_BY_NAME="$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" \
+EXPOSE_INIT_ENABLE_STORAGE_PROBE="$EXPOSE_INIT_ENABLE_STORAGE_PROBE" \
+EXPOSE_INIT_ENABLE_CONTROL_PLANE="$EXPOSE_INIT_ENABLE_CONTROL_PLANE" \
+EXPOSE_INIT_STAGE0_CONTROL_SECONDS="$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" \
 "$SCRIPT_DIR/build-pixel-10-pro-xl-init-boot-probe-image.sh" >>"$SUMMARY_PATH" 2>&1
 
 {
