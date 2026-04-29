@@ -3424,6 +3424,64 @@ M10 host-side USB monitor improvement, 2026-04-29 UTC:
   `change-events.tsv` row and matching `ioreg` snapshot bundle even if no
   `/dev/cu.*` or `/dev/tty.*` device appears.
 
+Clear M10 EUD-preload gadget-bind pmsg and host-enumeration results,
+2026-04-29 UTC:
+
+- `bootimg-builtin-native-stage0-m10-usb-eud-bind-008-clear-usbpmsg`
+  built from `dddc0f4ac4fa4f4b746061d13d117319112fe4ff`,
+  `repo_dirty=no`, boot image SHA-256
+  `c97127a635a63b3963dcfa1da08b06e96345d02b0512a3ceee4e74706c77db4d`.
+  It added compact pmsg markers around the USB role force, configfs mount,
+  UDC selection, gadget bind, and `ttyGS0` writes.
+- `008` result: runner status `0`, `result=android`; Android returned with
+  `sys_boot_completed=1`, slot `_a`, verified boot state `orange`, and stock
+  `/proc/version`. Pmsg showed `usb_configfs result=ok`,
+  `usb_snapshot tick=0 udc=1`, and `usb_bind result=setup_fail failures=1`.
+  Host serial monitoring observed no new `/dev/cu.*` or `/dev/tty.*` device.
+- `bootimg-builtin-native-stage0-m10-usb-eud-bind-009-clear-setupstep`
+  built from `706ddef7c6ed7469537dfac768ca47cee7ef7db3`,
+  `repo_dirty=no`, boot image SHA-256
+  `b756a76a73cdd17c009c75c6d74ad56f4e29d3b47adba90b158028305c8cbcf9`.
+  It preserved the `008` behavior and added per-step pmsg markers for gadget
+  setup failures.
+- `009` result: runner status `0`, `result=android`; Android returned healthy.
+  Pmsg identified the setup failure as
+  `event=usb_setup step=link errno=2`, followed by
+  `event=usb_bind result=setup_fail failures=1`. That means the ACM function
+  directory existed, but the configfs symlink target string was wrong for
+  stage0's process context.
+- `bootimg-builtin-native-stage0-m10-usb-eud-bind-010-clear-abslink`
+  built from `500d9780ee874deeb48f52010e840153eef93cf0`,
+  `repo_dirty=no`, boot image SHA-256
+  `e7742467e757ba930ed17f6e5257b184b92571c09b22f5160443a406a6312f94`.
+  It changed the ACM function symlink target from the relative
+  `../../functions/acm.usb0` to absolute
+  `/config/usb_gadget/expose/functions/acm.usb0`.
+- `010` evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T013654Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-010-clear-abslink-host-usb-monitor/`,
+  post-probe Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T013901Z/`,
+  and post-probe bootloader evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T013909Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-010-clear-abslink-fastboot/`.
+- `010` result: runner status `0`, `result=android`; Android returned healthy,
+  slot `_a`, stock `/proc/version`, and `/sys/class/udc/a600000.dwc3`.
+  Pmsg showed `usb_bind result=ok udc=a600000.dwc3`, followed by repeated
+  `usb_tty_write ... errno=11` records, meaning the gadget was bound but no
+  host-side ACM endpoint was opened.
+- host enumeration result: macOS `ioreg` snapshots retained `65` observations of
+  `Expose Stage0 Console@01100000` with `USB Vendor Name` `Expose OS`, serial
+  `expose-stage0-clear`, `idVendor = 7531` (`0x1d6b`), `idProduct = 260`
+  (`0x0104`), and `UsbEnumerationState = 2`. The host still did not create a
+  new `/dev/cu.*` or `/dev/tty.*` serial node; the device appeared as
+  `!registered, !matched`.
+- interpretation: the M10 same-boot USB frontier has moved from "can stage0
+  create a UDC?" past "can stage0 bind a configfs gadget?" to "which USB
+  function/descriptor produces a host-usable interface on our current host?"
+  For a Linux host, the existing ACM gadget is now a strong candidate for a
+  `/dev/ttyACM*` control channel. For the Mac host, the next faster options are
+  either try ECM/NCM/HID configfs functions or adjust ACM descriptors/IDs until
+  macOS binds a driver.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
