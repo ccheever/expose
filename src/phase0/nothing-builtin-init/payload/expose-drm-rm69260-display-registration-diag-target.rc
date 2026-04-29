@@ -1,0 +1,110 @@
+# Expose stage0 D3 RM69260 display-registration diagnostic payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - Silver needs the rail-aware MSM/DSI bind failure captured before more KMS/brightness attempts.
+log begin d3 drm rm69260 display registration diag payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file-chunks proc_cmdline /proc/cmdline 1536 96 /tmp/expose-control/proc-cmdline.txt
+read-file-chunks-optional proc_bootconfig /proc/bootconfig 2048 96 /tmp/expose-control/proc-bootconfig.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+sleep 20
+log sample display registration initial settle
+stat-optional dev_dri /dev/dri
+stat-optional drm_card0_dev /dev/dri/card0
+stat-optional sys_class_drm /sys/class/drm
+stat-optional sys_class_drm_card0 /sys/class/drm/card0
+stat-optional sys_class_drm_dsi1 /sys/class/drm/card0-DSI-1
+stat-optional sys_class_graphics /sys/class/graphics
+stat-optional sys_class_backlight /sys/class/backlight
+stat-optional debugfs_dri /sys/kernel/debug/dri
+stat-optional debugfs_dri0 /sys/kernel/debug/dri/0
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional panel_vtdr6130 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd
+list-dir-optional dev_dri /dev/dri 64 /tmp/expose-control/dev-dri.txt 64
+list-dir-optional sys_class_drm /sys/class/drm 128 /tmp/expose-control/sys-class-drm.txt 64
+list-dir-optional sys_class_graphics /sys/class/graphics 64 /tmp/expose-control/sys-class-graphics.txt 64
+list-dir-optional sys_class_backlight /sys/class/backlight 64 /tmp/expose-control/sys-class-backlight.txt 64
+list-dir-optional debugfs_dri /sys/kernel/debug/dri 64 /tmp/expose-control/debugfs-dri.txt 64
+list-dir-optional debugfs_root /sys/kernel/debug 128 /tmp/expose-control/debugfs-root.txt 64
+read-file-chunks proc_modules /proc/modules 4096 96 /tmp/expose-control/proc-modules.txt
+stat-optional module_msm_drm /sys/module/msm_drm
+stat-optional module_drm_display_helper /sys/module/drm_display_helper
+stat-optional module_msm_ext_display /sys/module/msm_ext_display
+stat-optional module_sync_fence /sys/module/sync_fence
+stat-optional module_msm_hw_fence /sys/module/msm_hw_fence
+stat-optional module_synx_driver /sys/module/synx_driver
+stat-optional module_msm_mmrm /sys/module/msm_mmrm
+stat-optional module_panel_event_notifier /sys/module/panel_event_notifier
+stat-optional module_qcom_amoled /sys/module/qcom_amoled_regulator
+stat-optional module_qti_amoled /sys/module/qti_amoled_ecm
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+stat-optional module_aw37004 /sys/module/aw37004_regulator
+stat-optional module_pinctrl_spmi_gpio /sys/module/pinctrl_spmi_gpio
+stat-optional module_pinctrl_spmi_mpp /sys/module/pinctrl_spmi_mpp
+stat-optional module_msm_gpi /sys/module/msm_gpi
+stat-optional module_i2c_msm_geni /sys/module/i2c_msm_geni
+read-file-chunks-optional msm_drm_dsi0 /sys/module/msm_drm/parameters/dsi_display0 256 96 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional msm_drm_dsi1 /sys/module/msm_drm/parameters/dsi_display1 256 96 /tmp/expose-control/msm-drm-dsi1.txt
+read-file-chunks-optional msm_drm_modeset /sys/module/msm_drm/parameters/modeset 80 40 /tmp/expose-control/msm-drm-modeset.txt
+read-file-chunks-optional msm_drm_sdecustom /sys/module/msm_drm/parameters/sdecustom 80 40 /tmp/expose-control/msm-drm-sdecustom.txt
+list-dir-optional i2c_devices /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices.txt 64
+readlink-optional i2c_aw37004_driver_link /sys/bus/i2c/devices/0-0028/driver /tmp/expose-control/i2c-aw37004-driver-link.txt 256
+readlink-optional i2c_sgm38120_driver_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link.txt 256
+read-file-chunks-optional i2c_aw37004_uevent /sys/bus/i2c/devices/0-0028/uevent 1024 96 /tmp/expose-control/i2c-aw37004-uevent.txt
+read-file-chunks-optional i2c_sgm38120_uevent /sys/bus/i2c/devices/0-0035/uevent 1024 96 /tmp/expose-control/i2c-sgm38120-uevent.txt
+list-dir-optional platform_devices /sys/bus/platform/devices 256 /tmp/expose-control/platform-devices.txt 64
+list-dir-optional platform_drivers /sys/bus/platform/drivers 256 /tmp/expose-control/platform-drivers.txt 64
+stat-optional platform_mdss_mdp /sys/bus/platform/devices/ae00000.qcom,mdss_mdp
+readlink-optional platform_mdss_mdp_driver /sys/bus/platform/devices/ae00000.qcom,mdss_mdp/driver /tmp/expose-control/platform-mdss-mdp-driver.txt 256
+read-file-chunks-optional platform_mdss_mdp_uevent /sys/bus/platform/devices/ae00000.qcom,mdss_mdp/uevent 1024 96 /tmp/expose-control/platform-mdss-mdp-uevent.txt
+stat-optional platform_sde_kms /sys/bus/platform/devices/sde-kms
+readlink-optional platform_sde_kms_driver /sys/bus/platform/devices/sde-kms/driver /tmp/expose-control/platform-sde-kms-driver.txt 256
+stat-optional platform_primary_dsi /sys/bus/platform/devices/soc:qcom,dsi-display-primary
+readlink-optional platform_primary_dsi_driver /sys/bus/platform/devices/soc:qcom,dsi-display-primary/driver /tmp/expose-control/platform-primary-dsi-driver.txt 256
+read-file-chunks-optional platform_primary_dsi_uevent /sys/bus/platform/devices/soc:qcom,dsi-display-primary/uevent 1024 96 /tmp/expose-control/platform-primary-dsi-uevent.txt
+stat-optional platform_secondary_dsi /sys/bus/platform/devices/soc:qcom,dsi-display-secondary
+readlink-optional platform_secondary_dsi_driver /sys/bus/platform/devices/soc:qcom,dsi-display-secondary/driver /tmp/expose-control/platform-secondary-dsi-driver.txt 256
+stat-optional platform_dsi_ctrl0 /sys/bus/platform/devices/ae94000.qcom,mdss_dsi_ctrl
+readlink-optional platform_dsi_ctrl0_driver /sys/bus/platform/devices/ae94000.qcom,mdss_dsi_ctrl/driver /tmp/expose-control/platform-dsi-ctrl0-driver.txt 256
+stat-optional platform_dsi_phy0 /sys/bus/platform/devices/ae94400.qcom,mdss_dsi_phy
+readlink-optional platform_dsi_phy0_driver /sys/bus/platform/devices/ae94400.qcom,mdss_dsi_phy/driver /tmp/expose-control/platform-dsi-phy0-driver.txt 256
+list-dir-optional fw_mdss /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000 128 /tmp/expose-control/fw-mdss.txt 48
+list-dir-optional fw_rm /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe 128 /tmp/expose-control/fw-rm.txt 48
+read-file-chunks-optional fw_rm_panel_name /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-panel-name 192 80 /tmp/expose-control/fw-rm-panel-name.txt
+read-file-chunks-optional fw_rm_panel_type /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-panel-type 96 80 /tmp/expose-control/fw-rm-panel-type.txt
+read-file-chunks-optional devices_deferred_initial /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-initial.txt
+kmsg-grep-optional kmsg_msm_drm_initial msm_drm 4096 48 /tmp/expose-control/kmsg-msm-drm-initial.txt
+kmsg-grep-optional kmsg_msm_dsi_initial msm-dsi 4096 48 /tmp/expose-control/kmsg-msm-dsi-initial.txt
+kmsg-grep-optional kmsg_sde_initial sde 4096 48 /tmp/expose-control/kmsg-sde-initial.txt
+kmsg-grep-optional kmsg_dsi_initial dsi 4096 48 /tmp/expose-control/kmsg-dsi-initial.txt
+kmsg-grep-optional kmsg_mdss_initial mdss 4096 48 /tmp/expose-control/kmsg-mdss-initial.txt
+kmsg-grep-optional kmsg_drm_initial drm 4096 48 /tmp/expose-control/kmsg-drm-initial.txt
+kmsg-grep-optional kmsg_smmu_initial smmu 4096 48 /tmp/expose-control/kmsg-smmu-initial.txt
+kmsg-grep-optional kmsg_tbu_initial TBU 4096 48 /tmp/expose-control/kmsg-tbu-initial.txt
+kmsg-grep-optional kmsg_probe_initial probe 4096 48 /tmp/expose-control/kmsg-probe-initial.txt
+kmsg-grep-optional kmsg_defer_initial defer 4096 48 /tmp/expose-control/kmsg-defer-initial.txt
+kmsg-grep-optional kmsg_failed_initial failed 4096 48 /tmp/expose-control/kmsg-failed-initial.txt
+sleep 60
+log sample display registration after wait
+stat-optional drm_card0_dev_after /dev/dri/card0
+stat-optional sys_class_drm_card0_after /sys/class/drm/card0
+stat-optional sys_class_drm_dsi1_after /sys/class/drm/card0-DSI-1
+stat-optional debugfs_dri0_after /sys/kernel/debug/dri/0
+stat-optional panel_rm69260_after /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional panel_vtdr6130_after /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd
+list-dir-optional dev_dri_after /dev/dri 64 /tmp/expose-control/dev-dri-after.txt 64
+list-dir-optional sys_class_drm_after /sys/class/drm 128 /tmp/expose-control/sys-class-drm-after.txt 64
+list-dir-optional debugfs_dri_after /sys/kernel/debug/dri 64 /tmp/expose-control/debugfs-dri-after.txt 64
+read-file-chunks-optional devices_deferred_after /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after.txt
+kmsg-grep-optional kmsg_msm_drm_after msm_drm 4096 48 /tmp/expose-control/kmsg-msm-drm-after.txt
+kmsg-grep-optional kmsg_msm_dsi_after msm-dsi 4096 48 /tmp/expose-control/kmsg-msm-dsi-after.txt
+kmsg-grep-optional kmsg_sde_after sde 4096 48 /tmp/expose-control/kmsg-sde-after.txt
+kmsg-grep-optional kmsg_dsi_after dsi 4096 48 /tmp/expose-control/kmsg-dsi-after.txt
+kmsg-grep-optional kmsg_mdss_after mdss 4096 48 /tmp/expose-control/kmsg-mdss-after.txt
+kmsg-grep-optional kmsg_drm_after drm 4096 48 /tmp/expose-control/kmsg-drm-after.txt
+kmsg-grep-optional kmsg_smmu_after smmu 4096 48 /tmp/expose-control/kmsg-smmu-after.txt
+kmsg-grep-optional kmsg_tbu_after TBU 4096 48 /tmp/expose-control/kmsg-tbu-after.txt
+kmsg-grep-optional kmsg_probe_after probe 4096 48 /tmp/expose-control/kmsg-probe-after.txt
+kmsg-grep-optional kmsg_defer_after defer 4096 48 /tmp/expose-control/kmsg-defer-after.txt
+kmsg-grep-optional kmsg_failed_after failed 4096 48 /tmp/expose-control/kmsg-failed-after.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 display registration diag payload

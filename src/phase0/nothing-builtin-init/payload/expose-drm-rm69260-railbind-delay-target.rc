@@ -1,0 +1,101 @@
+# Expose stage0 D3 RM69260 rail-bind delay payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - SGM38120 enumerates in stage0 but binds only after Android; test longer no-handoff bind timing and GPIO provider readiness before D4 keyboard-role work.
+log begin d3 drm rm69260 railbind delay payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional module_gpi /sys/module/msm_gpi
+stat-optional module_i2cgeni /sys/module/i2c_msm_geni
+stat-optional module_awrail /sys/module/aw37004_regulator
+stat-optional module_rail35 /sys/module/sgm38120_regulator
+stat-optional module_amoled /sys/module/qcom_amoled_regulator
+stat-optional module_dbgreg /sys/module/debug_regulator
+stat-optional rail_debug_param /sys/module/sgm38120_regulator/parameters/debug_en
+read-file-chunks-optional rail_debug_before /sys/module/sgm38120_regulator/parameters/debug_en 80 40 /tmp/expose-control/rail-debug-before.txt
+write-file-line-optional rail_debug_on /sys/module/sgm38120_regulator/parameters/debug_en 1
+read-file-chunks-optional rail_debug_after /sys/module/sgm38120_regulator/parameters/debug_en 80 40 /tmp/expose-control/rail-debug-after.txt
+read-file-chunks-optional devwait_before /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devwait-before.txt
+list-dir-optional i2c_devices_before /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-before.txt 64
+list-dir-optional i2c_drivers_before /sys/bus/i2c/drivers 128 /tmp/expose-control/i2c-drivers-before.txt 64
+stat-optional i2c_bus0 /sys/bus/i2c/devices/i2c-0
+stat-optional rail_drv /sys/bus/i2c/drivers/sgm38120
+list-dir-optional rail_drv_dir /sys/bus/i2c/drivers/sgm38120 128 /tmp/expose-control/rail-driver-dir.txt 64
+stat-optional rail_dev /sys/bus/i2c/devices/0-0035
+stat-optional rail_dev_driver /sys/bus/i2c/devices/0-0035/driver
+readlink-optional rail_dev_driver_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/rail-driver-link.txt 256
+read-file-chunks-optional rail_dev_name /sys/bus/i2c/devices/0-0035/name 80 40 /tmp/expose-control/rail-name.txt
+read-file-chunks-optional rail_dev_modalias /sys/bus/i2c/devices/0-0035/modalias 256 80 /tmp/expose-control/rail-modalias.txt
+read-file-chunks-optional rail_dev_uevent /sys/bus/i2c/devices/0-0035/uevent 1024 96 /tmp/expose-control/rail-uevent.txt
+list-dir-optional rail_of_node /sys/bus/i2c/devices/0-0035/of_node 128 /tmp/expose-control/rail-of-node.txt 64
+list-dir-optional rail_regs /sys/bus/i2c/devices/0-0035/of_node/regulators 128 /tmp/expose-control/rail-regulators.txt 64
+read-file-chunks-optional rail_status /sys/bus/i2c/devices/0-0035/of_node/status 128 64 /tmp/expose-control/rail-status.txt
+read-file-hex-optional rail_compat /sys/bus/i2c/devices/0-0035/of_node/compatible 256 48 /tmp/expose-control/rail-compatible.hex
+read-file-hex-optional rail_reg /sys/bus/i2c/devices/0-0035/of_node/reg 256 48 /tmp/expose-control/rail-reg.hex
+read-file-hex-optional rail_irq_gpios /sys/bus/i2c/devices/0-0035/of_node/irq-gpios 256 48 /tmp/expose-control/rail-irq-gpios.hex
+read-file-hex-optional rail_reset_gpios /sys/bus/i2c/devices/0-0035/of_node/reset-gpios 256 48 /tmp/expose-control/rail-reset-gpios.hex
+read-file-hex-optional rail_vin12 /sys/bus/i2c/devices/0-0035/of_node/vin12 256 48 /tmp/expose-control/rail-vin12.hex
+read-file-hex-optional rail_vin34 /sys/bus/i2c/devices/0-0035/of_node/vin34 256 48 /tmp/expose-control/rail-vin34.hex
+read-file-hex-optional rail_vin5 /sys/bus/i2c/devices/0-0035/of_node/vin5 256 48 /tmp/expose-control/rail-vin5.hex
+read-file-hex-optional rail_vin6 /sys/bus/i2c/devices/0-0035/of_node/vin6 256 48 /tmp/expose-control/rail-vin6.hex
+read-file-hex-optional rail_vin7 /sys/bus/i2c/devices/0-0035/of_node/vin7 256 48 /tmp/expose-control/rail-vin7.hex
+find-file-string-optional rail_reg_names /sys/bus/i2c/devices/0-0035/of_node/regulators SGM_ 32 4 512 /tmp/expose-control/rail-reg-names.txt
+stat-optional aw_dev /sys/bus/i2c/devices/0-0028
+stat-optional aw_dev_driver /sys/bus/i2c/devices/0-0028/driver
+readlink-optional aw_dev_driver_link /sys/bus/i2c/devices/0-0028/driver /tmp/expose-control/aw-driver-link.txt 256
+stat-optional amoled_dev /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled
+stat-optional amoled_dev_driver /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/driver
+read-file-hex-optional amoled_compat /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/of_node/compatible 256 48 /tmp/expose-control/amoled-compatible.hex
+read-file-chunks-optional dbg_gpio_head /sys/kernel/debug/gpio 4096 96 /tmp/expose-control/debug-gpio-head.txt
+find-file-string-optional dbg_gpio_720 /sys/kernel/debug/gpio 720 8 1 4096 /tmp/expose-control/debug-gpio-720.txt
+find-file-string-optional dbg_gpio_reset /sys/kernel/debug/gpio reset 16 1 4096 /tmp/expose-control/debug-gpio-reset.txt
+list-dir-optional pinctrl_roots /sys/kernel/debug/pinctrl 128 /tmp/expose-control/pinctrl-roots.txt 64
+find-file-string-optional pinctrl_720 /sys/kernel/debug/pinctrl 720 48 6 2048 /tmp/expose-control/pinctrl-720.txt
+find-file-string-optional pinctrl_reset /sys/kernel/debug/pinctrl reset 48 6 2048 /tmp/expose-control/pinctrl-reset.txt
+find-file-string-optional pinctrl_ac0000 /sys/kernel/debug/pinctrl ac0000 48 6 2048 /tmp/expose-control/pinctrl-ac0000.txt
+read-file-chunks-optional regulator_summary_before /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-before.txt
+find-file-string-optional regulator_rail_before /sys/kernel/debug/regulator SGM_ 32 4 1024 /tmp/expose-control/regulator-rail-before.txt
+log bind rail first
+write-file-line-optional bind_rail_first /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 10
+stat-optional rail_driver_after_first /sys/bus/i2c/devices/0-0035/driver
+readlink-optional rail_link_after_first /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/rail-link-after-first.txt 256
+read-file-chunks-optional devwait_after_first /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devwait-after-first.txt
+find-file-string-optional regulator_rail_after_first /sys/kernel/debug/regulator SGM_ 32 4 1024 /tmp/expose-control/regulator-rail-after-first.txt
+log bind rail second
+write-file-line-optional bind_rail_second /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 20
+stat-optional rail_driver_after_second /sys/bus/i2c/devices/0-0035/driver
+readlink-optional rail_link_after_second /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/rail-link-after-second.txt 256
+read-file-chunks-optional devwait_after_second /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devwait-after-second.txt
+find-file-string-optional regulator_rail_after_second /sys/kernel/debug/regulator SGM_ 32 4 1024 /tmp/expose-control/regulator-rail-after-second.txt
+log bind rail third
+write-file-line-optional bind_rail_third /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 30
+stat-optional rail_driver_after_third /sys/bus/i2c/devices/0-0035/driver
+readlink-optional rail_link_after_third /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/rail-link-after-third.txt 256
+read-file-chunks-optional devwait_after_third /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devwait-after-third.txt
+read-file-chunks-optional regulator_summary_after /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-after.txt
+find-file-string-optional regulator_rail_after /sys/kernel/debug/regulator SGM_ 32 4 1024 /tmp/expose-control/regulator-rail-after.txt
+kmsg-grep-optional kmsg_rail_reset RESET 4096 32 /tmp/expose-control/kmsg-rail-reset.txt
+kmsg-grep-optional kmsg_rail_number number 4096 32 /tmp/expose-control/kmsg-rail-number.txt
+kmsg-grep-optional kmsg_rail_chip chip_id 4096 16 /tmp/expose-control/kmsg-rail-chip.txt
+kmsg-grep-optional kmsg_rail_regread ragAddr 4096 32 /tmp/expose-control/kmsg-rail-regread.txt
+kmsg-grep-optional kmsg_rail_ldo SGM_LDO 4096 32 /tmp/expose-control/kmsg-rail-ldo.txt
+kmsg-grep-optional kmsg_rail_wait wait 4096 32 /tmp/expose-control/kmsg-rail-wait.txt
+list-dir-optional i2c_devices_after /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-after.txt 64
+list-dir-optional regulators_after /sys/class/regulator 128 /tmp/expose-control/regulators-after.txt 64
+stat drm_card0 /dev/dri/card0
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+read-file-chunks-optional drm_dsi1_enabled_before /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-before.txt
+read-file-chunks-optional bl_actual_before /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-before.txt
+read-file-chunks-optional dsi1_num_bl_frames_before /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-before.txt
+drm-target-smoke d3-drm-rm69260-railbind-delay-target /dev/dri/card0 8 35 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional sde_cesta_status_s0 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s0.txt
+drm-core-state rm69260-railbind-delay-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 railbind delay payload

@@ -14,7 +14,7 @@ read-file-chunks-optional dsi1_num_bl_frames_pre /sys/kernel/debug/dri/0/DSI-1/n
 read-file-chunks-optional bl_actual_pre /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-pre.txt
 read-file-chunks-optional sde_cesta_status_pre /sys/kernel/debug/sde_cesta_0/status 384 96 /tmp/expose-control/sde-cesta-status-pre.txt
 drm-core-state rm69260-plane-only-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
-drm-smoke d3-drm-rm69260-plane-only-target /dev/dri/card0 8 70 /tmp/expose-control/drm-smoke.txt 164
+drm-smoke d3-drm-rm69260-plane-only-target /dev/dri/card0 8 55 /tmp/expose-control/drm-smoke.txt
 read-file drm_smoke_result /tmp/expose-control/drm-smoke.txt 1536 /tmp/expose-control/drm-smoke-readback.txt
 log sample rm69260 plane only s0
 drm-core-state rm69260-plane-only-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86

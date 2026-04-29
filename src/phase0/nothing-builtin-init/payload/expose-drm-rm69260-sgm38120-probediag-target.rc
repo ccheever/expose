@@ -1,0 +1,61 @@
+# Expose stage0 D3 RM69260 SGM38120 probe diagnostic payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after GENI/I2C came up, SGM38120 is the first rail device still not binding.
+log begin d3 drm rm69260 sgm38120 probediag payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional module_msm_gpi /sys/module/msm_gpi
+stat-optional module_i2c_msm_geni /sys/module/i2c_msm_geni
+stat-optional module_pinctrl_spmi_gpio /sys/module/pinctrl_spmi_gpio
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+read-file-chunks-optional sgm_debug_en_before /sys/module/sgm38120_regulator/parameters/debug_en 80 40 /tmp/expose-control/sgm-debug-en-before.txt
+write-file-line-optional sgm_debug_en /sys/module/sgm38120_regulator/parameters/debug_en 1
+read-file-chunks-optional sgm_debug_en_after /sys/module/sgm38120_regulator/parameters/debug_en 80 40 /tmp/expose-control/sgm-debug-en-after.txt
+stat-optional i2c_bus0 /sys/bus/i2c/devices/i2c-0
+stat-optional i2c_sgm38120 /sys/bus/i2c/devices/0-0035
+stat-optional i2c_sgm38120_driver /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link.txt 256
+read-file-chunks-optional i2c_sgm38120_name /sys/bus/i2c/devices/0-0035/name 80 40 /tmp/expose-control/i2c-sgm38120-name.txt
+read-file-chunks-optional i2c_sgm38120_modalias /sys/bus/i2c/devices/0-0035/modalias 256 80 /tmp/expose-control/i2c-sgm38120-modalias.txt
+read-file-chunks-optional i2c_sgm38120_uevent /sys/bus/i2c/devices/0-0035/uevent 1024 96 /tmp/expose-control/i2c-sgm38120-uevent.txt
+read-file-chunks-optional i2c_sgm38120_driver_override_before /sys/bus/i2c/devices/0-0035/driver_override 128 40 /tmp/expose-control/i2c-sgm38120-driver-override-before.txt
+list-dir-optional i2c_sgm38120_dir /sys/bus/i2c/devices/0-0035 128 /tmp/expose-control/i2c-sgm38120-dir.txt 64
+stat-optional i2c_sgm38120_of_node /sys/bus/i2c/devices/0-0035/of_node
+readlink-optional i2c_sgm38120_of_node_link /sys/bus/i2c/devices/0-0035/of_node /tmp/expose-control/i2c-sgm38120-of-node-link.txt 256
+list-dir-optional i2c_sgm38120_of_node_dir /sys/bus/i2c/devices/0-0035/of_node 128 /tmp/expose-control/i2c-sgm38120-of-node-dir.txt 64
+read-file-hex-optional sgm_of_compatible /sys/bus/i2c/devices/0-0035/of_node/compatible 256 48 /tmp/expose-control/sgm-of-compatible.hex
+read-file-hex-optional sgm_of_reg /sys/bus/i2c/devices/0-0035/of_node/reg 64 48 /tmp/expose-control/sgm-of-reg.hex
+read-file-hex-optional sgm_of_irq_gpios /sys/bus/i2c/devices/0-0035/of_node/irq-gpios 128 48 /tmp/expose-control/sgm-of-irq-gpios.hex
+read-file-hex-optional sgm_of_reset_gpios /sys/bus/i2c/devices/0-0035/of_node/reset-gpios 128 48 /tmp/expose-control/sgm-of-reset-gpios.hex
+read-file-hex-optional sgm_of_enable_gpios /sys/bus/i2c/devices/0-0035/of_node/enable-gpios 128 48 /tmp/expose-control/sgm-of-enable-gpios.hex
+read-file-hex-optional sgm_of_vin5 /sys/bus/i2c/devices/0-0035/of_node/vin5 128 48 /tmp/expose-control/sgm-of-vin5.hex
+read-file-hex-optional sgm_of_vin6 /sys/bus/i2c/devices/0-0035/of_node/vin6 128 48 /tmp/expose-control/sgm-of-vin6.hex
+read-file-hex-optional sgm_of_vin7 /sys/bus/i2c/devices/0-0035/of_node/vin7 128 48 /tmp/expose-control/sgm-of-vin7.hex
+read-file-hex-optional sgm_of_vin12 /sys/bus/i2c/devices/0-0035/of_node/vin12 128 48 /tmp/expose-control/sgm-of-vin12.hex
+read-file-hex-optional sgm_of_vin34 /sys/bus/i2c/devices/0-0035/of_node/vin34 128 48 /tmp/expose-control/sgm-of-vin34.hex
+list-dir-optional i2c_driver_sgm38120_dir /sys/bus/i2c/drivers/sgm38120 128 /tmp/expose-control/i2c-driver-sgm38120-dir.txt 64
+kmsg-grep-optional kmsg_pre_sgm sgm38120 4096 24 /tmp/expose-control/kmsg-pre-sgm.txt
+kmsg-grep-optional kmsg_pre_reset reset 4096 24 /tmp/expose-control/kmsg-pre-reset.txt
+kmsg-grep-optional kmsg_pre_gpio gpio 4096 24 /tmp/expose-control/kmsg-pre-gpio.txt
+kmsg-grep-optional kmsg_pre_pinctrl pinctrl 4096 24 /tmp/expose-control/kmsg-pre-pinctrl.txt
+kmsg-grep-optional kmsg_pre_spmi_gpio spmi-gpio 4096 24 /tmp/expose-control/kmsg-pre-spmi-gpio.txt
+kmsg-grep-optional kmsg_pre_probe probe 4096 24 /tmp/expose-control/kmsg-pre-probe.txt
+log bind attempt sgm38120 with debug_en
+write-file-line-optional sgm_driver_override /sys/bus/i2c/devices/0-0035/driver_override sgm38120
+read-file-chunks-optional i2c_sgm38120_driver_override_after /sys/bus/i2c/devices/0-0035/driver_override 128 40 /tmp/expose-control/i2c-sgm38120-driver-override-after.txt
+write-file-line-optional bind_i2c_sgm38120 /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 5
+stat-optional i2c_sgm38120_driver_after_bind /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link_after_bind /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-after-bind.txt 256
+list-dir-optional regulators_after_bind /sys/class/regulator 128 /tmp/expose-control/regulators-after-bind.txt 64
+read-file-chunks-optional regulator_summary_after_bind /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-after-bind.txt
+find-file-string-optional regulator_sgm_after_bind /sys/kernel/debug/regulator SGM_ 24 3 2048 /tmp/expose-control/regulator-sgm-after-bind.txt
+kmsg-grep-optional kmsg_after_sgm sgm38120 4096 24 /tmp/expose-control/kmsg-after-sgm.txt
+kmsg-grep-optional kmsg_after_reset reset 4096 24 /tmp/expose-control/kmsg-after-reset.txt
+kmsg-grep-optional kmsg_after_gpio gpio 4096 24 /tmp/expose-control/kmsg-after-gpio.txt
+kmsg-grep-optional kmsg_after_pinctrl pinctrl 4096 24 /tmp/expose-control/kmsg-after-pinctrl.txt
+kmsg-grep-optional kmsg_after_spmi_gpio spmi-gpio 4096 24 /tmp/expose-control/kmsg-after-spmi-gpio.txt
+kmsg-grep-optional kmsg_after_probe probe 4096 24 /tmp/expose-control/kmsg-after-probe.txt
+kmsg-grep-optional kmsg_after_failed failed 4096 24 /tmp/expose-control/kmsg-after-failed.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 sgm38120 probediag payload

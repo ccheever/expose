@@ -12,7 +12,9 @@ DCS brightness writes narrow the problem further. A packet-form `DSI-1/tx_cmd` w
 
 The most concrete lead is rail/binding state. The safe sysfs-backlight probe showed the AMOLED platform node exists but had no driver when the companion modules were absent. A full-regulator follow-up proved those modules can be loaded, but the same platform node still did not bind and the expected SGM/AW I2C child devices still did not exist.
 
-The kmsg binding diagnostic captured the `qcom-amoled-regulator` failure directly: the driver reads `Unknown peripheral type 0x0` and rejects the DT node with `rc=-22`. That is useful but probably not the D3 blocker by itself, because stock Android logs show the same `qcom-amoled-regulator` failure while the panel still comes up. Stock Android does create I2C devices `0-0028` and `0-0035`, probes `sgm38120 0-0035`, logs AW37004 regulator values, and then binds the RM69260 DRM panel. Silver stage0 has not yet reproduced that I2C/rail binding because the full-regulator runs did not include the GENI I2C/GPI modules (`msm_gpi.ko`, `i2c-msm-geni.ko`).
+The kmsg binding diagnostic captured the `qcom-amoled-regulator` failure directly: the driver reads `Unknown peripheral type 0x0` and rejects the DT node with `rc=-22`. That is useful but probably not the D3 blocker by itself, because stock Android logs show the same `qcom-amoled-regulator` failure while the panel still comes up.
+
+The GENI/I2C follow-up reproduced the stock I2C bus creation in stage0. `msm_gpi` and `i2c_msm_geni` load, `i2c-0` appears, `0-0028` and `0-0035` exist under `/soc/qcom,qupv3_1_geni_se@ac0000/i2c@a80000`, and AW37004 binds. The next run identified the missing SGM dependency: adding `pinctrl-spmi-gpio.ko` makes `0-0035` bind to `sgm38120` and exposes its `regulator` directory. Resume visible-frame work with that module in the Silver load set.
 
 ## Runs
 
@@ -141,6 +143,34 @@ The kmsg binding diagnostic captured the `qcom-amoled-regulator` failure directl
 - OF evidence: the live node is `/soc/qcom,spmi@c42d000/qcom,pmiv0108@7/qcom,amoled`, has compatible hex `71636f6d2c616d6f6c65642d726567756c61746f7200` (`qcom,amoled-regulator\0`), status `ok`, and no parent `reg` file. The active stock DTBO index is `49`, whose overlay contains `qcom,pmiv0108@7/qcom,amoled` children `oledb@fa00`, `ab@f900`, and `ibb@f800`.
 - Stock cross-check: stock Android also logs the same `qcom-amoled-regulator` parse failure, while it does create `0-0028` and `0-0035` I2C devices and probes `sgm38120 0-0035`/AW37004 before DRM panel bind. Treat `qcom-amoled-regulator` as a likely dead or non-critical stock DT node until the I2C rail path is reproduced.
 
+### 038: GENI/I2C Rail Binding Diagnostic
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-i2cgeni-binddiag-fullregs-acm-038-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T170604Z-bootimg-d1b-stockkmi-drm-rm69260-i2cgeni-binddiag-fullregs-acm-038-silver-manual`
+- `boot.img` SHA-256: `e808e8e888c08740b38896c9cc3ef4b95efe7894b31bc7d1e77d768b5db7bd96`
+- Replacement kernel SHA-256: `882ff09ed471ab85507080757ef1c77aa1e7f80866dabf106301a3556a1bc89c`
+- Payload source SHA-256: `39444b9048c3717d736730ce44b3e0d7f91d127b30445e96999422df84a18bdb`
+- Payload rc SHA-256: `451289cf756e4b553992a56c1834fa1c816d99b675326b697512beb189fdeb90`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`; the host monitor opened `/dev/ttyACM0` as `ccheever`, captured `85224` bytes, accepted `status` and `reboot`, and Android returned (`android_seen=1`, `fastboot_after=0`).
+- Build note: Builder 3's unpacked stock module directory was missing `msm_gpi.ko` and `i2c-msm-geni.ko`; I copied the matching stock artifacts from `build-machine` before building this image.
+- GENI/I2C evidence: `msm_gpi`, `i2c_msm_geni`, `aw37004_regulator`, `sgm38120_regulator`, `wl28681_regulator`, `qti_fixed_regulator`, `qcom_amoled_regulator`, `qti_amoled_ecm`, `hwmon`, and `panel_event_notifier` loaded. `gpi_dma a00000.qcom,gpi-dma` and `800000.qcom,gpi-dma` appeared in kmsg, and `i2c_devices_pre` listed `i2c-0`, `0-0028`, and `0-0035`.
+- AW37004 evidence: `0-0028` exists, has driver link `../../../../../../../bus/i2c/drivers/aw37004`, and its `uevent` reports `DRIVER=aw37004`, `OF_FULLNAME=/soc/qcom,qupv3_1_geni_se@ac0000/i2c@a80000/aw37004@28`, and compatible `awinic,aw37004`. Kmsg logged `aw37004 ET_LDO0 value is 0x64`, `ET_LDO1 value is 0x64`, `ET_LDO2 value is 0x80`, and `ET_LDO3 value is 0x80`.
+- SGM38120 blocker: `0-0035` exists, has name `sgm38120`, modalias `of:Nsgm38120T(null)Csunshine,sgm38120`, and `OF_FULLNAME=/soc/qcom,qupv3_1_geni_se@ac0000/i2c@a80000/sgm38120@35`; however `/sys/bus/i2c/devices/0-0035/driver` is absent before and after manual bind. Writing `0-0035` to `/sys/bus/i2c/drivers/sgm38120/bind` failed with `errno=11`; no `SGM_` regulators appeared in regulator debugfs. This is now the first D3 rail issue to solve.
+- Payload status: `/expose-rc` reported `lines=71 failures=7`. The useful failures are the expected bind diagnostics: AW bind returns `errno=16` because it is already bound, while SGM bind returns `errno=11`. Other failures were debugfs already mounted (`errno=16`) or protected module `uevent` reads (`errno=13`).
+
+### 039: SGM38120 Probe Diagnostic With PMIC GPIO
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-sgm38120-probediag-fullregs-acm-039-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T172432Z-bootimg-d1b-stockkmi-drm-rm69260-sgm38120-probediag-fullregs-acm-039-silver-manual`
+- `boot.img` SHA-256: `d963c47e03817e51d889a6954549c94b464c17769ec2cae3d9aed53130699a24`
+- Replacement kernel SHA-256: `114f8c030d9e72f74a99dce983a91418af2d69bbf44116b7d73d96baccbe69f4`
+- Payload source SHA-256: `39444b9048c3717d736730ce44b3e0d7f91d127b30445e96999422df84a18bdb`
+- Payload rc SHA-256: `a3df8574b29a9a6f65cc8afc6fa863052b19a606ff5d481912f87eb497e6d067`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`; Android returned (`android_seen=1`, `fastboot_after=0`). ACM captured `9427` bytes before the broad debugfs portion of this first SGM probe hung; the payload was later killed by the stage0 timeout. The RC has since been trimmed to avoid the broad debugfs scan.
+- Key dependency result: adding `pinctrl-spmi-gpio.ko` changed SGM from unbound to bound. `/sys/module/pinctrl_spmi_gpio` existed, `/sys/bus/i2c/devices/0-0035/driver` linked to `../../../../../../../bus/i2c/drivers/sgm38120`, and the `uevent` reported `DRIVER=sgm38120`.
+- SGM node evidence: `0-0035` kept the expected compatible `sunshine,sgm38120`, `OF_FULLNAME=/soc/qcom,qupv3_1_geni_se@ac0000/i2c@a80000/sgm38120@35`, and gained a `regulator` directory. Its supplier links include `platform:c42d000.qcom,spmi:qcom,pm8550vs@3:pinctrl@8800` and `platform:f000000.pinctrl`.
+- DT evidence: `reset-gpios` was `000003ae0000000500000001`; the OF node also has `irq-gpios`, `regulators`, `vin12`, `vin34`, `vin5`, `vin6`, and `vin7`.
+
 ## Next Silver Probe
 
-Run an I2C/rail binding diagnostic with `msm_gpi.ko`, `i2c-msm-geni.ko`, `aw37004-regulator.ko`, `sgm38120-regulator.ko`, `wl28681-regulator.ko`, `qti-fixed-regulator.ko`, and the existing display module closure. It should report whether stage0 creates stock-like `0-0028` and `0-0035`, whether `aw37004`/`sgm38120` bind, which SGM/AW regulators appear, and the relevant GENI/I2C kmsg lines. Do not repeat the DCS or sysfs brightness tests until this bus/rail path matches stock Android.
+Run the RM69260 visible-frame/brightness payload again with `pinctrl-spmi-gpio.ko` in the module load set. Success criteria are unchanged: accepted atomic commit, DSI enabled, nonzero `actual_brightness` or `num_bl_frames`, and no regression in the now-bound AW/SGM rail devices.

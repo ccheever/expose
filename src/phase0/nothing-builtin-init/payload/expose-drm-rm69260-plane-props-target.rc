@@ -1,0 +1,25 @@
+# Expose stage0 D3 RM69260 plane-property diagnostic payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after active-CRTC plane-only failed with EINVAL, capture the target plane's format/modifier and private-property constraints without issuing a KMS commit.
+log begin d3 drm rm69260 plane props target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+read-file-chunks-optional msm_drm_dsi0 /sys/module/msm_drm/parameters/dsi_display0 192 80 /tmp/expose-control/msm-drm-dsi0.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+stat-optional sde_cesta0 /sys/kernel/debug/sde_cesta_0
+read-file-chunks-optional drm_dsi1_enabled_pre /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-pre.txt
+read-file-chunks-optional dsi1_num_bl_frames_pre /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-pre.txt
+read-file-chunks-optional bl_actual_pre /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-pre.txt
+read-file-chunks-optional sde_cesta_status_pre /sys/kernel/debug/sde_cesta_0/status 384 96 /tmp/expose-control/sde-cesta-status-pre.txt
+drm-core-state rm69260-plane-props-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-visibility-diag rm69260-plane-props /dev/dri/card0 8 /tmp/expose-control/drm-plane-props.txt 62 164 86 0
+read-file drm_plane_props_result /tmp/expose-control/drm-plane-props.txt 1024 /tmp/expose-control/drm-plane-props-readback.txt
+sleep 5
+log sample rm69260 plane props s5
+drm-core-state rm69260-plane-props-s5 /dev/dri/card0 1 /tmp/expose-control/drm-core-s5.txt 62 164 86
+read-file-chunks-optional dsi1_num_bl_frames_s5 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s5.txt
+read-file-chunks-optional bl_actual_s5 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s5.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 plane props target payload

@@ -4,7 +4,8 @@ log begin d3 drm rm69260 i2cgeni rails vid on payload
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
 read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
 mount-debugfs debugfs /sys/kernel/debug
-stat drm_card0 /dev/dri/card0
+sleep 15
+stat-optional drm_card0 /dev/dri/card0
 stat-optional drm_card0_sys /sys/class/drm/card0
 stat-optional drm_dsi1 /sys/class/drm/card0-DSI-1
 stat-optional fb0 /sys/class/graphics/fb0
@@ -81,8 +82,8 @@ read-file-chunks-optional dsi1_num_bl_frames_before /sys/kernel/debug/dri/0/DSI-
 write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
 read-file-chunks-optional rm_state_before /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-before.txt
 read-file-chunks-optional rm_cmd_dma_stats_before /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-before.txt
-drm-core-state rm69260-i2cgeni-rails-vidon-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
-drm-target-smoke d3-drm-rm69260-i2cgeni-rails-vidon-target /dev/dri/card0 8 90 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 postmin
+log skip pre-target drm core state; drm-target-smoke performs the bounded card0 wait
+drm-target-smoke d3-drm-rm69260-i2cgeni-rails-vidon-target /dev/dri/card0 120 90 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 postmin
 read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
 log sample rm69260 i2cgeni rails vid on s0-after-atomic
 read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
@@ -149,7 +150,7 @@ read-file-chunks-optional rm_cmd_dma_stats_s1 /sys/kernel/debug/qcom,mdss_dsi_rm
 read-file-chunks-optional rm_state_s1 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s1.txt
 write-file-line-optional sysfs_bl_power_on /sys/class/backlight/panel0-backlight/bl_power 0
 write-file-line-optional sysfs_brightness_16383 /sys/class/backlight/panel0-backlight/brightness 16383
-write-file-hexline-optional dsi_tx_brightness_full /sys/kernel/debug/dri/0/DSI-1/tx_cmd 39010000140003513fff
+write-file-hexline-optional dsi_tx_brightness_raw_full /sys/kernel/debug/dri/0/DSI-1/tx_cmd 513fff
 sleep 5
 log sample rm69260 i2cgeni rails vid on s6-after-brightness
 read-file-chunks-optional drm_dsi1_enabled_s6 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s6.txt
