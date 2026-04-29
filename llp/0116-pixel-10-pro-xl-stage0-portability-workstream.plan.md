@@ -155,6 +155,39 @@ is not a deeper control-plane probe; it is a Tensor early-storage/by-name
 strategy, likely involving Pixel uevent handling, by-name synthesis, or vendor
 ramdisk module/ueventd behavior.
 
+### Progress note: Pixel sysfs partition diagnostic, 2026-04-29
+
+The next step extended the same runtime buildprop marker with the explicit
+`/dev` synthesis scan details. The run at
+`/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T012851Z.summary.txt`
+used the 10-second Pixel `init_boot` `expose-init` lane and flashed probe
+`init_boot` SHA256
+`cd91f50df120129233b9e1da9772e800c5fd0a854c134b291fa7c9ee79edb227`.
+
+The probe returned to Android under the source-built common/GKI boot image,
+preserved the probe `init_boot` marker `ro.bootimage.build.id=CP1A.260405.124`,
+and restored stock `init_boot_b` afterward. The durable marker was:
+
+```text
+ro.bootimage.build.uuid=expose-v2-by0-pn0-sp0-up0-st0-ct0-md-1
+ro.bootimage.expose.explnodes=32
+ro.bootimage.expose.explby=0
+ro.bootimage.expose.explfail=0
+ro.bootimage.expose.syspart=0
+ro.bootimage.expose.uevpart=0
+ro.bootimage.expose.partname=0
+ro.bootimage.expose.partnames=-
+```
+
+This narrows the Tensor storage frontier again. Stage0 can enumerate sysfs block
+devices and synthesize `/dev/block/*` nodes without failures, but the visible
+sysfs block set does not expose partitions, `DEVTYPE=partition` uevents, or
+`PARTNAME=` fields before handoff. Therefore the missing by-name tree is not
+just a ueventd/symlink gap. The next Pixel storage experiment should inspect the
+actual stage0 block-device names and parent devices, then decide whether to
+trigger partition rescans or bring in the Pixel first-stage/vendor-ramdisk
+storage initialization path.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.

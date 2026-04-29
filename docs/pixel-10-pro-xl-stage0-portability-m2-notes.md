@@ -333,6 +333,47 @@ probe and control plane were therefore skipped. The next Pixel storage frontier
 is early-storage/by-name discovery or synthesis, not a deeper control-plane run
 with the current substrate.
 
+### Sysfs partition diagnostic
+
+The next probe extended the runtime `build.prop` marker with the explicit
+`/dev` synthesis scan state:
+
+- summary:
+  `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T012851Z.summary.txt`
+- probe `init_boot`:
+  `/home/ccheever/expose-build/images/pixel-10-pro-xl-expose-init-sysfs-partition-marker-probe.img`
+- probe `init_boot` SHA256:
+  `cd91f50df120129233b9e1da9772e800c5fd0a854c134b291fa7c9ee79edb227`
+- early evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T013028Z`
+- late evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T013038Z`
+
+Both evidence bundles reached `sys.boot_completed=1` under the source-built
+common/GKI boot image and preserved the probe `init_boot` property
+`ro.bootimage.build.id=CP1A.260405.124`. Stock `init_boot_b` was restored
+afterward and `ro.bootimage.build.uuid` returned to the stock UUID.
+
+The durable marker values were:
+
+```text
+ro.bootimage.build.uuid=expose-v2-by0-pn0-sp0-up0-st0-ct0-md-1
+ro.bootimage.expose.explnodes=32
+ro.bootimage.expose.explby=0
+ro.bootimage.expose.explfail=0
+ro.bootimage.expose.syspart=0
+ro.bootimage.expose.uevpart=0
+ro.bootimage.expose.partname=0
+ro.bootimage.expose.partnames=-
+```
+
+This makes the current storage boundary concrete: stage0 can create block nodes
+from `/sys/class/block` without failures, but the visible sysfs block set has no
+partition entries, no partition uevents, and no `PARTNAME=` metadata in the
+10-second pre-handoff window. By-name synthesis cannot work until Pixel stage0
+can see partition metadata or trigger the same storage initialization that stock
+first-stage init eventually relies on.
+
 ## Run Command
 
 The manifest records the suggested transient boot command:
