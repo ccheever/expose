@@ -33,6 +33,10 @@ EXPOSE_INIT_ENABLE_INSPECT_BY_NAME="${EXPOSE_INIT_ENABLE_INSPECT_BY_NAME:-0}"
 EXPOSE_INIT_ENABLE_STORAGE_PROBE="${EXPOSE_INIT_ENABLE_STORAGE_PROBE:-0}"
 EXPOSE_INIT_ENABLE_CONTROL_PLANE="${EXPOSE_INIT_ENABLE_CONTROL_PLANE:-0}"
 EXPOSE_INIT_STAGE0_CONTROL_SECONDS="${EXPOSE_INIT_STAGE0_CONTROL_SECONDS:-8}"
+EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER="${EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER:-0}"
+EXPOSE_INIT_BOOT_PROP_MARKER_PATH="${EXPOSE_INIT_BOOT_PROP_MARKER_PATH:-/system/etc/ramdisk/build.prop}"
+EXPOSE_INIT_BOOT_PROP_MARKER_KEY="${EXPOSE_INIT_BOOT_PROP_MARKER_KEY:-ro.bootimage.build.uuid}"
+EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX="${EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX:-ro.bootimage.expose}"
 BUSYBOX_BIN="${BUSYBOX_BIN:-$EXPOSE_BUILD_ROOT/busybox/busybox}"
 STOCK_INIT_BACKUP_NAME="${STOCK_INIT_BACKUP_NAME:-init.expose-stock}"
 PROBE_TAG="${PROBE_TAG:-pixel10xl_init_boot_wrapper_$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -74,6 +78,29 @@ FAKEROOT_STATE_FILE="$WORK_DIR/fakeroot.state"
 if [ "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" = "1" ] && [ "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" != "1" ]; then
     echo "ERROR: EXPOSE_INIT_ENABLE_CONTROL_PLANE requires EXPOSE_INIT_ENABLE_STORAGE_PROBE=1" >&2
     exit 1
+fi
+if [ "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" = "1" ]; then
+    case "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" in
+        /system/etc/ramdisk/build.prop) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_BOOT_PROP_MARKER_PATH must be /system/etc/ramdisk/build.prop for Pixel probes." >&2
+            exit 1
+            ;;
+    esac
+    case "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" in
+        ro.bootimage.build.uuid) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_BOOT_PROP_MARKER_KEY must be ro.bootimage.build.uuid for Pixel probes." >&2
+            exit 1
+            ;;
+    esac
+    case "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" in
+        ro.bootimage.*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX must stay under ro.bootimage.* for Pixel probes." >&2
+            exit 1
+            ;;
+    esac
 fi
 
 require_command() {
@@ -1021,6 +1048,14 @@ build_expose_init_binary() {
     if [ "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" = "1" ]; then
         cflags+=(-DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 "-DEXPOSE_STAGE0_CONTROL_SECONDS=$EXPOSE_INIT_STAGE0_CONTROL_SECONDS")
     fi
+    if [ "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" = "1" ]; then
+        cflags+=(
+            -DEXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER=1
+            "-DEXPOSE_STAGE0_BOOT_PROP_MARKER_PATH=\"$EXPOSE_INIT_BOOT_PROP_MARKER_PATH\""
+            "-DEXPOSE_STAGE0_BOOT_PROP_MARKER_KEY=\"$EXPOSE_INIT_BOOT_PROP_MARKER_KEY\""
+            "-DEXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX=\"$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX\""
+        )
+    fi
 
     "$AARCH64_CC" "${cflags[@]}" -o "$output" "$EXPOSE_INIT_SOURCE"
 }
@@ -1795,6 +1830,10 @@ elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then
     echo "  storage probe:  $EXPOSE_INIT_ENABLE_STORAGE_PROBE"
     echo "  control plane:  $EXPOSE_INIT_ENABLE_CONTROL_PLANE"
     echo "  control seconds: $EXPOSE_INIT_STAGE0_CONTROL_SECONDS"
+    echo "  boot prop marker: $EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER"
+    echo "  boot prop path:   $EXPOSE_INIT_BOOT_PROP_MARKER_PATH"
+    echo "  boot prop key:    $EXPOSE_INIT_BOOT_PROP_MARKER_KEY"
+    echo "  boot prop prefix: $EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX"
     echo "  handoff target: /$STOCK_INIT_BACKUP_NAME"
     echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
     echo "  prop value:     $RAMDISK_PROP_VALUE"
@@ -1864,7 +1903,7 @@ $(if [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ]; th
 $(if [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ]; then printf 'Native self-proc-fd handoff delay: %s seconds\nNative self-proc-fd handoff delay: %s ms\nNative self linger: %s seconds\nHelper path: /bin/expose-native-self-proc-fd -> execve(/proc/self/fd/N)\nSelf open path: /bin/expose-native-self-proc-fd\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_DELAY_MILLISECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ]; then printf 'Native memfd handoff delay: %s seconds\nNative stage2 linger: %s seconds\nHelper path: /bin/expose-native-stage1-memfd -> memfd(stage2)\nStage2 source path: %s\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$NATIVE_STAGE2_EXEC_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then printf 'Native marker delay: %s seconds\nNative marker linger: %s seconds\nMarker path: %s\nMarker content: %s\nHelper path: /bin/expose-native-marker\nRamdisk property: %s=%s\n' "$NATIVE_MARKER_DELAY_SECONDS" "$NATIVE_MARKER_LINGER_SECONDS" "$NATIVE_MARKER_PATH" "$NATIVE_MARKER_CONTENT" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
-$(if [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then printf 'Expose init source: %s\nStage0 mode: poll_handoff\nStage0 seconds: %s\nPmsg evidence: %s\nExplicit /dev: %s\nInspect by-name: %s\nStorage probe: %s\nControl plane: %s\nControl seconds: %s\nHandoff target: /%s\nRamdisk property: %s=%s\n' "$EXPOSE_INIT_SOURCE" "$EXPOSE_INIT_STAGE0_SECONDS" "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" "$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" "$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" "$STOCK_INIT_BACKUP_NAME" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then printf 'Expose init source: %s\nStage0 mode: poll_handoff\nStage0 seconds: %s\nPmsg evidence: %s\nExplicit /dev: %s\nInspect by-name: %s\nStorage probe: %s\nControl plane: %s\nControl seconds: %s\nBoot prop marker: %s\nBoot prop marker path: %s\nBoot prop marker key: %s\nBoot prop marker prefix: %s\nHandoff target: /%s\nRamdisk property: %s=%s\n' "$EXPOSE_INIT_SOURCE" "$EXPOSE_INIT_STAGE0_SECONDS" "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" "$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" "$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" "$STOCK_INIT_BACKUP_NAME" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ]; then printf 'BusyBox kmsg delay: %s seconds\nBusyBox linger: %s seconds\nRamdisk property: %s=%s\n' "$BUSYBOX_KMSG_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then printf 'BusyBox tmp-marker delay: %s seconds\nBusyBox linger: %s seconds\nTmp marker path: %s\nRamdisk property: %s=%s\n' "$BUSYBOX_TMP_MARKER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$TMP_MARKER_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then printf 'Data marker path: %s\n' "$DATA_MARKER_PATH"; fi)

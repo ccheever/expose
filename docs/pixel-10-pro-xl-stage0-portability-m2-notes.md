@@ -275,6 +275,64 @@ Key result:
 
 This run proves that enabling the Pixel storage/control flags does not break handoff or restore in the `init_boot` lane. It does **not** prove Tensor storage/control behavior. The target process was not observable after handoff, `logcat-builtin-initramfs.txt` and `logcat-last-builtin-initramfs.txt` stayed empty, and the stage0 event stream still did not survive into the unprivileged evidence bundle. Without a durable stage0 evidence channel, the Pixel path cannot yet distinguish "storage/control ran and returned cleanly" from "storage/control was skipped because early by-name state was missing."
 
+### Runtime build.prop evidence channel
+
+The next step added a Pixel-specific runtime evidence channel to the same
+`expose-init` `init_boot` lane:
+
+```text
+EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER=1
+EXPOSE_INIT_BOOT_PROP_MARKER_PATH=/system/etc/ramdisk/build.prop
+EXPOSE_INIT_BOOT_PROP_MARKER_KEY=ro.bootimage.build.uuid
+EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX=ro.bootimage.expose
+```
+
+`expose-init` rewrites the ramdisk `ro.bootimage.build.uuid` value before
+handoff and appends detailed `ro.bootimage.expose.*` properties. Stock init then
+loads those ramdisk build properties into normal Android, giving the post-boot
+evidence bundle a durable stage0 summary.
+
+Two runs validated the channel:
+
+- 3-second poll run:
+  `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T010913Z.summary.txt`
+  with probe `init_boot` SHA256
+  `3332e418bda1da69ba0fab40ea9feb62755fddd27878106f0da7059eca6184bb`.
+- 10-second poll run:
+  `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T011216Z.summary.txt`
+  with probe `init_boot` SHA256
+  `429033c0cd6ebfe0a2e716ef4c2896e342bbeaa71cb0754bac1447de11a21391`.
+
+Both runs reached Android under the source-built common/GKI boot image, preserved
+the probe `init_boot` control property, and restored stock `init_boot_b`
+afterward. After restore, `ro.bootimage.build.id` returned to
+`CP1A.260405.005`, `ro.bootimage.build.uuid` returned to the stock UUID, and
+`ro.bootimage.expose.stage0` was absent.
+
+The durable marker values were:
+
+```text
+ro.bootimage.build.uuid=expose-v1-by0-st0-ct0-md-1
+ro.bootimage.expose.stage0=1
+ro.bootimage.expose.mode=poll_handoff
+ro.bootimage.expose.sysblk=32
+ro.bootimage.expose.devblk=33
+ro.bootimage.expose.byname=0
+ro.bootimage.expose.bynameseen=0
+ro.bootimage.expose.storage=0
+ro.bootimage.expose.control=0
+ro.bootimage.expose.metadata=-1
+```
+
+The 10-second run changed only `ro.bootimage.expose.poll` from `3` to `10`.
+
+This resolves the ambiguity from the prior storage/control smoke test. The real
+stage0 binary ran and published runtime facts, but Tensor by-name storage was
+not present in either the 3-second or 10-second pre-handoff window. The storage
+probe and control plane were therefore skipped. The next Pixel storage frontier
+is early-storage/by-name discovery or synthesis, not a deeper control-plane run
+with the current substrate.
+
 ## Run Command
 
 The manifest records the suggested transient boot command:

@@ -36,6 +36,10 @@ EXPOSE_INIT_ENABLE_INSPECT_BY_NAME="${EXPOSE_INIT_ENABLE_INSPECT_BY_NAME:-0}"
 EXPOSE_INIT_ENABLE_STORAGE_PROBE="${EXPOSE_INIT_ENABLE_STORAGE_PROBE:-0}"
 EXPOSE_INIT_ENABLE_CONTROL_PLANE="${EXPOSE_INIT_ENABLE_CONTROL_PLANE:-0}"
 EXPOSE_INIT_STAGE0_CONTROL_SECONDS="${EXPOSE_INIT_STAGE0_CONTROL_SECONDS:-8}"
+EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER="${EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER:-0}"
+EXPOSE_INIT_BOOT_PROP_MARKER_PATH="${EXPOSE_INIT_BOOT_PROP_MARKER_PATH:-/system/etc/ramdisk/build.prop}"
+EXPOSE_INIT_BOOT_PROP_MARKER_KEY="${EXPOSE_INIT_BOOT_PROP_MARKER_KEY:-ro.bootimage.build.uuid}"
+EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX="${EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX:-ro.bootimage.expose}"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-180}"
 WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-120}"
 POST_BOOT_COMPLETED_SETTLE_SECONDS="${POST_BOOT_COMPLETED_SETTLE_SECONDS:-5}"
@@ -244,6 +248,13 @@ summary_field() {
     awk -F= -v key="$key" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$file" 2>/dev/null | trim_cr || true
 }
 
+captured_getprop_prefix_lines() {
+    local prefix="$1"
+    local file="$2"
+
+    grep -F "[$prefix." "$file" 2>/dev/null | tr '\n' '|' | trim_cr || true
+}
+
 capture_probe_evidence() {
     local phase="$1"
     local wait_boot_completed="$2"
@@ -292,6 +303,30 @@ if [ -z "$FASTBOOT_SERIAL" ] && [ "$(fastboot_device_count)" -gt 0 ]; then
     exit 1
 fi
 
+if [ "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" = "1" ]; then
+    case "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" in
+        /system/etc/ramdisk/build.prop) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_BOOT_PROP_MARKER_PATH must be /system/etc/ramdisk/build.prop for Pixel probes." >&2
+            exit 1
+            ;;
+    esac
+    case "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" in
+        ro.bootimage.build.uuid) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_BOOT_PROP_MARKER_KEY must be ro.bootimage.build.uuid for Pixel probes." >&2
+            exit 1
+            ;;
+    esac
+    case "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" in
+        ro.bootimage.*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX must stay under ro.bootimage.* for Pixel probes." >&2
+            exit 1
+            ;;
+    esac
+fi
+
 mkdir -p "$OUTPUT_ROOT"
 trap restore_stock_if_needed EXIT
 
@@ -318,6 +353,10 @@ trap restore_stock_if_needed EXIT
     echo "expose_init_enable_storage_probe=$EXPOSE_INIT_ENABLE_STORAGE_PROBE"
     echo "expose_init_enable_control_plane=$EXPOSE_INIT_ENABLE_CONTROL_PLANE"
     echo "expose_init_stage0_control_seconds=$EXPOSE_INIT_STAGE0_CONTROL_SECONDS"
+    echo "expose_init_enable_boot_prop_marker=$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER"
+    echo "expose_init_boot_prop_marker_path=$EXPOSE_INIT_BOOT_PROP_MARKER_PATH"
+    echo "expose_init_boot_prop_marker_key=$EXPOSE_INIT_BOOT_PROP_MARKER_KEY"
+    echo "expose_init_boot_prop_marker_prefix=$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX"
     echo "preflight_adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
     echo "preflight_product=$(getprop_value ro.product.device || true)"
     echo "preflight_build_fingerprint=$(getprop_value ro.build.fingerprint || true)"
@@ -341,6 +380,10 @@ EXPOSE_INIT_ENABLE_INSPECT_BY_NAME="$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" \
 EXPOSE_INIT_ENABLE_STORAGE_PROBE="$EXPOSE_INIT_ENABLE_STORAGE_PROBE" \
 EXPOSE_INIT_ENABLE_CONTROL_PLANE="$EXPOSE_INIT_ENABLE_CONTROL_PLANE" \
 EXPOSE_INIT_STAGE0_CONTROL_SECONDS="$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" \
+EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER="$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" \
+EXPOSE_INIT_BOOT_PROP_MARKER_PATH="$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" \
+EXPOSE_INIT_BOOT_PROP_MARKER_KEY="$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" \
+EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX="$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" \
 "$SCRIPT_DIR/build-pixel-10-pro-xl-init-boot-probe-image.sh" >>"$SUMMARY_PATH" 2>&1
 
 {
@@ -406,12 +449,16 @@ LATE_EVIDENCE_DIR="$(capture_probe_evidence late "$WAIT_FOR_BOOT_COMPLETED_SECON
     echo "early_probe_boot_completed=$(summary_field boot_completed "$EARLY_EVIDENCE_DIR/summary.txt")"
     echo "early_probe_proc_version=$(summary_field proc_version "$EARLY_EVIDENCE_DIR/summary.txt")"
     echo "early_probe_control_prop_line=$(grep -F "[$CONTROL_PROP_KEY]:" "$EARLY_EVIDENCE_DIR/getprop.txt" | head -1 | trim_cr || true)"
+    echo "early_probe_boot_prop_marker_key_line=$(grep -F "[$EXPOSE_INIT_BOOT_PROP_MARKER_KEY]:" "$EARLY_EVIDENCE_DIR/getprop.txt" | head -1 | trim_cr || true)"
     echo "early_probe_target_process_ps_line=$(grep -F "$TARGET_PROCESS_NAME" "$EARLY_EVIDENCE_DIR/ps-all.txt" 2>/dev/null | head -1 | trim_cr || true)"
+    echo "early_probe_boot_prop_marker_lines=$(captured_getprop_prefix_lines "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" "$EARLY_EVIDENCE_DIR/getprop.txt")"
     echo "late_probe_evidence_dir=$LATE_EVIDENCE_DIR"
     echo "late_probe_boot_completed=$(summary_field boot_completed "$LATE_EVIDENCE_DIR/summary.txt")"
     echo "late_probe_proc_version=$(summary_field proc_version "$LATE_EVIDENCE_DIR/summary.txt")"
     echo "late_probe_control_prop_line=$(grep -F "[$CONTROL_PROP_KEY]:" "$LATE_EVIDENCE_DIR/getprop.txt" | head -1 | trim_cr || true)"
+    echo "late_probe_boot_prop_marker_key_line=$(grep -F "[$EXPOSE_INIT_BOOT_PROP_MARKER_KEY]:" "$LATE_EVIDENCE_DIR/getprop.txt" | head -1 | trim_cr || true)"
     echo "late_probe_target_process_ps_line=$(grep -F "$TARGET_PROCESS_NAME" "$LATE_EVIDENCE_DIR/ps-all.txt" 2>/dev/null | head -1 | trim_cr || true)"
+    echo "late_probe_boot_prop_marker_lines=$(captured_getprop_prefix_lines "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" "$LATE_EVIDENCE_DIR/getprop.txt")"
     echo "Restoring stock init_boot"
 } >>"$SUMMARY_PATH"
 
@@ -431,6 +478,8 @@ wait_for_boot_completed
     echo "postrestore_adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
     echo "postrestore_boot_completed=$(getprop_value sys.boot_completed)"
     echo "postrestore_control_prop=$(getprop_value "$CONTROL_PROP_KEY")"
+    echo "postrestore_boot_prop_marker_key=$(getprop_value "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY")"
+    echo "postrestore_boot_prop_marker_stage0=$(getprop_value "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX.stage0")"
     echo "postrestore_proc_version=$(adb_cmd shell cat /proc/version 2>/dev/null | trim_cr || true)"
 } >>"$SUMMARY_PATH"
 

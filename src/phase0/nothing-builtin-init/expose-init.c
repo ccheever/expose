@@ -70,6 +70,10 @@
 #define EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+#define EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_DATA_MARKER
 #define EXPOSE_ENABLE_STAGE0_DATA_MARKER 0
 #endif
@@ -88,6 +92,18 @@
 
 #ifndef EXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS
 #define EXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS 1
+#endif
+
+#ifndef EXPOSE_STAGE0_BOOT_PROP_MARKER_PATH
+#define EXPOSE_STAGE0_BOOT_PROP_MARKER_PATH "/system/etc/ramdisk/build.prop"
+#endif
+
+#ifndef EXPOSE_STAGE0_BOOT_PROP_MARKER_KEY
+#define EXPOSE_STAGE0_BOOT_PROP_MARKER_KEY "ro.bootimage.build.uuid"
+#endif
+
+#ifndef EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX
+#define EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX "ro.bootimage.expose"
 #endif
 
 #ifndef EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
@@ -249,14 +265,14 @@ extern char **environ;
 
 static int kmsg_fd = -1;
 
-#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
-static int stage0_data_marker_last_sys_block_count = -1;
-static int stage0_data_marker_last_dev_block_count = -1;
-static int stage0_data_marker_last_by_name_count = -1;
-static int stage0_data_marker_by_name_seen = 0;
-static int stage0_data_marker_storage_probe_ran = 0;
-static int stage0_data_marker_control_plane_ran = 0;
-static int stage0_data_marker_control_metadata_mounted = -1;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+static int stage0_marker_last_sys_block_count = -1;
+static int stage0_marker_last_dev_block_count = -1;
+static int stage0_marker_last_by_name_count = -1;
+static int stage0_marker_by_name_seen = 0;
+static int stage0_marker_storage_probe_ran = 0;
+static int stage0_marker_control_plane_ran = 0;
+static int stage0_marker_control_metadata_mounted = -1;
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
@@ -421,8 +437,8 @@ static void reset_kmsg_fd(void) {
     }
 }
 
-#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
-static const char *stage0_data_marker_mode(void) {
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+static const char *stage0_marker_mode(void) {
 #if EXPOSE_ENABLE_STAGE0_DWELL
     return "dwell";
 #elif EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF
@@ -435,7 +451,9 @@ static const char *stage0_data_marker_mode(void) {
     return "none";
 #endif
 }
+#endif
 
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
 static int write_stage0_data_marker_file(const char *path, const char *content) {
     int fd;
     const char *cursor = content;
@@ -516,17 +534,17 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         EXPOSE_INIT_TAG,
         (int)getpid(),
         (int)getppid(),
-        stage0_data_marker_mode(),
+        stage0_marker_mode(),
         EXPOSE_STOCK_INIT_PATH,
         EXPOSE_STOCK_INIT_ARG0,
         EXPOSE_STAGE0_DWELL_SECONDS,
-        stage0_data_marker_last_sys_block_count,
-        stage0_data_marker_last_dev_block_count,
-        stage0_data_marker_last_by_name_count,
-        stage0_data_marker_by_name_seen,
-        stage0_data_marker_storage_probe_ran,
-        stage0_data_marker_control_plane_ran,
-        stage0_data_marker_control_metadata_mounted,
+        stage0_marker_last_sys_block_count,
+        stage0_marker_last_dev_block_count,
+        stage0_marker_last_by_name_count,
+        stage0_marker_by_name_seen,
+        stage0_marker_storage_probe_ran,
+        stage0_marker_control_plane_ran,
+        stage0_marker_control_metadata_mounted,
         EXPOSE_STAGE0_CONTROL_SECONDS,
         EXPOSE_STAGE0_RAMDISK_MARKER_PATH,
         EXPOSE_STAGE0_DATA_MARKER_PATH);
@@ -576,6 +594,238 @@ static void publish_stage0_data_marker(void) {
         (int)pid, EXPOSE_STAGE0_DATA_MARKER_PATH,
         EXPOSE_STAGE0_DATA_MARKER_ATTEMPTS,
         EXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS);
+}
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+static int write_stage0_buffer(int fd, const char *content, size_t length) {
+    const char *cursor = content;
+    size_t remaining = length;
+
+    while (remaining > 0) {
+        ssize_t written = write(fd, cursor, remaining);
+
+        if (written < 0) {
+            return -1;
+        }
+        if (written == 0) {
+            errno = EIO;
+            return -1;
+        }
+        cursor += written;
+        remaining -= (size_t)written;
+    }
+
+    return 0;
+}
+
+static int read_stage0_boot_prop_file(const char *path, char **content, size_t *length) {
+    int fd;
+    char *buffer;
+    size_t capacity = 16384;
+    size_t used = 0;
+
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        return -1;
+    }
+
+    buffer = malloc(capacity + 1);
+    if (buffer == 0) {
+        int saved_errno = errno;
+        (void)close(fd);
+        errno = saved_errno;
+        return -1;
+    }
+
+    for (;;) {
+        ssize_t got;
+
+        if (used == capacity) {
+            free(buffer);
+            (void)close(fd);
+            errno = EFBIG;
+            return -1;
+        }
+
+        got = read(fd, buffer + used, capacity - used);
+        if (got < 0) {
+            int saved_errno = errno;
+            free(buffer);
+            (void)close(fd);
+            errno = saved_errno;
+            return -1;
+        }
+        if (got == 0) {
+            break;
+        }
+        used += (size_t)got;
+    }
+
+    (void)close(fd);
+    buffer[used] = '\0';
+    *content = buffer;
+    *length = used;
+    return 0;
+}
+
+static int line_starts_with_property(const char *line, size_t line_length, const char *key) {
+    size_t key_length = strlen(key);
+
+    return line_length > key_length &&
+        memcmp(line, key, key_length) == 0 &&
+        line[key_length] == '=';
+}
+
+static int rewrite_stage0_boot_prop_marker_file(
+        const char *path,
+        const char *key,
+        const char *value,
+        const char *extra_content) {
+    char *input = 0;
+    char *output = 0;
+    size_t input_length = 0;
+    size_t output_capacity;
+    size_t output_length = 0;
+    size_t key_length = strlen(key);
+    size_t value_length = strlen(value);
+    size_t extra_length = strlen(extra_content);
+    size_t offset = 0;
+    int replaced = 0;
+    int fd;
+    int result = -1;
+
+    if (read_stage0_boot_prop_file(path, &input, &input_length) != 0) {
+        return -1;
+    }
+
+    output_capacity = input_length + key_length + value_length + extra_length + 8;
+    output = malloc(output_capacity + 1);
+    if (output == 0) {
+        free(input);
+        return -1;
+    }
+
+    while (offset < input_length) {
+        size_t line_start = offset;
+        size_t line_end = line_start;
+        size_t line_length;
+
+        while (line_end < input_length && input[line_end] != '\n') {
+            line_end++;
+        }
+        line_length = line_end - line_start;
+
+        if (!replaced && line_starts_with_property(input + line_start, line_length, key)) {
+            output_length += (size_t)snprintf(output + output_length,
+                output_capacity + 1 - output_length, "%s=%s\n", key, value);
+            replaced = 1;
+        } else {
+            memcpy(output + output_length, input + line_start, line_length);
+            output_length += line_length;
+            if (line_end < input_length) {
+                output[output_length++] = '\n';
+            }
+        }
+
+        offset = line_end < input_length ? line_end + 1 : line_end;
+    }
+
+    if (!replaced) {
+        output_length += (size_t)snprintf(output + output_length,
+            output_capacity + 1 - output_length, "%s=%s\n", key, value);
+    }
+
+    memcpy(output + output_length, extra_content, extra_length);
+    output_length += extra_length;
+
+    fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC | O_NOFOLLOW);
+    if (fd >= 0) {
+        int saved_errno = 0;
+
+        if (write_stage0_buffer(fd, output, output_length) != 0) {
+            saved_errno = errno;
+        } else if (fsync(fd) != 0) {
+            saved_errno = errno;
+        }
+        if (close(fd) != 0 && saved_errno == 0) {
+            saved_errno = errno;
+        }
+        if (saved_errno == 0) {
+            result = 0;
+        } else {
+            errno = saved_errno;
+        }
+    }
+
+    free(output);
+    free(input);
+    return result;
+}
+
+static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
+    if (buffer_size == 0) {
+        return;
+    }
+
+    (void)snprintf(buffer, buffer_size,
+        "\n"
+        "# expose stage0 runtime marker\n"
+        "%s.stage0=1\n"
+        "%s.mode=%s\n"
+        "%s.poll=%d\n"
+        "%s.sysblk=%d\n"
+        "%s.devblk=%d\n"
+        "%s.byname=%d\n"
+        "%s.bynameseen=%d\n"
+        "%s.storage=%d\n"
+        "%s.control=%d\n"
+        "%s.metadata=%d\n",
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_mode(),
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, EXPOSE_STAGE0_DWELL_SECONDS,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_last_sys_block_count,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_last_dev_block_count,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_last_by_name_count,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_by_name_seen,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_probe_ran,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_plane_ran,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_metadata_mounted);
+    buffer[buffer_size - 1] = '\0';
+}
+
+static void publish_stage0_boot_prop_marker(void) {
+    char marker[768];
+    char value[96];
+
+    // @ref LLP 0116#progress-note-pixel-runtime-buildprop-evidence-channel-2026-04-29 - Pixel preserves ramdisk build properties after stock init handoff
+    format_stage0_boot_prop_marker(marker, sizeof(marker));
+    (void)snprintf(value, sizeof(value), "expose-v1-by%d-st%d-ct%d-md%d",
+        stage0_marker_last_by_name_count,
+        stage0_marker_storage_probe_ran,
+        stage0_marker_control_plane_ran,
+        stage0_marker_control_metadata_mounted);
+    value[sizeof(value) - 1] = '\0';
+
+    if (rewrite_stage0_boot_prop_marker_file(
+            EXPOSE_STAGE0_BOOT_PROP_MARKER_PATH,
+            EXPOSE_STAGE0_BOOT_PROP_MARKER_KEY,
+            value,
+            marker) == 0) {
+        kmsgf("event=stage0_boot_prop_marker_written path=%s key=%s value=%s prefix=%s mode=%s by_name=%d storage=%d control=%d metadata=%d",
+            EXPOSE_STAGE0_BOOT_PROP_MARKER_PATH,
+            EXPOSE_STAGE0_BOOT_PROP_MARKER_KEY,
+            value,
+            EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX,
+            stage0_marker_mode(),
+            stage0_marker_last_by_name_count,
+            stage0_marker_storage_probe_ran,
+            stage0_marker_control_plane_ran,
+            stage0_marker_control_metadata_mounted);
+    } else {
+        kmsgf("event=stage0_boot_prop_marker_failed path=%s errno=%d",
+            EXPOSE_STAGE0_BOOT_PROP_MARKER_PATH, errno);
+    }
 }
 #endif
 
@@ -2475,8 +2725,8 @@ static void run_stage0_control_plane(void) {
 
     (void)mkdir("/tmp/expose-control", 0755);
     metadata_mounted = mount_stage0_metadata_ro(metadata_target, 8);
-#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
-    stage0_data_marker_control_metadata_mounted = metadata_mounted;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_marker_control_metadata_mounted = metadata_mounted;
 #endif
 
     kmsgf("event=stage0_control_begin seconds=%d metadata_mounted=%d tmp=/tmp/expose-control",
@@ -2639,6 +2889,9 @@ static void run_stage0_dwell(void) {
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER
     publish_stage0_data_marker();
 #endif
+#if EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    publish_stage0_boot_prop_marker();
+#endif
 
     trigger_stage0_exit("no_handoff");
 }
@@ -2691,6 +2944,9 @@ static void run_stage0_dwell_handoff(void) {
     run_stage0_dwell_countdown("handoff");
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER
     publish_stage0_data_marker();
+#endif
+#if EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    publish_stage0_boot_prop_marker();
 #endif
 
     kmsgf("event=stage0_cleanup_begin mode=handoff");
@@ -2753,12 +3009,12 @@ static void run_stage0_poll(void) {
         by_name_count = count_dir_entries("dev_block_by_name", "/dev/block/by-name", tick == 0 ? 8 : 0);
         udc_count = count_dir_entries("sys_class_udc", "/sys/class/udc", tick == 0 ? 8 : 0);
         power_count = count_dir_entries("sys_class_power_supply", "/sys/class/power_supply", tick == 0 ? 8 : 0);
-#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
-        stage0_data_marker_last_sys_block_count = sys_block_count;
-        stage0_data_marker_last_dev_block_count = dev_block_count;
-        stage0_data_marker_last_by_name_count = by_name_count;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_marker_last_sys_block_count = sys_block_count;
+        stage0_marker_last_dev_block_count = dev_block_count;
+        stage0_marker_last_by_name_count = by_name_count;
         if (by_name_count > 0) {
-            stage0_data_marker_by_name_seen = 1;
+            stage0_marker_by_name_seen = 1;
         }
 #endif
 
@@ -2788,8 +3044,8 @@ static void run_stage0_poll(void) {
         if (!probed_storage && by_name_count > 0) {
             run_stage0_storage_probe();
             probed_storage = 1;
-#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
-            stage0_data_marker_storage_probe_ran = 1;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+            stage0_marker_storage_probe_ran = 1;
 #endif
         }
 #endif
@@ -2806,8 +3062,8 @@ static void run_stage0_poll(void) {
         if (!ran_control_plane && by_name_count > 0) {
             run_stage0_control_plane();
             ran_control_plane = 1;
-#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
-            stage0_data_marker_control_plane_ran = 1;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+            stage0_marker_control_plane_ran = 1;
 #endif
         }
 #endif
@@ -2835,6 +3091,9 @@ static void run_stage0_poll(void) {
 
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER
     publish_stage0_data_marker();
+#endif
+#if EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    publish_stage0_boot_prop_marker();
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
