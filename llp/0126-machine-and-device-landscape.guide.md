@@ -238,7 +238,7 @@ The source of truth is `docs/build-infrastructure.md`; this section is only a qu
 | Builder | Hostname | Public IPv4 | Status | Best use |
 |---|---|---:|---|---|
 | Builder 1 | `expose-builder-pixel-a` | `162.55.135.198` | provisioned | second Pixel lane / urgent cloud builds |
-| Builder 2 | `expose-builder-pixel` | `142.132.214.221` | blocked after install reboot | intended 64-thread Pixel-heavy builder once recovered |
+| Builder 2 | `expose-builder-pixel` | `91.98.185.209` | provisioned, reboot-tested (AX162-R, EPYC 9454P, 48C/96T) | Pixel-heavy primary builder; the heaviest of the three |
 | Builder 3 | `expose-builder-nothing` | `142.132.203.62` | provisioned, reboot-tested | Nothing cloud build lane |
 
 Current access pattern for provisioned builders:
@@ -246,10 +246,11 @@ Current access pattern for provisioned builders:
 ```sh
 # Pin installed host keys first. Do not accept unknown host-key prompts casually.
 ssh -o UserKnownHostsFile=.cache/cloud-builders/known_hosts-builder1 ccheever@162.55.135.198
+ssh -o UserKnownHostsFile=.cache/cloud-builders/known_hosts-builder2 ccheever@91.98.185.209
 ssh -o UserKnownHostsFile=.cache/cloud-builders/known_hosts-builder3 ccheever@142.132.203.62
 ```
 
-Builder 2 installed Ubuntu and had its installed ED25519 host key captured, but IPv4 SSH times out and IPv6 was not reachable from this Mac after reboot. It needs Hetzner Robot/KVM/rescue recovery before use.
+Builder 2 was originally Hetzner Server Auction #2987214. It was cancelled on 2026-04-29 after two rescue activations + hardware resets each produced no TCP/22 response over a 13-minute polling window from this Mac, while Builders 1 and 3 stayed reachable on the same day. The replacement is an AX162-R dedicated server (#2985407, AMD EPYC 9454P 48C/96T, 251 GiB DDR5, 2 × 1.92 TB Kioxia NVMe, UEFI), ordered and provisioned 2026-04-29 — installed Ubuntu 24.04 via `scripts/cloud-builders/bring-up-hetzner-builder-install.sh` and provisioned via `scripts/cloud-builders/bring-up-hetzner-builder.sh`, with post-install SSH confirmed against the captured installed ED25519 fingerprint. See `docs/build-infrastructure.md` for the full inventory entry on the new box and the audit-trail entry on the cancelled #2987214.
 
 Provisioned builder baseline:
 

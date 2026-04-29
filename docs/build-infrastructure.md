@@ -9,58 +9,143 @@ Inventory of build machines available to the Expose project, including the local
 
 ## Hetzner Server Auction cloud builders
 
-All Hetzner auction servers are root-accessible by SSH using the `ccheever@M5MacBookPro` ED25519 public key (fingerprint `75:47:82:08:f6:33:8c:f8:c0:d0:74:54:e4:93:43:68`). All three were ordered 2026-04-28 to support the LLP 0120 D6 sprint workload.
+All Hetzner builders are root-accessible by SSH using the `ccheever@M5MacBookPro` ED25519 public key (fingerprint `75:47:82:08:f6:33:8c:f8:c0:d0:74:54:e4:93:43:68`). Builders 1 and 3 are auction servers ordered 2026-04-28 for the LLP 0120 D6 sprint. Builder 2 is an AX162-R dedicated server (#2985407, AMD EPYC 9454P) provisioned 2026-04-29 as the replacement for the original Hetzner Server Auction #2987214 box, which was cancelled the same day after the post-install reboot never returned to a networked state on either the installed OS or rescue PXE. All three builders are currently operational.
 
 This is sensitive infrastructure inventory; the repository is private. Do not publish this file as-is.
+
+Steady-state builder expectations come from LLP 0125 and the runbooks under `scripts/cloud-builders/`:
+
+- installed OS: Ubuntu 24.04 LTS;
+- build user: `ccheever`;
+- build root: `/home/ccheever/expose-build`;
+- shared local cache mount: `/var/cache/expose-build`, group-owned by `expose-build`;
+- public ingress: SSH only, plus Tailscale UDP; `fail2ban` and `nftables` enabled;
+- Tailscale package installed on each provisioned box, but enrollment requires a tailnet auth key;
+- sccache service installed as `expose-sccache`, but S3 credentials must be injected through `/etc/expose-build/sccache.env`.
 
 ### Builder 1 — Hetzner Server Auction #2984658
 
 - **IPv4:** `162.55.135.198`
 - **IPv6:** `2a01:4f8:271:61c6::2`
-- **Username:** `root`
-- **Initial state:** booted into Hetzner Rescue System
-- **Server host keys (for `~/.ssh/known_hosts`):**
+- **Installed hostname:** `expose-builder-pixel-a`
+- **Status:** provisioned and reachable over public SSH
+- **Routine SSH user:** `ccheever`
+- **Admin SSH user:** `root`
+- **Installed OS:** Ubuntu 24.04.3 LTS, kernel `6.8.0-100-generic`
+- **Installed ED25519 host key:** `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEG1RB2XjFaNDYvSEM+P7pYhvD5CYsf3eyfj3351mV4m root@expose-builder-pixel-a`
+- **Installed ED25519 fingerprint:** `SHA256:o+uJc2kG3PGVXA79NO5SvgCyUNc0ucoLkyplrqT4ZbY`
+- **Build root:** `/home/ccheever/expose-build`
+- **Cache mount:** `/var/cache/expose-build` from `/dev/nvme1n1p1`, UUID `80d4d271-3de6-404e-9eed-04271bbb4487`, ext4 `rw,noatime`
+- **ccache:** version 4.9.1, max size `350G`; trivial two-compile smoke produced a cache hit on 2026-04-29
+- **sccache:** version 0.7.7, local disk cache active under `/var/cache/expose-build/sccache`; S3 credentials not yet installed
+- **Tailscale:** package installed; not yet enrolled because no auth key was supplied
+- **Services:** `expose-sccache`, `fail2ban`, and `nftables` active
+- **Smoke tests:** LLP 0116 Pixel and LLP 0114 Nothing cloud-builder smoke tests not yet passed. The standard repo path and source trees are not staged; the Pixel CP1A factory-image input and canonical Nothing clang prebuilt are present.
+- **Rescue state before install:** booted into Hetzner Rescue System
+- **Rescue system host keys (for rescue-only `~/.ssh/known_hosts` aliases):**
   - ECDSA 256: `89KOtU7AjB5wEWMb+yfdCgsuUKvwChBfEbOKbXisOoc`
   - ED25519 256: `xoai5aWQBPS6Wpo13si+BIaV8QE869V2qj2QtN1jFRQ`
   - RSA 3072: `WJBTdafZfXziBm1P3mjJJt/b8Bg0YlS/gLHDSCTIcqY`
+- **Rescue inventory captured 2026-04-29:**
+  - CPU: AMD Ryzen 5 3600, 6 cores / 12 threads
+  - RAM: 125 GiB
+  - Boot mode: BIOS
+  - Disks: `/dev/nvme0n1` Samsung 512 GB serial `S675NF0R397037` used for OS; `/dev/nvme1n1` Samsung 512 GB serial `S675NF0R397034` used for cache
 
-### Builder 2 — Hetzner Server Auction #2987214
+### Builder 2 (decommissioned) — Hetzner Server Auction #2987214
 
-- **IPv4:** `142.132.214.221`
-- **IPv6:** `2a01:4f8:262:5354::2`
-- **Username:** `root`
-- **Initial state:** booted into Hetzner Rescue System
-- **Server host keys:**
-  - ECDSA 256: `RVmN7HVa5hENTe8HrVnGp2m9eVwDVmkjg2UecXp7qCU`
-  - ED25519 256: `vHnKTPFDBTJMoE1gJoqXT9xzuXM65ntFP6Oo1w9jlPw`
-  - RSA 3072: `jU9Wru4l6T0cEJKBWBVfRpcJewvjx2AJapUwknBDLJc`
+- **IPv4:** `142.132.214.221` (released)
+- **IPv6:** `2a01:4f8:262:5354::2` (released)
+- **Intended hostname:** `expose-builder-pixel`
+- **Status:** cancelled in Hetzner Robot on 2026-04-29, effective 2026-04-29. After the original install completed and the installed host key was captured, the host never returned to SSH on the installed OS. Two subsequent rescue activations + hardware resets each produced no TCP/22 response over a 13-minute polling window from this Mac. Cross-checked against Builders 1 and 3 (both reachable on the same day) so this was box-specific, not a Hetzner-wide issue. Most likely cause: hardware fault. Replaced rather than diagnosed further.
+- **Installed ED25519 host key captured before the failing reboot:** `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID0nveZDcESt3x/6v+DBtaQP692NnvKJjpeLTT4FE1Ie root@expose-builder-pixel`
+- **Installed ED25519 fingerprint:** `SHA256:IiAxE36GpqbL4LupmCNO1wMcpIUXZfE5y5BhBse3P3o`
+- **Installed root partition reported by rescue before reboot:** `/dev/nvme0n1p4`
+- **Disposition:** cancelled in Robot rather than recovered. Replacement AX162-R ordered 2026-04-29; see "Builder 2 — AX162-R replacement" below. Retain this entry for audit trail, including any future Hetzner support response on hardware refund or replacement.
+
+### Builder 2 — AX162-R #2985407
+
+- **IPv4:** `91.98.185.209`
+- **IPv6:** `2a01:4f8:2210:29ec::2`
+- **Datacenter:** Hetzner DE (reverse DNS `static.209.185.98.91.clients.your-server.de`); confirm specific DC (FSN1 / HEL1 / NBG1) in Hetzner Robot — `91.98.x.x` is a newer allocation than the FSN1 ranges Builders 1 and 3 sit on
+- **Installed hostname:** `expose-builder-pixel`
+- **Status:** provisioned 2026-04-29 and reachable over public SSH; reboot-tested as part of the `installimage` flow (post-install SSH returned ~3.5 minutes after reboot, fingerprint matched the in-rescue capture)
+- **Routine SSH user:** `ccheever`
+- **Admin SSH user:** `root`
+- **Installed OS:** Ubuntu 24.04.3 LTS, kernel `6.8.0-100-generic`
+- **Installed ED25519 host key:** `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMwEFKOwj3hEdfv3WqQ2eVbaxFfZ59pDtRDEzmzEwg03 root@expose-builder-pixel`
+- **Installed ED25519 fingerprint:** `SHA256:O9l4+Ur22WYw6w6GFHg+IUq8A5w44uH+0yv7h6iry9Q`
+- **Build root:** `/home/ccheever/expose-build`
+- **Cache mount:** `/var/cache/expose-build` from `/dev/nvme1n1p1`, UUID `2a7d074e-d5ab-461a-a170-cf8c439e311a`, label `expose-cache`, ext4 `rw,noatime,stripe=32`
+- **ccache:** version 4.9.1, max size `1000G` (~52% of the 1.92 TB cache disk; leaves room for sccache); configured at `/var/cache/expose-build/ccache`
+- **sccache:** version 0.7.7, local disk cache active under `/var/cache/expose-build/sccache`; S3 credentials not yet installed
+- **Tailscale:** package installed; not yet enrolled because no auth key was supplied
+- **Services:** `expose-sccache`, `fail2ban`, and `nftables` active
+- **Smoke tests:** LLP 0116 Pixel and LLP 0114 Nothing cloud-builder smoke tests not yet run; source trees and stock inputs are not staged
+- **Rescue state before install:** booted into Hetzner Rescue System (Debian GNU/Linux 12 bookworm, kernel `6.12.67`, UEFI)
+- **Rescue system host keys (for rescue-only `~/.ssh/known_hosts` aliases):**
+  - ECDSA 256: `15wKzQl4A6SrmZsRSXxjCCyJFH/bXPFD4qDMJ21SKno`
+  - ED25519 256: `4y4aD8QaRzjF2mmvvwOZqideBl8Q8o9ww5k/PxfsUgo`
+  - RSA 3072: `wqC1K1uFQsaA+GBMXMJ4KHtI0KXcMNBVqOP5AhP2PkA`
+- **Hardware inventory captured 2026-04-29:**
+  - CPU: AMD EPYC 9454P (48 cores / 96 threads, Zen 4, max boost 3.81 GHz)
+  - RAM: 251 GiB (8 × 32 GB DDR5 ECC reg., base config)
+  - Boot mode: UEFI
+  - Disks: `/dev/nvme0n1` Kioxia KCD8XRUG1T92 1.92 TB serial `16S0A0BVTM7J` used for OS (root partition `nvme0n1p4`, 32 GiB swap on `nvme0n1p1`, 256 MiB ESP on `nvme0n1p2`, 1 GiB `/boot` ext3 on `nvme0n1p3`); `/dev/nvme1n1` Kioxia KCD8XRUG1T92 1.92 TB serial `16U0A1FWTM7J` used for cache
+- **Order:** Hetzner Robot order `B20260429-3425843-3000550`, AX162-R, ordered and activated 2026-04-29
 
 ### Builder 3 — Hetzner Server Auction #2986106
 
 - **IPv4:** `142.132.203.62`
 - **IPv6:** `2a01:4f8:261:4f4b::2`
-- **Username:** `root`
-- **Initial state:** booted into Hetzner Rescue System
-- **Server host keys:**
+- **Installed hostname:** `expose-builder-nothing`
+- **Status:** provisioned, reachable over public SSH, and reboot-tested after GRUB repair
+- **Routine SSH user:** `ccheever`
+- **Admin SSH user:** `root`
+- **Installed OS:** Ubuntu 24.04.3 LTS, kernel `6.8.0-100-generic`
+- **Installed ED25519 host key:** `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEVfScCLq1Jg+s0xlkcSFN4iODPRn6H3Jzq3fldIZaFu root@expose-builder-nothing`
+- **Installed ED25519 fingerprint:** `SHA256:NgKL/AnvojJbvesi/QYZIHS+4kS1xMJbTCbisvl7+a4`
+- **Build root:** `/home/ccheever/expose-build`
+- **Cache mount:** `/var/cache/expose-build` from `/dev/nvme0n1p1`, UUID `e0af561a-72f2-4502-9c8f-56f26034f872`, ext4 `rw,noatime`
+- **Root disk after installed boot:** `/dev/nvme1n1`; the rescue-time root disk enumerated as `/dev/nvme0n1`
+- **ccache:** version 4.9.1, max size `350G`; trivial two-compile smoke produced a cache hit on 2026-04-29
+- **sccache:** version 0.7.7, local disk cache active under `/var/cache/expose-build/sccache`; S3 credentials not yet installed
+- **Tailscale:** package installed; not yet enrolled because no auth key was supplied
+- **Services:** `expose-sccache`, `fail2ban`, and `nftables` active
+- **Smoke tests:** LLP 0116 Pixel and LLP 0114 Nothing cloud-builder smoke tests not yet passed. The Nothing lane is staged with repo copy at `/home/ccheever/projects/expose`, stock boot bundle, vendor modules, stock module-signing cert, kernel config, ABI symlist, `android-common-6.6-2025-07_r10` source, and canonical Android clang prebuilt `11368308` / `r510928`.
+- **Rescue state before install:** booted into Hetzner Rescue System
+- **Rescue system host keys:**
   - ECDSA 256: `W+RxBRNQUaDwrYFXWpO///A436bTmu149WAjX8pz9B0`
   - ED25519 256: `Yu0/gAQCUvA3rWM1oKzZdrf7WRDmXmdImW232aZ1t/I`
   - RSA 3072: `6rEfRTNCVPjD+t2bbev+5uVPEw8WMha/3PeUKQRX010`
+- **Rescue inventory captured 2026-04-29:**
+  - CPU: AMD Ryzen 5 3600, 6 cores / 12 threads
+  - RAM: 125 GiB
+  - Boot mode: BIOS
+  - Disks: rescue `/dev/nvme0n1` Samsung 512 GB serial `S675NX0R801946` used for OS; rescue `/dev/nvme1n1` Samsung 512 GB serial `S675NX0R822592` used for cache after installed-OS enumeration resolved it as `/dev/nvme0n1`
+  - Note: NVMe enumeration changed between rescue and installed OS. The post-install runbook now defaults `--cache-disk auto` and resolves the non-root NVMe from the installed OS before formatting.
 
 ## Suggested track-to-builder affinity
 
-Per LLP 0120 resource sharing rules, each device track has a preferred builder. Pin once initial OS install is complete:
+Per LLP 0120 resource sharing rules, each device track has a preferred builder. Current practical affinity:
 
 | Track | Suggested hostname | Affinity |
 |-------|--------------------|----------|
-| Pixel 10 Pro XL pair | `expose-builder-pixel` | Builder 1 (or whichever has highest core count once specs known) |
-| Pixel 10a | `expose-builder-pixel-a` | Builder 2 or 3 |
-| Nothing 4a Pro | `expose-builder-nothing` | Builder 2 or 3 |
+| Pixel 10 Pro XL pair | `expose-builder-pixel` | Builder 2 (AX162-R, EPYC 9454P, 48C/96T); the heaviest of the three builders |
+| Pixel 10a | `expose-builder-pixel-a` | Builder 1; second Pixel lane |
+| Nothing 4a Pro | `expose-builder-nothing` | Builder 3 |
 
-Hostnames are suggestions; finalize after initial setup. The build dispatcher only needs `ssh expose-builder-<track>` to resolve consistently across local LAN and Tailscale; pin via `~/.ssh/config` and Tailscale MagicDNS.
+The build dispatcher only needs `ssh expose-builder-<track>` to resolve consistently across local LAN and Tailscale; pin via `~/.ssh/config` and Tailscale MagicDNS once tailnet enrollment is complete.
 
-## SSH access
+2026-04-29 operational note: during the Clear `bootimg-d6-clear-drm-smoke-hid-009` build, the Mac did not yet resolve `ssh expose-builder-nothing`. Direct public-IP SSH to Builder 3 now works when pinned to the installed ED25519 host key, and Builder 3 has the core Nothing source, stock inputs, canonical clang prebuilt, and project-staged boot-image tools available. It can build LLP 0120 Nothing artifacts from `/home/ccheever/projects/expose`, but it still needs SSH alias/Tailscale propagation and the formal LLP 0114 smoke-test baseline. Future attended phone probes still need artifacts copied back to the host that physically owns the phone.
 
-First connection to each builder, with strict host key verification:
+2026-04-29 follow-up: Builder 3 successfully produced the Clear target-child Nothing artifact `bootimg-d6-clear-drm-target-child-hid-001` (`sha256=8ed5ee576a45901dc04cbcc3f5f468dae731fbca80b4c9f1379d44848e44028e`) from `/home/ccheever/projects/expose-codex-llp0120` after project-staged `mkbootimg`/`unpack_bootimg` were put ahead of Ubuntu's broken `/usr/bin/mkbootimg`. The build used system Ubuntu clang 18.1.3 rather than the canonical Android clang prebuilt, so it is an operational probe artifact, not the final LLP 0114 smoke-test baseline. For current LLP 0120 work, run Nothing builds on Builder 3 and use `build-machine` only for attached-phone orchestration unless a runbook explicitly says otherwise.
+
+2026-04-29 follow-up: Builder 3 successfully produced the Clear focused IN_FORMATS/SDE property artifact `bootimg-d6-clear-drm-informats-hid-010` from `/home/ccheever/projects/expose` over pinned public-IP SSH, using Android clang `11368308` / `r510928` and the project-staged `mkbootimg`/`unpack_bootimg` pair. The output was copied back to `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-informats-hid-010/boot.img` and hashed `159a39bb0f3df9b027e2f803454abf918517a75f019eb4fd7a66b0cdbcac4f47`. This validates Builder 3 for iterative LLP 0120 Nothing artifacts while the alias/Tailscale cleanup remains open.
+
+## Rescue SSH access
+
+First rescue-mode connection to each builder, with strict host key verification:
 
 ```sh
 # Replace SHA256:... with the ED25519 fingerprint from the server entry above.
@@ -69,31 +154,47 @@ ssh -o "StrictHostKeyChecking=ask" \
     root@162.55.135.198
 ```
 
-Verify the fingerprint matches one of the three listed above before accepting. If the prompt's fingerprint does not match, abort and contact Hetzner support — do not proceed.
+Verify the fingerprint matches one of the rescue fingerprints listed above before accepting. If the prompt's fingerprint does not match, abort and contact Hetzner support — do not proceed.
 
-After verification, optionally pre-populate `~/.ssh/known_hosts` with all three host keys for each builder so SSH clients verify silently.
+These keys identify the Hetzner Rescue System only. Do not pin them to the final `expose-builder-*` aliases. LLP 0125 defines the post-install host-key capture path and requires installed-OS host keys to be recorded separately after `installimage`.
 
-## Initial setup TODO (per builder)
+## Bring-up authority
 
-To run before the builder is usable for the sprint. Done once per machine; identical script across all three.
+LLP 0125 is the authoritative bring-up plan for these builders. The old shorthand setup list is intentionally not repeated here because it hid important trust and smoke-test details.
 
-1. Boot from rescue into installer (`installimage`), pick a recent Ubuntu 24.04 LTS or Debian 12 image.
-2. Set hostname per the affinity table above (`expose-builder-pixel`, etc.).
-3. Add `ccheever@M5MacBookPro` ED25519 key to `/root/.ssh/authorized_keys` (Hetzner installer carries this forward from rescue).
-4. Disable password SSH (`PasswordAuthentication no` in `sshd_config`).
-5. Install build prereqs: `build-essential`, `bazel`, `python3`, `git`, kernel-build dependencies (matching the LLP 0116 / Pixel 10 Pro XL toolchain notes).
-6. Install ccache 4+ and configure `CCACHE_DIR` on a dedicated NVMe partition (use the second NVMe if the box has one).
-7. Install sccache and configure the Hetzner Object Storage S3-compatible backend per LLP 0120 Pre-sprint Action A.2 (TODO: provision the bucket separately).
-8. Install Tailscale and join the Expose tailnet so the builder is reachable as `expose-builder-<role>` from the Minisforum and from `~/.ssh/config` on the laptop.
-9. Mirror the Pixel and Nothing kernel source trees onto local disk; warm ccache with one cold build per device.
-10. Verify a Pixel 10 Pro XL Kleaf build reproduces the LLP 0116 SHA `38ee142e...` artifact end-to-end. This is the smoke test.
+Current requirements from LLP 0125:
+
+1. Keep rescue and installed-OS host keys separate.
+2. Capture per-builder disk inventory before partitioning.
+3. Use `ccheever` and `/home/ccheever/expose-build` as the fixed build identity/path.
+4. Configure ccache, sccache, Tailscale, SSH hardening, and packet filtering through the `scripts/cloud-builders/` runbook.
+5. Pass both smoke tests on every builder: the LLP 0116 Pixel common/GKI SHA gate and the LLP 0114 Nothing built-in-initramfs build-only gate.
+6. Record installed hostname, OS version, installed host keys, Tailscale node IDs, cache paths, toolchain pins, disk inventory, and smoke-test pass dates in this file.
+
+## Canonical cloud-builder smoke-test manifest
+
+See LLP 0125 "Canonical smoke-test manifest". This document records live inventory and pass/fail dates; LLP 0125 owns the manifest values and update process.
 
 ## Tracking
 
-- **Cost:** target ~€260-330/mo across the three auction builders + ~€5/mo Hetzner Object Storage for sccache. No setup fees on auction servers.
-- **Billing portal:** Hetzner Robot — server numbers `#2984658`, `#2986106`, `#2987214`.
+- **Cost:** target ~€260-330/mo across the two auction builders (Builders 1 and 3) plus the AX162-R dedicated server for Builder 2 (regular pricing, one-time setup fee, higher monthly base than auction); ~€5/mo Hetzner Object Storage for sccache. Update this line with the actual AX162-R monthly once the first invoice is in.
+- **Billing portal:** Hetzner Robot — active: `#2984658` (Builder 1), `#2985407` (Builder 2, AX162-R), `#2986106` (Builder 3). Cancelled: `#2987214` on 2026-04-29 (original Builder 2 auction box).
 - **Status notes:** record any operational issues (downtime, hardware faults, unusual builds) below as they happen.
 
 ### Operational log
 
 - 2026-04-28 — All three Hetzner Server Auction builders ordered and activated (#2984658, #2986106, #2987214). All three booted to Rescue System; OS install and provisioning pending.
+- 2026-04-29 — Rescue ED25519 host-key fingerprints verified for all three builders, and CPU/RAM/disk inventory captured.
+- 2026-04-29 — Builder 2 installed Ubuntu 24.04 as `expose-builder-pixel`; installed ED25519 host key captured from the installed root via verified rescue SSH. The host did not return to SSH after reboot and is blocked pending Hetzner Robot/KVM/rescue recovery.
+- 2026-04-29 — Builder 1 installed Ubuntu 24.04 as `expose-builder-pixel-a`, then provisioned through `scripts/cloud-builders/bring-up-hetzner-builder.sh`. Public SSH, `ccheever`, `/home/ccheever/expose-build`, NVMe cache mount, ccache, local sccache, SSH hardening, `fail2ban`, and `nftables` verified.
+- 2026-04-29 — Builder 3 installed Ubuntu 24.04 as `expose-builder-nothing`, then provisioned through `scripts/cloud-builders/bring-up-hetzner-builder.sh`. NVMe device enumeration changed between rescue and installed OS; the root disk partition table was repaired, GRUB was reinstalled to `/dev/nvme1n1`, and the host was reboot-tested successfully. Public SSH, `ccheever`, `/home/ccheever/expose-build`, NVMe cache mount, ccache, local sccache, SSH hardening, `fail2ban`, and `nftables` verified.
+- 2026-04-29 — Builder 1 produced the Pixel role-force ACM `init_boot` probe `pixel-d1b-display-usb-drm-core-prekbd-acm-roleforce-nohandoff-001` (`sha256=ee49052aedc8225acf5b48a67f7a06685d9643ef321c1057de2a11f26e6e7920`) after repo and minimal Pixel inputs were staged under `/home/ccheever/expose-build`. The system `/usr/bin/mkbootimg` package on Builder 1 imports a missing `gki` Python module, so the working Android boot-image tools from the Linux phone host were staged under `/home/ccheever/expose-build/tools/android-bootimg` and placed first in `PATH` for this build.
+- 2026-04-29 — Builder 1 also produced the Pixel handoff-marker D1b artifacts `pixel-d1b-display-usb-drm-core-prekbd-handoff-props-001` (`sha256=f007f12692699e757306ed13af58ff910a29c30efedba8c0517e3422b3eb7e1e`) and `pixel-d1b-display-usb-drm-core-prekbd-handoff-props-final-001` (`sha256=11d2f4dc5c6801136de48edd649720f2383c34e6dc5b28de1388026728fe94d5`). Both used the staged `android-bootimg` tools and were copied to `build-machine` for physical Pixel orchestration; no build was performed on the phone host.
+- 2026-04-29 — Builder 2 (#2987214) cancelled in Hetzner Robot after two rescue activations + hardware resets each produced no TCP/22 response over 13-minute polling windows. Cross-checked against Builders 1 and 3 the same day (both reachable) to rule out a Hetzner-wide issue. Replacement AX162-R dedicated server (AMD EPYC 9454P, target FSN1) ordered the same day; awaiting Hetzner order review before rescue boot and bring-up. Cancellation effective 2026-04-29.
+- 2026-04-29 — Builder 3 Nothing lane staging began from `build-machine`: `/home/ccheever/projects/expose`, the `FroggerPro_B4.1-260323-1635` stock boot bundle and vendor modules, stock module-signing cert, kernel config, ABI symlist, and `android-common-6.6-2025-07_r10` source are present. A noncanonical D6 Clear build was observed running from `/home/ccheever/projects/expose-codex-llp0120`; the LLP 0114 smoke-test gate is not closed yet.
+- 2026-04-29 — The observed Builder 3 D6 Clear build reached boot-image repackaging and failed because `/usr/bin/mkbootimg` on Ubuntu 24.04 imports a missing `gki` Python module. The repo runbook and Builder 3 live profile now put `$EXPOSE_BUILD_ROOT/tools/bin` ahead of `/usr/bin`, so builds use the project-staged `mkbootimg`/`unpack_bootimg` pair when present.
+- 2026-04-29 — Canonical Nothing clang prebuilt staged on Builders 1 and 3 through `scripts/cloud-builders/stage-nothing-clang-prebuilt.sh`. The script downloads the exact AOSP Gitiles archive for `platform/prebuilts/clang/host/linux-x86` commit `42d100b025eb5f4a41781348016c148e9e912cf9` directly on each builder, verifies Android clang build `11368308` / `r510928`, and installs it at `/home/ccheever/expose-build/prebuilts/clang/host/linux-x86/clang-prebuilts-11368308/clang-r510928`.
+- 2026-04-29 — Builder 3 then completed the Nothing Clear target-child D3 probe build `bootimg-d6-clear-drm-target-child-hid-001` from `/home/ccheever/projects/expose-codex-llp0120`; the output was copied back to `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-target-child-hid-001/boot.img` and hashed `8ed5ee576a45901dc04cbcc3f5f468dae731fbca80b4c9f1379d44848e44028e`.
+- 2026-04-29 — Builder 3 also completed the Clear visibility/post-state probe build `bootimg-d6-clear-drm-visibility-post-hid-011` from `/home/ccheever/projects/expose-codex-llp0120`; the output was copied back to `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-visibility-post-hid-011/boot.img` and hashed `05dd44aa265a611a88dd4ba0396e002151d23586683f3bdf99a7f2e73be7e4de`. This invocation used system Ubuntu clang 18.1.3, so treat it as an operational probe artifact rather than the canonical LLP 0114 cloud-builder smoke baseline.
+- 2026-04-29 — Builder 3 completed the Clear focused IN_FORMATS/SDE property probe `bootimg-d6-clear-drm-informats-hid-010` from `/home/ccheever/projects/expose` with canonical Android clang `11368308` / `r510928`; the output was copied back to `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-informats-hid-010/boot.img` and hashed `159a39bb0f3df9b027e2f803454abf918517a75f019eb4fd7a66b0cdbcac4f47`.
+- 2026-04-29 — Replacement Builder 2 activated as Hetzner Robot order `B20260429-3425843-3000550`, server `#2985407`, IPv4 `91.98.185.209`, IPv6 `2a01:4f8:2210:29ec::2`. Rescue ED25519 fingerprint matched the order email; hardware inventory matched the ordered configuration (EPYC 9454P 48C/96T, 251 GiB DDR5, 2 × 1.92 TB Kioxia NVMe; UEFI). Installed Ubuntu 24.04 as `expose-builder-pixel` via `scripts/cloud-builders/bring-up-hetzner-builder-install.sh --execute --reboot`; post-install SSH returned ~3.5 minutes after reboot with the captured installed ED25519 fingerprint, demonstrating the failure mode of the original #2987214 box was not present on this hardware. Provisioned through `scripts/cloud-builders/bring-up-hetzner-builder.sh --format-cache-disk`; ccheever user, `/home/ccheever/expose-build`, NVMe cache mount on `/dev/nvme1n1p1`, ccache (1000G), local sccache, SSH hardening, `fail2ban`, and `nftables` verified end-to-end via both `root` and `ccheever` SSH. `scripts/cloud-builders/common.sh` updated so `--builder 2` resolves to the new IP / server number / rescue fingerprint / 1000G ccache cap.
