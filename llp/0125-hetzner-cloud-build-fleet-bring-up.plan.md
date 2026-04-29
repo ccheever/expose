@@ -25,7 +25,7 @@ The plan deliberately does not invest in a configuration management framework (A
 
 LLP 0120 turned the D6 sprint into a bandwidth problem on the build side. Kleaf/Bazel Android kernel builds and repeated `expose-init` rebuilds against both the Nothing source-built kernel (LLP 0114) and the Pixel `init_boot` lane (LLP 0116) are slow enough on a single local box that the sprint's iteration cadence depends on having real cloud throughput. The Minisforum stays close to the phones for `fastboot`/`adb` work; heavy compilation moves to Hetzner.
 
-Three builders is not arbitrary. The active device tracks - Pixel 10 Pro XL pair, Pixel 10a (when it lands), Nothing 4a Pro fleet - have different toolchains, sysroots, and ccache working sets. Sharing one builder serializes them; three builders lets each track keep a warm ccache and a checked-out source tree without thrashing.
+Three builders is not arbitrary. The active device tracks have different toolchains, sysroots, and ccache working sets, but the current phone fleet is Nothing-heavy. The practical split is now one default Pixel lane plus two Nothing-capable lanes, with Builder 2 serving as the Nothing primary because it is the largest machine. Pixel 10a remains planning-only until a unit is in hand; if it becomes the active bottleneck, the affinity can shift again without renaming installed hosts.
 
 Hetzner Server Auction was chosen over hyperscaler instances because:
 
@@ -92,7 +92,7 @@ The Pixel smoke test is the current LLP 0116 common/GKI comparison artifact. It 
 
 That SHA includes path-sensitive build inputs such as `CONFIG_INITRAMFS_SOURCE`. To make the test meaningful across builders, all builders should run reproducibility tests as `ccheever` with `/home/ccheever/expose-build`. If a different path is intentionally used, the expected hash must be recalculated and recorded as a deliberate new smoke-test baseline rather than silently accepted.
 
-The Nothing smoke test proves the Qualcomm/Nothing lane. It should run the current LLP 0114 source-kernel or built-in-initramfs builder script without phone interaction, verify that the standard `inputs.txt` and `manifest.txt` are emitted, and check the expected source refs, stock image hashes, stock-cert fingerprint, toolchain path, marker fields, and output boot-image shape. Builder 2 is the dual-lane overflow host and Builder 3 is the primary Nothing host; Builder 1 is Pixel-only unless the Nothing stock/kernel inputs are intentionally staged there later.
+The Nothing smoke test proves the Qualcomm/Nothing lane. It should run the current LLP 0114 source-kernel or built-in-initramfs builder script without phone interaction, verify that the standard `inputs.txt` and `manifest.txt` are emitted, and check the expected source refs, stock image hashes, stock-cert fingerprint, toolchain path, marker fields, and output boot-image shape. Builder 2 is the primary Nothing host because the active phone fleet is Nothing-heavy and Builder 2 has the most CPU, RAM, and disk headroom. Builder 3 is the secondary Nothing host. Builder 1 is the default Pixel lane unless the Nothing stock/kernel inputs are intentionally staged there later.
 
 ### Shared sccache backend
 
@@ -134,7 +134,7 @@ Pixel common/GKI smoke test:
 - Required native init SHA256: `93bad90fe9145a7faf2e3245aa55523aaba104edc2d63e7b9e1a6fd0585e484c`
 - Expected Builder 1 output SHA256: `7fbdac76278e015ab539fe44b620ddebf2926178cdb5b488d1beb6edf7313075`
 - Expected Builder 2 output SHA256: `606042e655b5a5b269bc641fa33257d979af998eda957048fbbcb1703bdeb059`
-- Builder 3 Pixel status: not staged; Builder 3 is the Nothing-primary host.
+- Builder 3 Pixel status: not staged; Builder 3 is the secondary Nothing host.
 
 Nothing built-in-initramfs smoke test:
 
@@ -200,7 +200,7 @@ Builder 1 must not remain a hand-configured snowflake. Once the configure script
 
 ### Phase 3: Builders 2 and 3 (do in parallel)
 
-Run `bring-up-hetzner-builder-install.sh` followed by `bring-up-hetzner-builder.sh` against the remaining builders using the affinity in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md). The 2026-04-29 inventory assigns Builder 2, the 96-thread EPYC AX162-R, to `expose-builder-pixel` as the Pixel-heavy primary while also staging it for Nothing overflow builds; Builder 1 to `expose-builder-pixel-a`; and Builder 3 to `expose-builder-nothing`. Runs can proceed in parallel when the machines are reachable; they share the sccache backend and do not contend for any other resource.
+Run `bring-up-hetzner-builder-install.sh` followed by `bring-up-hetzner-builder.sh` against the remaining builders using the affinity in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md). The 2026-04-29 inventory now treats Builder 2, the 96-thread EPYC AX162-R, as the Nothing-primary worker while preserving its installed hostname `expose-builder-pixel`; the generated operator SSH alias `expose-builder-nothing-primary` points there. Builder 3 remains `expose-builder-nothing` and is the secondary Nothing worker, while Builder 1 (`expose-builder-pixel-a`) is the default Pixel lane. Runs can proceed in parallel when the machines are reachable; they share the sccache backend and do not contend for any other resource.
 
 Each Phase 3 builder must independently pass the smoke tests for the lanes staged on that builder before it counts as sprint-ready. Do not rely on "it worked on Builder 1, so it'll work here" - the auction-server hardware is heterogeneous and one of the boxes may have a quirk that surfaces only in the kernel build. Stage the other lane's stock/source inputs before expecting a builder to pass that lane.
 
@@ -227,7 +227,7 @@ The plan is done when all of the following hold:
 - **Auction hardware variance.** Two boxes from the same auction listing can have different CPU generations, NVMe vendors, or RAM speeds. Mitigation: run every staged lane's smoke test on the builder assigned to that lane. If one box is meaningfully slower, route the most build-bound track to the fastest box rather than fighting the variance.
 - **Path-sensitive reproducibility drift.** Pixel/Kleaf artifacts can include absolute staged paths such as `CONFIG_INITRAMFS_SOURCE`. Mitigation: standardize the build user and build root across all builders, and treat any new SHA baseline as a documented input change rather than an incidental success.
 - **Toolchain drift.** A Bazel point release or clang prebuilt change between Builder 1 and Builder 2 setup could silently change build outputs. Mitigation: pin exact versions in the Phase 0 manifest and Phase 2 script, then capture the pinned versions in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md) once Builder 1 is green.
-- **Nothing lane omitted by accident.** A Pixel-only smoke test would not prove Qualcomm/Nothing readiness. Mitigation: Done Criteria require the LLP 0114 build-only smoke test on the Nothing-primary host and on the dual-lane Builder 2 overflow host.
+- **Nothing lane omitted by accident.** A Pixel-only smoke test would not prove Qualcomm/Nothing readiness. Mitigation: Done Criteria require the LLP 0114 build-only smoke test on Builder 2, the Nothing-primary host, and on Builder 3, the secondary Nothing host.
 - **Stock input sprawl.** Relaxing the vendor-input boundary could turn the build fleet into an untracked blob-analysis workspace. Mitigation: this LLP allows only the stock inputs named in the canonical smoke-test manifest, stores them outside git under `/home/ccheever/expose-build/firmware`, records hashes, and keeps LLP 0118 reverse-engineering artifacts off the cloud builders.
 - **sccache regression.** sccache occasionally misses on Bazel/Kleaf builds because of how Kleaf wraps clang. Mitigation: ccache is the primary cache; sccache is the cross-builder layer. If sccache turns out to be useless for the kernel path, leave it for general C/C++ work and stop investing in it for kernel builds.
 - **Public SSH exposure and bot noise.** Public IPv4/IPv6 SSH fallback remains useful for recovery but is not private. Mitigation: expose no public service except SSH, enforce key-only login, disable password auth, keep installed host keys pinned, and apply the Phase 1 step 6 baseline (`MaxAuthTries`, `LoginGraceTime`, `MaxStartups`, `fail2ban`, packet filter with loopback/established/outbound allowances) to keep the log noise and CPU cost of bot traffic bounded.
@@ -241,11 +241,11 @@ The plan is done when all of the following hold:
 
 ## Open Questions
 
-- **Should the third builder be reserved for the Pixel 10a track even before that device arrives?** The track-affinity table assumes yes, but if the Pixel 10a slips by more than a week, redirecting that builder to the Nothing track for the duration of the sprint may be higher leverage. Decide this once the Pixel 10a delivery date is firm.
-- **Do we want a fourth (warm spare) builder?** Three builders matches three active tracks with no slack. A fourth builder would absorb a single-box failure without slowing the sprint. The tradeoff is ~€85-110/mo for capacity that may go unused. Defer the decision until at least one of the three builders has been in production use for a week.
+- **Should the third builder stay on the Nothing track once Pixel 10a arrives?** The current affinity gives Nothing the EPYC primary and Builder 3 as secondary capacity because there are multiple active Nothing phones. Revisit if Pixel 10a becomes the active bottleneck.
+- **Do we want a fourth (warm spare) builder?** Three builders now gives one Pixel lane plus two Nothing-capable lanes, with no spare if one machine fails or Pixel 10a becomes active. A fourth builder would absorb a single-box failure without slowing the sprint. The tradeoff is ~€85-110/mo for capacity that may go unused. Defer the decision until at least one of the three builders has been in production use for a week.
 - **Should the Redis sccache backend graduate to Hetzner Object Storage?** Current sprint answer: use Builder 2 Redis over Tailscale because it required no unavailable object-storage credentials and cross-builder hits are proven. Revisit Hetzner Object Storage if cache durability across Builder 2 loss/reboot or Redis memory pressure becomes a real issue.
 - **Should root SSH remain enabled after the fleet is stable?** Root key auth is useful during initial Hetzner recovery, but steady-state operation could move to `ccheever` plus `sudo` and keep root login disabled. Decide after the first replacement drill.
-- **When does this LLP graduate from `Draft` to `Active`?** Most clauses (fixed user `ccheever`, fixed build root `/home/ccheever/expose-build`, role-scoped SHA gates, the scripts under `scripts/cloud-builders/`) are already load-bearing for reproducibility. Plan to promote to `Active` once Builder 3 has passed its clean Nothing smoke and the configure script's idempotent rerun or drift audit is closed across the fleet.
+- **When does this LLP graduate from `Draft` to `Active`?** Most clauses (fixed user `ccheever`, fixed build root `/home/ccheever/expose-build`, role-scoped SHA gates, the scripts under `scripts/cloud-builders/`) are already load-bearing for reproducibility. Plan to promote to `Active` once the configure script's idempotent rerun or drift audit is closed across the fleet and the Nothing-primary alias is installed on operator workstations.
 
 ## Tracking
 

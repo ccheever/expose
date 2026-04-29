@@ -184,6 +184,42 @@ Host $hostname-root
 
 EOF
     done
+    for builder in "${builders[@]}"; do
+        ip="$(builder_ip "$builder")"
+        host_target="$ip"
+        if [ "$host_mode" = tailscale ]; then
+            host_target="$(builder_tailscale_hostname "$builder")"
+        fi
+        repo_known_hosts="$REPO_ROOT/.cache/cloud-builders/known_hosts-builder$builder"
+        case "$builder" in
+            2)
+                cat >> "$tmp_config" <<EOF
+Host expose-builder-nothing-primary
+    HostName $host_target
+    User ccheever
+    IdentityFile $identity_file
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    UserKnownHostsFile $repo_known_hosts
+    GlobalKnownHostsFile /dev/null
+
+EOF
+                ;;
+            3)
+                cat >> "$tmp_config" <<EOF
+Host expose-builder-nothing-secondary
+    HostName $host_target
+    User ccheever
+    IdentityFile $identity_file
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    UserKnownHostsFile $repo_known_hosts
+    GlobalKnownHostsFile /dev/null
+
+EOF
+                ;;
+        esac
+    done
     write_managed_block \
         "$ssh_config_file" \
         "# BEGIN EXPOSE HETZNER BUILDERS" \

@@ -1187,7 +1187,7 @@ The leading substrate is still `/dev/dri/card0`, but the next work is below gene
 
 ## Next Probe
 
-Use Clear/macOS for attended same-boot HID-controlled temporary runs. Use silver/Linux for attached-phone orchestration, stock-artifact inventory, and parallel non-persistent display probes, with strict serial pinning. Build Nothing artifacts on Hetzner Builder 3 by default, or Builder 2 when the EPYC worker is idle, and copy them back to the attached-phone host for the run.
+Use Clear/macOS for attended same-boot HID-controlled temporary runs. Use silver/Linux for attached-phone orchestration, stock-artifact inventory, and parallel non-persistent display probes, with strict serial pinning. Build Nothing artifacts on Hetzner Builder 2 by default via `expose-builder-nothing-primary`; use Builder 3 via `expose-builder-nothing-secondary` for parallel Nothing jobs or when Builder 2 is busy, and copy artifacts back to the attached-phone host for the run.
 
 1. Keep fbcon/VT disabled, preserve the stock-compatible KMI, and keep passing `msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:` through the stage0 module loader.
 2. Do not rerun connector-33/5120x2560, legacy `SETCRTC`, old active-plane-only, VTD/R6130 connector-property probes, selector-link probes, or long RM69260 observe-only probes.

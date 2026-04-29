@@ -21,6 +21,8 @@ scripts/cloud-builders/install-operator-ssh-access.sh --all
 ssh expose-builder-pixel true
 ssh expose-builder-pixel-a true
 ssh expose-builder-nothing true
+ssh expose-builder-nothing-primary true
+ssh expose-builder-nothing-secondary true
 ```
 
 Use `--host-mode tailscale` after Tailscale is installed and MagicDNS resolves the builders:
@@ -67,8 +69,10 @@ Everything else should be recoverable from the repo, `docs/build-infrastructure.
 
 Use the Hetzner builders for compilation:
 
-- `expose-builder-pixel`: Builder 2, Pixel primary and Nothing overflow.
-- `expose-builder-pixel-a`: Builder 1, secondary Pixel or urgent compile lane.
-- `expose-builder-nothing`: Builder 3, Nothing primary.
+- `expose-builder-nothing-primary`: Builder 2, Nothing default; same physical host as historical `expose-builder-pixel`.
+- `expose-builder-nothing-secondary`: Builder 3, secondary Nothing lane.
+- `expose-builder-pixel-a`: Builder 1, Pixel lane or urgent compile spillover.
+- `expose-builder-pixel`: Builder 2's installed hostname; keep it for host-key continuity and Pixel smoke-test history.
+- `expose-builder-nothing`: Builder 3's installed hostname; keep it for host-key continuity and old run logs.
 
 Use `build-machine` or the relevant Mac/Windows bench for phone-attended `adb`, `fastboot`, HID, EDL, and evidence capture. The cloud builders do not have phones attached.

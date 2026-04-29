@@ -59,7 +59,7 @@ builder_rescue_ed25519_sha256() {
     esac
 }
 
-# @ref LLP 0125#bring-up-sequence - hardware inventory moved the heavy Pixel lane to Builder 2.
+# @ref LLP 0125#build-reproducibility-contract - installed hostnames are stable trust identities.
 builder_default_hostname() {
     case "${1:-}" in
         1) printf 'expose-builder-pixel-a\n' ;;
