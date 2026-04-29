@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mount.h>
+#include <sys/prctl.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -67,6 +68,26 @@
 
 #ifndef EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
 #define EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE 0
+#endif
+
+#ifndef EXPOSE_ENABLE_STAGE0_DATA_MARKER
+#define EXPOSE_ENABLE_STAGE0_DATA_MARKER 0
+#endif
+
+#ifndef EXPOSE_STAGE0_DATA_MARKER_PATH
+#define EXPOSE_STAGE0_DATA_MARKER_PATH "/data/local/tmp/expose-stage0-marker.txt"
+#endif
+
+#ifndef EXPOSE_STAGE0_RAMDISK_MARKER_PATH
+#define EXPOSE_STAGE0_RAMDISK_MARKER_PATH "/debug_ramdisk/expose-stage0-marker.txt"
+#endif
+
+#ifndef EXPOSE_STAGE0_DATA_MARKER_ATTEMPTS
+#define EXPOSE_STAGE0_DATA_MARKER_ATTEMPTS 90
+#endif
+
+#ifndef EXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS
+#define EXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS 1
 #endif
 
 #ifndef EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
@@ -227,6 +248,16 @@
 extern char **environ;
 
 static int kmsg_fd = -1;
+
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+static int stage0_data_marker_last_sys_block_count = -1;
+static int stage0_data_marker_last_dev_block_count = -1;
+static int stage0_data_marker_last_by_name_count = -1;
+static int stage0_data_marker_by_name_seen = 0;
+static int stage0_data_marker_storage_probe_ran = 0;
+static int stage0_data_marker_control_plane_ran = 0;
+static int stage0_data_marker_control_metadata_mounted = -1;
+#endif
 
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
 // @ref LLP 0114#m9-self-contained-temporary-os-session - Android pmsg survives into logcat -L when pstore exposes it
@@ -389,6 +420,164 @@ static void reset_kmsg_fd(void) {
         kmsg_fd = -1;
     }
 }
+
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+static const char *stage0_data_marker_mode(void) {
+#if EXPOSE_ENABLE_STAGE0_DWELL
+    return "dwell";
+#elif EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF
+    return "dwell_handoff";
+#elif EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+    return "poll_no_handoff";
+#elif EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
+    return "poll_handoff";
+#else
+    return "none";
+#endif
+}
+
+static int write_stage0_data_marker_file(const char *path, const char *content) {
+    int fd;
+    const char *cursor = content;
+    size_t remaining = strlen(content);
+
+    fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0666);
+    if (fd < 0) {
+        return -1;
+    }
+
+    while (remaining > 0) {
+        ssize_t written = write(fd, cursor, remaining);
+
+        if (written < 0) {
+            int saved_errno = errno;
+            (void)close(fd);
+            errno = saved_errno;
+            return -1;
+        }
+        if (written == 0) {
+            (void)close(fd);
+            errno = EIO;
+            return -1;
+        }
+        cursor += written;
+        remaining -= (size_t)written;
+    }
+
+    (void)fchmod(fd, 0666);
+    (void)fsync(fd);
+    if (close(fd) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+static void mkdir_stage0_marker_parent(const char *path) {
+    char parent[256];
+    char *last_slash;
+
+    if (snprintf(parent, sizeof(parent), "%s", path) >= (int)sizeof(parent)) {
+        return;
+    }
+
+    last_slash = strrchr(parent, '/');
+    if (last_slash == 0 || last_slash == parent) {
+        return;
+    }
+
+    *last_slash = '\0';
+    (void)mkdir(parent, 0755);
+}
+
+static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
+    if (buffer_size == 0) {
+        return;
+    }
+
+    (void)snprintf(buffer, buffer_size,
+        "version=1\n"
+        "tag=%s\n"
+        "pid=%d\n"
+        "ppid=%d\n"
+        "mode=%s\n"
+        "handoff_target=%s\n"
+        "handoff_argv0=%s\n"
+        "poll_seconds=%d\n"
+        "sys_block_count=%d\n"
+        "dev_block_count=%d\n"
+        "by_name_count=%d\n"
+        "by_name_seen=%d\n"
+        "storage_probe_ran=%d\n"
+        "control_plane_ran=%d\n"
+        "control_metadata_mounted=%d\n"
+        "control_seconds=%d\n"
+        "ramdisk_marker_path=%s\n"
+        "marker_path=%s\n",
+        EXPOSE_INIT_TAG,
+        (int)getpid(),
+        (int)getppid(),
+        stage0_data_marker_mode(),
+        EXPOSE_STOCK_INIT_PATH,
+        EXPOSE_STOCK_INIT_ARG0,
+        EXPOSE_STAGE0_DWELL_SECONDS,
+        stage0_data_marker_last_sys_block_count,
+        stage0_data_marker_last_dev_block_count,
+        stage0_data_marker_last_by_name_count,
+        stage0_data_marker_by_name_seen,
+        stage0_data_marker_storage_probe_ran,
+        stage0_data_marker_control_plane_ran,
+        stage0_data_marker_control_metadata_mounted,
+        EXPOSE_STAGE0_CONTROL_SECONDS,
+        EXPOSE_STAGE0_RAMDISK_MARKER_PATH,
+        EXPOSE_STAGE0_DATA_MARKER_PATH);
+    buffer[buffer_size - 1] = '\0';
+}
+
+static void publish_stage0_data_marker(void) {
+    char marker[1024];
+    pid_t pid;
+
+    // @ref LLP 0114#stage0-data-marker-channel - handoff probes need evidence that survives Android log churn
+    format_stage0_data_marker(marker, sizeof(marker));
+    mkdir_stage0_marker_parent(EXPOSE_STAGE0_RAMDISK_MARKER_PATH);
+    if (write_stage0_data_marker_file(EXPOSE_STAGE0_RAMDISK_MARKER_PATH, marker) == 0) {
+        kmsgf("event=stage0_ramdisk_marker_written path=%s", EXPOSE_STAGE0_RAMDISK_MARKER_PATH);
+    } else {
+        kmsgf("event=stage0_ramdisk_marker_failed path=%s errno=%d",
+            EXPOSE_STAGE0_RAMDISK_MARKER_PATH, errno);
+    }
+
+    pid = fork();
+    if (pid < 0) {
+        kmsgf("event=stage0_data_marker_fork_failed path=%s errno=%d",
+            EXPOSE_STAGE0_DATA_MARKER_PATH, errno);
+        return;
+    }
+
+    if (pid == 0) {
+        int attempt;
+
+        (void)prctl(PR_SET_NAME, "expose-marker", 0, 0, 0);
+        reset_kmsg_fd();
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+        reset_pmsg_fd();
+#endif
+        for (attempt = 0; attempt < EXPOSE_STAGE0_DATA_MARKER_ATTEMPTS; attempt++) {
+            mkdir_stage0_marker_parent(EXPOSE_STAGE0_DATA_MARKER_PATH);
+            if (write_stage0_data_marker_file(EXPOSE_STAGE0_DATA_MARKER_PATH, marker) == 0) {
+                _exit(0);
+            }
+            sleep(EXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS);
+        }
+        _exit(2);
+    }
+
+    kmsgf("event=stage0_data_marker_spawned pid=%d path=%s attempts=%d interval=%d",
+        (int)pid, EXPOSE_STAGE0_DATA_MARKER_PATH,
+        EXPOSE_STAGE0_DATA_MARKER_ATTEMPTS,
+        EXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS);
+}
+#endif
 
 static void sanitize_text(char *buffer, ssize_t length) {
     ssize_t i;
@@ -2237,6 +2426,9 @@ static void run_stage0_control_plane(void) {
 
     (void)mkdir("/tmp/expose-control", 0755);
     metadata_mounted = mount_stage0_metadata_ro(metadata_target, 8);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+    stage0_data_marker_control_metadata_mounted = metadata_mounted;
+#endif
 
     kmsgf("event=stage0_control_begin seconds=%d metadata_mounted=%d tmp=/tmp/expose-control",
         EXPOSE_STAGE0_CONTROL_SECONDS, metadata_mounted);
@@ -2395,6 +2587,9 @@ static void run_stage0_dwell(void) {
     (void)mount_stage0_filesystems();
     run_stage0_inventory();
     run_stage0_dwell_countdown("sysrq_crash");
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+    publish_stage0_data_marker();
+#endif
 
     trigger_stage0_exit("no_handoff");
 }
@@ -2445,6 +2640,9 @@ static void run_stage0_dwell_handoff(void) {
 #endif
     run_stage0_inventory();
     run_stage0_dwell_countdown("handoff");
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+    publish_stage0_data_marker();
+#endif
 
     kmsgf("event=stage0_cleanup_begin mode=handoff");
     unmount_stage0_filesystems(mounts);
@@ -2506,6 +2704,14 @@ static void run_stage0_poll(void) {
         by_name_count = count_dir_entries("dev_block_by_name", "/dev/block/by-name", tick == 0 ? 8 : 0);
         udc_count = count_dir_entries("sys_class_udc", "/sys/class/udc", tick == 0 ? 8 : 0);
         power_count = count_dir_entries("sys_class_power_supply", "/sys/class/power_supply", tick == 0 ? 8 : 0);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+        stage0_data_marker_last_sys_block_count = sys_block_count;
+        stage0_data_marker_last_dev_block_count = dev_block_count;
+        stage0_data_marker_last_by_name_count = by_name_count;
+        if (by_name_count > 0) {
+            stage0_data_marker_by_name_seen = 1;
+        }
+#endif
 
 #if EXPOSE_ENABLE_STAGE0_EXPLICIT_DEV
         kmsgf("event=stage0_poll tick=%d sys_block=%d dev_block=%d by_name=%d udc=%d power=%d synthesized=%d synthesized_by_name=%d synth_failures=%d",
@@ -2533,6 +2739,9 @@ static void run_stage0_poll(void) {
         if (!probed_storage && by_name_count > 0) {
             run_stage0_storage_probe();
             probed_storage = 1;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+            stage0_data_marker_storage_probe_ran = 1;
+#endif
         }
 #endif
 
@@ -2548,6 +2757,9 @@ static void run_stage0_poll(void) {
         if (!ran_control_plane && by_name_count > 0) {
             run_stage0_control_plane();
             ran_control_plane = 1;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+            stage0_data_marker_control_plane_ran = 1;
+#endif
         }
 #endif
 
@@ -2570,6 +2782,10 @@ static void run_stage0_poll(void) {
     if (!ran_control_plane) {
         kmsgf("event=stage0_control_skipped reason=no_by_name");
     }
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER
+    publish_stage0_data_marker();
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT

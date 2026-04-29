@@ -12,6 +12,8 @@ OUTPUT_DIR="${OUTPUT_DIR:-$OUTPUT_ROOT/$STAMP}"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-120}"
 WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-60}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
+TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-}"
+RAMDISK_MARKER_PATH="${RAMDISK_MARKER_PATH:-}"
 ADB_SERIAL="${ANDROID_SERIAL:-}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 FAILURES=()
@@ -216,11 +218,25 @@ fi
     echo "flash_locked=$(adb_cmd shell getprop ro.boot.flash.locked | trim_cr)"
     echo "bootloader=$(adb_cmd shell getprop ro.boot.bootloader | trim_cr)"
     echo "sys_boot_completed=$(adb_cmd shell getprop sys.boot_completed | trim_cr)"
+    if [ -n "$TARGET_MARKER_PATH" ]; then
+        echo "target_marker_path=$TARGET_MARKER_PATH"
+    fi
+    if [ -n "$RAMDISK_MARKER_PATH" ]; then
+        echo "ramdisk_marker_path=$RAMDISK_MARKER_PATH"
+    fi
 } >"$OUTPUT_DIR/summary.txt"
 
 capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb_cmd shell getprop
 capture_optional "$OUTPUT_DIR/proc-cmdline.txt" "proc-cmdline" adb_cmd shell cat /proc/cmdline
 capture_optional "$OUTPUT_DIR/proc-version.txt" "proc-version" adb_cmd shell cat /proc/version
+if [ -n "$TARGET_MARKER_PATH" ]; then
+    capture_optional "$OUTPUT_DIR/target-marker-ls.txt" "target-marker-ls" adb_cmd shell ls -l "$TARGET_MARKER_PATH"
+    capture_optional "$OUTPUT_DIR/target-marker.txt" "target-marker" adb_cmd shell cat "$TARGET_MARKER_PATH"
+fi
+if [ -n "$RAMDISK_MARKER_PATH" ]; then
+    capture_optional "$OUTPUT_DIR/ramdisk-marker-ls.txt" "ramdisk-marker-ls" adb_cmd shell ls -l "$RAMDISK_MARKER_PATH"
+    capture_optional "$OUTPUT_DIR/ramdisk-marker.txt" "ramdisk-marker" adb_cmd shell cat "$RAMDISK_MARKER_PATH"
+fi
 capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb_cmd logcat -b all -d
 capture_optional "$OUTPUT_DIR/logcat-last-all.txt" "logcat-last-all" adb_cmd logcat -L -b all -d
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb_cmd shell dmesg

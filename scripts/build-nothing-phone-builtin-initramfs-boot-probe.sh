@@ -40,6 +40,15 @@ Important optional environment:
                             Set to 1 only after the M9 durable evidence channel is selected and documented.
   NATIVE_INIT_STAGE0_PMSG_EVIDENCE
                             Set to 1 to write sparse PID1/payload markers into Android pmsg for logcat -L retrieval.
+  NATIVE_INIT_STAGE0_DATA_MARKER
+                            Set to 1 to write a stage0 marker through the ramdisk and a retrying /data/local/tmp writer.
+  STAGE0_DATA_MARKER_PATH   Android-visible marker path. Defaults to /data/local/tmp/expose-stage0-marker.txt.
+  STAGE0_RAMDISK_MARKER_PATH
+                            Ramdisk marker path copied by the optional Android init rc. Defaults to /debug_ramdisk/expose-stage0-marker.txt.
+  STAGE0_DATA_MARKER_ATTEMPTS
+                            Retry attempts for the /data/local/tmp marker writer. Defaults to 90.
+  STAGE0_DATA_MARKER_INTERVAL_SECONDS
+                            Retry interval for the /data/local/tmp marker writer. Defaults to 1.
   NATIVE_INIT_STAGE0_EXPLICIT_DEV
                             Set to 1 to use tmpfs /dev plus explicit device-node creation in stage0.
   NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES
@@ -234,6 +243,11 @@ NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT="${NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_
 NATIVE_INIT_STAGE0_EXIT_BOOTLOADER="${NATIVE_INIT_STAGE0_EXIT_BOOTLOADER:-0}"
 NATIVE_INIT_STAGE0_DURABLE_EVIDENCE="${NATIVE_INIT_STAGE0_DURABLE_EVIDENCE:-0}"
 NATIVE_INIT_STAGE0_PMSG_EVIDENCE="${NATIVE_INIT_STAGE0_PMSG_EVIDENCE:-0}"
+NATIVE_INIT_STAGE0_DATA_MARKER="${NATIVE_INIT_STAGE0_DATA_MARKER:-0}"
+STAGE0_DATA_MARKER_PATH="${STAGE0_DATA_MARKER_PATH:-/data/local/tmp/expose-stage0-marker.txt}"
+STAGE0_RAMDISK_MARKER_PATH="${STAGE0_RAMDISK_MARKER_PATH:-/debug_ramdisk/expose-stage0-marker.txt}"
+STAGE0_DATA_MARKER_ATTEMPTS="${STAGE0_DATA_MARKER_ATTEMPTS:-90}"
+STAGE0_DATA_MARKER_INTERVAL_SECONDS="${STAGE0_DATA_MARKER_INTERVAL_SECONDS:-1}"
 NATIVE_INIT_STAGE0_EXPLICIT_DEV="${NATIVE_INIT_STAGE0_EXPLICIT_DEV:-0}"
 NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES="${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:-0}"
 NATIVE_INIT_STAGE0_INSPECT_BY_NAME="${NATIVE_INIT_STAGE0_INSPECT_BY_NAME:-0}"
@@ -321,6 +335,42 @@ if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ]; then
     esac
     if [ "$STAGE0_USB_ROLE_FORCE_INTERVAL" -lt 1 ]; then
         echo "ERROR: STAGE0_USB_ROLE_FORCE_INTERVAL must be positive" >&2
+        exit 1
+    fi
+fi
+if [ "$NATIVE_INIT_STAGE0_DATA_MARKER" = "1" ]; then
+    case "$STAGE0_DATA_MARKER_PATH" in
+        /data/local/tmp/*) ;;
+        *)
+            echo "ERROR: STAGE0_DATA_MARKER_PATH must live under /data/local/tmp for postboot adb collection." >&2
+            exit 1
+            ;;
+    esac
+    case "$STAGE0_RAMDISK_MARKER_PATH" in
+        /debug_ramdisk/*) ;;
+        *)
+            echo "ERROR: STAGE0_RAMDISK_MARKER_PATH must live under /debug_ramdisk." >&2
+            exit 1
+            ;;
+    esac
+    case "$STAGE0_DATA_MARKER_ATTEMPTS" in
+        ''|*[!0-9]*)
+            echo "ERROR: STAGE0_DATA_MARKER_ATTEMPTS must be a positive integer" >&2
+            exit 1
+            ;;
+    esac
+    if [ "$STAGE0_DATA_MARKER_ATTEMPTS" -lt 1 ]; then
+        echo "ERROR: STAGE0_DATA_MARKER_ATTEMPTS must be positive" >&2
+        exit 1
+    fi
+    case "$STAGE0_DATA_MARKER_INTERVAL_SECONDS" in
+        ''|*[!0-9]*)
+            echo "ERROR: STAGE0_DATA_MARKER_INTERVAL_SECONDS must be a positive integer" >&2
+            exit 1
+            ;;
+    esac
+    if [ "$STAGE0_DATA_MARKER_INTERVAL_SECONDS" -lt 1 ]; then
+        echo "ERROR: STAGE0_DATA_MARKER_INTERVAL_SECONDS must be positive" >&2
         exit 1
     fi
 fi
@@ -438,6 +488,15 @@ fi
 if [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1)
 fi
+if [ "$NATIVE_INIT_STAGE0_DATA_MARKER" = "1" ]; then
+    AARCH64_CFLAGS+=(
+        -DEXPOSE_ENABLE_STAGE0_DATA_MARKER=1
+        "-DEXPOSE_STAGE0_DATA_MARKER_PATH=\"$STAGE0_DATA_MARKER_PATH\""
+        "-DEXPOSE_STAGE0_RAMDISK_MARKER_PATH=\"$STAGE0_RAMDISK_MARKER_PATH\""
+        "-DEXPOSE_STAGE0_DATA_MARKER_ATTEMPTS=$STAGE0_DATA_MARKER_ATTEMPTS"
+        "-DEXPOSE_STAGE0_DATA_MARKER_INTERVAL_SECONDS=$STAGE0_DATA_MARKER_INTERVAL_SECONDS"
+    )
+fi
 if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1)
 fi
@@ -504,6 +563,13 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_pmsg_evidence=$NATIVE_INIT_STAGE0_PMSG_EVIDENCE"
     if [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" = "1" ]; then
         echo "native_init_stage0_pmsg_mode=sparse-markers"
+    fi
+    echo "native_init_stage0_data_marker=$NATIVE_INIT_STAGE0_DATA_MARKER"
+    if [ "$NATIVE_INIT_STAGE0_DATA_MARKER" = "1" ]; then
+        echo "stage0_data_marker_path=$STAGE0_DATA_MARKER_PATH"
+        echo "stage0_ramdisk_marker_path=$STAGE0_RAMDISK_MARKER_PATH"
+        echo "stage0_data_marker_attempts=$STAGE0_DATA_MARKER_ATTEMPTS"
+        echo "stage0_data_marker_interval_seconds=$STAGE0_DATA_MARKER_INTERVAL_SECONDS"
     fi
     echo "native_init_stage0_explicit_dev=$NATIVE_INIT_STAGE0_EXPLICIT_DEV"
     echo "native_init_stage0_load_vendor_modules=$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES"
@@ -604,6 +670,15 @@ echo "Assembling built-in initramfs root: $INITRAMFS_ROOT"
 rm -rf "$INITRAMFS_ROOT"
 mkdir -p "$INITRAMFS_ROOT/dev" "$INITRAMFS_ROOT/proc" "$INITRAMFS_ROOT/sys"
 install -m 0755 "$NATIVE_INIT_BINARY" "$INITRAMFS_ROOT/expose-init"
+if [ "$NATIVE_INIT_STAGE0_DATA_MARKER" = "1" ]; then
+    mkdir -p "$INITRAMFS_ROOT/system/etc/init" "$INITRAMFS_ROOT/debug_ramdisk"
+    cat >"$INITRAMFS_ROOT/system/etc/init/expose-stage0-data-marker.rc" <<EOF
+on property:sys.boot_completed=1
+    copy $STAGE0_RAMDISK_MARKER_PATH $STAGE0_DATA_MARKER_PATH
+    chown shell shell $STAGE0_DATA_MARKER_PATH
+    chmod 0666 $STAGE0_DATA_MARKER_PATH
+EOF
+fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     install -m 0755 "$STAGE0_PAYLOAD_TOOL_BINARY" "$INITRAMFS_ROOT/expose-tool"
     install -m 0644 "$STAGE0_PAYLOAD_RC_BUILD" "$INITRAMFS_ROOT/expose-rc"
