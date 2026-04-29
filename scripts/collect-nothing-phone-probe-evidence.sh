@@ -8,7 +8,8 @@ set -euo pipefail
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/probe-evidence"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-OUTPUT_DIR="${OUTPUT_DIR:-$OUTPUT_ROOT/$STAMP}"
+OUTPUT_DIR_ARG="${OUTPUT_DIR:-}"
+PROBE_LABEL="${PROBE_LABEL:-}"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-120}"
 WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-60}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
@@ -17,6 +18,14 @@ RAMDISK_MARKER_PATH="${RAMDISK_MARKER_PATH:-}"
 ADB_SERIAL="${ANDROID_SERIAL:-}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 FAILURES=()
+
+usage() {
+    cat >&2 <<EOF
+Usage: $0 [--label LABEL] [--output-dir DIR]
+
+Captures post-probe Android evidence from the Nothing Phone target.
+EOF
+}
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -190,6 +199,39 @@ wait_for_boot_completed() {
     return 0
 }
 
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --label)
+            shift
+            [ "$#" -gt 0 ] || { usage; exit 1; }
+            PROBE_LABEL="$1"
+            ;;
+        --output-dir)
+            shift
+            [ "$#" -gt 0 ] || { usage; exit 1; }
+            OUTPUT_DIR_ARG="$1"
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+if [ -n "$OUTPUT_DIR_ARG" ]; then
+    OUTPUT_DIR="$OUTPUT_DIR_ARG"
+elif [ -n "$PROBE_LABEL" ]; then
+    OUTPUT_DIR="$OUTPUT_ROOT/${STAMP}-${PROBE_LABEL}"
+else
+    OUTPUT_DIR="$OUTPUT_ROOT/$STAMP"
+fi
+
 require_command adb
 
 if [ -z "$ADB_SERIAL" ] && [ "$(adb_device_count)" -gt 1 ]; then
@@ -203,12 +245,15 @@ assert_adb_product_if_available
 wait_for_boot_completed
 
 mkdir -p "$OUTPUT_DIR"
-if [ "$OUTPUT_DIR" = "$OUTPUT_ROOT/$STAMP" ]; then
-    ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
-fi
+case "$OUTPUT_DIR" in
+    "$OUTPUT_ROOT"/*)
+        ln -sfn "$(basename "$OUTPUT_DIR")" "$OUTPUT_ROOT/latest"
+        ;;
+esac
 
 {
     echo "timestamp_utc=$STAMP"
+    echo "probe_label=$PROBE_LABEL"
     echo "serial=$(adb_cmd get-serialno)"
     echo "adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
     echo "bootmode=$(adb_cmd shell getprop ro.bootmode | trim_cr)"

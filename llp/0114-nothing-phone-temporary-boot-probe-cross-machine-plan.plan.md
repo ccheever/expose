@@ -3749,6 +3749,44 @@ Clear M10 EUD-preload gadget-bind serial console results, 2026-04-29 UTC:
   early so they expired before `fastboot boot`. Those are setup failures; the
   `20260429T022810Z` monitor plus `20260429T022831Z` manual boot are the clean
   `014` result.
+- `015` repeated the persistent-tty ACM command path from a committed clean
+  tree: `bootimg-builtin-native-stage0-m10-usb-eud-bind-015-clear-persistent-tty`
+  built from `ff0d9afb27d3b1fe3becfff2e744b14f39432fbc` with `repo_dirty=no`,
+  boot image SHA-256
+  `6efcfb32e6012c88ceddf3bd500f67cccebea58677e20f0c779ac14b6e31f630`,
+  replacement kernel SHA-256
+  `7efe356474cff925861d426c96f9d45988c53253351e4284ebca287907b5d97e`,
+  built-in initramfs manifest SHA-256
+  `6e95d683b192f91bdd0765cd7b520a6b58b41c41ef1ece6b289695cebbc5e129`,
+  and `KBUILD_BUILD_HOST=expose-m10-acm-015`. It kept the full pmsg/ramoops
+  boot cmdline and the EUD-preload module list.
+- `015` evidence: artifact
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-eud-bind-015-clear-persistent-tty/`,
+  host serial monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T023027Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-015-clear-persistent-tty-host-serial-console/`,
+  host USB monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T023032Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-015-clear-persistent-tty-host-usb-ioreg-monitor/`,
+  runner
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T023041Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-015-clear-persistent-tty/`,
+  post-probe Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T023140Z/`,
+  post-bootloader state
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T023147Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-015-clear-persistent-tty-fastboot/`,
+  and final explicit Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T023548Z-post-final-bootimg-builtin-native-stage0-m10-usb-eud-bind-015-clear-persistent-tty/`.
+- `015` result: the serial monitor opened `/dev/cu.usbmodem1101`, wrote
+  `status`, captured `EXPOSE ack command=status tick=2`, wrote `reboot`,
+  captured `EXPOSE ack command=reboot tick=7`, and then saw the expected
+  command-induced disconnect. The runner recorded `fastboot boot` `OKAY`,
+  `saw_fastboot_handoff=yes`, and `result=android`; final Android evidence
+  showed `sys_boot_completed=1`, slot `_a`, verified boot state `orange`,
+  bootloader `00324-PAKALA-1`, and the stock Nothing `FroggerPro` fingerprint.
+- `015` pmsg result: post-probe `logcat -L` preserved
+  `event=stage0_enter mode=poll_no_handoff tag=builtin-native-stage0-m10-usb-eud-bind-015`,
+  `event=usb_tty_command tick=2 command=status`, and
+  `event=usb_tty_ack tick=2 command=status result=33 errno=22`. The
+  command-induced reboot happened quickly enough that the host serial transcript
+  is the authoritative evidence for the later `reboot` ACK.
 - interpretation: M10 now has an operational same-boot ACM control channel on
   Clear/macOS. The next useful work is protocol and tooling hardening: explicit
   command framing, structured `status` payloads, host-monitor success semantics
