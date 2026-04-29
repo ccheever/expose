@@ -1,0 +1,56 @@
+# Expose stage0 D3 RM69260 pre-disable/off-on payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - test one Android/HWC sequencing variable: a clean KMS off state before the accepted RM modeset.
+log begin d3 drm rm69260 predisable offon payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional sgm_force_mod /sys/module/expose_sgm_force_regulators
+stat-optional panel_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional rm_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0
+stat-optional sde_debug /sys/kernel/debug/dri/0/debug
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional pre_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-pre.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 64 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional pre_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 256 64 /tmp/expose-control/cmd-dma-pre.txt
+read-file-chunks-optional pre_sched /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/cmd_sched_params 256 64 /tmp/expose-control/cmd-sched-pre.txt
+read-file-chunks-optional pre_cesta /sys/kernel/debug/sde_cesta_0/status 384 64 /tmp/expose-control/cesta-pre.txt
+drm-core-state rm69260-predisable-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-predisable-offon /dev/dri/card0 8 70 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 predisable-brightness-16383-postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 predisable p0
+drm-core-state rm69260-predisable-p0 /dev/dri/card0 1 /tmp/expose-control/drm-core-p0.txt 62 164 86
+read-file-chunks-optional p0_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-p0.txt
+read-file-chunks-optional p0_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p0.txt
+read-file-chunks-optional p0_bl /sys/class/backlight/panel0-backlight/brightness 80 64 /tmp/expose-control/bl-brightness-p0.txt
+read-file-chunks-optional p0_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p0.txt
+read-file-chunks-optional p0_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p0.txt
+read-file-chunks-optional p0_sched /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/cmd_sched_params 384 64 /tmp/expose-control/cmd-sched-p0.txt
+read-file-chunks-optional p0_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-p0.txt
+read-file-chunks-optional p0_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 64 /tmp/expose-control/sde-evtlog-p0.txt
+read-file-chunks-optional p0_fence /sys/kernel/debug/dri/0/debug/hw_fence_status 512 64 /tmp/expose-control/sde-hw-fence-p0.txt
+sleep 6
+log sample rm69260 predisable p6
+read-file-chunks-optional p6_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p6.txt
+read-file-chunks-optional p6_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p6.txt
+read-file-chunks-optional p6_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p6.txt
+read-file-chunks-optional p6_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-p6.txt
+read-file-chunks-optional p6_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 64 /tmp/expose-control/sde-evtlog-p6.txt
+sleep 24
+log sample rm69260 predisable p30
+read-file-chunks-optional p30_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p30.txt
+read-file-chunks-optional p30_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p30.txt
+read-file-chunks-optional p30_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-p30.txt
+drm-core-state rm69260-predisable-p30 /dev/dri/card0 1 /tmp/expose-control/drm-core-p30.txt 62 164 86
+kmsg-grep-optional kpredisable predisable 2048 8 /tmp/expose-control/kmsg-predisable.txt
+kmsg-grep-optional ksetmode dsi_display_set_mode 2048 8 /tmp/expose-control/kmsg-dsi-setmode.txt
+kmsg-grep-optional kpower dsi_display_set_power 2048 8 /tmp/expose-control/kmsg-dsi-power.txt
+kmsg-grep-optional kpanel dsi_panel_power_on 2048 8 /tmp/expose-control/kmsg-panel-poweron.txt
+kmsg-grep-optional kdpms SDE_MODE_DPMS 2048 8 /tmp/expose-control/kmsg-dpms.txt
+kmsg-grep-optional kkick kickoff 2048 8 /tmp/expose-control/kmsg-kickoff.txt
+kmsg-grep-optional kframe framedone 2048 8 /tmp/expose-control/kmsg-framedone.txt
+kmsg-grep-optional ktimeout timeout 2048 8 /tmp/expose-control/kmsg-timeout.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 predisable offon payload

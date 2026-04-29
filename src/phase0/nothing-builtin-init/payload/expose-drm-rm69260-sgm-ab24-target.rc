@@ -1,0 +1,44 @@
+# Expose stage0 D3 RM69260 SGM-held AB24 framebuffer payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - stock SurfaceFlinger reports AB24 for the framebuffer surface, so test it after the standard accepted RM commit path.
+log begin d3 drm rm69260 sgm ab24 payload
+
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional sgm_force_mod /sys/module/expose_sgm_force_regulators
+stat-optional sgm_i2c /sys/bus/i2c/devices/0-0035
+read-file-chunks-optional regulator_summary_pre /sys/kernel/debug/regulator/regulator_summary 4096 44 /tmp/expose-control/regulator-summary-pre.txt
+read-file-chunks-optional dsi1_status_pre /sys/class/drm/card0-DSI-1/status 80 40 /tmp/expose-control/dsi1-status-pre.txt
+read-file-chunks-optional dsi1_enabled_pre /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/dsi1-enabled-pre.txt
+read-file-chunks-optional brightness_pre /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/brightness-pre.txt
+read-file-chunks-optional num_bl_pre /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/num-bl-pre.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional rm_state_pre /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 44 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional rm_cmd_dma_pre /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 44 /tmp/expose-control/rm-cmd-dma-pre.txt
+drm-core-state rm69260-ab24-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+
+drm-target-smoke d3-drm-rm69260-sgm-ab24 /dev/dri/card0 8 80 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 ab24-brightness-16383-postmin
+
+log sample rm69260 ab24 p0
+drm-core-state rm69260-ab24-p0 /dev/dri/card0 1 /tmp/expose-control/drm-core-p0.txt 62 164 86
+read-file-chunks-optional dsi1_status_p0 /sys/class/drm/card0-DSI-1/status 80 40 /tmp/expose-control/dsi1-status-p0.txt
+read-file-chunks-optional dsi1_enabled_p0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/dsi1-enabled-p0.txt
+read-file-chunks-optional brightness_p0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/brightness-p0.txt
+read-file-chunks-optional num_bl_p0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/num-bl-p0.txt
+read-file-chunks-optional rm_state_p0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 44 /tmp/expose-control/rm-state-p0.txt
+read-file-chunks-optional rm_cmd_dma_p0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 44 /tmp/expose-control/rm-cmd-dma-p0.txt
+
+sleep 6
+log sample rm69260 ab24 p6
+read-file-chunks-optional num_bl_p6 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/num-bl-p6.txt
+read-file-chunks-optional rm_state_p6 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 44 /tmp/expose-control/rm-state-p6.txt
+read-file-chunks-optional rm_cmd_dma_p6 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 44 /tmp/expose-control/rm-cmd-dma-p6.txt
+read-file-chunks-optional regulator_summary_p6 /sys/kernel/debug/regulator/regulator_summary 4096 44 /tmp/expose-control/regulator-summary-p6.txt
+drm-core-state rm69260-ab24-p6 /dev/dri/card0 1 /tmp/expose-control/drm-core-p6.txt 62 164 86
+
+sleep 24
+log sample rm69260 ab24 p30
+read-file-chunks-optional num_bl_p30 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/num-bl-p30.txt
+read-file-chunks-optional rm_state_p30 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 44 /tmp/expose-control/rm-state-p30.txt
+read-file-chunks-optional rm_cmd_dma_p30 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 44 /tmp/expose-control/rm-cmd-dma-p30.txt
+drm-core-state rm69260-ab24-p30 /dev/dri/card0 1 /tmp/expose-control/drm-core-p30.txt 62 164 86
+
+log done d3 drm rm69260 sgm ab24 payload

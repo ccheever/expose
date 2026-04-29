@@ -5563,8 +5563,39 @@ static void stage0_usb_console_write_status(int fd, int tick) {
 }
 #endif
 
+static int stage0_usb_console_command_separator(char ch) {
+    return ch == '\0' || ch == '\n' || ch == '\r' || ch == '\t' || ch == ' ';
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - ACM reads can include the stage0 prompt
+// that advertises "status|reboot|panic"; only exact command tokens are actionable.
+static int stage0_usb_console_has_command(const char *data, const char *command) {
+    size_t command_len = strlen(command);
+    const char *cursor = data;
+
+    while (*cursor != '\0') {
+        const char *token_start;
+        size_t token_len;
+
+        while (*cursor != '\0' && stage0_usb_console_command_separator(*cursor)) {
+            cursor++;
+        }
+        token_start = cursor;
+        while (*cursor != '\0' && !stage0_usb_console_command_separator(*cursor)) {
+            cursor++;
+        }
+
+        token_len = (size_t)(cursor - token_start);
+        if (token_len == command_len && memcmp(token_start, command, command_len) == 0) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
 static void stage0_usb_console_handle_command(int fd, int tick, const char *phase, const char *data) {
-    if (strstr(data, "status") != 0) {
+    if (stage0_usb_console_has_command(data, "status")) {
         kmsgf("event=stage0_usb_console_command tick=%d phase=%s command=status", tick, phase);
         STAGE0_USB_PMSG_MARKER("event=usb_tty_command tick=%d command=status", tick);
 #if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
@@ -5573,7 +5604,7 @@ static void stage0_usb_console_handle_command(int fd, int tick, const char *phas
         stage0_usb_console_write_ack(fd, tick, "status");
     }
 
-    if (strstr(data, "panic") != 0) {
+    if (stage0_usb_console_has_command(data, "panic")) {
         kmsgf("event=stage0_usb_console_command tick=%d phase=%s command=panic", tick, phase);
         STAGE0_USB_PMSG_MARKER("event=usb_tty_command tick=%d command=panic", tick);
         stage0_usb_console_write_ack(fd, tick, "panic");
@@ -5581,7 +5612,7 @@ static void stage0_usb_console_handle_command(int fd, int tick, const char *phas
         write_text_file("/proc/sysrq-trigger", "c\n");
     }
 
-    if (strstr(data, "reboot") != 0) {
+    if (stage0_usb_console_has_command(data, "reboot")) {
         kmsgf("event=stage0_usb_console_command tick=%d phase=%s command=reboot", tick, phase);
         STAGE0_USB_PMSG_MARKER("event=usb_tty_command tick=%d command=reboot", tick);
         stage0_usb_console_write_ack(fd, tick, "reboot");

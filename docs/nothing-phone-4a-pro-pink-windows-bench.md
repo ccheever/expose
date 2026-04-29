@@ -164,6 +164,30 @@ The drill is allowed to write `boot_a` and restore stock `boot_a`. It is not a g
 - Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T210551Z`, `status=passed`, `gap_count=0`
 - The review validated two passive captures with `no_drill=yes` and confirmed Pink was back in stock Android/ADB after the transient screen observation.
 
+2026-04-29 UTC installed-mode D6 kickoff snapshot safety result:
+
+- Probe artifact: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-rm69260-kickoff-snapshot-hid-061/boot.img`
+- Probe image SHA-256: `fbf435b8859f9c406a6e921c6699f179c437337a6fa368d1879237cb1b5897d6`
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T214117Z-bootimg-d6-pink-rm69260-kickoff-snapshot-061-installed.zip`
+- Zip SHA-256: `bd730ab9f781186beb30981885c414a5578792e45c5d977d914cf93629238852`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T214131Z`, `status=passed`, `gap_count=0`
+- The wrapper validated pre/post passive captures, flashed the longer-dwell kickoff snapshot image to `boot_a`, observed expected bootloader-fastboot return with `probe_fastboot_ok=True`, restored stock `boot_a`, and returned to stock Android with `restore_boot_ok=True` and `post_restore_kernel` containing `kleaf@build-host`.
+- This proves the 150-second kickoff snapshot image is survivable in Pink installed mode. Treat any panel observation during this run as attended physical evidence only when separately recorded by the operator; the Windows bench still has no same-boot telemetry.
+
+Repeat check: `bootimg-d6-pink-rm69260-kickoff-snapshot-061-repeat-002` reran the same staged image and again passed. The copied-back zip `roms-etc/nothing-windows-evidence-zips/20260429T214725Z-bootimg-d6-pink-rm69260-kickoff-snapshot-061-repeat-002.zip` has SHA-256 `0cc636d100945f96e03bd04c76a882663e327f0c3ef46e1c3db5d0200b1aae6c`; local review `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T214738Z` passed with `gap_count=0`, `probe_fastboot_ok=True`, and `restore_boot_ok=True`.
+
+2026-04-29 UTC installed-mode D6 `062` closure safety results:
+
+- `bootimg-d6-clear-drm-rm69260-blocking-commit-hid-062` staged to Windows with probe SHA-256 `4b084bb04b4eca5e3d04387efd43f2484eb7fffb2f8da310de0a02d1e5a84319` and passed as `bootimg-d6-pink-rm69260-blocking-commit-062-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T215713Z-bootimg-d6-pink-rm69260-blocking-commit-062-installed.zip`
+- Zip SHA-256: `488ad73dfcef4c158196f9db1f39be1488702437c2c5616ec78af4ac23a05fd8`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T215731Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- `bootimg-d6-clear-drm-rm69260-sgm-sde-debugfs-full-hid-062` staged to Windows with probe SHA-256 `3ca8712b3bd2d72e86c34ca3b0765292820928fd9000154eafb655ad937f0640` and passed as `bootimg-d6-pink-rm69260-sgm-sde-debugfs-full-062-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T220249Z-bootimg-d6-pink-rm69260-sgm-sde-debugfs-full-062-installed.zip`
+- Zip SHA-256: `7e6b4bbb4630f54dd04e01a8bf0596fa3de4cca12780d714496eab2e37a36fbf`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T220311Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- These runs extend Pink installed-mode coverage to the latest blocking-commit and full SGM/SDE debugfs closure images. They do not add Pink same-boot telemetry or a new physical panel observation.
+
 For the normal installed-mode bench session, prefer the wrapper so pre/post passive captures and export happen consistently:
 
 ```powershell
