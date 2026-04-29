@@ -13,6 +13,7 @@ EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-FroggerPro}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-${ANDROID_SERIAL:-}}"
 WAIT_FOR_RETURN_SECONDS="${WAIT_FOR_RETURN_SECONDS:-180}"
 WAIT_FOR_HANDOFF_SECONDS="${WAIT_FOR_HANDOFF_SECONDS:-30}"
+TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE="${TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE:-0}"
 PROBE_LABEL="${PROBE_LABEL:-stock-boot-control}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTPUT_DIR="$OUTPUT_ROOT/${STAMP}-${PROBE_LABEL}"
@@ -75,6 +76,7 @@ ln -sfn "$(basename "$OUTPUT_DIR")" "$OUTPUT_ROOT/latest"
     echo "fastboot_serial=$FASTBOOT_SERIAL"
     echo "wait_for_return_seconds=$WAIT_FOR_RETURN_SECONDS"
     echo "wait_for_handoff_seconds=$WAIT_FOR_HANDOFF_SECONDS"
+    echo "tolerate_fastboot_boot_status_read_failure=$TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE"
     echo "expected_adb_product=$EXPECTED_ADB_PRODUCT"
     echo "expected_fastboot_product=$EXPECTED_FASTBOOT_PRODUCT"
 } >"$OUTPUT_DIR/summary.txt"
@@ -110,10 +112,21 @@ append_file_if_present "pre_bootloader_bundle_summary" "$pre_bundle/summary.txt"
 record_line "pre_bootloader_bundle=$pre_bundle"
 
 echo "Temporarily booting probe image"
-if ! fastboot_cmd boot "$BOOT_IMAGE" >"$OUTPUT_DIR/fastboot-boot.txt" 2>&1; then
-    record_line "result=fastboot_boot_failed"
-    echo "ERROR: fastboot boot failed. See $OUTPUT_DIR/fastboot-boot.txt" >&2
-    exit 1
+set +e
+fastboot_cmd boot "$BOOT_IMAGE" >"$OUTPUT_DIR/fastboot-boot.txt" 2>&1
+fastboot_boot_status=$?
+set -e
+if [ "$fastboot_boot_status" -ne 0 ]; then
+    if [ "$TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE" = "1" ] &&
+            grep -q "Sending 'boot.img'.*OKAY" "$OUTPUT_DIR/fastboot-boot.txt" &&
+            grep -Eq "Status read failed|usb_read failed" "$OUTPUT_DIR/fastboot-boot.txt"; then
+        record_line "fastboot_boot_status=$fastboot_boot_status"
+        record_line "fastboot_boot_warning=status_read_failed_after_upload"
+    else
+        record_line "result=fastboot_boot_failed"
+        echo "ERROR: fastboot boot failed. See $OUTPUT_DIR/fastboot-boot.txt" >&2
+        exit 1
+    fi
 fi
 
 result_state="unknown"

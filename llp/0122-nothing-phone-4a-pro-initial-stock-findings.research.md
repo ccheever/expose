@@ -307,9 +307,9 @@ The boot image (`sha256=e8875de3729313556106ade0714683b5dc654833bdfaefd80eb36989
 
 showed source stage0 marker `kleaf@expose-d1b-prekbd-acm-001` and pre-keyboard status `drm=11`, `graphics=-1`, `fb0=0/0`, `tty0=0/0`, `tty1=0/0`, with `/dev/dri/card0` present and DRM samples including `card0-sde-crtc-2` and `renderD128`. The build host also saw the ACM gadget as `/dev/ttyACM0`, but local permissions blocked opening the node. The display conclusion is still positive: stock-KMI no-handoff reaches a DRM/KMS device; the console conclusion remains negative for fbdev/VT.
 
-## D3 DRM Smoke Renderer Snapshot
+## D3 DRM/KMS Renderer Snapshot
 
-Two follow-up silver/Linux no-handoff probes on 2026-04-29 ran a tiny DRM/KMS renderer from the stage0 payload.
+Follow-up silver/Linux no-handoff probes on 2026-04-29 ran a tiny DRM/KMS renderer from the stage0 payload.
 
 The first artifact was:
 
@@ -339,9 +339,30 @@ Its boot image SHA-256 was `06e8ed7752b095d3a00cdca436120836fc9e28f6cd2c497578ec
 
 recorded `payload_drm_smoke_legacy_failed errno=22 mode=5120x2560`, then `payload_drm_smoke_done result=failed step=atomic method=none errno=22 mode=5120x2560`.
 
-Both runs returned silver to stock Android on slot `_a` with verified boot `orange` and `sys_boot_completed=1`. The host-side ACM gadget enumerated each time as `Expose Stage0 Console`, but `/dev/ttyACM0` remained unreadable by the current Linux user.
+Those two runs returned silver to stock Android on slot `_a` with verified boot `orange` and `sys_boot_completed=1`. The host-side ACM gadget enumerated each time as `Expose Stage0 Console`, but `/dev/ttyACM0` remained unreadable by the current Linux user.
 
-Practical implication: the renderer can enumerate DRM/KMS and can allocate, map, and draw into a dumb buffer, but D3 display-up is not crossed. The next display probe should instrument connector, encoder, CRTC, plane, property IDs, framebuffer format, and the atomic request, or use a narrower MSM/DRM-client-helper path. Repeating the same raw modeset without new state will not add useful evidence.
+The diagnostic/driver-preferred artifact then changed the variables that mattered:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-kms-target-nonblock-001-silver/
+```
+
+Its boot image SHA-256 was `3ca9519a31ff70909bcda998088db48973009e65cf4b877f3afe022d89b551de`. The manual run directory and post-Android pmsg bundle were:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T063625Z-d1b-stockkmi-kms-target-nonblock-001-silver-manual/
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T064014Z/
+```
+
+The improved scan found DRM resources `connectors=3`, `encoders=3`, `crtcs=4`, active CRTC `166` at `1080x2400`, and primary plane `88`. Plane-only updates on the active CRTC failed with `EINVAL`, but the full atomic path selected connector `62`, encoder `61`, CRTC `166`, plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. The submitted atomic properties included connector `CRTC_ID=20`, CRTC `MODE_ID=23`, CRTC `ACTIVE=22`, plane `FB_ID=17`, plane `CRTC_ID=20`, source properties `9/10/11/12`, and CRTC box properties `13/14/15/16`. Atomic `TEST_ONLY` succeeded, then the real nonblocking commit returned:
+
+```text
+payload_drm_atomic_result req=3 test=0 nb=1 ret=0 errno=0
+```
+
+Silver again returned to stock Android on slot `_a` with verified boot `orange` and `sys_boot_completed=1`.
+
+Practical implication: the renderer can enumerate DRM/KMS, allocate/map/draw a dumb buffer, and now complete a real atomic KMS commit when it uses the driver-current connector `62` path. D3 is still not complete until physical pixels or an equivalent on-screen text proof are captured, but the software modeset gate is no longer the blocker.
 
 ## First Temporary Boot Probe
 

@@ -127,6 +127,10 @@
 #define EXPOSE_ENABLE_STAGE0_STORAGE_PROBE 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG
+#define EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
 #define EXPOSE_ENABLE_STAGE0_CONTROL_PLANE 0
 #endif
@@ -157,6 +161,10 @@
 
 #ifndef EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND
 #define EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND 0
+#endif
+
+#ifndef EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+#define EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS 0
 #endif
 
 #ifndef EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS
@@ -260,6 +268,23 @@
 #error EXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND requires EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
 #endif
 
+// @ref LLP 0120#d4-usb-host--hid-keyboard - capture D1b/E1 state before any keyboard-role switch
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#error EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS requires EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS && !EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#error EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS requires EXPOSE_ENABLE_STAGE0_USB_CONTROL
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS && !EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#error EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS requires EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS && EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+#error EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS expects ACM or HID command status, not NCM
+#endif
+
 #if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS < 1
 #error EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS must be positive
 #endif
@@ -294,6 +319,12 @@ static int stage0_marker_by_name_seen = 0;
 static int stage0_marker_storage_probe_ran = 0;
 static int stage0_marker_control_plane_ran = 0;
 static int stage0_marker_control_metadata_mounted = -1;
+static int stage0_marker_storage_boot_header = -1;
+static int stage0_marker_storage_init_boot_header = -1;
+static int stage0_marker_storage_vendor_boot_header = -1;
+static int stage0_marker_storage_super_magic = -1;
+static int stage0_marker_storage_metadata_mounted = -1;
+static int stage0_marker_storage_dsp_mounted = -1;
 static int stage0_marker_explicit_nodes = -1;
 static int stage0_marker_explicit_by_name = -1;
 static int stage0_marker_explicit_failures = -1;
@@ -307,9 +338,17 @@ static int stage0_marker_modules_loaded = -1;
 static int stage0_marker_modules_existed = -1;
 static int stage0_marker_modules_failed = -1;
 static int stage0_marker_modules_skipped = -1;
+static int stage0_marker_ufs_diag_ran = 0;
+static int stage0_marker_ufs_device_exists = -1;
+static int stage0_marker_ufs_driver_registered = -1;
+static int stage0_marker_ufs_driver_bound = -1;
+static int stage0_marker_ufs_deferred_device = -1;
+static int stage0_marker_ufs_deferred_ufs = -1;
 static char stage0_marker_partname_samples[96] = "-";
 static char stage0_marker_block_samples[96] = "-";
 static char stage0_marker_block_parent_samples[96] = "-";
+static char stage0_marker_ufs_driver_name[64] = "-";
+static char stage0_marker_ufs_deferred_sample[96] = "-";
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
@@ -578,7 +617,21 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         "modules_existed=%d\n"
         "modules_failed=%d\n"
         "modules_skipped=%d\n"
+        "ufs_diag_ran=%d\n"
+        "ufs_device_exists=%d\n"
+        "ufs_driver_registered=%d\n"
+        "ufs_driver_bound=%d\n"
+        "ufs_driver_name=%s\n"
+        "ufs_deferred_device=%d\n"
+        "ufs_deferred_ufs=%d\n"
+        "ufs_deferred_sample=%s\n"
         "storage_probe_ran=%d\n"
+        "storage_boot_header=%d\n"
+        "storage_init_boot_header=%d\n"
+        "storage_vendor_boot_header=%d\n"
+        "storage_super_magic=%d\n"
+        "storage_metadata_mounted=%d\n"
+        "storage_dsp_mounted=%d\n"
         "control_plane_ran=%d\n"
         "control_metadata_mounted=%d\n"
         "control_seconds=%d\n"
@@ -611,7 +664,21 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         stage0_marker_modules_existed,
         stage0_marker_modules_failed,
         stage0_marker_modules_skipped,
+        stage0_marker_ufs_diag_ran,
+        stage0_marker_ufs_device_exists,
+        stage0_marker_ufs_driver_registered,
+        stage0_marker_ufs_driver_bound,
+        stage0_marker_ufs_driver_name,
+        stage0_marker_ufs_deferred_device,
+        stage0_marker_ufs_deferred_ufs,
+        stage0_marker_ufs_deferred_sample,
         stage0_marker_storage_probe_ran,
+        stage0_marker_storage_boot_header,
+        stage0_marker_storage_init_boot_header,
+        stage0_marker_storage_vendor_boot_header,
+        stage0_marker_storage_super_magic,
+        stage0_marker_storage_metadata_mounted,
+        stage0_marker_storage_dsp_mounted,
         stage0_marker_control_plane_ran,
         stage0_marker_control_metadata_mounted,
         EXPOSE_STAGE0_CONTROL_SECONDS,
@@ -621,7 +688,7 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
 }
 
 static void publish_stage0_data_marker(void) {
-    char marker[1536];
+    char marker[2048];
     pid_t pid;
 
     // @ref LLP 0114#stage0-data-marker-channel - handoff probes need evidence that survives Android log churn
@@ -863,7 +930,21 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         "%s.modexist=%d\n"
         "%s.modfail=%d\n"
         "%s.modskip=%d\n"
+        "%s.ufsdiag=%d\n"
+        "%s.ufsdev=%d\n"
+        "%s.ufsreg=%d\n"
+        "%s.ufsbound=%d\n"
+        "%s.ufsdriver=%s\n"
+        "%s.ufsdefdev=%d\n"
+        "%s.ufsdefufs=%d\n"
+        "%s.ufsdefsample=%s\n"
         "%s.storage=%d\n"
+        "%s.storageboot=%d\n"
+        "%s.storageinitboot=%d\n"
+        "%s.storagevendorboot=%d\n"
+        "%s.storagesuper=%d\n"
+        "%s.storagemetadata=%d\n"
+        "%s.storagedsp=%d\n"
         "%s.control=%d\n"
         "%s.metadata=%d\n",
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX,
@@ -889,19 +970,33 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_existed,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_failed,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_skipped,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_diag_ran,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_device_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_driver_registered,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_driver_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_driver_name,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_deferred_device,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_deferred_ufs,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_deferred_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_probe_ran,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_boot_header,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_init_boot_header,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_vendor_boot_header,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_super_magic,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_metadata_mounted,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_dsp_mounted,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_plane_ran,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_metadata_mounted);
     buffer[buffer_size - 1] = '\0';
 }
 
 static void publish_stage0_boot_prop_marker(void) {
-    char marker[1536];
+    char marker[3072];
     char value[96];
 
     // @ref LLP 0116#progress-note-pixel-runtime-buildprop-evidence-channel-2026-04-29 - Pixel preserves ramdisk build properties after stock init handoff
     format_stage0_boot_prop_marker(marker, sizeof(marker));
-    (void)snprintf(value, sizeof(value), "expose-v4-by%d-pn%d-sp%d-up%d-vb%d-rb%d-ml%d-mf%d-st%d-ct%d-md%d",
+    (void)snprintf(value, sizeof(value), "expose-v5-by%d-pn%d-sp%d-up%d-vb%d-rb%d-ml%d-mf%d-st%d-sm%d-ct%d-md%d",
         stage0_marker_last_by_name_count,
         stage0_marker_partnames,
         stage0_marker_sysfs_partitions,
@@ -911,8 +1006,23 @@ static void publish_stage0_boot_prop_marker(void) {
         stage0_marker_modules_loaded,
         stage0_marker_modules_failed,
         stage0_marker_storage_probe_ran,
+        stage0_marker_storage_metadata_mounted,
         stage0_marker_control_plane_ran,
         stage0_marker_control_metadata_mounted);
+    if (EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG) {
+        (void)snprintf(value, sizeof(value),
+            "expose-v5-by%d-vb%d-rb%d-ml%d-mf%d-ufsd%d-ufsb%d-ufsr%d-st%d-sm%d",
+            stage0_marker_last_by_name_count,
+            stage0_marker_virtual_blocks,
+            stage0_marker_real_blocks,
+            stage0_marker_modules_loaded,
+            stage0_marker_modules_failed,
+            stage0_marker_ufs_device_exists,
+            stage0_marker_ufs_driver_bound,
+            stage0_marker_ufs_driver_registered,
+            stage0_marker_storage_probe_ran,
+            stage0_marker_storage_metadata_mounted);
+    }
     value[sizeof(value) - 1] = '\0';
 
     if (rewrite_stage0_boot_prop_marker_file(
@@ -1893,6 +2003,327 @@ static int count_dir_entries(const char *label, const char *path, int sample_lim
     return count;
 }
 
+#if EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG
+static int stage0_ufs_debugfs_mount_attempted = 0;
+
+static int stage0_path_exists(const char *path) {
+    struct stat st;
+
+    return stat(path, &st) == 0;
+}
+
+static void stage0_copy_basename(const char *path, char *output, size_t output_size) {
+    const char *base;
+    size_t length;
+
+    if (output_size == 0) {
+        return;
+    }
+
+    base = strrchr(path, '/');
+    base = base == 0 ? path : base + 1;
+    length = strlen(base);
+    if (length >= output_size) {
+        length = output_size - 1;
+    }
+    memcpy(output, base, length);
+    output[length] = '\0';
+    sanitize_text(output, (ssize_t)length);
+}
+
+static void stage0_log_file_chunks(const char *label, const char *path, size_t max_bytes, size_t chunk_bytes) {
+    char buffer[181];
+    int fd;
+    size_t offset = 0;
+
+    if (chunk_bytes == 0 || chunk_bytes >= sizeof(buffer)) {
+        chunk_bytes = sizeof(buffer) - 1;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=file_chunk_open_failed label=%s path=%s errno=%d", label, path, errno);
+        return;
+    }
+
+    while (offset < max_bytes) {
+        ssize_t read_len = pread(fd, buffer, chunk_bytes, (off_t)offset);
+
+        if (read_len < 0) {
+            kmsgf("event=file_chunk_read_failed label=%s path=%s offset=%zu errno=%d",
+                label, path, offset, errno);
+            break;
+        }
+        if (read_len == 0) {
+            if (offset == 0) {
+                kmsgf("event=file_chunk label=%s path=%s offset=0 bytes=0 data=", label, path);
+            }
+            break;
+        }
+
+        sanitize_text(buffer, read_len);
+        kmsgf("event=file_chunk label=%s path=%s offset=%zu bytes=%zd data=%s",
+            label, path, offset, read_len, buffer);
+
+        offset += (size_t)read_len;
+        if (read_len < (ssize_t)chunk_bytes) {
+            break;
+        }
+    }
+
+    (void)close(fd);
+}
+
+static int stage0_file_contains_text(const char *path, const char *needle, size_t max_bytes) {
+    char buffer[4097];
+    int fd;
+    ssize_t read_len;
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return -1;
+    }
+
+    if (max_bytes >= sizeof(buffer)) {
+        max_bytes = sizeof(buffer) - 1;
+    }
+    read_len = read(fd, buffer, max_bytes);
+    (void)close(fd);
+    if (read_len < 0) {
+        return -1;
+    }
+
+    buffer[read_len] = '\0';
+    return strstr(buffer, needle) != 0 ? 1 : 0;
+}
+
+static void stage0_sanitize_prop_sample(char *buffer) {
+    size_t i;
+
+    for (i = 0; buffer[i] != '\0'; i++) {
+        unsigned char value = (unsigned char)buffer[i];
+
+        if (!((value >= 'a' && value <= 'z') ||
+                (value >= 'A' && value <= 'Z') ||
+                (value >= '0' && value <= '9') ||
+                value == '.' || value == '_' || value == '-' || value == ':' || value == '=')) {
+            buffer[i] = '_';
+        }
+    }
+}
+
+static void stage0_read_deferred_sample(char *output, size_t output_size) {
+    char buffer[1025];
+    const char *sample;
+    int fd;
+    ssize_t read_len;
+    size_t length;
+
+    if (output_size == 0) {
+        return;
+    }
+    (void)snprintf(output, output_size, "-");
+
+    fd = open("/sys/kernel/debug/devices_deferred", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        (void)snprintf(output, output_size, "open_errno_%d", errno);
+        return;
+    }
+
+    read_len = read(fd, buffer, sizeof(buffer) - 1);
+    (void)close(fd);
+    if (read_len < 0) {
+        (void)snprintf(output, output_size, "read_errno_%d", errno);
+        return;
+    }
+    if (read_len == 0) {
+        return;
+    }
+
+    buffer[read_len] = '\0';
+    sanitize_text(buffer, read_len);
+    sample = strstr(buffer, "3c400000.ufs");
+    if (sample == 0) {
+        sample = strstr(buffer, "ufs");
+    }
+    if (sample == 0) {
+        sample = buffer;
+    }
+
+    length = strcspn(sample, "\n");
+    if (length >= output_size) {
+        length = output_size - 1;
+    }
+    memcpy(output, sample, length);
+    output[length] = '\0';
+    stage0_sanitize_prop_sample(output);
+}
+
+static void stage0_mount_ufs_debugfs_once(void) {
+    if (stage0_ufs_debugfs_mount_attempted) {
+        return;
+    }
+    stage0_ufs_debugfs_mount_attempted = 1;
+
+    (void)mkdir("/sys/kernel/debug", 0755);
+    if (mount("debugfs", "/sys/kernel/debug", "debugfs", MS_NOSUID | MS_NODEV | MS_NOEXEC, "") == 0) {
+        kmsgf("event=stage0_ufs_debugfs_mount target=/sys/kernel/debug result=ok");
+        return;
+    }
+
+    if (errno == EBUSY) {
+        kmsgf("event=stage0_ufs_debugfs_mount target=/sys/kernel/debug result=busy");
+        return;
+    }
+
+    kmsgf("event=stage0_ufs_debugfs_mount_failed target=/sys/kernel/debug errno=%d", errno);
+}
+
+static int log_platform_driver_matches(const char *phase, const char *needle, int sample_limit) {
+    DIR *dir;
+    struct dirent *entry;
+    int count = 0;
+    int samples = 0;
+
+    dir = opendir("/sys/bus/platform/drivers");
+    if (dir == 0) {
+        kmsgf("event=stage0_ufs_driver_match_open_failed phase=%s path=/sys/bus/platform/drivers errno=%d",
+            phase, errno);
+        return -1;
+    }
+
+    while ((entry = readdir(dir)) != 0) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (strstr(entry->d_name, needle) == 0) {
+            continue;
+        }
+        if (samples < sample_limit) {
+            char label[128];
+            char path[256];
+
+            kmsgf("event=stage0_ufs_driver_candidate phase=%s index=%d name=%s",
+                phase, samples, entry->d_name);
+            if (snprintf(path, sizeof(path), "/sys/bus/platform/drivers/%s", entry->d_name) <
+                    (int)sizeof(path)) {
+                snprintf(label, sizeof(label), "stage0_ufs_driver_%s_%02d", phase, samples);
+                log_path_state(label, path);
+            }
+            samples++;
+        }
+        count++;
+    }
+
+    (void)closedir(dir);
+    kmsgf("event=stage0_ufs_driver_candidates phase=%s needle=%s count=%d samples=%d",
+        phase, needle, count, samples);
+    return count;
+}
+
+static void log_known_ufs_driver_paths(const char *phase) {
+    static const char *const candidates[] = {
+        "ufs",
+        "ufshcd",
+        "ufshcd-platform",
+        "ufs-exynos",
+        "exynos-ufs",
+        "google-ufs",
+        "ufs-google",
+        "samsung-ufs",
+    };
+    size_t i;
+
+    for (i = 0; i < ARRAY_LEN(candidates); i++) {
+        char label[128];
+        char path[256];
+
+        if (snprintf(path, sizeof(path), "/sys/bus/platform/drivers/%s", candidates[i]) >=
+                (int)sizeof(path)) {
+            continue;
+        }
+        snprintf(label, sizeof(label), "stage0_ufs_known_%s_%02zu", phase, i);
+        log_path_state(label, path);
+    }
+}
+
+// @ref LLP 0116#progress-note-pixel-ufs-platform-device-diagnostic-2026-04-29 - Pixel S0.P UFS bind gate
+static void run_stage0_ufs_driver_diag(const char *phase, int tick) {
+    const char *device_path = "/sys/bus/platform/devices/3c400000.ufs";
+    const char *driver_link = "/sys/bus/platform/devices/3c400000.ufs/driver";
+    char label[128];
+    char driver_target[257];
+    char driver_name[64] = "-";
+    ssize_t driver_target_len;
+    int device_exists;
+    int driver_bound;
+    int driver_candidates;
+    int driver_registered;
+    int deferred_device;
+    int deferred_ufs;
+
+    snprintf(label, sizeof(label), "stage0_ufs_%s_device", phase);
+    log_path_state(label, device_path);
+    snprintf(label, sizeof(label), "stage0_ufs_%s_device_link", phase);
+    log_symlink_target(label, device_path);
+    snprintf(label, sizeof(label), "stage0_ufs_%s_driver_link", phase);
+    log_symlink_target(label, driver_link);
+    snprintf(label, sizeof(label), "stage0_ufs_%s_modalias", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/3c400000.ufs/modalias", 128);
+    snprintf(label, sizeof(label), "stage0_ufs_%s_compatible", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/3c400000.ufs/of_node/compatible", 192);
+    snprintf(label, sizeof(label), "stage0_ufs_%s_status", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/3c400000.ufs/of_node/status", 64);
+    snprintf(label, sizeof(label), "stage0_ufs_%s_override", phase);
+    log_file_prefix(label, "/sys/bus/platform/devices/3c400000.ufs/driver_override", 64);
+
+    log_path_state("stage0_ufs_platform_drivers", "/sys/bus/platform/drivers");
+    log_known_ufs_driver_paths(phase);
+    driver_candidates = log_platform_driver_matches(phase, "ufs", 16);
+
+    driver_target_len = readlink(driver_link, driver_target, sizeof(driver_target) - 1);
+    driver_bound = driver_target_len >= 0 ? 1 : 0;
+    if (driver_bound) {
+        driver_target[driver_target_len] = '\0';
+        stage0_copy_basename(driver_target, driver_name, sizeof(driver_name));
+    }
+    device_exists = stage0_path_exists(device_path) ? 1 : 0;
+    driver_registered = driver_bound || driver_candidates > 0 ? 1 : 0;
+
+    stage0_mount_ufs_debugfs_once();
+    log_path_state("stage0_ufs_debugfs", "/sys/kernel/debug");
+    log_file_prefix("stage0_ufs_devices_deferred", "/sys/kernel/debug/devices_deferred", 256);
+    stage0_log_file_chunks("stage0_ufs_devices_deferred_chunks",
+        "/sys/kernel/debug/devices_deferred", 2048, 180);
+    deferred_device = stage0_file_contains_text("/sys/kernel/debug/devices_deferred",
+        "3c400000.ufs", 4096);
+    deferred_ufs = stage0_file_contains_text("/sys/kernel/debug/devices_deferred", "ufs", 4096);
+
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_read_deferred_sample(stage0_marker_ufs_deferred_sample,
+        sizeof(stage0_marker_ufs_deferred_sample));
+    stage0_marker_ufs_diag_ran = 1;
+    stage0_marker_ufs_device_exists = device_exists;
+    stage0_marker_ufs_driver_registered = driver_registered;
+    stage0_marker_ufs_driver_bound = driver_bound;
+    stage0_marker_ufs_deferred_device = deferred_device;
+    stage0_marker_ufs_deferred_ufs = deferred_ufs;
+    (void)snprintf(stage0_marker_ufs_driver_name,
+        sizeof(stage0_marker_ufs_driver_name), "%s", driver_name);
+#endif
+
+    kmsgf("event=stage0_ufs_driver_diag phase=%s tick=%d device_exists=%d driver_bound=%d driver_name=%s driver_candidates=%d driver_registered=%d deferred_device=%d deferred_ufs=%d",
+        phase, tick, device_exists, driver_bound, driver_name, driver_candidates,
+        driver_registered, deferred_device, deferred_ufs);
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE && \
+        (EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER)
+    pmsg_markerf("event=stage0_ufs_driver_diag dev=%d bound=%d reg=%d defdev=%d defufs=%d sample=%s",
+        device_exists, driver_bound, driver_registered, deferred_device, deferred_ufs,
+        stage0_marker_ufs_deferred_sample);
+#endif
+}
+#endif
+
 #if EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
 static void log_file_chunks(const char *label, const char *path, size_t max_bytes, size_t chunk_bytes) {
     char buffer[181];
@@ -2135,6 +2566,425 @@ static int stage0_first_dir_entry(const char *path, char *name, size_t name_size
 static int stage0_usb_control_bound = 0;
 static int stage0_usb_control_attempted = 0;
 static int stage0_usb_configfs_mounted = 0;
+
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+struct stage0_pre_keyboard_status {
+    int captured;
+    int tick;
+    int drm_count;
+    int graphics_count;
+    int dri_count;
+    int usb_role_count;
+    int udc_count;
+    int fb0_sysfs;
+    int fb0_dev;
+    int drm_card0_sysfs;
+    int drm_card0_dev;
+    int tty0_sysfs;
+    int tty0_dev;
+    int tty1_sysfs;
+    int tty1_dev;
+    int ttygs0_sysfs;
+    int ttygs0_dev;
+    int ssusb_role_path;
+    int ssusb_role_file;
+    int dwc3_role_path;
+    int dwc3_role_file;
+    int usb_control_attempted;
+    int usb_control_bound;
+    int usb_configfs_mounted;
+    char drm_sample[32];
+    char graphics_sample[24];
+    char dri_sample[24];
+};
+
+static struct stage0_pre_keyboard_status stage0_pre_keyboard_status;
+
+static const char *stage0_pre_keyboard_mode(void) {
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
+    return "poll_no_handoff";
+#elif EXPOSE_ENABLE_STAGE0_POLL_HANDOFF
+    return "poll_handoff";
+#elif EXPOSE_ENABLE_STAGE0_DWELL
+    return "dwell";
+#elif EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF
+    return "dwell_handoff";
+#else
+    return "none";
+#endif
+}
+
+static int stage0_path_exists_quiet(const char *path) {
+    struct stat st;
+
+    return stat(path, &st) == 0 ? 1 : 0;
+}
+
+static void stage0_copy_dir_sample(char *buffer, size_t buffer_size, const char *path, int max_entries) {
+    DIR *dir;
+    struct dirent *entry;
+    size_t used = 0;
+    int count = 0;
+
+    if (buffer_size == 0) {
+        return;
+    }
+    buffer[0] = '\0';
+
+    dir = opendir(path);
+    if (dir == 0) {
+        snprintf(buffer, buffer_size, "err%d", errno);
+        buffer[buffer_size - 1] = '\0';
+        return;
+    }
+
+    while ((entry = readdir(dir)) != 0 && count < max_entries) {
+        size_t i;
+
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+
+        if (count > 0 && used + 1 < buffer_size) {
+            buffer[used++] = ',';
+            buffer[used] = '\0';
+        }
+
+        for (i = 0; entry->d_name[i] != '\0' && used + 1 < buffer_size; i++) {
+            unsigned char value = (unsigned char)entry->d_name[i];
+            if (value < 0x20 || value >= 0x7f || value == ',') {
+                value = '.';
+            }
+            buffer[used++] = (char)value;
+            buffer[used] = '\0';
+        }
+        count++;
+    }
+
+    (void)closedir(dir);
+    if (count == 0) {
+        snprintf(buffer, buffer_size, "-");
+    }
+    buffer[buffer_size - 1] = '\0';
+}
+
+static int stage0_create_probe_char_node_from_sysfs(
+    const char *label,
+    const char *dev_path,
+    const char *node_path,
+    mode_t mode) {
+    char dev_text[64];
+    unsigned int major;
+    unsigned int minor;
+
+    if (read_small_file(dev_path, dev_text, sizeof(dev_text)) != 0 ||
+            parse_major_minor(dev_text, &major, &minor) != 0) {
+        kmsgf("event=stage0_probe_char_dev_failed label=%s path=%s errno=%d",
+            label, dev_path, errno);
+        return -1;
+    }
+
+    if (mknod(node_path, S_IFCHR | mode, makedev(major, minor)) == 0) {
+        kmsgf("event=stage0_probe_char_node label=%s path=%s major=%u minor=%u result=ok",
+            label, node_path, major, minor);
+        return 0;
+    }
+
+    if (errno == EEXIST) {
+        kmsgf("event=stage0_probe_char_node label=%s path=%s major=%u minor=%u result=exists",
+            label, node_path, major, minor);
+        return 0;
+    }
+
+    kmsgf("event=stage0_probe_char_node_failed label=%s path=%s major=%u minor=%u errno=%d",
+        label, node_path, major, minor, errno);
+    return -1;
+}
+
+static void stage0_log_drm_entry_detail(const char *name, int index) {
+    char path[320];
+    char label[128];
+    int written;
+
+    written = snprintf(path, sizeof(path), "/sys/class/drm/%s", name);
+    if (written < 0 || written >= (int)sizeof(path)) {
+        kmsgf("event=stage0_pre_keyboard_drm_detail_skipped index=%d name=%s reason=path_too_long",
+            index, name);
+        return;
+    }
+
+    snprintf(label, sizeof(label), "stage0_prekbd_drm_%02d_path", index);
+    log_path_state(label, path);
+    snprintf(label, sizeof(label), "stage0_prekbd_drm_%02d_link", index);
+    log_symlink_target(label, path);
+
+    written = snprintf(path, sizeof(path), "/sys/class/drm/%s/dev", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_prekbd_drm_%02d_dev", index);
+        log_file_prefix(label, path, 64);
+    }
+
+    written = snprintf(path, sizeof(path), "/sys/class/drm/%s/status", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_prekbd_drm_%02d_status", index);
+        log_file_prefix(label, path, 64);
+    }
+
+    written = snprintf(path, sizeof(path), "/sys/class/drm/%s/enabled", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_prekbd_drm_%02d_enabled", index);
+        log_file_prefix(label, path, 64);
+    }
+
+    written = snprintf(path, sizeof(path), "/sys/class/drm/%s/modes", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_prekbd_drm_%02d_modes", index);
+        log_file_prefix(label, path, 192);
+    }
+
+    written = snprintf(path, sizeof(path), "/sys/class/drm/%s/device/driver", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_prekbd_drm_%02d_driver", index);
+        log_symlink_target(label, path);
+    }
+}
+
+static void stage0_log_drm_entry_details(int sample_limit) {
+    DIR *dir;
+    struct dirent *entry;
+    int samples = 0;
+
+    dir = opendir("/sys/class/drm");
+    if (dir == 0) {
+        kmsgf("event=stage0_pre_keyboard_drm_detail_open_failed path=/sys/class/drm errno=%d",
+            errno);
+        return;
+    }
+
+    while ((entry = readdir(dir)) != 0 && samples < sample_limit) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        stage0_log_drm_entry_detail(entry->d_name, samples);
+        samples++;
+    }
+
+    (void)closedir(dir);
+    kmsgf("event=stage0_pre_keyboard_drm_detail_done samples=%d", samples);
+}
+
+// @ref LLP 0120#d1-display-path-decision-all-active-lanes - D1b needs phone-side display/tty evidence, not stock inference
+static void stage0_capture_pre_keyboard_status(const char *reason, int tick) {
+    struct stage0_pre_keyboard_status *status = &stage0_pre_keyboard_status;
+
+    (void)mkdir("/dev/dri", 0755);
+    (void)stage0_create_probe_char_node_from_sysfs(
+        "fb0", "/sys/class/graphics/fb0/dev", "/dev/fb0", 0600);
+    (void)stage0_create_probe_char_node_from_sysfs(
+        "drm_card0", "/sys/class/drm/card0/dev", "/dev/dri/card0", 0600);
+    (void)stage0_create_probe_char_node_from_sysfs(
+        "tty0", "/sys/class/tty/tty0/dev", "/dev/tty0", 0600);
+    (void)stage0_create_probe_char_node_from_sysfs(
+        "tty1", "/sys/class/tty/tty1/dev", "/dev/tty1", 0600);
+
+    status->captured = 1;
+    status->tick = tick;
+    status->drm_count = count_dir_entries("stage0_prekbd_drm", "/sys/class/drm", 16);
+    status->graphics_count = count_dir_entries("stage0_prekbd_graphics", "/sys/class/graphics", 16);
+    status->dri_count = count_dir_entries("stage0_prekbd_dev_dri", "/dev/dri", 8);
+    status->usb_role_count = count_dir_entries("stage0_prekbd_usb_role", "/sys/class/usb_role", 8);
+    status->udc_count = count_dir_entries("stage0_prekbd_udc", "/sys/class/udc", 8);
+    status->fb0_sysfs = stage0_path_exists_quiet("/sys/class/graphics/fb0");
+    status->fb0_dev = stage0_path_exists_quiet("/dev/fb0");
+    status->drm_card0_sysfs = stage0_path_exists_quiet("/sys/class/drm/card0");
+    status->drm_card0_dev = stage0_path_exists_quiet("/dev/dri/card0");
+    status->tty0_sysfs = stage0_path_exists_quiet("/sys/class/tty/tty0");
+    status->tty0_dev = stage0_path_exists_quiet("/dev/tty0");
+    status->tty1_sysfs = stage0_path_exists_quiet("/sys/class/tty/tty1");
+    status->tty1_dev = stage0_path_exists_quiet("/dev/tty1");
+    status->ttygs0_sysfs = stage0_path_exists_quiet("/sys/class/tty/ttyGS0");
+    status->ttygs0_dev = stage0_path_exists_quiet("/dev/ttyGS0");
+    status->ssusb_role_path = stage0_path_exists_quiet("/sys/class/usb_role/a600000.ssusb-role-switch");
+    status->ssusb_role_file = stage0_path_exists_quiet("/sys/class/usb_role/a600000.ssusb-role-switch/role");
+    status->dwc3_role_path = stage0_path_exists_quiet("/sys/class/usb_role/a600000.dwc3-role-switch");
+    status->dwc3_role_file = stage0_path_exists_quiet("/sys/class/usb_role/a600000.dwc3-role-switch/role");
+    status->usb_control_attempted = stage0_usb_control_attempted;
+    status->usb_control_bound = stage0_usb_control_bound;
+    status->usb_configfs_mounted = stage0_usb_configfs_mounted;
+    stage0_copy_dir_sample(status->drm_sample, sizeof(status->drm_sample), "/sys/class/drm", 3);
+    stage0_copy_dir_sample(status->graphics_sample, sizeof(status->graphics_sample), "/sys/class/graphics", 2);
+    stage0_copy_dir_sample(status->dri_sample, sizeof(status->dri_sample), "/dev/dri", 3);
+
+    log_path_state("stage0_prekbd_sys_class_drm", "/sys/class/drm");
+    log_path_state("stage0_prekbd_sys_class_graphics", "/sys/class/graphics");
+    log_path_state("stage0_prekbd_sys_graphics_fb0", "/sys/class/graphics/fb0");
+    log_path_state("stage0_prekbd_dev_fb0", "/dev/fb0");
+    log_path_state("stage0_prekbd_dev_dri", "/dev/dri");
+    log_path_state("stage0_prekbd_dev_dri_card0", "/dev/dri/card0");
+    log_path_state("stage0_prekbd_dev_tty0", "/dev/tty0");
+    log_path_state("stage0_prekbd_dev_tty1", "/dev/tty1");
+    log_path_state("stage0_prekbd_sys_tty_tty0", "/sys/class/tty/tty0");
+    log_path_state("stage0_prekbd_sys_tty_tty1", "/sys/class/tty/tty1");
+    log_path_state("stage0_prekbd_sys_tty_ttygs0", "/sys/class/tty/ttyGS0");
+    log_path_state("stage0_prekbd_usb_role_root", "/sys/class/usb_role");
+    log_path_state("stage0_prekbd_ssusb_role_switch", "/sys/class/usb_role/a600000.ssusb-role-switch");
+    log_path_state("stage0_prekbd_dwc3_role_switch", "/sys/class/usb_role/a600000.dwc3-role-switch");
+
+    log_file_prefix("stage0_prekbd_proc_fb", "/proc/fb", 192);
+    log_file_prefix("stage0_prekbd_fb0_dev", "/sys/class/graphics/fb0/dev", 64);
+    log_file_prefix("stage0_prekbd_fb0_name", "/sys/class/graphics/fb0/name", 96);
+    log_file_prefix("stage0_prekbd_fb0_modes", "/sys/class/graphics/fb0/modes", 192);
+    log_file_prefix("stage0_prekbd_fb0_virtual_size", "/sys/class/graphics/fb0/virtual_size", 64);
+    log_file_prefix("stage0_prekbd_fb0_stride", "/sys/class/graphics/fb0/stride", 64);
+    log_file_prefix("stage0_prekbd_fb0_bpp", "/sys/class/graphics/fb0/bits_per_pixel", 64);
+    log_file_prefix("stage0_prekbd_tty0_dev", "/sys/class/tty/tty0/dev", 64);
+    log_file_prefix("stage0_prekbd_tty1_dev", "/sys/class/tty/tty1/dev", 64);
+    log_file_prefix("stage0_prekbd_ttygs0_dev", "/sys/class/tty/ttyGS0/dev", 64);
+    log_file_prefix("stage0_prekbd_ssusb_role", "/sys/class/usb_role/a600000.ssusb-role-switch/role", 64);
+    log_file_prefix("stage0_prekbd_dwc3_role", "/sys/class/usb_role/a600000.dwc3-role-switch/role", 64);
+    stage0_log_drm_entry_details(8);
+
+    kmsgf("event=stage0_pre_keyboard_status reason=%s tick=%d mode=%s drm=%d graphics=%d dri=%d fb0_sys=%d fb0_dev=%d card0_sys=%d card0_dev=%d tty0=%d/%d tty1=%d/%d ttyGS0=%d/%d role_count=%d ssusb_role=%d/%d dwc3_role=%d/%d udc=%d usb_attempted=%d usb_bound=%d configfs=%d",
+        reason,
+        tick,
+        stage0_pre_keyboard_mode(),
+        status->drm_count,
+        status->graphics_count,
+        status->dri_count,
+        status->fb0_sysfs,
+        status->fb0_dev,
+        status->drm_card0_sysfs,
+        status->drm_card0_dev,
+        status->tty0_sysfs,
+        status->tty0_dev,
+        status->tty1_sysfs,
+        status->tty1_dev,
+        status->ttygs0_sysfs,
+        status->ttygs0_dev,
+        status->usb_role_count,
+        status->ssusb_role_path,
+        status->ssusb_role_file,
+        status->dwc3_role_path,
+        status->dwc3_role_file,
+        status->udc_count,
+        status->usb_control_attempted,
+        status->usb_control_bound,
+        status->usb_configfs_mounted);
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+    pmsg_markerf("event=pre_keyboard_status tick=%d drm=%d graphics=%d fb0=%d/%d tty0=%d/%d tty1=%d/%d role=%d udc=%d bound=%d",
+        tick,
+        status->drm_count,
+        status->graphics_count,
+        status->fb0_sysfs,
+        status->fb0_dev,
+        status->tty0_sysfs,
+        status->tty0_dev,
+        status->tty1_sysfs,
+        status->tty1_dev,
+        status->usb_role_count,
+        status->udc_count,
+        status->usb_control_bound);
+    pmsg_markerf("event=pre_keyboard_samples tick=%d drm=%s graphics=%s dri=%s",
+        tick,
+        status->drm_sample,
+        status->graphics_sample,
+        status->dri_sample);
+#endif
+}
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+static void stage0_format_pre_keyboard_status_line(
+    char *buffer,
+    size_t buffer_size,
+    int line,
+    const char *transport,
+    int compact) {
+    const struct stage0_pre_keyboard_status *status = &stage0_pre_keyboard_status;
+
+    if (buffer_size == 0) {
+        return;
+    }
+
+    switch (line) {
+        case 1:
+            if (compact) {
+                snprintf(buffer, buffer_size, "status_v=1 l=1 t=%d cap=%d mode=noh",
+                    status->tick, status->captured);
+            } else {
+                snprintf(buffer, buffer_size,
+                    "EXPOSE status_v=1 transport=%s line=1 tick=%d tag=%s mode=%s captured=%d\n",
+                    transport, status->tick, EXPOSE_INIT_TAG,
+                    stage0_pre_keyboard_mode(), status->captured);
+            }
+            return;
+        case 2:
+            if (compact) {
+                snprintf(buffer, buffer_size, "status_v=1 l=2 drm=%d gfx=%d dri=%d fb=%d/%d c0=%d/%d",
+                    status->drm_count, status->graphics_count, status->dri_count,
+                    status->fb0_sysfs, status->fb0_dev,
+                    status->drm_card0_sysfs, status->drm_card0_dev);
+            } else {
+                snprintf(buffer, buffer_size,
+                    "EXPOSE status_v=1 transport=%s line=2 drm=%d graphics=%d dri=%d fb0_sys=%d fb0_dev=%d card0_sys=%d card0_dev=%d\n",
+                    transport, status->drm_count, status->graphics_count,
+                    status->dri_count, status->fb0_sysfs, status->fb0_dev,
+                    status->drm_card0_sysfs, status->drm_card0_dev);
+            }
+            return;
+        case 3:
+            if (compact) {
+                snprintf(buffer, buffer_size, "status_v=1 l=3 tty0=%d/%d tty1=%d/%d gs0=%d/%d",
+                    status->tty0_sysfs, status->tty0_dev, status->tty1_sysfs,
+                    status->tty1_dev, status->ttygs0_sysfs, status->ttygs0_dev);
+            } else {
+                snprintf(buffer, buffer_size,
+                    "EXPOSE status_v=1 transport=%s line=3 tty0_sys=%d tty0_dev=%d tty1_sys=%d tty1_dev=%d ttyGS0_sys=%d ttyGS0_dev=%d\n",
+                    transport, status->tty0_sysfs, status->tty0_dev,
+                    status->tty1_sysfs, status->tty1_dev,
+                    status->ttygs0_sysfs, status->ttygs0_dev);
+            }
+            return;
+        case 4:
+            if (compact) {
+                snprintf(buffer, buffer_size, "status_v=1 l=4 role=%d ss=%d/%d dw=%d/%d udc=%d",
+                    status->usb_role_count, status->ssusb_role_path,
+                    status->ssusb_role_file, status->dwc3_role_path,
+                    status->dwc3_role_file, status->udc_count);
+            } else {
+                snprintf(buffer, buffer_size,
+                    "EXPOSE status_v=1 transport=%s line=4 role_count=%d ssusb_role=%d/%d dwc3_role=%d/%d udc=%d\n",
+                    transport, status->usb_role_count, status->ssusb_role_path,
+                    status->ssusb_role_file, status->dwc3_role_path,
+                    status->dwc3_role_file, status->udc_count);
+            }
+            return;
+        case 5:
+            if (compact) {
+                snprintf(buffer, buffer_size, "status_v=1 l=5 usb=%d/%d cfg=%d",
+                    status->usb_control_attempted, status->usb_control_bound,
+                    status->usb_configfs_mounted);
+            } else {
+                snprintf(buffer, buffer_size,
+                    "EXPOSE status_v=1 transport=%s line=5 usb_attempted=%d usb_bound=%d configfs=%d\n",
+                    transport, status->usb_control_attempted,
+                    status->usb_control_bound, status->usb_configfs_mounted);
+            }
+            return;
+        default:
+            if (compact) {
+                snprintf(buffer, buffer_size, "status_v=1 l=6 ds=%s gs=%s ri=%s",
+                    status->drm_sample, status->graphics_sample, status->dri_sample);
+            } else {
+                snprintf(buffer, buffer_size,
+                    "EXPOSE status_v=1 transport=%s line=6 drm_sample=%s graphics_sample=%s dri_sample=%s\n",
+                    transport, status->drm_sample, status->graphics_sample,
+                    status->dri_sample);
+            }
+            return;
+    }
+}
+#endif
+#endif
 
 static int stage0_mount_configfs(void) {
     if (stage0_mkdir_logged("/config", 0755) != 0) {
@@ -2663,10 +3513,33 @@ static void stage0_usb_console_write_ack(int fd, int tick, const char *command) 
         tick, command, result, saved_errno);
 }
 
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+static void stage0_usb_console_write_status(int fd, int tick) {
+    int line;
+
+    stage0_capture_pre_keyboard_status("acm_status", tick);
+    for (line = 1; line <= 6; line++) {
+        char status_line[256];
+        ssize_t result;
+        int saved_errno;
+
+        stage0_format_pre_keyboard_status_line(
+            status_line, sizeof(status_line), line, "acm", 0);
+        result = write(fd, status_line, strlen(status_line));
+        saved_errno = result < 0 ? errno : 0;
+        kmsgf("event=stage0_usb_console_status tick=%d line=%d result=%zd errno=%d",
+            tick, line, result, saved_errno);
+    }
+}
+#endif
+
 static void stage0_usb_console_handle_command(int fd, int tick, const char *phase, const char *data) {
     if (strstr(data, "status") != 0) {
         kmsgf("event=stage0_usb_console_command tick=%d phase=%s command=status", tick, phase);
         STAGE0_USB_PMSG_MARKER("event=usb_tty_command tick=%d command=status", tick);
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+        stage0_usb_console_write_status(fd, tick);
+#endif
         stage0_usb_console_write_ack(fd, tick, "status");
     }
 
@@ -2754,15 +3627,16 @@ static int stage0_usb_hid_fd(int tick) {
     return fd;
 }
 
-static void stage0_usb_hid_write_report(
+static int stage0_usb_hid_write_report(
     int fd,
     int tick,
     unsigned char seq,
     unsigned char code,
     const char *message) {
     unsigned char report[64];
-    ssize_t result;
-    int saved_errno;
+    ssize_t result = -1;
+    int saved_errno = 0;
+    int attempt;
     size_t message_length;
     size_t copy_length;
     size_t i;
@@ -2785,13 +3659,78 @@ static void stage0_usb_hid_write_report(
         }
     }
 
-    result = write(fd, report, sizeof(report));
-    saved_errno = result < 0 ? errno : 0;
-    kmsgf("event=stage0_usb_hid_write tick=%d seq=%u code=%u result=%zd errno=%d",
-        tick, (unsigned int)seq, (unsigned int)code, result, saved_errno);
-    STAGE0_USB_PMSG_MARKER("event=usb_hid_write tick=%d seq=%u code=%u result=%zd errno=%d",
-        tick, (unsigned int)seq, (unsigned int)code, result, saved_errno);
+    for (attempt = 1; attempt <= 24; attempt++) {
+        result = write(fd, report, sizeof(report));
+        saved_errno = result < 0 ? errno : 0;
+        if (result == (ssize_t)sizeof(report)) {
+            break;
+        }
+        if (result < 0 &&
+                (saved_errno == EAGAIN || saved_errno == EWOULDBLOCK || saved_errno == EINTR)) {
+            usleep(25000);
+            continue;
+        }
+        break;
+    }
+    if (attempt > 24) {
+        attempt = 24;
+    }
+
+    kmsgf("event=stage0_usb_hid_write tick=%d seq=%u code=%u result=%zd errno=%d attempts=%d",
+        tick, (unsigned int)seq, (unsigned int)code, result, saved_errno, attempt);
+    STAGE0_USB_PMSG_MARKER("event=usb_hid_write tick=%d seq=%u code=%u result=%zd errno=%d attempts=%d",
+        tick, (unsigned int)seq, (unsigned int)code, result, saved_errno, attempt);
+    return result == (ssize_t)sizeof(report) ? 0 : -1;
 }
+
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+static int stage0_usb_hid_status_pending_line = 0;
+static unsigned char stage0_usb_hid_status_pending_seq = 0;
+
+static void stage0_usb_hid_queue_status_reports(int tick, unsigned char seq) {
+    stage0_capture_pre_keyboard_status("hid_status", tick);
+    stage0_usb_hid_status_pending_seq = seq;
+    stage0_usb_hid_status_pending_line = 1;
+    kmsgf("event=stage0_usb_hid_status_queued tick=%d seq=%u lines=6",
+        tick, (unsigned int)seq);
+}
+
+static int stage0_usb_hid_write_pending_status_report(int fd, int tick) {
+    char status_line[64];
+    int result;
+
+    if (stage0_usb_hid_status_pending_line == 0) {
+        return 0;
+    }
+
+    if (stage0_usb_hid_status_pending_line > 6) {
+        result = stage0_usb_hid_write_report(
+            fd, tick, stage0_usb_hid_status_pending_seq, 0x81, "ack status");
+        if (result == 0) {
+            kmsgf("event=stage0_usb_hid_status_done tick=%d seq=%u",
+                tick, (unsigned int)stage0_usb_hid_status_pending_seq);
+            stage0_usb_hid_status_pending_line = 0;
+            return 1;
+        }
+        return -1;
+    }
+
+    stage0_format_pre_keyboard_status_line(
+        status_line, sizeof(status_line), stage0_usb_hid_status_pending_line, "hid", 1);
+    result = stage0_usb_hid_write_report(
+        fd, tick, stage0_usb_hid_status_pending_seq, 0x81, status_line);
+    if (result == 0) {
+        kmsgf("event=stage0_usb_hid_status_line tick=%d seq=%u line=%d",
+            tick,
+            (unsigned int)stage0_usb_hid_status_pending_seq,
+            stage0_usb_hid_status_pending_line);
+        stage0_usb_hid_status_pending_line++;
+        return 1;
+    }
+
+    return -1;
+}
+#endif
 
 static int stage0_usb_hid_report_has_magic(const unsigned char *buffer, ssize_t length) {
     return length >= 6 &&
@@ -2847,7 +3786,11 @@ static void stage0_usb_hid_handle_command(
         tick, (unsigned int)seq, (unsigned int)code, command_name, length);
 
     if (strcmp(command_name, "status") == 0) {
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+        stage0_usb_hid_queue_status_reports(tick, seq);
+#else
         stage0_usb_hid_write_report(fd, tick, seq, 0x81, "ack status");
+#endif
         return;
     }
 
@@ -2910,6 +3853,12 @@ static void stage0_usb_control_tick(int tick) {
     }
 
     stage0_usb_hid_drain(fd, tick, "before_write");
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+    if (stage0_usb_hid_write_pending_status_report(fd, tick) != 0) {
+        stage0_usb_hid_drain(fd, tick, "after_write");
+        return;
+    }
+#endif
     if (tick == 0 || tick % 5 == 0) {
         stage0_usb_hid_write_report(fd, tick, (unsigned char)(tick & 0xff), 0x10, "tick");
     }
@@ -3258,7 +4207,7 @@ static int read_block_at(const char *path, off_t offset, unsigned char *buffer, 
     return 0;
 }
 
-static void parse_boot_like_partition(const char *label, const char *path) {
+static int parse_boot_like_partition(const char *label, const char *path) {
     unsigned char header[4096];
     char magic_hex[17];
     ssize_t read_len = 0;
@@ -3268,7 +4217,7 @@ static void parse_boot_like_partition(const char *label, const char *path) {
     if (read_block_at(path, 0, header, sizeof(header), &read_len) != 0) {
         kmsgf("event=stage0_storage_read_failed label=%s path=%s offset=0 errno=%d",
             label, path, errno);
-        return;
+        return -1;
     }
 
     bytes_to_hex(header, read_len < 8 ? read_len : 8, magic_hex, sizeof(magic_hex));
@@ -3276,21 +4225,22 @@ static void parse_boot_like_partition(const char *label, const char *path) {
         kmsgf("event=stage0_storage_boot_header label=%s path=%s magic=ANDROID kernel_size=%u ramdisk_size=%u os_version=0x%x header_size=%u header_version=%u bytes=%zd",
             label, path, read_le32(header + 8), read_le32(header + 12),
             read_le32(header + 16), read_le32(header + 20), read_le32(header + 40), read_len);
-        return;
+        return 1;
     }
 
     if (read_len >= 32 && memcmp(header, "VNDRBOOT", 8) == 0) {
         kmsgf("event=stage0_storage_vendor_boot_header label=%s path=%s magic=VNDRBOOT header_version=%u page_size=%u vendor_ramdisk_size=%u bytes=%zd",
             label, path, read_le32(header + 8), read_le32(header + 12),
             read_le32(header + 24), read_len);
-        return;
+        return 2;
     }
 
     kmsgf("event=stage0_storage_unknown_header label=%s path=%s bytes=%zd magic_hex=%s",
         label, path, read_len, magic_hex);
+    return 0;
 }
 
-static void parse_super_partition(const char *path) {
+static int parse_super_partition(const char *path) {
     unsigned char buffer[64];
     char hex[33];
     ssize_t read_len = 0;
@@ -3298,12 +4248,13 @@ static void parse_super_partition(const char *path) {
     log_block_link_state("super", path);
     if (read_block_at(path, 4096, buffer, sizeof(buffer), &read_len) != 0) {
         kmsgf("event=stage0_storage_super_read_failed path=%s offset=4096 errno=%d", path, errno);
-        return;
+        return -1;
     }
 
     bytes_to_hex(buffer, read_len < 16 ? read_len : 16, hex, sizeof(hex));
     kmsgf("event=stage0_storage_super_probe path=%s offset=4096 bytes=%zd magic_le=0x%x first16=%s",
         path, read_len, read_len >= 4 ? read_le32(buffer) : 0, hex);
+    return read_len >= 4 ? (int)read_le32(buffer) : 0;
 }
 
 static int mount_stage0_metadata_ro(const char *target, int sample_limit);
@@ -3313,6 +4264,9 @@ static void try_mount_stage0_metadata(void) {
     int mounted;
 
     mounted = mount_stage0_metadata_ro(target, 16);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_marker_storage_metadata_mounted = mounted;
+#endif
     if (mounted) {
         unmount_private_fs(target);
         (void)rmdir(target);
@@ -3354,7 +4308,7 @@ static int mount_stage0_metadata_ro(const char *target, int sample_limit) {
     return 0;
 }
 
-static void try_mount_stage0_dsp(void) {
+static int try_mount_stage0_dsp(void) {
     const char *source = "/dev/block/by-name/dsp";
     const char *target = "/expose-dsp";
     unsigned long flags = MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC;
@@ -3369,13 +4323,14 @@ static void try_mount_stage0_dsp(void) {
         log_dir_entries("stage0_dsp_root", target, 16);
         unmount_private_fs(target);
         (void)rmdir(target);
-        return;
+        return 1;
     }
     ext4_errno = errno;
 
     kmsgf("event=stage0_storage_mount_failed label=dsp source=%s target=%s ext4_errno=%d",
         source, target, ext4_errno);
     (void)rmdir(target);
+    return 0;
 }
 
 static void run_stage0_storage_probe(void) {
@@ -3386,18 +4341,38 @@ static void run_stage0_storage_probe(void) {
     kmsgf("event=stage0_storage_probe_begin slot=%s", slot);
 
     if (snprintf(path, sizeof(path), "/dev/block/by-name/boot%s", slot) < (int)sizeof(path)) {
-        parse_boot_like_partition("boot_slot", path);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_marker_storage_boot_header = parse_boot_like_partition("boot_slot", path);
+#else
+        (void)parse_boot_like_partition("boot_slot", path);
+#endif
     }
     if (snprintf(path, sizeof(path), "/dev/block/by-name/init_boot%s", slot) < (int)sizeof(path)) {
-        parse_boot_like_partition("init_boot_slot", path);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_marker_storage_init_boot_header = parse_boot_like_partition("init_boot_slot", path);
+#else
+        (void)parse_boot_like_partition("init_boot_slot", path);
+#endif
     }
     if (snprintf(path, sizeof(path), "/dev/block/by-name/vendor_boot%s", slot) < (int)sizeof(path)) {
-        parse_boot_like_partition("vendor_boot_slot", path);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_marker_storage_vendor_boot_header = parse_boot_like_partition("vendor_boot_slot", path);
+#else
+        (void)parse_boot_like_partition("vendor_boot_slot", path);
+#endif
     }
 
-    parse_super_partition("/dev/block/by-name/super");
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_marker_storage_super_magic = parse_super_partition("/dev/block/by-name/super");
+#else
+    (void)parse_super_partition("/dev/block/by-name/super");
+#endif
     try_mount_stage0_metadata();
-    try_mount_stage0_dsp();
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_marker_storage_dsp_mounted = try_mount_stage0_dsp();
+#else
+    (void)try_mount_stage0_dsp();
+#endif
 
     kmsgf("event=stage0_storage_probe_done slot=%s", slot);
 }
@@ -3749,6 +4724,9 @@ static void run_stage0_poll(void) {
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL
     int usb_control_ready = 0;
 #endif
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+    int pre_keyboard_status_recorded = 0;
+#endif
 
     kmsgf("event=stage0_enter mode=%s poll_seconds=%d", mode, EXPOSE_STAGE0_DWELL_SECONDS);
 
@@ -3764,6 +4742,9 @@ static void run_stage0_poll(void) {
     load_stage0_vendor_modules();
 #endif
     run_stage0_inventory();
+#if EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG
+    run_stage0_ufs_driver_diag("post_modules", -1);
+#endif
 
     for (tick = 0; tick <= EXPOSE_STAGE0_DWELL_SECONDS; tick++) {
         int sys_block_count;
@@ -3802,6 +4783,19 @@ static void run_stage0_poll(void) {
         if (tick == 0 || tick == EXPOSE_STAGE0_DWELL_SECONDS) {
             pmsg_markerf("event=stage0_poll tick=%d by_name=%d udc=%d power=%d",
                 tick, by_name_count, udc_count, power_count);
+        }
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG
+        if (tick == 0 || tick == EXPOSE_STAGE0_DWELL_SECONDS) {
+            run_stage0_ufs_driver_diag(tick == 0 ? "poll0" : "poll_final", tick);
+        }
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
+        if (!pre_keyboard_status_recorded) {
+            stage0_capture_pre_keyboard_status("poll_pre_usb_control", tick);
+            pre_keyboard_status_recorded = 1;
         }
 #endif
 

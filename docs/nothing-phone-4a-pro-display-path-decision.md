@@ -6,13 +6,13 @@ Related: LLP 0120, LLP 0122, LLP 0114
 
 ## Decision
 
-Current classification: **Path B confirmed for driver bring-up; DRM/KMS node viable; raw KMS display-up not yet viable; Path A/fbcon not viable yet**.
+Current classification: **Path B confirmed; DRM/KMS atomic commit viable; fbcon/VT not viable yet; physical proof and terminal loop still pending**.
 
 The stock artifacts strongly point to a vendor-module display path. The normal boot module list omits the main Qualcomm DRM/display helpers, while the recovery module list carries the display, panel notifier, touch, and DRM stack. A source-built in-tree MSM DRM + fbcon/VT candidate kernel built successfully, but the silver non-persistent probe returned to stock Android without the expected candidate kernel marker in `/proc/version`.
 
 The 2026-04-29 silver/Linux D1b handoff probes split the remaining display question in two. With the stock-compatible kernel config, the 170-module display closure loads completely and reaches Qualcomm MSM DRM / SDE / DSI initialization. With fbcon/VT/DRM fbdev enabled, stock display modules fail KMI symbol-version checks. The follow-up Clear/macOS and silver/Linux no-handoff probes then proved that explicitly loading `msm_drm.ko` and dependencies exposes `/dev/dri/card0` before stock Android. Do not spend the next attempt on fbcon.
 
-The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected the 5120x2560 mode, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but did not reach display-up: legacy `DRM_IOCTL_MODE_SETCRTC` returned `EINVAL`, and the atomic fallback returned `EINVAL` at commit. The next D3-facing work should instrument the exact KMS object/property state or use an MSM/DRM-client helper path; do not repeat the same uninstrumented raw modeset.
+The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected connector `33` at `5120x2560`, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but both legacy `DRM_IOCTL_MODE_SETCRTC` and a direct atomic fallback returned `EINVAL`. The 2026-04-29 silver/Linux diagnostic pass found the driver-current tuple instead: connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. Atomic `TEST_ONLY | ALLOW_MODESET` passed there, and the real nonblocking atomic commit returned `ret=0`. The next D3-facing work is physical visual confirmation plus a bounded terminal renderer on that tuple, not another connector-33/raw-legacy modeset.
 
 ## Evidence
 
@@ -225,9 +225,111 @@ Result:
 
 Interpretation: the stock-KMI no-handoff lane can enumerate DRM/KMS and can allocate/mmap/draw a dumb-buffer proof, but the display-up gate is now the actual modeset commit. Treat `/dev/dri/card0` presence as D1b success, not D3 success.
 
+Instrumented/driver-preferred artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-kms-target-nonblock-001-silver/
+```
+
+Evidence:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T063625Z-d1b-stockkmi-kms-target-nonblock-001-silver-manual/
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T064014Z/
+```
+
+Result:
+
+- output `boot.img` sha256: `3ca9519a31ff70909bcda998088db48973009e65cf4b877f3afe022d89b551de`
+- DRM resources reported 3 connectors, 3 encoders, 4 CRTCs, and max dimensions `20480x8640`
+- CRTC `166` was already active/mode-valid at `1080x2400`
+- active-CRTC plane-only attempts on primary plane `88` failed first: `XR24` and `AR24` both reported `atest=22`; legacy `SETPLANE` also reported `errno=22`
+- the full atomic scan then selected connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode index `0`, `1080x2400x144vid_cmd`, `XR24`
+- submitted property IDs included connector `CRTC_ID=20`, CRTC `MODE_ID=23`, CRTC `ACTIVE=22`, plane `FB_ID=17`, plane `CRTC_ID=20`, source props `9/10/11/12`, and CRTC box props `13/14/15/16`
+- atomic `TEST_ONLY` succeeded on the connector-62 tuple, then the real nonblocking atomic commit returned `payload_drm_atomic_result req=3 test=0 nb=1 ret=0 errno=0`
+- silver returned to Android on slot `_a` with verified boot `orange` and `sys_boot_completed=1`
+
+Interpretation: raw KMS was not the blocker; the blocker was choosing the wrong connector/mode path and using a blocking commit. The viable D3 substrate is the stock-KMI MSM DRM path with full atomic commit on connector `62`/CRTC `166`/plane `88` at `1080x2400`. Physical visual confirmation is still not recorded because the Linux host ACM path remains blocked and the run relied on pmsg after Android return.
+
+## Clear/macOS DRM Smoke Renderer
+
+The Clear/macOS HID route is the authoritative attended lane for same-boot no-handoff D3 follow-ups.
+
+Atomic-fallback artifact:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-smoke-hid-004/
+```
+
+Evidence:
+
+```text
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T055619Z-d6-clear-drm-smoke-hid-004-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T055759Z-d6-clear-drm-smoke-hid-004/
+```
+
+Result:
+
+- output `boot.img` sha256: `e8f1b34b5ff9f4acae8ca8a274d910598afd2a96ae99957a703bef35a3d0d08a`
+- HID status/reboot worked and Android returned on Clear serial `00339362A001843`, slot `_a`, verified boot `orange`
+- legacy `SETCRTC` failed with `errno=22` for mode `5120x2560`
+- atomic fallback selected connector `33`, CRTC `166`, primary plane `88`, and also failed atomic commit with `errno=22`
+
+Instrumented atomic-scan artifact:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-smoke-hid-005/
+```
+
+Evidence:
+
+```text
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T061051Z-d6-clear-drm-smoke-hid-005-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T061233Z-d6-clear-drm-smoke-hid-005/
+```
+
+Result:
+
+- output `boot.img` sha256: `e206f7cb7720cc8932a07f2c0c67c10c83080cb2e1209c790a25e077967aee2d`
+- DRM resources reported 3 connectors, 3 encoders, 4 CRTCs, and max dimensions `20480x8640`
+- CRTC `166` was already mode-valid at `1080x2400`; CRTCs `231`, `240`, and `249` were also enumerated
+- connected connector `33` was type `15` with 37 modes and encoder `32`
+- primary plane `88` had `possible=0xf` and supported both `XR24` and `AR24`
+- the scan logged modes from `5120x2560` and `2160x5120` down through common fallback modes such as `1920x1080`, `1366x768`, `1360x768`, `1280x800`, and `1280x768`
+- every observed atomic `TEST_ONLY` candidate returned `errno=22`; no `ret=0` candidate was seen
+- Android returned cleanly with `sys_boot_completed=1`; the host HID monitor found the gadget but received no status reports during the logging-heavy scan
+
+Interpretation: generic raw KMS is no longer the fastest Nothing display route by itself. The remaining display work needs an MSM/SDE-specific missing piece: a DRM-client-helper path, an Android/HWC-style private property sequence, a panel/topology sysfs trigger, or a smaller named setup step. Further raw KMS attempts should change one of those variables explicitly.
+
+## Pink/Windows Installed-Mode DRM Safety Run
+
+Pink validated that a D3-class DRM/KMS telemetry image remains recoverable when installed to `boot_a`, but it did not produce usable no-handoff display telemetry.
+
+Artifact:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-pink-drm-kms-props-001/
+```
+
+Evidence:
+
+```text
+roms-etc/nothing-windows-evidence-zips/20260429T060738Z-bootimg-persistent-boot-a-pink-drm-kms-props-001.zip
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T060754Z/
+```
+
+Result:
+
+- output `boot.img` sha256: `ce5f72f69877eaed0a39cca88cfe5962416e4cf7fe9d0d2b3dc76c424d21dff8`
+- Windows wrapper review passed with `gap_count=0`, two passive captures, `probe_fastboot_ok=True`, and `restore_boot_ok=True`
+- the image used bootloader-fastboot exit and did not enable Pink/Windows same-boot USB control
+- no `payload_drm*` no-handoff telemetry survived into the copied-back Android logs after stock restore
+
+Interpretation: this strengthens Pink as an installed-mode fallback for risky display images, but it does not move D3. Continue to use Clear/macOS HID or another durable same-boot evidence path for actual DRM/KMS modeset diagnostics.
+
 ## Console Substrate
 
-Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, raw KMS modeset still failing `EINVAL`**.
+Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, full atomic KMS commit viable on connector `62`/CRTC `166`/plane `88`**.
 
 Stock config does not enable VT, framebuffer console, or DRM fbdev emulation. The fbcon/VT kernel config breaks the stock display-module KMI. D3 should therefore treat fbcon as parked unless a later ABI-preserving config is found.
 
@@ -238,18 +340,24 @@ The leading substrate is a small Expose terminal renderer over `/dev/dri/card0`.
 Use Clear/macOS for same-boot HID-controlled temporary runs. Use silver/Linux for build-machine-only inventory or parallel non-persistent work, with strict serial pinning.
 
 1. Keep fbcon/VT disabled and preserve the stock-compatible KMI.
-2. Do not rerun the uninstrumented raw modeset; both legacy and atomic commits failed with `EINVAL`.
-3. Add pmsg/HID reporting for connector, encoder, CRTC, plane, property IDs, framebuffer format, and the exact atomic request.
-4. Try the smallest MSM/DRM-client helper or driver-preferred path before considering any ABI-changing console config.
+2. Do not rerun connector-33/5120x2560 or legacy `SETCRTC`; use connector `62`, CRTC `166`, primary plane `88`, `XR24`, `1080x2400`.
+3. Keep pmsg volume bounded enough that live ACM/HID status remains usable during the run.
+4. Turn the static proof into a bounded terminal renderer, then capture physical visual confirmation.
 5. Fix Linux host ACM permissions so `/dev/ttyACM0` can be read live; until then, pmsg remains the authoritative silver/Linux result channel.
 
-Updated Path B time budget: one focused KMS-property/MSM-helper follow-up. If that still cannot produce a drawable surface, park Nothing display until a specific DRM/userspace/sysfs trigger is identified.
+Updated Path B time budget: the KMS commit gate is now crossed in software. Spend the next display slot on visual confirmation and a minimal text loop; only consider MSM-helper/private-property work if the committed framebuffer is not physically visible.
 
 ## Linux Host ACM Permissions
 
 The build host currently enumerates the stage0 ACM gadget but does not allow user `ccheever` to open it. The user is in `plugdev`, not `dialout`, and `sudo -n true` requires interactive authentication, so this could not be fixed non-interactively during the 2026-04-29 run.
 
 Preferred one-time root fix:
+
+```sh
+sudo scripts/setup-expose-stage0-linux-usb-permissions.sh --install
+```
+
+Equivalent direct rule install:
 
 ```sh
 printf '%s\n' 'SUBSYSTEM=="tty", KERNEL=="ttyACM[0-9]*", ENV{ID_VENDOR_ID}=="1d6b", ENV{ID_MODEL_ID}=="0104", ENV{ID_SERIAL_SHORT}=="expose-stage0-clear", GROUP="plugdev", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"' | sudo tee /etc/udev/rules.d/60-expose-stage0-acm.rules
