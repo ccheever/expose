@@ -2084,35 +2084,47 @@ static void stage0_force_usb_device_role(int tick) {
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+static int stage0_usb_record_setup_result(const char *step, int result) {
+    if (result != 0) {
+        int saved_errno = errno;
+        STAGE0_USB_PMSG_MARKER("event=usb_setup step=%s errno=%d", step, saved_errno);
+        errno = saved_errno;
+    }
+    return result;
+}
+
+#define STAGE0_USB_SETUP_STEP(step, expression) \
+    (stage0_usb_record_setup_result((step), (expression)) != 0)
+
 static int stage0_bind_acm_gadget(const char *udc_name) {
     const char *gadget = "/config/usb_gadget/expose";
     int failures = 0;
 
     STAGE0_USB_PMSG_MARKER("event=usb_bind_begin udc=%s", udc_name);
 
-    failures += stage0_mkdir_logged(gadget, 0755) != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/idVendor", "0x1d6b\n") != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/idProduct", "0x0104\n") != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/bcdDevice", "0x0001\n") != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/bcdUSB", "0x0200\n") != 0;
+    failures += STAGE0_USB_SETUP_STEP("gadget", stage0_mkdir_logged(gadget, 0755));
+    failures += STAGE0_USB_SETUP_STEP("vid", stage0_write_config("/config/usb_gadget/expose/idVendor", "0x1d6b\n"));
+    failures += STAGE0_USB_SETUP_STEP("pid", stage0_write_config("/config/usb_gadget/expose/idProduct", "0x0104\n"));
+    failures += STAGE0_USB_SETUP_STEP("bcddev", stage0_write_config("/config/usb_gadget/expose/bcdDevice", "0x0001\n"));
+    failures += STAGE0_USB_SETUP_STEP("bcdusb", stage0_write_config("/config/usb_gadget/expose/bcdUSB", "0x0200\n"));
 
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/strings", 0755) != 0;
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/strings/0x409", 0755) != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/strings/0x409/serialnumber", "expose-stage0-clear\n") != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/strings/0x409/manufacturer", "Expose OS\n") != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/strings/0x409/product", "Expose Stage0 Console\n") != 0;
+    failures += STAGE0_USB_SETUP_STEP("strings", stage0_mkdir_logged("/config/usb_gadget/expose/strings", 0755));
+    failures += STAGE0_USB_SETUP_STEP("str409", stage0_mkdir_logged("/config/usb_gadget/expose/strings/0x409", 0755));
+    failures += STAGE0_USB_SETUP_STEP("serial", stage0_write_config("/config/usb_gadget/expose/strings/0x409/serialnumber", "expose-stage0-clear\n"));
+    failures += STAGE0_USB_SETUP_STEP("mfr", stage0_write_config("/config/usb_gadget/expose/strings/0x409/manufacturer", "Expose OS\n"));
+    failures += STAGE0_USB_SETUP_STEP("prod", stage0_write_config("/config/usb_gadget/expose/strings/0x409/product", "Expose Stage0 Console\n"));
 
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs", 0755) != 0;
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1", 0755) != 0;
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings", 0755) != 0;
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings/0x409", 0755) != 0;
-    failures += stage0_write_config("/config/usb_gadget/expose/configs/c.1/strings/0x409/configuration",
-        "Expose CDC ACM\n") != 0;
+    failures += STAGE0_USB_SETUP_STEP("configs", stage0_mkdir_logged("/config/usb_gadget/expose/configs", 0755));
+    failures += STAGE0_USB_SETUP_STEP("c1", stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1", 0755));
+    failures += STAGE0_USB_SETUP_STEP("c1str", stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings", 0755));
+    failures += STAGE0_USB_SETUP_STEP("c1s409", stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings/0x409", 0755));
+    failures += STAGE0_USB_SETUP_STEP("cfgname", stage0_write_config("/config/usb_gadget/expose/configs/c.1/strings/0x409/configuration",
+        "Expose CDC ACM\n"));
 
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/functions", 0755) != 0;
-    failures += stage0_mkdir_logged("/config/usb_gadget/expose/functions/acm.usb0", 0755) != 0;
-    failures += stage0_symlink_logged("../../functions/acm.usb0",
-        "/config/usb_gadget/expose/configs/c.1/acm.usb0") != 0;
+    failures += STAGE0_USB_SETUP_STEP("funcs", stage0_mkdir_logged("/config/usb_gadget/expose/functions", 0755));
+    failures += STAGE0_USB_SETUP_STEP("acm", stage0_mkdir_logged("/config/usb_gadget/expose/functions/acm.usb0", 0755));
+    failures += STAGE0_USB_SETUP_STEP("link", stage0_symlink_logged("../../functions/acm.usb0",
+        "/config/usb_gadget/expose/configs/c.1/acm.usb0"));
 
     if (failures != 0) {
         kmsgf("event=stage0_usb_bind_skipped reason=setup_failures failures=%d", failures);
