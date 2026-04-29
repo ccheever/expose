@@ -1,0 +1,12 @@
+# Expose stage0 D3 DRM target payload. Interpreted by /expose-tool, not by a shell.
+log begin d3 drm target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+list-dir drm_sys /sys/class/drm 32 /tmp/expose-control/drm-sys.txt
+stat drm_card0 /dev/dri/card0
+drm-target-smoke d3-drm-target-child /dev/dri/card0 8 45 /tmp/expose-control/drm-target.txt 62 166 88 1080 2400
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+list-dir dri_dev_after /dev/dri 16 /tmp/expose-control/dri-dev-after.txt
+list-dir workdir /tmp/expose-control 16 /tmp/expose-control/workdir.txt
+log done d3 drm target payload
