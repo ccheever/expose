@@ -14,14 +14,19 @@ The Hetzner builder fleet uses a shared remote `sccache` backend so object files
 - Redis host: `expose-builder-pixel`
 - Tailscale IPv4: `100.65.137.99`
 - Redis port: `6379`
-- Cache prefix: `/expose/`
+- Redis DB: `0` (env var `SCCACHE_REDIS_DB`)
+- Key prefix env var: `SCCACHE_REDIS_KEY_PREFIX=expose` (no slashes); `sccache -s` renders this as `prefix: /expose/`
 - Redis memory cap: `64gb`
 - Redis eviction policy: `allkeys-lru`
+- Redis persistence: disabled (`save ""`, `appendonly no`)
+- Fail-open flag: `SCCACHE_IGNORE_SERVER_IO_ERROR=1` so a Redis outage degrades to uncached builds, not failed builds
 - Credential file on builders: `/etc/expose-build/sccache.env`, mode `0640`, owner `root:expose-build`
 - sccache binary: upstream Mozilla `sccache 0.14.0` at `/usr/local/bin/sccache`
-- systemd service: `expose-sccache.service`
+- systemd service: `expose-sccache.service`, runs as `User=ccheever` with `SupplementaryGroups=expose-build` (this is why the 0640 root-owned env file is group-readable to the service)
 
 This is a sprint-pragmatic shared cache. Redis state is disposable. If Builder 2 is lost or Redis is flushed, builds fall back to cold cache behavior and refill the backend.
+
+SSH host aliases like `expose-builder-pixel`, `expose-builder-pixel-a`, `expose-builder-nothing`, and the `-root` variants come from the operator SSH config described in [LLP 0126](./0126-machine-and-device-landscape.guide.md). Examples in this guide assume that config is in place.
 
 ## Motivation
 
@@ -31,7 +36,7 @@ The goal is not perfect caching for every Android kernel build path. The goal is
 
 ## Decision
 
-Use Builder 2 as the bootstrap shared-cache host for the sprint. Builder 2 is the largest machine in the fleet and already has the Tailscale identity `100.65.137.99`. Redis is bound to loopback and that Tailscale address only. The local `nftables` rules allow `6379/tcp` only on `tailscale0`.
+Use Builder 2 as the bootstrap shared-cache host for the sprint. Builder 2 is the largest machine in the fleet and already has the Tailscale identity `100.65.137.99`. Redis is bound to loopback and that Tailscale address only. The local `nftables` rules allow `6379/tcp` only on `tailscale0`, so the cache is unreachable on the public internet. Tightening the tailnet ACL to limit `6379/tcp` to builder nodes is additional defense in depth, not the primary boundary; see Future Work.
 
 Use upstream `sccache 0.14.0` instead of Ubuntu's `sccache 0.7.7` package. Validation showed the Ubuntu package starting only a local-disk backend even when Redis or S3 environment variables were present. Upstream `0.14.0` correctly reports:
 
@@ -75,12 +80,13 @@ scripts/cloud-builders/bring-up-hetzner-builder.sh --builder N --known-hosts .ca
 The provisioned state includes:
 
 - `/usr/local/bin/sccache` from upstream Mozilla release tarball;
-- `/etc/systemd/system/expose-sccache.service` using `/usr/local/bin/sccache`;
-- `SCCACHE_DIR=/var/cache/expose-build/sccache`;
+- `/etc/systemd/system/expose-sccache.service` using `/usr/local/bin/sccache`, running as `User=ccheever` with `SupplementaryGroups=expose-build` so the server can read the 0640 root-owned env file;
+- `EnvironmentFile=-/etc/expose-build/sccache.env` so backend settings (`SCCACHE_REDIS_ENDPOINT`, `SCCACHE_REDIS_PASSWORD`, `SCCACHE_REDIS_DB=0`, `SCCACHE_REDIS_KEY_PREFIX=expose`, `SCCACHE_IGNORE_SERVER_IO_ERROR=1`) load at service startup;
+- `SCCACHE_DIR=/var/cache/expose-build/sccache` (set via the unit and `/etc/profile.d/expose-build.sh`; unused while a Redis endpoint is configured, present so a future operator who deliberately unsets `SCCACHE_REDIS_ENDPOINT` ends up in local-disk mode rather than no-cache mode);
 - `SCCACHE_IDLE_TIMEOUT=0`;
 - `/etc/profile.d/expose-build.sh` sourcing `/etc/expose-build/sccache.env` for interactive build shells;
 - `nftables` allowing Redis only on `tailscale0`;
-- `/var/cache/expose-build` group-owned by `expose-build`, mode `2775`.
+- `/var/cache/expose-build` group-owned by `expose-build`, mode `2775`. The mount itself is the dedicated cache disk provisioned in [LLP 0125](./0125-hetzner-cloud-build-fleet-bring-up.plan.md) Phase 1.
 
 The service reads backend settings at startup. After changing `/etc/expose-build/sccache.env`, restart:
 
@@ -119,7 +125,7 @@ ssh expose-builder-pixel-root '
 '
 ```
 
-As of setup, Redis reported:
+At setup on 2026-04-29, Redis reported:
 
 ```text
 used_memory_human:1.02M
@@ -130,20 +136,49 @@ keyspace_misses:3
 db0:keys=3,expires=0,avg_ttl=0
 ```
 
+That snapshot is historical evidence the backend was healthy after install; it is not a steady-state target. Use the live `info` command above to inspect current behavior.
+
 ## Cross Builder Smoke Test
 
-The setup was proven with a same-path C compile:
+The setup was proven with a same-path C compile.
 
-1. Builder 1 compiled `/home/ccheever/expose-build/sccache-smoke/shared.c` and missed, writing the result to Redis.
-2. Builder 3 compiled identical source at the same path and hit Redis.
+Reproducible recipe (run as `ccheever` so the env file is readable via the `expose-build` group):
 
-The validation marker was:
-
-```text
-shared_remote_sccache_20260429T112039Z
+```sh
+ssh expose-builder-pixel-a '
+  set -euo pipefail
+  set -a; . /etc/expose-build/sccache.env; set +a
+  mkdir -p /home/ccheever/expose-build/sccache-smoke
+  cat > /home/ccheever/expose-build/sccache-smoke/shared.c <<EOF
+  #include <stdio.h>
+  int main(void) { printf("shared_remote_sccache_smoke\n"); return 0; }
+EOF
+  /usr/local/bin/sccache --zero-stats >/dev/null
+  /usr/local/bin/sccache cc -O2 -c \
+    /home/ccheever/expose-build/sccache-smoke/shared.c \
+    -o /home/ccheever/expose-build/sccache-smoke/shared.o
+  /usr/local/bin/sccache -s
+'
+# expect: Cache misses 1
+ssh expose-builder-nothing '
+  set -euo pipefail
+  set -a; . /etc/expose-build/sccache.env; set +a
+  mkdir -p /home/ccheever/expose-build/sccache-smoke
+  # write the same source at the same absolute path
+  cat > /home/ccheever/expose-build/sccache-smoke/shared.c <<EOF
+  #include <stdio.h>
+  int main(void) { printf("shared_remote_sccache_smoke\n"); return 0; }
+EOF
+  /usr/local/bin/sccache --zero-stats >/dev/null
+  /usr/local/bin/sccache cc -O2 -c \
+    /home/ccheever/expose-build/sccache-smoke/shared.c \
+    -o /home/ccheever/expose-build/sccache-smoke/shared.o
+  /usr/local/bin/sccache -s
+'
+# expect: Cache hits 1
 ```
 
-Builder 3 reported:
+Historical run (2026-04-29) used the validation marker `shared_remote_sccache_20260429T112039Z` and went Builder 1 (miss, write to Redis) -> Builder 3 (hit). Builder 3 reported:
 
 ```text
 Cache hits                             1
@@ -166,7 +201,7 @@ Use clean, standardized paths when measuring cache benefit:
 
 Do not use ad hoc worktree paths for cache-hit measurements unless the test is explicitly about path sensitivity. `sccache -s` currently reports `Base directories (none)`, so absolute paths remain part of practical cache behavior for many C/C++ invocations. Consider `SCCACHE_BASEDIR` only after testing it against the Android/Kleaf and Nothing build paths.
 
-Do not enable Redis persistence by default. This cache is disposable. Persistence would mostly increase operational surface area without protecting unique source or release artifacts.
+Keep Redis persistence disabled. The current `/etc/redis/redis-expose-sccache.conf` enforces this with `save ""` and `appendonly no`; the cache is disposable, and persistence would mostly increase operational surface area without protecting unique source or release artifacts.
 
 Do not expose Redis on public IPv4 or IPv6. If Tailscale ACLs are tightened later, allow Redis only between the three builder nodes.
 
@@ -174,7 +209,12 @@ Do not expose Redis on public IPv4 or IPv6. If Tailscale ACLs are tightened late
 
 ### Builder 2 Reboots Or Is Lost
 
-Redis cache entries disappear if Redis is flushed or Builder 2 is replaced. This is acceptable. Rerun `configure-shared-sccache-redis.sh` after replacement, then rebuild to refill the cache.
+Redis cache entries disappear if Redis is flushed or Builder 2 is replaced. This is acceptable. Builders are configured with `SCCACHE_IGNORE_SERVER_IO_ERROR=1`, so an unreachable Redis backend degrades to uncached compilation rather than failing the build. The local `SCCACHE_DIR` is not used as a hot fallback while the Redis endpoint env vars are set; it is a deliberate landing spot only if a future operator unsets the Redis variables.
+
+Two distinct recovery paths:
+
+1. **Replace Builder 2 in place** (same Tailscale identity `100.65.137.99`, same hostname). Rerun `configure-shared-sccache-redis.sh` with the default `--cache-builder 2`. Existing builders pick up the same env file content; sccache servers are restarted; the cache refills on next build.
+2. **Move the cache to another builder**. Rerun the script with `--cache-builder 1` or `--cache-builder 3`. The script resolves the new host's Tailscale IPv4, reinstalls Redis there, and rewrites `/etc/expose-build/sccache.env` on every selected builder to point at the new endpoint. Default password preservation reads from the old cache host, so pass `--password-file` (or `--rotate-password`) when the old host is unreachable.
 
 ### Password Drift
 
@@ -198,5 +238,5 @@ Low hit rate can be legitimate. Android kernel builds may hide compiler calls be
 1. Add Redis and `sccache` backend checks to `scripts/cloud-builders/check-builder-health.sh`.
 2. Run before/after `sccache -s` and wall-clock measurements around real Pixel and Nothing rebuilds.
 3. Test `SCCACHE_BASEDIR` on the clean checkout path before enabling it globally.
-4. Add a Tailscale ACL that limits `6379/tcp` to builder nodes.
+4. Add a Tailscale ACL that limits `6379/tcp` to builder nodes. Today's defense is host-side `nftables` allowing the port only on `tailscale0`; the ACL would additionally prevent non-builder tailnet members from even reaching it.
 5. Decide later whether to migrate from Redis to Hetzner Object Storage S3 for cache durability across Builder 2 loss.
