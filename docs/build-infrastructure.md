@@ -1,6 +1,6 @@
 # Build Infrastructure
 
-Inventory of build machines available to the Expose project, including the local Minisforum and the Hetzner Server Auction cloud builders provisioned for the Tier 3 sprint per LLP 0120 Pre-sprint Action A.1.
+Inventory of build machines available to the Expose project, including the local Minisforum and the Hetzner Server Auction cloud builders provisioned for the D6 On-Device Shell sprint per LLP 0120 Pre-sprint Action A.1.
 
 ## Local build machine
 
@@ -9,7 +9,7 @@ Inventory of build machines available to the Expose project, including the local
 
 ## Hetzner Server Auction cloud builders
 
-All Hetzner auction servers are root-accessible by SSH using the `ccheever@M5MacBookPro` ED25519 public key (fingerprint `75:47:82:08:f6:33:8c:f8:c0:d0:74:54:e4:93:43:68`). All three were ordered 2026-04-28 to support the LLP 0120 Tier 3 sprint workload.
+All Hetzner auction servers are root-accessible by SSH using the `ccheever@M5MacBookPro` ED25519 public key (fingerprint `75:47:82:08:f6:33:8c:f8:c0:d0:74:54:e4:93:43:68`). All three were ordered 2026-04-28 to support the LLP 0120 D6 sprint workload.
 
 This is sensitive infrastructure inventory; the repository is private. Do not publish this file as-is.
 
