@@ -86,6 +86,16 @@ A second artifact, `pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002
 
 This is good kernel-portability progress but not P1 success. The current common/GKI `boot.img` path proves that Pixel can transiently run our source-built kernel and return cleanly to stock Android. It does not yet prove native stage0 entry. The next technical frontier is Pixel first-stage ramdisk / bootconfig selection: stock `vendor_boot` / `init_boot` contributes `init=/init`, and relying only on `boot.img` cmdline append plus `CONFIG_INITRAMFS_SOURCE` has not produced observable `/expose-init` execution.
 
+### Progress note: combined common/GKI + init_boot wrapper run, 2026-04-29
+
+The next run is recorded in `docs/pixel-10-pro-xl-stage0-portability-m2-notes.md`. The repo now has `scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh`, which builds a known-safe Pixel `init_boot` native-linger wrapper, flashes it to the active `init_boot` slot, boots the source-built common/GKI `boot.img` with transient `fastboot boot`, captures early and post-boot evidence, and restores the stock `init_boot` image.
+
+The run at `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T000947Z.summary.txt` flashed wrapper image SHA256 `fa0d7f68cf776bfddad0d1e264d9344360de8ea7ebd542ec924f4d1497324617` to `init_boot_b`, then `fastboot boot`ed source image SHA256 `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`.
+
+This run reached Android with `sys.boot_completed=1`, `/proc/cmdline` contained `expose.probe=pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002`, `ro.bootimage.build.id` contained the wrapper marker `CP1A.260405.116`, and `expose-native-linger` was alive as a root process with parent PID `1` in both early and late evidence bundles. The stock `init_boot_b` image was restored afterward; the live control property returned to `CP1A.260405.005` and `/proc/cmdline` no longer contained the `expose.probe` append.
+
+This is not the original built-in-initramfs P1 success condition, because `/expose-init` from `CONFIG_INITRAMFS_SOURCE` still has no evidence of execution. It is better progress than the prior inconclusive P1 attempts: Pixel first-stage entry is proven through `init_boot` while the source-built common/GKI kernel is active. The next milestone should replace the bounded native linger helper with the real stage0 native binary/control-plane shape and define whether this remains a Pixel-specific `init_boot` lane or becomes the general Pixel stage0 entry strategy.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.

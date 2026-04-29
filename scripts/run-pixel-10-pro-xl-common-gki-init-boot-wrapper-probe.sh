@@ -1,0 +1,416 @@
+#!/bin/bash
+# Expose OS - Pixel 10 Pro XL common/GKI kernel plus init_boot wrapper probe
+# @ref LLP 0116#progress-note-p1-common-gki-boot-runs-2026-04-28 - common/GKI boots return cleanly, but native stage0 entry needs a Pixel init_boot entrypoint
+# @ref LLP 0108#operational-implications-for-phase-0 - Pixel init_boot wrapper probes are reversible only when the stock init_boot restore path is part of the run
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/images"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+
+DEFAULT_PROBE_BOOT_IMAGE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img"
+PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-$DEFAULT_PROBE_BOOT_IMAGE}"
+STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img}"
+PROBE_INIT_BOOT_IMAGE="${PROBE_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/images/pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.img}"
+SUMMARY_PATH="${SUMMARY_PATH:-$OUTPUT_ROOT/pixel-common-gki-init-boot-wrapper-probe-$STAMP.summary.txt}"
+AVBTOOL_CACHE_DIR="${AVBTOOL_CACHE_DIR:-$EXPOSE_BUILD_ROOT/tools}"
+
+ADB_SERIAL="${ANDROID_SERIAL:-}"
+FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
+EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
+EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-mustang}"
+WRAPPER_MODE="${WRAPPER_MODE:-linger-native-elf-ps-with-build-prop}"
+CONTROL_PROP_KEY="${CONTROL_PROP_KEY:-ro.bootimage.build.id}"
+CONTROL_PROP_VALUE="${CONTROL_PROP_VALUE:-CP1A.260405.116}"
+TARGET_PROCESS_NAME="${TARGET_PROCESS_NAME:-expose-native-linger}"
+TARGET_PROCESS_PREFIX="${TARGET_PROCESS_PREFIX:-common-gki-native-linger}"
+TARGET_PROCESS_DISPLAY_NAME="${TARGET_PROCESS_DISPLAY_NAME:-CommonGkiNativeLinger}"
+NATIVE_LINGER_SECONDS="${NATIVE_LINGER_SECONDS:-180}"
+NATIVE_LINGER_DELAY_SECONDS="${NATIVE_LINGER_DELAY_SECONDS:-0}"
+WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-180}"
+WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-120}"
+POST_BOOT_COMPLETED_SETTLE_SECONDS="${POST_BOOT_COMPLETED_SETTLE_SECONDS:-5}"
+EARLY_CAPTURE_WINDOW_SECONDS="${EARLY_CAPTURE_WINDOW_SECONDS:-45}"
+EARLY_POLL_INTERVAL_SECONDS="${EARLY_POLL_INTERVAL_SECONDS:-1}"
+PROBE_FLASHED=0
+INIT_BOOT_PARTITION=""
+
+trim_cr() {
+    tr -d '\r'
+}
+
+require_command() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "ERROR: Missing required command: $1" >&2
+        exit 1
+    fi
+}
+
+ensure_avbtool() {
+    if [ -n "${AVBTOOL_PY:-}" ]; then
+        export AVBTOOL_PY
+        return
+    fi
+
+    if command -v avbtool >/dev/null 2>&1; then
+        return
+    fi
+
+    mkdir -p "$AVBTOOL_CACHE_DIR"
+    AVBTOOL_PY="$AVBTOOL_CACHE_DIR/avbtool.py"
+    if [ -f "$AVBTOOL_PY" ]; then
+        export AVBTOOL_PY
+        return
+    fi
+
+    require_command curl
+    require_command base64
+
+    curl -L --silent "https://android.googlesource.com/platform/external/avb/+/main/avbtool.py?format=TEXT" |
+        base64 -d >"$AVBTOOL_PY"
+    chmod 0755 "$AVBTOOL_PY"
+    export AVBTOOL_PY
+}
+
+sha256_file() {
+    sha256sum "$1" | awk '{ print $1 }'
+}
+
+adb_cmd() {
+    if [ -n "$ADB_SERIAL" ]; then
+        adb -s "$ADB_SERIAL" "$@"
+    else
+        adb "$@"
+    fi
+}
+
+fastboot_cmd() {
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot -s "$FASTBOOT_SERIAL" "$@"
+    else
+        fastboot "$@"
+    fi
+}
+
+adb_device_count() {
+    adb devices 2>/dev/null | awk 'NR > 1 && NF >= 2 { count += 1 } END { print count + 0 }'
+}
+
+fastboot_device_count() {
+    fastboot devices 2>/dev/null | awk 'NF >= 1 { count += 1 } END { print count + 0 }'
+}
+
+fastboot_has_target() {
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot devices 2>/dev/null | awk '{ print $1 }' | grep -Fx -q "$FASTBOOT_SERIAL"
+        return
+    fi
+    fastboot devices 2>/dev/null | grep -q .
+}
+
+getprop_value() {
+    local key="$1"
+    adb_cmd shell getprop "$key" 2>/dev/null | trim_cr
+}
+
+assert_adb_product() {
+    local product
+
+    product="$(getprop_value ro.product.device || true)"
+    if [ -z "$product" ]; then
+        echo "ERROR: Could not determine adb product." >&2
+        exit 1
+    fi
+
+    if [ "$product" != "$EXPECTED_ADB_PRODUCT" ]; then
+        echo "ERROR: Refusing adb product '$product'; expected '$EXPECTED_ADB_PRODUCT'." >&2
+        exit 1
+    fi
+}
+
+assert_fastboot_product() {
+    local product
+
+    product="$(
+        fastboot_cmd getvar product 2>&1 |
+            awk -F': ' '$1 ~ /product/ { print $2; exit }' |
+            trim_cr
+    )"
+
+    if [ -z "$product" ]; then
+        echo "ERROR: Could not determine fastboot product." >&2
+        exit 1
+    fi
+
+    if [ "$product" != "$EXPECTED_FASTBOOT_PRODUCT" ]; then
+        echo "ERROR: Refusing fastboot product '$product'; expected '$EXPECTED_FASTBOOT_PRODUCT'." >&2
+        exit 1
+    fi
+}
+
+wait_for_fastboot() {
+    local attempts="${1:-60}"
+
+    for _ in $(seq 1 "$attempts"); do
+        if fastboot_has_target; then
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+wait_for_adb_shell() {
+    local deadline=$((SECONDS + WAIT_FOR_ADB_SECONDS))
+
+    adb_cmd wait-for-device
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        if adb_cmd shell true >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 1
+    done
+
+    echo "ERROR: Timed out waiting for adb shell (${WAIT_FOR_ADB_SECONDS}s)." >&2
+    exit 1
+}
+
+wait_for_boot_completed() {
+    local deadline=$((SECONDS + WAIT_FOR_BOOT_COMPLETED_SECONDS))
+
+    wait_for_adb_shell
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        if [ "$(getprop_value sys.boot_completed)" = "1" ]; then
+            return 0
+        fi
+        sleep 2
+    done
+
+    echo "ERROR: Timed out waiting for sys.boot_completed=1 (${WAIT_FOR_BOOT_COMPLETED_SECONDS}s)." >&2
+    exit 1
+}
+
+enter_fastboot_from_android() {
+    assert_adb_product
+    adb_cmd reboot bootloader
+    if ! wait_for_fastboot 60; then
+        echo "ERROR: Device did not enter fastboot." >&2
+        exit 1
+    fi
+    assert_fastboot_product
+}
+
+restore_stock_if_needed() {
+    if [ "$PROBE_FLASHED" -eq 0 ]; then
+        return
+    fi
+
+    {
+        echo "Restoring stock init_boot from trap"
+        if ! fastboot_has_target; then
+            if adb_cmd get-state >/dev/null 2>&1; then
+                adb_cmd reboot bootloader
+                wait_for_fastboot 60 || true
+            fi
+        fi
+        if fastboot_has_target; then
+            assert_fastboot_product
+            fastboot_cmd flash "$INIT_BOOT_PARTITION" "$STOCK_INIT_BOOT_IMAGE"
+            fastboot_cmd reboot
+        else
+            echo "WARNING: Could not restore stock init_boot automatically because neither adb nor fastboot is reachable."
+        fi
+    } >>"$SUMMARY_PATH" 2>&1 || true
+}
+
+target_process_ps_line() {
+    adb_cmd shell ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null |
+        trim_cr |
+        awk -v needle="$TARGET_PROCESS_NAME" 'index($0, needle) { print; exit }' || true
+}
+
+summary_field() {
+    local key="$1"
+    local file="$2"
+    awk -F= -v key="$key" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$file" 2>/dev/null | trim_cr || true
+}
+
+capture_probe_evidence() {
+    local phase="$1"
+    local wait_boot_completed="$2"
+
+    {
+        echo "Capturing $phase evidence"
+        ANDROID_SERIAL="$ADB_SERIAL" \
+        FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
+        EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+        TARGET_PROCESS_NAME="$TARGET_PROCESS_NAME" \
+        TARGET_PROCESS_PREFIX="$TARGET_PROCESS_PREFIX" \
+        PROBE_LABEL="common-gki-init-boot-wrapper-$WRAPPER_MODE" \
+        PROBE_BOOT_IMAGE="$PROBE_BOOT_IMAGE" \
+        WAIT_FOR_ADB_SECONDS="$WAIT_FOR_ADB_SECONDS" \
+        WAIT_FOR_BOOT_COMPLETED_SECONDS="$wait_boot_completed" \
+        "$SCRIPT_DIR/collect-pixel-10-pro-xl-probe-evidence.sh"
+    } >>"$SUMMARY_PATH" 2>&1
+
+    readlink -f "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence/latest"
+}
+
+require_command adb
+require_command fastboot
+require_command grep
+require_command readlink
+require_command sha256sum
+ensure_avbtool
+
+if [ ! -f "$PROBE_BOOT_IMAGE" ]; then
+    echo "ERROR: Probe boot image not found: $PROBE_BOOT_IMAGE" >&2
+    exit 1
+fi
+
+if [ ! -f "$STOCK_INIT_BOOT_IMAGE" ]; then
+    echo "ERROR: Stock init_boot image not found: $STOCK_INIT_BOOT_IMAGE" >&2
+    exit 1
+fi
+
+if [ -z "$ADB_SERIAL" ] && [ "$(adb_device_count)" -gt 1 ]; then
+    echo "ERROR: Multiple adb devices are connected. Set ANDROID_SERIAL to the Pixel serial." >&2
+    exit 1
+fi
+
+if [ -z "$FASTBOOT_SERIAL" ] && [ "$(fastboot_device_count)" -gt 0 ]; then
+    echo "ERROR: A fastboot device is already visible. Set FASTBOOT_SERIAL or ANDROID_SERIAL." >&2
+    exit 1
+fi
+
+mkdir -p "$OUTPUT_ROOT"
+trap restore_stock_if_needed EXIT
+
+{
+    echo "timestamp_utc=$STAMP"
+    echo "summary_path=$SUMMARY_PATH"
+    echo "probe_boot_image=$PROBE_BOOT_IMAGE"
+    echo "probe_boot_image_sha256=$(sha256_file "$PROBE_BOOT_IMAGE")"
+    echo "stock_init_boot_image=$STOCK_INIT_BOOT_IMAGE"
+    echo "stock_init_boot_image_sha256=$(sha256_file "$STOCK_INIT_BOOT_IMAGE")"
+    echo "probe_init_boot_image=$PROBE_INIT_BOOT_IMAGE"
+    echo "wrapper_mode=$WRAPPER_MODE"
+    echo "control_prop_key=$CONTROL_PROP_KEY"
+    echo "control_prop_value=$CONTROL_PROP_VALUE"
+    echo "target_process_name=$TARGET_PROCESS_NAME"
+    echo "target_process_prefix=$TARGET_PROCESS_PREFIX"
+    echo "target_process_display_name=$TARGET_PROCESS_DISPLAY_NAME"
+    echo "native_linger_seconds=$NATIVE_LINGER_SECONDS"
+    echo "native_linger_delay_seconds=$NATIVE_LINGER_DELAY_SECONDS"
+    echo "preflight_adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
+    echo "preflight_product=$(getprop_value ro.product.device || true)"
+    echo "preflight_build_fingerprint=$(getprop_value ro.build.fingerprint || true)"
+    echo "preflight_control_prop=$(getprop_value "$CONTROL_PROP_KEY" || true)"
+    echo "preflight_proc_version=$(adb_cmd shell cat /proc/version 2>/dev/null | trim_cr || true)"
+    echo "Building init_boot wrapper probe"
+} >"$SUMMARY_PATH"
+
+assert_adb_product
+
+WRAPPER_MODE="$WRAPPER_MODE" \
+RAMDISK_PROP_KEY="$CONTROL_PROP_KEY" \
+RAMDISK_PROP_VALUE="$CONTROL_PROP_VALUE" \
+OUTPUT_IMAGE="$PROBE_INIT_BOOT_IMAGE" \
+NATIVE_LINGER_SECONDS="$NATIVE_LINGER_SECONDS" \
+NATIVE_LINGER_DELAY_SECONDS="$NATIVE_LINGER_DELAY_SECONDS" \
+"$SCRIPT_DIR/build-pixel-10-pro-xl-init-boot-probe-image.sh" >>"$SUMMARY_PATH" 2>&1
+
+{
+    echo "probe_init_boot_image_sha256=$(sha256_file "$PROBE_INIT_BOOT_IMAGE")"
+    echo "Entering fastboot"
+} >>"$SUMMARY_PATH"
+
+enter_fastboot_from_android
+
+ACTIVE_SLOT="$(
+    fastboot_cmd getvar current-slot 2>&1 |
+        awk -F': ' '/current-slot/ { gsub(/\r/, "", $2); print $2; exit }'
+)"
+
+if [ -z "$ACTIVE_SLOT" ]; then
+    echo "ERROR: Could not determine active slot." >&2
+    exit 1
+fi
+
+INIT_BOOT_PARTITION="init_boot_${ACTIVE_SLOT}"
+
+{
+    echo "active_slot=$ACTIVE_SLOT"
+    echo "init_boot_partition=$INIT_BOOT_PARTITION"
+    echo "Flashing wrapper init_boot without normal reboot"
+} >>"$SUMMARY_PATH"
+
+fastboot_cmd flash "$INIT_BOOT_PARTITION" "$PROBE_INIT_BOOT_IMAGE" >>"$SUMMARY_PATH" 2>&1
+PROBE_FLASHED=1
+
+{
+    echo "Temporarily booting source-built common/GKI boot image"
+} >>"$SUMMARY_PATH"
+fastboot_cmd boot "$PROBE_BOOT_IMAGE" >>"$SUMMARY_PATH" 2>&1
+
+wait_for_adb_shell
+
+EARLY_CAPTURE_REASON="window-timeout"
+EARLY_OBSERVED_TARGET_PROCESS_PS_LINE=""
+EARLY_CAPTURE_DEADLINE=$((SECONDS + EARLY_CAPTURE_WINDOW_SECONDS))
+while [ "$SECONDS" -lt "$EARLY_CAPTURE_DEADLINE" ]; do
+    EARLY_OBSERVED_TARGET_PROCESS_PS_LINE="$(target_process_ps_line)"
+    if [ -n "$EARLY_OBSERVED_TARGET_PROCESS_PS_LINE" ]; then
+        EARLY_CAPTURE_REASON="target-process-seen"
+        break
+    fi
+    sleep "$EARLY_POLL_INTERVAL_SECONDS"
+done
+
+{
+    echo "early_capture_reason=$EARLY_CAPTURE_REASON"
+    echo "early_observed_target_process_ps_line=$EARLY_OBSERVED_TARGET_PROCESS_PS_LINE"
+} >>"$SUMMARY_PATH"
+
+EARLY_EVIDENCE_DIR="$(capture_probe_evidence early 0)"
+
+wait_for_boot_completed
+sleep "$POST_BOOT_COMPLETED_SETTLE_SECONDS"
+LATE_EVIDENCE_DIR="$(capture_probe_evidence late "$WAIT_FOR_BOOT_COMPLETED_SECONDS")"
+
+{
+    echo "early_probe_evidence_dir=$EARLY_EVIDENCE_DIR"
+    echo "early_probe_boot_completed=$(summary_field boot_completed "$EARLY_EVIDENCE_DIR/summary.txt")"
+    echo "early_probe_proc_version=$(summary_field proc_version "$EARLY_EVIDENCE_DIR/summary.txt")"
+    echo "early_probe_control_prop_line=$(grep -F "[$CONTROL_PROP_KEY]:" "$EARLY_EVIDENCE_DIR/getprop.txt" | head -1 | trim_cr || true)"
+    echo "early_probe_target_process_ps_line=$(grep -F "$TARGET_PROCESS_NAME" "$EARLY_EVIDENCE_DIR/ps-all.txt" 2>/dev/null | head -1 | trim_cr || true)"
+    echo "late_probe_evidence_dir=$LATE_EVIDENCE_DIR"
+    echo "late_probe_boot_completed=$(summary_field boot_completed "$LATE_EVIDENCE_DIR/summary.txt")"
+    echo "late_probe_proc_version=$(summary_field proc_version "$LATE_EVIDENCE_DIR/summary.txt")"
+    echo "late_probe_control_prop_line=$(grep -F "[$CONTROL_PROP_KEY]:" "$LATE_EVIDENCE_DIR/getprop.txt" | head -1 | trim_cr || true)"
+    echo "late_probe_target_process_ps_line=$(grep -F "$TARGET_PROCESS_NAME" "$LATE_EVIDENCE_DIR/ps-all.txt" 2>/dev/null | head -1 | trim_cr || true)"
+    echo "Restoring stock init_boot"
+} >>"$SUMMARY_PATH"
+
+adb_cmd reboot bootloader
+if ! wait_for_fastboot 60; then
+    echo "ERROR: Device did not return to fastboot for stock init_boot restore." >&2
+    exit 1
+fi
+assert_fastboot_product
+fastboot_cmd flash "$INIT_BOOT_PARTITION" "$STOCK_INIT_BOOT_IMAGE" >>"$SUMMARY_PATH" 2>&1
+fastboot_cmd reboot >>"$SUMMARY_PATH" 2>&1
+PROBE_FLASHED=0
+
+wait_for_boot_completed
+
+{
+    echo "postrestore_adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
+    echo "postrestore_boot_completed=$(getprop_value sys.boot_completed)"
+    echo "postrestore_control_prop=$(getprop_value "$CONTROL_PROP_KEY")"
+    echo "postrestore_proc_version=$(adb_cmd shell cat /proc/version 2>/dev/null | trim_cr || true)"
+} >>"$SUMMARY_PATH"
+
+cat "$SUMMARY_PATH"

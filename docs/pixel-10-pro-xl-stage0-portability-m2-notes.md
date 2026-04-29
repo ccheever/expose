@@ -148,6 +148,46 @@ These runs are **not P1 success**. They prove that the Pixel accepts and boots t
 
 The likely next technical frontier is Pixel first-stage ramdisk selection, not generic boot-image repacking. Stock `vendor_boot` / `init_boot` bootconfig contributes `init=/init`, and the current `boot.img` cmdline append plus built-in `CONFIG_INITRAMFS_SOURCE` has not produced observable `/expose-init` entry. The next artifact should inspect the stock `init_boot` / vendor ramdisk path and test an entrypoint strategy that works with Pixel's first-stage init contract rather than relying only on `rdinit=/expose-init`.
 
+### Combined common/GKI + init_boot wrapper run
+
+The next run combined the source-built common/GKI `boot.img` with the already-proven Pixel `init_boot` wrapper path. The repo now has:
+
+```bash
+scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
+```
+
+That runner:
+
+1. Builds a footer-aware `init_boot` wrapper image from the CP1A stock `init_boot.img`.
+2. Uses `WRAPPER_MODE=linger-native-elf-ps-with-build-prop`.
+3. Flashes the wrapper image to the active `init_boot_b` slot without a normal reboot.
+4. Boots the source-built common/GKI `boot.img` via transient `fastboot boot`.
+5. Captures early and post-boot evidence.
+6. Restores the stock `init_boot_b` image and confirms the stock bootimage property returns.
+
+Run summary:
+
+- summary: `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T000947Z.summary.txt`
+- source boot image SHA256: `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`
+- wrapper init_boot SHA256: `fa0d7f68cf776bfddad0d1e264d9344360de8ea7ebd542ec924f4d1497324617`
+- stock init_boot SHA256: `65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7`
+- active slot: `b`
+- flashed partition: `init_boot_b`
+- early evidence: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T001027Z`
+- late evidence: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T001052Z`
+
+Key result:
+
+- `fastboot boot` accepted the source-built common/GKI boot image.
+- `/proc/cmdline` contained `expose.probe=pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002`, proving the transient boot image was active for the run.
+- `ro.bootimage.build.id` was `CP1A.260405.116`, proving the wrapper `init_boot` ramdisk property was active.
+- `expose-native-linger` was visible as PID `148`, parent PID `1`, in both early and late evidence.
+- late evidence reached `sys.boot_completed=1`.
+- stock fingerprint remained `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`.
+- stock `init_boot_b` was restored; after restore, `ro.bootimage.build.id` returned to `CP1A.260405.005`, and live `/proc/cmdline` no longer contained the `expose.probe` append.
+
+This is the first combined proof that Pixel can run a project-controlled native first-stage helper from `init_boot` while also booting the source-built common/GKI kernel and returning to stock Android. It still is not a self-contained Expose OS boot: the native helper is a bounded linger process, not the full stage0 control plane, and the path uses a temporary persistent `init_boot` flash because Pixel has no known transient `init_boot` transport equivalent to `fastboot boot`.
+
 ## Run Command
 
 The manifest records the suggested transient boot command:
