@@ -3649,6 +3649,40 @@ Clear M10 EUD-preload gadget-bind serial console results, 2026-04-29 UTC:
   `/dev/ttyGS0`, or add stronger device-side diagnostics/ACKs around the
   stage0 `read()` path before treating the command channel as operational.
 
+Clear M10 NCM gadget result, 2026-04-29 UTC:
+
+- `bootimg-builtin-native-stage0-m10-usb-ncm-011-clear` built from
+  `6975aa2cd269611893472228e847153286fd6d08`, `repo_dirty=no`, boot image
+  SHA-256 `caea6fae8596eeaaae4e9b8daf1d760d62ca5fcba46ae7a8255836dded03d2d5`,
+  replacement kernel SHA-256
+  `13c57102fdf0c51231f0c734a55566464182a7bcce6fc668ff2259f5b256c577`,
+  and builtin initramfs manifest SHA-256
+  `0855ace557b8e4bcdbe1b72a8121489eadf12ccdefff88901ff12330e839a21f`.
+- evidence: runner
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T020051Z-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear/`,
+  host network monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T020040Z-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear-host-net-monitor/`,
+  post-probe Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T020259Z/`,
+  post-bootloader state
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T020306Z-post-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear-fastboot/`,
+  and final Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T020341Z-post-final-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear/`.
+- boot result: `fastboot boot` returned `0`, the runner saw Android return,
+  and final Android evidence showed `sys_boot_completed=1`, slot `_a`, verified
+  boot state `orange`, bootloader `00324-PAKALA-1`, and the stock Nothing
+  `FroggerPro` fingerprint.
+- host result: the monitor captured `Expose Stage0 NCM@01100000` with
+  `USB Vendor Name` `Expose OS`, `idVendor = 7531` (`0x1d6b`), and
+  `idProduct = 261` (`0x0105`), but the device was `!registered, !matched`.
+  macOS did not create a usable stage0 network interface from this gadget. The
+  later `AppleUSBDeviceNCMPrivateEthernetInterface` / `anpi*` observations were
+  associated with the stock Android `18d1:4e11` return, not the Expose stage0
+  NCM gadget.
+- interpretation: ACM is currently the better macOS same-boot channel. NCM may
+  still be useful after descriptor tuning, but this first NCM image did not
+  advance beyond host-visible, unmatched USB enumeration.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
