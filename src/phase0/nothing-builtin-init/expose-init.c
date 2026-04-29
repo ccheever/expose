@@ -279,7 +279,11 @@ static int stage0_marker_explicit_failures = -1;
 static int stage0_marker_sysfs_partitions = -1;
 static int stage0_marker_uevent_partitions = -1;
 static int stage0_marker_partnames = -1;
+static int stage0_marker_virtual_blocks = -1;
+static int stage0_marker_real_blocks = -1;
 static char stage0_marker_partname_samples[96] = "-";
+static char stage0_marker_block_samples[96] = "-";
+static char stage0_marker_block_parent_samples[96] = "-";
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
@@ -539,6 +543,10 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         "uevent_partitions=%d\n"
         "partname_count=%d\n"
         "partname_samples=%s\n"
+        "virtual_blocks=%d\n"
+        "real_blocks=%d\n"
+        "block_samples=%s\n"
+        "block_parent_samples=%s\n"
         "storage_probe_ran=%d\n"
         "control_plane_ran=%d\n"
         "control_metadata_mounted=%d\n"
@@ -563,6 +571,10 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         stage0_marker_uevent_partitions,
         stage0_marker_partnames,
         stage0_marker_partname_samples,
+        stage0_marker_virtual_blocks,
+        stage0_marker_real_blocks,
+        stage0_marker_block_samples,
+        stage0_marker_block_parent_samples,
         stage0_marker_storage_probe_ran,
         stage0_marker_control_plane_ran,
         stage0_marker_control_metadata_mounted,
@@ -806,6 +818,10 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         "%s.uevpart=%d\n"
         "%s.partname=%d\n"
         "%s.partnames=%s\n"
+        "%s.virtblk=%d\n"
+        "%s.realblk=%d\n"
+        "%s.blocks=%s\n"
+        "%s.blkparents=%s\n"
         "%s.storage=%d\n"
         "%s.control=%d\n"
         "%s.metadata=%d\n",
@@ -823,6 +839,10 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_uevent_partitions,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_partnames,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_partname_samples,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_virtual_blocks,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_real_blocks,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_block_samples,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_block_parent_samples,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_probe_ran,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_plane_ran,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_metadata_mounted);
@@ -830,16 +850,18 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
 }
 
 static void publish_stage0_boot_prop_marker(void) {
-    char marker[768];
+    char marker[1024];
     char value[96];
 
     // @ref LLP 0116#progress-note-pixel-runtime-buildprop-evidence-channel-2026-04-29 - Pixel preserves ramdisk build properties after stock init handoff
     format_stage0_boot_prop_marker(marker, sizeof(marker));
-    (void)snprintf(value, sizeof(value), "expose-v2-by%d-pn%d-sp%d-up%d-st%d-ct%d-md%d",
+    (void)snprintf(value, sizeof(value), "expose-v3-by%d-pn%d-sp%d-up%d-vb%d-rb%d-st%d-ct%d-md%d",
         stage0_marker_last_by_name_count,
         stage0_marker_partnames,
         stage0_marker_sysfs_partitions,
         stage0_marker_uevent_partitions,
+        stage0_marker_virtual_blocks,
+        stage0_marker_real_blocks,
         stage0_marker_storage_probe_ran,
         stage0_marker_control_plane_ran,
         stage0_marker_control_metadata_mounted);
@@ -1252,6 +1274,8 @@ struct explicit_block_scan {
     int sysfs_partitions;
     int uevent_partitions;
     int partnames;
+    int virtual_blocks;
+    int real_blocks;
 };
 
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
@@ -1262,34 +1286,111 @@ static void reset_stage0_marker_partition_scan(void) {
     stage0_marker_sysfs_partitions = 0;
     stage0_marker_uevent_partitions = 0;
     stage0_marker_partnames = 0;
+    stage0_marker_virtual_blocks = 0;
+    stage0_marker_real_blocks = 0;
     (void)snprintf(stage0_marker_partname_samples,
         sizeof(stage0_marker_partname_samples), "-");
+    (void)snprintf(stage0_marker_block_samples,
+        sizeof(stage0_marker_block_samples), "-");
+    (void)snprintf(stage0_marker_block_parent_samples,
+        sizeof(stage0_marker_block_parent_samples), "-");
 }
 
-static void add_stage0_marker_partname_sample(const char *partname) {
+static void set_stage0_marker_dash(char *buffer, size_t buffer_size) {
+    if (buffer_size == 0) {
+        return;
+    }
+    (void)snprintf(buffer, buffer_size, "-");
+}
+
+static void append_stage0_marker_sample(char *buffer, size_t buffer_size, const char *sample) {
     size_t used;
     size_t available;
 
-    if (partname[0] == '\0') {
+    if (buffer_size == 0 || sample[0] == '\0') {
         return;
     }
-    if (strcmp(stage0_marker_partname_samples, "-") == 0) {
-        stage0_marker_partname_samples[0] = '\0';
+    if (strcmp(buffer, "-") == 0) {
+        buffer[0] = '\0';
     }
 
-    used = strlen(stage0_marker_partname_samples);
-    if (used >= sizeof(stage0_marker_partname_samples) - 1) {
+    used = strlen(buffer);
+    if (used >= buffer_size - 1) {
         return;
     }
 
     if (used > 0) {
-        stage0_marker_partname_samples[used] = ',';
+        buffer[used] = ',';
         used++;
-        stage0_marker_partname_samples[used] = '\0';
+        buffer[used] = '\0';
     }
 
-    available = sizeof(stage0_marker_partname_samples) - used - 1;
-    strncat(stage0_marker_partname_samples, partname, available);
+    available = buffer_size - used - 1;
+    strncat(buffer, sample, available);
+}
+
+static void add_stage0_marker_partname_sample(const char *partname) {
+    append_stage0_marker_sample(stage0_marker_partname_samples,
+        sizeof(stage0_marker_partname_samples), partname);
+}
+
+static void add_stage0_marker_block_sample(const char *block_name) {
+    append_stage0_marker_sample(stage0_marker_block_samples,
+        sizeof(stage0_marker_block_samples), block_name);
+}
+
+static void add_stage0_marker_block_parent_sample(const char *block_name, const char *parent) {
+    char sample[128];
+
+    if (snprintf(sample, sizeof(sample), "%s@%s", block_name, parent) >= (int)sizeof(sample)) {
+        sample[sizeof(sample) - 1] = '\0';
+    }
+    append_stage0_marker_sample(stage0_marker_block_parent_samples,
+        sizeof(stage0_marker_block_parent_samples), sample);
+}
+
+static void extract_block_parent_sample(const char *link_target, char *sample, size_t sample_size) {
+    const char *block;
+    const char *end;
+    const char *start;
+    size_t length;
+
+    if (sample_size == 0) {
+        return;
+    }
+
+    block = strstr(link_target, "/block/");
+    if (block == 0) {
+        block = strstr(link_target, "block/");
+    }
+    if (block == 0) {
+        set_stage0_marker_dash(sample, sample_size);
+        return;
+    }
+
+    end = block;
+    start = end;
+    while (start > link_target && start[-1] != '/') {
+        start--;
+    }
+    if (start == end && start > link_target) {
+        end = start - 1;
+        while (start > link_target && start[-1] != '/') {
+            start--;
+        }
+    }
+
+    length = (size_t)(end - start);
+    if (length == 0) {
+        set_stage0_marker_dash(sample, sample_size);
+        return;
+    }
+    if (length >= sample_size) {
+        length = sample_size - 1;
+    }
+    memcpy(sample, start, length);
+    sample[length] = '\0';
+    sanitize_dev_name(sample);
 }
 
 static void update_stage0_marker_partition_scan(struct explicit_block_scan scan) {
@@ -1299,9 +1400,19 @@ static void update_stage0_marker_partition_scan(struct explicit_block_scan scan)
     stage0_marker_sysfs_partitions = scan.sysfs_partitions;
     stage0_marker_uevent_partitions = scan.uevent_partitions;
     stage0_marker_partnames = scan.partnames;
+    stage0_marker_virtual_blocks = scan.virtual_blocks;
+    stage0_marker_real_blocks = scan.real_blocks;
     if (stage0_marker_partname_samples[0] == '\0') {
-        (void)snprintf(stage0_marker_partname_samples,
-            sizeof(stage0_marker_partname_samples), "-");
+        set_stage0_marker_dash(stage0_marker_partname_samples,
+            sizeof(stage0_marker_partname_samples));
+    }
+    if (stage0_marker_block_samples[0] == '\0') {
+        set_stage0_marker_dash(stage0_marker_block_samples,
+            sizeof(stage0_marker_block_samples));
+    }
+    if (stage0_marker_block_parent_samples[0] == '\0') {
+        set_stage0_marker_dash(stage0_marker_block_parent_samples,
+            sizeof(stage0_marker_block_parent_samples));
     }
 }
 #endif
@@ -1317,6 +1428,8 @@ static struct explicit_block_scan create_block_nodes_from_sysfs(int log_detail_l
     scan.sysfs_partitions = 0;
     scan.uevent_partitions = 0;
     scan.partnames = 0;
+    scan.virtual_blocks = 0;
+    scan.real_blocks = 0;
 
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
     reset_stage0_marker_partition_scan();
@@ -1340,10 +1453,14 @@ static struct explicit_block_scan create_block_nodes_from_sysfs(int log_detail_l
         char node_path[192];
         char uevent_path[192];
         char partition_path[192];
+        char link_path[192];
         char dev_text[64];
         char partname[96];
+        char link_target[320];
+        char parent_sample[96];
         char symlink_path[192];
         char symlink_target[128];
+        ssize_t link_len;
         unsigned int major;
         unsigned int minor;
         int log_detail = scan.nodes < log_detail_limit;
@@ -1354,6 +1471,7 @@ static struct explicit_block_scan create_block_nodes_from_sysfs(int log_detail_l
 
         if (snprintf(dev_path, sizeof(dev_path), "/sys/class/block/%s/dev", entry->d_name) >= (int)sizeof(dev_path) ||
                 snprintf(node_path, sizeof(node_path), "/dev/block/%s", entry->d_name) >= (int)sizeof(node_path) ||
+                snprintf(link_path, sizeof(link_path), "/sys/class/block/%s", entry->d_name) >= (int)sizeof(link_path) ||
                 snprintf(partition_path, sizeof(partition_path), "/sys/class/block/%s/partition", entry->d_name) >=
                     (int)sizeof(partition_path)) {
             scan.failures++;
@@ -1369,9 +1487,32 @@ static struct explicit_block_scan create_block_nodes_from_sysfs(int log_detail_l
 
         if (create_block_node(node_path, 0600, major, minor, log_detail) == 0) {
             scan.nodes++;
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+            if (scan.nodes <= 8) {
+                add_stage0_marker_block_sample(entry->d_name);
+            }
+#endif
         } else {
             scan.failures++;
             continue;
+        }
+
+        link_len = readlink(link_path, link_target, sizeof(link_target) - 1);
+        if (link_len >= 0) {
+            link_target[link_len] = '\0';
+            if (strstr(link_target, "/virtual/") != 0 || strstr(link_target, "/devices/virtual/") != 0) {
+                scan.virtual_blocks++;
+            } else {
+                scan.real_blocks++;
+            }
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+            if (scan.nodes <= 8) {
+                extract_block_parent_sample(link_target, parent_sample, sizeof(parent_sample));
+                add_stage0_marker_block_parent_sample(entry->d_name, parent_sample);
+            }
+#endif
+        } else {
+            scan.failures++;
         }
 
         if (snprintf(uevent_path, sizeof(uevent_path), "/sys/class/block/%s/uevent", entry->d_name) >=
@@ -1415,9 +1556,10 @@ static struct explicit_block_scan create_block_nodes_from_sysfs(int log_detail_l
     }
 
     (void)closedir(dir);
-    kmsgf("event=explicit_dev_block_scan_done nodes=%d by_name=%d failures=%d sysfs_partitions=%d uevent_partitions=%d partnames=%d",
+    kmsgf("event=explicit_dev_block_scan_done nodes=%d by_name=%d failures=%d sysfs_partitions=%d uevent_partitions=%d partnames=%d virtual=%d real=%d",
         scan.nodes, scan.by_name, scan.failures,
-        scan.sysfs_partitions, scan.uevent_partitions, scan.partnames);
+        scan.sysfs_partitions, scan.uevent_partitions, scan.partnames,
+        scan.virtual_blocks, scan.real_blocks);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
     update_stage0_marker_partition_scan(scan);
 #endif

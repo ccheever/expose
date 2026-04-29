@@ -374,6 +374,51 @@ partition entries, no partition uevents, and no `PARTNAME=` metadata in the
 can see partition metadata or trigger the same storage initialization that stock
 first-stage init eventually relies on.
 
+### Block-parent diagnostic
+
+The follow-up probe extended the runtime `build.prop` marker with block-device
+samples and virtual-vs-real parent counts:
+
+- summary:
+  `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T013955Z.summary.txt`
+- probe `init_boot`:
+  `/home/ccheever/expose-build/images/pixel-10-pro-xl-expose-init-block-parent-marker-probe.img`
+- probe `init_boot` SHA256:
+  `c91e97176aa121629e6139ba083cd986ca96b80361a049f1a0732638db0b9072`
+- early evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T014131Z`
+- late evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T014141Z`
+
+Both evidence bundles reached `sys.boot_completed=1` under the source-built
+common/GKI boot image and preserved the probe `init_boot` property
+`ro.bootimage.build.id=CP1A.260405.125`. Stock `init_boot_b` was restored
+afterward: postrestore Android reported `ro.bootimage.build.id=CP1A.260405.005`,
+the stock `ro.bootimage.build.uuid`, and no `ro.bootimage.expose.stage0`.
+
+The durable marker values were:
+
+```text
+ro.bootimage.build.uuid=expose-v3-by0-pn0-sp0-up0-vb32-rb0-st0-ct0-md-1
+ro.bootimage.expose.explnodes=32
+ro.bootimage.expose.explfail=0
+ro.bootimage.expose.virtblk=32
+ro.bootimage.expose.realblk=0
+ro.bootimage.expose.blocks=loop1,ram2,ram0,loop8,ram9,loop15,loop6,ram14
+ro.bootimage.expose.blkparents=loop1@virtual,ram2@virtual,ram0@virtual,loop8@virtual,ram9@virtual,loop15@virtual,loop6@virtual
+ro.bootimage.expose.syspart=0
+ro.bootimage.expose.uevpart=0
+ro.bootimage.expose.partname=0
+ro.bootimage.expose.partnames=-
+```
+
+This rules out a simple partition-rescan next step. The stage0 block set is not
+real storage without partitions; it is entirely virtual block devices before
+stock first-stage init runs. The next useful Pixel storage step is to inventory
+the Pixel `vendor_boot` ramdisk module and first-stage init storage setup, then
+define the smallest probe that loads or triggers the missing real-storage path
+before rechecking `/sys/class/block`.
+
 ## Run Command
 
 The manifest records the suggested transient boot command:
@@ -402,4 +447,4 @@ This artifact is structurally valid as a transient `fastboot boot` probe:
 - IKCONFIG proves `CONFIG_INITRAMFS_SOURCE` is set
 - the manifest clearly labels the source limitation
 
-The first phone-side risk has been retired: `mustang` will transiently boot this public common/GKI comparison kernel and return to Android. The next risk has also been reduced: Pixel can run the real shared stage0 native binary as PID 1 through the `init_boot` lane and hand off to stock Android. The remaining open questions are whether the original built-in-initramfs entrypoint is worth pursuing further, how to get durable Pixel stage0 evidence, and whether the proven `init_boot` lane is sufficient for a bounded Pixel storage/control-plane probe.
+The first phone-side risk has been retired: `mustang` will transiently boot this public common/GKI comparison kernel and return to Android. The next risk has also been reduced: Pixel can run the real shared stage0 native binary as PID 1 through the `init_boot` lane and hand off to stock Android. Durable markers now show that this lane runs before any real Tensor storage block parent is visible, so the remaining storage question is Pixel first-stage/vendor-ramdisk storage bring-up rather than generic by-name synthesis.

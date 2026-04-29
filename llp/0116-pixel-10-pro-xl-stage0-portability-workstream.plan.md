@@ -188,6 +188,50 @@ actual stage0 block-device names and parent devices, then decide whether to
 trigger partition rescans or bring in the Pixel first-stage/vendor-ramdisk
 storage initialization path.
 
+### Progress note: Pixel block-parent diagnostic, 2026-04-29
+
+The next step extended the runtime marker again to record whether the stage0
+`/sys/class/block` entries are virtual or backed by real device parents. The run
+at
+`/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T013955Z.summary.txt`
+used the same 10-second Pixel `init_boot` `expose-init` lane and flashed probe
+`init_boot` SHA256
+`c91e97176aa121629e6139ba083cd986ca96b80361a049f1a0732638db0b9072`.
+
+The probe returned to Android under the source-built common/GKI boot image,
+preserved the probe `init_boot` marker `ro.bootimage.build.id=CP1A.260405.125`,
+captured early evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T014131Z`
+and late evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T014141Z`,
+then restored stock `init_boot_b` afterward. The durable marker was:
+
+```text
+ro.bootimage.build.uuid=expose-v3-by0-pn0-sp0-up0-vb32-rb0-st0-ct0-md-1
+ro.bootimage.expose.explnodes=32
+ro.bootimage.expose.explfail=0
+ro.bootimage.expose.virtblk=32
+ro.bootimage.expose.realblk=0
+ro.bootimage.expose.blocks=loop1,ram2,ram0,loop8,ram9,loop15,loop6,ram14
+ro.bootimage.expose.blkparents=loop1@virtual,ram2@virtual,ram0@virtual,loop8@virtual,ram9@virtual,loop15@virtual,loop6@virtual
+ro.bootimage.expose.syspart=0
+ro.bootimage.expose.uevpart=0
+ro.bootimage.expose.partname=0
+ro.bootimage.expose.partnames=-
+```
+
+After restore, the device reported `sys.boot_completed=1`,
+`ro.bootimage.build.id=CP1A.260405.005`, stock `ro.bootimage.build.uuid`, and no
+`ro.bootimage.expose.stage0`.
+
+This closes the partition-rescan branch for now: the 32 block devices visible to
+Pixel stage0 are all virtual `loop*`/`ram*` style devices, and there are zero
+real block parents before stock first-stage init runs. The next Pixel storage
+step should be a build-machine inventory of the Pixel `vendor_boot` ramdisk
+module and first-stage init storage setup, followed by the smallest hardware
+probe that loads or triggers the missing real-storage path before rechecking
+`/sys/class/block`.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.
