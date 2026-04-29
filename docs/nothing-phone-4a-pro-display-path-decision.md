@@ -6,13 +6,13 @@ Related: LLP 0120, LLP 0122, LLP 0114
 
 ## Decision
 
-Current classification: **Path B confirmed; DRM/KMS atomic commit is accepted and the target framebuffer/plane state latches only through the full SDE connector/CRTC path so far; active-CRTC plane-only is blocked by `EINVAL`; fbcon/VT is not viable yet; the display blocker is now below generic DRM state. The 2026-04-29 Silver panel-selector and OF-node inventories change the next move: stage0 carries the stock RM69260 BOE bootargs and firmware DT node, but the no-handoff DRM/debugfs surface exposes the VTD/R6130 1080x2400 command-mode panel while stock Android immediately afterward binds RM69260 at 1260x2800. Fix or explain that panel-selection mismatch before spending more time on generic KMS tuple variants.**
+Current classification: **Path B confirmed; no-handoff stock-KMI DRM/KMS is active, fbcon/VT is not viable yet, and generic DRM enumeration is no longer the blocker. Silver `024` explained the prior panel mismatch: `msm_drm.ko` was being loaded through stage0 without its `dsi_display0=...rm69260...:` module parameter, so the driver fell back to the VTD/R6130 1080x2400 command-mode surface. Silver `025` then targeted the corrected stock RM69260 BOE 1260x2800 video-mode tuple (`connector 62`, `CRTC 164`, primary plane `86`): atomic `TEST_ONLY` and the real nonblocking commit returned `0`, the framebuffer latched, DSI-1 became enabled, and the RM panel reported `CTRL_ENGINE=ON` plus `VIDEO_ENGINE=ON`. Physical visibility still needs an attended check, and `actual_brightness` stayed `0`, but the prior VTD/R6130 failure mode is solved.**
 
 The stock artifacts strongly point to a vendor-module display path. The normal boot module list omits the main Qualcomm DRM/display helpers, while the recovery module list carries the display, panel notifier, touch, and DRM stack. A source-built in-tree MSM DRM + fbcon/VT candidate kernel built successfully, but the silver non-persistent probe returned to stock Android without the expected candidate kernel marker in `/proc/version`.
 
 The 2026-04-29 silver/Linux D1b handoff probes split the remaining display question in two. With the stock-compatible kernel config, the 170-module display closure loads completely and reaches Qualcomm MSM DRM / SDE / DSI initialization. With fbcon/VT/DRM fbdev enabled, stock display modules fail KMI symbol-version checks. The follow-up Clear/macOS and silver/Linux no-handoff probes then proved that explicitly loading `msm_drm.ko` and dependencies exposes `/dev/dri/card0` before stock Android. Do not spend the next attempt on fbcon.
 
-The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected connector `33` at `5120x2560`, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but both legacy `DRM_IOCTL_MODE_SETCRTC` and a direct atomic fallback returned `EINVAL`. The 2026-04-29 silver/Linux diagnostic pass found the driver-current tuple instead: connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. Atomic `TEST_ONLY | ALLOW_MODESET` passed there, and the real nonblocking atomic commit returned `ret=0`; follow-up bounded child-commit runs repeated that result with a framebuffer hold, including Clear/macOS temporary HID runs. An attended silver visual check saw only a black panel after the Nothing logo disappeared. A corrected Clear/macOS active-CRTC plane-only smoke then failed for both `XR24` and `AR24` without connector/CRTC property writes or `ALLOW_MODESET`. The latest Clear and Silver runs show linear `XR24`/`AR24` support in `IN_FORMATS`, immediate latch of the target framebuffer/plane geometry after the full commit, persistent disabled DSI/backlight state, SDE Cesta reporting `dsi0 en:0` with zero core/bandwidth votes, DSI controller engines/clocks all off before commit, and Android minidump `restart_info = _sde_encoder_phys_cmd_handle_framedone_timeout` after baseline/serialize/topology commits. Clear posted-start is the first non-crashing command-mode variant: it keeps the commit alive long enough for scheduled HID reboot and turns `COMMAND_ENGINE=ON`, but the panel still does not report frames or brightness. Silver `topology_control=1 reserve_lock` was accepted by both `TEST_ONLY` and the real commit, but it left command-DMA, command engine, frame count, and Cesta idle. Those commits now need to be interpreted as commits against the stage0 VTD/R6130 surface, not yet as proof that the stock Android RM69260 surface cannot be made visible.
+The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected connector `33` at `5120x2560`, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but both legacy `DRM_IOCTL_MODE_SETCRTC` and a direct atomic fallback returned `EINVAL`. The 2026-04-29 silver/Linux diagnostic pass found the then-current tuple instead: connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. Atomic `TEST_ONLY | ALLOW_MODESET` passed there, and the real nonblocking atomic commit returned `ret=0`; follow-up bounded child-commit runs repeated that result with a framebuffer hold, including Clear/macOS temporary HID runs. An attended silver visual check saw only a black panel after the Nothing logo disappeared. A corrected Clear/macOS active-CRTC plane-only smoke then failed for both `XR24` and `AR24` without connector/CRTC property writes or `ALLOW_MODESET`. Later Clear and Silver runs showed linear `XR24`/`AR24` support in `IN_FORMATS`, immediate latch of the target framebuffer/plane geometry after the full commit, persistent disabled DSI/backlight state, SDE Cesta reporting `dsi0 en:0` with zero core/bandwidth votes, and command-mode framedone timeouts or stable-but-black posted-start states. Those results now read as diagnostics against the fallback VTD/R6130 surface. Silver `024` changed the target: the same no-handoff stack can expose RM69260 with `1260x2800` modes once `msm_drm.ko` receives its module parameter through `finit_module`. Silver `025` used that corrected tuple and moved the lane from "accepted KMS state on the wrong panel" to "accepted KMS state with DSI/video engines on the stock panel."
 
 ## Evidence
 
@@ -649,7 +649,48 @@ Result:
 - post-commit debugfs still showed command-DMA counters at `0000`, `COMMAND_ENGINE=OFF`, DSI-1 frame count `0`, and Cesta `dsi0 en:0` with zero core-clock/bandwidth votes; DSI clocks turned on (`BYTE_CLK=101742000`, `PIXEL_CLK=135656000`, `ESC_CLK=19200000`)
 - Android returned on slot `_a`, `sys_boot_completed=1`, and retained `_sde_encoder_phys_cmd_handle_framedone_timeout` with `panic_log_2026-04-29-05-36-50`
 
-Interpretation: Silver has now narrowed the blocker below generic KMS, below simple ULPS suspicion, below "unknown panel debugfs," below both known `frame_trigger_mode` policies, below simply setting `dsc_mode=1`, and below `topology_control=reserve_lock` for the exposed DSC panel. The stronger new result is that the no-handoff stage0 display stack is not exposing the same panel object that stock Android binds seconds later even though both panel nodes are present in the same firmware DT. The driver accepts the framebuffer, allocates SDE resources, latches the atomic state, and sometimes turns DSI clocks on, but those commits are happening against a VTD/R6130 1080x2400 command-mode surface while the phone's stock Android path is RM69260 BOE 1260x2800 video-mode. The next highest-value work is a selector-link and module-parameter probe that explains how `msm_drm.dsi_display0=...rm69260...` is consumed or lost before `msm_drm` binds, not another blind connector or mode combination.
+Panel module-parameter artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-panel-param-ofnode-acm-024-silver/
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T125938Z-bootimg-d1b-stockkmi-drm-panel-param-ofnode-acm-024-silver-manual-liveacm/
+```
+
+Result:
+
+- output `024` `boot.img` sha256: `013c8dd2ac5c5cd71950709b5fe69ffe3a7d3b8d9c9de2cd30f37afd2214074e`
+- stage0 now passes `msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:` through `finit_module`, preserving the stock module selector instead of relying on kernel command-line parsing for a loadable module
+- live ACM captured `93064` bytes and retained the decisive inventory before the temporary boot parked in fastboot; Silver was then manually rebooted and returned to Android on slot `_a`, verified boot `orange`, `sys_boot_completed=1`
+- `/sys/class/drm/card0-DSI-1/modes` exposed RM69260 modes: `1260x2800x120vid`, `1260x2800x144vid`, `1260x2800x90vid`, `1260x2800x60vid`, and `1260x2800x30vid`
+- `/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe` was present and the VTD/R6130 panel debugfs path was absent
+- platform DSI display devices were bound under `/sys/bus/platform/drivers/msm-dsi-display`, and DSI controller devices were bound under `/sys/bus/platform/drivers/drm_dsi_ctrl`
+- DRM inventory now reported connector `62`, encoder `61`, CRTC `164`, and primary plane `86`; CRTC `164` was mode-valid at `1260x2800x120vid`, and plane `86` supports linear `AR24`/`XR24`
+- the old VTD/R6130 tuple (`CRTC 166`, plane `88`, `1080x2400`) is invalid for this corrected RM69260 inventory
+- the payload exit status was nonzero because the inherited RC still had some non-critical `list-dir` argument/count failures; the panel-selection evidence itself is decisive
+
+Interpretation: the panel mismatch was not an unexplained DT or vendor-init side effect. The stage0 module loader was dropping `msm_drm` module parameters, causing the loadable driver to ignore the stock `dsi_display0` selector and fall back to VTD/R6130. With module options preserved, Silver exposes the same RM69260 BOE panel family that stock Android binds. The next highest-value work is a correct-panel target commit on connector `62` / CRTC `164` / plane `86` at `1260x2800`, with bounded post-min evidence and no additional generic connector/mode scanning.
+
+RM69260 postmin target artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-postmin-acm-025-silver/
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T130818Z-bootimg-d1b-stockkmi-drm-rm69260-postmin-acm-025-silver-manual/
+```
+
+Result:
+
+- output `025` `boot.img` sha256: `df7a59b4bf388df23f90a122f5b8163224f75ea94f291fa69799f9966e6155e8`
+- stage0 preserved the RM69260 module selector and ran the corrected tuple: connector `62`, CRTC `164`, primary plane `86`, and `1260x2800`
+- live ACM captured `21026` bytes, `fastboot_boot_status=0`, `linux_acm_monitor_status=0`, `result_status=0`, and `payload_done script=/expose-rc lines=28 failures=0`
+- RM69260 debugfs was present, VTD/R6130 debugfs was absent, and `/sys/class/drm/card0-DSI-1/modes` still exposed the `1260x2800` video-mode set
+- before commit, DSI-1 was `disabled`, the RM panel controller reported `CTRL_ENGINE=OFF`, `VIDEO_ENGINE=OFF`, and `COMMAND_ENGINE=OFF`, and command-DMA counters were zero
+- atomic `TEST_ONLY | ALLOW_MODESET` returned `ret=0`, and the real nonblocking atomic commit also returned `ret=0` for framebuffer `71`
+- immediately after commit, DRM core state latched connector `62 -> CRTC 164`, CRTC active mode blob `63`, plane `86 -> fb 71`, and the full `0,0,1260,2800` plane box
+- after the one-second post sample, `/sys/class/drm/card0-DSI-1/enabled` reported `enabled`; RM `state_info` reported `CTRL_ENGINE=ON`, `VIDEO_ENGINE=ON`, `COMMAND_ENGINE=OFF`, `BYTE_CLK=170035200`, `PIXEL_CLK=226713600`, and `ESC_CLK=19200000`
+- command-DMA stats moved from zeros to successful command lines (`0a65` trigger, `0b59` success), but `actual_brightness` still reported `0`
+- Android returned cleanly on slot `_a`, verified boot `orange`, `sys_boot_completed=1`, and stock Android again bound `qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe` at `1260x2800`
+
+Interpretation: the correct stock panel path now accepts both the atomic test and real commit, latches the framebuffer, enables DSI-1, and turns on the RM69260 video engine. This is real progress beyond the VTD/R6130 false path. It is not D3 complete yet because there is no attended visual proof and `actual_brightness` remains `0`; the next probe should hold the corrected RM69260 state longer and sample backlight, DSI, command-DMA, panel state, and DRM core state over time.
 
 ## Clear/macOS DRM Smoke Renderer
 
@@ -1064,25 +1105,26 @@ Interpretation: this strengthens Pink as an installed-mode fallback for risky di
 
 ## Console Substrate
 
-Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, full atomic KMS commit repeatably accepted and immediately latched on connector `62`/CRTC `166`/plane `88`, but active-CRTC plane-only updates fail with `EINVAL`; Clear posted-start can keep the DSI controller/command engine/clocks alive without an immediate framedone reboot, while DSI frame count, command-DMA, Cesta `dsi0 en`, and actual brightness still stay at zero; adding `dsc_mode=1` to posted-start does not change that result; Silver `topology_control=reserve_lock` is accepted but still leaves the exposed VTD/R6130 panel path idle**.
+Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, and no-handoff panel selection now fixed on Silver by preserving `msm_drm` module options. The old fallback VTD/R6130 surface accepted full atomic commits on connector `62`/CRTC `166`/plane `88` but stayed black; the corrected RM69260 surface exposes connector `62`, CRTC `164`, primary plane `86`, and `1260x2800` video modes. Silver `025` accepted and latched a correct-panel atomic commit, enabled DSI-1, and turned `CTRL_ENGINE`/`VIDEO_ENGINE` on, but D3 is not complete until the panel becomes visibly useful and backlight actual brightness is explained.**
 
 Stock config does not enable VT, framebuffer console, or DRM fbdev emulation. The fbcon/VT kernel config breaks the stock display-module KMI. D3 should therefore treat fbcon as parked unless a later ABI-preserving config is found.
 
-The leading substrate is still `/dev/dri/card0`, but the next work is panel-selection discovery before assuming a tiny terminal renderer can update the active plane directly.
+The leading substrate is still `/dev/dri/card0`, but the next work is corrected-RM69260 observation and brightness/display-state closure before assuming a tiny terminal renderer can update the active plane directly.
 
 ## Next Probe
 
-Use Clear/macOS for attended same-boot HID-controlled temporary runs. Use silver/Linux for attached-phone orchestration, stock-artifact inventory, and parallel non-persistent panel-selection probes, with strict serial pinning. Build Nothing artifacts on Hetzner Builder 3 by default, or Builder 2 when the EPYC worker is idle, and copy them back to the attached-phone host for the run.
+Use Clear/macOS for attended same-boot HID-controlled temporary runs. Use silver/Linux for attached-phone orchestration, stock-artifact inventory, and parallel non-persistent display probes, with strict serial pinning. Build Nothing artifacts on Hetzner Builder 3 by default, or Builder 2 when the EPYC worker is idle, and copy them back to the attached-phone host for the run.
 
-1. Keep fbcon/VT disabled and preserve the stock-compatible KMI.
-2. Do not rerun connector-33/5120x2560, legacy `SETCRTC`, active-plane-only, or wide property dumps; the known active objects are connector `62`, CRTC `166`, primary plane `88`, and `1080x2400`, and `IN_FORMATS` already supports linear `XR24`/`AR24`.
-3. Use static/source-assisted analysis to find where `msm_drm.dsi_display0` is consumed and why the no-handoff path falls back to or chooses the VTD/R6130 node despite the RM69260 selector being present.
-4. If another Silver phone run is needed, make it a narrow read-only module/DT/property inventory: connector/card `of_node` links, platform and MIPI-DSI bindings, `/sys/module/msm_drm/parameters`, candidate panel node properties, and stock Android counterparts. Only return to posted-start/DSC/topology/Cesta/TE/pre-kickoff writes after the stage0 panel identity is understood or deliberately forced.
-5. Route the payload result summary over the live same-boot channel where possible, but do not depend on HID input reports after the full target commit; `-011`/`-012` showed HID can attach while no input reports return after commit.
-6. Keep pmsg volume bounded enough that final result markers survive `logcat -L`; write larger property/blob dumps to a file only if the same-boot evidence path can retrieve them.
-7. Re-attempt a terminal renderer only after a static proof is physically visible and survives long enough to support an input/evidence transition.
+1. Keep fbcon/VT disabled, preserve the stock-compatible KMI, and keep passing `msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:` through the stage0 module loader.
+2. Do not rerun connector-33/5120x2560, legacy `SETCRTC`, old active-plane-only, or VTD/R6130 connector-property probes; the corrected Silver objects are connector `62`, CRTC `164`, primary plane `86`, and `1260x2800`.
+3. Do not rerun the same `025` postmin commit as-is. It already passed atomic `TEST_ONLY`, passed the real commit, latched the framebuffer, enabled DSI-1, and turned the RM video engine on.
+4. Build the next Silver payload as a longer RM69260 observation run: repeat the same tuple, hold the framebuffer for roughly 75-90 seconds, and sample DSI enabled state, RM `state_info`, command-DMA stats, backlight brightness/actual brightness, and DRM core state at multiple points.
+5. If DSI/video stay on but `actual_brightness` remains `0`, make the following probe a narrow brightness/control experiment: validate the connector `brightness` property, backlight sysfs writes, and any RM panel brightness/debugfs knobs before returning to broader SDE/Cesta/TE sequencing.
+6. Route the payload result summary over the live same-boot channel where possible, but do not depend on HID input reports after the full target commit; `-011`/`-012` showed HID can attach while no input reports return after commit.
+7. Keep pmsg volume bounded enough that final result markers survive `logcat -L`; write larger property/blob dumps to a file only if the same-boot evidence path can retrieve them.
+8. Re-attempt a terminal renderer only after a static proof is physically visible and survives long enough to support an input/evidence transition.
 
-Updated Path B time budget: the KMS commit gate is now crossed in software and repeat-confirmed, but the current no-handoff stage0 surface does not match stock Android's panel identity. Spend the next display slot on panel-selection mapping; defer the minimal text loop until a static proof is visible on the correct panel.
+Updated Path B time budget: the KMS commit gate is crossed on the fallback panel, panel selection is corrected on Silver, and the RM69260 target commit is accepted with DSI/video engines on. Spend the next display slot on visibility/brightness observation, not another KMS tuple search; defer the minimal text loop until a static proof is visible or at least stable on the correct panel.
 
 ## Linux Host ACM Permissions
 

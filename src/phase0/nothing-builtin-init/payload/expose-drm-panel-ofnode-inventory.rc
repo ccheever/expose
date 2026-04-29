@@ -25,27 +25,27 @@ list-dir-optional platform_msm_drm /sys/bus/platform/drivers/msm_drm 128 /tmp/ex
 list-dir-optional platform_dsi_display /sys/bus/platform/drivers/dsi_display 128 /tmp/expose-control/platform-dsi-display.txt 64
 list-dir-optional platform_msm_dsi_display /sys/bus/platform/drivers/msm-dsi-display 128 /tmp/expose-control/platform-msm-dsi-display.txt 64
 list-dir-optional platform_drm_dsi_ctrl /sys/bus/platform/drivers/drm_dsi_ctrl 128 /tmp/expose-control/platform-drm-dsi-ctrl.txt 64
-list-dir-optional soc_mdss_mdp /sys/devices/platform/soc/ae00000.qcom,mdss_mdp 160 /tmp/expose-control/soc-mdss-mdp.txt 64
+list-dir-optional soc_mdss_mdp /sys/devices/platform/soc/ae00000.qcom,mdss_mdp 128 /tmp/expose-control/soc-mdss-mdp.txt 64
 readlink-optional soc_mdss_mdp_driver /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/driver /tmp/expose-control/soc-mdss-mdp-driver.txt 512
 readlink-optional soc_mdss_mdp_of /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/of_node /tmp/expose-control/soc-mdss-mdp-of.txt 512
 read-file-chunks-optional soc_mdss_mdp_compat /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/of_node/compatible 512 96 /tmp/expose-control/soc-mdss-mdp-compatible.txt
-list-dir-optional soc_dsi_primary /sys/devices/platform/soc/soc:qcom,dsi-display-primary 160 /tmp/expose-control/soc-dsi-primary.txt 64
+list-dir-optional soc_dsi_primary /sys/devices/platform/soc/soc:qcom,dsi-display-primary 128 /tmp/expose-control/soc-dsi-primary.txt 64
 readlink-optional soc_dsi_primary_driver /sys/devices/platform/soc/soc:qcom,dsi-display-primary/driver /tmp/expose-control/soc-dsi-primary-driver.txt 512
 readlink-optional soc_dsi_primary_of /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node /tmp/expose-control/soc-dsi-primary-of.txt 512
-list-dir-optional soc_dsi_primary_of /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node 160 /tmp/expose-control/soc-dsi-primary-of-dir.txt 64
+list-dir-optional soc_dsi_primary_of /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node 128 /tmp/expose-control/soc-dsi-primary-of-dir.txt 64
 read-file-chunks-optional soc_dsi_primary_compat /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-primary-compatible.txt
 read-file-chunks-optional soc_dsi_primary_status /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node/status 96 48 /tmp/expose-control/soc-dsi-primary-status.txt
-list-dir-optional soc_dsi_secondary /sys/devices/platform/soc/soc:qcom,dsi-display-secondary 160 /tmp/expose-control/soc-dsi-secondary.txt 64
+list-dir-optional soc_dsi_secondary /sys/devices/platform/soc/soc:qcom,dsi-display-secondary 128 /tmp/expose-control/soc-dsi-secondary.txt 64
 readlink-optional soc_dsi_secondary_driver /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/driver /tmp/expose-control/soc-dsi-secondary-driver.txt 512
 readlink-optional soc_dsi_secondary_of /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node /tmp/expose-control/soc-dsi-secondary-of.txt 512
-list-dir-optional soc_dsi_secondary_of /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node 160 /tmp/expose-control/soc-dsi-secondary-of-dir.txt 64
+list-dir-optional soc_dsi_secondary_of /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node 128 /tmp/expose-control/soc-dsi-secondary-of-dir.txt 64
 read-file-chunks-optional soc_dsi_secondary_compat /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-secondary-compatible.txt
 read-file-chunks-optional soc_dsi_secondary_status /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/status 96 48 /tmp/expose-control/soc-dsi-secondary-status.txt
-list-dir-optional soc_dsi_ctrl0 /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0 160 /tmp/expose-control/soc-dsi-ctrl0.txt 64
+list-dir-optional soc_dsi_ctrl0 /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0 128 /tmp/expose-control/soc-dsi-ctrl0.txt 64
 readlink-optional soc_dsi_ctrl0_driver /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0/driver /tmp/expose-control/soc-dsi-ctrl0-driver.txt 512
 readlink-optional soc_dsi_ctrl0_of /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0/of_node /tmp/expose-control/soc-dsi-ctrl0-of.txt 512
 read-file-chunks-optional soc_dsi_ctrl0_compat /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-ctrl0-compatible.txt
-list-dir-optional soc_dsi_ctrl1 /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1 160 /tmp/expose-control/soc-dsi-ctrl1.txt 64
+list-dir-optional soc_dsi_ctrl1 /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1 128 /tmp/expose-control/soc-dsi-ctrl1.txt 64
 readlink-optional soc_dsi_ctrl1_driver /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1/driver /tmp/expose-control/soc-dsi-ctrl1-driver.txt 512
 readlink-optional soc_dsi_ctrl1_of /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1/of_node /tmp/expose-control/soc-dsi-ctrl1-of.txt 512
 read-file-chunks-optional soc_dsi_ctrl1_compat /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-ctrl1-compatible.txt

@@ -5,6 +5,18 @@ read-file-chunks proc_cmdline /proc/cmdline 1536 96 /tmp/expose-control/proc-cmd
 read-file-chunks-optional proc_bootconfig /proc/bootconfig 2048 96 /tmp/expose-control/proc-bootconfig.txt
 read-file-chunks-optional dt_chosen_bootargs /proc/device-tree/chosen/bootargs 1536 96 /tmp/expose-control/dt-chosen-bootargs.txt
 mount-debugfs debugfs /sys/kernel/debug
+list-dir-optional msm_drm_module /sys/module/msm_drm 128 /tmp/expose-control/msm-drm-module.txt 48
+list-dir-optional msm_drm_params /sys/module/msm_drm/parameters 128 /tmp/expose-control/msm-drm-params.txt 48
+list-dir-optional msm_drm_holders /sys/module/msm_drm/holders 128 /tmp/expose-control/msm-drm-holders.txt 48
+read-file-chunks-optional msm_drm_initstate /sys/module/msm_drm/initstate 96 48 /tmp/expose-control/msm-drm-initstate.txt
+read-file-chunks-optional msm_drm_refcnt /sys/module/msm_drm/refcnt 96 48 /tmp/expose-control/msm-drm-refcnt.txt
+read-file-chunks-optional msm_drm_param_dsi0 /sys/module/msm_drm/parameters/dsi_display0 256 96 /tmp/expose-control/msm-drm-param-dsi0.txt
+read-file-chunks-optional msm_drm_param_dsi1 /sys/module/msm_drm/parameters/dsi_display1 256 96 /tmp/expose-control/msm-drm-param-dsi1.txt
+read-file-chunks-optional msm_drm_param_modeset /sys/module/msm_drm/parameters/modeset 96 48 /tmp/expose-control/msm-drm-param-modeset.txt
+read-file-chunks-optional msm_drm_param_dumpstate /sys/module/msm_drm/parameters/dumpstate 96 48 /tmp/expose-control/msm-drm-param-dumpstate.txt
+read-file-chunks-optional msm_drm_param_sdecustom /sys/module/msm_drm/parameters/sdecustom 96 48 /tmp/expose-control/msm-drm-param-sdecustom.txt
+read-file-chunks-optional proc_modules /proc/modules 2048 96 /tmp/expose-control/proc-modules.txt
+find-file-string-optional proc_modules_msm_drm /proc/modules msm_drm 8 8 384 /tmp/expose-control/proc-modules-msm-drm.txt
 list-dir-optional dsi_primary /sys/devices/platform/soc/soc:qcom,dsi-display-primary 128 /tmp/expose-control/dsi-primary.txt 48
 list-dir-optional dsi_primary_of /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node 128 /tmp/expose-control/dsi-primary-of.txt 48
 readlink-optional dsi_primary_driver /sys/devices/platform/soc/soc:qcom,dsi-display-primary/driver /tmp/expose-control/dsi-primary-driver.txt 512
@@ -17,6 +29,22 @@ read-file-chunks-optional primary_compat /sys/devices/platform/soc/soc:qcom,dsi-
 read-file-chunks-optional secondary_compat /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/compatible 128 80 /tmp/expose-control/secondary-compatible.txt
 read-file-chunks-optional primary_status /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node/status 96 48 /tmp/expose-control/primary-status.txt
 read-file-chunks-optional secondary_status /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/status 96 48 /tmp/expose-control/secondary-status.txt
+read-file-chunks-optional primary_label /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/label 128 80 /tmp/expose-control/primary-label.txt
+read-file-chunks-optional secondary_label /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/label 128 80 /tmp/expose-control/secondary-label.txt
+read-file-hex-optional primary_phandle /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/phandle 16 8 /tmp/expose-control/primary-phandle.hex
+read-file-hex-optional secondary_phandle /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/phandle 16 8 /tmp/expose-control/secondary-phandle.hex
+read-file-hex-optional primary_default_panel /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/qcom,dsi-default-panel 64 16 /tmp/expose-control/primary-default-panel.hex
+read-file-hex-optional secondary_default_panel /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/qcom,dsi-default-panel 64 16 /tmp/expose-control/secondary-default-panel.hex
+read-file-hex-optional primary_dsi_ctrl /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/qcom,dsi-ctrl 64 16 /tmp/expose-control/primary-dsi-ctrl.hex
+read-file-hex-optional secondary_dsi_ctrl /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/qcom,dsi-ctrl 64 16 /tmp/expose-control/secondary-dsi-ctrl.hex
+read-file-hex-optional primary_dsi_phy /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/qcom,dsi-phy 64 16 /tmp/expose-control/primary-dsi-phy.hex
+read-file-hex-optional secondary_dsi_phy /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/qcom,dsi-phy 64 16 /tmp/expose-control/secondary-dsi-phy.hex
+read-file-hex-optional primary_mdp /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/qcom,mdp 64 16 /tmp/expose-control/primary-mdp.hex
+read-file-hex-optional secondary_mdp /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/qcom,mdp 64 16 /tmp/expose-control/secondary-mdp.hex
+read-file-hex-optional primary_panel_te_source /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/qcom,panel-te-source 64 16 /tmp/expose-control/primary-panel-te-source.hex
+read-file-hex-optional secondary_panel_te_source /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/qcom,panel-te-source 64 16 /tmp/expose-control/secondary-panel-te-source.hex
+read-file-hex-optional primary_demura_panel_id /sys/firmware/devicetree/base/soc/qcom,dsi-display-primary/qcom,demura-panel-id 64 16 /tmp/expose-control/primary-demura-panel-id.hex
+read-file-hex-optional secondary_demura_panel_id /sys/firmware/devicetree/base/soc/qcom,dsi-display-secondary/qcom,demura-panel-id 64 16 /tmp/expose-control/secondary-demura-panel-id.hex
 find-file-string-optional primary_rm /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node rm69260 8 4 384 /tmp/expose-control/primary-rm.txt
 find-file-string-optional primary_vtd /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node vtdr6130 8 4 384 /tmp/expose-control/primary-vtd.txt
 find-file-string-optional secondary_rm /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node rm69260 8 4 384 /tmp/expose-control/secondary-rm.txt
