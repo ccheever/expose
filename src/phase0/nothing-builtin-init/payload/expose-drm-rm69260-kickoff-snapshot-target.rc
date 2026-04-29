@@ -1,0 +1,49 @@
+# Expose stage0 D3 RM69260 kickoff snapshot payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after helper-held SGM rails did not produce frames, sample RM/SDE kickoff state.
+log begin d3 drm rm69260 kickoff snapshot payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional sgm_force_mod /sys/module/expose_sgm_force_regulators
+stat-optional panel_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional rm_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0
+stat-optional sde_debug /sys/kernel/debug/dri/0/debug
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional pre_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-pre.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 64 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional pre_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 256 64 /tmp/expose-control/cmd-dma-pre.txt
+read-file-chunks-optional pre_sched /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/cmd_sched_params 256 64 /tmp/expose-control/cmd-sched-pre.txt
+read-file-chunks-optional pre_ulps /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/ulps_status 128 64 /tmp/expose-control/ulps-pre.txt
+drm-core-state rm69260-kickoff-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-kickoff-snapshot /dev/dri/card0 8 24 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 brightness-16383-postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 kickoff s0
+drm-core-state rm69260-kickoff-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+read-file-chunks-optional s0_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-s0.txt
+read-file-chunks-optional s0_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-s0.txt
+read-file-chunks-optional s0_bl /sys/class/backlight/panel0-backlight/brightness 80 64 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional s0_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-s0.txt
+read-file-chunks-optional s0_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-s0.txt
+read-file-chunks-optional s0_sched /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/cmd_sched_params 384 64 /tmp/expose-control/cmd-sched-s0.txt
+read-file-chunks-optional s0_ulps /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/ulps_status 128 64 /tmp/expose-control/ulps-s0.txt
+read-file-chunks-optional s0_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-s0.txt
+read-file-chunks-optional s0_rmstat /sys/kernel/debug/dri/0/debug/rm_status 1024 64 /tmp/expose-control/sde-rm-status-s0.txt
+read-file-chunks-optional s0_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 64 /tmp/expose-control/sde-evtlog-s0.txt
+read-file-chunks-optional s0_fence /sys/kernel/debug/dri/0/debug/hw_fence_status 512 64 /tmp/expose-control/sde-hw-fence-s0.txt
+read-file-chunks-optional s0_ctrl /sys/kernel/debug/dri/0/debug/dsi0_ctrl_reg 1024 64 /tmp/expose-control/sde-dsi0-ctrl-reg-s0.txt
+read-file-chunks-optional s0_phy /sys/kernel/debug/dri/0/debug/dsi0_phy_reg 512 64 /tmp/expose-control/sde-dsi0-phy-reg-s0.txt
+read-file-chunks-optional s0_disp /sys/kernel/debug/dri/0/debug/disp_cc_reg 512 64 /tmp/expose-control/sde-disp-cc-reg-s0.txt
+sleep 6
+log sample rm69260 kickoff s6
+read-file-chunks-optional s6_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-s6.txt
+read-file-chunks-optional s6_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-s6.txt
+read-file-chunks-optional s6_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-s6.txt
+read-file-chunks-optional s6_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-s6.txt
+read-file-chunks-optional s6_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 64 /tmp/expose-control/sde-evtlog-s6.txt
+read-file-chunks-optional s6_fence /sys/kernel/debug/dri/0/debug/hw_fence_status 512 64 /tmp/expose-control/sde-hw-fence-s6.txt
+drm-core-state rm69260-kickoff-s6 /dev/dri/card0 1 /tmp/expose-control/drm-core-s6.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 kickoff snapshot payload

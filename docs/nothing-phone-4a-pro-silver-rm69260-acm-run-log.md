@@ -20,6 +20,12 @@ Runs `040` through `045` must be interpreted carefully because the build source 
 
 Corrected visible-frame run `047` removes the remaining Silver ambiguity. With fixed module options, `pinctrl-spmi-gpio.ko`, GENI/I2C, AW/SGM bound, and the DT vid-on plus raw brightness sequence, the RM KMS commit still passes and the panel remains dark: DSI-1 is `enabled`, RM `CTRL_ENGINE` and `VIDEO_ENGINE` are `ON`, Cesta votes are present, `brightness=16383`, and command-DMA reports success, but `actual_brightness=0` and `num_bl_frames=0`. Silver now matches the Clear conclusion: this is a downstream DSI/panel/backlight latch problem, not a KMS tuple, module-option, rail-bind, Cesta-vote, or command-delivery problem.
 
+Tracefs discovery run `048` bounds one tempting diagnostic route: tracefs mounts, but the stock-KMI image only exposes the `nop` tracer and has no `set_ftrace_filter`, so function ftrace cannot observe `sde_crtc_commit_kickoff` or `dsi_panel_update_backlight` here. Regulator compare run `049` adds the next concrete clue. SGM38120 is bound before the commit and logs reset GPIO `720`, `chip_id 0xd9`, `probe`, `enable sys_en`, and LDO values. The RM KMS target still passes, DSI-1 enables, RM clocks and Cesta votes are present, and command-DMA succeeds. However, `regulator_summary` shows `SGM_L1M` through `SGM_L7M` with `use=0`, `open=0`, and `current=0mA` before the commit and at `s0`, `s5`, and `s25` after it. Stock Android immediately after return logs real `SGM_L*` regulator operations.
+
+SGM force-enable run `050` closes that lead as sufficient cause. A small GPL helper module loaded after `sgm38120-regulator.ko` and before `msm_drm.ko`, looked up the display-relevant SGM regulators by name, and held `SGM_L4M`, `SGM_L7M`, `SGM_L2M`, `SGM_L3M`, and `SGM_L1M` enabled. `regulator_summary` then showed those rails at `use=1`, `open=1` before the commit and at the post-commit samples, while the same accepted RM KMS commit, DSI-1 enable, RM clocks, Cesta votes, and command-DMA success remained present. `num_bl_frames` still stayed `0`. Silver's active blocker is now below generic KMS and below missing SGM regulator opens: likely Qualcomm/SDE/DSI panel kickoff or latch state that stock init/userspace side effects still provide and stage0 does not.
+
+SGM-held SDE/DSI debugfs run `052` makes that negative cleaner. With the helper-held rails still open, the RM target again accepted atomic `TEST_ONLY` and a real nonblocking commit, DSI-1 enabled, RM video clocks stayed on, Cesta votes were present, and bounded SDE/DSI register/debugfs windows were readable. The payload completed with `failures=0`, while `evtlog_dump` stayed `2`, `hw_fence_status` stayed `0`, `num_bl_frames` stayed `0` at all samples, command-DMA frame fields stayed `0000`, and the DSI controller register window did not move between `s0` and `s2`. Treat this as a downstream video-kickoff/latch problem, not a KMS candidate, SGM rail, or Cesta vote problem. The operator's later note that a rainbow was briefly visible means the next probe should preserve a longer visible hold and test one sequencing variable at a time rather than assuming scanout is impossible.
+
 ## Runs
 
 ### 027: RM69260 Observe-Wait
@@ -217,6 +223,78 @@ Corrected visible-frame run `047` removes the remaining Silver ambiguity. With f
 - Blocker: `brightness=16383` latched, but `actual_brightness=0` and `num_bl_frames=0` stayed unchanged through `s6`.
 - Interpretation: Silver now reproduces the Clear dark-panel blocker with corrected native init and bound AW/SGM rails. The next useful Silver probe is tracefs/ftrace or another focused DSI/panel/backlight latch diagnostic, not another KMS candidate or rail-bind variant.
 
+### 048: Tracefs Discovery, Corrected Native Init
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-tracefs-discovery-fixedinit-acm-048-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T200320Z-bootimg-d1b-stockkmi-drm-rm69260-tracefs-discovery-fixedinit-acm-048-silver-manual-adbbootloader`
+- `boot.img` SHA-256: `380fdd1c2dd9cc4a72f024a0ae0f9e76e1a6c898b372467a5f9e0277d24dec8a`
+- Replacement kernel SHA-256: `980dfc2554d7b8d0543780bd3eaf2d2e0536561b0bd86ded7346aa6ad12ddb46`
+- Native init SHA-256: `2013b1b3f096787ccf63644190330eb8038f9eacd58caab6f75a21a508d008b8`
+- Payload tool SHA-256: `08a30adbd9213fa6ec1da97b60581b91c951739c75fba5a997ae903380e14747`
+- Payload RC SHA-256: `ffa94de2de897a94693c9538a97f9e225d366cda76fae74b20c4b27a0bcecb28`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`, `fastboot_after=0`; ACM captured `19594` bytes and Android returned.
+- Tracefs evidence: `/sys/kernel/tracing` and `/sys/kernel/debug/tracing` mounted, but both exposed only `available_tracers=nop`; `current_tracer=nop`; and `set_ftrace_filter` was absent. Writes targeting `sde_crtc_commit_kickoff` and `dsi_panel_update_backlight` failed with `errno=2`.
+- Display baseline: `/dev/dri/card0`, RM panel debugfs, and DSI-1 debugfs existed; before the commit DSI-1 was disabled, `num_bl_frames=0`, `brightness=6553`, and `actual_brightness=0`.
+- Interpretation: stock function ftrace is unavailable on this image. Continue with black-box regulator/DSI debugfs probes instead of trying to make ftrace a dependency.
+
+### 049: Regulator Compare, Corrected Native Init
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-regulator-compare-fixedinit-acm-049-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T202229Z-bootimg-d1b-stockkmi-drm-rm69260-regulator-compare-fixedinit-acm-049-silver-manual-fastboot`
+- `boot.img` SHA-256: `851d8e58778cdab885e11f738ff071758f8a9a8adf5fff0ac9b17fe44c9907a6`
+- Replacement kernel SHA-256: `837bb2b79af5b235a74ebc7c693244de87ce548b6d488489b5470971e3878e42`
+- Native init SHA-256: `0f745516919ef481824d8217a1c5afd4f2f5aa4b5d3e4045c5205a30787ae653`
+- Payload tool SHA-256: `08a30adbd9213fa6ec1da97b60581b91c951739c75fba5a997ae903380e14747`
+- Payload RC SHA-256: `9a71e4dfe9664bfea56465b60935ef51003a8293c10c6962c858f22bbf391668`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`; ACM captured `126392` bytes, acknowledged `status` and `reboot`, and Android returned. Analysis summary: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T202229Z-bootimg-d1b-stockkmi-drm-rm69260-regulator-compare-fixedinit-acm-049-silver-manual-fastboot/analysis-summary.txt`.
+- KMS evidence: the corrected RM target again passed atomic `TEST_ONLY` and real nonblocking commit on connector `62`, CRTC `164`, plane `86`, framebuffer `71`, mode `1260x2800`, `XR24`, with `ret=0 errno=0`. DRM core latched `conn_crtc=164`, `active=1`, `fb=71`, and plane box `0,0,1260,2800`.
+- Display power evidence: DSI-1 became `enabled`; RM `CTRL_ENGINE=ON`, `VIDEO_ENGINE=ON`, `BYTE_CLK=170035200`, `PIXEL_CLK=226713600`, and `ESC_CLK=19200000`; command-DMA reported successful command trigger/success lines. Cesta reported `client1:dsi0 en:1`, `pwr_override:1`, `vote_state:1`, `aoss_cp_level:4`, core clock `660000000`, and bandwidth `14200000000`.
+- SGM evidence: `0-0035` was bound to `sgm38120` before the commit, with `DRIVER=sgm38120`, reset GPIO `720`, `chip_id 0xd9`, `sgm38120 probe`, `enable sys_en`, and LDO value logs. Writing `debug_en` reported `errno=22` but read back `1`, so debug logging was effectively on.
+- New blocker evidence: `regulator_summary` showed `SGM_L1M` through `SGM_L7M` at `use=0`, `open=0`, and `current=0mA` before the commit and at `s0`, `s5`, and `s25`. `num_bl_frames` stayed `0`, while `brightness` stayed `16383`.
+- Stock-Android contrast: after the stage0 reboot, Android logcat showed actual SGM regulator operations such as `SGM_L4M` voltage selections/enables and later `SGM_L7M`, `SGM_L2M`, `SGM_L3M`, and `SGM_L1M` enables. Interpretation: stage0 has the SGM chip probed but is not creating or triggering the same regulator consumers that stock Android uses to turn panel rails on.
+
+### 050: SGM Force-Enable Helper, Corrected Native Init
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-sgm-force-fixedinit-acm-050-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T205111Z-bootimg-d1b-stockkmi-drm-rm69260-sgm-force-fixedinit-acm-050-silver-manual-adbbootloader`
+- `boot.img` SHA-256: `60bfe8b8227c216680f6337fe0fa5f17d2c4e2dd4cae9c5a9dbf9362b96b6fab`
+- Replacement kernel SHA-256: `0c422077e7cd0fc2c0938c1e584d813dc341aff3d959db126a16bc148801ebba`
+- Native init SHA-256: `2330529a567bf08cf087415e8c5ad96a381f9e431fc91d2e6afe1aecb0f4ed19`
+- Payload tool SHA-256: `32f0fdf530b960148d3aa74944b2a633583d1b5aa68106e86c10258c4937d0eb`
+- Payload RC SHA-256: `629f6ac6ec711ff84908d08eeda22502ea08eebea5a6c1588fe1757eb151df4c`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`; ACM opened `/dev/ttyACM0`, captured `60154` bytes, accepted the same-boot `reboot` command at tick `197`, and Android returned on slot `_a`.
+- Helper/rail evidence: load order was `sgm38120-regulator.ko`, `expose_sgm_force_regulators.ko rails=SGM_L4M:SGM_L7M:SGM_L2M:SGM_L3M:SGM_L1M retry_count=50 retry_ms=200 set_voltage=0`, then `msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:`. `/sys/module/expose_sgm_force_regulators` existed, SGM stayed bound to `0-0035`, and `regulator_summary` showed `SGM_L1M`, `SGM_L2M`, `SGM_L3M`, `SGM_L4M`, and `SGM_L7M` at `use=1`, `open=1` before the commit and at `s0`/`s8`; `SGM_L5M` and `SGM_L6M` stayed `0/0`.
+- KMS/display evidence: the corrected RM target again passed atomic `TEST_ONLY` and real nonblocking commit with `ret=0 errno=0` on connector `62`, CRTC `164`, plane `86`, framebuffer `71`. DSI-1 changed from disabled to enabled; RM reported `CTRL_ENGINE=ON`, `VIDEO_ENGINE=ON`, byte clock `170035200`, pixel clock `226713600`, and ESC clock `19200000`; Cesta still reported `client1:dsi0 en:1`, `pwr_override:1`, `vote_state:1`, `aoss_cp_level:4`, core clock `660000000`, and bandwidth `14200000000`.
+- Negative: `num_bl_frames` stayed `0` before the commit and at `s0`/`s8` despite helper-held rails, max brightness, active RM clocks, Cesta votes, and command-DMA success.
+- Payload note: the recorded `/expose-rc` failure count came from multi-word kmsg grep needles for `Set enable` and `ldo en`; the source RC now uses single-token `SGM_L` and `ldo` needles. The main rail/KMS/frame evidence is unaffected.
+- Interpretation: missing SGM regulator consumer opens were real in `049`, but forcing the display-relevant rails open is not sufficient to produce a visible frame. The next Silver probe should keep the helper-held rail state and capture tighter SDE/DSI debugfs around the accepted commit.
+
+### 051: SGM-Held SDE/DSI Debugfs, First Read-Cap Attempt
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-sgm-sde-debugfs-fixedinit-acm-051-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T211120Z-bootimg-d1b-stockkmi-drm-rm69260-sgm-sde-debugfs-fixedinit-acm-051-silver-manual-adbbootloader`
+- `boot.img` SHA-256: `9b0da145bb4852f2629d65eace0f649dfcaaa83ce0b18639c8c590836a240f42`
+- Replacement kernel SHA-256: `6834fd43282e2496e6f27ea0f17f84c848a4f142a73a7406a234c5cb9f4e897f`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`; ACM captured `55465` bytes and Android returned.
+- Useful evidence: the SGM-held RM commit still passed atomic `TEST_ONLY` and real commit; DSI-1 enabled; RM video clocks, Cesta votes, command-DMA success, and helper-held SGM rails were still present; `num_bl_frames=0`.
+- Limitation: this first SDE debugfs payload requested 4096-byte reads from several files, above `expose-tool`'s 2048-byte cap, so `/expose-rc` reported `failures=8`. Run `052` supersedes it with corrected read caps.
+
+### 052: SGM-Held SDE/DSI Debugfs, Corrected Read Caps
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-sgm-sde-debugfs-fixedinit-acm-052-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T212049Z-bootimg-d1b-stockkmi-drm-rm69260-sgm-sde-debugfs-fixedinit-acm-052-silver-manual-adbbootloader`
+- Analysis summary: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T212049Z-bootimg-d1b-stockkmi-drm-rm69260-sgm-sde-debugfs-fixedinit-acm-052-silver-manual-adbbootloader/analysis-summary.txt`
+- `boot.img` SHA-256: `5af1fdbe5b90c2f15df636d07540b79de5110cf8d43a836fdbbb9f1c9f97be81`
+- Replacement kernel SHA-256: `e1d6f95df73e1226b73c9267a7609d9cca67c9d235a1a85ec92e8ae0c298337b`
+- Native init SHA-256: `cba801376fcd2d27c610dee33bda67ac6e9fe83d797e267776599dd18460c757`
+- Payload tool SHA-256: `32f0fdf530b960148d3aa74944b2a633583d1b5aa68106e86c10258c4937d0eb`
+- Payload RC SHA-256: `86055b11eb6a66fa33b8d913763cf9e6285cc21bfae7321c9ed5678586613bf4`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`; ACM opened `/dev/ttyACM0`, captured `58062` bytes, acknowledged `status` at tick `1`, acknowledged `reboot` at tick `169`, and Android returned. `/expose-rc` completed with `lines=61 failures=0`.
+- KMS/rail evidence: the helper-held SGM rail state remained active for `SGM_L4M`, `SGM_L7M`, `SGM_L2M`, `SGM_L3M`, and `SGM_L1M`. The corrected RM target accepted atomic `TEST_ONLY` and real nonblocking commit on connector `62`, CRTC `164`, primary plane `86`, framebuffer `71`, mode `1260x2800`, format `XR24`, with `ret=0 errno=0`.
+- SDE/DSI evidence: DSI-1 enabled; RM `CTRL_ENGINE=ON` and `VIDEO_ENGINE=ON`; Cesta `client1:dsi0 en:1`, `pwr_override:1`, `vote_state:1`, `aoss_cp_level:4`, core clock `660000000`, and bandwidth `14200000000` were present. `rm_status` showed the expected allocated RM resources, while `dsi0_ctrl_reg`, `dsi0_phy_reg`, and `disp_cc_reg` were readable.
+- Negative: `num_bl_frames=0` pre-commit and at `s0`/`s2`/`s14`; `evtlog_dump=2`; `hw_fence_status=0`; command-DMA frame fields stayed `0000`; Cesta SCC `frame_region`, `scc_hshake`, `fsm_st`, and `flush_miss_cnt` stayed `0`; the `dsi0_ctrl_reg` window was unchanged between `s0` and `s2`.
+- Interpretation: this closes the broad debugfs inventory step with a clean negative. The blocker is downstream of atomic KMS acceptance, SGM rail opens, Cesta votes, RM clocks, and command-DMA success. The next useful Silver probe should test one video-kickoff sequencing variable and hold the proof pattern long enough to catch or reproduce the reported transient rainbow.
+
 ## Next Silver Probe
 
-Run a tracefs/ftrace or equivalently focused DSI/panel/backlight latch diagnostic on the corrected-init Silver lane. The target should keep the same fixed module-option and AW/SGM load set, then trace or sample the downstream backlight functions around the accepted RM KMS commit, DT sleep-out/display-on, and brightness writes.
+Run a sequencing-focused SGM-held kickoff probe on the corrected-init Silver lane. Keep the same fixed module-option path, SPMI/GENI/I2C/AW/SGM load set, and `expose_sgm_force_regulators` helper. Reuse the known-good RM target, then vary only one candidate ordering detail: prefer the current encoder CRTC and primary plane, keep SGM rails forced, disable DSI PHY power-off or clock gating if the debugfs control exists, and hold the rainbow proof pattern longer while sampling `num_bl_frames`, command-DMA frame fields, `cmd_sched_params`, `ulps_status`, RM `state_info`, Cesta SCC fields, and the compact SDE/DSI registers. Do not rerun generic KMS tuple variants or SGM force-only checks.

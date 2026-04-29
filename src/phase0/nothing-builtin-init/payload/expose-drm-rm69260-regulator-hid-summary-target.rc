@@ -1,0 +1,59 @@
+# Expose stage0 D3 RM69260 compact regulator/HID payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after pmsg loss in the regulator compare run, keep regulator and kmsg evidence live on HID.
+log begin d3 drm rm69260 regulator hid summary payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 40 /tmp/expose-control/msm-drm-dsi0.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional sgm_mod /sys/module/sgm38120_regulator
+stat-optional sgm_i2c /sys/bus/i2c/devices/0-0035
+stat-optional sgm_drv /sys/bus/i2c/devices/0-0035/driver
+readlink-optional sgm_drv_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/sgm-driver-link.txt 256
+read-file-chunks-optional sgm_ev /sys/bus/i2c/devices/0-0035/uevent 256 28 /tmp/expose-control/sgm-uevent.txt
+read-file-chunks-optional sgm_dbg0 /sys/module/sgm38120_regulator/parameters/debug_en 80 28 /tmp/expose-control/sgm-debug-before.txt
+write-file-line-optional sgm_dbg_on /sys/module/sgm38120_regulator/parameters/debug_en 1
+read-file-chunks-optional sgm_dbg1 /sys/module/sgm38120_regulator/parameters/debug_en 80 28 /tmp/expose-control/sgm-debug-after.txt
+find-file-string-optional fsgpre /sys/kernel/debug/regulator SGM_L 16 4 512 /tmp/expose-control/find-sgm-pre.txt
+find-file-string-optional fpanpre /sys/kernel/debug/regulator panel 16 4 512 /tmp/expose-control/find-panel-pre.txt
+kmsg-grep-optional kgpre sgm38120 4096 16 /tmp/expose-control/kmsg-pre-sgm.txt
+kmsg-grep-optional klpre SGM_L 4096 16 /tmp/expose-control/kmsg-pre-sgml.txt
+kmsg-grep-optional kepre enable 4096 16 /tmp/expose-control/kmsg-pre-enable.txt
+read-file-chunks-optional dsi_en_pre /sys/class/drm/card0-DSI-1/enabled 80 28 /tmp/expose-control/dsi-enabled-pre.txt
+read-file-chunks-optional blfpre /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional rmstpre /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 192 28 /tmp/expose-control/rm-state-pre.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+drm-core-state rm69260-reg-hid-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-reg-hid-target /dev/dri/card0 8 30 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 brightness-16383-postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 regulator hid s0
+drm-core-state rm69260-reg-hid-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+read-file-chunks-optional dsi0 /sys/class/drm/card0-DSI-1/enabled 80 28 /tmp/expose-control/dsi-enabled-s0.txt
+read-file-chunks-optional blf0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s0.txt
+read-file-chunks-optional bl0 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional rm0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 192 28 /tmp/expose-control/rm-state-s0.txt
+read-file-chunks-optional dma0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 28 /tmp/expose-control/cmd-dma-s0.txt
+read-file-chunks-optional ce0 /sys/kernel/debug/sde_cesta_0/status 384 28 /tmp/expose-control/cesta-s0.txt
+read-file-chunks-optional rs0 /sys/kernel/debug/regulator/regulator_summary 2048 28 /tmp/expose-control/reg-summary-s0.txt
+find-file-string-optional fsg0 /sys/kernel/debug/regulator SGM_L 16 4 512 /tmp/expose-control/find-sgm-s0.txt
+find-file-string-optional fpan0 /sys/kernel/debug/regulator panel 16 4 512 /tmp/expose-control/find-panel-s0.txt
+kmsg-grep-optional kg0 sgm38120 4096 24 /tmp/expose-control/kmsg-s0-sgm.txt
+kmsg-grep-optional kl0 SGM_L 4096 24 /tmp/expose-control/kmsg-s0-sgml.txt
+kmsg-grep-optional ke0 enable 4096 24 /tmp/expose-control/kmsg-s0-enable.txt
+kmsg-grep-optional kd0 ldo 4096 24 /tmp/expose-control/kmsg-s0-ldo.txt
+sleep 8
+log sample rm69260 regulator hid s8
+read-file-chunks-optional blf8 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s8.txt
+read-file-chunks-optional bl8 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s8.txt
+read-file-chunks-optional rm8 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 192 28 /tmp/expose-control/rm-state-s8.txt
+read-file-chunks-optional dma8b /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 28 /tmp/expose-control/cmd-dma-s8.txt
+read-file-chunks-optional ce8 /sys/kernel/debug/sde_cesta_0/status 384 28 /tmp/expose-control/cesta-s8.txt
+read-file-chunks-optional rs8 /sys/kernel/debug/regulator/regulator_summary 2048 28 /tmp/expose-control/reg-summary-s8.txt
+find-file-string-optional fsg8 /sys/kernel/debug/regulator SGM_L 16 4 512 /tmp/expose-control/find-sgm-s8.txt
+kmsg-grep-optional kg8 sgm38120 4096 24 /tmp/expose-control/kmsg-s8-sgm.txt
+kmsg-grep-optional kl8 SGM_L 4096 24 /tmp/expose-control/kmsg-s8-sgml.txt
+kmsg-grep-optional ke8 enable 4096 24 /tmp/expose-control/kmsg-s8-enable.txt
+kmsg-grep-optional kd8 ldo 4096 24 /tmp/expose-control/kmsg-s8-ldo.txt
+drm-core-state rm69260-reg-hid-s8 /dev/dri/card0 1 /tmp/expose-control/drm-core-s8.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 regulator hid summary payload

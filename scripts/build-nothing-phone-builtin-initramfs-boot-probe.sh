@@ -87,6 +87,14 @@ Important optional environment:
   VENDOR_MODULE_EXPAND_DEPS Set to 1 to embed a modules.dep-expanded dependency-first load list.
   VENDOR_MODULE_EXTRA_LOAD_ENTRIES
                             Optional newline-separated module requests appended before dependency expansion.
+  EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE
+                            Optional newline-separated list of non-vendor .ko paths to copy into the initramfs.
+  EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR
+                            Directory containing modules listed by EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE.
+  EXPOSE_INIT_EXTRA_MODULE_BASE_DIR
+                            Absolute initramfs path for extra modules. Defaults to /expose-extra-modules.
+  EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES
+                            Optional newline-separated load entries for extra modules, appended after vendor modules.
   STAGE0_MODULE_LOAD_PASSES  Module load-list retry passes. Defaults to 4.
   STAGE0_DWELL_SECONDS      Dwell/poll duration. Defaults to 20 for no-handoff stage0, 3 for handoff stage0, and 10 for poll handoff.
   KERNEL_BASE_DIR          Android common kernel checkout.
@@ -438,6 +446,10 @@ VENDOR_MODULES_DIR="${VENDOR_MODULES_DIR:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a
 VENDOR_MODULE_LOAD_LIST="${VENDOR_MODULE_LOAD_LIST:-$VENDOR_MODULES_DIR/modules.load}"
 VENDOR_MODULE_EXPAND_DEPS="${VENDOR_MODULE_EXPAND_DEPS:-0}"
 VENDOR_MODULE_EXTRA_LOAD_ENTRIES="${VENDOR_MODULE_EXTRA_LOAD_ENTRIES:-}"
+EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
+EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
+EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
+EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES="${EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES:-}"
 KERNEL_COMMIT="${KERNEL_COMMIT:-3637f4904cf55eb3e7eccb9d747d754a4e199740}"
 KERNEL_CONFIG="${KERNEL_CONFIG:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/.config}"
 ABI_SYMLIST="${ABI_SYMLIST:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/abi_symbollist.raw}"
@@ -484,6 +496,28 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         require_file "$VENDOR_MODULES_DIR/modules.dep"
     fi
 fi
+if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ]; then
+    if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" != "1" ]; then
+        echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_* requires NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1" >&2
+        exit 1
+    fi
+    if [ -z "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -z "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ]; then
+        echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE and EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR must be set together." >&2
+        exit 1
+    fi
+    require_file "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
+    require_dir "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR"
+    if [ -z "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" ]; then
+        EXPOSE_INIT_EXTRA_MODULE_BASE_DIR=/expose-extra-modules
+    fi
+    case "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" in
+        /*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_BASE_DIR must be absolute." >&2
+            exit 1
+            ;;
+    esac
+fi
 
 EXPOSE_BUILD_ROOT="$(realpath "$EXPOSE_BUILD_ROOT")"
 OUTPUT_DIR="$(realpath -m "$OUTPUT_DIR")"
@@ -491,6 +525,16 @@ INITRAMFS_ROOT="$(realpath -m "$INITRAMFS_ROOT")"
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
     VENDOR_MODULES_DIR="$(realpath "$VENDOR_MODULES_DIR")"
     VENDOR_MODULE_LOAD_LIST="$(realpath "$VENDOR_MODULE_LOAD_LIST")"
+fi
+if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
+    EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="$(
+        cd "$(dirname "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE")" &&
+            printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE")"
+    )"
+    EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="$(
+        cd "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" &&
+            pwd
+    )"
 fi
 NATIVE_INIT_BUILD_DIR="$OUTPUT_DIR/native-init"
 NATIVE_INIT_BINARY="$NATIVE_INIT_BUILD_DIR/expose-init"
@@ -560,6 +604,9 @@ if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" = "1" ]; then
 fi
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1 "-DEXPOSE_MODULE_LOAD_PASSES=$STAGE0_MODULE_LOAD_PASSES")
+    if [ -n "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" ]; then
+        AARCH64_CFLAGS+=("-DEXPOSE_EXTRA_MODULE_BASE_DIR=\"$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR\"")
+    fi
 fi
 if [ "$NATIVE_INIT_STAGE0_INSPECT_BY_NAME" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME=1)
@@ -667,6 +714,14 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
         echo "vendor_module_extra_load_entries_begin"
         printf '%s\n' "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES"
         echo "vendor_module_extra_load_entries_end"
+    fi
+    echo "extra_module_copy_source=${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
+    echo "extra_module_source_dir=${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
+    echo "extra_module_base_dir=${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
+    if [ -n "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" ]; then
+        echo "extra_module_load_entries_begin"
+        printf '%s\n' "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES"
+        echo "extra_module_load_entries_end"
     fi
     echo "stage0_module_load_passes=$STAGE0_MODULE_LOAD_PASSES"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
@@ -825,6 +880,50 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         fi
     done
 
+    if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
+        extra_module_base="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR#/}"
+        extra_module_dest="$INITRAMFS_ROOT/$extra_module_base"
+        extra_module_count=0
+        mkdir -p "$extra_module_dest"
+        while IFS= read -r module_entry || [ -n "$module_entry" ]; do
+            module_rel="${module_entry%%[[:space:]]*}"
+            case "$module_rel" in
+                ""|\#*) continue ;;
+                /*|*..*)
+                    echo "ERROR: Unsafe extra module path in $EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE: $module_entry" >&2
+                    exit 1
+                    ;;
+            esac
+            module_src="$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR/$module_rel"
+            module_dst="$extra_module_dest/$module_rel"
+            require_file "$module_src"
+            mkdir -p "$(dirname "$module_dst")"
+            install -m 0644 "$module_src" "$module_dst"
+            sha256sum "$module_src" >>"$MODULE_HASHES"
+            printf '%s -> %s\n' "$module_src" "$module_dst" >>"$MODULE_MANIFEST"
+            extra_module_count=$((extra_module_count + 1))
+        done <"$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
+
+        if [ -n "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" ]; then
+            printf '%s\n' "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" |
+                awk -v base="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR%/}/" '
+                    {
+                        sub(/#.*/, "")
+                        gsub(/^[ \t]+|[ \t]+$/, "")
+                        if ($0 != "") {
+                            if (index($0, base) == 1) {
+                                $0 = substr($0, length(base) + 1)
+                            }
+                            print
+                        }
+                    }
+                ' >>"$MODULE_LOAD_OUTPUT"
+        else
+            normalize_module_list "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" >>"$MODULE_LOAD_OUTPUT"
+        fi
+        echo "Copied $extra_module_count extra module load entries"
+    fi
+
     echo "Copied $module_count vendor module load entries"
 fi
 
@@ -834,6 +933,28 @@ sha256sum "$INITRAMFS_ROOT/expose-init" >"$OUTPUT_DIR/initramfs-expose-init.sha2
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     sha256sum "$INITRAMFS_ROOT/expose-tool" >"$OUTPUT_DIR/initramfs-expose-tool.sha256"
     sha256sum "$INITRAMFS_ROOT/expose-rc" >"$OUTPUT_DIR/initramfs-expose-rc.sha256"
+fi
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ] && [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
+    {
+        echo "extra_module_manifest_version=1"
+        echo "extra_module_copy_source=$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
+        echo "extra_module_source_dir=$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR"
+        echo "extra_module_base_dir=$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR"
+        if [ -n "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" ]; then
+            echo "extra_module_load_entries_begin"
+            printf '%s\n' "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES"
+            echo "extra_module_load_entries_end"
+        fi
+        while IFS= read -r module_entry || [ -n "$module_entry" ]; do
+            module_rel="${module_entry%%[[:space:]]*}"
+            case "$module_rel" in
+                ""|\#*) continue ;;
+            esac
+            printf 'source_sha256 %s  %s\n' \
+                "$(sha256sum "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR/$module_rel" | awk '{ print $1 }')" \
+                "$module_rel"
+        done <"$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
+    } >"$OUTPUT_DIR/extra-module-manifest.txt"
 fi
 
 echo "Building source-kernel boot image"
