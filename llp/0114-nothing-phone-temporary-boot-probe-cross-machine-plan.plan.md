@@ -3209,6 +3209,74 @@ Clear M10 EUD-preload USB diagnostic result, 2026-04-29 UTC:
   execution step is a no-handoff `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`
   image using the EUD-preload module list and a bounded watchdog/reboot exit.
 
+Clear M10 EUD-preload no-handoff gadget-bind result, 2026-04-29 UTC:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-eud-bind-005-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-eud-bind-005`
+- repo commit:
+  `8850610f6b08aff2a9386ba8737dea337cd41e47`
+- boot image SHA-256:
+  `8b77ea76dd3449c574f64244c5f7b6d74ef9bbce3772f59dac135d2d8504465b`
+- replacement kernel SHA-256:
+  `eab38c0bbe21a31005fa31f4aef2a0b7d310865efd0622e865b9d20b19e153fa`
+- native init SHA-256:
+  `860b71cb73d1eb24e01c6b128e6f9a4d75a88aafa510416dabc49e5ab64ca4ad`
+- built-in initramfs manifest SHA-256:
+  `c97e2cb7cbc5d0d445068f201afe0aeb3be6296ebd25005e419246cb1e08a44c`
+- expanded module-list SHA-256:
+  `91153f008e076a4b2e59933269cfd04072f6e4ee2ca7ab0925ee9f4d37991e61`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-eud-bind-005-clear/`
+- manual temporary-boot evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T004557Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-005-clear-manual/`
+- pre-bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T004505Z-pre-bootimg-builtin-native-stage0-m10-usb-eud-bind-005-clear-manual-fastboot/`
+- host-monitor evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T004247Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-005-clear-host-usb-monitor/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T004538Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-005-clear-host-serial-monitor/`
+- post-return Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T004718Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-005-clear/`
+- build inputs: first no-handoff M10 gadget-bind image. It enabled
+  `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`, `NATIVE_INIT_STAGE0_PAYLOAD=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`, and
+  `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1`, with the EUD-preload USB module
+  list from `eud-diag-004`.
+- cmdline/evidence caveat: this image used explicit ramoops parameters, but
+  not the known-good stock-layout pmsg tuple from M9. Its cmdline used
+  `ramoops.record_size=0x10000`, `ramoops.console_size=0x100000`, and
+  `ramoops.pmsg_size=0x100000`, and did not include `ramoops.mem_type=2`.
+- runner result: manual `fastboot boot` returned `OKAY`; the manual summary
+  recorded `fastboot_boot_result=ok` and `result=fastboot`. After clearing a
+  hung host-side `fastboot getvar` process, the phone was reachable over ADB
+  again. The post-return evidence showed `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, stock fingerprint, stock `kleaf@build-host`
+  kernel, and stock Android exposing `/sys/class/udc/a600000.dwc3`.
+- host endpoint result: the host serial monitor did not observe a new
+  `/dev/cu.*` or `/dev/tty.*` device during the run. The macOS USB monitor
+  artifact is too noisy to prove a transient CDC ACM enumeration.
+- internal evidence result: no `EXPOSE-STAGE0` or `stage0_*` records from this
+  run were recovered through `logcat -L`; stock Android also denied
+  `/sys/fs/pstore` reads to the capture script. This run therefore proves that
+  the no-handoff EUD gadget-bind image is operationally survivable, but it
+  does not prove that configfs gadget bind succeeded or explain why the host
+  did not receive a usable control endpoint.
+- interpretation: M10 can now safely execute the risky no-handoff gadget-bind
+  lane by temporary `fastboot boot`, but the evidence channel regressed. Do
+  not vary the USB behavior yet. The next run should repeat the same
+  EUD-preload gadget-bind image with the stock-layout M9 pmsg parameters
+  (`record_size=0`, `console_size=0x200000`, `pmsg_size=0x200000`,
+  `mem_type=2`) and, ideally, `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1` so the
+  host can anchor the no-handoff exit before rebooting stock Android.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
