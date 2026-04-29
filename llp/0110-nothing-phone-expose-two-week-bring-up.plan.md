@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
 **Revised:** 2026-04-28
-**Related:** LLP 0058, LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, LLP 0114, docs/phase0-getting-started.md
+**Related:** LLP 0058, LLP 0091, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, LLP 0114, LLP 0122, docs/phase0-getting-started.md
 
 ## Summary
 
@@ -32,7 +32,7 @@ As of 2026-04-27, the repo knows the following:
 - the pink unit was recovered from Qualcomm `9008` to stock Android / authorized `adb` per LLP 0113
 - all three Nothing units (pink, silver, Clear) are experiment-capable per the 2026-04-28 LLP 0107 acceleration posture; no unit is sheltered as a permanent reserve
 - the staged Windows `NothingFlashTool` + `25111Pro` path has now been validated in read-only mode on the silver unit per LLP 0109 and in recovery/write mode on the pink unit per LLP 0113
-- the Nothing boot layout is split across `boot`, `init_boot`, `vendor_boot`, `dtbo`, and `vbmeta*` per LLP 0099
+- the Nothing boot layout is split across `boot`, `init_boot`, `vendor_boot`, `dtbo`, and `vbmeta*` per LLP 0122
 - temporary `boot.img` probes can influence kernel / cmdline, but the real generic ramdisk path on this device lives in `init_boot`
 - a bad persistent `init_boot` write can push the phone into Qualcomm `9008` EDL and remove ordinary recovery surfaces
 
@@ -158,7 +158,7 @@ Target outputs:
 
 Specific tasks:
 
-1. Audit which scripts are still current versus stale assumptions from before LLP 0099 / LLP 0106 / LLP 0109.
+1. Audit which scripts are still current versus stale assumptions from before LLP 0122 / LLP 0106 / LLP 0109.
 2. Normalize output paths under one Nothing-specific build root.
 3. Define a standard probe transcript bundle that captures:
    - built artifacts

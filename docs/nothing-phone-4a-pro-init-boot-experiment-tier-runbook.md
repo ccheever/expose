@@ -2,7 +2,7 @@
 
 Operator-facing companion to the dry-run gate in
 [`scripts/preflight-nothing-phone-init-boot-write.sh`](../scripts/preflight-nothing-phone-init-boot-write.sh).
-Read [LLP 0099](../llp/0099-nothing-phone-4a-pro-initial-stock-findings.research.md),
+Read [LLP 0122](../llp/0122-nothing-phone-4a-pro-initial-stock-findings.research.md),
 [LLP 0106](../llp/0106-nothing-phone-4a-pro-edl-unbrick.plan.md),
 [LLP 0107](../llp/0107-nothing-phone-4a-pro-device-fleet.issue.md), and
 [LLP 0111](../llp/0111-nothing-phone-phase0-script-and-artifact-audit.research.md) first.

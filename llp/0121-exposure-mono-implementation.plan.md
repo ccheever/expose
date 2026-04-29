@@ -1,4 +1,4 @@
-# LLP 0098: Exposure Mono Implementation Plan
+# LLP 0121: Exposure Mono Implementation Plan
 
 **Type:** Plan
 **Status:** Draft

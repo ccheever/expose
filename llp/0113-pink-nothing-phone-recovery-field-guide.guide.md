@@ -5,7 +5,7 @@
 **Systems:** Boot, Recovery, Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-27
-**Related:** LLP 0099, LLP 0103, LLP 0106, LLP 0107, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0114
+**Related:** LLP 0103, LLP 0106, LLP 0107, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0114, LLP 0122
 
 ## Summary
 
@@ -50,7 +50,7 @@ As of the post-recovery baseline captured on 2026-04-27:
 - `dev.bootcomplete`: `1`
 - `init.svc.bootanim`: `stopped`
 
-The recovered build is newer than the earlier stock capture in LLP 0099 / LLP 0107. Earlier captures recorded build incremental `2601281407`; the recovered service package boots incremental `2602042215`.
+The recovered build is newer than the earlier stock capture in LLP 0122 / LLP 0107. Earlier captures recorded build incremental `2601281407`; the recovered service package boots incremental `2602042215`.
 
 Post-recovery baseline artifacts:
 

@@ -5,7 +5,7 @@
 **Systems:** Boot, Recovery, Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
-**Related:** LLP 0099, LLP 0106, LLP 0107, docs/nothing-phone-4a-pro-windows-unbrick.md
+**Related:** LLP 0106, LLP 0107, LLP 0122, docs/nothing-phone-4a-pro-windows-unbrick.md
 
 ## Summary
 
@@ -46,7 +46,7 @@ Before entering EDL, the silver unit reported:
 - stock fingerprint: `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
 - active slot: `_a`
 
-This places the healthy silver unit on the same stock build family captured earlier for the pink unit in LLP 0099.
+This places the healthy silver unit on the same stock build family captured earlier for the pink unit in LLP 0122.
 
 ## Staged Windows path under test
 

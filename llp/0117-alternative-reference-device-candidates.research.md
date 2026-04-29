@@ -5,7 +5,7 @@
 **Systems:** Device Support, Hardware, Telephony, Camera, Graphics, Distribution
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-28
-**Related:** LLP 0058, LLP 0059, LLP 0087, LLP 0088, LLP 0091, LLP 0099, LLP 0105, LLP 0107, LLP 0108
+**Related:** LLP 0058, LLP 0059, LLP 0087, LLP 0088, LLP 0091, LLP 0105, LLP 0107, LLP 0108, LLP 0122
 
 ## Summary
 

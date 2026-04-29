@@ -1,4 +1,4 @@
-# LLP 0109: Nothing Phone (4a) Pro Silver Unit Safe Bring-Up
+# LLP 0123: Nothing Phone (4a) Pro Silver Unit Safe Bring-Up
 
 **Type:** Plan
 **Status:** Superseded
@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-13
 **Revised:** 2026-04-28
-**Related:** LLP 0058, LLP 0066, LLP 0099, LLP 0103, LLP 0106, LLP 0107, LLP 0114, docs/phase0-getting-started.md
+**Related:** LLP 0058, LLP 0066, LLP 0103, LLP 0106, LLP 0107, LLP 0114, LLP 0122, docs/phase0-getting-started.md
 
 ## Summary
 
@@ -14,7 +14,7 @@ This plan records the original conservative bring-up path for the **silver
 Nothing Phone (4a) Pro**. It is now superseded by the accelerated fleet posture
 in LLP 0107 and the active cross-machine execution plan in LLP 0114.
 
-The old key conclusion from LLP 0099, LLP 0106, and LLP 0107 was:
+The old key conclusion from LLP 0122, LLP 0106, and LLP 0107 was:
 
 > **The silver phone is not currently allowed to take persistent-flash risk.**
 
@@ -118,7 +118,7 @@ The pink phone already answered several questions, and the silver plan should re
 
 ### 1. `boot.img` and `init_boot.img` are different control points
 
-Per LLP 0099, a transient custom `boot.img` can change kernel and cmdline behavior, but it does **not** necessarily replace the generic ramdisk that runs `/init`.
+Per LLP 0122, a transient custom `boot.img` can change kernel and cmdline behavior, but it does **not** necessarily replace the generic ramdisk that runs `/init`.
 
 Practical consequence:
 
@@ -427,7 +427,7 @@ Add or maintain:
 - HWID / PK hash if captured for Unit 2
 - current risk tier and operational status
 
-### Update LLP 0099 only for device-family findings
+### Update LLP 0122 only for device-family findings
 
 Record there only things that are broadly true for `FroggerPro`, such as:
 
@@ -435,7 +435,7 @@ Record there only things that are broadly true for `FroggerPro`, such as:
 - panel / touch / partition facts
 - probe results that are not unit-specific
 
-Do not turn LLP 0099 into a second inventory doc.
+Do not turn LLP 0122 into a second inventory doc.
 
 ### Open a new incident doc if the silver unit ever misbehaves materially
 

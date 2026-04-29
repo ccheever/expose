@@ -1,4 +1,4 @@
-# LLP 0110: Pixel 10 Pro XL Graphics Stack Paths
+# LLP 0124: Pixel 10 Pro XL Graphics Stack Paths
 
 **Type:** Research
 **Status:** Draft

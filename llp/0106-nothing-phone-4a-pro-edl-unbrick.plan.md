@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-12
 **Revised:** 2026-04-27
-**Related:** LLP 0058, LLP 0066, LLP 0068, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0107, LLP 0109, LLP 0113, docs/phase0-getting-started.md, docs/nothing-phone-4a-pro-windows-unbrick.md
+**Related:** LLP 0058, LLP 0066, LLP 0068, LLP 0103, LLP 0104, LLP 0105, LLP 0107, LLP 0109, LLP 0113, LLP 0122, docs/phase0-getting-started.md, docs/nothing-phone-4a-pro-windows-unbrick.md
 
 ## Summary
 
@@ -18,7 +18,7 @@ The main point is operational:
 
 > **This is no longer a fastboot bring-up problem. It is an exact-match rescue-assets problem.**
 
-Based on LLP 0099, the current best model is:
+Based on LLP 0122, the current best model is:
 
 - a wrapper-style replacement of the stock generic ramdisk was flashed to `init_boot`
 - the phone stopped reaching Android and ordinary fastboot
@@ -75,12 +75,12 @@ This is a parking rule, not a declaration that the phone is unrecoverable foreve
 The repo already knows the following:
 
 1. The device is `FroggerPro` / model `A069P` on a Qualcomm `SM7750` platform.
-2. The boot chain uses separate `boot`, `init_boot`, `vendor_boot`, and `dtbo` partitions per LLP 0099 and LLP 0066.
+2. The boot chain uses separate `boot`, `init_boot`, `vendor_boot`, and `dtbo` partitions per LLP 0122 and LLP 0066.
 3. A temporary `boot.img` probe can alter kernel / cmdline behavior without replacing the generic ramdisk that actually runs early userspace.
 4. The dangerous persistent step was flashing a modified `init_boot`, not temporarily booting a custom `boot.img`.
 5. After the failed `init_boot` experiment, recovery fell through ordinary Android and fastboot paths and landed in host-visible Qualcomm `9008` EDL / QDL mode.
 6. The currently available public loader set did not contain an acceptable programmer for this exact phone; the attempted near-match failed during Sahara upload with `0x29`.
-7. The last known stock build fingerprint captured in LLP 0099 is `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`, and that should be the first exact-build target for any coherent stock restore set.
+7. The last known stock build fingerprint captured in LLP 0122 is `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`, and that should be the first exact-build target for any coherent stock restore set.
 
 Update on 2026-04-14:
 
@@ -164,7 +164,7 @@ The brick was caused by a boot-chain experiment, so the first repair should targ
 
 ### 9. Stop using persistent `init_boot` flashing until the rescue path is proven
 
-Per LLP 0099, `fastboot flash init_boot_*` is now a gated operation. It should not be part of routine experimentation again until the exact EDL rescue package has been obtained and tested end to end.
+Per LLP 0122, `fastboot flash init_boot_*` is now a gated operation. It should not be part of routine experimentation again until the exact EDL rescue package has been obtained and tested end to end.
 
 ### 10. Require human verification before any repair write
 
@@ -193,7 +193,7 @@ Required outputs:
 Questions to settle here:
 
 1. Is the phone currently and repeatably visible as Qualcomm `05c6:9008`, or are there intermittent transitions to another state?
-2. LLP 0099 records pre-brick active slot `a`; do we also have the full `fastboot getvar all` capture preserved, and can later boot-control reads confirm whether the device still points there?
+2. LLP 0122 records pre-brick active slot `a`; do we also have the full `fastboot getvar all` capture preserved, and can later boot-control reads confirm whether the device still points there?
 3. Which stock image bundle is already archived locally, and does it exactly match the last known device build or only approximately? In particular, how does the archived `FroggerPro_B4.1-260323-1635` bundle relate to the last known captured build?
 4. Which coherent stock boot-chain set is the leading recovery candidate, and why?
 
@@ -385,7 +385,7 @@ Minimum proof sequence:
 4. Read back concrete metadata proving the programmer is actually operating on this device correctly:
    - Firehose `getdeviceinfo` or equivalent returns the captured HWID `002d80e101cf0000` or a consistent device-identifying record
    - GPT is readable
-   - the visible partition inventory shows the expected boot/storage topology from LLP 0099, including separate boot / `init_boot` / `vendor_boot` / `dtbo`-style artifacts for at least one slot plus a `super`-style system container, even if the service tool renames or abstracts the labels differently from fastboot
+   - the visible partition inventory shows the expected boot/storage topology from LLP 0122, including separate boot / `init_boot` / `vendor_boot` / `dtbo`-style artifacts for at least one slot plus a `super`-style system container, even if the service tool renames or abstracts the labels differently from fastboot
    - slot / boot-control metadata is readable if the programmer exposes it
 5. Read the rescue manifest, or an equivalent operator-readable write plan if the OEM tool does not expose rawprogram files directly, and classify the intended write set before allowing any writes.
 6. Save all resulting logs and metadata.
@@ -536,7 +536,7 @@ Required follow-up:
 
 1. Re-capture stock state and archive the exact restore package that worked.
 2. Write down the tested EDL recovery recipe in a normal operator-facing guide.
-3. Record the actual incident and unbrick outcome in a dedicated `Issue`-type LLP, then link to it from LLP 0099 rather than continuing to overload the research document.
+3. Record the actual incident and unbrick outcome in a dedicated `Issue`-type LLP, then link to it from LLP 0122 rather than continuing to overload the research document.
 4. Archive the pre-write snapshots and manifest audit alongside the successful recovery logs.
 5. Move persistent flash scripts behind an explicit safety mechanism:
    - place them under a clearly named `dangerous` or `expert` path

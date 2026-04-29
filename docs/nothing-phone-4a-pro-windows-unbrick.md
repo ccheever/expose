@@ -49,7 +49,7 @@ One important interpretation rule from LLP 0109:
 - Qualcomm USB drivers (see below).
 - Python 3.11+ with `pip`, if you plan to run `bkerler/edl`.
 - `adb` and `fastboot` from Android platform-tools, on `PATH` - only useful if the device ever leaves `9008`, but worth having staged.
-- The exact identifiers from LLP 0099 pinned somewhere you can see them:
+- The exact identifiers from LLP 0122 pinned somewhere you can see them:
   - codename `FroggerPro`, model `A069P`
   - HWID `002d80e101cf0000`
   - PK hash prefix `3118d4be87c9eea4`

@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-28
 **Revised:** 2026-04-29
-**Related:** LLP 0091, LLP 0105, LLP 0108, LLP 0110, LLP 0111, LLP 0114
+**Related:** LLP 0091, LLP 0105, LLP 0108, LLP 0111, LLP 0114, LLP 0124
 
 ## Summary
 
@@ -51,7 +51,7 @@ This is also the right time to do this. The Nothing track just proved the source
 
 - Persistent flashing of any Pixel partition.
 - First-probe no-handoff dwell without a proven durable evidence channel.
-- GPU bring-up of any kind. LLP 0110 owns that question.
+- GPU bring-up of any kind. LLP 0124 owns that question.
 - Modem, camera, sensors.
 - Pixel vendor-module loading or storage/control-plane work until the basic source-kernel built-in-initramfs handoff is proven.
 - Any change to the Nothing critical path. If this workstream ever needs Nothing engineering attention, it yields immediately per LLP 0105's guardrails.
@@ -472,7 +472,7 @@ This workstream is "done" - meaning it has produced enough information to justif
    - a documented decision to park Pixel because the cost would pull focus from Nothing
 5. If a refactor was performed, Nothing and Pixel builder outputs remain reviewably equivalent to the pre-refactor path for their respective devices.
 
-If the answer is "stage0 entry is portable," the Pixel can sit idle until Expose has a real reason to come back to it (for example, when the security/TEE adapter from LLP 0105 Phase 3 needs a second device, or when the GPU question from LLP 0110 reopens). If the answer is "stage0 is not portable," that goes to the Nothing track as input to whatever the next stage0 design iteration is.
+If the answer is "stage0 entry is portable," the Pixel can sit idle until Expose has a real reason to come back to it (for example, when the security/TEE adapter from LLP 0105 Phase 3 needs a second device, or when the GPU question from LLP 0124 reopens). If the answer is "stage0 is not portable," that goes to the Nothing track as input to whatever the next stage0 design iteration is.
 
 ## Open Questions
 

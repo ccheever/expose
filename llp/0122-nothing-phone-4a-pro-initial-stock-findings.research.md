@@ -1,4 +1,4 @@
-# LLP 0099: Nothing Phone (4a) Pro Initial Stock Findings
+# LLP 0122: Nothing Phone (4a) Pro Initial Stock Findings
 
 **Type:** Research
 **Status:** Active
@@ -386,7 +386,7 @@ Practical implication:
 
 ## Silver Unit Stock `boot.img` Control Probe
 
-On April 14, 2026, the silver `FroggerPro` unit (LLP 0107 Unit 2) took the first post-incident control probe under LLP 0109's transient-only rules.
+On April 14, 2026, the silver `FroggerPro` unit (LLP 0107 Unit 2) took the first post-incident control probe under LLP 0123's transient-only rules.
 
 Inputs and artifacts:
 

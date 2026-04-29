@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
 **Revised:** 2026-04-28
-**Related:** LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113
+**Related:** LLP 0091, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113, LLP 0122, LLP 0123
 
 ## Summary
 
@@ -150,7 +150,7 @@ rather than a sealed or locked reserve.
 Full identity from the retail box:
 
 - **Retail name:** Nothing Phone (4a) Pro
-- **Codename:** `FroggerPro` (per LLP 0099)
+- **Codename:** `FroggerPro` (per LLP 0122)
 - **Model:** `A069P`
 - **Color:** Pink
 - **RAM / ROM:** 12 GB / 256 GB
@@ -165,12 +165,12 @@ Full identity from the retail box:
 - **Country of manufacture:** China
 - **Manufacturer / EU importer:** Nothing Technology, Bedford (UK) / NL EU rep
 
-SoC and bootloader identity are inherited from LLP 0099 because this device is part of the same `FroggerPro` / `SM7750` family:
+SoC and bootloader identity are inherited from LLP 0122 because this device is part of the same `FroggerPro` / `SM7750` family:
 
 - SoC: Qualcomm `SM7750` (`sun` board)
 - GPU: Adreno (open Vulkan via Mesa Turnip per LLP 0091)
-- Stock boot chain: separate `boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta*` partitions per LLP 0099 and LLP 0066
-- Pre-brick stock build fingerprint (from LLP 0099): `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- Stock boot chain: separate `boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta*` partitions per LLP 0122 and LLP 0066
+- Pre-brick stock build fingerprint (from LLP 0122): `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
 
 **Per-unit bootloader identifiers** (confirmed to belong to this pink unit, previously captured in LLP 0106):
 
@@ -184,7 +184,7 @@ These are the identifiers that an EDL recovery programmer must match. They are p
 **Current status (updated 2026-04-29):** this is the unit documented as EDL-bricked in LLP 0106 and recovered in LLP 0113. The incident timeline is:
 
 1. **2026-02-10** — manufactured (per box label)
-2. **2026-04-10** — first stock capture recorded in LLP 0099; device was unlocked and booting normally
+2. **2026-04-10** — first stock capture recorded in LLP 0122; device was unlocked and booting normally
 3. **Between 2026-04-10 and 2026-04-12** — a modified `init_boot` image was flashed; device fell out of Android and ordinary fastboot and landed in host-visible Qualcomm `05c6:9008` EDL / QDL mode
 4. **2026-04-12** — LLP 0106 opened to define the recovery plan; `bkerler/edl` with a near-match Nothing programmer was rejected with Sahara error `0x29`
 
@@ -225,14 +225,14 @@ Operational rule for this unit:
 
 - prefer using silver to validate Linux-side automation and parallel kernel / boot-chain probes
 - when a persistent partition write is going to happen, capture the target partition, slot, input image SHA-256, stock restore image SHA-256, and host recovery route into the evidence bundle so the result is interpretable
-- do not treat old "silver reserve" language in LLP 0109 as current policy after this revision
+- do not treat old "silver reserve" language in LLP 0123 as current policy after this revision
 
 ### Clear / Unit 3 (replacement reserve)
 
 Full identity from the retail-box photo recorded on 2026-04-28:
 
 - **Retail name:** Nothing Phone (4a) Pro
-- **Codename:** `FroggerPro` (per LLP 0099)
+- **Codename:** `FroggerPro` (per LLP 0122)
 - **Model:** `A069P`
 - **Color:** Silver
 - **Bench identifier:** Clear case
@@ -306,7 +306,7 @@ note explicitly that partition layouts and factory-image bundles may differ.
 
 ## Cross-references
 
-- **LLP 0099** — initial stock findings for this device family. This LLP inherits all device-class facts (SoC, GPU, panel, touch, partition layout, stock fingerprint) from there. That document is research-scoped and should not collect per-unit registry data.
+- **LLP 0122** — initial stock findings for this device family. This LLP inherits all device-class facts (SoC, GPU, panel, touch, partition layout, stock fingerprint) from there. That document is research-scoped and should not collect per-unit registry data.
 - **LLP 0106** - the historical EDL unbrick plan for the original pink-unit brick. The original Hard Rule against blind `init_boot` flashes (now retired and replaced by evidence discipline per the 2026-04-28 acceleration posture) was a direct response to that incident.
 - **LLP 0113** - the current pink-unit recovery field guide and the first successful path from Qualcomm `9008` back to Android/ADB.
 - **LLP 0105** — the Pixel 10 Pro XL parallel bring-up plan. When this fleet is fully populated, the Pixel slot can return to its intended bounded-research role rather than being the only non-blocked hardware track.

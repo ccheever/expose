@@ -331,7 +331,7 @@ This ordering matters. A fast but sloppy GPU experiment that loses the restore p
 
 If the plan proceeds, the expected repo artifacts are:
 
-- a Pixel stock-findings LLP, equivalent in spirit to LLP 0099 for the Nothing Phone
+- a Pixel stock-findings LLP, equivalent in spirit to LLP 0122 for the Nothing Phone
 - a Pixel Phase 0 guide in `docs/`
 - a dedicated recovery guide at `docs/pixel-10-pro-xl-recovery.md` covering bootloader fastboot, fastbootd, Android Flash Tool, local `flash-all.sh`, and the point where recovery realistically becomes RMA/service territory
 - one or more Pixel probe scripts in `scripts/`

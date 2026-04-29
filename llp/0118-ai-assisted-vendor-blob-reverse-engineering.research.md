@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-28
 **Revised:** 2026-04-28
-**Related:** LLP 0011, LLP 0012, LLP 0018, LLP 0019, LLP 0039, LLP 0059, LLP 0087, LLP 0091, LLP 0104, LLP 0108, LLP 0110, LLP 0115, LLP 0116, LLP 0117
+**Related:** LLP 0011, LLP 0012, LLP 0018, LLP 0019, LLP 0039, LLP 0059, LLP 0087, LLP 0091, LLP 0104, LLP 0108, LLP 0115, LLP 0116, LLP 0117, LLP 0124
 
 ## Summary
 
@@ -50,11 +50,11 @@ This section walks the major blob classes on a modern smartphone and rates each 
 
 **Walls:** Comprehension (GPU command streams, shader compilers), integration (Android-specific allocator and synchronization conventions), provenance (vendor userspace redistribution and tainted RE output).
 
-**State of RE:** This is the success story. **Asahi Linux** reverse-engineered the Apple M-series GPU well enough to run Vulkan and Wayland at usable performance. **Freedreno/Turnip** (Adreno) and **Panfrost/Panvk** (Mali) provide open Mesa drivers via human-led RE that increasingly uses LLMs for command stream documentation and shader compiler work. **Mesa's PowerVR driver** is Vulkan-conformant on BXS-4-64 but doesn't yet cover the Pixel 10 Pro XL's DXT-48-1536 (per LLP 0110).
+**State of RE:** This is the success story. **Asahi Linux** reverse-engineered the Apple M-series GPU well enough to run Vulkan and Wayland at usable performance. **Freedreno/Turnip** (Adreno) and **Panfrost/Panvk** (Mali) provide open Mesa drivers via human-led RE that increasingly uses LLMs for command stream documentation and shader compiler work. **Mesa's PowerVR driver** is Vulkan-conformant on BXS-4-64 but doesn't yet cover the Pixel 10 Pro XL's DXT-48-1536 (per LLP 0124).
 
 **AI leverage:** High for open-driver research. GPU command streams have a lot of repetitive structure that LLMs are good at recognizing. Shader compiler reverse engineering benefits enormously from LLM-assisted decompilation cleanup. The integration wall — understanding Android gralloc/dma-buf/sync expectations and translating findings into a Linux-native Mesa path — is a good AI-assisted workflow. Making proprietary vendor userspace blobs work outside Android can be useful as a bounded probe, but it inherits Bionic, allocator, sync, licensing, and redistribution risks and is not the sustainable Expose graphics answer.
 
-**Recommendation:** This is one of the highest-leverage AI-RE targets for Expose when the output is upstreamable Mesa/Linux knowledge or clean-room protocol documentation. For Tensor G5's PowerVR DXT, AI-assisted RE could meaningfully accelerate Mesa upstream work or, failing that, the bounded-probe path described in LLP 0110. Keep the bounded proprietary-blob probe explicitly labeled as a probe.
+**Recommendation:** This is one of the highest-leverage AI-RE targets for Expose when the output is upstreamable Mesa/Linux knowledge or clean-room protocol documentation. For Tensor G5's PowerVR DXT, AI-assisted RE could meaningfully accelerate Mesa upstream work or, failing that, the bounded-probe path described in LLP 0124. Keep the bounded proprietary-blob probe explicitly labeled as a probe.
 
 ### 2.3 Camera ISP firmware and HALs — high leverage
 
@@ -246,7 +246,7 @@ Expected outcome on a small HAL like fingerprint: days to weeks, not months. On 
 ## 5. Target Hardware: Pixel 10 Pro XL
 
 **SoC:** Google Tensor G5 (TSMC-fabbed; significant architectural change from Samsung-fabbed G1–G4).
-**GPU:** Imagination PowerVR DXT-48-1536 (per LLP 0108, LLP 0110).
+**GPU:** Imagination PowerVR DXT-48-1536 (per LLP 0108, LLP 0124).
 **Modem:** Assumed Samsung Exynos 5400 per LLP 0019; not revalidated here for Tensor G5.
 **Camera ISP:** Google's own ISP block within Tensor.
 **TPU:** Google Edge TPU (proprietary AI accelerator).
@@ -258,7 +258,7 @@ Expected outcome on a small HAL like fingerprint: days to weeks, not months. On 
 
 **RE picture:**
 
-- **GPU (PowerVR DXT-48-1536):** Per LLP 0110, the public Mesa PowerVR driver does not yet cover this part. This is exactly the kind of gap AI-RE could attack — Mesa already has *a* PowerVR driver, so the RE problem is "extend an existing driver to a new SKU" rather than "build from zero." That said, it's still substantial work and benefits from coordination with the Mesa PowerVR upstream.
+- **GPU (PowerVR DXT-48-1536):** Per LLP 0124, the public Mesa PowerVR driver does not yet cover this part. This is exactly the kind of gap AI-RE could attack — Mesa already has *a* PowerVR driver, so the RE problem is "extend an existing driver to a new SKU" rather than "build from zero." That said, it's still substantial work and benefits from coordination with the Mesa PowerVR upstream.
 - **Modem (assumed Exynos 5400):** Per LLP 0019, this is the single biggest telephony risk if the assumption is correct. Shannon modems have partial RE coverage but the 5400 specifically is undocumented. Not a candidate for replacement; the open question is whether a native Shannon path can be built or Android RIL blobs must be exposed through an explicit compat backend. AI helps with protocol documentation and backend scaffolding, not with replacing the modem or bypassing certification.
 - **Tensor TPU:** Closed. Google publishes very limited information. RE is theoretically possible but the AI accelerator instruction format is custom. Probably treat as "TPU-dependent features only work via vendor stack" for now.
 - **Camera ISP:** Tensor's camera pipeline is heavily Google-tuned (HDR+ etc.). Even if the ISP itself were open, the secret sauce is in the post-processing. Realistically: extract and use, don't replace.
@@ -435,7 +435,7 @@ The output should be boring: source paths, diagrams, and evidence lists. If a no
 2. **Create a Qualcomm host-plumbing note.** Explain the relationship between `remoteproc`, `rmtfs`, QRTR, QMI, `libqmi`, and ModemManager. The immediate deliverable is a bring-up checklist for recognizing whether the modem firmware loaded and whether QRTR services appeared.
 3. **Create an Adreno/Turnip stack note.** Trace the path from DRM/MSM kernel driver through Mesa Freedreno/Turnip to Vulkan enumeration. The useful output is a list of GPU identity facts and firmware files the Nothing device evidence bundle should capture.
 4. **Create a libcamera pipeline note.** Do not attempt camera HAL bridging yet. Read the simple/rkisp1/ipu3 handlers and document what a future Qualcomm camera inventory must contain before any useful backend work starts.
-5. **Park PowerVR blob work.** For Pixel, limit immediate work to Mesa `src/imagination`, the PowerVR `drm-shim`, and device identity evidence. Do not try to run stock Pixel PowerVR userspace outside Android until LLP 0110's bounded-probe criteria are written as a concrete plan.
+5. **Park PowerVR blob work.** For Pixel, limit immediate work to Mesa `src/imagination`, the PowerVR `drm-shim`, and device identity evidence. Do not try to run stock Pixel PowerVR userspace outside Android until LLP 0124's bounded-probe criteria are written as a concrete plan.
 
 ### 9.4 Stop conditions
 
@@ -463,7 +463,7 @@ Repo sources:
 - LLP 0091: [Hardware Reality and Device Priorities](./0091-hardware-reality-and-device-priorities.research.md)
 - LLP 0104: [Reference Phone Exit Criteria](./0104-reference-phone-exit-criteria.spec.md)
 - LLP 0108: [Pixel 10 Pro XL Initial Stock Findings](./0108-pixel-10-pro-xl-initial-stock-findings.research.md)
-- LLP 0110: [Pixel 10 Pro XL Graphics Stack Paths](./0110-pixel-10-pro-xl-graphics-stack-paths.research.md)
+- LLP 0124: [Pixel 10 Pro XL Graphics Stack Paths](./0124-pixel-10-pro-xl-graphics-stack-paths.research.md)
 - LLP 0115: [HarmonyOS Lessons](./0115-harmonyos-lessons.research.md)
 - LLP 0116: [Pixel 10 Pro XL Stage0 Portability Workstream](./0116-pixel-10-pro-xl-stage0-portability-workstream.plan.md)
 - LLP 0117: [Alternative Reference Device Candidates](./0117-alternative-reference-device-candidates.research.md)

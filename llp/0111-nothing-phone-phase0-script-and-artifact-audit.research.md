@@ -5,7 +5,7 @@
 **Systems:** Boot, Recovery, Build, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
-**Related:** LLP 0099, LLP 0106, LLP 0107, LLP 0109, LLP 0110, docs/phase0-getting-started.md
+**Related:** LLP 0106, LLP 0107, LLP 0109, LLP 0110, LLP 0122, docs/phase0-getting-started.md
 
 ## Summary
 
@@ -121,7 +121,7 @@ That does **not** make those scripts wrong in principle, but it does mean:
 | `review-nothing-phone-windows-readback-set.sh` | **Current** | Produces the local Windows-readback staging review bundle: whether the dated `ReadBackFiles-*` / `LogFiles-*` snapshots are staged at all, and whether the silver slot-a readback set is locally reviewable |
 | `build-phase0-kernel.sh` | **Current after patch** | Had a real default-path bug; now supports `~/expose-build/kernel/linux` and falls back to the older layout |
 | `build-phase0-initramfs.sh` | **Current but missing provenance discipline** | Good observability payload, but BusyBox source is still cloned from an unpinned remote by default |
-| `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0099, but assumes a staged stock archive that may not actually be present |
+| `build-phase0-stock-kernel-probe-image.sh` | **Current but local-archive dependent** | Consistent with LLP 0122, but assumes a staged stock archive that may not actually be present |
 | `build-phase0-init-boot-probe-image.sh` | **Usable only on Experiment-tier hardware** | Technically aligned with the boot-layout findings, but not appropriate as a routine reserve-device step after LLP 0106 / LLP 0107 |
 | `preflight-nothing-phone-init-boot-write.sh` | **Current after patch** | Adds the missing fail-closed write gate: it now requires a reviewable operator manifest naming the target slot, target partition, write action, rescue docs, staged stock fingerprint, and operator assertions before any future persistent `init_boot` write is even considered |
 | `build-nothing-phone-boot-image.sh` | **Current but generic** | Still useful as a shared builder, but its defaults are less evidence-first than the current Nothing-specific probe needs |
@@ -248,7 +248,7 @@ Result:
 
 Inference:
 
-- this differential result is consistent with the earlier split-boot finding from LLP 0099
+- this differential result is consistent with the earlier split-boot finding from LLP 0122
 - `boot.img` remains a proven reversible control point for kernel and cmdline breadcrumbs
 - the effective generic-ramdisk / early-userspace path still appears to come from `init_boot`, not from the transient `boot.img` ramdisk
 

@@ -275,7 +275,7 @@ Linux DRM imagination driver
   -> optional drm-shim for offline compiler/control-stream work
 ```
 
-Mesa's PowerVR docs say the driver is open-source Vulkan, currently conformant on specific listed hardware, and includes a `drm-shim` for offline compiler testing and control-stream dumping. LLP 0110 records that the Pixel's DXT-48-1536 path is not an obvious drop-in match.
+Mesa's PowerVR docs say the driver is open-source Vulkan, currently conformant on specific listed hardware, and includes a `drm-shim` for offline compiler testing and control-stream dumping. LLP 0124 records that the Pixel's DXT-48-1536 path is not an obvious drop-in match.
 
 ### Upstream paths to read
 
@@ -314,7 +314,7 @@ From Linux, once available:
 
 ### Expose implication
 
-This remains a research track. Do not try stock Pixel PowerVR userspace outside Android until the bounded-probe plan in LLP 0110 is specific enough to define success, failure, and cleanup.
+This remains a research track. Do not try stock Pixel PowerVR userspace outside Android until the bounded-probe plan in LLP 0124 is specific enough to define success, failure, and cleanup.
 
 ## 7. Near-Term Deliverables
 
