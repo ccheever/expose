@@ -15,6 +15,8 @@ param(
     [ValidateSet("Android", "Fastboot")]
     [string]$ExpectedProbeResult = "Android",
     [string]$ExpectedProbeKernelMarker = "expose-persist-stage0-001",
+    [string]$TargetMarkerPath = "",
+    [string]$RamdiskMarkerPath = "",
     [int]$FastbootWaitSeconds = 90,
     [int]$AdbWaitSeconds = 240,
     [switch]$SkipRestore
@@ -181,6 +183,14 @@ function Capture-AdbState {
     Run-Logged -Name "$Prefix-proc-version" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "cat", "/proc/version")) | Out-Null
     Run-Logged -Name "$Prefix-logcat-all" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("logcat", "-b", "all", "-d")) | Out-Null
     Run-Logged -Name "$Prefix-logcat-last-all" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("logcat", "-L", "-b", "all", "-d")) | Out-Null
+    if ($TargetMarkerPath) {
+        Run-Logged -Name "$Prefix-target-marker-ls" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "ls", "-l", $TargetMarkerPath)) | Out-Null
+        Run-Logged -Name "$Prefix-target-marker" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "cat", $TargetMarkerPath)) | Out-Null
+    }
+    if ($RamdiskMarkerPath) {
+        Run-Logged -Name "$Prefix-ramdisk-marker-ls" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "ls", "-l", $RamdiskMarkerPath)) | Out-Null
+        Run-Logged -Name "$Prefix-ramdisk-marker" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "cat", $RamdiskMarkerPath)) | Out-Null
+    }
     Filter-Markers -SourceName "$Prefix-logcat-all" -TargetName "$Prefix-expose-markers"
     Filter-Markers -SourceName "$Prefix-logcat-last-all" -TargetName "$Prefix-last-expose-markers"
 }
@@ -240,6 +250,8 @@ Add-Summary "serial=$Serial"
 Add-Summary "skip_restore=$($SkipRestore.IsPresent)"
 Add-Summary "expected_probe_result=$ExpectedProbeResult"
 Add-Summary "expected_probe_kernel_marker=$ExpectedProbeKernelMarker"
+Add-Summary "target_marker_path=$TargetMarkerPath"
+Add-Summary "ramdisk_marker_path=$RamdiskMarkerPath"
 Add-Summary "adb=$Adb"
 Add-Summary "fastboot=$Fastboot"
 

@@ -3646,6 +3646,75 @@ Clear stage0 data-marker handoff result, 2026-04-29 UTC:
   `init_boot` rc path or write to a partition with an explicit Expose-side
   reader, rather than relying on a process inherited across stock init.
 
+Pink persistent no-handoff v0 data-marker run, 2026-04-29 UTC:
+
+- label:
+  `bootimg-persistent-boot-a-v0-data-marker-300-001-pink`
+- probe tag:
+  `persistent-boot-a-v0-data-marker-300-001-pink`
+- build repo commit:
+  `10d1a51e05849e05c56681cb1dbca8f04b53b211`, `repo_dirty=no`
+- Linux build worktree:
+  `/home/ccheever/expose-build/worktrees/expose-pink-v0-data-marker-20260429T010603Z/`
+- Linux build artifact:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-v0-data-marker-300-001-pink/`
+- Mac build artifact copy:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-v0-data-marker-300-001-pink/`
+- Windows inbox:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-persistent-boot-a-v0-data-marker-300-001-pink\`
+- boot image SHA-256:
+  `79b0b1147c1ff8ea735406316c841939a7b635c011512c59830abd00e639dcaf`
+- replacement kernel SHA-256:
+  `f656770803c2f3ccc15a81fbf9bc6a8d06cf62aa3303de52ff438bf3d7af6117`
+- built-in initramfs manifest SHA-256:
+  `8d20677ef9bec04984fa418a0642ef94239dc598e47b13a10e8a562838cad719`
+- marker paths:
+  `/data/local/tmp/expose-stage0-v0-data-marker-300-001-pink.txt` and
+  `/debug_ramdisk/expose-stage0-v0-data-marker-300-001-pink.txt`
+- builder inputs: `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_DATA_MARKER=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_CONTROL_SECONDS=30`,
+  `STAGE0_DWELL_SECONDS=300`,
+  `STAGE0_DATA_MARKER_ATTEMPTS=360`,
+  `STAGE0_DATA_MARKER_INTERVAL_SECONDS=1`, `MAKE_JOBS=24`, and
+  `KBUILD_BUILD_HOST=expose-pink-v0dm-001`
+- boot command-line append:
+  `rdinit=/expose-init init=/expose-init expose.probe=persistent-boot-a-v0-data-marker-300-001-pink panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2`
+- Windows evidence bundle:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-persistent-boot-drills\20260429T011031Z-bootimg-persistent-boot-a-v0-data-marker-300-001-pink-windows\`
+- Mac evidence copy:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-persistent-boot-drills/20260429T011031Z-bootimg-persistent-boot-a-v0-data-marker-300-001-pink-windows/`
+- execution result: Windows `fastboot flash boot_a` wrote the no-handoff
+  image, `fastboot reboot` started the installed probe, the phone stayed out
+  of stock handoff for the configured `300` second dwell, then returned to
+  bootloader fastboot by itself with `probe_fastboot_ok=True`; the runner
+  flashed the stock `boot_a` image back, and stock Android returned with
+  `restore_boot_ok=True`, slot `_a`, and `/proc/version` `kleaf@build-host`
+- marker result: both explicit post-restore pulls failed with `No such file or
+  directory` for the `/data/local/tmp` marker and the `/debug_ramdisk` marker;
+  `post-restore-last-expose-markers.txt` was empty, and the retained
+  post-restore logcat markers were stock-boot lines rather than no-handoff
+  `EXPOSE` pmsg recovery
+- interpretation: this is the strongest pink "Expose OS v0" run so far. The
+  primary device ran Expose-owned PID 1 from installed `boot_a` for a bounded
+  multi-minute no-handoff session, escaped the boot loop by returning to
+  bootloader fastboot, and restored stock in the same Windows session. The
+  data-marker result is negative for no-handoff, which is expected: stock init
+  never runs during the Expose session, `/data` is not mounted by the current
+  no-handoff stage0, and `/debug_ramdisk` is ephemeral after stock restore.
+  The next evidence channel for no-handoff needs an Expose-side storage writer
+  or a same-boot host control surface, not the current inherited
+  `/data/local/tmp` copier.
+
 Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
 
 - label:
@@ -3902,12 +3971,13 @@ plan does not pretend the ladder ends at M9.
   lane for progressively richer stage0 payloads instead of treating the first
   passing flash as a one-off.
 - **Persistent no-handoff `boot_a` on pink with bootloader exit.** Completed
-  on 2026-04-29 UTC. The primary device can run Expose-owned PID 1 from
-  installed `boot_a`, avoid stock handoff, return to bootloader fastboot by
-  itself, and be restored to stock `boot_a` in the same Windows host session.
-  The next increment should add more OS behavior inside that installed
-  no-handoff window or improve same-session evidence, not re-prove the
-  loop-breaker.
+  on 2026-04-29 UTC, then extended to a `300` second no-handoff v0 run. The
+  primary device can run Expose-owned PID 1 from installed `boot_a`, avoid
+  stock handoff, return to bootloader fastboot by itself, and be restored to
+  stock `boot_a` in the same Windows host session. The current `/data/local/tmp`
+  marker path is negative for no-handoff evidence, so the next increment should
+  add either Expose-side storage writes or a same-boot host control surface,
+  not re-prove the loop-breaker.
 - **Persistent stage0 on `init_boot_a` for pink.** Once M9 is repeatable on
   silver and the persistent `boot_a` path above stays repeatable on pink,
   consider re-attempting a stage0 supervisor in
