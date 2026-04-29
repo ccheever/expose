@@ -6,6 +6,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 FACTORY_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/factory-images"
 DEFAULT_STAGED_BUNDLE_DIR="$(
@@ -23,6 +24,10 @@ AVB_INFO_FILE="$WORK_DIR/stock-init-boot-avb-info.txt"
 VERIFY_INFO_FILE="$WORK_DIR/verify-info.txt"
 AVBTOOL_PY="${AVBTOOL_PY:-}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
+EXPOSE_INIT_SOURCE="${EXPOSE_INIT_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/expose-init.c}"
+EXPOSE_INIT_STAGE0_SECONDS="${EXPOSE_INIT_STAGE0_SECONDS:-3}"
+EXPOSE_INIT_ENABLE_PMSG_EVIDENCE="${EXPOSE_INIT_ENABLE_PMSG_EVIDENCE:-1}"
+EXPOSE_INIT_ENABLE_EXPLICIT_DEV="${EXPOSE_INIT_ENABLE_EXPLICIT_DEV:-1}"
 BUSYBOX_BIN="${BUSYBOX_BIN:-$EXPOSE_BUILD_ROOT/busybox/busybox}"
 STOCK_INIT_BACKUP_NAME="${STOCK_INIT_BACKUP_NAME:-init.expose-stock}"
 PROBE_TAG="${PROBE_TAG:-pixel10xl_init_boot_wrapper_$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -969,6 +974,38 @@ EOF
     "$AARCH64_CC" -static -Os -s -o "$output" "$source"
 }
 
+build_expose_init_binary() {
+    local output="$1"
+    local -a cflags=(
+        -static
+        -Os
+        -s
+        -Wall
+        -Wextra
+        "-DEXPOSE_INIT_TAG=\"$PROBE_TAG\""
+        "-DEXPOSE_STOCK_INIT_PATH=\"/$STOCK_INIT_BACKUP_NAME\""
+        "-DEXPOSE_STOCK_INIT_ARG0=\"/init\""
+        -DEXPOSE_ENABLE_STAGE0_POLL_HANDOFF=1
+        "-DEXPOSE_STAGE0_DWELL_SECONDS=$EXPOSE_INIT_STAGE0_SECONDS"
+    )
+
+    if ! command -v "$AARCH64_CC" >/dev/null 2>&1; then
+        echo "ERROR: Missing required AArch64 cross-compiler: $AARCH64_CC" >&2
+        exit 1
+    fi
+
+    require_file "$EXPOSE_INIT_SOURCE"
+
+    if [ "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" = "1" ]; then
+        cflags+=(-DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1)
+    fi
+    if [ "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" = "1" ]; then
+        cflags+=(-DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1)
+    fi
+
+    "$AARCH64_CC" "${cflags[@]}" -o "$output" "$EXPOSE_INIT_SOURCE"
+}
+
 require_command unpack_bootimg
 require_command mkbootimg
 require_command python3
@@ -1031,6 +1068,7 @@ NATIVE_MEMFD_STAGE2_ELF_SOURCE="$WORK_DIR/expose-native-stage2-memfd.c"
 NATIVE_MEMFD_STAGE2_ELF_BINARY="$WORK_DIR/expose-native-stage2-memfd"
 NATIVE_MARKER_ELF_SOURCE="$WORK_DIR/expose-native-marker.c"
 NATIVE_MARKER_ELF_BINARY="$WORK_DIR/expose-native-marker"
+EXPOSE_INIT_BINARY="$WORK_DIR/expose-init"
 RC_MARKER_TEMPLATE="$WORK_DIR/expose-initboot-marker.rc"
 RAMDISK_PROP_TEMPLATE="$WORK_DIR/ramdisk-build.prop"
 case "$WRAPPER_MODE" in
@@ -1227,6 +1265,10 @@ EOF
         build_native_marker_binary "$NATIVE_MARKER_ELF_SOURCE" "$NATIVE_MARKER_ELF_BINARY"
         BUSYBOX_COMMANDS=(sh)
         ;;
+    expose-init-poll-handoff-with-build-prop)
+        build_expose_init_binary "$EXPOSE_INIT_BINARY"
+        BUSYBOX_COMMANDS=()
+        ;;
     linger-busybox-kmsg-with-build-prop)
         cat >"$WRAPPER_TEMPLATE" <<EOF
 #!/bin/sh
@@ -1369,7 +1411,7 @@ EOF
         ;;
     *)
         echo "ERROR: Unsupported WRAPPER_MODE: $WRAPPER_MODE" >&2
-        echo "Use WRAPPER_MODE=minimal, WRAPPER_MODE=deferred-kmsg, WRAPPER_MODE=deferred-data-marker, WRAPPER_MODE=deferred-debug-prop-with-build-prop, WRAPPER_MODE=linger-busybox-ps-with-build-prop, WRAPPER_MODE=linger-busybox-delayed-ps-with-build-prop, WRAPPER_MODE=linger-busybox-helper-delayed-ps-with-build-prop, WRAPPER_MODE=linger-busybox-elf-helper-delayed-ps-with-build-prop, WRAPPER_MODE=linger-native-elf-ps-with-build-prop, WRAPPER_MODE=handoff-native-elf-ps-with-build-prop, WRAPPER_MODE=handoff-native-fexec-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-fexec-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-execveat-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-proc-fd-ps-with-build-prop, WRAPPER_MODE=handoff-native-memfd-ps-with-build-prop, WRAPPER_MODE=linger-native-elf-tmp-marker-with-build-prop, WRAPPER_MODE=linger-busybox-kmsg-with-build-prop, WRAPPER_MODE=linger-busybox-tmp-marker-with-build-prop, WRAPPER_MODE=rc-write-data-marker, WRAPPER_MODE=ramdisk-build-prop, WRAPPER_MODE=ramdisk-build-prop-comment, WRAPPER_MODE=existing-rc-comment, WRAPPER_MODE=existing-rc-setprop-with-build-prop, WRAPPER_MODE=ramdisk-marker-file, or WRAPPER_MODE=aggressive." >&2
+        echo "Use WRAPPER_MODE=minimal, WRAPPER_MODE=deferred-kmsg, WRAPPER_MODE=deferred-data-marker, WRAPPER_MODE=deferred-debug-prop-with-build-prop, WRAPPER_MODE=linger-busybox-ps-with-build-prop, WRAPPER_MODE=linger-busybox-delayed-ps-with-build-prop, WRAPPER_MODE=linger-busybox-helper-delayed-ps-with-build-prop, WRAPPER_MODE=linger-busybox-elf-helper-delayed-ps-with-build-prop, WRAPPER_MODE=linger-native-elf-ps-with-build-prop, WRAPPER_MODE=handoff-native-elf-ps-with-build-prop, WRAPPER_MODE=handoff-native-fexec-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-fexec-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-execveat-ps-with-build-prop, WRAPPER_MODE=handoff-native-self-proc-fd-ps-with-build-prop, WRAPPER_MODE=handoff-native-memfd-ps-with-build-prop, WRAPPER_MODE=linger-native-elf-tmp-marker-with-build-prop, WRAPPER_MODE=expose-init-poll-handoff-with-build-prop, WRAPPER_MODE=linger-busybox-kmsg-with-build-prop, WRAPPER_MODE=linger-busybox-tmp-marker-with-build-prop, WRAPPER_MODE=rc-write-data-marker, WRAPPER_MODE=ramdisk-build-prop, WRAPPER_MODE=ramdisk-build-prop-comment, WRAPPER_MODE=existing-rc-comment, WRAPPER_MODE=existing-rc-setprop-with-build-prop, WRAPPER_MODE=ramdisk-marker-file, or WRAPPER_MODE=aggressive." >&2
         exit 1
         ;;
 esac
@@ -1454,6 +1496,30 @@ elif [ "$WRAPPER_MODE" = "deferred-debug-prop-with-build-prop" ]; then
         ln -sf busybox "bin/\$cmd"
     done
     install -m 0755 "$WRAPPER_TEMPLATE" init
+elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then
+    mkdir -p system/etc/ramdisk
+    if [ -f system/etc/ramdisk/build.prop ]; then
+        awk -F= -v OFS='=' -v key="$RAMDISK_PROP_KEY" -v value="$RAMDISK_PROP_VALUE" '
+            \$1 == key {
+                print key, value
+                seen=1
+                next
+            }
+            { print }
+            END {
+                if (!seen) {
+                    print key, value
+                }
+            }
+        ' system/etc/ramdisk/build.prop >system/etc/ramdisk/build.prop.expose-tmp
+        chmod --reference=system/etc/ramdisk/build.prop system/etc/ramdisk/build.prop.expose-tmp
+        mv system/etc/ramdisk/build.prop.expose-tmp system/etc/ramdisk/build.prop
+    else
+        cat "$RAMDISK_PROP_TEMPLATE" >system/etc/ramdisk/build.prop
+    fi
+
+    mv init "$STOCK_INIT_BACKUP_NAME"
+    install -m 0755 "$EXPOSE_INIT_BINARY" init
 elif [ "$WRAPPER_MODE" = "linger-busybox-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-helper-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-elf-helper-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-native-elf-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-elf-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-fexec-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-fexec-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then
     mkdir -p system/etc/ramdisk
     if [ -f system/etc/ramdisk/build.prop ]; then
@@ -1700,6 +1766,15 @@ elif [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then
     echo "  helper path:    /bin/expose-native-marker"
     echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
     echo "  prop value:     $RAMDISK_PROP_VALUE"
+elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then
+    echo "  expose init:    $EXPOSE_INIT_SOURCE"
+    echo "  stage0 mode:    poll_handoff"
+    echo "  stage0 seconds: $EXPOSE_INIT_STAGE0_SECONDS"
+    echo "  pmsg evidence:  $EXPOSE_INIT_ENABLE_PMSG_EVIDENCE"
+    echo "  explicit /dev:  $EXPOSE_INIT_ENABLE_EXPLICIT_DEV"
+    echo "  handoff target: /$STOCK_INIT_BACKUP_NAME"
+    echo "  ramdisk prop:   $RAMDISK_PROP_KEY"
+    echo "  prop value:     $RAMDISK_PROP_VALUE"
 elif [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ]; then
     echo "  busybox delay:  $BUSYBOX_KMSG_DELAY_SECONDS"
     echo "  busybox linger: $BUSYBOX_LINGER_SECONDS"
@@ -1766,6 +1841,7 @@ $(if [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ]; th
 $(if [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ]; then printf 'Native self-proc-fd handoff delay: %s seconds\nNative self-proc-fd handoff delay: %s ms\nNative self linger: %s seconds\nHelper path: /bin/expose-native-self-proc-fd -> execve(/proc/self/fd/N)\nSelf open path: /bin/expose-native-self-proc-fd\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_DELAY_MILLISECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ]; then printf 'Native memfd handoff delay: %s seconds\nNative stage2 linger: %s seconds\nHelper path: /bin/expose-native-stage1-memfd -> memfd(stage2)\nStage2 source path: %s\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$NATIVE_STAGE2_EXEC_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then printf 'Native marker delay: %s seconds\nNative marker linger: %s seconds\nMarker path: %s\nMarker content: %s\nHelper path: /bin/expose-native-marker\nRamdisk property: %s=%s\n' "$NATIVE_MARKER_DELAY_SECONDS" "$NATIVE_MARKER_LINGER_SECONDS" "$NATIVE_MARKER_PATH" "$NATIVE_MARKER_CONTENT" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then printf 'Expose init source: %s\nStage0 mode: poll_handoff\nStage0 seconds: %s\nPmsg evidence: %s\nExplicit /dev: %s\nHandoff target: /%s\nRamdisk property: %s=%s\n' "$EXPOSE_INIT_SOURCE" "$EXPOSE_INIT_STAGE0_SECONDS" "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" "$STOCK_INIT_BACKUP_NAME" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ]; then printf 'BusyBox kmsg delay: %s seconds\nBusyBox linger: %s seconds\nRamdisk property: %s=%s\n' "$BUSYBOX_KMSG_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then printf 'BusyBox tmp-marker delay: %s seconds\nBusyBox linger: %s seconds\nTmp marker path: %s\nRamdisk property: %s=%s\n' "$BUSYBOX_TMP_MARKER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$TMP_MARKER_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then printf 'Data marker path: %s\n' "$DATA_MARKER_PATH"; fi)

@@ -29,6 +29,14 @@
 #define EXPOSE_INIT_TAG "builtin-native-initramfs-001"
 #endif
 
+#ifndef EXPOSE_STOCK_INIT_PATH
+#define EXPOSE_STOCK_INIT_PATH "/init"
+#endif
+
+#ifndef EXPOSE_STOCK_INIT_ARG0
+#define EXPOSE_STOCK_INIT_ARG0 "/init"
+#endif
+
 #ifndef EXPOSE_ENABLE_PRIVATE_OBSERVATION
 #define EXPOSE_ENABLE_PRIVATE_OBSERVATION 0
 #endif
@@ -2556,16 +2564,18 @@ int main(int argc, char **argv) {
     run_stage0_poll();
 #endif
 
-    stock_argv[out_argc++] = (char *)"/init";
+    stock_argv[out_argc++] = (char *)EXPOSE_STOCK_INIT_ARG0;
     for (i = 1; i < argc && out_argc < (int)ARRAY_LEN(stock_argv) - 1; i++) {
         stock_argv[out_argc++] = argv[i];
     }
     stock_argv[out_argc] = 0;
 
-    kmsgf("event=handoff target=/init argv_count=%d", out_argc);
-    execve("/init", stock_argv, environ);
+    // @ref LLP 0116#progress-note-combined-common-gki--init_boot-wrapper-run-2026-04-29 - Pixel init_boot probes move stock /init aside and hand off to that explicit path.
+    kmsgf("event=handoff target=%s argv0=%s argv_count=%d",
+        EXPOSE_STOCK_INIT_PATH, EXPOSE_STOCK_INIT_ARG0, out_argc);
+    execve(EXPOSE_STOCK_INIT_PATH, stock_argv, environ);
 
-    kmsgf("event=exec_failed target=/init errno=%d", errno);
+    kmsgf("event=exec_failed target=%s errno=%d", EXPOSE_STOCK_INIT_PATH, errno);
     for (;;) {
         sleep(30);
     }
