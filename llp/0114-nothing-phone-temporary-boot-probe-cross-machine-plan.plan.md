@@ -2954,6 +2954,16 @@ Clear M10 driver-bind-poke / 60-second handoff result, 2026-04-29 UTC:
   exact write result scrolled out of the retained Android log before capture.
   Later retained state still proves that it did not leave `a600000.ssusb`
   bound or create `a600000.dwc3` during the 60-second stage0 dwell.
+- exact-result follow-up: a later 30-second bind-poke run from repo commit
+  `e0b0a3d963e659e6bd0043e61e2ae85f1961d52f` used label
+  `bootimg-builtin-native-stage0-m10-usb-driver-bind-001-clear`, probe tag
+  `builtin-native-stage0-m10-usb-driver-bind-001`, and boot image SHA-256
+  `97e8212dd69976aed3dbc4c82a0ff64b3a95fb4e3ecb54acb91a65d7a0681776`.
+  It preserved the tick-0 bind write results: writing `a600000.ssusb` to
+  `/sys/bus/platform/drivers/msm-dwc3/bind` failed with `errno=11`
+  (`EAGAIN`), and writing `a600000.dwc3` to
+  `/sys/bus/platform/drivers/dwc3/bind` failed with `errno=19` (`ENODEV`).
+  The phone returned safely to stock Android.
 - interpretation: the aggressive bind poke did not move the stage0 USB
   frontier. The useful signal remains supplier/deferred-probe readiness, not
   forcing `bind` while dependencies are missing.
@@ -2978,35 +2988,40 @@ Clear M10 supplier-focused driver diagnostic result, 2026-04-29 UTC:
 - probe tag:
   `builtin-native-stage0-m10-usb-driver-diag-003`
 - repo commit:
-  `b58e6a849fc849f174cfc95004bf8b04460383e5`
+  `d12b562b1ca015e3e26207adcd1d0cf1230eec4b`
 - boot image SHA-256:
-  `bfd14fb619b1a533ef354fd80785e996e12360e1868f4865fa06af3567e3c7df`
+  `7bc8e2b22425915a24bf2d90d913338df2582a6485a1d7c263595669591c87b2`
 - replacement kernel SHA-256:
-  `b7ecf730a5863f76ffb7d6ff5813c49f1692b756fd8a609bb44c94b5a7a5a158`
+  `cad1edff9b9ba0659f9f63f61323dfdcfb2b8f5b806d3a2bb00aed2456494d7f`
 - native init SHA-256:
-  `a1286957e27bbf2595a20f5ebe081e1eea385994a89c78290705097dc6b0f8a9`
+  `217a4e2a3a8afe72e4ad73a8dd41ff6dcdc22268c8d4d67321769b8f8e040610`
 - built-in initramfs manifest SHA-256:
-  `cd12403f39097308bc43ecf121f95d224c21a6486a14e926753f05803913bc9b`
+  `6dc8d9c16f847922b5555e3bab3b7b2855af57086df8c605cc5e0a92a67d257b`
 - expanded module-list SHA-256:
   `8dd3fc61d39efd8edb1c56cfbe0f074a5a37be9a233792c979c985e31f3776e6`
 - build artifact:
   `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear/`
 - runner evidence:
-  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T002326Z-bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear/`
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T002727Z-clear-unit3-stage0-m10-usb-driver-diag-003/`
 - Android evidence:
-  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T002431Z/`
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T002831Z/`
 - bootloader evidence:
-  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T002326Z-pre-bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear-fastboot/`
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T002727Z-pre-clear-unit3-stage0-m10-usb-driver-diag-003-fastboot/`
   and
-  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T002438Z-post-bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear-fastboot/`
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T002839Z-post-clear-unit3-stage0-m10-usb-driver-diag-003-fastboot/`
 - build inputs: same targeted USB diagnostic module set as
   `driver-diag-002`, with the supplier-focused logging from
   `b58e6a8`, `STAGE0_DWELL_SECONDS=30`, and no
-  `NATIVE_INIT_STAGE0_USB_DRIVER_BIND` gate.
+  `NATIVE_INIT_STAGE0_USB_DRIVER_BIND` gate. The run used the stock-layout
+  pmsg ramoops command-line split:
+  `ramoops.mem_size=0x400000 ramoops.record_size=0
+  ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000
+  ramoops.ftrace_size=0 ramoops.mem_type=2`.
 - runner result: `fastboot boot` succeeded, the runner saw
   `result=android`, Android returned with `sys_boot_completed=1`, slot `_a`,
   verified boot state `orange`, product `FroggerPro`, and the post-bootloader
-  capture returned to Android.
+  capture returned to Android. A final post-capture check also reported
+  `sys.boot_completed=1`, slot `_a`, stock fingerprint, and stock kernel.
 - UDC result: `/sys/class/udc` stayed empty through the retained tick `30`
   window. The retained snapshots included
   `event=stage0_usb_control_snapshot tick=30 udc=0 gadgets=0`.
@@ -3103,6 +3118,35 @@ Silver M10 role-force handoff result, 2026-04-28:
   of `/sys/devices/platform/soc/a600000.ssusb` and the role-switch tree to
   identify the dependency stock init/userspace satisfies before `a600000.dwc3`
   becomes a UDC.
+
+### Clear Persistent No-Handoff Autonomous Run
+
+Purpose: move Clear from reversible handoff probes to a persistent
+source-kernel boot image that runs Expose PID 1 without stock init, while still
+creating a fastboot restore window at the end of the bounded session.
+
+The current no-handoff code path is safe for temporary `fastboot boot`, but its
+default exit is an ordinary reboot or panic. That is not a good persistent
+`boot_a` behavior because it can loop directly back into the same no-handoff
+image. For Clear's first persistent autonomous run, stage0 should use
+`LINUX_REBOOT_CMD_RESTART2` with the `bootloader` argument before falling back
+to ordinary reboot/panic. This keeps the experiment aggressive (stock Android
+does not run) while making the intended next host-visible state fastboot, where
+the stock `boot_a` image can be flashed immediately.
+
+Candidate shape:
+
+- target unit: Clear / Unit 3 (`00339362A001843`)
+- target partition: active slot `boot_a`
+- stock restore image:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/ReadBack_COM3_0x43cb8c00_boot_a_boot.img`,
+  SHA-256 `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- stage0 mode: `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`
+- exit mode: `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1`
+- evidence: pmsg markers, storage/control-plane logs, and fastboot transcript
+- success condition: flashed `boot_a` runs Expose PID 1, does not hand off to
+  stock `/init`, reaches bootloader by itself, and stock `boot_a` restore
+  returns Android to `sys.boot_completed=1`
 
 Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
 

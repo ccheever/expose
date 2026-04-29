@@ -61,6 +61,10 @@
 #define EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER
+#define EXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE
 #define EXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE 0
 #endif
@@ -166,6 +170,10 @@
 #error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT requires EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 #endif
 
+#if EXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER && !(EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF)
+#error EXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER requires a no-handoff stage0 mode
+#endif
+
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL && !(EXPOSE_ENABLE_STAGE0_POLL_HANDOFF || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF)
 #error EXPOSE_ENABLE_STAGE0_USB_CONTROL requires a poll stage0 mode
 #endif
@@ -203,6 +211,18 @@
 #endif
 
 #define ARRAY_LEN(array) (sizeof(array) / sizeof((array)[0]))
+
+#ifndef LINUX_REBOOT_MAGIC1
+#define LINUX_REBOOT_MAGIC1 0xfee1dead
+#endif
+
+#ifndef LINUX_REBOOT_MAGIC2
+#define LINUX_REBOOT_MAGIC2 672274793
+#endif
+
+#ifndef LINUX_REBOOT_CMD_RESTART2
+#define LINUX_REBOOT_CMD_RESTART2 0xa1b2c3d4
+#endif
 
 extern char **environ;
 
@@ -2291,8 +2311,36 @@ static void run_stage0_dwell_countdown(const char *exit_action) {
 }
 #endif
 
+#if EXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER
+// @ref LLP 0114#clear-persistent-no-handoff-autonomous-run - persistent no-handoff probes need a fastboot restore window
+static int stage0_reboot_bootloader(const char *mode, const char *phase) {
+    int rc;
+    int saved_errno;
+
+    kmsgf("event=stage0_exit mode=%s action=reboot_bootloader phase=%s", mode, phase);
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+    pmsg_markerf("event=stage0_exit mode=%s action=reboot_bootloader phase=%s", mode, phase);
+#endif
+    sync();
+    rc = (int)syscall(SYS_reboot, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2,
+        LINUX_REBOOT_CMD_RESTART2, "bootloader");
+    saved_errno = errno;
+    if (rc == 0) {
+        return 0;
+    }
+
+    kmsgf("event=stage0_exit_bootloader_failed mode=%s phase=%s errno=%d",
+        mode, phase, saved_errno);
+    return -1;
+}
+#endif
+
 #if EXPOSE_ENABLE_STAGE0_DWELL || EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
 static void trigger_stage0_exit(const char *mode) {
+#if EXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER
+    (void)stage0_reboot_bootloader(mode, "before_cleanup");
+#endif
+
     kmsgf("event=stage0_exit mode=%s action=sysrq_crash", mode);
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
     pmsg_markerf("event=stage0_exit mode=%s action=sysrq_crash", mode);
@@ -2314,6 +2362,10 @@ static void trigger_stage0_exit(const char *mode) {
 #if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF_PANIC_EXIT
 static void trigger_stage0_exit_after_cleanup(const char *mode) {
     int reboot_errno;
+
+#if EXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER
+    (void)stage0_reboot_bootloader(mode, "after_cleanup");
+#endif
 
     kmsgf("event=stage0_exit mode=%s action=reboot_auto after_cleanup=1", mode);
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
