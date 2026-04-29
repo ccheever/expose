@@ -1,0 +1,71 @@
+# Expose stage0 D3 RM69260 GENI-I2C rail binding diagnostic payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - stock Android lights RM69260 after SGM/AW I2C rail devices bind, so prove that bus before repeating KMS.
+log begin d3 drm rm69260 i2cgeni binddiag payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional drm_card0 /dev/dri/card0
+stat-optional drm_card0_sys /sys/class/drm/card0
+stat-optional module_msm_gpi /sys/module/msm_gpi
+stat-optional module_i2c_msm_geni /sys/module/i2c_msm_geni
+stat-optional module_aw37004 /sys/module/aw37004_regulator
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+stat-optional module_wl28681 /sys/module/wl28681_regulator
+stat-optional module_qti_fixed /sys/module/qti_fixed_regulator
+stat-optional module_qcom_amoled /sys/module/qcom_amoled_regulator
+stat-optional module_qti_amoled /sys/module/qti_amoled_ecm
+stat-optional module_hwmon /sys/module/hwmon
+read-file-chunks-optional module_msm_gpi_uevent /sys/module/msm_gpi/uevent 256 96 /tmp/expose-control/module-msm-gpi-uevent.txt
+read-file-chunks-optional module_i2c_msm_geni_uevent /sys/module/i2c_msm_geni/uevent 256 96 /tmp/expose-control/module-i2c-msm-geni-uevent.txt
+read-file-chunks-optional module_aw37004_uevent /sys/module/aw37004_regulator/uevent 256 96 /tmp/expose-control/module-aw37004-uevent.txt
+read-file-chunks-optional module_sgm38120_uevent /sys/module/sgm38120_regulator/uevent 256 96 /tmp/expose-control/module-sgm38120-uevent.txt
+read-file-chunks-optional module_wl28681_uevent /sys/module/wl28681_regulator/uevent 256 96 /tmp/expose-control/module-wl28681-uevent.txt
+kmsg-grep-optional kmsg_pre_i2c i2c 4096 24 /tmp/expose-control/kmsg-pre-i2c.txt
+kmsg-grep-optional kmsg_pre_geni geni 4096 24 /tmp/expose-control/kmsg-pre-geni.txt
+kmsg-grep-optional kmsg_pre_gpi gpi 4096 24 /tmp/expose-control/kmsg-pre-gpi.txt
+kmsg-grep-optional kmsg_pre_sgm sgm38120 4096 24 /tmp/expose-control/kmsg-pre-sgm.txt
+kmsg-grep-optional kmsg_pre_aw aw37004 4096 24 /tmp/expose-control/kmsg-pre-aw.txt
+list-dir-optional i2c_devices_pre /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-pre.txt 64
+list-dir-optional i2c_drivers_pre /sys/bus/i2c/drivers 128 /tmp/expose-control/i2c-drivers-pre.txt 64
+find-file-string-optional platform_i2c_geni /sys/bus/platform/devices qcom,i2c-geni 24 3 512 /tmp/expose-control/platform-i2c-geni.txt
+stat-optional i2c_bus0 /sys/bus/i2c/devices/i2c-0
+readlink-optional i2c_bus0_device_link /sys/bus/i2c/devices/i2c-0/device /tmp/expose-control/i2c-bus0-device-link.txt 256
+read-file-chunks-optional i2c_bus0_name /sys/bus/i2c/devices/i2c-0/name 128 80 /tmp/expose-control/i2c-bus0-name.txt
+stat-optional i2c_driver_aw37004 /sys/bus/i2c/drivers/aw37004
+stat-optional i2c_driver_sgm38120 /sys/bus/i2c/drivers/sgm38120
+stat-optional i2c_driver_wl28681 /sys/bus/i2c/drivers/wl28681
+stat-optional i2c_aw37004 /sys/bus/i2c/devices/0-0028
+stat-optional i2c_aw37004_driver /sys/bus/i2c/devices/0-0028/driver
+readlink-optional i2c_aw37004_driver_link /sys/bus/i2c/devices/0-0028/driver /tmp/expose-control/i2c-aw37004-driver-link.txt 256
+read-file-chunks-optional i2c_aw37004_name /sys/bus/i2c/devices/0-0028/name 80 40 /tmp/expose-control/i2c-aw37004-name.txt
+read-file-chunks-optional i2c_aw37004_modalias /sys/bus/i2c/devices/0-0028/modalias 256 80 /tmp/expose-control/i2c-aw37004-modalias.txt
+read-file-chunks-optional i2c_aw37004_uevent /sys/bus/i2c/devices/0-0028/uevent 1024 96 /tmp/expose-control/i2c-aw37004-uevent.txt
+stat-optional i2c_sgm38120 /sys/bus/i2c/devices/0-0035
+stat-optional i2c_sgm38120_driver /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link.txt 256
+read-file-chunks-optional i2c_sgm38120_name /sys/bus/i2c/devices/0-0035/name 80 40 /tmp/expose-control/i2c-sgm38120-name.txt
+read-file-chunks-optional i2c_sgm38120_modalias /sys/bus/i2c/devices/0-0035/modalias 256 80 /tmp/expose-control/i2c-sgm38120-modalias.txt
+read-file-chunks-optional i2c_sgm38120_uevent /sys/bus/i2c/devices/0-0035/uevent 1024 96 /tmp/expose-control/i2c-sgm38120-uevent.txt
+log bind attempt i2c rail helpers
+write-file-line-optional bind_i2c_aw37004 /sys/bus/i2c/drivers/aw37004/bind 0-0028
+write-file-line-optional bind_i2c_sgm38120 /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 1
+stat-optional i2c_aw37004_driver_after_bind /sys/bus/i2c/devices/0-0028/driver
+readlink-optional i2c_aw37004_driver_link_after_bind /sys/bus/i2c/devices/0-0028/driver /tmp/expose-control/i2c-aw37004-driver-link-after-bind.txt 256
+stat-optional i2c_sgm38120_driver_after_bind /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link_after_bind /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-after-bind.txt 256
+list-dir-optional i2c_devices_after_bind /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-after-bind.txt 64
+list-dir-optional regulators_after_bind /sys/class/regulator 128 /tmp/expose-control/regulators-after-bind.txt 64
+read-file-chunks-optional regulator_summary_after_bind /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-after-bind.txt
+find-file-string-optional regulator_sgm_after_bind /sys/kernel/debug/regulator SGM_ 24 3 2048 /tmp/expose-control/regulator-sgm-after-bind.txt
+find-file-string-optional regulator_aw_after_bind /sys/kernel/debug/regulator AW_ 24 3 2048 /tmp/expose-control/regulator-aw-after-bind.txt
+find-file-string-optional regulator_wl_after_bind /sys/kernel/debug/regulator WL_ 24 3 2048 /tmp/expose-control/regulator-wl-after-bind.txt
+read-file-chunks-optional devices_deferred_after_bind /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after-bind.txt
+kmsg-grep-optional kmsg_after_i2c i2c 4096 24 /tmp/expose-control/kmsg-after-i2c.txt
+kmsg-grep-optional kmsg_after_geni geni 4096 24 /tmp/expose-control/kmsg-after-geni.txt
+kmsg-grep-optional kmsg_after_gpi gpi 4096 24 /tmp/expose-control/kmsg-after-gpi.txt
+kmsg-grep-optional kmsg_after_sgm sgm38120 4096 24 /tmp/expose-control/kmsg-after-sgm.txt
+kmsg-grep-optional kmsg_after_aw aw37004 4096 24 /tmp/expose-control/kmsg-after-aw.txt
+kmsg-grep-optional kmsg_after_failed failed 4096 24 /tmp/expose-control/kmsg-after-failed.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 i2cgeni binddiag payload

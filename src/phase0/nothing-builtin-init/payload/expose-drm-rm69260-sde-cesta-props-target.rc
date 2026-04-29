@@ -1,0 +1,51 @@
+# Expose stage0 D3 RM69260 SDE/Cesta/property diagnostic payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after RM KMS and display-on packets latch but stay dark, inspect SDE/Cesta frame-kickoff state and DRM private-property constraints.
+log begin d3 drm rm69260 sde cesta props target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+read-file-chunks-optional msm_drm_dsi0 /sys/module/msm_drm/parameters/dsi_display0 192 80 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional msm_drm_dsi1 /sys/module/msm_drm/parameters/dsi_display1 192 80 /tmp/expose-control/msm-drm-dsi1.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+stat-optional sde_cesta0 /sys/kernel/debug/sde_cesta_0
+list-dir-optional debugfs_dri0 /sys/kernel/debug/dri/0 128 /tmp/expose-control/debugfs-dri0.txt 64
+list-dir-optional debugfs_dri0_debug /sys/kernel/debug/dri/0/debug 128 /tmp/expose-control/debugfs-dri0-debug.txt 64
+list-dir-optional sde_cesta0_dir /sys/kernel/debug/sde_cesta_0 128 /tmp/expose-control/sde-cesta0-dir.txt 32
+read-file-chunks-optional drm_dsi1_enabled_pre /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-pre.txt
+read-file-chunks-optional dsi1_num_bl_frames_pre /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-pre.txt
+read-file-chunks-optional bl_actual_pre /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-pre.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional rm_state_pre /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional rm_cmd_dma_pre /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-pre.txt
+read-file-chunks-optional sde_cesta_debug_pre /sys/kernel/debug/sde_cesta_0/debug_mode 80 40 /tmp/expose-control/sde-cesta-debug-pre.txt
+read-file-chunks-optional sde_cesta_status_pre /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-pre.txt
+drm-core-state rm69260-sde-props-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-inventory rm69260-sde-props-pre /dev/dri/card0 8 /tmp/expose-control/drm-inv-pre.txt 8 96
+read-file drm_inv_pre /tmp/expose-control/drm-inv-pre.txt 1536 /tmp/expose-control/drm-inv-pre-readback.txt
+drm-target-smoke d3-drm-rm69260-sde-cesta-props-target /dev/dri/card0 8 70 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 postdebugfs-cmd-dma
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 sde cesta props s0-after-atomic
+drm-core-state rm69260-sde-props-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+drm-inventory rm69260-sde-props-s0 /dev/dri/card0 1 /tmp/expose-control/drm-inv-s0.txt 8 96
+read-file drm_inv_s0 /tmp/expose-control/drm-inv-s0.txt 1536 /tmp/expose-control/drm-inv-s0-readback.txt
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional rm_state_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s0.txt
+read-file-chunks-optional rm_cmd_dma_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-s0.txt
+read-file-chunks-optional sde_cesta_debug_s0 /sys/kernel/debug/sde_cesta_0/debug_mode 80 40 /tmp/expose-control/sde-cesta-debug-s0.txt
+read-file-chunks-optional sde_cesta_status_s0 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s0.txt
+list-dir-optional sde_core_perf_s0 /sys/kernel/debug/dri/0/debug/core_perf 96 /tmp/expose-control/sde-core-perf-s0.txt 24
+sleep 5
+log sample rm69260 sde cesta props s5
+read-file-chunks-optional dsi1_num_bl_frames_s5 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s5.txt
+read-file-chunks-optional bl_actual_s5 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s5.txt
+read-file-chunks-optional rm_state_s5 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s5.txt
+read-file-chunks-optional rm_cmd_dma_s5 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-s5.txt
+read-file-chunks-optional sde_cesta_status_s5 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s5.txt
+drm-core-state rm69260-sde-props-s5 /dev/dri/card0 1 /tmp/expose-control/drm-core-s5.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 sde cesta props target payload

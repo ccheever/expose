@@ -1,0 +1,95 @@
+# Expose stage0 D3 RM69260 SGM38120 bind diagnostic payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - SGM38120 enumerates in stage0 but does not bind; capture its OF shape, debug logs, and delayed bind behavior before another keyboard-role step.
+log begin d3 drm rm69260 sgm38120 binddiag payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional module_msm_gpi /sys/module/msm_gpi
+stat-optional module_i2c_msm_geni /sys/module/i2c_msm_geni
+stat-optional module_aw37004 /sys/module/aw37004_regulator
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+stat-optional module_qcom_amoled /sys/module/qcom_amoled_regulator
+stat-optional module_debug_regulator /sys/module/debug_regulator
+stat-optional sgm_debug_param /sys/module/sgm38120_regulator/parameters/debug_en
+read-file-chunks-optional sgm_debug_param_before /sys/module/sgm38120_regulator/parameters/debug_en 80 40 /tmp/expose-control/sgm-debug-param-before.txt
+write-file-line-optional sgm_debug_param_on /sys/module/sgm38120_regulator/parameters/debug_en 1
+read-file-chunks-optional sgm_debug_param_after /sys/module/sgm38120_regulator/parameters/debug_en 80 40 /tmp/expose-control/sgm-debug-param-after.txt
+kmsg-grep-optional kmsg_boot_sgm sgm38120 4096 32 /tmp/expose-control/kmsg-boot-sgm.txt
+kmsg-grep-optional kmsg_boot_sgm_reset RESET 4096 12 /tmp/expose-control/kmsg-boot-sgm-reset.txt
+kmsg-grep-optional kmsg_boot_sgm_chip chip_id 4096 12 /tmp/expose-control/kmsg-boot-sgm-chip.txt
+kmsg-grep-optional kmsg_boot_amoled qcom-amoled 4096 12 /tmp/expose-control/kmsg-boot-qcom-amoled.txt
+read-file-chunks-optional devices_deferred_before /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-before.txt
+list-dir-optional i2c_devices_before /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-before.txt 64
+list-dir-optional i2c_drivers_before /sys/bus/i2c/drivers 128 /tmp/expose-control/i2c-drivers-before.txt 64
+stat-optional i2c_bus0 /sys/bus/i2c/devices/i2c-0
+stat-optional i2c_driver_sgm38120 /sys/bus/i2c/drivers/sgm38120
+list-dir-optional i2c_driver_sgm38120_dir /sys/bus/i2c/drivers/sgm38120 128 /tmp/expose-control/i2c-driver-sgm38120-dir.txt 64
+stat-optional i2c_sgm38120 /sys/bus/i2c/devices/0-0035
+stat-optional i2c_sgm38120_driver /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link.txt 256
+read-file-chunks-optional i2c_sgm38120_name /sys/bus/i2c/devices/0-0035/name 80 40 /tmp/expose-control/i2c-sgm38120-name.txt
+read-file-chunks-optional i2c_sgm38120_modalias /sys/bus/i2c/devices/0-0035/modalias 256 80 /tmp/expose-control/i2c-sgm38120-modalias.txt
+read-file-chunks-optional i2c_sgm38120_uevent /sys/bus/i2c/devices/0-0035/uevent 1024 96 /tmp/expose-control/i2c-sgm38120-uevent.txt
+list-dir-optional i2c_sgm38120_of_node /sys/bus/i2c/devices/0-0035/of_node 128 /tmp/expose-control/i2c-sgm38120-of-node.txt 64
+list-dir-optional i2c_sgm38120_regulators /sys/bus/i2c/devices/0-0035/of_node/regulators 128 /tmp/expose-control/i2c-sgm38120-regulators.txt 64
+read-file-hex-optional i2c_sgm38120_of_compatible /sys/bus/i2c/devices/0-0035/of_node/compatible 256 48 /tmp/expose-control/i2c-sgm38120-compatible.hex
+read-file-hex-optional i2c_sgm38120_of_reg /sys/bus/i2c/devices/0-0035/of_node/reg 256 48 /tmp/expose-control/i2c-sgm38120-reg.hex
+read-file-chunks-optional i2c_sgm38120_of_status /sys/bus/i2c/devices/0-0035/of_node/status 128 64 /tmp/expose-control/i2c-sgm38120-status.txt
+read-file-hex-optional i2c_sgm38120_reset_gpios /sys/bus/i2c/devices/0-0035/of_node/reset-gpios 256 48 /tmp/expose-control/i2c-sgm38120-reset-gpios.hex
+read-file-hex-optional i2c_sgm38120_en_gpio /sys/bus/i2c/devices/0-0035/of_node/en-gpio 256 48 /tmp/expose-control/i2c-sgm38120-en-gpio.hex
+read-file-hex-optional i2c_sgm38120_en_gpio_us /sys/bus/i2c/devices/0-0035/of_node/en_gpio 256 48 /tmp/expose-control/i2c-sgm38120-en-gpio-us.hex
+find-file-string-optional dt_sgm38120 /sys/firmware/devicetree/base sgm38120 16 16 1024 /tmp/expose-control/dt-sgm38120.txt
+find-file-string-optional sgm_regulator_names /sys/bus/i2c/devices/0-0035/of_node/regulators SGM_ 32 4 512 /tmp/expose-control/sgm-regulator-names.txt
+find-file-string-optional sgm_regulator_ldo /sys/bus/i2c/devices/0-0035/of_node/regulators LDO 32 4 512 /tmp/expose-control/sgm-regulator-ldo.txt
+stat-optional i2c_aw37004 /sys/bus/i2c/devices/0-0028
+stat-optional i2c_aw37004_driver /sys/bus/i2c/devices/0-0028/driver
+readlink-optional i2c_aw37004_driver_link /sys/bus/i2c/devices/0-0028/driver /tmp/expose-control/i2c-aw37004-driver-link.txt 256
+stat-optional platform_amoled /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled
+stat-optional platform_amoled_driver /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/driver
+read-file-hex-optional platform_amoled_compatible /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/of_node/compatible 256 48 /tmp/expose-control/platform-amoled-compatible.hex
+read-file-hex-optional platform_amoled_reg /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/of_node/reg 256 48 /tmp/expose-control/platform-amoled-reg.hex
+log bind attempt sgm38120 first
+write-file-line-optional bind_i2c_sgm38120_first /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 1
+stat-optional i2c_sgm38120_driver_after_first /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link_after_first /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-after-first.txt 256
+kmsg-grep-optional kmsg_after_first_sgm sgm38120 4096 48 /tmp/expose-control/kmsg-after-first-sgm.txt
+kmsg-grep-optional kmsg_after_first_wait wait 4096 24 /tmp/expose-control/kmsg-after-first-wait.txt
+kmsg-grep-optional kmsg_after_first_reset RESET 4096 16 /tmp/expose-control/kmsg-after-first-reset.txt
+kmsg-grep-optional kmsg_after_first_chip chip_id 4096 16 /tmp/expose-control/kmsg-after-first-chip.txt
+read-file-chunks-optional devices_deferred_after_first /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after-first.txt
+log bind attempt sgm38120 second
+write-file-line-optional bind_i2c_sgm38120_second /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 3
+stat-optional i2c_sgm38120_driver_after_second /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link_after_second /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-after-second.txt 256
+kmsg-grep-optional kmsg_after_second_sgm sgm38120 4096 48 /tmp/expose-control/kmsg-after-second-sgm.txt
+kmsg-grep-optional kmsg_after_second_defer defer 4096 24 /tmp/expose-control/kmsg-after-second-defer.txt
+read-file-chunks-optional devices_deferred_after_second /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after-second.txt
+log bind attempt sgm38120 third
+write-file-line-optional bind_i2c_sgm38120_third /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 5
+stat-optional i2c_sgm38120_driver_after_third /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link_after_third /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-after-third.txt 256
+kmsg-grep-optional kmsg_after_third_sgm sgm38120 4096 64 /tmp/expose-control/kmsg-after-third-sgm.txt
+kmsg-grep-optional kmsg_after_third_failed failed 4096 32 /tmp/expose-control/kmsg-after-third-failed.txt
+read-file-chunks-optional devices_deferred_after_third /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after-third.txt
+list-dir-optional i2c_devices_after_binds /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-after-binds.txt 64
+list-dir-optional regulators_after_binds /sys/class/regulator 128 /tmp/expose-control/regulators-after-binds.txt 64
+read-file-chunks-optional regulator_summary_after_binds /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-after-binds.txt
+find-file-string-optional regulator_sgm_after_binds /sys/kernel/debug/regulator SGM_ 32 4 1024 /tmp/expose-control/regulator-sgm-after-binds.txt
+stat drm_card0 /dev/dri/card0
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+read-file-chunks-optional drm_dsi1_enabled_before /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-before.txt
+read-file-chunks-optional bl_actual_before /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-before.txt
+read-file-chunks-optional dsi1_num_bl_frames_before /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-before.txt
+drm-target-smoke d3-drm-rm69260-sgm38120-binddiag-target /dev/dri/card0 8 35 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional sde_cesta_status_s0 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s0.txt
+drm-core-state rm69260-sgm38120-binddiag-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 sgm38120 binddiag payload

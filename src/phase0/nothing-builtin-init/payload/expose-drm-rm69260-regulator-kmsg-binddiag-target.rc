@@ -1,0 +1,44 @@
+# Expose stage0 D3 RM69260 regulator bind kmsg diagnostic payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - capture same-boot Qualcomm panel helper probe logs after the AMOLED regulator bind fails.
+log begin d3 drm rm69260 regulator kmsg binddiag payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional module_aw37004 /sys/module/aw37004_regulator
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+stat-optional module_wl28681 /sys/module/wl28681_regulator
+stat-optional module_qti_fixed /sys/module/qti_fixed_regulator
+stat-optional module_qcom_amoled /sys/module/qcom_amoled_regulator
+stat-optional module_qti_amoled /sys/module/qti_amoled_ecm
+kmsg-grep-optional kmsg_boot_amoled amoled 2048 16 /tmp/expose-control/kmsg-boot-amoled.txt
+kmsg-grep-optional kmsg_boot_regulator regulator 2048 16 /tmp/expose-control/kmsg-boot-regulator.txt
+kmsg-grep-optional kmsg_boot_failed failed 2048 16 /tmp/expose-control/kmsg-boot-failed.txt
+read-file-chunks-optional devices_deferred_before /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-before.txt
+stat-optional platform_amoled /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled
+stat-optional platform_amoled_driver /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/driver
+readlink-optional platform_amoled_driver_link /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/driver /tmp/expose-control/platform-amoled-driver-link.txt 256
+read-file-chunks-optional platform_amoled_modalias /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/modalias 512 96 /tmp/expose-control/platform-amoled-modalias.txt
+read-file-chunks-optional platform_amoled_uevent /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/uevent 1024 96 /tmp/expose-control/platform-amoled-uevent.txt
+read-file-hex-optional platform_amoled_compatible /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/of_node/compatible 256 48 /tmp/expose-control/platform-amoled-compatible.hex
+list-dir-optional platform_amoled_of_node /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/of_node 128 /tmp/expose-control/platform-amoled-of-node.txt 64
+read-file-hex-optional platform_amoled_of_reg /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/of_node/reg 256 48 /tmp/expose-control/platform-amoled-of-reg.hex
+read-file-chunks-optional platform_amoled_of_status /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/of_node/status 128 80 /tmp/expose-control/platform-amoled-of-status.txt
+stat-optional platform_driver_qcom_amoled /sys/bus/platform/drivers/qcom-amoled-regulator
+list-dir-optional platform_driver_qcom_amoled_dir /sys/bus/platform/drivers/qcom-amoled-regulator 128 /tmp/expose-control/platform-driver-qcom-amoled.txt 32
+stat-optional i2c_aw37004 /sys/bus/i2c/devices/0-0028
+stat-optional i2c_sgm38120 /sys/bus/i2c/devices/0-0035
+list-dir-optional i2c_devices_before /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-before.txt 64
+log bind attempt qcom amoled regulator
+write-file-line-optional bind_qcom_amoled /sys/bus/platform/drivers/qcom-amoled-regulator/bind c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled
+sleep 1
+kmsg-grep-optional kmsg_after_bind_amoled amoled 2048 24 /tmp/expose-control/kmsg-after-bind-amoled.txt
+kmsg-grep-optional kmsg_after_bind_regulator regulator 2048 24 /tmp/expose-control/kmsg-after-bind-regulator.txt
+kmsg-grep-optional kmsg_after_bind_failed failed 2048 24 /tmp/expose-control/kmsg-after-bind-failed.txt
+kmsg-grep-optional kmsg_after_bind_probe probe 2048 24 /tmp/expose-control/kmsg-after-bind-probe.txt
+stat-optional platform_amoled_driver_after_qcom /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/driver
+readlink-optional platform_amoled_driver_link_after_qcom /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/driver /tmp/expose-control/platform-amoled-driver-link-after-qcom.txt 256
+read-file-chunks-optional devices_deferred_after_qcom /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after-qcom.txt
+list-dir-optional i2c_devices_after_bind /sys/bus/i2c/devices 128 /tmp/expose-control/i2c-devices-after-bind.txt 64
+list-dir-optional regulators_after_bind /sys/class/regulator 128 /tmp/expose-control/regulators-after-bind.txt 64
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 regulator kmsg binddiag payload

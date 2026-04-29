@@ -14,7 +14,7 @@ stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_pl
 stat-optional panel_rm69260_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0
 stat-optional panel_vtdr6130 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd
 stat-optional panel_vtdr6130_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0
-list-dir debugfs_root /sys/kernel/debug 256 /tmp/expose-control/debugfs-root.txt 64
+list-dir debugfs_root /sys/kernel/debug 128 /tmp/expose-control/debugfs-root.txt 64
 list-dir-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe 128 /tmp/expose-control/panel-rm69260.txt 64
 list-dir-optional panel_rm69260_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0 128 /tmp/expose-control/panel-rm69260-ctrl0.txt 64
 list-dir-optional panel_vtdr6130 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd 128 /tmp/expose-control/panel-vtdr6130.txt 64
@@ -26,7 +26,7 @@ read-file-chunks-optional panel_vtdr6130_dump_info /sys/kernel/debug/qcom,mdss_d
 read-file-chunks-optional panel_vtdr6130_state_info /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/state_info 256 96 /tmp/expose-control/panel-vtdr6130-state-info.txt
 read-file-chunks-optional panel_vtdr6130_cmd_dma_stats /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/cmd_dma_stats 512 96 /tmp/expose-control/panel-vtdr6130-cmd-dma-stats.txt
 list-dir-optional drm_sys /sys/class/drm 96 /tmp/expose-control/drm-sys.txt 64
-list-dir-optional debugfs_dri0 /sys/kernel/debug/dri/0 160 /tmp/expose-control/debugfs-dri0.txt 64
+list-dir-optional debugfs_dri0 /sys/kernel/debug/dri/0 128 /tmp/expose-control/debugfs-dri0.txt 64
 list-dir-optional debugfs_dsi1 /sys/kernel/debug/dri/0/DSI-1 128 /tmp/expose-control/debugfs-dsi1.txt 64
 read-file-chunks-optional debugfs_dri0_name /sys/kernel/debug/dri/0/name 240 96 /tmp/expose-control/debugfs-dri0-name.txt
 read-file-chunks-optional debugfs_dri0_state /sys/kernel/debug/dri/0/state 2048 96 /tmp/expose-control/debugfs-dri0-state.txt

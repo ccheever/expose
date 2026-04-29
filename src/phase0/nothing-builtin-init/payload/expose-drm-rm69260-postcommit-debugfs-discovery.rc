@@ -1,0 +1,67 @@
+# Expose stage0 D3 RM69260 post-commit debugfs/sysfs discovery payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - inspect DSI/backlight command surfaces after the corrected RM69260 commit is live.
+log begin d3 drm rm69260 postcommit debugfs discovery payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+read-file-chunks-optional msm_drm_dsi0 /sys/module/msm_drm/parameters/dsi_display0 192 80 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional msm_drm_dsi1 /sys/module/msm_drm/parameters/dsi_display1 192 80 /tmp/expose-control/msm-drm-dsi1.txt
+mount-debugfs debugfs /sys/kernel/debug
+sleep 15
+stat-optional drm_card0_pre /dev/dri/card0
+stat-optional panel_rm69260_pre /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional dsi1_debugfs_pre /sys/kernel/debug/dri/0/DSI-1
+read-file-chunks-optional drm_dsi1_modes_pre /sys/class/drm/card0-DSI-1/modes 512 96 /tmp/expose-control/drm-dsi1-modes-pre.txt
+read-file-chunks-optional drm_dsi1_enabled_pre /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-pre.txt
+read-file-chunks-optional bl_brightness_pre /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-pre.txt
+read-file-chunks-optional bl_actual_pre /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-pre.txt
+read-file-chunks-optional bl_power_pre /sys/class/backlight/panel0-backlight/bl_power 80 40 /tmp/expose-control/bl-power-pre.txt
+drm-target-smoke d3-drm-rm69260-postcommit-debugfs-discovery /dev/dri/card0 120 120 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 brightness-16383-postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 postcommit discovery s0
+list-dir-optional debugfs_dri0 /sys/kernel/debug/dri/0 128 /tmp/expose-control/debugfs-dri0.txt 48
+list-dir-optional debugfs_dri0_debug /sys/kernel/debug/dri/0/debug 128 /tmp/expose-control/debugfs-dri0-debug.txt 48
+list-dir-optional debugfs_dsi1 /sys/kernel/debug/dri/0/DSI-1 128 /tmp/expose-control/debugfs-dsi1.txt 48
+list-dir-optional rm_panel /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe 128 /tmp/expose-control/rm-panel.txt 48
+list-dir-optional rm_dsi_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0 128 /tmp/expose-control/rm-dsi-ctrl0.txt 48
+list-dir-optional sde_cesta /sys/kernel/debug/sde_cesta_0 128 /tmp/expose-control/sde-cesta.txt 48
+list-dir-optional panel_feature /sys/panel_feature 128 /tmp/expose-control/panel-feature.txt 48
+list-dir-optional backlight /sys/class/backlight/panel0-backlight 128 /tmp/expose-control/backlight.txt 48
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional bl_power_s0 /sys/class/backlight/panel0-backlight/bl_power 80 40 /tmp/expose-control/bl-power-s0.txt
+read-file-chunks-optional dsi1_tx_cmd_s0 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 256 80 /tmp/expose-control/dsi1-tx-cmd-s0.txt
+stat-optional dsi1_rx_cmd_s0 /sys/kernel/debug/dri/0/DSI-1/rx_cmd
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional dsi1_output_bpc_s0 /sys/kernel/debug/dri/0/DSI-1/output_bpc 80 40 /tmp/expose-control/dsi1-output-bpc-s0.txt
+read-file-chunks-optional dsi1_vrr_range_s0 /sys/kernel/debug/dri/0/DSI-1/vrr_range 128 80 /tmp/expose-control/dsi1-vrr-range-s0.txt
+read-file-chunks-optional rm_state_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s0.txt
+read-file-chunks-optional rm_cmd_dma_stats_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s0.txt
+read-file-chunks-optional rm_dump_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dump_info 512 96 /tmp/expose-control/rm-dump-s0.txt
+read-file-chunks-optional rm_ulps_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/ulps_status 80 40 /tmp/expose-control/rm-ulps-s0.txt
+read-file-chunks-optional sde_cesta_debug_s0 /sys/kernel/debug/sde_cesta_0/debug_mode 80 40 /tmp/expose-control/sde-cesta-debug-s0.txt
+read-file-chunks-optional sde_cesta_status_s0 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s0.txt
+list-dir-optional sde_core_perf_s0 /sys/kernel/debug/dri/0/debug/core_perf 64 /tmp/expose-control/sde-core-perf-s0.txt 16
+read-file-chunks-optional sde_dsi0_ctrl_reg_s0 /sys/kernel/debug/dri/0/debug/dsi0_ctrl_reg 512 96 /tmp/expose-control/sde-dsi0-ctrl-reg-s0.txt
+read-file-chunks-optional sde_dsi0_phy_reg_s0 /sys/kernel/debug/dri/0/debug/dsi0_phy_reg 512 96 /tmp/expose-control/sde-dsi0-phy-reg-s0.txt
+read-file-chunks-optional panel_lcm_debug /sys/panel_feature/lcm_debug 512 96 /tmp/expose-control/panel-lcm-debug.txt
+read-file-chunks-optional panel_fp_status /sys/panel_feature/fp_status 128 80 /tmp/expose-control/panel-fp-status.txt
+read-file-chunks-optional panel_id1 /sys/panel_feature/panel_id1 128 80 /tmp/expose-control/panel-id1.txt
+read-file-chunks-optional panel_id2 /sys/panel_feature/panel_id2 128 80 /tmp/expose-control/panel-id2.txt
+read-file-chunks-optional panel_id3 /sys/panel_feature/panel_id3 128 80 /tmp/expose-control/panel-id3.txt
+read-file-hex-optional rm_bl_min /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-bl-min-level 16 8 /tmp/expose-control/rm-bl-min.hex
+read-file-hex-optional rm_bl_max /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-bl-max-level 16 8 /tmp/expose-control/rm-bl-max.hex
+read-file-chunks-optional rm_bl_type /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-bl-pmic-control-type 128 80 /tmp/expose-control/rm-bl-type.txt
+read-file-chunks-optional rm_bl_dcs_subtype /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-bl-ctrl-dcs-subtype 128 80 /tmp/expose-control/rm-bl-dcs-subtype.txt
+read-file-hex-optional rm_on_cmd /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-on-command 128 32 /tmp/expose-control/rm-on-command.hex
+read-file-hex-optional rm_post_on_cmd /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-post-panel-on-command 128 32 /tmp/expose-control/rm-post-on-command.hex
+read-file-hex-optional rm_te_cmd /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-te-dcs-command 64 32 /tmp/expose-control/rm-te-command.hex
+drm-core-state rm69260-postcommit-discovery-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+sleep 5
+log sample rm69260 postcommit discovery s5
+read-file-chunks-optional bl_actual_s5 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s5.txt
+read-file-chunks-optional dsi1_num_bl_frames_s5 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s5.txt
+read-file-chunks-optional sde_cesta_status_s5 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s5.txt
+drm-core-state rm69260-postcommit-discovery-s5 /dev/dri/card0 1 /tmp/expose-control/drm-core-s5.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 postcommit debugfs discovery payload

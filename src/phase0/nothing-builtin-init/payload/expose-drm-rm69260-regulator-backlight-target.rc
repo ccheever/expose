@@ -1,0 +1,105 @@
+# Expose stage0 D3 RM69260 regulator/backlight payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after connector, sysfs, and DCS brightness writes all latch but actual_brightness stays zero, verify the stock display rail modules before repeating the known-good RM69260 KMS/backlight sequence.
+log begin d3 drm rm69260 regulator backlight target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional module_aw37004 /sys/module/aw37004_regulator
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+stat-optional module_wl28681 /sys/module/wl28681_regulator
+stat-optional module_qti_fixed /sys/module/qti_fixed_regulator
+stat-optional module_qcom_amoled /sys/module/qcom_amoled_regulator
+stat-optional module_qti_amoled /sys/module/qti_amoled_ecm
+stat-optional module_msm_gpi /sys/module/msm_gpi
+stat-optional module_i2c_msm_geni /sys/module/i2c_msm_geni
+read-file-chunks-optional module_aw37004_uevent /sys/module/aw37004_regulator/uevent 256 96 /tmp/expose-control/module-aw37004-uevent.txt
+read-file-chunks-optional module_sgm38120_uevent /sys/module/sgm38120_regulator/uevent 256 96 /tmp/expose-control/module-sgm38120-uevent.txt
+read-file-chunks-optional module_wl28681_uevent /sys/module/wl28681_regulator/uevent 256 96 /tmp/expose-control/module-wl28681-uevent.txt
+read-file-chunks-optional module_qti_fixed_uevent /sys/module/qti_fixed_regulator/uevent 256 96 /tmp/expose-control/module-qti-fixed-uevent.txt
+read-file-chunks-optional module_qcom_amoled_uevent /sys/module/qcom_amoled_regulator/uevent 256 96 /tmp/expose-control/module-qcom-amoled-uevent.txt
+read-file-chunks-optional module_msm_gpi_uevent /sys/module/msm_gpi/uevent 256 96 /tmp/expose-control/module-msm-gpi-uevent.txt
+read-file-chunks-optional module_i2c_msm_geni_uevent /sys/module/i2c_msm_geni/uevent 256 96 /tmp/expose-control/module-i2c-msm-geni-uevent.txt
+stat-optional i2c_bus0 /sys/bus/i2c/devices/i2c-0
+stat-optional i2c_driver_aw37004 /sys/bus/i2c/drivers/aw37004
+stat-optional i2c_driver_sgm38120 /sys/bus/i2c/drivers/sgm38120
+stat-optional i2c_driver_wl28681 /sys/bus/i2c/drivers/wl28681
+stat-optional i2c_aw37004 /sys/bus/i2c/devices/0-0028
+stat-optional i2c_aw37004_driver /sys/bus/i2c/devices/0-0028/driver
+stat-optional i2c_sgm38120 /sys/bus/i2c/devices/0-0035
+stat-optional i2c_sgm38120_driver /sys/bus/i2c/devices/0-0035/driver
+find-file-string-optional i2c_aw37004 /sys/bus/i2c/devices aw37004 8 3 256 /tmp/expose-control/i2c-aw37004.txt
+find-file-string-optional i2c_sgm38120 /sys/bus/i2c/devices sgm38120 8 3 256 /tmp/expose-control/i2c-sgm38120.txt
+find-file-string-optional i2c_wl28681 /sys/bus/i2c/devices wl28681 8 3 256 /tmp/expose-control/i2c-wl28681.txt
+find-file-string-optional i2c_addr_0028 /sys/bus/i2c/devices 0028 16 3 512 /tmp/expose-control/i2c-addr-0028.txt
+find-file-string-optional i2c_addr_0035 /sys/bus/i2c/devices 0035 16 3 512 /tmp/expose-control/i2c-addr-0035.txt
+find-file-string-optional i2c_qcom_geni /sys/bus/i2c/devices qcom 16 3 512 /tmp/expose-control/i2c-qcom-geni.txt
+stat-optional platform_amoled /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled
+stat-optional platform_amoled_driver /sys/bus/platform/devices/c42d000.qcom,spmi:qcom,pmiv0108@7:qcom,amoled/driver
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+stat-optional panel_feature /sys/panel_feature
+list-dir-optional regulators_pre /sys/class/regulator 128 /tmp/expose-control/regulators-pre.txt 64
+read-file-chunks-optional regulator_summary_pre /sys/kernel/debug/regulator/regulator_summary 3072 96 /tmp/expose-control/regulator-summary-pre.txt
+find-file-string-optional regulator_sgm_pre /sys/kernel/debug/regulator SGM_ 16 3 2048 /tmp/expose-control/regulator-sgm-pre.txt
+find-file-string-optional regulator_aw_pre /sys/kernel/debug/regulator AW_ 16 3 2048 /tmp/expose-control/regulator-aw-pre.txt
+find-file-string-optional regulator_wl_pre /sys/kernel/debug/regulator WL_ 16 3 2048 /tmp/expose-control/regulator-wl-pre.txt
+read-file-chunks-optional tx_status_before /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-before.txt
+read-file-chunks-optional drm_dsi1_enabled_before /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-before.txt
+read-file-chunks-optional bl_brightness_before /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-before.txt
+read-file-chunks-optional bl_actual_before /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-before.txt
+read-file-chunks-optional bl_power_before /sys/class/backlight/panel0-backlight/bl_power 80 40 /tmp/expose-control/bl-power-before.txt
+read-file-chunks-optional bl_max_before /sys/class/backlight/panel0-backlight/max_brightness 80 40 /tmp/expose-control/bl-max-before.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional rm_state_before /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-before.txt
+read-file-chunks-optional rm_cmd_dma_stats_before /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-before.txt
+read-file-chunks-optional panel_lcm_debug_before /sys/panel_feature/lcm_debug 512 96 /tmp/expose-control/panel-lcm-debug-before.txt
+drm-core-state rm69260-regulator-backlight-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-regulator-backlight-target /dev/dri/card0 8 90 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 regulator backlight s0-after-atomic
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional bl_power_s0 /sys/class/backlight/panel0-backlight/bl_power 80 40 /tmp/expose-control/bl-power-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional tx_status_s0 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s0.txt
+read-file-chunks-optional rm_cmd_dma_stats_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s0.txt
+read-file-chunks-optional rm_state_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s0.txt
+drm-core-state rm69260-regulator-backlight-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+write-file-line-optional sysfs_bl_power_on /sys/class/backlight/panel0-backlight/bl_power 0
+write-file-line-optional sysfs_brightness_8191 /sys/class/backlight/panel0-backlight/brightness 8191
+sleep 1
+log sample rm69260 regulator backlight s1-after-mid-sysfs
+read-file-chunks-optional bl_brightness_s1 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s1.txt
+read-file-chunks-optional bl_actual_s1 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s1.txt
+read-file-chunks-optional dsi1_num_bl_frames_s1 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s1.txt
+read-file-chunks-optional tx_status_s1 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s1.txt
+read-file-chunks-optional rm_cmd_dma_stats_s1 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s1.txt
+write-file-line-optional sysfs_brightness_16383 /sys/class/backlight/panel0-backlight/brightness 16383
+sleep 1
+log sample rm69260 regulator backlight s2-after-max-sysfs
+read-file-chunks-optional bl_brightness_s2 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s2.txt
+read-file-chunks-optional bl_actual_s2 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s2.txt
+read-file-chunks-optional dsi1_num_bl_frames_s2 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s2.txt
+read-file-chunks-optional tx_status_s2 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s2.txt
+read-file-chunks-optional rm_cmd_dma_stats_s2 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s2.txt
+write-file-hexline-optional dsi_tx_brightness_full /sys/kernel/debug/dri/0/DSI-1/tx_cmd 39010000140003513fff
+read-file-chunks-optional tx_status_after_dcs /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-after-dcs.txt
+sleep 5
+log sample rm69260 regulator backlight s7-hold
+read-file-chunks-optional drm_dsi1_enabled_s7 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s7.txt
+read-file-chunks-optional bl_brightness_s7 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s7.txt
+read-file-chunks-optional bl_actual_s7 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s7.txt
+read-file-chunks-optional dsi1_num_bl_frames_s7 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s7.txt
+read-file-chunks-optional tx_status_s7 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s7.txt
+read-file-chunks-optional rm_cmd_dma_stats_s7 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s7.txt
+read-file-chunks-optional rm_state_s7 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s7.txt
+read-file-chunks-optional panel_lcm_debug_s7 /sys/panel_feature/lcm_debug 512 96 /tmp/expose-control/panel-lcm-debug-s7.txt
+read-file-chunks-optional regulator_summary_s7 /sys/kernel/debug/regulator/regulator_summary 3072 96 /tmp/expose-control/regulator-summary-s7.txt
+find-file-string-optional regulator_sgm_s7 /sys/kernel/debug/regulator SGM_ 16 3 2048 /tmp/expose-control/regulator-sgm-s7.txt
+find-file-string-optional regulator_aw_s7 /sys/kernel/debug/regulator AW_ 16 3 2048 /tmp/expose-control/regulator-aw-s7.txt
+find-file-string-optional regulator_wl_s7 /sys/kernel/debug/regulator WL_ 16 3 2048 /tmp/expose-control/regulator-wl-s7.txt
+drm-core-state rm69260-regulator-backlight-s7 /dev/dri/card0 1 /tmp/expose-control/drm-core-s7.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 regulator backlight target payload

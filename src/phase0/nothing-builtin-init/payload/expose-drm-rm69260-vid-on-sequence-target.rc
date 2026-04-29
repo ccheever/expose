@@ -1,0 +1,113 @@
+# Expose stage0 D3 RM69260 DT-extracted vid-on command payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after KMS/backlight paths latch but stay dark, replay the stock timing@0 vid-on packet sequence through the accepted DSI tx_cmd path.
+log begin d3 drm rm69260 vid on sequence target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional module_aw37004 /sys/module/aw37004_regulator
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+stat-optional module_msm_gpi /sys/module/msm_gpi
+stat-optional module_i2c_msm_geni /sys/module/i2c_msm_geni
+stat-optional i2c_aw37004 /sys/bus/i2c/devices/0-0028
+stat-optional i2c_aw37004_driver /sys/bus/i2c/devices/0-0028/driver
+stat-optional i2c_sgm38120 /sys/bus/i2c/devices/0-0035
+stat-optional i2c_sgm38120_driver /sys/bus/i2c/devices/0-0035/driver
+read-file-chunks-optional i2c_aw37004_name /sys/bus/i2c/devices/0-0028/name 80 40 /tmp/expose-control/i2c-aw37004-name.txt
+read-file-chunks-optional i2c_sgm38120_name /sys/bus/i2c/devices/0-0035/name 80 40 /tmp/expose-control/i2c-sgm38120-name.txt
+readlink-optional i2c_aw37004_driver_link /sys/bus/i2c/devices/0-0028/driver /tmp/expose-control/i2c-aw37004-driver-link.txt 256
+read-file-chunks-optional i2c_aw37004_driver_link_readback /tmp/expose-control/i2c-aw37004-driver-link.txt 256 80 /tmp/expose-control/i2c-aw37004-driver-link-readback.txt
+readlink-optional i2c_sgm38120_driver_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link.txt 256
+read-file-chunks-optional i2c_sgm38120_driver_link_readback /tmp/expose-control/i2c-sgm38120-driver-link.txt 256 80 /tmp/expose-control/i2c-sgm38120-driver-link-readback.txt
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+read-file-chunks-optional tx_status_before /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-before.txt
+read-file-chunks-optional drm_dsi1_enabled_before /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-before.txt
+read-file-chunks-optional bl_brightness_before /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-before.txt
+read-file-chunks-optional bl_actual_before /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-before.txt
+read-file-chunks-optional dsi1_num_bl_frames_before /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-before.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional rm_state_before /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-before.txt
+read-file-chunks-optional rm_cmd_dma_stats_before /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-before.txt
+drm-core-state rm69260-vid-on-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-vid-on-sequence-target /dev/dri/card0 8 90 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 vid on s0-after-atomic
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional tx_status_s0 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s0.txt
+read-file-chunks-optional rm_cmd_dma_stats_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s0.txt
+read-file-chunks-optional rm_state_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s0.txt
+write-file-hexline-optional vid_on_00 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fea0
+write-file-hexline-optional vid_on_01 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000020676
+write-file-hexline-optional vid_on_02 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000027c1f
+write-file-hexline-optional vid_on_03 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe42
+write-file-hexline-optional vid_on_04 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000027815
+write-file-hexline-optional vid_on_05 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fed4
+write-file-hexline-optional vid_on_06 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000024003
+write-file-hexline-optional vid_on_07 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000024200
+write-file-hexline-optional vid_on_08 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fef7
+write-file-hexline-optional vid_on_09 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000028006
+write-file-hexline-optional vid_on_10 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000028300
+write-file-hexline-optional vid_on_11 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fea1
+write-file-hexline-optional vid_on_12 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000027472
+write-file-hexline-optional vid_on_13 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c383
+write-file-hexline-optional vid_on_14 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c4ff
+write-file-hexline-optional vid_on_15 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c53f
+write-file-hexline-optional vid_on_16 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe67
+write-file-hexline-optional vid_on_17 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002d000
+write-file-hexline-optional vid_on_18 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fea4
+write-file-hexline-optional vid_on_19 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000020100
+write-file-hexline-optional vid_on_20 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe9c
+write-file-hexline-optional vid_on_21 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000021255
+write-file-hexline-optional vid_on_22 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002bdbb
+write-file-hexline-optional vid_on_23 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002bbbb
+write-file-hexline-optional vid_on_24 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002bcbb
+write-file-hexline-optional vid_on_25 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000022300
+write-file-hexline-optional vid_on_26 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe9a
+write-file-hexline-optional vid_on_27 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 1501000000000264e0
+write-file-hexline-optional vid_on_28 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002bf0e
+write-file-hexline-optional vid_on_29 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c001
+write-file-hexline-optional vid_on_30 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c200
+write-file-hexline-optional vid_on_31 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c303
+write-file-hexline-optional vid_on_32 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe9b
+write-file-hexline-optional vid_on_33 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000025227
+write-file-hexline-optional vid_on_34 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000021432
+write-file-hexline-optional vid_on_35 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe46
+write-file-hexline-optional vid_on_36 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000026006
+write-file-hexline-optional vid_on_37 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe40
+write-file-hexline-optional vid_on_38 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000023a0c
+write-file-hexline-optional vid_on_39 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000023b30
+write-file-hexline-optional vid_on_40 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fe00
+write-file-hexline-optional vid_on_41 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000023701
+write-file-hexline-optional vid_on_42 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002fa01
+write-file-hexline-optional vid_on_43 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c103
+write-file-hexline-optional vid_on_44 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010000000002c203
+write-file-hexline-optional vid_on_45 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 150100000000023500
+write-file-hexline-optional vid_on_46_sleep_out /sys/kernel/debug/dri/0/DSI-1/tx_cmd 0501000069000111
+write-file-hexline-optional vid_on_47_display_on /sys/kernel/debug/dri/0/DSI-1/tx_cmd 050100000a000129
+log sample rm69260 vid on s1-after-dt-sequence
+read-file-chunks-optional tx_status_after_vid_on /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-after-vid-on.txt
+read-file-chunks-optional bl_brightness_s1 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s1.txt
+read-file-chunks-optional bl_actual_s1 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s1.txt
+read-file-chunks-optional dsi1_num_bl_frames_s1 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s1.txt
+read-file-chunks-optional rm_cmd_dma_stats_s1 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s1.txt
+read-file-chunks-optional rm_state_s1 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s1.txt
+write-file-line-optional sysfs_bl_power_on /sys/class/backlight/panel0-backlight/bl_power 0
+write-file-line-optional sysfs_brightness_16383 /sys/class/backlight/panel0-backlight/brightness 16383
+write-file-hexline-optional dsi_tx_brightness_full /sys/kernel/debug/dri/0/DSI-1/tx_cmd 39010000140003513fff
+sleep 5
+log sample rm69260 vid on s6-after-brightness
+read-file-chunks-optional drm_dsi1_enabled_s6 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s6.txt
+read-file-chunks-optional bl_brightness_s6 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s6.txt
+read-file-chunks-optional bl_actual_s6 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s6.txt
+read-file-chunks-optional dsi1_num_bl_frames_s6 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s6.txt
+read-file-chunks-optional tx_status_s6 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s6.txt
+read-file-chunks-optional rm_cmd_dma_stats_s6 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s6.txt
+read-file-chunks-optional rm_state_s6 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s6.txt
+read-file-chunks-optional sde_cesta_status_s6 /sys/kernel/debug/sde_cesta_0/status 384 96 /tmp/expose-control/sde-cesta-status-s6.txt
+drm-core-state rm69260-vid-on-s6 /dev/dri/card0 1 /tmp/expose-control/drm-core-s6.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 vid on sequence target payload

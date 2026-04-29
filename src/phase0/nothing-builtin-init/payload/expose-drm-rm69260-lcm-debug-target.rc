@@ -1,0 +1,39 @@
+# Expose stage0 D3 RM69260 panel_feature/lcm_debug payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - lcm_debug prepends the stock 0x39 DCS-long-write header and expects comma + space-delimited integer byte tokens.
+log begin d3 drm rm69260 lcm debug target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional panel_feature /sys/panel_feature
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+read-file-chunks-optional tx_status_before /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-before.txt
+read-file-chunks-optional bl_actual_before /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-before.txt
+read-file-chunks-optional dsi1_num_bl_frames_before /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-before.txt
+read-file-chunks-optional panel_lcm_debug_before /sys/panel_feature/lcm_debug 512 96 /tmp/expose-control/panel-lcm-debug-before.txt
+drm-core-state rm69260-lcm-debug-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-lcm-debug-target /dev/dri/card0 8 90 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 lcm debug s0-after-atomic
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional tx_status_s0 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s0.txt
+read-file-chunks-optional rm_state_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s0.txt
+write-file-line-rest-optional panel_lcm_ctrl_display /sys/panel_feature/lcm_debug w,0x02 0x53 0x2c
+sleep 1
+write-file-line-rest-optional panel_lcm_brightness_3fff /sys/panel_feature/lcm_debug w,0x03 0x51 0x3f 0xff
+read-file-chunks-optional tx_status_after_lcm /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-after-lcm.txt
+sleep 5
+log sample rm69260 lcm debug s6-after-lcm
+read-file-chunks-optional drm_dsi1_enabled_s6 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s6.txt
+read-file-chunks-optional bl_brightness_s6 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s6.txt
+read-file-chunks-optional bl_actual_s6 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s6.txt
+read-file-chunks-optional dsi1_num_bl_frames_s6 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s6.txt
+read-file-chunks-optional tx_status_s6 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s6.txt
+read-file-chunks-optional panel_lcm_debug_s6 /sys/panel_feature/lcm_debug 512 96 /tmp/expose-control/panel-lcm-debug-s6.txt
+read-file-chunks-optional rm_state_s6 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s6.txt
+drm-core-state rm69260-lcm-debug-s6 /dev/dri/card0 1 /tmp/expose-control/drm-core-s6.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 lcm debug target payload

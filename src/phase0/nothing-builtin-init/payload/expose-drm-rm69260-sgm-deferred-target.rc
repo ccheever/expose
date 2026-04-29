@@ -1,0 +1,109 @@
+# Expose stage0 D3 RM69260 SGM38120 deferred-probe payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - SGM38120 is the remaining rail/backlight blocker after i2c-msm-geni fixed client enumeration and Cesta votes were ruled out.
+log begin d3 drm rm69260 sgm deferred payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional module_qcom_ipc_logging /sys/module/qcom_ipc_logging
+stat-optional module_pinctrl_msm /sys/module/pinctrl_msm
+stat-optional module_pinctrl_spmi_gpio /sys/module/pinctrl_spmi_gpio
+stat-optional module_pinctrl_spmi_mpp /sys/module/pinctrl_spmi_mpp
+stat-optional module_qcom_spmi_pmic /sys/module/qcom_spmi_pmic
+stat-optional module_spmi_pmic_arb /sys/module/spmi_pmic_arb
+stat-optional module_rpmh_regulator /sys/module/rpmh_regulator
+stat-optional module_cmd_db /sys/module/cmd_db
+stat-optional module_msm_gpi /sys/module/msm_gpi
+stat-optional module_i2c_msm_geni /sys/module/i2c_msm_geni
+stat-optional module_aw37004 /sys/module/aw37004_regulator
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+stat-optional module_wl28681 /sys/module/wl28681_regulator
+stat-optional module_qti_fixed /sys/module/qti_fixed_regulator
+stat-optional module_qcom_amoled /sys/module/qcom_amoled_regulator
+stat-optional module_qti_amoled /sys/module/qti_amoled_ecm
+list-dir-optional i2c_devices_pre /sys/bus/i2c/devices 160 /tmp/expose-control/i2c-devices-pre.txt 64
+list-dir-optional i2c_drivers_pre /sys/bus/i2c/drivers 160 /tmp/expose-control/i2c-drivers-pre.txt 64
+list-dir-optional platform_drivers_pre /sys/bus/platform/drivers 160 /tmp/expose-control/platform-drivers-pre.txt 40
+list-dir-optional regulators_pre /sys/class/regulator 192 /tmp/expose-control/regulators-pre.txt 32
+read-file-chunks-optional regulator_summary_pre /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-pre.txt
+read-file-chunks-optional devices_deferred_pre /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-pre.txt
+stat-optional i2c_bus0 /sys/bus/i2c/devices/i2c-0
+stat-optional i2c_aw37004 /sys/bus/i2c/devices/0-0028
+stat-optional i2c_aw37004_driver /sys/bus/i2c/devices/0-0028/driver
+stat-optional i2c_sgm38120 /sys/bus/i2c/devices/0-0035
+stat-optional i2c_sgm38120_driver /sys/bus/i2c/devices/0-0035/driver
+stat-optional i2c_driver_sgm38120 /sys/bus/i2c/drivers/sgm38120
+stat-optional i2c_driver_sgm38120_bind /sys/bus/i2c/drivers/sgm38120/bind
+readlink-optional i2c_aw37004_driver_link_pre /sys/bus/i2c/devices/0-0028/driver /tmp/expose-control/i2c-aw37004-driver-link-pre.txt 256
+readlink-optional i2c_sgm38120_driver_link_pre /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-pre.txt 256
+read-file-chunks-optional i2c_sgm38120_name /sys/bus/i2c/devices/0-0035/name 80 40 /tmp/expose-control/i2c-sgm38120-name.txt
+read-file-chunks-optional i2c_sgm38120_modalias /sys/bus/i2c/devices/0-0035/modalias 256 80 /tmp/expose-control/i2c-sgm38120-modalias.txt
+read-file-chunks-optional i2c_sgm38120_uevent /sys/bus/i2c/devices/0-0035/uevent 1024 96 /tmp/expose-control/i2c-sgm38120-uevent.txt
+list-dir-optional sgm_of_node_dir /sys/bus/i2c/devices/0-0035/of_node 160 /tmp/expose-control/sgm-of-node-dir.txt 64
+readlink-optional sgm_of_node_link /sys/bus/i2c/devices/0-0035/of_node /tmp/expose-control/sgm-of-node-link.txt 256
+read-file-hex-optional sgm_of_compatible /sys/bus/i2c/devices/0-0035/of_node/compatible 256 48 /tmp/expose-control/sgm-of-compatible.hex
+read-file-hex-optional sgm_of_reg /sys/bus/i2c/devices/0-0035/of_node/reg 64 48 /tmp/expose-control/sgm-of-reg.hex
+read-file-hex-optional sgm_of_reset_gpios /sys/bus/i2c/devices/0-0035/of_node/reset-gpios 128 48 /tmp/expose-control/sgm-of-reset-gpios.hex
+read-file-hex-optional sgm_of_enable_gpios /sys/bus/i2c/devices/0-0035/of_node/enable-gpios 128 48 /tmp/expose-control/sgm-of-enable-gpios.hex
+read-file-hex-optional sgm_of_vdd_supply /sys/bus/i2c/devices/0-0035/of_node/vdd-supply 64 48 /tmp/expose-control/sgm-of-vdd-supply.hex
+read-file-hex-optional sgm_of_vin_supply /sys/bus/i2c/devices/0-0035/of_node/vin-supply 64 48 /tmp/expose-control/sgm-of-vin-supply.hex
+read-file-hex-optional sgm_of_vin12_supply /sys/bus/i2c/devices/0-0035/of_node/vin12-supply 64 48 /tmp/expose-control/sgm-of-vin12-supply.hex
+read-file-hex-optional sgm_of_vin34_supply /sys/bus/i2c/devices/0-0035/of_node/vin34-supply 64 48 /tmp/expose-control/sgm-of-vin34-supply.hex
+find-file-string-optional dt_sgm38120 /proc/device-tree sgm38120 20 5 1024 /tmp/expose-control/dt-sgm38120.txt
+kmsg-grep-optional kmsg_pre_sgm sgm38120 8192 32 /tmp/expose-control/kmsg-pre-sgm.txt
+kmsg-grep-optional kmsg_pre_defer defer 8192 32 /tmp/expose-control/kmsg-pre-defer.txt
+kmsg-grep-optional kmsg_pre_gpio gpio 8192 32 /tmp/expose-control/kmsg-pre-gpio.txt
+kmsg-grep-optional kmsg_pre_pinctrl pinctrl 8192 32 /tmp/expose-control/kmsg-pre-pinctrl.txt
+kmsg-grep-optional kmsg_pre_regulator regulator 8192 32 /tmp/expose-control/kmsg-pre-regulator.txt
+log bind attempt sgm38120 before kms
+write-file-line-optional bind_i2c_sgm38120_pre /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 3
+stat-optional i2c_sgm38120_driver_after_bind_pre /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link_after_bind_pre /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-after-bind-pre.txt 256
+read-file-chunks-optional devices_deferred_after_bind_pre /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after-bind-pre.txt
+read-file-chunks-optional regulator_summary_after_bind_pre /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-after-bind-pre.txt
+kmsg-grep-optional kmsg_after_bind_sgm sgm38120 8192 40 /tmp/expose-control/kmsg-after-bind-sgm.txt
+kmsg-grep-optional kmsg_after_bind_defer defer 8192 40 /tmp/expose-control/kmsg-after-bind-defer.txt
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional drm_dsi1_enabled_before /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-before.txt
+read-file-chunks-optional bl_brightness_before /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-before.txt
+read-file-chunks-optional bl_actual_before /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-before.txt
+read-file-chunks-optional dsi1_num_bl_frames_before /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-before.txt
+read-file-chunks-optional rm_state_before /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-before.txt
+drm-core-state rm69260-sgm-deferred-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-sgm-deferred-target /dev/dri/card0 8 90 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 sgm deferred after kms
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional rm_state_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s0.txt
+write-file-hexline-optional vid_on_46_sleep_out /sys/kernel/debug/dri/0/DSI-1/tx_cmd 0501000069000111
+write-file-hexline-optional vid_on_47_display_on /sys/kernel/debug/dri/0/DSI-1/tx_cmd 050100000a000129
+write-file-line-optional sysfs_bl_power_on /sys/class/backlight/panel0-backlight/bl_power 0
+write-file-line-optional sysfs_brightness_16383 /sys/class/backlight/panel0-backlight/brightness 16383
+write-file-hexline-optional dsi_tx_brightness_full /sys/kernel/debug/dri/0/DSI-1/tx_cmd 39010000140003513fff
+log bind attempt sgm38120 after kms brightness
+write-file-line-optional bind_i2c_sgm38120_post /sys/bus/i2c/drivers/sgm38120/bind 0-0035
+sleep 5
+stat-optional i2c_sgm38120_driver_after_bind_post /sys/bus/i2c/devices/0-0035/driver
+readlink-optional i2c_sgm38120_driver_link_after_bind_post /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-after-bind-post.txt 256
+read-file-chunks-optional devices_deferred_after_bind_post /sys/kernel/debug/devices_deferred 4096 96 /tmp/expose-control/devices-deferred-after-bind-post.txt
+read-file-chunks-optional regulator_summary_after_bind_post /sys/kernel/debug/regulator/regulator_summary 4096 96 /tmp/expose-control/regulator-summary-after-bind-post.txt
+read-file-chunks-optional drm_dsi1_enabled_s5 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s5.txt
+read-file-chunks-optional bl_brightness_s5 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s5.txt
+read-file-chunks-optional bl_actual_s5 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s5.txt
+read-file-chunks-optional dsi1_num_bl_frames_s5 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s5.txt
+read-file-chunks-optional tx_status_s5 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s5.txt
+read-file-chunks-optional rm_cmd_dma_stats_s5 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-stats-s5.txt
+read-file-chunks-optional rm_state_s5 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s5.txt
+read-file-chunks-optional sde_cesta_status_s5 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s5.txt
+kmsg-grep-optional kmsg_post_sgm sgm38120 8192 48 /tmp/expose-control/kmsg-post-sgm.txt
+kmsg-grep-optional kmsg_post_gpio gpio 8192 48 /tmp/expose-control/kmsg-post-gpio.txt
+kmsg-grep-optional kmsg_post_regulator regulator 8192 48 /tmp/expose-control/kmsg-post-regulator.txt
+drm-core-state rm69260-sgm-deferred-s5 /dev/dri/card0 1 /tmp/expose-control/drm-core-s5.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 sgm deferred payload
