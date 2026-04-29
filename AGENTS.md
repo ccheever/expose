@@ -19,6 +19,7 @@ This project uses **Linked Literate Programming (LLP)** as defined in [LLP 0000]
 ## Working on this project
 
 - Read relevant LLP documents before implementing features or fixing bugs in the areas they cover.
+- Before work involving physical machines, phones, `adb`, `fastboot`, Windows bench scripts, Tailscale hosts, or Hetzner builders, read [LLP 0126](./llp/0126-machine-and-device-landscape.guide.md). It maps the available Macs, Windows/Linux hosts, cloud builders, attached phones, SSH access paths, and serial-pinning rules.
 - If you make a design decision worth documenting, write or update an LLP for it.
 - Prefer updating an existing LLP over creating a new one when the topic is already covered.
 

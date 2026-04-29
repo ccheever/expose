@@ -1,0 +1,408 @@
+# LLP 0126: Machine And Device Landscape
+
+**Type:** Guide
+**Status:** Active
+**Systems:** Operations, Hardware, Device Support
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-04-29
+**Related:** LLP 0107, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0125, docs/build-infrastructure.md, docs/nothing-phone-4a-pro-pink-windows-bench.md
+
+## Summary
+
+This guide orients a fresh agent to the physical and remote machines available to the Expose project, the phones that may be attached to those machines, and the first commands to run before touching a phone.
+
+It exists because phone work is host-bound. A Nothing phone attached to the Windows bench is not reachable from the Linux build machine; a Pixel attached to the Linux build machine must not be driven by unqualified `adb`; and a cloud builder is good for compilation but not for USB recovery. Before running any `adb`, `fastboot`, flashing, or Windows service-tool command, read this guide and identify both:
+
+1. the host that physically owns the USB session; and
+2. the device serial the command is meant to address.
+
+This is sensitive infrastructure inventory. The repository is private. Do not publish this file as-is.
+
+## First Rule: Find The Host Before The Phone
+
+Never assume the current shell is the right place to operate a phone. Start with a host inventory check:
+
+```sh
+# Current Mac, if platform tools are installed.
+adb devices -l
+fastboot devices
+
+# Linux build machine.
+ssh build-machine 'adb devices -l; fastboot devices'
+
+# Windows bench.
+ssh cchee@100.85.26.90 \
+  'powershell -NoProfile -Command "& C:\Users\cchee\Android\platform-tools\adb.exe devices -l; & C:\Users\cchee\Android\platform-tools\fastboot.exe devices"'
+```
+
+If more than one Android or fastboot target is visible on a host, all commands must pin serials:
+
+```sh
+export ANDROID_SERIAL=<target-serial>
+export FASTBOOT_SERIAL=<target-serial>
+adb -s "$ANDROID_SERIAL" devices -l
+fastboot -s "$FASTBOOT_SERIAL" getvar product
+```
+
+The Linux build machine currently has both the silver Nothing unit and the Pixel 10 Pro XL attached, so unqualified `adb` or `fastboot` is unsafe there.
+
+## Machine Summary
+
+| Machine | Main access | Useful for | Current phone role |
+|---|---|---|---|
+| This MacBook Pro | local shell | repo editing, macOS USB monitoring, Clear/macOS temporary control when the Clear unit is attached | no local `adb` device seen on 2026-04-29 |
+| Other Mac laptops | Tailscale names below; currently unverified | spare operator shells; exact role needs confirmation when online | none verified |
+| Palo Alto Mac mini | `ssh ccheever@100.106.94.95` | remote Mac utility host; no Android tools installed yet | none verified |
+| Linux build machine | `ssh build-machine` or `ssh build-machine-ts` | Linux `adb`/`fastboot`, kernel/source builds, evidence capture, Tailscale inventory | silver Nothing and Pixel 10 Pro XL |
+| Windows bench | `ssh cchee@100.85.26.90` | Nothing service tooling, Qualcomm/EDL recovery, pink Windows bench drills | pink Nothing |
+| Hetzner builders | public SSH with pinned installed host keys | heavy cloud compilation and warm caches | no USB devices |
+
+## Local MacBook Pro
+
+Current local host as captured on 2026-04-29:
+
+- Hostname: `Charlies-MacBook-Pro.local`
+- Computer name: `Charlie's MacBook Pro`
+- LocalHostName: `Charlies-MacBook-Pro`
+- OS: macOS 26.4.1 build `25E253`
+- Hardware: MacBook Pro `Mac17,6`
+- Chip: Apple M5 Max
+- CPU: 18 cores
+- Memory: 128 GB
+- Repo path: `/Users/ccheever/projects/expose`
+- Artifact root: `/Users/ccheever/expose-build`
+- Tailscale: not installed locally as of this capture; other tailnet nodes see a `charlies-macbook-pro.tailb248b0.ts.net` entry at `100.88.75.121`
+
+Use this Mac for repo editing, macOS-only USB monitoring scripts, local review of evidence copied back from other hosts, and Clear/macOS same-boot control runs when the Clear phone is physically attached. As of this guide's creation, `adb devices -l` on this Mac showed no attached Android devices.
+
+Relevant scripts:
+
+- `scripts/monitor-macos-usb-enumeration.sh`
+- `scripts/monitor-macos-usb-serial-console.sh`
+- `scripts/monitor-macos-usb-hid-control.sh`
+- `scripts/run-nothing-phone-clear-pre-keyboard-status-probe.sh`
+
+## Other Mac Laptops
+
+The Linux build machine's Tailscale view currently lists several Mac laptop entries:
+
+| Tailnet name | Tailscale IP | OS | Status at capture |
+|---|---:|---|---|
+| `charlies-macbook-air.tailb248b0.ts.net` | `100.70.173.122` | macOS | offline, last seen 5m |
+| `charlies-macbook-pro-2.tailb248b0.ts.net` | `100.72.251.34` | macOS | offline, last seen 5m |
+| `charlies-macbook.tailb248b0.ts.net` | `100.73.223.94` | macOS | offline, last seen 4h |
+
+The phrase "the other Mac laptop" is therefore ambiguous in this repo until a human names which tailnet entry is meant. Do not assume any phone is attached to one of these machines without checking its own `adb devices -l` / `fastboot devices` output after SSH or local login.
+
+## Palo Alto Mac Mini
+
+The Palo Alto Mac mini is now reachable by SSH as of 2026-04-29.
+
+- Tailnet name: `charlies-mac-mini-bones-m416.tailb248b0.ts.net`
+- Tailscale IP: `100.106.94.95`
+- Hostname: `Charlies-Mac-mini-bones-M416.local`
+- Computer name: `Charlie's Mac mini-bones M4/16`
+- LocalHostName: `Charlies-Mac-mini-bones-M416`
+- OS: macOS 26.4.1 build `25E253`
+- Hardware: Mac mini `Mac16,10`
+- Chip: Apple M4
+- CPU: 10 cores
+- Memory: 16 GB
+- Android tools: `adb` and `fastboot` not installed at capture
+
+Access:
+
+```sh
+ssh ccheever@100.106.94.95
+```
+
+Use this as a remote Mac utility host when a task needs macOS but not the local MacBook Pro. It is not currently a phone host. Install Android platform tools and update this LLP before assigning it `adb` / `fastboot` work.
+
+A second older Mac mini entry, `charlies-mac-mini--durand.tailb248b0.ts.net` / `100.85.133.74`, was offline and last seen 55 days before the capture.
+
+## Linux Build Machine
+
+This is the local Minisforum-style Linux workstation documented in `docs/build-infrastructure.md`.
+
+- SSH aliases from this Mac: `build-machine`, `build-machine-ts`
+- LAN/mDNS hostname: `ccheever-minisforum-ai-series.local`
+- Tailscale hostname: `ccheever-minisforum-ai-series.tailb248b0.ts.net`
+- Tailscale IPs: `100.126.225.7`, `fd7a:115c:a1e0::2337:e107`
+- User: `ccheever`
+- Repo path: `/home/ccheever/projects/expose`
+- Artifact root: `/home/ccheever/expose-build`
+- OS/kernel at capture: Linux `6.17.0-20-generic`
+- CPU: AMD Ryzen AI 9 HX 370 w/ Radeon 890M, 12 cores / 24 threads
+- Memory: 59 GiB
+- Disk: 1 TB Kingston NVMe, root on `/dev/nvme0n1p2`
+- Android tools: `/usr/bin/adb`, `/usr/bin/fastboot`
+
+Access:
+
+```sh
+ssh build-machine
+ssh build-machine-ts
+```
+
+Current attached devices at capture:
+
+```text
+00339362A000940        device usb:7-1 product:FroggerPro model:A069P device:FroggerPro
+58160DLCQ001ZL         device usb:5-1 product:mustang model:Pixel_10_Pro_XL device:mustang
+```
+
+Use this host for Linux-side `adb`/`fastboot`, Pixel 10 Pro XL bounded work, silver Nothing Linux-side probes, stock-artifact inventory, source builds that need direct phone feedback, and Tailscale peer discovery. Do not use it for pink-unit EDL/service-tool work; that belongs on the Windows bench.
+
+Serial discipline on this host:
+
+```sh
+# Silver Nothing.
+export ANDROID_SERIAL=00339362A000940
+export FASTBOOT_SERIAL=00339362A000940
+
+# Pixel 10 Pro XL.
+export ANDROID_SERIAL=58160DLCQ001ZL
+export FASTBOOT_SERIAL=58160DLCQ001ZL
+export EXPECTED_FASTBOOT_PRODUCT=mustang
+```
+
+Known local issue: silver no-handoff ACM can enumerate on `/dev/ttyACM0`, but user permissions have blocked opening it in at least one D1b run. See `docs/nothing-phone-4a-pro-display-path-decision.md`.
+
+## Windows Bench
+
+The Windows machine is the reliable path into Nothing Phone service tooling and pink-unit recovery operations.
+
+- Hostname: `DESKTOP-L4B2E3H`
+- Tailscale name: `desktop-l4b2e3h.tailb248b0.ts.net`
+- Tailscale IPs: `100.85.26.90`, `fd7a:115c:a1e0::f137:1a5a`
+- SSH user: `cchee`
+- OS: Microsoft Windows 11 Home 10.0.22621
+- CPU: AMD Ryzen 9 3900X, 12 cores / 24 threads
+- Memory: 63.9 GB
+- Disks: `C:` 563.9 GB, `D:` 186.3 GB
+- Repo path: `C:\Users\cchee\projects\expose`
+- Android platform tools: `C:\Users\cchee\Android\platform-tools`
+
+Access:
+
+```sh
+ssh cchee@100.85.26.90
+
+ssh cchee@100.85.26.90 \
+  'powershell -NoProfile -Command "$env:COMPUTERNAME"'
+```
+
+Current attached device at capture:
+
+```text
+003163628001520        device product:FroggerPro model:A069P device:FroggerPro
+```
+
+Use this host for:
+
+- `NothingFlashTool` / `25111Pro` service-package work;
+- Qualcomm `9008` recovery and readback workflows;
+- pink-unit Windows bench state capture;
+- persistent `boot_a` flash/restore drills on pink where Windows has the proven recovery path.
+
+Do not use Windows as the default build host for kernel artifacts. Build artifacts on a Mac/Linux/cloud builder, stage them into the Windows repo or inbox, then run the Windows-side script.
+
+Preferred Windows scripts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\capture-nothing-phone-pink-windows-bench-state.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-pink-windows-bench-session.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\export-nothing-phone-pink-windows-bench-evidence.ps1 -NoDrill
+```
+
+When invoking from another host:
+
+```sh
+ssh cchee@100.85.26.90 \
+  'powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expose\scripts\capture-nothing-phone-pink-windows-bench-state.ps1'
+```
+
+Operational companion docs:
+
+- `docs/nothing-phone-4a-pro-pink-windows-bench.md`
+- `docs/nothing-phone-4a-pro-windows-unbrick.md`
+- LLP 0113
+- LLP 0114
+
+## Hetzner Cloud Builders
+
+The Hetzner machines are for heavy compilation and warm caches. They do not have phones attached and should not be used for USB work.
+
+The source of truth is `docs/build-infrastructure.md`; this section is only a quick orientation.
+
+| Builder | Hostname | Public IPv4 | Status | Best use |
+|---|---|---:|---|---|
+| Builder 1 | `expose-builder-pixel-a` | `162.55.135.198` | provisioned | second Pixel lane / urgent cloud builds |
+| Builder 2 | `expose-builder-pixel` | `142.132.214.221` | blocked after install reboot | intended 64-thread Pixel-heavy builder once recovered |
+| Builder 3 | `expose-builder-nothing` | `142.132.203.62` | provisioned, reboot-tested | Nothing cloud build lane |
+
+Current access pattern for provisioned builders:
+
+```sh
+# Pin installed host keys first. Do not accept unknown host-key prompts casually.
+ssh -o UserKnownHostsFile=.cache/cloud-builders/known_hosts-builder1 ccheever@162.55.135.198
+ssh -o UserKnownHostsFile=.cache/cloud-builders/known_hosts-builder3 ccheever@142.132.203.62
+```
+
+Builder 2 installed Ubuntu and had its installed ED25519 host key captured, but IPv4 SSH times out and IPv6 was not reachable from this Mac after reboot. It needs Hetzner Robot/KVM/rescue recovery before use.
+
+Provisioned builder baseline:
+
+- OS: Ubuntu 24.04.3 LTS
+- user: `ccheever`
+- build root: `/home/ccheever/expose-build`
+- cache mount: `/var/cache/expose-build`
+- services: `expose-sccache`, `fail2ban`, `nftables`
+- local ccache: active
+- Tailscale: package installed, not enrolled as of 2026-04-29
+- sccache: local disk mode until S3 credentials are injected
+
+Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 before changing builder layout, trust handling, or cache behavior.
+
+## Device Summary
+
+| Device | Serial | Primary host | Current use |
+|---|---|---|---|
+| Nothing Phone (4a) Pro Pink | `003163628001520` | Windows bench | recovery-heavy and installed-mode pink validation |
+| Nothing Phone (4a) Pro Silver | `00339362A000940` | Linux build machine | Linux-side reversible probes and display/storage work |
+| Nothing Phone (4a) Pro Clear | `00339362A001843` | this Mac when attached | Clear/macOS temporary no-handoff control route |
+| Pixel 10 Pro XL | `58160DLCQ001ZL` | Linux build machine | bounded Pixel/Tensor research track |
+| Pixel 10a | not yet recorded | none | planning-only until in hand and restored |
+
+## Nothing Phone Fleet
+
+The detailed fleet registry is LLP 0107. This guide records only operational routing.
+
+### Pink
+
+- Model: Nothing Phone (4a) Pro, `A069P`, `FroggerPro`
+- Serial: `003163628001520`
+- Color: pink
+- Capacity: 12 GB / 256 GB
+- Host: Windows bench `DESKTOP-L4B2E3H`
+- Recovery posture: strongest recovery history; recovered from EDL through Windows service tooling per LLP 0113
+- Use for: Windows bench readiness, `NothingFlashTool` / `25111Pro`, installed `boot_a` flash/restore validation, pink recovery drills
+- Avoid for: assuming same-boot ACM/HID endpoint availability; pink/Windows has not matched Clear/macOS same-boot control
+
+Windows command template:
+
+```sh
+ssh cchee@100.85.26.90 \
+  'powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expose\scripts\run-nothing-phone-pink-windows-bench-session.ps1 -Serial 003163628001520'
+```
+
+### Silver
+
+- Model: Nothing Phone (4a) Pro, `A069P`, `FroggerPro`
+- Serial: `00339362A000940`
+- Host: Linux build machine
+- Use for: Linux-side source-built kernel probes, display module inventory, silver/no-handoff evidence, parallel non-persistent work
+- Important constraint: Pixel `58160DLCQ001ZL` is attached to the same host, so serial pinning is mandatory
+
+Linux command template:
+
+```sh
+ssh build-machine
+export ANDROID_SERIAL=00339362A000940
+export FASTBOOT_SERIAL=00339362A000940
+adb -s "$ANDROID_SERIAL" devices -l
+fastboot -s "$FASTBOOT_SERIAL" getvar product
+```
+
+### Clear
+
+- Model: Nothing Phone (4a) Pro, `A069P`, `FroggerPro`
+- Serial: `00339362A001843`
+- Color: silver phone in clear case
+- Capacity: 12 GB / 256 GB
+- Default route: Clear/macOS temporary `fastboot boot` when attached to this Mac
+- Use for: same-boot control and temporary no-handoff experiments. Clear/macOS has operational ACM and HID command/ACK evidence in the M10 path.
+- Caveat: no local Android device was attached to this Mac during the 2026-04-29 capture, so verify physical connection before running Clear commands.
+
+Command template when attached to this Mac:
+
+```sh
+export ANDROID_SERIAL=00339362A001843
+export FASTBOOT_SERIAL=00339362A001843
+adb -s "$ANDROID_SERIAL" devices -l
+fastboot -s "$FASTBOOT_SERIAL" getvar product
+```
+
+## Pixel Devices
+
+### Pixel 10 Pro XL
+
+- Model: Pixel 10 Pro XL
+- Codename/product: `mustang`
+- SoC: Tensor G5
+- Serial: `58160DLCQ001ZL`
+- Host: Linux build machine
+- Stock family: `CP1A.260405.005`
+- Use for: bounded Pixel/Tensor research, common/GKI comparison artifacts, Pixel `init_boot` wrapper/storage probes, display-path diagnostics
+- Recovery posture: keep to reversible/transient probes unless the restore path is explicitly part of the run
+
+Linux command template:
+
+```sh
+ssh build-machine
+export ANDROID_SERIAL=58160DLCQ001ZL
+export FASTBOOT_SERIAL=58160DLCQ001ZL
+export EXPECTED_FASTBOOT_PRODUCT=mustang
+adb -s "$ANDROID_SERIAL" devices -l
+fastboot -s "$FASTBOOT_SERIAL" getvar product
+```
+
+Relevant docs:
+
+- LLP 0105
+- LLP 0116
+- `docs/phase0-pixel-10-pro-xl-getting-started.md`
+- `docs/pixel-10-pro-xl-recovery.md`
+- `docs/pixel-display-path-decision.md`
+- `docs/pixel-s0p-platform-device-diagnostic.md`
+
+### Pixel 10a
+
+Pixel 10a remains planning-only until an actual unit is in hand, its exact hardware identity is recorded, stock capture is complete, and a functional restore path is proven. Do not route work to a Pixel 10a lane based on assumptions about Tensor variant, display, storage, or recovery behavior.
+
+## Canonical Host Selection
+
+Use these defaults unless the current task says otherwise:
+
+| Task | Default host | Reason |
+|---|---|---|
+| Pink Nothing recovery / service-tool work | Windows bench | proven `NothingFlashTool` / `25111Pro` path |
+| Pink installed `boot_a` validation | Windows bench | proven flash/restore drill and stock readbacks |
+| Silver Nothing Linux probe | `build-machine` | phone is attached there |
+| Clear temporary no-handoff control | this Mac, when Clear is attached | proven Clear/macOS ACM/HID path |
+| Pixel 10 Pro XL probes | `build-machine` | phone is attached there |
+| Heavy kernel compile without phone IO | Hetzner builder | cloud CPU/cache; no USB dependency |
+| Evidence review after Windows export | this Mac | local repo and review scripts |
+
+When the default host changes, update this LLP and the task-specific LLP or doc that made the change.
+
+## Fresh-Agent Checklist
+
+1. Read this LLP before any physical-device work.
+2. Identify the host that owns the USB connection.
+3. Run host-local `adb devices -l` and `fastboot devices`.
+4. Export `ANDROID_SERIAL` and `FASTBOOT_SERIAL`; use `adb -s` / `fastboot -s` anyway.
+5. Check the task-specific LLP for the device:
+   - Nothing fleet: LLP 0107, LLP 0114, LLP 0120
+   - Pink Windows bench: `docs/nothing-phone-4a-pro-pink-windows-bench.md`
+   - Pixel: LLP 0105, LLP 0116
+   - Hetzner build fleet: LLP 0125 and `docs/build-infrastructure.md`
+6. Do not move a probe between hosts without updating evidence paths and serial assumptions.
+7. Do not treat cloud builders as USB hosts.
+
+## Open Gaps
+
+1. Confirm which tailnet entry is the user's "other Mac laptop" and record its specs/access path when it is online.
+2. Decide whether the old `charlies-mac-mini--durand` node is still part of the project or should be ignored.
+3. Add Tailscale enrollment for the Hetzner builders once auth keys are available.
+4. Keep this LLP synchronized when phones move between hosts.
