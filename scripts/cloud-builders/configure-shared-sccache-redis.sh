@@ -14,6 +14,7 @@ password_file=""
 known_hosts_dir="$REPO_ROOT/.cache/cloud-builders"
 redis_port=6379
 sccache_version="0.14.0"
+rotate_password=0
 
 usage() {
     cat >&2 <<'EOF'
@@ -24,6 +25,7 @@ Options:
   --cache-builder N       Builder that hosts Redis. Defaults to 2.
   --maxmemory SIZE        Redis maxmemory setting. Defaults to 64gb.
   --password-file FILE    File containing the Redis password. Generated if omitted.
+  --rotate-password       Generate a new Redis password instead of preserving one.
   --known-hosts-dir DIR   Directory with known_hosts-builderN files.
   --sccache-version VER   Upstream sccache release to install. Defaults to 0.14.0.
   -h, --help
@@ -32,8 +34,9 @@ The script installs redis-server on the cache builder, binds it to that
 builder's Tailscale IPv4 address, protects it with a password, and installs
 /etc/expose-build/sccache.env on every selected builder.
 
-The password is never written to git. If --password-file is omitted, a
-temporary password is generated for this run and copied only to the builders.
+The password is never written to git. If --password-file is omitted, the
+script preserves the existing cache-builder password when present; otherwise
+it generates one and copies it only to the builders.
 EOF
 }
 
@@ -50,6 +53,10 @@ while [ "$#" -gt 0 ]; do
         --password-file)
             password_file="${2:-}"
             shift 2
+            ;;
+        --rotate-password)
+            rotate_password=1
+            shift
             ;;
         --known-hosts-dir)
             known_hosts_dir="${2:-}"
@@ -100,18 +107,36 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [ -n "$password_file" ]; then
-    [ -f "$password_file" ] || die "password file not found: $password_file"
-    redis_password="$(tr -d '\r\n' < "$password_file")"
-else
-    require_cmd openssl
-    redis_password="$(openssl rand -hex 32)"
-fi
-[ -n "$redis_password" ] || die "empty Redis password"
-
 cache_host="$(builder_ip "$cache_builder")"
 cache_known_hosts="$known_hosts_dir/known_hosts-builder$cache_builder"
 cache_hostname="$(builder_default_hostname "$cache_builder")"
+
+if [ -n "$password_file" ]; then
+    [ -f "$password_file" ] || die "password file not found: $password_file"
+    redis_password="$(tr -d '\r\n' < "$password_file")"
+elif [ "$rotate_password" = "1" ]; then
+    require_cmd openssl
+    redis_password="$(openssl rand -hex 32)"
+else
+    redis_password="$(
+        ssh $(ssh_common_opts "$cache_known_hosts") "root@$cache_host" '
+            set -euo pipefail
+            if [ -r /etc/expose-build/sccache.env ]; then
+                set -a
+                . /etc/expose-build/sccache.env
+                set +a
+                printf "%s" "${SCCACHE_REDIS_PASSWORD:-}"
+            elif [ -r /etc/redis/redis-expose-sccache.conf ]; then
+                sed -n "s/^requirepass[[:space:]]*//p" /etc/redis/redis-expose-sccache.conf | head -n 1
+            fi
+        ' || true
+    )"
+    if [ -z "$redis_password" ]; then
+        require_cmd openssl
+        redis_password="$(openssl rand -hex 32)"
+    fi
+fi
+[ -n "$redis_password" ] || die "empty Redis password"
 
 install_sccache_script="$tmpdir/install-sccache.sh"
 cat > "$install_sccache_script" <<'REMOTE'
