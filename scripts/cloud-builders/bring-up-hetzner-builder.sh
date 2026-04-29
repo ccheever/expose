@@ -284,6 +284,7 @@ if [ "$skip_apt" != "1" ]; then
         zstd
 fi
 
+# @ref LLP 0127#decision - Ubuntu sccache 0.7.7 validated as local-disk only here.
 log "Installing upstream sccache $sccache_version"
 if ! /usr/local/bin/sccache --version 2>/dev/null | grep -qx "sccache $sccache_version"; then
     sccache_tmp="$(mktemp -d)"

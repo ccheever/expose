@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-28
 **Revised:** 2026-04-29
-**Related:** LLP 0105, LLP 0114, LLP 0116, LLP 0120
+**Related:** LLP 0105, LLP 0114, LLP 0116, LLP 0120, LLP 0127
 
 ## Summary
 
@@ -33,7 +33,7 @@ Hetzner Server Auction was chosen over hyperscaler instances because:
 - Hetzner's network is fast enough that pulling Android kernel sources and pushing artifacts back to the laptop is not a bottleneck;
 - the rescue system makes recovery from a bad install trivial - reboot into rescue, reinstall, done.
 
-Cost target: ~€260-330/mo across the three boxes plus ~€5/mo for the sccache S3 bucket. This is well inside the project's tooling budget envelope and an order of magnitude cheaper than the equivalent hyperscaler plan for the same throughput.
+Cost target: ~EUR260-330/mo across the three boxes, with no object-storage charge while the shared sccache backend is Builder 2 Redis over Tailscale. If the cache later moves to Hetzner Object Storage, expect roughly EUR5/mo more for the bucket. This is well inside the project's tooling budget envelope and an order of magnitude cheaper than the equivalent hyperscaler plan for the same throughput.
 
 ## Scope
 
@@ -96,7 +96,7 @@ The Nothing smoke test proves the Qualcomm/Nothing lane. It should run the curre
 
 ### Shared sccache backend
 
-The fleet now uses Redis as the shared remote sccache backend for the sprint. Builder 2 (`expose-builder-pixel`, Tailscale `100.65.137.99`) hosts `redis-server` bound only to loopback and its Tailscale IPv4 address, with `maxmemory 64gb`, `allkeys-lru`, and a password stored outside git in `/etc/expose-build/sccache.env` on each builder. `nftables` permits `6379/tcp` only on `tailscale0`, so Redis is not exposed on public IPv4/IPv6.
+The fleet now uses Redis as the shared remote sccache backend for the sprint. Builder 2 (`expose-builder-pixel`, Tailscale `100.65.137.99`) hosts `redis-server` bound only to loopback and its Tailscale IPv4 address, with `maxmemory 64gb`, `allkeys-lru`, and a password stored outside git in `/etc/expose-build/sccache.env` on each builder. `nftables` permits `6379/tcp` only on `tailscale0`, so Redis is not exposed on public IPv4/IPv6. LLP 0127 is the operational guide for this shared cache.
 
 The builders use upstream `sccache 0.14.0` from Mozilla's release tarball instead of Ubuntu's `sccache 0.7.7` package because the Ubuntu package started only a local-disk backend in validation even when Redis or S3 environment variables were present. The runbook installs `/usr/local/bin/sccache`, points `expose-sccache.service` there, and exports the Redis backend through `/etc/expose-build/sccache.env`. A same-path smoke on 2026-04-29 missed on Builder 1 and then hit from Builder 3, proving cross-builder reuse through Redis.
 

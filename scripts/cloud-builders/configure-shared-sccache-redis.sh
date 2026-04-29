@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Configure a tailnet-only Redis backend for shared sccache reuse across builders.
-# @ref LLP 0125#shared-sccache-backend - Builder 2 hosts the bootstrap remote cache over Tailscale.
+# @ref LLP 0127#redis-bootstrap-backend - Builder 2 hosts the shared cache over Tailscale.
 
 set -euo pipefail
 

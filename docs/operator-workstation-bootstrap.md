@@ -50,7 +50,7 @@ These are intentionally not committed:
 - Tailscale login/session state.
 - `~/expose-build` firmware archives, probe outputs, and phone evidence bundles.
 - `roms-etc/` OEM/service firmware archives.
-- Hetzner Robot, Tailscale auth keys, and sccache S3 credentials; keep these in the project password manager.
+- Hetzner Robot, Tailscale auth keys, and shared sccache Redis/S3 credentials; keep these in the project password manager.
 
 ## What Is Unique On This Mac
 
