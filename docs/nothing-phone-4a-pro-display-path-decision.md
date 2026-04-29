@@ -776,6 +776,34 @@ Result:
 
 Interpretation: the target frame is accepted, the DRM plane state latches, and the SDE resource manager allocates a display pipeline before the command-mode framedone timeout. The next useful work is not more generic DRM enumeration; it is the SDE/HWC sequencing gap around TE/vsync/frame-trigger, DSI kickoff, panel low-power/enable state, and topology/private properties.
 
+Panel/DSI debugfs inventory and post-commit panel-state read:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-debugfs-panel-read-hid-018/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T102944Z-d6-clear-drm-debugfs-panel-read-hid-018-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T102947Z-d6-clear-drm-debugfs-panel-read-hid-018/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T103112Z-d6-clear-drm-debugfs-panel-read-hid-018/
+
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-postdebugfs-panel-hid-019/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T103732Z-d6-clear-drm-postdebugfs-panel-hid-019-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T103735Z-d6-clear-drm-postdebugfs-panel-hid-019/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T103914Z-d6-clear-drm-postdebugfs-panel-hid-019/
+```
+
+Result:
+
+- `-018` built a no-commit panel/debugfs inventory image (`boot.img` sha256 `aa6790b90bb3c720271c9945fb67662fcc14c15c829df5357ce7d62d8b5185f0`) and returned cleanly with HID healthy (`input_report_count=13`)
+- `-018` proved the panel debugfs node is `/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd`; it exposes `clk_gating_config`, `cmd_sched_params`, `dsi-ctrl-0`, `dsi-phy-0_allow_phy_power_off`, `dsi-phy-0_regulator_min_datarate_bps`, `dump_info`, `esd_check_mode`, `esd_trigger`, `misr_data`, `parser`, `ulps_feature_enable`, `ulps_status`, and `ulps_suspend_feature_enable`
+- `-018` also confirmed DSI connector files `num_bl_frames`, `rx_cmd`, `tx_cmd`, and `vrr_range`, plus SDE-Cesta files `debug_mode` and `status`
+- `-019` built the post-commit panel-state image (`boot.img` sha256 `a725712d20cd7b2ff07a57c9e3b9642976660ecfc4687471792ce831253efa23`) and returned to Android on slot `_a`, verified boot `orange`, `sys_boot_completed=1`
+- `-019` again accepted the real nonblocking commit (`ret=0`) and latched the plane box to `0,0,1080,2400`, then retained the immediate panel reads before the one-second sleep marker
+- post-commit panel state was not simply ULPS or clock gating: `ulps_status=N`, `clk_gating_config=0`, `cmd_sched_params` reported start `0` / width `0`, and `num_bl_frames=0`
+- `dump_info` identified the active panel as `qcom,mdss_dsi_vtdr6130_fhd_plus_cmd`, a `vtdr6130 amoled cmd mode dsi visionox panel with DSC`, `1080x2400@144fps`, clock master `dsi-ctrl-0`
+- `dsi-phy-0_allow_phy_power_off` read `Y`; `sde_cesta_0/status` reported `client1:dsi0 en:0`, `aoss_cp_level:4`, and zero core-clock/bandwidth votes
+- Android again retained `vendor.restart_reason=[_sde_encoder_phys_cmd_handle_framedone_timeout]` and `panic_log_2026-04-29-03-39-18`
+
+Interpretation: the command-mode panel is known and not in ULPS, but the accepted DRM commit still leaves DSI0 without an SDE-Cesta enable/vote and never produces a backlight/frame count. The next probe should test the smallest runtime sequencing nudge, likely around DSI PHY power-off gating or Cesta/DSI power-vote/kickoff, and should preserve the `-019` post-read set.
+
 ## Pink/Windows Installed-Mode DRM Safety Run
 
 Pink validated that a D3-class DRM/KMS telemetry image remains recoverable when installed to `boot_a`, but it did not produce usable no-handoff display telemetry.

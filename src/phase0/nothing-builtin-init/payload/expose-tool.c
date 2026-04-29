@@ -715,6 +715,37 @@ static int cmd_read_file_chunks(int line_number, char **argv) {
         chunk_bytes, out_path);
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - controlled runtime debugfs writes test panel sequencing without installed-mode changes.
+static int cmd_write_file_text(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *value = argv[2];
+
+    if (write_sysfs_value(path, value) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_write_file_text_failed line=%d label=%s path=%s errno=%d value=%s",
+            line_number, label, path, saved_errno, value);
+        payload_acm_markerf("event=payload_write_file_text_failed label=%s errno=%d path=%s value=%s",
+            label, saved_errno, path, value);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_write_file_text_failed label=%s errno=%d value=%s",
+            label, saved_errno, value);
+#endif
+        return -1;
+    }
+
+    kmsgf("event=payload_write_file_text line=%d label=%s path=%s bytes=%zu value=%s",
+        line_number, label, path, strlen(value), value);
+    payload_acm_markerf("event=payload_write_file_text label=%s bytes=%zu value=%s",
+        label, strlen(value), value);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_write_file_text label=%s bytes=%zu value=%s",
+        label, strlen(value), value);
+#endif
+    return 0;
+}
+
 static int cmd_read_block(int line_number, char **argv) {
     const char *label = argv[0];
     const char *path = argv[1];
@@ -2240,11 +2271,8 @@ static void drm_log_post_debugfs_selected(int line_number, const char *phase) {
         { "rm_status", "/sys/kernel/debug/dri/0/debug/rm_status", 384 },
         { "hw_fence_status", "/sys/kernel/debug/dri/0/debug/hw_fence_status", 80 },
         { "dsi0_ctrl_reg", "/sys/kernel/debug/dri/0/debug/dsi0_ctrl_reg", 384 },
-        { "dsi0_phy_reg", "/sys/kernel/debug/dri/0/debug/dsi0_phy_reg", 384 },
         { "disp_cc_reg", "/sys/kernel/debug/dri/0/debug/disp_cc_reg", 384 },
         { "dsi1_num_bl_frames", "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames", 80 },
-        { "dsi1_output_bpc", "/sys/kernel/debug/dri/0/DSI-1/output_bpc", 80 },
-        { "dsi1_vrr_range", "/sys/kernel/debug/dri/0/DSI-1/vrr_range", 128 },
         { "panel_ulps_status", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/ulps_status", 80 },
         { "panel_clk_gating_config", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/clk_gating_config", 128 },
         { "panel_cmd_sched_params", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/cmd_sched_params", 192 },
@@ -4121,6 +4149,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "read-file-chunks") == 0 && argc == 5) {
         return cmd_read_file_chunks(line_number, argv);
+    }
+    if (strcmp(command, "write-file-text") == 0 && argc == 3) {
+        return cmd_write_file_text(line_number, argv);
     }
     if (strcmp(command, "read-block") == 0 && argc == 5) {
         return cmd_read_block(line_number, argv);
