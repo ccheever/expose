@@ -237,9 +237,9 @@ The source of truth is `docs/build-infrastructure.md`; this section is only a qu
 
 | Builder | Hostname | Public IPv4 | Status | Best use |
 |---|---|---:|---|---|
-| Builder 1 | `expose-builder-pixel-a` | `162.55.135.198` | provisioned, Tailscale `100.85.211.16`, standard repo path and Pixel common/GKI inputs staged; current-WIP Pixel build-role validation passed | second Pixel lane / urgent cloud builds |
-| Builder 2 | `expose-builder-pixel` | `91.98.185.209` | provisioned, reboot-tested, Tailscale `100.65.137.99`, Pixel+Nothing inputs staged, current-WIP Pixel and Nothing build validations passed (AX162-R, EPYC 9454P, 48C/96T) | Pixel-heavy primary builder; Nothing overflow builder when Pixel is idle |
-| Builder 3 | `expose-builder-nothing` | `142.132.203.62` | provisioned, reboot-tested, Tailscale `100.84.186.119`, current-WIP Nothing build validation passed | Nothing cloud build lane |
+| Builder 1 | `expose-builder-pixel-a` | `162.55.135.198` | provisioned, Tailscale `100.85.211.16`, clean checkout at repo `775c6e7`, clean Pixel smoke passed | second Pixel lane / urgent Pixel cloud builds |
+| Builder 2 | `expose-builder-pixel` | `91.98.185.209` | provisioned, reboot-tested, Tailscale `100.65.137.99`, Pixel+Nothing inputs staged, clean Pixel and Nothing smokes passed (AX162-R, EPYC 9454P, 48C/96T) | Pixel-heavy primary builder; Nothing overflow builder when Pixel is idle |
+| Builder 3 | `expose-builder-nothing` | `142.132.203.62` | provisioned, reboot-tested, Tailscale `100.84.186.119`, clean checkout at repo `775c6e7`, clean Nothing smoke passed | Nothing cloud build lane |
 
 Current access pattern for provisioned builders:
 
@@ -256,13 +256,16 @@ All three builders are enrolled in Tailscale as `expose-builder-pixel-a.tailb248
 
 Builder 2 was originally Hetzner Server Auction #2987214. It was cancelled on 2026-04-29 after two rescue activations + hardware resets each produced no TCP/22 response over a 13-minute polling window from this Mac, while Builders 1 and 3 stayed reachable on the same day. The replacement is an AX162-R dedicated server (#2985407, AMD EPYC 9454P 48C/96T, 251 GiB DDR5, 2 × 1.92 TB Kioxia NVMe, UEFI), ordered and provisioned 2026-04-29 — installed Ubuntu 24.04 via `scripts/cloud-builders/bring-up-hetzner-builder-install.sh` and provisioned via `scripts/cloud-builders/bring-up-hetzner-builder.sh`, with post-install SSH confirmed against the captured installed ED25519 fingerprint. It now has both the Pixel common/GKI checkout and the Nothing clang/source/stock inputs staged, so it can take either compile lane; keep Pixel as its default affinity because it is the largest builder. See `docs/build-infrastructure.md` for the full inventory entry on the new box and the audit-trail entry on the cancelled #2987214.
 
-Current-WIP build-only validations were run on 2026-04-29: Builder 1 Pixel SHA256 `7fbdac76278e015ab539fe44b620ddebf2926178cdb5b488d1beb6edf7313075`, Builder 2 Pixel SHA256 `606042e655b5a5b269bc641fa33257d979af998eda957048fbbcb1703bdeb059`, Builder 2 Nothing SHA256 `1a7f537c805740c58840656fad1af41c3a36e1d0b9e2ebd3b269d5004a88e56b`, and Builder 3 Nothing SHA256 `cccd74239dabfe1bbd717acbf0c7e830779401fd8b8272773e312af1a58edf19`. These do not close the canonical LLP 0125 SHA gates because the manifests reported `repo_dirty=yes` and did not match the older baselines.
+Clean checkouts live at `/home/ccheever/projects/expose-clean-main` and are refreshed from this Mac with `scripts/cloud-builders/sync-clean-checkout.sh --all --ref <ref>`. That script sends a local git bundle, so the builders do not need private GitHub credentials. Use `scripts/cloud-builders/check-builder-health.sh --all` before scheduling work; it reports Tailscale, service, disk, live repo, clean repo, and active-build state.
+
+Role-scoped clean build-only validations were run on 2026-04-29 from repo `775c6e7` with `repo_dirty=no`: Builder 1 Pixel SHA256 `7fbdac76278e015ab539fe44b620ddebf2926178cdb5b488d1beb6edf7313075`, Builder 2 Pixel SHA256 `606042e655b5a5b269bc641fa33257d979af998eda957048fbbcb1703bdeb059`, Builder 2 Nothing SHA256 `cb5f344fe9505a39f71cf8b71b22b4b4a1d2c3ef76eddbbe043952a8a8faec2e`, and Builder 3 Nothing SHA256 `0089dd1ae59641c67494a145820126517538c4d519ec13f0f02b53259e2228ae`. Builder 3's clean smoke ran while another Nothing build was active, so do not use that wall-clock timing as a capacity baseline.
 
 Provisioned builder baseline:
 
 - OS: Ubuntu 24.04.3 LTS
 - user: `ccheever`
 - build root: `/home/ccheever/expose-build`
+- clean repo path: `/home/ccheever/projects/expose-clean-main`
 - cache mount: `/var/cache/expose-build`
 - services: `expose-sccache`, `fail2ban`, `nftables`
 - local ccache: active

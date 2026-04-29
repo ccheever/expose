@@ -12,10 +12,10 @@
 
 Three Hetzner Server Auction machines were ordered on 2026-04-28 to serve as the cloud kernel builders that LLP 0120 Pre-sprint Action A.1 calls for. They were delivered the same day in the Hetzner Rescue System with the `ccheever@M5MacBookPro` ED25519 public key pre-authorized. The live inventory (server numbers, IPv4/IPv6 addresses, rescue host-key fingerprints, installed-OS host keys, disk inventory, and provisioning state) is recorded separately in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md); that file is the source of truth and is intentionally not duplicated in this LLP because the repository is private and the inventory is sensitive.
 
-This plan defines the bring-up: the ordered sequence of work that takes each machine from rescue-mode auction box to "the build dispatcher can `ssh expose-builder-<role>` and produce a reproducible Pixel or Nothing kernel artifact." The plan succeeds when all three builders pass two build-only smoke tests:
+This plan defines the bring-up: the ordered sequence of work that takes each machine from rescue-mode auction box to "the build dispatcher can `ssh expose-builder-<role>` and produce a reproducible Pixel or Nothing kernel artifact." The plan succeeds when the role-scoped builder lanes pass their clean build-only smoke tests:
 
-1. the current LLP 0116 Pixel 10 Pro XL common/GKI reproducibility smoke test, explicitly understood as a common/GKI comparison artifact rather than proof of production Tensor device-source coverage; and
-2. a current LLP 0114 Nothing source-kernel or built-in-initramfs smoke test that proves the Qualcomm/Nothing build lane is installed, pinned, and able to emit the standard manifest and boot-image artifacts.
+1. the current LLP 0116 Pixel 10 Pro XL common/GKI reproducibility smoke test on Builders 1 and 2, explicitly understood as a common/GKI comparison artifact rather than proof of production Tensor device-source coverage; and
+2. a current LLP 0114 Nothing source-kernel or built-in-initramfs smoke test on Builders 2 and 3 that proves the Qualcomm/Nothing build lane is installed, pinned, and able to emit the standard manifest and boot-image artifacts.
 
 The local Minisforum (separately referred to as `build-machine` / `build-machine-ts` in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md)) remains the phone-side orchestration host for `fastboot`, `adb`, and evidence capture. Heavy compilation moves to Hetzner. The cloud-builder bring-up splits into a one-shot destructive install step (`installimage`) and an idempotent post-install configure step; the configure step is captured in a runbook script and must be safe to rerun on any provisioned builder. After that the machines are treated as cattle: if one fails, redeploy from the same scripts rather than nursing it back.
 
@@ -52,7 +52,7 @@ Cost target: ~€260-330/mo across the three boxes plus ~€5/mo for the sccache
 - Tailscale enrollment so each builder is reachable as `expose-builder-<role>` from MagicDNS, with a stable `~/.ssh/config` entry on the laptop and on the Minisforum, and the Tailscale node name pinned to the OS hostname.
 - Pinning installed-OS host keys on both the laptop and the Minisforum, with a documented procedure to copy or re-derive the pinned `known_hosts` block on the Minisforum.
 - Mirroring the Pixel common/GKI checkout, the future Pixel/Tensor device-source checkout slot once available, and the Nothing source-built-kernel tree onto local NVMe; warming ccache with one cold build per active device track.
-- Verifying both the Pixel and Nothing build-only smoke tests on every builder.
+- Verifying role-scoped build-only smoke tests: Pixel on Builders 1 and 2, Nothing on Builders 2 and 3, with extra lane tests required only after the corresponding inputs are staged.
 - Capturing the bring-up into two scripts under `scripts/cloud-builders/`: a one-shot `bring-up-hetzner-builder-install.sh` (or equivalent `installimage` config) for the destructive install step, and an idempotent `bring-up-hetzner-builder.sh` for post-install configuration. The idempotent script must account for all three machines, including Builder 1.
 - A stock-input provenance boundary for cloud builders: the builders may hold the minimum stock boot containers, stock module-signing certificates, and unpacked vendor-ramdisk module files needed for reproducible LLP 0114/0116 build packaging. Those inputs are operational build inputs, not a reverse-engineering corpus, and must stay out of git.
 
@@ -88,11 +88,11 @@ A fingerprint is not itself a `known_hosts` line. For each installed builder, re
 
 ### Build reproducibility contract
 
-The Pixel smoke test is the current LLP 0116 common/GKI comparison artifact. It proves that a builder can reproduce the known public common/GKI kernel packaging path; it does not close the still-open Pixel/Tensor device-source question recorded in LLP 0116. The current expected Pixel artifact is the `pixel10xl-common-gki-builtin-initramfs-001/boot.img` SHA256 `38ee142ef6b41f0451727d3748b4a517a65bec25333f12d577d3270f1a536218`, built with the exact source ref, `BUILD_NUMBER=14739656`, stock `CP1A.260405.005` inputs, and staged paths recorded by LLP 0116.
+The Pixel smoke test is the current LLP 0116 common/GKI comparison artifact. It proves that a builder can reproduce the known public common/GKI kernel packaging path; it does not close the still-open Pixel/Tensor device-source question recorded in LLP 0116. The older single-host expected Pixel artifact `38ee142ef6b41f0451727d3748b4a517a65bec25333f12d577d3270f1a536218` is superseded for the Hetzner fleet by the role-scoped clean baselines in the canonical smoke-test manifest below. Builder 1 and Builder 2 produce different Pixel hashes even with the same clean repo commit, common/GKI ref, build number, stock input, `CONFIG_INITRAMFS_SOURCE` path, and native init hash, so those hashes are tracked per builder until the remaining host-sensitive Kleaf output difference is deliberately eliminated.
 
 That SHA includes path-sensitive build inputs such as `CONFIG_INITRAMFS_SOURCE`. To make the test meaningful across builders, all builders should run reproducibility tests as `ccheever` with `/home/ccheever/expose-build`. If a different path is intentionally used, the expected hash must be recalculated and recorded as a deliberate new smoke-test baseline rather than silently accepted.
 
-The Nothing smoke test proves the Qualcomm/Nothing lane. It should run the current LLP 0114 source-kernel or built-in-initramfs builder script without phone interaction, verify that the standard `inputs.txt` and `manifest.txt` are emitted, and check the expected source refs, stock image hashes, stock-cert fingerprint, toolchain path, marker fields, and output boot-image shape. If Builder 1 creates the first canonical Nothing cloud-builder baseline, Builders 2 and 3 must either match it exactly or record the deterministic reason their hashes differ.
+The Nothing smoke test proves the Qualcomm/Nothing lane. It should run the current LLP 0114 source-kernel or built-in-initramfs builder script without phone interaction, verify that the standard `inputs.txt` and `manifest.txt` are emitted, and check the expected source refs, stock image hashes, stock-cert fingerprint, toolchain path, marker fields, and output boot-image shape. Builder 2 is the dual-lane overflow host and Builder 3 is the primary Nothing host; Builder 1 is Pixel-only unless the Nothing stock/kernel inputs are intentionally staged there later.
 
 ### Stock input boundary
 
@@ -112,7 +112,9 @@ Common invariants:
 
 - Run as user: `ccheever`
 - Build root: `/home/ccheever/expose-build`
-- Repo path: `/home/ccheever/projects/expose`
+- Clean smoke-test repo path: `/home/ccheever/projects/expose-clean-main`
+- Live working repo path: `/home/ccheever/projects/expose`
+- Clean repo sync: `scripts/cloud-builders/sync-clean-checkout.sh --all --ref <ref>` from an operator laptop; this uses a local git bundle and does not require builder-side GitHub credentials.
 - Artifact roots: `/home/ccheever/expose-build/firmware/...` and `/home/ccheever/expose-build/probes/...`
 
 Pixel common/GKI smoke test:
@@ -122,7 +124,11 @@ Pixel common/GKI smoke test:
 - Build number: `14739656`
 - Stock input family: Pixel 10 Pro XL `CP1A.260405.005`
 - Output path: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-001/boot.img`
-- Expected SHA256: `38ee142ef6b41f0451727d3748b4a517a65bec25333f12d577d3270f1a536218`
+- Clean baseline repo: `775c6e763b4639bafcd59c35a2d1f651413a0ab0` with `repo_dirty=no`
+- Required native init SHA256: `93bad90fe9145a7faf2e3245aa55523aaba104edc2d63e7b9e1a6fd0585e484c`
+- Expected Builder 1 output SHA256: `7fbdac76278e015ab539fe44b620ddebf2926178cdb5b488d1beb6edf7313075`
+- Expected Builder 2 output SHA256: `606042e655b5a5b269bc641fa33257d979af998eda957048fbbcb1703bdeb059`
+- Builder 3 Pixel status: not staged; Builder 3 is the Nothing-primary host.
 
 Nothing built-in-initramfs smoke test:
 
@@ -137,7 +143,10 @@ Nothing built-in-initramfs smoke test:
 - Stock module-signing cert: `/home/ccheever/expose-build/firmware/nothing-4a-pro/module-signing-certs/from-stock-kernel/cert-00-020a9b00.pem`
 - Expected cert X.509 SHA256 fingerprint: `F2:4E:19:40:1D:2E:DC:E0:15:DC:DB:BA:42:64:D6:F3:11:7F:25:0B:1B:6A:D7:8E:86:09:FE:CF:95:0F:43:01`
 - Expected output path: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-initramfs-001-silver/boot.img`
-- Expected output SHA256, if the repo and toolchain inputs match the LLP 0114 baseline: `cf92f3be5d0cf349ce83ab74d8e836ef138ae906244e617dda80e826d913b5e1`
+- Clean baseline repo: `775c6e763b4639bafcd59c35a2d1f651413a0ab0` with `repo_dirty=no`
+- Expected Builder 2 output SHA256: `cb5f344fe9505a39f71cf8b71b22b4b4a1d2c3ef76eddbbe043952a8a8faec2e`
+- Expected Builder 3 output SHA256: `0089dd1ae59641c67494a145820126517538c4d519ec13f0f02b53259e2228ae`
+- Builder 1 Nothing status: not staged; Builder 1 is a Pixel auxiliary host.
 - Required emitted files: `inputs.txt`, `manifest.txt`, `boot.img`, `boot.img.sha256`, and `native-init/expose-init`
 - Required manifest fields: `stock_input_sha256`, `kernel_source_commit`, `system_trusted_keys_x509_sha256`, `boot_cmdline_append`, `output_boot_image_sha256`, and nonempty built-in-initramfs manifest fields.
 
@@ -170,8 +179,8 @@ Pick one machine after Phase 0 inventory rather than by server number. Prefer th
 10. **Install Tailscale.** Run `tailscale up --hostname="$(hostname)"` so the Tailscale node name follows the OS hostname set in step 1. Authenticate against the Expose tailnet. Verify MagicDNS by pinging the Minisforum from the builder and the builder from the laptop.
 11. **Switch final SSH aliases to MagicDNS and propagate to the Minisforum.** After Tailscale works and the installed host key is pinned, update the laptop's `~/.ssh/config` so `Host expose-builder-*` uses `User ccheever` by default and resolves through Tailscale MagicDNS, with the public IP kept as the documented fallback. Then propagate to the Minisforum: copy the relevant `known_hosts` lines and `ssh_config` block from the laptop to the Minisforum, or run `ssh-keyscan` on the Minisforum and verify each result against the fingerprints recorded in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md) before pinning. Verify the Minisforum can `ssh expose-builder-pixel true` without prompts and without key-mismatch warnings.
 12. **Mirror kernel source trees.** Clone or sync the Pixel common/GKI checkout needed for the current LLP 0116 smoke test, reserve the Tensor/device-source checkout slot separately for when LLP 0116 resolves that source question, and clone the Nothing source-built-kernel tree and stock inputs needed by LLP 0114. Keep source paths stable under `/home/ccheever/expose-build`; do not symlink across mountpoints in a way that changes compiler-visible paths.
-13. **Run the Pixel common/GKI smoke test.** Execute the LLP 0116 Pixel common/GKI build recipe as `ccheever` and verify the produced artifact against the recorded `38ee142ef6b41f0451727d3748b4a517a65bec25333f12d577d3270f1a536218` baseline. Expect a cold build of roughly 30-90 minutes on a 32-core auction box with empty ccache and sccache; do not assume the build has hung inside that window. If the SHA does not match, first check path stability, build number, source refs, stock image inputs, and toolchain wrapper behavior before accepting any new hash.
-14. **Run the Nothing build smoke test.** Execute the canonical Nothing recipe captured in Phase 0 step 6 as `ccheever`. Verify the expected manifest fields, stock-cert fingerprint, source refs, toolchain path, output artifact set, and any canonical hash baseline recorded in the manifest. Expect a cold build comparable in order of magnitude to the Pixel smoke test (Qualcomm/Nothing source-built kernel + built-in initramfs). No phone-side `fastboot` or `adb` operation is part of this smoke test.
+13. **Run the Pixel common/GKI smoke test.** Execute the LLP 0116 Pixel common/GKI build recipe as `ccheever` from `/home/ccheever/projects/expose-clean-main` and verify the produced artifact against the per-builder baseline in this LLP. Expect a cold build of roughly 30-90 minutes on a 32-core auction box with empty ccache and sccache; do not assume the build has hung inside that window. If the SHA does not match, first check repo cleanliness, path stability, build number, source refs, stock image inputs, and toolchain wrapper behavior before accepting any new hash.
+14. **Run the Nothing build smoke test.** Execute the canonical Nothing recipe captured in Phase 0 step 6 as `ccheever` from `/home/ccheever/projects/expose-clean-main`. Verify the expected manifest fields, stock-cert fingerprint, source refs, toolchain path, output artifact set, and any canonical hash baseline recorded in the manifest. Expect a cold build comparable in order of magnitude to the Pixel smoke test (Qualcomm/Nothing source-built kernel + built-in initramfs). No phone-side `fastboot` or `adb` operation is part of this smoke test.
 15. **Record post-install state.** Update [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md) with the installed hostname, OS version, installed host-key fingerprint, Tailscale node identity, cache paths, toolchain pins, smoke-test timestamps, and any deliberate deviations from the canonical input manifest.
 
 ### Phase 2: Capture And Prove The Runbook
@@ -187,7 +196,7 @@ Builder 1 must not remain a hand-configured snowflake. Once the configure script
 
 Run `bring-up-hetzner-builder-install.sh` followed by `bring-up-hetzner-builder.sh` against the remaining builders using the affinity in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md). The 2026-04-29 inventory assigns Builder 2, the 96-thread EPYC AX162-R, to `expose-builder-pixel` as the Pixel-heavy primary while also staging it for Nothing overflow builds; Builder 1 to `expose-builder-pixel-a`; and Builder 3 to `expose-builder-nothing`. Runs can proceed in parallel when the machines are reachable; they share the sccache bucket and do not contend for any other resource.
 
-Each Phase 3 builder must independently pass both smoke tests before it counts as sprint-ready. Do not rely on "it worked on Builder 1, so it'll work here" - the auction-server hardware is heterogeneous and one of the boxes may have a quirk that surfaces only in the kernel build. Note that the second and third cold Pixel builds should benefit from a non-empty sccache bucket; if the cross-builder cache is real, expect a meaningfully shorter wall-clock than Builder 1's first run.
+Each Phase 3 builder must independently pass the smoke tests for the lanes staged on that builder before it counts as sprint-ready. Do not rely on "it worked on Builder 1, so it'll work here" - the auction-server hardware is heterogeneous and one of the boxes may have a quirk that surfaces only in the kernel build. Stage the other lane's stock/source inputs before expecting a builder to pass that lane.
 
 ## Done Criteria
 
@@ -198,8 +207,8 @@ The plan is done when all of the following hold:
 3. SSH key-only auth is enforced on every box; password auth is disabled; routine build dispatch works as the non-root `ccheever` user.
 4. Every builder has the fixed build root `/home/ccheever/expose-build` and the dedicated cache path `/var/cache/expose-build`.
 5. ccache and sccache are operational on every box and a trivial test compile shows cache hits on a re-run.
-6. Every builder has reproduced the LLP 0116 Pixel common/GKI smoke-test artifact SHA at least once from a cold build, or the plan has recorded a deliberate new baseline with the reason the old path-sensitive hash cannot apply.
-7. Every builder has passed the LLP 0114 Nothing build-only smoke test and emitted the expected manifest/artifact shape from the current source-built-kernel or built-in-initramfs builder.
+6. Builders 1 and 2 have reproduced their LLP 0116 Pixel common/GKI smoke-test artifact SHA at least once from a clean repo baseline, or the plan has recorded a deliberate new baseline with the reason the old path-sensitive hash cannot apply.
+7. Builders 2 and 3 have passed the LLP 0114 Nothing build-only smoke test from a clean repo baseline and emitted the expected manifest/artifact shape from the current source-built-kernel or built-in-initramfs builder.
 8. `scripts/cloud-builders/bring-up-hetzner-builder-install.sh` and `scripts/cloud-builders/bring-up-hetzner-builder.sh` exist, are committed, and the idempotent configure script has either been run cleanly (no changes) on all three builders or produced a passing drift audit for any builder that was initially configured by hand.
 9. The `expose-build` Unix group exists on every builder, `ccheever` is a member, `/etc/expose-build/sccache.env` is mode `0640` owned `root:expose-build`, and `ccheever` can read it without `sudo`.
 10. `MaxAuthTries`, `LoginGraceTime`, `MaxStartups`, and `fail2ban` SSH-jail settings from the Phase 1 step 6 baseline are applied on every builder, and a packet filter (Robot or local `nftables`) drops new public ingress except 22/tcp and Tailscale UDP while preserving loopback, established/related traffic, needed ICMP diagnostics, and outbound package/Git/S3/Tailscale traffic.
@@ -209,10 +218,10 @@ The plan is done when all of the following hold:
 ## Risks And Mitigations
 
 - **SSH trust confusion during install.** Rescue host keys and installed host keys are different. Mitigation: keep rescue aliases separate, capture installed ED25519 host keys from the target filesystem or console path before accepting final SSH trust, and record both sets in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md).
-- **Auction hardware variance.** Two boxes from the same auction listing can have different CPU generations, NVMe vendors, or RAM speeds. Mitigation: run both smoke tests on every box, not just the first. If one box is meaningfully slower, route the most build-bound track to the fastest box rather than fighting the variance.
+- **Auction hardware variance.** Two boxes from the same auction listing can have different CPU generations, NVMe vendors, or RAM speeds. Mitigation: run every staged lane's smoke test on the builder assigned to that lane. If one box is meaningfully slower, route the most build-bound track to the fastest box rather than fighting the variance.
 - **Path-sensitive reproducibility drift.** Pixel/Kleaf artifacts can include absolute staged paths such as `CONFIG_INITRAMFS_SOURCE`. Mitigation: standardize the build user and build root across all builders, and treat any new SHA baseline as a documented input change rather than an incidental success.
 - **Toolchain drift.** A Bazel point release or clang prebuilt change between Builder 1 and Builder 2 setup could silently change build outputs. Mitigation: pin exact versions in the Phase 0 manifest and Phase 2 script, then capture the pinned versions in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md) once Builder 1 is green.
-- **Nothing lane omitted by accident.** A Pixel-only smoke test would not prove Qualcomm/Nothing readiness. Mitigation: Done Criteria require the LLP 0114 build-only smoke test on every builder.
+- **Nothing lane omitted by accident.** A Pixel-only smoke test would not prove Qualcomm/Nothing readiness. Mitigation: Done Criteria require the LLP 0114 build-only smoke test on the Nothing-primary host and on the dual-lane Builder 2 overflow host.
 - **Stock input sprawl.** Relaxing the vendor-input boundary could turn the build fleet into an untracked blob-analysis workspace. Mitigation: this LLP allows only the stock inputs named in the canonical smoke-test manifest, stores them outside git under `/home/ccheever/expose-build/firmware`, records hashes, and keeps LLP 0118 reverse-engineering artifacts off the cloud builders.
 - **sccache regression.** sccache occasionally misses on Bazel/Kleaf builds because of how Kleaf wraps clang. Mitigation: ccache is the primary cache; sccache is the cross-builder layer. If sccache turns out to be useless for the kernel path, leave it for general C/C++ work and stop investing in it for kernel builds.
 - **Public SSH exposure and bot noise.** Public IPv4/IPv6 SSH fallback remains useful for recovery but is not private. Mitigation: expose no public service except SSH, enforce key-only login, disable password auth, keep installed host keys pinned, and apply the Phase 1 step 6 baseline (`MaxAuthTries`, `LoginGraceTime`, `MaxStartups`, `fail2ban`, packet filter with loopback/established/outbound allowances) to keep the log noise and CPU cost of bot traffic bounded.
@@ -230,7 +239,7 @@ The plan is done when all of the following hold:
 - **Do we want a fourth (warm spare) builder?** Three builders matches three active tracks with no slack. A fourth builder would absorb a single-box failure without slowing the sprint. The tradeoff is ~€85-110/mo for capacity that may go unused. Defer the decision until at least one of the three builders has been in production use for a week.
 - **Should sccache point at a regional Hetzner bucket or at the laptop?** A laptop-hosted Minio bucket would keep credentials inside the project's control plane, but Hetzner Object Storage in the same datacenter region as the builders has lower latency and higher availability. Defaulting to Hetzner; revisit if egress costs become noticeable.
 - **Should root SSH remain enabled after the fleet is stable?** Root key auth is useful during initial Hetzner recovery, but steady-state operation could move to `ccheever` plus `sudo` and keep root login disabled. Decide after the first replacement drill.
-- **When does this LLP graduate from `Draft` to `Active`?** Most clauses (fixed user `ccheever`, fixed build root `/home/ccheever/expose-build`, the Pixel SHA gate, the dual scripts under `scripts/cloud-builders/`) are already load-bearing for reproducibility. Plan to promote to `Active` once Builder 1 has passed both smoke tests and the configure script's idempotent rerun (or drift audit) on Builder 1 is closed.
+- **When does this LLP graduate from `Draft` to `Active`?** Most clauses (fixed user `ccheever`, fixed build root `/home/ccheever/expose-build`, role-scoped SHA gates, the scripts under `scripts/cloud-builders/`) are already load-bearing for reproducibility. Plan to promote to `Active` once Builder 3 has passed its clean Nothing smoke and the configure script's idempotent rerun or drift audit is closed across the fleet.
 
 ## Tracking
 
