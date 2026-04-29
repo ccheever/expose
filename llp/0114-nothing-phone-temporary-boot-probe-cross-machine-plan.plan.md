@@ -3577,7 +3577,7 @@ Pink M10 EUD-preload no-handoff USB-control result, 2026-04-29 UTC:
   function/descriptors toward a host driver Windows or macOS will actually
   bind.
 
-Clear M10 EUD-preload gadget-bind serial console result, 2026-04-29 UTC:
+Clear M10 EUD-preload gadget-bind serial console results, 2026-04-29 UTC:
 
 - `bootimg-builtin-native-stage0-m10-usb-eud-bind-011-clear-ioreg`
   built from `acf2dfa12723598bea286a7fd21165e10c21e8e0`,
@@ -3592,32 +3592,62 @@ Clear M10 EUD-preload gadget-bind serial console result, 2026-04-29 UTC:
   `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T014129Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-011-clear-ioreg-host-usb-ioreg-monitor/`,
   manual boot/serial evidence
   `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T014150Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-011-clear-ioreg-manual/`,
+  post-probe bootloader state
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T014600Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-011-clear-ioreg-fastboot/`,
   and post-return Android evidence
-  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T014610Z/`.
-- boot result: `fastboot boot` returned `0`; the device left fastboot, later
-  exposed Android over `adb`, and post-return Android evidence showed
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T014617Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-011-clear-ioreg/`.
+- `011` boot result: `fastboot boot` returned `0`; the device left fastboot,
+  the runner timed out with `result=unknown`, fastboot later reappeared, and a
+  manual reboot returned stock Android. Post-return Android evidence showed
   `sys_boot_completed=1`, slot `_a`, verified boot state `orange`, bootloader
   `00324-PAKALA-1`, and stock Nothing `FroggerPro` fingerprint.
-- host USB result: the macOS monitor saw one serial-device change and added
-  `/dev/cu.usbmodem1101` plus `/dev/tty.usbmodem1101`. `ioreg` retained
+- `011` host USB result: the macOS monitor saw `/dev/cu.usbmodem1101` plus
+  `/dev/tty.usbmodem1101` appear. `ioreg` retained
   `Expose Stage0 Console@01100000`, `USB Vendor Name` `Expose OS`,
-  `idVendor = 7531` (`0x1d6b`), `idProduct = 260` (`0x0104`), and a
-  registered/matched/active `IOUSBHostDevice`.
-- same-boot control result: opening `/dev/cu.usbmodem1101` during the dwell
-  read stage0 prompts from tick `23` through tick `30`:
-  `EXPOSE stage0 tick=N command=status|reboot|panic`. This proves that the
-  Clear M10 path can bind the configfs ACM gadget and move bytes from stage0
-  userspace to the macOS host in the same temporary boot.
-- capture caveat: a full post-probe bootloader-state bundle was not captured
-  for this run. Fastboot was observed after the serial endpoint disappeared,
-  but the scripted capture missed the narrow return window and Android was
-  already back by the follow-up visibility check.
-- interpretation: this supersedes the `010` Mac-host descriptor-mismatch
-  concern. The active M10 frontier is now the control protocol itself: open the
-  serial endpoint earlier, send `status` during the same boot, capture the
-  response, then test `reboot` only after the status path is reliable. Also
-  adjust the bootloader-return capture path so a fastboot return window is
-  recorded even when the phone quickly continues to Android.
+  `idVendor = 7531` (`0x1d6b`), `idProduct = 260` (`0x0104`),
+  `AppleUSBACMControl`, `AppleUSBACMData`, and an `IOSerialBSDClient` with
+  `IOCalloutDevice=/dev/cu.usbmodem1101`. This supersedes the earlier `010`
+  Mac-host descriptor-mismatch concern.
+- `012` reran the same boot image while
+  `scripts/monitor-macos-usb-serial-console.sh` opened the callout device.
+  Evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015047Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-012-clear-serial-open-host-serial-console/`,
+  host USB monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015052Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-012-clear-serial-open-host-usb-ioreg-monitor/`,
+  runner
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015059Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-012-clear-serial-open/`,
+  post-fastboot state
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T015201Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-012-clear-serial-open-fastboot/`,
+  and final Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015235Z-post-final-bootimg-builtin-native-stage0-m10-usb-eud-bind-012-clear-serial-open/`.
+- `012` serial result: the host captured `1521` bytes, exactly stage0 prompts
+  from tick `1` through tick `30`:
+  `EXPOSE stage0 tick=N command=status|reboot|panic`. Host-side writes of
+  `status` and `reboot` both returned success, but stage0 continued printing
+  through tick `30` and returned to bootloader fastboot. This proves the
+  stage0-to-host data path but does not prove host-to-stage0 command delivery.
+- `013` changed only the macOS serial monitor to keep one bidirectional fd
+  open for both the reader and writer, then sent `reboot` five seconds after
+  opening. Evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015716Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-013-clear-bidir-reboot-host-serial-console/`,
+  host USB monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015722Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-013-clear-bidir-reboot-host-usb-ioreg-monitor/`,
+  runner
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015729Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-013-clear-bidir-reboot/`,
+  post-fastboot state
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T015831Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-013-clear-bidir-reboot-fastboot/`,
+  and final Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015847Z-post-final-bootimg-builtin-native-stage0-m10-usb-eud-bind-013-clear-bidir-reboot/`.
+- `013` result: the serial monitor again captured `1521` bytes, ticks `1`
+  through `30`, and the phone returned to bootloader fastboot before manual
+  reboot to stock Android. Final Android evidence showed `sys_boot_completed=1`,
+  slot `_a`, verified boot state `orange`, bootloader `00324-PAKALA-1`, and the
+  stock Nothing `FroggerPro` fingerprint.
+- interpretation: M10 now has a usable same-boot, host-visible ACM output
+  channel from stage0 on macOS. The active frontier is bidirectional control:
+  either adjust the gadget or line discipline so host writes reach
+  `/dev/ttyGS0`, or add stronger device-side diagnostics/ACKs around the
+  stage0 `read()` path before treating the command channel as operational.
 
 Silver M10 role-force handoff result, 2026-04-28:
 
