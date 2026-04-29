@@ -76,6 +76,16 @@ The build-machine artifact lives at `$HOME/expose-build/firmware/pixel-10-pro-xl
 
 This is deliberately labeled a common/GKI comparison artifact, not a proven Pixel 10 Pro XL / Tensor G5 production-device kernel. The next phone-side decision is whether to run it as a transient `fastboot boot` probe to answer the narrow question "does built-in `/expose-init` run and hand off on mustang under this common/GKI kernel?", while continuing to treat missing Tensor device source as the main source-coverage gap.
 
+### Progress note: P1 common/GKI boot runs, 2026-04-28
+
+The first two transient phone-side runs are recorded in `docs/pixel-10-pro-xl-stage0-portability-m2-notes.md`. Both runs were executed against Pixel 10 Pro XL serial `58160DLCQ001ZL` from `build-machine` with serial pinning.
+
+`pixel10xl-common-gki-builtin-initramfs-001/boot.img` was accepted by `fastboot boot`, returned to Android, reached `sys.boot_completed=1`, and showed the replacement source-built common/GKI kernel in `/proc/version`. `/proc/cmdline` included `rdinit=/expose-init init=/expose-init expose.probe=pixel10xl-common-gki-builtin-initramfs-001 panic=30`. Same-boot logcat did not contain `EXPOSE-BUILTIN-NATIVE-INIT`.
+
+A second artifact, `pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002`, enabled `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`, `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`, `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`, and `STAGE0_DWELL_SECONDS=3`. It was also accepted by `fastboot boot`, returned to Android, reached `sys.boot_completed=1`, and showed the replacement source-built common/GKI kernel. Its post-boot bundle still had empty `logcat-builtin-initramfs.txt` and `logcat-last-builtin-initramfs.txt`; `logcat -L` was not available as a useful unprivileged evidence channel on this Pixel run.
+
+This is good kernel-portability progress but not P1 success. The current common/GKI `boot.img` path proves that Pixel can transiently run our source-built kernel and return cleanly to stock Android. It does not yet prove native stage0 entry. The next technical frontier is Pixel first-stage ramdisk / bootconfig selection: stock `vendor_boot` / `init_boot` contributes `init=/init`, and relying only on `boot.img` cmdline append plus `CONFIG_INITRAMFS_SOURCE` has not produced observable `/expose-init` execution.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.
@@ -119,7 +129,8 @@ Goal: make the Pixel evidence path first-class for the source-kernel built-in-in
 Tasks:
 
 1. Update the Pixel runner/evidence contract so it records:
-   - `EXPOSE-BUILTIN-NATIVE-INIT` logcat lines
+   - `EXPOSE-BUILTIN-NATIVE-INIT` and `EXPOSE-STAGE0` logcat lines
+   - current and previous-boot logcat captures when the device exposes `logcat -L`
    - source-kernel `/proc/version` marker
    - `/proc/cmdline` with `rdinit=/expose-init init=/expose-init`
    - probe label, boot image path, and boot image `sha256`
@@ -258,6 +269,7 @@ If the answer is "stage0 entry is portable," the Pixel can sit idle until Expose
 3. Which Pixel kernel artifact should replace the stock `boot.img` kernel payload, and does it need compression or signing treatment beyond the LLP 0108 footer-aware repack?
 4. Does Pixel's verified-boot enforcement on an unlocked device with `fastboot boot` of a source-built kernel work with the footer-aware `boot.img` recipe, or does it require any persistent `vbmeta` change that would disqualify this as a pure transient probe?
 5. Does same-boot Android logcat retain `EXPOSE-BUILTIN-NATIVE-INIT` markers on Pixel when `/expose-init` immediately hands off to stock `/init`?
-6. Does Tensor expose by-name storage before stock init without Pixel vendor-module loading?
-7. If Tensor needs vendor-module loading, is the module dependency surface simple enough to keep in this bounded workstream?
-8. After the first proven Pixel handoff, is the device-specific surface small enough that a third device target becomes a builder-only addition?
+6. Does Pixel require an `init_boot` / vendor-ramdisk-aware entrypoint strategy, such as a first-stage `/init` wrapper, because stock bootconfig's `init=/init` path wins over the `boot.img` cmdline `rdinit=/expose-init` append?
+7. Does Tensor expose by-name storage before stock init without Pixel vendor-module loading?
+8. If Tensor needs vendor-module loading, is the module dependency surface simple enough to keep in this bounded workstream?
+9. After the first proven Pixel handoff, is the device-specific surface small enough that a third device target becomes a builder-only addition?

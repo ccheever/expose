@@ -10,6 +10,7 @@ OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTPUT_DIR="$OUTPUT_ROOT/$STAMP"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-120}"
+WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-60}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
 TARGET_PROCESS_NAME="${TARGET_PROCESS_NAME:-busybox}"
 TARGET_PROCESS_PREFIX="${TARGET_PROCESS_PREFIX:-busybox}"
@@ -219,11 +220,35 @@ wait_for_adb_shell() {
     exit 1
 }
 
+wait_for_boot_completed() {
+    local timeout="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-0}"
+    local deadline
+    local boot_completed=""
+
+    if [ "$timeout" -le 0 ]; then
+        return 0
+    fi
+
+    deadline=$((SECONDS + timeout))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | trim_cr || true)"
+        if [ "$boot_completed" = "1" ]; then
+            return 0
+        fi
+        sleep 2
+    done
+
+    echo "Timed out waiting for sys.boot_completed=1; continuing with degraded postboot capture." >&2
+    FAILURES+=("sys-boot-completed")
+    return 0
+}
+
 require_command adb
 
 echo "Waiting for device to become reachable over adb"
 wait_for_adb_shell
 assert_adb_product_if_available
+wait_for_boot_completed
 
 mkdir -p "$OUTPUT_DIR"
 ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"

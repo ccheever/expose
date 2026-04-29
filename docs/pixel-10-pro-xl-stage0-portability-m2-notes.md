@@ -104,6 +104,50 @@ Expected same-boot evidence, if this is run with transient `fastboot boot`, is:
 - logcat contains `EXPOSE-BUILTIN-NATIVE-INIT` entry and handoff markers
 - Android returns to `sys.boot_completed=1` with the stock CP1A fingerprint
 
+## Phone-Side Run Results
+
+Two transient `fastboot boot` runs were executed on the Pixel 10 Pro XL (`58160DLCQ001ZL`) from `build-machine`.
+
+The first run used `pixel10xl-common-gki-builtin-initramfs-001/boot.img`:
+
+- `fastboot boot` accepted the image: send `OKAY`, boot `OKAY`
+- Android returned under the replacement common/GKI kernel
+- post-boot evidence bundle: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260428T235029Z`
+- `sys.boot_completed=1`
+- `/proc/version` reported `6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k`
+- `/proc/cmdline` included `rdinit=/expose-init init=/expose-init expose.probe=pixel10xl-common-gki-builtin-initramfs-001 panic=30`
+- no `EXPOSE-BUILTIN-NATIVE-INIT` markers were found in same-boot logcat
+
+The second run used a marker-strengthened artifact:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img
+```
+
+Key inputs:
+
+- SHA256: `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`
+- `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`
+- `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`
+- `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`
+- `STAGE0_DWELL_SECONDS=3`
+
+Run result:
+
+- `fastboot boot` accepted the image: send `OKAY`, boot `OKAY`
+- Android returned under the replacement common/GKI kernel
+- post-boot evidence bundle: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260428T235953Z`
+- `sys.boot_completed=1`
+- stock fingerprint remained `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`
+- `/proc/version` again reported the replacement source-built common/GKI kernel
+- `/proc/cmdline` included `rdinit=/expose-init init=/expose-init expose.probe=pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002 panic=30`
+- `logcat-builtin-initramfs.txt` and `logcat-last-builtin-initramfs.txt` were empty
+- `adb logcat -L -b all -d` returned `logcat: Logcat read failure: No such file or directory`, so Pixel did not expose a useful pmsg/last-log channel through unprivileged logcat in this run
+
+These runs are **not P1 success**. They prove that the Pixel accepts and boots the transient source-built common/GKI kernel and returns cleanly to stock Android, but they do not prove native `/expose-init` ran as PID 1.
+
+The likely next technical frontier is Pixel first-stage ramdisk selection, not generic boot-image repacking. Stock `vendor_boot` / `init_boot` bootconfig contributes `init=/init`, and the current `boot.img` cmdline append plus built-in `CONFIG_INITRAMFS_SOURCE` has not produced observable `/expose-init` entry. The next artifact should inspect the stock `init_boot` / vendor ramdisk path and test an entrypoint strategy that works with Pixel's first-stage init contract rather than relying only on `rdinit=/expose-init`.
+
 ## Run Command
 
 The manifest records the suggested transient boot command:
@@ -124,7 +168,7 @@ PROBE_BOOT_IMAGE=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-imag
 
 ## Risk Read
 
-This artifact is structurally ready for review as a transient `fastboot boot` probe:
+This artifact is structurally valid as a transient `fastboot boot` probe:
 
 - no persistent partition write is part of the artifact
 - the stock `boot.img` size and boot AVB footer metadata are preserved
@@ -132,4 +176,4 @@ This artifact is structurally ready for review as a transient `fastboot boot` pr
 - IKCONFIG proves `CONFIG_INITRAMFS_SOURCE` is set
 - the manifest clearly labels the source limitation
 
-The remaining risk is not packaging; it is whether `mustang` will boot a public common/GKI comparison kernel without the missing Tensor G5 device-kernel source and device module path. A failure to return to Android should be treated as source-coverage evidence, not as an OS-bring-up failure.
+The first phone-side risk has been retired: `mustang` will transiently boot this public common/GKI comparison kernel and return to Android. The remaining risk is entrypoint control. Until `/expose-init` or an equivalent native wrapper is observed before stock first-stage init, this path is a kernel portability result, not an Expose stage0 control result.
