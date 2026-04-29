@@ -3301,6 +3301,67 @@ Candidate shape:
   stock `/init`, reaches bootloader by itself, and stock `boot_a` restore
   returns Android to `sys.boot_completed=1`
 
+Result, 2026-04-29 UTC:
+
+- execution label:
+  `clear-autonomous-001`
+- persistent drill bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/persistent-boot-drill/20260429T004202Z-clear-autonomous-001/`
+- pre-write bootloader-state bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T004203Z-clear-autonomous-001-pre-persistent/`
+- probe image:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-clear-no-handoff-autonomous-001/boot.img`
+- probe SHA-256:
+  `05a2a925350c6c924fd85aad345764c3cb5d6d2c2b0c3bfe029f8870f7b64917`
+- repo commit in probe manifest:
+  `ddc9b1575be87e88402cd74ce7065835256837bc`
+- probe inputs: `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`,
+  `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1`,
+  `VENDOR_MODULE_EXPAND_DEPS=1`, `STAGE0_MODULE_LOAD_PASSES=1`,
+  `STAGE0_CONTROL_SECONDS=30`, and `STAGE0_DWELL_SECONDS=90`
+- pre-write fastboot gates: `current-slot: a`, `is-userspace: no`,
+  `unlocked: yes`, and `partition-size:boot_a: 0x6000000`
+- probe flash command result: `fastboot flash boot_a` sent `98304 KB`, wrote
+  `boot_a` `OKAY`, and exited `0`
+- no-handoff exit result: the phone returned to bootloader fastboot by itself;
+  the post-probe fastboot capture reported serial `00339362A001843`,
+  `current-slot: a`, and `is-userspace: no`
+- stock restore command result: `fastboot flash boot_a` sent `98304 KB`, wrote
+  `boot_a` `OKAY`, and exited `0`
+- post-restore result: Android returned with `sys.boot_completed=1`, slot
+  `_a`, verified boot state `orange`, bootloader `00324-PAKALA-1`, system
+  fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`,
+  bootimage fingerprint
+  `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`,
+  and `/proc/version` `kleaf@build-host`
+- evidence limitation: unprivileged Android denied or lacked direct
+  `proc-cmdline`, `dmesg`, `pstore-ls`, and `proc-last-kmsg` captures, and no
+  `EXPOSE` pmsg/logcat markers were recovered after stock restore. The positive
+  signal for this drill is therefore the bootloader-exit/restore transcript,
+  not durable stage0 internals.
+- host USB note: after the evidence bundle was captured, the Mac lost ADB and
+  fastboot enumeration for this phone again. That happened after the successful
+  post-restore capture, so it should be tracked as a USB bench stability issue
+  rather than as evidence that the persistent boot drill failed.
+- interpretation: this crosses the persistent no-handoff loop-breaker
+  boundary. Expose-owned PID 1 can now run from installed `boot_a` without
+  handing off to stock init and deliberately return the device to bootloader
+  fastboot, where stock `boot_a` rollback can be applied in the same host
+  session. The missing piece is a more reliable durable stage0 evidence channel
+  than unprivileged post-restore pmsg/pstore reads.
+
 Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
 
 - label:
