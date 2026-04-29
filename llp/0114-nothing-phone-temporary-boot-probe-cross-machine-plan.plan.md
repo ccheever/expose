@@ -2667,10 +2667,10 @@ Interpretation:
 
 ### M10: Same-Boot USB Control Surface
 
-Status: Clear EUD-preload ACM binds and enumerates on macOS, but no host
-serial/control endpoint exists yet. Pink EUD-preload M10 temporary and
-persistent `boot_a` no-handoff drills return safely on Windows, also without a
-host-visible endpoint.
+Status: Clear EUD-preload ACM and NCM both bind and enumerate on macOS, but no
+host serial/network/control endpoint exists yet. Pink EUD-preload M10 temporary
+and persistent `boot_a` no-handoff drills return safely on Windows, also
+without a host-visible endpoint.
 
 Goal:
 
@@ -3482,6 +3482,58 @@ Clear M10 EUD-preload gadget-bind pmsg and host-enumeration results,
   `/dev/ttyACM*` control channel. For the Mac host, the next faster options are
   either try ECM/NCM/HID configfs functions or adjust ACM descriptors/IDs until
   macOS binds a driver.
+
+Clear M10 EUD-preload NCM gadget-bind result, 2026-04-29 UTC:
+
+- `bootimg-builtin-native-stage0-m10-usb-ncm-011-clear` built from
+  `6975aa2cd269611893472228e847153286fd6d08`, `repo_dirty=no`, boot image
+  SHA-256 `caea6fae8596eeaaae4e9b8daf1d760d62ca5fcba46ae7a8255836dded03d2d5`.
+  The source change added `NATIVE_INIT_STAGE0_USB_GADGET_NCM=1`, which keeps
+  the same no-handoff M10 bind path but swaps the configfs function from
+  `acm.usb0` to `ncm.usb0` and records network snapshots instead of `ttyGS0`
+  writes.
+- build/run inputs matched the successful `010` Clear ACM bind path:
+  EUD-preload vendor modules, expanded dependency list, stock-layout pmsg
+  ramoops parameters, `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`,
+  `NATIVE_INIT_STAGE0_USB_GADGET_NCM=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`,
+  `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1`,
+  `NATIVE_INIT_STAGE0_NO_HANDOFF_PANIC_EXIT=1`, and a 30-second dwell.
+- evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T020051Z-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear/`,
+  post-probe Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T020259Z/`,
+  host USB monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T015948Z-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear-host-usb-monitor/`,
+  host network monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T020040Z-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear-host-net-monitor/`,
+  and post-probe bootloader evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T020306Z-post-bootimg-builtin-native-stage0-m10-usb-ncm-011-clear-fastboot/`.
+- device result: runner status `0`, `result=android`; Android returned healthy
+  with serial `00339362A001843`, slot `_a`, verified boot state `orange`, and
+  `sys.boot_completed=1`. The post-capture bootloader drill also reported
+  `unlocked=yes`, `current_slot=a`, and the device then returned to Android
+  ADB.
+- pmsg result: `logcat -L` recovered `usb_bind result=ok
+  udc=a600000.dwc3 function=ncm.usb0` followed by `usb_ncm_tick` records at
+  ticks `0`, `5`, `10`, `15`, `20`, and `25`, each with `net=14`.
+- host USB result: macOS retained a snapshot of
+  `Expose Stage0 NCM@01100000` with `USB Vendor Name` `Expose OS`, serial
+  `expose-stage0-clear`, `idVendor = 7531` (`0x1d6b`), `idProduct = 261`
+  (`0x0105`), `USB Product Name` `Expose Stage0 NCM`, and
+  `UsbEnumerationState = 2`. Like ACM, it remained `!registered, !matched`.
+- host network result: the network monitor changed during the run, but
+  `ifconfig -l` did not gain a new interface when the Expose NCM device was
+  visible; the interface list was unchanged between initial, NCM-visible, and
+  final snapshots. Existing `anpi*` / `en*` NCM-private interfaces were already
+  present before the probe and are not evidence of an Expose link.
+- interpretation: NCM confirms that the configfs gadget function can be swapped
+  and bound under stage0, but macOS still stops at a device-level USB match.
+  The next same-host M10 attempt should either try a different function macOS is
+  more likely to claim (`ecm.usb0` or HID), or change descriptors/vendor IDs
+  and capture interface-level `ioreg` state to learn why macOS does not set a
+  usable configuration.
 
 Pink M10 EUD-preload no-handoff USB-control result, 2026-04-29 UTC:
 
