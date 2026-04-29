@@ -12,6 +12,9 @@ param(
     [string]$ExpectedStockSha256 = "ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87",
     [Int64]$ExpectedProbeLength = 100663296,
     [Int64]$ExpectedStockLength = 100663296,
+    [ValidateSet("Android", "Fastboot")]
+    [string]$ExpectedProbeResult = "Android",
+    [string]$ExpectedProbeKernelMarker = "expose-persist-stage0-001",
     [int]$FastbootWaitSeconds = 90,
     [int]$AdbWaitSeconds = 240,
     [switch]$SkipRestore
@@ -208,6 +211,16 @@ function Assert-FastbootPreconditions {
     }
 }
 
+function Capture-FastbootState {
+    param([string]$Prefix)
+
+    Run-Logged -Name "$Prefix-fastboot-devices" -Exe $Fastboot -CommandArgs @("devices") | Out-Null
+    Run-Logged -Name "$Prefix-fastboot-current-slot" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "current-slot")) | Out-Null
+    Run-Logged -Name "$Prefix-fastboot-is-userspace" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "is-userspace")) | Out-Null
+    Run-Logged -Name "$Prefix-fastboot-unlocked" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "unlocked")) | Out-Null
+    Run-Logged -Name "$Prefix-fastboot-boot-a-size" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "partition-size:boot_a")) | Out-Null
+}
+
 function Flash-BootA {
     param(
         [string]$Name,
@@ -225,6 +238,8 @@ Add-Summary "label=$Label"
 Add-Summary "output_dir=$Out"
 Add-Summary "serial=$Serial"
 Add-Summary "skip_restore=$($SkipRestore.IsPresent)"
+Add-Summary "expected_probe_result=$ExpectedProbeResult"
+Add-Summary "expected_probe_kernel_marker=$ExpectedProbeKernelMarker"
 Add-Summary "adb=$Adb"
 Add-Summary "fastboot=$Fastboot"
 
@@ -255,6 +270,69 @@ Assert-FastbootPreconditions
 Flash-BootA -Name "fastboot-flash-probe-boot_a" -Image $ProbeImage
 Run-Logged -Name "fastboot-reboot-after-probe" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("reboot")) | Out-Null
 
+if ($ExpectedProbeResult -eq "Fastboot") {
+    $ProbeFastbootOk = Wait-Fastboot
+    Add-Summary "probe_fastboot_ok=$ProbeFastbootOk"
+
+    if (-not $ProbeFastbootOk) {
+        $UnexpectedProbeBootOk = Wait-AdbBootCompleted
+        Add-Summary "unexpected_probe_boot_ok=$UnexpectedProbeBootOk"
+        if ($UnexpectedProbeBootOk) {
+            Capture-AdbState -Prefix "unexpected-post-probe"
+            if (-not $SkipRestore) {
+                Run-Logged -Name "adb-reboot-bootloader-for-unexpected-restore" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("reboot", "bootloader")) | Out-Null
+                if (Wait-Fastboot) {
+                    Flash-BootA -Name "fastboot-flash-stock-boot_a-after-unexpected-android" -Image $StockBootImage
+                    Run-Logged -Name "fastboot-reboot-after-unexpected-restore" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("reboot")) | Out-Null
+                    $UnexpectedRestoreBootOk = Wait-AdbBootCompleted
+                    Add-Summary "unexpected_restore_boot_ok=$UnexpectedRestoreBootOk"
+                    if ($UnexpectedRestoreBootOk) {
+                        Capture-AdbState -Prefix "post-unexpected-restore"
+                    }
+                } else {
+                    Add-Summary "unexpected_restore_fastboot_ok=False"
+                }
+            }
+        } else {
+            Run-Logged -Name "failure-fastboot-devices-after-probe" -Exe $Fastboot -CommandArgs @("devices") | Out-Null
+        }
+        Add-Summary "status=failed"
+        Add-Summary "error=persistent boot_a probe did not reach expected bootloader fastboot"
+        Add-Summary "manual_restore_command=`"$Fastboot`" flash boot_a `"$StockBootImage`""
+        throw "persistent boot_a probe did not reach expected bootloader fastboot"
+    }
+
+    Capture-FastbootState -Prefix "post-probe"
+
+    if ($SkipRestore) {
+        Add-Summary "status=passed"
+        Add-Summary "result=persistent boot_a no-handoff probe reached bootloader fastboot; stock restore skipped"
+        Write-Host "Saved drill evidence to: $Out"
+        exit 0
+    }
+
+    Flash-BootA -Name "fastboot-flash-stock-boot_a" -Image $StockBootImage
+    Run-Logged -Name "fastboot-reboot-after-restore" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("reboot")) | Out-Null
+
+    $RestoreBootOk = Wait-AdbBootCompleted
+    Add-Summary "restore_boot_ok=$RestoreBootOk"
+    if (-not $RestoreBootOk) {
+        throw "Android did not boot after stock boot_a restore"
+    }
+
+    Capture-AdbState -Prefix "post-restore"
+    $PostRestoreKernel = Adb-OneLine -CommandArgs @("shell", "cat", "/proc/version")
+    Add-Summary "post_restore_kernel=$PostRestoreKernel"
+    if ($PostRestoreKernel -notmatch "kleaf@build-host") {
+        throw "stock kernel marker missing after restore"
+    }
+
+    Add-Summary "status=passed"
+    Add-Summary "result=persistent boot_a no-handoff bootloader-exit drill completed"
+    Write-Host "Saved drill evidence to: $Out"
+    exit 0
+}
+
 $ProbeBootOk = Wait-AdbBootCompleted
 Add-Summary "probe_boot_ok=$ProbeBootOk"
 
@@ -267,7 +345,7 @@ if ($ProbeBootOk) {
     if ($PostProbeSlot -ne "_a") {
         throw "post-probe slot changed unexpectedly"
     }
-    if ($PostProbeKernel -notmatch "expose-persist-stage0-001") {
+    if ($ExpectedProbeKernelMarker -and $PostProbeKernel -notmatch [regex]::Escape($ExpectedProbeKernelMarker)) {
         throw "post-probe kernel marker missing from /proc/version"
     }
 } else {

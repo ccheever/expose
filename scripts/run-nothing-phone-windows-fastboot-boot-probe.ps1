@@ -9,6 +9,9 @@ param(
     [string]$BootImage = "",
     [string]$ExpectedBootSha256 = "0e2985a2348274dc1e58bafbce3b700648eedaf991afcba023ae23153ba5f087",
     [Int64]$ExpectedBootLength = 100663296,
+    [ValidateSet("Android", "Fastboot")]
+    [string]$ExpectedResult = "Android",
+    [switch]$RebootFastbootToAndroid,
     [int]$FastbootWaitSeconds = 90,
     [int]$AdbWaitSeconds = 300
 )
@@ -211,6 +214,8 @@ Add-Summary "output_dir=$Out"
 Add-Summary "serial=$Serial"
 Add-Summary "adb=$Adb"
 Add-Summary "fastboot=$Fastboot"
+Add-Summary "expected_result=$ExpectedResult"
+Add-Summary "reboot_fastboot_to_android=$($RebootFastbootToAndroid.IsPresent)"
 
 Assert-Image
 
@@ -245,6 +250,47 @@ $BootOk = Run-Logged -Name "fastboot-boot-probe" -Exe $Fastboot -CommandArgs @(A
 Add-Summary "fastboot_boot_command_ok=$BootOk"
 if (-not $BootOk) {
     throw "fastboot boot failed"
+}
+
+if ($ExpectedResult -eq "Fastboot") {
+    $PostFastbootOk = Wait-Fastboot
+    Add-Summary "post_fastboot_ok=$PostFastbootOk"
+
+    if ($PostFastbootOk) {
+        Capture-FastbootState -Prefix "post"
+        Add-Summary "result=fastboot-returned"
+
+        if ($RebootFastbootToAndroid) {
+            Run-Logged -Name "post-fastboot-reboot-to-android" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("reboot")) | Out-Null
+            $PostRebootAndroidOk = Wait-AdbBootCompleted
+            Add-Summary "post_reboot_android_ok=$PostRebootAndroidOk"
+            if ($PostRebootAndroidOk) {
+                Capture-AdbState -Prefix "post-reboot"
+                $PostRebootSlot = Adb-OneLine -CommandArgs @("shell", "getprop", "ro.boot.slot_suffix")
+                $PostRebootBootCompleted = Adb-OneLine -CommandArgs @("shell", "getprop", "sys.boot_completed")
+                $PostRebootKernel = Adb-OneLine -CommandArgs @("shell", "cat", "/proc/version")
+                Add-Summary "post_reboot_slot=$PostRebootSlot"
+                Add-Summary "post_reboot_boot_completed=$PostRebootBootCompleted"
+                Add-Summary "post_reboot_kernel=$PostRebootKernel"
+            }
+        }
+
+        Write-Host "Saved probe evidence to: $Out"
+        exit 0
+    }
+
+    $UnexpectedAndroidOk = Wait-AdbBootCompleted
+    Add-Summary "unexpected_android_ok=$UnexpectedAndroidOk"
+    if ($UnexpectedAndroidOk) {
+        Capture-AdbState -Prefix "unexpected-android"
+        Add-Summary "result=android-returned-when-fastboot-expected"
+        Write-Error "Probe returned to Android, but fastboot was expected."
+        exit 4
+    }
+
+    Add-Summary "result=no-fastboot-no-adb-after-timeout"
+    Write-Error "Probe did not reach expected fastboot and did not return to adb."
+    exit 3
 }
 
 $PostBootOk = Wait-AdbBootCompleted

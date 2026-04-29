@@ -3430,6 +3430,36 @@ Result, 2026-04-29 UTC:
   session. The missing piece is a more reliable durable stage0 evidence channel
   than unprivileged post-restore pmsg/pstore reads.
 
+#### Stage0 data marker channel
+
+The pmsg/pstore path is not reliable enough as the only post-run evidence
+channel on stock user builds: Android can deny direct pstore/dmesg reads, and
+`logcat -L` did not recover the Clear no-handoff markers after stock `boot_a`
+restore. The next evidence channel is a small stage0 marker that tries to land
+in `/data/local/tmp` after stock Android mounts userdata.
+
+Implementation shape:
+
+- stage0 formats a marker with the probe tag, mode, handoff target, final
+  block-device counts, storage/control-plane booleans, and marker paths
+- before handoff or no-handoff exit, stage0 writes the same marker to
+  `/debug_ramdisk/expose-stage0-marker.txt` when that path exists
+- stage0 also forks a short-lived retry helper that attempts to write
+  `/data/local/tmp/expose-stage0-marker.txt` while stock Android continues
+  booting
+- the built-in-initramfs builder can optionally add a tiny Android init rc that
+  copies the ramdisk marker to `/data/local/tmp` on `sys.boot_completed=1`
+- the Nothing evidence collector accepts `TARGET_MARKER_PATH` and
+  `RAMDISK_MARKER_PATH` so the marker is pulled explicitly instead of relying
+  on broad log filters
+
+This marker channel is expected to work first on handoff probes, because the
+retry helper can survive the PID 1 `execve` into stock init and observe
+userdata later in the same boot. It is not by itself a complete no-handoff
+durable-evidence solution when the experiment intentionally reboots to
+bootloader before stock Android mounts `/data`; no-handoff still needs either a
+direct persistent-storage writer or a bootloader/minidump retrieval path.
+
 Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
 
 - label:
@@ -3477,6 +3507,83 @@ Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
   moves toward a persistent Expose-controlled stage0 while preserving a known
   stock `boot_a` restore path. It deliberately avoids persistent `init_boot_a`
   and no-handoff boot loops for the first source-kernel persistence attempt.
+
+Pink persistent no-handoff `boot_a` bootloader-exit result, 2026-04-29 UTC:
+
+- target unit: Pink / Unit 1
+- target serial:
+  `003163628001520`
+- target host:
+  Windows `DESKTOP-L4B2E3H` / `100.85.26.90`
+- label:
+  `bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink`
+- probe tag:
+  `builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink`
+- build repo commit:
+  `b8493db4c48c9a017e9211581a034ff015a5e2e9`, `repo_dirty=no`
+- Linux build worktree:
+  `/home/ccheever/expose-build/worktrees/expose-pink-m9-bootloader-exit-20260429T004127Z/`
+- Linux build artifact:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink/`
+- Mac build artifact copy:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink/`
+- Windows inbox:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink\`
+- stock `boot_a` input / restore image SHA-256:
+  `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- builder inputs: `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_DWELL_SECONDS=5`,
+  `STAGE0_CONTROL_SECONDS=5`, `MAKE_JOBS=24`, and
+  `KBUILD_BUILD_HOST=expose-pink-m9-bl-001`
+- boot command-line append:
+  `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2`
+- boot image SHA-256:
+  `0e19f1197728ae70907c28f02b1605a5eae1b0bba65afce0dd8951ca7273e5f6`
+- replacement kernel SHA-256:
+  `6753355392e8bbdce5ed0df8fa7ea908740337f9d373b3d53d2f0e47ec08fd14`
+- native init SHA-256:
+  `7a61cd141566fa647611d6d9e9ce7be65c154105a297bb19d71bdbcff1e5e8ea`
+- payload tool SHA-256:
+  `6627cc43e6c4a0c025ccfe8d55d470c47c29ab286559a69138bc29e1db695c84`
+- temporary bootloader-exit validation bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/windows/20260429T004608Z-bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink-windows/`
+- temporary validation result: Windows `fastboot boot` reported `Booting OKAY`,
+  the probe reached bootloader fastboot (`current-slot: a`,
+  `is-userspace: no`), and the runner rebooted back to stock Android with
+  `sys.boot_completed=1`, slot `_a`, and `/proc/version` `kleaf@build-host`
+- first persistent attempt note:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-persistent-boot-drills\20260429T004918Z-bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink-windows\`
+  reached `probe_fastboot_ok=True`, but the runner then failed before restore
+  because it lacked the `Capture-FastbootState` helper. Stock `boot_a` was
+  manually flashed from that fastboot window and Android returned to
+  `sys.boot_completed=1`.
+- clean persistent drill bundle:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-persistent-boot-drills\20260429T005127Z-bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink-windows\`
+- Mac clean persistent drill copy:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-persistent-boot-drills/20260429T005127Z-bootimg-builtin-native-stage0-m9-pmsg-stock-layout-bootloader-001-pink-windows/`
+- clean persistent result: `fastboot flash boot_a` wrote the no-handoff image,
+  `fastboot reboot` started the installed probe, the phone autonomously
+  returned to bootloader fastboot (`probe_fastboot_ok=True`), the runner
+  flashed the stock `boot_a` image back, and stock Android returned with
+  `restore_boot_ok=True`, slot `_a`, and `/proc/version` `kleaf@build-host`
+- evidence limitation: like Clear, the post-restore production Android capture
+  did not expose previous-boot `EXPOSE` pmsg records after the bootloader
+  round-trip. The positive signal is the installed-boot no-handoff
+  fastboot-return transcript plus verified stock restore.
+- interpretation: the primary pink unit has now crossed the persistent
+  no-handoff loop-breaker boundary. Expose-owned PID 1 ran from installed
+  `boot_a` without handing off to stock `/init`, returned the device to
+  bootloader fastboot by itself, and stock `boot_a` rollback completed in the
+  same Windows host session.
 
 Silver accelerated persistent `boot_a` write scope, 2026-04-28:
 
@@ -3608,14 +3715,13 @@ plan does not pretend the ladder ends at M9.
   stock-`boot_a` rollback archive staged, then use the persistent source-kernel
   lane for progressively richer stage0 payloads instead of treating the first
   passing flash as a one-off.
-- **Persistent no-handoff `boot_a` on pink with bootloader exit.** The pink M9
-  temporary no-handoff run proves that the primary device can execute
-  Expose-owned PID 1 without stock handoff and still return. The aggressive
-  persistent successor should not use ordinary reboot/panic, because that can
-  loop directly back into the same modified `boot_a`; it should first add and
-  test a gated `LINUX_REBOOT_CMD_RESTART2` `bootloader` exit mode, then flash
-  `boot_a`, wait for bootloader fastboot, restore stock `boot_a`, and verify
-  stock Android returns.
+- **Persistent no-handoff `boot_a` on pink with bootloader exit.** Completed
+  on 2026-04-29 UTC. The primary device can run Expose-owned PID 1 from
+  installed `boot_a`, avoid stock handoff, return to bootloader fastboot by
+  itself, and be restored to stock `boot_a` in the same Windows host session.
+  The next increment should add more OS behavior inside that installed
+  no-handoff window or improve same-session evidence, not re-prove the
+  loop-breaker.
 - **Persistent stage0 on `init_boot_a` for pink.** Once M9 is repeatable on
   silver and the persistent `boot_a` path above stays repeatable on pink,
   consider re-attempting a stage0 supervisor in
