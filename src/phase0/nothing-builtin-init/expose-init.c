@@ -4070,6 +4070,7 @@ static int stage0_usb_console_prepare_payload_fd(int tick) {
     int fd;
     int flags;
 
+    // @ref LLP 0120#d3-display-up-per-lane — live display payload telemetry must reuse PID1's ACM console instead of reopening ttyGS0.
     fd = stage0_usb_console_fd(tick);
     if (fd < 0) {
         return -1;
@@ -5487,13 +5488,13 @@ static void run_stage0_poll(void) {
 
 #if EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
         // @ref LLP 0120#d3-display-up-per-lane — display payloads must not be skipped just because by-name storage is late.
-        if (!ran_control_plane && (by_name_count > 0
-#if EXPOSE_ENABLE_STAGE0_PAYLOAD
-#if EXPOSE_ENABLE_STAGE0_USB_CONTROL
-                    || (usb_control_ready && tick >= 2)
+        if (!ran_control_plane && (
+#if EXPOSE_ENABLE_STAGE0_PAYLOAD && EXPOSE_ENABLE_STAGE0_USB_CONTROL
+                    (usb_control_ready && tick >= 2)
+#elif EXPOSE_ENABLE_STAGE0_PAYLOAD
+                    (by_name_count > 0 || tick >= 2)
 #else
-                    || tick >= 2
-#endif
+                    by_name_count > 0
 #endif
                     )) {
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM && \

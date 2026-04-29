@@ -361,6 +361,30 @@ Result:
 
 Interpretation: the panel looks logically connected and the active CRTC path exists before our target commit, but `actual_brightness=0` is suspicious and must be measured after the unblank write in a telemetry path that actually survives. The important operational change is that the Linux host ACM bottleneck is now cleared for at least the visibility-only payload; the next Silver probe should send the payload summary over ACM, not only PID1 tick/status lines and not only pmsg.
 
+Visibility-only ACM artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-kms-visibility-only-acm-006-silver/
+```
+
+Evidence:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T092000Z-bootimg-d1b-stockkmi-kms-visibility-only-acm-006-silver-manual/
+```
+
+Result:
+
+- output `boot.img` sha256: `7bd45473ba88b20751f5e5a65d569e8da9d5428efdce495611fc0185d97d3564`
+- Linux host ACM opened `/dev/ttyACM0` as `ccheever` and captured 9347 bytes of same-boot telemetry
+- PID1 delayed payload dispatch until ACM was live: `stage0_control_dispatch tick=2 by_name=115 usb_ready=1`
+- `/expose-tool` inherited the PID1 ACM fd and emitted live payload markers, including `payload_enter`, `payload_drm_visibility_begin`, property dumps, `IN_FORMATS`, and `payload_drm_visibility_done result=ok errno=0 waited=0`
+- after the unblank write, `panel0-backlight` still reported `brightness=8191 actual_brightness=0 bl_power=0`
+- DRM sysfs still reported `card0-DSI-1:connected/disabled/On/-`; connector `62` had `CRTC_ID=166`, CRTC `166` had `ACTIVE=1` and `MODE_ID=258`, and plane `88` remained primary with linear `AR24`/`XR24` support
+- the payload exited status 1 because two non-critical rc commands failed, but the visibility diagnostic itself returned `result=ok`
+
+Interpretation: the Silver/Linux same-boot ACM path is now usable for payload results. The repeated `actual_brightness=0` and disabled DSI state make the next display work a panel/DSI/SDE enable-path probe, not another generic DRM enumeration pass.
+
 ## Clear/macOS DRM Smoke Renderer
 
 The Clear/macOS HID route is the authoritative attended lane for same-boot no-handoff D3 follow-ups.
