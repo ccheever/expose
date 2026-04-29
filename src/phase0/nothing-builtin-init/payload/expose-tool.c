@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -15,6 +16,7 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
+#include <sys/time.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/syscall.h>
@@ -39,6 +41,9 @@
 #define MAX_DIR_ENTRIES 512
 #define MAX_FIND_HITS 64
 #define MAX_FIND_DEPTH 16
+#define EXPOSE_INPUT_MAX_DEVICES 16
+#define EXPOSE_INPUT_SCAN_MAX_INDEX 64
+#define EXPOSE_EV_KEY 0x01
 #define DRM_CONNECTED 1
 #ifndef DRM_MODE_ATOMIC_TEST_ONLY
 #define DRM_MODE_ATOMIC_TEST_ONLY 0x0100
@@ -1769,6 +1774,8 @@ static void find_file_string_visit_file(struct find_file_string_context *ctx,
         ctx->label, ctx->hits, path, text);
     payload_acm_markerf("event=payload_find_file_string_hit label=%s idx=%zu path=%.220s data=%.120s",
         ctx->label, ctx->hits, path, text);
+    payload_hid_markerf("fh l=%s i=%zu d=%.38s",
+        ctx->label, ctx->hits, text);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_find_file_string_hit label=%s idx=%zu path=%.120s",
         ctx->label, ctx->hits, path);
@@ -1879,6 +1886,8 @@ static int cmd_find_file_string(int line_number, char **argv, int optional) {
         ctx.truncated, out_path);
     payload_acm_markerf("event=payload_find_file_string label=%s root=%s needle=%s hits=%zu truncated=%d",
         label, root, needle, ctx.hits, ctx.truncated);
+    payload_hid_markerf("find l=%s h=%zu t=%d",
+        label, ctx.hits, ctx.truncated);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_find_file_string label=%s hits=%zu truncated=%d",
         label, ctx.hits, ctx.truncated);
@@ -1968,6 +1977,8 @@ static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
         }
         payload_acm_markerf("event=payload_kmsg_grep_hit label=%s idx=%zu data=%.180s",
             label, hits, record);
+        payload_hid_markerf("kh l=%s i=%zu d=%.38s",
+            label, hits, record);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_kmsg_grep_hit label=%s idx=%zu data=%.120s",
             label, hits, record);
@@ -1999,6 +2010,8 @@ static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
         truncated, out_path);
     payload_acm_markerf("event=payload_kmsg_grep label=%s needle=%s records=%zu hits=%zu truncated=%d",
         label, needle, records, hits, truncated);
+    payload_hid_markerf("kg l=%s h=%zu r=%zu t=%d",
+        label, hits, records, truncated);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_kmsg_grep label=%s needle=%s records=%zu hits=%zu truncated=%d",
         label, needle, records, hits, truncated);
@@ -2030,17 +2043,23 @@ static const uint8_t *glyph5x7(char ch) {
     static const uint8_t g[7] = {0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f};
     static const uint8_t h[7] = {0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11};
     static const uint8_t i[7] = {0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e};
+    static const uint8_t j[7] = {0x01, 0x01, 0x01, 0x01, 0x11, 0x11, 0x0e};
     static const uint8_t k[7] = {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11};
     static const uint8_t l[7] = {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f};
     static const uint8_t m[7] = {0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11};
     static const uint8_t n[7] = {0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11};
     static const uint8_t o[7] = {0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e};
     static const uint8_t p[7] = {0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10};
+    static const uint8_t q[7] = {0x0e, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0d};
     static const uint8_t r[7] = {0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11};
     static const uint8_t s[7] = {0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e};
     static const uint8_t t[7] = {0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04};
     static const uint8_t u[7] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e};
+    static const uint8_t v[7] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04};
+    static const uint8_t w[7] = {0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0a};
     static const uint8_t x[7] = {0x11, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0x11};
+    static const uint8_t y[7] = {0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04};
+    static const uint8_t z[7] = {0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f};
 
     switch (ch) {
         case '-': return dash;
@@ -2065,17 +2084,23 @@ static const uint8_t *glyph5x7(char ch) {
         case 'G': return g;
         case 'H': return h;
         case 'I': return i;
+        case 'J': return j;
         case 'K': return k;
         case 'L': return l;
         case 'M': return m;
         case 'N': return n;
         case 'O': return o;
         case 'P': return p;
+        case 'Q': return q;
         case 'R': return r;
         case 'S': return s;
         case 'T': return t;
         case 'U': return u;
+        case 'V': return v;
+        case 'W': return w;
         case 'X': return x;
+        case 'Y': return y;
+        case 'Z': return z;
         default: return blank;
     }
 }
@@ -2144,6 +2169,298 @@ static void drm_draw_smoke_pattern(uint32_t *pixels, uint32_t pitch,
         "CARD0 KMS SMOKE", 0xfff5f5f5);
     drm_draw_text(pixels, pitch, width, height, margin, height / 3 + scale * 16, scale / 2 + 1,
         label, 0xfff5f5f5);
+}
+
+struct expose_input_event {
+    struct timeval time;
+    unsigned short type;
+    unsigned short code;
+    int value;
+};
+
+struct expose_input_device {
+    int fd;
+    char path[64];
+};
+
+static const char *input_key_name(unsigned short code) {
+    switch (code) {
+        case 1: return "ESC";
+        case 2: return "1";
+        case 3: return "2";
+        case 4: return "3";
+        case 5: return "4";
+        case 6: return "5";
+        case 7: return "6";
+        case 8: return "7";
+        case 9: return "8";
+        case 10: return "9";
+        case 11: return "0";
+        case 14: return "BKSP";
+        case 15: return "TAB";
+        case 16: return "Q";
+        case 17: return "W";
+        case 18: return "E";
+        case 19: return "R";
+        case 20: return "T";
+        case 21: return "Y";
+        case 22: return "U";
+        case 23: return "I";
+        case 24: return "O";
+        case 25: return "P";
+        case 28: return "ENTER";
+        case 30: return "A";
+        case 31: return "S";
+        case 32: return "D";
+        case 33: return "F";
+        case 34: return "G";
+        case 35: return "H";
+        case 36: return "J";
+        case 37: return "K";
+        case 38: return "L";
+        case 44: return "Z";
+        case 45: return "X";
+        case 46: return "C";
+        case 47: return "V";
+        case 48: return "B";
+        case 49: return "N";
+        case 50: return "M";
+        case 57: return "SPACE";
+        case 103: return "UP";
+        case 105: return "LEFT";
+        case 106: return "RIGHT";
+        case 108: return "DOWN";
+        default: return "KEY";
+    }
+}
+
+static int input_create_event_node_from_sysfs(const char *event_name) {
+    char sysfs_path[128];
+    char node_path[128];
+    char dev_text[64];
+    unsigned int major;
+    unsigned int minor;
+    int written;
+
+    written = snprintf(node_path, sizeof(node_path), "/dev/input/%s", event_name);
+    if (written < 0 || written >= (int)sizeof(node_path)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (path_exists_quiet(node_path)) {
+        return 0;
+    }
+
+    written = snprintf(sysfs_path, sizeof(sysfs_path), "/sys/class/input/%s/dev", event_name);
+    if (written < 0 || written >= (int)sizeof(sysfs_path)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (read_trimmed_file(sysfs_path, dev_text, sizeof(dev_text)) != 0 ||
+            sscanf(dev_text, "%u:%u", &major, &minor) != 2) {
+        return -1;
+    }
+
+    (void)mkdir("/dev/input", 0755);
+    if (mknod(node_path, S_IFCHR | 0600, makedev(major, minor)) == 0 ||
+            errno == EEXIST) {
+        return 0;
+    }
+    return -1;
+}
+
+static int input_ensure_event_nodes(void) {
+    DIR *dir;
+    struct dirent *entry;
+    int count = 0;
+
+    dir = opendir("/sys/class/input");
+    if (dir == 0) {
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        if (strncmp(entry->d_name, "event", 5) != 0) {
+            continue;
+        }
+        if (input_create_event_node_from_sysfs(entry->d_name) == 0) {
+            count++;
+        }
+    }
+    (void)closedir(dir);
+    return count;
+}
+
+static int input_device_known(const struct expose_input_device *devices,
+        size_t device_count, const char *path) {
+    size_t i;
+
+    for (i = 0; i < device_count; i++) {
+        if (devices[i].fd >= 0 && strcmp(devices[i].path, path) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static size_t input_open_devices(struct expose_input_device *devices,
+        size_t device_count, size_t max_devices) {
+    unsigned int index;
+
+    (void)input_ensure_event_nodes();
+    for (index = 0; index < EXPOSE_INPUT_SCAN_MAX_INDEX && device_count < max_devices; index++) {
+        char path[64];
+        int fd;
+
+        snprintf(path, sizeof(path), "/dev/input/event%u", index);
+        if (input_device_known(devices, device_count, path)) {
+            continue;
+        }
+        fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        devices[device_count].fd = fd;
+        snprintf(devices[device_count].path, sizeof(devices[device_count].path),
+            "%s", path);
+        device_count++;
+    }
+    return device_count;
+}
+
+static void input_close_devices(struct expose_input_device *devices,
+        size_t device_count) {
+    size_t i;
+
+    for (i = 0; i < device_count; i++) {
+        if (devices[i].fd >= 0) {
+            (void)close(devices[i].fd);
+            devices[i].fd = -1;
+        }
+    }
+}
+
+static void drm_draw_keyboard_observe_screen(uint32_t *pixels, uint32_t pitch,
+        uint32_t width, uint32_t height, const char *label, size_t elapsed,
+        size_t hold_seconds, unsigned int sys_events, size_t device_count,
+        size_t key_events, unsigned int last_code, int last_value,
+        const char *last_name) {
+    unsigned int scale = width >= 1000 ? 9 : 5;
+    uint32_t margin = width / 20;
+    uint32_t line_y = height / 4;
+    char line[96];
+
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height, 0xff101418);
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height / 8, 0xff1b5e20);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 8, width, height / 8, 0xff0d47a1);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 4, width, height / 16, 0xff4a148c);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y, scale,
+        "EXPOSE D4 KBD", 0xffffffff);
+    snprintf(line, sizeof(line), "PIXEL EVDEV HOST");
+    drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 10,
+        scale / 2 + 1, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "TIME %zu OF %zu", elapsed, hold_seconds);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 16,
+        scale / 2 + 1, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "SYS %u OPEN %zu EVENTS %zu",
+        sys_events, device_count, key_events);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 22,
+        scale / 2 + 1, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "LAST %u VALUE %d %s",
+        last_code, last_value, last_name);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 28,
+        scale / 2 + 1, line, 0xffffffff);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 34,
+        scale / 2 + 1, label, 0xfff5f5f5);
+}
+
+static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
+        uint32_t width, uint32_t height, size_t map_size, const char *label,
+        size_t hold_seconds) {
+    struct expose_input_device devices[EXPOSE_INPUT_MAX_DEVICES];
+    size_t device_count = 0;
+    size_t key_events = 0;
+    size_t elapsed;
+    unsigned int last_code = 0;
+    int last_value = 0;
+    const char *last_name = "NONE";
+    size_t i;
+
+    for (i = 0; i < EXPOSE_INPUT_MAX_DEVICES; i++) {
+        devices[i].fd = -1;
+        devices[i].path[0] = '\0';
+    }
+
+    kmsgf("event=payload_keyboard_observe_begin label=%s hold=%zu", label,
+        hold_seconds);
+    for (elapsed = 0; elapsed <= hold_seconds; elapsed++) {
+        unsigned int sys_events = (unsigned int)input_ensure_event_nodes();
+        struct pollfd pfds[EXPOSE_INPUT_MAX_DEVICES];
+        int poll_count = 0;
+        int poll_result;
+        size_t redraw = 0;
+        int idx;
+
+        device_count = input_open_devices(devices, device_count,
+            EXPOSE_INPUT_MAX_DEVICES);
+        for (i = 0; i < device_count; i++) {
+            if (devices[i].fd >= 0) {
+                pfds[poll_count].fd = devices[i].fd;
+                pfds[poll_count].events = POLLIN;
+                pfds[poll_count].revents = 0;
+                poll_count++;
+            }
+        }
+
+        drm_draw_keyboard_observe_screen(pixels, pitch, width, height, label,
+            elapsed, hold_seconds, sys_events, device_count, key_events,
+            last_code, last_value, last_name);
+        (void)msync(pixels, map_size, MS_SYNC);
+
+        for (idx = 0; idx < 10; idx++) {
+            poll_result = poll(pfds, (nfds_t)poll_count, 100);
+            if (poll_result <= 0) {
+                continue;
+            }
+            for (i = 0; i < (size_t)poll_count; i++) {
+                if ((pfds[i].revents & (POLLIN | POLLERR | POLLHUP)) == 0) {
+                    continue;
+                }
+                for (;;) {
+                    struct expose_input_event ev;
+                    ssize_t got = read(pfds[i].fd, &ev, sizeof(ev));
+                    if (got == (ssize_t)sizeof(ev)) {
+                        if (ev.type == EXPOSE_EV_KEY) {
+                            key_events++;
+                            last_code = ev.code;
+                            last_value = ev.value;
+                            last_name = input_key_name(ev.code);
+                            redraw = 1;
+                            kmsgf("event=payload_keyboard_observe_key idx=%zu code=%u value=%d name=%s count=%zu",
+                                i, last_code, last_value, last_name,
+                                key_events);
+                        }
+                        continue;
+                    }
+                    if (got < 0 && (errno == EAGAIN || errno == EWOULDBLOCK ||
+                                errno == EINTR)) {
+                        break;
+                    }
+                    break;
+                }
+            }
+            if (redraw) {
+                drm_draw_keyboard_observe_screen(pixels, pitch, width, height,
+                    label, elapsed, hold_seconds, sys_events, device_count,
+                    key_events, last_code, last_value, last_name);
+                (void)msync(pixels, map_size, MS_SYNC);
+                redraw = 0;
+            }
+        }
+    }
+
+    input_close_devices(devices, device_count);
+    kmsgf("event=payload_keyboard_observe_done label=%s devices=%zu events=%zu last_code=%u last_value=%d last_name=%s",
+        label, device_count, key_events, last_code, last_value, last_name);
 }
 
 static int drm_get_resources(int fd, struct drm_mode_card_res *res,
@@ -5714,6 +6031,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int post_debugfs = 0;
     int post_debugfs_mini = 0;
     int post_debugfs_cmd_dma = 0;
+    int keyboard_observe = 0;
+    int real_nonblock = 1;
     const char *target_option = "none";
     int previous_pmsg_property_markers = g_drm_pmsg_property_markers_enabled;
     int previous_pmsg_atomic_detail_markers = g_drm_pmsg_atomic_detail_markers_enabled;
@@ -5835,6 +6154,21 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             post_min = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "blocking-real-postmin") == 0 ||
+                strcmp(argv[10], "real-blocking-postmin") == 0) {
+            post_min = 1;
+            real_nonblock = 0;
+        } else if (strcmp(argv[10], "blocking-real-brightness-16383-postmin") == 0 ||
+                strcmp(argv[10], "real-blocking-brightness-16383-postmin") == 0) {
+            post_min = 1;
+            real_nonblock = 0;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "keyboard-observe") == 0 ||
+                strcmp(argv[10], "kbd-observe") == 0 ||
+                strcmp(argv[10], "evdev-keyboard-observe") == 0) {
+            keyboard_observe = 1;
+            post_min = 1;
         } else {
             kmsgf("event=payload_arg_failed line=%d command=drm-target-smoke optional=%s",
                 line_number, argv[10]);
@@ -5842,12 +6176,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         }
     }
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height, fb_format_name,
         target_option,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
-        post_debugfs_cmd_dma, target_options.set_frame_trigger_mode,
+        post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
+        target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
         (unsigned long long)target_options.dsc_mode,
@@ -5860,10 +6195,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu bright=%d/%llu",
+    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height, hold_seconds,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
-        post_debugfs_cmd_dma, target_options.set_frame_trigger_mode,
+        post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
+        target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
         (unsigned long long)target_options.dsc_mode,
@@ -5972,7 +6308,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
 
     step = "atomic_child";
-    method = "target-atomic-child-nonblock";
+    method = real_nonblock ? "target-atomic-child-nonblock" :
+        "target-atomic-child-blocking";
     {
         int pipe_fds[2];
         pid_t child_pid;
@@ -6025,7 +6362,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 payload_hid_markerf("child_commit_begin fb=%u", fb_id);
             }
             child_result = drm_atomic_smoke_apply(fd, connector_id, crtc_id,
-                plane_id, fb_id, &mode, 0, 1, 2, &target_options);
+                plane_id, fb_id, &mode, 0, real_nonblock, 2,
+                &target_options);
             child_errno = child_result == 0 ? 0 : errno;
             if (post_debugfs_mini) {
                 payload_hid_markerf("child_commit_result ret=%d errno=%d",
@@ -6119,10 +6457,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)write_all(pipe_fds[1], child_summary,
                     (size_t)child_summary_len);
             }
-            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu brightness_set=%d brightness=%llu",
+            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu brightness_set=%d brightness=%llu",
                 label, child_result, child_errno, hold_seconds, post_diag,
                 post_min, post_debugfs, post_debugfs_mini,
-                post_debugfs_cmd_dma, target_options.set_frame_trigger_mode,
+                post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
+                target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
                 (unsigned long long)target_options.dsc_mode,
@@ -6135,9 +6474,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     child_result, child_errno, hold_seconds);
             }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu bright=%d/%llu",
+            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu bright=%d/%llu",
                 child_result, child_errno, hold_seconds, post_diag, post_min,
                 post_debugfs, post_debugfs_mini, post_debugfs_cmd_dma,
+                keyboard_observe, real_nonblock,
                 target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
@@ -6177,7 +6517,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 pmsg_markerf("event=payload_drm_target_child_post_step step=props_done");
 #endif
             }
-            if (child_result == 0 && hold_seconds > 0) {
+            if (child_result == 0 && keyboard_observe) {
+                drm_keyboard_observe_loop((uint32_t *)map, dumb.pitch,
+                    dumb.width, dumb.height, (size_t)dumb.size, label,
+                    hold_seconds);
+            } else if (child_result == 0 && hold_seconds > 0) {
                 sleep((unsigned int)hold_seconds);
             }
             drm_destroy_smoke_buffer(fd, &dumb, &map, &fb_id);
@@ -6259,13 +6603,14 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
         label, result == 0 ? "ok" : "failed", step, method, card_path,
         saved_errno, child_pending, post_diag, post_min, post_debugfs,
-        post_debugfs_mini, post_debugfs_cmd_dma, target_option,
+        post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
+        real_nonblock, target_option,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -6301,9 +6646,9 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu bright=%d/%llu mode=%ux%u",
+    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
-        saved_errno, post_debugfs_mini, post_debugfs_cmd_dma,
+        saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
