@@ -188,6 +188,53 @@ Key result:
 
 This is the first combined proof that Pixel can run a project-controlled native first-stage helper from `init_boot` while also booting the source-built common/GKI kernel and returning to stock Android. It still is not a self-contained Expose OS boot: the native helper is a bounded linger process, not the full stage0 control plane, and the path uses a temporary persistent `init_boot` flash because Pixel has no known transient `init_boot` transport equivalent to `fastboot boot`.
 
+### Real expose-init PID 1 init_boot handoff run
+
+The next run used the same combined source-built common/GKI `boot.img` plus temporary `init_boot` wrapper strategy, but replaced the native-linger helper with the real shared stage0 binary:
+
+```bash
+WRAPPER_MODE=expose-init-poll-handoff-with-build-prop
+```
+
+In this mode, `scripts/build-pixel-10-pro-xl-init-boot-probe-image.sh` compiles `src/phase0/nothing-builtin-init/expose-init.c` as a static AArch64 binary, moves stock `/init` to `/init.expose-stock` in the probe ramdisk, installs `expose-init` as `/init`, and compiles the handoff target as:
+
+```text
+EXPOSE_STOCK_INIT_PATH=/init.expose-stock
+EXPOSE_STOCK_INIT_ARG0=/init
+```
+
+Run summary:
+
+- summary: `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T001859Z.summary.txt`
+- source boot image SHA256: `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`
+- probe init_boot SHA256: `5faf74c7559973c3a0572f480b67821e0eecc2398c82aa64d222135d5846a247`
+- stock init_boot SHA256: `65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7`
+- wrapper mode: `expose-init-poll-handoff-with-build-prop`
+- stage0 mode: `poll_handoff`
+- stage0 dwell: `3` seconds
+- pmsg evidence: enabled
+- explicit `/dev`: enabled
+- handoff target: `/init.expose-stock`
+- ramdisk marker: `ro.bootimage.build.id=CP1A.260405.117`
+- active slot: `b`
+- flashed partition: `init_boot_b`
+- early evidence: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T001948Z`
+- late evidence: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T002008Z`
+
+Key result:
+
+- `fastboot boot` accepted the source-built common/GKI boot image.
+- `/proc/cmdline` in both evidence bundles contained `expose.probe=pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002`, proving the transient source-built common/GKI boot image was active for the run.
+- `ro.bootimage.build.id` during the run was `CP1A.260405.117`, proving the probe `init_boot` ramdisk was active.
+- late evidence reached `sys.boot_completed=1`.
+- stock fingerprint remained `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`.
+- no persistent `expose-init` process was expected or found after handoff; unlike the linger helper, this binary execs stock init.
+- stock `init_boot_b` was restored; after restore, `ro.bootimage.build.id` returned to `CP1A.260405.005`, and live `/proc/cmdline` no longer contained the `expose.probe` append.
+
+Logcat still did not retain useful stage0 markers. `logcat-builtin-initramfs.txt` and `logcat-last-builtin-initramfs.txt` stayed empty, and `logcat -L` still returned only `logcat: Logcat read failure: No such file or directory`. The proof for this run is therefore structural plus behavioral: the probe ramdisk's `/init` was the real `expose-init`, stock init existed only at `/init.expose-stock`, Android booted cleanly, and the runner restored the stock `init_boot` image afterward.
+
+This is stronger than the native-linger result. Pixel has now run the real shared stage0 native binary as PID 1 through `init_boot` while the source-built common/GKI kernel was active. It is still not the original built-in-initramfs P1 proof, and it is not a self-contained Expose OS boot: it depends on a temporary `init_boot` flash and immediately hands off to stock Android.
+
 ## Run Command
 
 The manifest records the suggested transient boot command:
@@ -216,4 +263,4 @@ This artifact is structurally valid as a transient `fastboot boot` probe:
 - IKCONFIG proves `CONFIG_INITRAMFS_SOURCE` is set
 - the manifest clearly labels the source limitation
 
-The first phone-side risk has been retired: `mustang` will transiently boot this public common/GKI comparison kernel and return to Android. The remaining risk is entrypoint control. Until `/expose-init` or an equivalent native wrapper is observed before stock first-stage init, this path is a kernel portability result, not an Expose stage0 control result.
+The first phone-side risk has been retired: `mustang` will transiently boot this public common/GKI comparison kernel and return to Android. The next risk has also been reduced: Pixel can run the real shared stage0 native binary as PID 1 through the `init_boot` lane and hand off to stock Android. The remaining open questions are whether the original built-in-initramfs entrypoint is worth pursuing further, how to get durable Pixel stage0 evidence, and whether the proven `init_boot` lane is sufficient for a bounded Pixel storage/control-plane probe.
