@@ -30,6 +30,11 @@ EXPOSE_INIT_STAGE0_SECONDS="${EXPOSE_INIT_STAGE0_SECONDS:-3}"
 EXPOSE_INIT_ENABLE_PMSG_EVIDENCE="${EXPOSE_INIT_ENABLE_PMSG_EVIDENCE:-1}"
 EXPOSE_INIT_ENABLE_EXPLICIT_DEV="${EXPOSE_INIT_ENABLE_EXPLICIT_DEV:-1}"
 EXPOSE_INIT_ENABLE_INSPECT_BY_NAME="${EXPOSE_INIT_ENABLE_INSPECT_BY_NAME:-0}"
+EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES="${EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES:-0}"
+EXPOSE_INIT_MODULE_LOAD_LIST_PATH="${EXPOSE_INIT_MODULE_LOAD_LIST_PATH:-/expose-modules.load}"
+EXPOSE_INIT_MODULE_LOAD_SOURCE="${EXPOSE_INIT_MODULE_LOAD_SOURCE:-}"
+EXPOSE_INIT_MODULE_BASE_DIR="${EXPOSE_INIT_MODULE_BASE_DIR:-/lib/modules}"
+EXPOSE_INIT_MODULE_LOAD_PASSES="${EXPOSE_INIT_MODULE_LOAD_PASSES:-4}"
 EXPOSE_INIT_ENABLE_STORAGE_PROBE="${EXPOSE_INIT_ENABLE_STORAGE_PROBE:-0}"
 EXPOSE_INIT_ENABLE_CONTROL_PLANE="${EXPOSE_INIT_ENABLE_CONTROL_PLANE:-0}"
 EXPOSE_INIT_STAGE0_CONTROL_SECONDS="${EXPOSE_INIT_STAGE0_CONTROL_SECONDS:-8}"
@@ -78,6 +83,22 @@ FAKEROOT_STATE_FILE="$WORK_DIR/fakeroot.state"
 if [ "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" = "1" ] && [ "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" != "1" ]; then
     echo "ERROR: EXPOSE_INIT_ENABLE_CONTROL_PLANE requires EXPOSE_INIT_ENABLE_STORAGE_PROBE=1" >&2
     exit 1
+fi
+if [ "$EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES" = "1" ]; then
+    case "$EXPOSE_INIT_MODULE_LOAD_LIST_PATH" in
+        /*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_MODULE_LOAD_LIST_PATH must be absolute." >&2
+            exit 1
+            ;;
+    esac
+    case "$EXPOSE_INIT_MODULE_BASE_DIR" in
+        /*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_MODULE_BASE_DIR must be absolute." >&2
+            exit 1
+            ;;
+    esac
 fi
 if [ "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" = "1" ]; then
     case "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" in
@@ -1042,6 +1063,14 @@ build_expose_init_binary() {
     if [ "$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" = "1" ]; then
         cflags+=(-DEXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME=1)
     fi
+    if [ "$EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES" = "1" ]; then
+        cflags+=(
+            -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1
+            "-DEXPOSE_MODULE_LOAD_LIST=\"$EXPOSE_INIT_MODULE_LOAD_LIST_PATH\""
+            "-DEXPOSE_MODULE_BASE_DIR=\"$EXPOSE_INIT_MODULE_BASE_DIR\""
+            "-DEXPOSE_MODULE_LOAD_PASSES=$EXPOSE_INIT_MODULE_LOAD_PASSES"
+        )
+    fi
     if [ "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" = "1" ]; then
         cflags+=(-DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1)
     fi
@@ -1067,6 +1096,14 @@ require_command cpio
 require_command lz4
 ensure_avbtool
 ensure_fakeroot
+
+if [ -n "$EXPOSE_INIT_MODULE_LOAD_SOURCE" ]; then
+    require_file "$EXPOSE_INIT_MODULE_LOAD_SOURCE"
+    EXPOSE_INIT_MODULE_LOAD_SOURCE="$(
+        cd "$(dirname "$EXPOSE_INIT_MODULE_LOAD_SOURCE")" &&
+            printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_MODULE_LOAD_SOURCE")"
+    )"
+fi
 
 if [ ! -x "$BUSYBOX_BIN" ]; then
     "$SCRIPT_DIR/build-phase0-initramfs.sh"
@@ -1573,6 +1610,11 @@ elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then
     fi
 
     mv init "$STOCK_INIT_BACKUP_NAME"
+    if [ "$EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES" = "1" ] && [ -n "$EXPOSE_INIT_MODULE_LOAD_SOURCE" ]; then
+        module_load_dest=".$EXPOSE_INIT_MODULE_LOAD_LIST_PATH"
+        mkdir -p "\$(dirname "\$module_load_dest")"
+        install -m 0644 "$EXPOSE_INIT_MODULE_LOAD_SOURCE" "\$module_load_dest"
+    fi
     install -m 0755 "$EXPOSE_INIT_BINARY" init
 elif [ "$WRAPPER_MODE" = "linger-busybox-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-helper-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-elf-helper-delayed-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-native-elf-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-elf-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-fexec-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-fexec-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ] || [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then
     mkdir -p system/etc/ramdisk
@@ -1827,6 +1869,11 @@ elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then
     echo "  pmsg evidence:  $EXPOSE_INIT_ENABLE_PMSG_EVIDENCE"
     echo "  explicit /dev:  $EXPOSE_INIT_ENABLE_EXPLICIT_DEV"
     echo "  inspect by-name: $EXPOSE_INIT_ENABLE_INSPECT_BY_NAME"
+    echo "  load modules:   $EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES"
+    echo "  module list:    $EXPOSE_INIT_MODULE_LOAD_LIST_PATH"
+    echo "  module source:  ${EXPOSE_INIT_MODULE_LOAD_SOURCE:-none}"
+    echo "  module base:    $EXPOSE_INIT_MODULE_BASE_DIR"
+    echo "  module passes:  $EXPOSE_INIT_MODULE_LOAD_PASSES"
     echo "  storage probe:  $EXPOSE_INIT_ENABLE_STORAGE_PROBE"
     echo "  control plane:  $EXPOSE_INIT_ENABLE_CONTROL_PLANE"
     echo "  control seconds: $EXPOSE_INIT_STAGE0_CONTROL_SECONDS"
@@ -1903,7 +1950,7 @@ $(if [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ]; th
 $(if [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ]; then printf 'Native self-proc-fd handoff delay: %s seconds\nNative self-proc-fd handoff delay: %s ms\nNative self linger: %s seconds\nHelper path: /bin/expose-native-self-proc-fd -> execve(/proc/self/fd/N)\nSelf open path: /bin/expose-native-self-proc-fd\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_DELAY_MILLISECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ]; then printf 'Native memfd handoff delay: %s seconds\nNative stage2 linger: %s seconds\nHelper path: /bin/expose-native-stage1-memfd -> memfd(stage2)\nStage2 source path: %s\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$NATIVE_STAGE2_EXEC_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then printf 'Native marker delay: %s seconds\nNative marker linger: %s seconds\nMarker path: %s\nMarker content: %s\nHelper path: /bin/expose-native-marker\nRamdisk property: %s=%s\n' "$NATIVE_MARKER_DELAY_SECONDS" "$NATIVE_MARKER_LINGER_SECONDS" "$NATIVE_MARKER_PATH" "$NATIVE_MARKER_CONTENT" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
-$(if [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then printf 'Expose init source: %s\nStage0 mode: poll_handoff\nStage0 seconds: %s\nPmsg evidence: %s\nExplicit /dev: %s\nInspect by-name: %s\nStorage probe: %s\nControl plane: %s\nControl seconds: %s\nBoot prop marker: %s\nBoot prop marker path: %s\nBoot prop marker key: %s\nBoot prop marker prefix: %s\nHandoff target: /%s\nRamdisk property: %s=%s\n' "$EXPOSE_INIT_SOURCE" "$EXPOSE_INIT_STAGE0_SECONDS" "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" "$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" "$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" "$STOCK_INIT_BACKUP_NAME" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ]; then printf 'Expose init source: %s\nStage0 mode: poll_handoff\nStage0 seconds: %s\nPmsg evidence: %s\nExplicit /dev: %s\nInspect by-name: %s\nLoad modules: %s\nModule list: %s\nModule source: %s\nModule base: %s\nModule passes: %s\nStorage probe: %s\nControl plane: %s\nControl seconds: %s\nBoot prop marker: %s\nBoot prop marker path: %s\nBoot prop marker key: %s\nBoot prop marker prefix: %s\nHandoff target: /%s\nRamdisk property: %s=%s\n' "$EXPOSE_INIT_SOURCE" "$EXPOSE_INIT_STAGE0_SECONDS" "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" "$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" "$EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES" "$EXPOSE_INIT_MODULE_LOAD_LIST_PATH" "${EXPOSE_INIT_MODULE_LOAD_SOURCE:-none}" "$EXPOSE_INIT_MODULE_BASE_DIR" "$EXPOSE_INIT_MODULE_LOAD_PASSES" "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" "$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" "$STOCK_INIT_BACKUP_NAME" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ]; then printf 'BusyBox kmsg delay: %s seconds\nBusyBox linger: %s seconds\nRamdisk property: %s=%s\n' "$BUSYBOX_KMSG_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then printf 'BusyBox tmp-marker delay: %s seconds\nBusyBox linger: %s seconds\nTmp marker path: %s\nRamdisk property: %s=%s\n' "$BUSYBOX_TMP_MARKER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$TMP_MARKER_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then printf 'Data marker path: %s\n' "$DATA_MARKER_PATH"; fi)
