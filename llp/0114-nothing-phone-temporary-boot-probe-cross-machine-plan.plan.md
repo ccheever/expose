@@ -2667,9 +2667,10 @@ Interpretation:
 
 ### M10: Same-Boot USB Control Surface
 
-Status: Clear EUD-preload role-force created `a600000.dwc3`, and the
-no-handoff gadget-bind image now returns through bootloader fastboot; no
-host-visible control endpoint yet.
+Status: Clear EUD-preload ACM binds and enumerates on macOS, but no host
+serial/control endpoint exists yet. Pink EUD-preload M10 temporary and
+persistent `boot_a` no-handoff drills return safely on Windows, also without a
+host-visible endpoint.
 
 Goal:
 
@@ -3481,6 +3482,100 @@ Clear M10 EUD-preload gadget-bind pmsg and host-enumeration results,
   `/dev/ttyACM*` control channel. For the Mac host, the next faster options are
   either try ECM/NCM/HID configfs functions or adjust ACM descriptors/IDs until
   macOS binds a driver.
+
+Pink M10 EUD-preload no-handoff USB-control result, 2026-04-29 UTC:
+
+- target unit: Pink / Unit 1, serial `003163628001520`, Windows host
+  `DESKTOP-L4B2E3H` / `100.85.26.90`
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink`
+- probe tag:
+  `builtin-native-stage0-m10-usb-eud-bind-007-pink`
+- build repo commit:
+  `706ddef7c6ed7469537dfac768ca47cee7ef7db3`, `repo_dirty=no`
+- Linux build worktree:
+  `/home/ccheever/expose-build/worktrees/expose-pink-m10-eud-bind-007-20260429T012624Z`
+- Linux build artifact:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink/`
+- Mac build artifact copy:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink/`
+- Windows inbox:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink\`
+- stock `boot_a` input / restore image SHA-256:
+  `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- boot image SHA-256:
+  `278dc206b851a6e1cd03b76752dd15e96b425f99a3356ae9650a571040aa6891`
+- replacement kernel SHA-256:
+  `ccd9d5a346c841adb0b5c70a3917b6849b23f6889ed0bfbbcb57b6a861fec4f0`
+- built-in initramfs manifest SHA-256:
+  `bab615e7eeb66a8d50721c8021a7c565b27cbc5c942bbc2dbcf4a2ce9dd826ee`
+- builder inputs: `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`, `NATIVE_INIT_STAGE0_PAYLOAD=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`,
+  `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1`,
+  `VENDOR_MODULE_EXPAND_DEPS=1`, `STAGE0_MODULE_LOAD_PASSES=1`,
+  `STAGE0_CONTROL_SECONDS=30`, `STAGE0_DWELL_SECONDS=90`,
+  `STAGE0_USB_ROLE_FORCE_INTERVAL=5`, `MAKE_JOBS=24`, and
+  `KBUILD_BUILD_HOST=expose-pink-m10-usb-007`
+- EUD-preload module requests were appended before dependency expansion:
+  `qti_pmic_glink.ko`, `ucsi_qti_glink.ko`, `eud.ko`, `dwc3-msm.ko`,
+  `phy-msm-m31-eusb2.ko`, `phy-msm-snps-eusb2.ko`,
+  `phy-msm-ssusb-qmp.ko`, `repeater-qti-pmic-eusb2.ko`,
+  `fsa4480-i2c.ko`, `altmode-glink.ko`, `usb_f_gsi.ko`,
+  `usb_f_cdev.ko`, and `usb_f_qdss.ko`; the expanded vendor module list grew
+  from `134` to `142` entries
+- boot command-line append:
+  `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-stage0-m10-usb-eud-bind-007-pink panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2`
+- temporary `fastboot boot` Windows evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-fastboot-boot-probes/20260429T013445Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink-windows/`
+- temporary host USB monitor evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-fastboot-boot-probes/20260429T013437Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink-host-usb-monitor/`
+- temporary result: Windows `fastboot boot` sent the `98304 KB` image,
+  reported `Booting OKAY`, and returned to bootloader fastboot with
+  `post_fastboot_ok=True`; the runner then rebooted stock Android, which
+  returned with `sys.boot_completed=1`, slot `_a`, and stock
+  `/proc/version` `kleaf@build-host`
+- persistent `boot_a` Windows evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-persistent-boot-drills/20260429T014021Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink-windows/`
+- persistent host USB monitor evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-persistent-boot-drills/20260429T014012Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-007-pink-persistent-host-usb-monitor/`
+- persistent result: Windows `fastboot flash boot_a` wrote the no-handoff M10
+  image, the phone autonomously returned to bootloader fastboot with
+  `probe_fastboot_ok=True`, the runner restored the stock `boot_a` image with
+  `restore_boot_ok=True`, and stock Android returned with `sys.boot_completed=1`,
+  slot `_a`, and stock `/proc/version` `kleaf@build-host`
+- host endpoint result: both Windows USB/PnP monitor windows observed only the
+  normal `Android ADB Interface` (`USB\VID_18D1&PID_4E11`) and
+  `Android Bootloader Interface` (`USB\VID_18D1&PID_D00D`) for this serial.
+  No COM, CDC/ACM, RNDIS, Gadget, Qualcomm/EUD, or other host-visible control
+  endpoint was retained.
+- internal evidence result: post-return stock Android did not expose previous
+  no-handoff `EXPOSE` pmsg/logcat records. `post-reboot-last-expose-markers`
+  and `post-restore-last-expose-markers` were empty, so the positive evidence
+  is the bootloader-return and stock-restore transcript, not durable stage0
+  logs.
+- evidence archive: Windows evidence was copied back through
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-evidence-zips/pink-m10-eud-bind-007-evidence.zip`,
+  SHA-256
+  `ddc8bc0f80b242a2b92292e2bde736520a724e3ecef896165f16de43873da1c6`
+- interpretation: the pink primary unit now matches the Clear M10
+  bootloader-exit safety boundary for both temporary and persistent installed
+  `boot_a` execution. The EUD-preload USB-control/gadget-bind code path is
+  operationally survivable on the Windows bench, but the pink run did not
+  produce a usable or even host-visible Windows endpoint. The fastest next M10
+  work should either switch the same EUD-preload bind image to a Linux host,
+  where ACM is likely to become `/dev/ttyACM*`, or change the configfs
+  function/descriptors toward a host driver Windows or macOS will actually
+  bind.
 
 Silver M10 role-force handoff result, 2026-04-28:
 
