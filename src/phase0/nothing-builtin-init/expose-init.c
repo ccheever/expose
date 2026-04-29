@@ -2716,26 +2716,22 @@ static void stage0_usb_console_drain(int fd, int tick, const char *phase) {
 }
 #endif
 
-static void stage0_usb_control_tick(int tick) {
-#if EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
-    unsigned char report[64];
-    unsigned char buffer[64];
-    ssize_t result;
-    int saved_errno;
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+static int stage0_usb_hid_fd_cached = -1;
+
+static int stage0_usb_hid_fd(int tick) {
     int fd;
-    size_t i;
+    int saved_errno;
 
-    if (!stage0_usb_control_bound) {
-        return;
-    }
-
-    if (tick != 0 && tick % 5 != 0) {
-        return;
+    if (stage0_usb_hid_fd_cached >= 0) {
+        return stage0_usb_hid_fd_cached;
     }
 
     if (stage0_create_char_node_from_sysfs("/sys/class/hidg/hidg0/dev", "/dev/hidg0") != 0) {
-        STAGE0_USB_PMSG_MARKER("event=usb_hid_node result=fail tick=%d", tick);
-        return;
+        if (tick == 0 || tick % 5 == 0) {
+            STAGE0_USB_PMSG_MARKER("event=usb_hid_node result=fail tick=%d", tick);
+        }
+        return -1;
     }
 
     fd = open("/dev/hidg0", O_RDWR | O_NONBLOCK | O_CLOEXEC);
@@ -2743,38 +2739,181 @@ static void stage0_usb_control_tick(int tick) {
         saved_errno = errno;
         kmsgf("event=stage0_usb_hid_open_failed path=/dev/hidg0 errno=%d tick=%d",
             saved_errno, tick);
-        STAGE0_USB_PMSG_MARKER("event=usb_hid_open result=fail tick=%d errno=%d",
-            tick, saved_errno);
+        if (tick == 0 || tick % 5 == 0) {
+            STAGE0_USB_PMSG_MARKER("event=usb_hid_open result=fail tick=%d errno=%d",
+                tick, saved_errno);
+        }
         errno = saved_errno;
-        return;
+        return -1;
     }
+
+    stage0_usb_hid_fd_cached = fd;
+    kmsgf("event=stage0_usb_hid_open path=/dev/hidg0 fd=%d tick=%d result=ok",
+        fd, tick);
+    STAGE0_USB_PMSG_MARKER("event=usb_hid_open result=ok tick=%d", tick);
+    return fd;
+}
+
+static void stage0_usb_hid_write_report(
+    int fd,
+    int tick,
+    unsigned char seq,
+    unsigned char code,
+    const char *message) {
+    unsigned char report[64];
+    ssize_t result;
+    int saved_errno;
+    size_t message_length;
+    size_t copy_length;
+    size_t i;
 
     memset(report, 0, sizeof(report));
     report[0] = 'E';
     report[1] = 'X';
     report[2] = 'P';
     report[3] = 'O';
-    report[4] = (unsigned char)(tick & 0xff);
-    for (i = 5; i < sizeof(report); i++) {
-        report[i] = (unsigned char)i;
+    report[4] = seq;
+    report[5] = code;
+    if (message != 0) {
+        message_length = strlen(message);
+        copy_length = message_length;
+        if (copy_length > sizeof(report) - 7) {
+            copy_length = sizeof(report) - 7;
+        }
+        for (i = 0; i < copy_length; i++) {
+            report[6 + i] = (unsigned char)message[i];
+        }
     }
 
     result = write(fd, report, sizeof(report));
     saved_errno = result < 0 ? errno : 0;
-    kmsgf("event=stage0_usb_hid_write tick=%d result=%zd errno=%d",
-        tick, result, saved_errno);
-    STAGE0_USB_PMSG_MARKER("event=usb_hid_write tick=%d result=%zd errno=%d",
-        tick, result, saved_errno);
+    kmsgf("event=stage0_usb_hid_write tick=%d seq=%u code=%u result=%zd errno=%d",
+        tick, (unsigned int)seq, (unsigned int)code, result, saved_errno);
+    STAGE0_USB_PMSG_MARKER("event=usb_hid_write tick=%d seq=%u code=%u result=%zd errno=%d",
+        tick, (unsigned int)seq, (unsigned int)code, result, saved_errno);
+}
 
-    result = read(fd, buffer, sizeof(buffer));
-    saved_errno = result < 0 ? errno : 0;
-    kmsgf("event=stage0_usb_hid_read tick=%d result=%zd errno=%d",
-        tick, result, saved_errno);
-    if (result > 0) {
-        STAGE0_USB_PMSG_MARKER("event=usb_hid_read tick=%d bytes=%zd", tick, result);
+static int stage0_usb_hid_report_has_magic(const unsigned char *buffer, ssize_t length) {
+    return length >= 6 &&
+        buffer[0] == 'E' &&
+        buffer[1] == 'X' &&
+        buffer[2] == 'P' &&
+        buffer[3] == 'O';
+}
+
+static void stage0_usb_hid_handle_command(
+    int fd,
+    int tick,
+    const unsigned char *buffer,
+    ssize_t length) {
+    unsigned char seq = 0;
+    unsigned char code = 0;
+    char command[64];
+    const char *command_name = "unknown";
+    size_t command_length = 0;
+
+    memset(command, 0, sizeof(command));
+    if (stage0_usb_hid_report_has_magic(buffer, length)) {
+        seq = buffer[4];
+        code = buffer[5];
+        if (length > 6) {
+            command_length = (size_t)(length - 6);
+            if (command_length > sizeof(command) - 1) {
+                command_length = sizeof(command) - 1;
+            }
+            memcpy(command, buffer + 6, command_length);
+            sanitize_text(command, (ssize_t)command_length);
+        }
+    } else {
+        command_length = (size_t)length;
+        if (command_length > sizeof(command) - 1) {
+            command_length = sizeof(command) - 1;
+        }
+        memcpy(command, buffer, command_length);
+        sanitize_text(command, (ssize_t)command_length);
     }
 
-    (void)close(fd);
+    if (code == 1 || strstr(command, "status") != 0) {
+        command_name = "status";
+    } else if (code == 2 || strstr(command, "reboot") != 0) {
+        command_name = "reboot";
+    } else if (code == 3 || strstr(command, "panic") != 0) {
+        command_name = "panic";
+    }
+
+    kmsgf("event=stage0_usb_hid_command tick=%d seq=%u code=%u command=%s bytes=%zd data=%s",
+        tick, (unsigned int)seq, (unsigned int)code, command_name, length, command);
+    STAGE0_USB_PMSG_MARKER("event=usb_hid_command tick=%d seq=%u code=%u command=%s bytes=%zd",
+        tick, (unsigned int)seq, (unsigned int)code, command_name, length);
+
+    if (strcmp(command_name, "status") == 0) {
+        stage0_usb_hid_write_report(fd, tick, seq, 0x81, "ack status");
+        return;
+    }
+
+    if (strcmp(command_name, "reboot") == 0) {
+        stage0_usb_hid_write_report(fd, tick, seq, 0x82, "ack reboot");
+        sync();
+        (void)reboot(RB_AUTOBOOT);
+        return;
+    }
+
+    if (strcmp(command_name, "panic") == 0) {
+        stage0_usb_hid_write_report(fd, tick, seq, 0x83, "ack panic");
+        write_text_file("/proc/sys/kernel/sysrq", "1\n");
+        write_text_file("/proc/sysrq-trigger", "c\n");
+        return;
+    }
+
+    stage0_usb_hid_write_report(fd, tick, seq, 0x80, "ack unknown");
+}
+
+static void stage0_usb_hid_drain(int fd, int tick, const char *phase) {
+    int seq;
+
+    for (seq = 0; seq < 8; seq++) {
+        unsigned char buffer[64];
+        ssize_t result;
+        int saved_errno;
+
+        result = read(fd, buffer, sizeof(buffer));
+        saved_errno = errno;
+        if (result > 0) {
+            kmsgf("event=stage0_usb_hid_read tick=%d phase=%s seq=%d bytes=%zd",
+                tick, phase, seq, result);
+            STAGE0_USB_PMSG_MARKER("event=usb_hid_read tick=%d phase=%s bytes=%zd",
+                tick, phase, result);
+            stage0_usb_hid_handle_command(fd, tick, buffer, result);
+            continue;
+        }
+
+        if (seq == 0) {
+            kmsgf("event=stage0_usb_hid_read tick=%d phase=%s result=%zd errno=%d",
+                tick, phase, result, saved_errno);
+        }
+        break;
+    }
+}
+#endif
+
+static void stage0_usb_control_tick(int tick) {
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+    int fd;
+
+    if (!stage0_usb_control_bound) {
+        return;
+    }
+
+    fd = stage0_usb_hid_fd(tick);
+    if (fd < 0) {
+        return;
+    }
+
+    stage0_usb_hid_drain(fd, tick, "before_write");
+    if (tick == 0 || tick % 5 == 0) {
+        stage0_usb_hid_write_report(fd, tick, (unsigned char)(tick & 0xff), 0x10, "tick");
+    }
+    stage0_usb_hid_drain(fd, tick, "after_write");
 #elif EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
     int net_count;
 
