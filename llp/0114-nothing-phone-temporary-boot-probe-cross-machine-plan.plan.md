@@ -3056,6 +3056,77 @@ Clear M10 supplier-focused driver diagnostic result, 2026-04-29 UTC:
   deferred behind `1.gpio-regulator`, the follow-up should move to the fixed
   regulator/GPIO path rather than another DWC3 role or bind experiment.
 
+Clear M10 EUD-preload USB diagnostic result, 2026-04-29 UTC:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-eud-diag-004-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-eud-diag-004`
+- repo commit:
+  `4ea2ba18c2c762ad5eb0273858f30d61f3031c0c`
+- boot image SHA-256:
+  `9dc910e8696d4ac05d2bdb231305844a859883d0c6d8e15783e66a449c9ae7c9`
+- replacement kernel SHA-256:
+  `e919121699ee7a2f1eabf69c1c5b0b3b9ebc1f6f6f7bf7257457ca10a020b27e`
+- native init SHA-256:
+  `06bdf35a5950fde8f6b456deca3d3ad564029bed97404926f4595004871ceebd`
+- built-in initramfs manifest SHA-256:
+  `062d6bfdb5b5c1954862663b350f5426eee02873fb68af9b78c86807de2eb52f`
+- expanded module-list SHA-256:
+  `91153f008e076a4b2e59933269cfd04072f6e4ee2ca7ab0925ee9f4d37991e61`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-eud-diag-004-clear/`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T003410Z-bootimg-builtin-native-stage0-m10-usb-eud-diag-004-clear/`
+- Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T003514Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T003410Z-pre-bootimg-builtin-native-stage0-m10-usb-eud-diag-004-clear-fastboot/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T003522Z-post-bootimg-builtin-native-stage0-m10-usb-eud-diag-004-clear-fastboot/`
+- build inputs: same read-only handoff diagnostic lane as `driver-diag-003`,
+  but `eud.ko` was appended to the targeted USB module requests before
+  `dwc3-msm.ko`. Dependency expansion produced `142` entries from `134`
+  requests; stage0 loaded all `142` modules in one pass.
+- runner result: `fastboot boot` succeeded, the runner saw
+  `result=android`, Android returned with `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, product `FroggerPro`, and the post-bootloader
+  capture returned to Android.
+- EUD result: stage0 loaded `eud.ko` at module index `129` and the kernel
+  immediately logged `88e0000.qcom,msm-eud: ttyEUD0 ... is a EUD UART`. The
+  named dependency probe then showed `88e0000.qcom,msm-eud` bound to
+  `../../../../bus/platform/drivers/msm-eud`.
+- DWC3 result: stage0 loaded `dwc3-msm.ko` at module index `133`. The
+  `a600000.ssusb` device bound to `msm-dwc3` during stage0. Before the first
+  role-force write, the DWC3 child still did not exist and the poll snapshot
+  reported `udc=0`; after writing `device` to the `a600000.ssusb` role switch,
+  the kernel logged `DWC3 exited from low power mode`, created
+  `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3`, and exposed
+  `/sys/class/udc/a600000.dwc3`.
+- USB result: this is the first M10 run with a stage0 UDC. At tick `0`, after
+  role force, the snapshot reported
+  `event=stage0_usb_control_snapshot tick=0 udc=1 gadgets=0`,
+  selected `a600000.dwc3`, and read its state as `not attached`. The later
+  poll ticks held `udc=1` through tick `30`. `NATIVE_INIT_STAGE0_USB_CONTROL_BIND`
+  was not enabled, so no gadget was created or bound.
+- deferred-probe result: `devices_deferred` no longer listed
+  `a600000.ssusb`. It still listed `1.gpio-regulator platform: supplier
+  c42d000.qcom,spmi:qcom,pm8550vs@3:pinctrl@8800 not ready`, plus the
+  unrelated `soc:gpio_key` wait. In this run that fixed-regulator issue did
+  not prevent `a600000.ssusb` from binding or `a600000.dwc3` from appearing.
+- role/mode result: before role force, `a600000.ssusb` already exposed
+  `mode`, `bus_vote`, `orientation`, `speed`, and
+  `a600000.ssusb-role-switch`; `mode` and role were both `none`. The
+  role-force attempt wrote `device` to the `ssusb` role switch, then wrote
+  `peripheral` to `mode` and `1` to `dynamic_disable`. The `bus_vote` write
+  failed with `errno=22`, but that was not fatal for UDC creation.
+- interpretation: `eud.ko` was the missing stage0 prerequisite for the
+  controller path. The M10 frontier has moved from "why is there no UDC?" to
+  "can a no-handoff stage0 image bind a small configfs gadget to
+  `a600000.dwc3` and give the host a same-boot control endpoint?" The next
+  execution step is a no-handoff `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`
+  image using the EUD-preload module list and a bounded watchdog/reboot exit.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
