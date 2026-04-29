@@ -2530,24 +2530,58 @@ Clear pmsg/ramoops discriminator, 2026-04-28:
   with `sys_boot_completed=1`, slot `_a`, stock fingerprint, and
   `logcat-last-all.txt` changed from `No such file or directory` to
   `logcat: Unexpected EOF!`
+- stock DT inspection from
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/vendor_boot.img`
+  found the stock ramoops layout: `ramoops-region` size `0x400000`,
+  `qcom_ramoops` `console-size=<0x200000>`, `pmsg-size=<0x200000>`,
+  `mem-type=<0x02>`, and no stock `record-size` or `ftrace-size` property
+- cached stock-layout M9 no-handoff then succeeded far enough to retrieve
+  previous-boot pmsg markers:
+  `bootimg-builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-clear`,
+  repo `b18a7cd3303930acafa293208ba7bdf3b81ff58a`, boot image SHA-256
+  `f00bb5348bf122c3a735eaf5efff689d01ee091c695bf3541f56deb0e19f9cf4`
+- cached stock-layout command-line append:
+  `ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000
+  ramoops.record_size=0 ramoops.console_size=0x200000
+  ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2`
+- cached stock-layout evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T235824Z-clear-unit3-stage0-m9-pmsg-stock-layout-reboot-001/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T235920Z/`
+- cached stock-layout result: `fastboot boot` handed off, stock Android
+  returned with `sys_boot_completed=1`, slot `_a`, stock fingerprint, and
+  `logcat -L` returned a readable previous-boot stream containing
+  `EXPOSE-STAGE0` and `EXPOSE-STAGE0-PAYLOAD` milestone records; several
+  marker bytes were corrupted, but record framing was accepted and the
+  enter/poll/payload/control/cleanup sequence was visible
+- an uncached follow-up with the same stock layout and `ramoops.mem_type=1`
+  returned safely but regressed `logcat -L` back to `logcat: Unexpected EOF!`:
+  `bootimg-builtin-native-stage0-m9-pmsg-stock-layout-uncached-reboot-001-clear`,
+  repo `e47fd85dc5eea271e9878dff5f477217bf52ca07`, boot image SHA-256
+  `459fe5a78dd3c9cab84719d1c3f48c8c3e5ed1178ea4ee7697b1a16eddf78f14`,
+  evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T000536Z-clear-unit3-stage0-m9-pmsg-uncached-reboot-001/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T000655Z/`
 
 Interpretation:
 
-- pmsg is still the best non-persistent durable-evidence candidate, but the
+- pmsg is still the best non-persistent durable-evidence candidate; the
   source-kernel path needs explicit `ramoops.*` parameters before `/dev/pmsg0`
-  exists
-- full kmsg mirroring is the likely cause of the `Unexpected EOF!` result:
-  either the pmsg zone wrapped through a record boundary or a long mirrored
-  kernel-log string created a malformed previous-boot log stream
+  exists, and those parameters must match stock's pmsg offset
+- the original `Unexpected EOF!` result was primarily a source/stock pstore
+  layout mismatch, not just record volume: the earlier 1 MiB console / 1 MiB
+  pmsg split put source-written pmsg records at the wrong stock-read offset
 - `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1` now means sparse marker records, not
   full log mirroring; the stage0 and payload binaries write only compact
   milestone records capped at `240` bytes
+- stock-layout `mem_type=2` is currently the best pmsg mode: it produces
+  readable markers but may corrupt individual bytes, so any future durable
+  pmsg protocol should use short, redundant, checksummed milestone records
 - M10's USB configfs probe now detaches `/config` before stock handoff whenever
   it mounted configfs and did not bind a gadget
-- the next M9 run should use the same explicit ramoops parameters and the sparse
-  pmsg marker implementation. Acceptance remains: stock Android returns and
-  `logcat -L` contains at least `EXPOSE-STAGE0` enter/payload/cleanup markers
-  without `Unexpected EOF!`
+- the cached stock-layout run is good enough as a stage0 milestone proof, but
+  not yet clean enough to treat pmsg as an arbitrary reliable data channel
 
 ### M10: Same-Boot USB Control Surface
 
