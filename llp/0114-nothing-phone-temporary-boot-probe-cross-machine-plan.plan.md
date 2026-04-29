@@ -2971,6 +2971,76 @@ Supplier-focused diagnostic instrumentation prepared, 2026-04-29:
   `scripts/aarch64-linux-musl-zig-cc`; the next execution step is a
   `driver-diag-003` handoff image with the same module list and no bind poke.
 
+Clear M10 supplier-focused driver diagnostic result, 2026-04-29 UTC:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-driver-diag-003`
+- repo commit:
+  `b58e6a849fc849f174cfc95004bf8b04460383e5`
+- boot image SHA-256:
+  `bfd14fb619b1a533ef354fd80785e996e12360e1868f4865fa06af3567e3c7df`
+- replacement kernel SHA-256:
+  `b7ecf730a5863f76ffb7d6ff5813c49f1692b756fd8a609bb44c94b5a7a5a158`
+- native init SHA-256:
+  `a1286957e27bbf2595a20f5ebe081e1eea385994a89c78290705097dc6b0f8a9`
+- built-in initramfs manifest SHA-256:
+  `cd12403f39097308bc43ecf121f95d224c21a6486a14e926753f05803913bc9b`
+- expanded module-list SHA-256:
+  `8dd3fc61d39efd8edb1c56cfbe0f074a5a37be9a233792c979c985e31f3776e6`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear/`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T002326Z-bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear/`
+- Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T002431Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T002326Z-pre-bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear-fastboot/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T002438Z-post-bootimg-builtin-native-stage0-m10-usb-driver-diag-003-clear-fastboot/`
+- build inputs: same targeted USB diagnostic module set as
+  `driver-diag-002`, with the supplier-focused logging from
+  `b58e6a8`, `STAGE0_DWELL_SECONDS=30`, and no
+  `NATIVE_INIT_STAGE0_USB_DRIVER_BIND` gate.
+- runner result: `fastboot boot` succeeded, the runner saw
+  `result=android`, Android returned with `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, product `FroggerPro`, and the post-bootloader
+  capture returned to Android.
+- UDC result: `/sys/class/udc` stayed empty through the retained tick `30`
+  window. The retained snapshots included
+  `event=stage0_usb_control_snapshot tick=30 udc=0 gadgets=0`.
+- deferred-probe result: chunked debugfs logging preserved the useful
+  `devices_deferred` line. At tick `30`, `a600000.ssusb` was still deferred
+  behind `1.gpio-regulator reg-fixed-voltage: can't get GPIO`. The same
+  sample also contained an unrelated `soc:gpio_key` supplier wait.
+- supplier result: `a600000.ssusb` still reported `12` suppliers and `0`
+  consumers. The expanded samples included interconnect suppliers,
+  `soc:qcom,pmic_glink`, `100000.clock-controller`, `f000000.pinctrl`,
+  `15000000.apps-smmu`, `b220000.interrupt-controller`,
+  `88e0000.qcom,msm-eud`, `24100000.interconnect`, and
+  `139004.qcom,gdsc`.
+- named dependency result: `139004.qcom,gdsc`, `24100000.interconnect`,
+  `soc:qcom,pmic_glink`, `100000.clock-controller`, `f000000.pinctrl`, and
+  `15000000.apps-smmu` all existed and had bound drivers during stage0.
+  `88e0000.qcom,msm-eud` existed, had compatible `qcom,msm-eud`, and reported
+  `status` `ok`, but had no driver symlink. `1.gpio-regulator` existed with
+  compatible `regulator-fixed` but also had no driver symlink. `regulator.57`
+  was not present as a platform device.
+- stock-Android discriminator after handoff: stock init bound EUD shortly after
+  handoff, logging `88e0000.qcom,msm-eud: ttyEUD0 ... is a EUD UART`, and
+  later logged `msm-dwc3 a600000.ssusb: DWC3 exited from low power mode`.
+- module metadata discriminator: the vendor tree contains `eud.ko`,
+  `modules.alias` maps `qcom,msm-eud` to `eud`, `modules.load.recovery`
+  requests `eud.ko`, and `modules.softdep` declares
+  `softdep dwc3_msm pre: phy-generic phy-msm-snps-hs phy-msm-ssusb-qmp eud`.
+  The current 141-module stage0 initramfs did not include `eud.ko`.
+- interpretation: this materially narrows the M10 blocker. The next safe run
+  should preload `eud.ko` with the existing targeted USB stack, still without a
+  driver bind poke. If EUD binds during stage0 but `a600000.ssusb` remains
+  deferred behind `1.gpio-regulator`, the follow-up should move to the fixed
+  regulator/GPIO path rather than another DWC3 role or bind experiment.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
