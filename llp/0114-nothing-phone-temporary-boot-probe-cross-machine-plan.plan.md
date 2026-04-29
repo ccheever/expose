@@ -3792,6 +3792,65 @@ Clear M10 EUD-preload gadget-bind serial console results, 2026-04-29 UTC:
   command framing, structured `status` payloads, host-monitor success semantics
   for command-induced disconnects, and only then more capable same-boot actions.
 
+Clear M10 HID command gadget result, 2026-04-29 UTC:
+
+- `bootimg-builtin-native-stage0-m10-usb-hid-command-014-clear` built from
+  `cde6ffcdf19fa266efb1802340853ef2abef9572` with `repo_dirty=no`, boot image
+  SHA-256 `d2ed893182528f7520c08a20aa5a6d86ff680d5e478191136c1b887f6530567c`,
+  replacement kernel SHA-256
+  `c07758b789b0bb4bf0d431330dd6224ab12b9bbc270d68177a1fbc356fffba26`,
+  native init SHA-256
+  `adf2bd94b6e48baadd734f5cb0094a708fc3eadf03d46d2eb995eef411f3374d`,
+  and built-in initramfs manifest SHA-256
+  `8a9a49f3e4c02128e1d70f8f595695ed72e4305eb3473caa0df4e1762d9a75a3`.
+  The source change added a vendor-defined HID command path, cached
+  `/dev/hidg0`, framed 64-byte `EXPO` reports, and a macOS IOHID host monitor
+  at `scripts/monitor-macos-usb-hid-control.sh`.
+- build/run inputs matched the successful EUD-preload USB path and enabled
+  `NATIVE_INIT_STAGE0_USB_GADGET_HID=1` instead of ACM/NCM, with
+  `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`,
+  `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1`, stock-layout pmsg ramoops parameters,
+  `STAGE0_DWELL_SECONDS=30`, and the expanded 142-entry vendor USB module
+  list.
+- evidence: artifact
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-hid-command-014-clear/`,
+  host HID control monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T025059Z-bootimg-builtin-native-stage0-m10-usb-hid-command-014-clear-host-hid-control/`,
+  host USB monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T025059Z-bootimg-builtin-native-stage0-m10-usb-hid-command-014-clear-host-usb-monitor/`,
+  runner
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T025108Z-bootimg-builtin-native-stage0-m10-usb-hid-command-014-clear/`,
+  post-probe Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T025206Z-bootimg-builtin-native-stage0-m10-usb-hid-command-014-clear/`,
+  and post-probe bootloader state
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T025213Z-post-bootimg-builtin-native-stage0-m10-usb-hid-command-014-clear-fastboot/`.
+- host USB result: macOS matched `Expose Stage0 HID@01100000` as a HID
+  interface, with `USB Vendor Name` `Expose OS`, serial
+  `expose-stage0-clear`, `idVendor = 7531` (`0x1d6b`), `idProduct = 262`
+  (`0x0106`), `AppleUserUSBHostHIDDevice`, `IOHIDInterface`,
+  `MaxInputReportSize = 64`, `MaxOutputReportSize = 64`, and the vendor-defined
+  report descriptor `0600ff...b102c0`.
+- command result: the host IOHID monitor sent a `status` output report at
+  `2026-04-29T02:51:36Z`; stage0 replied with a 64-byte `ack status` input
+  report. The monitor then sent `reboot` at `2026-04-29T02:51:41Z`; stage0
+  replied with `ack reboot`, disconnected as expected, and the runner recorded
+  `result=android`. The host monitor summary reported
+  `input_report_count=3`, `send_report_count=2`, and `input_report_bytes=192`.
+- return result: post-probe Android evidence showed serial `00339362A001843`,
+  `sys_boot_completed=1`, slot `_a`, verified boot state `orange`, bootloader
+  `00324-PAKALA-1`, and the stock Nothing `FroggerPro` fingerprint. The
+  post-capture bootloader drill still reported `unlocked=yes` and
+  `current_slot=a`.
+- pmsg caveat: the fast command reboot only preserved the earliest sparse
+  stage0 markers in `logcat -L`; the HID host transcript is the authoritative
+  command/ACK evidence for this run.
+- interpretation: HID gives M10 a second operational same-boot control path on
+  Clear/macOS, this time with explicit binary framing rather than tty line
+  discipline. ACM remains the simplest human/debug channel; HID is a better
+  candidate for a structured host agent and for hosts where serial binding is
+  unreliable.
+
 Clear M10 NCM gadget result, 2026-04-29 UTC:
 
 - `bootimg-builtin-native-stage0-m10-usb-ncm-011-clear` built from
