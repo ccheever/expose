@@ -6,13 +6,13 @@ Related: LLP 0120, LLP 0122, LLP 0114
 
 ## Decision
 
-Current classification: **Path B confirmed; DRM/KMS atomic commit viable and repeat-confirmed; fbcon/VT not viable yet; physical proof and terminal loop still pending**.
+Current classification: **Path B confirmed; DRM/KMS atomic commit viable only through the full SDE connector/CRTC path so far; active-CRTC plane-only is blocked by `EINVAL`; fbcon/VT is not viable yet; physical visibility is negative on the current proof**.
 
 The stock artifacts strongly point to a vendor-module display path. The normal boot module list omits the main Qualcomm DRM/display helpers, while the recovery module list carries the display, panel notifier, touch, and DRM stack. A source-built in-tree MSM DRM + fbcon/VT candidate kernel built successfully, but the silver non-persistent probe returned to stock Android without the expected candidate kernel marker in `/proc/version`.
 
 The 2026-04-29 silver/Linux D1b handoff probes split the remaining display question in two. With the stock-compatible kernel config, the 170-module display closure loads completely and reaches Qualcomm MSM DRM / SDE / DSI initialization. With fbcon/VT/DRM fbdev enabled, stock display modules fail KMI symbol-version checks. The follow-up Clear/macOS and silver/Linux no-handoff probes then proved that explicitly loading `msm_drm.ko` and dependencies exposes `/dev/dri/card0` before stock Android. Do not spend the next attempt on fbcon.
 
-The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected connector `33` at `5120x2560`, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but both legacy `DRM_IOCTL_MODE_SETCRTC` and a direct atomic fallback returned `EINVAL`. The 2026-04-29 silver/Linux diagnostic pass found the driver-current tuple instead: connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. Atomic `TEST_ONLY | ALLOW_MODESET` passed there, and the real nonblocking atomic commit returned `ret=0`; a follow-up bounded child-commit run repeated that result with a 45 second framebuffer hold. The next D3-facing work is physical visual confirmation plus a bounded terminal renderer on that tuple, not another connector-33/raw-legacy modeset.
+The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected connector `33` at `5120x2560`, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but both legacy `DRM_IOCTL_MODE_SETCRTC` and a direct atomic fallback returned `EINVAL`. The 2026-04-29 silver/Linux diagnostic pass found the driver-current tuple instead: connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. Atomic `TEST_ONLY | ALLOW_MODESET` passed there, and the real nonblocking atomic commit returned `ret=0`; follow-up bounded child-commit runs repeated that result with a 45 second framebuffer hold, including a Clear/macOS temporary HID run built on Hetzner Builder 3. An attended silver visual check saw only a black panel after the Nothing logo disappeared. A corrected Clear/macOS active-CRTC plane-only smoke then failed for both `XR24` and `AR24` without connector/CRTC property writes or `ALLOW_MODESET`. The next D3-facing work is to parse `IN_FORMATS` and SDE plane/private properties, plus panel/backlight state, not another connector-33/raw-legacy modeset scan.
 
 ## Evidence
 
@@ -296,6 +296,71 @@ Result:
 
 Interpretation: the software KMS commit gate is repeatably crossed on the stock-KMI MSM DRM path. The remaining uncertainty is physical visibility, not generic KMS mechanics. The Linux host same-boot channel has two separate issues to keep distinct: one run enumerated ACM but user permissions blocked opening it; the later child-lite run failed earlier at USB enumeration, despite the phone-side gadget bind reporting success.
 
+### Attended Physical Visibility Check
+
+Attended silver/Linux rerun, 2026-04-29 UTC:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T072546Z-bootimg-d1b-stockkmi-kms-target-child-lite-001-silver-manual/
+```
+
+Result:
+
+- reused `bootimg-d1b-stockkmi-kms-target-child-lite-001-silver` (`sha256=e0ce002fef387ffab61aedc102a35ed05dd8da3105ab5ed10bd62c7a41352cae`)
+- operator watched the panel during the proof window and reported that after the Nothing logo disappeared, the screen stayed black; no color-band proof or text was visible
+- software result still succeeded: `payload_drm_atomic_result req=1 test=1 nb=0 ret=0 errno=0`, child real commit `payload_drm_atomic_result req=2 test=0 nb=1 ret=0 errno=0`, and `payload_drm_target_child_result ret=0 errno=0 hold=45`
+- phone returned cleanly to stock Android: slot `_a`, verified boot `orange`, `sys_boot_completed=1`
+- host ACM still did not appear as `/dev/ttyACM*`; host kernel logs again showed repeated USB descriptor/enumeration errors before stock Android re-enumerated
+
+Interpretation: this is a **negative physical-visibility result**, not a KMS commit failure. The framebuffer commit is accepted by the driver, but the committed buffer is not visible on the built-in panel under the current stage0 conditions.
+
+### Silver Visibility Diagnostics
+
+Visibility-target artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-kms-visibility-001-silver/
+```
+
+Evidence:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T075646Z-bootimg-d1b-stockkmi-kms-visibility-001-silver-manual/
+```
+
+Result:
+
+- output `boot.img` sha256: `437b0d88381e7234852cb8fa815fcaf5f669644a9f71dd033e3f2acc8128fe32`
+- pre-target visibility markers survived through pmsg; later target/post markers did not survive, so this run is pre-state evidence rather than another commit result
+- panel backlight state before KMS target: `panel0-backlight b=3276 a=0 max=8191 p=0`; writing `bl_power=0` and max brightness reported success as `after=8191/0`
+- DRM sysfs had `card0-DSI-1:connected/disabled/On/-`; the connector property dump already had `CRTC_ID=166`, while CRTC `166` had `ACTIVE=1` and `MODE_ID=258`
+- plane `88` was primary (`type=1`), attached to CRTC `166`, but had `FB_ID=0` and all CRTC/SRC dimensions still zero before the proof path
+- plane `88` `IN_FORMATS` blob parsed successfully: 48 formats, one linear modifier; the compact list includes `AR24`, `XR24`, and related RGB/XRGB/ARGB variants
+- host ACM did not appear for this run; post-Android pmsg remained the only useful telemetry
+
+Visibility-only artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-kms-visibility-only-001-silver/
+```
+
+Evidence:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T080806Z-bootimg-d1b-stockkmi-kms-visibility-only-001-silver-manual/
+```
+
+Result:
+
+- output `boot.img` sha256: `e3459627672c72f76dd53ef2a16803833ee146cc31f639ac37bd8b78036aa163`
+- the payload avoided KMS buffer allocation and commit; it was intended to isolate backlight/property state
+- Linux host ACM enumerated and opened successfully as `/dev/ttyACM0`; udev identified `Expose Stage0 Console`, `ID_VENDOR_ID=1d6b`, `ID_MODEL_ID=0104`, `ID_SERIAL_SHORT=expose-stage0-clear`
+- live serial capture succeeded with 574 bytes: `EXPOSE stage0 tick=1...11` plus `EXPOSE ack command=status tick=2`
+- manual post-Android collection returned silver to `device`, slot `_a`, verified boot `orange`, `sys.boot_completed=1`
+- `logcat -L` did not recover previous-boot pmsg for this run, so payload visibility markers were not available after Android return
+
+Interpretation: the panel looks logically connected and the active CRTC path exists before our target commit, but `actual_brightness=0` is suspicious and must be measured after the unblank write in a telemetry path that actually survives. The important operational change is that the Linux host ACM bottleneck is now cleared for at least the visibility-only payload; the next Silver probe should send the payload summary over ACM, not only PID1 tick/status lines and not only pmsg.
+
 ## Clear/macOS DRM Smoke Renderer
 
 The Clear/macOS HID route is the authoritative attended lane for same-boot no-handoff D3 follow-ups.
@@ -346,6 +411,63 @@ Result:
 
 Interpretation: generic raw KMS is no longer the fastest Nothing display route by itself. The remaining display work needs an MSM/SDE-specific missing piece: a DRM-client-helper path, an Android/HWC-style private property sequence, a panel/topology sysfs trigger, or a smaller named setup step. Further raw KMS attempts should change one of those variables explicitly.
 
+Active-CRTC plane-only artifact:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-smoke-hid-009/
+```
+
+Evidence:
+
+```text
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T071413Z-d6-clear-drm-smoke-hid-009-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T071416Z-d6-clear-drm-smoke-hid-009/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T071552Z-d6-clear-drm-smoke-hid-009/
+```
+
+Result:
+
+- output `boot.img` sha256: `bc3b7f250dcb96305da2cb911502956d1f6af61efaa35feae872f63278b0248e`
+- payload `expose-tool` sha256: `907b8e37a137ba5818c0132b9c1f05b582ccdb64531f3e9f066ac88e565c8128`
+- payload rc sha256: `077febcfceabfd714745d0e696a01ec3915e9a26b732d841e104dba828c51a5c`
+- the payload rc was the one-line active-CRTC smoke: `drm-smoke d3-drm-smoke /dev/dri/card0 8 24 /tmp/drm-smoke.txt`
+- HID status/reboot remained healthy: 15 input reports, two host commands, `ack status`, and `ack reboot`
+- DRM resources reported 3 connectors, 3 encoders, 4 CRTCs, and max dimensions `20480x8640`
+- CRTC `166` was active at `1080x2400`
+- the build submitted only legacy `SETPLANE` and atomic plane-only updates against plane `88`; it did not submit connector `CRTC_ID`, CRTC `MODE_ID`, CRTC `ACTIVE`, `ALLOW_MODESET`, or connector-plane fallback commits
+- `XR24` failed with legacy `SETPLANE errno=22` and atomic plane-only `TEST_ONLY errno=22`
+- `AR24` also failed with legacy `SETPLANE errno=22` and atomic plane-only `TEST_ONLY errno=22`; final marker was `payload_drm_smoke_done result=failed step=plane_only method=none errno=22 mode=1080x2400`
+- Android returned to Clear serial `00339362A001843`, slot `_a`, verified boot `orange`, `sys_boot_completed=1`
+
+Interpretation: the active plane by itself is not enough to write the current scanout buffer with a dumb-buffer FB under these constraints. The next useful probe should parse the `IN_FORMATS` blob and SDE plane/private properties for plane `88` and the active CRTC path. Do not spend another run on connector `33`, generic mode lists, or adding `ALLOW_MODESET` back to this lane.
+
+Target-child Clear artifact:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-target-child-hid-001/
+```
+
+Evidence:
+
+```text
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T075013Z-d6-clear-drm-target-child-hid-001-r3-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T075153Z-d6-clear-drm-target-child-hid-001-r3/
+```
+
+Result:
+
+- output `boot.img` sha256: `8ed5ee576a45901dc04cbcc3f5f468dae731fbca80b4c9f1379d44848e44028e`
+- built on Hetzner Builder 3 (`expose-builder-nothing`) from `/home/ccheever/projects/expose-codex-llp0120`, then copied back to the Mac for the attended Clear run
+- runner environment pinned `ANDROID_SERIAL=00339362A001843` and `FASTBOOT_SERIAL=00339362A001843`; earlier unpinned attempts failed in pre-capture selection and are not image behavior evidence
+- payload rc targeted connector `62`, CRTC `166`, primary plane `88`, mode `1080x2400`, and a 45 second hold
+- stage0 pre-keyboard tick still had no fbdev/TTY substrate: `drm=1`, `fb0=0/0`, `tty0=0/0`, `tty1=0/0`; by payload time DRM resources were available
+- the target tuple passed foreground atomic `TEST_ONLY`: `payload_drm_atomic_result req=1 test=1 nb=0 ret=0 errno=0`
+- the forked real nonblocking commit also returned immediately: `payload_drm_atomic_result req=2 test=0 nb=1 ret=0 errno=0`, `payload_drm_atomic_done plane=88 nb=1 result=ok`, and `payload_drm_target_child_result ret=0 errno=0 hold=45`
+- HID enumerated as `Expose Stage0 HID`; the host could send `status` and attempted `reboot`, but received zero input reports in this run
+- Clear returned to stock Android on slot `_a` with verified boot `orange` and `sys_boot_completed=1`
+
+Interpretation: Clear now repeats the silver software KMS result in the preferred same-boot temporary lane. The result does not prove physical visibility and does not fix HID input-report delivery; it only confirms that the full connector/CRTC/plane atomic path is accepted on Clear when the run is serial-pinned and built from the Hetzner Nothing builder.
+
 ## Pink/Windows Installed-Mode DRM Safety Run
 
 Pink validated that a D3-class DRM/KMS telemetry image remains recoverable when installed to `boot_a`, but it did not produce usable no-handoff display telemetry.
@@ -374,27 +496,30 @@ Interpretation: this strengthens Pink as an installed-mode fallback for risky di
 
 ## Console Substrate
 
-Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, full atomic KMS commit repeatably viable on connector `62`/CRTC `166`/plane `88`**.
+Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, full atomic KMS commit repeatably viable on connector `62`/CRTC `166`/plane `88`, but active-CRTC plane-only updates fail with `EINVAL`**.
 
 Stock config does not enable VT, framebuffer console, or DRM fbdev emulation. The fbcon/VT kernel config breaks the stock display-module KMI. D3 should therefore treat fbcon as parked unless a later ABI-preserving config is found.
 
-The leading substrate is a small Expose terminal renderer over `/dev/dri/card0`.
+The leading substrate is still `/dev/dri/card0`, but the next work is SDE constraint discovery before assuming a tiny terminal renderer can update the active plane directly.
 
 ## Next Probe
 
-Use Clear/macOS for same-boot HID-controlled temporary runs. Use silver/Linux for build-machine-only inventory or parallel non-persistent work, with strict serial pinning.
+Use Clear/macOS for same-boot HID-controlled temporary runs. Build Nothing artifacts on Hetzner Builder 3 and copy them back to the attached-phone host for the run. Use silver/Linux only for attached-phone orchestration, stock-artifact inventory, or parallel non-persistent phone work, with strict serial pinning.
 
 1. Keep fbcon/VT disabled and preserve the stock-compatible KMI.
-2. Do not rerun connector-33/5120x2560 or legacy `SETCRTC`; use connector `62`, CRTC `166`, primary plane `88`, `XR24`, `1080x2400`.
-3. Keep pmsg volume bounded enough that final result markers survive `logcat -L`; avoid full property dumps after the candidate tuple is known.
-4. Turn the static proof into a bounded terminal renderer, then capture physical visual confirmation.
-5. Fix Linux host ACM permissions so `/dev/ttyACM0` can be read live; until then, pmsg remains the authoritative silver/Linux result channel.
+2. Do not rerun connector-33/5120x2560 or legacy `SETCRTC`; the known active objects are connector `62`, CRTC `166`, primary plane `88`, and `1080x2400`.
+3. Parse the `IN_FORMATS` blob and SDE plane/private properties next. Look for modifier, format, framebuffer-layout, secure/display-state, or vendor-private property constraints.
+4. Route the payload result summary over the live same-boot channel. On silver/Linux, `/dev/ttyACM0` now works for PID1 status, but the payload still writes its detailed result only to pmsg/files.
+5. Keep pmsg volume bounded enough that final result markers survive `logcat -L`; write larger property/blob dumps to a file only if the same-boot evidence path can retrieve them.
+6. Re-attempt a terminal renderer only after the property/modifier constraint is named or after choosing the full atomic connector/CRTC path deliberately.
 
-Updated Path B time budget: the KMS commit gate is now crossed in software and repeat-confirmed. Spend the next display slot on visual confirmation and a minimal text loop; only consider MSM-helper/private-property work if the committed framebuffer is not physically visible.
+Updated Path B time budget: the KMS commit gate is now crossed in software and repeat-confirmed, but physical visibility failed. Spend the next display slot on backlight/panel/visibility diagnosis for the successful tuple; defer the minimal text loop until a static proof is visible.
 
 ## Linux Host ACM Permissions
 
-The build host has shown two ACM failure modes. In the earlier silver/Linux no-handoff run, the host enumerated the stage0 ACM gadget but did not allow user `ccheever` to open it. In the later child-lite KMS run, phone-side pmsg reported successful ACM bind and tty write, but the host never created `/dev/ttyACM*`; host kernel logs showed repeated USB descriptor/enumeration errors before stock Android re-enumerated. The user is in `plugdev`, not `dialout`, and `sudo -n true` requires interactive authentication, so udev/group fixes could not be installed non-interactively during the 2026-04-29 runs.
+The build host has shown two ACM failure modes. In the earlier silver/Linux no-handoff run, the host enumerated the stage0 ACM gadget but did not allow user `ccheever` to open it. In the later child-lite KMS run, phone-side pmsg reported successful ACM bind and tty write, but the host never created `/dev/ttyACM*`; host kernel logs showed repeated USB descriptor/enumeration errors before stock Android re-enumerated.
+
+The 2026-04-29 visibility-only run changed the operational state: `/dev/ttyACM0` enumerated as `Expose Stage0 Console`, opened successfully as user `ccheever`, and delivered live status text. Treat ACM permissions as fixed for the current Linux host session, but keep the rule installer documented for rebuilding the host or moving phones.
 
 Preferred one-time root fix:
 

@@ -47,15 +47,45 @@
 #define EXPOSE_DRM_PLANE_TYPE_CURSOR 2
 #define EXPOSE_DRM_ACTIVE_SMOKE_CONNECTOR_ID 62
 #define EXPOSE_DRM_ACTIVE_SMOKE_CRTC_ID 166
+#ifndef DRM_PROP_NAME_LEN
+#define DRM_PROP_NAME_LEN 32
+#endif
 
 static int kmsg_fd = -1;
 static int g_drm_pmsg_property_markers_enabled = 1;
+static int g_drm_pmsg_atomic_detail_markers_enabled = 1;
 
 static void drm_log_object_properties(int fd, const char *phase,
         uint32_t obj_id, uint32_t obj_type, uint32_t max_props);
 static void drm_log_mode(const char *phase, uint32_t connector_id, uint32_t index,
         const struct drm_mode_modeinfo *mode);
 static void drm_format_name(uint32_t format, char out[5]);
+
+struct expose_drm_mode_get_blob {
+    uint32_t blob_id;
+    uint32_t length;
+    uint64_t data;
+};
+
+#ifndef DRM_IOCTL_MODE_GETPROPBLOB
+#define DRM_IOCTL_MODE_GETPROPBLOB DRM_IOWR(0xAC, struct expose_drm_mode_get_blob)
+#endif
+
+struct expose_drm_format_modifier_blob {
+    uint32_t version;
+    uint32_t flags;
+    uint32_t count_formats;
+    uint32_t formats_offset;
+    uint32_t count_modifiers;
+    uint32_t modifiers_offset;
+};
+
+struct expose_drm_format_modifier {
+    uint64_t formats;
+    uint32_t offset;
+    uint32_t pad;
+    uint64_t modifier;
+};
 
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
 #define ANDROID_LOGGER_MAGIC 'l'
@@ -325,6 +355,22 @@ static int write_file(const char *path, const void *data, size_t length) {
     return result;
 }
 
+static int write_sysfs_value(const char *path, const char *value) {
+    int fd;
+    int result;
+
+    fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return -1;
+    }
+
+    result = write_all(fd, value, strlen(value));
+    if (close(fd) != 0 && result == 0) {
+        result = -1;
+    }
+    return result;
+}
+
 static int read_trimmed_file(const char *path, char *buffer, size_t buffer_size) {
     int fd;
     ssize_t read_len;
@@ -352,6 +398,21 @@ static int read_trimmed_file(const char *path, char *buffer, size_t buffer_size)
         read_len--;
     }
     return 0;
+}
+
+static void sanitize_token(char *buffer) {
+    size_t i;
+
+    for (i = 0; buffer[i] != '\0'; i++) {
+        unsigned char value = (unsigned char)buffer[i];
+
+        if (!((value >= 'a' && value <= 'z') ||
+                    (value >= 'A' && value <= 'Z') ||
+                    (value >= '0' && value <= '9') ||
+                    value == '_' || value == '-' || value == '.')) {
+            buffer[i] = '_';
+        }
+    }
 }
 
 static int compare_string_ptrs(const void *left, const void *right) {
@@ -1053,6 +1114,493 @@ static void drm_format_name(uint32_t format, char out[5]) {
     }
 }
 
+static void read_child_value(const char *dir_path, const char *name,
+        char *buffer, size_t buffer_size) {
+    char path[256];
+
+    if (snprintf(path, sizeof(path), "%s/%s", dir_path, name) >= (int)sizeof(path) ||
+            read_trimmed_file(path, buffer, buffer_size) != 0) {
+        snprintf(buffer, buffer_size, "-");
+        return;
+    }
+    sanitize_token(buffer);
+}
+
+static void display_log_backlights(int allow_unblank) {
+    DIR *dir;
+    struct dirent *entry;
+    uint32_t count = 0;
+    int open_errno = 0;
+
+    dir = opendir("/sys/class/backlight");
+    if (dir == 0) {
+        open_errno = errno;
+        kmsgf("event=payload_display_backlight entries=0 errno=%d", open_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_display_backlight entries=0 errno=%d", open_errno);
+#endif
+        return;
+    }
+
+    while ((entry = readdir(dir)) != 0 && count < 4) {
+        char name[80];
+        char base[256];
+        char brightness[64];
+        char actual[64];
+        char max_brightness[64];
+        char bl_power[64];
+        char after_brightness[64];
+        char after_actual[64];
+        char after_power[64];
+        char write_value[80];
+        char write_path[280];
+        char *end = 0;
+        unsigned long max_value;
+        int set_attempted = 0;
+        int set_errno = 0;
+
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        strncpy(name, entry->d_name, sizeof(name) - 1);
+        name[sizeof(name) - 1] = '\0';
+        sanitize_token(name);
+        if (snprintf(base, sizeof(base), "/sys/class/backlight/%s", entry->d_name) >=
+                (int)sizeof(base)) {
+            continue;
+        }
+
+        read_child_value(base, "brightness", brightness, sizeof(brightness));
+        read_child_value(base, "actual_brightness", actual, sizeof(actual));
+        read_child_value(base, "max_brightness", max_brightness, sizeof(max_brightness));
+        read_child_value(base, "bl_power", bl_power, sizeof(bl_power));
+        snprintf(after_brightness, sizeof(after_brightness), "%s", brightness);
+        snprintf(after_actual, sizeof(after_actual), "%s", actual);
+        snprintf(after_power, sizeof(after_power), "%s", bl_power);
+
+        errno = 0;
+        max_value = strtoul(max_brightness, &end, 10);
+        if (allow_unblank && errno == 0 && end != max_brightness && max_value > 0) {
+            set_attempted = 1;
+            if (snprintf(write_path, sizeof(write_path), "%s/bl_power", base) <
+                    (int)sizeof(write_path) &&
+                    write_sysfs_value(write_path, "0\n") != 0) {
+                set_errno = errno;
+            }
+            if (snprintf(write_path, sizeof(write_path), "%s/brightness", base) <
+                    (int)sizeof(write_path)) {
+                snprintf(write_value, sizeof(write_value), "%lu\n", max_value);
+                if (write_sysfs_value(write_path, write_value) != 0 && set_errno == 0) {
+                    set_errno = errno;
+                }
+            }
+            read_child_value(base, "brightness", after_brightness, sizeof(after_brightness));
+            read_child_value(base, "actual_brightness", after_actual, sizeof(after_actual));
+            read_child_value(base, "bl_power", after_power, sizeof(after_power));
+        }
+
+        kmsgf("event=payload_display_backlight name=%s brightness=%s actual=%s max=%s bl_power=%s set=%d set_errno=%d after_brightness=%s after_actual=%s after_power=%s",
+            name, brightness, actual, max_brightness, bl_power, set_attempted,
+            set_errno, after_brightness, after_actual, after_power);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_display_backlight name=%s b=%s a=%s max=%s p=%s set=%d err=%d after=%s/%s/%s",
+            name, brightness, actual, max_brightness, bl_power, set_attempted,
+            set_errno, after_brightness, after_actual, after_power);
+#endif
+        count++;
+    }
+    (void)closedir(dir);
+
+    if (count == 0) {
+        kmsgf("event=payload_display_backlight entries=0 errno=0");
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_display_backlight entries=0 errno=0");
+#endif
+    }
+}
+
+static void display_log_drm_sysfs(void) {
+    DIR *dir;
+    struct dirent *entry;
+    char line[192];
+    size_t line_len = 0;
+    uint32_t count = 0;
+    int open_errno = 0;
+
+    dir = opendir("/sys/class/drm");
+    if (dir == 0) {
+        open_errno = errno;
+        kmsgf("event=payload_display_drm_sysfs entries=0 errno=%d", open_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_display_drm_sysfs entries=0 errno=%d", open_errno);
+#endif
+        return;
+    }
+
+    line[0] = '\0';
+    while ((entry = readdir(dir)) != 0 && count < 8) {
+        char name[80];
+        char base[256];
+        char status[32];
+        char enabled[32];
+        char dpms[32];
+        char mode[64];
+        char token[128];
+        int written;
+
+        if (strncmp(entry->d_name, "card0", 5) != 0) {
+            continue;
+        }
+        strncpy(name, entry->d_name, sizeof(name) - 1);
+        name[sizeof(name) - 1] = '\0';
+        sanitize_token(name);
+        if (snprintf(base, sizeof(base), "/sys/class/drm/%s", entry->d_name) >=
+                (int)sizeof(base)) {
+            continue;
+        }
+        read_child_value(base, "status", status, sizeof(status));
+        read_child_value(base, "enabled", enabled, sizeof(enabled));
+        read_child_value(base, "dpms", dpms, sizeof(dpms));
+        read_child_value(base, "mode", mode, sizeof(mode));
+
+        kmsgf("event=payload_display_drm_sysfs name=%s status=%s enabled=%s dpms=%s mode=%s",
+            name, status, enabled, dpms, mode);
+
+        written = snprintf(token, sizeof(token), "%s:%s/%s/%s/%s",
+            name, status, enabled, dpms, mode);
+        if (written > 0) {
+            if (line_len != 0 && line_len + 1 < sizeof(line)) {
+                line[line_len++] = ',';
+                line[line_len] = '\0';
+            }
+            if (line_len + (size_t)written < sizeof(line)) {
+                memcpy(line + line_len, token, (size_t)written + 1);
+                line_len += (size_t)written;
+            }
+        }
+        count++;
+    }
+    (void)closedir(dir);
+
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_display_drm_sysfs entries=%u data=%s",
+        count, line_len == 0 ? "-" : line);
+#endif
+}
+
+static void drm_log_in_formats_blob(int fd, uint32_t plane_id, uint64_t blob_value) {
+    struct expose_drm_mode_get_blob blob;
+    unsigned char *data = 0;
+    uint32_t length;
+    uint32_t i;
+    struct expose_drm_format_modifier_blob header;
+    uint64_t formats_end;
+    uint64_t modifiers_end;
+    char format_line[160];
+    size_t format_line_len = 0;
+
+    if (blob_value == 0 || blob_value > UINT32_MAX) {
+        kmsgf("event=payload_drm_in_formats plane=%u blob=%llu result=missing",
+            plane_id, (unsigned long long)blob_value);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_in_formats plane=%u blob=%llu result=missing",
+            plane_id, (unsigned long long)blob_value);
+#endif
+        return;
+    }
+
+    memset(&blob, 0, sizeof(blob));
+    blob.blob_id = (uint32_t)blob_value;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0 ||
+            blob.length < sizeof(header) || blob.length > 65536) {
+        kmsgf("event=payload_drm_in_formats_failed plane=%u blob=%u errno=%d len=%u",
+            plane_id, (uint32_t)blob_value, errno, blob.length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_in_formats_failed plane=%u blob=%u errno=%d len=%u",
+            plane_id, (uint32_t)blob_value, errno, blob.length);
+#endif
+        return;
+    }
+
+    length = blob.length;
+    data = calloc(1, length);
+    if (data == 0) {
+        return;
+    }
+    blob.data = (uint64_t)(uintptr_t)data;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0) {
+        kmsgf("event=payload_drm_in_formats_failed plane=%u blob=%u errno=%d len=%u",
+            plane_id, (uint32_t)blob_value, errno, length);
+        free(data);
+        return;
+    }
+
+    memcpy(&header, data, sizeof(header));
+    formats_end = (uint64_t)header.formats_offset +
+        (uint64_t)header.count_formats * sizeof(uint32_t);
+    modifiers_end = (uint64_t)header.modifiers_offset +
+        (uint64_t)header.count_modifiers * sizeof(struct expose_drm_format_modifier);
+    if (formats_end > length || modifiers_end > length) {
+        kmsgf("event=payload_drm_in_formats_failed plane=%u blob=%u errno=%d len=%u reason=bounds",
+            plane_id, (uint32_t)blob_value, EINVAL, length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_in_formats_failed plane=%u blob=%u errno=%d len=%u",
+            plane_id, (uint32_t)blob_value, EINVAL, length);
+#endif
+        free(data);
+        return;
+    }
+
+    kmsgf("event=payload_drm_in_formats plane=%u blob=%u len=%u version=%u flags=0x%x formats=%u modifiers=%u",
+        plane_id, (uint32_t)blob_value, length, header.version, header.flags,
+        header.count_formats, header.count_modifiers);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_in_formats plane=%u blob=%u len=%u ver=%u formats=%u mods=%u",
+        plane_id, (uint32_t)blob_value, length, header.version,
+        header.count_formats, header.count_modifiers);
+#endif
+
+    format_line[0] = '\0';
+    for (i = 0; i < header.count_formats && i < 12; i++) {
+        uint32_t format;
+        char name[5];
+        char token[16];
+        int written;
+
+        memcpy(&format, data + header.formats_offset + i * sizeof(format),
+            sizeof(format));
+        drm_format_name(format, name);
+        kmsgf("event=payload_drm_in_format plane=%u index=%u fourcc=%s value=0x%x",
+            plane_id, i, name, format);
+        written = snprintf(token, sizeof(token), "%s", name);
+        if (written > 0) {
+            if (format_line_len != 0 && format_line_len + 1 < sizeof(format_line)) {
+                format_line[format_line_len++] = ',';
+                format_line[format_line_len] = '\0';
+            }
+            if (format_line_len + (size_t)written < sizeof(format_line)) {
+                memcpy(format_line + format_line_len, token, (size_t)written + 1);
+                format_line_len += (size_t)written;
+            }
+        }
+    }
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_in_formats_list plane=%u data=%s",
+        plane_id, format_line_len == 0 ? "-" : format_line);
+#endif
+
+    for (i = 0; i < header.count_modifiers && i < 6; i++) {
+        struct expose_drm_format_modifier modifier;
+
+        memcpy(&modifier,
+            data + header.modifiers_offset + i * sizeof(modifier),
+            sizeof(modifier));
+        kmsgf("event=payload_drm_in_modifier plane=%u index=%u modifier=0x%llx offset=%u formats=0x%llx",
+            plane_id, i, (unsigned long long)modifier.modifier,
+            modifier.offset, (unsigned long long)modifier.formats);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_in_modifier plane=%u idx=%u mod=0x%llx off=%u mask=0x%llx",
+            plane_id, i, (unsigned long long)modifier.modifier,
+            modifier.offset, (unsigned long long)modifier.formats);
+#endif
+    }
+    free(data);
+}
+
+static void drm_log_compact_properties(int fd, const char *phase,
+        uint32_t obj_id, uint32_t obj_type, uint32_t max_props) {
+    struct drm_mode_obj_get_properties obj_props;
+    uint32_t *props = 0;
+    uint64_t *values = 0;
+    uint32_t i;
+    uint64_t in_formats_blob = 0;
+    char line[180];
+    size_t line_len = 0;
+    uint32_t line_start = 0;
+    const char *obj_name = drm_object_type_name(obj_type);
+
+    memset(&obj_props, 0, sizeof(obj_props));
+    obj_props.obj_id = obj_id;
+    obj_props.obj_type = obj_type;
+    if (ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &obj_props) != 0) {
+        kmsgf("event=payload_drm_prop_compact_failed phase=%s obj=%s id=%u errno=%d",
+            phase, obj_name, obj_id, errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_prop_compact_failed obj=%s id=%u errno=%d",
+            obj_name, obj_id, errno);
+#endif
+        return;
+    }
+
+    props = calloc(obj_props.count_props ? obj_props.count_props : 1, sizeof(*props));
+    values = calloc(obj_props.count_props ? obj_props.count_props : 1, sizeof(*values));
+    if (props == 0 || values == 0) {
+        free(props);
+        free(values);
+        return;
+    }
+
+    obj_props.props_ptr = (uint64_t)(uintptr_t)props;
+    obj_props.prop_values_ptr = (uint64_t)(uintptr_t)values;
+    if (ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &obj_props) != 0) {
+        free(props);
+        free(values);
+        return;
+    }
+
+    kmsgf("event=payload_drm_prop_compact phase=%s obj=%s id=%u count=%u",
+        phase, obj_name, obj_id, obj_props.count_props);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_prop_compact obj=%s id=%u count=%u",
+        obj_name, obj_id, obj_props.count_props);
+#endif
+
+    line[0] = '\0';
+    for (i = 0; i < obj_props.count_props && i < max_props; i++) {
+        struct drm_mode_get_property prop;
+        char name[DRM_PROP_NAME_LEN];
+        char token[72];
+        int written;
+
+        memset(&prop, 0, sizeof(prop));
+        prop.prop_id = props[i];
+        if (ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, &prop) != 0) {
+            continue;
+        }
+        prop.name[sizeof(prop.name) - 1] = '\0';
+        if (strncmp(prop.name, "IN_FORMATS", sizeof(prop.name)) == 0) {
+            in_formats_blob = values[i];
+        }
+        snprintf(name, sizeof(name), "%s", prop.name);
+        sanitize_token(name);
+        kmsgf("event=payload_drm_prop_compact_item phase=%s obj=%s id=%u prop=%u name=%s value=%llu flags=0x%x",
+            phase, obj_name, obj_id, props[i], name,
+            (unsigned long long)values[i], prop.flags);
+
+        written = snprintf(token, sizeof(token), "%s=%llu",
+            name, (unsigned long long)values[i]);
+        if (written <= 0) {
+            continue;
+        }
+        if (line_len != 0 && line_len + (size_t)written + 2 >= sizeof(line)) {
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_prop_list obj=%s id=%u start=%u data=%s",
+                obj_name, obj_id, line_start, line);
+#endif
+            line_len = 0;
+            line[0] = '\0';
+            line_start = i;
+        }
+        if (line_len != 0 && line_len + 1 < sizeof(line)) {
+            line[line_len++] = ',';
+            line[line_len] = '\0';
+        }
+        if (line_len + (size_t)written < sizeof(line)) {
+            memcpy(line + line_len, token, (size_t)written + 1);
+            line_len += (size_t)written;
+        }
+    }
+    if (line_len != 0) {
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_prop_list obj=%s id=%u start=%u data=%s",
+            obj_name, obj_id, line_start, line);
+#endif
+    }
+
+    if (obj_type == DRM_MODE_OBJECT_PLANE) {
+        drm_log_in_formats_blob(fd, obj_id, in_formats_blob);
+    }
+
+    free(props);
+    free(values);
+}
+
+static uint64_t drm_read_property_value_or_max(int fd, uint32_t obj_id,
+        uint32_t obj_type, const char *name) {
+    uint32_t prop_id = 0;
+    uint64_t value = UINT64_MAX;
+
+    if (drm_find_property(fd, obj_id, obj_type, name, &prop_id, &value) != 0) {
+        return UINT64_MAX;
+    }
+    return value;
+}
+
+static void drm_log_core_state(int fd, const char *phase,
+        uint32_t connector_id, uint32_t crtc_id, uint32_t plane_id) {
+    uint64_t conn_crtc;
+    uint64_t crtc_active;
+    uint64_t crtc_mode;
+    uint64_t plane_fb;
+    uint64_t plane_crtc;
+    uint64_t plane_x;
+    uint64_t plane_y;
+    uint64_t plane_w;
+    uint64_t plane_h;
+    uint64_t src_x;
+    uint64_t src_y;
+    uint64_t src_w;
+    uint64_t src_h;
+    uint64_t zpos;
+    uint64_t alpha;
+
+    conn_crtc = drm_read_property_value_or_max(fd, connector_id,
+        DRM_MODE_OBJECT_CONNECTOR, "CRTC_ID");
+    crtc_active = drm_read_property_value_or_max(fd, crtc_id,
+        DRM_MODE_OBJECT_CRTC, "ACTIVE");
+    crtc_mode = drm_read_property_value_or_max(fd, crtc_id,
+        DRM_MODE_OBJECT_CRTC, "MODE_ID");
+    plane_fb = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "FB_ID");
+    plane_crtc = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "CRTC_ID");
+    plane_x = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "CRTC_X");
+    plane_y = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "CRTC_Y");
+    plane_w = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "CRTC_W");
+    plane_h = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "CRTC_H");
+    src_x = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "SRC_X");
+    src_y = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "SRC_Y");
+    src_w = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "SRC_W");
+    src_h = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "SRC_H");
+    zpos = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "zpos");
+    alpha = drm_read_property_value_or_max(fd, plane_id,
+        DRM_MODE_OBJECT_PLANE, "alpha");
+
+    kmsgf("event=payload_drm_core_state phase=%s conn=%u conn_crtc=%llu crtc=%u active=%llu mode=%llu plane=%u fb=%llu plane_crtc=%llu zpos=%llu alpha=%llu",
+        phase, connector_id, (unsigned long long)conn_crtc, crtc_id,
+        (unsigned long long)crtc_active, (unsigned long long)crtc_mode,
+        plane_id, (unsigned long long)plane_fb,
+        (unsigned long long)plane_crtc, (unsigned long long)zpos,
+        (unsigned long long)alpha);
+    kmsgf("event=payload_drm_core_state_box phase=%s plane=%u box=%llu,%llu,%llu,%llu src=%llu,%llu,%llu,%llu",
+        phase, plane_id, (unsigned long long)plane_x,
+        (unsigned long long)plane_y, (unsigned long long)plane_w,
+        (unsigned long long)plane_h, (unsigned long long)src_x,
+        (unsigned long long)src_y, (unsigned long long)src_w,
+        (unsigned long long)src_h);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_core_state phase=%s conn_crtc=%llu active=%llu mode=%llu fb=%llu plane_crtc=%llu z=%llu alpha=%llu",
+        phase, (unsigned long long)conn_crtc,
+        (unsigned long long)crtc_active, (unsigned long long)crtc_mode,
+        (unsigned long long)plane_fb, (unsigned long long)plane_crtc,
+        (unsigned long long)zpos, (unsigned long long)alpha);
+    pmsg_markerf("event=payload_drm_core_state_box phase=%s box=%llu,%llu,%llu,%llu src=%llu,%llu,%llu,%llu",
+        phase, (unsigned long long)plane_x, (unsigned long long)plane_y,
+        (unsigned long long)plane_w, (unsigned long long)plane_h,
+        (unsigned long long)src_x, (unsigned long long)src_y,
+        (unsigned long long)src_w, (unsigned long long)src_h);
+#endif
+}
+
 static void drm_log_mode(const char *phase, uint32_t connector_id, uint32_t index,
         const struct drm_mode_modeinfo *mode) {
     kmsgf("event=payload_drm_mode phase=%s connector=%u index=%u name=%s clock=%u h=%u/%u/%u/%u v=%u/%u/%u/%u flags=0x%x type=0x%x vrefresh=%u",
@@ -1296,11 +1844,13 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         plane_src_x, plane_src_y, plane_src_w, plane_src_h,
         plane_crtc_x, plane_crtc_y, plane_crtc_w, plane_crtc_h);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_atomic_prop_ids conn=%u mode=%u active=%u fb=%u plane_crtc=%u",
-        conn_crtc_id, crtc_mode_id, crtc_active, plane_fb_id, plane_crtc_id);
-    pmsg_markerf("event=payload_drm_atomic_prop_ids src=%u/%u/%u/%u crtc=%u/%u/%u/%u",
-        plane_src_x, plane_src_y, plane_src_w, plane_src_h,
-        plane_crtc_x, plane_crtc_y, plane_crtc_w, plane_crtc_h);
+    if (g_drm_pmsg_atomic_detail_markers_enabled) {
+        pmsg_markerf("event=payload_drm_atomic_prop_ids conn=%u mode=%u active=%u fb=%u plane_crtc=%u",
+            conn_crtc_id, crtc_mode_id, crtc_active, plane_fb_id, plane_crtc_id);
+        pmsg_markerf("event=payload_drm_atomic_prop_ids src=%u/%u/%u/%u crtc=%u/%u/%u/%u",
+            plane_src_x, plane_src_y, plane_src_w, plane_src_h,
+            plane_crtc_x, plane_crtc_y, plane_crtc_w, plane_crtc_h);
+    }
 #endif
 
     memset(&blob, 0, sizeof(blob));
@@ -1366,17 +1916,19 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         (unsigned long long)values[9], (unsigned long long)values[10],
         (unsigned long long)values[11], (unsigned long long)values[12]);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_atomic_request c=%u/%u mode=%u/%llu active=%u/%llu",
-        objs[0], (unsigned int)values[0], props[1], (unsigned long long)values[1],
-        props[2], (unsigned long long)values[2]);
-    pmsg_markerf("event=payload_drm_atomic_request plane=%u fb=%u/%llu crtc=%u/%llu",
-        objs[2], props[3], (unsigned long long)values[3],
-        props[4], (unsigned long long)values[4]);
-    pmsg_markerf("event=payload_drm_atomic_request src=%llu,%llu,%llu,%llu box=%llu,%llu,%llu,%llu",
-        (unsigned long long)values[5], (unsigned long long)values[6],
-        (unsigned long long)values[7], (unsigned long long)values[8],
-        (unsigned long long)values[9], (unsigned long long)values[10],
-        (unsigned long long)values[11], (unsigned long long)values[12]);
+    if (g_drm_pmsg_atomic_detail_markers_enabled) {
+        pmsg_markerf("event=payload_drm_atomic_request c=%u/%u mode=%u/%llu active=%u/%llu",
+            objs[0], (unsigned int)values[0], props[1], (unsigned long long)values[1],
+            props[2], (unsigned long long)values[2]);
+        pmsg_markerf("event=payload_drm_atomic_request plane=%u fb=%u/%llu crtc=%u/%llu",
+            objs[2], props[3], (unsigned long long)values[3],
+            props[4], (unsigned long long)values[4]);
+        pmsg_markerf("event=payload_drm_atomic_request src=%llu,%llu,%llu,%llu box=%llu,%llu,%llu,%llu",
+            (unsigned long long)values[5], (unsigned long long)values[6],
+            (unsigned long long)values[7], (unsigned long long)values[8],
+            (unsigned long long)values[9], (unsigned long long)values[10],
+            (unsigned long long)values[11], (unsigned long long)values[12]);
+    }
 #endif
 
     memset(&atomic, 0, sizeof(atomic));
@@ -1775,10 +2327,23 @@ static int cmd_drm_smoke(int line_number, char **argv) {
 
     step = "open";
     for (waited = 0; waited <= wait_seconds; waited++) {
+        struct drm_mode_card_res res;
+        uint32_t *connectors = 0;
+        uint32_t *crtcs = 0;
+
         (void)drm_try_create_card_node(card_path);
         fd = open(card_path, O_RDWR | O_CLOEXEC);
         if (fd >= 0) {
-            break;
+            if (drm_get_resources(fd, &res, &connectors, &crtcs) == 0 &&
+                    res.count_connectors > 0 && res.count_crtcs > 0) {
+                free(connectors);
+                free(crtcs);
+                break;
+            }
+            free(connectors);
+            free(crtcs);
+            (void)close(fd);
+            fd = -1;
         }
         if (waited < wait_seconds) {
             sleep(1);
@@ -1870,6 +2435,7 @@ static int cmd_drm_smoke(int line_number, char **argv) {
         crtc_id, mode.hdisplay, mode.vdisplay);
 #endif
 
+    // @ref LLP 0120#d3-display-up-per-lane — active-CRTC plane-only smoke avoids connector/CRTC modeset props while probing SDE constraints.
     step = "plane_only";
     {
         static const uint32_t formats[] = { DRM_FORMAT_XRGB8888, DRM_FORMAT_ARGB8888 };
@@ -2097,6 +2663,214 @@ static int drm_find_target_mode(int fd, uint32_t connector_id,
     return 0;
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - after KMS commit succeeds but remains black, gather bounded panel/backlight/SDE state.
+static int cmd_drm_visibility_diag(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *card_path = argv[1];
+    const char *out_path = argv[3];
+    size_t wait_seconds;
+    size_t waited;
+    uint32_t connector_id;
+    uint32_t crtc_id;
+    uint32_t plane_id;
+    uint32_t unblank;
+    int fd = -1;
+    int result = -1;
+    int saved_errno = 0;
+    char summary[768];
+
+    if (parse_size(argv[2], &wait_seconds, 120) != 0 ||
+            parse_u32(argv[4], &connector_id) != 0 ||
+            parse_u32(argv[5], &crtc_id) != 0 ||
+            parse_u32(argv[6], &plane_id) != 0 ||
+            parse_u32(argv[7], &unblank) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=drm-visibility-diag",
+            line_number);
+        return -1;
+    }
+
+    kmsgf("event=payload_drm_visibility_begin line=%d label=%s card=%s wait=%zu conn=%u crtc=%u plane=%u unblank=%u",
+        line_number, label, card_path, wait_seconds, connector_id, crtc_id,
+        plane_id, unblank);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_visibility_begin label=%s wait=%zu conn=%u crtc=%u plane=%u unblank=%u",
+        label, wait_seconds, connector_id, crtc_id, plane_id, unblank);
+#endif
+
+    display_log_backlights(unblank != 0);
+    display_log_drm_sysfs();
+
+    for (waited = 0; waited <= wait_seconds; waited++) {
+        struct drm_mode_card_res res;
+        uint32_t *connectors = 0;
+        uint32_t *crtcs = 0;
+
+        (void)drm_try_create_card_node(card_path);
+        fd = open(card_path, O_RDWR | O_CLOEXEC);
+        if (fd >= 0) {
+            if (drm_get_resources(fd, &res, &connectors, &crtcs) == 0 &&
+                    res.count_connectors > 0 && res.count_crtcs > 0) {
+                free(connectors);
+                free(crtcs);
+                break;
+            }
+            free(connectors);
+            free(crtcs);
+            (void)close(fd);
+            fd = -1;
+        }
+        if (waited < wait_seconds) {
+            sleep(1);
+        }
+    }
+    if (fd < 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+    if (drm_set_client_cap(fd, DRM_CLIENT_CAP_ATOMIC, 1) != 0 ||
+            drm_set_client_cap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) != 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+    drm_log_compact_properties(fd, "visibility-connector", connector_id,
+        DRM_MODE_OBJECT_CONNECTOR, 32);
+    drm_log_compact_properties(fd, "visibility-crtc", crtc_id,
+        DRM_MODE_OBJECT_CRTC, 32);
+    drm_log_compact_properties(fd, "visibility-plane", plane_id,
+        DRM_MODE_OBJECT_PLANE, 64);
+
+    result = 0;
+    saved_errno = 0;
+
+out:
+    snprintf(summary, sizeof(summary),
+        "label=%s\nresult=%s\ncard=%s\nerrno=%d\nwaited=%zu\nconnector=%u\ncrtc=%u\nplane=%u\nunblank=%u\n",
+        label, result == 0 ? "ok" : "failed", card_path, saved_errno,
+        waited, connector_id, crtc_id, plane_id, unblank);
+    if (write_file(out_path, summary, strlen(summary)) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, errno);
+    }
+
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+
+    kmsgf("event=payload_drm_visibility_done line=%d label=%s result=%s errno=%d out=%s",
+        line_number, label, result == 0 ? "ok" : "failed", saved_errno,
+        out_path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_visibility_done result=%s errno=%d waited=%zu",
+        result == 0 ? "ok" : "failed", saved_errno, waited);
+#endif
+    return result;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - compact latch check for the known connector/CRTC/plane tuple.
+static int cmd_drm_core_state(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *card_path = argv[1];
+    const char *out_path = argv[3];
+    size_t wait_seconds;
+    size_t waited;
+    uint32_t connector_id;
+    uint32_t crtc_id;
+    uint32_t plane_id;
+    int fd = -1;
+    int result = -1;
+    int saved_errno = 0;
+    char summary[512];
+
+    if (parse_size(argv[2], &wait_seconds, 120) != 0 ||
+            parse_u32(argv[4], &connector_id) != 0 ||
+            parse_u32(argv[5], &crtc_id) != 0 ||
+            parse_u32(argv[6], &plane_id) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=drm-core-state",
+            line_number);
+        return -1;
+    }
+
+    kmsgf("event=payload_drm_core_state_begin line=%d label=%s card=%s wait=%zu conn=%u crtc=%u plane=%u",
+        line_number, label, card_path, wait_seconds, connector_id, crtc_id,
+        plane_id);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_core_state_begin label=%s wait=%zu conn=%u crtc=%u plane=%u",
+        label, wait_seconds, connector_id, crtc_id, plane_id);
+#endif
+
+    for (waited = 0; waited <= wait_seconds; waited++) {
+        struct drm_mode_card_res res;
+        uint32_t *connectors = 0;
+        uint32_t *crtcs = 0;
+
+        (void)drm_try_create_card_node(card_path);
+        fd = open(card_path, O_RDWR | O_CLOEXEC);
+        if (fd >= 0) {
+            if (drm_get_resources(fd, &res, &connectors, &crtcs) == 0 &&
+                    res.count_connectors > 0 && res.count_crtcs > 0) {
+                free(connectors);
+                free(crtcs);
+                break;
+            }
+            free(connectors);
+            free(crtcs);
+            (void)close(fd);
+            fd = -1;
+        }
+        if (waited < wait_seconds) {
+            sleep(1);
+        }
+    }
+    if (fd < 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_core_state_step label=%s step=open waited=%zu",
+        label, waited);
+#endif
+    sleep(1);
+
+    if (drm_set_client_cap(fd, DRM_CLIENT_CAP_ATOMIC, 1) != 0 ||
+            drm_set_client_cap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) != 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_core_state_step label=%s step=read",
+        label);
+#endif
+    drm_log_core_state(fd, label, connector_id, crtc_id, plane_id);
+    result = 0;
+    saved_errno = 0;
+
+out:
+    snprintf(summary, sizeof(summary),
+        "label=%s\nresult=%s\ncard=%s\nerrno=%d\nwaited=%zu\nconnector=%u\ncrtc=%u\nplane=%u\n",
+        label, result == 0 ? "ok" : "failed", card_path, saved_errno,
+        waited, connector_id, crtc_id, plane_id);
+    if (write_file(out_path, summary, strlen(summary)) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, errno);
+    }
+
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+    kmsgf("event=payload_drm_core_state_done line=%d label=%s result=%s errno=%d out=%s",
+        line_number, label, result == 0 ? "ok" : "failed", saved_errno,
+        out_path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_core_state_done label=%s result=%s errno=%d",
+        label, result == 0 ? "ok" : "failed", saved_errno);
+#endif
+    return result;
+}
+
 // @ref LLP 0120#d3-display-up-per-lane - targeted nonblocking KMS commit after connector 62 validation
 static int cmd_drm_target_smoke(int line_number, char **argv) {
     const char *label = argv[0];
@@ -2122,6 +2896,8 @@ static int cmd_drm_target_smoke(int line_number, char **argv) {
     int saved_errno = 0;
     int skip_buffer_destroy = 0;
     int child_pending = 0;
+    int previous_pmsg_property_markers = g_drm_pmsg_property_markers_enabled;
+    int previous_pmsg_atomic_detail_markers = g_drm_pmsg_atomic_detail_markers_enabled;
     struct drm_mode_card_res res;
     struct drm_mode_modeinfo mode;
     struct drm_mode_create_dumb dumb;
@@ -2155,6 +2931,8 @@ static int cmd_drm_target_smoke(int line_number, char **argv) {
     pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u hold=%zu",
         connector_id, crtc_id, plane_id, width, height, hold_seconds);
 #endif
+    g_drm_pmsg_property_markers_enabled = 0;
+    g_drm_pmsg_atomic_detail_markers_enabled = 0;
 
     step = "open";
     for (waited = 0; waited <= wait_seconds; waited++) {
@@ -2194,6 +2972,10 @@ static int cmd_drm_target_smoke(int line_number, char **argv) {
     }
 
     step = "mode";
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_target_step step=mode conn=%u target=%ux%u",
+        connector_id, width, height);
+#endif
     if (drm_find_target_mode(fd, connector_id, width, height, &mode,
                 &mode_index, &encoder_id) != 0) {
         saved_errno = errno;
@@ -2201,13 +2983,25 @@ static int cmd_drm_target_smoke(int line_number, char **argv) {
     }
 
     step = "buffer";
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_target_step step=buffer mode=%ux%u",
+        mode.hdisplay, mode.vdisplay);
+#endif
     if (drm_create_smoke_buffer(fd, &mode, DRM_FORMAT_XRGB8888, label,
                 &dumb, &map, &fb_id, fb_method) != 0) {
         saved_errno = errno;
         goto out;
     }
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_target_buffer fb=%u method=%s pitch=%u size=%llu",
+        fb_id, fb_method, dumb.pitch, (unsigned long long)dumb.size);
+#endif
 
     step = "atomic_test";
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_target_step step=atomic_test fb=%u",
+        fb_id);
+#endif
     if (drm_atomic_smoke_apply(fd, connector_id, crtc_id, plane_id,
                 fb_id, &mode, 1, 0, 1) != 0) {
         saved_errno = errno;
@@ -2265,6 +3059,11 @@ static int cmd_drm_target_smoke(int line_number, char **argv) {
             if (child_summary_len > 0) {
                 (void)write_all(pipe_fds[1], child_summary,
                     (size_t)child_summary_len);
+            }
+            if (child_result == 0) {
+                sleep(1);
+                drm_log_core_state(fd, "target-child-post", connector_id,
+                    crtc_id, plane_id);
             }
             kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu",
                 label, child_result, child_errno, hold_seconds);
@@ -2387,6 +3186,8 @@ out:
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, mode.hdisplay, mode.vdisplay);
 #endif
+    g_drm_pmsg_property_markers_enabled = previous_pmsg_property_markers;
+    g_drm_pmsg_atomic_detail_markers_enabled = previous_pmsg_atomic_detail_markers;
     return result;
 }
 
@@ -2424,6 +3225,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "drm-smoke") == 0 && argc == 5) {
         return cmd_drm_smoke(line_number, argv);
+    }
+    if (strcmp(command, "drm-visibility-diag") == 0 && argc == 8) {
+        return cmd_drm_visibility_diag(line_number, argv);
+    }
+    if (strcmp(command, "drm-core-state") == 0 && argc == 7) {
+        return cmd_drm_core_state(line_number, argv);
     }
     if (strcmp(command, "drm-target-smoke") == 0 && argc == 10) {
         return cmd_drm_target_smoke(line_number, argv);
