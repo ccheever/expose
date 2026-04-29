@@ -765,12 +765,12 @@ sha256=1002911f46be9fdc5ce492406ed7663fa8dba7f345b12211ce4afb38a2f32901
 paydrmtgt=r=ok_st=atomic_child_m=target-atomic-child-nonblock_t=497:31:252:1344x2992:XR24:504:e0
 ```
 
-This changes Pixel's status materially: Pixel is no longer blocked on early
-storage or on creating the primary display DRM node in the proven `init_boot`
-wrapper lane. It is a credible display-substrate co-lead candidate, with the
-important caveat that this success is still in the handoff-marker lane.
+This changed Pixel's status materially at this stage of the series: Pixel was
+no longer blocked on early storage or on creating the primary display DRM node in
+the proven `init_boot` wrapper lane. The caveat was that this success was still
+in the handoff-marker lane until the later attended no-handoff visibility run.
 
-### Progress note: Pixel no-handoff visibility attempts, 2026-04-29
+### Progress note: Pixel no-handoff D3 visibility, 2026-04-29
 
 The next two no-handoff Pixel attempts used the proven KMS tuple and
 bootloader-exit recovery path:
@@ -796,13 +796,55 @@ default and adds a second 600-second recovery watch after a primary timeout, so
 future risky Pixel no-handoff runs can still restore stock if fastboot returns
 late.
 
-The negative result is evidence/control: no `/data/local/tmp` marker survived,
-no `/debug_ramdisk` marker survived after restore, production Android did not
-expose useful pmsg/pstore/dmesg/previous-logcat evidence, and the Linux ACM
-monitor ended `result=no_device`. Further unattended no-handoff display repeats
-should wait for either an attended panel observation or a new retained/live
-evidence channel. Pixel is a co-lead candidate for display substrate, not yet a
-D6 co-lead for a complete no-handoff visible shell.
+The negative result from those unattended runs was evidence/control: no
+`/data/local/tmp` marker survived, no `/debug_ramdisk` marker survived after
+restore, production Android did not expose useful pmsg/pstore/dmesg/previous-logcat
+evidence, and the Linux ACM monitor ended `result=no_device`. That made
+an attended panel observation or a new retained/live evidence channel the next
+useful gate.
+
+The attended visible-hold rerun then proved physical D3 output on the built-in
+Pixel display:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/run-20260429T200158Z-attended-visible.summary.txt
+postrestore_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T201021Z
+human_observed_display=1
+human_observed_display_note=Expose D3 DRM and a bunch of colors
+human_observed_display_cycle=1
+human_observed_display_cycle_note=cycled to a different boot screen, then returned to rainbow EXPOSE D3 DRM screen
+no_handoff_fastboot_return=1
+fastboot_return_product=mustang
+postrestore_boot_completed=1
+```
+
+The phone returned to fastboot after 458 seconds, restored stock `init_boot_b`,
+and booted stock Android again. This promotes Pixel from display-substrate
+candidate to D3-visible candidate. It still does not satisfy D6 because there is
+no USB keyboard input, interactive shell, rootfs persistence, or live host
+control channel in the no-handoff session.
+
+### Progress note: Pixel D4 keyboard-observe payload and topology miss, 2026-04-29
+
+Builder 1 produced `pixel-d4-card0-keyboard-observe-nohandoff-001`
+(`sha256=011106793652ebfbdb64155a0b773d7e8c6b2daa135d55f5f4e646ab6f738706`).
+The payload keeps the D3 DRM surface visible, writes candidate Pixel USB-C
+role-switch paths to `host`, opens `/dev/input/event*`, and renders keyboard
+event counts plus the last observed key event to the screen.
+
+The attended run
+`/home/ccheever/expose-build/images/pixel-d4-card0-keyboard-observe-nohandoff-001/run-20260429T202823Z-attended-d4-keyboard.summary.txt`
+timed out without the normal automatic fastboot return. During cleanup the
+Pixel serial was absent from `build-machine` `adb`/`fastboot`; the `18d1:4e11`
+device still visible on the host was the Nothing phone, not Pixel. A manual
+restore watcher later saw Pixel fastboot at `20260429T205012Z`, restored stock
+`init_boot_b`, rebooted, and stock Android returned on slot `_b` with
+`sys.boot_completed=1`.
+
+This is a D4 setup/topology miss, not a D4 keyboard failure. The next Pixel D4
+run should start with the physical path fixed: Pixel USB-C into a USB-C
+OTG/powered hub, keyboard into the hub, optional PD power into the hub, and a
+known manual path back to bootloader/`build-machine` for stock restore.
 
 ### M1. Tensor kernel source build (cloud-builder only)
 

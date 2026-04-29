@@ -172,10 +172,14 @@ Current Pixel lane note, 2026-04-29: the Pixel 10 Pro XL attached here has
 been restored to stock after the latest no-handoff runs and must still be
 addressed with serial `58160DLCQ001ZL`. Pixel builds now belong on the Hetzner
 builders, especially Builder 1/2; this host should only receive copied artifacts
-for physical `adb`/`fastboot` orchestration and evidence capture. Do not repeat
-unattended Pixel no-handoff visible/ACM probes unchanged: the handoff-marker
-lane now has `card0` and a successful KMS target commit, but the no-handoff ACM
-route ended `result=no_device` and no `/data/local/tmp` marker survived.
+for physical `adb`/`fastboot` orchestration and evidence capture. Pixel is now a
+D3-visible co-lead candidate: the handoff-marker lane has `card0` and a
+successful KMS target commit, and the attended no-handoff visible-hold run
+showed `Expose D3 DRM` plus color bars on the built-in panel before recovering.
+Do not repeat no-handoff visible/ACM probes unchanged. The first D4
+keyboard-observe payload built and recovered, but the attended run missed the
+physical topology, so the next Pixel move is a D4 repeat with Pixel USB-C on an
+OTG/powered hub and the keyboard attached to that hub.
 
 ## Windows Bench
 
@@ -290,7 +294,7 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 | Nothing Phone (4a) Pro Pink | `003163628001520` | Windows bench | recovery-heavy and installed-mode pink validation |
 | Nothing Phone (4a) Pro Silver | `00339362A000940` | Linux build machine | Linux-side reversible probes and display/storage work |
 | Nothing Phone (4a) Pro Clear | `00339362A001843` | this Mac when attached | Clear/macOS temporary no-handoff control route |
-| Pixel 10 Pro XL | `58160DLCQ001ZL` | Linux build machine | bounded Pixel/Tensor research track |
+| Pixel 10 Pro XL | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
 | Pixel 10a | not yet recorded | none | planning-only until in hand and restored |
 
 ## Nothing Phone Fleet
@@ -362,8 +366,8 @@ fastboot -s "$FASTBOOT_SERIAL" getvar product
 - Serial: `58160DLCQ001ZL`
 - Host: Linux build machine
 - Stock family: `CP1A.260405.005`
-- Use for: bounded Pixel/Tensor research, common/GKI comparison artifacts, Pixel `init_boot` wrapper/storage probes, display-path diagnostics
-- Recovery posture: keep to reversible/transient probes unless the restore path is explicitly part of the run
+- Use for: Pixel/Tensor co-lead work, common/GKI comparison artifacts, Pixel `init_boot` wrapper/storage probes, D3 visible DRM/KMS, and D4 keyboard-observe topology repeats
+- Recovery posture: reversible/transient probes remain preferred, but riskier no-handoff Pixel runs are acceptable when the run carries a serial-pinned fastboot restore path and a 600-second return window
 
 Linux command template:
 

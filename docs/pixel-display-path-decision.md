@@ -6,15 +6,15 @@ Related: LLP 0120, LLP 0108, LLP 0124, docs/pixel-s0p-platform-device-diagnostic
 
 ## Decision
 
-Current classification: **Path B for display-driver locality; Pixel can now bring up the primary DRM/KMS surface in the handoff-marker lane, but is not D6-complete**.
+Current classification: **Path B for display-driver locality; Pixel has a human-observed D3 visible DRM/KMS path, but is not D6-complete**.
 
 Under LLP 0120's D1 display categories, Pixel 10 Pro XL is not a Path A/fbcon lucky case on current evidence. The stock display stack is a vendor-module DRM/KMS path: Verisilicon display DRM on `card0`, Google panel/connector helpers, MIPI DSI/CDPHY helpers, a G2D DRM node on `card1`, and a PowerVR GPU node on `card2` / `renderD128`.
 
 The console substrate is also not a framebuffer-console path today. Stock Android exposes `/sys/class/drm` and `/dev/dri`, while `/sys/class/graphics`, `/dev/fb0`, `/dev/tty0`, and `/dev/tty1` are absent. Pixel D3-facing work should therefore target a bounded DRM/KMS text renderer and explicit visibility/control evidence, not fbdev/VT.
 
-This is a D1a stock-artifact and stock-Android decision plus D1b retained-marker evidence. The no-handoff probes proved recoverability, and the later handoff-marker probes proved Expose-owned PID 1 can load the bounded Pixel storage/display module list before stock init. The DA9188 GPIO, SLG/BMEA, and payload-dispatch follow-ups then produced `/sys/class/drm/card0`, `/dev/dri/card0`, the panel links, and a successful atomic nonblocking target commit before stock init in the handoff-marker lane.
+This is a D1a stock-artifact and stock-Android decision plus D1b retained-marker evidence. The no-handoff probes proved recoverability, and the later handoff-marker probes proved Expose-owned PID 1 can load the bounded Pixel storage/display module list before stock init. The DA9188 GPIO, SLG/BMEA, and payload-dispatch follow-ups then produced `/sys/class/drm/card0`, `/dev/dri/card0`, the panel links, and a successful atomic nonblocking target commit before stock init in the handoff-marker lane. The attended no-handoff visible-hold run then showed `Expose D3 DRM` and color bars on the built-in Pixel display.
 
-This is a major Pixel promotion for the display substrate, not a D6 promotion. The no-handoff visible/ACM attempts returned to fastboot and restored stock, but they did not retain internal evidence through `/data/local/tmp`, `/debug_ramdisk`, pmsg/pstore/logcat, or ACM. Pixel remains behind the Nothing lead lane on same-boot no-handoff evidence/control and physical visibility proof.
+This is a major Pixel promotion for D3 display. It is still not a D6 promotion: Pixel has not yet shown USB keyboard input, an on-screen interactive shell, or persistent rootfs writes, and the no-handoff run still relies on human visual observation rather than a live host control channel.
 
 ## LLP 0120 vs LLP 0124 Name Mapping
 
@@ -557,7 +557,7 @@ dumb-buffer atomic `TEST_ONLY` plus child nonblocking real commit returned
 success (`errno=0`). Physical visibility and no-handoff retention remain
 separate gates.
 
-## No-Handoff Visibility Attempts
+## No-Handoff Visibility Results
 
 Two no-handoff follow-ups intentionally avoided stock init after programming the
 Pixel target:
@@ -590,36 +590,61 @@ unattended no-handoff repeats have low value until there is a better live or
 retained evidence channel, or until an operator can observe the panel during
 the visible hold.
 
-The D1b no-handoff runner now defaults `WAIT_FOR_FASTBOOT_RETURN_SECONDS=600`
-and keeps an additional 600-second recovery watch after a primary timeout before
-declaring the run unrecovered. This matches the observed Pixel return timing and
-reduces the need for a separate manual watcher.
+The attended rerun converted that into a positive D3 display result:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/run-20260429T200158Z-attended-visible.summary.txt
+postrestore_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T201021Z
+human_observed_display=1
+human_observed_display_note=Expose D3 DRM and a bunch of colors
+human_observed_display_utc=20260429T200338Z
+human_observed_display_cycle=1
+human_observed_display_cycle_note=cycled to a different boot screen, then returned to rainbow EXPOSE D3 DRM screen
+human_observed_display_cycle_utc=20260429T200910Z
+no_handoff_fastboot_return=1
+fastboot_return_product=mustang
+fastboot_return_slot=b
+postrestore_boot_completed=1
+```
+
+Pixel returned to fastboot after 458 seconds, restored stock `init_boot_b`, and
+booted stock Android again. The D1b no-handoff runner now defaults
+`WAIT_FOR_FASTBOOT_RETURN_SECONDS=600` and keeps an additional 600-second
+recovery watch after a primary timeout before declaring the run unrecovered.
+This matches the observed Pixel return timing and reduces the need for a
+separate manual watcher.
+
+## D4 Keyboard-Observe Setup Miss
+
+Builder 1 produced the first Pixel D4 keyboard-observe no-handoff artifact:
+
+```text
+label=pixel-d4-card0-keyboard-observe-nohandoff-001
+init_boot_sha256=011106793652ebfbdb64155a0b773d7e8c6b2daa135d55f5f4e646ab6f738706
+build_log_sha256=93d20c3de12f7c52df4f74a62dd44c168fb15ccebfd087784fe828f47f5a2dc1
+run_summary=/home/ccheever/expose-build/images/pixel-d4-card0-keyboard-observe-nohandoff-001/run-20260429T202823Z-attended-d4-keyboard.summary.txt
+```
+
+The payload keeps the Pixel DRM text surface active, writes candidate Pixel
+USB-C role-switch paths to `host`, opens `/dev/input/event*`, and renders evdev
+keyboard observations on screen. The attended run is inconclusive for D4:
+cleanup found the Pixel absent from `build-machine` `adb`/`fastboot`, and the
+only `18d1:4e11` device visible on the host was the Nothing phone. The manual
+restore watcher later caught Pixel fastboot, restored stock `init_boot_b`, and
+booted stock Android on slot `_b`.
+
+Treat this as a D4 payload/display-stability and recovery datapoint plus a
+physical topology miss, not as a negative keyboard result.
 
 ## Next Probe
 
-Keep Pixel as an active parallel display-substrate co-lead candidate while
-Nothing remains the D6 lead lane. Do not repeat the current no-handoff ACM or
-data-marker images unchanged. The next useful Pixel step is one of:
-
-1. an attended no-handoff visible-hold run using the proven
-   `497:31:252:1344x2992:XR24` tuple, with the operator watching the panel; or
-2. a new no-handoff evidence channel that can be read before fastboot restore or
-   from stock Android without root; or
-3. a narrow handoff-marker renderer iteration if it teaches something about the
-   target tuple that can reduce the next attended run.
-
-Attended visible-hold command template for `build-machine`:
-
-```sh
-ANDROID_SERIAL=58160DLCQ001ZL \
-FASTBOOT_SERIAL=58160DLCQ001ZL \
-PROBE_LABEL=pixel-d3-card0-visible-nohandoff-bootloader-001 \
-PROBE_INIT_BOOT_IMAGE=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/init_boot.img \
-EXPECTED_PROBE_INIT_BOOT_SHA256=f94b946b61d32ddbc0bb7ca8b5f618996fa5355710f4e0e670e128ca44003f77 \
-WAIT_FOR_FASTBOOT_RETURN_SECONDS=600 \
-RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS=600 \
-scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
-```
+Pixel should now be treated as a D3-visible co-lead candidate. The next useful
+Pixel step is to repeat the D4 keyboard-observe run with the physical topology
+fixed before the payload window opens: Pixel USB-C to a USB-C OTG/powered hub,
+keyboard into the hub, optional PD power into the hub, then force bootloader
+return and reconnect to `build-machine` for stock restore. The run should use
+the same serial-pinned recovery watcher and record whether keypresses update the
+on-screen D4 `LAST`/`EVENTS` fields.
 
 Any further Pixel builds should run on the Hetzner builders, then be copied to
 `build-machine` only for serial-pinned physical phone orchestration. Pixel is
