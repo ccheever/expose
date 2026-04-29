@@ -5,6 +5,9 @@ read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
 stat metadata_block /dev/block/by-name/metadata
 list-dir by_name /dev/block/by-name 16 /tmp/expose-control/by-name.txt
 list-dir metadata_root /expose-control-metadata 16 /tmp/expose-control/metadata-root.txt
+list-dir dri_before_smoke /dev/dri 8 /tmp/expose-control/dri-before-smoke.txt
+drm-smoke D3-DRM-SMOKE /dev/dri/card0 20 8 /tmp/expose-control/drm-smoke.txt
+read-file drm_smoke_result /tmp/expose-control/drm-smoke.txt 512 /tmp/expose-control/drm-smoke-readback.txt
 read-block super_geometry /dev/block/by-name/super 4096 64 /tmp/expose-control/super-geometry.hex
 read-block misc_prefix /dev/block/by-name/misc 0 64 /tmp/expose-control/misc-prefix.hex
 read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt

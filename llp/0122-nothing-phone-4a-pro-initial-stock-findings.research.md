@@ -5,7 +5,7 @@
 **Systems:** Hardware, Boot, Display, Touch, Connectivity
 **Author:** OpenAI Codex
 **Date:** 2026-04-10
-**Revised:** 2026-04-14
+**Revised:** 2026-04-29
 **Related:** LLP 0002, LLP 0058, LLP 0066, LLP 0091, LLP 0106, LLP 0107, docs/phase0-getting-started.md
 
 ## Summary
@@ -236,6 +236,112 @@ Practical implication:
 - do not expect a text console on the phone panel from the stock kernel path
 - prefer `kmsg` / `pstore` breadcrumbs or Android-side log capture for observability
 - a custom initramfs is structurally viable, but the right partition to carry it is likely `init_boot`, not `boot`
+
+## D1a Display Module Inventory Snapshot
+
+The LLP 0120 D1a silver/Linux inventory on 2026-04-29 extends the initial display findings with module-location and dependency-chain evidence. The bundle is:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/display-module-inventory/20260429T042448Z-d1a-silver-stock-artifact-inventory/
+```
+
+Key facts:
+
+- stock artifact set: `FroggerPro_B4.1-260323-1635`
+- silver serial: `00339362A000940`
+- normal `modules.load`: 121 entries
+- recovery `modules.load.recovery`: 347 entries
+- display/touch/GPU extra request list: 15 modules
+- expanded display dependency closure with the base normal load list: 170 modules
+- normal `modules.load` includes `gpucc-sun.ko` and `dispcc-sun.ko`, but not `msm_drm.ko` or `drm_display_helper.ko`
+- recovery `modules.load.recovery` includes `drm_dp_aux_bus.ko`, `drm_display_helper.ko`, `panel_event_notifier.ko`, `touchpanel_event_notify.ko`, `nt_display_notifier.ko`, `msm_drm.ko`, `msm_ext_display.ko`, `msm-mmrm.ko`, `spi-msm-geni.ko`, `q2spi-geni.ko`, and `goodix_fp.ko`
+- `dtbo.img` strings still identify `qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe`, FocalTech-compatible touch strings, Goodix fingerprint strings, and the FroggerPro AMOLED power supply
+- `vendor_boot` DTB strings include `qcom,sde-kms`, DSI controller/PHY paths, and display reserved-memory regions
+
+The immediate D1 implication is that a bare normal boot module list is unlikely to bring up display by itself. The first credible Path B load-order candidate is the 170-module closure generated in the inventory bundle, not ad hoc `insmod` attempts.
+
+## D1b Display Module Closure Probe Snapshot
+
+Two silver/Linux non-persistent handoff probes on 2026-04-29 tested that 170-module closure on real hardware.
+
+First, the fbcon/VT/DRM-fbdev candidate used:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-vendor-display-closure-handoff-001-silver/
+```
+
+It reached the expected source kernel marker, but only loaded 166 of 170 modules. The failed modules were:
+
+- `drm_display_helper.ko`
+- `msm_drm.ko`
+- `qti_amoled_ecm.ko`
+- `goodix_fp.ko`
+
+The failure mode was KMI/symbol incompatibility after enabling the console-facing config: `devm_backlight_device_register`, DRM DP helpers, backlight helpers, `drm_panel_*`, `of_drm_find_panel`, and `drm_helper_mode_fill_fb_struct` either had missing symbols or version disagreements.
+
+Second, the stock-KMI control used:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-vendor-display-closure-stockkmi-handoff-001-silver/
+```
+
+That probe reached the expected source kernel marker, loaded all 170 modules, and logged MSM DRM / SDE / DSI initialization, including DSI PHY/controller probe success, display component binding, and `msm_drm 1.4.0` initialization on minor 0. The immediate stage0 inventory still saw only `/sys/class/drm/version` and no `/sys/class/graphics`, which is expected for the stock-KMI config because VT/fbcon/fbdev are disabled.
+
+Practical implication:
+
+- Path B module order is now proven for the stock-compatible KMI.
+- Enabling fbcon/VT/DRM fbdev before loading the stock display modules is not currently ABI-compatible.
+- The next display experiment should keep stock KMI, wait until the asynchronous DRM bind completes, capture `/dev/dri` and `/sys/class/drm` in no-handoff mode, and prefer a tiny DRM renderer over fbcon unless an ABI-preserving console config is found.
+
+A follow-up silver/Linux no-handoff status probe used:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-display-prekeyboard-acm-001-silver/
+```
+
+The boot image (`sha256=e8875de3729313556106ade0714683b5dc654833bdfaefd80eb3698947f303e9`) embedded the 170-module display closure plus USB ACM/status dependencies for 178 module requests. Post-Android pmsg evidence in:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T051252Z/
+```
+
+showed source stage0 marker `kleaf@expose-d1b-prekbd-acm-001` and pre-keyboard status `drm=11`, `graphics=-1`, `fb0=0/0`, `tty0=0/0`, `tty1=0/0`, with `/dev/dri/card0` present and DRM samples including `card0-sde-crtc-2` and `renderD128`. The build host also saw the ACM gadget as `/dev/ttyACM0`, but local permissions blocked opening the node. The display conclusion is still positive: stock-KMI no-handoff reaches a DRM/KMS device; the console conclusion remains negative for fbdev/VT.
+
+## D3 DRM Smoke Renderer Snapshot
+
+Two follow-up silver/Linux no-handoff probes on 2026-04-29 ran a tiny DRM/KMS renderer from the stage0 payload.
+
+The first artifact was:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-smoke-acm-001-silver/
+```
+
+Its boot image SHA-256 was `250b0b99a4d198e0b061da7f11539214cfe8896f7949a6d088ec472051d43070`. The post-Android pmsg bundle:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T053453Z/
+```
+
+recorded `payload_drm_smoke_begin`, then `payload_drm_smoke_done result=failed step=setcrtc errno=22 mode=5120x2560`. This proves the renderer reached the DRM card, selected a mode, and got as far as the legacy modeset ioctl before failing.
+
+The second artifact added an atomic KMS fallback:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-smoke-atomic-acm-001-silver/
+```
+
+Its boot image SHA-256 was `06e8ed7752b095d3a00cdca436120836fc9e28f6cd2c497578ecb5ab422c546f`. The post-Android pmsg bundle:
+
+```text
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T054535Z/
+```
+
+recorded `payload_drm_smoke_legacy_failed errno=22 mode=5120x2560`, then `payload_drm_smoke_done result=failed step=atomic method=none errno=22 mode=5120x2560`.
+
+Both runs returned silver to stock Android on slot `_a` with verified boot `orange` and `sys_boot_completed=1`. The host-side ACM gadget enumerated each time as `Expose Stage0 Console`, but `/dev/ttyACM0` remained unreadable by the current Linux user.
+
+Practical implication: the renderer can enumerate DRM/KMS and can allocate, map, and draw into a dumb buffer, but D3 display-up is not crossed. The next display probe should instrument connector, encoder, CRTC, plane, property IDs, framebuffer format, and the atomic request, or use a narrower MSM/DRM-client-helper path. Repeating the same raw modeset without new state will not add useful evidence.
 
 ## First Temporary Boot Probe
 
