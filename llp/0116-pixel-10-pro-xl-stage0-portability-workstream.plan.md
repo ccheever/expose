@@ -108,6 +108,16 @@ No persistent `expose-init` process was expected after this run, because the bin
 
 This retires the next milestone from the prior note: Pixel has now run the real stage0 native binary as PID 1 through `init_boot` while the source-built common/GKI kernel was active. It still does not prove the original built-in-initramfs entrypoint, and it is still not "our own OS." The next useful frontier is to decide whether the Pixel workstream should spend another round on durable stage0 evidence, or proceed to a tightly bounded Pixel storage/control-plane probe in this proven `init_boot` lane.
 
+### Progress note: Pixel storage/control flag smoke test, 2026-04-29
+
+The next run enabled the first Tensor storage/control-plane flags in the proven Pixel `init_boot` lane: `EXPOSE_INIT_ENABLE_INSPECT_BY_NAME=1`, `EXPOSE_INIT_ENABLE_STORAGE_PROBE=1`, `EXPOSE_INIT_ENABLE_CONTROL_PLANE=1`, and `EXPOSE_INIT_STAGE0_CONTROL_SECONDS=4`, with the same 3-second poll-handoff window and stock handoff target `/init.expose-stock`.
+
+The run at `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T002946Z.summary.txt` flashed probe `init_boot` SHA256 `b11167bac466eccafe3097dad0d95d512fd9bf44ce42c3c8264ebb2c0e372c03` to `init_boot_b`, transiently booted the source-built common/GKI `boot.img` SHA256 `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`, and returned Android to `sys.boot_completed=1`.
+
+During the run, both evidence bundles had `ro.bootimage.build.id=CP1A.260405.118` and `/proc/cmdline` contained `expose.probe=pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002`. After restore, the live device reported `ro.bootimage.build.id=CP1A.260405.005`, `sys.boot_completed=1`, stock fingerprint `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`, and no `expose.probe` in live `/proc/cmdline`.
+
+This is an operational smoke-test success, not a storage/control proof. Enabling the Pixel storage/control flags did not break clean handoff or stock restore, but logcat, previous-logcat, and target-process evidence still did not retain the stage0 events needed to say whether `/dev/block/by-name`, read-only partition probes, metadata mounting, or the control loop actually ran. The next engineering step should be a durable Pixel stage0 evidence channel; otherwise deeper Pixel storage/control runs will remain structurally plausible but diagnostically opaque.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.

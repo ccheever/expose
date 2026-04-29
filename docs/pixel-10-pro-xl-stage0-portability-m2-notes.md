@@ -235,6 +235,46 @@ Logcat still did not retain useful stage0 markers. `logcat-builtin-initramfs.txt
 
 This is stronger than the native-linger result. Pixel has now run the real shared stage0 native binary as PID 1 through `init_boot` while the source-built common/GKI kernel was active. It is still not the original built-in-initramfs P1 proof, and it is not a self-contained Expose OS boot: it depends on a temporary `init_boot` flash and immediately hands off to stock Android.
 
+### Storage/control flag smoke test
+
+The next run kept the same real `expose-init` PID 1 `init_boot` wrapper path and enabled the first Tensor storage/control-plane flags:
+
+```text
+EXPOSE_INIT_ENABLE_INSPECT_BY_NAME=1
+EXPOSE_INIT_ENABLE_STORAGE_PROBE=1
+EXPOSE_INIT_ENABLE_CONTROL_PLANE=1
+EXPOSE_INIT_STAGE0_CONTROL_SECONDS=4
+```
+
+Run summary:
+
+- summary: `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T002946Z.summary.txt`
+- source boot image SHA256: `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`
+- probe init_boot SHA256: `b11167bac466eccafe3097dad0d95d512fd9bf44ce42c3c8264ebb2c0e372c03`
+- stock init_boot SHA256: `65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7`
+- wrapper mode: `expose-init-poll-handoff-with-build-prop`
+- stage0 dwell: `3` seconds
+- inspect by-name: enabled
+- storage probe: enabled
+- control plane: enabled
+- control loop: `4` seconds
+- ramdisk marker: `ro.bootimage.build.id=CP1A.260405.118`
+- active slot: `b`
+- flashed partition: `init_boot_b`
+- early evidence: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T003039Z`
+- late evidence: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T003055Z`
+
+Key result:
+
+- `fastboot boot` accepted the source-built common/GKI boot image.
+- `/proc/cmdline` in both evidence bundles contained `expose.probe=pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002`, proving the transient source-built common/GKI boot image was active for the run.
+- `ro.bootimage.build.id` during the run was `CP1A.260405.118`, proving the storage/control probe `init_boot` ramdisk was active.
+- late evidence reached `sys.boot_completed=1`.
+- stock fingerprint remained `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`.
+- stock `init_boot_b` was restored; after restore, `ro.bootimage.build.id` returned to `CP1A.260405.005`, `sys.boot_completed=1`, and live `/proc/cmdline` no longer contained the `expose.probe` append.
+
+This run proves that enabling the Pixel storage/control flags does not break handoff or restore in the `init_boot` lane. It does **not** prove Tensor storage/control behavior. The target process was not observable after handoff, `logcat-builtin-initramfs.txt` and `logcat-last-builtin-initramfs.txt` stayed empty, and the stage0 event stream still did not survive into the unprivileged evidence bundle. Without a durable stage0 evidence channel, the Pixel path cannot yet distinguish "storage/control ran and returned cleanly" from "storage/control was skipped because early by-name state was missing."
+
 ## Run Command
 
 The manifest records the suggested transient boot command:
