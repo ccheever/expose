@@ -419,6 +419,91 @@ the Pixel `vendor_boot` ramdisk module and first-stage init storage setup, then
 define the smallest probe that loads or triggers the missing real-storage path
 before rechecking `/sys/class/block`.
 
+### UFS module-loading diagnostic
+
+The next step inventoried the CP1A stock Pixel ramdisk storage setup:
+
+- `vendor_boot.img` bootconfig includes `androidboot.boot_devices=3c400000.ufs`
+  and `androidboot.load_modules_parallel=true`.
+- `first_stage_ramdisk/system/etc/fstab.laguna` points first-stage block paths
+  at `/dev/block/platform/3c400000.ufs/by-name/...`.
+- `vendor_kernel_boot.img` contains the kernel module ramdisk. Its
+  `lib/modules/modules.load` includes `ufs.ko`, and `modinfo ufs.ko` reports
+  the `google,ufshc` device-tree alias.
+
+The minimal UFS dependency closure from `modules.dep` is now recorded in:
+
+```bash
+scripts/pixel-10-pro-xl-stage0-ufs.modules.load
+```
+
+The list is:
+
+```text
+trusty-core.ko
+trusty-ipc.ko
+goog-mba-cpm-iface.ko
+gsa.ko
+gs_domain_idle.ko
+systrace.ko
+sbb-mux.ko
+da9188-core.ko
+google_ip_idle_notifier.ko
+ufs.ko
+```
+
+The Pixel init_boot builder and common/GKI runner now accept:
+
+```text
+EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES=1
+EXPOSE_INIT_MODULE_LOAD_SOURCE=scripts/pixel-10-pro-xl-stage0-ufs.modules.load
+EXPOSE_INIT_MODULE_LOAD_LIST_PATH=/expose-modules.load
+EXPOSE_INIT_MODULE_BASE_DIR=/lib/modules
+EXPOSE_INIT_MODULE_LOAD_PASSES=3
+```
+
+The follow-up hardware run used those settings:
+
+- summary:
+  `/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T015718Z.summary.txt`
+- probe `init_boot`:
+  `/home/ccheever/expose-build/images/pixel-10-pro-xl-expose-init-ufs-module-marker-v4-probe.img`
+- probe `init_boot` SHA256:
+  `1519b8989a68e2f9513e82b0822c234e1182254400dab11394ad80b6e41d7b95`
+- early evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T015854Z`
+- late evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T015904Z`
+
+The probe reached Android under the source-built common/GKI boot image,
+published the probe `init_boot` marker `ro.bootimage.build.id=CP1A.260405.127`,
+and restored stock `init_boot_b` afterward. Post-restore Android reported
+`sys.boot_completed=1`, `ro.bootimage.build.id=CP1A.260405.005`, stock
+`ro.bootimage.build.uuid`, and no `ro.bootimage.expose.stage0`.
+
+The durable marker values were:
+
+```text
+ro.bootimage.build.uuid=expose-v4-by0-pn0-sp0-up0-vb32-rb0-ml9-mf0-st0-ct0-md-1
+ro.bootimage.expose.modreq=10
+ro.bootimage.expose.modload=9
+ro.bootimage.expose.modexist=1
+ro.bootimage.expose.modfail=0
+ro.bootimage.expose.modskip=0
+ro.bootimage.expose.virtblk=32
+ro.bootimage.expose.realblk=0
+ro.bootimage.expose.blocks=loop1,ram2,ram0,loop8,ram9,loop15,loop6,ram14
+ro.bootimage.expose.blkparents=loop1@virtual,ram2@virtual,ram0@virtual,loop8@virtual,ram9@virtual,loop15@virtual,loop6@virtual
+```
+
+This closes the first module-loading branch. The minimal Pixel UFS dependency
+chain loads cleanly enough to report `modfail=0`, but it still does not create a
+real block parent before stock first-stage init. The next diagnostic should stop
+looking only at `/sys/class/block` and instead publish UFS platform/driver state:
+whether `/sys/bus/platform/devices/3c400000.ufs` exists, whether the UFS driver
+is registered and bound, and whether kmsg shows probe deferral or missing
+resources.
+
 ## Run Command
 
 The manifest records the suggested transient boot command:

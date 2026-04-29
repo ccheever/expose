@@ -232,6 +232,72 @@ module and first-stage init storage setup, followed by the smallest hardware
 probe that loads or triggers the missing real-storage path before rechecking
 `/sys/class/block`.
 
+### Progress note: Pixel UFS module-loading diagnostic, 2026-04-29
+
+The next step inventoried the Pixel stock ramdisk storage setup and ran the
+smallest UFS module-loading probe in the proven `init_boot` `expose-init` lane.
+Stock `vendor_boot.img` carries bootconfig values
+`androidboot.boot_devices=3c400000.ufs` and
+`androidboot.load_modules_parallel=true`, and `fstab.laguna` points first-stage
+storage paths at `/dev/block/platform/3c400000.ufs/by-name/...`. The kernel
+modules themselves are in stock `vendor_kernel_boot.img`: `ufs.ko` appears in
+`lib/modules/modules.load` and advertises the `google,ufshc` device-tree alias.
+The minimal dependency closure from `modules.dep` was:
+
+```text
+trusty-core.ko
+trusty-ipc.ko
+goog-mba-cpm-iface.ko
+gsa.ko
+gs_domain_idle.ko
+systrace.ko
+sbb-mux.ko
+da9188-core.ko
+google_ip_idle_notifier.ko
+ufs.ko
+```
+
+The repo now has `scripts/pixel-10-pro-xl-stage0-ufs.modules.load` plus Pixel
+builder/runner support for `EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES=1`. The
+module-load result is also published in the Pixel runtime buildprop marker so
+post-handoff Android can report whether stage0 actually requested, loaded, or
+failed the list.
+
+The hardware run at
+`/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T015718Z.summary.txt`
+flashed probe `init_boot` SHA256
+`1519b8989a68e2f9513e82b0822c234e1182254400dab11394ad80b6e41d7b95`, captured
+early evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T015854Z`
+and late evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T015904Z`,
+then restored stock `init_boot_b`. After restore, Android reported
+`sys.boot_completed=1`, `ro.bootimage.build.id=CP1A.260405.005`, stock
+`ro.bootimage.build.uuid`, and no `ro.bootimage.expose.stage0`.
+
+The durable marker was:
+
+```text
+ro.bootimage.build.uuid=expose-v4-by0-pn0-sp0-up0-vb32-rb0-ml9-mf0-st0-ct0-md-1
+ro.bootimage.expose.modreq=10
+ro.bootimage.expose.modload=9
+ro.bootimage.expose.modexist=1
+ro.bootimage.expose.modfail=0
+ro.bootimage.expose.modskip=0
+ro.bootimage.expose.virtblk=32
+ro.bootimage.expose.realblk=0
+ro.bootimage.expose.blocks=loop1,ram2,ram0,loop8,ram9,loop15,loop6,ram14
+```
+
+This is useful negative progress. Stage0 can load the minimal Pixel UFS
+dependency chain without module failures, but that alone still does not produce
+any real block parent before stock first-stage init. The missing storage path is
+therefore not simply "load `ufs.ko` and its dependencies from PID 1." The next
+Pixel storage diagnostic should inspect the UFS platform-device and driver-bind
+state directly: whether `/sys/bus/platform/devices/3c400000.ufs` exists, whether
+the UFS driver is registered and bound, and whether kmsg reports probe deferral
+or missing resources.
+
 ### M1. Tensor kernel source build (build-machine only)
 
 Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.

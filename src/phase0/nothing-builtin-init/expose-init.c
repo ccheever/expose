@@ -289,6 +289,11 @@ static int stage0_marker_uevent_partitions = -1;
 static int stage0_marker_partnames = -1;
 static int stage0_marker_virtual_blocks = -1;
 static int stage0_marker_real_blocks = -1;
+static int stage0_marker_modules_requested = -1;
+static int stage0_marker_modules_loaded = -1;
+static int stage0_marker_modules_existed = -1;
+static int stage0_marker_modules_failed = -1;
+static int stage0_marker_modules_skipped = -1;
 static char stage0_marker_partname_samples[96] = "-";
 static char stage0_marker_block_samples[96] = "-";
 static char stage0_marker_block_parent_samples[96] = "-";
@@ -555,6 +560,11 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         "real_blocks=%d\n"
         "block_samples=%s\n"
         "block_parent_samples=%s\n"
+        "modules_requested=%d\n"
+        "modules_loaded=%d\n"
+        "modules_existed=%d\n"
+        "modules_failed=%d\n"
+        "modules_skipped=%d\n"
         "storage_probe_ran=%d\n"
         "control_plane_ran=%d\n"
         "control_metadata_mounted=%d\n"
@@ -583,6 +593,11 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         stage0_marker_real_blocks,
         stage0_marker_block_samples,
         stage0_marker_block_parent_samples,
+        stage0_marker_modules_requested,
+        stage0_marker_modules_loaded,
+        stage0_marker_modules_existed,
+        stage0_marker_modules_failed,
+        stage0_marker_modules_skipped,
         stage0_marker_storage_probe_ran,
         stage0_marker_control_plane_ran,
         stage0_marker_control_metadata_mounted,
@@ -593,7 +608,7 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
 }
 
 static void publish_stage0_data_marker(void) {
-    char marker[1024];
+    char marker[1536];
     pid_t pid;
 
     // @ref LLP 0114#stage0-data-marker-channel - handoff probes need evidence that survives Android log churn
@@ -830,6 +845,11 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         "%s.realblk=%d\n"
         "%s.blocks=%s\n"
         "%s.blkparents=%s\n"
+        "%s.modreq=%d\n"
+        "%s.modload=%d\n"
+        "%s.modexist=%d\n"
+        "%s.modfail=%d\n"
+        "%s.modskip=%d\n"
         "%s.storage=%d\n"
         "%s.control=%d\n"
         "%s.metadata=%d\n",
@@ -851,6 +871,11 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_real_blocks,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_block_samples,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_block_parent_samples,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_requested,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_loaded,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_existed,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_failed,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_skipped,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_storage_probe_ran,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_plane_ran,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_control_metadata_mounted);
@@ -858,18 +883,20 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
 }
 
 static void publish_stage0_boot_prop_marker(void) {
-    char marker[1024];
+    char marker[1536];
     char value[96];
 
     // @ref LLP 0116#progress-note-pixel-runtime-buildprop-evidence-channel-2026-04-29 - Pixel preserves ramdisk build properties after stock init handoff
     format_stage0_boot_prop_marker(marker, sizeof(marker));
-    (void)snprintf(value, sizeof(value), "expose-v3-by%d-pn%d-sp%d-up%d-vb%d-rb%d-st%d-ct%d-md%d",
+    (void)snprintf(value, sizeof(value), "expose-v4-by%d-pn%d-sp%d-up%d-vb%d-rb%d-ml%d-mf%d-st%d-ct%d-md%d",
         stage0_marker_last_by_name_count,
         stage0_marker_partnames,
         stage0_marker_sysfs_partitions,
         stage0_marker_uevent_partitions,
         stage0_marker_virtual_blocks,
         stage0_marker_real_blocks,
+        stage0_marker_modules_loaded,
+        stage0_marker_modules_failed,
         stage0_marker_storage_probe_ran,
         stage0_marker_control_plane_ran,
         stage0_marker_control_metadata_mounted);
@@ -1743,6 +1770,13 @@ static void load_stage0_vendor_modules(void) {
 
     kmsgf("event=stage0_module_load_begin list=%s base=%s passes=%d",
         EXPOSE_MODULE_LOAD_LIST, EXPOSE_MODULE_BASE_DIR, EXPOSE_MODULE_LOAD_PASSES);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_marker_modules_requested = 0;
+    stage0_marker_modules_loaded = 0;
+    stage0_marker_modules_existed = 0;
+    stage0_marker_modules_failed = 0;
+    stage0_marker_modules_skipped = 0;
+#endif
 
     for (pass = 1; pass <= EXPOSE_MODULE_LOAD_PASSES; pass++) {
         FILE *list;
@@ -1807,6 +1841,13 @@ static void load_stage0_vendor_modules(void) {
 
     kmsgf("event=stage0_module_load_done requested_per_pass=%d loaded=%d existed=%d failed=%d skipped=%d",
         requested_per_pass, total_loaded, total_existed, total_failed, total_skipped);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_marker_modules_requested = requested_per_pass;
+    stage0_marker_modules_loaded = total_loaded;
+    stage0_marker_modules_existed = total_existed;
+    stage0_marker_modules_failed = total_failed;
+    stage0_marker_modules_skipped = total_skipped;
+#endif
 }
 #endif
 #endif
