@@ -47,6 +47,10 @@ before it shares the bench with Unit 2.
 On 2026-04-28 the operator explicitly accepted higher hardware risk in exchange
 for faster progress toward running Expose-controlled software on real
 `FroggerPro` hardware, including buying another replacement phone if needed.
+The cost of replacing a bricked unit (1-2 days of delay and a few hundred
+dollars per phone) is explicitly preferred over the cost of slowing the project
+to preserve any single phone. Risk decisions optimize for forward velocity,
+not phone preservation.
 
 The fleet policy therefore changes from "keep silver safe by default" to:
 
@@ -54,9 +58,11 @@ The fleet policy therefore changes from "keep silver safe by default" to:
 
 Under this posture:
 
-- pink remains the primary `init_boot` / early-userspace experiment unit
-- silver may become a second experiment lane once a fresh Linux-side baseline is captured
-- the newly arrived third Nothing phone becomes the replacement reserve candidate after first `adb` and bootloader captures
+- all three Nothing units (pink, silver, Clear) are experiment-capable
+- pink remains the primary `init_boot` / early-userspace experiment unit because of accumulated state and recovery experience there, not because the others are sheltered
+- silver is a second experiment lane with a captured Linux-side baseline as of 2026-04-28
+- Clear is a third experiment-capable unit with stock and post-unlock baselines captured on 2026-04-28
+- replacement units are ordered when the fleet drops to fewer than two simultaneously usable phones, not preemptively
 - risk is controlled by evidence quality, host recovery readiness, and explicit write scope, not by permanently sheltering one color
 
 ### Risk policy
@@ -65,27 +71,46 @@ At any given time, each unit has exactly one **risk tier**:
 
 | Tier | Meaning | Allowed operations |
 |---|---|---|
-| **Experiment** | This unit is expected to take persistent-flash risk. | All reversible probes; persistent `init_boot` / `boot` / `vendor_boot` flashes allowed only after the LLP 0113 rescue path is understood, current baselines are captured, and the specific flash is approved as worth possible EDL recovery. |
-| **Known-good reserve** | This unit must remain bootable. | Stock capture, unlock, temporary `fastboot boot` probes only. No persistent partition writes outside stock restore. |
-| **Deep reserve** | Sealed or minimally touched. | Unboxing, OEM unlock, first `adb` handshake. Ideally held at stock for as long as possible. |
+| **Experiment** | This unit is available for persistent-flash risk. | All reversible probes; persistent `init_boot` / `boot` / `vendor_boot` flashes are allowed when the experiment requires them. The LLP 0107 evidence-discipline checklist (baselines + write scope + named recovery route) is captured before the write so the result is interpretable, but it does not gate the write. |
+| **Known-good reserve** | This unit is being held bootable, usually as temporary cover while a sibling unit is in EDL recovery. | Stock capture, unlock, temporary `fastboot boot` probes only. No persistent partition writes outside stock restore. Used situationally, not as a permanent fleet role. |
+| **Deep reserve** | Sealed or minimally touched. | Unboxing, OEM unlock, first `adb` handshake. Held at stock until needed. |
 
 The original policy preferred exactly one unit per tier. The accelerated
-2026-04-28 posture allows two simultaneous Experiment units when:
+2026-04-28 posture allows any number of simultaneous Experiment units. The
+project no longer reserves a phone purely so the fleet has a sacred backup;
+replacement units are ordered when the working fleet would otherwise drop
+below two usable phones.
 
-- a replacement reserve candidate is physically available or immediately purchasable
-- the active experiment host has a known recovery path
-- the unit has fresh Android and bootloader baselines
-- the intended write set is documented before the write
+The conditions previously gating "two simultaneous Experiment units" (recovery
+path known, fresh baselines, documented write set) are now treated as
+**evidence quality recommendations**, not gates. They make a brick
+recoverable and interpretable, but they do not block a write that has been
+decided on for velocity reasons.
 
-Tier rotations are still deliberate and recorded in this document.
+Tier rotations remain recorded in this document for traceability.
 
-### Hard rule
+### Evidence discipline (formerly "Hard rule")
 
-**No blind persistent `init_boot` flash on any unit.** Future `init_boot` writes
-require an explicit experiment decision, a fresh evidence bundle, and confidence
-that the LLP 0113 recovery path is still available.
+The original hard rule against blind persistent `init_boot` flashes was retired
+on 2026-04-28 along with the rest of the silver-protective posture. The
+operator has accepted that an `init_boot` brick is a recoverable cost (LLP 0113
+proved the recovery path on pink) rather than a project-ending failure.
 
-This is the single most important rule in this document. It is the direct operational consequence of the incident recorded in LLP 0106.
+What remains is evidence discipline, because that pays for itself even on
+unbricked phones:
+
+- before any persistent partition write, capture or refresh the unit's stock
+  and bootloader baselines so the post-write delta is interpretable
+- record the target partition, slot, input image SHA-256, intended stock
+  restore image SHA-256, and the named recovery route in the evidence bundle
+- prefer flash/restore drills over one-way writes when the work doesn't
+  require the post-write state to persist
+
+This is not a gate on the write happening. It is a request that, when the
+write does happen, the project has the evidence to learn from it.
+
+The single most important rule in this document is now: **bricks are
+recoverable; ambiguity is not.** Capture evidence first.
 
 ## Unit registry
 
@@ -198,9 +223,8 @@ Known missing registry data:
 
 Operational rule for this unit:
 
-- run a fresh Linux-side `adb` and bootloader baseline before any new risk
 - prefer using silver to validate Linux-side automation and parallel kernel / boot-chain probes
-- persistent partition writes are allowed only when the target partition, slot, input image, stock restore image, and host recovery path are recorded in the evidence bundle
+- when a persistent partition write is going to happen, capture the target partition, slot, input image SHA-256, stock restore image SHA-256, and host recovery route into the evidence bundle so the result is interpretable
 - do not treat old "silver reserve" language in LLP 0109 as current policy after this revision
 
 ### Clear / Unit 3 (replacement reserve)
@@ -246,7 +270,7 @@ Operational record and rule for this unit:
 - payload evidence: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260428T220406Z/`; `/proc/version` showed `kleaf@expose-stage0-payload-010`; logcat retained `318` native init lines and `36` `EXPOSE-STAGE0-PAYLOAD` lines; `/expose-tool` ran `/expose-rc`, read `/proc/version`, listed `/dev/block/by-name` and `/expose-control-metadata`, read `super` metadata geometry and `misc`, wrote seven files under `/tmp/expose-control`, exited with status `0`, and stock handoff logged `event=handoff target=/init argv_count=1`
 - payload pre-probe bootloader bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T220320Z-pre-clear-unit3-stage0-payload-010-001-fastboot/`; post-probe bootloader bundle: `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260428T220414Z-post-clear-unit3-stage0-payload-010-001-fastboot/`; both report product `FroggerPro`, serial `00339362A001843`, `unlocked=yes`, current slot `a`, slot count `2`, and `is-userspace=no`
 - keep the clear case on while using **Clear** as its bench name; if the case comes off, add a different physical label before bench work
-- keep persistent partition writes on Clear behind an explicit write-scope record with target partition, slot, input image, stock restore image, and host recovery path
+- when a persistent partition write on Clear is going to happen, capture the target partition, slot, input image SHA-256, stock restore image SHA-256, and host recovery route into the evidence bundle so the result is interpretable
 
 ## Operational rules
 
@@ -283,7 +307,7 @@ note explicitly that partition layouts and factory-image bundles may differ.
 ## Cross-references
 
 - **LLP 0099** — initial stock findings for this device family. This LLP inherits all device-class facts (SoC, GPU, panel, touch, partition layout, stock fingerprint) from there. That document is research-scoped and should not collect per-unit registry data.
-- **LLP 0106** - the historical EDL unbrick plan for the original pink-unit brick. This LLP's Hard Rule exists because of the incident documented there.
+- **LLP 0106** - the historical EDL unbrick plan for the original pink-unit brick. The original Hard Rule against blind `init_boot` flashes (now retired and replaced by evidence discipline per the 2026-04-28 acceleration posture) was a direct response to that incident.
 - **LLP 0113** - the current pink-unit recovery field guide and the first successful path from Qualcomm `9008` back to Android/ADB.
 - **LLP 0105** — the Pixel 10 Pro XL parallel bring-up plan. When this fleet is fully populated, the Pixel slot can return to its intended bounded-research role rather than being the only non-blocked hardware track.
 - **LLP 0091** — reference-phone scope and three-bar hardware-reality classification. Fleet sizing should never distort that scope.

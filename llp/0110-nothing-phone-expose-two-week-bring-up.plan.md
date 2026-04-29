@@ -5,7 +5,7 @@
 **Systems:** Boot, Recovery, Device Support, Build, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
-**Revised:** 2026-04-27
+**Revised:** 2026-04-28
 **Related:** LLP 0058, LLP 0091, LLP 0099, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, LLP 0114, docs/phase0-getting-started.md
 
 ## Summary
@@ -30,7 +30,7 @@ This plan therefore focuses on:
 As of 2026-04-27, the repo knows the following:
 
 - the pink unit was recovered from Qualcomm `9008` to stock Android / authorized `adb` per LLP 0113
-- the silver unit is healthy, stable, and must remain the Known-good reserve per LLP 0107
+- all three Nothing units (pink, silver, Clear) are experiment-capable per the 2026-04-28 LLP 0107 acceleration posture; no unit is sheltered as a permanent reserve
 - the staged Windows `NothingFlashTool` + `25111Pro` path has now been validated in read-only mode on the silver unit per LLP 0109 and in recovery/write mode on the pink unit per LLP 0113
 - the Nothing boot layout is split across `boot`, `init_boot`, `vendor_boot`, `dtbo`, and `vbmeta*` per LLP 0099
 - temporary `boot.img` probes can influence kernel / cmdline, but the real generic ramdisk path on this device lives in `init_boot`
@@ -59,7 +59,6 @@ This plan does **not** aim to deliver:
 - camera bring-up
 - a real Expose compositor
 - daily-driver usability
-- a persistent `init_boot` modding workflow on the silver reserve device
 
 Those matter, but they are not the next bottleneck.
 
@@ -89,7 +88,7 @@ A custom early-userspace hook runs before stock Android and either:
 - hands off cleanly to stock Android, or
 - stays alive in a minimal shell / rescue surface
 
-This is **not** allowed on the silver reserve device unless rescue confidence and fleet state justify it.
+Under the 2026-04-28 LLP 0107 posture, this is now allowed on any Nothing unit; phone identity is no longer the gate.
 
 ### M3: Minimal Linux substrate
 
@@ -101,11 +100,11 @@ This two-week plan is intended to complete **M0** and **M1**, and to prepare **M
 
 ### 1. Respect fleet roles
 
-Per LLP 0107:
+Per LLP 0107 (2026-04-28 acceleration posture):
 
-- the silver unit remains the Known-good reserve
-- the pink unit is recovered and is an Experiment candidate, not a free-for-all target
-- no routine persistent `init_boot` flashing on any unit during this plan
+- all three Nothing units are experiment-capable; no unit is sheltered as a permanent reserve
+- pink, silver, and Clear are all candidates for persistent boot-chain work when an experiment requires it
+- evidence discipline (baselines + write-set record) applies to every persistent partition write, regardless of which phone
 
 ### 2. Favor temporary boots over persistent writes
 
@@ -193,20 +192,20 @@ Concrete design goal:
 
 ## C. Reversible probe execution on hardware
 
-This is the only on-device execution target for the reserve device in this plan.
+This workstream is about *probe quality*, not phone identity. Reversible probes are still preferred when they answer the question; persistent writes are in scope when they don't.
 
-Allowed path on the silver unit:
+Default path for any Nothing unit:
 
 - stock capture refresh if needed
 - temporary boot image probe
 - explicit evidence capture
 - clean return to stock
 
-Disallowed path on the silver unit during this plan:
+Persistent-write path (any Nothing unit, when the question genuinely requires persistence):
 
-- persistent `init_boot` flash
-- partial AVB-chain experimentation
-- any write whose failure would depend on the pink-unit rescue path being perfect
+- documented write scope: target partition, slot, input image SHA-256, stock restore image SHA-256, named recovery route
+- prefer flash/restore drills over one-way writes when the post-write state doesn't need to persist
+- accept that an `init_boot` brick is recoverable (LLP 0113) rather than project-ending
 
 Success condition for this workstream:
 
@@ -225,7 +224,7 @@ The correct role for BusyBox in this plan:
 The wrong role for BusyBox in this plan:
 
 - becoming the goal by itself
-- encouraging persistent `init_boot` writes on the reserve phone
+- triggering persistent writes that don't actually require persistence to answer the question
 
 Preparatory tasks that are safe now:
 
@@ -234,7 +233,7 @@ Preparatory tasks that are safe now:
    - breadcrumb logging
    - optional pause / shell mode
    - safe handoff back to stock
-3. Keep this payload ready for the first true Experiment-tier hardware window, but do not force it onto the silver reserve phone.
+3. Keep this payload ready for any persistent-write window across the fleet, with the LLP 0107 evidence-discipline checklist captured for whichever unit is used.
 
 ## Two-week schedule
 
@@ -276,9 +275,9 @@ Preparatory tasks that are safe now:
 - bias toward stock-kernel / cmdline influence and observable breadcrumbs
 - prefer a probe that can succeed even if custom early userspace is not yet active
 
-### Day 8-9: run the reversible probe on allowed hardware
+### Day 8-9: run the reversible probe on hardware
 
-- use only the reserve-safe path
+- run the chosen probe on whichever Nothing unit is available; phone identity no longer dictates probe scope
 - capture evidence and return cleanly to stock
 - if the probe fails silently, stop and improve observability before trying again
 
@@ -315,8 +314,8 @@ This two-week plan counts as a success if the repo ends up with:
 
 This plan should be treated as failed if:
 
-- it pressures the silver reserve phone into persistent risky writes
 - it produces new ambiguous probes with weak evidence
+- a persistent write happens without the LLP 0107 evidence-discipline checklist captured, leaving the post-write state uninterpretable
 - it expands into telephony / camera / compositor work without clearing the boot and supportability groundwork
 
 ## Immediate checklist
@@ -326,9 +325,9 @@ If starting this plan right now:
 1. Audit the Nothing build / boot / evidence scripts.
 2. Define the canonical artifact and evidence directories.
 3. Standardize one evidence-first temporary probe image.
-4. Run only reversible probe work on the silver reserve unit.
+4. Run reversible probe work on whichever Nothing unit is available; capture the LLP 0107 evidence checklist if the work crosses into a persistent write.
 5. At the end of the first successful reversible probe, explicitly decide whether the next milestone is:
    - minimal Linux userspace, or
-   - gated early-userspace work on experiment hardware
+   - early-userspace work backed by the LLP 0107 evidence discipline
 
 This is the shortest honest path from today's state toward actually building Expose on the Nothing Phone.
