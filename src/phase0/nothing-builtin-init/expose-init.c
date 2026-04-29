@@ -23,6 +23,7 @@
 #include <sys/uio.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -2511,6 +2512,137 @@ static int stage0_bind_control_gadget(const char *udc_name) {
 }
 #endif
 
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+static int stage0_usb_console_fd_cached = -1;
+
+static void stage0_usb_console_configure_fd(int fd, int tick) {
+    struct termios options;
+    int saved_errno;
+
+    if (tcgetattr(fd, &options) != 0) {
+        saved_errno = errno;
+        kmsgf("event=stage0_usb_console_termios_get tick=%d result=fail errno=%d",
+            tick, saved_errno);
+        return;
+    }
+
+    cfmakeraw(&options);
+    options.c_cc[VMIN] = 0;
+    options.c_cc[VTIME] = 0;
+
+    if (tcsetattr(fd, TCSANOW, &options) != 0) {
+        saved_errno = errno;
+        kmsgf("event=stage0_usb_console_termios_set tick=%d result=fail errno=%d",
+            tick, saved_errno);
+        return;
+    }
+
+    kmsgf("event=stage0_usb_console_termios_set tick=%d result=ok", tick);
+}
+
+static int stage0_usb_console_fd(int tick) {
+    int fd;
+    int saved_errno;
+
+    if (stage0_usb_console_fd_cached >= 0) {
+        return stage0_usb_console_fd_cached;
+    }
+
+    if (stage0_create_char_node_from_sysfs("/sys/class/tty/ttyGS0/dev", "/dev/ttyGS0") != 0) {
+        if (tick == 0 || tick % 5 == 0) {
+            STAGE0_USB_PMSG_MARKER("event=usb_tty_node result=fail tick=%d", tick);
+        }
+        return -1;
+    }
+
+    fd = open("/dev/ttyGS0", O_RDWR | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+    if (fd < 0) {
+        saved_errno = errno;
+        kmsgf("event=stage0_usb_console_open_failed path=/dev/ttyGS0 errno=%d tick=%d",
+            saved_errno, tick);
+        if (tick == 0 || tick % 5 == 0) {
+            STAGE0_USB_PMSG_MARKER("event=usb_tty_open result=fail tick=%d errno=%d",
+                tick, saved_errno);
+        }
+        errno = saved_errno;
+        return -1;
+    }
+
+    stage0_usb_console_fd_cached = fd;
+    kmsgf("event=stage0_usb_console_open path=/dev/ttyGS0 fd=%d tick=%d result=ok",
+        fd, tick);
+    STAGE0_USB_PMSG_MARKER("event=usb_tty_open result=ok tick=%d", tick);
+    stage0_usb_console_configure_fd(fd, tick);
+    return fd;
+}
+
+static void stage0_usb_console_write_ack(int fd, int tick, const char *command) {
+    char ack[96];
+    ssize_t result;
+    int saved_errno;
+
+    snprintf(ack, sizeof(ack), "EXPOSE ack command=%s tick=%d\n", command, tick);
+    result = write(fd, ack, strlen(ack));
+    saved_errno = errno;
+    kmsgf("event=stage0_usb_console_ack tick=%d command=%s result=%zd errno=%d",
+        tick, command, result, saved_errno);
+    STAGE0_USB_PMSG_MARKER("event=usb_tty_ack tick=%d command=%s result=%zd errno=%d",
+        tick, command, result, saved_errno);
+}
+
+static void stage0_usb_console_handle_command(int fd, int tick, const char *phase, const char *data) {
+    if (strstr(data, "status") != 0) {
+        kmsgf("event=stage0_usb_console_command tick=%d phase=%s command=status", tick, phase);
+        STAGE0_USB_PMSG_MARKER("event=usb_tty_command tick=%d command=status", tick);
+        stage0_usb_console_write_ack(fd, tick, "status");
+    }
+
+    if (strstr(data, "panic") != 0) {
+        kmsgf("event=stage0_usb_console_command tick=%d phase=%s command=panic", tick, phase);
+        STAGE0_USB_PMSG_MARKER("event=usb_tty_command tick=%d command=panic", tick);
+        stage0_usb_console_write_ack(fd, tick, "panic");
+        write_text_file("/proc/sys/kernel/sysrq", "1\n");
+        write_text_file("/proc/sysrq-trigger", "c\n");
+    }
+
+    if (strstr(data, "reboot") != 0) {
+        kmsgf("event=stage0_usb_console_command tick=%d phase=%s command=reboot", tick, phase);
+        STAGE0_USB_PMSG_MARKER("event=usb_tty_command tick=%d command=reboot", tick);
+        stage0_usb_console_write_ack(fd, tick, "reboot");
+        sync();
+        (void)reboot(RB_AUTOBOOT);
+    }
+}
+
+static void stage0_usb_console_drain(int fd, int tick, const char *phase) {
+    int seq;
+
+    for (seq = 0; seq < 8; seq++) {
+        char buffer[128];
+        ssize_t result;
+        int saved_errno;
+
+        result = read(fd, buffer, sizeof(buffer) - 1);
+        saved_errno = errno;
+        if (result > 0) {
+            sanitize_text(buffer, result);
+            kmsgf("event=stage0_usb_console_read tick=%d phase=%s seq=%d bytes=%zd data=%s",
+                tick, phase, seq, result, buffer);
+            STAGE0_USB_PMSG_MARKER("event=usb_tty_read tick=%d phase=%s bytes=%zd",
+                tick, phase, result);
+            stage0_usb_console_handle_command(fd, tick, phase, buffer);
+            continue;
+        }
+
+        if (seq == 0) {
+            kmsgf("event=stage0_usb_console_read tick=%d phase=%s result=%zd errno=%d",
+                tick, phase, result, saved_errno);
+        }
+        break;
+    }
+}
+#endif
+
 static void stage0_usb_control_tick(int tick) {
 #if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
     int net_count;
@@ -2530,28 +2662,21 @@ static void stage0_usb_control_tick(int tick) {
     kmsgf("event=stage0_usb_ncm_tick tick=%d net=%d", tick, net_count);
     STAGE0_USB_PMSG_MARKER("event=usb_ncm_tick tick=%d net=%d", tick, net_count);
 #else
-    int fd;
     char message[128];
-    char buffer[128];
     ssize_t result;
     int saved_errno;
+    int fd;
 
     if (!stage0_usb_control_bound) {
         return;
     }
 
-    if (stage0_create_char_node_from_sysfs("/sys/class/tty/ttyGS0/dev", "/dev/ttyGS0") != 0 &&
-            (tick == 0 || tick % 5 == 0)) {
-        STAGE0_USB_PMSG_MARKER("event=usb_tty_node result=fail tick=%d", tick);
-    }
-    fd = open("/dev/ttyGS0", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    fd = stage0_usb_console_fd(tick);
     if (fd < 0) {
-        kmsgf("event=stage0_usb_console_open_failed path=/dev/ttyGS0 errno=%d tick=%d", errno, tick);
-        if (tick == 0 || tick % 5 == 0) {
-            STAGE0_USB_PMSG_MARKER("event=usb_tty_open result=fail tick=%d errno=%d", tick, errno);
-        }
         return;
     }
+
+    stage0_usb_console_drain(fd, tick, "prewrite");
 
     snprintf(message, sizeof(message), "EXPOSE stage0 tick=%d command=status|reboot|panic\n", tick);
     result = write(fd, message, strlen(message));
@@ -2562,25 +2687,7 @@ static void stage0_usb_control_tick(int tick) {
             tick, result, saved_errno);
     }
 
-    result = read(fd, buffer, sizeof(buffer) - 1);
-    saved_errno = errno;
-    if (result > 0) {
-        sanitize_text(buffer, result);
-        kmsgf("event=stage0_usb_console_read tick=%d bytes=%zd data=%s", tick, result, buffer);
-        STAGE0_USB_PMSG_MARKER("event=usb_tty_read tick=%d bytes=%zd", tick, result);
-        if (strstr(buffer, "panic") != 0) {
-            write_text_file("/proc/sys/kernel/sysrq", "1\n");
-            write_text_file("/proc/sysrq-trigger", "c\n");
-        }
-        if (strstr(buffer, "reboot") != 0) {
-            sync();
-            (void)reboot(RB_AUTOBOOT);
-        }
-    } else {
-        kmsgf("event=stage0_usb_console_read tick=%d result=%zd errno=%d", tick, result, saved_errno);
-    }
-
-    (void)close(fd);
+    stage0_usb_console_drain(fd, tick, "postwrite");
 #endif
 }
 
