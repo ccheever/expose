@@ -267,10 +267,10 @@ Provisioned builder baseline:
 - build root: `/home/ccheever/expose-build`
 - clean repo path: `/home/ccheever/projects/expose-clean-main`
 - cache mount: `/var/cache/expose-build`
-- services: `expose-sccache`, `fail2ban`, `nftables`
+- services: `expose-sccache`, `fail2ban`, `nftables`; Builder 2 also runs `redis-server` for shared sccache
 - local ccache: active
 - Tailscale: enrolled on all three builders as of 2026-04-29; MagicDNS names match installed hostnames; Tailscale SSH disabled and routes not accepted
-- sccache: local disk mode until S3 credentials are injected
+- sccache: upstream `sccache 0.14.0` with a shared Redis backend on Builder 2 (`100.65.137.99:6379`) over Tailscale; `/etc/expose-build/sccache.env` is mode `0640 root:expose-build`
 
 Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 before changing builder layout, trust handling, or cache behavior.
 

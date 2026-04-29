@@ -129,6 +129,7 @@ format_cache_disk="$4"
 skip_apt="$5"
 remote_sccache_env="$6"
 remote_tailscale_authkey="$7"
+sccache_version="0.14.0"
 
 log() {
     printf '==> %s\n' "$*"
@@ -283,6 +284,21 @@ if [ "$skip_apt" != "1" ]; then
         zstd
 fi
 
+log "Installing upstream sccache $sccache_version"
+if ! /usr/local/bin/sccache --version 2>/dev/null | grep -qx "sccache $sccache_version"; then
+    sccache_tmp="$(mktemp -d)"
+    sccache_asset="sccache-v${sccache_version}-x86_64-unknown-linux-musl.tar.gz"
+    sccache_url="https://github.com/mozilla/sccache/releases/download/v${sccache_version}/${sccache_asset}"
+    curl -fsSL "$sccache_url" -o "$sccache_tmp/$sccache_asset"
+    curl -fsSL "$sccache_url.sha256" -o "$sccache_tmp/$sccache_asset.sha256"
+    sccache_expected_sha="$(cat "$sccache_tmp/$sccache_asset.sha256")"
+    sccache_actual_sha="$(sha256sum "$sccache_tmp/$sccache_asset" | awk '{print $1}')"
+    [ "$sccache_actual_sha" = "$sccache_expected_sha" ]
+    tar -xzf "$sccache_tmp/$sccache_asset" -C "$sccache_tmp"
+    install -m 0755 "$(find "$sccache_tmp" -type f -name sccache | head -n 1)" /usr/local/bin/sccache
+    rm -rf "$sccache_tmp"
+fi
+
 log "Configuring SSH hardening"
 install -d -m 0755 /etc/ssh/sshd_config.d
 cat > /etc/ssh/sshd_config.d/20-expose-builder.conf <<'EOF'
@@ -323,6 +339,7 @@ table inet expose_builder {
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
     tcp dport 22 accept
+    iifname "tailscale0" tcp dport 6379 accept
     udp dport 41641 accept
   }
 
@@ -350,6 +367,12 @@ export CCACHE_DIR=/var/cache/expose-build/ccache
 export CCACHE_COMPRESS=1
 export CCACHE_MAXSIZE=$ccache_max_size
 export USE_CCACHE=1
+export SCCACHE_DIR=/var/cache/expose-build/sccache
+if [ -r /etc/expose-build/sccache.env ]; then
+    set -a
+    . /etc/expose-build/sccache.env
+    set +a
+fi
 EOF
 cat > /etc/ccache.conf <<EOF
 cache_dir = /var/cache/expose-build/ccache
@@ -371,7 +394,8 @@ else
     log "No sccache env supplied; installing placeholder"
     cat > /etc/expose-build/sccache.env <<'EOF'
 # Populate through scripts/cloud-builders/bring-up-hetzner-builder.sh --sccache-env.
-# Required: SCCACHE_BUCKET, SCCACHE_ENDPOINT, SCCACHE_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
+# S3 backend: SCCACHE_BUCKET, SCCACHE_ENDPOINT, SCCACHE_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
+# Redis backend: SCCACHE_REDIS_ENDPOINT=redis://<tailscale-ip>:6379 plus SCCACHE_REDIS_PASSWORD.
 EOF
     chown root:expose-build /etc/expose-build/sccache.env
     chmod 0640 /etc/expose-build/sccache.env
@@ -391,8 +415,9 @@ Group=ccheever
 SupplementaryGroups=expose-build
 EnvironmentFile=-/etc/expose-build/sccache.env
 Environment=SCCACHE_DIR=/var/cache/expose-build/sccache
-ExecStart=/usr/bin/sccache --start-server
-ExecStop=/usr/bin/sccache --stop-server
+Environment=SCCACHE_IDLE_TIMEOUT=0
+ExecStart=/usr/local/bin/sccache --start-server
+ExecStop=/usr/local/bin/sccache --stop-server
 Restart=on-failure
 
 [Install]
