@@ -6,13 +6,13 @@ Related: LLP 0120, LLP 0108, LLP 0124, docs/pixel-s0p-platform-device-diagnostic
 
 ## Decision
 
-Current classification: **Path B for display-driver locality; no Pixel no-handoff display proof yet**.
+Current classification: **Path B for display-driver locality; Pixel D1b is blocked on an ICC/display-encoder supplier chain, not on UFS or generic module loading**.
 
 Under LLP 0120's D1 display categories, Pixel 10 Pro XL is not a Path A/fbcon lucky case on current evidence. The stock display stack is a vendor-module DRM/KMS path: Verisilicon display DRM on `card0`, Google panel/connector helpers, MIPI DSI/CDPHY helpers, a G2D DRM node on `card1`, and a PowerVR GPU node on `card2` / `renderD128`.
 
 The console substrate is also not a framebuffer-console path today. Stock Android exposes `/sys/class/drm` and `/dev/dri`, while `/sys/class/graphics`, `/dev/fb0`, `/dev/tty0`, and `/dev/tty1` are absent. The next D3-facing Pixel probe should therefore target a bounded DRM/KMS text renderer or display-module no-handoff inventory, not fbdev/VT.
 
-This is a D1a stock-artifact and stock-Android decision. The first D1b phone run proved that the no-handoff probe can eventually recover to fastboot and stock Android, but it did **not** retain enough evidence to prove that Expose-owned no-handoff PID 1 can bind the display stack.
+This is a D1a stock-artifact and stock-Android decision plus D1b retained-marker evidence. The no-handoff probes proved recoverability, and the later handoff-marker probes proved Expose-owned PID 1 can load the bounded Pixel storage/display module list before stock init. They still did **not** produce a drawable display node before stock init.
 
 ## LLP 0120 vs LLP 0124 Name Mapping
 
@@ -353,20 +353,137 @@ display module closure still does not produce `/sys/class/drm/card0`,
 `/dev/dri/card0`, fbdev, or VT console before stock init. The named blocker is
 now display bind/probe completion, not just evidence retention.
 
+## Display Driver Diagnostic Result
+
+The next handoff-marker run added a targeted platform-device/driver-bind
+diagnostic for the display stack and kept the same automatic stock restore
+discipline:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-driver-diag-handoff-props-001/init_boot.img
+sha256=55ef38580ae938f8cd6ad17437d0e065ecfe6e5bb66db70ef13963d8f7c3bcd2
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-driver-diag-handoff-props-001/run-20260429T-display-driver-diag.summary.txt
+early_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T090749Z
+late_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T090810Z
+```
+
+The run loaded 43 modules with zero failures, kept UFS/by-name/storage healthy,
+restored stock `init_boot_b`, and returned Android to `sys.boot_completed=1`.
+The retained display facts were:
+
+```text
+ro.bootimage.build.uuid=expose-v7-by88-ml43-mf0-ufsb1-dc0-dd0-dp1-ds1-pc0
+ro.bootimage.expose.dispdiag=1
+ro.bootimage.expose.dispdrv=1
+ro.bootimage.expose.dispdrvsample=vs-drm
+ro.bootimage.expose.dispsub=1
+ro.bootimage.expose.dispsubb=1
+ro.bootimage.expose.dispdsi=0
+ro.bootimage.expose.dispdsib=0
+ro.bootimage.expose.disppanel=0
+ro.bootimage.expose.disppanelb=0
+ro.bootimage.expose.dispcard0=0
+ro.bootimage.expose.dispcard0dev=0
+ro.bootimage.expose.dispdefdp=1
+ro.bootimage.expose.dispdefdsi=1
+ro.bootimage.expose.dispdefec=1
+ro.bootimage.expose.dispdefsample=dp-encoder__icc_gsw__ee00000.dc9x00_platform:_supplier_icc_gmc_not_ready_debug_kinfo__efd8000.d
+```
+
+Interpretation: `vs-drm` is registered, the display subsystem exists and is
+bound, and the missing `card0` path is now tied to a concrete supplier chain:
+`dp-encoder` / `icc_gsw` is waiting on `icc_gmc` for the `ee00000.dc9x00`
+platform path. This is not a missing-`google_icc.ko` finding; stock module
+inventory shows `google_icc.ko` aliases both `google,icc-gmc` and
+`google,icc-gsw`, and the current module list already loads `google_icc.ko`.
+
+A stock Android platform-device inventory after restore names the next exact
+probe targets:
+
+```text
+icc_gmc
+icc_gsw
+ee00000.dc9x00
+efd8000.dsi2host
+sswrp_dpu@ec00000:display-subsystem
+sswrp_dpu@ec00000:dp-encoder
+sswrp_dpu@ec00000:gs-dsi0-connector
+sswrp_dpu@ec00000:gs-dsi1-connector
+```
+
+## Aggressive Supplier Bind Results
+
+The follow-up work used the same handoff-marker lane, built on Builder 1 and
+run on `build-machine` with automatic stock `init_boot_b` restore. The probe
+series materially advanced the Pixel display stack, but still did not produce
+`/sys/class/drm/card0` before stock init:
+
+```text
+pixel-d1b-display-icc-bind-handoff-props-001
+sha256=5766f076e0566675053defa5a243c2238387f13d74f4bd84f56964a1b1f3fe9a
+result=manual bind attempted; icc_gmc/icc_gsw and ee00000.dc9x00 still unbound
+
+pixel-d1b-display-icc-irm-handoff-props-001
+sha256=7396aa97fa5a9fb3e7f1e47c2c356164b48e339013efb5794bc72dfb9dae7458
+result=icc_gmc and icc_gsw bound to google-icc; ee00000.dc9x00 remained blocked
+
+pixel-d1b-display-dc9-suppliers-handoff-props-001
+sha256=8eb7cc077ecdea9cc1f196df347e99a5e8acb7af2aae1b65dad937c7f0bea05a
+result=ee00000.dc9x00 bound to vs-dc; next blocker was dsi2host.0 / s2dos07x02@0x60
+
+pixel-d1b-display-dsi-i2c-handoff-props-001
+sha256=dbb3ca879bdf06553838ee12b346881a00f331f2a24066d98bd989e1152cfd5c
+result=I2C/regulator additions kept dsi2host bound but still produced no card0
+
+pixel-d1b-display-mipi-panel-bind-handoff-props-001
+sha256=59ca13e6df4f59a9a8102964f3dd033640a510a6f26dbc2d1d0df4967222bbca
+result=MIPI child existed but did not bind to panel-gs-bmea; still no card0
+
+pixel-d1b-display-dpu-block-bind-handoff-props-001
+sha256=5d3351f782f1b07def9546196d9cd422ace7cbb689f09de122361db618f79680
+result=both CDPHY nodes and all four DPU FE/BE/WB blocks bound; vs_dp/dp-encoder remained unbound
+```
+
+The latest retained markers are the current Pixel display baseline:
+
+```text
+ro.bootimage.build.uuid=expose-v10-by88-ml54-mf0-ufsb1-dc0-dd0-dp1-ds1-ib1-md0-x2-y4-pc0
+ro.bootimage.expose.dispcard0=0
+ro.bootimage.expose.dispcard0dev=0
+ro.bootimage.expose.dispiccgmcb=1
+ro.bootimage.expose.dispiccgswb=1
+ro.bootimage.expose.dispdc9b=1
+ro.bootimage.expose.dispd2hb=1
+ro.bootimage.expose.dispcdphyb=2
+ro.bootimage.expose.dispdpub=4
+ro.bootimage.expose.dispdp=1
+ro.bootimage.expose.dispdpb=0
+ro.bootimage.expose.dispmdsi=1
+ro.bootimage.expose.dispmdsib=0
+ro.bootimage.expose.dispexact=g=google-icc_s=google-icc_c=vs-dc_h=dw-mipi-dsi2h-vs_p=-_m=-_x=2_y=4
+ro.bootimage.expose.dispdefsample=dsi2host.0_
+```
+
+Interpretation: the earlier ICC/DC blocker is cleared. The remaining named
+blocker is now `sswrp_dpu@ec00000:dp-encoder` failing to bind to `vs_dp`
+before stock init. Stock Android exposes `card0` while the MIPI-DSI child still
+appears unbound to the shell, so the MIPI child is not currently the leading
+card0 gate. The next Pixel probe should add retained markers for
+`/sys/bus/platform/drivers/vs_dp` existence and the exact bind errno/result for
+`sswrp_dpu@ec00000:dp-encoder`.
+
 ## Next Probe
 
 Keep Pixel as an active parallel hedge while Nothing remains the D6 lead lane.
 Do not repeat the current D1b ACM images unchanged. If Pixel work continues for
-D6, the next useful display step is not more blind module loading; it is a
-targeted display-driver dependency/probe-deferral diagnostic for the `vs-drm`
-and panel path, or a pivot away from display into Pixel storage/rootfs work.
-Any such build should run on the Hetzner builders, then be copied to
-`build-machine` only for physical phone orchestration.
+D6, the next useful display step is the `vs_dp` diagnostic above, not another
+broad supplier list. Any such build should run on the Hetzner builders, then be
+copied to `build-machine` only for physical phone orchestration.
 
-Path B time budget: consumed. S0.P and D1a.P stay useful; D1b.P is not promoted
-because no run produced `/dev/dri/card0` or a drawable KMS/fbdev/VT surface
-before stock init. Pixel should not be treated as the D6 display co-lead unless
-a new probe names and clears the display bind blocker.
+S0.P and D1a.P stay useful; D1b.P is not promoted because no run produced
+`/dev/dri/card0` or a drawable KMS/fbdev/VT surface before stock init. Pixel is
+worth one more targeted `vs_dp` probe in parallel, but it should not be treated
+as the D6 display co-lead until that probe produces `card0`.
 
 ## Serial Discipline
 

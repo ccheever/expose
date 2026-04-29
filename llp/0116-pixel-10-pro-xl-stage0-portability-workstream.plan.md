@@ -626,6 +626,116 @@ module closure, the only DRM class entry is still `version`; there is no
 init. The current named Pixel display blocker is display bind/probe completion,
 not generic evidence retention or storage.
 
+### Progress note: Pixel display driver deferral diagnostic, 2026-04-29
+
+The next Pixel run added a targeted display platform-device/driver-bind
+diagnostic to the same handoff-marker lane. Builder 1 (`expose-builder-pixel-a`)
+produced:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-driver-diag-handoff-props-001/init_boot.img
+sha256=55ef38580ae938f8cd6ad17437d0e065ecfe6e5bb66db70ef13963d8f7c3bcd2
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-driver-diag-handoff-props-001/build.log
+```
+
+The phone run is:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-driver-diag-handoff-props-001/run-20260429T-display-driver-diag.summary.txt
+early_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T090749Z
+late_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T090810Z
+```
+
+It flashed `init_boot_b`, temporarily booted the common/GKI probe image,
+captured Android-visible `ro.bootimage.expose.*` markers, restored stock
+`init_boot_b`, and returned to stock Android with `sys.boot_completed=1`.
+Storage stayed healthy (`ufsbound=1`, `ufsdriver=google-ufshcd`, `byname=88`,
+`storage=1`, `storagemetadata=1`) while the display diagnostic narrowed the
+missing-`card0` path:
+
+```text
+ro.bootimage.build.uuid=expose-v7-by88-ml43-mf0-ufsb1-dc0-dd0-dp1-ds1-pc0
+ro.bootimage.expose.dispdiag=1
+ro.bootimage.expose.dispdrv=1
+ro.bootimage.expose.dispdrvsample=vs-drm
+ro.bootimage.expose.dispsub=1
+ro.bootimage.expose.dispsubb=1
+ro.bootimage.expose.dispcard0=0
+ro.bootimage.expose.dispcard0dev=0
+ro.bootimage.expose.dispdefdp=1
+ro.bootimage.expose.dispdefdsi=1
+ro.bootimage.expose.dispdefec=1
+ro.bootimage.expose.dispdefsample=dp-encoder__icc_gsw__ee00000.dc9x00_platform:_supplier_icc_gmc_not_ready_debug_kinfo__efd8000.d
+```
+
+This means `vs-drm` is registered and the display subsystem exists/binds before
+handoff, but `dp-encoder` / `icc_gsw` is deferred waiting on `icc_gmc` for the
+`ee00000.dc9x00` display path. A no-flash stock Android inventory after restore
+showed the exact platform-device names for the next probe:
+`icc_gmc`, `icc_gsw`, `ee00000.dc9x00`, `efd8000.dsi2host`,
+`sswrp_dpu@ec00000:display-subsystem`,
+`sswrp_dpu@ec00000:dp-encoder`,
+`sswrp_dpu@ec00000:gs-dsi0-connector`, and
+`sswrp_dpu@ec00000:gs-dsi1-connector`.
+
+This is progress, but it does not promote Pixel to D6 display lead. The next
+Pixel display step should be an ICC/display-supplier diagnostic that reports
+existence, binding, and deferred-supplier samples for those exact nodes. If that
+clears `icc_gmc` / `icc_gsw` and produces `/dev/dri/card0`, Pixel can be
+reconsidered as a display co-lead; until then it remains an active parallel
+hedge with strong storage and a named display blocker.
+
+### Progress note: Pixel display supplier-bind closure, 2026-04-29
+
+The aggressive supplier-bind follow-up cleared several concrete blockers in
+the Pixel handoff-marker lane. Builder 1 produced and `build-machine` ran the
+following images with automatic stock `init_boot_b` restore:
+
+```text
+pixel-d1b-display-icc-bind-handoff-props-001
+sha256=5766f076e0566675053defa5a243c2238387f13d74f4bd84f56964a1b1f3fe9a
+
+pixel-d1b-display-icc-irm-handoff-props-001
+sha256=7396aa97fa5a9fb3e7f1e47c2c356164b48e339013efb5794bc72dfb9dae7458
+
+pixel-d1b-display-dc9-suppliers-handoff-props-001
+sha256=8eb7cc077ecdea9cc1f196df347e99a5e8acb7af2aae1b65dad937c7f0bea05a
+
+pixel-d1b-display-dsi-i2c-handoff-props-001
+sha256=dbb3ca879bdf06553838ee12b346881a00f331f2a24066d98bd989e1152cfd5c
+
+pixel-d1b-display-mipi-panel-bind-handoff-props-001
+sha256=59ca13e6df4f59a9a8102964f3dd033640a510a6f26dbc2d1d0df4967222bbca
+
+pixel-d1b-display-dpu-block-bind-handoff-props-001
+sha256=5d3351f782f1b07def9546196d9cd422ace7cbb689f09de122361db618f79680
+```
+
+The result is real forward movement but still no display node. `icc_gmc` and
+`icc_gsw` now bind to `google-icc`, `ee00000.dc9x00` binds to `vs-dc`,
+`efd8000.dsi2host` binds to `dw-mipi-dsi2h-vs`, both CDPHY nodes bind, and all
+four DPU FE/BE/WB blocks bind. The latest retained marker set is:
+
+```text
+ro.bootimage.expose.dispcard0=0
+ro.bootimage.expose.dispcard0dev=0
+ro.bootimage.expose.dispiccgmcb=1
+ro.bootimage.expose.dispiccgswb=1
+ro.bootimage.expose.dispdc9b=1
+ro.bootimage.expose.dispd2hb=1
+ro.bootimage.expose.dispcdphyb=2
+ro.bootimage.expose.dispdpub=4
+ro.bootimage.expose.dispdpb=0
+ro.bootimage.expose.dispexact=g=google-icc_s=google-icc_c=vs-dc_h=dw-mipi-dsi2h-vs_p=-_m=-_x=2_y=4
+```
+
+Pixel's display blocker is therefore no longer the ICC/DC supplier chain. It is
+now the `vs_dp` / `sswrp_dpu@ec00000:dp-encoder` bind path. The next Pixel
+display probe should retain whether `/sys/bus/platform/drivers/vs_dp` exists
+and the exact bind errno/result for the `dp-encoder` device. Pixel remains a
+stronger hedge than it was before these probes, but still is not a D6 co-lead
+until `/dev/dri/card0` appears before stock init.
+
 ### M1. Tensor kernel source build (cloud-builder only)
 
 Goal: produce a Pixel kernel artifact from public sources on a Hetzner cloud
