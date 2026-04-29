@@ -3357,6 +3357,58 @@ Clear M10 EUD-preload gadget-bind pmsg/bootloader-exit result, 2026-04-29 UTC:
   risky M10 experiments, but do not depend on pmsg/pstore as the sole
   explanatory channel when the exit path goes through fastboot.
 
+M10 driver read-through notes, 2026-04-29 UTC:
+
+- source tree:
+  `/home/ccheever/expose-build/kernel/android-common-6.6-2025-07_r10/`,
+  commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`
+- `drivers/usb/misc/qcom_eud.c`: the EUD driver does not enable itself at
+  probe time. Its `enable` sysfs attribute writes the EUD enable registers and
+  then calls `usb_role_switch_set_role(..., USB_ROLE_DEVICE)`. Its VBUS
+  interrupt thread flips the same role switch between `DEVICE` and `HOST`.
+  Stage0 currently gets the EUD prerequisite by loading `eud.ko` and forcing
+  the role switch directly; a future discriminator should also log and, if
+  present, write the EUD `enable` attribute so we know whether stock Android
+  relies on that path rather than only the generic role-switch path.
+- `drivers/usb/gadget/configfs.c`: writing a non-empty name to a gadget's
+  `UDC` attribute sets `gadget_driver.udc_name` and calls
+  `usb_gadget_register_driver()`. If the write returns success, configfs has
+  passed the request into the UDC core; if it fails, the write path returns the
+  errno directly. Stage0 already logs `stage0_usb_write` versus
+  `stage0_usb_write_failed`, but the bootloader-exit runs lose those logs.
+- `drivers/usb/gadget/udc/core.c`: a successful driver registration binds the
+  gadget, calls the composite driver's `bind`, starts the UDC, sets
+  `allow_connect=true`, and because `udc->vbus` defaults true, immediately
+  calls the gadget controller pullup path. Therefore a confirmed successful
+  configfs `UDC` write would move the failure search below configfs and into
+  DWC3 pullup/link/host enumeration.
+- `drivers/usb/gadget/function/f_acm.c`: ACM bind allocates two interface IDs
+  and three endpoints (`IN`, `OUT`, `NOTIFY`) through `usb_ep_autoconfig`.
+  Endpoint autoconfig failure reports `can't bind, err -19` through kernel
+  logs. Without a surviving stage0 log channel, the current host-side
+  no-endpoint observation cannot distinguish "ACM endpoint allocation failed"
+  from "ACM bound but DWC3/Type-C never enumerated on the host."
+- `drivers/usb/dwc3/gadget.c`: the DWC3 pullup path runs
+  `pm_runtime_get_sync()`, `dwc3_gadget_soft_connect()`, a DWC3 core soft
+  reset, event-buffer setup, gadget start, and finally sets `DCTL.RUN_STOP`.
+  The current stage0 probe samples `/sys/class/udc/.../state` before bind, but
+  should sample it again after the `UDC` write and after each console tick,
+  together with `/config/usb_gadget/expose/UDC`, `/sys/class/tty/ttyGS0/dev`,
+  and any DWC3 debugfs state that is readable.
+- `drivers/soc/qcom/pmic_glink.c` and
+  `drivers/soc/qcom/pmic_glink_altmode.c`: `pmic_glink` creates the UCSI and
+  altmode auxiliary devices; the altmode worker drives Type-C switch, mux, and
+  retimer state. M10 role-force logs should expand from `/sys/class/usb_role`
+  and `a600000.ssusb` into `/sys/class/typec`, auxiliary `pmic_glink.*`
+  devices, mux/retimer links, and their driver bindings.
+- next instrumentation before another blind bind run: persist or externally
+  observe the bind result. The narrowest code-side improvement is to record a
+  compact post-bind summary after the `UDC` write: write errno, selected UDC,
+  UDC state, configfs `UDC`, ttyGS0 sysfs presence, and role/mux state into a
+  channel that survives bootloader-exit. The narrowest host-side improvement is
+  to replace the empty `system_profiler` monitor with `ioreg` snapshots so
+  non-serial USB enumeration is visible.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
