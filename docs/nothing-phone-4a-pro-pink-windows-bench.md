@@ -1,0 +1,230 @@
+# Nothing Phone (4a) Pro - Pink Windows Bench
+
+Operator-facing companion to [LLP 0120](../llp/0120-fastest-path-to-d6-on-device-shell.plan.md) and [LLP 0113](../llp/0113-pink-nothing-phone-recovery-field-guide.guide.md).
+
+## Scope
+
+Pink on Windows is the recovery and installed-mode validation bench.
+
+Use this bench to:
+
+- keep the `NothingFlashTool` / `25111Pro` EDL recovery path warm
+- verify Windows USB, ADB, fastboot, stock restore images, and service-tool staging
+- run installed `boot_a` flash/restore drills when the probe image and restore image are already prepared
+- preserve Windows-side evidence so failures route back to stock Android, bootloader fastboot, or the LLP 0113 recovery procedure
+
+Do not use this bench to chase Windows same-boot control endpoints. Clear/macOS/temporary `fastboot boot` is the current same-boot control route. Reopen Pink/Windows same-boot control only if Clear fails as the D6 lane, or if the D6 recipe explicitly requires installed `boot_a` on Pink.
+
+## Passive Readiness Capture
+
+Run this before a Pink Windows session, after moving restore images, or after changing USB drivers:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\capture-nothing-phone-pink-windows-bench-state.ps1
+```
+
+The capture writes to:
+
+```text
+roms-etc\nothing-pink-windows-bench-state\<timestamp>-pink-windows-bench-state\
+```
+
+It records:
+
+- Windows USB/PnP state for Qualcomm `9008`, Android ADB, fastboot, and Nothing-related devices
+- an `observed_device_mode` summary: `android`, `fastboot`, `edl`, or `unknown`
+- `adb devices -l` and selected Android properties when Android is visible
+- bounded fastboot `getvar` calls only when bootloader fastboot is visible
+- hashes for the staged stock `boot_a` and `init_boot_a` restore images
+- presence and hashes for the staged service-tool files
+- recent `LogFiles*` and `ReadBackFiles*` directories
+
+It does not reboot, flash, enter EDL, launch `NothingFlashTool`, bind a USB gadget, or attempt same-boot control.
+
+Use `-CaptureLogcat` when the extra Android log volume is useful:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\capture-nothing-phone-pink-windows-bench-state.ps1 -CaptureLogcat
+```
+
+Use `-FailOnReadinessGap` in automation when missing restore images or tools should fail the job:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\capture-nothing-phone-pink-windows-bench-state.ps1 -FailOnReadinessGap
+```
+
+After copying the capture back to the main workspace, review it locally:
+
+```bash
+./scripts/review-nothing-phone-pink-windows-bench.sh --no-drill
+```
+
+For a complete no-flash bench session on Windows, use the wrapper:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-pink-windows-bench-session.ps1
+```
+
+That runs passive pre/post captures and exports a reviewable zip. It does not flash unless `-RunInstalledBootDrill` is present. The wrapper summary includes the zip path, zip SHA-256, and the copy-back review command to run on the local review host.
+
+For no-flash wrapper sessions, the exported zip is marked no-drill and will not pull in an unrelated older persistent `boot_a` drill.
+
+2026-04-29 UTC no-flash bench result:
+
+- Windows host `DESKTOP-L4B2E3H` reached `status=passed` for `20260429T051914Z-pink-windows-bench-session`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T051935Z-pink-windows-bench-session.zip`
+- Zip SHA-256: `92eadd3c03a809b5b9299d19208a379ee03500e4c2590c714e2f64dc62ba6ad5`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T052410Z`, `status=passed`, `gap_count=0`
+- The review validated both bundled passive captures, marked `no_drill=yes`, and confirmed Android mode with ADB visible on serial `003163628001520`.
+
+## Installed `boot_a` Validation
+
+Use the existing persistent `boot_a` drill when the prepared probe image has a known SHA-256 and the stock restore image is staged:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 `
+  -Serial 003163628001520 `
+  -Label bootimg-persistent-boot-a-stage0-handoff-001-pink `
+  -ExpectedProbeSha256 cefeb5f4ba27a62326bdff6c3ff50e903146117463ce5a799050d438ab93a821
+```
+
+For a no-handoff bootloader-exit probe, set the expected result to `Fastboot` and use the exact label/hash for that artifact:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 `
+  -Serial 003163628001520 `
+  -Label <prepared-probe-label> `
+  -ExpectedProbeSha256 <prepared-probe-boot-img-sha256> `
+  -ExpectedProbeResult Fastboot `
+  -ExpectedProbeKernelMarker ""
+```
+
+The drill writes an evidence directory under:
+
+```text
+roms-etc\nothing-persistent-boot-drills\
+```
+
+The drill is allowed to write `boot_a` and restore stock `boot_a`. It is not a general partition flasher. Do not point it at `init_boot_a`, `vendor_boot_a`, `dtbo_a`, `vbmeta*`, `userdata`, or service-tool images.
+
+2026-04-29 UTC installed-mode validation result:
+
+- Windows host `DESKTOP-L4B2E3H` reran `bootimg-persistent-boot-a-v0-data-marker-300-001-pink` through the wrapper.
+- Probe image SHA-256: `79b0b1147c1ff8ea735406316c841939a7b635c011512c59830abd00e639dcaf`
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T054711Z-bootimg-persistent-boot-a-v0-data-marker-300-001-pink.zip`
+- Zip SHA-256: `d4fcc8f40d97af7f6468ee7255c25e4ecbc4c4b38033fb8f162a56f77bc17e5c`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T054726Z`, `status=passed`, `gap_count=0`
+- The wrapper validated pre/post passive captures, flashed the probe to `boot_a`, observed expected bootloader-fastboot return, restored stock `boot_a`, and returned to stock Android with `restore_boot_ok=True` and `post_restore_kernel` containing `kleaf@build-host`.
+- This is a D6-leading installed-mode safety proof, not D6: display, USB keyboard input, and persistent rootfs are still separate gates.
+
+2026-04-29 UTC installed-mode DRM/KMS telemetry image result:
+
+- Probe artifact: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-pink-drm-kms-props-001/boot.img`
+- Probe image SHA-256: `ce5f72f69877eaed0a39cca88cfe5962416e4cf7fe9d0d2b3dc76c424d21dff8`
+- The image was built from the stock-compatible KMI path with `msm_drm.ko` dependency expansion, no USB control endpoint, no Pink/Windows same-boot control, and bootloader-fastboot exit for restore.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T060738Z-bootimg-persistent-boot-a-pink-drm-kms-props-001.zip`
+- Zip SHA-256: `e7f1d951ff049d967eb7617a969baab7dd7ba9f9df39a228cac36fb0b5857dc6`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T060754Z`, `status=passed`, `gap_count=0`
+- The wrapper validated pre/post passive captures, flashed the probe to `boot_a`, observed expected bootloader-fastboot return, restored stock `boot_a`, and returned to stock Android with `restore_boot_ok=True`.
+- This is an installed-mode recovery proof for the D3-class image, not a D3 display result. The no-handoff `payload_drm*` telemetry did not survive into the copied-back Android log evidence, so it cannot be used to classify the DRM modeset failure or success. Use Clear/macOS same-boot HID or add a durable Expose-side evidence writer before crediting Pink installed-mode display telemetry.
+
+For the normal installed-mode bench session, prefer the wrapper so pre/post passive captures and export happen consistently:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-pink-windows-bench-session.ps1 `
+  -RunInstalledBootDrill `
+  -Label <prepared-probe-label> `
+  -ProbeImage C:\path\to\boot.img `
+  -ExpectedProbeSha256 <prepared-probe-boot-img-sha256>
+```
+
+After copying back both the passive capture and drill evidence, review the session locally:
+
+```bash
+./scripts/review-nothing-phone-pink-windows-bench.sh
+```
+
+The review writes to:
+
+```text
+~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/<timestamp>/
+```
+
+It checks the bench role, the explicit non-attempt at same-boot control, observed device mode, stock restore image hashes, service-tool staging, and installed-mode restore evidence.
+
+When reviewing with `--zip`, the reviewer extracts into the review output directory, records the zip SHA-256, tolerates an extra top-level folder, and copies `manifest.txt` plus `service-tool-dir-listing.txt` into the review output when they are present. It also uses the manifest's review mode to distinguish passive/no-drill evidence from installed `boot_a` validation evidence. For session zips, all bundled passive captures are validated.
+
+If the Windows host and review host are not the same filesystem, export a passive/no-flash zip after capture:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\export-nothing-phone-pink-windows-bench-evidence.ps1 -NoDrill
+```
+
+To export an installed `boot_a` validation session, either pass the exact drill directory or omit `-NoDrill` to include the latest persistent `boot_a` drill:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\export-nothing-phone-pink-windows-bench-evidence.ps1 -DrillDir C:\path\to\drill-evidence
+```
+
+Exports include the latest passive capture and a service-tool directory listing by default. Raw `ReadBackFiles*` directories remain opt-in:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\export-nothing-phone-pink-windows-bench-evidence.ps1 -NoDrill -IncludeServiceLogs
+powershell -ExecutionPolicy Bypass -File .\scripts\export-nothing-phone-pink-windows-bench-evidence.ps1 -NoDrill -IncludeServiceLogs -IncludeReadbacks
+```
+
+After copying a passive or no-flash session zip to the review host, review it directly. Zips produced with `-NoDrill` are auto-detected from the manifest:
+
+```bash
+./scripts/review-nothing-phone-pink-windows-bench.sh --zip /path/to/pink-windows-bench-evidence.zip
+```
+
+Use `--no-drill` only when reviewing older passive evidence that does not have a manifest.
+
+For an installed `boot_a` validation session zip, include the drill review:
+
+```bash
+./scripts/review-nothing-phone-pink-windows-bench.sh --zip /path/to/pink-windows-bench-evidence.zip
+```
+
+If you extract the zip yourself, point the reviewer at the extracted root:
+
+```bash
+./scripts/review-nothing-phone-pink-windows-bench.sh --search-root /path/to/extracted/root
+```
+
+## EDL / Service-Tool Warmth
+
+Do not force the phone into EDL just to prove the bench is warm. A normal readiness capture should be enough for routine sessions.
+
+When the phone naturally enters Qualcomm `9008`, or when an explicitly planned read-only EDL pass is scheduled:
+
+1. Close active ADB/fastboot trap loops.
+2. Run the passive readiness capture first if possible.
+3. Open `NothingFlashTool.exe` from `roms-etc\NothingPhoneUnbrickFiles\`.
+4. Confirm the package presents as `Nothing Phone (25111Pro)`.
+5. Run `Check Status`.
+6. Preserve `SKU ROW`, `Ever Unlocked Yes`, COM port, and tool version evidence.
+7. Prefer `ReadBack Logs` before any restore action.
+8. Copy new `LogFiles*` and `ReadBackFiles*` directories back into the repo-local `roms-etc\NothingPhoneUnbrickFiles\` staging area.
+9. Rerun the passive readiness capture after the phone returns to Android or fastboot.
+
+For a real restore, follow [LLP 0113](../llp/0113-pink-nothing-phone-recovery-field-guide.guide.md). Keep `Flash Userdata` unchecked unless a wipe is the explicit decision.
+
+## Decision Rules
+
+- If the D6 lead lane can use Clear/macOS/temporary `fastboot boot`, keep Pink/Windows on recovery and installed-mode validation only.
+- If Clear fails on display/input/rootfs and Pink becomes the likely D6 unit, rerun the evidence/control decision in LLP 0120 before investing in Windows same-boot control.
+- If D6 must use installed `boot_a`, Pink/Windows may validate installed-mode execution and rollback. It still should not be credited with E1 same-boot control unless a separate Pink/Windows endpoint run proves it.
+- If the phone is not visible through ADB, fastboot, or `9008`, stop and preserve host USB evidence before changing cables, ports, drivers, or keys.
+
+## Evidence To Copy Back
+
+For each Windows session, preserve:
+
+- the passive readiness capture directory
+- any persistent `boot_a` drill directory
+- any `NothingFlashTool` `LogFiles*` and `ReadBackFiles*` directories created during the session
+- the exact probe label, probe SHA-256, stock restore image path, stock restore SHA-256, host name, serial, active slot, and final device mode
+
+Large images stay under `roms-etc/` or `~/expose-build`; do not commit them unless a later policy explicitly says otherwise.

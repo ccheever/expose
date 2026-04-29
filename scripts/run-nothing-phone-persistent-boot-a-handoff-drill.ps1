@@ -1,5 +1,6 @@
 # Expose OS - Nothing Phone (4a) Pro persistent boot_a stage0 handoff drill
 # @ref LLP 0114#successor-sketches - persistent source-kernel boot_a requires a staged stock restore path
+# @ref LLP 0120#n0-nothing-source-kernel-stage0-baseline-complete - Pink/Windows validates installed boot_a and recovery, not same-boot control.
 
 param(
     [string]$Adb = "$env:USERPROFILE\Android\platform-tools\adb.exe",
@@ -30,6 +31,11 @@ if (-not $ProbeImage) {
 }
 if (-not $StockBootImage) {
     $StockBootImage = Join-Path $RepoRoot "roms-etc\NothingPhoneUnbrickFiles\ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback\ReadBack_COM3_0x43cb8c00_boot_a_boot.img"
+}
+
+$EffectiveExpectedProbeKernelMarker = $ExpectedProbeKernelMarker
+if ($ExpectedProbeResult -eq "Fastboot" -and -not $PSBoundParameters.ContainsKey("ExpectedProbeKernelMarker")) {
+    $EffectiveExpectedProbeKernelMarker = ""
 }
 
 $Stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
@@ -247,9 +253,12 @@ Add-Summary "timestamp_utc=$Stamp"
 Add-Summary "label=$Label"
 Add-Summary "output_dir=$Out"
 Add-Summary "serial=$Serial"
+Add-Summary "bench_role=pink-windows-installed-mode-validation"
+Add-Summary "same_boot_control_attempted=False"
+Add-Summary "recovery_reference=LLP 0113 and docs/nothing-phone-4a-pro-pink-windows-bench.md"
 Add-Summary "skip_restore=$($SkipRestore.IsPresent)"
 Add-Summary "expected_probe_result=$ExpectedProbeResult"
-Add-Summary "expected_probe_kernel_marker=$ExpectedProbeKernelMarker"
+Add-Summary "expected_probe_kernel_marker=$EffectiveExpectedProbeKernelMarker"
 Add-Summary "target_marker_path=$TargetMarkerPath"
 Add-Summary "ramdisk_marker_path=$RamdiskMarkerPath"
 Add-Summary "adb=$Adb"
@@ -357,7 +366,7 @@ if ($ProbeBootOk) {
     if ($PostProbeSlot -ne "_a") {
         throw "post-probe slot changed unexpectedly"
     }
-    if ($ExpectedProbeKernelMarker -and $PostProbeKernel -notmatch [regex]::Escape($ExpectedProbeKernelMarker)) {
+    if ($EffectiveExpectedProbeKernelMarker -and $PostProbeKernel -notmatch [regex]::Escape($EffectiveExpectedProbeKernelMarker)) {
         throw "post-probe kernel marker missing from /proc/version"
     }
 } else {

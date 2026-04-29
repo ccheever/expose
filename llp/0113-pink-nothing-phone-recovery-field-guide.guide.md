@@ -5,7 +5,8 @@
 **Systems:** Boot, Recovery, Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-27
-**Related:** LLP 0103, LLP 0106, LLP 0107, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0114, LLP 0122
+**Revised:** 2026-04-29
+**Related:** LLP 0103, LLP 0106, LLP 0107, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0114, LLP 0120, LLP 0122
 
 ## Summary
 
@@ -24,6 +25,7 @@ The operational stance after recovery:
 - use stock Android plus `/data/local/tmp` for ordinary file drops and userspace experiments
 - use temporary `fastboot boot` for boot-image probes when possible
 - do not persistently flash `init_boot` as a routine experiment
+- use the Windows bench for recovery readiness and installed-mode `boot_a` validation per LLP 0120, not for same-boot control unless the D6 lane requires it
 - do not restart the temporary ADB/fastboot trap loops that were used during recovery
 - capture a baseline before every new risky step
 
@@ -144,7 +146,7 @@ The pink unit was previously bricked after a persistent `init_boot` experiment. 
 - a bad generic ramdisk path in `init_boot` can remove the ordinary Android and fastboot surfaces
 - after the bad write, the host repeatedly saw Qualcomm `9008`
 
-This is why LLP 0107's hard rule against routine persistent `init_boot` flashing remains in force.
+LLP 0107 has since moved to an accelerated experiment posture, but the technical lesson still stands: persistent `init_boot` writes are not routine. They need fresh evidence, exact image provenance, a named restore image, and an operator decision that the possible EDL recovery cost is worth paying.
 
 ### 2. Service Package Validation
 
@@ -399,11 +401,11 @@ Allowed default:
 - `fastboot boot <real-image>` for temporary experiments, if the device accepts it
 - `adb push` / `/data/local/tmp` for userspace work
 
-Gated operation:
+High-risk operation:
 
 - `fastboot flash init_boot*`
 
-Before any future persistent `init_boot` flash, require:
+Before any future persistent `init_boot` flash, capture:
 
 - a fresh Android and fastboot baseline
 - a known-good stock restore path
@@ -506,10 +508,9 @@ The recovery answered the biggest question, but several details remain unresolve
 
 - why the final `Slot B` UI path wrote A-labeled partitions and set `Boot Lun: 1`
 - whether `Boot Lun: 1` maps to a UFS boot LUN detail, an Android slot detail, or both in this tool's terminology
-- whether `fastboot boot` accepts the stock readback `boot_a` image on this device
 - what exact package metadata maps `25111Pro_release_user_20260204_221542.ntpi` to build incremental `2602042215`
 - whether a future service restore can be made more surgical than the broad selected-partition flash that worked here
-- how to package Windows-side rescue evidence in the same spirit as LLP 0112
+- how much of the Windows-side rescue evidence should remain a lightweight bench capture versus a full LLP 0112-style bundle
 
 Do not block ordinary ADB/userspace work on these questions. Do block future persistent boot-chain writes on the relevant ones.
 
@@ -519,6 +520,7 @@ The pink unit is alive again. The safe working surface is now:
 
 - stock Android for ADB and userspace file drops
 - fastboot for temporary boot probes
+- Windows installed-mode `boot_a` flash/restore validation when a prepared probe and stock restore image are staged
 - Nothing service tooling as a known recovery path if the phone falls back to `9008`
 
 The sharp edge remains the same as before recovery: persistent early-boot partition writes, especially `init_boot`, can still turn a software experiment into an EDL recovery job. The difference now is that we have a documented way back.

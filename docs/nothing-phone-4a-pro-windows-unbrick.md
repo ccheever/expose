@@ -7,6 +7,14 @@ Read LLP 0106 before using this document. This guide only covers the Windows-hos
 
 This is a **try-to-unbrick** procedure, not a guaranteed recipe.
 
+For the D6 sprint, Pink/Windows is also the recovery and installed-mode
+validation bench described in
+[Nothing Phone (4a) Pro - Pink Windows Bench](./nothing-phone-4a-pro-pink-windows-bench.md).
+That bench role is deliberately narrower than same-boot control: keep the
+EDL/service-tool path warm and validate installed `boot_a` flash/restore, but
+do not spend time chasing Windows ACM/HID/control endpoints unless LLP 0120's
+lead lane changes.
+
 The repo now has a staged Windows service path that has been validated in read-only mode on a healthy silver `FroggerPro` unit:
 
 - `NothingFlashTool.exe`
