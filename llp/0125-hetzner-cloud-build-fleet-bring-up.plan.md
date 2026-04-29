@@ -185,7 +185,7 @@ Builder 1 must not remain a hand-configured snowflake. Once the configure script
 
 ### Phase 3: Builders 2 and 3 (do in parallel)
 
-Run `bring-up-hetzner-builder-install.sh` followed by `bring-up-hetzner-builder.sh` against the remaining builders using the affinity in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md). The 2026-04-29 inventory assigns Builder 2, the 64-thread EPYC box, to `expose-builder-pixel` once recovered; Builder 1 to `expose-builder-pixel-a`; and Builder 3 to `expose-builder-nothing`. Runs can proceed in parallel when the machines are reachable; they share the sccache bucket and do not contend for any other resource.
+Run `bring-up-hetzner-builder-install.sh` followed by `bring-up-hetzner-builder.sh` against the remaining builders using the affinity in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md). The 2026-04-29 inventory assigns Builder 2, the 96-thread EPYC AX162-R, to `expose-builder-pixel` as the Pixel-heavy primary while also staging it for Nothing overflow builds; Builder 1 to `expose-builder-pixel-a`; and Builder 3 to `expose-builder-nothing`. Runs can proceed in parallel when the machines are reachable; they share the sccache bucket and do not contend for any other resource.
 
 Each Phase 3 builder must independently pass both smoke tests before it counts as sprint-ready. Do not rely on "it worked on Builder 1, so it'll work here" - the auction-server hardware is heterogeneous and one of the boxes may have a quirk that surfaces only in the kernel build. Note that the second and third cold Pixel builds should benefit from a non-empty sccache bucket; if the cross-builder cache is real, expect a meaningfully shorter wall-clock than Builder 1's first run.
 
@@ -193,7 +193,7 @@ Each Phase 3 builder must independently pass both smoke tests before it counts a
 
 The plan is done when all of the following hold:
 
-1. All three builders are reachable via Tailscale MagicDNS as `expose-builder-pixel`, `expose-builder-pixel-a`, and `expose-builder-nothing`.
+1. All three builders are reachable via Tailscale MagicDNS as `expose-builder-pixel`, `expose-builder-pixel-a`, and `expose-builder-nothing`. As of 2026-04-29 this is true from `build-machine` and this Mac; this Mac's managed SSH aliases use MagicDNS through `scripts/cloud-builders/install-operator-ssh-access.sh --all --host-mode tailscale`.
 2. Rescue host keys and installed-OS host keys are recorded separately in [`../docs/build-infrastructure.md`](../docs/build-infrastructure.md), and the laptop and Minisforum pin the installed ED25519 host keys for both Tailscale aliases and fallback public IPs.
 3. SSH key-only auth is enforced on every box; password auth is disabled; routine build dispatch works as the non-root `ccheever` user.
 4. Every builder has the fixed build root `/home/ccheever/expose-build` and the dedicated cache path `/var/cache/expose-build`.

@@ -8,6 +8,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 SSH_KEYSCAN_TIMEOUT="${SSH_KEYSCAN_TIMEOUT:-10}"
 SSH_CONNECT_TIMEOUT="${SSH_CONNECT_TIMEOUT:-20}"
+TAILNET_DOMAIN="${TAILNET_DOMAIN:-tailb248b0.ts.net}"
 
 log() {
     printf '==> %s\n' "$*" >&2
@@ -68,6 +69,10 @@ builder_default_hostname() {
     esac
 }
 
+builder_tailscale_hostname() {
+    printf '%s.%s\n' "$(builder_default_hostname "$1")" "$TAILNET_DOMAIN"
+}
+
 builder_root_disk() {
     case "${1:-}" in
         1|2|3) printf '/dev/nvme0n1\n' ;;
@@ -88,6 +93,34 @@ builder_ccache_max_size() {
         2) printf '1000G\n' ;;
         *) die "unknown builder: ${1:-<empty>}" ;;
     esac
+}
+
+# @ref LLP 0125#host-key-trust-boundary - installed OS keys are the final SSH trust root; rescue keys are separate.
+builder_installed_ed25519_public_key() {
+    case "${1:-}" in
+        1) printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEG1RB2XjFaNDYvSEM+P7pYhvD5CYsf3eyfj3351mV4m root@expose-builder-pixel-a\n' ;;
+        2) printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMwEFKOwj3hEdfv3WqQ2eVbaxFfZ59pDtRDEzmzEwg03 root@expose-builder-pixel\n' ;;
+        3) printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEVfScCLq1Jg+s0xlkcSFN4iODPRn6H3Jzq3fldIZaFu root@expose-builder-nothing\n' ;;
+        *) die "unknown builder: ${1:-<empty>}" ;;
+    esac
+}
+
+write_installed_known_hosts() {
+    local builder="$1"
+    local output="$2"
+    local ip hostname pubkey hostlist output_dir
+
+    ip="$(builder_ip "$builder")"
+    hostname="$(builder_default_hostname "$builder")"
+    pubkey="$(builder_installed_ed25519_public_key "$builder")"
+    hostlist="$ip,$hostname,$hostname.$TAILNET_DOMAIN"
+
+    output_dir="$(dirname "$output")"
+    if [ ! -d "$output_dir" ]; then
+        install -d -m 0700 "$output_dir"
+    fi
+    printf '%s %s\n' "$hostlist" "$pubkey" > "$output"
+    chmod 0600 "$output"
 }
 
 ssh_common_opts() {

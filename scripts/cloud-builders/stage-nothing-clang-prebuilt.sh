@@ -20,7 +20,7 @@ usage() {
 Usage:
   scripts/cloud-builders/stage-nothing-clang-prebuilt.sh [builder...]
 
-Defaults to the currently provisioned builders: 1 3.
+Defaults to all currently provisioned builders: 1 2 3.
 
 Environment overrides:
   CLANG_COMMIT      AOSP prebuilts/clang commit. Defaults to LLP 0114's stock clang commit.
@@ -43,7 +43,7 @@ esac
 
 builders=("$@")
 if [ "${#builders[@]}" -eq 0 ]; then
-    builders=(1 3)
+    builders=(1 2 3)
 fi
 
 remote_program='
@@ -114,7 +114,7 @@ find "$target" -type f | wc -l
 for builder in "${builders[@]}"; do
     host="$(builder_ip "$builder")"
     known_hosts="$REPO_ROOT/.cache/cloud-builders/known_hosts-builder$builder"
-    [ -f "$known_hosts" ] || die "installed known_hosts file not found: $known_hosts"
+    write_installed_known_hosts "$builder" "$known_hosts"
 
     log "Staging Nothing clang prebuilt on Builder $builder ($host)"
     ssh $(ssh_common_opts "$known_hosts") "ccheever@$host" \

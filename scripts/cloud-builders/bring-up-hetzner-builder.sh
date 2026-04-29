@@ -410,7 +410,12 @@ fi
 if [ -n "$remote_tailscale_authkey" ] && [ -s "$remote_tailscale_authkey" ]; then
     log "Enrolling Tailscale as $target_hostname"
     authkey="$(tr -d '\n' < "$remote_tailscale_authkey")"
-    tailscale up --hostname="$target_hostname" --authkey="$authkey"
+    rm -f "$remote_tailscale_authkey"
+    tailscale up \
+        --hostname="$target_hostname" \
+        --authkey="$authkey" \
+        --ssh=false \
+        --accept-routes=false
 else
     log "No Tailscale auth key supplied; package installed but tailscale up skipped"
 fi

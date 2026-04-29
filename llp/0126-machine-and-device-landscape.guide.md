@@ -237,9 +237,9 @@ The source of truth is `docs/build-infrastructure.md`; this section is only a qu
 
 | Builder | Hostname | Public IPv4 | Status | Best use |
 |---|---|---:|---|---|
-| Builder 1 | `expose-builder-pixel-a` | `162.55.135.198` | provisioned | second Pixel lane / urgent cloud builds |
-| Builder 2 | `expose-builder-pixel` | `91.98.185.209` | provisioned, reboot-tested (AX162-R, EPYC 9454P, 48C/96T) | Pixel-heavy primary builder; the heaviest of the three |
-| Builder 3 | `expose-builder-nothing` | `142.132.203.62` | provisioned, reboot-tested | Nothing cloud build lane |
+| Builder 1 | `expose-builder-pixel-a` | `162.55.135.198` | provisioned, Tailscale `100.85.211.16` | second Pixel lane / urgent cloud builds |
+| Builder 2 | `expose-builder-pixel` | `91.98.185.209` | provisioned, reboot-tested, Tailscale `100.65.137.99`, Pixel+Nothing inputs staged (AX162-R, EPYC 9454P, 48C/96T) | Pixel-heavy primary builder; Nothing overflow builder when Pixel is idle |
+| Builder 3 | `expose-builder-nothing` | `142.132.203.62` | provisioned, reboot-tested, Tailscale `100.84.186.119` | Nothing cloud build lane |
 
 Current access pattern for provisioned builders:
 
@@ -250,7 +250,11 @@ ssh -o UserKnownHostsFile=.cache/cloud-builders/known_hosts-builder2 ccheever@91
 ssh -o UserKnownHostsFile=.cache/cloud-builders/known_hosts-builder3 ccheever@142.132.203.62
 ```
 
-Builder 2 was originally Hetzner Server Auction #2987214. It was cancelled on 2026-04-29 after two rescue activations + hardware resets each produced no TCP/22 response over a 13-minute polling window from this Mac, while Builders 1 and 3 stayed reachable on the same day. The replacement is an AX162-R dedicated server (#2985407, AMD EPYC 9454P 48C/96T, 251 GiB DDR5, 2 × 1.92 TB Kioxia NVMe, UEFI), ordered and provisioned 2026-04-29 — installed Ubuntu 24.04 via `scripts/cloud-builders/bring-up-hetzner-builder-install.sh` and provisioned via `scripts/cloud-builders/bring-up-hetzner-builder.sh`, with post-install SSH confirmed against the captured installed ED25519 fingerprint. See `docs/build-infrastructure.md` for the full inventory entry on the new box and the audit-trail entry on the cancelled #2987214.
+On a new operator laptop, run `scripts/cloud-builders/install-operator-ssh-access.sh --all` from the repo to regenerate these `.cache` host-key files and install managed `expose-builder-*` SSH aliases. This copies no private keys; the laptop still needs an authorized SSH key.
+
+All three builders are enrolled in Tailscale as `expose-builder-pixel-a.tailb248b0.ts.net`, `expose-builder-pixel.tailb248b0.ts.net`, and `expose-builder-nothing.tailb248b0.ts.net`, with Tailscale SSH disabled and accepted routes disabled. `build-machine` verifies bare MagicDNS and FQDN resolution plus `tailscale ping` to all three. This Mac has the Tailscale desktop app and resolves MagicDNS; its managed builder aliases were switched to MagicDNS with `scripts/cloud-builders/install-operator-ssh-access.sh --all --host-mode tailscale`. Keep public-IP SSH fallback available for operator laptops that are not individually enrolled.
+
+Builder 2 was originally Hetzner Server Auction #2987214. It was cancelled on 2026-04-29 after two rescue activations + hardware resets each produced no TCP/22 response over a 13-minute polling window from this Mac, while Builders 1 and 3 stayed reachable on the same day. The replacement is an AX162-R dedicated server (#2985407, AMD EPYC 9454P 48C/96T, 251 GiB DDR5, 2 × 1.92 TB Kioxia NVMe, UEFI), ordered and provisioned 2026-04-29 — installed Ubuntu 24.04 via `scripts/cloud-builders/bring-up-hetzner-builder-install.sh` and provisioned via `scripts/cloud-builders/bring-up-hetzner-builder.sh`, with post-install SSH confirmed against the captured installed ED25519 fingerprint. It now has both the Pixel common/GKI checkout and the Nothing clang/source/stock inputs staged, so it can take either compile lane; keep Pixel as its default affinity because it is the largest builder. See `docs/build-infrastructure.md` for the full inventory entry on the new box and the audit-trail entry on the cancelled #2987214.
 
 Provisioned builder baseline:
 
@@ -260,7 +264,7 @@ Provisioned builder baseline:
 - cache mount: `/var/cache/expose-build`
 - services: `expose-sccache`, `fail2ban`, `nftables`
 - local ccache: active
-- Tailscale: package installed, not enrolled as of 2026-04-29
+- Tailscale: enrolled on all three builders as of 2026-04-29; MagicDNS names match installed hostnames; Tailscale SSH disabled and routes not accepted
 - sccache: local disk mode until S3 credentials are injected
 
 Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 before changing builder layout, trust handling, or cache behavior.
@@ -405,5 +409,5 @@ When the default host changes, update this LLP and the task-specific LLP or doc 
 
 1. Confirm which tailnet entry is the user's "other Mac laptop" and record its specs/access path when it is online.
 2. Decide whether the old `charlies-mac-mini--durand` node is still part of the project or should be ignored.
-3. Add Tailscale enrollment for the Hetzner builders once auth keys are available.
+3. Keep public-IP SSH fallback until every active operator workstation is on Tailscale and has pinned host keys for the MagicDNS names.
 4. Keep this LLP synchronized when phones move between hosts.
