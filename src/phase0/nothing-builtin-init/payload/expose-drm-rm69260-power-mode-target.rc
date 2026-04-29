@@ -1,5 +1,5 @@
 # Expose stage0 D3 RM69260 connector power-mode payload. Interpreted by /expose-tool, not by a shell.
-# @ref LLP 0120#d3-display-up-per-lane - stock SDM's DisplayState path sets connector-private power_mode before commits.
+# @ref LLP 0120#d3-display-up-per-lane - replay the missing connector-power_mode closure.
 log begin d3 drm rm69260 power-mode payload
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
 read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
