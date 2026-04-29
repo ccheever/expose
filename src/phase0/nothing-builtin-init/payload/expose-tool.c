@@ -608,27 +608,57 @@ static int read_file_chunks_emit(int line_number, const char *label,
             chunk_bytes == 0 || chunk_bytes > 120) {
         kmsgf("event=payload_arg_failed line=%d command=read-file-chunks",
             line_number);
+        payload_acm_markerf("event=payload_read_file_chunks_failed label=%s step=args",
+            label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_failed label=%s step=args",
+            label);
+#endif
         return -1;
     }
 
     fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
+        int saved_errno = errno;
+
         kmsgf("event=payload_read_file_chunks_failed line=%d label=%s path=%s errno=%d",
-            line_number, label, path, errno);
+            line_number, label, path, saved_errno);
+        payload_acm_markerf("event=payload_read_file_chunks_failed label=%s step=open errno=%d path=%s",
+            label, saved_errno, path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_failed label=%s step=open errno=%d",
+            label, saved_errno);
+#endif
         return -1;
     }
 
     read_len = read(fd, buffer, max_bytes);
     (void)close(fd);
     if (read_len < 0) {
+        int saved_errno = errno;
+
         kmsgf("event=payload_read_file_chunks_failed line=%d label=%s path=%s errno=%d",
-            line_number, label, path, errno);
+            line_number, label, path, saved_errno);
+        payload_acm_markerf("event=payload_read_file_chunks_failed label=%s step=read errno=%d path=%s",
+            label, saved_errno, path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_failed label=%s step=read errno=%d",
+            label, saved_errno);
+#endif
         return -1;
     }
 
     if (write_file(out_path, buffer, (size_t)read_len) != 0) {
+        int saved_errno = errno;
+
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
-            line_number, label, out_path, errno);
+            line_number, label, out_path, saved_errno);
+        payload_acm_markerf("event=payload_read_file_chunks_failed label=%s step=write errno=%d out=%s",
+            label, saved_errno, out_path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_failed label=%s step=write errno=%d",
+            label, saved_errno);
+#endif
         return -1;
     }
 
@@ -757,18 +787,38 @@ static int cmd_list_dir(int line_number, int argc, char **argv) {
     if (parse_size(argv[2], &max_entries, 128) != 0) {
         kmsgf("event=payload_arg_failed line=%d command=list-dir arg=max_entries value=%s",
             line_number, argv[2]);
+        payload_acm_markerf("event=payload_list_dir_failed label=%s step=args errno=0",
+            label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_list_dir_failed label=%s step=args errno=0",
+            label);
+#endif
         return -1;
     }
     if (argc == 5 && parse_size(argv[4], &pmsg_entries, 64) != 0) {
         kmsgf("event=payload_arg_failed line=%d command=list-dir arg=pmsg_entries value=%s",
             line_number, argv[4]);
+        payload_acm_markerf("event=payload_list_dir_failed label=%s step=args errno=0",
+            label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_list_dir_failed label=%s step=args errno=0",
+            label);
+#endif
         return -1;
     }
 
     dir = opendir(path);
     if (dir == 0) {
+        int saved_errno = errno;
+
         kmsgf("event=payload_list_dir_failed line=%d label=%s path=%s errno=%d",
-            line_number, label, path, errno);
+            line_number, label, path, saved_errno);
+        payload_acm_markerf("event=payload_list_dir_failed label=%s step=opendir errno=%d path=%s",
+            label, saved_errno, path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_list_dir_failed label=%s step=opendir errno=%d",
+            label, saved_errno);
+#endif
         return -1;
     }
 
@@ -782,8 +832,16 @@ static int cmd_list_dir(int line_number, int argc, char **argv) {
 
         name = strdup(entry->d_name);
         if (name == 0) {
+            int saved_errno = errno;
+
             kmsgf("event=payload_list_dir_failed line=%d label=%s path=%s errno=%d",
-                line_number, label, path, errno);
+                line_number, label, path, saved_errno);
+            payload_acm_markerf("event=payload_list_dir_failed label=%s step=strdup errno=%d path=%s",
+                label, saved_errno, path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_list_dir_failed label=%s step=strdup errno=%d",
+                label, saved_errno);
+#endif
             (void)closedir(dir);
             for (i = 0; i < observed; i++) {
                 free(names[i]);
@@ -819,8 +877,16 @@ static int cmd_list_dir(int line_number, int argc, char **argv) {
     }
 
     if (write_file(out_path, output, output_len) != 0) {
+        int saved_errno = errno;
+
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
-            line_number, label, out_path, errno);
+            line_number, label, out_path, saved_errno);
+        payload_acm_markerf("event=payload_list_dir_failed label=%s step=write errno=%d out=%s",
+            label, saved_errno, out_path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_list_dir_failed label=%s step=write errno=%d",
+            label, saved_errno);
+#endif
         for (i = 0; i < observed; i++) {
             free(names[i]);
         }
@@ -885,15 +951,35 @@ static int cmd_stat(int line_number, char **argv) {
     struct stat st;
 
     if (stat(path, &st) != 0) {
+        int saved_errno = errno;
+
         kmsgf("event=payload_stat_failed line=%d label=%s path=%s errno=%d",
-            line_number, label, path, errno);
+            line_number, label, path, saved_errno);
+        payload_acm_markerf("event=payload_stat_failed label=%s errno=%d path=%s",
+            label, saved_errno, path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_stat_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
         return -1;
     }
 
-    kmsgf("event=payload_stat line=%d label=%s path=%s mode=%o is_block=%d major=%u minor=%u size=%lld",
-        line_number, label, path, st.st_mode & 07777, S_ISBLK(st.st_mode) ? 1 : 0,
+    kmsgf("event=payload_stat line=%d label=%s path=%s mode=%o is_dir=%d is_reg=%d is_block=%d major=%u minor=%u size=%lld",
+        line_number, label, path, st.st_mode & 0177777,
+        S_ISDIR(st.st_mode) ? 1 : 0, S_ISREG(st.st_mode) ? 1 : 0,
+        S_ISBLK(st.st_mode) ? 1 : 0,
         (unsigned int)major(st.st_rdev), (unsigned int)minor(st.st_rdev),
         (long long)st.st_size);
+    payload_acm_markerf("event=payload_stat label=%s mode=%o dir=%d reg=%d blk=%d size=%lld path=%s",
+        label, st.st_mode & 0177777, S_ISDIR(st.st_mode) ? 1 : 0,
+        S_ISREG(st.st_mode) ? 1 : 0, S_ISBLK(st.st_mode) ? 1 : 0,
+        (long long)st.st_size, path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_stat label=%s mode=%o dir=%d reg=%d blk=%d sz=%lld",
+        label, st.st_mode & 0177777, S_ISDIR(st.st_mode) ? 1 : 0,
+        S_ISREG(st.st_mode) ? 1 : 0, S_ISBLK(st.st_mode) ? 1 : 0,
+        (long long)st.st_size);
+#endif
     return 0;
 }
 

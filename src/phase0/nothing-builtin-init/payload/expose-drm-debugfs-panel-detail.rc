@@ -1,0 +1,27 @@
+# Expose stage0 D3 DRM/SDE panel detail payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - read panel/Cesta command-mode state before trying debugfs writes.
+log begin d3 drm debugfs panel detail payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat debugfs_panel /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd
+stat panel_dsi_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0
+stat panel_dump_info /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dump_info
+stat panel_phy_power_off /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-phy-0_allow_phy_power_off
+stat panel_phy_min_datarate /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-phy-0_regulator_min_datarate_bps
+stat sde_cesta_debug_mode /sys/kernel/debug/sde_cesta_0/debug_mode
+stat sde_cesta_status /sys/kernel/debug/sde_cesta_0/status
+list-dir debugfs_panel /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd 64 /tmp/expose-control/debugfs-panel.txt 32
+list-dir panel_dsi_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0 64 /tmp/expose-control/panel-dsi-ctrl0.txt 32
+read-file-chunks panel_dump_info /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dump_info 512 96 /tmp/expose-control/panel-dump-info.txt
+read-file-chunks panel_phy_power_off /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-phy-0_allow_phy_power_off 80 80 /tmp/expose-control/panel-phy-power-off.txt
+read-file-chunks panel_phy_min_datarate /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-phy-0_regulator_min_datarate_bps 80 80 /tmp/expose-control/panel-phy-min-datarate.txt
+read-file-chunks panel_ulps_feature_enable /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/ulps_feature_enable 80 80 /tmp/expose-control/panel-ulps-feature-enable.txt
+read-file-chunks panel_ulps_suspend_feature_enable /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/ulps_suspend_feature_enable 80 80 /tmp/expose-control/panel-ulps-suspend-feature-enable.txt
+read-file-chunks panel_esd_check_mode /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/esd_check_mode 80 80 /tmp/expose-control/panel-esd-check-mode.txt
+read-file-chunks sde_cesta_debug_mode /sys/kernel/debug/sde_cesta_0/debug_mode 80 80 /tmp/expose-control/sde-cesta-debug-mode.txt
+read-file-chunks sde_cesta_status /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status.txt
+read-file-chunks dsi1_force /sys/kernel/debug/dri/0/DSI-1/force 80 80 /tmp/expose-control/dsi1-force.txt
+drm-core-state d3-panel-detail /dev/dri/card0 8 /tmp/expose-control/drm-core-pre.txt 62 166 88
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm debugfs panel detail payload
