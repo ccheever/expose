@@ -2123,7 +2123,7 @@ static int stage0_bind_acm_gadget(const char *udc_name) {
 
     failures += STAGE0_USB_SETUP_STEP("funcs", stage0_mkdir_logged("/config/usb_gadget/expose/functions", 0755));
     failures += STAGE0_USB_SETUP_STEP("acm", stage0_mkdir_logged("/config/usb_gadget/expose/functions/acm.usb0", 0755));
-    failures += STAGE0_USB_SETUP_STEP("link", stage0_symlink_logged("../../functions/acm.usb0",
+    failures += STAGE0_USB_SETUP_STEP("link", stage0_symlink_logged("/config/usb_gadget/expose/functions/acm.usb0",
         "/config/usb_gadget/expose/configs/c.1/acm.usb0"));
 
     if (failures != 0) {
