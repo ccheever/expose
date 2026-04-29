@@ -138,6 +138,10 @@
 #define EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+#define EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
 #define EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE 0
 #endif
@@ -225,6 +229,10 @@
 
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF
 #error EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND is only allowed in no-handoff mode
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM && !EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#error EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM requires EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && !EXPOSE_ENABLE_STAGE0_USB_CONTROL
@@ -2393,15 +2401,30 @@ static int stage0_usb_record_setup_result(const char *step, int result) {
 #define STAGE0_USB_SETUP_STEP(step, expression) \
     (stage0_usb_record_setup_result((step), (expression)) != 0)
 
-static int stage0_bind_acm_gadget(const char *udc_name) {
+static int stage0_bind_control_gadget(const char *udc_name) {
     const char *gadget = "/config/usb_gadget/expose";
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+    const char *id_product = "0x0105\n";
+    const char *product = "Expose Stage0 NCM\n";
+    const char *configuration = "Expose CDC NCM\n";
+    const char *function_name = "ncm.usb0";
+    const char *function_dir = "/config/usb_gadget/expose/functions/ncm.usb0";
+    const char *function_link = "/config/usb_gadget/expose/configs/c.1/ncm.usb0";
+#else
+    const char *id_product = "0x0104\n";
+    const char *product = "Expose Stage0 Console\n";
+    const char *configuration = "Expose CDC ACM\n";
+    const char *function_name = "acm.usb0";
+    const char *function_dir = "/config/usb_gadget/expose/functions/acm.usb0";
+    const char *function_link = "/config/usb_gadget/expose/configs/c.1/acm.usb0";
+#endif
     int failures = 0;
 
-    STAGE0_USB_PMSG_MARKER("event=usb_bind_begin udc=%s", udc_name);
+    STAGE0_USB_PMSG_MARKER("event=usb_bind_begin udc=%s function=%s", udc_name, function_name);
 
     failures += STAGE0_USB_SETUP_STEP("gadget", stage0_mkdir_logged(gadget, 0755));
     failures += STAGE0_USB_SETUP_STEP("vid", stage0_write_config("/config/usb_gadget/expose/idVendor", "0x1d6b\n"));
-    failures += STAGE0_USB_SETUP_STEP("pid", stage0_write_config("/config/usb_gadget/expose/idProduct", "0x0104\n"));
+    failures += STAGE0_USB_SETUP_STEP("pid", stage0_write_config("/config/usb_gadget/expose/idProduct", id_product));
     failures += STAGE0_USB_SETUP_STEP("bcddev", stage0_write_config("/config/usb_gadget/expose/bcdDevice", "0x0001\n"));
     failures += STAGE0_USB_SETUP_STEP("bcdusb", stage0_write_config("/config/usb_gadget/expose/bcdUSB", "0x0200\n"));
 
@@ -2409,19 +2432,22 @@ static int stage0_bind_acm_gadget(const char *udc_name) {
     failures += STAGE0_USB_SETUP_STEP("str409", stage0_mkdir_logged("/config/usb_gadget/expose/strings/0x409", 0755));
     failures += STAGE0_USB_SETUP_STEP("serial", stage0_write_config("/config/usb_gadget/expose/strings/0x409/serialnumber", "expose-stage0-clear\n"));
     failures += STAGE0_USB_SETUP_STEP("mfr", stage0_write_config("/config/usb_gadget/expose/strings/0x409/manufacturer", "Expose OS\n"));
-    failures += STAGE0_USB_SETUP_STEP("prod", stage0_write_config("/config/usb_gadget/expose/strings/0x409/product", "Expose Stage0 Console\n"));
+    failures += STAGE0_USB_SETUP_STEP("prod", stage0_write_config("/config/usb_gadget/expose/strings/0x409/product", product));
 
     failures += STAGE0_USB_SETUP_STEP("configs", stage0_mkdir_logged("/config/usb_gadget/expose/configs", 0755));
     failures += STAGE0_USB_SETUP_STEP("c1", stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1", 0755));
     failures += STAGE0_USB_SETUP_STEP("c1str", stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings", 0755));
     failures += STAGE0_USB_SETUP_STEP("c1s409", stage0_mkdir_logged("/config/usb_gadget/expose/configs/c.1/strings/0x409", 0755));
     failures += STAGE0_USB_SETUP_STEP("cfgname", stage0_write_config("/config/usb_gadget/expose/configs/c.1/strings/0x409/configuration",
-        "Expose CDC ACM\n"));
+        configuration));
 
     failures += STAGE0_USB_SETUP_STEP("funcs", stage0_mkdir_logged("/config/usb_gadget/expose/functions", 0755));
-    failures += STAGE0_USB_SETUP_STEP("acm", stage0_mkdir_logged("/config/usb_gadget/expose/functions/acm.usb0", 0755));
-    failures += STAGE0_USB_SETUP_STEP("link", stage0_symlink_logged("/config/usb_gadget/expose/functions/acm.usb0",
-        "/config/usb_gadget/expose/configs/c.1/acm.usb0"));
+    failures += STAGE0_USB_SETUP_STEP("function", stage0_mkdir_logged(function_dir, 0755));
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+    (void)stage0_write_config("/config/usb_gadget/expose/functions/ncm.usb0/dev_addr", "02:45:58:50:00:01\n");
+    (void)stage0_write_config("/config/usb_gadget/expose/functions/ncm.usb0/host_addr", "02:45:58:50:00:02\n");
+#endif
+    failures += STAGE0_USB_SETUP_STEP("link", stage0_symlink_logged(function_dir, function_link));
 
     if (failures != 0) {
         kmsgf("event=stage0_usb_bind_skipped reason=setup_failures failures=%d", failures);
@@ -2437,14 +2463,32 @@ static int stage0_bind_acm_gadget(const char *udc_name) {
         return -1;
     }
 
-    kmsgf("event=stage0_usb_bind udc=%s function=acm.usb0 result=ok", udc_name);
-    STAGE0_USB_PMSG_MARKER("event=usb_bind result=ok udc=%s", udc_name);
+    kmsgf("event=stage0_usb_bind udc=%s function=%s result=ok", udc_name, function_name);
+    STAGE0_USB_PMSG_MARKER("event=usb_bind result=ok udc=%s function=%s", udc_name, function_name);
     stage0_usb_control_bound = 1;
     return 0;
 }
 #endif
 
 static void stage0_usb_control_tick(int tick) {
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+    int net_count;
+
+    if (!stage0_usb_control_bound) {
+        return;
+    }
+
+    if (tick != 0 && tick % 5 != 0) {
+        return;
+    }
+
+    net_count = count_dir_entries("stage0_usb_ncm_net", "/sys/class/net", 12);
+    log_file_prefix("stage0_usb_ncm_udc_config", "/config/usb_gadget/expose/UDC", 64);
+    log_file_prefix("stage0_usb_ncm_dev_addr", "/config/usb_gadget/expose/functions/ncm.usb0/dev_addr", 64);
+    log_file_prefix("stage0_usb_ncm_host_addr", "/config/usb_gadget/expose/functions/ncm.usb0/host_addr", 64);
+    kmsgf("event=stage0_usb_ncm_tick tick=%d net=%d", tick, net_count);
+    STAGE0_USB_PMSG_MARKER("event=usb_ncm_tick tick=%d net=%d", tick, net_count);
+#else
     int fd;
     char message[128];
     char buffer[128];
@@ -2496,6 +2540,7 @@ static void stage0_usb_control_tick(int tick) {
     }
 
     (void)close(fd);
+#endif
 }
 
 static int run_stage0_usb_control_probe(int tick) {
@@ -2557,7 +2602,7 @@ static int run_stage0_usb_control_probe(int tick) {
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
     if (!stage0_usb_control_attempted) {
         stage0_usb_control_attempted = 1;
-        (void)stage0_bind_acm_gadget(udc_name);
+        (void)stage0_bind_control_gadget(udc_name);
     }
     stage0_usb_control_tick(tick);
 #else
