@@ -1,0 +1,37 @@
+# Expose stage0 D3 DRM/panel selector inventory payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - Silver needs panel/topology proof before more KMS commits.
+log begin d3 drm panel selector inventory payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file-chunks proc_cmdline /proc/cmdline 1536 96 /tmp/expose-control/proc-cmdline.txt
+read-file-chunks-optional proc_bootconfig /proc/bootconfig 2048 96 /tmp/expose-control/proc-bootconfig.txt
+read-file-chunks-optional dt_model /proc/device-tree/model 256 96 /tmp/expose-control/dt-model.txt
+read-file-chunks-optional dt_compatible /proc/device-tree/compatible 512 96 /tmp/expose-control/dt-compatible.txt
+read-file-chunks-optional dt_chosen_bootargs /proc/device-tree/chosen/bootargs 1536 96 /tmp/expose-control/dt-chosen-bootargs.txt
+read-file-chunks-optional dt_chosen_bootconfig /proc/device-tree/chosen/bootconfig 2048 96 /tmp/expose-control/dt-chosen-bootconfig.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional panel_rm69260_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0
+stat-optional panel_vtdr6130 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd
+stat-optional panel_vtdr6130_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0
+list-dir debugfs_root /sys/kernel/debug 256 /tmp/expose-control/debugfs-root.txt 64
+list-dir-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe 128 /tmp/expose-control/panel-rm69260.txt 64
+list-dir-optional panel_rm69260_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0 128 /tmp/expose-control/panel-rm69260-ctrl0.txt 64
+list-dir-optional panel_vtdr6130 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd 128 /tmp/expose-control/panel-vtdr6130.txt 64
+list-dir-optional panel_vtdr6130_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0 128 /tmp/expose-control/panel-vtdr6130-ctrl0.txt 64
+read-file-chunks-optional panel_rm69260_dump_info /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dump_info 512 96 /tmp/expose-control/panel-rm69260-dump-info.txt
+read-file-chunks-optional panel_rm69260_state_info /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 96 /tmp/expose-control/panel-rm69260-state-info.txt
+read-file-chunks-optional panel_rm69260_cmd_dma_stats /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 512 96 /tmp/expose-control/panel-rm69260-cmd-dma-stats.txt
+read-file-chunks-optional panel_vtdr6130_dump_info /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dump_info 512 96 /tmp/expose-control/panel-vtdr6130-dump-info.txt
+read-file-chunks-optional panel_vtdr6130_state_info /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/state_info 256 96 /tmp/expose-control/panel-vtdr6130-state-info.txt
+read-file-chunks-optional panel_vtdr6130_cmd_dma_stats /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/cmd_dma_stats 512 96 /tmp/expose-control/panel-vtdr6130-cmd-dma-stats.txt
+list-dir-optional drm_sys /sys/class/drm 96 /tmp/expose-control/drm-sys.txt 64
+list-dir-optional debugfs_dri0 /sys/kernel/debug/dri/0 160 /tmp/expose-control/debugfs-dri0.txt 64
+list-dir-optional debugfs_dsi1 /sys/kernel/debug/dri/0/DSI-1 128 /tmp/expose-control/debugfs-dsi1.txt 64
+read-file-chunks-optional debugfs_dri0_name /sys/kernel/debug/dri/0/name 240 96 /tmp/expose-control/debugfs-dri0-name.txt
+read-file-chunks-optional debugfs_dri0_state /sys/kernel/debug/dri/0/state 2048 96 /tmp/expose-control/debugfs-dri0-state.txt
+read-file-chunks-optional debugfs_bridge_chains /sys/kernel/debug/dri/0/bridge_chains 1024 96 /tmp/expose-control/debugfs-bridge-chains.txt
+drm-inventory d3-panel-selector-inventory /dev/dri/card0 8 /tmp/expose-control/drm-inventory.txt 16 64
+drm-core-state d3-panel-selector-inventory /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 166 88
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm panel selector inventory payload

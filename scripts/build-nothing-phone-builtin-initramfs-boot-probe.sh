@@ -80,6 +80,8 @@ Important optional environment:
   NATIVE_INIT_STAGE0_PAYLOAD
                             Set to 1 to embed /expose-tool and /expose-rc, then run them in the control loop.
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
+  STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS
+                            Optional pre-payload USB-control settle window. Defaults to 0.
   VENDOR_MODULES_DIR        Stock vendor ramdisk /lib/modules directory.
   VENDOR_MODULE_LOAD_LIST   Module load list to embed. Defaults to VENDOR_MODULES_DIR/modules.load.
   VENDOR_MODULE_EXPAND_DEPS Set to 1 to embed a modules.dep-expanded dependency-first load list.
@@ -270,6 +272,7 @@ NATIVE_INIT_STAGE0_PRE_KEYBOARD_STATUS="${NATIVE_INIT_STAGE0_PRE_KEYBOARD_STATUS
 STAGE0_USB_ROLE_FORCE_INTERVAL="${STAGE0_USB_ROLE_FORCE_INTERVAL:-5}"
 NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
+STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS="${STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS:-0}"
 STAGE0_PAYLOAD_SOURCE_DIR="$REPO_ROOT/src/phase0/nothing-builtin-init/payload"
 STAGE0_PAYLOAD_TOOL_SOURCE="$STAGE0_PAYLOAD_SOURCE_DIR/expose-tool.c"
 STAGE0_PAYLOAD_RC="${STAGE0_PAYLOAD_RC:-$STAGE0_PAYLOAD_SOURCE_DIR/expose-rc}"
@@ -543,7 +546,11 @@ if [ "$NATIVE_INIT_STAGE0_STORAGE_PROBE" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1)
 fi
 if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ]; then
-    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 "-DEXPOSE_STAGE0_CONTROL_SECONDS=$STAGE0_CONTROL_SECONDS")
+    AARCH64_CFLAGS+=(
+        -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1
+        "-DEXPOSE_STAGE0_CONTROL_SECONDS=$STAGE0_CONTROL_SECONDS"
+        "-DEXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS=$STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS"
+    )
 fi
 if [ "$NATIVE_INIT_STAGE0_USB_CONTROL" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_CONTROL=1)
@@ -641,6 +648,7 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     fi
     echo "stage0_module_load_passes=$STAGE0_MODULE_LOAD_PASSES"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
+    echo "stage0_payload_dispatch_delay_seconds=$STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS"
     echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
     echo "aarch64_cc=$AARCH64_CC"
     printf 'aarch64_cflags='

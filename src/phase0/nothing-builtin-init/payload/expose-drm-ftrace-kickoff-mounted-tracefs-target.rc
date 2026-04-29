@@ -1,0 +1,39 @@
+# Expose stage0 D3 DRM ftrace kickoff payload mounting tracefs. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - trace the accepted commit path to see whether pre-kickoff, DSI kickoff, and Cesta vote functions execute.
+log begin d3 drm ftrace kickoff mounted tracefs target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs /sys/kernel/tracing
+stat tracing_dir /sys/kernel/tracing
+write-file-line-optional trace_off /sys/kernel/tracing/tracing_on 0
+write-file-line-optional tracer_nop /sys/kernel/tracing/current_tracer nop
+write-file-line-optional filter01 /sys/kernel/tracing/set_ftrace_filter sde_crtc_commit_kickoff
+append-file-line-optional filter02 /sys/kernel/tracing/set_ftrace_filter sde_encoder_prepare_for_kickoff
+append-file-line-optional filter03 /sys/kernel/tracing/set_ftrace_filter sde_encoder_kickoff
+append-file-line-optional filter04 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_prepare_for_kickoff
+append-file-line-optional filter05 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_trigger_start
+append-file-line-optional filter06 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_wait_for_commit_done
+append-file-line-optional filter07 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_wait_for_tx_complete
+append-file-line-optional filter08 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_handle_post_kickoff
+append-file-line-optional filter09 /sys/kernel/tracing/set_ftrace_filter sde_connector_pre_kickoff
+append-file-line-optional filter10 /sys/kernel/tracing/set_ftrace_filter dsi_conn_pre_kickoff
+append-file-line-optional filter11 /sys/kernel/tracing/set_ftrace_filter dsi_display_pre_kickoff
+append-file-line-optional filter12 /sys/kernel/tracing/set_ftrace_filter dsi_ctrl_hw_cmn_kickoff_command
+append-file-line-optional filter13 /sys/kernel/tracing/set_ftrace_filter dsi_ctrl_cmd_tx_trigger
+append-file-line-optional filter14 /sys/kernel/tracing/set_ftrace_filter dsi_ctrl_dma_cmd_wait_for_done
+append-file-line-optional filter15 /sys/kernel/tracing/set_ftrace_filter _sde_encoder_cesta_update
+append-file-line-optional filter16 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_cesta_ctrl_cfg
+append-file-line-optional filter17 /sys/kernel/tracing/set_ftrace_filter sde_cesta_clk_bw_update
+append-file-line-optional filter18 /sys/kernel/tracing/set_ftrace_filter sde_cesta_aoss_update
+append-file-line-optional filter19 /sys/kernel/tracing/set_ftrace_filter sde_cesta_resource_enable
+append-file-line-optional filter20 /sys/kernel/tracing/set_ftrace_filter sde_cesta_clk_bw_check
+read-file-chunks-optional ftrace_filter /sys/kernel/tracing/set_ftrace_filter 1024 80 /tmp/expose-control/ftrace-filter.txt
+write-file-line-optional tracer_function /sys/kernel/tracing/current_tracer function
+write-file-line-optional trace_on /sys/kernel/tracing/tracing_on 1
+drm-target-smoke d3-drm-ftrace-kickoff-mounted-tracefs-target /dev/dri/card0 8 20 /tmp/expose-control/drm-target.txt 62 166 88 1080 2400 postdebugfs-cmd-dma
+write-file-line-optional trace_off_after /sys/kernel/tracing/tracing_on 0
+read-file-chunks-optional ftrace_trace /sys/kernel/tracing/trace 2048 80 /tmp/expose-control/ftrace-trace.txt
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm ftrace kickoff mounted tracefs target payload

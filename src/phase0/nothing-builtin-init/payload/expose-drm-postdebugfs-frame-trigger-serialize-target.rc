@@ -1,0 +1,16 @@
+# Expose stage0 D3 DRM serialized frame-trigger payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - test SDE command-mode serialized trigger policy while keeping command-DMA observability.
+log begin d3 drm frame trigger serialize cmd dma target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+read-file-chunks pre_en_b /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/enable_cmd_dma_stats 80 39 /tmp/expose-control/cmd-dma-enable-before.txt
+write-file-text cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks pre_en_a /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/enable_cmd_dma_stats 80 39 /tmp/expose-control/cmd-dma-enable-after.txt
+read-file-chunks pre_cmd /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/cmd_dma_stats 192 39 /tmp/expose-control/cmd-dma-stats-before.txt
+read-file-chunks pre_st /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/state_info 192 39 /tmp/expose-control/dsi-ctrl0-state-before.txt
+drm-target-smoke d3-drm-ft-serialize-cmd-dma-target /dev/dri/card0 8 20 /tmp/expose-control/drm-target.txt 62 166 88 1080 2400 ft-serialize-cmd-dma
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm frame trigger serialize cmd dma target payload
