@@ -65,6 +65,8 @@ Important optional environment:
                             Set to 1 to bind a CDC ACM gadget; only allowed with no-handoff mode.
   NATIVE_INIT_STAGE0_USB_GADGET_NCM
                             Set to 1 with USB_CONTROL_BIND to bind CDC NCM instead of the default CDC ACM gadget.
+  NATIVE_INIT_STAGE0_USB_GADGET_HID
+                            Set to 1 with USB_CONTROL_BIND to bind a vendor-defined HID gadget instead of the default CDC ACM gadget.
   NATIVE_INIT_STAGE0_USB_ROLE_FORCE
                             Set to 1 to retry/log Qualcomm USB role/mode activation before UDC polling.
   NATIVE_INIT_STAGE0_USB_DRIVER_DIAG
@@ -258,6 +260,7 @@ NATIVE_INIT_STAGE0_CONTROL_PLANE="${NATIVE_INIT_STAGE0_CONTROL_PLANE:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL="${NATIVE_INIT_STAGE0_USB_CONTROL:-0}"
 NATIVE_INIT_STAGE0_USB_CONTROL_BIND="${NATIVE_INIT_STAGE0_USB_CONTROL_BIND:-0}"
 NATIVE_INIT_STAGE0_USB_GADGET_NCM="${NATIVE_INIT_STAGE0_USB_GADGET_NCM:-0}"
+NATIVE_INIT_STAGE0_USB_GADGET_HID="${NATIVE_INIT_STAGE0_USB_GADGET_HID:-0}"
 NATIVE_INIT_STAGE0_USB_ROLE_FORCE="${NATIVE_INIT_STAGE0_USB_ROLE_FORCE:-0}"
 NATIVE_INIT_STAGE0_USB_DRIVER_DIAG="${NATIVE_INIT_STAGE0_USB_DRIVER_DIAG:-0}"
 NATIVE_INIT_STAGE0_USB_DRIVER_BIND="${NATIVE_INIT_STAGE0_USB_DRIVER_BIND:-0}"
@@ -319,6 +322,14 @@ if [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" = "1" ] && [ "$NATIVE_INIT_STAGE0_PO
 fi
 if [ "$NATIVE_INIT_STAGE0_USB_GADGET_NCM" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_USB_GADGET_NCM requires NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_GADGET_HID" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_CONTROL_BIND" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_USB_GADGET_HID requires NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_USB_GADGET_NCM" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_GADGET_HID" = "1" ]; then
+    echo "ERROR: only one USB gadget function override may be enabled" >&2
     exit 1
 fi
 if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ] && [ "$NATIVE_INIT_STAGE0_USB_CONTROL" != "1" ]; then
@@ -528,6 +539,9 @@ fi
 if [ "$NATIVE_INIT_STAGE0_USB_GADGET_NCM" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_GADGET_NCM=1)
 fi
+if [ "$NATIVE_INIT_STAGE0_USB_GADGET_HID" = "1" ]; then
+    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_USB_GADGET_HID=1)
+fi
 if [ "$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" = "1" ]; then
     AARCH64_CFLAGS+=(
         -DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1
@@ -589,6 +603,7 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_usb_control=$NATIVE_INIT_STAGE0_USB_CONTROL"
     echo "native_init_stage0_usb_control_bind=$NATIVE_INIT_STAGE0_USB_CONTROL_BIND"
     echo "native_init_stage0_usb_gadget_ncm=$NATIVE_INIT_STAGE0_USB_GADGET_NCM"
+    echo "native_init_stage0_usb_gadget_hid=$NATIVE_INIT_STAGE0_USB_GADGET_HID"
     echo "native_init_stage0_usb_role_force=$NATIVE_INIT_STAGE0_USB_ROLE_FORCE"
     echo "native_init_stage0_usb_driver_diag=$NATIVE_INIT_STAGE0_USB_DRIVER_DIAG"
     echo "native_init_stage0_usb_driver_bind=$NATIVE_INIT_STAGE0_USB_DRIVER_BIND"

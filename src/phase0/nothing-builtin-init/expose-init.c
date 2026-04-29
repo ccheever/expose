@@ -143,6 +143,10 @@
 #define EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM 0
 #endif
 
+#ifndef EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+#define EXPOSE_ENABLE_STAGE0_USB_GADGET_HID 0
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE
 #define EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE 0
 #endif
@@ -234,6 +238,14 @@
 
 #if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM && !EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
 #error EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM requires EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_HID && !EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#error EXPOSE_ENABLE_STAGE0_USB_GADGET_HID requires EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#endif
+
+#if (EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM + EXPOSE_ENABLE_STAGE0_USB_GADGET_HID) > 1
+#error stage0 USB gadget function modes are mutually exclusive
 #endif
 
 #if EXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE && !EXPOSE_ENABLE_STAGE0_USB_CONTROL
@@ -2216,6 +2228,31 @@ static int stage0_symlink_logged(const char *target, const char *path) {
 }
 #endif
 
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+static int stage0_write_config_bytes(const char *path, const unsigned char *content, size_t length) {
+    int fd;
+    ssize_t written;
+
+    fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=stage0_usb_write_open_failed path=%s errno=%d", path, errno);
+        return -1;
+    }
+
+    written = write(fd, content, length);
+    if (written != (ssize_t)length) {
+        kmsgf("event=stage0_usb_write_failed path=%s requested=%zu written=%zd errno=%d",
+            path, length, written, errno);
+        (void)close(fd);
+        return -1;
+    }
+
+    (void)close(fd);
+    kmsgf("event=stage0_usb_write path=%s bytes=%zu result=ok", path, length);
+    return 0;
+}
+#endif
+
 static int stage0_create_char_node_from_sysfs(const char *dev_path, const char *node_path) {
     char dev_text[64];
     unsigned int major;
@@ -2445,7 +2482,32 @@ static int stage0_usb_record_setup_result(const char *step, int result) {
 
 static int stage0_bind_control_gadget(const char *udc_name) {
     const char *gadget = "/config/usb_gadget/expose";
-#if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+    static const unsigned char hid_report_desc[] = {
+        0x06, 0x00, 0xff,       /* Usage Page (Vendor Defined 0xff00) */
+        0x09, 0x01,             /* Usage (1) */
+        0xa1, 0x01,             /* Collection (Application) */
+        0x15, 0x00,             /* Logical Minimum (0) */
+        0x26, 0xff, 0x00,       /* Logical Maximum (255) */
+        0x75, 0x08,             /* Report Size (8) */
+        0x95, 0x40,             /* Report Count (64) */
+        0x09, 0x01,             /* Usage (1) */
+        0x81, 0x02,             /* Input (Data, Variable, Absolute) */
+        0x95, 0x40,
+        0x09, 0x01,
+        0x91, 0x02,             /* Output (Data, Variable, Absolute) */
+        0x95, 0x40,
+        0x09, 0x01,
+        0xb1, 0x02,             /* Feature (Data, Variable, Absolute) */
+        0xc0                    /* End Collection */
+    };
+    const char *id_product = "0x0106\n";
+    const char *product = "Expose Stage0 HID\n";
+    const char *configuration = "Expose Vendor HID\n";
+    const char *function_name = "hid.usb0";
+    const char *function_dir = "/config/usb_gadget/expose/functions/hid.usb0";
+    const char *function_link = "/config/usb_gadget/expose/configs/c.1/hid.usb0";
+#elif EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
     const char *id_product = "0x0105\n";
     const char *product = "Expose Stage0 NCM\n";
     const char *configuration = "Expose CDC NCM\n";
@@ -2485,7 +2547,17 @@ static int stage0_bind_control_gadget(const char *udc_name) {
 
     failures += STAGE0_USB_SETUP_STEP("funcs", stage0_mkdir_logged("/config/usb_gadget/expose/functions", 0755));
     failures += STAGE0_USB_SETUP_STEP("function", stage0_mkdir_logged(function_dir, 0755));
-#if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+    failures += STAGE0_USB_SETUP_STEP("hid_protocol",
+        stage0_write_config("/config/usb_gadget/expose/functions/hid.usb0/protocol", "0\n"));
+    failures += STAGE0_USB_SETUP_STEP("hid_subclass",
+        stage0_write_config("/config/usb_gadget/expose/functions/hid.usb0/subclass", "0\n"));
+    failures += STAGE0_USB_SETUP_STEP("hid_report_length",
+        stage0_write_config("/config/usb_gadget/expose/functions/hid.usb0/report_length", "64\n"));
+    failures += STAGE0_USB_SETUP_STEP("hid_report_desc",
+        stage0_write_config_bytes("/config/usb_gadget/expose/functions/hid.usb0/report_desc",
+            hid_report_desc, sizeof(hid_report_desc)));
+#elif EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
     (void)stage0_write_config("/config/usb_gadget/expose/functions/ncm.usb0/dev_addr", "02:45:58:50:00:01\n");
     (void)stage0_write_config("/config/usb_gadget/expose/functions/ncm.usb0/host_addr", "02:45:58:50:00:02\n");
 #endif
@@ -2512,7 +2584,8 @@ static int stage0_bind_control_gadget(const char *udc_name) {
 }
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM && \
+        !EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
 static int stage0_usb_console_fd_cached = -1;
 
 static void stage0_usb_console_configure_fd(int fd, int tick) {
@@ -2644,7 +2717,65 @@ static void stage0_usb_console_drain(int fd, int tick, const char *phase) {
 #endif
 
 static void stage0_usb_control_tick(int tick) {
-#if EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
+#if EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+    unsigned char report[64];
+    unsigned char buffer[64];
+    ssize_t result;
+    int saved_errno;
+    int fd;
+    size_t i;
+
+    if (!stage0_usb_control_bound) {
+        return;
+    }
+
+    if (tick != 0 && tick % 5 != 0) {
+        return;
+    }
+
+    if (stage0_create_char_node_from_sysfs("/sys/class/hidg/hidg0/dev", "/dev/hidg0") != 0) {
+        STAGE0_USB_PMSG_MARKER("event=usb_hid_node result=fail tick=%d", tick);
+        return;
+    }
+
+    fd = open("/dev/hidg0", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        saved_errno = errno;
+        kmsgf("event=stage0_usb_hid_open_failed path=/dev/hidg0 errno=%d tick=%d",
+            saved_errno, tick);
+        STAGE0_USB_PMSG_MARKER("event=usb_hid_open result=fail tick=%d errno=%d",
+            tick, saved_errno);
+        errno = saved_errno;
+        return;
+    }
+
+    memset(report, 0, sizeof(report));
+    report[0] = 'E';
+    report[1] = 'X';
+    report[2] = 'P';
+    report[3] = 'O';
+    report[4] = (unsigned char)(tick & 0xff);
+    for (i = 5; i < sizeof(report); i++) {
+        report[i] = (unsigned char)i;
+    }
+
+    result = write(fd, report, sizeof(report));
+    saved_errno = errno;
+    kmsgf("event=stage0_usb_hid_write tick=%d result=%zd errno=%d",
+        tick, result, saved_errno);
+    STAGE0_USB_PMSG_MARKER("event=usb_hid_write tick=%d result=%zd errno=%d",
+        tick, result, saved_errno);
+
+    result = read(fd, buffer, sizeof(buffer));
+    saved_errno = errno;
+    kmsgf("event=stage0_usb_hid_read tick=%d result=%zd errno=%d",
+        tick, result, saved_errno);
+    if (result > 0) {
+        STAGE0_USB_PMSG_MARKER("event=usb_hid_read tick=%d bytes=%zd", tick, result);
+    }
+
+    (void)close(fd);
+#elif EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM
     int net_count;
 
     if (!stage0_usb_control_bound) {
