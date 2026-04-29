@@ -16,6 +16,8 @@ FINAL_WRITE="${FINAL_WRITE:-}"
 FINAL_WRITE_DELAY_SECONDS="${FINAL_WRITE_DELAY_SECONDS:-0}"
 OUTPUT_DIR_ARG=""
 reader_pid=""
+OUTPUT_DIR=""
+FINALIZED=0
 
 usage() {
     cat >&2 <<EOF
@@ -91,10 +93,26 @@ write_command() {
     fi
 }
 
-cleanup() {
+stop_reader() {
     if [ -n "$reader_pid" ] && kill -0 "$reader_pid" >/dev/null 2>&1; then
         kill "$reader_pid" >/dev/null 2>&1 || true
         wait "$reader_pid" >/dev/null 2>&1 || true
+    fi
+}
+
+cleanup() {
+    set +e
+    stop_reader
+    if [ -n "$OUTPUT_DIR" ] && [ -d "$OUTPUT_DIR" ] && [ "$FINALIZED" -eq 0 ]; then
+        capture_serial_devices >"$OUTPUT_DIR/serial-devices.final.txt"
+        {
+            echo "finished_utc=$(timestamp_utc)"
+            echo "result=interrupted"
+            if [ -f "$OUTPUT_DIR/serial-read.txt" ]; then
+                echo "serial_read_bytes=$(wc -c <"$OUTPUT_DIR/serial-read.txt" | tr -d ' ')"
+            fi
+        } >>"$OUTPUT_DIR/summary.txt"
+        FINALIZED=1
     fi
 }
 
@@ -236,12 +254,13 @@ else
     echo "reader_still_running=no" >>"$OUTPUT_DIR/summary.txt"
 fi
 
-cleanup
+stop_reader
 
 {
     echo "finished_utc=$(timestamp_utc)"
     echo "result=ok"
     echo "serial_read_bytes=$(wc -c <"$OUTPUT_DIR/serial-read.txt" | tr -d ' ')"
 } >>"$OUTPUT_DIR/summary.txt"
+FINALIZED=1
 
 echo "Saved macOS serial console bundle to: $OUTPUT_DIR"
