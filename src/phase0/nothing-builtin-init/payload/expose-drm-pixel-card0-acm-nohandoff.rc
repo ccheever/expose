@@ -1,0 +1,10 @@
+# Expose stage0 Pixel DRM card0 no-handoff payload with ACM observation.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - use the proven Pixel KMS tuple while USB ACM captures live status.
+log begin pixel drm card0 acm nohandoff payload
+stat drm_card0 /dev/dri/card0
+drm-inventory pixel-card0-acm-nohandoff-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
+drm-target-smoke pixel-card0-acm-nohandoff /dev/dri/card0 10 30 /tmp/expose-control/drm-target.txt 497 31 252 1344 2992 postmin
+read-file drm_inventory_result /tmp/expose-control/drm-inventory.txt 1536 /tmp/expose-control/drm-inventory-readback.txt
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log done pixel drm card0 acm nohandoff payload

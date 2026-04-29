@@ -1,0 +1,14 @@
+# Expose stage0 Pixel DRM card0 targeted KMS payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - Pixel card0 inventory selected this connector/CRTC/plane/mode tuple.
+log begin pixel drm card0 target payload
+stat drm_card0 /dev/dri/card0
+list-dir drm_sys /sys/class/drm 24 /tmp/expose-control/pixel-drm-sys.txt
+drm-inventory pixel-card0-target-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
+drm-core-state pixel-card0-target-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 497 31 252
+drm-target-smoke pixel-card0-target /dev/dri/card0 10 20 /tmp/expose-control/drm-target.txt 497 31 252 1344 2992 postmin
+drm-core-state pixel-card0-target-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 497 31 252
+read-file drm_inventory_result /tmp/expose-control/drm-inventory.txt 1536 /tmp/expose-control/drm-inventory-readback.txt
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+read-file drm_core_pre_result /tmp/expose-control/drm-core-pre.txt 512 /tmp/expose-control/drm-core-pre-readback.txt
+read-file drm_core_post_result /tmp/expose-control/drm-core-post.txt 512 /tmp/expose-control/drm-core-post-readback.txt
+log done pixel drm card0 target payload

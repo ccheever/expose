@@ -6,13 +6,15 @@ Related: LLP 0120, LLP 0108, LLP 0124, docs/pixel-s0p-platform-device-diagnostic
 
 ## Decision
 
-Current classification: **Path B for display-driver locality; Pixel D1b is blocked on an ICC/display-encoder supplier chain, not on UFS or generic module loading**.
+Current classification: **Path B for display-driver locality; Pixel can now bring up the primary DRM/KMS surface in the handoff-marker lane, but is not D6-complete**.
 
 Under LLP 0120's D1 display categories, Pixel 10 Pro XL is not a Path A/fbcon lucky case on current evidence. The stock display stack is a vendor-module DRM/KMS path: Verisilicon display DRM on `card0`, Google panel/connector helpers, MIPI DSI/CDPHY helpers, a G2D DRM node on `card1`, and a PowerVR GPU node on `card2` / `renderD128`.
 
-The console substrate is also not a framebuffer-console path today. Stock Android exposes `/sys/class/drm` and `/dev/dri`, while `/sys/class/graphics`, `/dev/fb0`, `/dev/tty0`, and `/dev/tty1` are absent. The next D3-facing Pixel probe should therefore target a bounded DRM/KMS text renderer or display-module no-handoff inventory, not fbdev/VT.
+The console substrate is also not a framebuffer-console path today. Stock Android exposes `/sys/class/drm` and `/dev/dri`, while `/sys/class/graphics`, `/dev/fb0`, `/dev/tty0`, and `/dev/tty1` are absent. Pixel D3-facing work should therefore target a bounded DRM/KMS text renderer and explicit visibility/control evidence, not fbdev/VT.
 
-This is a D1a stock-artifact and stock-Android decision plus D1b retained-marker evidence. The no-handoff probes proved recoverability, and the later handoff-marker probes proved Expose-owned PID 1 can load the bounded Pixel storage/display module list before stock init. They still did **not** produce a drawable display node before stock init.
+This is a D1a stock-artifact and stock-Android decision plus D1b retained-marker evidence. The no-handoff probes proved recoverability, and the later handoff-marker probes proved Expose-owned PID 1 can load the bounded Pixel storage/display module list before stock init. The DA9188 GPIO, SLG/BMEA, and payload-dispatch follow-ups then produced `/sys/class/drm/card0`, `/dev/dri/card0`, the panel links, and a successful atomic nonblocking target commit before stock init in the handoff-marker lane.
+
+This is a major Pixel promotion for the display substrate, not a D6 promotion. The no-handoff visible/ACM attempts returned to fastboot and restored stock, but they did not retain internal evidence through `/data/local/tmp`, `/debug_ramdisk`, pmsg/pstore/logcat, or ACM. Pixel remains behind the Nothing lead lane on same-boot no-handoff evidence/control and physical visibility proof.
 
 ## LLP 0120 vs LLP 0124 Name Mapping
 
@@ -311,7 +313,12 @@ Pixel's stock display surface is DRM/KMS-oriented, not fbdev/VT-oriented:
 - The active panel identity is consistent with `google-mtea` / `BMEA-A0D-00`, which maps to the `panel-gs-bmea.ko` alias set.
 - The stock pipeline uses Android HWC and PowerVR userspace, but D6 only needs text on the built-in panel, not GPU acceleration.
 
-That makes the next useful Pixel display question narrower: can Expose's `init_boot` wrapper lane load enough of the stock display DRM path, before stock init, to expose a drawable `/dev/dri/card0` or equivalent KMS surface?
+That question is now answered in the handoff-marker lane: Expose's `init_boot`
+wrapper can load enough of the stock display path before stock init to expose
+`/sys/class/drm/card0`, `/dev/dri/card0`, and the primary DSI/panel links. The
+remaining Pixel display question is whether that KMS success can be converted
+into physically visible text under no-handoff with a reliable evidence/control
+channel.
 
 ## Handoff Marker Result
 
@@ -464,26 +471,160 @@ ro.bootimage.expose.dispexact=g=google-icc_s=google-icc_c=vs-dc_h=dw-mipi-dsi2h-
 ro.bootimage.expose.dispdefsample=dsi2host.0_
 ```
 
-Interpretation: the earlier ICC/DC blocker is cleared. The remaining named
-blocker is now `sswrp_dpu@ec00000:dp-encoder` failing to bind to `vs_dp`
-before stock init. Stock Android exposes `card0` while the MIPI-DSI child still
-appears unbound to the shell, so the MIPI child is not currently the leading
-card0 gate. The next Pixel probe should add retained markers for
-`/sys/bus/platform/drivers/vs_dp` existence and the exact bind errno/result for
-`sswrp_dpu@ec00000:dp-encoder`.
+Interpretation at this point in the sequence: the earlier ICC/DC blocker was
+cleared, and the remaining named blocker had narrowed to
+`sswrp_dpu@ec00000:dp-encoder` failing to bind to `vs_dp` before stock init.
+The next section supersedes that blocker.
+
+## DA9188/BMEA Card0 Result
+
+The next display-substrate follow-up added the missing DA9188 GPIO and
+SLG/BMEA-related closure. That cleared the remaining pre-stock-init display
+bind path in the handoff-marker lane:
+
+```text
+artifact=/home/ccheever/expose-build/images/pixel-d1b-display-da9188-gpio-bmea-slg-handoff-props-001/init_boot.img
+sha256=9a51407d81bebf1cea3807ed7be52752f3d538c527e96d92ccf589be232502a1
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-da9188-gpio-bmea-slg-handoff-props-001/run-20260429T-display-da9188-gpio-bmea-slg.summary.txt
+evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T134020Z
+evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T134030Z
+```
+
+Retained facts:
+
+```text
+/sys/class/drm/card0=1
+/dev/dri/card0=1
+driver=vs-drm registered/bound
+dsi2host=bound
+panel=panel-gs-bmea
+panel_compatible=google_gs-mtea
+primary_panel_link=present
+dsi0_panel_link=present
+da9188_gpio=bound
+slg_core_regulator_gpio=bound
+module_failures=0
+```
+
+Interpretation: the old `icc_gmc` / `icc_gsw` / `vs_dp` / panel supplier path is
+no longer the current Pixel display blocker. Pixel now has a real pre-stock-init
+primary KMS surface in the handoff-marker lane.
+
+## Card0 KMS Payload Results
+
+The first payload run used the fixed payload dispatch path to inventory the
+primary KMS target while still handing off to stock init:
+
+```text
+artifact=/home/ccheever/expose-build/images/pixel-d1b-display-card0-inventory-control-handoff-props-002/init_boot.img
+sha256=a4e5ad41b6e8bc0eac5cedf4e399c0c76486ec827450ccb2aa9c4ab7c311d710
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-card0-inventory-control-handoff-props-002/run-20260429T-display-card0-inventory-control.summary.txt
+evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T140227Z
+evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T140238Z
+```
+
+It discovered the target tuple:
+
+```text
+connector=497
+encoder=468
+crtc=31
+plane=252
+mode=1344x2992
+format=XR24
+paydrminv=r=ok_st=planes_c=2_e=5_k=4_p=14_t=497:468:31:252:1344x2992:XR24
+```
+
+The targeted smoke payload then used that tuple:
+
+```text
+artifact=/home/ccheever/expose-build/images/pixel-d1b-display-card0-target-postmin-handoff-props-001/init_boot.img
+sha256=1002911f46be9fdc5ce492406ed7663fa8dba7f345b12211ce4afb38a2f32901
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-card0-target-postmin-handoff-props-001/run-20260429T-display-card0-target-postmin.summary.txt
+evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T140900Z
+evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T140910Z
+```
+
+Retained payload result:
+
+```text
+paydrmtgt=r=ok_st=atomic_child_m=target-atomic-child-nonblock_t=497:31:252:1344x2992:XR24:504:e0
+```
+
+Interpretation: Pixel has crossed the software KMS gate in the handoff-marker
+lane. `/dev/dri/card0` exists, the primary display target is identifiable, and a
+dumb-buffer atomic `TEST_ONLY` plus child nonblocking real commit returned
+success (`errno=0`). Physical visibility and no-handoff retention remain
+separate gates.
+
+## No-Handoff Visibility Attempts
+
+Two no-handoff follow-ups intentionally avoided stock init after programming the
+Pixel target:
+
+```text
+visible_artifact=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/init_boot.img
+visible_sha256=f94b946b61d32ddbc0bb7ca8b5f618996fa5355710f4e0e670e128ca44003f77
+visible_summary=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/run-20260429T-visible-nohandoff.summary.txt
+visible_recovery=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/recovery-watch-20260429T1425Z.log
+
+acm_artifact=/home/ccheever/expose-build/images/pixel-d3-card0-acm-nohandoff-bootloader-001/init_boot.img
+acm_sha256=d48196a455de545daa773e4505a484d65b335353ada7f1c371cd57cedb351fd1
+acm_summary=/home/ccheever/expose-build/images/pixel-d3-card0-acm-nohandoff-bootloader-001/run-20260429T-acm-nohandoff.summary.txt
+acm_monitor=/home/ccheever/expose-build/images/pixel-d3-card0-acm-nohandoff-bootloader-001/run-20260429T-acm-nohandoff.acm-monitor
+```
+
+Both runs were recoverable: Pixel eventually returned to fastboot as serial
+`58160DLCQ001ZL`, product `mustang`, stock `init_boot_b` was restored, and
+Android returned to `sys.boot_completed=1` on `CP1A.260405.005`. The second run
+used a 600-second fastboot-return window and completed inside it.
+
+No no-handoff internal marker survived. The data marker at
+`/data/local/tmp/expose-stage0-marker.txt` was absent after restore,
+`/debug_ramdisk/expose-stage0-marker.txt` was absent, production Android did
+not expose useful pmsg/pstore/dmesg/previous-logcat data, and the ACM monitor
+ended `result=no_device`.
+
+Interpretation: Pixel no-handoff display attempts are recoverable, but further
+unattended no-handoff repeats have low value until there is a better live or
+retained evidence channel, or until an operator can observe the panel during
+the visible hold.
+
+The D1b no-handoff runner now defaults `WAIT_FOR_FASTBOOT_RETURN_SECONDS=600`
+and keeps an additional 600-second recovery watch after a primary timeout before
+declaring the run unrecovered. This matches the observed Pixel return timing and
+reduces the need for a separate manual watcher.
 
 ## Next Probe
 
-Keep Pixel as an active parallel hedge while Nothing remains the D6 lead lane.
-Do not repeat the current D1b ACM images unchanged. If Pixel work continues for
-D6, the next useful display step is the `vs_dp` diagnostic above, not another
-broad supplier list. Any such build should run on the Hetzner builders, then be
-copied to `build-machine` only for physical phone orchestration.
+Keep Pixel as an active parallel display-substrate co-lead candidate while
+Nothing remains the D6 lead lane. Do not repeat the current no-handoff ACM or
+data-marker images unchanged. The next useful Pixel step is one of:
 
-S0.P and D1a.P stay useful; D1b.P is not promoted because no run produced
-`/dev/dri/card0` or a drawable KMS/fbdev/VT surface before stock init. Pixel is
-worth one more targeted `vs_dp` probe in parallel, but it should not be treated
-as the D6 display co-lead until that probe produces `card0`.
+1. an attended no-handoff visible-hold run using the proven
+   `497:31:252:1344x2992:XR24` tuple, with the operator watching the panel; or
+2. a new no-handoff evidence channel that can be read before fastboot restore or
+   from stock Android without root; or
+3. a narrow handoff-marker renderer iteration if it teaches something about the
+   target tuple that can reduce the next attended run.
+
+Attended visible-hold command template for `build-machine`:
+
+```sh
+ANDROID_SERIAL=58160DLCQ001ZL \
+FASTBOOT_SERIAL=58160DLCQ001ZL \
+PROBE_LABEL=pixel-d3-card0-visible-nohandoff-bootloader-001 \
+PROBE_INIT_BOOT_IMAGE=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/init_boot.img \
+EXPECTED_PROBE_INIT_BOOT_SHA256=f94b946b61d32ddbc0bb7ca8b5f618996fa5355710f4e0e670e128ca44003f77 \
+WAIT_FOR_FASTBOOT_RETURN_SECONDS=600 \
+RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS=600 \
+scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+```
+
+Any further Pixel builds should run on the Hetzner builders, then be copied to
+`build-machine` only for serial-pinned physical phone orchestration. Pixel is
+not D6-complete and should not start destructive writable-rootfs work until a
+Pixel-specific persistence/recovery decision exists.
 
 ## Serial Discipline
 

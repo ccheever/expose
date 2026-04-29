@@ -24,8 +24,12 @@ Important optional environment:
   PROBE_BOOT_IMAGE                   Source common/GKI boot image to fastboot boot.
   STOCK_INIT_BOOT_IMAGE              Stock init_boot image to restore.
   SUMMARY_PATH                       Output summary path.
-  WAIT_FOR_FASTBOOT_RETURN_SECONDS   Defaults to 420; first D1b run returned
-                                     after the original 180s timeout.
+  WAIT_FOR_FASTBOOT_RETURN_SECONDS   Defaults to 600; Pixel no-handoff display
+                                     probes have returned after several minutes.
+  RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS
+                                     Defaults to 600; if the primary wait
+                                     times out, keep watching for fastboot and
+                                     restore stock before failing.
   POLL_LOG_PATH                      Host USB visibility poll log.
   USB_POLL_INTERVAL_SECONDS          Defaults to 10.
   ENABLE_LINUX_ACM_MONITOR           Set to 1 to run the Linux ttyACM monitor.
@@ -61,7 +65,8 @@ PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-x
 STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img}"
 SUMMARY_PATH="${SUMMARY_PATH:-$OUTPUT_ROOT/pixel-d1b-prekeyboard-$STAMP.summary.txt}"
 POLL_LOG_PATH="${POLL_LOG_PATH:-${SUMMARY_PATH%.summary.txt}.poll.txt}"
-WAIT_FOR_FASTBOOT_RETURN_SECONDS="${WAIT_FOR_FASTBOOT_RETURN_SECONDS:-420}"
+WAIT_FOR_FASTBOOT_RETURN_SECONDS="${WAIT_FOR_FASTBOOT_RETURN_SECONDS:-600}"
+RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS="${RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS:-600}"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-180}"
 WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-180}"
 POST_RESTORE_SETTLE_SECONDS="${POST_RESTORE_SETTLE_SECONDS:-5}"
@@ -71,6 +76,7 @@ ACM_MONITOR_OUTPUT_DIR="${ACM_MONITOR_OUTPUT_DIR:-${SUMMARY_PATH%.summary.txt}.a
 ACM_MONITOR_OPEN_TIMEOUT_SECONDS="${ACM_MONITOR_OPEN_TIMEOUT_SECONDS:-$WAIT_FOR_FASTBOOT_RETURN_SECONDS}"
 ACM_MONITOR_CAPTURE_SECONDS="${ACM_MONITOR_CAPTURE_SECONDS:-$WAIT_FOR_FASTBOOT_RETURN_SECONDS}"
 ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS="${ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS:-2}"
+TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-/data/local/tmp/expose-stage0-marker.txt}"
 
 PROBE_FLASHED=0
 INIT_BOOT_PARTITION=""
@@ -305,6 +311,14 @@ stop_acm_monitor() {
     ACM_MONITOR_PID=""
 }
 
+write_fastboot_return_restore_begin() {
+    {
+        echo "fastboot_return_product=$(fastboot_cmd getvar product 2>&1 | awk -F': ' '$1 ~ /product/ { print $2; exit }' | trim_cr)"
+        echo "fastboot_return_slot=$(fastboot_cmd getvar current-slot 2>&1 | awk -F': ' '/current-slot/ { gsub(/\r/, "", $2); print $2; exit }')"
+        echo "restore_stock_init_boot_begin=1"
+    } >>"$SUMMARY_PATH"
+}
+
 cleanup() {
     stop_acm_monitor
     restore_stock_if_needed
@@ -318,6 +332,7 @@ capture_post_restore_evidence() {
     EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
     PROBE_LABEL="$PROBE_LABEL-postrestore" \
     PROBE_BOOT_IMAGE="$PROBE_BOOT_IMAGE" \
+    TARGET_MARKER_PATH="$TARGET_MARKER_PATH" \
     WAIT_FOR_ADB_SECONDS="$WAIT_FOR_ADB_SECONDS" \
     WAIT_FOR_BOOT_COMPLETED_SECONDS="$WAIT_FOR_BOOT_COMPLETED_SECONDS" \
     "$SCRIPT_DIR/collect-pixel-10-pro-xl-probe-evidence.sh" >>"$SUMMARY_PATH" 2>&1
@@ -373,11 +388,13 @@ trap cleanup EXIT
     echo "poll_log_path=$POLL_LOG_PATH"
     echo "usb_poll_interval_seconds=$USB_POLL_INTERVAL_SECONDS"
     echo "wait_for_fastboot_return_seconds=$WAIT_FOR_FASTBOOT_RETURN_SECONDS"
+    echo "recovery_watch_after_timeout_seconds=$RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS"
     echo "enable_linux_acm_monitor=$ENABLE_LINUX_ACM_MONITOR"
     echo "acm_monitor_output_dir=$ACM_MONITOR_OUTPUT_DIR"
     echo "acm_monitor_open_timeout_seconds=$ACM_MONITOR_OPEN_TIMEOUT_SECONDS"
     echo "acm_monitor_capture_seconds=$ACM_MONITOR_CAPTURE_SECONDS"
     echo "acm_monitor_first_write_delay_seconds=$ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS"
+    echo "target_marker_path=$TARGET_MARKER_PATH"
     echo "host_user=$(id -un 2>/dev/null || true)"
     echo "host_groups=$(id -nG 2>/dev/null | tr ' ' ',' || true)"
     if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
@@ -424,16 +441,28 @@ start_acm_monitor
 
 if wait_for_fastboot_return_with_poll "$WAIT_FOR_FASTBOOT_RETURN_SECONDS"; then
     stop_acm_monitor
-    {
-        echo "no_handoff_fastboot_return=1"
-        echo "fastboot_return_product=$(fastboot_cmd getvar product 2>&1 | awk -F': ' '$1 ~ /product/ { print $2; exit }' | trim_cr)"
-        echo "fastboot_return_slot=$(fastboot_cmd getvar current-slot 2>&1 | awk -F': ' '/current-slot/ { gsub(/\r/, "", $2); print $2; exit }')"
-        echo "restore_stock_init_boot_begin=1"
-    } >>"$SUMMARY_PATH"
+    echo "no_handoff_fastboot_return=1" >>"$SUMMARY_PATH"
+    write_fastboot_return_restore_begin
 else
     echo "no_handoff_fastboot_return=0" >>"$SUMMARY_PATH"
-    echo "ERROR: Timed out waiting for no-handoff probe to return to fastboot." >&2
-    exit 1
+    if [ "$RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS" -gt 0 ]; then
+        echo "recovery_watch_after_timeout_begin=1" >>"$SUMMARY_PATH"
+        capture_host_usb_snapshot "recovery-watch-start"
+        if wait_for_fastboot "$RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS"; then
+            capture_host_usb_snapshot "recovery-watch-fastboot-return"
+            echo "recovery_watch_after_timeout_return=1" >>"$SUMMARY_PATH"
+            stop_acm_monitor
+            write_fastboot_return_restore_begin
+        else
+            capture_host_usb_snapshot "recovery-watch-timeout"
+            echo "recovery_watch_after_timeout_return=0" >>"$SUMMARY_PATH"
+            echo "ERROR: Timed out waiting for no-handoff probe to return to fastboot." >&2
+            exit 1
+        fi
+    else
+        echo "ERROR: Timed out waiting for no-handoff probe to return to fastboot." >&2
+        exit 1
+    fi
 fi
 
 assert_fastboot_product
@@ -455,6 +484,7 @@ EVIDENCE_DIR="$(capture_post_restore_evidence)"
     echo "postrestore_expose_stage0_last_count=$(grep -h -c 'EXPOSE-STAGE0' "$EVIDENCE_DIR"/logcat-last-*.txt 2>/dev/null | awk '{s+=$1} END {print s+0}')"
     echo "postrestore_pre_keyboard_count=$(grep -h -c 'pre_keyboard' "$EVIDENCE_DIR"/logcat-last-*.txt 2>/dev/null | awk '{s+=$1} END {print s+0}')"
     echo "postrestore_drm_marker_lines=$(grep -h 'pre_keyboard\\|stage0_poll\\|stage0_ufs\\|usb_.*bind\\|stage0_control\\|stage0_payload' "$EVIDENCE_DIR"/logcat-last-*.txt 2>/dev/null | tail -40 | tr '\n' '|' | trim_cr || true)"
+    echo "postrestore_target_marker_compact=$(grep -E '^(mode|display_card0|display_card0_dev|display_mipi_dsi_bound|display_mipi_dsi_driver|display_primary_panel|payload_drm_inventory|payload_drm_target)=' "$EVIDENCE_DIR/target-marker.txt" 2>/dev/null | tr '\n' '|' | trim_cr || true)"
     echo "result=done"
 } >>"$SUMMARY_PATH"
 

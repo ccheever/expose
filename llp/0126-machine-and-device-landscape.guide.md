@@ -168,6 +168,15 @@ export EXPECTED_FASTBOOT_PRODUCT=mustang
 
 Known local issue: silver no-handoff ACM can enumerate on `/dev/ttyACM0`, but user permissions have blocked opening it in at least one D1b run. See `docs/nothing-phone-4a-pro-display-path-decision.md`.
 
+Current Pixel lane note, 2026-04-29: the Pixel 10 Pro XL attached here has
+been restored to stock after the latest no-handoff runs and must still be
+addressed with serial `58160DLCQ001ZL`. Pixel builds now belong on the Hetzner
+builders, especially Builder 1/2; this host should only receive copied artifacts
+for physical `adb`/`fastboot` orchestration and evidence capture. Do not repeat
+unattended Pixel no-handoff visible/ACM probes unchanged: the handoff-marker
+lane now has `card0` and a successful KMS target commit, but the no-handoff ACM
+route ended `result=no_device` and no `/data/local/tmp` marker survived.
+
 ## Windows Bench
 
 The Windows machine is the reliable path into Nothing Phone service tooling and pink-unit recovery operations.

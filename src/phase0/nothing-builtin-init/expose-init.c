@@ -381,6 +381,12 @@ static int stage0_marker_display_deferred_dsi = -1;
 static int stage0_marker_display_deferred_panel = -1;
 static int stage0_marker_display_deferred_ec = -1;
 static int stage0_marker_display_bind_attempted = 0;
+static int stage0_marker_display_uevent_attempted = -1;
+static int stage0_marker_display_uevent_ok = -1;
+static int stage0_marker_display_uevent_failed = -1;
+static int stage0_marker_display_reprobe_attempted = -1;
+static int stage0_marker_display_reprobe_ok = -1;
+static int stage0_marker_display_reprobe_failed = -1;
 static int stage0_marker_display_icc_gmc_exists = -1;
 static int stage0_marker_display_icc_gmc_bound = -1;
 static int stage0_marker_display_icc_gsw_exists = -1;
@@ -420,6 +426,26 @@ static int stage0_marker_display_vsdrm_bind_result = -2;
 static int stage0_marker_display_vsdrm_bind_errno = -1;
 static int stage0_marker_display_mipi_bind_result = -2;
 static int stage0_marker_display_mipi_bind_errno = -1;
+static int stage0_marker_display_da9188_gpio_exists = -1;
+static int stage0_marker_display_da9188_gpio_bound = -1;
+static int stage0_marker_display_da9188_gpio_bind_result = -2;
+static int stage0_marker_display_da9188_gpio_bind_errno = -1;
+static int stage0_marker_display_slg_i2c_exists = -1;
+static int stage0_marker_display_slg_i2c_bound = -1;
+static int stage0_marker_display_slg_i2c_bind_result = -2;
+static int stage0_marker_display_slg_i2c_bind_errno = -1;
+static int stage0_marker_display_slg_reg_exists = -1;
+static int stage0_marker_display_slg_reg_bound = -1;
+static int stage0_marker_display_slg_reg_bind_result = -2;
+static int stage0_marker_display_slg_reg_bind_errno = -1;
+static int stage0_marker_display_slg_gpio_exists = -1;
+static int stage0_marker_display_slg_gpio_bound = -1;
+static int stage0_marker_display_slg_gpio_bind_result = -2;
+static int stage0_marker_display_slg_gpio_bind_errno = -1;
+static int stage0_marker_display_s2dos_exists = -1;
+static int stage0_marker_display_s2dos_bound = -1;
+static int stage0_marker_display_s2dos_bind_result = -2;
+static int stage0_marker_display_s2dos_bind_errno = -1;
 static int stage0_marker_pre_keyboard_captured = -1;
 static int stage0_marker_pre_keyboard_tick = -1;
 static int stage0_marker_pre_keyboard_drm_count = -1;
@@ -447,6 +473,17 @@ static char stage0_marker_display_deferred_sample[96] = "-";
 static char stage0_marker_display_driver_sample[64] = "-";
 static char stage0_marker_display_exact_sample[96] = "-";
 static char stage0_marker_display_mipi_dsi_driver_sample[64] = "-";
+static char stage0_marker_display_mipi_dsi_modalias_sample[96] = "-";
+static char stage0_marker_display_mipi_dsi_compatible_sample[96] = "-";
+static char stage0_marker_display_mipi_dsi_name_sample[64] = "-";
+static char stage0_marker_display_mipi_dsi_override_sample[64] = "-";
+static char stage0_marker_display_slg_i2c_name_sample[64] = "-";
+static char stage0_marker_display_slg_i2c_modalias_sample[96] = "-";
+static char stage0_marker_display_slg_i2c_compatible_sample[96] = "-";
+static char stage0_marker_display_slg_sample[96] = "-";
+static char stage0_marker_display_kmsg_sample[128] = "-";
+static char stage0_marker_payload_drm_inventory_sample[96] = "-";
+static char stage0_marker_payload_drm_target_sample[96] = "-";
 static char stage0_marker_pre_keyboard_drm_sample[32] = "-";
 static char stage0_marker_pre_keyboard_graphics_sample[24] = "-";
 static char stage0_marker_pre_keyboard_dri_sample[24] = "-";
@@ -737,6 +774,20 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         "control_plane_ran=%d\n"
         "control_metadata_mounted=%d\n"
         "control_seconds=%d\n"
+        "display_card0=%d\n"
+        "display_card0_dev=%d\n"
+        "display_driver_registered=%d\n"
+        "display_driver_sample=%s\n"
+        "display_subsystem_exists=%d\n"
+        "display_subsystem_bound=%d\n"
+        "display_mipi_dsi_exists=%d\n"
+        "display_mipi_dsi_bound=%d\n"
+        "display_mipi_dsi_driver=%s\n"
+        "display_primary_panel=%d\n"
+        "display_dsi0_panel=%d\n"
+        "display_exact_sample=%s\n"
+        "payload_drm_inventory=%s\n"
+        "payload_drm_target=%s\n"
         "ramdisk_marker_path=%s\n"
         "marker_path=%s\n",
         EXPOSE_INIT_TAG,
@@ -785,13 +836,27 @@ static void format_stage0_data_marker(char *buffer, size_t buffer_size) {
         stage0_marker_control_plane_ran,
         stage0_marker_control_metadata_mounted,
         EXPOSE_STAGE0_CONTROL_SECONDS,
+        stage0_marker_display_card0,
+        stage0_marker_display_card0_dev,
+        stage0_marker_display_driver_registered,
+        stage0_marker_display_driver_sample,
+        stage0_marker_display_subsystem_exists,
+        stage0_marker_display_subsystem_bound,
+        stage0_marker_display_mipi_dsi_exists,
+        stage0_marker_display_mipi_dsi_bound,
+        stage0_marker_display_mipi_dsi_driver_sample,
+        stage0_marker_display_primary_panel,
+        stage0_marker_display_dsi0_panel,
+        stage0_marker_display_exact_sample,
+        stage0_marker_payload_drm_inventory_sample,
+        stage0_marker_payload_drm_target_sample,
         EXPOSE_STAGE0_RAMDISK_MARKER_PATH,
         EXPOSE_STAGE0_DATA_MARKER_PATH);
     buffer[buffer_size - 1] = '\0';
 }
 
 static void publish_stage0_data_marker(void) {
-    char marker[2048];
+    char marker[8192];
     pid_t pid;
 
     // @ref LLP 0114#stage0-data-marker-channel - handoff probes need evidence that survives Android log churn
@@ -1061,6 +1126,12 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         "%s.dispdefec=%d\n"
         "%s.dispdefsample=%s\n"
         "%s.dispbinda=%d\n"
+        "%s.dispuevreq=%d\n"
+        "%s.dispuevok=%d\n"
+        "%s.dispuevfail=%d\n"
+        "%s.disprepreq=%d\n"
+        "%s.disprepok=%d\n"
+        "%s.disprepfail=%d\n"
         "%s.dispiccgmc=%d\n"
         "%s.dispiccgmcb=%d\n"
         "%s.dispiccgsw=%d\n"
@@ -1099,9 +1170,40 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         "%s.dispmdsi=%d\n"
         "%s.dispmdsib=%d\n"
         "%s.dispmdsidrv=%s\n"
+        "%s.dispmdsialias=%s\n"
+        "%s.dispmdsicomp=%s\n"
+        "%s.dispmdsiname=%s\n"
+        "%s.dispmdsiover=%s\n"
+        "%s.dispda9gpio=%d\n"
+        "%s.dispda9gpiob=%d\n"
+        "%s.dispda9gbr=%d\n"
+        "%s.dispda9gbe=%d\n"
+        "%s.dispslgi2c=%d\n"
+        "%s.dispslgi2cb=%d\n"
+        "%s.dispslgbir=%d\n"
+        "%s.dispslgbie=%d\n"
+        "%s.dispslginame=%s\n"
+        "%s.dispslgialias=%s\n"
+        "%s.dispslgicomp=%s\n"
+        "%s.dispslgreg=%d\n"
+        "%s.dispslgregb=%d\n"
+        "%s.dispslgrbr=%d\n"
+        "%s.dispslgrbe=%d\n"
+        "%s.dispslggpio=%d\n"
+        "%s.dispslggpiob=%d\n"
+        "%s.dispslggbr=%d\n"
+        "%s.dispslggbe=%d\n"
+        "%s.disps2dos=%d\n"
+        "%s.disps2dosb=%d\n"
+        "%s.disps2br=%d\n"
+        "%s.disps2be=%d\n"
+        "%s.dispslgsample=%s\n"
         "%s.dispcdphyb=%d\n"
         "%s.dispdpub=%d\n"
         "%s.dispexact=%s\n"
+        "%s.dispkmsg=%s\n"
+        "%s.paydrminv=%s\n"
+        "%s.paydrmtgt=%s\n"
         "%s.prekbd=%d\n"
         "%s.prekbdtick=%d\n"
         "%s.prekbddrm=%d\n"
@@ -1183,6 +1285,12 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_deferred_ec,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_deferred_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_bind_attempted,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_uevent_attempted,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_uevent_ok,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_uevent_failed,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_reprobe_attempted,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_reprobe_ok,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_reprobe_failed,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_icc_gmc_exists,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_icc_gmc_bound,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_icc_gsw_exists,
@@ -1221,9 +1329,40 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_mipi_dsi_exists,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_mipi_dsi_bound,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_mipi_dsi_driver_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_mipi_dsi_modalias_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_mipi_dsi_compatible_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_mipi_dsi_name_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_mipi_dsi_override_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_da9188_gpio_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_da9188_gpio_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_da9188_gpio_bind_result,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_da9188_gpio_bind_errno,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_i2c_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_i2c_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_i2c_bind_result,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_i2c_bind_errno,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_i2c_name_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_i2c_modalias_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_i2c_compatible_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_reg_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_reg_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_reg_bind_result,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_reg_bind_errno,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_gpio_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_gpio_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_gpio_bind_result,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_gpio_bind_errno,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_s2dos_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_s2dos_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_s2dos_bind_result,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_s2dos_bind_errno,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_slg_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_cdphy_bound_count,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_dpu_block_bound_count,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_exact_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_kmsg_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_payload_drm_inventory_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_payload_drm_target_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_pre_keyboard_captured,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_pre_keyboard_tick,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_pre_keyboard_drm_count,
@@ -2139,6 +2278,46 @@ static int module_entry_is_safe(const char *entry) {
         return 0;
     }
 
+    if (strchr(entry, ' ') != 0 || strchr(entry, '\t') != 0) {
+        return 0;
+    }
+
+    return 1;
+}
+
+static void split_module_entry_in_place(char *entry, char **module_name, char **options) {
+    char *cursor;
+
+    *module_name = entry;
+    *options = (char *)"";
+
+    cursor = entry;
+    while (*cursor != '\0' && !is_space_char(*cursor)) {
+        cursor++;
+    }
+
+    if (*cursor == '\0') {
+        return;
+    }
+
+    *cursor = '\0';
+    cursor++;
+    while (*cursor != '\0' && is_space_char(*cursor)) {
+        cursor++;
+    }
+    *options = cursor;
+}
+
+static int module_options_are_safe(const char *options) {
+    size_t i;
+
+    for (i = 0; options[i] != '\0'; i++) {
+        unsigned char value = (unsigned char)options[i];
+        if (value < 0x20 || value == 0x7f) {
+            return 0;
+        }
+    }
+
     return 1;
 }
 
@@ -2221,14 +2400,20 @@ static void stage0_append_module_fail_sample(const char *entry, int err) {
 }
 #endif
 
-static int load_one_stage0_module(const char *entry, int index, int *already_loaded) {
+static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
     char path[256];
+    char *module_name;
+    char *module_options;
     int fd;
     int rc;
     int saved_errno;
 
     *already_loaded = 0;
-    if (!module_entry_is_safe(entry)) {
+
+    // @ref LLP 0120#d3-display-up-per-lane - msm_drm's DSI panel selector is a module parameter in no-handoff stage0.
+    split_module_entry_in_place(entry, &module_name, &module_options);
+
+    if (!module_entry_is_safe(module_name)) {
         kmsgf("event=stage0_module_skip index=%d entry=%s reason=unsafe", index, entry);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
         stage0_append_module_fail_sample(entry, EINVAL);
@@ -2236,10 +2421,20 @@ static int load_one_stage0_module(const char *entry, int index, int *already_loa
         return -1;
     }
 
-    if (snprintf(path, sizeof(path), "%s/%s", EXPOSE_MODULE_BASE_DIR, entry) >= (int)sizeof(path)) {
-        kmsgf("event=stage0_module_skip index=%d entry=%s reason=path_too_long", index, entry);
+    if (!module_options_are_safe(module_options)) {
+        kmsgf("event=stage0_module_skip index=%d entry=%s reason=unsafe_options", index, module_name);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
-        stage0_append_module_fail_sample(entry, ENAMETOOLONG);
+        stage0_append_module_fail_sample(module_name, EINVAL);
+#endif
+        return -1;
+    }
+
+    if (snprintf(path, sizeof(path), "%s/%s", EXPOSE_MODULE_BASE_DIR, module_name) >=
+            (int)sizeof(path)) {
+        kmsgf("event=stage0_module_skip index=%d entry=%s reason=path_too_long", index,
+            module_name);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_append_module_fail_sample(module_name, ENAMETOOLONG);
 #endif
         return -1;
     }
@@ -2247,12 +2442,12 @@ static int load_one_stage0_module(const char *entry, int index, int *already_loa
     fd = open(path, O_RDONLY | O_CLOEXEC);
     saved_errno = errno;
     if (fd < 0 && saved_errno == ENOENT && EXPOSE_EXTRA_MODULE_BASE_DIR[0] != '\0') {
-        if (snprintf(path, sizeof(path), "%s/%s", EXPOSE_EXTRA_MODULE_BASE_DIR, entry) >=
+        if (snprintf(path, sizeof(path), "%s/%s", EXPOSE_EXTRA_MODULE_BASE_DIR, module_name) >=
                 (int)sizeof(path)) {
             kmsgf("event=stage0_module_skip index=%d entry=%s reason=extra_path_too_long",
-                index, entry);
+                index, module_name);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
-            stage0_append_module_fail_sample(entry, ENAMETOOLONG);
+            stage0_append_module_fail_sample(module_name, ENAMETOOLONG);
 #endif
             return -1;
         }
@@ -2263,29 +2458,31 @@ static int load_one_stage0_module(const char *entry, int index, int *already_loa
         kmsgf("event=stage0_module_open_failed index=%d path=%s errno=%d",
             index, path, saved_errno);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
-        stage0_append_module_fail_sample(entry, saved_errno);
+        stage0_append_module_fail_sample(module_name, saved_errno);
 #endif
         return -1;
     }
 
-    rc = (int)syscall(SYS_finit_module, fd, "", 0);
+    rc = (int)syscall(SYS_finit_module, fd, module_options, 0);
     saved_errno = errno;
     (void)close(fd);
 
     if (rc == 0) {
-        kmsgf("event=stage0_module_loaded index=%d path=%s result=ok", index, path);
+        kmsgf("event=stage0_module_loaded index=%d path=%s result=ok options=%d", index, path,
+            module_options[0] != '\0');
         return 0;
     }
 
     if (saved_errno == EEXIST) {
         *already_loaded = 1;
-        kmsgf("event=stage0_module_loaded index=%d path=%s result=exists", index, path);
+        kmsgf("event=stage0_module_loaded index=%d path=%s result=exists options=%d", index,
+            path, module_options[0] != '\0');
         return 0;
     }
 
     kmsgf("event=stage0_module_load_failed index=%d path=%s errno=%d", index, path, saved_errno);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
-    stage0_append_module_fail_sample(entry, saved_errno);
+    stage0_append_module_fail_sample(module_name, saved_errno);
 #endif
     return -1;
 }
@@ -2520,6 +2717,116 @@ static void stage0_sanitize_prop_sample(char *buffer) {
         }
     }
 }
+
+static void stage0_read_sysfs_prop_sample(const char *path, char *output, size_t output_size) {
+    int fd;
+    ssize_t read_len;
+    size_t length;
+
+    if (output_size == 0) {
+        return;
+    }
+    (void)snprintf(output, output_size, "-");
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        (void)snprintf(output, output_size, "open_errno_%d", errno);
+        return;
+    }
+
+    read_len = read(fd, output, output_size - 1);
+    (void)close(fd);
+    if (read_len < 0) {
+        (void)snprintf(output, output_size, "read_errno_%d", errno);
+        return;
+    }
+    if (read_len == 0) {
+        return;
+    }
+
+    sanitize_text(output, read_len);
+    length = strlen(output);
+    while (length > 0 && output[length - 1] == ' ') {
+        output[length - 1] = '\0';
+        length--;
+    }
+    stage0_sanitize_prop_sample(output);
+}
+
+#if EXPOSE_ENABLE_STAGE0_PAYLOAD && \
+        (EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER)
+static void stage0_read_key_value_file_prop_sample(
+        const char *path,
+        const char *key,
+        char *output,
+        size_t output_size) {
+    char buffer[512];
+    int fd;
+    ssize_t read_len;
+    size_t key_len;
+    char *cursor;
+
+    if (output_size == 0) {
+        return;
+    }
+    (void)snprintf(output, output_size, "-");
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        (void)snprintf(output, output_size, "open_errno_%d", errno);
+        return;
+    }
+    read_len = read(fd, buffer, sizeof(buffer) - 1);
+    (void)close(fd);
+    if (read_len < 0) {
+        (void)snprintf(output, output_size, "read_errno_%d", errno);
+        return;
+    }
+    buffer[read_len] = '\0';
+    key_len = strlen(key);
+
+    cursor = buffer;
+    while (*cursor != '\0') {
+        char *line_end = strchr(cursor, '\n');
+        size_t line_len;
+
+        if (line_end == 0) {
+            line_end = cursor + strlen(cursor);
+        }
+        line_len = (size_t)(line_end - cursor);
+        if (line_len > key_len && memcmp(cursor, key, key_len) == 0 &&
+                cursor[key_len] == '=') {
+            size_t value_len = line_len - key_len - 1;
+
+            if (value_len >= output_size) {
+                value_len = output_size - 1;
+            }
+            memcpy(output, cursor + key_len + 1, value_len);
+            output[value_len] = '\0';
+            sanitize_text(output, (ssize_t)value_len);
+            stage0_sanitize_prop_sample(output);
+            return;
+        }
+        cursor = *line_end == '\0' ? line_end : line_end + 1;
+    }
+
+    (void)snprintf(output, output_size, "missing_%s", key);
+    stage0_sanitize_prop_sample(output);
+}
+
+static void stage0_capture_payload_result_markers(void) {
+    stage0_read_key_value_file_prop_sample(
+        "/tmp/expose-control/drm-inventory.txt",
+        "compact",
+        stage0_marker_payload_drm_inventory_sample,
+        sizeof(stage0_marker_payload_drm_inventory_sample));
+    stage0_read_key_value_file_prop_sample(
+        "/tmp/expose-control/drm-target.txt",
+        "compact",
+        stage0_marker_payload_drm_target_sample,
+        sizeof(stage0_marker_payload_drm_target_sample));
+}
+#endif
 
 static void stage0_read_deferred_sample(char *output, size_t output_size) {
     char buffer[1025];
@@ -2923,6 +3230,154 @@ static int stage0_try_mipi_dsi_driver_bind_capture(
     return result;
 }
 
+static void stage0_try_display_uevent_reprobe(const char *phase, int tick, const char *reason) {
+    static const char *const uevent_paths[] = {
+        "/sys/bus/platform/devices/icc_gmc/uevent",
+        "/sys/bus/platform/devices/icc_gsw/uevent",
+        "/sys/bus/platform/devices/3a301000.i2c/uevent",
+        "/sys/bus/i2c/devices/7-0075/uevent",
+        "/sys/bus/platform/devices/slg51002-regulator/uevent",
+        "/sys/bus/platform/devices/slg51002_gpio/uevent",
+        "/sys/bus/platform/devices/ee00000.dc9x00/uevent",
+        "/sys/bus/platform/devices/efd8000.dsi2host/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:display-subsystem/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:gs-dsi0-connector/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:gs-dsi1-connector/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:dp-encoder/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_fe0@0/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_fe1@40000/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_be@80000/uevent",
+        "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_wb@80000/uevent",
+        "/sys/bus/platform/devices/c600000.dwc_dptx/uevent",
+        "/sys/bus/platform/devices/c410000.usb_phy/uevent",
+        "/sys/bus/platform/devices/53d1000.nvmem/uevent",
+        "/sys/bus/platform/devices/efc0000.dw_mipi_cdphy/uevent",
+        "/sys/bus/platform/devices/efe0000.dw_mipi_cdphy/uevent",
+        "/sys/bus/mipi-dsi/devices/efd8000.dsi2host.0/uevent",
+    };
+    static const struct {
+        const char *path;
+        const char *device;
+    } reprobes[] = {
+        { "/sys/bus/platform/drivers_probe", "icc_gmc" },
+        { "/sys/bus/platform/drivers_probe", "icc_gsw" },
+        { "/sys/bus/platform/drivers_probe", "3a301000.i2c" },
+        { "/sys/bus/i2c/drivers_probe", "7-0075" },
+        { "/sys/bus/platform/drivers_probe", "slg51002-regulator" },
+        { "/sys/bus/platform/drivers_probe", "slg51002_gpio" },
+        { "/sys/bus/platform/drivers_probe", "power_controller" },
+        { "/sys/bus/platform/drivers_probe", "ee00000.dc9x00" },
+        { "/sys/bus/platform/drivers_probe", "efd8000.dsi2host" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:display-subsystem" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:gs-dsi0-connector" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:gs-dsi1-connector" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:dp-encoder" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:dpu_fe0@0" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:dpu_fe1@40000" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:dpu_be@80000" },
+        { "/sys/bus/platform/drivers_probe", "sswrp_dpu@ec00000:dpu_wb@80000" },
+        { "/sys/bus/platform/drivers_probe", "c600000.dwc_dptx" },
+        { "/sys/bus/platform/drivers_probe", "c410000.usb_phy" },
+        { "/sys/bus/platform/drivers_probe", "53d1000.nvmem" },
+        { "/sys/bus/platform/drivers_probe", "efc0000.dw_mipi_cdphy" },
+        { "/sys/bus/platform/drivers_probe", "efe0000.dw_mipi_cdphy" },
+        { "/sys/bus/mipi-dsi/drivers_probe", "efd8000.dsi2host.0" },
+    };
+    static const char *const autoprobe_paths[] = {
+        "/sys/bus/platform/drivers_autoprobe",
+        "/sys/bus/i2c/drivers_autoprobe",
+        "/sys/bus/mipi-dsi/drivers_autoprobe",
+    };
+    int uevent_attempted = 0;
+    int uevent_ok = 0;
+    int uevent_failed = 0;
+    int reprobe_attempted = 0;
+    int reprobe_ok = 0;
+    int reprobe_failed = 0;
+    size_t i;
+
+    kmsgf("event=stage0_display_uevent_reprobe_begin phase=%s tick=%d reason=%s",
+        phase, tick, reason);
+
+    for (i = 0; i < ARRAY_LEN(autoprobe_paths); i++) {
+        int write_errno = 0;
+
+        if (!stage0_path_exists(autoprobe_paths[i])) {
+            kmsgf("event=stage0_display_autoprobe_skip path=%s reason=absent",
+                autoprobe_paths[i]);
+            continue;
+        }
+        if (stage0_write_sysfs_value_capture(autoprobe_paths[i], "1\n", &write_errno) != 0) {
+            kmsgf("event=stage0_display_autoprobe_failed path=%s errno=%d",
+                autoprobe_paths[i], write_errno);
+        }
+    }
+
+    for (i = 0; i < ARRAY_LEN(uevent_paths); i++) {
+        int write_errno = 0;
+
+        if (!stage0_path_exists(uevent_paths[i])) {
+            kmsgf("event=stage0_display_uevent_skip path=%s reason=absent", uevent_paths[i]);
+            continue;
+        }
+        uevent_attempted++;
+        if (stage0_write_sysfs_value_capture(uevent_paths[i], "add\n", &write_errno) == 0) {
+            uevent_ok++;
+        } else {
+            uevent_failed++;
+            kmsgf("event=stage0_display_uevent_failed path=%s errno=%d",
+                uevent_paths[i], write_errno);
+        }
+    }
+
+    for (i = 0; i < ARRAY_LEN(reprobes); i++) {
+        char content[128];
+        int write_errno = 0;
+
+        if (!stage0_path_exists(reprobes[i].path)) {
+            kmsgf("event=stage0_display_reprobe_skip path=%s device=%s reason=absent",
+                reprobes[i].path, reprobes[i].device);
+            continue;
+        }
+        if (snprintf(content, sizeof(content), "%s\n", reprobes[i].device) >=
+                (int)sizeof(content)) {
+            reprobe_failed++;
+            kmsgf("event=stage0_display_reprobe_skip path=%s device=%s reason=too_long",
+                reprobes[i].path, reprobes[i].device);
+            continue;
+        }
+        reprobe_attempted++;
+        if (stage0_write_sysfs_value_capture(reprobes[i].path, content, &write_errno) == 0) {
+            reprobe_ok++;
+        } else {
+            reprobe_failed++;
+            kmsgf("event=stage0_display_reprobe_failed path=%s device=%s errno=%d",
+                reprobes[i].path, reprobes[i].device, write_errno);
+        }
+    }
+
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    if (stage0_marker_display_uevent_attempted < 0) {
+        stage0_marker_display_uevent_attempted = 0;
+        stage0_marker_display_uevent_ok = 0;
+        stage0_marker_display_uevent_failed = 0;
+        stage0_marker_display_reprobe_attempted = 0;
+        stage0_marker_display_reprobe_ok = 0;
+        stage0_marker_display_reprobe_failed = 0;
+    }
+    stage0_marker_display_uevent_attempted += uevent_attempted;
+    stage0_marker_display_uevent_ok += uevent_ok;
+    stage0_marker_display_uevent_failed += uevent_failed;
+    stage0_marker_display_reprobe_attempted += reprobe_attempted;
+    stage0_marker_display_reprobe_ok += reprobe_ok;
+    stage0_marker_display_reprobe_failed += reprobe_failed;
+#endif
+
+    kmsgf("event=stage0_display_uevent_reprobe_done phase=%s tick=%d reason=%s uevent=%d/%d/%d reprobe=%d/%d/%d",
+        phase, tick, reason, uevent_attempted, uevent_ok, uevent_failed,
+        reprobe_attempted, reprobe_ok, reprobe_failed);
+}
+
 static void stage0_try_display_supplier_bind(const char *phase, int tick) {
     static const struct {
         const char *driver;
@@ -2937,7 +3392,11 @@ static void stage0_try_display_supplier_bind(const char *phase, int tick) {
         { "irq-gia-google", "ef8f0dc.dpu-pulse-aggr-13-intr" },
         { "irq-gia-google", "ef8f104.dpu-pulse-aggr-16-intr" },
         { "irq-gia-google", "ef8f118.dpu-pulse-aggr-18-intr" },
+        { "i2c_designware", "3a301000.i2c" },
         { "i2c_designware", "3a371000.i2c" },
+        { "da9188-regulator", "da9188-regulator" },
+        { "slg51002-regulator", "slg51002-regulator" },
+        { "slg51002_gpio", "slg51002_gpio" },
         { "rmem", "53d1000.nvmem" },
         { "google-usb-phy", "c410000.usb_phy" },
         { "dw-mipi-cdphy", "efc0000.dw_mipi_cdphy" },
@@ -2964,6 +3423,16 @@ static void stage0_try_display_supplier_bind(const char *phase, int tick) {
     int dptx_bind_result;
     int mipi_bind_errno = 0;
     int mipi_bind_result;
+    int da9188_gpio_bind_errno = 0;
+    int da9188_gpio_bind_result = -2;
+    int slg_i2c_bind_errno = 0;
+    int slg_i2c_bind_result = -2;
+    int slg_reg_bind_errno = 0;
+    int slg_reg_bind_result = -2;
+    int slg_gpio_bind_errno = 0;
+    int slg_gpio_bind_result = -2;
+    int s2dos_bind_errno = 0;
+    int s2dos_bind_result = -2;
     size_t i;
 
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
@@ -2972,16 +3441,44 @@ static void stage0_try_display_supplier_bind(const char *phase, int tick) {
 
     kmsgf("event=stage0_display_supplier_bind_begin phase=%s tick=%d attempts=%zu",
         phase, tick, ARRAY_LEN(attempts));
+    stage0_try_display_uevent_reprobe(phase, tick, "prebind");
     if (!stage0_display_bind_attempted_once) {
         stage0_display_bind_attempted_once = 1;
         for (i = 0; i < ARRAY_LEN(attempts); i++) {
             (void)stage0_try_platform_driver_bind(attempts[i].driver, attempts[i].device);
         }
-        (void)stage0_write_sysfs_value("/sys/bus/i2c/drivers/s2dos07x02/bind", "14-0060\n");
+        da9188_gpio_bind_result = stage0_try_platform_driver_bind_capture(
+            "da9188-gpio", "da9188-gpio", &da9188_gpio_bind_errno);
+        (void)stage0_write_sysfs_value(
+            "/sys/bus/i2c/devices/7-0075/driver_override", "slg51002\n");
+        slg_i2c_bind_result = stage0_write_sysfs_value_capture(
+            "/sys/bus/i2c/drivers/slg51002/bind", "7-0075\n", &slg_i2c_bind_errno);
+        slg_reg_bind_result = stage0_try_platform_driver_bind_capture(
+            "slg51002-regulator", "slg51002-regulator", &slg_reg_bind_errno);
+        slg_gpio_bind_result = stage0_try_platform_driver_bind_capture(
+            "slg51002_gpio", "slg51002_gpio", &slg_gpio_bind_errno);
+        s2dos_bind_result = stage0_write_sysfs_value_capture(
+            "/sys/bus/i2c/drivers/s2dos07x02/bind", "14-0060\n", &s2dos_bind_errno);
     } else {
         kmsgf("event=stage0_display_supplier_bind_platform_skipped phase=%s tick=%d",
             phase, tick);
     }
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    if (da9188_gpio_bind_result != -2) {
+        stage0_marker_display_da9188_gpio_bind_result = da9188_gpio_bind_result;
+        stage0_marker_display_da9188_gpio_bind_errno = da9188_gpio_bind_errno;
+    }
+    if (slg_i2c_bind_result != -2) {
+        stage0_marker_display_slg_i2c_bind_result = slg_i2c_bind_result;
+        stage0_marker_display_slg_i2c_bind_errno = slg_i2c_bind_errno;
+        stage0_marker_display_slg_reg_bind_result = slg_reg_bind_result;
+        stage0_marker_display_slg_reg_bind_errno = slg_reg_bind_errno;
+        stage0_marker_display_slg_gpio_bind_result = slg_gpio_bind_result;
+        stage0_marker_display_slg_gpio_bind_errno = slg_gpio_bind_errno;
+        stage0_marker_display_s2dos_bind_result = s2dos_bind_result;
+        stage0_marker_display_s2dos_bind_errno = s2dos_bind_errno;
+    }
+#endif
     dsi0_bind_result = stage0_try_platform_driver_bind_capture(
         "gs-drm-connector", "sswrp_dpu@ec00000:gs-dsi0-connector", &dsi0_bind_errno);
     dsi1_bind_result = stage0_try_platform_driver_bind_capture(
@@ -3017,6 +3514,7 @@ static void stage0_try_display_supplier_bind(const char *phase, int tick) {
     stage0_marker_display_mipi_bind_result = mipi_bind_result;
     stage0_marker_display_mipi_bind_errno = mipi_bind_errno;
 #endif
+    stage0_try_display_uevent_reprobe(phase, tick, "postbind");
     kmsgf("event=stage0_display_supplier_bind_done phase=%s tick=%d", phase, tick);
 }
 #endif
@@ -3085,6 +3583,90 @@ static void stage0_read_display_deferred_sample(char *output, size_t output_size
     stage0_sanitize_prop_sample(output);
 }
 
+static void stage0_read_display_kmsg_sample(char *output, size_t output_size) {
+    static const char *const needles[] = {
+        "dsi2host",
+        "panel-gs",
+        "panel_gs",
+        "s6e3hc4",
+        "BMEA",
+        "bmea",
+        "regulator",
+        "GPIO",
+        "gpio",
+        "defer",
+    };
+    char buffer[2048];
+    char best[128] = "-";
+    int fd;
+    int records = 0;
+
+    if (output_size == 0) {
+        return;
+    }
+    (void)snprintf(output, output_size, "-");
+
+    fd = open("/dev/kmsg", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        (void)snprintf(output, output_size, "open_errno_%d", errno);
+        return;
+    }
+
+    while (records < 256) {
+        ssize_t read_len = read(fd, buffer, sizeof(buffer) - 1);
+        const char *message;
+        size_t i;
+        size_t length;
+        int matched = 0;
+
+        if (read_len < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                break;
+            }
+            (void)snprintf(best, sizeof(best), "read_errno_%d", errno);
+            break;
+        }
+        if (read_len == 0) {
+            break;
+        }
+        records++;
+        buffer[read_len] = '\0';
+
+        message = strchr(buffer, ';');
+        if (message != 0) {
+            message++;
+        } else {
+            message = buffer;
+        }
+
+        for (i = 0; i < ARRAY_LEN(needles); i++) {
+            if (strstr(message, needles[i]) != 0) {
+                matched = 1;
+                break;
+            }
+        }
+        if (!matched) {
+            continue;
+        }
+
+        length = strcspn(message, "\n");
+        if (length >= sizeof(best)) {
+            length = sizeof(best) - 1;
+        }
+        memcpy(best, message, length);
+        best[length] = '\0';
+        sanitize_text(best, (ssize_t)length);
+        stage0_sanitize_prop_sample(best);
+
+        if (strstr(best, "dsi2host") != 0 || strstr(best, "panel") != 0) {
+            break;
+        }
+    }
+
+    (void)close(fd);
+    (void)snprintf(output, output_size, "%s", best);
+}
+
 static void log_known_display_driver_paths(const char *phase) {
     static const char *const candidates[] = {
         "vs-drm",
@@ -3100,8 +3682,12 @@ static void log_known_display_driver_paths(const char *phase) {
         "vs_drm",
         "verisilicon-drm",
         "gs-panel",
+        "panel-gs-s6e3hc4",
+        "panel_gs_s6e3hc4",
         "panel-gs-bmea",
         "panel_gs_bmea",
+        "da9188-gpio",
+        "da9188_gpio",
         "mipi-dsi2h",
         "mipi-dsi2h-drm",
         "mipi-cdphy",
@@ -3193,6 +3779,7 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
         "/sys/bus/platform/devices/google-mtea",
         "/sys/bus/platform/devices/gs-mtea",
         "/sys/bus/platform/devices/google,gs-mtea",
+        "/sys/bus/platform/devices/panel-gs-s6e3hc4",
         "/sys/bus/platform/devices/panel-gs-bmea",
     };
     static const char *const cdphy_paths[] = {
@@ -3219,8 +3806,21 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
     char dsi0_connector_driver_name[64] = "-";
     char dsi1_connector_driver_name[64] = "-";
     char mipi_dsi_driver_name[64] = "-";
+    char da9188_gpio_driver_name[64] = "-";
+    char slg_i2c_driver_name[64] = "-";
+    char slg_reg_driver_name[64] = "-";
+    char slg_gpio_driver_name[64] = "-";
+    char s2dos_driver_name[64] = "-";
+    char mipi_dsi_modalias_sample[96] = "-";
+    char mipi_dsi_compatible_sample[96] = "-";
+    char mipi_dsi_name_sample[64] = "-";
+    char mipi_dsi_override_sample[64] = "-";
+    char slg_i2c_name_sample[64] = "-";
+    char slg_i2c_modalias_sample[96] = "-";
+    char slg_i2c_compatible_sample[96] = "-";
     char driver_name[64] = "-";
     char exact_driver_sample[96] = "-";
+    char slg_driver_sample[96] = "-";
     char label[128];
     int driver_matches;
     int display_subsystem_exists;
@@ -3249,6 +3849,18 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
     int dp_encoder_bound;
     int mipi_dsi_exists;
     int mipi_dsi_bound;
+    int da9188_gpio_exists;
+    int da9188_gpio_bound;
+    int slg_i2c_exists;
+    int slg_i2c_bound;
+    int slg_reg_exists;
+    int slg_reg_bound;
+    int slg_gpio_exists;
+    int slg_gpio_bound;
+    int s2dos_exists;
+    int s2dos_bound;
+    int slg_i2c_bind_result_sample = -2;
+    int slg_i2c_bind_errno_sample = -1;
     int cdphy_bound_count;
     int dpu_block_bound_count;
     int vsdp_driver_exists;
@@ -3281,6 +3893,12 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
     driver_matches = stage0_log_display_driver_matches(phase);
     log_display_exact_node(phase, "icc_gmc", "/sys/bus/platform/devices/icc_gmc");
     log_display_exact_node(phase, "icc_gsw", "/sys/bus/platform/devices/icc_gsw");
+    log_display_exact_node(phase, "da9188_gpio", "/sys/bus/platform/devices/da9188-gpio");
+    log_display_exact_node(phase, "slg_i2c", "/sys/bus/i2c/devices/7-0075");
+    log_display_exact_node(phase, "slg_regulator",
+        "/sys/bus/platform/devices/slg51002-regulator");
+    log_display_exact_node(phase, "slg_gpio", "/sys/bus/platform/devices/slg51002_gpio");
+    log_display_exact_node(phase, "s2dos", "/sys/bus/i2c/devices/14-0060");
     log_display_exact_node(phase, "dc9x00", "/sys/bus/platform/devices/ee00000.dc9x00");
     log_display_exact_node(phase, "dsi2host", "/sys/bus/platform/devices/efd8000.dsi2host");
     log_display_exact_node(phase, "dp_encoder",
@@ -3371,6 +3989,25 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
     mipi_dsi_bound = stage0_driver_bound_at_path(
         "/sys/bus/mipi-dsi/devices/efd8000.dsi2host.0",
         mipi_dsi_driver_name, sizeof(mipi_dsi_driver_name));
+    da9188_gpio_exists = stage0_path_exists("/sys/bus/platform/devices/da9188-gpio") ? 1 : 0;
+    da9188_gpio_bound = stage0_driver_bound_at_path(
+        "/sys/bus/platform/devices/da9188-gpio",
+        da9188_gpio_driver_name, sizeof(da9188_gpio_driver_name));
+    slg_i2c_exists = stage0_path_exists("/sys/bus/i2c/devices/7-0075") ? 1 : 0;
+    slg_i2c_bound = stage0_driver_bound_at_path("/sys/bus/i2c/devices/7-0075",
+        slg_i2c_driver_name, sizeof(slg_i2c_driver_name));
+    slg_reg_exists = stage0_path_exists(
+        "/sys/bus/platform/devices/slg51002-regulator") ? 1 : 0;
+    slg_reg_bound = stage0_driver_bound_at_path(
+        "/sys/bus/platform/devices/slg51002-regulator",
+        slg_reg_driver_name, sizeof(slg_reg_driver_name));
+    slg_gpio_exists = stage0_path_exists("/sys/bus/platform/devices/slg51002_gpio") ? 1 : 0;
+    slg_gpio_bound = stage0_driver_bound_at_path(
+        "/sys/bus/platform/devices/slg51002_gpio",
+        slg_gpio_driver_name, sizeof(slg_gpio_driver_name));
+    s2dos_exists = stage0_path_exists("/sys/bus/i2c/devices/14-0060") ? 1 : 0;
+    s2dos_bound = stage0_driver_bound_at_path("/sys/bus/i2c/devices/14-0060",
+        s2dos_driver_name, sizeof(s2dos_driver_name));
     cdphy_bound_count = stage0_bound_path_count(cdphy_paths, ARRAY_LEN(cdphy_paths));
     dpu_block_bound_count = stage0_bound_path_count(dpu_block_paths,
         ARRAY_LEN(dpu_block_paths));
@@ -3380,6 +4017,29 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
         dsi2host_driver_name, dp_driver_name, mipi_dsi_driver_name,
         cdphy_bound_count, dpu_block_bound_count);
     stage0_sanitize_prop_sample(exact_driver_sample);
+    (void)snprintf(slg_driver_sample, sizeof(slg_driver_sample),
+        "d=%s,i=%s,r=%s,g=%s,s=%s",
+        da9188_gpio_driver_name, slg_i2c_driver_name, slg_reg_driver_name, slg_gpio_driver_name,
+        s2dos_driver_name);
+    stage0_sanitize_prop_sample(slg_driver_sample);
+    stage0_read_sysfs_prop_sample(
+        "/sys/bus/mipi-dsi/devices/efd8000.dsi2host.0/modalias",
+        mipi_dsi_modalias_sample, sizeof(mipi_dsi_modalias_sample));
+    stage0_read_sysfs_prop_sample(
+        "/sys/bus/mipi-dsi/devices/efd8000.dsi2host.0/of_node/compatible",
+        mipi_dsi_compatible_sample, sizeof(mipi_dsi_compatible_sample));
+    stage0_read_sysfs_prop_sample(
+        "/sys/bus/mipi-dsi/devices/efd8000.dsi2host.0/name",
+        mipi_dsi_name_sample, sizeof(mipi_dsi_name_sample));
+    stage0_read_sysfs_prop_sample(
+        "/sys/bus/mipi-dsi/devices/efd8000.dsi2host.0/driver_override",
+        mipi_dsi_override_sample, sizeof(mipi_dsi_override_sample));
+    stage0_read_sysfs_prop_sample("/sys/bus/i2c/devices/7-0075/name",
+        slg_i2c_name_sample, sizeof(slg_i2c_name_sample));
+    stage0_read_sysfs_prop_sample("/sys/bus/i2c/devices/7-0075/modalias",
+        slg_i2c_modalias_sample, sizeof(slg_i2c_modalias_sample));
+    stage0_read_sysfs_prop_sample("/sys/bus/i2c/devices/7-0075/of_node/compatible",
+        slg_i2c_compatible_sample, sizeof(slg_i2c_compatible_sample));
 
     stage0_mount_ufs_debugfs_once();
     log_file_prefix("stage0_display_devices_deferred", "/sys/kernel/debug/devices_deferred", 256);
@@ -3401,6 +4061,8 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
     card0_dev = stage0_path_exists("/dev/dri/card0") ? 1 : 0;
 
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    slg_i2c_bind_result_sample = stage0_marker_display_slg_i2c_bind_result;
+    slg_i2c_bind_errno_sample = stage0_marker_display_slg_i2c_bind_errno;
     stage0_marker_display_diag_ran = 1;
     stage0_marker_display_card0 = card0;
     stage0_marker_display_card0_dev = card0_dev;
@@ -3442,22 +4104,60 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
     stage0_marker_display_dsi0_panel = dsi0_panel_exists;
     stage0_marker_display_mipi_dsi_exists = mipi_dsi_exists;
     stage0_marker_display_mipi_dsi_bound = mipi_dsi_bound;
+    stage0_marker_display_da9188_gpio_exists = da9188_gpio_exists;
+    stage0_marker_display_da9188_gpio_bound = da9188_gpio_bound;
+    stage0_marker_display_slg_i2c_exists = slg_i2c_exists;
+    stage0_marker_display_slg_i2c_bound = slg_i2c_bound;
+    stage0_marker_display_slg_reg_exists = slg_reg_exists;
+    stage0_marker_display_slg_reg_bound = slg_reg_bound;
+    stage0_marker_display_slg_gpio_exists = slg_gpio_exists;
+    stage0_marker_display_slg_gpio_bound = slg_gpio_bound;
+    stage0_marker_display_s2dos_exists = s2dos_exists;
+    stage0_marker_display_s2dos_bound = s2dos_bound;
     stage0_marker_display_cdphy_bound_count = cdphy_bound_count;
     stage0_marker_display_dpu_block_bound_count = dpu_block_bound_count;
     stage0_read_display_deferred_sample(stage0_marker_display_deferred_sample,
         sizeof(stage0_marker_display_deferred_sample));
+    stage0_read_display_kmsg_sample(stage0_marker_display_kmsg_sample,
+        sizeof(stage0_marker_display_kmsg_sample));
     (void)snprintf(stage0_marker_display_driver_sample,
         sizeof(stage0_marker_display_driver_sample), "%s", driver_name);
     (void)snprintf(stage0_marker_display_exact_sample,
         sizeof(stage0_marker_display_exact_sample), "%s", exact_driver_sample);
     (void)snprintf(stage0_marker_display_mipi_dsi_driver_sample,
         sizeof(stage0_marker_display_mipi_dsi_driver_sample), "%s", mipi_dsi_driver_name);
+    (void)snprintf(stage0_marker_display_mipi_dsi_modalias_sample,
+        sizeof(stage0_marker_display_mipi_dsi_modalias_sample), "%s",
+        mipi_dsi_modalias_sample);
+    (void)snprintf(stage0_marker_display_mipi_dsi_compatible_sample,
+        sizeof(stage0_marker_display_mipi_dsi_compatible_sample), "%s",
+        mipi_dsi_compatible_sample);
+    (void)snprintf(stage0_marker_display_mipi_dsi_name_sample,
+        sizeof(stage0_marker_display_mipi_dsi_name_sample), "%s", mipi_dsi_name_sample);
+    (void)snprintf(stage0_marker_display_mipi_dsi_override_sample,
+        sizeof(stage0_marker_display_mipi_dsi_override_sample), "%s",
+        mipi_dsi_override_sample);
+    (void)snprintf(stage0_marker_display_slg_i2c_name_sample,
+        sizeof(stage0_marker_display_slg_i2c_name_sample), "%s", slg_i2c_name_sample);
+    (void)snprintf(stage0_marker_display_slg_i2c_modalias_sample,
+        sizeof(stage0_marker_display_slg_i2c_modalias_sample), "%s",
+        slg_i2c_modalias_sample);
+    (void)snprintf(stage0_marker_display_slg_i2c_compatible_sample,
+        sizeof(stage0_marker_display_slg_i2c_compatible_sample), "%s",
+        slg_i2c_compatible_sample);
+    (void)snprintf(stage0_marker_display_slg_sample,
+        sizeof(stage0_marker_display_slg_sample), "%s", slg_driver_sample);
 #endif
 
-    kmsgf("event=stage0_display_driver_diag phase=%s tick=%d card0=%d card0_dev=%d driver_matches=%d dsub=%d/%d dsi=%d/%d panel=%d/%d icc_gmc=%d/%d icc_gsw=%d/%d dc9=%d/%d dsi2host=%d/%d dpenc=%d/%d vsdp=%d dpbind=%d/%d dptx=%d/%d dptxbind=%d/%d usbphy=%d/%d nvmem=%d/%d conn0=%d/%d conn1=%d/%d ppanel=%d c0panel=%d c0bind=%d/%d c1bind=%d/%d vdrmbind=%d/%d mpbind=%d/%d mdsi=%d/%d cdphy=%d dpub=%d def_display=%d def_drm=%d def_dp=%d def_dsi=%d def_panel=%d def_ec=%d driver=%s exact=%s",
+    kmsgf("event=stage0_display_driver_diag phase=%s tick=%d card0=%d card0_dev=%d driver_matches=%d dsub=%d/%d dsi=%d/%d panel=%d/%d icc_gmc=%d/%d icc_gsw=%d/%d da9gpio=%d/%d da9bind=%d/%d slg=%d/%d slgreg=%d/%d slggpio=%d/%d s2dos=%d/%d dc9=%d/%d dsi2host=%d/%d dpenc=%d/%d vsdp=%d dpbind=%d/%d dptx=%d/%d dptxbind=%d/%d usbphy=%d/%d nvmem=%d/%d conn0=%d/%d conn1=%d/%d ppanel=%d c0panel=%d c0bind=%d/%d c1bind=%d/%d vdrmbind=%d/%d mpbind=%d/%d mdsi=%d/%d mdalias=%s mdcomp=%s mdname=%s mdover=%s slgname=%s slgalias=%s slgcomp=%s slgbind=%d/%d cdphy=%d dpub=%d def_display=%d def_drm=%d def_dp=%d def_dsi=%d def_panel=%d def_ec=%d driver=%s exact=%s slgsample=%s",
         phase, tick, card0, card0_dev, driver_matches, display_subsystem_exists,
         display_subsystem_bound, dsi_exists, dsi_bound, panel_exists, panel_bound,
         icc_gmc_exists, icc_gmc_bound, icc_gsw_exists, icc_gsw_bound,
+        da9188_gpio_exists, da9188_gpio_bound,
+        stage0_marker_display_da9188_gpio_bind_result,
+        stage0_marker_display_da9188_gpio_bind_errno,
+        slg_i2c_exists, slg_i2c_bound, slg_reg_exists, slg_reg_bound,
+        slg_gpio_exists, slg_gpio_bound, s2dos_exists, s2dos_bound,
         dc9_exists, dc9_bound, dsi2host_exists, dsi2host_bound,
         dp_encoder_exists, dp_encoder_bound, vsdp_driver_exists,
         stage0_marker_display_dp_bind_result, stage0_marker_display_dp_bind_errno,
@@ -3472,9 +4172,13 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
         stage0_marker_display_vsdrm_bind_result, stage0_marker_display_vsdrm_bind_errno,
         stage0_marker_display_mipi_bind_result, stage0_marker_display_mipi_bind_errno,
         mipi_dsi_exists, mipi_dsi_bound,
+        mipi_dsi_modalias_sample, mipi_dsi_compatible_sample, mipi_dsi_name_sample,
+        mipi_dsi_override_sample,
+        slg_i2c_name_sample, slg_i2c_modalias_sample, slg_i2c_compatible_sample,
+        slg_i2c_bind_result_sample, slg_i2c_bind_errno_sample,
         cdphy_bound_count, dpu_block_bound_count, deferred_display, deferred_drm,
         deferred_dp, deferred_dsi, deferred_panel, deferred_ec, driver_name,
-        exact_driver_sample);
+        exact_driver_sample, slg_driver_sample);
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE && \
         (EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER)
     pmsg_markerf("event=stage0_display_driver_diag card0=%d dev=%d dsub=%d/%d d2h=%d/%d dp=%d/%d vsdp=%d dpbind=%d/%d dptx=%d/%d dptxbind=%d/%d usbphy=%d/%d nvmem=%d/%d c0=%d/%d c1=%d/%d pp=%d c0p=%d mp=%d/%d mdsi=%d/%d cdphy=%d dpub=%d defdp=%d sample=%s",
@@ -5901,6 +6605,9 @@ static void run_stage0_control_plane(int trigger_tick) {
 
         run_stage0_payload_dispatch_delay(trigger_tick);
         run_stage0_payload(metadata_mounted, trigger_tick);
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_capture_payload_result_markers();
+#endif
         log_file_prefix("stage0_control_uptime", "/proc/uptime", 64);
         by_name_count = count_dir_entries("stage0_control_by_name", "/dev/block/by-name", 8);
         if (metadata_mounted) {
@@ -6264,9 +6971,7 @@ static void run_stage0_poll(void) {
 #if EXPOSE_ENABLE_STAGE0_CONTROL_PLANE
         // @ref LLP 0120#d3-display-up-per-lane — display payloads must not be skipped just because by-name storage is late.
         if (!ran_control_plane && (
-#if EXPOSE_ENABLE_STAGE0_PAYLOAD && EXPOSE_ENABLE_STAGE0_USB_CONTROL
-                    (usb_control_ready && tick >= 2)
-#elif EXPOSE_ENABLE_STAGE0_PAYLOAD
+#if EXPOSE_ENABLE_STAGE0_PAYLOAD
                     (by_name_count > 0 || tick >= 2)
 #else
                     by_name_count > 0

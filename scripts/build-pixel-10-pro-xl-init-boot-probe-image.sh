@@ -36,6 +36,9 @@ EXPOSE_INIT_MODULE_LOAD_LIST_PATH="${EXPOSE_INIT_MODULE_LOAD_LIST_PATH:-/expose-
 EXPOSE_INIT_MODULE_LOAD_SOURCE="${EXPOSE_INIT_MODULE_LOAD_SOURCE:-}"
 EXPOSE_INIT_MODULE_BASE_DIR="${EXPOSE_INIT_MODULE_BASE_DIR:-/lib/modules}"
 EXPOSE_INIT_MODULE_LOAD_PASSES="${EXPOSE_INIT_MODULE_LOAD_PASSES:-4}"
+EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
+EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
+EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
 EXPOSE_INIT_ENABLE_STORAGE_PROBE="${EXPOSE_INIT_ENABLE_STORAGE_PROBE:-0}"
 EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG="${EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG:-0}"
 EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG="${EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG:-0}"
@@ -216,6 +219,13 @@ require_command() {
 require_file() {
     if [ ! -f "$1" ]; then
         echo "ERROR: Required file not found: $1" >&2
+        exit 1
+    fi
+}
+
+require_dir() {
+    if [ ! -d "$1" ]; then
+        echo "ERROR: Required directory not found: $1" >&2
         exit 1
     fi
 }
@@ -1160,6 +1170,9 @@ build_expose_init_binary() {
             "-DEXPOSE_MODULE_BASE_DIR=\"$EXPOSE_INIT_MODULE_BASE_DIR\""
             "-DEXPOSE_MODULE_LOAD_PASSES=$EXPOSE_INIT_MODULE_LOAD_PASSES"
         )
+        if [ -n "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" ]; then
+            cflags+=("-DEXPOSE_EXTRA_MODULE_BASE_DIR=\"$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR\"")
+        fi
     fi
     if [ "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" = "1" ]; then
         cflags+=(-DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1)
@@ -1180,7 +1193,10 @@ build_expose_init_binary() {
         cflags+=(-DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 "-DEXPOSE_STAGE0_CONTROL_SECONDS=$EXPOSE_INIT_STAGE0_CONTROL_SECONDS")
     fi
     if [ "$EXPOSE_INIT_ENABLE_DURABLE_EVIDENCE" = "1" ]; then
-        cflags+=(-DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1)
+        cflags+=(
+            -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1
+            -DEXPOSE_ENABLE_STAGE0_DATA_MARKER=1
+        )
     fi
     if [ "$EXPOSE_INIT_ENABLE_EXIT_BOOTLOADER" = "1" ]; then
         cflags+=(-DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1)
@@ -1261,6 +1277,32 @@ if [ -n "$EXPOSE_INIT_MODULE_LOAD_SOURCE" ]; then
     EXPOSE_INIT_MODULE_LOAD_SOURCE="$(
         cd "$(dirname "$EXPOSE_INIT_MODULE_LOAD_SOURCE")" &&
             printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_MODULE_LOAD_SOURCE")"
+    )"
+fi
+if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ]; then
+    if [ -z "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -z "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ]; then
+        echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE and EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR must be set together." >&2
+        exit 1
+    fi
+    require_file "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
+    require_dir "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR"
+    if [ -z "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" ]; then
+        EXPOSE_INIT_EXTRA_MODULE_BASE_DIR=/expose-extra-modules
+    fi
+    case "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" in
+        /*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_BASE_DIR must be absolute." >&2
+            exit 1
+            ;;
+    esac
+    EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="$(
+        cd "$(dirname "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE")" &&
+            printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE")"
+    )"
+    EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="$(
+        cd "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" &&
+            pwd
     )"
 fi
 if [ "$EXPOSE_INIT_ENABLE_PAYLOAD" = "1" ]; then
@@ -1790,6 +1832,27 @@ elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ] || [ "$WRA
         mkdir -p "\$(dirname "\$module_load_dest")"
         install -m 0644 "$EXPOSE_INIT_MODULE_LOAD_SOURCE" "\$module_load_dest"
     fi
+    if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
+        extra_module_dest=".$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR"
+        mkdir -p "\$extra_module_dest"
+        while IFS= read -r module_entry || [ -n "\$module_entry" ]; do
+            case "\$module_entry" in
+                ""|\#*) continue ;;
+                /*|*..*)
+                    echo "ERROR: unsafe extra module entry: \$module_entry" >&2
+                    exit 1
+                    ;;
+            esac
+            module_src="$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR/\$module_entry"
+            module_dst="\$extra_module_dest/\$module_entry"
+            if [ ! -f "\$module_src" ]; then
+                echo "ERROR: extra module not found: \$module_src" >&2
+                exit 1
+            fi
+            mkdir -p "\$(dirname "\$module_dst")"
+            install -m 0644 "\$module_src" "\$module_dst"
+        done <"$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
+    fi
     if [ "$EXPOSE_INIT_ENABLE_PAYLOAD" = "1" ]; then
         install -m 0755 "$EXPOSE_PAYLOAD_BINARY" expose-tool
         install -m 0644 "$EXPOSE_INIT_PAYLOAD_RC_SOURCE" expose-rc
@@ -2057,6 +2120,9 @@ elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ] || [ "$WRA
     echo "  module source:  ${EXPOSE_INIT_MODULE_LOAD_SOURCE:-none}"
     echo "  module base:    $EXPOSE_INIT_MODULE_BASE_DIR"
     echo "  module passes:  $EXPOSE_INIT_MODULE_LOAD_PASSES"
+    echo "  extra modules:  ${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-none}"
+    echo "  extra source:   ${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-none}"
+    echo "  extra base:     ${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-none}"
     echo "  storage probe:  $EXPOSE_INIT_ENABLE_STORAGE_PROBE"
     echo "  UFS driver diag: $EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG"
     echo "  display driver diag: $EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG"
@@ -2148,7 +2214,7 @@ $(if [ "$WRAPPER_MODE" = "handoff-native-self-execveat-ps-with-build-prop" ]; th
 $(if [ "$WRAPPER_MODE" = "handoff-native-self-proc-fd-ps-with-build-prop" ]; then printf 'Native self-proc-fd handoff delay: %s seconds\nNative self-proc-fd handoff delay: %s ms\nNative self linger: %s seconds\nHelper path: /bin/expose-native-self-proc-fd -> execve(/proc/self/fd/N)\nSelf open path: /bin/expose-native-self-proc-fd\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_DELAY_MILLISECONDS" "$NATIVE_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "handoff-native-memfd-ps-with-build-prop" ]; then printf 'Native memfd handoff delay: %s seconds\nNative stage2 linger: %s seconds\nHelper path: /bin/expose-native-stage1-memfd -> memfd(stage2)\nStage2 source path: %s\nRamdisk property: %s=%s\n' "$NATIVE_LINGER_DELAY_SECONDS" "$NATIVE_LINGER_SECONDS" "$NATIVE_STAGE2_EXEC_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-native-elf-tmp-marker-with-build-prop" ]; then printf 'Native marker delay: %s seconds\nNative marker linger: %s seconds\nMarker path: %s\nMarker content: %s\nHelper path: /bin/expose-native-marker\nRamdisk property: %s=%s\n' "$NATIVE_MARKER_DELAY_SECONDS" "$NATIVE_MARKER_LINGER_SECONDS" "$NATIVE_MARKER_PATH" "$NATIVE_MARKER_CONTENT" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
-$(if [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ] || [ "$WRAPPER_MODE" = "expose-init-poll-no-handoff-with-build-prop" ]; then stage0_manifest_mode=poll_handoff; if [ "$WRAPPER_MODE" = "expose-init-poll-no-handoff-with-build-prop" ]; then stage0_manifest_mode=poll_no_handoff; fi; printf 'Expose init source: %s\nStage0 mode: %s\nStage0 seconds: %s\nPmsg evidence: %s\nExplicit /dev: %s\nInspect by-name: %s\nLoad modules: %s\nModule list: %s\nModule source: %s\nModule base: %s\nModule passes: %s\nStorage probe: %s\nUFS driver diag: %s\nDisplay driver diag: %s\nPre-keyboard status: %s\nControl plane: %s\nControl seconds: %s\nDurable evidence: %s\nExit bootloader: %s\nPayload: %s\nPayload tool source: %s\nPayload rc source: %s\nUSB control: %s\nUSB control bind: %s\nUSB gadget HID: %s\nUSB gadget NCM: %s\nUSB role force: %s\nUSB role force interval: %s\nUSB driver diag: %s\nUSB driver bind: %s\nBoot prop marker: %s\nBoot prop marker path: %s\nBoot prop marker key: %s\nBoot prop marker prefix: %s\nStock init backup: /%s\nRamdisk property: %s=%s\n' "$EXPOSE_INIT_SOURCE" "$stage0_manifest_mode" "$EXPOSE_INIT_STAGE0_SECONDS" "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" "$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" "$EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES" "$EXPOSE_INIT_MODULE_LOAD_LIST_PATH" "${EXPOSE_INIT_MODULE_LOAD_SOURCE:-none}" "$EXPOSE_INIT_MODULE_BASE_DIR" "$EXPOSE_INIT_MODULE_LOAD_PASSES" "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" "$EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG" "$EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG" "$EXPOSE_INIT_ENABLE_PRE_KEYBOARD_STATUS" "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" "$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" "$EXPOSE_INIT_ENABLE_DURABLE_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXIT_BOOTLOADER" "$EXPOSE_INIT_ENABLE_PAYLOAD" "$EXPOSE_INIT_PAYLOAD_TOOL_SOURCE" "$EXPOSE_INIT_PAYLOAD_RC_SOURCE" "$EXPOSE_INIT_ENABLE_USB_CONTROL" "$EXPOSE_INIT_ENABLE_USB_CONTROL_BIND" "$EXPOSE_INIT_ENABLE_USB_GADGET_HID" "$EXPOSE_INIT_ENABLE_USB_GADGET_NCM" "$EXPOSE_INIT_ENABLE_USB_ROLE_FORCE" "$EXPOSE_INIT_USB_ROLE_FORCE_INTERVAL" "$EXPOSE_INIT_ENABLE_USB_DRIVER_DIAG" "$EXPOSE_INIT_ENABLE_USB_DRIVER_BIND" "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" "$STOCK_INIT_BACKUP_NAME" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
+$(if [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ] || [ "$WRAPPER_MODE" = "expose-init-poll-no-handoff-with-build-prop" ]; then stage0_manifest_mode=poll_handoff; if [ "$WRAPPER_MODE" = "expose-init-poll-no-handoff-with-build-prop" ]; then stage0_manifest_mode=poll_no_handoff; fi; printf 'Expose init source: %s\nStage0 mode: %s\nStage0 seconds: %s\nPmsg evidence: %s\nExplicit /dev: %s\nInspect by-name: %s\nLoad modules: %s\nModule list: %s\nModule source: %s\nModule base: %s\nModule passes: %s\nExtra module copy list: %s\nExtra module source: %s\nStorage probe: %s\nUFS driver diag: %s\nDisplay driver diag: %s\nPre-keyboard status: %s\nControl plane: %s\nControl seconds: %s\nDurable evidence: %s\nExit bootloader: %s\nPayload: %s\nPayload tool source: %s\nPayload rc source: %s\nUSB control: %s\nUSB control bind: %s\nUSB gadget HID: %s\nUSB gadget NCM: %s\nUSB role force: %s\nUSB role force interval: %s\nUSB driver diag: %s\nUSB driver bind: %s\nBoot prop marker: %s\nBoot prop marker path: %s\nBoot prop marker key: %s\nBoot prop marker prefix: %s\nStock init backup: /%s\nRamdisk property: %s=%s\n' "$EXPOSE_INIT_SOURCE" "$stage0_manifest_mode" "$EXPOSE_INIT_STAGE0_SECONDS" "$EXPOSE_INIT_ENABLE_PMSG_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXPLICIT_DEV" "$EXPOSE_INIT_ENABLE_INSPECT_BY_NAME" "$EXPOSE_INIT_ENABLE_LOAD_VENDOR_MODULES" "$EXPOSE_INIT_MODULE_LOAD_LIST_PATH" "${EXPOSE_INIT_MODULE_LOAD_SOURCE:-none}" "$EXPOSE_INIT_MODULE_BASE_DIR" "$EXPOSE_INIT_MODULE_LOAD_PASSES" "${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-none}" "${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-none}" "$EXPOSE_INIT_ENABLE_STORAGE_PROBE" "$EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG" "$EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG" "$EXPOSE_INIT_ENABLE_PRE_KEYBOARD_STATUS" "$EXPOSE_INIT_ENABLE_CONTROL_PLANE" "$EXPOSE_INIT_STAGE0_CONTROL_SECONDS" "$EXPOSE_INIT_ENABLE_DURABLE_EVIDENCE" "$EXPOSE_INIT_ENABLE_EXIT_BOOTLOADER" "$EXPOSE_INIT_ENABLE_PAYLOAD" "$EXPOSE_INIT_PAYLOAD_TOOL_SOURCE" "$EXPOSE_INIT_PAYLOAD_RC_SOURCE" "$EXPOSE_INIT_ENABLE_USB_CONTROL" "$EXPOSE_INIT_ENABLE_USB_CONTROL_BIND" "$EXPOSE_INIT_ENABLE_USB_GADGET_HID" "$EXPOSE_INIT_ENABLE_USB_GADGET_NCM" "$EXPOSE_INIT_ENABLE_USB_ROLE_FORCE" "$EXPOSE_INIT_USB_ROLE_FORCE_INTERVAL" "$EXPOSE_INIT_ENABLE_USB_DRIVER_DIAG" "$EXPOSE_INIT_ENABLE_USB_DRIVER_BIND" "$EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER" "$EXPOSE_INIT_BOOT_PROP_MARKER_PATH" "$EXPOSE_INIT_BOOT_PROP_MARKER_KEY" "$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX" "$STOCK_INIT_BACKUP_NAME" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-kmsg-with-build-prop" ]; then printf 'BusyBox kmsg delay: %s seconds\nBusyBox linger: %s seconds\nRamdisk property: %s=%s\n' "$BUSYBOX_KMSG_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "linger-busybox-tmp-marker-with-build-prop" ]; then printf 'BusyBox tmp-marker delay: %s seconds\nBusyBox linger: %s seconds\nTmp marker path: %s\nRamdisk property: %s=%s\n' "$BUSYBOX_TMP_MARKER_DELAY_SECONDS" "$BUSYBOX_LINGER_SECONDS" "$TMP_MARKER_PATH" "$RAMDISK_PROP_KEY" "$RAMDISK_PROP_VALUE"; fi)
 $(if [ "$WRAPPER_MODE" = "rc-write-data-marker" ]; then printf 'Data marker path: %s\n' "$DATA_MARKER_PATH"; fi)

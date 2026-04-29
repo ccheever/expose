@@ -729,12 +729,80 @@ ro.bootimage.expose.dispdpb=0
 ro.bootimage.expose.dispexact=g=google-icc_s=google-icc_c=vs-dc_h=dw-mipi-dsi2h-vs_p=-_m=-_x=2_y=4
 ```
 
-Pixel's display blocker is therefore no longer the ICC/DC supplier chain. It is
-now the `vs_dp` / `sswrp_dpu@ec00000:dp-encoder` bind path. The next Pixel
-display probe should retain whether `/sys/bus/platform/drivers/vs_dp` exists
-and the exact bind errno/result for the `dp-encoder` device. Pixel remains a
-stronger hedge than it was before these probes, but still is not a D6 co-lead
-until `/dev/dri/card0` appears before stock init.
+At this point in the sequence, Pixel's display blocker was no longer the ICC/DC
+supplier chain; it had narrowed to the `vs_dp` /
+`sswrp_dpu@ec00000:dp-encoder` bind path. The following progress note supersedes
+that blocker by producing `card0` in the same handoff-marker lane.
+
+### Progress note: Pixel card0 and KMS target commit, 2026-04-29
+
+The next Pixel display-substrate follow-up cleared the prior `vs_dp`/panel
+blocker in the handoff-marker lane. Adding the DA9188 GPIO and SLG/BMEA-related
+closure produced `/sys/class/drm/card0`, `/dev/dri/card0`, bound `vs-drm`,
+bound `dsi2host`, and the active `panel-gs-bmea` / `google_gs-mtea` panel
+before stock init:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-da9188-gpio-bmea-slg-handoff-props-001/run-20260429T-display-da9188-gpio-bmea-slg.summary.txt
+sha256=9a51407d81bebf1cea3807ed7be52752f3d538c527e96d92ccf589be232502a1
+```
+
+The follow-up payload inventory selected the primary Pixel KMS target:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-card0-inventory-control-handoff-props-002/run-20260429T-display-card0-inventory-control.summary.txt
+sha256=a4e5ad41b6e8bc0eac5cedf4e399c0c76486ec827450ccb2aa9c4ab7c311d710
+paydrminv=r=ok_st=planes_c=2_e=5_k=4_p=14_t=497:468:31:252:1344x2992:XR24
+```
+
+The targeted smoke payload then used connector `497`, CRTC `31`, primary plane
+`252`, mode `1344x2992`, and format `XR24`; atomic `TEST_ONLY` plus child
+nonblocking real commit returned success:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-card0-target-postmin-handoff-props-001/run-20260429T-display-card0-target-postmin.summary.txt
+sha256=1002911f46be9fdc5ce492406ed7663fa8dba7f345b12211ce4afb38a2f32901
+paydrmtgt=r=ok_st=atomic_child_m=target-atomic-child-nonblock_t=497:31:252:1344x2992:XR24:504:e0
+```
+
+This changes Pixel's status materially: Pixel is no longer blocked on early
+storage or on creating the primary display DRM node in the proven `init_boot`
+wrapper lane. It is a credible display-substrate co-lead candidate, with the
+important caveat that this success is still in the handoff-marker lane.
+
+### Progress note: Pixel no-handoff visibility attempts, 2026-04-29
+
+The next two no-handoff Pixel attempts used the proven KMS tuple and
+bootloader-exit recovery path:
+
+```text
+visible_summary=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/run-20260429T-visible-nohandoff.summary.txt
+visible_sha256=f94b946b61d32ddbc0bb7ca8b5f618996fa5355710f4e0e670e128ca44003f77
+visible_recovery=/home/ccheever/expose-build/images/pixel-d3-card0-visible-nohandoff-bootloader-001/recovery-watch-20260429T1425Z.log
+
+acm_summary=/home/ccheever/expose-build/images/pixel-d3-card0-acm-nohandoff-bootloader-001/run-20260429T-acm-nohandoff.summary.txt
+acm_sha256=d48196a455de545daa773e4505a484d65b335353ada7f1c371cd57cedb351fd1
+acm_monitor=/home/ccheever/expose-build/images/pixel-d3-card0-acm-nohandoff-bootloader-001/run-20260429T-acm-nohandoff.acm-monitor
+```
+
+Both runs were recoverable. Pixel eventually returned to fastboot as serial
+`58160DLCQ001ZL`, product `mustang`; stock `init_boot_b` was restored; Android
+returned to `sys.boot_completed=1` on stock build `CP1A.260405.005`. The ACM
+variant used a 600-second wait window and proved that this wider window is the
+right default for Pixel no-handoff bootloader-return probes.
+
+`scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh` now uses that 600-second
+default and adds a second 600-second recovery watch after a primary timeout, so
+future risky Pixel no-handoff runs can still restore stock if fastboot returns
+late.
+
+The negative result is evidence/control: no `/data/local/tmp` marker survived,
+no `/debug_ramdisk` marker survived after restore, production Android did not
+expose useful pmsg/pstore/dmesg/previous-logcat evidence, and the Linux ACM
+monitor ended `result=no_device`. Further unattended no-handoff display repeats
+should wait for either an attended panel observation or a new retained/live
+evidence channel. Pixel is a co-lead candidate for display substrate, not yet a
+D6 co-lead for a complete no-handoff visible shell.
 
 ### M1. Tensor kernel source build (cloud-builder only)
 
