@@ -1,0 +1,11 @@
+# Expose stage0 D3 DRM immediate post-commit SDE debugfs payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after the KMS latch proved good, capture selected SDE state before framedone timeout recovery.
+log begin d3 drm postdebugfs target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+drm-target-smoke d3-drm-postdebugfs-target /dev/dri/card0 8 20 /tmp/expose-control/drm-target.txt 62 166 88 1080 2400 postdebugfs
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm postdebugfs target payload

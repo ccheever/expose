@@ -13,6 +13,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/syscall.h>
@@ -583,7 +584,105 @@ static int cmd_read_file(int line_number, char **argv) {
     sanitize_text(text, read_len);
     kmsgf("event=payload_read_file line=%d label=%s path=%s bytes=%zd out=%s data=%s",
         line_number, label, path, read_len, out_path, text);
+    payload_acm_markerf("event=payload_read_file label=%s bytes=%zd data=%.140s",
+        label, read_len, text);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_read_file label=%s bytes=%zd data=%.140s",
+        label, read_len, text);
+#endif
     return 0;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - preserve bounded SDE debugfs text through pmsg/HID chunks.
+static int read_file_chunks_emit(int line_number, const char *label,
+        const char *path, size_t max_bytes, size_t chunk_bytes,
+        const char *out_path) {
+    unsigned char buffer[MAX_IO_BYTES];
+    char text[MAX_IO_BYTES + 1];
+    ssize_t read_len;
+    size_t offset;
+    size_t index = 0;
+    int fd;
+
+    if (max_bytes == 0 || max_bytes > MAX_IO_BYTES ||
+            chunk_bytes == 0 || chunk_bytes > 120) {
+        kmsgf("event=payload_arg_failed line=%d command=read-file-chunks",
+            line_number);
+        return -1;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=payload_read_file_chunks_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, path, errno);
+        return -1;
+    }
+
+    read_len = read(fd, buffer, max_bytes);
+    (void)close(fd);
+    if (read_len < 0) {
+        kmsgf("event=payload_read_file_chunks_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, path, errno);
+        return -1;
+    }
+
+    if (write_file(out_path, buffer, (size_t)read_len) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, errno);
+        return -1;
+    }
+
+    memcpy(text, buffer, (size_t)read_len);
+    sanitize_text(text, read_len);
+    if (chunk_bytes > 120) {
+        chunk_bytes = 120;
+    }
+
+    kmsgf("event=payload_read_file_chunks line=%d label=%s path=%s bytes=%zd chunk=%zu out=%s",
+        line_number, label, path, read_len, chunk_bytes, out_path);
+    payload_acm_markerf("event=payload_read_file_chunks label=%s bytes=%zd chunk=%zu",
+        label, read_len, chunk_bytes);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_read_file_chunks label=%s bytes=%zd chunk=%zu",
+        label, read_len, chunk_bytes);
+#endif
+
+    for (offset = 0; offset < (size_t)read_len; offset += chunk_bytes) {
+        char chunk[121];
+        size_t remaining = (size_t)read_len - offset;
+        size_t take = remaining < chunk_bytes ? remaining : chunk_bytes;
+
+        memcpy(chunk, text + offset, take);
+        chunk[take] = '\0';
+        kmsgf("event=payload_read_file_chunk line=%d label=%s index=%zu offset=%zu bytes=%zu data=%s",
+            line_number, label, index, offset, take, chunk);
+        payload_acm_markerf("event=payload_read_file_chunk label=%s idx=%zu off=%zu data=%s",
+            label, index, offset, chunk);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunk label=%s idx=%zu off=%zu data=%s",
+            label, index, offset, chunk);
+#endif
+        index++;
+    }
+    return 0;
+}
+
+static int cmd_read_file_chunks(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *out_path = argv[4];
+    size_t max_bytes;
+    size_t chunk_bytes;
+
+    if (parse_size(argv[2], &max_bytes, MAX_IO_BYTES) != 0 ||
+            parse_size(argv[3], &chunk_bytes, 120) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=read-file-chunks",
+            line_number);
+        return -1;
+    }
+
+    return read_file_chunks_emit(line_number, label, path, max_bytes,
+        chunk_bytes, out_path);
 }
 
 static int cmd_read_block(int line_number, char **argv) {
@@ -640,7 +739,7 @@ static int cmd_read_block(int line_number, char **argv) {
     return 0;
 }
 
-static int cmd_list_dir(int line_number, char **argv) {
+static int cmd_list_dir(int line_number, int argc, char **argv) {
     const char *label = argv[0];
     const char *path = argv[1];
     const char *out_path = argv[3];
@@ -650,6 +749,7 @@ static int cmd_list_dir(int line_number, char **argv) {
     char *names[MAX_DIR_ENTRIES];
     size_t output_len = 0;
     size_t max_entries;
+    size_t pmsg_entries = 8;
     size_t observed = 0;
     size_t count = 0;
     size_t i;
@@ -657,6 +757,11 @@ static int cmd_list_dir(int line_number, char **argv) {
     if (parse_size(argv[2], &max_entries, 128) != 0) {
         kmsgf("event=payload_arg_failed line=%d command=list-dir arg=max_entries value=%s",
             line_number, argv[2]);
+        return -1;
+    }
+    if (argc == 5 && parse_size(argv[4], &pmsg_entries, 64) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=list-dir arg=pmsg_entries value=%s",
+            line_number, argv[4]);
         return -1;
     }
 
@@ -700,9 +805,15 @@ static int cmd_list_dir(int line_number, char **argv) {
             break;
         }
         output_len += (size_t)written;
-        if (count < 8) {
+        if (count < pmsg_entries) {
             kmsgf("event=payload_list_dir_entry line=%d label=%s path=%s name=%s",
                 line_number, label, path, names[i]);
+            payload_acm_markerf("event=payload_list_dir_entry label=%s name=%s",
+                label, names[i]);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_list_dir_entry label=%s name=%s",
+                label, names[i]);
+#endif
         }
         count++;
     }
@@ -718,10 +829,54 @@ static int cmd_list_dir(int line_number, char **argv) {
 
     kmsgf("event=payload_list_dir line=%d label=%s path=%s entries=%zu observed=%zu out=%s",
         line_number, label, path, count, observed, out_path);
+    payload_acm_markerf("event=payload_list_dir label=%s entries=%zu observed=%zu",
+        label, count, observed);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_list_dir label=%s entries=%zu observed=%zu",
+        label, count, observed);
+#endif
     for (i = 0; i < observed; i++) {
         free(names[i]);
     }
     return 0;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - framedone debugging needs runtime SDE/DRM debugfs discovery without a crashing commit.
+static int cmd_mount_debugfs(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *target = argv[1];
+    int result = 0;
+    int saved_errno = 0;
+    const char *status = "ok";
+
+    if (mkdir(target, 0755) != 0 && errno != EEXIST) {
+        saved_errno = errno;
+        status = "mkdir_failed";
+        result = -1;
+        goto out;
+    }
+
+    if (mount("debugfs", target, "debugfs", MS_NOSUID | MS_NODEV | MS_NOEXEC, "") != 0) {
+        saved_errno = errno;
+        if (saved_errno == EBUSY) {
+            status = "busy";
+            result = 0;
+        } else {
+            status = "mount_failed";
+            result = -1;
+        }
+    }
+
+out:
+    kmsgf("event=payload_mount_debugfs line=%d label=%s target=%s result=%s errno=%d",
+        line_number, label, target, status, saved_errno);
+    payload_acm_markerf("event=payload_mount_debugfs label=%s result=%s errno=%d",
+        label, status, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_mount_debugfs label=%s result=%s errno=%d",
+        label, status, saved_errno);
+#endif
+    return result;
 }
 
 static int cmd_stat(int line_number, char **argv) {
@@ -1985,6 +2140,110 @@ static void drm_log_post_minimal(int fd, const char *phase,
         (unsigned long long)plane_w, (unsigned long long)plane_h,
         (unsigned long long)src_x, (unsigned long long)src_y,
         (unsigned long long)src_w, (unsigned long long)src_h);
+#endif
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - framedone triage needs the smallest SDE debugfs snapshot immediately after the accepted commit.
+static void drm_log_post_debugfs_selected(int line_number, const char *phase) {
+    static const struct {
+        const char *label;
+        const char *path;
+        size_t max_bytes;
+    } files[] = {
+        { "evtlog_dump", "/sys/kernel/debug/dri/0/debug/evtlog_dump", 80 },
+        { "rm_status", "/sys/kernel/debug/dri/0/debug/rm_status", 384 },
+        { "hw_fence_status", "/sys/kernel/debug/dri/0/debug/hw_fence_status", 80 },
+        { "dsi0_ctrl_reg", "/sys/kernel/debug/dri/0/debug/dsi0_ctrl_reg", 384 },
+        { "dsi0_phy_reg", "/sys/kernel/debug/dri/0/debug/dsi0_phy_reg", 384 },
+        { "disp_cc_reg", "/sys/kernel/debug/dri/0/debug/disp_cc_reg", 384 },
+        { "dsi1_num_bl_frames", "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames", 80 },
+        { "dsi1_output_bpc", "/sys/kernel/debug/dri/0/DSI-1/output_bpc", 80 },
+        { "dsi1_vrr_range", "/sys/kernel/debug/dri/0/DSI-1/vrr_range", 128 },
+        { "panel_ulps_status", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/ulps_status", 80 },
+        { "panel_clk_gating_config", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/clk_gating_config", 128 },
+        { "panel_cmd_sched_params", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/cmd_sched_params", 192 },
+        { "panel_dump_info", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dump_info", 384 },
+        { "panel_phy_power_off", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-phy-0_allow_phy_power_off", 80 },
+        { "panel_phy_min_datarate", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-phy-0_regulator_min_datarate_bps", 80 },
+        { "sde_cesta_debug_mode", "/sys/kernel/debug/sde_cesta_0/debug_mode", 80 },
+        { "sde_cesta_status", "/sys/kernel/debug/sde_cesta_0/status", 384 },
+    };
+    size_t i;
+
+    kmsgf("event=payload_drm_post_debugfs_begin phase=%s files=%zu",
+        phase, sizeof(files) / sizeof(files[0]));
+    payload_acm_markerf("event=payload_drm_post_debugfs_begin phase=%s files=%zu",
+        phase, sizeof(files) / sizeof(files[0]));
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_post_debugfs_begin phase=%s files=%zu",
+        phase, sizeof(files) / sizeof(files[0]));
+#endif
+
+    for (i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        char label[80];
+        char out_path[160];
+        int ret;
+
+        snprintf(label, sizeof(label), "%s_%s", phase, files[i].label);
+        snprintf(out_path, sizeof(out_path), "/tmp/expose-control/%s-%s.txt",
+            phase, files[i].label);
+        ret = read_file_chunks_emit(line_number, label, files[i].path,
+            files[i].max_bytes, 80, out_path);
+        if (ret != 0) {
+            kmsgf("event=payload_drm_post_debugfs_file_failed phase=%s label=%s path=%s",
+                phase, files[i].label, files[i].path);
+            payload_acm_markerf("event=payload_drm_post_debugfs_file_failed phase=%s label=%s",
+                phase, files[i].label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_post_debugfs_file_failed phase=%s label=%s",
+                phase, files[i].label);
+#endif
+        }
+    }
+
+    kmsgf("event=payload_drm_post_debugfs_done phase=%s", phase);
+    payload_acm_markerf("event=payload_drm_post_debugfs_done phase=%s", phase);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_post_debugfs_done phase=%s", phase);
+#endif
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - the first postdebugfs run lost pmsg after setup, so retry with one tiny SDE read.
+static void drm_log_post_debugfs_mini(int line_number, const char *phase) {
+    const char *label = "target-child-post_dsi0_ctrl_reg";
+    const char *path = "/sys/kernel/debug/dri/0/debug/dsi0_ctrl_reg";
+    const char *out_path = "/tmp/expose-control/target-child-post-dsi0-ctrl-reg.txt";
+    int ret;
+
+    kmsgf("event=payload_drm_post_debugfs_mini_begin phase=%s label=%s path=%s",
+        phase, label, path);
+    payload_acm_markerf("event=payload_drm_post_debugfs_mini_begin phase=%s label=%s",
+        phase, label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_post_debugfs_mini_begin phase=%s label=dsi0_ctrl_reg",
+        phase);
+#endif
+
+    ret = read_file_chunks_emit(line_number, label, path, 192, 80, out_path);
+    if (ret != 0) {
+        kmsgf("event=payload_drm_post_debugfs_mini_failed phase=%s label=%s path=%s",
+            phase, label, path);
+        payload_acm_markerf("event=payload_drm_post_debugfs_mini_failed phase=%s label=%s",
+            phase, label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_post_debugfs_mini_failed phase=%s label=dsi0_ctrl_reg",
+            phase);
+#endif
+        return;
+    }
+
+    kmsgf("event=payload_drm_post_debugfs_mini_done phase=%s label=%s",
+        phase, label);
+    payload_acm_markerf("event=payload_drm_post_debugfs_mini_done phase=%s label=%s",
+        phase, label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_post_debugfs_mini_done phase=%s label=dsi0_ctrl_reg",
+        phase);
 #endif
 }
 
@@ -3336,6 +3595,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int child_pending = 0;
     int post_diag = 0;
     int post_min = 0;
+    int post_debugfs = 0;
+    int post_debugfs_mini = 0;
     int previous_pmsg_property_markers = g_drm_pmsg_property_markers_enabled;
     int previous_pmsg_atomic_detail_markers = g_drm_pmsg_atomic_detail_markers_enabled;
     struct drm_mode_card_res res;
@@ -3369,6 +3630,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         } else if (strcmp(argv[10], "postmin") == 0 ||
                 strcmp(argv[10], "minpost") == 0) {
             post_min = 1;
+        } else if (strcmp(argv[10], "postdebugfs") == 0 ||
+                strcmp(argv[10], "postsde") == 0 ||
+                strcmp(argv[10], "postmin-debugfs") == 0) {
+            post_min = 1;
+            post_debugfs = 1;
+        } else if (strcmp(argv[10], "postdebugfs-mini") == 0 ||
+                strcmp(argv[10], "postsde-mini") == 0 ||
+                strcmp(argv[10], "postdsi0") == 0) {
+            post_debugfs = 1;
+            post_debugfs_mini = 1;
         } else {
             kmsgf("event=payload_arg_failed line=%d command=drm-target-smoke optional=%s",
                 line_number, argv[10]);
@@ -3376,14 +3647,14 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         }
     }
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u fmt=%s post_diag=%d post_min=%d",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u fmt=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height, fb_format_name,
-        post_diag, post_min);
+        post_diag, post_min, post_debugfs, post_debugfs_mini);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u hold=%zu post_diag=%d post_min=%d",
+    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d",
         connector_id, crtc_id, plane_id, width, height, hold_seconds,
-        post_diag, post_min);
+        post_diag, post_min, post_debugfs, post_debugfs_mini);
 #endif
     g_drm_pmsg_property_markers_enabled = 0;
     g_drm_pmsg_atomic_detail_markers_enabled = 0;
@@ -3413,10 +3684,17 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         res.count_connectors, res.count_encoders, res.count_crtcs,
         res.max_width, res.max_height);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_resources connectors=%u encoders=%u crtcs=%u",
-        res.count_connectors, res.count_encoders, res.count_crtcs);
+    if (post_debugfs_mini) {
+        pmsg_markerf("event=payload_drm_target_step step=resources_done connectors=%u crtcs=%u",
+            res.count_connectors, res.count_crtcs);
+    } else {
+        pmsg_markerf("event=payload_drm_target_resources connectors=%u encoders=%u crtcs=%u",
+            res.count_connectors, res.count_encoders, res.count_crtcs);
+    }
 #endif
-    drm_log_crtcs(fd, crtcs, res.count_crtcs);
+    if (!post_debugfs_mini) {
+        drm_log_crtcs(fd, crtcs, res.count_crtcs);
+    }
 
     step = "atomic_cap";
     if (drm_set_client_cap(fd, DRM_CLIENT_CAP_ATOMIC, 1) != 0 ||
@@ -3447,8 +3725,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         goto out;
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_buffer fb=%u method=%s pitch=%u size=%llu",
-        fb_id, fb_method, dumb.pitch, (unsigned long long)dumb.size);
+    pmsg_markerf("event=payload_drm_target_step step=buffer_done fb=%u method=%s",
+        fb_id, fb_method);
 #endif
 
     step = "atomic_test";
@@ -3513,6 +3791,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 mode.hdisplay, mode.vdisplay);
 #endif
             g_drm_pmsg_property_markers_enabled = 0;
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_target_child_commit_begin");
+#endif
             child_result = drm_atomic_smoke_apply(fd, connector_id, crtc_id,
                 plane_id, fb_id, &mode, 0, 1, 2);
             child_errno = child_result == 0 ? 0 : errno;
@@ -3520,6 +3801,15 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             pmsg_markerf("event=payload_drm_target_child_commit_result ret=%d errno=%d",
                 child_result, child_errno);
 #endif
+            if (child_result == 0 && post_debugfs_mini) {
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_drm_target_child_post_debugfs_mini_begin");
+#endif
+                drm_log_post_debugfs_mini(line_number, "target-child-post");
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_drm_target_child_post_debugfs_mini_done");
+#endif
+            }
             if (child_result == 0 && post_min) {
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                 pmsg_markerf("event=payload_drm_target_child_post_min_begin");
@@ -3530,6 +3820,18 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     connector_id, crtc_id, plane_id);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                 pmsg_markerf("event=payload_drm_target_child_post_min_done");
+#endif
+                if (post_debugfs) {
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                    pmsg_markerf("event=payload_drm_target_child_post_debugfs_begin");
+#endif
+                    drm_log_post_debugfs_selected(line_number,
+                        "target-child-post");
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                    pmsg_markerf("event=payload_drm_target_child_post_debugfs_done");
+#endif
+                }
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
                 pmsg_markerf("event=payload_drm_target_child_post_min_sleep_begin seconds=1");
 #endif
                 sleep(1);
@@ -3550,12 +3852,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)write_all(pipe_fds[1], child_summary,
                     (size_t)child_summary_len);
             }
-            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d",
+            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d",
                 label, child_result, child_errno, hold_seconds, post_diag,
-                post_min);
+                post_min, post_debugfs, post_debugfs_mini);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d",
-                child_result, child_errno, hold_seconds, post_diag, post_min);
+            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d",
+                child_result, child_errno, hold_seconds, post_diag, post_min,
+                post_debugfs, post_debugfs_mini);
 #endif
             if (child_result == 0 && post_diag) {
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -3668,13 +3971,13 @@ out:
         saved_errno = errno;
     }
     snprintf(summary, sizeof(summary),
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         label, result == 0 ? "ok" : "failed", step, method, card_path,
-        saved_errno, child_pending, post_diag, post_min, waited, res.count_connectors,
-        res.count_encoders, res.count_crtcs, connector_id, encoder_id,
-        crtc_id, plane_id, fb_id, fb_format_name, fb_method, mode_index,
-        mode.hdisplay, mode.vdisplay, mode.name, dumb.pitch,
-        (unsigned long long)dumb.size, hold_seconds);
+        saved_errno, child_pending, post_diag, post_min, post_debugfs,
+        post_debugfs_mini, waited, res.count_connectors, res.count_encoders, res.count_crtcs,
+        connector_id, encoder_id, crtc_id, plane_id, fb_id, fb_format_name,
+        fb_method, mode_index, mode.hdisplay, mode.vdisplay, mode.name,
+        dumb.pitch, (unsigned long long)dumb.size, hold_seconds);
     if (write_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
@@ -3698,9 +4001,9 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mode=%ux%u",
+    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
-        saved_errno, mode.hdisplay, mode.vdisplay);
+        saved_errno, post_debugfs_mini, mode.hdisplay, mode.vdisplay);
 #endif
     g_drm_pmsg_property_markers_enabled = previous_pmsg_property_markers;
     g_drm_pmsg_atomic_detail_markers_enabled = previous_pmsg_atomic_detail_markers;
@@ -3730,11 +4033,17 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "read-file") == 0 && argc == 4) {
         return cmd_read_file(line_number, argv);
     }
+    if (strcmp(command, "read-file-chunks") == 0 && argc == 5) {
+        return cmd_read_file_chunks(line_number, argv);
+    }
     if (strcmp(command, "read-block") == 0 && argc == 5) {
         return cmd_read_block(line_number, argv);
     }
-    if (strcmp(command, "list-dir") == 0 && argc == 4) {
-        return cmd_list_dir(line_number, argv);
+    if (strcmp(command, "list-dir") == 0 && (argc == 4 || argc == 5)) {
+        return cmd_list_dir(line_number, argc, argv);
+    }
+    if (strcmp(command, "mount-debugfs") == 0 && argc == 2) {
+        return cmd_mount_debugfs(line_number, argv);
     }
     if (strcmp(command, "stat") == 0 && argc == 2) {
         return cmd_stat(line_number, argv);

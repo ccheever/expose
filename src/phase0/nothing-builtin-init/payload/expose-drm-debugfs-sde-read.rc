@@ -1,0 +1,24 @@
+# Expose stage0 D3 DRM/SDE debugfs targeted read payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - framedone timeout moved D3 to SDE command-mode/debugfs evidence.
+log begin d3 drm debugfs sde read payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+list-dir debugfs_dri /sys/kernel/debug/dri 16 /tmp/expose-control/debugfs-dri.txt 16
+list-dir debugfs_dri0 /sys/kernel/debug/dri/0 128 /tmp/expose-control/debugfs-dri0.txt 64
+list-dir debugfs_dri0_debug /sys/kernel/debug/dri/0/debug 128 /tmp/expose-control/debugfs-dri0-debug.txt 64
+list-dir debugfs_dsi1 /sys/kernel/debug/dri/0/DSI-1 64 /tmp/expose-control/debugfs-dsi1.txt 32
+list-dir debugfs_crtc0 /sys/kernel/debug/dri/0/crtc-0 64 /tmp/expose-control/debugfs-crtc0.txt 32
+list-dir debugfs_crtc2 /sys/kernel/debug/dri/0/crtc-2 64 /tmp/expose-control/debugfs-crtc2.txt 32
+read-file-chunks debugfs_dri0_name /sys/kernel/debug/dri/0/name 240 96 /tmp/expose-control/debugfs-dri0-name.txt
+read-file-chunks debugfs_dri0_state /sys/kernel/debug/dri/0/state 512 96 /tmp/expose-control/debugfs-dri0-state.txt
+read-file-chunks debugfs_dri0_clients /sys/kernel/debug/dri/0/clients 512 96 /tmp/expose-control/debugfs-dri0-clients.txt
+read-file-chunks debugfs_bridge_chains /sys/kernel/debug/dri/0/bridge_chains 512 96 /tmp/expose-control/debugfs-bridge-chains.txt
+read-file-chunks sde_core_irq /sys/kernel/debug/dri/0/debug/core_irq 512 96 /tmp/expose-control/sde-core-irq.txt
+read-file-chunks sde_core_perf /sys/kernel/debug/dri/0/debug/core_perf 512 96 /tmp/expose-control/sde-core-perf.txt
+read-file-chunks sde_dbg_ctrl /sys/kernel/debug/dri/0/debug/dbg_ctrl 512 96 /tmp/expose-control/sde-dbg-ctrl.txt
+read-file-chunks sde_disp_cc_reg /sys/kernel/debug/dri/0/debug/disp_cc_reg 512 96 /tmp/expose-control/sde-disp-cc-reg.txt
+read-file-chunks sde_dsi0_ctrl_reg /sys/kernel/debug/dri/0/debug/dsi0_ctrl_reg 512 96 /tmp/expose-control/sde-dsi0-ctrl-reg.txt
+drm-core-state d3-debugfs-sde-read /dev/dri/card0 8 /tmp/expose-control/drm-core-pre.txt 62 166 88
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm debugfs sde read payload

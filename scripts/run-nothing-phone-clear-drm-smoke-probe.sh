@@ -1,5 +1,5 @@
 #!/bin/bash
-# Expose OS - Clear Nothing temporary D3 DRM/KMS minpost probe
+# Expose OS - Clear Nothing temporary D3 DRM/KMS postmin probe
 # @ref LLP 0120#d3-display-up-per-lane - stock-KMI DRM needs focused SDE/plane evidence before D4 keyboard work
 
 set -euo pipefail
@@ -11,7 +11,7 @@ Usage:
 
 Builds, then temporarily boots, a Clear/macOS no-handoff stage0 image that:
   - loads the proven USB HID control modules plus msm_drm.ko and dependencies;
-  - runs /expose-tool with the D3 DRM minpost target rc;
+  - runs /expose-tool with the D3 DRM postmin target rc;
   - submits the accepted connector 62 / CRTC 166 / plane 88 target commit;
   - records immediate latch, DSI, and backlight state before any post-commit sleep;
   - keeps HID status/reboot control available for evidence and recovery.
@@ -53,6 +53,6 @@ export HOST_MONITOR_SECONDS="${HOST_MONITOR_SECONDS:-180}"
 export FINAL_DELAY_SECONDS="${FINAL_DELAY_SECONDS:-45}"
 export WAIT_FOR_RETURN_SECONDS="${WAIT_FOR_RETURN_SECONDS:-240}"
 export TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE="${TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE:-1}"
-export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-expose-d3-drm-minpost}"
+export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-expose-d3-drm-postmin}"
 
 exec "$SCRIPT_DIR/run-nothing-phone-clear-pre-keyboard-status-probe.sh"

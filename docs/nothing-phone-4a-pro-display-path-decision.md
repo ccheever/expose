@@ -6,13 +6,13 @@ Related: LLP 0120, LLP 0122, LLP 0114
 
 ## Decision
 
-Current classification: **Path B confirmed; DRM/KMS atomic commit is accepted only through the full SDE connector/CRTC path so far; active-CRTC plane-only is blocked by `EINVAL`; fbcon/VT is not viable yet; the display blocker is now named as SDE command-mode framedone timeout (`_sde_encoder_phys_cmd_handle_framedone_timeout`) after the accepted full target commit**.
+Current classification: **Path B confirmed; DRM/KMS atomic commit is accepted and the target framebuffer/plane state latches only through the full SDE connector/CRTC path so far; active-CRTC plane-only is blocked by `EINVAL`; fbcon/VT is not viable yet; the display blocker is now below generic DRM state, ending in SDE command-mode framedone timeout (`_sde_encoder_phys_cmd_handle_framedone_timeout`) while DSI/backlight remain disabled**.
 
 The stock artifacts strongly point to a vendor-module display path. The normal boot module list omits the main Qualcomm DRM/display helpers, while the recovery module list carries the display, panel notifier, touch, and DRM stack. A source-built in-tree MSM DRM + fbcon/VT candidate kernel built successfully, but the silver non-persistent probe returned to stock Android without the expected candidate kernel marker in `/proc/version`.
 
 The 2026-04-29 silver/Linux D1b handoff probes split the remaining display question in two. With the stock-compatible kernel config, the 170-module display closure loads completely and reaches Qualcomm MSM DRM / SDE / DSI initialization. With fbcon/VT/DRM fbdev enabled, stock display modules fail KMI symbol-version checks. The follow-up Clear/macOS and silver/Linux no-handoff probes then proved that explicitly loading `msm_drm.ko` and dependencies exposes `/dev/dri/card0` before stock Android. Do not spend the next attempt on fbcon.
 
-The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected connector `33` at `5120x2560`, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but both legacy `DRM_IOCTL_MODE_SETCRTC` and a direct atomic fallback returned `EINVAL`. The 2026-04-29 silver/Linux diagnostic pass found the driver-current tuple instead: connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. Atomic `TEST_ONLY | ALLOW_MODESET` passed there, and the real nonblocking atomic commit returned `ret=0`; follow-up bounded child-commit runs repeated that result with a framebuffer hold, including Clear/macOS temporary HID runs. An attended silver visual check saw only a black panel after the Nothing logo disappeared. A corrected Clear/macOS active-CRTC plane-only smoke then failed for both `XR24` and `AR24` without connector/CRTC property writes or `ALLOW_MODESET`. The latest Clear runs show linear `XR24`/`AR24` support in `IN_FORMATS`, backlight/DSI state that is not fully enabled, and Android minidump `restart_info = _sde_encoder_phys_cmd_handle_framedone_timeout` after the accepted full commit. The next D3-facing work is the SDE command-mode framedone path, not another connector-33/raw-legacy or format/modifier scan.
+The first D3 DRM smoke renderer opened `/dev/dri/card0`, selected connector `33` at `5120x2560`, allocated and mapped a dumb XRGB8888 buffer, and drew the proof pattern, but both legacy `DRM_IOCTL_MODE_SETCRTC` and a direct atomic fallback returned `EINVAL`. The 2026-04-29 silver/Linux diagnostic pass found the driver-current tuple instead: connector `62`, encoder `61`, CRTC `166`, primary plane `88`, mode `1080x2400x144vid_cmd`, and `XR24`. Atomic `TEST_ONLY | ALLOW_MODESET` passed there, and the real nonblocking atomic commit returned `ret=0`; follow-up bounded child-commit runs repeated that result with a framebuffer hold, including Clear/macOS temporary HID runs. An attended silver visual check saw only a black panel after the Nothing logo disappeared. A corrected Clear/macOS active-CRTC plane-only smoke then failed for both `XR24` and `AR24` without connector/CRTC property writes or `ALLOW_MODESET`. The latest Clear and Silver runs show linear `XR24`/`AR24` support in `IN_FORMATS`, immediate latch of the target framebuffer/plane geometry after the full commit, persistent disabled DSI/backlight state, SDE Cesta reporting `dsi0 en:0` with zero core/bandwidth votes, and Android minidump `restart_info = _sde_encoder_phys_cmd_handle_framedone_timeout`. The next D3-facing work is the SDE command-mode framedone and display-power path, not another connector-33/raw-legacy or format/modifier scan.
 
 ## Evidence
 
@@ -385,6 +385,65 @@ Result:
 
 Interpretation: the Silver/Linux same-boot ACM path is now usable for payload results. The repeated `actual_brightness=0` and disabled DSI state make the next display work a panel/DSI/SDE enable-path probe, not another generic DRM enumeration pass.
 
+### Silver SDE/Panel Debugfs Follow-Up
+
+Silver then carried the Linux-side no-handoff debugfs lane with live ACM, strict serial pinning, and the same stock-KMI target tuple.
+
+Postdebugfs ACM artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-postdebugfs-acm-010-silver/
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T100053Z-bootimg-d1b-stockkmi-drm-postdebugfs-acm-010-silver-manual/
+```
+
+Result:
+
+- output `boot.img` sha256: `cffe8741e0f45ab559e0dcd245bc50afd17dcbaec45be63f809c944dfb131ed2`
+- ACM opened `/dev/ttyACM0` and captured live stage0/payload text
+- pre-target and post-target DSI state both remained `connected/disabled/On/-`
+- backlight writes reached `brightness=8191`, but `actual_brightness` stayed `0`
+- the accepted target commit still latched the DRM state: `conn_crtc=166 active=1 mode=63 fb=72 plane_crtc=166`, `box=0,0,1080,2400`
+- immediate SDE debugfs reads completed for `evtlog_dump`, `rm_status`, `hw_fence_status`, `dsi0_ctrl_reg`, and `disp_cc_reg`
+- `rm_status` showed allocated display resources including two LM/DSPP/pingpong blocks, one CTL, one INTF, and two DSC blocks
+- Android returned with `vendor.restart_reason=[_sde_encoder_phys_cmd_handle_framedone_timeout]`
+
+No-commit panel/debugfs inventory artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-debugfs-panel-acm-011-silver/
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T101305Z-bootimg-d1b-stockkmi-drm-debugfs-panel-acm-011-silver-manual/
+```
+
+Result:
+
+- output `boot.img` sha256: `d67379016068b3e57d7ccb73baa998e69c7168ce94d1fb241bac87133aff5380`
+- no KMS commit was attempted, and the run returned cleanly without a new kernel-panic restart reason
+- panel debugfs exists at `/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd`
+- useful panel entries include `clk_gating_config`, `cmd_sched_params`, `dsi-ctrl-0`, `dump_info`, `ulps_status`, `dsi-phy-0_allow_phy_power_off`, and `dsi-phy-0_regulator_min_datarate_bps`
+- SDE Cesta debugfs exists at `/sys/kernel/debug/sde_cesta_0` with `debug_mode` and `status`
+- DSI-1 status was still idle: `num_bl_frames=0`, `output_bpc` maximum `0`, and `vrr_range` min/max `0`
+- SDE `rm_status`, `disp_cc_reg`, `dsi0_ctrl_reg`, and `dsi0_phy_reg` were readable before any target commit
+
+Expanded postdebugfs ACM artifact:
+
+```text
+/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-postdebugfs-expanded-acm-012-silver/
+/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T102027Z-bootimg-d1b-stockkmi-drm-postdebugfs-expanded-acm-012-silver-manual/
+```
+
+Result:
+
+- output `boot.img` sha256: `61c5e0603d98e7b7db5e069cc62dc9ecb2111af3f0bcbff8106140a490655fb5`
+- `TEST_ONLY` and the child real nonblocking commit again returned `ret=0`
+- the target framebuffer and plane geometry again latched immediately after commit
+- DSI-1 still reported `num_bl_frames=0`, `output_bpc` maximum `0`, and `vrr_range` min/max `0`
+- panel `ulps_status` was `N`, so the panel does not look stuck in ULPS
+- panel command scheduling remained unset: `Schedule command window start: 0` and `width: 0`
+- SDE Cesta reported `client1:dsi0 en:0`, `pwr_override:0`, `vote_state:0`, `aoss_cp_level:4`, and zero core-clock/bandwidth votes
+- Android again returned with `_sde_encoder_phys_cmd_handle_framedone_timeout`
+
+Interpretation: Silver has now narrowed the blocker below generic KMS and below simple ULPS suspicion. The driver accepts the framebuffer and allocates SDE resources, but DSI0 never becomes an enabled, power-voting Cesta client and the panel records no transmitted frames. The next Silver/Clear payload should read the Cesta `debug_mode`, panel `dump_info`, panel DSI/PHY debugfs knobs, and then only attempt writes after the read-only state explains which enable/power vote is missing.
+
 ## Clear/macOS DRM Smoke Renderer
 
 The Clear/macOS HID route is the authoritative attended lane for same-boot no-handoff D3 follow-ups.
@@ -592,6 +651,131 @@ Result:
 
 Interpretation: the blocker is now named. The accepted KMS request enters the SDE command-mode path and times out waiting for framedone. Next work should inspect the TE/vsync/frame-trigger path, DSI command-mode kickoff, panel low-power state, topology/private SDE properties, and any Android/HWC sequence needed before a standalone KMS client can present a frame.
 
+Postmin Clear artifact:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-postmin-hid-013/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T091829Z-d6-clear-drm-postmin-hid-013-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T091832Z-d6-clear-drm-postmin-hid-013/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T092009Z-d6-clear-drm-postmin-hid-013/
+```
+
+Result:
+
+- built on Hetzner Builder 3 (`expose-builder-nothing`) from `/home/ccheever/projects/expose-codex-llp0120` with Android clang `11368308` / `r510928`, then copied back to the Mac for the serial-pinned Clear run
+- output `boot.img` sha256: `d1721f02741746e25b0e86c85083d787069d0f9d90b30f7b61f5f8acd5d095b4`
+- source `expose-tool.c` sha256: `50d6c3d8fd9eb95c0685ab0af41ee3b3be89f3719c8209446ab09ce82de8707d`
+- payload rc sha256: `658c961d84f7c305aeb400d22c9c6838c11aee3a7dae03a0485b0d9a0a4b09b2`
+- packaged `expose-drm-postmin-target.rc`, which logs DSI/backlight/core latch state immediately after the real nonblocking commit
+- foreground `TEST_ONLY` still succeeded; the retained pmsg line is truncated, but the child real commit completed with `ret=0`
+- child real commit returned success, then immediate post-commit DRM state latched: `conn_crtc=166 active=1 mode=63 fb=72 plane_crtc=166`, `box=0,0,1080,2400`, `src=0,0,70778880,157286400`
+- DSI and backlight did not enable even after the DRM latch: `card0-DSI-1` stayed `connected/disabled/On/-`, and `panel0-backlight` stayed `brightness=8191 actual_brightness=0 bl_power=0`
+- pmsg reached `payload_drm_target_child_post_min_done` and `payload_drm_target_child_result ret=0 errno=0 hold=20 post_diag=0 post_min=1`
+- HID attached and accepted two host reports, but again produced zero input reports after commit
+- Clear returned to Android on slot `_a`, verified boot `orange`, `sys_boot_completed=1`; Android retained `vendor.restart_reason=[_sde_encoder_phys_cmd_handle_framedone_timeout]`, `sys.first.rescue_reboot=1`, and minidump extraction created `panic_log_2026-04-29-02-20-15`
+
+Interpretation: the KMS core state is now proven to latch the framebuffer and plane geometry before the timeout. The remaining blocker is below the generic DRM property state: SDE command-mode framedone, TE/vsync/frame-trigger, DSI kickoff, panel enable/low-power exit, or a private topology/property sequence normally supplied by Android/HWC.
+
+Debugfs discovery Clear artifact:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-debugfs-discovery-hid-014/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T092534Z-d6-clear-drm-debugfs-discovery-hid-014-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T092537Z-d6-clear-drm-debugfs-discovery-hid-014/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T092714Z-d6-clear-drm-debugfs-discovery-hid-014/
+```
+
+Result:
+
+- output `boot.img` sha256: `9136345120b52b3caab54035cc8664aa5325a2da049f76eee58f8e6617ccaa6f`
+- payload `expose-tool` sha256: `9818d3e5fbc154d506d1bc405815b8ea230f028af8e13527e903c3d5e49d3591`
+- payload rc sha256: `9ff0254f7bf17db4c6914140f695dfefe1f3cf7649f60c675acf0654ba92794e`
+- packaged a non-commit `expose-drm-debugfs-discovery.rc`; no full KMS commit was attempted
+- `debugfs` was already mounted (`result=busy errno=16`)
+- `/sys/kernel/debug/dri` exposed nodes `0` and `128`
+- `/sys/kernel/debug/dri/0` reported 34 entries; retained pmsg included `DP-1`, `DSI-1`, `Virtual-1`, `bridge_chains`, `clients`, `crtc-0`, `crtc-1`, and `crtc-2`
+- `/sys/kernel/debug/dri/0/debug` reported 48 entries; retained pmsg included `core_irq`, `core_perf`, `dbg_ctrl`, `disable_early_EPT_handling`, `disp_cc_off`, `disp_cc_reg`, `dsi0_ctrl_off`, and `dsi0_ctrl_reg`
+- `/sys/kernel/debug/dri/0/name` identified `msm_drm dev=ae00000.qcom,mdss_mdp`
+- HID stayed healthy (`input_report_count=15`), and Clear returned to Android on slot `_a`
+
+Interpretation: we now have a safe SDE/DRM debugfs surface for framedone diagnostics. Broad debugfs dumping should stay out of the crash-path probe; the useful surface is the focused SDE and DSI files under `/sys/kernel/debug/dri/0/debug` and `/sys/kernel/debug/dri/0/DSI-1`.
+
+Targeted Builder 2 debugfs/SDE read:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-debugfs-sde-hid-015/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T093755Z-d6-clear-drm-debugfs-sde-hid-015-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T093758Z-d6-clear-drm-debugfs-sde-hid-015/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T093924Z-d6-clear-drm-debugfs-sde-hid-015/
+```
+
+Result:
+
+- built on Hetzner Builder 2 (`expose-builder-pixel`) with Android clang `11368308` / `r510928`; output `boot.img` sha256: `066ee4801c7cfc7787bdd265f07747607abfde33c95f302b7900662a5c17b348`
+- packaged `expose-drm-debugfs-sde-read.rc`, a no-commit payload using chunked retained reads for selected debugfs files
+- HID stayed healthy (`input_report_count=18`, two host reports accepted), and Clear returned to Android on slot `_a`, verified boot `orange`, `sys_boot_completed=1`
+- `/sys/kernel/debug/dri/0` exposed connector, CRTC, encoder, plane, `bridge_chains`, `clients`, `internal_clients`, and `state`; `clients` was empty at this stage
+- `/sys/kernel/debug/dri/0/debug` exposed the SDE-specific nodes `evtlog_dump`, `hw_fence_status`, `rm_status`, `dump`, `dump_mode`, `enable`, `core_irq`, `core_perf`, `dsi0_ctrl_reg`, `dsi0_phy_reg`, `disp_cc_reg`, and register-window files
+- `/sys/kernel/debug/dri/0/DSI-1` exposed `esd_status_interval`, `force`, `num_bl_frames`, `output_bpc`, `rx_cmd`, `tx_cmd`, and `vrr_range`
+- pre-commit core state stayed attached-but-idle: `conn_crtc=166 active=1 mode=258 fb=0 plane_crtc=166`, `box=0,0,0,0`
+- selected reads succeeded for `dbg_ctrl` (`0x0`), `disp_cc_reg`, `dsi0_ctrl_reg`, `bridge_chains`, and DRM `state`; `core_irq` read as zero bytes
+
+Interpretation: the next crash-path probe should add the smallest immediate post-commit reads for `evtlog_dump`, `rm_status`, `hw_fence_status`, `dsi0_ctrl_reg`, and `disp_cc_reg` before any one-second sleep. That is the highest-value way to connect the accepted DRM latch to the `_sde_encoder_phys_cmd_handle_framedone_timeout` without returning to broad property scans.
+
+Post-commit debugfs attempt:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-postdebugfs-hid-016/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T095624Z-d6-clear-drm-postdebugfs-hid-016-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T095627Z-d6-clear-drm-postdebugfs-hid-016/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T095804Z-d6-clear-drm-postdebugfs-hid-016/
+```
+
+Result:
+
+- built on Hetzner Builder 3 with Android clang `11368308` / `r510928`; output `boot.img` sha256: `e2a0444cd3fa2f3fdced61a316e8cfd2e14b66df251b68aac23815218ed8e2a0`
+- packaged `expose-drm-postdebugfs-target.rc`, which mounts debugfs and requests a post-commit selected SDE read after the accepted connector `62` / CRTC `166` / plane `88` target commit
+- HID attached and returned one status report, but no reports after the payload entered the target path
+- retained pmsg reached `payload_drm_target_begin ... post_debugfs=1`, DRM resources, the `1080x2400x144vid_cmd` mode selection, and `payload_drm_target_step step=buffer`; it did not retain `TEST_ONLY`, child commit, or selected post-commit debugfs lines
+- Clear returned to Android on slot `_a`, verified boot `orange`, `sys_boot_completed=1`; Android retained `vendor.restart_reason=[_sde_encoder_phys_cmd_handle_framedone_timeout]` and minidump extraction created `panic_log_2026-04-29-02-58-10`
+
+Follow-up retained-pmsg no-commit control:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-debugfs-panic-hid-016/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T095954Z-d6-clear-drm-debugfs-panic-hid-016/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T100228Z-d6-clear-drm-debugfs-panic-hid-016/
+```
+
+Result:
+
+- built on Hetzner Builder 3 with Android clang `11368308` / `r510928`; output `boot.img` sha256: `64e23acbfdaef8ccbb3b7d20bf45e01f0f21a876321b5a1ce23823480a90ec0d`
+- packaged the no-commit debugfs discovery payload with a deliberate sysrq crash exit to preserve pmsg
+- retained full SDE/DRI discovery: `/sys/kernel/debug/dri` exposed `0` and `128`; `/sys/kernel/debug/dri/0` exposed 34 entries including `DP-1`, `DSI-1`, `Virtual-1`, `bridge_chains`, `clients`, `crtc-0` through `crtc-3`, `crtc166`, and `debug`; `/sys/kernel/debug/dri/0/debug` exposed 48 entries including `evtlog_dump`, `hw_fence_status`, `hw_log_mask`, `core_irq`, `core_perf`, `dbg_ctrl`, `disp_cc_reg`, `dsi0_ctrl_reg`, and `dsi0_phy_reg`
+- `/sys/kernel/debug/dri/0/DSI-1` exposed `esd_status_interval`, `num_bl_frames`, `rx_cmd`, `tx_cmd`, and `vrr_range`; DRM core state stayed pre-commit with `conn_crtc=166 active=1 mode=258 fb=0 plane_crtc=166`, `box=0,0,0,0`
+- selected pre-commit register reads worked for `disp_cc_reg` and `dsi0_ctrl_reg`; `core_irq` read as zero bytes
+
+Interpretation: the safe no-commit path can retain detailed debugfs evidence, but the first post-commit selected-read hook did not survive far enough to capture it. That result was superseded by the quieter Builder 2 rerun below.
+
+Corrected post-commit debugfs rerun:
+
+```text
+/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-postdebugfs-hid-016/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T100729Z-d6-clear-drm-postdebugfs-hid-016-orchestrator/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T100732Z-d6-clear-drm-postdebugfs-hid-016/
+/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T100911Z-d6-clear-drm-postdebugfs-hid-016/
+```
+
+Result:
+
+- rebuilt on Hetzner Builder 2 (`expose-builder-pixel`) with canonical Android clang `11368308` / `r510928`; copied-back `boot.img` sha256: `a2f3a8d043c2ffa01edf880754d337ea57d4f464945e2f0935864e28f2c9834b`
+- `TEST_ONLY` returned `ret=0`, the child real nonblocking commit returned `ret=0`, and the post-commit plane box latched to `0,0,1080,2400`
+- retained pmsg captured all five immediate post-commit debugfs reads before `payload_drm_target_child_post_min_sleep_begin`
+- `rm_status` showed allocated LM/DSPP/DS/CTL/pingpong resources; `evtlog_dump` and `hw_fence_status` were two-byte reads; `dsi0_ctrl_reg` stayed readable/nonzero; the retained `disp_cc_reg` window was effectively zero beyond the first register row
+- Clear returned to Android on slot `_a`, verified boot `orange`, `sys_boot_completed=1`; Android retained `vendor.restart_reason=[_sde_encoder_phys_cmd_handle_framedone_timeout]` and minidump extraction created `panic_log_2026-04-29-03-09-15`
+
+Interpretation: the target frame is accepted, the DRM plane state latches, and the SDE resource manager allocates a display pipeline before the command-mode framedone timeout. The next useful work is not more generic DRM enumeration; it is the SDE/HWC sequencing gap around TE/vsync/frame-trigger, DSI kickoff, panel low-power/enable state, and topology/private properties.
+
 ## Pink/Windows Installed-Mode DRM Safety Run
 
 Pink validated that a D3-class DRM/KMS telemetry image remains recoverable when installed to `boot_a`, but it did not produce usable no-handoff display telemetry.
@@ -620,7 +804,7 @@ Interpretation: this strengthens Pink as an installed-mode fallback for risky di
 
 ## Console Substrate
 
-Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, full atomic KMS commit repeatably accepted on connector `62`/CRTC `166`/plane `88`, but active-CRTC plane-only updates fail with `EINVAL` and the accepted full commit triggers SDE command-mode framedone timeout instead of a stable visible display session**.
+Current substrate: **stock-KMI vendor DRM/KMS, no fbcon/VT, full atomic KMS commit repeatably accepted and immediately latched on connector `62`/CRTC `166`/plane `88`, but active-CRTC plane-only updates fail with `EINVAL` and the accepted full commit leaves DSI/backlight disabled before SDE command-mode framedone timeout**.
 
 Stock config does not enable VT, framebuffer console, or DRM fbdev emulation. The fbcon/VT kernel config breaks the stock display-module KMI. D3 should therefore treat fbcon as parked unless a later ABI-preserving config is found.
 
@@ -628,12 +812,12 @@ The leading substrate is still `/dev/dri/card0`, but the next work is SDE constr
 
 ## Next Probe
 
-Use Clear/macOS for same-boot HID-controlled temporary runs. Build Nothing artifacts on Hetzner Builder 3 and copy them back to the attached-phone host for the run. Use silver/Linux only for attached-phone orchestration, stock-artifact inventory, or parallel non-persistent phone work, with strict serial pinning.
+Use Clear/macOS for same-boot HID-controlled temporary runs. Build Nothing artifacts on Hetzner Builder 3 by default, or Builder 2 when the EPYC worker is idle, and copy them back to the attached-phone host for the run. Use silver/Linux only for attached-phone orchestration, stock-artifact inventory, or parallel non-persistent phone work, with strict serial pinning.
 
 1. Keep fbcon/VT disabled and preserve the stock-compatible KMI.
 2. Do not rerun connector-33/5120x2560, legacy `SETCRTC`, active-plane-only, or wide property dumps; the known active objects are connector `62`, CRTC `166`, primary plane `88`, and `1080x2400`, and `IN_FORMATS` already supports linear `XR24`/`AR24`.
-3. Build the next Nothing artifact on Hetzner Builder 3, then run it from the attached Clear/macOS host with `ANDROID_SERIAL=00339362A001843` and `FASTBOOT_SERIAL=00339362A001843`.
-4. Move from generic KMS to the named SDE command-mode framedone blocker: TE/vsync/frame-trigger state, DSI command-mode kickoff, panel low-power state, topology control, and private SDE connector/CRTC properties that Android/HWC normally sets before presenting.
+3. Build the next Nothing artifact on Hetzner Builder 3 or Builder 2, then run it from the attached Clear/macOS host with `ANDROID_SERIAL=00339362A001843` and `FASTBOOT_SERIAL=00339362A001843`.
+4. Move from generic KMS to the named SDE command-mode framedone blocker below the latched DRM state. The corrected postdebugfs reruns retained immediate SDE snapshots after accepted commits; the expanded Silver read shows `sde_cesta_0/status` keeping `dsi0 en:0` with zero core/bandwidth votes while `ulps_status=N`. The next probe should test the missing sequencing directly: Cesta/display power votes, TE/vsync/frame-trigger state, DSI command-mode kickoff, panel enable state, topology control, or private SDE/HWC properties.
 5. Route the payload result summary over the live same-boot channel where possible, but do not depend on HID input reports after the full target commit; `-011`/`-012` showed HID can attach while no input reports return after commit.
 6. Keep pmsg volume bounded enough that final result markers survive `logcat -L`; write larger property/blob dumps to a file only if the same-boot evidence path can retrieve them.
 7. Re-attempt a terminal renderer only after a static proof is physically visible and survives long enough to support an input/evidence transition.

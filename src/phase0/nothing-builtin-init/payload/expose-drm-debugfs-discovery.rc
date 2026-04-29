@@ -1,0 +1,32 @@
+# Expose stage0 D3 DRM/SDE debugfs discovery payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - after the DRM latch proved good, discover SDE/DSI debug hooks without triggering framedone timeout.
+log begin d3 drm debugfs discovery payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat debugfs_root /sys/kernel/debug
+list-dir debugfs_root /sys/kernel/debug 96 /tmp/expose-control/debugfs-root.txt 64
+list-dir debugfs_dri /sys/kernel/debug/dri 16 /tmp/expose-control/debugfs-dri.txt 16
+list-dir debugfs_dri0 /sys/kernel/debug/dri/0 128 /tmp/expose-control/debugfs-dri0.txt 64
+list-dir debugfs_dri0_debug /sys/kernel/debug/dri/0/debug 128 /tmp/expose-control/debugfs-dri0-debug.txt 64
+list-dir debugfs_dri0_dsi1 /sys/kernel/debug/dri/0/DSI-1 128 /tmp/expose-control/debugfs-dri0-dsi1.txt 64
+list-dir debugfs_dri0_dp1 /sys/kernel/debug/dri/0/DP-1 128 /tmp/expose-control/debugfs-dri0-dp1.txt 64
+list-dir debugfs_dri0_crtc0 /sys/kernel/debug/dri/0/crtc-0 128 /tmp/expose-control/debugfs-dri0-crtc0.txt 64
+list-dir debugfs_dri0_crtc1 /sys/kernel/debug/dri/0/crtc-1 128 /tmp/expose-control/debugfs-dri0-crtc1.txt 64
+list-dir debugfs_dri0_crtc2 /sys/kernel/debug/dri/0/crtc-2 128 /tmp/expose-control/debugfs-dri0-crtc2.txt 64
+list-dir debugfs_dri0_crtc3 /sys/kernel/debug/dri/0/crtc-3 128 /tmp/expose-control/debugfs-dri0-crtc3.txt 64
+read-file debugfs_dri0_name /sys/kernel/debug/dri/0/name 240 /tmp/expose-control/debugfs-dri0-name.txt
+read-file-chunks debugfs_dri0_state /sys/kernel/debug/dri/0/state 512 120 /tmp/expose-control/debugfs-dri0-state.txt
+read-file-chunks debugfs_dri0_clients /sys/kernel/debug/dri/0/clients 512 120 /tmp/expose-control/debugfs-dri0-clients.txt
+read-file-chunks debug_core_irq /sys/kernel/debug/dri/0/debug/core_irq 512 120 /tmp/expose-control/debug-core-irq.txt
+read-file-chunks debug_core_perf /sys/kernel/debug/dri/0/debug/core_perf 512 120 /tmp/expose-control/debug-core-perf.txt
+read-file-chunks debug_dbg_ctrl /sys/kernel/debug/dri/0/debug/dbg_ctrl 512 120 /tmp/expose-control/debug-dbg-ctrl.txt
+read-file-chunks debug_disable_ept /sys/kernel/debug/dri/0/debug/disable_early_EPT_handling 256 120 /tmp/expose-control/debug-disable-ept.txt
+read-file-chunks debug_disp_cc_off /sys/kernel/debug/dri/0/debug/disp_cc_off 512 120 /tmp/expose-control/debug-disp-cc-off.txt
+read-file-chunks debug_dsi0_ctrl_off /sys/kernel/debug/dri/0/debug/dsi0_ctrl_off 512 120 /tmp/expose-control/debug-dsi0-ctrl-off.txt
+read-file-chunks debug_disp_cc_reg /sys/kernel/debug/dri/0/debug/disp_cc_reg 512 120 /tmp/expose-control/debug-disp-cc-reg.txt
+read-file-chunks debug_dsi0_ctrl_reg /sys/kernel/debug/dri/0/debug/dsi0_ctrl_reg 512 120 /tmp/expose-control/debug-dsi0-ctrl-reg.txt
+stat drm_card0 /dev/dri/card0
+drm-core-state d3-debugfs-pre /dev/dri/card0 8 /tmp/expose-control/drm-core-pre.txt 62 166 88
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm debugfs discovery payload
