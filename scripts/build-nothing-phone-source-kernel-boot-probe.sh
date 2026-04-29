@@ -219,6 +219,9 @@ fi
 INPUT_BOOT_IMAGE_ARG="$1"
 OUT_DIR_ARG="$2"
 
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+export PATH="$EXPOSE_BUILD_ROOT/tools/bin:$EXPOSE_BUILD_ROOT/tools:$PATH"
+
 require_command awk
 require_command date
 require_command git
@@ -274,7 +277,6 @@ require_command python3
 
 mkdir -p "$OUT_DIR_ARG"
 
-EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 INPUT_BOOT_IMAGE="$(realpath "$INPUT_BOOT_IMAGE_ARG")"
 OUT_DIR="$(realpath "$OUT_DIR_ARG")"
 OUTPUT_BOOT_IMAGE="$OUT_DIR/boot.img"

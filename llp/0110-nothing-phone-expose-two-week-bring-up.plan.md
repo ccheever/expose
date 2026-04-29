@@ -1,12 +1,14 @@
 # LLP 0110: Nothing Phone Expose Two-Week Bring-Up Plan
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Superseded by LLP 0120
 **Systems:** Boot, Recovery, Device Support, Build, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
-**Revised:** 2026-04-28
-**Related:** LLP 0058, LLP 0091, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, LLP 0114, LLP 0122, docs/phase0-getting-started.md
+**Revised:** 2026-04-29
+**Related:** LLP 0058, LLP 0091, LLP 0103, LLP 0104, LLP 0106, LLP 0107, LLP 0109, LLP 0111, LLP 0112, LLP 0113, LLP 0114, LLP 0120, LLP 0122, docs/phase0-getting-started.md
+
+> **Status note (2026-04-29):** This two-week sprint plan has been substantially absorbed by **LLP 0120 (Fastest Path to D6 On-Device Shell)**, which broadens the scope to include Pixel and Pixel 10a hedges, an explicit display-path/evidence/control/storage gate structure, and the D6 demo contract. The historical content below is preserved for traceability; new sprint work runs against LLP 0120.
 
 ## Summary
 

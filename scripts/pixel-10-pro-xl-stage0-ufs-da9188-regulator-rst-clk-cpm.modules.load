@@ -1,0 +1,13 @@
+trusty-core.ko
+trusty-ipc.ko
+goog-mba-cpm-iface.ko
+rst-cpm.ko
+clk-cpm.ko
+gsa.ko
+gs_domain_idle.ko
+systrace.ko
+sbb-mux.ko
+da9188-core.ko
+da9188-regulator.ko
+google_ip_idle_notifier.ko
+ufs.ko

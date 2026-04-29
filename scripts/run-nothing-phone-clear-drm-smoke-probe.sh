@@ -1,6 +1,6 @@
 #!/bin/bash
-# Expose OS - Clear Nothing temporary D3 DRM/KMS smoke probe
-# @ref LLP 0120#d3-display-up-per-lane - stock-KMI DRM needs a raw renderer smoke before D4 keyboard work
+# Expose OS - Clear Nothing temporary D3 DRM/KMS minpost probe
+# @ref LLP 0120#d3-display-up-per-lane - stock-KMI DRM needs focused SDE/plane evidence before D4 keyboard work
 
 set -euo pipefail
 
@@ -11,8 +11,9 @@ Usage:
 
 Builds, then temporarily boots, a Clear/macOS no-handoff stage0 image that:
   - loads the proven USB HID control modules plus msm_drm.ko and dependencies;
-  - runs /expose-tool with the D3 DRM smoke rc;
-  - tries an active-CRTC plane-only SETPLANE/atomic commit on /dev/dri/card0;
+  - runs /expose-tool with the D3 DRM minpost target rc;
+  - submits the accepted connector 62 / CRTC 166 / plane 88 target commit;
+  - records immediate latch, DSI, and backlight state before any post-commit sleep;
   - keeps HID status/reboot control available for evidence and recovery.
 
 Important optional environment:
@@ -40,18 +41,18 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 DEFAULT_DRM_MODULES=$'qti_pmic_glink.ko\nucsi_qti_glink.ko\neud.ko\ndwc3-msm.ko\nphy-msm-m31-eusb2.ko\nphy-msm-snps-eusb2.ko\nphy-msm-ssusb-qmp.ko\nrepeater-qti-pmic-eusb2.ko\nfsa4480-i2c.ko\naltmode-glink.ko\nusb_f_gsi.ko\nusb_f_cdev.ko\nusb_f_qdss.ko\nmsm_drm.ko'
 
 export CHANNEL="${CHANNEL:-hid}"
-export LABEL="${LABEL:-bootimg-d6-clear-drm-smoke-hid-006}"
-export PROBE_TAG="${PROBE_TAG:-d6-clear-drm-smoke-hid-006}"
+export LABEL="${LABEL:-bootimg-d6-clear-drm-postmin-hid-013}"
+export PROBE_TAG="${PROBE_TAG:-d6-clear-drm-postmin-hid-013}"
 export PROBE_LABEL="${PROBE_LABEL:-$PROBE_TAG}"
-export STAGE0_PAYLOAD_RC="${STAGE0_PAYLOAD_RC:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-drm-smoke.rc}"
+export STAGE0_PAYLOAD_RC="${STAGE0_PAYLOAD_RC:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-drm-postmin-target.rc}"
 export VENDOR_MODULE_EXTRA_LOAD_ENTRIES="${VENDOR_MODULE_EXTRA_LOAD_ENTRIES:-$DEFAULT_DRM_MODULES}"
-export STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-80}"
-export STAGE0_DWELL_SECONDS="${STAGE0_DWELL_SECONDS:-100}"
-export HOST_CAPTURE_SECONDS="${HOST_CAPTURE_SECONDS:-130}"
-export HOST_MONITOR_SECONDS="${HOST_MONITOR_SECONDS:-260}"
-export FINAL_DELAY_SECONDS="${FINAL_DELAY_SECONDS:-85}"
-export WAIT_FOR_RETURN_SECONDS="${WAIT_FOR_RETURN_SECONDS:-360}"
+export STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-40}"
+export STAGE0_DWELL_SECONDS="${STAGE0_DWELL_SECONDS:-60}"
+export HOST_CAPTURE_SECONDS="${HOST_CAPTURE_SECONDS:-90}"
+export HOST_MONITOR_SECONDS="${HOST_MONITOR_SECONDS:-180}"
+export FINAL_DELAY_SECONDS="${FINAL_DELAY_SECONDS:-45}"
+export WAIT_FOR_RETURN_SECONDS="${WAIT_FOR_RETURN_SECONDS:-240}"
 export TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE="${TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE:-1}"
-export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-expose-d3-drm-plane}"
+export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-expose-d3-drm-minpost}"
 
 exec "$SCRIPT_DIR/run-nothing-phone-clear-pre-keyboard-status-probe.sh"

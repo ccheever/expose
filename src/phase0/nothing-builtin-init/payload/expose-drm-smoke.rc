@@ -1,11 +1,2 @@
-# Expose stage0 D3 DRM smoke payload. Interpreted by /expose-tool, not by a shell.
-log begin d3 drm smoke payload
-read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
-read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
-list-dir drm_sys /sys/class/drm 32 /tmp/expose-control/drm-sys.txt
-drm-smoke d3-drm-smoke /dev/dri/card0 8 24 /tmp/expose-control/drm-smoke.txt
-stat drm_card0 /dev/dri/card0
-read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
-list-dir dri_dev_after /dev/dri 16 /tmp/expose-control/dri-dev-after.txt
-list-dir workdir /tmp/expose-control 16 /tmp/expose-control/workdir.txt
-log done d3 drm smoke payload
+# Expose stage0 D3 DRM minimal post-commit latch payload. Interpreted by /expose-tool, not by a shell.
+drm-target-smoke d3-drm-minpost /dev/dri/card0 8 45 /tmp/drm-minpost.txt 62 166 88 1080 2400 minpost

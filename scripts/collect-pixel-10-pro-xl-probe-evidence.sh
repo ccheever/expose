@@ -308,6 +308,9 @@ capture_optional "$OUTPUT_DIR/logcat-last-kernel.txt" "logcat-last-kernel" adb l
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb shell dmesg
 capture_filtered_logcat "$OUTPUT_DIR/logcat-filtered.txt"
 capture_builtin_initramfs_logcat "$OUTPUT_DIR/logcat-builtin-initramfs.txt"
+filter_log_file "$OUTPUT_DIR/logcat-all.txt" "$OUTPUT_DIR/logcat-ufs-storage.txt" "logcat-ufs-storage" 'EXPOSE-STAGE0.*ufs|stage0_ufs|3c400000\.ufs|ufshc|ufshcd|ufs[-_:. ]|deferred probe|probe defer|missing.*resource|resource.*missing'
+filter_log_file "$OUTPUT_DIR/logcat-kernel.txt" "$OUTPUT_DIR/logcat-kernel-ufs-storage.txt" "logcat-kernel-ufs-storage" 'EXPOSE-STAGE0.*ufs|stage0_ufs|3c400000\.ufs|ufshc|ufshcd|ufs[-_:. ]|deferred probe|probe defer|missing.*resource|resource.*missing'
+filter_log_file "$OUTPUT_DIR/dmesg.txt" "$OUTPUT_DIR/dmesg-ufs-storage.txt" "dmesg-ufs-storage" 'EXPOSE-STAGE0.*ufs|stage0_ufs|3c400000\.ufs|ufshc|ufshcd|ufs[-_:. ]|deferred probe|probe defer|missing.*resource|resource.*missing'
 filter_log_file "$OUTPUT_DIR/logcat-last-all.txt" "$OUTPUT_DIR/logcat-last-filtered.txt" "logcat-last-filtered" 'EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-STAGE0|EXPOSE-INITBOOT|expose-init|expose\.probe|rdinit=/expose-init|init=/expose-init|ramoops|pstore|panic|bootloader|vendor_kernel_boot|vendor_boot'
 filter_log_file "$OUTPUT_DIR/logcat-last-all.txt" "$OUTPUT_DIR/logcat-last-builtin-initramfs.txt" "logcat-last-builtin-initramfs" 'EXPOSE-BUILTIN-NATIVE-INIT|EXPOSE-STAGE0|expose-init|expose\.probe|rdinit=/expose-init|init=/expose-init|Run /expose-init as init process'
 capture_optional "$OUTPUT_DIR/pstore-ls.txt" "pstore-ls" adb shell ls -R /sys/fs/pstore

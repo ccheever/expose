@@ -1,0 +1,14 @@
+# Pixel 10 Pro XL D1b pre-keyboard payload rc. Interpreted by /expose-tool.
+log begin pixel d1b prekeyboard payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+list-dir by_name /dev/block/by-name 16 /tmp/expose-control/by-name.txt
+list-dir sys_class_drm /sys/class/drm 16 /tmp/expose-control/sys-class-drm.txt
+list-dir dev_dri /dev/dri 8 /tmp/expose-control/dev-dri.txt
+list-dir sys_class_graphics /sys/class/graphics 8 /tmp/expose-control/sys-class-graphics.txt
+list-dir dev_root /dev 24 /tmp/expose-control/dev-root.txt
+read-file proc_fb /proc/fb 192 /tmp/expose-control/proc-fb.txt
+read-block super_geometry /dev/block/by-name/super 4096 64 /tmp/expose-control/super-geometry.hex
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+list-dir workdir /tmp/expose-control 16 /tmp/expose-control/workdir.txt
+log done pixel d1b prekeyboard payload

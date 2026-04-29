@@ -66,7 +66,7 @@ The first M1 source-discovery and build pass is recorded in `docs/pixel-10-pro-x
 
 The build machine then reproduced the common/GKI side from `common-android15-6.6-2025-10` plus the `android15-6.6-2025-10_r22` pin. A plain Kleaf build succeeded as a toolchain smoke test, and a stamped build with `BUILD_NUMBER=14739656` produced `Image`, `Image.lz4`, `boot.img`, and `vmlinux` artifacts whose kernel release string matches the stock CP1A kernel exactly: `6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k`.
 
-M1 therefore stays open only for the Pixel/Tensor device-source question. Do not substitute Pixel 9 / Pixel 9a GS branches, Android Common branches, or the identified common-kernel tag as if any of them were proven Pixel 10 Pro XL device source. The repo now has `scripts/fetch-android-factory-boot-image.mjs`, `scripts/inspect-android-boot-kernel.sh`, and `scripts/setup-pixel-10-pro-xl-common-kernel-source.sh` for repeatable stock-kernel provenance, common-source checkout setup, and stamped common/GKI builds. The next build-machine decision is whether M2 waits for a real `mustang` / Tensor G5 device manifest or deliberately proceeds as a labeled common/GKI comparison artifact.
+M1 therefore stays open only for the Pixel/Tensor device-source question. Do not substitute Pixel 9 / Pixel 9a GS branches, Android Common branches, or the identified common-kernel tag as if any of them were proven Pixel 10 Pro XL device source. The repo now has `scripts/fetch-android-factory-boot-image.mjs`, `scripts/inspect-android-boot-kernel.sh`, and `scripts/setup-pixel-10-pro-xl-common-kernel-source.sh` for repeatable stock-kernel provenance, common-source checkout setup, and stamped common/GKI builds. The next cloud-builder decision is whether M2 waits for a real `mustang` / Tensor G5 device manifest or deliberately proceeds as a labeled common/GKI comparison artifact.
 
 ### Progress note: M2 common/GKI comparison artifact, 2026-04-28
 
@@ -298,19 +298,349 @@ state directly: whether `/sys/bus/platform/devices/3c400000.ufs` exists, whether
 the UFS driver is registered and bound, and whether kmsg reports probe deferral
 or missing resources.
 
-### M1. Tensor kernel source build (build-machine only)
+### Progress note: Pixel UFS platform-device diagnostic, 2026-04-29
 
-Goal: produce a locally-built Pixel kernel artifact from public sources, on `build-machine`, with no phone interaction.
+The S0.P platform-device/driver-bind diagnostic ran on `build-machine` against
+Pixel serial `58160DLCQ001ZL` using the proven common/GKI `boot.img` plus
+`init_boot` wrapper lane. The detailed decision record is
+`docs/pixel-s0p-platform-device-diagnostic.md`.
+
+The result is no longer "no signal." The diagnostic confirms that
+`/sys/bus/platform/devices/3c400000.ufs` exists before stock first-stage init,
+and that a UFS platform driver is registered, but the device is not bound during
+the stage0 window:
+
+```text
+ro.bootimage.expose.ufsdiag=1
+ro.bootimage.expose.ufsdev=1
+ro.bootimage.expose.ufsreg=1
+ro.bootimage.expose.ufsbound=0
+ro.bootimage.expose.ufsdriver=-
+ro.bootimage.expose.ufsdefdev=1
+ro.bootimage.expose.ufsdefufs=1
+ro.bootimage.expose.ufsdefsample=3c400000.ufs_platform:_wait_for_supplier__da9188mfd_da9188-regulator_regulators_da9189_buck_13s
+```
+
+This surfaces a concrete next trigger: `3c400000.ufs` is deferred waiting for
+the `da9189_buck_13s` regulator supplier under `da9188mfd` /
+`da9188-regulator`. The Pixel lane should remain bounded to that supplier path.
+Do not start Pixel writable-rootfs work until a follow-up regulator-supplier
+probe makes a real block parent appear before stock init.
+
+### Progress note: Pixel UFS module closure and read-only storage/control, 2026-04-29
+
+The bounded S0.P follow-up cleared the Tensor UFS supplier chain. The detailed
+record is in `docs/pixel-s0p-platform-device-diagnostic.md`.
+
+The first follow-up added `da9188-regulator.ko`, which cleared the original
+`da9189_buck_13s` regulator blocker and exposed a new named UFS deferral on
+`cpm_rst_hsios_resets`. The second added `rst-cpm.ko`, which cleared that reset
+supplier and exposed `cpm_clk_hsios_aux_clk`. The third added `clk-cpm.ko`, and
+`3c400000.ufs` then bound to `google-ufshcd` before stock first-stage init:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T045836Z.summary.txt
+module_source=scripts/pixel-10-pro-xl-stage0-ufs-da9188-regulator-rst-clk-cpm.modules.load
+ro.bootimage.expose.ufsbound=1
+ro.bootimage.expose.ufsdriver=google-ufshcd
+ro.bootimage.expose.realblk=93
+ro.bootimage.expose.byname=88
+ro.bootimage.expose.partname=88
+```
+
+The proven minimal module closure is:
+
+```text
+trusty-core.ko
+trusty-ipc.ko
+goog-mba-cpm-iface.ko
+rst-cpm.ko
+clk-cpm.ko
+gsa.ko
+gs_domain_idle.ko
+systrace.ko
+sbb-mux.ko
+da9188-core.ko
+da9188-regulator.ko
+google_ip_idle_notifier.ko
+ufs.ko
+```
+
+A follow-up storage-only run enabled by-name inspection and read-only storage
+probe with the same module closure:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T050437Z.summary.txt
+ro.bootimage.expose.storage=1
+ro.bootimage.expose.storageboot=1
+ro.bootimage.expose.storageinitboot=1
+ro.bootimage.expose.storagevendorboot=2
+ro.bootimage.expose.storagesuper=1634485351
+ro.bootimage.expose.storagemetadata=1
+```
+
+`storagesuper=1634485351` is `0x616c4467`, the logical-partition geometry magic
+at the probed `super` offset. `storagemetadata=1` means metadata mounted
+read-only and was unmounted before handoff.
+
+A final no-payload control-plane run kept storage read-only and verified the
+bounded control loop can run with metadata mounted:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-common-gki-init-boot-wrapper-probe-20260429T050729Z.summary.txt
+ro.bootimage.expose.storage=1
+ro.bootimage.expose.control=1
+ro.bootimage.expose.metadata=1
+ro.bootimage.expose.ufsbound=1
+ro.bootimage.expose.ufsdriver=google-ufshcd
+```
+
+All runs restored stock `init_boot_b`; the post-restore state returned to
+`sys.boot_completed=1` and `ro.bootimage.build.id=CP1A.260405.005`.
+
+This clears P3's early Tensor storage question for the proven Pixel `init_boot`
+wrapper lane: Pixel stage0 can see real UFS storage, stable by-name partition
+identities, read boot-chain headers, mount metadata read-only, and run a bounded
+no-payload control loop. It does not approve Pixel writable-rootfs work; any
+persistent storage target still needs a separate recovery-mapped decision.
+
+### Progress note: Pixel D1a display/input inventory, 2026-04-29
+
+LLP 0120 now has a Pixel D1a display/input decision record at
+`docs/pixel-display-path-decision.md`. This is stock-artifact and stock-Android
+evidence, not a Pixel no-handoff display proof.
+
+The decision classifies Pixel as **LLP 0120 Path B for display-driver
+locality**. Stock Android exposes DRM/KMS and `/dev/dri`, not a framebuffer or
+VT console: `/sys/class/drm` and `/dev/dri/card0`/`card1`/`card2`/`renderD128`
+exist, while `/sys/class/graphics`, `/dev/fb0`, `/dev/tty0`, and `/dev/tty1`
+are absent. SurfaceFlinger identifies `vs-drm` on `card0`, `drm_g2d` on
+`card1`, and a PowerVR D-Series DXT-48-1536 GLES stack.
+
+The module inventory splits across boot-chain images:
+
+- `vendor_kernel_boot` carries `drm_display_helper.ko`, `gs-drm-connector.ko`,
+  `gs-panel.ko`, `mipi-dsi2h.ko`, `mipi-cdphy.ko`, `vs_drm.ko`, Google touch
+  helpers, and the panel-family modules.
+- `vendor_dlkm.img` carries `panel-gs-s6e3hc4.ko`, `drm_g2d.ko`,
+  `pvrsrvkm.ko`, `syna_touch.ko`, and the CS40L26 haptics modules.
+
+The first conservative display module list is now
+`scripts/pixel-10-pro-xl-stage0-display-drm-core.modules.load`. It combines the
+proven S0.P UFS closure with the vendor-kernel-boot DRM/display controller and
+active BMEA panel modules. It deliberately excludes `vendor_dlkm` modules until
+the Pixel wrapper can mount or stage `vendor_dlkm` read-only.
+
+A handoff-only package validation artifact was built from that list:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1a-display-drm-core-handoff-001/init_boot.img
+sha256=76f78ab7bda282cc2db5d8de0a8777183590cc24426762e605e6051338eb7c3b
+```
+
+This is not a D1b proof. It only validates the Pixel init_boot packaging path
+with the display module list wired in. A pre-keyboard-status build against the
+current Pixel poll-handoff wrapper correctly fails because that status mode
+requires `POLL_NO_HANDOFF`, USB control, and USB control bind. The next Pixel
+display implementation task is therefore a no-handoff/pre-keyboard wrapper mode,
+not a broader module-list expansion.
+
+The active display identity is `google-mtea` / `BMEA-A0D-00`, and the
+`google,gs-mtea` alias maps to `panel-gs-bmea.ko`. The touchscreen is
+`synaptics_tcm_touch` at `/sys/devices/platform/db33000.spi/spi_master/spi20/spi20.0`
+through `syna_touch.ko` plus Google touch helper modules.
+
+This also resolves the LLP 0120/0124 naming clash for D1a.P. The display-driver
+verdict is LLP 0120 Path B; LLP 0124's proprietary PowerVR Path B remains a
+separate graphics-stack research option and is not approved by this inventory.
+The next bounded Pixel display step is a serial-pinned D1b pre-keyboard/no-handoff
+inventory probe in the proven `init_boot` wrapper lane, after the S0.P module
+closure, and still without any writable-rootfs behavior.
+
+### Progress note: Pixel D1b no-handoff/pre-keyboard build artifact, 2026-04-29
+
+The Pixel `init_boot` builder now supports
+`WRAPPER_MODE=expose-init-poll-no-handoff-with-build-prop`, using the same
+shared `expose-init` no-handoff/payload/USB-control guards that the Nothing D1b
+lane uses. The Pixel mode requires durable evidence and a payload, and
+pre-keyboard status requires USB control plus USB gadget bind. This closes the
+build-time wrapper gap identified by D1a without booting the phone.
+
+The prepared D1b artifact is:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-nohandoff-001/init_boot.img
+sha256=047c2de0722c3d98f08a8fcfe931773d73bc5bb3ce37c0d57daeb954605bc552
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-nohandoff-001/build.log
+```
+
+Build inputs and behavior:
+
+- mode: `poll_no_handoff`, 45-second poll window, `EXPOSE_INIT_ENABLE_EXIT_BOOTLOADER=1`
+- evidence/control: pmsg evidence, explicit `/dev`, HID gadget control, pre-keyboard status
+- storage: by-name inspection, read-only storage probe, bounded control plane, no writable-rootfs behavior
+- modules: `scripts/pixel-10-pro-xl-stage0-display-drm-core.modules.load`
+- payload rc: `scripts/pixel-10-pro-xl-stage0-d1b-prekeyboard.rc`
+
+Ramdisk verification confirmed `init`, `init.expose-stock`, `expose-tool`,
+`expose-rc`, and `expose-modules.load` are present; `init` and `expose-tool`
+are static AArch64 ELFs. The payload rc is intentionally inventory-only: it
+lists by-name, DRM, DRI, graphics, `/dev`, `/proc/fb`, and reads the `super`
+logical-partition geometry prefix. It does not run the DRM smoke renderer.
+
+The first serial-pinned phone run used that artifact on Pixel serial
+`58160DLCQ001ZL`. The runner summary is
+`/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260429T060721Z.summary.txt`;
+post-restore evidence is
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T061414Z`.
+The run flashed `init_boot_b`, used `fastboot boot` for the source-built
+common/GKI boot image (`sha256=38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`),
+and timed out waiting 180 seconds for no-handoff fastboot recovery. A later host
+poll saw the Pixel back in fastboot as `Mass Storage`; stock `init_boot_b` was
+restored manually and Android returned to `sys.boot_completed=1` on stock build
+`CP1A.260405.005`.
+
+That is useful recovery evidence, but it is not D1b display evidence. The
+post-restore capture did not retain `EXPOSE-STAGE0`/pre-keyboard status, pmsg,
+pstore, dmesg, or previous-boot logcat data, and the Linux build host cannot
+currently read the likely HID/input endpoints unprivileged. The runner has been
+updated to wait 420 seconds for fastboot return and to write a host USB poll log
+covering adb, fastboot, USB device lines, ttyACM, hidraw, and input-node
+permissions during the no-handoff wait.
+
+The evidence-channel step has now been attempted rather than merely staged:
+`scripts/setup-expose-stage0-linux-usb-permissions.sh` installed Linux udev
+rules for Expose CDC ACM (`1d6b:0104`) and vendor HID (`1d6b:0106`) endpoints,
+and the build-machine audit reports `rules_present=1`. The Pixel D1b runner
+supports `ENABLE_LINUX_ACM_MONITOR=1` to launch
+`scripts/monitor-linux-usb-serial-console.sh` during the no-handoff wait and to
+record the monitor output.
+
+A Linux-ACM D1b artifact is prepared for the next run:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-acm-nohandoff-001/init_boot.img
+sha256=34f398d65e89b38ca2a21399e9dbeca5d273da6983a6d36d190e0e5e29544e32
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-acm-nohandoff-001/build.log
+```
+
+It keeps the same bounded display inventory payload and module list, but binds
+CDC ACM instead of vendor HID so Linux can use the serial monitor once udev
+permissions are installed. That phone run completed as
+`/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260429T065306Z.summary.txt`:
+Pixel returned to fastboot as `mustang` on slot `b` after 266 seconds, stock
+`init_boot_b` was restored, and Android returned to `sys.boot_completed=1`, but
+the ACM monitor ended `result=no_device` and post-restore Android retained no
+pre-keyboard markers.
+
+A follow-up role-force ACM image was built on Hetzner Builder 1
+(`expose-builder-pixel-a`) and copied to the phone host:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-acm-roleforce-nohandoff-001/init_boot.img
+sha256=ee49052aedc8225acf5b48a67f7a06685d9643ef321c1057de2a11f26e6e7920
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-acm-roleforce-nohandoff-001/build.log
+```
+
+That image adds
+`scripts/pixel-10-pro-xl-stage0-display-usb-drm-core.modules.load`, which
+extends the proven UFS/display list with Pixel USB role, TCPC/eUSB2, and
+`dwc3-google` modules from `vendor_kernel_boot`, and enables Pixel-aware USB
+role/driver diagnostics for `c450000.usb3`, `c400000.dwc3`,
+`c410000.usb_phy`, and `goog_usb_role_sw`. The phone run completed as
+`/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260429T072319Z.summary.txt`:
+Pixel returned to fastboot after 335 seconds, stock `init_boot_b` was restored,
+and Android returned to `sys.boot_completed=1`, but ACM again ended
+`result=no_device` and no pre-keyboard display markers survived.
+
+Interpretation after the no-handoff ACM attempts: S0.P and D1a.P remained
+useful, and the no-handoff recovery path was repeatable, but the planned Pixel
+USB evidence-channel fix was consumed. That made a retained non-USB evidence
+route the next useful aggressive Pixel step.
+
+### Progress note: Pixel D1b handoff-marker pre-keyboard display evidence, 2026-04-29
+
+The next Pixel run used the proven handoff build-property marker channel instead
+of another no-handoff USB endpoint. This is less pure than D6 no-handoff, but it
+buys retained pre-stock-init display facts while keeping recovery automatic.
+
+Builder 1 (`expose-builder-pixel-a`) produced:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-001/init_boot.img
+sha256=f007f12692699e757306ed13af58ff910a29c30efedba8c0517e3422b3eb7e1e
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-001/build.log
+
+/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-final-001/init_boot.img
+sha256=11d2f4dc5c6801136de48edd649720f2383c34e6dc5b28de1388026728fe94d5
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-final-001/build.log
+```
+
+The final artifact changes the retained pre-keyboard status from tick 0 to the
+last pre-handoff sample. The phone run is:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-final-001/run-20260429T-prekbd-handoff-final.summary.txt
+early_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T085103Z
+late_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T085123Z
+```
+
+It flashed `init_boot_b`, temporarily booted the common/GKI probe image,
+captured Android-visible `ro.bootimage.expose.*` markers, restored stock
+`init_boot_b`, and returned to stock Android with
+`sys.boot_completed=1`. The retained runtime facts were:
+
+```text
+ro.bootimage.expose.stage0=1
+ro.bootimage.expose.mode=poll_handoff
+ro.bootimage.expose.poll=20
+ro.bootimage.expose.modreq=44
+ro.bootimage.expose.modload=43
+ro.bootimage.expose.modfail=0
+ro.bootimage.expose.ufsdev=1
+ro.bootimage.expose.ufsreg=1
+ro.bootimage.expose.ufsbound=1
+ro.bootimage.expose.ufsdriver=google-ufshcd
+ro.bootimage.expose.byname=88
+ro.bootimage.expose.realblk=93
+ro.bootimage.expose.storage=1
+ro.bootimage.expose.storagemetadata=1
+ro.bootimage.expose.prekbd=1
+ro.bootimage.expose.prekbdtick=20
+ro.bootimage.expose.prekbddrm=1
+ro.bootimage.expose.prekbddrmsample=version
+ro.bootimage.expose.prekbdc0s=0
+ro.bootimage.expose.prekbdc0d=0
+ro.bootimage.expose.prekbddri=0
+ro.bootimage.expose.prekbdfb0s=0
+ro.bootimage.expose.prekbdfb0d=0
+```
+
+Interpretation: Pixel is now stronger as a parallel storage/rootfs hedge than it
+was under the old "bounded hedge" posture. Early UFS/by-name/metadata are real
+in the `init_boot` wrapper lane, and the phone survived two aggressive handoff
+display-marker cycles with automatic stock restore. But the D6 display lane is
+not promoted: after a 20-second pre-handoff window and the Pixel display/USB/DRM
+module closure, the only DRM class entry is still `version`; there is no
+`/sys/class/drm/card0`, `/dev/dri/card0`, fbdev, or VT console before stock
+init. The current named Pixel display blocker is display bind/probe completion,
+not generic evidence retention or storage.
+
+### M1. Tensor kernel source build (cloud-builder only)
+
+Goal: produce a Pixel kernel artifact from public sources on a Hetzner cloud
+builder, with no phone interaction. `build-machine` remains the physical
+phone-orchestration host, not the heavy-build target.
 
 Tasks:
 
 1. Identify the kernel source tag matching the current Pixel stock build `CP1A.260405.005` (the active stock reference per LLP 0108). Google publishes Pixel kernel sources at `kernel.googlesource.com`; the Tensor G5 / `laguna` tree is the relevant one.
 2. Stage the source under `$HOME/expose-build/kernel/pixel-10-pro-xl/<tag>/` using the upstream workflow the tree expects.
-3. Get the Google clang prebuilts and any other toolchain dependencies onto the build machine. Do not assume the Nothing `CLANG_DIR` layout is sufficient; record the Pixel build's actual toolchain contract.
+3. Get the Google clang prebuilts and any other toolchain dependencies onto the selected Hetzner builder. Do not assume the Nothing `CLANG_DIR` layout is sufficient; record the Pixel build's actual toolchain contract.
 4. Run an unmodified vendor build to confirm the toolchain works end-to-end. The artifact at this point is just "we can build *some* Tensor kernel image."
 5. Capture the build command line, environment, source ref, toolchain version, output artifact names, image sizes, and `sha256` values into a Phase 0-style notes file under `docs/`.
 
-Done when: `$HOME/expose-build/kernel/pixel-10-pro-xl/<tag>/out/` contains a Pixel kernel artifact the build machine produced from source, and the recipe is recorded.
+Done when: `$HOME/expose-build/kernel/pixel-10-pro-xl/<tag>/out/` contains a Pixel kernel artifact the Hetzner builder produced from source, and the recipe is recorded.
 
 ### M2. Pixel/Kleaf built-in-initramfs builder
 
@@ -452,7 +782,7 @@ If the diff turns out to be tiny (the device-specific surface is genuinely just 
 
 This workstream **must not** consume Nothing-track engineering attention. Concretely:
 
-- M1, M2, and M3 are build-machine-only and can run while the Nothing track does literally anything else.
+- M1, M2, and M3 are cloud-builder-only for builds and can run while the Nothing track does literally anything else. `build-machine` is reserved for physical Pixel `adb`/`fastboot` orchestration and evidence capture.
 - P1 through P4 require focused operator time and a working Pixel. Schedule them when the Nothing track is between phone sessions, not during them.
 - If `expose-init.c` is being actively modified for Nothing reasons, do not concurrently modify it for Pixel reasons. Either land Nothing first and rebase Pixel onto it, or vice versa. Keeping shared code stable is more important than keeping both tracks moving.
 - If a portability finding suggests `expose-init.c` should change in a way that affects Nothing behavior, that change goes through the Nothing track's review, not around it.
@@ -463,7 +793,7 @@ If at any point this workstream starts to cost Nothing progress, park it. The Pi
 
 This workstream is "done" - meaning it has produced enough information to justify either continuing or parking - when:
 
-1. M1 recipe is recorded and reproducible on `build-machine`.
+1. M1 recipe is recorded and reproducible on a Hetzner cloud builder.
 2. M2 produces a Pixel `boot.img` containing a source-built Tensor kernel with built-in `/expose-init`, with checksums recorded.
 3. P1 has run at least once with an evidence bundle proving native `/expose-init` entry, source-kernel Android return, and stock handoff.
 4. The repo has either:

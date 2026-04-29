@@ -1,0 +1,380 @@
+# Pixel 10 Pro XL Display Path Decision
+
+Status: Draft
+Date: 2026-04-29
+Related: LLP 0120, LLP 0108, LLP 0124, docs/pixel-s0p-platform-device-diagnostic.md
+
+## Decision
+
+Current classification: **Path B for display-driver locality; no Pixel no-handoff display proof yet**.
+
+Under LLP 0120's D1 display categories, Pixel 10 Pro XL is not a Path A/fbcon lucky case on current evidence. The stock display stack is a vendor-module DRM/KMS path: Verisilicon display DRM on `card0`, Google panel/connector helpers, MIPI DSI/CDPHY helpers, a G2D DRM node on `card1`, and a PowerVR GPU node on `card2` / `renderD128`.
+
+The console substrate is also not a framebuffer-console path today. Stock Android exposes `/sys/class/drm` and `/dev/dri`, while `/sys/class/graphics`, `/dev/fb0`, `/dev/tty0`, and `/dev/tty1` are absent. The next D3-facing Pixel probe should therefore target a bounded DRM/KMS text renderer or display-module no-handoff inventory, not fbdev/VT.
+
+This is a D1a stock-artifact and stock-Android decision. The first D1b phone run proved that the no-handoff probe can eventually recover to fastboot and stock Android, but it did **not** retain enough evidence to prove that Expose-owned no-handoff PID 1 can bind the display stack.
+
+## LLP 0120 vs LLP 0124 Name Mapping
+
+This document uses two separate path namespaces:
+
+- **LLP 0120 D1 Path B:** Pixel display bring-up depends on stock/vendor display modules, module order, firmware/init resources, or stock-compatible KMI. This is the display-driver locality verdict in this document.
+- **LLP 0124 PowerVR Path B:** a proprietary PowerVR userspace blob on Linux as a bounded research probe. This is not proven or approved here.
+
+For D6, Pixel may be able to draw text through the display DRM device without solving the full PowerVR acceleration problem. For a real Expose graphics stack, LLP 0124 still applies: a maintainable Pixel answer would need an open Linux-first PowerVR stack if one exists, while proprietary PowerVR userspace remains only a bounded research path.
+
+Do not treat "stock Android graphics works" as an Expose graphics decision.
+
+## Evidence
+
+Pinned stock inventory bundle:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/display-input-inventory/20260429T053127Z-d1a-stock-display-input/
+```
+
+Stock facts from that bundle:
+
+- device: `mustang`
+- build: `CP1A.260405.005`
+- `ro.hardware.egl=powervr`
+- `ro.hardware.vulkan=powervr`
+- physical display: `1080x2404`, density `390`
+- SurfaceFlinger active mode: `1080x2404 @ 120 Hz`
+- higher-resolution mode also exposed: `1344x2992 @ 120 Hz`
+- display model: `BMEA-A0D-00`
+- drm_hwcomposer display name: `google-mtea`
+- RenderEngine: GLES/Ganesh, with `PowerVR D-Series DXT-48-1536`
+- `vulkan_renderengine: false`
+- HWC devices: `vs-drm` on `card0`, `drm_g2d` on `card1`
+
+Stock DRM nodes:
+
+```text
+/sys/class/drm/card0 -> .../sswrp_dpu@ec00000:display-subsystem/drm/card0
+/sys/class/drm/card0-DSI-1
+/sys/class/drm/card0-DP-1
+/sys/class/drm/card0-Writeback-1
+/sys/class/drm/card0-Writeback-2
+/sys/class/drm/card0-Writeback-3
+/sys/class/drm/card1 -> .../sswrp_g2d@3f200000/3f350000.g2d_core/drm/card1
+/sys/class/drm/card1-Writeback-4
+/sys/class/drm/card2 -> .../34f00000.gpu0/drm/card2
+/sys/class/drm/renderD128 -> .../34f00000.gpu0/drm/renderD128
+```
+
+Stock device nodes:
+
+```text
+/dev/dri/card0
+/dev/dri/card1
+/dev/dri/card2
+/dev/dri/renderD128
+```
+
+`/sys/class/graphics`, `/dev/fb0`, `/dev/tty0`, and `/dev/tty1` are absent in the stock capture.
+
+## Module Inventory
+
+The vendor-kernel-boot ramdisk inventory is:
+
+```text
+/home/ccheever/expose-build/images/pixel-vendor-kernel-boot-inventory-manual-20260429T014627Z/ramdisk/lib/modules/
+```
+
+Relevant `modules.load` entries there include:
+
+```text
+3    drm_display_helper.ko
+146  gs-drm-connector.ko
+147  gs-panel.ko
+148  panel-gs-simple.ko
+149  mipi-dsi2h.ko
+151  mipi-cdphy.ko
+152  vs_drm.ko
+182  goog_touch_interface.ko
+184  touch_bus_negotiator.ko
+185  touch_offload.ko
+195  panel-gs-cm4.ko
+196  panel-gs-km4.ko
+197  panel-gs-tk4b.ko
+198  panel-gs-tk4c.ko
+199  panel-gs-bmea.ko
+200  panel-gs-flea.ko
+201  panel-gs-fleb.ko
+202  panel-gs-tg4c.ko
+```
+
+Important aliases:
+
+```text
+google,gs-mtea -> panel_gs_bmea
+google,gs-bzea -> panel_gs_bmea
+verisilicon,display-subsystem -> vs_drm
+verisilicon,dsi-encoder -> vs_drm
+verisilicon,dc9x00-mipi-dsi2h -> vs_drm
+google,drm_connector -> gs_drm_connector
+synopsys,dw-mipi-cdphy -> mipi_cdphy
+dw-mipi-dsi2h -> mipi_dsi2h
+```
+
+Additional live stock modules are in `vendor_dlkm.img`:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/vendor_dlkm.img
+```
+
+Relevant `vendor_dlkm` load-order entries:
+
+```text
+71   panel-gs-s6e3hc4.ko
+72   drm_g2d.ko
+86   pvrsrvkm.ko
+95   cl_dsp-core.ko
+96   cs40l26-core.ko
+97   cs40l26-i2c.ko
+98   snd-soc-cs40l26.ko
+109  syna_touch.ko
+```
+
+Relevant `modinfo` facts:
+
+- `vs_drm.ko`: VeriSilicon DRM driver; depends on `gs-drm-connector`, `google_icc`, `google_pm_qos`, `tzprot`, `mipi-dsi2h`, and `drm_display_helper`.
+- `panel-gs-bmea.ko`: Google BMEA panel driver; aliases `google,gs-mtea` and `google,gs-bzea`; depends on `gs-panel`.
+- `mipi-dsi2h.ko`: DW MIPI DSI2 host controller; depends on `gs-drm-connector`.
+- `mipi-cdphy.ko`: DW MIPI CDPHY; depends on `gs-drm-connector`.
+- `drm_g2d.ko`: G2D DRM driver; aliases `google,g2d-drm-device`; depends on `google_icc`, `google_pm_qos`, and `gs-drm-connector`.
+- `pvrsrvkm.ko`: Pixel PowerVR GPU driver; aliases `google,lga-gpu` and `platform:rgx`; depends on `iif`, `slc_pt`, Trusty/GTC/DVFS/stat helpers, and related Pixel support modules.
+
+The first bounded display module list is:
+
+```text
+scripts/pixel-10-pro-xl-stage0-display-drm-core.modules.load
+```
+
+It intentionally uses the proven S0.P UFS closure plus the vendor-kernel-boot DRM/display controller and active BMEA panel modules. It does not include `vendor_dlkm` modules such as `pvrsrvkm.ko`, `drm_g2d.ko`, `panel-gs-s6e3hc4.ko`, or `syna_touch.ko`, because the current Pixel `init_boot` wrapper module loader reads from `/lib/modules` in the early ramdisk and does not yet mount `vendor_dlkm` read-only.
+
+Prepared handoff-only packaging artifact:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1a-display-drm-core-handoff-001/init_boot.img
+sha256=76f78ab7bda282cc2db5d8de0a8777183590cc24426762e605e6051338eb7c3b
+```
+
+This artifact is useful for build/package validation and a bounded handoff module-load smoke. It is **not** a D1b no-handoff display proof. An attempted pre-keyboard-status build against the current Pixel poll-handoff wrapper correctly failed because `EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS` requires `POLL_NO_HANDOFF`, USB control, and USB control bind. That is now the wrapper gap to close before a true D1b Pixel phone probe.
+
+Prepared no-handoff/pre-keyboard D1b artifact:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-nohandoff-001/init_boot.img
+sha256=047c2de0722c3d98f08a8fcfe931773d73bc5bb3ce37c0d57daeb954605bc552
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-nohandoff-001/build.log
+```
+
+This artifact packages `WRAPPER_MODE=expose-init-poll-no-handoff-with-build-prop`
+with a 45-second poll window, pmsg evidence, explicit `/dev`, by-name inspection,
+the display DRM core module list above, UFS driver diagnostics, read-only
+storage/control, bootloader exit, HID gadget control/status, and
+`EXPOSE_INIT_ENABLE_PRE_KEYBOARD_STATUS=1`. Ramdisk verification confirms these
+entries are present:
+
+```text
+init
+init.expose-stock
+expose-tool
+expose-rc
+expose-modules.load
+```
+
+`/init` and `/expose-tool` are static AArch64 ELFs. The payload rc is
+`scripts/pixel-10-pro-xl-stage0-d1b-prekeyboard.rc`; it is inventory-only and
+does not run the DRM smoke renderer.
+
+First D1b phone run, 2026-04-29 UTC:
+
+```text
+runner_summary=/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260429T060721Z.summary.txt
+postrestore_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T061414Z
+probe_init_boot_sha256=047c2de0722c3d98f08a8fcfe931773d73bc5bb3ce37c0d57daeb954605bc552
+probe_boot_sha256=38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3
+active_slot=b
+```
+
+The runner flashed `init_boot_b`, booted the source-built common/GKI `boot.img`
+with `fastboot boot`, and waited 180 seconds for the no-handoff probe to return
+to fastboot. That wait timed out, but a later host poll saw Pixel serial
+`58160DLCQ001ZL` in fastboot as `Mass Storage` with USB ID `18d1:4ee0` and
+product `Pixel 10 Pro XL`. Stock `init_boot_b` was then restored manually and
+Android returned to `sys.boot_completed=1` with `ro.bootimage.build.id=CP1A.260405.005`.
+
+The run therefore proves a recoverable Pixel no-handoff attempt, not D1b display
+success. The post-restore capture did not retain useful `EXPOSE-STAGE0`,
+pre-keyboard, pmsg, pstore, dmesg, or previous-boot logcat evidence, and the
+Linux build host cannot currently read the expected HID/input endpoints without
+privilege. D1b.P remains pending until the next Pixel run has a reliable same-boot
+or retained evidence channel.
+
+Prepared Linux-ACM D1b artifact, 2026-04-29 UTC:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-acm-nohandoff-001/init_boot.img
+sha256=34f398d65e89b38ca2a21399e9dbeca5d273da6983a6d36d190e0e5e29544e32
+build_log=/home/ccheever/expose-build/images/pixel-d1b-display-drm-core-prekbd-acm-nohandoff-001/build.log
+```
+
+This is the same bounded D1b inventory payload and S0.P/display module list, but
+it binds CDC ACM (`Expose Stage0 Console`, `1d6b:0104`) instead of vendor HID.
+That is a better fit for `build-machine` once Linux udev permissions are fixed,
+because the host can use `scripts/monitor-linux-usb-serial-console.sh` to send
+`status` and capture the returned pre-keyboard display lines. The Pixel D1b
+runner now also has `ENABLE_LINUX_ACM_MONITOR=1` to start that monitor during
+the no-handoff wait and record the monitor paths in the run summary.
+
+The permission setup/audit script is:
+
+```text
+scripts/setup-expose-stage0-linux-usb-permissions.sh
+```
+
+The pre-install build-machine audit showed `rules_present=0` and Expose-like
+`hidraw` nodes as `root:root 0600`; `ccheever` was already in `plugdev`, so the
+intended fix was to install the staged udev rules with sudo before the next
+Pixel D1b run.
+
+ACM/role-force follow-up, 2026-04-29 UTC:
+
+```text
+udev_audit=rules_present=1
+plain_acm_summary=/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260429T065306Z.summary.txt
+plain_acm_monitor=/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260429T065306Z.acm-monitor/summary.txt
+plain_acm_result=no_handoff_fastboot_return=1, fastboot_return_product=mustang, fastboot_return_slot=b, acm_result=no_device
+roleforce_artifact=/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-acm-roleforce-nohandoff-001/init_boot.img
+roleforce_sha256=ee49052aedc8225acf5b48a67f7a06685d9643ef321c1057de2a11f26e6e7920
+roleforce_build_log=/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-acm-roleforce-nohandoff-001/build.log
+roleforce_summary=/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260429T072319Z.summary.txt
+roleforce_postrestore=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T072939Z
+```
+
+The role-force artifact was built on Hetzner Builder 1
+(`expose-builder-pixel-a`) and copied back to the Linux build machine for the
+phone run. It adds `scripts/pixel-10-pro-xl-stage0-display-usb-drm-core.modules.load`,
+which extends the proven UFS/display module list with the stock Pixel USB role,
+TCPC, eUSB2, and `dwc3-google` module closure from `vendor_kernel_boot`, and it
+enables USB role-force/driver diagnostics with Pixel paths
+`c450000.usb3`, `c400000.dwc3`, `c410000.usb_phy`, and `goog_usb_role_sw`.
+
+Both ACM attempts were recoverable but did not produce same-boot evidence:
+
+- plain ACM returned to Pixel fastboot after 266 seconds, restored stock
+  `init_boot_b`, and returned Android to `sys.boot_completed=1`, but
+  `/dev/ttyACM*` never appeared and post-restore logs retained no
+  `EXPOSE-STAGE0` or pre-keyboard markers.
+- role-force ACM returned to Pixel fastboot after 335 seconds, restored stock
+  `init_boot_b`, and returned Android to `sys.boot_completed=1`, but
+  `/dev/ttyACM*` again never appeared. The poll log saw Pixel as
+  `18d1:4ee0` at fastboot return with serial `58160DLCQ001ZL`, while the ACM
+  monitor ended `result=no_device`.
+
+This consumes the planned Pixel evidence-channel fix. The named blocker is now
+the Pixel same-boot evidence/control route, not storage or stock display
+classification: CDC ACM did not enumerate even after Linux udev, Tensor USB
+module loading, and Pixel USB role-force diagnostics. D1b.P still has no
+authoritative no-handoff display inventory.
+
+## Input Inventory
+
+Stock input facts from the pinned inventory:
+
+- touchscreen: `synaptics_tcm_touch`
+- path: `/dev/input/event1`
+- sysfs path: `/sys/devices/platform/db33000.spi/spi_master/spi20/spi20.0`
+- location: `synaptics_tcm/touch_input`
+- unique ID: `google_touchscreen`
+- video device: `/dev/v4l-touch0`
+- Android viewport: `1080x2404`, density `390`
+- hardware keys: `gpio_keys` at `/dev/input/event0`
+
+The touch stack is also vendor-module based:
+
+- `syna_touch.ko` lives in `vendor_dlkm.img`, aliases `synaptics,tcm-spi`, and depends on `goog_touch_interface`.
+- `goog_touch_interface.ko`, `touch_bus_negotiator.ko`, and `touch_offload.ko` live in the vendor-kernel-boot ramdisk module set.
+
+Touch is not required for D6, but this inventory matters for later Pixel interaction work.
+
+## Interpretation
+
+Pixel's stock display surface is DRM/KMS-oriented, not fbdev/VT-oriented:
+
+- `card0` is the primary display controller path (`vs-drm`).
+- `card1` is G2D.
+- `card2` / `renderD128` is the PowerVR GPU.
+- The active panel identity is consistent with `google-mtea` / `BMEA-A0D-00`, which maps to the `panel-gs-bmea.ko` alias set.
+- The stock pipeline uses Android HWC and PowerVR userspace, but D6 only needs text on the built-in panel, not GPU acceleration.
+
+That makes the next useful Pixel display question narrower: can Expose's `init_boot` wrapper lane load enough of the stock display DRM path, before stock init, to expose a drawable `/dev/dri/card0` or equivalent KMS surface?
+
+## Handoff Marker Result
+
+An aggressive follow-up used the proven Pixel `init_boot` wrapper lane instead
+of the failed no-handoff USB evidence route. Builder 1 produced two
+poll-handoff artifacts with boot-property retained pre-keyboard markers:
+
+```text
+/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-001/init_boot.img
+sha256=f007f12692699e757306ed13af58ff910a29c30efedba8c0517e3422b3eb7e1e
+
+/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-final-001/init_boot.img
+sha256=11d2f4dc5c6801136de48edd649720f2383c34e6dc5b28de1388026728fe94d5
+```
+
+Both runs flashed `init_boot_b`, temporarily booted the common/GKI probe
+`boot.img`, captured Android-visible `ro.bootimage.expose.*` markers, restored
+stock `init_boot_b`, and returned to Android. The final-sample run retained the
+tick-20 pre-handoff state:
+
+```text
+summary=/home/ccheever/expose-build/images/pixel-d1b-display-usb-drm-core-prekbd-handoff-props-final-001/run-20260429T-prekbd-handoff-final.summary.txt
+early_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T085103Z
+late_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260429T085123Z
+ro.bootimage.expose.modload=43
+ro.bootimage.expose.modfail=0
+ro.bootimage.expose.prekbdtick=20
+ro.bootimage.expose.prekbddrm=1
+ro.bootimage.expose.prekbddrmsample=version
+ro.bootimage.expose.prekbdc0s=0
+ro.bootimage.expose.prekbdc0d=0
+ro.bootimage.expose.prekbddri=0
+ro.bootimage.expose.prekbdfb0s=0
+ro.bootimage.expose.prekbdfb0d=0
+```
+
+Interpretation: Pixel storage/UFS is strong in this lane, but the stock-KMI
+display module closure still does not produce `/sys/class/drm/card0`,
+`/dev/dri/card0`, fbdev, or VT console before stock init. The named blocker is
+now display bind/probe completion, not just evidence retention.
+
+## Next Probe
+
+Keep Pixel as an active parallel hedge while Nothing remains the D6 lead lane.
+Do not repeat the current D1b ACM images unchanged. If Pixel work continues for
+D6, the next useful display step is not more blind module loading; it is a
+targeted display-driver dependency/probe-deferral diagnostic for the `vs-drm`
+and panel path, or a pivot away from display into Pixel storage/rootfs work.
+Any such build should run on the Hetzner builders, then be copied to
+`build-machine` only for physical phone orchestration.
+
+Path B time budget: consumed. S0.P and D1a.P stay useful; D1b.P is not promoted
+because no run produced `/dev/dri/card0` or a drawable KMS/fbdev/VT surface
+before stock init. Pixel should not be treated as the D6 display co-lead unless
+a new probe names and clears the display bind blocker.
+
+## Serial Discipline
+
+The Linux build machine also has Nothing phones attached. Every Pixel command must pin:
+
+```text
+ANDROID_SERIAL=58160DLCQ001ZL
+FASTBOOT_SERIAL=58160DLCQ001ZL
+adb -s 58160DLCQ001ZL ...
+fastboot -s 58160DLCQ001ZL ...
+```

@@ -308,7 +308,7 @@ OUTPUT_DIR="$(realpath -m "$OUTPUT_DIR")"
 INITRAMFS_ROOT="$(realpath -m "$INITRAMFS_ROOT")"
 KLEAF_DIST_DIR="$(realpath -m "$KLEAF_DIST_DIR")"
 NATIVE_INIT_SOURCE="$(realpath "$NATIVE_INIT_SOURCE")"
-export PATH="$EXPOSE_BUILD_ROOT/tools:$PATH"
+export PATH="$EXPOSE_BUILD_ROOT/tools/bin:$EXPOSE_BUILD_ROOT/tools:$PATH"
 
 case "$INITRAMFS_ROOT" in
     "$EXPOSE_BUILD_ROOT"/initramfs/pixel-10-pro-xl-*/root)
