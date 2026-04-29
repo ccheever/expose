@@ -2656,7 +2656,7 @@ static void stage0_usb_console_write_ack(int fd, int tick, const char *command) 
 
     snprintf(ack, sizeof(ack), "EXPOSE ack command=%s tick=%d\n", command, tick);
     result = write(fd, ack, strlen(ack));
-    saved_errno = errno;
+    saved_errno = result < 0 ? errno : 0;
     kmsgf("event=stage0_usb_console_ack tick=%d command=%s result=%zd errno=%d",
         tick, command, result, saved_errno);
     STAGE0_USB_PMSG_MARKER("event=usb_tty_ack tick=%d command=%s result=%zd errno=%d",
@@ -2696,7 +2696,7 @@ static void stage0_usb_console_drain(int fd, int tick, const char *phase) {
         int saved_errno;
 
         result = read(fd, buffer, sizeof(buffer) - 1);
-        saved_errno = errno;
+        saved_errno = result < 0 ? errno : 0;
         if (result > 0) {
             sanitize_text(buffer, result);
             kmsgf("event=stage0_usb_console_read tick=%d phase=%s seq=%d bytes=%zd data=%s",
@@ -2760,14 +2760,14 @@ static void stage0_usb_control_tick(int tick) {
     }
 
     result = write(fd, report, sizeof(report));
-    saved_errno = errno;
+    saved_errno = result < 0 ? errno : 0;
     kmsgf("event=stage0_usb_hid_write tick=%d result=%zd errno=%d",
         tick, result, saved_errno);
     STAGE0_USB_PMSG_MARKER("event=usb_hid_write tick=%d result=%zd errno=%d",
         tick, result, saved_errno);
 
     result = read(fd, buffer, sizeof(buffer));
-    saved_errno = errno;
+    saved_errno = result < 0 ? errno : 0;
     kmsgf("event=stage0_usb_hid_read tick=%d result=%zd errno=%d",
         tick, result, saved_errno);
     if (result > 0) {
@@ -2811,7 +2811,7 @@ static void stage0_usb_control_tick(int tick) {
 
     snprintf(message, sizeof(message), "EXPOSE stage0 tick=%d command=status|reboot|panic\n", tick);
     result = write(fd, message, strlen(message));
-    saved_errno = errno;
+    saved_errno = result < 0 ? errno : 0;
     kmsgf("event=stage0_usb_console_write tick=%d result=%zd errno=%d", tick, result, saved_errno);
     if (tick == 0 || tick % 5 == 0) {
         STAGE0_USB_PMSG_MARKER("event=usb_tty_write tick=%d result=%zd errno=%d",

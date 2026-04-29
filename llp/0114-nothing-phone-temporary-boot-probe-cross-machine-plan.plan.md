@@ -2667,10 +2667,12 @@ Interpretation:
 
 ### M10: Same-Boot USB Control Surface
 
-Status: Clear EUD-preload ACM and NCM both bind and enumerate on macOS, but no
-host serial/network/control endpoint exists yet. Pink EUD-preload M10 temporary
-and persistent `boot_a` no-handoff drills return safely on Windows, also
-without a host-visible endpoint.
+Status: Clear EUD-preload ACM now provides a bidirectional same-boot macOS
+control channel: stage0 reads host commands, ACKs `status`, and obeys `reboot`.
+NCM still enumerates on macOS without a useful network interface. HID is an
+available but unprobed fallback. Pink EUD-preload M10 temporary and persistent
+`boot_a` no-handoff drills return safely on Windows, but still without a
+host-visible endpoint.
 
 Goal:
 
@@ -3695,11 +3697,62 @@ Clear M10 EUD-preload gadget-bind serial console results, 2026-04-29 UTC:
   reboot to stock Android. Final Android evidence showed `sys_boot_completed=1`,
   slot `_a`, verified boot state `orange`, bootloader `00324-PAKALA-1`, and the
   stock Nothing `FroggerPro` fingerprint.
-- interpretation: M10 now has a usable same-boot, host-visible ACM output
-  channel from stage0 on macOS. The active frontier is bidirectional control:
-  either adjust the gadget or line discipline so host writes reach
-  `/dev/ttyGS0`, or add stronger device-side diagnostics/ACKs around the
-  stage0 `read()` path before treating the command channel as operational.
+- `014` changed stage0's ACM side to keep `/dev/ttyGS0` open, set raw
+  nonblocking termios, drain the tty before and after each prompt write, and
+  ACK recognized commands. The image was
+  `bootimg-builtin-native-stage0-m10-usb-eud-bind-014-clear-persistent-tty`,
+  built from `f2cf512aaf70371eeb59a8ba6419828a5b14a4fd` with
+  `repo_dirty=yes` for the local persistent-tty patch, boot image SHA-256
+  `da3a997fc53203cd1a167c3e86ac7e0e91387e3cb6e3233d9097f34d36c729c9`,
+  replacement kernel SHA-256
+  `2c9a23083037a7943b426cf9de045267b20a59f4d48b20f1c6d74cd055a4cc70`,
+  and built-in initramfs manifest SHA-256
+  `51027fcf69e695649be4a068365d5569ac36874ba3a291df1d7fa483c64f9b78`.
+  The build kept the EUD-preload module list from the successful ACM bind path
+  and used `STAGE0_CONTROL_SECONDS=8`, `STAGE0_DWELL_SECONDS=30`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, and `KBUILD_BUILD_HOST=expose-m10-acm-014`.
+- `014` evidence: host serial monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T022810Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-014-clear-persistent-tty-rerun-host-serial-console/`,
+  host USB monitor
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T022810Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-014-clear-persistent-tty-rerun-host-usb-ioreg-monitor/`,
+  manual boot transcript
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T022831Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-014-clear-persistent-tty-rerun-manual/`,
+  and post-return Android evidence
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T023008Z/`.
+- `014` host result: the serial monitor opened `/dev/cu.usbmodem1101`, wrote
+  `status` successfully, captured `EXPOSE ack command=status tick=3`, wrote
+  `reboot` successfully, captured `EXPOSE ack command=reboot tick=11`, and then
+  observed the endpoint disappear as the command rebooted the phone. The monitor
+  recorded `serial_read_bytes=558` and `result=interrupted`; in this run that
+  interruption is expected command-induced disconnect, not a setup failure.
+- `014` USB and return result: the host USB monitor retained
+  `Expose Stage0 Console@01100000`, `USB Vendor Name` `Expose OS`,
+  `idVendor = 7531` (`0x1d6b`), `idProduct = 260` (`0x0104`),
+  `AppleUSBACMControl`, `AppleUSBACMData`, and an `IOSerialBSDClient` with
+  `IOCalloutDevice=/dev/cu.usbmodem1101`. The manual boot transcript showed
+  `fastboot boot` sent `98304 KB`, returned `Booting OKAY`, left fastboot, and
+  later returned stock Android. Post-return Android evidence showed serial
+  `00339362A001843`, `sys_boot_completed=1`, slot `_a`, verified boot state
+  `orange`, bootloader `00324-PAKALA-1`, and the stock Nothing `FroggerPro`
+  fingerprint.
+- `014` pmsg result: recovered logcat records included
+  `event=usb_bind result=ok udc=a600000.dwc3 function=acm.usb0`,
+  `event=usb_tty_open result=ok tick=0`,
+  `event=usb_tty_read tick=3 phase=prewrite bytes=7`,
+  `event=usb_tty_command tick=3 command=status`, and
+  `event=usb_tty_command tick=11 command=reboot`. The ACK pmsg entries carried
+  stale nonzero `errno` values after successful writes; the host transcript is
+  the authoritative ACK evidence for this run, and the source now only reports
+  `errno` on failed ACM/HID reads and writes.
+- setup caveat: two wrapper attempts failed before boot while collecting the
+  pre-probe ADB product value, and one manual run started the host monitors too
+  early so they expired before `fastboot boot`. Those are setup failures; the
+  `20260429T022810Z` monitor plus `20260429T022831Z` manual boot are the clean
+  `014` result.
+- interpretation: M10 now has an operational same-boot ACM control channel on
+  Clear/macOS. The next useful work is protocol and tooling hardening: explicit
+  command framing, structured `status` payloads, host-monitor success semantics
+  for command-induced disconnects, and only then more capable same-boot actions.
 
 Clear M10 NCM gadget result, 2026-04-29 UTC:
 
