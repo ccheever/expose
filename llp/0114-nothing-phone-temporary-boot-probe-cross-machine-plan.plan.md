@@ -206,6 +206,13 @@ C:\Users\cchee\Android\platform-tools\fastboot.exe
 C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\NothingFlashTool.exe
 ```
 
+Repo helper:
+
+- `scripts/run-nothing-phone-windows-fastboot-boot-probe.ps1` runs a
+  non-persistent `fastboot boot` probe from Windows, verifies the boot-image
+  hash/length, captures pre/post ADB state, and stores evidence under
+  `roms-etc\nothing-fastboot-boot-probes\`
+
 Do not move first device-operation attempts into WSL just to keep everything on one terminal. USB passthrough is an unnecessary variable while Windows native platform-tools are already working.
 
 ## Artifact Handoff
@@ -2180,13 +2187,14 @@ Clear interpretation:
 
 ### M9: Self-Contained Temporary OS Session
 
-Status: Silver and Clear no-handoff return succeeded; post-reboot stage0 trace
-evidence is still incomplete.
+Status: Pink, Silver, and Clear no-handoff return succeeded; stock-layout pmsg
+trace evidence is now proven on Clear and the primary pink unit.
 
 Goal:
 
-> Prove silver can run a bounded session under our PID 1 without handing off
-> to stock `/init`, then end deterministically without manual recovery.
+> Prove a Nothing Phone can run a bounded session under our PID 1 without
+> handing off to stock `/init`, then end deterministically without manual
+> recovery.
 
 This is the first milestone where the project owns the machine without stock
 Android running underneath. The session must end on its own — by clean
@@ -2564,6 +2572,76 @@ Clear pmsg/ramoops discriminator, 2026-04-28:
   and
   `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T000655Z/`
 
+Pink M9 temporary no-handoff stock-layout pmsg result, 2026-04-29 UTC:
+
+- target unit: Pink / Unit 1
+- target serial:
+  `003163628001520`
+- target host:
+  Windows `DESKTOP-L4B2E3H` / `100.85.26.90`
+- Linux build worktree:
+  `/home/ccheever/expose-build/worktrees/expose-pink-m9-nohandoff-20260429T002736Z/`
+- build repo commit:
+  `1d14836f01720ab5fa095bc060390e1ed96fed76`, `repo_dirty=no`
+- label:
+  `bootimg-builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink`
+- probe tag:
+  `builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink`
+- stock `boot_a` input:
+  `/home/ccheever/expose-build/firmware/nothing-4a-pro/windows-readbacks/ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback/ReadBack_COM3_0x43cb8c00_boot_a_boot.img`
+- stock `boot_a` input SHA-256:
+  `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`
+- builder inputs: `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_INSPECT_BY_NAME=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_DWELL_SECONDS=5`,
+  `STAGE0_CONTROL_SECONDS=5`, `MAKE_JOBS=24`, and
+  `KBUILD_BUILD_HOST=expose-pink-m9-pmsg-001`
+- boot command-line append:
+  `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2`
+- Linux build artifact:
+  `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink/`
+- Mac build artifact copy:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink/`
+- Windows inbox:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink\`
+- boot image SHA-256:
+  `0e2985a2348274dc1e58bafbce3b700648eedaf991afcba023ae23153ba5f087`
+- replacement kernel SHA-256:
+  `d48fc7f9bff84776390e95c927155e909cae7bd15ece1a8667a8ef0bc0c9bc9a`
+- built-in initramfs manifest SHA-256:
+  `6d190193d4900f62bfcaf81e32f0a5a6041c7e730a7f79cd810964e15ef17432`
+- native init SHA-256:
+  `715157798142895d82ff11f6a094d248e520b52780c4b8776560bc248f76c055`
+- payload tool SHA-256:
+  `6627cc43e6c4a0c025ccfe8d55d470c47c29ab286559a69138bc29e1db695c84`
+- Windows runner:
+  `scripts/run-nothing-phone-windows-fastboot-boot-probe.ps1`
+- Windows evidence bundle:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-fastboot-boot-probes\20260429T003502Z-bootimg-builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink-windows\`
+- Mac evidence copy:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/windows/20260429T003502Z-bootimg-builtin-native-stage0-m9-pmsg-stock-layout-reboot-001-pink-windows/`
+- fastboot result: Windows `fastboot boot` sent `98304 KB`, reported
+  `Booting OKAY`, and exited `0`
+- post-return result: Android returned with `sys.boot_completed=1`, slot `_a`,
+  product `FroggerPro`, and stock `/proc/version` `kleaf@build-host`
+- previous-boot pmsg markers: `post-last-expose-markers.txt` contains
+  `event=pmsg_node_ready`, `event=stage0_enter mode=poll_no_handoff`,
+  `event=stage0_payload_begin`, `EXPOSE-STAGE0-PAYLOAD event=payload_enter`,
+  `EXPOSE-STAGE0-PAYLOAD event=payload_done lines=12 failures=0`,
+  `event=stage0_payload_exit timed_out=0 status=0`, and
+  `event=stage0_cleanup_begin mode=poll_no_handoff`
+- interpretation: the primary pink unit has now run the self-contained M9
+  no-handoff stage0 image by temporary `fastboot boot`, executed the embedded
+  payload, written retrievable stock-layout pmsg markers, and returned to
+  installed stock Android without any partition write or restore step
+
 Interpretation:
 
 - pmsg is still the best non-persistent durable-evidence candidate; the
@@ -2578,6 +2656,10 @@ Interpretation:
 - stock-layout `mem_type=2` is currently the best pmsg mode: it produces
   readable markers but may corrupt individual bytes, so any future durable
   pmsg protocol should use short, redundant, checksummed milestone records
+- the primary pink unit now satisfies M9's meaningful acceptance condition:
+  no-handoff PID 1 execution, bounded payload work, autonomous return to stock
+  Android, and retrievable previous-boot stage0 markers from a non-persistent
+  `fastboot boot` image
 - M10's USB configfs probe now detaches `/config` before stock handoff whenever
   it mounted configfs and did not bind a gadget
 - the cached stock-layout run is good enough as a stage0 milestone proof, but
@@ -3397,6 +3479,14 @@ plan does not pretend the ladder ends at M9.
   stock-`boot_a` rollback archive staged, then use the persistent source-kernel
   lane for progressively richer stage0 payloads instead of treating the first
   passing flash as a one-off.
+- **Persistent no-handoff `boot_a` on pink with bootloader exit.** The pink M9
+  temporary no-handoff run proves that the primary device can execute
+  Expose-owned PID 1 without stock handoff and still return. The aggressive
+  persistent successor should not use ordinary reboot/panic, because that can
+  loop directly back into the same modified `boot_a`; it should first add and
+  test a gated `LINUX_REBOOT_CMD_RESTART2` `bootloader` exit mode, then flash
+  `boot_a`, wait for bootloader fastboot, restore stock `boot_a`, and verify
+  stock Android returns.
 - **Persistent stage0 on `init_boot_a` for pink.** Once M9 is repeatable on
   silver and the persistent `boot_a` path above stays repeatable on pink,
   consider re-attempting a stage0 supervisor in
