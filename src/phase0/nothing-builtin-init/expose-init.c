@@ -1068,6 +1068,95 @@ static int count_dir_entries(const char *label, const char *path, int sample_lim
 }
 
 #if EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG
+static void log_file_chunks(const char *label, const char *path, size_t max_bytes, size_t chunk_bytes) {
+    char buffer[181];
+    int fd;
+    size_t offset = 0;
+
+    if (chunk_bytes == 0 || chunk_bytes >= sizeof(buffer)) {
+        chunk_bytes = sizeof(buffer) - 1;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=file_chunk_open_failed label=%s path=%s errno=%d", label, path, errno);
+        return;
+    }
+
+    while (offset < max_bytes) {
+        ssize_t read_len = pread(fd, buffer, chunk_bytes, (off_t)offset);
+
+        if (read_len < 0) {
+            kmsgf("event=file_chunk_read_failed label=%s path=%s offset=%zu errno=%d",
+                label, path, offset, errno);
+            break;
+        }
+        if (read_len == 0) {
+            if (offset == 0) {
+                kmsgf("event=file_chunk label=%s path=%s offset=0 bytes=0 data=", label, path);
+            }
+            break;
+        }
+
+        sanitize_text(buffer, read_len);
+        kmsgf("event=file_chunk label=%s path=%s offset=%zu bytes=%zd data=%s",
+            label, path, offset, read_len, buffer);
+
+        offset += (size_t)read_len;
+        if (read_len < (ssize_t)chunk_bytes) {
+            break;
+        }
+    }
+
+    (void)close(fd);
+}
+
+static void log_device_link_detail(const char *label, const char *path, const char *name, int index) {
+    char entry_path[320];
+    char child_path[384];
+    char detail_label[160];
+    int written;
+
+    written = snprintf(entry_path, sizeof(entry_path), "%s/%s", path, name);
+    if (written < 0 || written >= (int)sizeof(entry_path)) {
+        kmsgf("event=poll_dir_link_sample_skipped label=%s path=%s index=%d name=%s reason=path_too_long",
+            label, path, index, name);
+        return;
+    }
+
+    kmsgf("event=poll_dir_link_sample label=%s path=%s index=%d name=%s",
+        label, path, index, name);
+
+    snprintf(detail_label, sizeof(detail_label), "%s_%02d_path", label, index);
+    log_path_state(detail_label, entry_path);
+    snprintf(detail_label, sizeof(detail_label), "%s_%02d_link", label, index);
+    log_symlink_target(detail_label, entry_path);
+
+    written = snprintf(child_path, sizeof(child_path), "%s/driver", entry_path);
+    if (written >= 0 && written < (int)sizeof(child_path)) {
+        snprintf(detail_label, sizeof(detail_label), "%s_%02d_driver", label, index);
+        log_symlink_target(detail_label, child_path);
+    }
+
+    written = snprintf(child_path, sizeof(child_path), "%s/modalias", entry_path);
+    if (written >= 0 && written < (int)sizeof(child_path)) {
+        snprintf(detail_label, sizeof(detail_label), "%s_%02d_modalias", label, index);
+        log_file_prefix(detail_label, child_path, 96);
+    }
+
+    written = snprintf(child_path, sizeof(child_path), "%s/of_node/compatible", entry_path);
+    if (written >= 0 && written < (int)sizeof(child_path)) {
+        snprintf(detail_label, sizeof(detail_label), "%s_%02d_compatible", label, index);
+        log_file_prefix(detail_label, child_path, 128);
+    }
+
+    written = snprintf(child_path, sizeof(child_path), "%s/of_node/status", entry_path);
+    if (written >= 0 && written < (int)sizeof(child_path)) {
+        snprintf(detail_label, sizeof(detail_label), "%s_%02d_status", label, index);
+        log_file_prefix(detail_label, child_path, 64);
+    }
+}
+
 static int count_dir_entries_with_prefix(const char *label, const char *path, const char *prefix, int sample_limit) {
     DIR *dir;
     struct dirent *entry;
@@ -1087,6 +1176,7 @@ static int count_dir_entries_with_prefix(const char *label, const char *path, co
         }
         if (samples < sample_limit) {
             kmsgf("event=poll_dir_sample label=%s path=%s name=%s", label, path, entry->d_name);
+            log_device_link_detail(label, path, entry->d_name, samples);
             samples++;
         }
         count++;
@@ -1096,6 +1186,69 @@ static int count_dir_entries_with_prefix(const char *label, const char *path, co
     kmsgf("event=poll_dir_prefix_count label=%s path=%s prefix=%s count=%d samples=%d",
         label, path, prefix, count, samples);
     return count;
+}
+
+static void log_platform_device_dependency(const char *phase, int index, const char *name) {
+    char label[160];
+    char path[320];
+    int written;
+
+    kmsgf("event=stage0_usb_dependency phase=%s index=%d name=%s", phase, index, name);
+
+    written = snprintf(path, sizeof(path), "/sys/bus/platform/devices/%s", name);
+    if (written < 0 || written >= (int)sizeof(path)) {
+        kmsgf("event=stage0_usb_dependency_skipped phase=%s index=%d name=%s reason=path_too_long",
+            phase, index, name);
+        return;
+    }
+
+    snprintf(label, sizeof(label), "stage0_usb_dep_%s_%02d_device", phase, index);
+    log_path_state(label, path);
+    snprintf(label, sizeof(label), "stage0_usb_dep_%s_%02d_link", phase, index);
+    log_symlink_target(label, path);
+
+    written = snprintf(path, sizeof(path), "/sys/bus/platform/devices/%s/driver", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_usb_dep_%s_%02d_driver", phase, index);
+        log_symlink_target(label, path);
+    }
+
+    written = snprintf(path, sizeof(path), "/sys/bus/platform/devices/%s/modalias", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_usb_dep_%s_%02d_modalias", phase, index);
+        log_file_prefix(label, path, 96);
+    }
+
+    written = snprintf(path, sizeof(path), "/sys/bus/platform/devices/%s/of_node/compatible", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_usb_dep_%s_%02d_compatible", phase, index);
+        log_file_prefix(label, path, 128);
+    }
+
+    written = snprintf(path, sizeof(path), "/sys/bus/platform/devices/%s/of_node/status", name);
+    if (written >= 0 && written < (int)sizeof(path)) {
+        snprintf(label, sizeof(label), "stage0_usb_dep_%s_%02d_status", phase, index);
+        log_file_prefix(label, path, 64);
+    }
+}
+
+static void log_usb_platform_dependency_set(const char *phase) {
+    static const char *const dependencies[] = {
+        "88e0000.qcom,msm-eud",
+        "139004.qcom,gdsc",
+        "24100000.interconnect",
+        "regulator.57",
+        "1.gpio-regulator",
+        "soc:qcom,pmic_glink",
+        "100000.clock-controller",
+        "f000000.pinctrl",
+        "15000000.apps-smmu",
+    };
+    size_t i;
+
+    for (i = 0; i < ARRAY_LEN(dependencies); i++) {
+        log_platform_device_dependency(phase, (int)i, dependencies[i]);
+    }
 }
 #endif
 
@@ -1304,8 +1457,14 @@ static void stage0_log_usb_driver_diagnostics(const char *phase, int tick, int a
     log_path_state(label, "/sys/kernel/debug");
     snprintf(label, sizeof(label), "stage0_usb_driver_%s_deferred", phase);
     log_file_prefix(label, "/sys/kernel/debug/devices_deferred", 256);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_deferred_chunks", phase);
+    log_file_chunks(label, "/sys/kernel/debug/devices_deferred", 1024, 180);
     snprintf(label, sizeof(label), "stage0_usb_driver_%s_regulators", phase);
     log_file_prefix(label, "/sys/kernel/debug/regulator/regulator_summary", 256);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_regulator_chunks", phase);
+    log_file_chunks(label, "/sys/kernel/debug/regulator/regulator_summary", 1024, 180);
+    snprintf(label, sizeof(label), "stage0_usb_driver_%s_class_regulator", phase);
+    (void)count_dir_entries(label, "/sys/class/regulator", 24);
 
     snprintf(label, sizeof(label), "stage0_usb_driver_%s_platform_drivers", phase);
     log_path_state(label, "/sys/bus/platform/drivers");
@@ -1335,9 +1494,10 @@ static void stage0_log_usb_driver_diagnostics(const char *phase, int tick, int a
     log_file_prefix(label, "/sys/bus/platform/devices/a600000.ssusb/driver_override", 64);
 
     snprintf(label, sizeof(label), "stage0_usb_driver_%s_suppliers", phase);
-    supplier_count = count_dir_entries_with_prefix(label, "/sys/bus/platform/devices/a600000.ssusb", "supplier:", 8);
+    supplier_count = count_dir_entries_with_prefix(label, "/sys/bus/platform/devices/a600000.ssusb", "supplier:", 24);
     snprintf(label, sizeof(label), "stage0_usb_driver_%s_consumers", phase);
-    consumer_count = count_dir_entries_with_prefix(label, "/sys/bus/platform/devices/a600000.ssusb", "consumer:", 8);
+    consumer_count = count_dir_entries_with_prefix(label, "/sys/bus/platform/devices/a600000.ssusb", "consumer:", 24);
+    log_usb_platform_dependency_set(phase);
     kmsgf("event=stage0_usb_driver_diag phase=%s tick=%d attempt=%d suppliers=%d consumers=%d",
         phase, tick, attempt, supplier_count, consumer_count);
 }

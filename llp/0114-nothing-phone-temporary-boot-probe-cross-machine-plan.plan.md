@@ -2833,6 +2833,144 @@ Clear M10 role-force retry handoff result, 2026-04-28:
   deferred-probe state, required supplier links/regulators, and debugfs if
   available.
 
+Clear M10 driver diagnostic handoff result, 2026-04-29:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-driver-diag-002-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-driver-diag-002`
+- repo commit:
+  `33e031f5b67bdad40012fbf6f02c5a8d692b7f2c`
+- boot image SHA-256:
+  `02a8d00dbf24a4053d56e7a9dd9e7caa3c4233050f917931e8fec66a160b15ca`
+- replacement kernel SHA-256:
+  `b2b04955d6738a8dae6c9ad7813bb8782a906a6d23ff8eef77c33e9aff86cd6b`
+- native init SHA-256:
+  `00b4669637cc4cc25adb05f4c31705b347ccc19239776cf812300e81f6f97c1b`
+- built-in initramfs manifest SHA-256:
+  `5a2ca78b1acc7e7310df48e7914bf97146ad373eeb4f9af832d7af920666e973`
+- expanded module-list SHA-256:
+  `8dd3fc61d39efd8edb1c56cfbe0f074a5a37be9a233792c979c985e31f3776e6`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-driver-diag-002-clear/`
+- manual runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T000848Z-bootimg-builtin-native-stage0-m10-usb-driver-diag-002-clear-manual/`
+- Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T000940Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T000813Z-pre-bootimg-builtin-native-stage0-m10-usb-driver-diag-002-clear-fastboot/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T001000Z-post-bootimg-builtin-native-stage0-m10-usb-driver-diag-002-clear-fastboot/`
+- build inputs: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`,
+  `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `VENDOR_MODULE_EXPAND_DEPS=1`, `STAGE0_MODULE_LOAD_PASSES=1`,
+  `STAGE0_DWELL_SECONDS=30`, and `STAGE0_USB_ROLE_FORCE_INTERVAL=5`.
+  `NATIVE_INIT_STAGE0_USB_DRIVER_BIND` was not enabled.
+- runner result: `fastboot boot` returned `OKAY`, the runner saw
+  `result=android`, post-return Android was confirmed with
+  `android_boot_completed_confirmed=1`, slot `_a`, verified boot state
+  `orange`, and the post-bootloader capture returned to Android.
+- diagnostic result: debugfs mounted successfully in stage0 and both
+  `/sys/bus/platform/drivers/msm-dwc3/bind` and
+  `/sys/bus/platform/drivers/dwc3/bind` existed with write-only mode `200`.
+  The `a600000.ssusb` device reported modalias
+  `of:NssusbT(null)Cqcom,dwc-usb3-msm`, compatible
+  `qcom,dwc-usb3-msm`, and `(null)` `driver_override`, but its driver symlink
+  never appeared. The DWC3 child
+  `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3` also never appeared.
+- supplier result: `a600000.ssusb` consistently had `12` supplier links and
+  `0` consumer links. The sampled suppliers included
+  `1600000.interconnect`, `soc`, `16e0000.interconnect`,
+  `soc:interconnect@1`, `soc:qcom,pmic_glink`,
+  `100000.clock-controller`, `f000000.pinctrl`, and
+  `15000000.apps-smmu`.
+- deferred-probe result: early samples of
+  `/sys/kernel/debug/devices_deferred` included `a600000.ssusb platform:
+  supplier 88e0000...`; later samples still included `a600000.ssusb` and ended
+  with `reg-fixed-voltage: can't get GPIO a600000.ssusb`. The 256-byte prefix
+  was enough to identify a supplier/deferred-probe blocker but not enough to
+  preserve the full dependency line.
+- USB result: `/sys/class/udc` stayed empty through tick `30`:
+  `event=stage0_usb_control_snapshot tick=30 udc=0 gadgets=0`.
+- stock-Android discriminator after handoff: stock Android again exposed
+  `/sys/class/udc/a600000.dwc3`, the `ssusb` driver symlink to `msm-dwc3`, and
+  the DWC3 child driver symlink to `dwc3`.
+- interpretation: the next blocker is not configfs, module load, role writes,
+  or driver registration. It is platform-device readiness: `msm-dwc3` is
+  available, but `a600000.ssusb` remains deferred/unbound in Expose PID 1
+  because one or more supplier/regulator/GPIO/EUD dependencies are not ready.
+  A no-handoff bind poke is still premature. The next safe increment is a
+  supplier-focused diagnostic that preserves chunked `devices_deferred`, logs
+  every `a600000.ssusb` supplier link target/driver, and tracks likely stock
+  dependencies such as `88e0000.qcom,msm-eud`, `139004.qcom,gdsc`,
+  `24100000.interconnect`, `regulator.57`, and `1.gpio-regulator`.
+
+Clear M10 driver-bind-poke / 60-second handoff result, 2026-04-29 UTC:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-driver-diag-002-clear-33e031f`
+- probe tag:
+  `builtin-native-stage0-m10-usb-driver-diag-002`
+- repo commit:
+  `33e031f5b67bdad40012fbf6f02c5a8d692b7f2c`
+- boot image SHA-256:
+  `f621b789bdaa7aea1773fadf5c88ec273c2693d0ad61914394ab1d785b1e9c7c`
+- replacement kernel SHA-256:
+  `7af005e335489d5ba72cd28d4d61abb9055773ede167621f9665d6d5360e6d6e`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-driver-diag-002-clear-33e031f/`
+- runner evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T001058Z-clear-unit3-stage0-m10-usb-driver-diag-002/`
+- Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T001233Z/`
+- bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T001058Z-pre-clear-unit3-stage0-m10-usb-driver-diag-002-fastboot/`
+  and
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T001311Z-post-clear-unit3-stage0-m10-usb-driver-diag-002-fastboot/`
+- build inputs: same diagnostic module set as the previous driver diagnostic
+  but with `STAGE0_DWELL_SECONDS=60` and
+  `NATIVE_INIT_STAGE0_USB_DRIVER_BIND=1`; the default vendor `modules.load`
+  plus `dwc3-msm.ko`, `usb_f_gsi.ko`, `usb_f_cdev.ko`, `usb_f_qdss.ko`, and
+  `msm_drm.ko` expanded from 126 requests to 162 dependency-first entries
+- runner result: `fastboot boot` succeeded, the runner saw
+  `result=android`, Android returned with `sys_boot_completed=1`, slot `_a`,
+  verified boot state `orange`, and the post-bootloader capture rebooted back
+  to Android
+- retained stage0 result: the Android log ring preserved ticks `40` through
+  `60`. During that retained window, `/sys/bus/platform/drivers/msm-dwc3` and
+  `/sys/bus/platform/drivers/dwc3` both existed with writable `bind` nodes, but
+  `a600000.ssusb` still had no driver symlink, the DWC3 child still did not
+  exist, and `/sys/class/udc` stayed empty through tick `60`
+- supplier result: `a600000.ssusb` still had `12` supplier links and `0`
+  consumers; retained samples again included interconnect suppliers,
+  `soc:qcom,pmic_glink`, `100000.clock-controller`, `f000000.pinctrl`, and
+  `15000000.apps-smmu`
+- evidence limitation: the one-shot bind write occurred at tick `0`, but its
+  exact write result scrolled out of the retained Android log before capture.
+  Later retained state still proves that it did not leave `a600000.ssusb`
+  bound or create `a600000.dwc3` during the 60-second stage0 dwell.
+- interpretation: the aggressive bind poke did not move the stage0 USB
+  frontier. The useful signal remains supplier/deferred-probe readiness, not
+  forcing `bind` while dependencies are missing.
+
+Supplier-focused diagnostic instrumentation prepared, 2026-04-29:
+
+- `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1` remains read-only unless the separate
+  `NATIVE_INIT_STAGE0_USB_DRIVER_BIND=1` gate is explicitly enabled.
+- The follow-up code now logs chunked
+  `/sys/kernel/debug/devices_deferred` and regulator summaries, samples
+  `/sys/class/regulator`, records supplier and consumer link targets and driver
+  symlinks for `a600000.ssusb`, and tracks the named platform dependencies
+  identified by the first driver diagnostic.
+- Local AArch64 static compile check passed with the USB diagnostic flags using
+  `scripts/aarch64-linux-musl-zig-cc`; the next execution step is a
+  `driver-diag-003` handoff image with the same module list and no bind poke.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
