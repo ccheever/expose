@@ -38,7 +38,7 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 
-DEFAULT_DRM_MODULES=$'qti_pmic_glink.ko\nucsi_qti_glink.ko\neud.ko\ndwc3-msm.ko\nphy-msm-m31-eusb2.ko\nphy-msm-snps-eusb2.ko\nphy-msm-ssusb-qmp.ko\nrepeater-qti-pmic-eusb2.ko\nfsa4480-i2c.ko\naltmode-glink.ko\nusb_f_gsi.ko\nusb_f_cdev.ko\nusb_f_qdss.ko\nmsm_drm.ko'
+DEFAULT_DRM_MODULES=$'qti_pmic_glink.ko\nucsi_qti_glink.ko\neud.ko\ndwc3-msm.ko\nphy-msm-m31-eusb2.ko\nphy-msm-snps-eusb2.ko\nphy-msm-ssusb-qmp.ko\nrepeater-qti-pmic-eusb2.ko\nfsa4480-i2c.ko\naltmode-glink.ko\nusb_f_gsi.ko\nusb_f_cdev.ko\nusb_f_qdss.ko\nmsm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:'
 
 export CHANNEL="${CHANNEL:-hid}"
 export LABEL="${LABEL:-bootimg-d6-clear-drm-postmin-hid-013}"

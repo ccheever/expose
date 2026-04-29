@@ -141,6 +141,7 @@ expand_module_load_list() {
     local modules_dep="$2"
     local output_list="$3"
 
+    # @ref LLP 0120#d3-display-up-per-lane - dependency expansion must preserve msm_drm's DSI panel module parameter.
     awk '
         function trim(value) {
             sub(/#.*/, "", value)
@@ -155,8 +156,23 @@ expand_module_load_list() {
             return value
         }
 
+        function module_name(value, parts) {
+            value = normalize(value)
+            split(value, parts, /[ \t]+/)
+            return parts[1]
+        }
+
+        function module_options(value, copy) {
+            copy = normalize(value)
+            if (copy !~ /[ \t]/) {
+                return ""
+            }
+            sub(/^[^ \t]+[ \t]*/, "", copy)
+            return copy
+        }
+
         function visit(module, dep_count, i, dep, dep_parts) {
-            module = normalize(module)
+            module = module_name(module)
             if (module == "" || state[module] == 2) {
                 return
             }
@@ -173,13 +189,19 @@ expand_module_load_list() {
                 }
             }
             state[module] = 2
-            print module
+            if (request_options[module] != "") {
+                print module " " request_options[module]
+            } else {
+                print module
+            }
         }
 
         FNR == NR {
-            module = normalize($0)
+            entry = normalize($0)
+            module = module_name(entry)
             if (module != "") {
                 requests[++request_count] = module
+                request_options[module] = module_options(entry)
             }
             next
         }
@@ -192,12 +214,12 @@ expand_module_load_list() {
                 next
             }
 
-            module = normalize(substr(line, 1, colon - 1))
+            module = module_name(substr(line, 1, colon - 1))
             dep_line = substr(line, colon + 1)
             dep_count = split(dep_line, raw_deps, /[ \t]+/)
             dep_list = ""
             for (i = 1; i <= dep_count; i++) {
-                dep = normalize(raw_deps[i])
+                dep = module_name(raw_deps[i])
                 if (dep != "") {
                     dep_list = dep_list " " dep
                 }
@@ -777,10 +799,11 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         MODULE_LOAD_SOURCE="$MODULE_LOAD_REQUEST"
     fi
 
-    while IFS= read -r module_rel; do
+    while IFS= read -r module_entry; do
+        module_rel="${module_entry%%[[:space:]]*}"
         case "$module_rel" in
             ""|/*|*..*)
-                echo "ERROR: Unsafe module path in $MODULE_LOAD_SOURCE: $module_rel" >&2
+                echo "ERROR: Unsafe module path in $MODULE_LOAD_SOURCE: $module_entry" >&2
                 exit 1
                 ;;
         esac
@@ -790,7 +813,7 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         require_file "$module_src"
         mkdir -p "$(dirname "$module_dst")"
         install -m 0644 "$module_src" "$module_dst"
-        echo "$module_rel" >>"$MODULE_LOAD_OUTPUT"
+        echo "$module_entry" >>"$MODULE_LOAD_OUTPUT"
         sha256sum "$module_src" >>"$MODULE_HASHES"
         printf '%s -> %s\n' "$module_src" "$module_dst" >>"$MODULE_MANIFEST"
         module_count=$((module_count + 1))

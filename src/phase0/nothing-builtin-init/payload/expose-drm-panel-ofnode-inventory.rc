@@ -1,0 +1,66 @@
+# Expose stage0 D3 DRM/panel OF-node inventory payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - stage0 exposes VTD/R6130 while stock Android binds RM69260; map the bound DT/sysfs nodes.
+log begin d3 drm panel ofnode inventory payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file-chunks proc_cmdline /proc/cmdline 1536 96 /tmp/expose-control/proc-cmdline.txt
+read-file-chunks-optional proc_bootconfig /proc/bootconfig 2048 96 /tmp/expose-control/proc-bootconfig.txt
+read-file-chunks-optional dt_model /proc/device-tree/model 256 96 /tmp/expose-control/dt-model.txt
+read-file-chunks-optional dt_compatible /proc/device-tree/compatible 512 96 /tmp/expose-control/dt-compatible.txt
+read-file-chunks-optional dt_chosen_bootargs /proc/device-tree/chosen/bootargs 1536 96 /tmp/expose-control/dt-chosen-bootargs.txt
+mount-debugfs debugfs /sys/kernel/debug
+list-dir-optional drm_dsi1 /sys/class/drm/card0-DSI-1 128 /tmp/expose-control/drm-dsi1.txt 64
+list-dir-optional drm_dsi1_device /sys/class/drm/card0-DSI-1/device 128 /tmp/expose-control/drm-dsi1-device.txt 64
+read-file-chunks-optional drm_dsi1_status /sys/class/drm/card0-DSI-1/status 80 40 /tmp/expose-control/drm-dsi1-status.txt
+read-file-chunks-optional drm_dsi1_enabled /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled.txt
+read-file-chunks-optional drm_dsi1_modes /sys/class/drm/card0-DSI-1/modes 512 96 /tmp/expose-control/drm-dsi1-modes.txt
+readlink-optional drm_dsi1_device_link /sys/class/drm/card0-DSI-1/device /tmp/expose-control/drm-dsi1-device-link.txt 512
+readlink-optional drm_dsi1_driver_link /sys/class/drm/card0-DSI-1/device/driver /tmp/expose-control/drm-dsi1-driver-link.txt 512
+readlink-optional drm_dsi1_of_node /sys/class/drm/card0-DSI-1/device/of_node /tmp/expose-control/drm-dsi1-of-node.txt 512
+readlink-optional drm_card0_device_link /sys/class/drm/card0/device /tmp/expose-control/drm-card0-device-link.txt 512
+readlink-optional drm_card0_driver_link /sys/class/drm/card0/device/driver /tmp/expose-control/drm-card0-driver-link.txt 512
+readlink-optional drm_card0_of_node /sys/class/drm/card0/device/of_node /tmp/expose-control/drm-card0-of-node.txt 512
+list-dir-optional mipi_devices /sys/bus/mipi-dsi/devices 128 /tmp/expose-control/mipi-devices.txt 64
+list-dir-optional mipi_drivers /sys/bus/mipi-dsi/drivers 128 /tmp/expose-control/mipi-drivers.txt 64
+list-dir-optional platform_msm_drm /sys/bus/platform/drivers/msm_drm 128 /tmp/expose-control/platform-msm-drm.txt 64
+list-dir-optional platform_dsi_display /sys/bus/platform/drivers/dsi_display 128 /tmp/expose-control/platform-dsi-display.txt 64
+list-dir-optional platform_msm_dsi_display /sys/bus/platform/drivers/msm-dsi-display 128 /tmp/expose-control/platform-msm-dsi-display.txt 64
+list-dir-optional platform_drm_dsi_ctrl /sys/bus/platform/drivers/drm_dsi_ctrl 128 /tmp/expose-control/platform-drm-dsi-ctrl.txt 64
+list-dir-optional soc_mdss_mdp /sys/devices/platform/soc/ae00000.qcom,mdss_mdp 160 /tmp/expose-control/soc-mdss-mdp.txt 64
+readlink-optional soc_mdss_mdp_driver /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/driver /tmp/expose-control/soc-mdss-mdp-driver.txt 512
+readlink-optional soc_mdss_mdp_of /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/of_node /tmp/expose-control/soc-mdss-mdp-of.txt 512
+read-file-chunks-optional soc_mdss_mdp_compat /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/of_node/compatible 512 96 /tmp/expose-control/soc-mdss-mdp-compatible.txt
+list-dir-optional soc_dsi_primary /sys/devices/platform/soc/soc:qcom,dsi-display-primary 160 /tmp/expose-control/soc-dsi-primary.txt 64
+readlink-optional soc_dsi_primary_driver /sys/devices/platform/soc/soc:qcom,dsi-display-primary/driver /tmp/expose-control/soc-dsi-primary-driver.txt 512
+readlink-optional soc_dsi_primary_of /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node /tmp/expose-control/soc-dsi-primary-of.txt 512
+list-dir-optional soc_dsi_primary_of /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node 160 /tmp/expose-control/soc-dsi-primary-of-dir.txt 64
+read-file-chunks-optional soc_dsi_primary_compat /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-primary-compatible.txt
+read-file-chunks-optional soc_dsi_primary_status /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node/status 96 48 /tmp/expose-control/soc-dsi-primary-status.txt
+list-dir-optional soc_dsi_secondary /sys/devices/platform/soc/soc:qcom,dsi-display-secondary 160 /tmp/expose-control/soc-dsi-secondary.txt 64
+readlink-optional soc_dsi_secondary_driver /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/driver /tmp/expose-control/soc-dsi-secondary-driver.txt 512
+readlink-optional soc_dsi_secondary_of /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node /tmp/expose-control/soc-dsi-secondary-of.txt 512
+list-dir-optional soc_dsi_secondary_of /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node 160 /tmp/expose-control/soc-dsi-secondary-of-dir.txt 64
+read-file-chunks-optional soc_dsi_secondary_compat /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-secondary-compatible.txt
+read-file-chunks-optional soc_dsi_secondary_status /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/status 96 48 /tmp/expose-control/soc-dsi-secondary-status.txt
+list-dir-optional soc_dsi_ctrl0 /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0 160 /tmp/expose-control/soc-dsi-ctrl0.txt 64
+readlink-optional soc_dsi_ctrl0_driver /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0/driver /tmp/expose-control/soc-dsi-ctrl0-driver.txt 512
+readlink-optional soc_dsi_ctrl0_of /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0/of_node /tmp/expose-control/soc-dsi-ctrl0-of.txt 512
+read-file-chunks-optional soc_dsi_ctrl0_compat /sys/devices/platform/soc/ae94000.qcom,mdss_dsi_ctrl0/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-ctrl0-compatible.txt
+list-dir-optional soc_dsi_ctrl1 /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1 160 /tmp/expose-control/soc-dsi-ctrl1.txt 64
+readlink-optional soc_dsi_ctrl1_driver /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1/driver /tmp/expose-control/soc-dsi-ctrl1-driver.txt 512
+readlink-optional soc_dsi_ctrl1_of /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1/of_node /tmp/expose-control/soc-dsi-ctrl1-of.txt 512
+read-file-chunks-optional soc_dsi_ctrl1_compat /sys/devices/platform/soc/ae96000.qcom,mdss_dsi_ctrl1/of_node/compatible 512 96 /tmp/expose-control/soc-dsi-ctrl1-compatible.txt
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional panel_vtdr6130 /sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd
+find-file-string-optional dt_rm69260 /proc/device-tree rm69260 24 12 384 /tmp/expose-control/dt-rm69260.txt
+find-file-string-optional dt_rm69260_full /proc/device-tree qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe 24 12 384 /tmp/expose-control/dt-rm69260-full.txt
+find-file-string-optional dt_vtdr6130 /proc/device-tree vtdr6130 24 12 384 /tmp/expose-control/dt-vtdr6130.txt
+find-file-string-optional dt_vtdr6130_full /proc/device-tree qcom,mdss_dsi_vtdr6130_fhd_plus_cmd 24 12 384 /tmp/expose-control/dt-vtdr6130-full.txt
+find-file-string-optional dt_dsi_display0 /proc/device-tree dsi_display0 24 12 384 /tmp/expose-control/dt-dsi-display0.txt
+find-file-string-optional dt_boe /proc/device-tree boe 24 12 384 /tmp/expose-control/dt-boe.txt
+find-file-string-optional dt_visionox /proc/device-tree visionox 24 12 384 /tmp/expose-control/dt-visionox.txt
+find-file-string-optional fw_rm69260 /sys/firmware/devicetree/base rm69260 24 12 384 /tmp/expose-control/fw-rm69260.txt
+find-file-string-optional fw_vtdr6130 /sys/firmware/devicetree/base vtdr6130 24 12 384 /tmp/expose-control/fw-vtdr6130.txt
+drm-inventory d3-panel-ofnode-inventory /dev/dri/card0 8 /tmp/expose-control/drm-inventory.txt 8 40
+drm-core-state d3-panel-ofnode-inventory /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 166 88
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm panel ofnode inventory payload

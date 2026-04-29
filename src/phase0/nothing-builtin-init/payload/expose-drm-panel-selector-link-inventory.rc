@@ -1,0 +1,52 @@
+# Expose stage0 D3 DRM/panel selector-link inventory payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - map why stage0 selects the VTD/R6130 panel despite an RM69260 cmdline selector.
+log begin d3 drm panel selector link inventory payload
+read-file-chunks proc_cmdline /proc/cmdline 1536 96 /tmp/expose-control/proc-cmdline.txt
+read-file-chunks-optional proc_bootconfig /proc/bootconfig 2048 96 /tmp/expose-control/proc-bootconfig.txt
+read-file-chunks-optional dt_chosen_bootargs /proc/device-tree/chosen/bootargs 1536 96 /tmp/expose-control/dt-chosen-bootargs.txt
+mount-debugfs debugfs /sys/kernel/debug
+list-dir-optional dsi_primary /sys/devices/platform/soc/soc:qcom,dsi-display-primary 128 /tmp/expose-control/dsi-primary.txt 48
+list-dir-optional dsi_primary_of /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node 128 /tmp/expose-control/dsi-primary-of.txt 48
+readlink-optional dsi_primary_driver /sys/devices/platform/soc/soc:qcom,dsi-display-primary/driver /tmp/expose-control/dsi-primary-driver.txt 512
+readlink-optional dsi_primary_of_link /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node /tmp/expose-control/dsi-primary-of-link.txt 512
+list-dir-optional dsi_secondary /sys/devices/platform/soc/soc:qcom,dsi-display-secondary 128 /tmp/expose-control/dsi-secondary.txt 48
+list-dir-optional dsi_secondary_of /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node 128 /tmp/expose-control/dsi-secondary-of.txt 48
+readlink-optional dsi_secondary_driver /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/driver /tmp/expose-control/dsi-secondary-driver.txt 512
+readlink-optional dsi_secondary_of_link /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node /tmp/expose-control/dsi-secondary-of-link.txt 512
+read-file-chunks-optional primary_compat /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node/compatible 128 80 /tmp/expose-control/primary-compatible.txt
+read-file-chunks-optional secondary_compat /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/compatible 128 80 /tmp/expose-control/secondary-compatible.txt
+read-file-chunks-optional primary_status /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node/status 96 48 /tmp/expose-control/primary-status.txt
+read-file-chunks-optional secondary_status /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node/status 96 48 /tmp/expose-control/secondary-status.txt
+find-file-string-optional primary_rm /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node rm69260 8 4 384 /tmp/expose-control/primary-rm.txt
+find-file-string-optional primary_vtd /sys/devices/platform/soc/soc:qcom,dsi-display-primary/of_node vtdr6130 8 4 384 /tmp/expose-control/primary-vtd.txt
+find-file-string-optional secondary_rm /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node rm69260 8 4 384 /tmp/expose-control/secondary-rm.txt
+find-file-string-optional secondary_vtd /sys/devices/platform/soc/soc:qcom,dsi-display-secondary/of_node vtdr6130 8 4 384 /tmp/expose-control/secondary-vtd.txt
+read-file-hex-optional rm_phandle /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/phandle 16 8 /tmp/expose-control/rm-phandle.hex
+read-file-hex-optional rm_ctrl_num /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-ctrl-num 16 8 /tmp/expose-control/rm-ctrl-num.hex
+read-file-hex-optional rm_phy_num /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-phy-num 16 8 /tmp/expose-control/rm-phy-num.hex
+read-file-hex-optional rm_stream /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-stream 16 8 /tmp/expose-control/rm-stream.hex
+read-file-hex-optional rm_mdp_trigger /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-mdp-trigger 16 8 /tmp/expose-control/rm-mdp-trigger.hex
+read-file-hex-optional rm_dma_trigger /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-dma-trigger 16 8 /tmp/expose-control/rm-dma-trigger.hex
+read-file-hex-optional rm_te_pin /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-te-pin-select 16 8 /tmp/expose-control/rm-te-pin.hex
+read-file-chunks-optional rm_panel_version /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-panel-version 128 80 /tmp/expose-control/rm-panel-version.txt
+read-file-chunks-optional rm_physical_type /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-panel-physical-type 128 80 /tmp/expose-control/rm-physical-type.txt
+read-file-hex-optional rm_topology /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,display-topology 48 16 /tmp/expose-control/rm-topology.hex
+read-file-hex-optional rm_default_topology /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,default-topology-index 16 8 /tmp/expose-control/rm-default-topology.hex
+read-file-chunks-optional rm_compression /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,compression-mode 96 80 /tmp/expose-control/rm-compression.txt
+read-file-hex-optional vtd_phandle /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/phandle 16 8 /tmp/expose-control/vtd-phandle.hex
+read-file-hex-optional vtd_ctrl_num /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,dsi-ctrl-num 16 8 /tmp/expose-control/vtd-ctrl-num.hex
+read-file-hex-optional vtd_phy_num /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,dsi-phy-num 16 8 /tmp/expose-control/vtd-phy-num.hex
+read-file-hex-optional vtd_sec_ctrl_num /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,dsi-sec-ctrl-num 16 8 /tmp/expose-control/vtd-sec-ctrl-num.hex
+read-file-hex-optional vtd_sec_phy_num /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,dsi-sec-phy-num 16 8 /tmp/expose-control/vtd-sec-phy-num.hex
+read-file-hex-optional vtd_stream /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-stream 16 8 /tmp/expose-control/vtd-stream.hex
+read-file-hex-optional vtd_mdp_trigger /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-mdp-trigger 16 8 /tmp/expose-control/vtd-mdp-trigger.hex
+read-file-hex-optional vtd_dma_trigger /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-dma-trigger 16 8 /tmp/expose-control/vtd-dma-trigger.hex
+read-file-hex-optional vtd_te_pin /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-te-pin-select 16 8 /tmp/expose-control/vtd-te-pin.hex
+read-file-chunks-optional vtd_mode_switch /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-panel-mode-switch 128 80 /tmp/expose-control/vtd-mode-switch.txt
+read-file-chunks-optional vtd_panel_version /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-panel-version 128 80 /tmp/expose-control/vtd-panel-version.txt
+read-file-chunks-optional vtd_physical_type /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-panel-physical-type 128 80 /tmp/expose-control/vtd-physical-type.txt
+read-file-hex-optional vtd_topology /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-display-timings/timing@0/qcom,display-topology 48 16 /tmp/expose-control/vtd-topology.hex
+read-file-hex-optional vtd_default_topology /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-display-timings/timing@0/qcom,default-topology-index 16 8 /tmp/expose-control/vtd-default-topology.hex
+read-file-chunks-optional vtd_compression /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/qcom,mdss-dsi-display-timings/timing@0/qcom,compression-mode 96 80 /tmp/expose-control/vtd-compression.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm panel selector link inventory payload
