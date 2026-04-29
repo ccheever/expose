@@ -36,28 +36,43 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 function Add-Summary {
     param([string]$Line)
-    $Line | Tee-Object -FilePath $Summary -Append
+    Write-Host $Line
+    $Line | Out-File -Encoding utf8 -FilePath $Summary -Append
 }
 
 function Add-Serial {
-    param([string[]]$Args)
+    param([string[]]$CommandArgs)
     if ($Serial) {
-        return @("-s", $Serial) + $Args
+        return @("-s", $Serial) + $CommandArgs
     }
-    return $Args
+    return $CommandArgs
 }
 
 function Run-Logged {
     param(
         [string]$Name,
         [string]$Exe,
-        [string[]]$Args
+        [string[]]$CommandArgs
     )
 
     $Path = Join-Path $Out "$Name.txt"
-    "COMMAND: `"$Exe`" $($Args -join ' ')" | Out-File -Encoding utf8 -FilePath $Path
-    & $Exe @Args >> $Path 2>&1
-    $Code = $LASTEXITCODE
+    "COMMAND: `"$Exe`" $($CommandArgs -join ' ')" | Out-File -Encoding utf8 -FilePath $Path
+    $PreviousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $CommandOutput = & $Exe @CommandArgs 2>&1
+        $Code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $PreviousErrorActionPreference
+    }
+    $LogLines = foreach ($Item in $CommandOutput) {
+        if ($Item -is [System.Management.Automation.ErrorRecord]) {
+            $Item.ToString()
+        } else {
+            [string]$Item
+        }
+    }
+    $LogLines | Out-File -Encoding utf8 -Append -FilePath $Path
     if ($null -eq $Code) {
         $Code = 0
     }
@@ -66,10 +81,17 @@ function Run-Logged {
 }
 
 function Adb-OneLine {
-    param([string[]]$Args)
-    $AdbArgs = Add-Serial -Args $Args
-    $Output = & $Adb @AdbArgs 2>$null
-    if ($LASTEXITCODE -ne 0 -or $null -eq $Output) {
+    param([string[]]$CommandArgs)
+    $AdbArgs = Add-Serial -CommandArgs $CommandArgs
+    $PreviousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $Output = & $Adb @AdbArgs 2>$null
+        $Code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $PreviousErrorActionPreference
+    }
+    if ($Code -ne 0 -or $null -eq $Output) {
         return ""
     }
     return (($Output | Select-Object -First 1) -replace "`r", "").Trim()
@@ -94,9 +116,9 @@ function Wait-Fastboot {
 function Wait-AdbBootCompleted {
     $Deadline = (Get-Date).AddSeconds($AdbWaitSeconds)
     while ((Get-Date) -lt $Deadline) {
-        $State = Adb-OneLine -Args @("get-state")
+        $State = Adb-OneLine -CommandArgs @("get-state")
         if ($State -eq "device") {
-            $BootCompleted = Adb-OneLine -Args @("shell", "getprop", "sys.boot_completed")
+            $BootCompleted = Adb-OneLine -CommandArgs @("shell", "getprop", "sys.boot_completed")
             if ($BootCompleted -eq "1") {
                 return $true
             }
@@ -150,22 +172,22 @@ function Filter-Markers {
 function Capture-AdbState {
     param([string]$Prefix)
 
-    Run-Logged -Name "$Prefix-adb-devices" -Exe $Adb -Args @(Add-Serial -Args @("devices", "-l")) | Out-Null
-    Run-Logged -Name "$Prefix-getprop" -Exe $Adb -Args @(Add-Serial -Args @("shell", "getprop")) | Out-Null
-    Run-Logged -Name "$Prefix-uname" -Exe $Adb -Args @(Add-Serial -Args @("shell", "uname", "-a")) | Out-Null
-    Run-Logged -Name "$Prefix-proc-version" -Exe $Adb -Args @(Add-Serial -Args @("shell", "cat", "/proc/version")) | Out-Null
-    Run-Logged -Name "$Prefix-logcat-all" -Exe $Adb -Args @(Add-Serial -Args @("logcat", "-b", "all", "-d")) | Out-Null
-    Run-Logged -Name "$Prefix-logcat-last-all" -Exe $Adb -Args @(Add-Serial -Args @("logcat", "-L", "-b", "all", "-d")) | Out-Null
+    Run-Logged -Name "$Prefix-adb-devices" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("devices", "-l")) | Out-Null
+    Run-Logged -Name "$Prefix-getprop" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "getprop")) | Out-Null
+    Run-Logged -Name "$Prefix-uname" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "uname", "-a")) | Out-Null
+    Run-Logged -Name "$Prefix-proc-version" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("shell", "cat", "/proc/version")) | Out-Null
+    Run-Logged -Name "$Prefix-logcat-all" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("logcat", "-b", "all", "-d")) | Out-Null
+    Run-Logged -Name "$Prefix-logcat-last-all" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("logcat", "-L", "-b", "all", "-d")) | Out-Null
     Filter-Markers -SourceName "$Prefix-logcat-all" -TargetName "$Prefix-expose-markers"
     Filter-Markers -SourceName "$Prefix-logcat-last-all" -TargetName "$Prefix-last-expose-markers"
 }
 
 function Assert-FastbootPreconditions {
-    Run-Logged -Name "fastboot-devices" -Exe $Fastboot -Args @("devices") | Out-Null
-    Run-Logged -Name "fastboot-getvar-current-slot" -Exe $Fastboot -Args @(Add-Serial -Args @("getvar", "current-slot")) | Out-Null
-    Run-Logged -Name "fastboot-getvar-is-userspace" -Exe $Fastboot -Args @(Add-Serial -Args @("getvar", "is-userspace")) | Out-Null
-    Run-Logged -Name "fastboot-getvar-unlocked" -Exe $Fastboot -Args @(Add-Serial -Args @("getvar", "unlocked")) | Out-Null
-    Run-Logged -Name "fastboot-getvar-boot-a-size" -Exe $Fastboot -Args @(Add-Serial -Args @("getvar", "partition-size:boot_a")) | Out-Null
+    Run-Logged -Name "fastboot-devices" -Exe $Fastboot -CommandArgs @("devices") | Out-Null
+    Run-Logged -Name "fastboot-getvar-current-slot" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "current-slot")) | Out-Null
+    Run-Logged -Name "fastboot-getvar-is-userspace" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "is-userspace")) | Out-Null
+    Run-Logged -Name "fastboot-getvar-unlocked" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "unlocked")) | Out-Null
+    Run-Logged -Name "fastboot-getvar-boot-a-size" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("getvar", "partition-size:boot_a")) | Out-Null
 
     $CurrentSlot = Get-Content -Raw -LiteralPath (Join-Path $Out "fastboot-getvar-current-slot.txt")
     $IsUserspace = Get-Content -Raw -LiteralPath (Join-Path $Out "fastboot-getvar-is-userspace.txt")
@@ -192,7 +214,7 @@ function Flash-BootA {
         [string]$Image
     )
 
-    $Ok = Run-Logged -Name $Name -Exe $Fastboot -Args @(Add-Serial -Args @("flash", "boot_a", $Image))
+    $Ok = Run-Logged -Name $Name -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("flash", "boot_a", $Image))
     if (-not $Ok) {
         throw "$Name failed"
     }
@@ -210,9 +232,9 @@ Assert-Image -Name "probe" -Path $ProbeImage -ExpectedSha256 $ExpectedProbeSha25
 Assert-Image -Name "stock_boot_a" -Path $StockBootImage -ExpectedSha256 $ExpectedStockSha256 -ExpectedLength $ExpectedStockLength
 
 Capture-AdbState -Prefix "pre"
-$PreBootCompleted = Adb-OneLine -Args @("shell", "getprop", "sys.boot_completed")
-$PreSlot = Adb-OneLine -Args @("shell", "getprop", "ro.boot.slot_suffix")
-$PreSystemFingerprint = Adb-OneLine -Args @("shell", "getprop", "ro.build.fingerprint")
+$PreBootCompleted = Adb-OneLine -CommandArgs @("shell", "getprop", "sys.boot_completed")
+$PreSlot = Adb-OneLine -CommandArgs @("shell", "getprop", "ro.boot.slot_suffix")
+$PreSystemFingerprint = Adb-OneLine -CommandArgs @("shell", "getprop", "ro.build.fingerprint")
 Add-Summary "pre_boot_completed=$PreBootCompleted"
 Add-Summary "pre_slot=$PreSlot"
 Add-Summary "pre_system_fingerprint=$PreSystemFingerprint"
@@ -224,22 +246,22 @@ if ($PreSlot -ne "_a") {
     throw "precondition failed: expected active slot _a"
 }
 
-Run-Logged -Name "adb-reboot-bootloader-for-probe" -Exe $Adb -Args @(Add-Serial -Args @("reboot", "bootloader")) | Out-Null
+Run-Logged -Name "adb-reboot-bootloader-for-probe" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("reboot", "bootloader")) | Out-Null
 if (-not (Wait-Fastboot)) {
     throw "fastboot did not appear for probe flash"
 }
 
 Assert-FastbootPreconditions
 Flash-BootA -Name "fastboot-flash-probe-boot_a" -Image $ProbeImage
-Run-Logged -Name "fastboot-reboot-after-probe" -Exe $Fastboot -Args @(Add-Serial -Args @("reboot")) | Out-Null
+Run-Logged -Name "fastboot-reboot-after-probe" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("reboot")) | Out-Null
 
 $ProbeBootOk = Wait-AdbBootCompleted
 Add-Summary "probe_boot_ok=$ProbeBootOk"
 
 if ($ProbeBootOk) {
     Capture-AdbState -Prefix "post-probe"
-    $PostProbeSlot = Adb-OneLine -Args @("shell", "getprop", "ro.boot.slot_suffix")
-    $PostProbeKernel = Adb-OneLine -Args @("shell", "cat", "/proc/version")
+    $PostProbeSlot = Adb-OneLine -CommandArgs @("shell", "getprop", "ro.boot.slot_suffix")
+    $PostProbeKernel = Adb-OneLine -CommandArgs @("shell", "cat", "/proc/version")
     Add-Summary "post_probe_slot=$PostProbeSlot"
     Add-Summary "post_probe_kernel=$PostProbeKernel"
     if ($PostProbeSlot -ne "_a") {
@@ -249,7 +271,7 @@ if ($ProbeBootOk) {
         throw "post-probe kernel marker missing from /proc/version"
     }
 } else {
-    Run-Logged -Name "failure-fastboot-devices-after-probe" -Exe $Fastboot -Args @("devices") | Out-Null
+    Run-Logged -Name "failure-fastboot-devices-after-probe" -Exe $Fastboot -CommandArgs @("devices") | Out-Null
     Add-Summary "status=failed"
     Add-Summary "error=Android did not boot after persistent boot_a probe"
     Add-Summary "manual_restore_command=`"$Fastboot`" flash boot_a `"$StockBootImage`""
@@ -257,13 +279,13 @@ if ($ProbeBootOk) {
 }
 
 if (-not $SkipRestore) {
-    Run-Logged -Name "adb-reboot-bootloader-for-restore" -Exe $Adb -Args @(Add-Serial -Args @("reboot", "bootloader")) | Out-Null
+    Run-Logged -Name "adb-reboot-bootloader-for-restore" -Exe $Adb -CommandArgs @(Add-Serial -CommandArgs @("reboot", "bootloader")) | Out-Null
     if (-not (Wait-Fastboot)) {
         throw "fastboot did not appear for stock boot_a restore"
     }
     Assert-FastbootPreconditions
     Flash-BootA -Name "fastboot-flash-stock-boot_a" -Image $StockBootImage
-    Run-Logged -Name "fastboot-reboot-after-restore" -Exe $Fastboot -Args @(Add-Serial -Args @("reboot")) | Out-Null
+    Run-Logged -Name "fastboot-reboot-after-restore" -Exe $Fastboot -CommandArgs @(Add-Serial -CommandArgs @("reboot")) | Out-Null
 
     $RestoreBootOk = Wait-AdbBootCompleted
     Add-Summary "restore_boot_ok=$RestoreBootOk"
@@ -272,7 +294,7 @@ if (-not $SkipRestore) {
     }
 
     Capture-AdbState -Prefix "post-restore"
-    $PostRestoreKernel = Adb-OneLine -Args @("shell", "cat", "/proc/version")
+    $PostRestoreKernel = Adb-OneLine -CommandArgs @("shell", "cat", "/proc/version")
     Add-Summary "post_restore_kernel=$PostRestoreKernel"
     if ($PostRestoreKernel -notmatch "kleaf@build-host") {
         throw "stock kernel marker missing after restore"

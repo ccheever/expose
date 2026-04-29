@@ -5,7 +5,7 @@
 **Systems:** Boot, Recovery, Build, Device Support, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-27
-**Revised:** 2026-04-28
+**Revised:** 2026-04-29
 **Related:** LLP 0099, LLP 0103, LLP 0107, LLP 0110, LLP 0111, LLP 0112, LLP 0113
 
 ## Summary
@@ -2936,12 +2936,9 @@ Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
 - execution helper:
   `scripts/run-nothing-phone-persistent-boot-a-handoff-drill.ps1`
 - intended Windows command:
-  `powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 -Label bootimg-persistent-boot-a-stage0-handoff-001-pink -ExpectedProbeSha256 cefeb5f4ba27a62326bdff6c3ff50e903146117463ce5a799050d438ab93a821`
-- execution status: staged but not yet flashed from this Mac session; the pink
-  unit serial `003163628001520` is not visible to this host, and no direct
-  Windows bench shell is configured. ADB on this Mac briefly exposed Clear /
-  Unit 3 serial `00339362A001843`, which is not the pink target for this
-  restore set, so no persistent write was attempted.
+  `powershell -ExecutionPolicy Bypass -File .\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 -Serial 003163628001520 -Label bootimg-persistent-boot-a-stage0-handoff-001-pink -ExpectedProbeSha256 cefeb5f4ba27a62326bdff6c3ff50e903146117463ce5a799050d438ab93a821`
+- execution status: completed on the Windows bench; see the pink Windows
+  persistent `boot_a` result below.
 - interpretation: this is the aggressive `boot_a` candidate that directly
   moves toward a persistent Expose-controlled stage0 while preserving a known
   stock `boot_a` restore path. It deliberately avoids persistent `init_boot_a`
@@ -3022,22 +3019,64 @@ Silver accelerated persistent `boot_a` result, 2026-04-28:
   stock Android, and been reverted to the stock `boot_a` image. The project no
   longer only has temporary `fastboot boot` evidence for this path.
 
+Pink Windows persistent `boot_a` result, 2026-04-29 UTC:
+
+- target unit: Pink / Unit 1
+- target serial:
+  `003163628001520`
+- target host:
+  Windows `DESKTOP-L4B2E3H` / `100.85.26.90`
+- execution label:
+  `bootimg-persistent-boot-a-stage0-handoff-001-pink`
+- Windows evidence bundle:
+  `C:\Users\cchee\projects\expose\roms-etc\nothing-persistent-boot-drills\20260429T001146Z-bootimg-persistent-boot-a-stage0-handoff-001-pink-windows\`
+- Mac evidence copy:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/windows-persistent-boot-drills/20260429T001146Z-bootimg-persistent-boot-a-stage0-handoff-001-pink-windows/`
+- runner hardening: `scripts/run-nothing-phone-persistent-boot-a-handoff-drill.ps1`
+  was updated to avoid the PowerShell automatic `$args` collision, to capture
+  native-command stderr without treating transient ADB / logcat stderr as a
+  terminating script error, and to write future summaries as explicit UTF-8
+- pre-state: Android reported `sys.boot_completed=1`, slot `_a`, system
+  fingerprint
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`
+- probe flash command result: Windows `fastboot flash boot_a` sent `98304 KB`,
+  wrote `boot_a` `OKAY`, and exited `0`
+- probe boot result: Android returned with `sys.boot_completed=1`, slot `_a`,
+  bootimage fingerprint
+  `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2602042215:user/release-keys`,
+  verified boot state `orange`, and `/proc/version`
+  `kleaf@expose-persist-stage0-001`
+- probe marker result: `post-probe-expose-markers.txt` contains `403` marker
+  lines, including `Run /expose-init as init process`,
+  `event=stage0_enter mode=poll_handoff`, private `/proc`, `/sys`, `/dev`, and
+  `/dev/pts` mounts, explicit device node creation, vendor module loading, and
+  the `rdinit=/expose-init init=/expose-init
+  expose.probe=persistent-boot-a-stage0-handoff-001` kernel command line
+- stock restore command result: Windows `fastboot flash boot_a` sent
+  `98304 KB`, wrote `boot_a` `OKAY`, and exited `0`
+- post-restore result: Android returned with `sys.boot_completed=1`, slot
+  `_a`, the same stock bootimage fingerprint, verified boot state `orange`, and
+  `/proc/version` `kleaf@build-host`
+- interpretation: the pink primary unit now has the same meaningful
+  persistent source-kernel `boot_a` result as silver, using the Windows bench
+  and the fresh pink stock restore image. Expose-controlled built-in native PID
+  1 stage0 ran from installed boot storage on the intended primary device and
+  stock `boot_a` rollback was verified in the same run.
+
 ### Successor sketches
 
 These are deliberately not numbered milestones yet. They are recorded so the
 plan does not pretend the ladder ends at M9.
 
-- **Persistent source-kernel `boot_a` on pink.** Take the silver
-  source-kernel + built-in initramfs path and persist its `boot.img` to
-  `boot_a` on the pink unit, with the existing stock-image restore path
-  staged. The first candidate is now built and staged above; the remaining
-  step is the Windows-side flash/evidence/restore drill. This is the first
-  time the project relies on a non-stock kernel surviving a reboot. It must
-  follow the LLP 0107 hard rule and include a fresh stock-`boot_a` archive plus
-  an evidence-rich rollback drill.
+- **Repeatable persistent source-kernel `boot_a` on pink.** The Windows-side
+  pink flash/evidence/restore drill now passes. The next useful increment is
+  repeatability and payload expansion on top of this path: keep the
+  stock-`boot_a` rollback archive staged, then use the persistent source-kernel
+  lane for progressively richer stage0 payloads instead of treating the first
+  passing flash as a one-off.
 - **Persistent stage0 on `init_boot_a` for pink.** Once M9 is repeatable on
-  silver and the persistent `boot_a` step above has succeeded and been
-  reverted at least once, consider re-attempting a stage0 supervisor in
+  silver and the persistent `boot_a` path above stays repeatable on pink,
+  consider re-attempting a stage0 supervisor in
   persistent `init_boot_a`. The M6 supervisor failure (EXP013) is the
   benchmark to beat: any persistent stage0 must demonstrably exit before stock
   init's watchdog window and must have a durable rollback signal.

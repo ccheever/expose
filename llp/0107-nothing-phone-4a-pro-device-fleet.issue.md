@@ -93,15 +93,19 @@ This is the single most important rule in this document. It is the direct operat
 
 | Label | Color | Model | Capacity | SKU | Manufacture date | Tier | Status |
 |---|---|---|---|---|---|---|---|
-| **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; now primary early-userspace experiment unit per LLP 0114** |
+| **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; persistent source-kernel stage0 `boot_a` flash/restore passed on 2026-04-29 UTC per LLP 0114** |
 | **Silver / Unit 2** | Silver | A069P | TBD | TBD | TBD | **Experiment** | **Linux-side baseline captured; non-persistent source-kernel built-in initramfs PID 1 probes succeeded, and a persistent source-kernel stage0 `boot_a` flash/restore drill passed on 2026-04-28 per LLP 0114** |
 | **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Experiment-capable reserve** | Silver phone in clear case; retail-box identifiers and first stock captures recorded on 2026-04-28; bootloader unlocked; non-persistent source-kernel and 30-second stage0 control-plane probes returned to Android |
 
-**Current fleet state (2026-04-28):** the pink unit has been recovered from
+**Current fleet state (2026-04-29):** the pink unit has been recovered from
 Qualcomm `9008` EDL to stock Android with authorized `adb` per LLP 0113 and has
 already proven persistent `init_boot_a` stock, build-prop, and minimal-wrapper
-flows per LLP 0114. The silver unit is now an active second experiment lane for
-Linux-side reversible boot work: source-built `boot.img` probes with built-in
+flows per LLP 0114. On 2026-04-29 UTC it also passed the Windows-bench
+persistent source-kernel stage0 `boot_a` flash/restore drill: Android returned
+with `/proc/version` showing `kleaf@expose-persist-stage0-001`, then stock
+`boot_a` restore returned it to `kleaf@build-host`. The silver unit is now an
+active second experiment lane for Linux-side reversible boot work: source-built
+`boot.img` probes with built-in
 initramfs payloads ran both shell and native `/expose-init` as PID 1 via
 non-persistent `fastboot boot` and returned to stock Android. On 2026-04-28 it
 also passed the first persistent source-kernel stage0 `boot_a` flash/restore
@@ -152,7 +156,7 @@ SoC and bootloader identity are inherited from LLP 0099 because this device is p
 
 These are the identifiers that an EDL recovery programmer must match. They are pinned here in addition to LLP 0106 because LLP 0107 is the canonical per-unit registry and LLP 0106 is scoped to a single recovery incident.
 
-**Current status (updated 2026-04-27):** this is the unit documented as EDL-bricked in LLP 0106 and recovered in LLP 0113. The incident timeline is:
+**Current status (updated 2026-04-29):** this is the unit documented as EDL-bricked in LLP 0106 and recovered in LLP 0113. The incident timeline is:
 
 1. **2026-02-10** — manufactured (per box label)
 2. **2026-04-10** — first stock capture recorded in LLP 0099; device was unlocked and booting normally
@@ -160,6 +164,7 @@ These are the identifiers that an EDL recovery programmer must match. They are p
 4. **2026-04-12** — LLP 0106 opened to define the recovery plan; `bkerler/edl` with a near-match Nothing programmer was rejected with Sahara error `0x29`
 
 5. **2026-04-27** - Windows `NothingFlashTool` with the staged `25111Pro` service package recovered the unit to stock Android / authorized `adb`; see LLP 0113 for the field guide and evidence paths
+6. **2026-04-29 UTC** - Windows `fastboot flash boot_a` of the source-kernel stage0 probe booted Android with `kleaf@expose-persist-stage0-001`, then Windows `fastboot flash boot_a` of the fresh stock readback restored Android to `kleaf@build-host`; see LLP 0114 for the evidence bundle
 
 Recovery work on this unit is now tracked by LLP 0113. LLP 0106 remains historical context for the original EDL-brick plan.
 
