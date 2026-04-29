@@ -3592,6 +3592,60 @@ durable-evidence solution when the experiment intentionally reboots to
 bootloader before stock Android mounts `/data`; no-handoff still needs either a
 direct persistent-storage writer or a bootloader/minidump retrieval path.
 
+Clear stage0 data-marker handoff result, 2026-04-29 UTC:
+
+- label:
+  `bootimg-persistent-boot-a-clear-data-marker-handoff-001`
+- probe tag:
+  `persistent-boot-a-clear-data-marker-001`
+- repo commit:
+  `201ab96d1fc40d99cd88d96babf1604a58fe5c8d`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-persistent-boot-a-clear-data-marker-handoff-001/`
+- persistent drill bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/persistent-boot-drill/20260429T010824Z-clear-data-marker-handoff-002/`
+- boot image SHA-256:
+  `9772ec594d90f40e6615a531ab3ab59294b280d8ec60c790abf3f76e8b3bf892`
+- replacement kernel SHA-256:
+  `37ba6e6f71eaedb382e689b5a91fda6d7d8508add69c1e6356eb46d4ae7c0a9f`
+- marker paths:
+  `/data/local/tmp/expose-clear-stage0-marker-001.txt` and
+  `/debug_ramdisk/expose-clear-stage0-marker-001.txt`
+- probe inputs: `NATIVE_INIT_STAGE0_POLL_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_DATA_MARKER=1`, `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_EXPLICIT_DEV=1`,
+  `NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_PAYLOAD=1`, `VENDOR_MODULE_EXPAND_DEPS=1`,
+  `STAGE0_MODULE_LOAD_PASSES=1`, `STAGE0_CONTROL_SECONDS=10`,
+  `STAGE0_DWELL_SECONDS=10`, `STAGE0_DATA_MARKER_ATTEMPTS=180`, and
+  `STAGE0_DATA_MARKER_INTERVAL_SECONDS=1`
+- execution result: persistent `fastboot flash boot_a` wrote the probe image,
+  Android returned to `sys.boot_completed=1` with `/proc/version`
+  `kleaf@expose-clear-marker-001`, and the same run restored stock `boot_a`
+  successfully; the post-restore kernel was back to `kleaf@build-host`
+- stage0 evidence: retained logcat recorded `event=stage0_enter
+  mode=poll_handoff`, `event=stage0_control_done seconds=10
+  metadata_mounted=1`, `event=stage0_ramdisk_marker_written
+  path=/debug_ramdisk/expose-clear-stage0-marker-001.txt`,
+  `event=stage0_data_marker_spawned pid=183
+  path=/data/local/tmp/expose-clear-stage0-marker-001.txt attempts=180
+  interval=1`, cleanup of `/tmp`, `/dev`, `/sys`, and `/proc`, and
+  `event=handoff target=/init argv0=/init argv_count=1`
+- marker result: the target `/data/local/tmp` marker and ramdisk marker were
+  both absent from post-boot ADB captures. No later `stage0_data_marker_written`
+  or `stage0_data_marker_failed` line was recovered, so the inherited retry
+  helper either did not survive stock init far enough to write userdata or lost
+  permission/visibility before `/data/local/tmp` became writable. The ramdisk rc
+  fallback also did not leave an observable copy, which suggests stock init did
+  not import the injected built-in-initramfs `system/etc/init` file.
+- interpretation: the data-marker plumbing is useful instrumentation for
+  handoff logs, but it is not yet a durable same-boot `/data` handoff channel.
+  The next evidence iteration should move the copier into a stock-init-visible
+  `init_boot` rc path or write to a partition with an explicit Expose-side
+  reader, rather than relying on a process inherited across stock init.
+
 Persistent source-kernel `boot_a` handoff candidate for pink, 2026-04-28:
 
 - label:
