@@ -3409,6 +3409,21 @@ M10 driver read-through notes, 2026-04-29 UTC:
   to replace the empty `system_profiler` monitor with `ioreg` snapshots so
   non-serial USB enumeration is visible.
 
+M10 host-side USB monitor improvement, 2026-04-29 UTC:
+
+- added `scripts/monitor-macos-usb-enumeration.sh` for the next Clear M10
+  gadget-bind run. The monitor captures initial/final serial-device lists,
+  `system_profiler SPUSBDataType`, and three `ioreg` views (`IOUSB`,
+  `IOUSBHost`, and focused `IOUSBHostDevice`), then stores full snapshots
+  whenever any host-visible USB tree changes during the probe window. Hashing
+  ignores volatile `IOKitDiagnostics` and USB controller statistics so idle
+  hosts do not produce a snapshot every poll.
+- this does not replace the need for a surviving stage0 post-bind summary, but
+  it fixes the immediate host-side evidence gap from the previous run: a
+  transient non-serial USB enumeration event should now produce a retained
+  `change-events.tsv` row and matching `ioreg` snapshot bundle even if no
+  `/dev/cu.*` or `/dev/tty.*` device appears.
+
 Silver M10 role-force handoff result, 2026-04-28:
 
 - label:
