@@ -2667,8 +2667,9 @@ Interpretation:
 
 ### M10: Same-Boot USB Control Surface
 
-Status: Clear handoff inspection and silver role-force handoff completed; no
-stage0 UDC yet.
+Status: Clear EUD-preload role-force created `a600000.dwc3`, and the
+no-handoff gadget-bind image now returns through bootloader fastboot; no
+host-visible control endpoint yet.
 
 Goal:
 
@@ -3276,6 +3277,85 @@ Clear M10 EUD-preload no-handoff gadget-bind result, 2026-04-29 UTC:
   (`record_size=0`, `console_size=0x200000`, `pmsg_size=0x200000`,
   `mem_type=2`) and, ideally, `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1` so the
   host can anchor the no-handoff exit before rebooting stock Android.
+
+Clear M10 EUD-preload gadget-bind pmsg/bootloader-exit result, 2026-04-29 UTC:
+
+- label:
+  `bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear`
+- probe tag:
+  `builtin-native-stage0-m10-usb-eud-bind-pmsg-006`
+- build repo commit:
+  `d269033804bcbf6909133cbeada111d521296c00`, `repo_dirty=no`
+- remote build worktree:
+  `/home/ccheever/expose-build/tmp/expose-worktree-bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear-20260429T005445Z/`
+- build artifact:
+  `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear/`
+- boot image SHA-256:
+  `f2969b94d98430a50b1ca65a6c6921ee0d55dc666d7b1357ea80f604a03d5ac6`
+- replacement kernel SHA-256:
+  `2aec9719c64b27c331d4795d1ccfed536673df8f91e0be7a77b419e0e38cda5d`
+- native init SHA-256:
+  `a5a82582947b9b4c4d27ca140acb24475d3cd6a4ae128baf25662a6b6e39c016`
+- built-in initramfs manifest SHA-256:
+  `500c35b20a0d73d4caaf33a93446fa39e799ac04d6c05371717296ffebdfd188`
+- expanded module-list SHA-256:
+  `91153f008e076a4b2e59933269cfd04072f6e4ee2ca7ab0925ee9f4d37991e61`
+- payload tool / rc / manifest SHA-256:
+  `6627cc43e6c4a0c025ccfe8d55d470c47c29ab286559a69138bc29e1db695c84`,
+  `f5a801b70bf239d37d269d4e4a2863b411f99eb60985fe2e281ba60fc8efdfa2`,
+  and
+  `05575e80be3a8269c9b0c88505815c6a18aef3125103a44dc7db307400abbb1e`
+- build inputs: repeated the EUD-preload gadget-bind image with
+  `NATIVE_INIT_STAGE0_POLL_NO_HANDOFF=1`,
+  `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1`,
+  `NATIVE_INIT_STAGE0_DURABLE_EVIDENCE=1`,
+  `NATIVE_INIT_STAGE0_PMSG_EVIDENCE=1`, `NATIVE_INIT_STAGE0_PAYLOAD=1`,
+  `NATIVE_INIT_STAGE0_STORAGE_PROBE=1`,
+  `NATIVE_INIT_STAGE0_CONTROL_PLANE=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL=1`,
+  `NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1`,
+  `NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1`, and
+  `NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1`
+- boot command-line append:
+  `rdinit=/expose-init init=/expose-init expose.probe=builtin-native-stage0-m10-usb-eud-bind-pmsg-006 panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2`
+- pre-bootloader evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T005813Z-pre-bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear-fastboot/`
+- manual temporary-boot evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T005924Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear-manual/`
+- host monitor evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T005901Z-bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear-host-usb-monitor/`
+- stage0 bootloader-return evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260429T010021Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear-stage0-fastboot-return/`
+- post-return Android evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T010033Z-post-bootimg-builtin-native-stage0-m10-usb-eud-bind-pmsg-006-clear/`
+- temporary boot result: `fastboot boot` sent the `98304 KB` image, returned
+  `OKAY`, and exited `0`. The phone disappeared from fastboot at
+  `2026-04-29T00:59:38Z` and autonomously returned to bootloader fastboot at
+  `2026-04-29T01:00:15Z`; the return state was slot `a`, product
+  `FroggerPro`, and `is-userspace: no`.
+- stock Android return: after the explicit host `fastboot reboot`, Android
+  returned with `sys_boot_completed=1`, slot `_a`, verified boot state
+  `orange`, stock fingerprint, and stock `/proc/version`.
+- host endpoint result: the serial-device monitor ran from
+  `2026-04-29T00:59:01Z` through `2026-04-29T01:02:31Z` and observed no new
+  `/dev/cu.*` or `/dev/tty.*` device. The macOS `system_profiler SPUSBDataType`
+  snapshots were empty on this host, so this run only strengthens the
+  no-serial-endpoint result; it does not prove that no transient non-serial USB
+  device enumerated.
+- internal evidence result: no `EXPOSE-STAGE0`, probe-tag, or `stage0_*`
+  records were recovered after the bootloader round-trip. The post-return
+  `logcat -L -b all -d` capture failed with `logcat: Logcat read failure: No
+  such file or directory`, `/sys/fs/pstore` was permission-denied to shell, and
+  the post-return stock boot showed `/dev/pmsg0` present but no previous-boot
+  Expose records available through unprivileged ADB.
+- interpretation: the Clear M10 EUD gadget-bind path now has a reliable
+  no-handoff loop-breaker: Expose-owned PID 1 can run the USB-control bind
+  image, then return the phone to bootloader fastboot without handing off to
+  stock `/init`. The same run did not produce a host control endpoint and did
+  not make pmsg reliable across a bootloader round-trip. Treat
+  `NATIVE_INIT_STAGE0_EXIT_BOOTLOADER=1` as the right safety anchor for further
+  risky M10 experiments, but do not depend on pmsg/pstore as the sole
+  explanatory channel when the exit path goes through fastboot.
 
 Silver M10 role-force handoff result, 2026-04-28:
 
