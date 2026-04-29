@@ -18,6 +18,7 @@ OUTPUT_DIR_ARG=""
 reader_pid=""
 OUTPUT_DIR=""
 FINALIZED=0
+SERIAL_FD_OPEN=0
 
 usage() {
     cat >&2 <<EOF
@@ -86,7 +87,12 @@ write_command() {
         echo "command=$command_text"
     } >>"$OUTPUT_DIR/writes.txt"
 
-    if printf '%s\n' "$command_text" >"$DEVICE_PATH" 2>>"$OUTPUT_DIR/write-errors.txt"; then
+    if [ "$SERIAL_FD_OPEN" -ne 1 ]; then
+        echo "result=failed reason=fd_not_open" >>"$OUTPUT_DIR/writes.txt"
+        return 0
+    fi
+
+    if printf '%s\n' "$command_text" >&3 2>>"$OUTPUT_DIR/write-errors.txt"; then
         echo "result=ok" >>"$OUTPUT_DIR/writes.txt"
     else
         echo "result=failed" >>"$OUTPUT_DIR/writes.txt"
@@ -97,6 +103,10 @@ stop_reader() {
     if [ -n "$reader_pid" ] && kill -0 "$reader_pid" >/dev/null 2>&1; then
         kill "$reader_pid" >/dev/null 2>&1 || true
         wait "$reader_pid" >/dev/null 2>&1 || true
+    fi
+    if [ "$SERIAL_FD_OPEN" -eq 1 ]; then
+        exec 3>&- 3<&- || true
+        SERIAL_FD_OPEN=0
     fi
 }
 
@@ -231,9 +241,13 @@ capture_serial_devices >"$OUTPUT_DIR/serial-devices.opened.txt"
 
 stty -f "$DEVICE_PATH" 115200 raw -echo >"$OUTPUT_DIR/stty.txt" 2>&1 || true
 
-cat "$DEVICE_PATH" >"$OUTPUT_DIR/serial-read.txt" 2>"$OUTPUT_DIR/serial-read.err" &
+exec 3<>"$DEVICE_PATH"
+SERIAL_FD_OPEN=1
+
+cat <&3 >"$OUTPUT_DIR/serial-read.txt" 2>"$OUTPUT_DIR/serial-read.err" &
 reader_pid="$!"
 echo "reader_pid=$reader_pid" >>"$OUTPUT_DIR/summary.txt"
+echo "serial_fd=3" >>"$OUTPUT_DIR/summary.txt"
 
 write_command "$FIRST_WRITE_DELAY_SECONDS" "$FIRST_WRITE" "first"
 
