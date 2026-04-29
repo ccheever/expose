@@ -23,7 +23,7 @@ if (-not $OutputRoot) {
 }
 
 $Stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
-$StageRoot = Join-Path $env:TEMP "$Stamp-$Label"
+$StageRoot = Join-Path $env:TEMP "expose-evidence-$Stamp"
 $ZipPath = Join-Path $OutputRoot "$Stamp-$Label.zip"
 $Manifest = Join-Path $StageRoot "manifest.txt"
 
@@ -72,7 +72,9 @@ function Copy-DirectoryIfPresent {
     $TargetRoot = Join-Path $StageRoot $Name
     New-Item -ItemType Directory -Force -Path $TargetRoot | Out-Null
     $Target = Join-Path $TargetRoot (Split-Path -Leaf $Path)
-    Copy-Item -LiteralPath $Path -Destination $Target -Recurse -Force
+    New-Item -ItemType Directory -Force -Path $Target | Out-Null
+    Get-ChildItem -LiteralPath $Path -Force |
+        Copy-Item -Destination $Target -Recurse -Force
 }
 
 function Copy-LatestServiceDirs {

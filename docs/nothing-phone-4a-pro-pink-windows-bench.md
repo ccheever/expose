@@ -77,6 +77,14 @@ For no-flash wrapper sessions, the exported zip is marked no-drill and will not 
 - Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T052410Z`, `status=passed`, `gap_count=0`
 - The review validated both bundled passive captures, marked `no_drill=yes`, and confirmed Android mode with ADB visible on serial `003163628001520`.
 
+2026-04-29 UTC D6 resume readiness result:
+
+- Windows host `DESKTOP-L4B2E3H` reached `status=passed` for `20260429T201639Z-pink-d6-resume-readiness-001`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T201700Z-pink-d6-resume-readiness-001.zip`
+- Zip SHA-256: `44f83c16816139e29225a8269c224daada0aa1d193b0904a19fce406a1d529ee`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T201723Z`, `status=passed`, `gap_count=0`
+- The review again validated both passive captures, marked `no_drill=yes`, confirmed Android/ADB on serial `003163628001520`, confirmed slot `_a`, and confirmed staged stock `boot_a` / `init_boot_a` restore hashes.
+
 ## Installed `boot_a` Validation
 
 Use the existing persistent `boot_a` drill when the prepared probe image has a known SHA-256 and the stock restore image is staged:
@@ -127,6 +135,34 @@ The drill is allowed to write `boot_a` and restore stock `boot_a`. It is not a g
 - Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T060754Z`, `status=passed`, `gap_count=0`
 - The wrapper validated pre/post passive captures, flashed the probe to `boot_a`, observed expected bootloader-fastboot return, restored stock `boot_a`, and returned to stock Android with `restore_boot_ok=True`.
 - This is an installed-mode recovery proof for the D3-class image, not a D3 display result. The no-handoff `payload_drm*` telemetry did not survive into the copied-back Android log evidence, so it cannot be used to classify the DRM modeset failure or success. Use Clear/macOS same-boot HID or add a durable Expose-side evidence writer before crediting Pink installed-mode display telemetry.
+
+2026-04-29 UTC installed-mode D6 regulator/HID summary safety result:
+
+- Probe artifact: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-rm69260-regulator-hid-summary-hid-058/boot.img`
+- Probe image SHA-256: `851d53dbbbabbf288c893fd23bc5cf8a46fc00e41b3eef497c6748ff04051913`
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T203524Z-bootimg-d6-pink-rm69260-regulator-hid-summary-058-installed.zip`
+- Zip SHA-256: `143f454c85ecd467897303db97915c2ede4b9971b6f17f9b1107e35d3f5e1548`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T203543Z`, `status=passed`, `gap_count=0`
+- The wrapper validated pre/post passive captures, flashed the D6 regulator/HID summary image to `boot_a`, observed expected bootloader-fastboot return with `probe_fastboot_ok=True`, restored stock `boot_a`, and returned to stock Android with `restore_boot_ok=True` and `post_restore_kernel` containing `kleaf@build-host`.
+- This proves the current D6-class regulator/HID image is survivable in Pink installed mode. It does not claim Pink/Windows same-boot HID telemetry or physical D3/D6 progress; Clear/macOS remains the live same-boot evidence path.
+
+2026-04-29 UTC installed-mode D6 SGM force safety result:
+
+- Probe artifact: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-rm69260-sgm-force-hid-060c/boot.img`
+- Probe image SHA-256: `51a2195a634871545c5926c1ebf50ced0da6fa4fa84187634667ed94fab74f83`
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T205708Z-bootimg-d6-pink-rm69260-sgm-force-060c-installed.zip`
+- Zip SHA-256: `c019bf6556a2c57f7cf863f6eb86fecd6df7e265c663a2d6fb665cd644fc66d1`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T205719Z`, `status=passed`, `gap_count=0`
+- The wrapper validated pre/post passive captures, flashed the SGM force image to `boot_a`, observed expected bootloader-fastboot return with `probe_fastboot_ok=True`, restored stock `boot_a`, and returned to stock Android with `restore_boot_ok=True` and `post_restore_kernel` containing `kleaf@build-host`.
+- This proves the SGM force helper image is also survivable in Pink installed mode. It does not prove Pink/Windows same-boot HID telemetry or a visible panel state; use Clear/macOS evidence for payload results.
+- Attended physical observation: during this run, the operator saw the Expose rainbow screen on Pink for a moment. Record this as a transient human-observed visibility signal tied to the `060c` installed-mode run, not as repeatable D3 yet. The run had no Pink/Windows same-boot telemetry, no camera capture, and no durable no-handoff display counter.
+
+2026-04-29 UTC post-rainbow no-flash readiness capture:
+
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T210542Z-pink-post-rainbow-observation-001.zip`
+- Zip SHA-256: `83968b3860deffc0fb7e6c1dee9ea761fe100beeba9888d7f973af07f686f76b`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T210551Z`, `status=passed`, `gap_count=0`
+- The review validated two passive captures with `no_drill=yes` and confirmed Pink was back in stock Android/ADB after the transient screen observation.
 
 For the normal installed-mode bench session, prefer the wrapper so pre/post passive captures and export happen consistently:
 
