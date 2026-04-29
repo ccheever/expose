@@ -1471,6 +1471,12 @@ static void log_usb_platform_dependency_set(const char *phase) {
 
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL
 // @ref LLP 0114#m10-same-boot-usb-control-surface - USB gadget bind is gated behind an explicit no-handoff build flag
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+#define STAGE0_USB_PMSG_MARKER(...) pmsg_markerf(__VA_ARGS__)
+#else
+#define STAGE0_USB_PMSG_MARKER(...) do { } while (0)
+#endif
+
 static int stage0_mkdir_logged(const char *path, mode_t mode) {
     if (mkdir(path, mode) == 0) {
         kmsgf("event=stage0_usb_mkdir path=%s result=ok", path);
@@ -1523,21 +1529,31 @@ static int stage0_usb_configfs_mounted = 0;
 
 static int stage0_mount_configfs(void) {
     if (stage0_mkdir_logged("/config", 0755) != 0) {
+        int saved_errno = errno;
+        STAGE0_USB_PMSG_MARKER("event=usb_configfs result=mkdir_fail errno=%d", saved_errno);
+        errno = saved_errno;
         return -1;
     }
 
     if (mount("configfs", "/config", "configfs", MS_NOSUID | MS_NODEV | MS_NOEXEC, "") == 0) {
         stage0_usb_configfs_mounted = 1;
         kmsgf("event=stage0_usb_configfs_mount target=/config result=ok");
+        STAGE0_USB_PMSG_MARKER("event=usb_configfs result=ok");
         return 0;
     }
 
     if (errno == EBUSY) {
         kmsgf("event=stage0_usb_configfs_mount target=/config result=busy");
+        STAGE0_USB_PMSG_MARKER("event=usb_configfs result=busy");
         return 0;
     }
 
-    kmsgf("event=stage0_usb_configfs_mount_failed target=/config errno=%d", errno);
+    {
+        int saved_errno = errno;
+        kmsgf("event=stage0_usb_configfs_mount_failed target=/config errno=%d", saved_errno);
+        STAGE0_USB_PMSG_MARKER("event=usb_configfs result=fail errno=%d", saved_errno);
+        errno = saved_errno;
+    }
     return -1;
 }
 
@@ -1795,6 +1811,7 @@ static void stage0_force_usb_device_role(int tick) {
     attempt = stage0_usb_role_force_attempts;
     kmsgf("event=stage0_usb_role_force_begin tick=%d attempt=%d interval=%d",
         tick, attempt, EXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS);
+    STAGE0_USB_PMSG_MARKER("event=usb_role_force tick=%d attempt=%d", tick, attempt);
 
     snprintf(phase, sizeof(phase), "before_t%d", tick);
     stage0_log_usb_role_surface(phase, tick, attempt);
@@ -1812,6 +1829,7 @@ static void stage0_force_usb_device_role(int tick) {
     snprintf(phase, sizeof(phase), "after_t%d", tick);
     stage0_log_usb_role_surface(phase, tick, attempt);
     kmsgf("event=stage0_usb_role_force_done tick=%d attempt=%d", tick, attempt);
+    STAGE0_USB_PMSG_MARKER("event=usb_role_done tick=%d attempt=%d", tick, attempt);
 }
 #endif
 
@@ -1819,6 +1837,8 @@ static void stage0_force_usb_device_role(int tick) {
 static int stage0_bind_acm_gadget(const char *udc_name) {
     const char *gadget = "/config/usb_gadget/expose";
     int failures = 0;
+
+    STAGE0_USB_PMSG_MARKER("event=usb_bind_begin udc=%s", udc_name);
 
     failures += stage0_mkdir_logged(gadget, 0755) != 0;
     failures += stage0_write_config("/config/usb_gadget/expose/idVendor", "0x1d6b\n") != 0;
@@ -1846,15 +1866,20 @@ static int stage0_bind_acm_gadget(const char *udc_name) {
 
     if (failures != 0) {
         kmsgf("event=stage0_usb_bind_skipped reason=setup_failures failures=%d", failures);
+        STAGE0_USB_PMSG_MARKER("event=usb_bind result=setup_fail failures=%d", failures);
         return -1;
     }
 
     if (stage0_write_config("/config/usb_gadget/expose/UDC", udc_name) != 0) {
-        kmsgf("event=stage0_usb_bind_failed udc=%s", udc_name);
+        int saved_errno = errno;
+        kmsgf("event=stage0_usb_bind_failed udc=%s errno=%d", udc_name, saved_errno);
+        STAGE0_USB_PMSG_MARKER("event=usb_bind result=fail errno=%d udc=%s", saved_errno, udc_name);
+        errno = saved_errno;
         return -1;
     }
 
     kmsgf("event=stage0_usb_bind udc=%s function=acm.usb0 result=ok", udc_name);
+    STAGE0_USB_PMSG_MARKER("event=usb_bind result=ok udc=%s", udc_name);
     stage0_usb_control_bound = 1;
     return 0;
 }
@@ -1871,10 +1896,16 @@ static void stage0_usb_control_tick(int tick) {
         return;
     }
 
-    (void)stage0_create_char_node_from_sysfs("/sys/class/tty/ttyGS0/dev", "/dev/ttyGS0");
+    if (stage0_create_char_node_from_sysfs("/sys/class/tty/ttyGS0/dev", "/dev/ttyGS0") != 0 &&
+            (tick == 0 || tick % 5 == 0)) {
+        STAGE0_USB_PMSG_MARKER("event=usb_tty_node result=fail tick=%d", tick);
+    }
     fd = open("/dev/ttyGS0", O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
         kmsgf("event=stage0_usb_console_open_failed path=/dev/ttyGS0 errno=%d tick=%d", errno, tick);
+        if (tick == 0 || tick % 5 == 0) {
+            STAGE0_USB_PMSG_MARKER("event=usb_tty_open result=fail tick=%d errno=%d", tick, errno);
+        }
         return;
     }
 
@@ -1882,12 +1913,17 @@ static void stage0_usb_control_tick(int tick) {
     result = write(fd, message, strlen(message));
     saved_errno = errno;
     kmsgf("event=stage0_usb_console_write tick=%d result=%zd errno=%d", tick, result, saved_errno);
+    if (tick == 0 || tick % 5 == 0) {
+        STAGE0_USB_PMSG_MARKER("event=usb_tty_write tick=%d result=%zd errno=%d",
+            tick, result, saved_errno);
+    }
 
     result = read(fd, buffer, sizeof(buffer) - 1);
     saved_errno = errno;
     if (result > 0) {
         sanitize_text(buffer, result);
         kmsgf("event=stage0_usb_console_read tick=%d bytes=%zd data=%s", tick, result, buffer);
+        STAGE0_USB_PMSG_MARKER("event=usb_tty_read tick=%d bytes=%zd", tick, result);
         if (strstr(buffer, "panic") != 0) {
             write_text_file("/proc/sys/kernel/sysrq", "1\n");
             write_text_file("/proc/sysrq-trigger", "c\n");
@@ -1911,6 +1947,10 @@ static int run_stage0_usb_control_probe(int tick) {
     kmsgf("event=stage0_usb_control_begin tick=%d bind=%d attempted=%d bound=%d",
         tick, EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND, stage0_usb_control_attempted,
         stage0_usb_control_bound);
+    if (tick == 0 || !stage0_usb_control_attempted || stage0_usb_control_bound) {
+        STAGE0_USB_PMSG_MARKER("event=usb_begin tick=%d attempted=%d bound=%d",
+            tick, stage0_usb_control_attempted, stage0_usb_control_bound);
+    }
 
     log_path_state("stage0_usb_sys_udc", "/sys/class/udc");
     udc_count = count_dir_entries("stage0_usb_sys_udc", "/sys/class/udc", 8);
@@ -1931,9 +1971,16 @@ static int run_stage0_usb_control_probe(int tick) {
     gadget_count = count_dir_entries("stage0_usb_gadget_root", "/config/usb_gadget", 8);
     kmsgf("event=stage0_usb_control_snapshot tick=%d udc=%d gadgets=%d",
         tick, udc_count, gadget_count);
+    if (tick == 0 || !stage0_usb_control_attempted || stage0_usb_control_bound) {
+        STAGE0_USB_PMSG_MARKER("event=usb_snapshot tick=%d udc=%d gadgets=%d",
+            tick, udc_count, gadget_count);
+    }
 
     if (udc_count <= 0 || stage0_first_dir_entry("/sys/class/udc", udc_name, sizeof(udc_name)) != 0) {
         kmsgf("event=stage0_usb_control_wait tick=%d reason=no_udc", tick);
+        if (tick == 0 || tick == EXPOSE_STAGE0_DWELL_SECONDS) {
+            STAGE0_USB_PMSG_MARKER("event=usb_wait tick=%d reason=no_udc", tick);
+        }
         return 0;
     }
 
@@ -1941,6 +1988,7 @@ static int run_stage0_usb_control_probe(int tick) {
         char udc_state_path[192];
 
         kmsgf("event=stage0_usb_udc_selected tick=%d name=%s", tick, udc_name);
+        STAGE0_USB_PMSG_MARKER("event=usb_udc tick=%d name=%s", tick, udc_name);
         if (snprintf(udc_state_path, sizeof(udc_state_path), "/sys/class/udc/%s/state", udc_name) <
                 (int)sizeof(udc_state_path)) {
             log_file_prefix("stage0_usb_udc_state", udc_state_path, 64);
@@ -1955,6 +2003,7 @@ static int run_stage0_usb_control_probe(int tick) {
     stage0_usb_control_tick(tick);
 #else
     kmsgf("event=stage0_usb_bind_skipped reason=bind_disabled udc=%s", udc_name);
+    STAGE0_USB_PMSG_MARKER("event=usb_bind result=disabled udc=%s", udc_name);
     stage0_usb_control_attempted = 1;
 #endif
 
