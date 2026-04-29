@@ -1491,6 +1491,8 @@ out:
         line_number, label, target, status, saved_errno);
     payload_acm_markerf("event=payload_mount_debugfs label=%s result=%s errno=%d",
         label, status, saved_errno);
+    payload_hid_markerf("mount_debugfs label=%s result=%s errno=%d",
+        label, status, saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_mount_debugfs label=%s result=%s errno=%d",
         label, status, saved_errno);
@@ -1528,6 +1530,8 @@ out:
     kmsgf("event=payload_mount_tracefs line=%d label=%s target=%s result=%s errno=%d",
         line_number, label, target, status, saved_errno);
     payload_acm_markerf("event=payload_mount_tracefs label=%s result=%s errno=%d",
+        label, status, saved_errno);
+    payload_hid_markerf("mount_tracefs label=%s result=%s errno=%d",
         label, status, saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_mount_tracefs label=%s result=%s errno=%d",

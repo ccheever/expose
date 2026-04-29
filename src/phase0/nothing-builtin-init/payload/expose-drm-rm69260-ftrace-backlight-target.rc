@@ -1,0 +1,89 @@
+# Expose stage0 D3 RM69260 ftrace/backlight target payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - KMS commits latch on RM69260 but panel brightness stays dark, so trace the downstream DSI/backlight path.
+log begin d3 drm rm69260 ftrace backlight target payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+read-file-chunks-optional msm_drm_dsi0 /sys/module/msm_drm/parameters/dsi_display0 192 80 /tmp/expose-control/msm-drm-dsi0.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+stat-optional tracing_dir /sys/kernel/tracing
+stat-optional panel_rm69260 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional dsi1_debugfs /sys/kernel/debug/dri/0/DSI-1
+stat-optional sde_cesta0 /sys/kernel/debug/sde_cesta_0
+stat-optional module_sgm38120 /sys/module/sgm38120_regulator
+readlink-optional i2c_sgm38120_driver_link_pre /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/i2c-sgm38120-driver-link-pre.txt 256
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional drm_dsi1_enabled_pre /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-pre.txt
+read-file-chunks-optional dsi1_num_bl_frames_pre /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-pre.txt
+read-file-chunks-optional bl_brightness_pre /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-pre.txt
+read-file-chunks-optional bl_actual_pre /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-pre.txt
+read-file-chunks-optional rm_state_pre /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional sde_cesta_status_pre /sys/kernel/debug/sde_cesta_0/status 384 96 /tmp/expose-control/sde-cesta-status-pre.txt
+drm-core-state rm69260-ftrace-backlight-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+write-file-line-optional trace_off /sys/kernel/tracing/tracing_on 0
+write-file-line-optional tracer_nop /sys/kernel/tracing/current_tracer nop
+write-file-line-optional trace_clear /sys/kernel/tracing/trace 0
+write-file-line-optional filter01 /sys/kernel/tracing/set_ftrace_filter sde_crtc_commit_kickoff
+append-file-line-optional filter02 /sys/kernel/tracing/set_ftrace_filter sde_encoder_prepare_for_kickoff
+append-file-line-optional filter03 /sys/kernel/tracing/set_ftrace_filter sde_encoder_kickoff
+append-file-line-optional filter04 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_vid_prepare_for_kickoff
+append-file-line-optional filter05 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_vid_handle_post_kickoff
+append-file-line-optional filter06 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_prepare_for_kickoff
+append-file-line-optional filter07 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_handle_post_kickoff
+append-file-line-optional filter08 /sys/kernel/tracing/set_ftrace_filter _sde_encoder_cesta_update
+append-file-line-optional filter09 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_vid_cesta_ctrl_cfg
+append-file-line-optional filter10 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_cesta_ctrl_cfg
+append-file-line-optional filter11 /sys/kernel/tracing/set_ftrace_filter sde_cesta_clk_bw_update
+append-file-line-optional filter12 /sys/kernel/tracing/set_ftrace_filter sde_cesta_aoss_update
+append-file-line-optional filter13 /sys/kernel/tracing/set_ftrace_filter sde_cesta_resource_enable
+append-file-line-optional filter14 /sys/kernel/tracing/set_ftrace_filter sde_cesta_clk_bw_check
+append-file-line-optional filter15 /sys/kernel/tracing/set_ftrace_filter sde_backlight_device_update_status
+append-file-line-optional filter16 /sys/kernel/tracing/set_ftrace_filter sde_backlight_device_get_brightness
+append-file-line-optional filter17 /sys/kernel/tracing/set_ftrace_filter sde_encoder_handle_next_backlight_update
+append-file-line-optional filter18 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_backlight_timer_cb
+append-file-line-optional filter19 /sys/kernel/tracing/set_ftrace_filter sde_encoder_cmd_backlight_update
+append-file-line-optional filter20 /sys/kernel/tracing/set_ftrace_filter sde_connector_trigger_cmd_backlight_update
+append-file-line-optional filter21 /sys/kernel/tracing/set_ftrace_filter dsi_display_set_backlight
+append-file-line-optional filter22 /sys/kernel/tracing/set_ftrace_filter dsi_panel_set_backlight
+append-file-line-optional filter23 /sys/kernel/tracing/set_ftrace_filter dsi_panel_update_backlight
+append-file-line-optional filter24 /sys/kernel/tracing/set_ftrace_filter dsi_panel_tx_cmd_set
+append-file-line-optional filter25 /sys/kernel/tracing/set_ftrace_filter dsi_display_cmd_transfer
+append-file-line-optional filter26 /sys/kernel/tracing/set_ftrace_filter dsi_display_dcs_cmd_tx
+append-file-line-optional filter27 /sys/kernel/tracing/set_ftrace_filter dsi_panel_dcs_cmd_tx
+append-file-line-optional filter28 /sys/kernel/tracing/set_ftrace_filter nt_update_backlight
+append-file-line-optional filter29 /sys/kernel/tracing/set_ftrace_filter nt_tx_cmd
+append-file-line-optional filter30 /sys/kernel/tracing/set_ftrace_filter sgm38120_regulator_enable_regmap
+append-file-line-optional filter31 /sys/kernel/tracing/set_ftrace_filter sgm38120_regulator_disable_regmap
+read-file-chunks-optional ftrace_filter /sys/kernel/tracing/set_ftrace_filter 2048 96 /tmp/expose-control/ftrace-filter.txt
+write-file-line-optional tracer_function /sys/kernel/tracing/current_tracer function
+write-file-line-optional trace_on /sys/kernel/tracing/tracing_on 1
+drm-target-smoke d3-drm-rm69260-ftrace-backlight-target /dev/dri/card0 8 55 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 brightness-16383-postmin
+write-file-line-optional sysfs_bl_power_on /sys/class/backlight/panel0-backlight/bl_power 0
+write-file-line-optional sysfs_brightness_16383 /sys/class/backlight/panel0-backlight/brightness 16383
+write-file-hexline-optional vid_on_46_sleep_out /sys/kernel/debug/dri/0/DSI-1/tx_cmd 0501000069000111
+write-file-hexline-optional vid_on_47_display_on /sys/kernel/debug/dri/0/DSI-1/tx_cmd 050100000a000129
+write-file-hexline-optional dsi_tx_brightness_full /sys/kernel/debug/dri/0/DSI-1/tx_cmd 39010000140003513fff
+write-file-line-optional trace_off_after /sys/kernel/tracing/tracing_on 0
+read-file-chunks-optional ftrace_trace /sys/kernel/tracing/trace 4096 96 /tmp/expose-control/ftrace-trace.txt
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 ftrace backlight s0
+drm-core-state rm69260-ftrace-backlight-s0 /dev/dri/card0 1 /tmp/expose-control/drm-core-s0.txt 62 164 86
+read-file-chunks-optional drm_dsi1_enabled_s0 /sys/class/drm/card0-DSI-1/enabled 80 40 /tmp/expose-control/drm-dsi1-enabled-s0.txt
+read-file-chunks-optional dsi1_num_bl_frames_s0 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s0.txt
+read-file-chunks-optional bl_brightness_s0 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s0.txt
+read-file-chunks-optional bl_actual_s0 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s0.txt
+read-file-chunks-optional tx_status_s0 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 96 80 /tmp/expose-control/tx-status-s0.txt
+read-file-chunks-optional rm_state_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s0.txt
+read-file-chunks-optional rm_cmd_dma_s0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-s0.txt
+read-file-chunks-optional sde_cesta_status_s0 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s0.txt
+sleep 5
+log sample rm69260 ftrace backlight s5
+read-file-chunks-optional dsi1_num_bl_frames_s5 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 40 /tmp/expose-control/dsi1-num-bl-frames-s5.txt
+read-file-chunks-optional bl_brightness_s5 /sys/class/backlight/panel0-backlight/brightness 80 40 /tmp/expose-control/bl-brightness-s5.txt
+read-file-chunks-optional bl_actual_s5 /sys/class/backlight/panel0-backlight/actual_brightness 80 40 /tmp/expose-control/bl-actual-s5.txt
+read-file-chunks-optional rm_state_s5 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 256 80 /tmp/expose-control/rm-state-s5.txt
+read-file-chunks-optional rm_cmd_dma_s5 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 192 80 /tmp/expose-control/rm-cmd-dma-s5.txt
+read-file-chunks-optional sde_cesta_status_s5 /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-s5.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 ftrace backlight target payload

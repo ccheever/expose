@@ -14,7 +14,11 @@ The most concrete lead is rail/binding state. The safe sysfs-backlight probe sho
 
 The kmsg binding diagnostic captured the `qcom-amoled-regulator` failure directly: the driver reads `Unknown peripheral type 0x0` and rejects the DT node with `rc=-22`. That is useful but probably not the D3 blocker by itself, because stock Android logs show the same `qcom-amoled-regulator` failure while the panel still comes up.
 
-The GENI/I2C follow-up reproduced the stock I2C bus creation in stage0. `msm_gpi` and `i2c_msm_geni` load, `i2c-0` appears, `0-0028` and `0-0035` exist under `/soc/qcom,qupv3_1_geni_se@ac0000/i2c@a80000`, and AW37004 binds. The next run identified the missing SGM dependency: adding `pinctrl-spmi-gpio.ko` makes `0-0035` bind to `sgm38120` and exposes its `regulator` directory. Resume visible-frame work with that module in the Silver load set.
+The GENI/I2C follow-up reproduced the stock I2C bus creation in stage0. `msm_gpi` and `i2c_msm_geni` load, `i2c-0` appears, `0-0028` and `0-0035` exist under `/soc/qcom,qupv3_1_geni_se@ac0000/i2c@a80000`, and AW37004 binds. The next run identified the missing SGM dependency: adding `pinctrl-spmi-gpio.ko` makes `0-0035` bind to `sgm38120` and exposes its `regulator` directory.
+
+Runs `040` through `045` must be interpreted carefully because the build source used for several of them did not include the stage0 module-option parser. In that old-native-init path, `msm_drm.ko dsi_display0=...rm69260...:` was treated as one literal filename, so `msm_drm` failed to load and `/dev/dri/card0` disappeared even though AW/SGM/ACM were healthy. Corrected run `046` restores the module-option parser and proves the full display-registration surface is back: `msm_drm` loads with the RM selector, `/dev/dri/card0` and RM debugfs appear, AW and SGM bind, and the primary display platform devices attach to their DRM/DSI drivers.
+
+Corrected visible-frame run `047` removes the remaining Silver ambiguity. With fixed module options, `pinctrl-spmi-gpio.ko`, GENI/I2C, AW/SGM bound, and the DT vid-on plus raw brightness sequence, the RM KMS commit still passes and the panel remains dark: DSI-1 is `enabled`, RM `CTRL_ENGINE` and `VIDEO_ENGINE` are `ON`, Cesta votes are present, `brightness=16383`, and command-DMA reports success, but `actual_brightness=0` and `num_bl_frames=0`. Silver now matches the Clear conclusion: this is a downstream DSI/panel/backlight latch problem, not a KMS tuple, module-option, rail-bind, Cesta-vote, or command-delivery problem.
 
 ## Runs
 
@@ -171,6 +175,48 @@ The GENI/I2C follow-up reproduced the stock I2C bus creation in stage0. `msm_gpi
 - SGM node evidence: `0-0035` kept the expected compatible `sunshine,sgm38120`, `OF_FULLNAME=/soc/qcom,qupv3_1_geni_se@ac0000/i2c@a80000/sgm38120@35`, and gained a `regulator` directory. Its supplier links include `platform:c42d000.qcom,spmi:qcom,pm8550vs@3:pinctrl@8800` and `platform:f000000.pinctrl`.
 - DT evidence: `reset-gpios` was `000003ae0000000500000001`; the OF node also has `irq-gpios`, `regulators`, `vin12`, `vin34`, `vin5`, `vin6`, and `vin7`.
 
+### 045: Display Registration Diagnostic, Old Native Init
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-display-registration-diag-acm-045-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T190810Z-bootimg-d1b-stockkmi-drm-rm69260-display-registration-diag-acm-045-silver-manual-fastbootdev`
+- `boot.img` SHA-256: `334ce42d24685226ada8e65444a39d1eed153cab0ca62309a39cb623bc2e41ba`
+- Payload tool SHA-256: `c9e22834571ebe31282c6e56e95be87402f8e9065b3fadd41d8ed3c24a7ea68f`
+- Payload RC SHA-256: `8162ed2577334f6f1ad7c92f8aa828b3850a5d8952cab1639b155cebb4d1a702`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`, `fastboot_after=0`; ACM opened `/dev/ttyACM0` as the unprivileged build-machine user.
+- Useful evidence: the Linux ACM path was fixed, and the rail side was healthy. `drm_display_helper`, `pinctrl_spmi_gpio`, `msm_gpi`, `i2c_msm_geni`, AW37004, and SGM38120 modules were present; `0-0028` linked to `aw37004`; `0-0035` linked to `sgm38120`; the primary MDSS/DSI platform devices existed.
+- Limitation: this artifact was built from an older native init without module-option parsing. The expanded module list ended with `msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:`, but stage0 tried to open that whole string as a module path. `msm_drm` therefore did not load, `/dev/dri/card0` never appeared, and the MDSS/DSI platform devices had no driver symlink. Treat this as an ACM/rail proof only, not a display-registration negative.
+
+### 046: Display Registration Diagnostic, Corrected Native Init
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-display-registration-diag-acm-046-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T192143Z-bootimg-d1b-stockkmi-drm-rm69260-display-registration-diag-acm-046-silver-manual-adbbootloader`
+- `boot.img` SHA-256: `f3bb3dd507aef05e80a14ff6b8542e15bba90c65b128571e3fed8692e94cfbdd`
+- Replacement kernel SHA-256: `fc870cd8dce7c31c39eeef15d4d7821a4ddc1c67cd46f2288ce2bcfeea43633c`
+- Native init SHA-256: `7c536f5b8a9e984222db8e5df409960f3f70901bc968e4b0762de58a949b1c60`
+- Payload tool SHA-256: `bebc75fbdddd775900e80103fb9fc825596397c08dea62f82247c861c13e87c7`
+- Payload RC SHA-256: `8162ed2577334f6f1ad7c92f8aa828b3850a5d8952cab1639b155cebb4d1a702`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`, `fastboot_after=0`; ACM captured `257734` bytes, acknowledged same-boot status/reboot, and Android returned.
+- Corrected-init evidence: `/proc/cmdline` carried `msm_drm.dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:`, and `/sys/module/msm_drm/parameters/dsi_display0` read back the RM selector. `stage0_module_load_done` completed for the 177-entry expanded module set, with no repeated `msm_drm` open failure.
+- Display registration evidence: `/dev/dri/card0`, `/sys/class/drm/card0`, `/sys/class/drm/card0-DSI-1`, `/sys/kernel/debug/dri/0`, and `/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe` all existed. Kmsg recorded DSI PHY 0/1 probes, DSI controller 0/1 probes, `LCM name = qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe`, and successful display-panel bind.
+- Rail/platform evidence: AW37004 and SGM38120 were both bound (`DRIVER=aw37004`, `DRIVER=sgm38120`), `ae00000.qcom,mdss_mdp` linked to `msm_drm`, and `soc:qcom,dsi-display-primary` linked to `msm-dsi-display`.
+- Interpretation: the Silver display-registration surface is valid again under corrected native init. The next run should retest the visible-frame/brightness payload with this source lineage and the same rail/pinctrl closure.
+
+### 047: I2C/GENI Rails Vid-On, Corrected Native Init
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-i2cgeni-rails-vid-on-fixedinit-acm-047-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260429T194204Z-bootimg-d1b-stockkmi-drm-rm69260-i2cgeni-rails-vid-on-fixedinit-acm-047-silver-manual-adbbootloader3`
+- `boot.img` SHA-256: `aab4d7ef7fe1826a75365078f84f1f0ee466252dddeb784a15a260508c1abe64`
+- Replacement kernel SHA-256: `3fd87b72a46a4e09aaa3fa2db35f1cf58fd37548e7f6c500f7c655717b9f7a48`
+- Native init SHA-256: `8a1f668aaa9f48eb224408200211e09b9b4692d3149a46743ba4a761508275ac`
+- Payload tool SHA-256: `bebc75fbdddd775900e80103fb9fc825596397c08dea62f82247c861c13e87c7`
+- Payload RC SHA-256: `5e45c59b0f5f75aea27f55af64c8093717816e698cfa9c1e6926abb966173d98`
+- Result: `fastboot_boot_rc=0`, `monitor_rc=0`, `android_seen=1`, `fastboot_after=0`; ACM captured `106095` bytes, acknowledged status and reboot, and Android returned.
+- Rail evidence: `msm_gpi`, `i2c_msm_geni`, AW37004, and SGM38120 modules were present; `0-0028` and `0-0035` existed; AW and SGM both had driver links before and after manual bind attempts.
+- KMS evidence: the corrected RM target passed atomic `TEST_ONLY` and real nonblocking commit on connector `62`, CRTC `164`, plane `86`, framebuffer `71`, with `ret=0 errno=0`. DSI-1 changed from `disabled` to `enabled`, RM state changed from all engines `OFF` to `CTRL_ENGINE=ON` and `VIDEO_ENGINE=ON`, byte clock `170035200`, pixel clock `226713600`, ESC clock `19200000`.
+- Command/backlight evidence: DT sleep-out and display-on writes succeeded, raw `513fff` brightness succeeded, `last_cmd_tx_sts` changed to `0x1`, and command-DMA stats reported successful command lines/frames. Cesta `client1:dsi0 en:1`, `pwr_override:1`, `vote_state:1`, core clock `660000000`, and bandwidth `14200000000` were present.
+- Blocker: `brightness=16383` latched, but `actual_brightness=0` and `num_bl_frames=0` stayed unchanged through `s6`.
+- Interpretation: Silver now reproduces the Clear dark-panel blocker with corrected native init and bound AW/SGM rails. The next useful Silver probe is tracefs/ftrace or another focused DSI/panel/backlight latch diagnostic, not another KMS candidate or rail-bind variant.
+
 ## Next Silver Probe
 
-Run the RM69260 visible-frame/brightness payload again with `pinctrl-spmi-gpio.ko` in the module load set. Success criteria are unchanged: accepted atomic commit, DSI enabled, nonzero `actual_brightness` or `num_bl_frames`, and no regression in the now-bound AW/SGM rail devices.
+Run a tracefs/ftrace or equivalently focused DSI/panel/backlight latch diagnostic on the corrected-init Silver lane. The target should keep the same fixed module-option and AW/SGM load set, then trace or sample the downstream backlight functions around the accepted RM KMS commit, DT sleep-out/display-on, and brightness writes.
