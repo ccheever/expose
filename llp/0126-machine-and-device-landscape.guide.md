@@ -178,8 +178,11 @@ successful KMS target commit, and the attended no-handoff visible-hold run
 showed `Expose D3 DRM` plus color bars on the built-in panel before recovering.
 Do not repeat no-handoff visible/ACM probes unchanged. The first D4
 keyboard-observe payload built and recovered, but the attended run missed the
-physical topology, so the next Pixel move is a D4 repeat with Pixel USB-C on an
-OTG/powered hub and the keyboard attached to that hub.
+physical topology. The OTG/powered hub plus keyboard was later proven under
+stock Android, but the first Expose hub rerun did not reach the D4 renderer.
+The next Pixel move is the staged after-DRM D4 artifact
+`pixel-d4-card0-keyboard-afterdrm-nohandoff-001`, which preserves the visible
+D3 commit before host-role keyboard polling.
 
 ## Windows Bench
 

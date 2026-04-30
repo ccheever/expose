@@ -614,7 +614,7 @@ recovery watch after a primary timeout before declaring the run unrecovered.
 This matches the observed Pixel return timing and reduces the need for a
 separate manual watcher.
 
-## D4 Keyboard-Observe Setup Miss
+## D4 Keyboard-Observe Runs
 
 Builder 1 produced the first Pixel D4 keyboard-observe no-handoff artifact:
 
@@ -636,15 +636,40 @@ booted stock Android on slot `_b`.
 Treat this as a D4 payload/display-stability and recovery datapoint plus a
 physical topology miss, not as a negative keyboard result.
 
+The powered hub/keyboard topology was later proven under stock Android: Pixel
+charged through the hub and accepted typing from the USB keyboard. The attended
+rerun with the same D4 artifact still did not reach the D4 renderer:
+
+```text
+run_summary=/home/ccheever/expose-build/images/pixel-d4-card0-keyboard-observe-nohandoff-001/run-20260430T091950Z-attended-d4-keyboard-hub.summary.txt
+postrestore_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260430T094739Z
+human_observed_display_note=colored Google G logo; one bootloader-like screen with yellow exclamation and small white text; returned to colored G; never saw EXPOSE/rainbow stripes
+result=display_regression_before_keyboard
+postrestore_sys_boot_completed=1
+postrestore_slot_suffix=_b
+```
+
+This second run is also not a keyboard failure. It shows the first D4 RC was too
+aggressive because it forced Pixel USB role-switch paths to `host` before the
+known-good D3 DRM commit. Builder 1 therefore produced a safer D4b artifact
+that preserves the D3 visible sequence first and only attempts host-role writes
+inside the post-commit keyboard-observe loop:
+
+```text
+label=pixel-d4-card0-keyboard-afterdrm-nohandoff-001
+init_boot_sha256=b41c1eb4b8e39e656220bff40a068853f3b3105e24a4fd0d67c37d8e50f0871c
+build_log_sha256=60d929f3d0109f53db942b0977c2e3ebea442cd6b8440d6273ca1d97cf4497d1
+```
+
 ## Next Probe
 
 Pixel should now be treated as a D3-visible co-lead candidate. The next useful
-Pixel step is to repeat the D4 keyboard-observe run with the physical topology
-fixed before the payload window opens: Pixel USB-C to a USB-C OTG/powered hub,
-keyboard into the hub, optional PD power into the hub, then force bootloader
-return and reconnect to `build-machine` for stock restore. The run should use
-the same serial-pinned recovery watcher and record whether keypresses update the
-on-screen D4 `LAST`/`EVENTS` fields.
+Pixel step is to run `pixel-d4-card0-keyboard-afterdrm-nohandoff-001`
+attended. Keep Pixel on the build-machine cable until the D4 screen is visible;
+then move Pixel USB-C to the powered hub, keep the keyboard in the hub, and
+record whether keypresses update the on-screen `EVENTS`/`LAST` fields. The run
+should use the same serial-pinned recovery watcher and avoid any pre-DRM USB
+host-role forcing.
 
 Any further Pixel builds should run on the Hetzner builders, then be copied to
 `build-machine` only for serial-pinned physical phone orchestration. Pixel is

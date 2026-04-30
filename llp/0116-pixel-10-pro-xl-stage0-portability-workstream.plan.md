@@ -846,6 +846,31 @@ run should start with the physical path fixed: Pixel USB-C into a USB-C
 OTG/powered hub, keyboard into the hub, optional PD power into the hub, and a
 known manual path back to bootloader/`build-machine` for stock restore.
 
+Follow-up, 2026-04-30 UTC: the powered hub/keyboard topology was proven under
+stock Android: the Pixel charged through the hub and accepted USB keyboard
+typing. The attended D4 rerun
+`/home/ccheever/expose-build/images/pixel-d4-card0-keyboard-observe-nohandoff-001/run-20260430T091950Z-attended-d4-keyboard-hub.summary.txt`
+with post-restore evidence
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260430T094739Z`
+did not reach the visible D4 renderer; the human-observed screen stayed on the
+colored Google `G`, briefly showed a bootloader-like warning screen with a
+yellow exclamation point, returned to the `G`, and never showed
+`EXPOSE`/rainbow stripes. The recovery watcher later caught fastboot, restored
+stock `init_boot_b`, and stock Android returned on slot `_b` with
+`sys.boot_completed=1`.
+
+Interpretation: this is a display/pre-keyboard regression in the first D4 RC,
+not a keyboard failure. The likely trigger is pre-DRM USB host-role forcing.
+Builder 1 produced the safer after-DRM artifact
+`pixel-d4-card0-keyboard-afterdrm-nohandoff-001`
+(`sha256=b41c1eb4b8e39e656220bff40a068853f3b3105e24a4fd0d67c37d8e50f0871c`,
+build log
+`sha256=60d929f3d0109f53db942b0977c2e3ebea442cd6b8440d6273ca1d97cf4497d1`).
+This version preserves the known-good D3 visible commit before it attempts
+Pixel host-role writes from inside the keyboard-observe loop. The next attended
+run should keep Pixel on the build-machine cable until the D4 screen appears,
+then move Pixel to the powered hub and press keys.
+
 ### M1. Tensor kernel source build (cloud-builder only)
 
 Goal: produce a Pixel kernel artifact from public sources on a Hetzner cloud

@@ -8,16 +8,6 @@ read-file-chunks-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-sw
 read-file-chunks-optional role_c400_pre /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-pre.txt
 read-file-chunks-optional role_c410_pre /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-pre.txt
 read-file-chunks-optional role_tcpc_pre /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-pre.txt
-write-file-line-optional role_c450_host /sys/class/usb_role/c450000.usb3-role-switch/role host
-write-file-line-optional role_c400_host /sys/class/usb_role/c400000.dwc3-role-switch/role host
-write-file-line-optional role_c410_host /sys/class/usb_role/c410000.usb_phy-role-switch/role host
-write-file-line-optional role_tcpc_host /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role host
-sleep 2
-read-file-chunks-optional role_c450_post /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-post.txt
-read-file-chunks-optional role_c400_post /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-post.txt
-read-file-chunks-optional role_c410_post /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-post.txt
-read-file-chunks-optional role_tcpc_post /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-post.txt
-list-dir-optional input_sys_postrole /sys/class/input 32 /tmp/expose-control/input-sys-postrole.txt
 drm-inventory pixel-card0-keyboard-observe-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
 drm-target-smoke pixel-card0-keyboard-observe /dev/dri/card0 10 240 /tmp/expose-control/drm-keyboard-observe.txt 497 31 252 1344 2992 keyboard-observe
 read-file drm_inventory_result /tmp/expose-control/drm-inventory.txt 1536 /tmp/expose-control/drm-inventory-readback.txt
