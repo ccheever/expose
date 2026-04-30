@@ -1,0 +1,24 @@
+# Expose stage0 D3 RM69260 TEST_ONLY mode/format sweep payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - close remaining advertised-mode/format KMS candidates without a real commit.
+log begin d3 drm rm69260 test-sweep payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+stat-optional sgm_force_mod /sys/module/expose_sgm_force_regulators
+stat-optional panel_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional dsi1_modes_pre /sys/class/drm/card0-DSI-1/modes 256 64 /tmp/expose-control/dsi1-modes-pre.txt
+drm-visibility-diag rm69260-test-sweep-pre /dev/dri/card0 8 /tmp/expose-control/drm-visibility-pre.txt 62 164 86 0
+drm-core-state rm69260-test-sweep-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+drm-target-test-sweep d3-drm-rm69260-test-sweep /dev/dri/card0 8 /tmp/expose-control/drm-test-sweep.txt 62 164 86 1260 2800 brightness-16383
+read-file drm_test_sweep_result /tmp/expose-control/drm-test-sweep.txt 2048 /tmp/expose-control/drm-test-sweep-readback.txt
+drm-core-state rm69260-test-sweep-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
+drm-visibility-diag rm69260-test-sweep-post /dev/dri/card0 1 /tmp/expose-control/drm-visibility-post.txt 62 164 86 0
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+kmsg-grep-optional ktestonly TEST_ONLY 2048 8 /tmp/expose-control/kmsg-test-only.txt
+kmsg-grep-optional kframe framedone 2048 8 /tmp/expose-control/kmsg-framedone.txt
+kmsg-grep-optional ktimeout timeout 2048 8 /tmp/expose-control/kmsg-timeout.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 test-sweep payload
