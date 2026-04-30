@@ -1,0 +1,101 @@
+# Expose stage0 D3 RM69260 foreground atomic repaint with Cesta debug readbacks.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - transient Silver rainbow now needs same-fd scanout plus Cesta register-readback evidence.
+log begin d3 drm rm69260 foreground atomic repaint cesta debug payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+stat-optional crtc0_vsync_event /sys/class/drm/card0-sde-crtc-0/vsync_event
+stat-optional crtc0_retire_event /sys/class/drm/card0-sde-crtc-0/retire_frame_event
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional pre_cesta_debug /sys/kernel/debug/sde_cesta_0/debug_mode 80 40 /tmp/expose-control/cesta-debug-pre.txt
+read-file-chunks-optional pre_cesta_status /sys/kernel/debug/sde_cesta_0/status 640 80 /tmp/expose-control/cesta-status-pre.txt
+write-file-line-optional cesta_debug_on /sys/kernel/debug/sde_cesta_0/debug_mode 1
+read-file-chunks-optional post_set_cesta_debug /sys/kernel/debug/sde_cesta_0/debug_mode 80 40 /tmp/expose-control/cesta-debug-post-set.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-timeout-optional pre_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/pre-c0-vsync.txt
+read-file-chunks-timeout-optional pre_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/pre-c0-retire.txt
+
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional tracer_nop /sys/kernel/tracing/current_tracer nop
+write-file-line-optional trace_buffer_small /sys/kernel/tracing/buffer_size_kb 256
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional filter01 /sys/kernel/tracing/set_ftrace_filter _sde_encoder_cesta_update
+append-file-line-optional filter02 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_vid_cesta_ctrl_cfg
+append-file-line-optional filter03 /sys/kernel/tracing/set_ftrace_filter sde_encoder_phys_cmd_cesta_ctrl_cfg
+append-file-line-optional filter04 /sys/kernel/tracing/set_ftrace_filter sde_cesta_resource_enable
+append-file-line-optional filter05 /sys/kernel/tracing/set_ftrace_filter sde_cesta_resource_disable
+append-file-line-optional filter06 /sys/kernel/tracing/set_ftrace_filter sde_cesta_clk_bw_update
+append-file-line-optional filter07 /sys/kernel/tracing/set_ftrace_filter sde_cesta_aoss_update
+append-file-line-optional filter08 /sys/kernel/tracing/set_ftrace_filter sde_cesta_force_db_update
+append-file-line-optional filter09 /sys/kernel/tracing/set_ftrace_filter sde_cesta_ctrl_setup
+append-file-line-optional filter10 /sys/kernel/tracing/set_ftrace_filter sde_cesta_override_ctrl
+append-file-line-optional filter11 /sys/kernel/tracing/set_ftrace_filter sde_cesta_reset_ctrl
+append-file-line-optional filter12 /sys/kernel/tracing/set_ftrace_filter _sde_cesta_hw_force_db_update
+append-file-line-optional filter13 /sys/kernel/tracing/set_ftrace_filter _sde_cesta_hw_ctrl_setup
+append-file-line-optional filter14 /sys/kernel/tracing/set_ftrace_filter _sde_cesta_hw_override_ctrl_setup
+append-file-line-optional filter15 /sys/kernel/tracing/set_ftrace_filter _sde_cesta_hw_reset
+append-file-line-optional filter16 /sys/kernel/tracing/set_ftrace_filter dsi_ctrl_hw_cmn_kickoff_command
+append-file-line-optional filter17 /sys/kernel/tracing/set_ftrace_filter dsi_ctrl_cmd_tx_trigger
+append-file-line-optional filter18 /sys/kernel/tracing/set_ftrace_filter dsi_ctrl_dma_cmd_wait_for_done
+read-file-chunks-optional ftrace_filter /sys/kernel/tracing/set_ftrace_filter 2048 96 /tmp/expose-control/ftrace-filter.txt
+write-file-line-optional tracer_function /sys/kernel/tracing/current_tracer function
+read-file-chunks-optional current_tracer /sys/kernel/tracing/current_tracer 80 40 /tmp/expose-control/current-tracer.txt
+write-file-line-optional sde_evtlog_enable /sys/kernel/tracing/events/sde/sde_evtlog/enable 1
+write-file-line-optional sde_hw_fence_enable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 1
+write-file-line-optional sde_perf_update_enable /sys/kernel/tracing/events/sde/sde_perf_crtc_update/enable 1
+write-file-line-optional sde_perf_uidle_status_enable /sys/kernel/tracing/events/sde/sde_perf_uidle_status/enable 1
+write-file-line-optional sde_underrun_enable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 1
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_foreground_atomic_repaint_cesta_debug_pre_commit
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+
+drm-core-state foreground-atomic-repaint-cesta-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-foreground-atomic-repaint-cesta-debug /dev/dri/card0 8 80 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 silver-rainbow-atomic-repaint-dcs-brightness
+write-file-line-optional trace_marker_after_commit /sys/kernel/tracing/trace_marker expose_foreground_atomic_repaint_cesta_debug_after_commit
+read-file drm_target_result /tmp/expose-control/drm-target.txt 2048 /tmp/expose-control/drm-target-readback.txt
+
+log sample rm69260 foreground atomic repaint cesta debug post-fd
+drm-core-state foreground-atomic-repaint-cesta-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
+read-file-chunks-optional post_cesta_debug /sys/kernel/debug/sde_cesta_0/debug_mode 80 40 /tmp/expose-control/cesta-debug-post.txt
+read-file-chunks-optional post_cesta_status /sys/kernel/debug/sde_cesta_0/status 640 80 /tmp/expose-control/cesta-status-post.txt
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+read-file-chunks-optional post_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-post.txt
+read-file-chunks-optional post_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-post.txt
+read-file-chunks-timeout-optional post_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/post-c0-vsync.txt
+read-file-chunks-timeout-optional post_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/post-c0-retire.txt
+read-file-chunks-timeout-optional post_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 250 /tmp/expose-control/post-c0-fps.txt
+
+kmsg-grep-optional krepaint payload_drm_atomic_repaint 4096 64 /tmp/expose-control/kmsg-atomic-repaint.txt
+kmsg-grep-optional kdcs payload_display_dcs_foreground 4096 16 /tmp/expose-control/kmsg-dcs-foreground.txt
+kmsg-grep-optional kcesta sde_cesta 4096 32 /tmp/expose-control/kmsg-cesta.txt
+file-grep-optional trace_grep_cesta /sys/kernel/tracing/trace cesta 131072 24 /tmp/expose-control/trace-grep-cesta.txt
+file-grep-optional trace_grep_frame_event /sys/kernel/tracing/trace frame_event 131072 16 /tmp/expose-control/trace-grep-frame-event.txt
+file-grep-optional trace_grep_signal /sys/kernel/tracing/trace signal 131072 16 /tmp/expose-control/trace-grep-signal.txt
+file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 131072 16 /tmp/expose-control/trace-grep-vblank.txt
+file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 131072 12 /tmp/expose-control/trace-grep-retire.txt
+file-grep-optional trace_grep_vsync /sys/kernel/tracing/trace vsync 131072 12 /tmp/expose-control/trace-grep-vsync.txt
+file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 131072 12 /tmp/expose-control/trace-grep-frame-done.txt
+file-grep-optional trace_grep_dsi_isr /sys/kernel/tracing/trace dsi_ctrl_isr 131072 12 /tmp/expose-control/trace-grep-dsi-isr.txt
+file-grep-optional trace_grep_underrun /sys/kernel/tracing/trace underrun 131072 12 /tmp/expose-control/trace-grep-underrun.txt
+
+read-file-chunks-optional hits_repaint /tmp/expose-control/kmsg-atomic-repaint.txt 2048 120 /tmp/expose-control/kmsg-atomic-repaint-readback.txt
+read-file-chunks-optional hits_dcs /tmp/expose-control/kmsg-dcs-foreground.txt 2048 120 /tmp/expose-control/kmsg-dcs-foreground-readback.txt
+read-file-chunks-optional hits_cesta_kmsg /tmp/expose-control/kmsg-cesta.txt 2048 120 /tmp/expose-control/kmsg-cesta-readback.txt
+read-file-chunks-optional hits_cesta_trace /tmp/expose-control/trace-grep-cesta.txt 2048 120 /tmp/expose-control/trace-grep-cesta-readback.txt
+read-file-chunks-optional hits_frame_event /tmp/expose-control/trace-grep-frame-event.txt 2048 120 /tmp/expose-control/trace-grep-frame-event-readback.txt
+read-file-chunks-optional hits_signal /tmp/expose-control/trace-grep-signal.txt 2048 120 /tmp/expose-control/trace-grep-signal-readback.txt
+read-file-chunks-optional hits_vblank /tmp/expose-control/trace-grep-vblank.txt 2048 120 /tmp/expose-control/trace-grep-vblank-readback.txt
+read-file-chunks-optional hits_retire /tmp/expose-control/trace-grep-retire.txt 1024 120 /tmp/expose-control/trace-grep-retire-readback.txt
+read-file-chunks-optional hits_vsync /tmp/expose-control/trace-grep-vsync.txt 1024 120 /tmp/expose-control/trace-grep-vsync-readback.txt
+read-file-chunks-optional hits_frame_done /tmp/expose-control/trace-grep-frame-done.txt 1024 120 /tmp/expose-control/trace-grep-frame-done-readback.txt
+read-file-chunks-optional hits_dsi_isr /tmp/expose-control/trace-grep-dsi-isr.txt 1024 120 /tmp/expose-control/trace-grep-dsi-isr-readback.txt
+read-file-chunks-optional hits_underrun /tmp/expose-control/trace-grep-underrun.txt 1024 120 /tmp/expose-control/trace-grep-underrun-readback.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+write-file-line-optional cesta_debug_off /sys/kernel/debug/sde_cesta_0/debug_mode 0
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 foreground atomic repaint cesta debug payload

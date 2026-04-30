@@ -5673,6 +5673,8 @@ static void rm69260_log_live_counters(int line_number, const char *phase) {
         { "blf", "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames", 80, 40, 250 },
         { "rm-state", "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info", 256, 64, 250 },
         { "cmd-dma", "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats", 384, 80, 250 },
+        { "cesta-debug", "/sys/kernel/debug/sde_cesta_0/debug_mode", 80, 40, 250 },
+        { "cesta-status", "/sys/kernel/debug/sde_cesta_0/status", 640, 80, 250 },
         { "c0-vsync", "/sys/class/drm/card0-sde-crtc-0/vsync_event", 96, 48, 250 },
         { "c0-retire", "/sys/class/drm/card0-sde-crtc-0/retire_frame_event", 96, 48, 250 },
         { "c0-fps", "/sys/class/drm/card0-sde-crtc-0/measured_fps", 96, 48, 250 },
