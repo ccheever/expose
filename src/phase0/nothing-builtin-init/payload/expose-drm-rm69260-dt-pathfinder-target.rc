@@ -1,0 +1,35 @@
+# Expose stage0 D3 RM69260 devicetree pathfinder payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - discover the live RM69260 DT node/property paths before attempting refresh-rate debugfs tx writes.
+log begin d3 drm rm69260 dt pathfinder payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+stat-optional fw_base /sys/firmware/devicetree/base
+stat-optional fw_soc /sys/firmware/devicetree/base/soc
+stat-optional proc_dt /proc/device-tree
+list-dir-optional fw_base_list /sys/firmware/devicetree/base 96 /tmp/expose-control/fw-base-list.txt 8
+list-dir-optional fw_soc_list /sys/firmware/devicetree/base/soc 128 /tmp/expose-control/fw-soc-list.txt 12
+
+find-path-name-optional p_rm /sys/firmware/devicetree/base rm69260 8 12 /tmp/expose-control/path-rm69260.txt
+find-path-name-optional p_mdp /sys/firmware/devicetree/base mdss_mdp 8 12 /tmp/expose-control/path-mdss-mdp.txt
+find-path-name-optional p_mdssdsi /sys/firmware/devicetree/base mdss_dsi 8 12 /tmp/expose-control/path-mdss-dsi.txt
+find-path-name-optional p_dsi_hy /sys/firmware/devicetree/base mdss-dsi 8 12 /tmp/expose-control/path-mdss-dsi-hyphen.txt
+find-path-name-optional p_timing /sys/firmware/devicetree/base display-timing 8 12 /tmp/expose-control/path-display-timing.txt
+find-path-name-optional p_tim0 /sys/firmware/devicetree/base timing@0 8 12 /tmp/expose-control/path-timing0.txt
+find-path-name-optional p_panel_on /sys/firmware/devicetree/base post-panel-on 6 12 /tmp/expose-control/path-post-panel-on.txt
+find-path-name-optional p_mode_sw /sys/firmware/devicetree/base post-mode-switch 6 12 /tmp/expose-control/path-post-mode-switch.txt
+find-path-name-optional p_sw120 /sys/firmware/devicetree/base switch-120 6 12 /tmp/expose-control/path-switch-120.txt
+find-path-name-optional p_sw60 /sys/firmware/devicetree/base switch-60 6 12 /tmp/expose-control/path-switch-60.txt
+find-path-name-optional p_sw30 /sys/firmware/devicetree/base switch-30 6 12 /tmp/expose-control/path-switch-30.txt
+find-path-name-optional p_fpssw /sys/firmware/devicetree/base fps-switch 6 12 /tmp/expose-control/path-fps-switch.txt
+find-path-name-optional p_freq /sys/firmware/devicetree/base freq-step 8 12 /tmp/expose-control/path-freq-step.txt
+find-path-name-optional p_selfref /sys/firmware/devicetree/base trigger_self 6 12 /tmp/expose-control/path-trigger-self.txt
+find-path-name-optional p_qsync /sys/firmware/devicetree/base qsync 8 12 /tmp/expose-control/path-qsync.txt
+find-path-name-optional p_dfps /sys/firmware/devicetree/base dfps 8 12 /tmp/expose-control/path-dfps.txt
+find-path-name-optional p_vrr /sys/firmware/devicetree/base vrr 8 12 /tmp/expose-control/path-vrr.txt
+find-path-name-optional p_framerate /sys/firmware/devicetree/base framerate 8 12 /tmp/expose-control/path-framerate.txt
+
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 dt pathfinder payload
