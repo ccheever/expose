@@ -5919,6 +5919,8 @@ static int drm_find_crtc_index_by_id(int fd, uint32_t crtc_id,
 struct drm_atomic_target_options {
     int set_mode_vrefresh;
     uint32_t mode_vrefresh;
+    int set_pre_null_mode_vrefresh;
+    uint32_t pre_null_mode_vrefresh;
     int set_frame_trigger_mode;
     uint64_t frame_trigger_mode;
     int set_dsc_mode;
@@ -10811,6 +10813,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     uint32_t height;
     uint32_t mode_index = 0;
     uint32_t encoder_id = 0;
+    uint32_t pre_null_mode_index = 0;
+    uint32_t pre_null_encoder_id = 0;
     uint32_t fb_id = 0;
     uint32_t *connectors = 0;
     uint32_t *crtcs = 0;
@@ -10838,6 +10842,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     struct drm_atomic_target_options target_options;
     struct drm_mode_card_res res;
     struct drm_mode_modeinfo mode;
+    struct drm_mode_modeinfo pre_null_mode;
     struct drm_mode_create_dumb dumb;
     void *map = MAP_FAILED;
     char fb_method[16];
@@ -10847,6 +10852,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
 
     memset(&res, 0, sizeof(res));
     memset(&mode, 0, sizeof(mode));
+    memset(&pre_null_mode, 0, sizeof(pre_null_mode));
     memset(&dumb, 0, sizeof(dumb));
     memset(&target_options, 0, sizeof(target_options));
     fb_method[0] = '\0';
@@ -11163,6 +11169,24 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             post_min = 1;
             foreground_commit = 1;
             fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_unset_all_planes = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-mode144-target-mode120-stock-poweron-real-compact-ab24-lp-brightness-16383") == 0 ||
+                strcmp(argv[10], "stock-mode144-to-120-real-compact") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - stock boot drives RM69260 through 144 Hz then 120 Hz dsi_display_set_mode/refreshrate commands.
+            post_min = 1;
+            foreground_commit = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.set_pre_null_mode_vrefresh = 1;
+            target_options.pre_null_mode_vrefresh = 144;
+            target_options.set_mode_vrefresh = 1;
+            target_options.mode_vrefresh = 120;
             target_options.pre_null_commit = 1;
             target_options.pre_null_unset_all_planes = 1;
             target_options.set_lp = 1;
@@ -11561,10 +11585,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
+        target_options.set_pre_null_mode_vrefresh,
+        target_options.pre_null_mode_vrefresh,
         fb_format_name,
         target_option,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
@@ -11603,9 +11629,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d frame_pump=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d frame_pump=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
+        target_options.set_pre_null_mode_vrefresh,
+        target_options.pre_null_mode_vrefresh,
         hold_seconds,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
@@ -11714,6 +11742,38 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         saved_errno = errno;
         goto out;
     }
+    pre_null_mode = mode;
+    pre_null_mode_index = mode_index;
+    pre_null_encoder_id = encoder_id;
+    if (target_options.set_pre_null_mode_vrefresh) {
+        step = "pre_null_mode";
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_target_step step=pre_null_mode refresh=%u",
+            target_options.pre_null_mode_vrefresh);
+#endif
+        if (drm_find_target_mode(fd, connector_id, width, height,
+                    target_options.pre_null_mode_vrefresh,
+                    &pre_null_mode, &pre_null_mode_index,
+                    &pre_null_encoder_id) != 0) {
+            saved_errno = errno;
+            goto out;
+        }
+        kmsgf("event=payload_drm_pre_null_mode_selected conn=%u index=%u encoder=%u mode=%ux%u name=%s refresh=%u target_refresh=%u target_index=%u target_encoder=%u target_name=%s target_refresh_actual=%u",
+            connector_id, pre_null_mode_index, pre_null_encoder_id,
+            pre_null_mode.hdisplay, pre_null_mode.vdisplay,
+            pre_null_mode.name, pre_null_mode.vrefresh,
+            target_options.pre_null_mode_vrefresh, mode_index, encoder_id,
+            mode.name, mode.vrefresh);
+        payload_acm_markerf("event=payload_drm_pre_null_mode_selected conn=%u idx=%u enc=%u mode=%ux%u refresh=%u target_idx=%u target_refresh=%u",
+            connector_id, pre_null_mode_index, pre_null_encoder_id,
+            pre_null_mode.hdisplay, pre_null_mode.vdisplay,
+            pre_null_mode.vrefresh, mode_index, mode.vrefresh);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_pre_null_mode_selected idx=%u refresh=%u target_idx=%u target_refresh=%u",
+            pre_null_mode_index, pre_null_mode.vrefresh, mode_index,
+            mode.vrefresh);
+#endif
+    }
 
     if (target_options.register_msm_events) {
         step = "msm_event_register";
@@ -11731,7 +11791,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         pmsg_markerf("event=payload_drm_target_step step=pre_null_test");
 #endif
         if (drm_atomic_null_modeset(fd, connector_id, crtc_id, plane_id,
-                    &mode, 1, 0, &target_options) != 0) {
+                    &pre_null_mode, 1, 0, &target_options) != 0) {
             saved_errno = errno;
             goto out;
         }
@@ -11746,7 +11806,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             pmsg_markerf("event=payload_drm_target_step step=pre_null_commit");
 #endif
             if (drm_atomic_null_modeset(fd, connector_id, crtc_id, plane_id,
-                        &mode, 0, 0, &target_options) != 0) {
+                        &pre_null_mode, 0, 0, &target_options) != 0) {
                 saved_errno = errno;
                 goto out;
             }
