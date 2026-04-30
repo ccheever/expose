@@ -5589,6 +5589,9 @@ static void drm_log_post_debugfs_cmd_dma(int line_number, const char *phase) {
         { "pst", "dsi_ctrl0_state_info", "/sys/kernel/debug/qcom,mdss_dsi_vtdr6130_fhd_plus_cmd/dsi-ctrl-0/state_info", 192 },
         { "pbl", "dsi1_num_bl_frames", "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames", 80 },
         { "pces", "sde_cesta_status", "/sys/kernel/debug/sde_cesta_0/status", 224 },
+        { "rcmd", "rm69260_ctrl0_cmd_dma_stats", "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats", 384 },
+        { "rst", "rm69260_ctrl0_state_info", "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info", 256 },
+        { "rbl", "rm69260_dsi1_num_bl_frames", "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames", 80 },
     };
     size_t i;
 
@@ -5630,6 +5633,53 @@ static void drm_log_post_debugfs_cmd_dma(int line_number, const char *phase) {
     payload_hid_markerf("post_cmd_dma_done phase=%s", phase);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_drm_post_debugfs_cmd_dma_done phase=%s", phase);
+#endif
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - Silver's foreground fd can hold the DRM latch while post-close samples fall back to black; sample RM/video counters before closing it.
+static void rm69260_log_live_counters(int line_number, const char *phase) {
+    static const struct {
+        const char *suffix;
+        const char *path;
+        size_t max_bytes;
+        size_t chunk_bytes;
+        size_t timeout_ms;
+    } files[] = {
+        { "blf", "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames", 80, 40, 250 },
+        { "rm-state", "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info", 256, 64, 250 },
+        { "cmd-dma", "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats", 384, 80, 250 },
+        { "c0-vsync", "/sys/class/drm/card0-sde-crtc-0/vsync_event", 96, 48, 250 },
+        { "c0-retire", "/sys/class/drm/card0-sde-crtc-0/retire_frame_event", 96, 48, 250 },
+        { "c0-fps", "/sys/class/drm/card0-sde-crtc-0/measured_fps", 96, 48, 250 },
+    };
+    size_t i;
+
+    kmsgf("event=payload_rm69260_live_counters_begin phase=%s files=%zu",
+        phase, sizeof(files) / sizeof(files[0]));
+    payload_acm_markerf("event=payload_rm69260_live_counters_begin phase=%s files=%zu",
+        phase, sizeof(files) / sizeof(files[0]));
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_rm69260_live_counters_begin phase=%s files=%zu",
+        phase, sizeof(files) / sizeof(files[0]));
+#endif
+
+    for (i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        char label[96];
+        char out_path[192];
+
+        snprintf(label, sizeof(label), "%s_%s", phase, files[i].suffix);
+        snprintf(out_path, sizeof(out_path),
+            "/tmp/expose-control/%s-%s.txt", phase, files[i].suffix);
+        (void)read_file_chunks_timeout_optional_emit(line_number, label,
+            files[i].path, files[i].max_bytes, files[i].chunk_bytes,
+            files[i].timeout_ms, out_path);
+    }
+
+    kmsgf("event=payload_rm69260_live_counters_done phase=%s", phase);
+    payload_acm_markerf("event=payload_rm69260_live_counters_done phase=%s",
+        phase);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_rm69260_live_counters_done phase=%s", phase);
 #endif
 }
 
@@ -11998,6 +12048,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             drm_log_core_state(fd, "target-foreground-core0", connector_id,
                 crtc_id, plane_id);
+            rm69260_log_live_counters(line_number, "target-foreground-post");
             if (foreground_dcs_brightness) {
                 display_send_foreground_dcs_brightness(line_number,
                     "target-foreground-dcs");
@@ -12005,6 +12056,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     connector_id, crtc_id, plane_id);
                 drm_log_core_state(fd, "target-foreground-dcs-core",
                     connector_id, crtc_id, plane_id);
+                rm69260_log_live_counters(line_number,
+                    "target-foreground-dcs");
             }
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post", 250, 16);
@@ -12026,6 +12079,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             drm_log_core_state(fd, "target-foreground-core3", connector_id,
                 crtc_id, plane_id);
+            rm69260_log_live_counters(line_number, "target-foreground-post3");
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post3", 250, 16);
             }
@@ -12046,6 +12100,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             drm_log_core_state(fd, "target-foreground-core15", connector_id,
                 crtc_id, plane_id);
+            rm69260_log_live_counters(line_number, "target-foreground-post15");
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post15", 250, 16);
             }
