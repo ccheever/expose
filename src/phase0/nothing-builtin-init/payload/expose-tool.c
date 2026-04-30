@@ -4892,6 +4892,7 @@ struct drm_atomic_target_options {
     uint64_t brightness;
     int no_allow_modeset;
     int pre_disable;
+    int pre_null_commit;
 };
 
 // @ref LLP 0120#d3-display-up-per-lane — vendor _sde_crtc_set_frame_data_buffers copies a 16-byte {count, fb_ids[3]} user struct.
@@ -5097,6 +5098,182 @@ static int drm_atomic_disable_target(int fd, uint32_t connector_id,
     pmsg_markerf("event=payload_drm_predisable_result req=%u ret=%d errno=%d",
         request_index, ret, ret == 0 ? 0 : saved_errno);
 #endif
+    if (ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - stock SDM wakes RM69260 with a CRTC null commit before layer composition.
+static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
+        uint32_t crtc_id, uint32_t plane_id,
+        const struct drm_mode_modeinfo *mode, int test_only,
+        uint32_t request_index) {
+    struct drm_mode_create_blob blob;
+    struct drm_mode_destroy_blob destroy_blob;
+    struct drm_mode_atomic atomic;
+    uint32_t conn_crtc_id = 0;
+    uint32_t crtc_mode_id = 0;
+    uint32_t crtc_active = 0;
+    uint32_t plane_fb_id = 0;
+    uint32_t plane_crtc_id = 0;
+    uint32_t plane_src_x = 0;
+    uint32_t plane_src_y = 0;
+    uint32_t plane_src_w = 0;
+    uint32_t plane_src_h = 0;
+    uint32_t plane_crtc_x = 0;
+    uint32_t plane_crtc_y = 0;
+    uint32_t plane_crtc_w = 0;
+    uint32_t plane_crtc_h = 0;
+    uint32_t objs[3];
+    uint32_t counts[3];
+    uint32_t props[16];
+    uint64_t values[16];
+    uint32_t crtc_prop_offset;
+    uint32_t plane_prop_offset;
+    int ret;
+    int saved_errno;
+
+    kmsgf("event=payload_drm_null_modeset_begin request=%u test_only=%d connector=%u crtc=%u plane=%u mode=%ux%u",
+        request_index, test_only, connector_id, crtc_id, plane_id,
+        mode->hdisplay, mode->vdisplay);
+    payload_acm_markerf("event=payload_drm_null_modeset_begin req=%u test=%d conn=%u crtc=%u plane=%u mode=%ux%u",
+        request_index, test_only, connector_id, crtc_id, plane_id,
+        mode->hdisplay, mode->vdisplay);
+    payload_hid_markerf("null_modeset_begin req=%u test=%d conn=%u crtc=%u",
+        request_index, test_only, connector_id, crtc_id);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_null_modeset_begin req=%u test=%d conn=%u crtc=%u plane=%u mode=%ux%u",
+        request_index, test_only, connector_id, crtc_id, plane_id,
+        mode->hdisplay, mode->vdisplay);
+#endif
+
+    if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                "CRTC_ID", &conn_crtc_id, 0) != 0 ||
+            drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
+                "MODE_ID", &crtc_mode_id, 0) != 0 ||
+            drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
+                "ACTIVE", &crtc_active, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "FB_ID", &plane_fb_id, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_ID", &plane_crtc_id, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_X", &plane_src_x, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_Y", &plane_src_y, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_W", &plane_src_w, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_H", &plane_src_h, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_X", &plane_crtc_x, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_Y", &plane_crtc_y, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_W", &plane_crtc_w, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_H", &plane_crtc_h, 0) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_null_modeset_props_failed conn=%u crtc=%u plane=%u errno=%d",
+            connector_id, crtc_id, plane_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_null_modeset_props_failed conn=%u crtc=%u plane=%u errno=%d",
+            connector_id, crtc_id, plane_id, saved_errno);
+        payload_hid_markerf("null_modeset_props_fail errno=%d", saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_null_modeset_props_failed errno=%d", saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+
+    memset(&blob, 0, sizeof(blob));
+    blob.data = (uint64_t)(uintptr_t)mode;
+    blob.length = sizeof(*mode);
+    if (ioctl(fd, DRM_IOCTL_MODE_CREATEPROPBLOB, &blob) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_null_modeset_blob_failed errno=%d",
+            saved_errno);
+        payload_acm_markerf("event=payload_drm_null_modeset_blob_failed errno=%d",
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_null_modeset_blob_failed errno=%d",
+            saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+
+    objs[0] = connector_id;
+    counts[0] = 1;
+    props[0] = conn_crtc_id;
+    values[0] = crtc_id;
+
+    crtc_prop_offset = counts[0];
+    objs[1] = crtc_id;
+    counts[1] = 2;
+    props[crtc_prop_offset] = crtc_mode_id;
+    values[crtc_prop_offset] = blob.blob_id;
+    props[crtc_prop_offset + 1] = crtc_active;
+    values[crtc_prop_offset + 1] = 1;
+
+    plane_prop_offset = crtc_prop_offset + counts[1];
+    objs[2] = plane_id;
+    counts[2] = 10;
+    props[plane_prop_offset] = plane_fb_id;
+    values[plane_prop_offset] = 0;
+    props[plane_prop_offset + 1] = plane_crtc_id;
+    values[plane_prop_offset + 1] = 0;
+    props[plane_prop_offset + 2] = plane_src_x;
+    values[plane_prop_offset + 2] = 0;
+    props[plane_prop_offset + 3] = plane_src_y;
+    values[plane_prop_offset + 3] = 0;
+    props[plane_prop_offset + 4] = plane_src_w;
+    values[plane_prop_offset + 4] = 0;
+    props[plane_prop_offset + 5] = plane_src_h;
+    values[plane_prop_offset + 5] = 0;
+    props[plane_prop_offset + 6] = plane_crtc_x;
+    values[plane_prop_offset + 6] = 0;
+    props[plane_prop_offset + 7] = plane_crtc_y;
+    values[plane_prop_offset + 7] = 0;
+    props[plane_prop_offset + 8] = plane_crtc_w;
+    values[plane_prop_offset + 8] = 0;
+    props[plane_prop_offset + 9] = plane_crtc_h;
+    values[plane_prop_offset + 9] = 0;
+
+    memset(&atomic, 0, sizeof(atomic));
+    atomic.flags = DRM_MODE_ATOMIC_ALLOW_MODESET;
+    if (test_only) {
+        atomic.flags |= DRM_MODE_ATOMIC_TEST_ONLY;
+    }
+    atomic.count_objs = 3;
+    atomic.objs_ptr = (uint64_t)(uintptr_t)objs;
+    atomic.count_props_ptr = (uint64_t)(uintptr_t)counts;
+    atomic.props_ptr = (uint64_t)(uintptr_t)props;
+    atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
+
+    ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
+    saved_errno = errno;
+    kmsgf("event=payload_drm_null_modeset_result request=%u test_only=%d flags=0x%x ret=%d errno=%d connector=%u crtc=%u plane=%u mode_blob=%u",
+        request_index, test_only, atomic.flags, ret,
+        ret == 0 ? 0 : saved_errno, connector_id, crtc_id, plane_id,
+        blob.blob_id);
+    payload_acm_markerf("event=payload_drm_null_modeset_result req=%u test=%d flags=0x%x ret=%d errno=%d conn=%u crtc=%u plane=%u mode_blob=%u",
+        request_index, test_only, atomic.flags, ret,
+        ret == 0 ? 0 : saved_errno, connector_id, crtc_id, plane_id,
+        blob.blob_id);
+    payload_hid_markerf("null_modeset_result req=%u test=%d ret=%d errno=%d",
+        request_index, test_only, ret, ret == 0 ? 0 : saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_null_modeset_result req=%u test=%d ret=%d errno=%d",
+        request_index, test_only, ret, ret == 0 ? 0 : saved_errno);
+#endif
+
+    memset(&destroy_blob, 0, sizeof(destroy_blob));
+    destroy_blob.blob_id = blob.blob_id;
+    (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
+
     if (ret != 0) {
         errno = saved_errno;
         return -1;
@@ -7912,6 +8089,28 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             post_min = 1;
             post_debugfs_cmd_dma = 1;
             target_options.no_allow_modeset = 1;
+        } else if (strcmp(argv[10], "pre-null-commit-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-commit-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-commit-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - stock SDM logs HWDeviceDRM::NullCommit before powering the RM panel on.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            target_options.pre_null_commit = 1;
+        } else if (strcmp(argv[10], "pre-null-brightness-16383-postmin") == 0 ||
+                strcmp(argv[10], "sdm-null-brightness-16383-postmin") == 0 ||
+                strcmp(argv[10], "stock-null-brightness-16383-postmin") == 0) {
+            post_min = 1;
+            target_options.pre_null_commit = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-brightness-16383-cmd-dma") == 0) {
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            target_options.pre_null_commit = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
         } else if (strcmp(argv[10], "brightness-16383-postmin") == 0 ||
                 strcmp(argv[10], "rm-brightness-16383-postmin") == 0 ||
                 strcmp(argv[10], "connector-brightness-16383-postmin") == 0) {
@@ -8071,7 +8270,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -8079,7 +8278,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         target_option,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
-        target_options.pre_disable,
+        target_options.pre_disable, target_options.pre_null_commit,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -8104,13 +8303,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
+    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         hold_seconds,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
-        target_options.pre_disable,
+        target_options.pre_disable, target_options.pre_null_commit,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -8193,6 +8392,37 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 &mode, &mode_index, &encoder_id) != 0) {
         saved_errno = errno;
         goto out;
+    }
+
+    if (target_options.pre_null_commit) {
+        step = "pre_null_test";
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_target_step step=pre_null_test");
+#endif
+        if (drm_atomic_null_modeset(fd, connector_id, crtc_id, plane_id,
+                    &mode, 1, 0) != 0) {
+            saved_errno = errno;
+            goto out;
+        }
+        step = "pre_null_commit";
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_target_step step=pre_null_commit");
+#endif
+        if (drm_atomic_null_modeset(fd, connector_id, crtc_id, plane_id,
+                    &mode, 0, 0) != 0) {
+            saved_errno = errno;
+            goto out;
+        }
+        if (post_min) {
+            display_log_dsi_minimal("target-pre-null");
+            display_log_backlight_minimal("target-pre-null", 1);
+            drm_log_post_minimal(fd, "target-pre-null", connector_id,
+                crtc_id, plane_id);
+        }
+        usleep(250000);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_target_step step=pre_null_done");
+#endif
     }
 
     step = "plane_format";
@@ -8439,11 +8669,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)write_all(pipe_fds[1], child_summary,
                     (size_t)child_summary_len);
             }
-            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
                 label, child_result, child_errno, hold_seconds, post_diag,
                 post_min, post_debugfs, post_debugfs_mini,
                 post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
-                target_options.pre_disable,
+                target_options.pre_disable, target_options.pre_null_commit,
                 target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
@@ -8468,10 +8698,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     child_result, child_errno, hold_seconds);
             }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
+            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
                 child_result, child_errno, hold_seconds, post_diag, post_min,
                 post_debugfs, post_debugfs_mini, post_debugfs_cmd_dma,
                 keyboard_observe, real_nonblock, target_options.pre_disable,
+                target_options.pre_null_commit,
                 target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
@@ -8608,14 +8839,15 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\npre_disable=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\nframe_data_fb_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\npre_disable=%d\npre_null_commit=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\nframe_data_fb_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
         label, result == 0 ? "ok" : "failed", step, method, card_path,
         saved_errno, child_pending, post_diag, post_min, post_debugfs,
         post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
-        real_nonblock, target_options.pre_disable, target_option,
+        real_nonblock, target_options.pre_disable,
+        target_options.pre_null_commit, target_option,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -8666,10 +8898,10 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d pre_disable=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
+    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d pre_disable=%d pre_null=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
-        target_options.pre_disable,
+        target_options.pre_disable, target_options.pre_null_commit,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
