@@ -3649,6 +3649,105 @@ static void drm_log_in_formats_blob(int fd, uint32_t plane_id, uint64_t blob_val
     free(data);
 }
 
+static void drm_log_text_blob(int fd, const char *phase, uint32_t obj_id,
+        uint32_t obj_type, const char *prop_name, uint64_t blob_value) {
+    struct expose_drm_mode_get_blob blob;
+    unsigned char *data = 0;
+    uint32_t length;
+    uint32_t offset = 0;
+    uint32_t chunk = 0;
+    const char *obj_name = drm_object_type_name(obj_type);
+
+    if (blob_value == 0 || blob_value > UINT32_MAX) {
+        return;
+    }
+
+    memset(&blob, 0, sizeof(blob));
+    blob.blob_id = (uint32_t)blob_value;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0) {
+        kmsgf("event=payload_drm_text_blob_failed phase=%s obj=%s id=%u name=%s blob=%u errno=%d",
+            phase, obj_name, obj_id, prop_name, (uint32_t)blob_value, errno);
+        payload_acm_markerf("event=payload_drm_text_blob_failed obj=%s id=%u name=%s blob=%u errno=%d",
+            obj_name, obj_id, prop_name, (uint32_t)blob_value, errno);
+        return;
+    }
+    if (blob.length == 0 || blob.length > 8192) {
+        kmsgf("event=payload_drm_text_blob_skipped phase=%s obj=%s id=%u name=%s blob=%u len=%u",
+            phase, obj_name, obj_id, prop_name, (uint32_t)blob_value,
+            blob.length);
+        payload_acm_markerf("event=payload_drm_text_blob_skipped obj=%s id=%u name=%s blob=%u len=%u",
+            obj_name, obj_id, prop_name, (uint32_t)blob_value, blob.length);
+        return;
+    }
+
+    length = blob.length;
+    data = calloc(1, length);
+    if (data == 0) {
+        return;
+    }
+    blob.data = (uint64_t)(uintptr_t)data;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0) {
+        kmsgf("event=payload_drm_text_blob_failed phase=%s obj=%s id=%u name=%s blob=%u errno=%d len=%u",
+            phase, obj_name, obj_id, prop_name, (uint32_t)blob_value, errno,
+            length);
+        payload_acm_markerf("event=payload_drm_text_blob_failed obj=%s id=%u name=%s blob=%u errno=%d len=%u",
+            obj_name, obj_id, prop_name, (uint32_t)blob_value, errno, length);
+        free(data);
+        return;
+    }
+
+    kmsgf("event=payload_drm_text_blob phase=%s obj=%s id=%u name=%s blob=%u len=%u",
+        phase, obj_name, obj_id, prop_name, (uint32_t)blob_value, length);
+    payload_acm_markerf("event=payload_drm_text_blob obj=%s id=%u name=%s blob=%u len=%u",
+        obj_name, obj_id, prop_name, (uint32_t)blob_value, length);
+    payload_hid_markerf("blob %s.%s id=%u len=%u",
+        obj_name, prop_name, (uint32_t)blob_value, length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    if (g_drm_pmsg_property_markers_enabled) {
+        pmsg_markerf("event=payload_drm_text_blob obj=%s id=%u name=%s blob=%u len=%u",
+            obj_name, obj_id, prop_name, (uint32_t)blob_value, length);
+    }
+#endif
+
+    while (offset < length && chunk < 32) {
+        char text[121];
+        uint32_t i;
+        uint32_t n = length - offset;
+
+        if (n >= sizeof(text)) {
+            n = sizeof(text) - 1;
+        }
+        for (i = 0; i < n; i++) {
+            unsigned char c = data[offset + i];
+
+            if (c == '\n' || c == '\r' || c == '\t' || c == '\0') {
+                text[i] = ' ';
+            } else if (c >= 32 && c <= 126) {
+                text[i] = (char)c;
+            } else {
+                text[i] = '.';
+            }
+        }
+        text[n] = '\0';
+        kmsgf("event=payload_drm_text_blob_chunk phase=%s obj=%s id=%u name=%s blob=%u idx=%u off=%u data=%s",
+            phase, obj_name, obj_id, prop_name, (uint32_t)blob_value, chunk,
+            offset, text);
+        payload_acm_markerf("event=payload_drm_text_blob_chunk obj=%s id=%u name=%s blob=%u idx=%u off=%u data=%s",
+            obj_name, obj_id, prop_name, (uint32_t)blob_value, chunk, offset,
+            text);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        if (g_drm_pmsg_property_markers_enabled && chunk < 8) {
+            pmsg_markerf("event=payload_drm_text_blob_chunk obj=%s id=%u name=%s idx=%u off=%u data=%s",
+                obj_name, obj_id, prop_name, chunk, offset, text);
+        }
+#endif
+        offset += n;
+        chunk++;
+    }
+
+    free(data);
+}
+
 static void drm_log_compact_properties(int fd, const char *phase,
         uint32_t obj_id, uint32_t obj_type, uint32_t max_props) {
     struct drm_mode_obj_get_properties obj_props;
@@ -3656,6 +3755,8 @@ static void drm_log_compact_properties(int fd, const char *phase,
     uint64_t *values = 0;
     uint32_t i;
     uint64_t in_formats_blob = 0;
+    uint64_t connector_capabilities_blob = 0;
+    uint64_t connector_mode_properties_blob = 0;
     char line[180];
     size_t line_len = 0;
     uint32_t line_start = 0;
@@ -3720,6 +3821,12 @@ static void drm_log_compact_properties(int fd, const char *phase,
         prop.name[sizeof(prop.name) - 1] = '\0';
         if (strncmp(prop.name, "IN_FORMATS", sizeof(prop.name)) == 0) {
             in_formats_blob = values[i];
+        } else if (obj_type == DRM_MODE_OBJECT_CONNECTOR &&
+                strncmp(prop.name, "capabilities", sizeof(prop.name)) == 0) {
+            connector_capabilities_blob = values[i];
+        } else if (obj_type == DRM_MODE_OBJECT_CONNECTOR &&
+                strncmp(prop.name, "mode_properties", sizeof(prop.name)) == 0) {
+            connector_mode_properties_blob = values[i];
         }
         snprintf(name, sizeof(name), "%s", prop.name);
         sanitize_token(name);
@@ -3775,6 +3882,11 @@ static void drm_log_compact_properties(int fd, const char *phase,
 
     if (obj_type == DRM_MODE_OBJECT_PLANE) {
         drm_log_in_formats_blob(fd, obj_id, in_formats_blob);
+    } else if (obj_type == DRM_MODE_OBJECT_CONNECTOR) {
+        drm_log_text_blob(fd, phase, obj_id, obj_type, "capabilities",
+            connector_capabilities_blob);
+        drm_log_text_blob(fd, phase, obj_id, obj_type, "mode_properties",
+            connector_mode_properties_blob);
     }
 
     free(props);
@@ -6229,6 +6341,36 @@ static int parse_mode_refresh_brightness_option(const char *option,
     return -1;
 }
 
+static int parse_dyn_transfer_brightness_option(const char *option,
+        uint64_t *transfer_time_out) {
+    unsigned long long transfer_time = 0;
+    int parsed = 0;
+
+    if (sscanf(option, "dyn-transfer-%llu-brightness-16383-postmin%n",
+                &transfer_time, &parsed) == 1 && option[parsed] == '\0' &&
+            transfer_time <= 1000000ULL) {
+        *transfer_time_out = (uint64_t)transfer_time;
+        return 0;
+    }
+    parsed = 0;
+    transfer_time = 0;
+    if (sscanf(option, "dyn-transfer-time-%llu-brightness-16383-postmin%n",
+                &transfer_time, &parsed) == 1 && option[parsed] == '\0' &&
+            transfer_time <= 1000000ULL) {
+        *transfer_time_out = (uint64_t)transfer_time;
+        return 0;
+    }
+    parsed = 0;
+    transfer_time = 0;
+    if (sscanf(option, "mdp-transfer-%llu-brightness-16383-postmin%n",
+                &transfer_time, &parsed) == 1 && option[parsed] == '\0' &&
+            transfer_time <= 1000000ULL) {
+        *transfer_time_out = (uint64_t)transfer_time;
+        return 0;
+    }
+    return -1;
+}
+
 // @ref LLP 0120#d3-display-up-per-lane - close driver-accepted mode/format candidates with TEST_ONLY before another real RM commit.
 static int cmd_drm_target_test_sweep(int line_number, int argc, char **argv) {
     static const uint32_t candidate_formats[] = {
@@ -7339,6 +7481,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             post_min = 1;
             target_options.set_avr_step_state = 1;
             target_options.avr_step_state = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (parse_dyn_transfer_brightness_option(argv[10],
+                    &target_options.dyn_transfer_time) == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - Silver 064 showed dyn_transfer_time accepts 0..1000000; prefer the per-mode mode_properties value before writing it.
+            post_min = 1;
+            target_options.set_dyn_transfer_time = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
         } else if (strcmp(argv[10], "roi-full-brightness-16383-postmin") == 0 ||
