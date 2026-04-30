@@ -52,7 +52,16 @@
 #ifndef DRM_MODE_ATOMIC_NONBLOCK
 #define DRM_MODE_ATOMIC_NONBLOCK 0x0200
 #endif
+#define EXPOSE_MSM_IOCTL_REGISTER_EVENT 0x40206481UL
+#define EXPOSE_MSM_IOCTL_DEREGISTER_EVENT 0x40206482UL
 #define EXPOSE_MSM_IOCTL_DISPLAY_EARLY_EPT 0x40186486UL
+#define EXPOSE_DRM_EVENT_HISTOGRAM 0x80000000U
+#define EXPOSE_DRM_EVENT_AD_BACKLIGHT 0x80000001U
+#define EXPOSE_DRM_EVENT_CRTC_POWER 0x80000002U
+#define EXPOSE_DRM_EVENT_SYS_BACKLIGHT 0x80000003U
+#define EXPOSE_DRM_EVENT_SDE_POWER 0x80000004U
+#define EXPOSE_DRM_EVENT_IDLE_NOTIFY 0x80000005U
+#define EXPOSE_DRM_EVENT_PANEL_DEAD 0x80000006U
 #ifndef DRM_FORMAT_ABGR8888
 #define DRM_FORMAT_ABGR8888 fourcc_code('A', 'B', '2', '4')
 #endif
@@ -3477,6 +3486,13 @@ static int drm_is_private_kickoff_property(uint32_t obj_type, const char *name) 
             strcmp(name, "frame_data") == 0 ||
             strcmp(name, "idle_pc_state") == 0 ||
             strcmp(name, "vm_req_state") == 0 ||
+            strcmp(name, "SDE_SPR_INIT_CFG_V1") == 0 ||
+            strcmp(name, "SDE_SPR_INIT_CFG_V2") == 0 ||
+            strcmp(name, "SDE_DEMURA_INIT_CFG_V1") == 0 ||
+            strcmp(name, "SDE_DEMURA_INIT_CFG_V3") == 0 ||
+            strcmp(name, "SDE_DEMURA_BACKLIGHT_V1") == 0 ||
+            strcmp(name, "SDE_DEMURA_BOOT_PLANE_V1") == 0 ||
+            strcmp(name, "SDE_DEMURA_CFG0_PARAM2") == 0 ||
             strcmp(name, "core_clk") == 0 ||
             strcmp(name, "core_ab") == 0 ||
             strcmp(name, "core_ib") == 0 ||
@@ -3496,6 +3512,10 @@ static int drm_is_private_kickoff_property(uint32_t obj_type, const char *name) 
 
 static int drm_is_panel_feature_blob_property(const char *name) {
     return strcmp(name, "DEMURA_PANEL_ID") == 0 ||
+        strcmp(name, "SDE_SPR_INIT_CFG_V1") == 0 ||
+        strcmp(name, "SDE_SPR_INIT_CFG_V2") == 0 ||
+        strcmp(name, "SDE_DEMURA_INIT_CFG_V1") == 0 ||
+        strcmp(name, "SDE_DEMURA_INIT_CFG_V3") == 0 ||
         strcmp(name, "dimming_bl_lut") == 0 ||
         strcmp(name, "dimming_dyn_ctrl") == 0 ||
         strcmp(name, "dimming_min_bl") == 0 ||
@@ -3958,8 +3978,7 @@ static void drm_log_object_properties(int fd, const char *phase,
             drm_log_property_metadata(fd, phase, obj_id, obj_type, props[i],
                 values[i], &prop);
         }
-        if (obj_type == DRM_MODE_OBJECT_CONNECTOR &&
-                (prop.flags & DRM_MODE_PROP_BLOB) != 0 &&
+        if ((prop.flags & DRM_MODE_PROP_BLOB) != 0 &&
                 drm_is_panel_feature_blob_property(prop.name)) {
             drm_log_blob_hex(fd, phase, obj_id, obj_type, prop.name,
                 values[i], 512, 24);
@@ -5363,6 +5382,7 @@ struct drm_atomic_target_options {
     int pre_null_commit;
     int pre_null_event_read;
     int set_stock_poweron_fences;
+    int register_msm_events;
 };
 
 // @ref LLP 0120#d3-display-up-per-lane — vendor _sde_crtc_set_frame_data_buffers copies a 16-byte {count, fb_ids[3]} user struct.
@@ -5377,6 +5397,291 @@ struct expose_msm_early_ept_hint {
     uint32_t connector_id;
     uint32_t reserved1;
 };
+
+// @ref LLP 0120#d3-display-up-per-lane - downstream msm_drm exposes custom CRTC/panel event registration through vendor ioctls 0x41/0x42.
+struct expose_msm_event_req {
+    uint32_t object_id;
+    uint32_t object_type;
+    uint32_t event;
+    uint32_t reserved0;
+    uint64_t client_context;
+    uint32_t index;
+    uint32_t reserved1;
+};
+
+struct expose_msm_event_candidate {
+    uint32_t object_id;
+    uint32_t object_type;
+    uint32_t event;
+    const char *name;
+};
+
+static const char *drm_msm_event_name(uint32_t event) {
+    switch (event) {
+        case EXPOSE_DRM_EVENT_HISTOGRAM:
+            return "histogram";
+        case EXPOSE_DRM_EVENT_AD_BACKLIGHT:
+            return "ad_backlight";
+        case EXPOSE_DRM_EVENT_CRTC_POWER:
+            return "crtc_power";
+        case EXPOSE_DRM_EVENT_SYS_BACKLIGHT:
+            return "sys_backlight";
+        case EXPOSE_DRM_EVENT_SDE_POWER:
+            return "sde_power";
+        case EXPOSE_DRM_EVENT_IDLE_NOTIFY:
+            return "idle_notify";
+        case EXPOSE_DRM_EVENT_PANEL_DEAD:
+            return "panel_dead";
+        default:
+            return "unknown";
+    }
+}
+
+static int drm_msm_event_ioctl(int fd, unsigned long request,
+        const char *phase, const char *action, uint32_t object_id,
+        uint32_t object_type, uint32_t event, const char *name,
+        uint64_t client_context) {
+    struct expose_msm_event_req req;
+    int ret;
+    int saved_errno;
+
+    memset(&req, 0, sizeof(req));
+    req.object_id = object_id;
+    req.object_type = object_type;
+    req.event = event;
+    req.client_context = client_context;
+
+    ret = ioctl(fd, request, &req);
+    saved_errno = ret == 0 ? 0 : errno;
+    kmsgf("event=payload_msm_event_%s phase=%s obj=%s id=%u event=0x%x name=%s ctx=%llu ret=%d errno=%d index=%u",
+        action, phase, drm_object_type_name(object_type), object_id, event,
+        name, (unsigned long long)client_context, ret, saved_errno,
+        req.index);
+    payload_acm_markerf("event=payload_msm_event_%s phase=%s obj=%s id=%u ev=0x%x name=%s ret=%d errno=%d index=%u",
+        action, phase, drm_object_type_name(object_type), object_id, event,
+        name, ret, saved_errno, req.index);
+    payload_hid_markerf("msm_evt_%s %s id=%u ev=%s ret=%d err=%d",
+        action, drm_object_type_name(object_type), object_id, name, ret,
+        saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_msm_event_%s phase=%s obj=%s id=%u ev=0x%x name=%s ret=%d errno=%d index=%u",
+        action, phase, drm_object_type_name(object_type), object_id, event,
+        name, ret, saved_errno, req.index);
+#endif
+    if (ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
+
+static void drm_msm_register_target_events(int fd, const char *phase,
+        uint32_t connector_id, uint32_t crtc_id) {
+    struct expose_msm_event_candidate candidates[] = {
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_CRTC_POWER, "crtc_power" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_SDE_POWER, "sde_power" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_IDLE_NOTIFY, "idle_notify" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_HISTOGRAM, "histogram" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_PANEL_DEAD, "panel_dead" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_AD_BACKLIGHT, "ad_backlight" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_SYS_BACKLIGHT, "sys_backlight" },
+    };
+    size_t i;
+    uint32_t ok = 0;
+
+    for (i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+        uint64_t context = 0x4558544500000000ULL | (uint64_t)(i + 1U);
+
+        if (drm_msm_event_ioctl(fd, EXPOSE_MSM_IOCTL_REGISTER_EVENT,
+                    phase, "register", candidates[i].object_id,
+                    candidates[i].object_type, candidates[i].event,
+                    candidates[i].name, context) == 0) {
+            ok++;
+        }
+    }
+    kmsgf("event=payload_msm_event_register_summary phase=%s attempted=%zu ok=%u conn=%u crtc=%u",
+        phase, sizeof(candidates) / sizeof(candidates[0]), ok, connector_id,
+        crtc_id);
+    payload_acm_markerf("event=payload_msm_event_register_summary phase=%s attempted=%zu ok=%u conn=%u crtc=%u",
+        phase, sizeof(candidates) / sizeof(candidates[0]), ok, connector_id,
+        crtc_id);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_msm_event_register_summary phase=%s attempted=%zu ok=%u",
+        phase, sizeof(candidates) / sizeof(candidates[0]), ok);
+#endif
+}
+
+static void drm_msm_drain_events(int fd, const char *phase, int timeout_ms,
+        int max_events) {
+    struct pollfd pfd;
+    unsigned char buffer[512];
+    int old_flags;
+    int restore_flags = 0;
+    int events = 0;
+    int polls = 0;
+    int done = 0;
+
+    old_flags = fcntl(fd, F_GETFL, 0);
+    if (old_flags >= 0 && (old_flags & O_NONBLOCK) == 0 &&
+            fcntl(fd, F_SETFL, old_flags | O_NONBLOCK) == 0) {
+        restore_flags = 1;
+    }
+
+    while (!done && events < max_events) {
+        int ret;
+        int wait_ms = events == 0 ? timeout_ms : 0;
+
+        memset(&pfd, 0, sizeof(pfd));
+        pfd.fd = fd;
+        pfd.events = POLLIN;
+        ret = poll(&pfd, 1, wait_ms);
+        polls++;
+        if (ret < 0) {
+            int saved_errno = errno;
+
+            if (saved_errno == EINTR) {
+                continue;
+            }
+            kmsgf("event=payload_msm_event_poll_failed phase=%s errno=%d events=%d",
+                phase, saved_errno, events);
+            payload_acm_markerf("event=payload_msm_event_poll_failed phase=%s errno=%d events=%d",
+                phase, saved_errno, events);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_msm_event_poll_failed phase=%s errno=%d events=%d",
+                phase, saved_errno, events);
+#endif
+            done = 1;
+        } else if (ret == 0) {
+            done = 1;
+        } else if ((pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+            kmsgf("event=payload_msm_event_poll_status phase=%s revents=0x%x events=%d",
+                phase, pfd.revents, events);
+            payload_acm_markerf("event=payload_msm_event_poll_status phase=%s revents=0x%x events=%d",
+                phase, pfd.revents, events);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_msm_event_poll_status phase=%s revents=0x%x events=%d",
+                phase, pfd.revents, events);
+#endif
+            if ((pfd.revents & POLLIN) == 0) {
+                done = 1;
+            }
+        }
+
+        while (!done && (pfd.revents & POLLIN) != 0 && events < max_events) {
+            ssize_t read_len;
+            size_t offset = 0;
+
+            read_len = read(fd, buffer, sizeof(buffer));
+            if (read_len < 0) {
+                int saved_errno = errno;
+
+                if (saved_errno != EAGAIN && saved_errno != EWOULDBLOCK &&
+                        saved_errno != EINTR) {
+                    kmsgf("event=payload_msm_event_read_failed phase=%s errno=%d events=%d",
+                        phase, saved_errno, events);
+                    payload_acm_markerf("event=payload_msm_event_read_failed phase=%s errno=%d events=%d",
+                        phase, saved_errno, events);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                    pmsg_markerf("event=payload_msm_event_read_failed phase=%s errno=%d events=%d",
+                        phase, saved_errno, events);
+#endif
+                }
+                done = 1;
+                break;
+            }
+            if (read_len == 0) {
+                done = 1;
+                break;
+            }
+
+            while (offset + sizeof(struct drm_event) <= (size_t)read_len &&
+                    events < max_events) {
+                struct drm_event base;
+                struct expose_msm_event_req info;
+                char first_hex[65];
+                uint32_t data_len = 0;
+                uint32_t length;
+                size_t take;
+
+                memcpy(&base, buffer + offset, sizeof(base));
+                length = base.length;
+                if (length < sizeof(base) ||
+                        offset + (size_t)length > (size_t)read_len) {
+                    take = (size_t)read_len - offset;
+                    if (take > 32) {
+                        take = 32;
+                    }
+                    bytes_to_hex(buffer + offset, take, first_hex,
+                        sizeof(first_hex));
+                    kmsgf("event=payload_msm_event_bad_record phase=%s offset=%zu read=%zd type=0x%x len=%u first=%s",
+                        phase, offset, read_len, base.type, length, first_hex);
+                    payload_acm_markerf("event=payload_msm_event_bad_record phase=%s off=%zu read=%zd type=0x%x len=%u first=%s",
+                        phase, offset, read_len, base.type, length, first_hex);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                    pmsg_markerf("event=payload_msm_event_bad_record phase=%s off=%zu type=0x%x len=%u first=%s",
+                        phase, offset, base.type, length, first_hex);
+#endif
+                    done = 1;
+                    break;
+                }
+
+                memset(&info, 0, sizeof(info));
+                if (length >= sizeof(base) + sizeof(info)) {
+                    memcpy(&info, buffer + offset + sizeof(base),
+                        sizeof(info));
+                    data_len = length - (uint32_t)(sizeof(base) + sizeof(info));
+                } else if (length > sizeof(base)) {
+                    data_len = length - (uint32_t)sizeof(base);
+                }
+                take = length;
+                if (take > 32) {
+                    take = 32;
+                }
+                bytes_to_hex(buffer + offset, take, first_hex,
+                    sizeof(first_hex));
+                kmsgf("event=payload_msm_event_read phase=%s idx=%d type=0x%x len=%u info_obj=%u info_type=%s info_event=0x%x info_name=%s ctx=%llu index=%u data_len=%u first=%s",
+                    phase, events, base.type, length, info.object_id,
+                    drm_object_type_name(info.object_type), info.event,
+                    drm_msm_event_name(info.event),
+                    (unsigned long long)info.client_context, info.index,
+                    data_len, first_hex);
+                payload_acm_markerf("event=payload_msm_event_read phase=%s idx=%d type=0x%x len=%u obj=%u objtype=%s ev=0x%x name=%s ctx=%llu index=%u data=%u first=%s",
+                    phase, events, base.type, length, info.object_id,
+                    drm_object_type_name(info.object_type), info.event,
+                    drm_msm_event_name(info.event),
+                    (unsigned long long)info.client_context, info.index,
+                    data_len, first_hex);
+                payload_hid_markerf("msm_evt_read %s idx=%d t=0x%x ev=%s",
+                    phase, events, base.type, drm_msm_event_name(info.event));
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_msm_event_read phase=%s idx=%d type=0x%x len=%u obj=%u ev=0x%x name=%s ctx=%llu data=%u first=%s",
+                    phase, events, base.type, length, info.object_id,
+                    info.event, drm_msm_event_name(info.event),
+                    (unsigned long long)info.client_context, data_len,
+                    first_hex);
+#endif
+                offset += length;
+                events++;
+            }
+            if (offset + sizeof(struct drm_event) > (size_t)read_len) {
+                break;
+            }
+        }
+    }
+
+    kmsgf("event=payload_msm_event_drain phase=%s timeout_ms=%d max=%d polls=%d events=%d",
+        phase, timeout_ms, max_events, polls, events);
+    payload_acm_markerf("event=payload_msm_event_drain phase=%s timeout_ms=%d max=%d polls=%d events=%d",
+        phase, timeout_ms, max_events, polls, events);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_msm_event_drain phase=%s timeout_ms=%d max=%d polls=%d events=%d",
+        phase, timeout_ms, max_events, polls, events);
+#endif
+
+    if (restore_flags) {
+        (void)fcntl(fd, F_SETFL, old_flags);
+    }
+}
 
 // @ref LLP 0120#d3-display-up-per-lane - MSM_EARLY_EPT takes a future monotonic EPT timestamp immediately before the real RM commit.
 static int drm_msm_early_ept_hint(int fd, uint32_t connector_id,
@@ -9115,6 +9420,34 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.crtc_idle_pc_state = 2;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-wait-ab24-idlepc-disable-child-core-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-wait-ab24-idlepc-disable-child-core-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-wait-ab24-idlepc-disable-child-core-msm-events-brightness-16383-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - keep vendor MSM event registrations alive on the committing DRM fd to test the retire/vsync notification bridge.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            child_core_observe = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.register_msm_events = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-wait-ab24-idlepc-disable-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-wait-ab24-idlepc-disable-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-wait-ab24-idlepc-disable-msm-events-brightness-16383-cmd-dma") == 0) {
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.register_msm_events = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
         } else if (strcmp(argv[10], "brightness-16383-postmin") == 0 ||
                 strcmp(argv[10], "rm-brightness-16383-postmin") == 0 ||
                 strcmp(argv[10], "connector-brightness-16383-postmin") == 0) {
@@ -9423,6 +9756,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         goto out;
     }
 
+    if (target_options.register_msm_events) {
+        step = "msm_event_register";
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_target_step step=msm_event_register");
+#endif
+        drm_msm_register_target_events(fd, "target-pre-null", connector_id,
+            crtc_id);
+        drm_msm_drain_events(fd, "target-pre-null", 20, 4);
+    }
+
     if (target_options.pre_null_commit) {
         step = "pre_null_test";
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -9465,6 +9808,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 "/sys/class/drm/card0-sde-crtc-0/measured_fps",
                 256, 64, 500,
                 "/tmp/expose-control/pre-null-c0-fps.txt");
+        }
+        if (target_options.register_msm_events) {
+            drm_msm_drain_events(fd, "target-post-null", 250, 8);
         }
         usleep(250000);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -9565,6 +9911,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         drm_log_post_minimal(fd, "target-pre", connector_id, crtc_id,
             plane_id);
     }
+    if (target_options.register_msm_events) {
+        drm_msm_drain_events(fd, "target-post-test", 50, 8);
+    }
 
     step = "atomic_child";
     method = real_nonblock ? "target-atomic-child-nonblock" :
@@ -9620,6 +9969,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (post_debugfs_mini) {
                 payload_hid_markerf("child_commit_begin fb=%u", fb_id);
             }
+            if (target_options.register_msm_events) {
+                drm_msm_drain_events(fd, "target-child-pre-commit", 20, 4);
+            }
             child_result = drm_atomic_smoke_apply(fd, connector_id, crtc_id,
                 plane_id, fb_id, &mode, 0, real_nonblock, 2,
                 &target_options);
@@ -9632,6 +9984,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             pmsg_markerf("event=payload_drm_target_child_commit_result ret=%d errno=%d",
                 child_result, child_errno);
 #endif
+            if (child_result == 0 && target_options.register_msm_events) {
+                drm_msm_drain_events(fd, "target-child-post-commit", 1000,
+                    16);
+            }
             if (child_result == 0 && post_debugfs_mini) {
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                 pmsg_markerf("event=payload_drm_target_child_post_debugfs_mini_begin");
@@ -9685,6 +10041,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 display_log_backlight_minimal("target-child-post1", 0);
                 drm_log_post_minimal(fd, "target-child-post1",
                     connector_id, crtc_id, plane_id);
+                if (target_options.register_msm_events) {
+                    drm_msm_drain_events(fd, "target-child-post1", 250, 16);
+                }
                 if (post_debugfs_cmd_dma) {
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                     pmsg_markerf("event=payload_drm_target_child_post_cmd_dma_after1_begin");
@@ -9702,6 +10061,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
 #endif
                     drm_log_post_debugfs_cmd_dma(line_number,
                         "target-child-post5");
+                    if (target_options.register_msm_events) {
+                        drm_msm_drain_events(fd, "target-child-post5", 250,
+                            16);
+                    }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                     pmsg_markerf("event=payload_drm_target_child_post_cmd_dma_after5_done");
 #endif
@@ -9789,6 +10152,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 sleep(7);
                 drm_log_core_state(fd, "target-child-core10", connector_id,
                     crtc_id, plane_id);
+                if (target_options.register_msm_events) {
+                    drm_msm_drain_events(fd, "target-child-core10", 250, 16);
+                }
                 payload_hid_markerf("child_core done");
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                 pmsg_markerf("event=payload_drm_target_child_core_observe_done");

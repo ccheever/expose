@@ -1,0 +1,89 @@
+# Expose stage0 D3 RM69260 MSM event bridge payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - register downstream MSM/SDE events on the committing DRM fd before the accepted RM AB24/null/idlepc path.
+log begin d3 drm rm69260 msm event bridge payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+stat-optional crtc0_vsync_event /sys/class/drm/card0-sde-crtc-0/vsync_event
+stat-optional crtc0_retire_event /sys/class/drm/card0-sde-crtc-0/retire_frame_event
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional pre_core_irq /sys/kernel/debug/dri/0/debug/core_irq 1024 96 /tmp/expose-control/sde-core-irq-pre.txt
+read-file-chunks-optional pre_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 96 /tmp/expose-control/sde-evtlog-pre.txt
+read-file-chunks-optional pre_fence /sys/kernel/debug/dri/0/debug/hw_fence_status 512 96 /tmp/expose-control/sde-hw-fence-pre.txt
+read-file-chunks-optional pre_tx /sys/kernel/debug/dri/0/DSI-1/tx_cmd 160 64 /tmp/expose-control/dsi1-tx-pre.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-timeout-optional pre_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/pre-c0-vsync.txt
+read-file-chunks-timeout-optional pre_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/pre-c0-retire.txt
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional trace_buffer_small /sys/kernel/tracing/buffer_size_kb 128
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional sde_evtlog_enable /sys/kernel/tracing/events/sde/sde_evtlog/enable 1
+write-file-line-optional sde_hw_fence_enable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 1
+write-file-line-optional sde_perf_update_enable /sys/kernel/tracing/events/sde/sde_perf_crtc_update/enable 1
+write-file-line-optional sde_perf_uidle_status_enable /sys/kernel/tracing/events/sde/sde_perf_uidle_status/enable 1
+write-file-line-optional sde_underrun_enable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 1
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_msm_event_bridge_pre_commit
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+
+drm-core-state msm-event-bridge-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-msm-event-bridge /dev/dri/card0 8 80 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 pre-null-wait-ab24-idlepc-disable-child-core-msm-events-brightness-16383-cmd-dma
+write-file-line-optional trace_marker_after_commit /sys/kernel/tracing/trace_marker expose_msm_event_bridge_after_commit
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+
+log send rm69260 120 hz refresh command after msm event bridge commit
+write-file-hexline-optional tx120 /sys/kernel/debug/dri/0/DSI-1/tx_cmd 15010040000002fe00150100000000023701
+write-file-line-optional trace_marker_after_tx120 /sys/kernel/tracing/trace_marker expose_msm_event_bridge_after_tx120
+read-file-chunks-optional p0_core_irq /sys/kernel/debug/dri/0/debug/core_irq 1024 96 /tmp/expose-control/sde-core-irq-p0.txt
+read-file-chunks-optional p0_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 96 /tmp/expose-control/sde-evtlog-p0.txt
+read-file-chunks-optional p0_fence /sys/kernel/debug/dri/0/debug/hw_fence_status 512 96 /tmp/expose-control/sde-hw-fence-p0.txt
+read-file-chunks-optional p0_tx /sys/kernel/debug/dri/0/DSI-1/tx_cmd 160 64 /tmp/expose-control/dsi1-tx-p0.txt
+read-file-chunks-optional p0_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p0.txt
+read-file-chunks-optional p0_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p0.txt
+read-file-chunks-optional p0_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p0.txt
+read-file-chunks-timeout-optional p0_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/p0-c0-vsync.txt
+read-file-chunks-timeout-optional p0_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/p0-c0-retire.txt
+read-file-chunks-timeout-optional p0_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 250 /tmp/expose-control/p0-c0-fps.txt
+
+sleep 3
+log sample rm69260 msm event bridge p3
+drm-core-state msm-event-bridge-p3 /dev/dri/card0 1 /tmp/expose-control/drm-core-p3.txt 62 164 86
+read-file-chunks-optional p3_core_irq /sys/kernel/debug/dri/0/debug/core_irq 1024 96 /tmp/expose-control/sde-core-irq-p3.txt
+read-file-chunks-optional p3_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p3.txt
+read-file-chunks-optional p3_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p3.txt
+read-file-chunks-optional p3_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p3.txt
+read-file-chunks-timeout-optional p3_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/p3-c0-vsync.txt
+read-file-chunks-timeout-optional p3_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/p3-c0-retire.txt
+read-file-chunks-timeout-optional p3_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 250 /tmp/expose-control/p3-c0-fps.txt
+
+sleep 12
+log sample rm69260 msm event bridge p15
+drm-core-state msm-event-bridge-p15 /dev/dri/card0 1 /tmp/expose-control/drm-core-p15.txt 62 164 86
+read-file-chunks-optional p15_core_irq /sys/kernel/debug/dri/0/debug/core_irq 1024 96 /tmp/expose-control/sde-core-irq-p15.txt
+read-file-chunks-optional p15_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p15.txt
+read-file-chunks-optional p15_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p15.txt
+read-file-chunks-optional p15_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p15.txt
+read-file-chunks-timeout-optional p15_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/p15-c0-vsync.txt
+read-file-chunks-timeout-optional p15_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/p15-c0-retire.txt
+read-file-chunks-timeout-optional p15_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 250 /tmp/expose-control/p15-c0-fps.txt
+
+file-grep-optional trace_grep_msm_event /sys/kernel/tracing/trace MSM_REGISTER_EVENT 131072 16 /tmp/expose-control/trace-grep-msm-register-event.txt
+file-grep-optional trace_grep_crtc_event /sys/kernel/tracing/trace crtc_event 131072 24 /tmp/expose-control/trace-grep-crtc-event.txt
+file-grep-optional trace_grep_event_notify /sys/kernel/tracing/trace event_notify 131072 24 /tmp/expose-control/trace-grep-event-notify.txt
+file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 131072 24 /tmp/expose-control/trace-grep-retire.txt
+file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 131072 24 /tmp/expose-control/trace-grep-vblank.txt
+file-grep-optional trace_grep_vsync /sys/kernel/tracing/trace vsync 131072 24 /tmp/expose-control/trace-grep-vsync.txt
+file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 131072 24 /tmp/expose-control/trace-grep-frame-done.txt
+file-grep-optional trace_grep_frame_event /sys/kernel/tracing/trace frame_event 131072 24 /tmp/expose-control/trace-grep-frame-event.txt
+file-grep-optional trace_grep_signal /sys/kernel/tracing/trace signal 131072 24 /tmp/expose-control/trace-grep-signal.txt
+file-grep-optional trace_grep_dsi_cmd_wait /sys/kernel/tracing/trace dsi_ctrl_dma_cmd_wait_for_done 131072 16 /tmp/expose-control/trace-grep-dsi-cmd-wait.txt
+file-grep-optional trace_grep_dsi_isr /sys/kernel/tracing/trace dsi_ctrl_isr 131072 16 /tmp/expose-control/trace-grep-dsi-isr.txt
+file-grep-optional trace_grep_underrun /sys/kernel/tracing/trace underrun 131072 12 /tmp/expose-control/trace-grep-underrun.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 msm event bridge payload
