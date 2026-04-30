@@ -11172,7 +11172,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     drm_format_name(DRM_FORMAT_XRGB8888, fb_format_name);
 
     if (parse_size(argv[2], &wait_seconds, 120) != 0 ||
-            parse_size(argv[3], &hold_seconds, 120) != 0 ||
+            parse_size(argv[3], &hold_seconds, 7200) != 0 ||
             parse_u32(argv[5], &connector_id) != 0 ||
             parse_u32(argv[6], &crtc_id) != 0 ||
             parse_u32(argv[7], &plane_id) != 0 ||
