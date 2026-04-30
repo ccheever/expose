@@ -1375,6 +1375,8 @@ static int read_file_hex_emit(int line_number, const char *label,
         line_number, label, path, read_len, chunk_bytes, out_path, first16);
     payload_acm_markerf("event=payload_read_file_hex label=%s bytes=%zd chunk=%zu first16=%s",
         label, read_len, chunk_bytes, first16);
+    payload_hid_markerf("hex l=%s b=%zd c=%zu",
+        label, read_len, chunk_bytes);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_read_file_hex label=%s bytes=%zd chunk=%zu first16=%s",
         label, read_len, chunk_bytes, first16);
@@ -1389,6 +1391,8 @@ static int read_file_hex_emit(int line_number, const char *label,
             line_number, label, index, offset, take, chunk_hex);
         payload_acm_markerf("event=payload_read_file_hex_chunk label=%s idx=%zu off=%zu hex=%s",
             label, index, offset, chunk_hex);
+        payload_hid_markerf("hexch l=%s i=%zu d=%.32s",
+            label, index, chunk_hex);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_read_file_hex_chunk label=%s idx=%zu off=%zu hex=%s",
             label, index, offset, chunk_hex);
@@ -1434,6 +1438,7 @@ static int cmd_read_file_hex_optional(int line_number, char **argv) {
             line_number, label, path, out_path);
         payload_acm_markerf("event=payload_read_file_hex_optional_missing label=%s path=%s",
             label, path);
+        payload_hid_markerf("hex_missing l=%s", label);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_read_file_hex_optional_missing label=%s",
             label);
@@ -3441,7 +3446,16 @@ static int drm_is_hid_diag_property(uint32_t obj_type, const char *name) {
 
 static int drm_is_private_kickoff_property(uint32_t obj_type, const char *name) {
     if (obj_type == DRM_MODE_OBJECT_CONNECTOR) {
-        return strcmp(name, "dyn_transfer_time") == 0 ||
+        return strcmp(name, "dimming_bl_lut") == 0 ||
+            strcmp(name, "dimming_dyn_ctrl") == 0 ||
+            strcmp(name, "dimming_min_bl") == 0 ||
+            strcmp(name, "DEMURA_PANEL_ID") == 0 ||
+            strcmp(name, "panel_mode") == 0 ||
+            strcmp(name, "frame_trigger_mode") == 0 ||
+            strcmp(name, "bl_scale") == 0 ||
+            strcmp(name, "sv_bl_scale") == 0 ||
+            strcmp(name, "dyn_bit_clk") == 0 ||
+            strcmp(name, "dyn_transfer_time") == 0 ||
             strcmp(name, "transfer_time") == 0 ||
             strcmp(name, "qsync_mode") == 0 ||
             strcmp(name, "autorefresh") == 0 ||
@@ -3453,7 +3467,9 @@ static int drm_is_private_kickoff_property(uint32_t obj_type, const char *name) 
             strcmp(name, "topology_control") == 0 ||
             strcmp(name, "topology_name") == 0 ||
             strcmp(name, "dsc_mode") == 0 ||
+            strcmp(name, "bpp_mode") == 0 ||
             strcmp(name, "LP") == 0 ||
+            strcmp(name, "power_mode") == 0 ||
             strcmp(name, "brightness") == 0;
     }
     if (obj_type == DRM_MODE_OBJECT_CRTC) {
@@ -3476,6 +3492,16 @@ static int drm_is_private_kickoff_property(uint32_t obj_type, const char *name) 
             strcmp(name, "ubwc_stats_roi") == 0;
     }
     return 0;
+}
+
+static int drm_is_panel_feature_blob_property(const char *name) {
+    return strcmp(name, "DEMURA_PANEL_ID") == 0 ||
+        strcmp(name, "dimming_bl_lut") == 0 ||
+        strcmp(name, "dimming_dyn_ctrl") == 0 ||
+        strcmp(name, "dimming_min_bl") == 0 ||
+        strcmp(name, "hdr_properties") == 0 ||
+        strcmp(name, "hdr_metadata") == 0 ||
+        strcmp(name, "SDE_PP_DITHER_V2") == 0;
 }
 
 static const char *drm_property_type_name(uint32_t flags) {
@@ -3630,6 +3656,235 @@ static void drm_log_property_metadata(int fd, const char *phase,
     free(enum_values);
 }
 
+static void drm_log_blob_hex(int fd, const char *phase, uint32_t obj_id,
+        uint32_t obj_type, const char *prop_name, uint64_t blob_value,
+        uint32_t max_bytes, uint32_t chunk_bytes) {
+    struct expose_drm_mode_get_blob blob;
+    unsigned char *data = 0;
+    uint32_t length;
+    uint32_t emitted;
+    uint32_t offset;
+    uint32_t chunk;
+    char safe_name[DRM_PROP_NAME_LEN];
+    const char *obj_name = drm_object_type_name(obj_type);
+
+    snprintf(safe_name, sizeof(safe_name), "%s", prop_name);
+    sanitize_token(safe_name);
+
+    if (blob_value == 0 || blob_value > UINT32_MAX) {
+        kmsgf("event=payload_drm_blob_hex_missing phase=%s obj=%s id=%u name=%s blob=%llu",
+            phase, obj_name, obj_id, safe_name,
+            (unsigned long long)blob_value);
+        payload_acm_markerf("event=payload_drm_blob_hex_missing obj=%s id=%u name=%s blob=%llu",
+            obj_name, obj_id, safe_name, (unsigned long long)blob_value);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        if (g_drm_pmsg_property_markers_enabled) {
+            pmsg_markerf("event=payload_drm_blob_hex_missing obj=%s id=%u name=%s blob=%llu",
+                obj_name, obj_id, safe_name, (unsigned long long)blob_value);
+        }
+#endif
+        return;
+    }
+
+    memset(&blob, 0, sizeof(blob));
+    blob.blob_id = (uint32_t)blob_value;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0 ||
+            blob.length == 0 || blob.length > 65536) {
+        kmsgf("event=payload_drm_blob_hex_failed phase=%s obj=%s id=%u name=%s blob=%u errno=%d len=%u",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            errno, blob.length);
+        payload_acm_markerf("event=payload_drm_blob_hex_failed obj=%s id=%u name=%s blob=%u errno=%d len=%u",
+            obj_name, obj_id, safe_name, (uint32_t)blob_value, errno,
+            blob.length);
+        return;
+    }
+
+    length = blob.length;
+    data = calloc(1, length);
+    if (data == 0) {
+        return;
+    }
+    blob.data = (uint64_t)(uintptr_t)data;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0) {
+        kmsgf("event=payload_drm_blob_hex_failed phase=%s obj=%s id=%u name=%s blob=%u errno=%d len=%u",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            errno, length);
+        payload_acm_markerf("event=payload_drm_blob_hex_failed obj=%s id=%u name=%s blob=%u errno=%d len=%u",
+            obj_name, obj_id, safe_name, (uint32_t)blob_value, errno,
+            length);
+        free(data);
+        return;
+    }
+
+    emitted = length;
+    if (emitted > max_bytes) {
+        emitted = max_bytes;
+    }
+    if (chunk_bytes == 0 || chunk_bytes > 32) {
+        chunk_bytes = 24;
+    }
+    kmsgf("event=payload_drm_blob_hex phase=%s obj=%s id=%u name=%s blob=%u len=%u emitted=%u",
+        phase, obj_name, obj_id, safe_name, (uint32_t)blob_value, length,
+        emitted);
+    payload_acm_markerf("event=payload_drm_blob_hex obj=%s id=%u name=%s blob=%u len=%u emitted=%u",
+        obj_name, obj_id, safe_name, (uint32_t)blob_value, length, emitted);
+    payload_hid_markerf("blobhex %s.%s id=%u len=%u",
+        obj_name, safe_name, (uint32_t)blob_value, length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    if (g_drm_pmsg_property_markers_enabled) {
+        pmsg_markerf("event=payload_drm_blob_hex obj=%s id=%u name=%s blob=%u len=%u emitted=%u",
+            obj_name, obj_id, safe_name, (uint32_t)blob_value, length,
+            emitted);
+    }
+#endif
+
+    offset = 0;
+    chunk = 0;
+    while (offset < emitted && chunk < 24) {
+        uint32_t take = emitted - offset;
+        uint32_t i;
+        char hex[65];
+
+        if (take > chunk_bytes) {
+            take = chunk_bytes;
+        }
+        for (i = 0; i < take; i++) {
+            static const char nybble[] = "0123456789abcdef";
+            unsigned char c = data[offset + i];
+            hex[i * 2] = nybble[c >> 4];
+            hex[i * 2 + 1] = nybble[c & 0xf];
+        }
+        hex[take * 2] = '\0';
+        kmsgf("event=payload_drm_blob_hex_chunk phase=%s obj=%s id=%u name=%s blob=%u idx=%u off=%u data=%s",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            chunk, offset, hex);
+        payload_acm_markerf("event=payload_drm_blob_hex_chunk obj=%s id=%u name=%s blob=%u idx=%u off=%u data=%s",
+            obj_name, obj_id, safe_name, (uint32_t)blob_value, chunk,
+            offset, hex);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        if (g_drm_pmsg_property_markers_enabled && chunk < 8) {
+            pmsg_markerf("event=payload_drm_blob_hex_chunk obj=%s id=%u name=%s idx=%u off=%u data=%s",
+                obj_name, obj_id, safe_name, chunk, offset, hex);
+        }
+#endif
+        offset += take;
+        chunk++;
+    }
+
+    free(data);
+}
+
+static int drm_clone_current_blob_property(int fd, const char *phase,
+        uint32_t obj_id, uint32_t obj_type, const char *prop_name,
+        uint32_t *prop_id_out, uint32_t *source_blob_out,
+        uint32_t *clone_blob_out, uint32_t *length_out) {
+    struct expose_drm_mode_get_blob blob;
+    struct drm_mode_create_blob create_blob;
+    unsigned char *data = 0;
+    uint64_t value = 0;
+    uint32_t prop_id = 0;
+    uint32_t length;
+    int saved_errno;
+    const char *obj_name = drm_object_type_name(obj_type);
+
+    *prop_id_out = 0;
+    *source_blob_out = 0;
+    *clone_blob_out = 0;
+    *length_out = 0;
+
+    if (drm_find_property(fd, obj_id, obj_type, prop_name, &prop_id,
+                &value) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_clone_blob_prop_failed phase=%s obj=%s id=%u name=%s errno=%d",
+            phase, obj_name, obj_id, prop_name, saved_errno);
+        payload_acm_markerf("event=payload_drm_clone_blob_prop_failed phase=%s obj=%s id=%u name=%s errno=%d",
+            phase, obj_name, obj_id, prop_name, saved_errno);
+        errno = saved_errno;
+        return -1;
+    }
+    if (value == 0 || value > UINT32_MAX) {
+        kmsgf("event=payload_drm_clone_blob_missing phase=%s obj=%s id=%u name=%s prop=%u value=%llu",
+            phase, obj_name, obj_id, prop_name, prop_id,
+            (unsigned long long)value);
+        payload_acm_markerf("event=payload_drm_clone_blob_missing phase=%s obj=%s id=%u name=%s prop=%u value=%llu",
+            phase, obj_name, obj_id, prop_name, prop_id,
+            (unsigned long long)value);
+        errno = ENODATA;
+        return -1;
+    }
+
+    memset(&blob, 0, sizeof(blob));
+    blob.blob_id = (uint32_t)value;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0 ||
+            blob.length == 0 || blob.length > 65536) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_clone_blob_get_failed phase=%s obj=%s id=%u name=%s prop=%u blob=%u errno=%d len=%u",
+            phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+            saved_errno, blob.length);
+        payload_acm_markerf("event=payload_drm_clone_blob_get_failed phase=%s obj=%s id=%u name=%s prop=%u blob=%u errno=%d len=%u",
+            phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+            saved_errno, blob.length);
+        errno = saved_errno;
+        return -1;
+    }
+
+    length = blob.length;
+    data = calloc(1, length);
+    if (data == 0) {
+        errno = ENOMEM;
+        return -1;
+    }
+    blob.data = (uint64_t)(uintptr_t)data;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0) {
+        saved_errno = errno;
+        free(data);
+        kmsgf("event=payload_drm_clone_blob_read_failed phase=%s obj=%s id=%u name=%s prop=%u blob=%u errno=%d len=%u",
+            phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+            saved_errno, length);
+        payload_acm_markerf("event=payload_drm_clone_blob_read_failed phase=%s obj=%s id=%u name=%s prop=%u blob=%u errno=%d len=%u",
+            phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+            saved_errno, length);
+        errno = saved_errno;
+        return -1;
+    }
+
+    memset(&create_blob, 0, sizeof(create_blob));
+    create_blob.data = (uint64_t)(uintptr_t)data;
+    create_blob.length = length;
+    if (ioctl(fd, DRM_IOCTL_MODE_CREATEPROPBLOB, &create_blob) != 0) {
+        saved_errno = errno;
+        free(data);
+        kmsgf("event=payload_drm_clone_blob_create_failed phase=%s obj=%s id=%u name=%s prop=%u source=%u errno=%d len=%u",
+            phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+            saved_errno, length);
+        payload_acm_markerf("event=payload_drm_clone_blob_create_failed phase=%s obj=%s id=%u name=%s prop=%u source=%u errno=%d len=%u",
+            phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+            saved_errno, length);
+        errno = saved_errno;
+        return -1;
+    }
+    free(data);
+
+    *prop_id_out = prop_id;
+    *source_blob_out = (uint32_t)value;
+    *clone_blob_out = create_blob.blob_id;
+    *length_out = length;
+    kmsgf("event=payload_drm_clone_blob phase=%s obj=%s id=%u name=%s prop=%u source=%u clone=%u len=%u",
+        phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+        create_blob.blob_id, length);
+    payload_acm_markerf("event=payload_drm_clone_blob phase=%s obj=%s id=%u name=%s prop=%u source=%u clone=%u len=%u",
+        phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+        create_blob.blob_id, length);
+    payload_hid_markerf("clone_blob %s prop=%u src=%u clone=%u len=%u",
+        prop_name, prop_id, (uint32_t)value, create_blob.blob_id, length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_clone_blob phase=%s obj=%s id=%u name=%s prop=%u source=%u clone=%u len=%u",
+        phase, obj_name, obj_id, prop_name, prop_id, (uint32_t)value,
+        create_blob.blob_id, length);
+#endif
+    return 0;
+}
+
 static void drm_log_object_properties(int fd, const char *phase,
         uint32_t obj_id, uint32_t obj_type, uint32_t max_props) {
     struct drm_mode_obj_get_properties obj_props;
@@ -3702,6 +3957,12 @@ static void drm_log_object_properties(int fd, const char *phase,
         if (drm_is_private_kickoff_property(obj_type, prop.name)) {
             drm_log_property_metadata(fd, phase, obj_id, obj_type, props[i],
                 values[i], &prop);
+        }
+        if (obj_type == DRM_MODE_OBJECT_CONNECTOR &&
+                (prop.flags & DRM_MODE_PROP_BLOB) != 0 &&
+                drm_is_panel_feature_blob_property(prop.name)) {
+            drm_log_blob_hex(fd, phase, obj_id, obj_type, prop.name,
+                values[i], 512, 24);
         }
         if (drm_is_atomic_smoke_property(obj_type, prop.name) ||
                 strcmp(prop.name, "frame_trigger_mode") == 0 ||
@@ -4404,6 +4665,12 @@ static void drm_log_compact_properties(int fd, const char *phase,
             drm_log_property_metadata(fd, phase, obj_id, obj_type, props[i],
                 values[i], &prop);
         }
+        if (obj_type == DRM_MODE_OBJECT_CONNECTOR &&
+                (prop.flags & DRM_MODE_PROP_BLOB) != 0 &&
+                drm_is_panel_feature_blob_property(prop.name)) {
+            drm_log_blob_hex(fd, phase, obj_id, obj_type, prop.name,
+                values[i], 512, 24);
+        }
         if (drm_is_hid_diag_property(obj_type, prop.name)) {
             payload_hid_markerf("prop %s=%llu obj=%s id=%u",
                 name, (unsigned long long)values[i], obj_name, obj_id);
@@ -5088,6 +5355,7 @@ struct drm_atomic_target_options {
     int set_crtc_frame_data_fb;
     int set_brightness;
     uint64_t brightness;
+    int set_demura_panel_id_clone;
     int no_allow_modeset;
     int pre_disable;
     int pre_null_commit;
@@ -5371,10 +5639,14 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     uint32_t plane_crtc_h = 0;
     uint32_t objs[3];
     uint32_t counts[3];
-    uint32_t props[20];
-    uint64_t values[20];
+    uint32_t props[24];
+    uint64_t values[24];
     uint32_t crtc_prop_offset;
     uint32_t plane_prop_offset;
+    uint32_t conn_demura_panel_id = 0;
+    uint32_t demura_source_blob = 0;
+    uint32_t demura_clone_blob = 0;
+    uint32_t demura_blob_length = 0;
     int add_stock_poweron_fences = target_options != 0 &&
         target_options->set_stock_poweron_fences && !test_only;
     int have_conn_retire_fence = 0;
@@ -5478,6 +5750,31 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
             have_crtc_out_fence_ptr, crtc_out_fence_ptr, saved_errno);
 #endif
     }
+    if (target_options != 0 && target_options->set_demura_panel_id_clone) {
+        if (drm_clone_current_blob_property(fd, "null_modeset", connector_id,
+                    DRM_MODE_OBJECT_CONNECTOR, "DEMURA_PANEL_ID",
+                    &conn_demura_panel_id, &demura_source_blob,
+                    &demura_clone_blob, &demura_blob_length) != 0) {
+            saved_errno = errno;
+            kmsgf("event=payload_drm_null_modeset_demura_clone_failed request=%u errno=%d",
+                request_index, saved_errno);
+            payload_acm_markerf("event=payload_drm_null_modeset_demura_clone_failed req=%u errno=%d",
+                request_index, saved_errno);
+            errno = saved_errno;
+            return -1;
+        }
+        kmsgf("event=payload_drm_null_modeset_demura_clone request=%u prop=%u source=%u clone=%u len=%u",
+            request_index, conn_demura_panel_id, demura_source_blob,
+            demura_clone_blob, demura_blob_length);
+        payload_acm_markerf("event=payload_drm_null_modeset_demura_clone req=%u prop=%u source=%u clone=%u len=%u",
+            request_index, conn_demura_panel_id, demura_source_blob,
+            demura_clone_blob, demura_blob_length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_null_modeset_demura_clone req=%u prop=%u source=%u clone=%u len=%u",
+            request_index, conn_demura_panel_id, demura_source_blob,
+            demura_clone_blob, demura_blob_length);
+#endif
+    }
 
     memset(&blob, 0, sizeof(blob));
     blob.data = (uint64_t)(uintptr_t)mode;
@@ -5492,6 +5789,11 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
         pmsg_markerf("event=payload_drm_null_modeset_blob_failed errno=%d",
             saved_errno);
 #endif
+        if (demura_clone_blob != 0) {
+            memset(&destroy_blob, 0, sizeof(destroy_blob));
+            destroy_blob.blob_id = demura_clone_blob;
+            (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
+        }
         errno = saved_errno;
         return -1;
     }
@@ -5500,6 +5802,11 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     counts[0] = 1;
     props[0] = conn_crtc_id;
     values[0] = crtc_id;
+    if (demura_clone_blob != 0) {
+        props[counts[0]] = conn_demura_panel_id;
+        values[counts[0]] = demura_clone_blob;
+        counts[0]++;
+    }
     if (have_conn_retire_fence) {
         props[counts[0]] = conn_retire_fence;
         values[counts[0]] = conn_retire_fence_value;
@@ -5615,6 +5922,11 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     memset(&destroy_blob, 0, sizeof(destroy_blob));
     destroy_blob.blob_id = blob.blob_id;
     (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
+    if (demura_clone_blob != 0) {
+        memset(&destroy_blob, 0, sizeof(destroy_blob));
+        destroy_blob.blob_id = demura_clone_blob;
+        (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
+    }
 
     if (ret != 0) {
         errno = saved_errno;
@@ -5643,6 +5955,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t conn_dyn_transfer_time = 0;
     uint32_t conn_roi_v1 = 0;
     uint32_t conn_brightness = 0;
+    uint32_t conn_demura_panel_id = 0;
     uint32_t conn_retire_fence = 0;
     uint32_t crtc_mode_id = 0;
     uint32_t crtc_active = 0;
@@ -5661,8 +5974,8 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t plane_crtc_h = 0;
     uint32_t objs[3];
     uint32_t counts[3];
-    uint32_t props[40];
-    uint64_t values[40];
+    uint32_t props[48];
+    uint64_t values[48];
     uint32_t crtc_prop_offset;
     uint32_t plane_prop_offset;
     struct expose_sde_drm_roi_v1 conn_roi;
@@ -5671,6 +5984,9 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint64_t conn_roi_value = 0;
     uint64_t crtc_roi_value = 0;
     uint64_t crtc_frame_data_value = 0;
+    uint32_t demura_source_blob = 0;
+    uint32_t demura_clone_blob = 0;
+    uint32_t demura_blob_length = 0;
     int add_stock_poweron_fences = target_options != 0 &&
         target_options->set_stock_poweron_fences && !test_only;
     int have_conn_retire_fence = 0;
@@ -5965,6 +6281,40 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         errno = saved_errno;
         return -1;
     }
+    if (target_options != 0 && target_options->set_demura_panel_id_clone) {
+        if (drm_clone_current_blob_property(fd, "atomic", connector_id,
+                    DRM_MODE_OBJECT_CONNECTOR, "DEMURA_PANEL_ID",
+                    &conn_demura_panel_id, &demura_source_blob,
+                    &demura_clone_blob, &demura_blob_length) != 0) {
+            saved_errno = errno;
+            kmsgf("event=payload_drm_atomic_demura_clone_failed request=%u connector=%u errno=%d",
+                request_index, connector_id, saved_errno);
+            payload_acm_markerf("event=payload_drm_atomic_demura_clone_failed req=%u conn=%u errno=%d",
+                request_index, connector_id, saved_errno);
+            payload_hid_markerf("atomic_demura_clone_fail req=%u errno=%d",
+                request_index, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_atomic_demura_clone_failed req=%u errno=%d",
+                request_index, saved_errno);
+#endif
+            errno = saved_errno;
+            return -1;
+        }
+        kmsgf("event=payload_drm_atomic_demura_clone request=%u prop=%u source=%u clone=%u len=%u",
+            request_index, conn_demura_panel_id, demura_source_blob,
+            demura_clone_blob, demura_blob_length);
+        payload_acm_markerf("event=payload_drm_atomic_demura_clone req=%u prop=%u source=%u clone=%u len=%u",
+            request_index, conn_demura_panel_id, demura_source_blob,
+            demura_clone_blob, demura_blob_length);
+        payload_hid_markerf("atomic_demura prop=%u src=%u clone=%u len=%u",
+            conn_demura_panel_id, demura_source_blob, demura_clone_blob,
+            demura_blob_length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_demura_clone req=%u prop=%u source=%u clone=%u len=%u",
+            request_index, conn_demura_panel_id, demura_source_blob,
+            demura_clone_blob, demura_blob_length);
+#endif
+    }
     if (add_stock_poweron_fences) {
         if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
                     "RETIRE_FENCE", &conn_retire_fence, 0) == 0) {
@@ -6168,6 +6518,19 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             (unsigned long long)target_options->brightness);
 #endif
     }
+    if (demura_clone_blob != 0) {
+        kmsgf("event=payload_drm_atomic_demura_prop id=%u source=%u value=%u len=%u",
+            conn_demura_panel_id, demura_source_blob, demura_clone_blob,
+            demura_blob_length);
+        payload_acm_markerf("event=payload_drm_atomic_demura_prop id=%u source=%u value=%u len=%u",
+            conn_demura_panel_id, demura_source_blob, demura_clone_blob,
+            demura_blob_length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_demura_prop id=%u source=%u value=%u len=%u",
+            conn_demura_panel_id, demura_source_blob, demura_clone_blob,
+            demura_blob_length);
+#endif
+    }
 
     if (target_options != 0 && target_options->set_connector_roi_full) {
         memset(&conn_roi, 0, sizeof(conn_roi));
@@ -6238,6 +6601,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_atomic_blob_failed errno=%d", saved_errno);
 #endif
+        if (demura_clone_blob != 0) {
+            memset(&destroy_blob, 0, sizeof(destroy_blob));
+            destroy_blob.blob_id = demura_clone_blob;
+            (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
+        }
         errno = saved_errno;
         return -1;
     }
@@ -6300,6 +6668,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     if (target_options != 0 && target_options->set_brightness) {
         props[counts[0]] = conn_brightness;
         values[counts[0]] = target_options->brightness;
+        counts[0]++;
+    }
+    if (demura_clone_blob != 0) {
+        props[counts[0]] = conn_demura_panel_id;
+        values[counts[0]] = demura_clone_blob;
         counts[0]++;
     }
     if (have_conn_retire_fence) {
@@ -6577,6 +6950,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     memset(&destroy_blob, 0, sizeof(destroy_blob));
     destroy_blob.blob_id = blob.blob_id;
     (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
+    if (demura_clone_blob != 0) {
+        memset(&destroy_blob, 0, sizeof(destroy_blob));
+        destroy_blob.blob_id = demura_clone_blob;
+        (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
+    }
 
     if (ret != 0) {
         kmsgf("event=payload_drm_atomic_commit_failed connector=%u crtc=%u plane=%u fb=%u errno=%d",
@@ -8573,6 +8951,24 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.set_stock_poweron_fences = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-demura-clone-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-demura-clone-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-demura-clone-brightness-16383-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - stock SDM marks panel feature 20 for NullCommit; runtime DRM exposes it as DEMURA_PANEL_ID.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.set_stock_poweron_fences = 1;
+            target_options.set_demura_panel_id_clone = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "demura-clone-brightness-16383-postmin") == 0 ||
+                strcmp(argv[10], "panel-demura-clone-brightness-16383-postmin") == 0) {
+            post_min = 1;
+            target_options.set_demura_panel_id_clone = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
         } else if (strcmp(argv[10], "pre-null-ab24-brightness-16383-cmd-dma") == 0 ||
                 strcmp(argv[10], "sdm-null-ab24-brightness-16383-cmd-dma") == 0 ||
                 strcmp(argv[10], "stock-null-ab24-brightness-16383-cmd-dma") == 0) {
@@ -8813,6 +9209,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         target_options.set_brightness,
         (unsigned long long)target_options.brightness);
 #endif
+    if (target_options.set_demura_panel_id_clone) {
+        kmsgf("event=payload_drm_target_demura_clone_enabled label=%s option=%s",
+            label, target_option);
+        payload_acm_markerf("event=payload_drm_target_demura_clone_enabled label=%s option=%s",
+            label, target_option);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_target_demura_clone_enabled option=%s",
+            target_option);
+#endif
+    }
     g_drm_pmsg_property_markers_enabled = 0;
     g_drm_pmsg_atomic_detail_markers_enabled = 0;
 
@@ -9342,7 +9748,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\npre_disable=%d\npre_null_commit=%d\npre_null_event_read=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\nframe_data_fb_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\npre_disable=%d\npre_null_commit=%d\npre_null_event_read=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -9373,6 +9779,7 @@ out:
         target_options.set_connector_roi_full,
         target_options.set_crtc_roi_full,
         target_options.set_crtc_frame_data_fb,
+        target_options.set_demura_panel_id_clone,
         target_options.set_brightness,
         (unsigned long long)target_options.brightness, waited,
         res.count_connectors, res.count_encoders, res.count_crtcs,
