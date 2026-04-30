@@ -1,0 +1,35 @@
+# RM69260 demura persist readback, bounded read-only evidence.
+# @ref LLP 0120#d3-display-up-per-lane - feature 8 maps to SDE_DEMURA_INIT_CFG_V3; stock filefinder keys are persist/display demura files.
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+list-dir by_name /dev/block/by-name 96 /tmp/expose-control/by-name.txt 24
+stat-optional persist_node /dev/block/by-name/persist
+stat-optional persist_a_node /dev/block/by-name/persist_a
+stat-optional persist_b_node /dev/block/by-name/persist_b
+readlink-optional persist_link /dev/block/by-name/persist /tmp/expose-control/persist-link.txt 256
+readlink-optional persist_a_link /dev/block/by-name/persist_a /tmp/expose-control/persist-a-link.txt 256
+mount-block-ro-optional persist_ext4 /dev/block/by-name/persist /expose-persist ext4 noload
+mount-block-ro-optional persist_f2fs /dev/block/by-name/persist /expose-persist f2fs -
+mount-block-ro-optional persist_a_ext4 /dev/block/by-name/persist_a /expose-persist ext4 noload
+mount-block-ro-optional persist_a_f2fs /dev/block/by-name/persist_a /expose-persist f2fs -
+stat-optional persist_mount /expose-persist
+list-dir-optional persist_root /expose-persist 96 /tmp/expose-control/persist-root.txt 24
+list-dir-optional persist_display /expose-persist/display 96 /tmp/expose-control/persist-display.txt 32
+find-path-name-optional demura_names /expose-persist demura 32 4 /tmp/expose-control/persist-demura-names.txt
+stat-optional cfg_be /expose-persist/display/demura_config_0122e70000000471
+stat-optional sig_be /expose-persist/display/demura_signature_0122e70000000471
+stat-optional key_be /expose-persist/display/demura_publickey_0122e70000000471
+stat-optional cfg_le /expose-persist/display/demura_config_7104000000e72201
+stat-optional sig_le /expose-persist/display/demura_signature_7104000000e72201
+stat-optional key_le /expose-persist/display/demura_publickey_7104000000e72201
+stat-optional cfg_u32le0 /expose-persist/display/demura_config_0000000000e72201
+stat-optional cfg_u32be0 /expose-persist/display/demura_config_000000000122e700
+stat-optional cfg_u32le1 /expose-persist/display/demura_config_0000000071040000
+stat-optional cfg_u32be1 /expose-persist/display/demura_config_0000000000000471
+read-file-hex-optional cfg_be_head /expose-persist/display/demura_config_0122e70000000471 2048 64 /tmp/expose-control/cfg-be-head.hex
+read-file-hex-optional sig_be_head /expose-persist/display/demura_signature_0122e70000000471 512 64 /tmp/expose-control/sig-be-head.hex
+read-file-hex-optional key_be_head /expose-persist/display/demura_publickey_0122e70000000471 512 64 /tmp/expose-control/key-be-head.hex
+read-file-hex-optional cfg_le_head /expose-persist/display/demura_config_7104000000e72201 2048 64 /tmp/expose-control/cfg-le-head.hex
+read-file-hex-optional sig_le_head /expose-persist/display/demura_signature_7104000000e72201 512 64 /tmp/expose-control/sig-le-head.hex
+read-file-hex-optional key_le_head /expose-persist/display/demura_publickey_7104000000e72201 512 64 /tmp/expose-control/key-le-head.hex
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt

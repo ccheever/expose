@@ -1971,6 +1971,50 @@ out:
     return result;
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - demura file discovery needs a bounded read-only persist mount from the stage0 payload.
+static int cmd_mount_block_ro(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *source = argv[1];
+    const char *target = argv[2];
+    const char *fstype = argv[3];
+    const char *data = strcmp(argv[4], "-") == 0 ? "" : argv[4];
+    unsigned long flags = MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC;
+    int result = 0;
+    int saved_errno = 0;
+    const char *status = "ok";
+
+    if (mkdir(target, 0755) != 0 && errno != EEXIST) {
+        saved_errno = errno;
+        status = "mkdir_failed";
+        result = -1;
+        goto out;
+    }
+
+    if (mount(source, target, fstype, flags, data) != 0) {
+        saved_errno = errno;
+        if (saved_errno == EBUSY) {
+            status = "busy";
+            result = 0;
+        } else {
+            status = "mount_failed";
+            result = optional ? 0 : -1;
+        }
+    }
+
+out:
+    kmsgf("event=payload_mount_block_ro line=%d label=%s source=%s target=%s fstype=%s result=%s errno=%d optional=%d",
+        line_number, label, source, target, fstype, status, saved_errno, optional);
+    payload_acm_markerf("event=payload_mount_block_ro label=%s fstype=%s result=%s errno=%d",
+        label, fstype, status, saved_errno);
+    payload_hid_markerf("mount_ro label=%s fs=%s result=%s errno=%d",
+        label, fstype, status, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_mount_block_ro label=%s fs=%s result=%s errno=%d optional=%d",
+        label, fstype, status, saved_errno, optional);
+#endif
+    return result;
+}
+
 static int cmd_stat(int line_number, char **argv) {
     const char *label = argv[0];
     const char *path = argv[1];
@@ -10556,6 +10600,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "mount-tracefs") == 0 && argc == 2) {
         return cmd_mount_tracefs(line_number, argv);
+    }
+    if (strcmp(command, "mount-block-ro") == 0 && argc == 5) {
+        return cmd_mount_block_ro(line_number, argv, 0);
+    }
+    if (strcmp(command, "mount-block-ro-optional") == 0 && argc == 5) {
+        return cmd_mount_block_ro(line_number, argv, 1);
     }
     if (strcmp(command, "stat") == 0 && argc == 2) {
         return cmd_stat(line_number, argv);
