@@ -10662,9 +10662,6 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
         }
     } else {
-        step = "atomic_child";
-        method = real_nonblock ? "target-atomic-child-nonblock" :
-            "target-atomic-child-blocking";
         int pipe_fds[2];
         pid_t child_pid;
         int child_result = -1;
@@ -10676,6 +10673,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         ssize_t read_len = -1;
         size_t child_wait;
 
+        step = "atomic_child";
+        method = real_nonblock ? "target-atomic-child-nonblock" :
+            "target-atomic-child-blocking";
         pipe_fds[0] = -1;
         pipe_fds[1] = -1;
         if (pipe(pipe_fds) != 0) {
