@@ -1,0 +1,14 @@
+# Expose stage0 D3 RM69260 compact foreground observe payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - keep the successful foreground commit alive with minimal surrounding output so in-hold latch/backlight evidence survives pmsg.
+log begin d3 drm rm69260 foreground observe compact payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+drm-target-smoke d3-drm-rm69260-foreground-observe-compact /dev/dri/card0 8 75 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 panel-feature-real-compact
+read-file drm_target_result /tmp/expose-control/drm-target.txt 2048 /tmp/expose-control/drm-target-readback.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 foreground observe compact payload

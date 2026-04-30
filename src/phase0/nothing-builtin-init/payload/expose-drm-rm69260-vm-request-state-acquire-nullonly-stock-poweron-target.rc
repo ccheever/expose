@@ -1,0 +1,46 @@
+# Expose stage0 D3 RM69260 stock PowerOn vm_request_state acquire null-only payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - 116/117 showed vm_request_state=1 poisons the following framebuffer TEST_ONLY request; this variant tests enum value 2/vm_req_acquire only in the null commit.
+log begin d3 drm rm69260 vm request state acquire nullonly stock poweron payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional trace_buffer_small /sys/kernel/tracing/buffer_size_kb 64
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional sde_evtlog_enable /sys/kernel/tracing/events/sde/sde_evtlog/enable 1
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_vmreq_acquire_nullonly_stock_poweron_pre_commit
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm_state /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+drm-core-state vmreq-acquire-nullonly-stock-poweron-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-vmreq-acquire-nullonly-stock-poweron /dev/dri/card0 8 20 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 vm-request-state-acquire-nullonly-stock-poweron-real
+read-file drm_target_result /tmp/expose-control/drm-target.txt 2048 /tmp/expose-control/drm-target-readback.txt
+log sample rm69260 vmreq acquire nullonly stock p0
+drm-core-state vmreq-acquire-nullonly-stock-poweron-p0 /dev/dri/card0 1 /tmp/expose-control/drm-core-p0.txt 62 164 86
+read-file-chunks-optional p0_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p0.txt
+read-file-chunks-optional p0_rm_state /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p0.txt
+read-file-chunks-optional p0_rm_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p0.txt
+read-file-chunks-timeout-optional p0_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/p0-c0-vsync.txt
+read-file-chunks-timeout-optional p0_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/p0-c0-retire.txt
+sleep 3
+log sample rm69260 vmreq acquire nullonly stock p3
+drm-core-state vmreq-acquire-nullonly-stock-poweron-p3 /dev/dri/card0 1 /tmp/expose-control/drm-core-p3.txt 62 164 86
+read-file-chunks-optional p3_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p3.txt
+read-file-chunks-optional p3_rm_state /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p3.txt
+read-file-chunks-timeout-optional p3_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 250 /tmp/expose-control/p3-c0-fps.txt
+file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 98304 8 /tmp/expose-control/trace-grep-frame-done.txt
+file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 98304 8 /tmp/expose-control/trace-grep-retire.txt
+file-grep-optional trace_grep_vsync /sys/kernel/tracing/trace vsync 98304 8 /tmp/expose-control/trace-grep-vsync.txt
+file-grep-optional trace_grep_event_notify /sys/kernel/tracing/trace sde_crtc_event_notify 98304 8 /tmp/expose-control/trace-grep-event-notify.txt
+file-grep-optional trace_grep_error /sys/kernel/tracing/trace error 98304 8 /tmp/expose-control/trace-grep-error.txt
+kmsg-grep-optional kvmreq vm_request 4096 12 /tmp/expose-control/kmsg-vm-request.txt
+kmsg-grep-optional kframe framedone 4096 8 /tmp/expose-control/kmsg-framedone.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+write-file-line-optional sde_evtlog_disable /sys/kernel/tracing/events/sde/sde_evtlog/enable 0
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 vm request state acquire nullonly stock poweron payload

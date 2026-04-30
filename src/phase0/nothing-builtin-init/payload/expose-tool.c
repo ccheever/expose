@@ -4684,6 +4684,69 @@ static void display_log_dsi_minimal(const char *phase) {
 #endif
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - Silver 102 held a valid framebuffer while actual_brightness stayed zero; send DCS brightness while that fd is still alive.
+static void display_send_foreground_dcs_brightness(int line_number,
+        const char *phase) {
+    char label[] = "foreground_dcs_brightness_3fff";
+    char path[] = "/sys/kernel/debug/dri/0/DSI-1/tx_cmd";
+    char hex[] = "39010000140003513fff";
+    char *argv[3] = { label, path, hex };
+    int enable_ret;
+    int enable_errno = 0;
+
+    enable_ret = write_sysfs_value(
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats",
+        "Y\n");
+    if (enable_ret != 0) {
+        enable_errno = errno;
+    }
+
+    kmsgf("event=payload_display_dcs_foreground_begin phase=%s enable_cmd_dma_ret=%d errno=%d hex=%s",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+    payload_acm_markerf("event=payload_display_dcs_foreground_begin phase=%s enable_ret=%d errno=%d hex=%s",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+    payload_hid_markerf("fg_dcs_begin phase=%s enable=%d/%d", phase,
+        enable_ret, enable_ret == 0 ? 0 : enable_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_display_dcs_foreground_begin phase=%s enable_ret=%d errno=%d hex=%s",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+#endif
+
+    (void)cmd_write_file_hexline(line_number, argv, 1);
+
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_dcs_tx_status",
+        "/sys/kernel/debug/dri/0/DSI-1/tx_cmd",
+        160, 80, 500,
+        "/tmp/expose-control/fg-dcs-tx-status.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_dcs_num_bl_frames",
+        "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames",
+        80, 40, 500,
+        "/tmp/expose-control/fg-dcs-num-bl-frames.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_dcs_cmd_dma",
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats",
+        192, 80, 500,
+        "/tmp/expose-control/fg-dcs-cmd-dma-stats.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_dcs_rm_state",
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info",
+        192, 80, 500,
+        "/tmp/expose-control/fg-dcs-rm-state.txt");
+
+    display_log_dsi_minimal(phase);
+    display_log_backlight_minimal(phase, 0);
+
+    kmsgf("event=payload_display_dcs_foreground_done phase=%s", phase);
+    payload_acm_markerf("event=payload_display_dcs_foreground_done phase=%s",
+        phase);
+    payload_hid_markerf("fg_dcs_done phase=%s", phase);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_display_dcs_foreground_done phase=%s", phase);
+#endif
+}
+
 static void drm_log_in_formats_blob(int fd, uint32_t plane_id, uint64_t blob_value) {
     struct expose_drm_mode_get_blob blob;
     unsigned char *data = 0;
@@ -5787,6 +5850,7 @@ struct drm_atomic_target_options {
     int set_crtc_vm_request_state;
     uint64_t crtc_vm_request_state;
     int set_crtc_vm_request_state_on_target;
+    uint64_t crtc_vm_request_state_target;
     int set_crtc_frame_data_fb;
     int set_brightness;
     uint64_t brightness;
@@ -7737,17 +7801,17 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             target_options->set_crtc_vm_request_state_on_target) {
         kmsgf("event=payload_drm_atomic_vm_request_state_prop id=%u value=%llu",
             crtc_vm_request_state,
-            (unsigned long long)target_options->crtc_vm_request_state);
+            (unsigned long long)target_options->crtc_vm_request_state_target);
         payload_acm_markerf("event=payload_drm_atomic_vm_request_state_prop id=%u value=%llu",
             crtc_vm_request_state,
-            (unsigned long long)target_options->crtc_vm_request_state);
+            (unsigned long long)target_options->crtc_vm_request_state_target);
         payload_hid_markerf("atomic_vmreq prop=%u val=%llu",
             crtc_vm_request_state,
-            (unsigned long long)target_options->crtc_vm_request_state);
+            (unsigned long long)target_options->crtc_vm_request_state_target);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_atomic_vm_request_state_prop id=%u value=%llu",
             crtc_vm_request_state,
-            (unsigned long long)target_options->crtc_vm_request_state);
+            (unsigned long long)target_options->crtc_vm_request_state_target);
 #endif
     }
     if (target_options != 0 && target_options->set_crtc_frame_data_fb) {
@@ -7881,7 +7945,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             target_options->set_crtc_vm_request_state_on_target) {
         props[crtc_prop_offset + counts[1]] = crtc_vm_request_state;
         values[crtc_prop_offset + counts[1]] =
-            target_options->crtc_vm_request_state;
+            target_options->crtc_vm_request_state_target;
         counts[1]++;
     }
     if (target_options != 0 && target_options->set_crtc_frame_data_fb) {
@@ -7966,7 +8030,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             crtc_vm_request_state : 0,
         target_options != 0 &&
                 target_options->set_crtc_vm_request_state_on_target ?
-            (unsigned long long)target_options->crtc_vm_request_state : 0ULL,
+            (unsigned long long)target_options->crtc_vm_request_state_target : 0ULL,
         objs[1], counts[1], props[crtc_prop_offset],
         (unsigned long long)values[crtc_prop_offset],
         props[crtc_prop_offset + 1],
@@ -8018,7 +8082,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             crtc_vm_request_state : 0,
         target_options != 0 &&
                 target_options->set_crtc_vm_request_state_on_target ?
-            (unsigned long long)target_options->crtc_vm_request_state : 0ULL,
+            (unsigned long long)target_options->crtc_vm_request_state_target : 0ULL,
         objs[1], props[crtc_prop_offset],
         (unsigned long long)values[crtc_prop_offset],
         props[crtc_prop_offset + 1],
@@ -10666,6 +10730,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int post_debugfs_cmd_dma = 0;
     int child_core_observe = 0;
     int foreground_commit = 0;
+    int foreground_dcs_brightness = 0;
     int keyboard_observe = 0;
     int real_nonblock = 1;
     int keep_pmsg_detail = 0;
@@ -10972,6 +11037,22 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.crtc_idle_pc_state = 2;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "panel-feature-real-compact-dcs-brightness") == 0 ||
+                strcmp(argv[10], "stock-panel-feature-real-compact-dcs-brightness") == 0 ||
+                strcmp(argv[10], "pre-null-allplanes-real-compact-dcs-brightness-ab24-idlepc-disable-lp-brightness-16383") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - after Silver 102 latched AB24 but kept actual_brightness at zero, issue DCS brightness while the foreground fd is still open.
+            post_min = 1;
+            foreground_commit = 1;
+            foreground_dcs_brightness = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_unset_all_planes = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
         } else if (strcmp(argv[10], "panel-feature-reset-in-null-real") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-reset-in-null-real") == 0 ||
                 strcmp(argv[10], "pre-null-allplanes-panel-reset-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) {
@@ -11035,16 +11116,41 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-vm-request-state-real") == 0 ||
                 strcmp(argv[10], "pre-null-allplanes-vmreq1-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0 ||
                 strcmp(argv[10], "vm-request-state-nullonly-stock-poweron-real") == 0 ||
+                strcmp(argv[10], "vm-request-state-nullonly-stock-poweron-compact") == 0 ||
                 strcmp(argv[10], "stock-vm-request-state-nullonly-real") == 0 ||
-                strcmp(argv[10], "pre-null-allplanes-vmreq1-nullonly-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) {
+                strcmp(argv[10], "pre-null-allplanes-vmreq1-nullonly-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "vm-request-state-target-none-stock-poweron-real") == 0 ||
+                strcmp(argv[10], "stock-vm-request-state-target-none-real") == 0 ||
+                strcmp(argv[10], "pre-null-allplanes-vmreq1-target-vmreq0-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-real") == 0 ||
+                strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-compact") == 0 ||
+                strcmp(argv[10], "stock-vm-request-state-acquire-nullonly-real") == 0 ||
+                strcmp(argv[10], "pre-null-allplanes-vmreq2-nullonly-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) {
             int set_vm_request_state_on_target =
                 strcmp(argv[10], "vm-request-state-nullonly-stock-poweron-real") != 0 &&
+                strcmp(argv[10], "vm-request-state-nullonly-stock-poweron-compact") != 0 &&
                 strcmp(argv[10], "stock-vm-request-state-nullonly-real") != 0 &&
-                strcmp(argv[10], "pre-null-allplanes-vmreq1-nullonly-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") != 0;
+                strcmp(argv[10], "pre-null-allplanes-vmreq1-nullonly-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") != 0 &&
+                strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-real") != 0 &&
+                strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-compact") != 0 &&
+                strcmp(argv[10], "stock-vm-request-state-acquire-nullonly-real") != 0 &&
+                strcmp(argv[10], "pre-null-allplanes-vmreq2-nullonly-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") != 0;
+            uint64_t vm_request_state =
+                (strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-real") == 0 ||
+                 strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-compact") == 0 ||
+                 strcmp(argv[10], "stock-vm-request-state-acquire-nullonly-real") == 0 ||
+                 strcmp(argv[10], "pre-null-allplanes-vmreq2-nullonly-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) ? 2 : 1;
+            uint64_t vm_request_state_target =
+                (strcmp(argv[10], "vm-request-state-target-none-stock-poweron-real") == 0 ||
+                 strcmp(argv[10], "stock-vm-request-state-target-none-real") == 0 ||
+                 strcmp(argv[10], "pre-null-allplanes-vmreq1-target-vmreq0-panel-reset-stock-min-fences-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) ? 0 : 1;
+            int compact_vm_request_state =
+                strcmp(argv[10], "vm-request-state-nullonly-stock-poweron-compact") == 0 ||
+                strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-compact") == 0;
             // @ref LLP 0120#d3-display-up-per-lane - static libsdedrm PowerOn decode shows CRTC op 0x3b writes vm_request_state=1 before the base PowerOn/null-commit path.
             post_min = 1;
-            post_debugfs_cmd_dma = 1;
-            keep_pmsg_detail = 1;
+            post_debugfs_cmd_dma = compact_vm_request_state ? 0 : 1;
+            keep_pmsg_detail = compact_vm_request_state ? 0 : 1;
             foreground_commit = 1;
             fb_format = DRM_FORMAT_ABGR8888;
             target_options.pre_null_commit = 1;
@@ -11056,9 +11162,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.set_crtc_idle_pc_state = 1;
             target_options.crtc_idle_pc_state = 2;
             target_options.set_crtc_vm_request_state = 1;
-            target_options.crtc_vm_request_state = 1;
+            target_options.crtc_vm_request_state = vm_request_state;
             target_options.set_crtc_vm_request_state_on_target =
                 set_vm_request_state_on_target;
+            target_options.crtc_vm_request_state_target =
+                vm_request_state_target;
             target_options.set_crtc_panel_feature_reset = 1;
             target_options.crtc_panel_feature_reset_mask = (1U << 0) | (1U << 1);
             target_options.set_brightness = 1;
@@ -11319,7 +11427,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -11327,6 +11435,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         target_option,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
+        foreground_dcs_brightness,
         keep_pmsg_detail,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
@@ -11359,12 +11468,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         hold_seconds,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
+        foreground_dcs_brightness,
         keep_pmsg_detail,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
@@ -11664,6 +11774,14 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             drm_log_core_state(fd, "target-foreground-core0", connector_id,
                 crtc_id, plane_id);
+            if (foreground_dcs_brightness) {
+                display_send_foreground_dcs_brightness(line_number,
+                    "target-foreground-dcs");
+                drm_log_post_minimal(fd, "target-foreground-dcs",
+                    connector_id, crtc_id, plane_id);
+                drm_log_core_state(fd, "target-foreground-dcs-core",
+                    connector_id, crtc_id, plane_id);
+            }
             sleep(3);
             display_log_dsi_minimal("target-foreground-post3");
             display_log_backlight_minimal("target-foreground-post3", 0);
