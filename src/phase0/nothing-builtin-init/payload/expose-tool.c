@@ -3107,6 +3107,31 @@ static void drm_frame_pump_sleep(uint32_t *pixels, uint32_t pitch,
 #endif
 }
 
+static int drm_refresh_animated_buffer(void *map,
+        const struct drm_mode_create_dumb *dumb, const char *label,
+        unsigned int tick, const char *phase) {
+    int sync_ret;
+    int saved_errno;
+
+    drm_draw_animated_pattern((uint32_t *)map, dumb->pitch, dumb->width,
+        dumb->height, tick, label);
+    sync_ret = msync(map, (size_t)dumb->size, MS_SYNC);
+    saved_errno = sync_ret == 0 ? 0 : errno;
+    kmsgf("event=payload_drm_buffer_refresh phase=%s tick=%u sync_ret=%d errno=%d",
+        phase, tick, sync_ret, saved_errno);
+    payload_acm_markerf("event=payload_drm_buffer_refresh phase=%s tick=%u sync_ret=%d errno=%d",
+        phase, tick, sync_ret, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_buffer_refresh phase=%s tick=%u sync_ret=%d errno=%d",
+        phase, tick, sync_ret, saved_errno);
+#endif
+    if (sync_ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
+
 struct expose_input_event {
     struct timeval time;
     unsigned short type;
@@ -8523,6 +8548,235 @@ static int drm_atomic_plane_only_apply(int fd, uint32_t crtc_id, uint32_t plane_
     return 0;
 }
 
+static int drm_atomic_repaint_apply(int fd, uint32_t crtc_id,
+        uint32_t plane_id, uint32_t fb_id,
+        const struct drm_mode_modeinfo *mode, int test_only, int nonblock,
+        uint32_t request_index, const char *phase, int log_detail) {
+    struct drm_mode_atomic atomic;
+    uint32_t plane_fb_id = 0;
+    uint32_t plane_crtc_id = 0;
+    uint32_t plane_src_x = 0;
+    uint32_t plane_src_y = 0;
+    uint32_t plane_src_w = 0;
+    uint32_t plane_src_h = 0;
+    uint32_t plane_crtc_x = 0;
+    uint32_t plane_crtc_y = 0;
+    uint32_t plane_crtc_w = 0;
+    uint32_t plane_crtc_h = 0;
+    uint32_t objs[1];
+    uint32_t counts[1];
+    uint32_t props[10];
+    uint64_t values[10];
+    int ret;
+    int saved_errno;
+
+    if (drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "FB_ID", &plane_fb_id, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_ID", &plane_crtc_id, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_X", &plane_src_x, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_Y", &plane_src_y, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_W", &plane_src_w, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "SRC_H", &plane_src_h, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_X", &plane_crtc_x, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_Y", &plane_crtc_y, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_W", &plane_crtc_w, 0) != 0 ||
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "CRTC_H", &plane_crtc_h, 0) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_repaint_props_failed phase=%s req=%u crtc=%u plane=%u errno=%d",
+            phase, request_index, crtc_id, plane_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_repaint_props_failed phase=%s req=%u plane=%u errno=%d",
+            phase, request_index, plane_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_repaint_props_failed phase=%s req=%u plane=%u errno=%d",
+            phase, request_index, plane_id, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+
+    objs[0] = plane_id;
+    counts[0] = 10;
+    props[0] = plane_fb_id;
+    values[0] = fb_id;
+    props[1] = plane_crtc_id;
+    values[1] = crtc_id;
+    props[2] = plane_src_x;
+    values[2] = 0;
+    props[3] = plane_src_y;
+    values[3] = 0;
+    props[4] = plane_src_w;
+    values[4] = (uint64_t)mode->hdisplay << 16;
+    props[5] = plane_src_h;
+    values[5] = (uint64_t)mode->vdisplay << 16;
+    props[6] = plane_crtc_x;
+    values[6] = 0;
+    props[7] = plane_crtc_y;
+    values[7] = 0;
+    props[8] = plane_crtc_w;
+    values[8] = mode->hdisplay;
+    props[9] = plane_crtc_h;
+    values[9] = mode->vdisplay;
+
+    memset(&atomic, 0, sizeof(atomic));
+    atomic.flags = 0;
+    if (test_only) {
+        atomic.flags |= DRM_MODE_ATOMIC_TEST_ONLY;
+    } else if (nonblock) {
+        atomic.flags |= DRM_MODE_ATOMIC_NONBLOCK;
+    }
+    atomic.count_objs = 1;
+    atomic.objs_ptr = (uint64_t)(uintptr_t)objs;
+    atomic.count_props_ptr = (uint64_t)(uintptr_t)counts;
+    atomic.props_ptr = (uint64_t)(uintptr_t)props;
+    atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
+
+    ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
+    saved_errno = ret == 0 ? 0 : errno;
+    if (log_detail || ret != 0) {
+        kmsgf("event=payload_drm_atomic_repaint_result phase=%s req=%u test_only=%d nonblock=%d flags=0x%x ret=%d errno=%d plane=%u fb=%u props=%u/%u/%u/%u/%u/%u/%u/%u/%u/%u values=%llu/%llu/%llu/%llu/%llu/%llu/%llu/%llu/%llu/%llu",
+            phase, request_index, test_only, nonblock, atomic.flags, ret,
+            saved_errno, plane_id, fb_id,
+            props[0], props[1], props[2], props[3], props[4], props[5],
+            props[6], props[7], props[8], props[9],
+            (unsigned long long)values[0],
+            (unsigned long long)values[1],
+            (unsigned long long)values[2],
+            (unsigned long long)values[3],
+            (unsigned long long)values[4],
+            (unsigned long long)values[5],
+            (unsigned long long)values[6],
+            (unsigned long long)values[7],
+            (unsigned long long)values[8],
+            (unsigned long long)values[9]);
+        payload_acm_markerf("event=payload_drm_atomic_repaint_result phase=%s req=%u test=%d nb=%d ret=%d errno=%d plane=%u fb=%u",
+            phase, request_index, test_only, nonblock, ret, saved_errno,
+            plane_id, fb_id);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_repaint_result phase=%s req=%u test=%d nb=%d ret=%d errno=%d fb=%u",
+            phase, request_index, test_only, nonblock, ret, saved_errno,
+            fb_id);
+#endif
+    }
+    if (ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
+
+static int drm_atomic_repaint_pump_sleep(int fd, uint32_t crtc_id,
+        uint32_t plane_id, const struct drm_mode_modeinfo *mode,
+        uint32_t fb0, void *map0, const struct drm_mode_create_dumb *dumb0,
+        uint32_t fb1, void *map1, const struct drm_mode_create_dumb *dumb1,
+        const char *label, const char *phase, unsigned int seconds,
+        unsigned int *tick_io) {
+    const unsigned int period_ms = 500;
+    unsigned int steps = (seconds * 1000U) / period_ms;
+    unsigned int i;
+    unsigned int ok = 0;
+    unsigned int failed = 0;
+    int first_errno = 0;
+
+    if (steps == 0 && seconds > 0) {
+        steps = 1;
+    }
+    kmsgf("event=payload_drm_atomic_repaint_begin phase=%s seconds=%u tick=%u fb0=%u fb1=%u",
+        phase, seconds, *tick_io, fb0, fb1);
+    payload_acm_markerf("event=payload_drm_atomic_repaint_begin phase=%s seconds=%u tick=%u fb0=%u fb1=%u",
+        phase, seconds, *tick_io, fb0, fb1);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_atomic_repaint_begin phase=%s seconds=%u tick=%u fb0=%u fb1=%u",
+        phase, seconds, *tick_io, fb0, fb1);
+#endif
+
+    for (i = 0; i < steps; i++) {
+        unsigned int tick = *tick_io;
+        int use_fb1 = (tick & 1U) != 0;
+        uint32_t fb = use_fb1 ? fb1 : fb0;
+        void *map = use_fb1 ? map1 : map0;
+        const struct drm_mode_create_dumb *dumb = use_fb1 ? dumb1 : dumb0;
+        uint32_t request_index = 1000U + tick * 2U;
+        int log_detail = tick < 8 || (tick % 10U) == 0U || i + 1 == steps;
+        int sync_ret;
+        int sync_errno = 0;
+        int test_ret = -1;
+        int test_errno = 0;
+        int commit_ret = -1;
+        int commit_errno = 0;
+
+        drm_draw_animated_pattern((uint32_t *)map, dumb->pitch, dumb->width,
+            dumb->height, tick, label);
+        sync_ret = msync(map, (size_t)dumb->size, MS_SYNC);
+        sync_errno = sync_ret == 0 ? 0 : errno;
+        if (sync_ret == 0) {
+            test_ret = drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb,
+                mode, 1, 0, request_index, phase, log_detail);
+            test_errno = test_ret == 0 ? 0 : errno;
+        } else {
+            test_errno = sync_errno;
+        }
+        if (test_ret == 0) {
+            commit_ret = drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb,
+                mode, 0, 1, request_index + 1U, phase, log_detail);
+            commit_errno = commit_ret == 0 ? 0 : errno;
+        } else {
+            commit_errno = test_errno;
+        }
+
+        if (test_ret == 0 && commit_ret == 0) {
+            ok++;
+        } else {
+            failed++;
+            if (first_errno == 0) {
+                first_errno = commit_errno != 0 ? commit_errno : test_errno;
+            }
+        }
+
+        if (log_detail || test_ret != 0 || commit_ret != 0) {
+            kmsgf("event=payload_drm_atomic_repaint_tick phase=%s tick=%u fb=%u sync_ret=%d sync_errno=%d test_ret=%d test_errno=%d commit_ret=%d commit_errno=%d ok=%u failed=%u",
+                phase, tick, fb, sync_ret, sync_errno, test_ret, test_errno,
+                commit_ret, commit_errno, ok, failed);
+            payload_acm_markerf("event=payload_drm_atomic_repaint_tick phase=%s tick=%u fb=%u test=%d/%d commit=%d/%d ok=%u failed=%u",
+                phase, tick, fb, test_ret, test_errno, commit_ret,
+                commit_errno, ok, failed);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_atomic_repaint_tick phase=%s tick=%u fb=%u test=%d/%d commit=%d/%d ok=%u failed=%u",
+                phase, tick, fb, test_ret, test_errno, commit_ret,
+                commit_errno, ok, failed);
+#endif
+        }
+
+        *tick_io = tick + 1U;
+        if (test_ret != 0 || commit_ret != 0) {
+            break;
+        }
+        usleep(period_ms * 1000U);
+    }
+
+    kmsgf("event=payload_drm_atomic_repaint_done phase=%s seconds=%u tick=%u ok=%u failed=%u errno=%d",
+        phase, seconds, *tick_io, ok, failed, first_errno);
+    payload_acm_markerf("event=payload_drm_atomic_repaint_done phase=%s seconds=%u tick=%u ok=%u failed=%u errno=%d",
+        phase, seconds, *tick_io, ok, failed, first_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_atomic_repaint_done phase=%s seconds=%u tick=%u ok=%u failed=%u errno=%d",
+        phase, seconds, *tick_io, ok, failed, first_errno);
+#endif
+    if (failed != 0) {
+        errno = first_errno != 0 ? first_errno : EIO;
+        return -1;
+    }
+    return 0;
+}
+
 static int drm_setplane_smoke_apply(int fd, uint32_t crtc_id, uint32_t plane_id,
         uint32_t fb_id, const struct drm_mode_modeinfo *mode, uint32_t request_index) {
     struct drm_mode_set_plane set_plane;
@@ -10882,6 +11136,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int foreground_commit = 0;
     int foreground_dcs_brightness = 0;
     int animate_framebuffer = 0;
+    int atomic_repaint_pump = 0;
     int keyboard_observe = 0;
     int real_nonblock = 1;
     int keep_pmsg_detail = 0;
@@ -10894,18 +11149,24 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     struct drm_mode_modeinfo mode;
     struct drm_mode_modeinfo pre_null_mode;
     struct drm_mode_create_dumb dumb;
+    struct drm_mode_create_dumb repaint_dumb;
     void *map = MAP_FAILED;
+    void *repaint_map = MAP_FAILED;
+    uint32_t repaint_fb_id = 0;
     char fb_method[16];
+    char repaint_fb_method[16];
     char fb_format_name[5];
-    char summary[2048];
+    char summary[3072];
     unsigned int animate_tick = 0;
 
     memset(&res, 0, sizeof(res));
     memset(&mode, 0, sizeof(mode));
     memset(&pre_null_mode, 0, sizeof(pre_null_mode));
     memset(&dumb, 0, sizeof(dumb));
+    memset(&repaint_dumb, 0, sizeof(repaint_dumb));
     memset(&target_options, 0, sizeof(target_options));
     fb_method[0] = '\0';
+    repaint_fb_method[0] = '\0';
     drm_format_name(DRM_FORMAT_XRGB8888, fb_format_name);
 
     if (parse_size(argv[2], &wait_seconds, 120) != 0 ||
@@ -11168,6 +11429,28 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             post_debugfs_cmd_dma = 1;
             foreground_commit = 1;
             animate_framebuffer = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.pre_null_unset_all_planes = 1;
+            target_options.set_stock_poweron_fences = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.register_msm_events = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-allplanes-foreground-atomic-repaint-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-allplanes-foreground-atomic-repaint-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-allplanes-foreground-atomic-repaint-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "silver-rainbow-atomic-repaint") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - transient rainbow now needs real FB_ID flips, not mmap-only redraws.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            foreground_commit = 1;
+            animate_framebuffer = 1;
+            atomic_repaint_pump = 1;
             fb_format = DRM_FORMAT_ABGR8888;
             target_options.pre_null_commit = 1;
             target_options.pre_null_event_read = 1;
@@ -11663,7 +11946,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -11675,6 +11958,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
         foreground_dcs_brightness,
         animate_framebuffer,
+        atomic_repaint_pump,
         keep_pmsg_detail,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
@@ -11707,7 +11991,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d frame_pump=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         target_options.set_pre_null_mode_vrefresh,
@@ -11717,6 +12001,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
         foreground_dcs_brightness,
         animate_framebuffer,
+        atomic_repaint_pump,
         keep_pmsg_detail,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
@@ -11967,6 +12252,33 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         saved_errno = errno;
         goto out;
     }
+    if (atomic_repaint_pump) {
+        if (drm_refresh_animated_buffer(map, &dumb, label, 0,
+                    "target-initial-fb0") != 0) {
+            saved_errno = errno;
+            goto out;
+        }
+        if (drm_create_smoke_buffer(fd, &mode, fb_format, label,
+                    &repaint_dumb, &repaint_map, &repaint_fb_id,
+                    repaint_fb_method) != 0) {
+            saved_errno = errno;
+            goto out;
+        }
+        if (drm_refresh_animated_buffer(repaint_map, &repaint_dumb, label, 1,
+                    "target-initial-fb1") != 0) {
+            saved_errno = errno;
+            goto out;
+        }
+        animate_tick = 1;
+        kmsgf("event=payload_drm_atomic_repaint_buffers fb0=%u method0=%s fb1=%u method1=%s tick=%u",
+            fb_id, fb_method, repaint_fb_id, repaint_fb_method, animate_tick);
+        payload_acm_markerf("event=payload_drm_atomic_repaint_buffers fb0=%u method0=%s fb1=%u method1=%s tick=%u",
+            fb_id, fb_method, repaint_fb_id, repaint_fb_method, animate_tick);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_repaint_buffers fb0=%u fb1=%u tick=%u",
+            fb_id, repaint_fb_id, animate_tick);
+#endif
+    }
     if (post_debugfs_mini) {
         payload_hid_markerf("target_buffer fb=%u method=%s", fb_id, fb_method);
     }
@@ -12062,7 +12374,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post", 250, 16);
             }
-            if (animate_framebuffer) {
+            if (atomic_repaint_pump) {
+                (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
+                    &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
+                    &repaint_dumb, label, "target-foreground-p0-p3", 3,
+                    &animate_tick);
+            } else if (animate_framebuffer) {
                 drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
                     dumb.height, (size_t)dumb.size, label,
                     "target-foreground-p0-p3", 3, &animate_tick);
@@ -12083,7 +12400,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post3", 250, 16);
             }
-            if (animate_framebuffer) {
+            if (atomic_repaint_pump) {
+                (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
+                    &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
+                    &repaint_dumb, label, "target-foreground-p3-p15", 12,
+                    &animate_tick);
+            } else if (animate_framebuffer) {
                 drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
                     dumb.height, (size_t)dumb.size, label,
                     "target-foreground-p3-p15", 12, &animate_tick);
@@ -12105,7 +12427,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 drm_msm_drain_events(fd, "target-foreground-post15", 250, 16);
             }
             if (hold_seconds > 15) {
-                if (animate_framebuffer) {
+                if (atomic_repaint_pump) {
+                    (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
+                        &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
+                        &repaint_dumb, label, "target-foreground-hold",
+                        (unsigned int)(hold_seconds - 15), &animate_tick);
+                } else if (animate_framebuffer) {
                     drm_frame_pump_sleep((uint32_t *)map, dumb.pitch,
                         dumb.width, dumb.height, (size_t)dumb.size, label,
                         "target-foreground-hold", (unsigned int)(hold_seconds - 15),
@@ -12461,15 +12788,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         (void)close(pipe_fds[0]);
     }
 
-    kmsgf("event=payload_drm_target_commit label=%s method=%s result=%s pending=%d conn=%u crtc=%u plane=%u fb=%u fmt=%s fb_method=%s mode=%ux%u name=%s hold=%zu frame_pump=%d errno=%d",
+    kmsgf("event=payload_drm_target_commit label=%s method=%s result=%s pending=%d conn=%u crtc=%u plane=%u fb=%u repaint_fb=%u fmt=%s fb_method=%s repaint_method=%s mode=%ux%u name=%s hold=%zu frame_pump=%d atomic_repaint=%d errno=%d",
         label, method, result == 0 ? "ok" : "failed", child_pending,
-        connector_id, crtc_id, plane_id, fb_id, fb_format_name, fb_method,
-        mode.hdisplay, mode.vdisplay, mode.name, hold_seconds,
-        animate_framebuffer, saved_errno);
+        connector_id, crtc_id, plane_id, fb_id, repaint_fb_id, fb_format_name,
+        fb_method, repaint_fb_method, mode.hdisplay, mode.vdisplay, mode.name,
+        hold_seconds, animate_framebuffer, atomic_repaint_pump, saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_commit method=%s result=%s pending=%d conn=%u crtc=%u plane=%u mode=%ux%u",
+    pmsg_markerf("event=payload_drm_target_commit method=%s result=%s pending=%d conn=%u crtc=%u plane=%u mode=%ux%u atomic_repaint=%d",
         method, result == 0 ? "ok" : "failed", child_pending,
-        connector_id, crtc_id, plane_id, mode.hdisplay, mode.vdisplay);
+        connector_id, crtc_id, plane_id, mode.hdisplay, mode.vdisplay,
+        atomic_repaint_pump);
 #endif
     if (result != 0) {
         goto out;
@@ -12481,14 +12809,15 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\nframe_pump=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
         label, result == 0 ? "ok" : "failed", step, method, card_path,
         saved_errno, child_pending, post_diag, post_min, post_debugfs,
         post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
-        real_nonblock, animate_framebuffer, keep_pmsg_detail,
+        real_nonblock, animate_framebuffer, atomic_repaint_pump,
+        keep_pmsg_detail,
         target_options.pre_disable,
         target_options.pre_null_commit, target_options.pre_null_test_only,
         target_options.pre_null_event_read,
@@ -12523,8 +12852,9 @@ out:
         target_options.set_brightness,
         (unsigned long long)target_options.brightness, waited,
         res.count_connectors, res.count_encoders, res.count_crtcs,
-        connector_id, encoder_id, crtc_id, plane_id, fb_id, fb_format_name,
-        fb_method, mode_index, mode.hdisplay, mode.vdisplay, mode.name, dumb.pitch,
+        connector_id, encoder_id, crtc_id, plane_id, fb_id, repaint_fb_id,
+        fb_format_name, fb_method, repaint_fb_method, mode_index,
+        mode.hdisplay, mode.vdisplay, mode.name, dumb.pitch,
         (unsigned long long)dumb.size, hold_seconds);
     if (write_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -12532,11 +12862,17 @@ out:
     }
 
     if (fd >= 0 && skip_buffer_destroy) {
+        if (repaint_map != MAP_FAILED) {
+            (void)munmap(repaint_map, repaint_dumb.size);
+            repaint_map = MAP_FAILED;
+        }
         if (map != MAP_FAILED) {
             (void)munmap(map, dumb.size);
             map = MAP_FAILED;
         }
     } else if (fd >= 0) {
+        drm_destroy_smoke_buffer(fd, &repaint_dumb, &repaint_map,
+            &repaint_fb_id);
         drm_destroy_smoke_buffer(fd, &dumb, &map, &fb_id);
     }
     free(connectors);
@@ -12549,10 +12885,11 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
+        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d atomic_repaint=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
         animate_framebuffer,
+        atomic_repaint_pump,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
         target_options.set_stock_poweron_fences,
