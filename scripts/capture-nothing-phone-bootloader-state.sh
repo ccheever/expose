@@ -11,6 +11,8 @@ REBOOT_AFTER_CAPTURE="${REBOOT_AFTER_CAPTURE:-yes}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-FroggerPro}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-${ANDROID_SERIAL:-}}"
+ADB_SERIAL="${ANDROID_SERIAL:-$FASTBOOT_SERIAL}"
+FASTBOOT_COMMAND_TIMEOUT_SECONDS="${FASTBOOT_COMMAND_TIMEOUT_SECONDS:-30}"
 LABEL=""
 FAILURES=()
 
@@ -49,14 +51,33 @@ trim_cr() {
 }
 
 fastboot_has_device() {
-    fastboot_cmd devices 2>/dev/null | grep -q .
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot devices 2>/dev/null | awk '{ print $1 }' | grep -Fx -q "$FASTBOOT_SERIAL"
+    else
+        fastboot devices 2>/dev/null | grep -q .
+    fi
 }
 
 fastboot_cmd() {
+    local fastboot_argv
+
     if [ -n "$FASTBOOT_SERIAL" ]; then
-        fastboot -s "$FASTBOOT_SERIAL" "$@"
+        fastboot_argv=(-s "$FASTBOOT_SERIAL" "$@")
     else
-        fastboot "$@"
+        fastboot_argv=("$@")
+    fi
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$FASTBOOT_COMMAND_TIMEOUT_SECONDS" fastboot "${fastboot_argv[@]}"
+    else
+        fastboot "${fastboot_argv[@]}"
+    fi
+}
+
+adb_cmd() {
+    if [ -n "$ADB_SERIAL" ]; then
+        adb -s "$ADB_SERIAL" "$@"
+    else
+        adb "$@"
     fi
 }
 
@@ -117,7 +138,7 @@ capture_var_optional() {
 assert_adb_product() {
     local product
 
-    product="$(adb shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
+    product="$(adb_cmd shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
     if [ -z "$product" ]; then
         echo "ERROR: Could not determine adb product before rebooting to bootloader." >&2
         exit 1
@@ -151,14 +172,14 @@ ensure_bootloader_fastboot() {
         :
     else
         require_command adb
-        if ! adb get-state >/dev/null 2>&1; then
+        if ! adb_cmd get-state >/dev/null 2>&1; then
             echo "ERROR: No device is available over adb or fastboot." >&2
             exit 1
         fi
 
         assert_adb_product
         echo "Rebooting device into bootloader"
-        adb reboot bootloader
+        adb_cmd reboot bootloader
         if ! wait_for_fastboot 60; then
             echo "ERROR: Device did not appear in fastboot mode." >&2
             exit 1

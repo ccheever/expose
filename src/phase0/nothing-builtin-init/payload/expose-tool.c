@@ -341,6 +341,20 @@ static int parse_u32(const char *text, uint32_t *value_out) {
     return 0;
 }
 
+static int parse_u64(const char *text, uint64_t *value_out) {
+    char *end = 0;
+    unsigned long long value;
+
+    errno = 0;
+    value = strtoull(text, &end, 0);
+    if (errno != 0 || end == text || *end != '\0') {
+        return -1;
+    }
+
+    *value_out = (uint64_t)value;
+    return 0;
+}
+
 static int parse_offset(const char *text, off_t *value_out) {
     char *end = 0;
     unsigned long long value;
@@ -9636,6 +9650,186 @@ out:
     return result;
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - test live RM69260 CRTC panel-feature writes without changing connector CRTC_ID or CRTC MODE_ID/ACTIVE.
+static int cmd_drm_crtc_property_atomic(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *card_path = argv[1];
+    const char *out_path = argv[3];
+    const char *prop_name = argv[5];
+    const char *mode = argv[7];
+    const char *step = "start";
+    size_t wait_seconds;
+    size_t waited = 0;
+    uint32_t crtc_id;
+    uint64_t target_value;
+    uint32_t prop_id = 0;
+    uint64_t current_value = 0;
+    uint32_t objs[1];
+    uint32_t counts[1];
+    uint32_t props[1];
+    uint64_t values[1];
+    struct drm_mode_atomic atomic;
+    int fd = -1;
+    int do_real = 0;
+    int test_ret = -1;
+    int test_errno = 0;
+    int real_ret = -1;
+    int real_errno = 0;
+    int saved_errno = 0;
+    const char *result = "failed";
+    char summary[1536];
+
+    if (parse_size(argv[2], &wait_seconds, 120) != 0 ||
+            parse_u32(argv[4], &crtc_id) != 0 ||
+            parse_u64(argv[6], &target_value) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=drm-crtc-property-atomic",
+            line_number);
+        return -1;
+    }
+    if (strcmp(mode, "test") == 0 || strcmp(mode, "test-only") == 0) {
+        do_real = 0;
+    } else if (strcmp(mode, "test-real") == 0) {
+        do_real = 1;
+    } else {
+        kmsgf("event=payload_arg_failed line=%d command=drm-crtc-property-atomic mode=%s",
+            line_number, mode);
+        return -1;
+    }
+
+    kmsgf("event=payload_drm_crtc_property_atomic_begin line=%d label=%s card=%s wait=%zu crtc=%u prop=%s value=%llu mode=%s",
+        line_number, label, card_path, wait_seconds, crtc_id, prop_name,
+        (unsigned long long)target_value, mode);
+    payload_acm_markerf("event=payload_drm_crtc_property_atomic_begin label=%s crtc=%u prop=%s value=%llu mode=%s",
+        label, crtc_id, prop_name, (unsigned long long)target_value, mode);
+    payload_hid_markerf("crtc_prop_begin crtc=%u prop=%s", crtc_id, prop_name);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_crtc_property_atomic_begin crtc=%u value=%llu mode=%s",
+        crtc_id, (unsigned long long)target_value, mode);
+#endif
+
+    step = "open";
+    for (waited = 0; waited <= wait_seconds; waited++) {
+        (void)drm_try_create_card_node(card_path);
+        fd = open(card_path, O_RDWR | O_CLOEXEC);
+        if (fd >= 0) {
+            break;
+        }
+        if (waited < wait_seconds) {
+            sleep(1);
+        }
+    }
+    if (fd < 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+    step = "caps";
+    if (drm_set_client_cap(fd, DRM_CLIENT_CAP_ATOMIC, 1) != 0 ||
+            drm_set_client_cap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) != 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+    step = "find_property";
+    if (drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC, prop_name,
+                &prop_id, &current_value) != 0) {
+        saved_errno = errno;
+        result = "missing";
+        goto out;
+    }
+
+    objs[0] = crtc_id;
+    counts[0] = 1;
+    props[0] = prop_id;
+    values[0] = target_value;
+
+    step = "test";
+    memset(&atomic, 0, sizeof(atomic));
+    atomic.flags = DRM_MODE_ATOMIC_TEST_ONLY;
+    atomic.count_objs = 1;
+    atomic.objs_ptr = (uint64_t)(uintptr_t)objs;
+    atomic.count_props_ptr = (uint64_t)(uintptr_t)counts;
+    atomic.props_ptr = (uint64_t)(uintptr_t)props;
+    atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
+    test_ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
+    test_errno = test_ret == 0 ? 0 : errno;
+    kmsgf("event=payload_drm_crtc_property_atomic_result label=%s step=test crtc=%u prop=%s prop_id=%u current=%llu value=%llu flags=0x%x ret=%d errno=%d",
+        label, crtc_id, prop_name, prop_id,
+        (unsigned long long)current_value, (unsigned long long)target_value,
+        atomic.flags, test_ret, test_errno);
+    payload_acm_markerf("event=payload_drm_crtc_property_atomic_result label=%s step=test ret=%d errno=%d prop_id=%u",
+        label, test_ret, test_errno, prop_id);
+    payload_hid_markerf("crtc_prop_test ret=%d errno=%d", test_ret, test_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_crtc_property_atomic_test ret=%d errno=%d",
+        test_ret, test_errno);
+#endif
+    if (test_ret != 0) {
+        saved_errno = test_errno;
+        result = "test-failed";
+        goto out;
+    }
+
+    if (do_real) {
+        step = "real";
+        memset(&atomic, 0, sizeof(atomic));
+        atomic.flags = 0;
+        atomic.count_objs = 1;
+        atomic.objs_ptr = (uint64_t)(uintptr_t)objs;
+        atomic.count_props_ptr = (uint64_t)(uintptr_t)counts;
+        atomic.props_ptr = (uint64_t)(uintptr_t)props;
+        atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
+        real_ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
+        real_errno = real_ret == 0 ? 0 : errno;
+        kmsgf("event=payload_drm_crtc_property_atomic_result label=%s step=real crtc=%u prop=%s prop_id=%u current=%llu value=%llu flags=0x%x ret=%d errno=%d",
+            label, crtc_id, prop_name, prop_id,
+            (unsigned long long)current_value, (unsigned long long)target_value,
+            atomic.flags, real_ret, real_errno);
+        payload_acm_markerf("event=payload_drm_crtc_property_atomic_result label=%s step=real ret=%d errno=%d prop_id=%u",
+            label, real_ret, real_errno, prop_id);
+        payload_hid_markerf("crtc_prop_real ret=%d errno=%d", real_ret, real_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_crtc_property_atomic_real ret=%d errno=%d",
+            real_ret, real_errno);
+#endif
+        if (real_ret != 0) {
+            saved_errno = real_errno;
+            result = "real-failed";
+            goto out;
+        }
+    }
+
+    step = "done";
+    saved_errno = 0;
+    result = "ok";
+
+out:
+    snprintf(summary, sizeof(summary),
+        "label=%s\nresult=%s\nstep=%s\ncard=%s\nerrno=%d\nwaited=%zu\ncrtc=%u\nproperty=%s\nproperty_id=%u\ncurrent=%llu\nvalue=%llu\nmode=%s\ntest_ret=%d\ntest_errno=%d\nreal_ret=%d\nreal_errno=%d\n",
+        label, result, step, card_path, saved_errno, waited, crtc_id,
+        prop_name, prop_id, (unsigned long long)current_value,
+        (unsigned long long)target_value, mode, test_ret, test_errno,
+        real_ret, real_errno);
+    if (write_file(out_path, summary, strlen(summary)) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, errno);
+    }
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+    kmsgf("event=payload_drm_crtc_property_atomic_done line=%d label=%s result=%s step=%s errno=%d test_ret=%d test_errno=%d real_ret=%d real_errno=%d out=%s",
+        line_number, label, result, step, saved_errno, test_ret,
+        test_errno, real_ret, real_errno, out_path);
+    payload_acm_markerf("event=payload_drm_crtc_property_atomic_done label=%s result=%s step=%s errno=%d",
+        label, result, step, saved_errno);
+    payload_hid_markerf("crtc_prop_done result=%s step=%s", result, step);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_crtc_property_atomic_done result=%s step=%s errno=%d",
+        result, step, saved_errno);
+#endif
+    return 0;
+}
+
 // @ref LLP 0120#d3-display-up-per-lane - after KMS commit succeeds but remains black, gather bounded panel/backlight/SDE state.
 static int cmd_drm_visibility_diag(int line_number, char **argv) {
     const char *label = argv[0];
@@ -10314,6 +10508,23 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.pre_null_event_read = 1;
             target_options.pre_null_unset_all_planes = 1;
             target_options.set_stock_poweron_fences = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "panel-feature-diagnostic-real") == 0 ||
+                strcmp(argv[10], "stock-panel-feature-diagnostic-real") == 0 ||
+                strcmp(argv[10], "pre-null-allplanes-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - 085 proved this source-shaped panel path under TEST_ONLY; now commit the same property set.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            keep_pmsg_detail = 1;
+            foreground_commit = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_unset_all_planes = 1;
             target_options.set_lp = 1;
             target_options.lp = 0;
             target_options.set_crtc_idle_pc_state = 1;
@@ -11500,6 +11711,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "drm-panel-feature-inventory") == 0 && argc == 6) {
         return cmd_drm_panel_feature_inventory(line_number, argv);
+    }
+    if (strcmp(command, "drm-crtc-property-atomic") == 0 && argc == 8) {
+        return cmd_drm_crtc_property_atomic(line_number, argv);
     }
     if (strcmp(command, "drm-visibility-diag") == 0 && argc == 8) {
         return cmd_drm_visibility_diag(line_number, argv);

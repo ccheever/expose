@@ -11,6 +11,7 @@ BOOT_IMAGE="${BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/Fro
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-FroggerPro}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-${ANDROID_SERIAL:-}}"
+ADB_SERIAL="${ANDROID_SERIAL:-$FASTBOOT_SERIAL}"
 WAIT_FOR_RETURN_SECONDS="${WAIT_FOR_RETURN_SECONDS:-180}"
 WAIT_FOR_HANDOFF_SECONDS="${WAIT_FOR_HANDOFF_SECONDS:-30}"
 TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE="${TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE:-0}"
@@ -38,11 +39,23 @@ fastboot_cmd() {
 }
 
 fastboot_has_device() {
-    fastboot_cmd devices 2>/dev/null | grep -q .
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot devices 2>/dev/null | awk '{ print $1 }' | grep -Fx -q "$FASTBOOT_SERIAL"
+    else
+        fastboot devices 2>/dev/null | grep -q .
+    fi
+}
+
+adb_cmd() {
+    if [ -n "$ADB_SERIAL" ]; then
+        adb -s "$ADB_SERIAL" "$@"
+    else
+        adb "$@"
+    fi
 }
 
 adb_ready() {
-    adb get-state >/dev/null 2>&1 && adb shell true >/dev/null 2>&1
+    adb_cmd get-state >/dev/null 2>&1 && adb_cmd shell true >/dev/null 2>&1
 }
 
 record_line() {
