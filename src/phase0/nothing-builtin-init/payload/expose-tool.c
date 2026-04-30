@@ -51,6 +51,7 @@
 #ifndef DRM_MODE_ATOMIC_NONBLOCK
 #define DRM_MODE_ATOMIC_NONBLOCK 0x0200
 #endif
+#define EXPOSE_MSM_IOCTL_DISPLAY_EARLY_EPT 0x40186486UL
 #ifndef DRM_FORMAT_ABGR8888
 #define DRM_FORMAT_ABGR8888 fourcc_code('A', 'B', '2', '4')
 #endif
@@ -924,6 +925,176 @@ static int cmd_read_file_chunks_optional(int line_number, char **argv) {
     }
     return read_file_chunks_emit(line_number, label, path, max_bytes,
         chunk_bytes, out_path);
+}
+
+static int bytes_contain_string_ci(const unsigned char *haystack,
+        ssize_t haystack_len, const char *needle, size_t needle_len);
+
+static void emit_file_grep_hit(const char *label, const char *line,
+        size_t hit_index, char *output, size_t *output_len, int *truncated) {
+    if (*output_len < MAX_IO_BYTES) {
+        int written = snprintf(output + *output_len,
+            (MAX_IO_BYTES + 1) - *output_len, "%s\n", line);
+
+        if (written < 0) {
+            *truncated = 1;
+        } else if ((size_t)written >= (MAX_IO_BYTES + 1) - *output_len) {
+            *output_len = MAX_IO_BYTES;
+            output[MAX_IO_BYTES] = '\0';
+            *truncated = 1;
+        } else {
+            *output_len += (size_t)written;
+        }
+    } else {
+        *truncated = 1;
+    }
+
+    payload_acm_markerf("event=payload_file_grep_hit label=%s idx=%zu data=%.180s",
+        label, hit_index, line);
+    payload_hid_markerf("fgrep_hit l=%s i=%zu d=%.38s",
+        label, hit_index, line);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_file_grep_hit label=%s idx=%zu data=%.120s",
+        label, hit_index, line);
+#endif
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - tracefs buffers can exceed ACM-safe chunk reads; grep the file in place and emit bounded hits.
+static int cmd_file_grep(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *needle = argv[2];
+    const char *out_path = argv[5];
+    unsigned char buffer[1024];
+    char line[2048];
+    char output[MAX_IO_BYTES + 1];
+    size_t max_bytes;
+    size_t max_hits;
+    size_t scanned = 0;
+    size_t hits = 0;
+    size_t lines = 0;
+    size_t line_len = 0;
+    size_t output_len = 0;
+    int line_truncated = 0;
+    int truncated = 0;
+    int fd;
+
+    if (parse_size(argv[3], &max_bytes, 131072) != 0 ||
+            parse_size(argv[4], &max_hits, MAX_FIND_HITS) != 0 ||
+            max_bytes == 0 || max_hits == 0 || needle[0] == '\0') {
+        kmsgf("event=payload_arg_failed line=%d command=file-grep", line_number);
+        return optional ? 0 : -1;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_file_grep_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, path, saved_errno);
+        payload_acm_markerf("event=payload_file_grep_failed label=%s errno=%d path=%s",
+            label, saved_errno, path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_file_grep_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    output[0] = '\0';
+    while (scanned < max_bytes && hits < max_hits) {
+        size_t remaining = max_bytes - scanned;
+        size_t to_read = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        ssize_t read_len = read(fd, buffer, to_read);
+        size_t i;
+
+        if (read_len < 0) {
+            int saved_errno = errno;
+
+            kmsgf("event=payload_file_grep_read_failed line=%d label=%s path=%s errno=%d scanned=%zu hits=%zu",
+                line_number, label, path, saved_errno, scanned, hits);
+            break;
+        }
+        if (read_len == 0) {
+            break;
+        }
+        scanned += (size_t)read_len;
+
+        for (i = 0; i < (size_t)read_len && hits < max_hits; i++) {
+            unsigned char ch = buffer[i];
+
+            if (ch == '\n') {
+                line[line_len] = '\0';
+                lines++;
+                if (bytes_contain_string_ci((const unsigned char *)line,
+                            line_len, needle, strlen(needle))) {
+                    sanitize_text(line, (ssize_t)line_len);
+                    if (line_truncated) {
+                        truncated = 1;
+                    }
+                    emit_file_grep_hit(label, line, hits, output,
+                        &output_len, &truncated);
+                    hits++;
+                }
+                line_len = 0;
+                line_truncated = 0;
+                continue;
+            }
+
+            if (line_len + 1 < sizeof(line)) {
+                line[line_len++] = (char)ch;
+            } else {
+                line_truncated = 1;
+            }
+        }
+    }
+    (void)close(fd);
+
+    if (line_len > 0 && hits < max_hits) {
+        line[line_len] = '\0';
+        lines++;
+        if (bytes_contain_string_ci((const unsigned char *)line, line_len,
+                    needle, strlen(needle))) {
+            sanitize_text(line, (ssize_t)line_len);
+            if (line_truncated) {
+                truncated = 1;
+            }
+            emit_file_grep_hit(label, line, hits, output, &output_len,
+                &truncated);
+            hits++;
+        }
+    }
+
+    if (output_len == 0) {
+        output_len = (size_t)snprintf(output, sizeof(output),
+            "hits=0 needle=%s scanned=%zu lines=%zu\n", needle, scanned, lines);
+        if (output_len >= sizeof(output)) {
+            output_len = sizeof(output) - 1;
+            truncated = 1;
+        }
+    }
+    if (write_file(out_path, output, output_len) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_file_grep_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, saved_errno);
+        payload_acm_markerf("event=payload_file_grep_failed label=%s step=write errno=%d",
+            label, saved_errno);
+        return optional ? 0 : -1;
+    }
+
+    kmsgf("event=payload_file_grep line=%d label=%s path=%s needle=%s scanned=%zu lines=%zu hits=%zu max_hits=%zu truncated=%d out=%s",
+        line_number, label, path, needle, scanned, lines, hits, max_hits,
+        truncated, out_path);
+    payload_acm_markerf("event=payload_file_grep label=%s needle=%s scanned=%zu lines=%zu hits=%zu truncated=%d",
+        label, needle, scanned, lines, hits, truncated);
+    payload_hid_markerf("fgrep l=%s h=%zu s=%zu t=%d",
+        label, hits, scanned, truncated);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_file_grep label=%s needle=%s scanned=%zu lines=%zu hits=%zu truncated=%d",
+        label, needle, scanned, lines, hits, truncated);
+#endif
+    return 0;
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - DT panel selectors are binary u32/string properties, so preserve raw hex over ACM.
@@ -4514,6 +4685,8 @@ struct drm_atomic_target_options {
     uint64_t avr_step_state;
     int set_dyn_transfer_time;
     uint64_t dyn_transfer_time;
+    int set_msm_early_ept_hint;
+    uint64_t msm_early_ept_offset_ms;
     int set_connector_roi_full;
     int set_crtc_roi_full;
     int set_crtc_frame_data_fb;
@@ -4528,6 +4701,68 @@ struct expose_sde_frame_data_buffers {
     uint32_t count;
     uint32_t fb_ids[3];
 };
+
+struct expose_msm_early_ept_hint {
+    uint64_t ept_ns;
+    uint64_t reserved0;
+    uint32_t connector_id;
+    uint32_t reserved1;
+};
+
+// @ref LLP 0120#d3-display-up-per-lane - MSM_EARLY_EPT takes a future monotonic EPT timestamp immediately before the real RM commit.
+static int drm_msm_early_ept_hint(int fd, uint32_t connector_id,
+        uint64_t offset_ms, const char *phase) {
+    struct expose_msm_early_ept_hint hint;
+    struct timespec now;
+    uint64_t now_ns;
+    uint64_t offset_ns;
+    int ret;
+    int saved_errno;
+
+    memset(&hint, 0, sizeof(hint));
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_msm_early_ept_clock_failed phase=%s errno=%d",
+            phase, saved_errno);
+        payload_acm_markerf("event=payload_msm_early_ept_clock_failed phase=%s errno=%d",
+            phase, saved_errno);
+        payload_hid_markerf("early_ept_clock_fail errno=%d", saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_msm_early_ept_clock_failed phase=%s errno=%d",
+            phase, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+
+    now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
+    offset_ns = offset_ms * 1000000ULL;
+    hint.ept_ns = now_ns + offset_ns;
+    hint.connector_id = connector_id;
+
+    ret = ioctl(fd, EXPOSE_MSM_IOCTL_DISPLAY_EARLY_EPT, &hint);
+    saved_errno = errno;
+    kmsgf("event=payload_msm_early_ept_hint phase=%s conn=%u offset_ms=%llu now_ns=%llu ept_ns=%llu ret=%d errno=%d",
+        phase, connector_id, (unsigned long long)offset_ms,
+        (unsigned long long)now_ns, (unsigned long long)hint.ept_ns, ret,
+        ret == 0 ? 0 : saved_errno);
+    payload_acm_markerf("event=payload_msm_early_ept_hint phase=%s conn=%u offset_ms=%llu ept_ns=%llu ret=%d errno=%d",
+        phase, connector_id, (unsigned long long)offset_ms,
+        (unsigned long long)hint.ept_ns, ret, ret == 0 ? 0 : saved_errno);
+    payload_hid_markerf("early_ept phase=%s conn=%u off=%llu ret=%d err=%d",
+        phase, connector_id, (unsigned long long)offset_ms, ret,
+        ret == 0 ? 0 : saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_msm_early_ept_hint phase=%s conn=%u offset_ms=%llu ret=%d errno=%d",
+        phase, connector_id, (unsigned long long)offset_ms, ret,
+        ret == 0 ? 0 : saved_errno);
+#endif
+    if (ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
 
 // @ref LLP 0120#d3-display-up-per-lane - corrected RM starts from a partially attached CRTC/plane state, so test a clean off/on KMS sequence.
 static int drm_atomic_disable_target(int fd, uint32_t connector_id,
@@ -5499,6 +5734,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     atomic.count_props_ptr = (uint64_t)(uintptr_t)counts;
     atomic.props_ptr = (uint64_t)(uintptr_t)props;
     atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
+    if (!test_only && target_options != 0 &&
+            target_options->set_msm_early_ept_hint) {
+        (void)drm_msm_early_ept_hint(fd, connector_id,
+            target_options->msm_early_ept_offset_ms, "pre-real-atomic");
+    }
     ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
     saved_errno = errno;
     kmsgf("event=payload_drm_atomic_result request=%u test_only=%d nonblock=%d flags=0x%x ret=%d errno=%d connector=%u crtc=%u plane=%u fb=%u",
@@ -7567,6 +7807,14 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.avr_step_state = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "early-ept80-brightness-16383-postmin") == 0 ||
+                strcmp(argv[10], "msm-early-ept80-brightness-16383-postmin") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - recovered MSM_EARLY_EPT is a pre-real-commit timing hint, not a KMS property.
+            post_min = 1;
+            target_options.set_msm_early_ept_hint = 1;
+            target_options.msm_early_ept_offset_ms = 80;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
         } else if (strcmp(argv[10], "frame-data-fb-brightness-16383-postmin") == 0 ||
                 strcmp(argv[10], "frame-data-brightness-16383-postmin") == 0 ||
                 strcmp(argv[10], "sde-frame-data-fb-brightness-16383-postmin") == 0) {
@@ -8285,6 +8533,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "read-file-chunks-optional") == 0 && argc == 5) {
         return cmd_read_file_chunks_optional(line_number, argv);
+    }
+    if (strcmp(command, "file-grep") == 0 && argc == 6) {
+        return cmd_file_grep(line_number, argv, 0);
+    }
+    if (strcmp(command, "file-grep-optional") == 0 && argc == 6) {
+        return cmd_file_grep(line_number, argv, 1);
     }
     if (strcmp(command, "read-file-hex") == 0 && argc == 5) {
         return cmd_read_file_hex(line_number, argv);
