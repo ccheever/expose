@@ -4879,11 +4879,17 @@ static void display_log_dsi_minimal(const char *phase) {
 
 // @ref LLP 0120#d3-display-up-per-lane - Silver 102 held a valid framebuffer while actual_brightness stayed zero; send DCS brightness while that fd is still alive.
 static void display_send_foreground_dcs_brightness(int line_number,
-        const char *phase) {
-    char label[] = "foreground_dcs_brightness_3fff";
+        const char *phase, int raw_payload) {
+    char label_packet[] = "foreground_dcs_brightness_3fff";
+    char label_raw[] = "foreground_raw_dcs_brightness_3fff";
     char path[] = "/sys/kernel/debug/dri/0/DSI-1/tx_cmd";
-    char hex[] = "39010000140003513fff";
-    char *argv[3] = { label, path, hex };
+    char hex_packet[] = "39010000140003513fff";
+    char hex_raw[] = "513fff";
+    char *argv[3] = {
+        raw_payload ? label_raw : label_packet,
+        path,
+        raw_payload ? hex_raw : hex_packet
+    };
     int enable_ret;
     int enable_errno = 0;
 
@@ -4894,15 +4900,18 @@ static void display_send_foreground_dcs_brightness(int line_number,
         enable_errno = errno;
     }
 
-    kmsgf("event=payload_display_dcs_foreground_begin phase=%s enable_cmd_dma_ret=%d errno=%d hex=%s",
-        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
-    payload_acm_markerf("event=payload_display_dcs_foreground_begin phase=%s enable_ret=%d errno=%d hex=%s",
-        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+    kmsgf("event=payload_display_dcs_foreground_begin phase=%s raw=%d enable_cmd_dma_ret=%d errno=%d hex=%s",
+        phase, raw_payload, enable_ret, enable_ret == 0 ? 0 : enable_errno,
+        argv[2]);
+    payload_acm_markerf("event=payload_display_dcs_foreground_begin phase=%s raw=%d enable_ret=%d errno=%d hex=%s",
+        phase, raw_payload, enable_ret, enable_ret == 0 ? 0 : enable_errno,
+        argv[2]);
     payload_hid_markerf("fg_dcs_begin phase=%s enable=%d/%d", phase,
         enable_ret, enable_ret == 0 ? 0 : enable_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_display_dcs_foreground_begin phase=%s enable_ret=%d errno=%d hex=%s",
-        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+    pmsg_markerf("event=payload_display_dcs_foreground_begin phase=%s raw=%d enable_ret=%d errno=%d hex=%s",
+        phase, raw_payload, enable_ret, enable_ret == 0 ? 0 : enable_errno,
+        argv[2]);
 #endif
 
     (void)cmd_write_file_hexline(line_number, argv, 1);
@@ -8752,7 +8761,8 @@ static int drm_atomic_repaint_pump_sleep(int fd, uint32_t crtc_id,
         uint32_t fb0, void *map0, const struct drm_mode_create_dumb *dumb0,
         uint32_t fb1, void *map1, const struct drm_mode_create_dumb *dumb1,
         const char *label, const char *phase, unsigned int seconds,
-        unsigned int *tick_io, int line_number, int pulse_dcs_brightness) {
+        unsigned int *tick_io, int line_number, int pulse_dcs_brightness,
+        int raw_dcs_brightness) {
     const unsigned int period_ms = 500;
     unsigned int steps = (seconds * 1000U) / period_ms;
     unsigned int i;
@@ -8837,7 +8847,7 @@ static int drm_atomic_repaint_pump_sleep(int fd, uint32_t crtc_id,
             display_log_backlight_minimal(sample_phase, 0);
             if (pulse_dcs_brightness) {
                 display_send_foreground_dcs_brightness(line_number,
-                    sample_phase);
+                    sample_phase, raw_dcs_brightness);
             }
             rm69260_log_live_counters(line_number, sample_phase);
         }
@@ -11222,6 +11232,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int child_core_observe = 0;
     int foreground_commit = 0;
     int foreground_dcs_brightness = 0;
+    int foreground_raw_dcs_brightness = 0;
     int animate_framebuffer = 0;
     int atomic_repaint_pump = 0;
     int keyboard_observe = 0;
@@ -11534,6 +11545,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "silver-rainbow-atomic-repaint") == 0 ||
                 strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs-brightness") == 0 ||
                 strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0 ||
+                strcmp(argv[10], "silver-rainbow-atomic-repaint-raw-dcs") == 0 ||
                 strcmp(argv[10], "silver-rainbow-keyboard-observe") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - transient rainbow now needs real FB_ID flips, not mmap-only redraws.
             post_min = 1;
@@ -11556,6 +11568,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs-brightness") == 0 ||
                     strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0) {
                 foreground_dcs_brightness = 1;
+            }
+            if (strcmp(argv[10], "silver-rainbow-atomic-repaint-raw-dcs") == 0) {
+                foreground_dcs_brightness = 1;
+                foreground_raw_dcs_brightness = 1;
             }
             if (strcmp(argv[10], "silver-rainbow-keyboard-observe") == 0) {
                 keyboard_observe = 1;
@@ -12460,7 +12476,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             rm69260_log_live_counters(line_number, "target-foreground-post");
             if (foreground_dcs_brightness) {
                 display_send_foreground_dcs_brightness(line_number,
-                    "target-foreground-dcs");
+                    "target-foreground-dcs", foreground_raw_dcs_brightness);
                 drm_log_post_minimal(fd, "target-foreground-dcs",
                     connector_id, crtc_id, plane_id);
                 drm_log_core_state(fd, "target-foreground-dcs-core",
@@ -12475,7 +12491,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
                     &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
                     &repaint_dumb, label, "target-foreground-p0-p3", 3,
-                    &animate_tick, line_number, foreground_dcs_brightness);
+                    &animate_tick, line_number, foreground_dcs_brightness,
+                    foreground_raw_dcs_brightness);
             } else if (animate_framebuffer) {
                 drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
                     dumb.height, (size_t)dumb.size, label,
@@ -12501,7 +12518,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
                     &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
                     &repaint_dumb, label, "target-foreground-p3-p15", 12,
-                    &animate_tick, line_number, foreground_dcs_brightness);
+                    &animate_tick, line_number, foreground_dcs_brightness,
+                    foreground_raw_dcs_brightness);
             } else if (animate_framebuffer) {
                 drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
                     dumb.height, (size_t)dumb.size, label,
@@ -12540,7 +12558,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                         &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
                         &repaint_dumb, label, "target-foreground-hold",
                         (unsigned int)(hold_seconds - 15), &animate_tick,
-                        line_number, foreground_dcs_brightness);
+                        line_number, foreground_dcs_brightness,
+                        foreground_raw_dcs_brightness);
                 } else if (animate_framebuffer) {
                     drm_frame_pump_sleep((uint32_t *)map, dumb.pitch,
                         dumb.width, dumb.height, (size_t)dumb.size, label,
