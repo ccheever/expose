@@ -188,6 +188,46 @@ Repeat check: `bootimg-d6-pink-rm69260-kickoff-snapshot-061-repeat-002` reran th
 - Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260429T220311Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
 - These runs extend Pink installed-mode coverage to the latest blocking-commit and full SGM/SDE debugfs closure images. They do not add Pink same-boot telemetry or a new physical panel observation.
 
+2026-04-30 UTC installed-mode D6 `105`-`107` branch safety results:
+
+- `bootimg-d6-clear-drm-rm69260-pre-null-allplanes-lp-foreground-hid-105` staged to Windows with probe SHA-256 `38b98b5d6b04eac2e995a9d1bc059e9110e034f17257f0d28d36f02afcb38fe0` and passed as `bootimg-d6-pink-rm69260-prenull-allplanes-lp-105-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260430T093800Z-bootimg-d6-pink-rm69260-prenull-allplanes-lp-105-installed.zip`
+- Zip SHA-256: `224bb35cd760ff36a9a2f6465ab25e59116b2e1ddcea728def2fbaf703b05e25`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260430T093819Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- `bootimg-d6-clear-drm-rm69260-panel-feature-inventory-hid-106` staged to Windows with probe SHA-256 `8859a11edc1899d8c209cd4add27ecee8d3658e64357cb21003c871195fb03a9` and passed as `bootimg-d6-pink-rm69260-panel-feature-inventory-106-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260430T093329Z-bootimg-d6-pink-rm69260-panel-feature-inventory-106-installed.zip`
+- Zip SHA-256: `12d437ab6247f3913497dcb1079e916dc0986a2f8b51bec1fbc1714a34ab40a6`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260430T093345Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- `bootimg-d6-clear-drm-rm69260-demura-backlight-crtc-hid-107` staged to Windows with probe SHA-256 `8a40f888f1c5e1682402e5a832ef36ed8380e71b4c30e8c8dafc61d178afa9f8` and passed as `bootimg-d6-pink-rm69260-demura-backlight-crtc-107-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260430T092933Z-bootimg-d6-pink-rm69260-demura-backlight-crtc-107-installed.zip`
+- Zip SHA-256: `0cd650ea8ad5ae256cbada3a0a2cdc1a9e7e54fda792cfad9211c2c65b4e47b9`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260430T092950Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- These runs extend Pink installed-mode coverage through the current Clear HID branch anchor, panel-feature inventory, and DEMURA/backlight/CRTC probe. They do not add Pink same-boot telemetry or a new physical panel observation.
+
+2026-04-30 UTC installed-mode D6 `108` reset-CRTC safety result:
+
+- `bootimg-d6-clear-drm-rm69260-panel-feature-reset-crtc-hid-108` staged to Windows with probe SHA-256 `30a6295f8867d27aa71329da95b8d44a74ce3895437a6b2a09a159f6c1d93c1d` and passed as `bootimg-d6-pink-rm69260-panel-feature-reset-crtc-108-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260430T094618Z-bootimg-d6-pink-rm69260-panel-feature-reset-crtc-108-installed.zip`
+- Zip SHA-256: `fc486644599ea9a2cfa8bfd33d0f95129a014f166edd2a99a9fabea36483474a`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260430T094634Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- This was a Pink installed-mode survivability check for the built reset-CRTC panel-feature image after Clear stopped enumerating on Mac USB. It does not provide payload telemetry, and `bootimg-d6-clear-drm-rm69260-panel-feature-real-hid-108` remains unrun on Pink.
+
+2026-04-30 UTC installed-mode D6 `109`-`111` reset-panel-feature safety results:
+
+- Intermediate `bootimg-d6-clear-drm-rm69260-panel-feature-reset-batch-crtc-hid-109` staged to Windows with probe SHA-256 `5e4447e439439571fdacb43c5b57aa1bd77eed17e06446cb781f4ce9fbf46094` and passed as `bootimg-d6-pink-rm69260-panel-feature-reset-batch-crtc-109-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260430T095806Z-bootimg-d6-pink-rm69260-panel-feature-reset-batch-crtc-109-installed.zip`
+- Zip SHA-256: `de69bec0c30f409c3525f5320cb0d49d675642df0657028d576628287a45c13c`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260430T095820Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- Current `bootimg-d6-clear-drm-rm69260-panel-feature-reset-batch-crtc-hid-110` staged to Windows with probe SHA-256 `c24b3089315198264f97f4db27da1fd0573a249d95b1c26b20b895c653c9b316` and passed as `bootimg-d6-pink-rm69260-panel-feature-reset-batch-crtc-110-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260430T100601Z-bootimg-d6-pink-rm69260-panel-feature-reset-batch-crtc-110-installed.zip`
+- Zip SHA-256: `6f775f27779281cf17d7d7c618ebc2bf128568b9e36d4fb198469bad8124544c`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260430T100613Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- `bootimg-d6-clear-drm-rm69260-panel-feature-reset-in-null-hid-111` staged to Windows with probe SHA-256 `d59f758b54a625a527d07dc87e54e5f87a50163f8d40c39a0e1b1fbdbff677a5` and passed as `bootimg-d6-pink-rm69260-panel-feature-reset-in-null-111-installed`.
+- Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260430T101056Z-bootimg-d6-pink-rm69260-panel-feature-reset-in-null-111-installed.zip`
+- Zip SHA-256: `c54a9e516bc05d17487c91818df3c148493fc71e9d937ea12576183601e5b683`
+- Local review: `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260430T101109Z`, `status=passed`, `gap_count=0`, `probe_fastboot_ok=True`, `restore_boot_ok=True`
+- These runs extend Pink installed-mode survivability through the reset-batch and reset-in-null panel-feature variants. They still do not provide same-boot telemetry or a physical visibility claim, and `bootimg-d6-clear-drm-rm69260-panel-feature-real-hid-109` remains parked for a stronger same-boot lane rather than Pink installed-mode.
+
 For the normal installed-mode bench session, prefer the wrapper so pre/post passive captures and export happen consistently:
 
 ```powershell
