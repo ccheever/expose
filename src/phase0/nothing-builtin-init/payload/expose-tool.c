@@ -68,6 +68,7 @@
 #define EXPOSE_PAYLOAD_ACM_SYSFS_DEV "/sys/class/tty/ttyGS0/dev"
 #define EXPOSE_PAYLOAD_HID_DEV "/dev/hidg0"
 #define EXPOSE_PAYLOAD_HID_SYSFS_DEV "/sys/class/hidg/hidg0/dev"
+#define EXPOSE_DRM_STOCK_FENCE_WAIT_MS 1000
 #ifndef DRM_PROP_NAME_LEN
 #define DRM_PROP_NAME_LEN 32
 #endif
@@ -2087,6 +2088,22 @@ struct find_file_string_context {
     char output[MAX_IO_BYTES + 1];
 };
 
+struct find_path_name_context {
+    const char *label;
+    const char *root;
+    const char *needle;
+    size_t root_len;
+    size_t needle_len;
+    size_t max_hits;
+    size_t max_depth;
+    size_t hits;
+    size_t dirs;
+    size_t nodes;
+    size_t output_len;
+    int truncated;
+    char output[MAX_IO_BYTES + 1];
+};
+
 static int bytes_contain_string(const unsigned char *haystack, ssize_t haystack_len,
         const char *needle, size_t needle_len) {
     ssize_t i;
@@ -2130,6 +2147,187 @@ static int bytes_contain_string_ci(const unsigned char *haystack,
             return 1;
         }
     }
+    return 0;
+}
+
+static const char *find_path_name_relative_path(
+        const struct find_path_name_context *ctx, const char *path) {
+    if (ctx->root_len > 0 && strncmp(path, ctx->root, ctx->root_len) == 0) {
+        if (path[ctx->root_len] == '/') {
+            return path + ctx->root_len + 1;
+        }
+        if (path[ctx->root_len] == '\0') {
+            return ".";
+        }
+    }
+    return path;
+}
+
+static void find_path_name_append_output(struct find_path_name_context *ctx,
+        const char *path, const struct stat *st) {
+    const char *relative_path = find_path_name_relative_path(ctx, path);
+    char type = '?';
+    int written;
+
+    if (S_ISDIR(st->st_mode)) {
+        type = 'd';
+    } else if (S_ISREG(st->st_mode)) {
+        type = 'f';
+    } else if (S_ISLNK(st->st_mode)) {
+        type = 'l';
+    }
+
+    if (ctx->output_len >= MAX_IO_BYTES) {
+        ctx->truncated = 1;
+        return;
+    }
+    written = snprintf(ctx->output + ctx->output_len,
+        sizeof(ctx->output) - ctx->output_len, "%c\t%s\n", type, path);
+    if (written < 0) {
+        ctx->truncated = 1;
+        return;
+    }
+    if ((size_t)written >= sizeof(ctx->output) - ctx->output_len) {
+        ctx->output_len = MAX_IO_BYTES;
+        ctx->output[MAX_IO_BYTES] = '\0';
+        ctx->truncated = 1;
+        return;
+    }
+    ctx->output_len += (size_t)written;
+
+    kmsgf("event=payload_find_path_name_hit label=%s idx=%zu type=%c path=%s",
+        ctx->label, ctx->hits, type, path);
+    payload_acm_markerf("event=payload_find_path_name_hit label=%s idx=%zu type=%c path=%.220s",
+        ctx->label, ctx->hits, type, path);
+    payload_hid_markerf("ph l=%s i=%zu d=%.38s",
+        ctx->label, ctx->hits, relative_path);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_find_path_name_hit label=%s idx=%zu path=%.120s",
+        ctx->label, ctx->hits, relative_path);
+#endif
+}
+
+static void find_path_name_walk(struct find_path_name_context *ctx,
+        const char *path, size_t depth) {
+    DIR *dir;
+    struct dirent *entry;
+    struct stat st;
+    const char *base;
+
+    if (ctx->hits >= ctx->max_hits ||
+            (depth == 0 ? stat(path, &st) : lstat(path, &st)) != 0) {
+        return;
+    }
+
+    ctx->nodes++;
+    base = strrchr(path, '/');
+    base = base == 0 ? path : base + 1;
+    if (bytes_contain_string_ci((const unsigned char *)base,
+                (ssize_t)strlen(base), ctx->needle, ctx->needle_len)) {
+        find_path_name_append_output(ctx, path, &st);
+        ctx->hits++;
+        if (ctx->hits >= ctx->max_hits) {
+            return;
+        }
+    }
+
+    if (!S_ISDIR(st.st_mode) || depth >= ctx->max_depth) {
+        return;
+    }
+
+    dir = opendir(path);
+    if (dir == 0) {
+        return;
+    }
+    ctx->dirs++;
+    while ((entry = readdir(dir)) != 0 && ctx->hits < ctx->max_hits) {
+        char child[PATH_MAX];
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (snprintf(child, sizeof(child), "%s/%s", path, entry->d_name) >=
+                (int)sizeof(child)) {
+            ctx->truncated = 1;
+            continue;
+        }
+        find_path_name_walk(ctx, child, depth + 1);
+    }
+    (void)closedir(dir);
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - RM69260 refresh-command extraction needs same-boot DT path discovery before trying debugfs tx writes.
+static int cmd_find_path_name(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *root = argv[1];
+    const char *needle = argv[2];
+    const char *out_path = argv[5];
+    struct find_path_name_context ctx;
+    size_t max_hits;
+    size_t max_depth;
+
+    if (parse_size(argv[3], &max_hits, MAX_FIND_HITS) != 0 ||
+            parse_size(argv[4], &max_depth, MAX_FIND_DEPTH) != 0 ||
+            max_hits == 0 || max_depth == 0 || needle[0] == '\0') {
+        kmsgf("event=payload_arg_failed line=%d command=find-path-name",
+            line_number);
+        return optional ? 0 : -1;
+    }
+    if (!path_exists_quiet(root)) {
+        if (optional) {
+            kmsgf("event=payload_find_path_name_optional_missing line=%d label=%s root=%s",
+                line_number, label, root);
+            payload_acm_markerf("event=payload_find_path_name_optional_missing label=%s root=%s",
+                label, root);
+            payload_hid_markerf("path_missing l=%s", label);
+            return 0;
+        }
+        kmsgf("event=payload_find_path_name_failed line=%d label=%s root=%s step=root",
+            line_number, label, root);
+        return -1;
+    }
+
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.label = label;
+    ctx.root = root;
+    ctx.root_len = strlen(root);
+    ctx.needle = needle;
+    ctx.needle_len = strlen(needle);
+    ctx.max_hits = max_hits;
+    ctx.max_depth = max_depth;
+    find_path_name_walk(&ctx, root, 0);
+    if (ctx.output_len == 0) {
+        ctx.output_len = (size_t)snprintf(ctx.output, sizeof(ctx.output),
+            "hits=0 needle=%s root=%s nodes=%zu dirs=%zu\n",
+            needle, root, ctx.nodes, ctx.dirs);
+        if (ctx.output_len >= sizeof(ctx.output)) {
+            ctx.output_len = sizeof(ctx.output) - 1;
+            ctx.truncated = 1;
+        }
+    }
+
+    if (write_file(out_path, ctx.output, ctx.output_len) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, saved_errno);
+        payload_acm_markerf("event=payload_find_path_name_failed label=%s step=write errno=%d out=%s",
+            label, saved_errno, out_path);
+        return optional ? 0 : -1;
+    }
+
+    kmsgf("event=payload_find_path_name line=%d label=%s root=%s needle=%s hits=%zu nodes=%zu dirs=%zu max_hits=%zu max_depth=%zu truncated=%d out=%s",
+        line_number, label, root, needle, ctx.hits, ctx.nodes, ctx.dirs,
+        max_hits, max_depth, ctx.truncated, out_path);
+    payload_acm_markerf("event=payload_find_path_name label=%s root=%s needle=%s hits=%zu nodes=%zu dirs=%zu truncated=%d",
+        label, root, needle, ctx.hits, ctx.nodes, ctx.dirs, ctx.truncated);
+    payload_hid_markerf("path l=%s h=%zu n=%zu t=%d",
+        label, ctx.hits, ctx.nodes, ctx.truncated);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_find_path_name label=%s hits=%zu nodes=%zu truncated=%d",
+        label, ctx.hits, ctx.nodes, ctx.truncated);
+#endif
     return 0;
 }
 
@@ -4893,6 +5091,8 @@ struct drm_atomic_target_options {
     int no_allow_modeset;
     int pre_disable;
     int pre_null_commit;
+    int pre_null_event_read;
+    int set_stock_poweron_fences;
 };
 
 // @ref LLP 0120#d3-display-up-per-lane — vendor _sde_crtc_set_frame_data_buffers copies a 16-byte {count, fb_ids[3]} user struct.
@@ -4961,6 +5161,46 @@ static int drm_msm_early_ept_hint(int fd, uint32_t connector_id,
         return -1;
     }
     return 0;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - SDM PowerOn requests CRTC/connector fences around NullCommit and waits for the cached retire path.
+static void drm_wait_and_close_stock_fence(const char *phase,
+        const char *name, uint32_t request_index, int64_t fence_fd) {
+    struct pollfd pfd;
+    int ret;
+    int saved_errno;
+
+    if (fence_fd < 0 || fence_fd > INT_MAX) {
+        kmsgf("event=payload_drm_stock_poweron_fence_wait phase=%s name=%s request=%u fd=%lld result=no_fd",
+            phase, name, request_index, (long long)fence_fd);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_wait phase=%s name=%s req=%u fd=%lld result=no_fd",
+            phase, name, request_index, (long long)fence_fd);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_wait phase=%s name=%s req=%u fd=%lld result=no_fd",
+            phase, name, request_index, (long long)fence_fd);
+#endif
+        return;
+    }
+
+    memset(&pfd, 0, sizeof(pfd));
+    pfd.fd = (int)fence_fd;
+    pfd.events = POLLIN;
+    ret = poll(&pfd, 1, EXPOSE_DRM_STOCK_FENCE_WAIT_MS);
+    saved_errno = ret < 0 ? errno : 0;
+    kmsgf("event=payload_drm_stock_poweron_fence_wait phase=%s name=%s request=%u fd=%lld timeout_ms=%d ret=%d errno=%d revents=0x%x",
+        phase, name, request_index, (long long)fence_fd,
+        EXPOSE_DRM_STOCK_FENCE_WAIT_MS, ret, saved_errno, pfd.revents);
+    payload_acm_markerf("event=payload_drm_stock_poweron_fence_wait phase=%s name=%s req=%u fd=%lld ret=%d errno=%d revents=0x%x",
+        phase, name, request_index, (long long)fence_fd, ret, saved_errno,
+        pfd.revents);
+    payload_hid_markerf("stock_fence phase=%s name=%s ret=%d err=%d",
+        phase, name, ret, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_stock_poweron_fence_wait phase=%s name=%s req=%u fd=%lld ret=%d errno=%d revents=0x%x",
+        phase, name, request_index, (long long)fence_fd, ret, saved_errno,
+        pfd.revents);
+#endif
+    (void)close((int)fence_fd);
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - corrected RM starts from a partially attached CRTC/plane state, so test a clean off/on KMS sequence.
@@ -5109,13 +5349,16 @@ static int drm_atomic_disable_target(int fd, uint32_t connector_id,
 static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
         uint32_t crtc_id, uint32_t plane_id,
         const struct drm_mode_modeinfo *mode, int test_only,
-        uint32_t request_index) {
+        uint32_t request_index,
+        const struct drm_atomic_target_options *target_options) {
     struct drm_mode_create_blob blob;
     struct drm_mode_destroy_blob destroy_blob;
     struct drm_mode_atomic atomic;
     uint32_t conn_crtc_id = 0;
+    uint32_t conn_retire_fence = 0;
     uint32_t crtc_mode_id = 0;
     uint32_t crtc_active = 0;
+    uint32_t crtc_out_fence_ptr = 0;
     uint32_t plane_fb_id = 0;
     uint32_t plane_crtc_id = 0;
     uint32_t plane_src_x = 0;
@@ -5128,10 +5371,20 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     uint32_t plane_crtc_h = 0;
     uint32_t objs[3];
     uint32_t counts[3];
-    uint32_t props[16];
-    uint64_t values[16];
+    uint32_t props[20];
+    uint64_t values[20];
     uint32_t crtc_prop_offset;
     uint32_t plane_prop_offset;
+    int add_stock_poweron_fences = target_options != 0 &&
+        target_options->set_stock_poweron_fences && !test_only;
+    int have_conn_retire_fence = 0;
+    int have_crtc_out_fence_ptr = 0;
+    int64_t conn_retire_fence_fd = -1;
+    int64_t crtc_out_fence_fd = -1;
+    uint64_t conn_retire_fence_value =
+        (uint64_t)(uintptr_t)&conn_retire_fence_fd;
+    uint64_t crtc_out_fence_value =
+        (uint64_t)(uintptr_t)&crtc_out_fence_fd;
     int ret;
     int saved_errno;
 
@@ -5187,6 +5440,44 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
         errno = saved_errno;
         return -1;
     }
+    if (add_stock_poweron_fences) {
+        if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                    "RETIRE_FENCE", &conn_retire_fence, 0) == 0) {
+            have_conn_retire_fence = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset request=%u obj=connector id=%u name=RETIRE_FENCE present=%d prop=%u errno=%d ptr=%llu",
+            request_index, connector_id, have_conn_retire_fence,
+            conn_retire_fence, saved_errno,
+            (unsigned long long)conn_retire_fence_value);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset obj=connector id=%u name=RETIRE_FENCE present=%d prop=%u errno=%d",
+            connector_id, have_conn_retire_fence, conn_retire_fence,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset obj=connector name=RETIRE_FENCE present=%d prop=%u errno=%d",
+            have_conn_retire_fence, conn_retire_fence, saved_errno);
+#endif
+        if (drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
+                    "OUT_FENCE_PTR", &crtc_out_fence_ptr, 0) == 0) {
+            have_crtc_out_fence_ptr = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset request=%u obj=crtc id=%u name=OUT_FENCE_PTR present=%d prop=%u errno=%d ptr=%llu",
+            request_index, crtc_id, have_crtc_out_fence_ptr,
+            crtc_out_fence_ptr, saved_errno,
+            (unsigned long long)crtc_out_fence_value);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset obj=crtc id=%u name=OUT_FENCE_PTR present=%d prop=%u errno=%d",
+            crtc_id, have_crtc_out_fence_ptr, crtc_out_fence_ptr,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset obj=crtc name=OUT_FENCE_PTR present=%d prop=%u errno=%d",
+            have_crtc_out_fence_ptr, crtc_out_fence_ptr, saved_errno);
+#endif
+    }
 
     memset(&blob, 0, sizeof(blob));
     blob.data = (uint64_t)(uintptr_t)mode;
@@ -5209,6 +5500,11 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     counts[0] = 1;
     props[0] = conn_crtc_id;
     values[0] = crtc_id;
+    if (have_conn_retire_fence) {
+        props[counts[0]] = conn_retire_fence;
+        values[counts[0]] = conn_retire_fence_value;
+        counts[0]++;
+    }
 
     crtc_prop_offset = counts[0];
     objs[1] = crtc_id;
@@ -5217,6 +5513,11 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     values[crtc_prop_offset] = blob.blob_id;
     props[crtc_prop_offset + 1] = crtc_active;
     values[crtc_prop_offset + 1] = 1;
+    if (have_crtc_out_fence_ptr) {
+        props[crtc_prop_offset + counts[1]] = crtc_out_fence_ptr;
+        values[crtc_prop_offset + counts[1]] = crtc_out_fence_value;
+        counts[1]++;
+    }
 
     plane_prop_offset = crtc_prop_offset + counts[1];
     objs[2] = plane_id;
@@ -5253,6 +5554,23 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     atomic.props_ptr = (uint64_t)(uintptr_t)props;
     atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
 
+    if (add_stock_poweron_fences) {
+        kmsgf("event=payload_drm_stock_poweron_fence_request phase=null_modeset request=%u conn_prop=%u conn_ptr=%llu crtc_prop=%u crtc_ptr=%llu count0=%u count1=%u",
+            request_index, have_conn_retire_fence ? conn_retire_fence : 0,
+            (unsigned long long)conn_retire_fence_value,
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            (unsigned long long)crtc_out_fence_value, counts[0], counts[1]);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_request phase=null_modeset req=%u conn_prop=%u crtc_prop=%u count=%u/%u",
+            request_index, have_conn_retire_fence ? conn_retire_fence : 0,
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            counts[0], counts[1]);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_request phase=null_modeset req=%u conn_prop=%u crtc_prop=%u",
+            request_index, have_conn_retire_fence ? conn_retire_fence : 0,
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0);
+#endif
+    }
+
     ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
     saved_errno = errno;
     kmsgf("event=payload_drm_null_modeset_result request=%u test_only=%d flags=0x%x ret=%d errno=%d connector=%u crtc=%u plane=%u mode_blob=%u",
@@ -5269,6 +5587,30 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     pmsg_markerf("event=payload_drm_null_modeset_result req=%u test=%d ret=%d errno=%d",
         request_index, test_only, ret, ret == 0 ? 0 : saved_errno);
 #endif
+    if (add_stock_poweron_fences) {
+        kmsgf("event=payload_drm_stock_poweron_fence_result phase=null_modeset request=%u ret=%d errno=%d conn_retire_fd=%lld crtc_out_fd=%lld",
+            request_index, ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_result phase=null_modeset req=%u ret=%d errno=%d conn_fd=%lld crtc_fd=%lld",
+            request_index, ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+        payload_hid_markerf("stock_fence_result phase=null ret=%d err=%d cf=%lld of=%lld",
+            ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_result phase=null_modeset req=%u ret=%d errno=%d conn_fd=%lld crtc_fd=%lld",
+            request_index, ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+#endif
+        drm_wait_and_close_stock_fence("null_modeset", "connector_retire",
+            request_index, conn_retire_fence_fd);
+        drm_wait_and_close_stock_fence("null_modeset", "crtc_out",
+            request_index, crtc_out_fence_fd);
+    }
 
     memset(&destroy_blob, 0, sizeof(destroy_blob));
     destroy_blob.blob_id = blob.blob_id;
@@ -5301,10 +5643,12 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t conn_dyn_transfer_time = 0;
     uint32_t conn_roi_v1 = 0;
     uint32_t conn_brightness = 0;
+    uint32_t conn_retire_fence = 0;
     uint32_t crtc_mode_id = 0;
     uint32_t crtc_active = 0;
     uint32_t crtc_roi_v1 = 0;
     uint32_t crtc_frame_data = 0;
+    uint32_t crtc_out_fence_ptr = 0;
     uint32_t plane_fb_id = 0;
     uint32_t plane_crtc_id = 0;
     uint32_t plane_src_x = 0;
@@ -5317,8 +5661,8 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t plane_crtc_h = 0;
     uint32_t objs[3];
     uint32_t counts[3];
-    uint32_t props[32];
-    uint64_t values[32];
+    uint32_t props[40];
+    uint64_t values[40];
     uint32_t crtc_prop_offset;
     uint32_t plane_prop_offset;
     struct expose_sde_drm_roi_v1 conn_roi;
@@ -5327,6 +5671,16 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint64_t conn_roi_value = 0;
     uint64_t crtc_roi_value = 0;
     uint64_t crtc_frame_data_value = 0;
+    int add_stock_poweron_fences = target_options != 0 &&
+        target_options->set_stock_poweron_fences && !test_only;
+    int have_conn_retire_fence = 0;
+    int have_crtc_out_fence_ptr = 0;
+    int64_t conn_retire_fence_fd = -1;
+    int64_t crtc_out_fence_fd = -1;
+    uint64_t conn_retire_fence_value =
+        (uint64_t)(uintptr_t)&conn_retire_fence_fd;
+    uint64_t crtc_out_fence_value =
+        (uint64_t)(uintptr_t)&crtc_out_fence_fd;
     int ret;
     int saved_errno;
 
@@ -5610,6 +5964,44 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
 #endif
         errno = saved_errno;
         return -1;
+    }
+    if (add_stock_poweron_fences) {
+        if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                    "RETIRE_FENCE", &conn_retire_fence, 0) == 0) {
+            have_conn_retire_fence = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_prop phase=atomic request=%u obj=connector id=%u name=RETIRE_FENCE present=%d prop=%u errno=%d ptr=%llu",
+            request_index, connector_id, have_conn_retire_fence,
+            conn_retire_fence, saved_errno,
+            (unsigned long long)conn_retire_fence_value);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_prop phase=atomic obj=connector id=%u name=RETIRE_FENCE present=%d prop=%u errno=%d",
+            connector_id, have_conn_retire_fence, conn_retire_fence,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_prop phase=atomic obj=connector name=RETIRE_FENCE present=%d prop=%u errno=%d",
+            have_conn_retire_fence, conn_retire_fence, saved_errno);
+#endif
+        if (drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
+                    "OUT_FENCE_PTR", &crtc_out_fence_ptr, 0) == 0) {
+            have_crtc_out_fence_ptr = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_prop phase=atomic request=%u obj=crtc id=%u name=OUT_FENCE_PTR present=%d prop=%u errno=%d ptr=%llu",
+            request_index, crtc_id, have_crtc_out_fence_ptr,
+            crtc_out_fence_ptr, saved_errno,
+            (unsigned long long)crtc_out_fence_value);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_prop phase=atomic obj=crtc id=%u name=OUT_FENCE_PTR present=%d prop=%u errno=%d",
+            crtc_id, have_crtc_out_fence_ptr, crtc_out_fence_ptr,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_prop phase=atomic obj=crtc name=OUT_FENCE_PTR present=%d prop=%u errno=%d",
+            have_crtc_out_fence_ptr, crtc_out_fence_ptr, saved_errno);
+#endif
     }
     kmsgf("event=payload_drm_atomic_prop_ids conn_crtc=%u crtc_mode=%u crtc_active=%u plane_fb=%u plane_crtc=%u src=%u/%u/%u/%u crtc_box=%u/%u/%u/%u",
         conn_crtc_id, crtc_mode_id, crtc_active, plane_fb_id, plane_crtc_id,
@@ -5910,6 +6302,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         values[counts[0]] = target_options->brightness;
         counts[0]++;
     }
+    if (have_conn_retire_fence) {
+        props[counts[0]] = conn_retire_fence;
+        values[counts[0]] = conn_retire_fence_value;
+        counts[0]++;
+    }
 
     crtc_prop_offset = counts[0];
     objs[1] = crtc_id;
@@ -5926,6 +6323,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     if (target_options != 0 && target_options->set_crtc_frame_data_fb) {
         props[crtc_prop_offset + counts[1]] = crtc_frame_data;
         values[crtc_prop_offset + counts[1]] = crtc_frame_data_value;
+        counts[1]++;
+    }
+    if (have_crtc_out_fence_ptr) {
+        props[crtc_prop_offset + counts[1]] = crtc_out_fence_ptr;
+        values[crtc_prop_offset + counts[1]] = crtc_out_fence_value;
         counts[1]++;
     }
 
@@ -6114,6 +6516,22 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         (void)drm_msm_early_ept_hint(fd, connector_id,
             target_options->msm_early_ept_offset_ms, "pre-real-atomic");
     }
+    if (add_stock_poweron_fences) {
+        kmsgf("event=payload_drm_stock_poweron_fence_request phase=atomic request=%u conn_prop=%u conn_ptr=%llu crtc_prop=%u crtc_ptr=%llu count0=%u count1=%u",
+            request_index, have_conn_retire_fence ? conn_retire_fence : 0,
+            (unsigned long long)conn_retire_fence_value,
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            (unsigned long long)crtc_out_fence_value, counts[0], counts[1]);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_request phase=atomic req=%u conn_prop=%u crtc_prop=%u count=%u/%u",
+            request_index, have_conn_retire_fence ? conn_retire_fence : 0,
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            counts[0], counts[1]);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_request phase=atomic req=%u conn_prop=%u crtc_prop=%u",
+            request_index, have_conn_retire_fence ? conn_retire_fence : 0,
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0);
+#endif
+    }
     ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
     saved_errno = errno;
     kmsgf("event=payload_drm_atomic_result request=%u test_only=%d nonblock=%d flags=0x%x ret=%d errno=%d connector=%u crtc=%u plane=%u fb=%u",
@@ -6131,6 +6549,30 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         request_index, test_only, nonblock, ret,
         ret == 0 ? 0 : saved_errno);
 #endif
+    if (add_stock_poweron_fences) {
+        kmsgf("event=payload_drm_stock_poweron_fence_result phase=atomic request=%u ret=%d errno=%d conn_retire_fd=%lld crtc_out_fd=%lld",
+            request_index, ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_result phase=atomic req=%u ret=%d errno=%d conn_fd=%lld crtc_fd=%lld",
+            request_index, ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+        payload_hid_markerf("stock_fence_result phase=atomic ret=%d err=%d cf=%lld of=%lld",
+            ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_result phase=atomic req=%u ret=%d errno=%d conn_fd=%lld crtc_fd=%lld",
+            request_index, ret, ret == 0 ? 0 : saved_errno,
+            (long long)conn_retire_fence_fd,
+            (long long)crtc_out_fence_fd);
+#endif
+        drm_wait_and_close_stock_fence("atomic", "connector_retire",
+            request_index, conn_retire_fence_fd);
+        drm_wait_and_close_stock_fence("atomic", "crtc_out",
+            request_index, crtc_out_fence_fd);
+    }
 
     memset(&destroy_blob, 0, sizeof(destroy_blob));
     destroy_blob.blob_id = blob.blob_id;
@@ -7984,7 +8426,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     void *map = MAP_FAILED;
     char fb_method[16];
     char fb_format_name[5];
-    char summary[1536];
+    char summary[2048];
 
     memset(&res, 0, sizeof(res));
     memset(&mode, 0, sizeof(mode));
@@ -8109,6 +8551,45 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             post_min = 1;
             post_debugfs_cmd_dma = 1;
             target_options.pre_null_commit = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-wait-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-wait-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-wait-brightness-16383-cmd-dma") == 0) {
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "stock-poweron-fences-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-poweron-fences-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "pre-null-fences-brightness-16383-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - stock SDM PowerOn attaches OUT_FENCE_PTR/RETIRE_FENCE around NullCommit before layer composition.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.set_stock_poweron_fences = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-ab24-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-ab24-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-ab24-brightness-16383-cmd-dma") == 0) {
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-wait-ab24-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-wait-ab24-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-wait-ab24-brightness-16383-cmd-dma") == 0) {
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
         } else if (strcmp(argv[10], "brightness-16383-postmin") == 0 ||
@@ -8270,7 +8751,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -8279,6 +8760,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
         target_options.pre_disable, target_options.pre_null_commit,
+        target_options.set_stock_poweron_fences,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -8303,13 +8785,14 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
+    pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         hold_seconds,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
         target_options.pre_disable, target_options.pre_null_commit,
+        target_options.set_stock_poweron_fences,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -8400,7 +8883,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         pmsg_markerf("event=payload_drm_target_step step=pre_null_test");
 #endif
         if (drm_atomic_null_modeset(fd, connector_id, crtc_id, plane_id,
-                    &mode, 1, 0) != 0) {
+                    &mode, 1, 0, &target_options) != 0) {
             saved_errno = errno;
             goto out;
         }
@@ -8409,7 +8892,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         pmsg_markerf("event=payload_drm_target_step step=pre_null_commit");
 #endif
         if (drm_atomic_null_modeset(fd, connector_id, crtc_id, plane_id,
-                    &mode, 0, 0) != 0) {
+                    &mode, 0, 0, &target_options) != 0) {
             saved_errno = errno;
             goto out;
         }
@@ -8418,6 +8901,24 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             display_log_backlight_minimal("target-pre-null", 1);
             drm_log_post_minimal(fd, "target-pre-null", connector_id,
                 crtc_id, plane_id);
+        }
+        if (target_options.pre_null_event_read) {
+            // @ref LLP 0120#d3-display-up-per-lane - CRTC 164 maps to sde-crtc-0 in current RM69260 evidence; stock SDM waits on cached retire after NullCommit.
+            (void)read_file_chunks_timeout_optional_emit(line_number,
+                "pre_null_c0_retire",
+                "/sys/class/drm/card0-sde-crtc-0/retire_frame_event",
+                256, 64, 500,
+                "/tmp/expose-control/pre-null-c0-retire.txt");
+            (void)read_file_chunks_timeout_optional_emit(line_number,
+                "pre_null_c0_vsync",
+                "/sys/class/drm/card0-sde-crtc-0/vsync_event",
+                256, 64, 500,
+                "/tmp/expose-control/pre-null-c0-vsync.txt");
+            (void)read_file_chunks_timeout_optional_emit(line_number,
+                "pre_null_c0_fps",
+                "/sys/class/drm/card0-sde-crtc-0/measured_fps",
+                256, 64, 500,
+                "/tmp/expose-control/pre-null-c0-fps.txt");
         }
         usleep(250000);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -8669,11 +9170,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)write_all(pipe_fds[1], child_summary,
                     (size_t)child_summary_len);
             }
-            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
                 label, child_result, child_errno, hold_seconds, post_diag,
                 post_min, post_debugfs, post_debugfs_mini,
                 post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
                 target_options.pre_disable, target_options.pre_null_commit,
+                target_options.set_stock_poweron_fences,
                 target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
@@ -8698,11 +9200,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     child_result, child_errno, hold_seconds);
             }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
+            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu",
                 child_result, child_errno, hold_seconds, post_diag, post_min,
                 post_debugfs, post_debugfs_mini, post_debugfs_cmd_dma,
                 keyboard_observe, real_nonblock, target_options.pre_disable,
                 target_options.pre_null_commit,
+                target_options.set_stock_poweron_fences,
                 target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
@@ -8839,7 +9342,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\npre_disable=%d\npre_null_commit=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\nframe_data_fb_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\npre_disable=%d\npre_null_commit=%d\npre_null_event_read=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\nframe_data_fb_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -8847,7 +9350,8 @@ out:
         saved_errno, child_pending, post_diag, post_min, post_debugfs,
         post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
         real_nonblock, target_options.pre_disable,
-        target_options.pre_null_commit, target_option,
+        target_options.pre_null_commit, target_options.pre_null_event_read,
+        target_options.set_stock_poweron_fences, target_option,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -8898,10 +9402,11 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d pre_disable=%d pre_null=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
+    pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d pre_disable=%d pre_null=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
         target_options.pre_disable, target_options.pre_null_commit,
+        target_options.set_stock_poweron_fences,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -9036,6 +9541,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "find-file-string-optional") == 0 && argc == 7) {
         return cmd_find_file_string(line_number, argv, 1);
+    }
+    if (strcmp(command, "find-path-name") == 0 && argc == 6) {
+        return cmd_find_path_name(line_number, argv, 0);
+    }
+    if (strcmp(command, "find-path-name-optional") == 0 && argc == 6) {
+        return cmd_find_path_name(line_number, argv, 1);
     }
     if (strcmp(command, "kmsg-grep") == 0 && argc == 5) {
         return cmd_kmsg_grep(line_number, argv, 0);
