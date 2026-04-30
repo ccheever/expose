@@ -1,0 +1,70 @@
+# Expose stage0 D3 RM69260 active-CRTC plane-only payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - this is the true plane-only smoke: GETCRTC on active CRTC 164, no connector/CRTC modeset props.
+log begin d3 drm rm69260 active crtc plane only payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional pre_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-pre.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-timeout-optional pre_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/pre-c0-vsync.txt
+read-file-chunks-timeout-optional pre_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/pre-c0-retire.txt
+read-file-chunks-timeout-optional pre_c2_vsync /sys/class/drm/card0-sde-crtc-2/vsync_event 256 64 250 /tmp/expose-control/pre-c2-vsync.txt
+read-file-chunks-timeout-optional pre_c2_retire /sys/class/drm/card0-sde-crtc-2/retire_frame_event 256 64 250 /tmp/expose-control/pre-c2-retire.txt
+drm-core-state rm69260-plane-only-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional trace_buffer_small /sys/kernel/tracing/buffer_size_kb 96
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional sde_evtlog_enable /sys/kernel/tracing/events/sde/sde_evtlog/enable 1
+write-file-line-optional sde_hw_fence_enable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 1
+write-file-line-optional sde_perf_update_enable /sys/kernel/tracing/events/sde/sde_perf_crtc_update/enable 1
+write-file-line-optional sde_underrun_enable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 1
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_pre_plane_only
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+
+drm-smoke d3-drm-rm69260-plane-only /dev/dri/card0 8 12 /tmp/expose-control/drm-smoke.txt 164
+write-file-line-optional trace_marker_post /sys/kernel/tracing/trace_marker expose_post_plane_only
+read-file drm_smoke_result /tmp/expose-control/drm-smoke.txt 1536 /tmp/expose-control/drm-smoke-readback.txt
+
+log sample rm69260 plane only post
+drm-core-state rm69260-plane-only-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
+read-file-chunks-optional post_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-post.txt
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+read-file-chunks-optional post_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-post.txt
+read-file-chunks-optional post_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-post.txt
+read-file-chunks-optional post_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-post.txt
+read-file-chunks-timeout-optional post_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/post-c0-vsync.txt
+read-file-chunks-timeout-optional post_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/post-c0-retire.txt
+read-file-chunks-timeout-optional post_c2_vsync /sys/class/drm/card0-sde-crtc-2/vsync_event 256 64 250 /tmp/expose-control/post-c2-vsync.txt
+read-file-chunks-timeout-optional post_c2_retire /sys/class/drm/card0-sde-crtc-2/retire_frame_event 256 64 250 /tmp/expose-control/post-c2-retire.txt
+
+file-grep-optional trace_grep_plane /sys/kernel/tracing/trace plane 98304 12 /tmp/expose-control/trace-grep-plane.txt
+file-grep-optional trace_grep_setplane /sys/kernel/tracing/trace setplane 98304 8 /tmp/expose-control/trace-grep-setplane.txt
+file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 98304 12 /tmp/expose-control/trace-grep-retire.txt
+file-grep-optional trace_grep_vsync /sys/kernel/tracing/trace vsync 98304 16 /tmp/expose-control/trace-grep-vsync.txt
+file-grep-optional trace_grep_wait_timeout /sys/kernel/tracing/trace _sde_encoder_wait_timeout 98304 8 /tmp/expose-control/trace-grep-wait-timeout.txt
+file-grep-optional trace_grep_wait_irq /sys/kernel/tracing/trace sde_encoder_helper_wait_for_irq 98304 8 /tmp/expose-control/trace-grep-wait-irq.txt
+file-grep-optional trace_grep_complete /sys/kernel/tracing/trace sde_encoder_complete_commit 98304 8 /tmp/expose-control/trace-grep-complete.txt
+file-grep-optional trace_grep_frame_work /sys/kernel/tracing/trace sde_crtc_frame_event_work 98304 8 /tmp/expose-control/trace-grep-frame-work.txt
+file-grep-optional trace_grep_event_notify /sys/kernel/tracing/trace sde_crtc_event_notify 98304 8 /tmp/expose-control/trace-grep-event-notify.txt
+file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 98304 16 /tmp/expose-control/trace-grep-vblank.txt
+read-file-chunks-optional trace_wait_timeout_full /tmp/expose-control/trace-grep-wait-timeout.txt 1024 44 /tmp/expose-control/trace-wait-timeout-full.txt
+read-file-chunks-optional trace_wait_irq_full /tmp/expose-control/trace-grep-wait-irq.txt 1024 44 /tmp/expose-control/trace-wait-irq-full.txt
+read-file-chunks-optional trace_event_notify_full /tmp/expose-control/trace-grep-event-notify.txt 1024 44 /tmp/expose-control/trace-event-notify-full.txt
+read-file-chunks-optional trace_frame_work_full /tmp/expose-control/trace-grep-frame-work.txt 1024 44 /tmp/expose-control/trace-frame-work-full.txt
+read-file-chunks-optional trace_vblank_full /tmp/expose-control/trace-grep-vblank.txt 1536 44 /tmp/expose-control/trace-vblank-full.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+write-file-line-optional sde_evtlog_disable /sys/kernel/tracing/events/sde/sde_evtlog/enable 0
+write-file-line-optional sde_hw_fence_disable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 0
+write-file-line-optional sde_perf_update_disable /sys/kernel/tracing/events/sde/sde_perf_crtc_update/enable 0
+write-file-line-optional sde_underrun_disable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 0
+kmsg-grep-optional kplane plane 2048 8 /tmp/expose-control/kmsg-plane.txt
+kmsg-grep-optional ksetplane setplane 2048 8 /tmp/expose-control/kmsg-setplane.txt
+kmsg-grep-optional ktimeout timeout 2048 8 /tmp/expose-control/kmsg-timeout.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 active crtc plane only payload
