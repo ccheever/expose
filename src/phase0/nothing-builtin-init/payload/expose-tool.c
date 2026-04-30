@@ -11195,6 +11195,20 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.crtc_idle_pc_state = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "target-mode144-stock-poweron-real-compact-ab24-lp-brightness-16383") == 0 ||
+                strcmp(argv[10], "stock-mode144-firstframe-real-compact") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - Silver 108 isolated a 144-to-120 DFPS failure; test 144 Hz as the first real framebuffer mode.
+            post_min = 1;
+            foreground_commit = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.set_mode_vrefresh = 1;
+            target_options.mode_vrefresh = 144;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
         } else if (strcmp(argv[10], "panel-feature-real-compact-dcs-brightness") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-real-compact-dcs-brightness") == 0 ||
                 strcmp(argv[10], "pre-null-allplanes-real-compact-dcs-brightness-ab24-idlepc-disable-lp-brightness-16383") == 0) {

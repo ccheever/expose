@@ -33,8 +33,8 @@ file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 98
 file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 98304 8 /tmp/expose-control/trace-grep-vblank.txt
 file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 98304 8 /tmp/expose-control/trace-grep-retire.txt
 write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
-kmsg-grep-optional kdsi_mode dsi_display_set_mode 8192 8 /tmp/expose-control/kmsg-dsi-display-set-mode.txt
-kmsg-grep-optional kfpscmd send_refreshrate_cmd 8192 8 /tmp/expose-control/kmsg-send-refreshrate-cmd.txt
+kmsg-grep-optional kdsi_mode dsi_display_set_mode 4096 8 /tmp/expose-control/kmsg-dsi-display-set-mode.txt
+kmsg-grep-optional kfpscmd send_refreshrate_cmd 4096 8 /tmp/expose-control/kmsg-send-refreshrate-cmd.txt
 kmsg-grep-optional kkick kickoff 4096 8 /tmp/expose-control/kmsg-kickoff.txt
 kmsg-grep-optional kframe framedone 4096 8 /tmp/expose-control/kmsg-framedone.txt
 kmsg-grep-optional ktimeout timeout 4096 8 /tmp/expose-control/kmsg-timeout.txt
