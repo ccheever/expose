@@ -5380,7 +5380,7 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     int have_conn_retire_fence = 0;
     int have_crtc_out_fence_ptr = 0;
     int64_t conn_retire_fence_fd = -1;
-    int64_t crtc_out_fence_fd = -1;
+    int crtc_out_fence_fd = -1;
     uint64_t conn_retire_fence_value =
         (uint64_t)(uintptr_t)&conn_retire_fence_fd;
     uint64_t crtc_out_fence_value =
@@ -5676,7 +5676,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     int have_conn_retire_fence = 0;
     int have_crtc_out_fence_ptr = 0;
     int64_t conn_retire_fence_fd = -1;
-    int64_t crtc_out_fence_fd = -1;
+    int crtc_out_fence_fd = -1;
     uint64_t conn_retire_fence_value =
         (uint64_t)(uintptr_t)&conn_retire_fence_fd;
     uint64_t crtc_out_fence_value =
