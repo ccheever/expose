@@ -3011,6 +3011,102 @@ static void drm_draw_smoke_pattern(uint32_t *pixels, uint32_t pitch,
         label, 0xfff5f5f5);
 }
 
+static void drm_draw_animated_pattern(uint32_t *pixels, uint32_t pitch,
+        uint32_t width, uint32_t height, unsigned int tick,
+        const char *label) {
+    static const uint32_t colors[] = {
+        0xffd50000,
+        0xffff6d00,
+        0xffffd600,
+        0xff00c853,
+        0xff00b0ff,
+        0xff304ffe,
+        0xffaa00ff,
+        0xffffffff,
+    };
+    unsigned int scale = width >= 1000 ? 10 : 6;
+    uint32_t margin = width / 20;
+    uint32_t stripe_count = (uint32_t)(sizeof(colors) / sizeof(colors[0]));
+    uint32_t stripe_w = width / stripe_count;
+    uint32_t i;
+    char tick_text[32];
+
+    if (stripe_w == 0) {
+        stripe_w = 1;
+    }
+    for (i = 0; i < stripe_count; i++) {
+        uint32_t x = i * stripe_w;
+        uint32_t w = i == stripe_count - 1 ? width - x : stripe_w;
+        uint32_t color = colors[(i + tick) % stripe_count];
+        drm_fill_rect(pixels, pitch, width, height, x, 0, w, height, color);
+    }
+    drm_fill_rect(pixels, pitch, width, height,
+        (tick * 37U) % (width ? width : 1), height / 8,
+        width / 8 + 1, height / 12 + 1, 0xff000000);
+    drm_fill_rect(pixels, pitch, width, height,
+        (tick * 53U) % (width ? width : 1), height * 3 / 4,
+        width / 7 + 1, height / 14 + 1, 0xffffffff);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 3,
+        width, scale * 26, 0xcc000000);
+    drm_draw_text(pixels, pitch, width, height, margin, height / 3 + scale * 2,
+        scale, "EXPOSE D3 DRM", 0xffffffff);
+    (void)snprintf(tick_text, sizeof(tick_text), "ANIMATE %03u", tick);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        height / 3 + scale * 12, scale / 2 + 1, tick_text, 0xfff5f5f5);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        height / 3 + scale * 18, scale / 2 + 1, label, 0xfff5f5f5);
+}
+
+static void drm_frame_pump_sleep(uint32_t *pixels, uint32_t pitch,
+        uint32_t width, uint32_t height, size_t buffer_size,
+        const char *label, const char *phase, unsigned int seconds,
+        unsigned int *tick_io) {
+    const unsigned int period_ms = 500;
+    unsigned int steps = (seconds * 1000U) / period_ms;
+    unsigned int i;
+
+    if (steps == 0 && seconds > 0) {
+        steps = 1;
+    }
+    kmsgf("event=payload_drm_frame_pump_begin phase=%s seconds=%u tick=%u",
+        phase, seconds, *tick_io);
+    payload_acm_markerf("event=payload_drm_frame_pump_begin phase=%s seconds=%u tick=%u",
+        phase, seconds, *tick_io);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_frame_pump_begin phase=%s seconds=%u tick=%u",
+        phase, seconds, *tick_io);
+#endif
+    for (i = 0; i < steps; i++) {
+        unsigned int tick = *tick_io;
+        int sync_ret;
+        int sync_errno;
+
+        drm_draw_animated_pattern(pixels, pitch, width, height, tick, label);
+        sync_ret = msync(pixels, buffer_size, MS_SYNC);
+        sync_errno = sync_ret == 0 ? 0 : errno;
+        if (tick < 8 || (tick % 10U) == 0U || i + 1 == steps) {
+            kmsgf("event=payload_drm_frame_pump phase=%s tick=%u sync_ret=%d errno=%d",
+                phase, tick, sync_ret, sync_errno);
+            payload_acm_markerf("event=payload_drm_frame_pump phase=%s tick=%u sync_ret=%d errno=%d",
+                phase, tick, sync_ret, sync_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_frame_pump phase=%s tick=%u sync_ret=%d errno=%d",
+                phase, tick, sync_ret, sync_errno);
+#endif
+        }
+        *tick_io = tick + 1;
+        usleep(period_ms * 1000U);
+    }
+    kmsgf("event=payload_drm_frame_pump_done phase=%s seconds=%u tick=%u",
+        phase, seconds, *tick_io);
+    payload_acm_markerf("event=payload_drm_frame_pump_done phase=%s seconds=%u tick=%u",
+        phase, seconds, *tick_io);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_frame_pump_done phase=%s seconds=%u tick=%u",
+        phase, seconds, *tick_io);
+#endif
+}
+
 struct expose_input_event {
     struct timeval time;
     unsigned short type;
@@ -10731,6 +10827,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int child_core_observe = 0;
     int foreground_commit = 0;
     int foreground_dcs_brightness = 0;
+    int animate_framebuffer = 0;
     int keyboard_observe = 0;
     int real_nonblock = 1;
     int keep_pmsg_detail = 0;
@@ -10746,6 +10843,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     char fb_method[16];
     char fb_format_name[5];
     char summary[2048];
+    unsigned int animate_tick = 0;
 
     memset(&res, 0, sizeof(res));
     memset(&mode, 0, sizeof(mode));
@@ -11003,6 +11101,27 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.lp = 0;
             target_options.set_crtc_idle_pc_state = 1;
             target_options.crtc_idle_pc_state = 2;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-allplanes-foreground-animate-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-allplanes-foreground-animate-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-allplanes-foreground-animate-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "silver-rainbow-animate-msm-events") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - Silver's transient rainbow sighting needs same-fd moving scanout proof, not another static KMS tuple.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            foreground_commit = 1;
+            animate_framebuffer = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.pre_null_unset_all_planes = 1;
+            target_options.set_stock_poweron_fences = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.register_msm_events = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
         } else if (strcmp(argv[10], "panel-feature-diagnostic-real") == 0 ||
@@ -11442,7 +11561,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -11451,6 +11570,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
         foreground_dcs_brightness,
+        animate_framebuffer,
         keep_pmsg_detail,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
@@ -11483,13 +11603,14 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d frame_pump=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         hold_seconds,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
         post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
         foreground_dcs_brightness,
+        animate_framebuffer,
         keep_pmsg_detail,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
@@ -11797,7 +11918,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 drm_log_core_state(fd, "target-foreground-dcs-core",
                     connector_id, crtc_id, plane_id);
             }
-            sleep(3);
+            if (target_options.register_msm_events) {
+                drm_msm_drain_events(fd, "target-foreground-post", 250, 16);
+            }
+            if (animate_framebuffer) {
+                drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
+                    dumb.height, (size_t)dumb.size, label,
+                    "target-foreground-p0-p3", 3, &animate_tick);
+            } else {
+                sleep(3);
+            }
             display_log_dsi_minimal("target-foreground-post3");
             display_log_backlight_minimal("target-foreground-post3", 0);
             drm_log_post_minimal(fd, "target-foreground-post3",
@@ -11808,7 +11938,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             drm_log_core_state(fd, "target-foreground-core3", connector_id,
                 crtc_id, plane_id);
-            sleep(12);
+            if (target_options.register_msm_events) {
+                drm_msm_drain_events(fd, "target-foreground-post3", 250, 16);
+            }
+            if (animate_framebuffer) {
+                drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
+                    dumb.height, (size_t)dumb.size, label,
+                    "target-foreground-p3-p15", 12, &animate_tick);
+            } else {
+                sleep(12);
+            }
             display_log_dsi_minimal("target-foreground-post15");
             display_log_backlight_minimal("target-foreground-post15", 0);
             drm_log_post_minimal(fd, "target-foreground-post15",
@@ -11819,8 +11958,18 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             drm_log_core_state(fd, "target-foreground-core15", connector_id,
                 crtc_id, plane_id);
+            if (target_options.register_msm_events) {
+                drm_msm_drain_events(fd, "target-foreground-post15", 250, 16);
+            }
             if (hold_seconds > 15) {
-                sleep((unsigned int)(hold_seconds - 15));
+                if (animate_framebuffer) {
+                    drm_frame_pump_sleep((uint32_t *)map, dumb.pitch,
+                        dumb.width, dumb.height, (size_t)dumb.size, label,
+                        "target-foreground-hold", (unsigned int)(hold_seconds - 15),
+                        &animate_tick);
+                } else {
+                    sleep((unsigned int)(hold_seconds - 15));
+                }
             }
         }
     } else {
@@ -12169,10 +12318,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         (void)close(pipe_fds[0]);
     }
 
-    kmsgf("event=payload_drm_target_commit label=%s method=%s result=%s pending=%d conn=%u crtc=%u plane=%u fb=%u fmt=%s fb_method=%s mode=%ux%u name=%s hold=%zu errno=%d",
+    kmsgf("event=payload_drm_target_commit label=%s method=%s result=%s pending=%d conn=%u crtc=%u plane=%u fb=%u fmt=%s fb_method=%s mode=%ux%u name=%s hold=%zu frame_pump=%d errno=%d",
         label, method, result == 0 ? "ok" : "failed", child_pending,
         connector_id, crtc_id, plane_id, fb_id, fb_format_name, fb_method,
-        mode.hdisplay, mode.vdisplay, mode.name, hold_seconds, saved_errno);
+        mode.hdisplay, mode.vdisplay, mode.name, hold_seconds,
+        animate_framebuffer, saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_drm_target_commit method=%s result=%s pending=%d conn=%u crtc=%u plane=%u mode=%ux%u",
         method, result == 0 ? "ok" : "failed", child_pending,
@@ -12188,14 +12338,15 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\nframe_pump=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nfb_format=%s\nfb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
         label, result == 0 ? "ok" : "failed", step, method, card_path,
         saved_errno, child_pending, post_diag, post_min, post_debugfs,
         post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
-        real_nonblock, keep_pmsg_detail, target_options.pre_disable,
+        real_nonblock, animate_framebuffer, keep_pmsg_detail,
+        target_options.pre_disable,
         target_options.pre_null_commit, target_options.pre_null_test_only,
         target_options.pre_null_event_read,
         target_options.main_test_only_only,
@@ -12255,9 +12406,10 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
+        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
+        animate_framebuffer,
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
         target_options.set_stock_poweron_fences,
