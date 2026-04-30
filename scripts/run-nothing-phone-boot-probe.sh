@@ -18,6 +18,15 @@ TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE="${TOLERATE_FASTBOOT_BOOT_STATUS_READ
 PROBE_LABEL="${PROBE_LABEL:-stock-boot-control}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTPUT_DIR="$OUTPUT_ROOT/${STAMP}-${PROBE_LABEL}"
+ENABLE_LINUX_ACM_MONITOR="${ENABLE_LINUX_ACM_MONITOR:-0}"
+ACM_MONITOR_OUTPUT_DIR="${ACM_MONITOR_OUTPUT_DIR:-$OUTPUT_DIR/acm-monitor}"
+ACM_MONITOR_OPEN_TIMEOUT_SECONDS="${ACM_MONITOR_OPEN_TIMEOUT_SECONDS:-$WAIT_FOR_RETURN_SECONDS}"
+ACM_MONITOR_CAPTURE_SECONDS="${ACM_MONITOR_CAPTURE_SECONDS:-$WAIT_FOR_RETURN_SECONDS}"
+ACM_MONITOR_FIRST_WRITE="${ACM_MONITOR_FIRST_WRITE:-status}"
+ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS="${ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS:-2}"
+ACM_MONITOR_FINAL_WRITE="${ACM_MONITOR_FINAL_WRITE:-}"
+ACM_MONITOR_FINAL_WRITE_DELAY_SECONDS="${ACM_MONITOR_FINAL_WRITE_DELAY_SECONDS:-0}"
+ACM_MONITOR_PID=""
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -70,6 +79,55 @@ append_file_if_present() {
     fi
 }
 
+start_acm_monitor() {
+    if [ "$ENABLE_LINUX_ACM_MONITOR" != "1" ]; then
+        return 0
+    fi
+
+    # @ref LLP 0120#same-boot-evidence-and-control — live ACM catches stage0 state before stock handoff erases it.
+    mkdir -p "$(dirname "$ACM_MONITOR_OUTPUT_DIR")"
+    "$SCRIPT_DIR/monitor-linux-usb-serial-console.sh" \
+        --label "$PROBE_LABEL-acm-monitor" \
+        --open-timeout "$ACM_MONITOR_OPEN_TIMEOUT_SECONDS" \
+        --capture-seconds "$ACM_MONITOR_CAPTURE_SECONDS" \
+        --first-write "$ACM_MONITOR_FIRST_WRITE" \
+        --first-write-delay "$ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS" \
+        --final-write "$ACM_MONITOR_FINAL_WRITE" \
+        --final-write-delay "$ACM_MONITOR_FINAL_WRITE_DELAY_SECONDS" \
+        --output-dir "$ACM_MONITOR_OUTPUT_DIR" \
+        >"$ACM_MONITOR_OUTPUT_DIR.stdout.txt" \
+        2>"$ACM_MONITOR_OUTPUT_DIR.stderr.txt" &
+    ACM_MONITOR_PID="$!"
+
+    record_line "acm_monitor_enabled=1"
+    record_line "acm_monitor_pid=$ACM_MONITOR_PID"
+    record_line "acm_monitor_output_dir=$ACM_MONITOR_OUTPUT_DIR"
+    record_line "acm_monitor_stdout=$ACM_MONITOR_OUTPUT_DIR.stdout.txt"
+    record_line "acm_monitor_stderr=$ACM_MONITOR_OUTPUT_DIR.stderr.txt"
+}
+
+stop_acm_monitor() {
+    if [ -z "$ACM_MONITOR_PID" ]; then
+        return 0
+    fi
+
+    if kill -0 "$ACM_MONITOR_PID" >/dev/null 2>&1; then
+        sleep 2
+    fi
+    if kill -0 "$ACM_MONITOR_PID" >/dev/null 2>&1; then
+        kill "$ACM_MONITOR_PID" >/dev/null 2>&1 || true
+    fi
+    wait "$ACM_MONITOR_PID" >/dev/null 2>&1 || true
+    ACM_MONITOR_PID=""
+
+    append_file_if_present "acm_monitor_summary" "$ACM_MONITOR_OUTPUT_DIR/summary.txt"
+    append_file_if_present "acm_monitor_serial_read" "$ACM_MONITOR_OUTPUT_DIR/serial-read.txt"
+}
+
+cleanup() {
+    stop_acm_monitor
+}
+
 require_command adb
 require_command fastboot
 require_command sha256sum
@@ -90,9 +148,19 @@ ln -sfn "$(basename "$OUTPUT_DIR")" "$OUTPUT_ROOT/latest"
     echo "wait_for_return_seconds=$WAIT_FOR_RETURN_SECONDS"
     echo "wait_for_handoff_seconds=$WAIT_FOR_HANDOFF_SECONDS"
     echo "tolerate_fastboot_boot_status_read_failure=$TOLERATE_FASTBOOT_BOOT_STATUS_READ_FAILURE"
+    echo "enable_linux_acm_monitor=$ENABLE_LINUX_ACM_MONITOR"
+    echo "acm_monitor_output_dir=$ACM_MONITOR_OUTPUT_DIR"
+    echo "acm_monitor_open_timeout_seconds=$ACM_MONITOR_OPEN_TIMEOUT_SECONDS"
+    echo "acm_monitor_capture_seconds=$ACM_MONITOR_CAPTURE_SECONDS"
+    echo "acm_monitor_first_write=$ACM_MONITOR_FIRST_WRITE"
+    echo "acm_monitor_first_write_delay_seconds=$ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS"
+    echo "acm_monitor_final_write=$ACM_MONITOR_FINAL_WRITE"
+    echo "acm_monitor_final_write_delay_seconds=$ACM_MONITOR_FINAL_WRITE_DELAY_SECONDS"
     echo "expected_adb_product=$EXPECTED_ADB_PRODUCT"
     echo "expected_fastboot_product=$EXPECTED_FASTBOOT_PRODUCT"
 } >"$OUTPUT_DIR/summary.txt"
+
+trap cleanup EXIT
 
 sha256sum "$BOOT_IMAGE" >"$OUTPUT_DIR/boot-image.sha256"
 ln -sfn "$BOOT_IMAGE" "$OUTPUT_DIR/boot.img"
@@ -125,6 +193,7 @@ append_file_if_present "pre_bootloader_bundle_summary" "$pre_bundle/summary.txt"
 record_line "pre_bootloader_bundle=$pre_bundle"
 
 echo "Temporarily booting probe image"
+start_acm_monitor
 set +e
 fastboot_cmd boot "$BOOT_IMAGE" >"$OUTPUT_DIR/fastboot-boot.txt" 2>&1
 fastboot_boot_status=$?
@@ -185,6 +254,7 @@ if [ "$result_state" = "unknown" ]; then
 fi
 
 record_line "result=$result_state"
+stop_acm_monitor
 
 case "$result_state" in
     android)
