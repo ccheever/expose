@@ -1137,6 +1137,7 @@ static int cmd_read_file_chunks_timeout_optional(int line_number, char **argv) {
 
 static int bytes_contain_string_ci(const unsigned char *haystack,
         ssize_t haystack_len, const char *needle, size_t needle_len);
+static int ascii_lower(int value);
 
 static void emit_file_grep_hit(const char *label, const char *line,
         size_t hit_index, char *output, size_t *output_len, int *truncated) {
@@ -1301,6 +1302,163 @@ static int cmd_file_grep(int line_number, char **argv, int optional) {
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_file_grep label=%s needle=%s scanned=%zu lines=%zu hits=%zu truncated=%d",
         label, needle, scanned, lines, hits, truncated);
+#endif
+    return 0;
+}
+
+static int buffer_match_string_ci(const unsigned char *haystack,
+        size_t offset, const char *needle, size_t needle_len) {
+    size_t j;
+
+    for (j = 0; j < needle_len; j++) {
+        if (ascii_lower(haystack[offset + j]) !=
+                ascii_lower((unsigned char)needle[j])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - vendor SDM binaries are too large for file-grep; scan in place and emit only string-hit offsets.
+static int cmd_scan_file_string(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *needle = argv[2];
+    const char *out_path = argv[5];
+    enum { CHUNK_BYTES = 8192, MAX_NEEDLE_BYTES = 240 };
+    unsigned char window[CHUNK_BYTES + MAX_NEEDLE_BYTES];
+    char output[MAX_IO_BYTES + 1];
+    size_t max_bytes;
+    size_t max_hits;
+    size_t needle_len = strlen(needle);
+    size_t scanned = 0;
+    size_t overlap = 0;
+    size_t hits = 0;
+    size_t output_len = 0;
+    int truncated = 0;
+    int fd;
+
+    if (parse_size(argv[3], &max_bytes, 134217728) != 0 ||
+            parse_size(argv[4], &max_hits, MAX_FIND_HITS) != 0 ||
+            max_bytes == 0 || max_hits == 0 || needle_len == 0 ||
+            needle_len > MAX_NEEDLE_BYTES) {
+        kmsgf("event=payload_arg_failed line=%d command=scan-file-string",
+            line_number);
+        return optional ? 0 : -1;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_scan_file_string_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, path, saved_errno);
+        payload_acm_markerf("event=payload_scan_file_string_failed label=%s errno=%d path=%s",
+            label, saved_errno, path);
+        payload_hid_markerf("scan_fail l=%s errno=%d", label, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_scan_file_string_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    append_summaryf(output, sizeof(output), &output_len,
+        "needle=%s path=%s\n", needle, path);
+    while (scanned < max_bytes && hits < max_hits) {
+        size_t remaining = max_bytes - scanned;
+        size_t to_read = remaining < CHUNK_BYTES ? remaining : CHUNK_BYTES;
+        size_t read_base = scanned;
+        ssize_t read_len = read(fd, window + overlap, to_read);
+        size_t window_len;
+        size_t base_offset;
+        size_t i;
+
+        if (read_len < 0) {
+            int saved_errno = errno;
+
+            kmsgf("event=payload_scan_file_string_read_failed line=%d label=%s path=%s errno=%d scanned=%zu hits=%zu",
+                line_number, label, path, saved_errno, scanned, hits);
+            payload_acm_markerf("event=payload_scan_file_string_failed label=%s step=read errno=%d scanned=%zu hits=%zu",
+                label, saved_errno, scanned, hits);
+            break;
+        }
+        if (read_len == 0) {
+            break;
+        }
+
+        window_len = overlap + (size_t)read_len;
+        base_offset = read_base - overlap;
+        scanned += (size_t)read_len;
+        if (window_len >= needle_len) {
+            for (i = 0; i + needle_len <= window_len && hits < max_hits; i++) {
+                size_t hit_offset = base_offset + i;
+
+                if (hit_offset + needle_len <= read_base) {
+                    continue;
+                }
+                if (!buffer_match_string_ci(window, i, needle, needle_len)) {
+                    continue;
+                }
+
+                kmsgf("event=payload_scan_file_string_hit line=%d label=%s path=%s needle=%s idx=%zu offset=%zu",
+                    line_number, label, path, needle, hits, hit_offset);
+                payload_acm_markerf("event=payload_scan_file_string_hit label=%s needle=%s idx=%zu offset=%zu",
+                    label, needle, hits, hit_offset);
+                payload_hid_markerf("scan_hit l=%s i=%zu off=%zu",
+                    label, hits, hit_offset);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_scan_file_string_hit label=%s needle=%s idx=%zu offset=%zu",
+                    label, needle, hits, hit_offset);
+#endif
+                append_summaryf(output, sizeof(output), &output_len,
+                    "hit idx=%zu offset=%zu\n", hits, hit_offset);
+                if (output_len >= MAX_IO_BYTES) {
+                    truncated = 1;
+                }
+                hits++;
+            }
+        }
+
+        overlap = needle_len > 1 ? needle_len - 1 : 0;
+        if (overlap > window_len) {
+            overlap = window_len;
+        }
+        if (overlap > 0) {
+            memmove(window, window + window_len - overlap, overlap);
+        }
+    }
+    (void)close(fd);
+
+    append_summaryf(output, sizeof(output), &output_len,
+        "hits=%zu scanned=%zu max_hits=%zu truncated=%d\n",
+        hits, scanned, max_hits, truncated);
+    if (output_len > MAX_IO_BYTES) {
+        output[MAX_IO_BYTES] = '\0';
+        output_len = MAX_IO_BYTES;
+        truncated = 1;
+    }
+
+    if (write_file(out_path, output, output_len) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_scan_file_string_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, saved_errno);
+        payload_acm_markerf("event=payload_scan_file_string_failed label=%s step=write errno=%d",
+            label, saved_errno);
+        return optional ? 0 : -1;
+    }
+
+    kmsgf("event=payload_scan_file_string line=%d label=%s path=%s needle=%s scanned=%zu hits=%zu max_hits=%zu truncated=%d out=%s",
+        line_number, label, path, needle, scanned, hits, max_hits, truncated,
+        out_path);
+    payload_acm_markerf("event=payload_scan_file_string label=%s needle=%s scanned=%zu hits=%zu truncated=%d",
+        label, needle, scanned, hits, truncated);
+    payload_hid_markerf("scan l=%s h=%zu s=%zu t=%d",
+        label, hits, scanned, truncated);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_scan_file_string label=%s needle=%s scanned=%zu hits=%zu truncated=%d",
+        label, needle, scanned, hits, truncated);
 #endif
     return 0;
 }
@@ -9181,6 +9339,134 @@ out:
     return result;
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - keep HID-safe plane format/private-property evidence small enough to complete before the payload timeout.
+static int cmd_drm_plane_props_diag(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *card_path = argv[1];
+    const char *out_path = argv[3];
+    size_t wait_seconds;
+    size_t waited;
+    uint32_t plane_id;
+    int fd = -1;
+    int result = -1;
+    int saved_errno = 0;
+    char summary[512];
+
+    if (parse_size(argv[2], &wait_seconds, 120) != 0 ||
+            parse_u32(argv[4], &plane_id) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=drm-plane-props-diag",
+            line_number);
+        return -1;
+    }
+
+    kmsgf("event=payload_drm_plane_props_begin line=%d label=%s card=%s wait=%zu plane=%u",
+        line_number, label, card_path, wait_seconds, plane_id);
+    payload_acm_markerf("event=payload_drm_plane_props_begin label=%s wait=%zu plane=%u",
+        label, wait_seconds, plane_id);
+    payload_hid_markerf("plane_props_begin p=%u wait=%zu",
+        plane_id, wait_seconds);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_plane_props_begin label=%s wait=%zu plane=%u",
+        label, wait_seconds, plane_id);
+#endif
+
+    for (waited = 0; waited <= wait_seconds; waited++) {
+        struct drm_mode_get_plane plane;
+        uint32_t *formats = 0;
+
+        (void)drm_try_create_card_node(card_path);
+        fd = open(card_path, O_RDWR | O_CLOEXEC);
+        if (fd >= 0) {
+            if (drm_set_client_cap(fd, DRM_CLIENT_CAP_ATOMIC, 1) == 0 &&
+                    drm_set_client_cap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) == 0 &&
+                    drm_load_plane(fd, plane_id, &plane, &formats) == 0) {
+                free(formats);
+                break;
+            }
+            saved_errno = errno;
+            free(formats);
+            (void)close(fd);
+            fd = -1;
+        } else {
+            saved_errno = errno;
+        }
+        if (waited < wait_seconds) {
+            sleep(1);
+        }
+    }
+    if (fd < 0) {
+        goto out;
+    }
+
+    {
+        struct drm_mode_get_plane plane;
+        uint32_t *formats = 0;
+        uint32_t i;
+        int has_xr24 = 0;
+        int has_ar24 = 0;
+
+        if (drm_load_plane(fd, plane_id, &plane, &formats) == 0) {
+            for (i = 0; i < plane.count_format_types; i++) {
+                if (formats[i] == DRM_FORMAT_XRGB8888) {
+                    has_xr24 = 1;
+                } else if (formats[i] == DRM_FORMAT_ARGB8888) {
+                    has_ar24 = 1;
+                }
+            }
+            kmsgf("event=payload_drm_plane_props_info line=%d label=%s plane=%u crtc=%u fb=%u possible=0x%x formats=%u xr24=%d ar24=%d",
+                line_number, label, plane.plane_id, plane.crtc_id,
+                plane.fb_id, plane.possible_crtcs, plane.count_format_types,
+                has_xr24, has_ar24);
+            payload_acm_markerf("event=payload_drm_plane_props_info label=%s plane=%u crtc=%u fb=%u poss=0x%x formats=%u xr24=%d ar24=%d",
+                label, plane.plane_id, plane.crtc_id, plane.fb_id,
+                plane.possible_crtcs, plane.count_format_types, has_xr24,
+                has_ar24);
+            payload_hid_markerf("pl_info id=%u c=%u fb=%u poss=0x%x n=%u xr=%d ar=%d",
+                plane.plane_id, plane.crtc_id, plane.fb_id,
+                plane.possible_crtcs, plane.count_format_types, has_xr24,
+                has_ar24);
+            drm_log_plane_formats(plane_id, formats, plane.count_format_types, 16);
+            free(formats);
+        } else {
+            saved_errno = errno;
+            payload_hid_markerf("plane_info_fail id=%u errno=%d",
+                plane_id, saved_errno);
+            goto out;
+        }
+    }
+
+    drm_log_compact_properties(fd, "plane-props", plane_id,
+        DRM_MODE_OBJECT_PLANE, 96);
+    result = 0;
+    saved_errno = 0;
+
+out:
+    snprintf(summary, sizeof(summary),
+        "label=%s\nresult=%s\ncard=%s\nerrno=%d\nwaited=%zu\nplane=%u\n",
+        label, result == 0 ? "ok" : "failed", card_path, saved_errno,
+        waited, plane_id);
+    if (write_file(out_path, summary, strlen(summary)) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, errno);
+    }
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+
+    kmsgf("event=payload_drm_plane_props_done line=%d label=%s result=%s errno=%d out=%s",
+        line_number, label, result == 0 ? "ok" : "failed", saved_errno,
+        out_path);
+    payload_acm_markerf("event=payload_drm_plane_props_done label=%s result=%s errno=%d waited=%zu",
+        label, result == 0 ? "ok" : "failed", saved_errno, waited);
+    payload_hid_markerf("plane_props_done r=%s err=%d waited=%zu",
+        result == 0 ? "ok" : "fail", saved_errno, waited);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_plane_props_done label=%s result=%s errno=%d waited=%zu",
+        label, result == 0 ? "ok" : "failed", saved_errno, waited);
+#endif
+    return result;
+}
+
 // @ref LLP 0120#d3-display-up-per-lane - compact latch check for the known connector/CRTC/plane tuple.
 static int cmd_drm_core_state(int line_number, char **argv) {
     const char *label = argv[0];
@@ -10556,6 +10842,12 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "file-grep-optional") == 0 && argc == 6) {
         return cmd_file_grep(line_number, argv, 1);
     }
+    if (strcmp(command, "scan-file-string") == 0 && argc == 6) {
+        return cmd_scan_file_string(line_number, argv, 0);
+    }
+    if (strcmp(command, "scan-file-string-optional") == 0 && argc == 6) {
+        return cmd_scan_file_string(line_number, argv, 1);
+    }
     if (strcmp(command, "read-file-hex") == 0 && argc == 5) {
         return cmd_read_file_hex(line_number, argv);
     }
@@ -10645,6 +10937,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "drm-visibility-diag") == 0 && argc == 8) {
         return cmd_drm_visibility_diag(line_number, argv);
+    }
+    if (strcmp(command, "drm-plane-props-diag") == 0 && argc == 5) {
+        return cmd_drm_plane_props_diag(line_number, argv);
     }
     if (strcmp(command, "drm-core-state") == 0 && argc == 7) {
         return cmd_drm_core_state(line_number, argv);

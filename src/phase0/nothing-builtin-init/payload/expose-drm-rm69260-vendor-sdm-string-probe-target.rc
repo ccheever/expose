@@ -1,0 +1,43 @@
+# Expose stage0 D3 RM69260 vendor SDM string probe payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - name a stock SDM/HWC display side effect before building another KMS commit payload.
+log begin d3 drm rm69260 vendor sdm string probe payload
+sleep 3
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+list-dir-optional by_name /dev/block/by-name 256 /tmp/expose-control/by-name.txt
+readlink-optional vendor_link /dev/block/by-name/vendor 240 /tmp/expose-control/vendor-link.txt
+readlink-optional vendor_a_link /dev/block/by-name/vendor_a 240 /tmp/expose-control/vendor-a-link.txt
+mount-block-ro-optional vendor_erofs /dev/block/by-name/vendor /expose-vendor erofs -
+mount-block-ro-optional vendor_a_erofs /dev/block/by-name/vendor_a /expose-vendor erofs -
+mount-block-ro-optional vendor_b_erofs /dev/block/by-name/vendor_b /expose-vendor erofs -
+mount-block-ro-optional vendor_ext4 /dev/block/by-name/vendor /expose-vendor ext4 noload
+mount-block-ro-optional vendor_a_ext4 /dev/block/by-name/vendor_a /expose-vendor ext4 noload
+list-dir-optional vendor_root /expose-vendor 160 /tmp/expose-control/vendor-root.txt
+list-dir-optional vendor_lib64 /expose-vendor/lib64 240 /tmp/expose-control/vendor-lib64.txt
+list-dir-optional vendor_bin_hw /expose-vendor/bin/hw 160 /tmp/expose-control/vendor-bin-hw.txt
+find-path-name-optional sdm_names /expose-vendor sdm 64 8 /tmp/expose-control/vendor-sdm-names.txt
+find-path-name-optional composer_names /expose-vendor composer 64 8 /tmp/expose-control/vendor-composer-names.txt
+find-path-name-optional display_names /expose-vendor display 64 8 /tmp/expose-control/vendor-display-names.txt
+scan-file-string-optional sdmcore_panel_feature /expose-vendor/lib64/libsdmcore.so DRMPanelFeatureMgr 33554432 8 /tmp/expose-control/sdmcore-panel-feature.txt
+scan-file-string-optional sdmcore_null_commit /expose-vendor/lib64/libsdmcore.so NullCommit 33554432 8 /tmp/expose-control/sdmcore-null-commit.txt
+scan-file-string-optional sdmcore_cwb /expose-vendor/lib64/libsdmcore.so SetupConcurrentWriteback 33554432 8 /tmp/expose-control/sdmcore-cwb.txt
+scan-file-string-optional sdmcore_commit_thread /expose-vendor/lib64/libsdmcore.so CommitThread 33554432 8 /tmp/expose-control/sdmcore-commit-thread.txt
+scan-file-string-optional sdmcore_set_power /expose-vendor/lib64/libsdmcore.so SetPowerMode 33554432 8 /tmp/expose-control/sdmcore-set-power.txt
+scan-file-string-optional sdmcore_power_on /expose-vendor/lib64/libsdmcore.so PowerOn 33554432 8 /tmp/expose-control/sdmcore-power-on.txt
+scan-file-string-optional sdmcore_power_off /expose-vendor/lib64/libsdmcore.so PowerOff 33554432 8 /tmp/expose-control/sdmcore-power-off.txt
+scan-file-string-optional sdmcore_demura /expose-vendor/lib64/libsdmcore.so DEMURA 33554432 16 /tmp/expose-control/sdmcore-demura.txt
+scan-file-string-optional sdmcore_spr /expose-vendor/lib64/libsdmcore.so SPR 33554432 16 /tmp/expose-control/sdmcore-spr.txt
+scan-file-string-optional sdmcore_qsync /expose-vendor/lib64/libsdmcore.so qsync 33554432 12 /tmp/expose-control/sdmcore-qsync.txt
+scan-file-string-optional sdmcore_cwb_short /expose-vendor/lib64/libsdmcore.so CWB 33554432 16 /tmp/expose-control/sdmcore-cwb-short.txt
+scan-file-string-optional sdmext_panel_feature /expose-vendor/lib64/libsdmextension.so PanelFeature 33554432 8 /tmp/expose-control/sdmext-panel-feature.txt
+scan-file-string-optional sdmext_demura /expose-vendor/lib64/libsdmextension.so DEMURA 33554432 16 /tmp/expose-control/sdmext-demura.txt
+scan-file-string-optional sdmext_spr /expose-vendor/lib64/libsdmextension.so SPR 33554432 16 /tmp/expose-control/sdmext-spr.txt
+scan-file-string-optional composer_panel_feature /expose-vendor/bin/hw/vendor.qti.hardware.display.composer-service DRMPanelFeatureMgr 33554432 8 /tmp/expose-control/composer-panel-feature.txt
+scan-file-string-optional composer_null_commit /expose-vendor/bin/hw/vendor.qti.hardware.display.composer-service NullCommit 33554432 8 /tmp/expose-control/composer-null-commit.txt
+scan-file-string-optional composer_set_power /expose-vendor/bin/hw/vendor.qti.hardware.display.composer-service SetPowerMode 33554432 8 /tmp/expose-control/composer-set-power.txt
+scan-file-string-optional composer_demura /expose-vendor/bin/hw/vendor.qti.hardware.display.composer-service DEMURA 33554432 16 /tmp/expose-control/composer-demura.txt
+scan-file-string-optional composer_spr /expose-vendor/bin/hw/vendor.qti.hardware.display.composer-service SPR 33554432 16 /tmp/expose-control/composer-spr.txt
+scan-file-string-optional composer_qsync /expose-vendor/bin/hw/vendor.qti.hardware.display.composer-service qsync 33554432 12 /tmp/expose-control/composer-qsync.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 vendor sdm string probe payload
