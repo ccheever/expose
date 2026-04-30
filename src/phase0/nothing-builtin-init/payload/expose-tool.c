@@ -8877,6 +8877,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int post_debugfs = 0;
     int post_debugfs_mini = 0;
     int post_debugfs_cmd_dma = 0;
+    int child_core_observe = 0;
     int keyboard_observe = 0;
     int real_nonblock = 1;
     uint32_t fb_format = DRM_FORMAT_XRGB8888;
@@ -9093,6 +9094,20 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             // @ref LLP 0120#d3-display-up-per-lane - stock SDM exposes CRTC idle_pc_state, so test disable on the same stock-like AB24/null path.
             post_min = 1;
             post_debugfs_cmd_dma = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-wait-ab24-idlepc-disable-child-core-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-wait-ab24-idlepc-disable-child-core-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-wait-ab24-idlepc-disable-child-core-brightness-16383-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - same-fd child samples distinguish real RM idle from foreground reader artifacts.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            child_core_observe = 1;
             fb_format = DRM_FORMAT_ABGR8888;
             target_options.pre_null_commit = 1;
             target_options.pre_null_event_read = 1;
@@ -9761,6 +9776,24 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 target_options.set_brightness,
                 (unsigned long long)target_options.brightness);
 #endif
+            if (child_result == 0 && child_core_observe) {
+                payload_hid_markerf("child_core begin");
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_drm_target_child_core_observe_begin");
+#endif
+                drm_log_core_state(fd, "target-child-core0", connector_id,
+                    crtc_id, plane_id);
+                sleep(3);
+                drm_log_core_state(fd, "target-child-core3", connector_id,
+                    crtc_id, plane_id);
+                sleep(7);
+                drm_log_core_state(fd, "target-child-core10", connector_id,
+                    crtc_id, plane_id);
+                payload_hid_markerf("child_core done");
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_drm_target_child_core_observe_done");
+#endif
+            }
             if (child_result == 0 && post_diag) {
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                 pmsg_markerf("event=payload_drm_target_child_post_step step=sleep_begin seconds=1");
