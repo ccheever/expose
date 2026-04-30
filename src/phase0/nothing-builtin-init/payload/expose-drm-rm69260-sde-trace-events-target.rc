@@ -50,14 +50,26 @@ drm-core-state rm69260-sde-trace-p5 /dev/dri/card0 1 /tmp/expose-control/drm-cor
 read-file-chunks-optional p5_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p5.txt
 read-file-chunks-optional p5_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p5.txt
 read-file-chunks-optional trace_p5 /sys/kernel/tracing/trace 2048 96 /tmp/expose-control/trace-p5.txt
-file-grep-optional trace_grep_sde_crtc /sys/kernel/tracing/trace sde_crtc 65536 10 /tmp/expose-control/trace-grep-sde-crtc.txt
-file-grep-optional trace_grep_kickoff /sys/kernel/tracing/trace kickoff 65536 10 /tmp/expose-control/trace-grep-kickoff.txt
-file-grep-optional trace_grep_frame /sys/kernel/tracing/trace frame 65536 10 /tmp/expose-control/trace-grep-frame.txt
+file-grep-optional trace_grep_sde_crtc /sys/kernel/tracing/trace sde_crtc 65536 24 /tmp/expose-control/trace-grep-sde-crtc.txt
+file-grep-optional trace_grep_kickoff /sys/kernel/tracing/trace kickoff 65536 24 /tmp/expose-control/trace-grep-kickoff.txt
+file-grep-optional trace_grep_frame /sys/kernel/tracing/trace frame 65536 16 /tmp/expose-control/trace-grep-frame.txt
 file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 65536 10 /tmp/expose-control/trace-grep-retire.txt
-file-grep-optional trace_grep_flush /sys/kernel/tracing/trace flush 65536 10 /tmp/expose-control/trace-grep-flush.txt
-file-grep-optional trace_grep_uidle /sys/kernel/tracing/trace uidle 65536 10 /tmp/expose-control/trace-grep-uidle.txt
-file-grep-optional trace_grep_fence /sys/kernel/tracing/trace fence 65536 10 /tmp/expose-control/trace-grep-fence.txt
+file-grep-optional trace_grep_flush /sys/kernel/tracing/trace flush 65536 16 /tmp/expose-control/trace-grep-flush.txt
+file-grep-optional trace_grep_uidle /sys/kernel/tracing/trace uidle 65536 16 /tmp/expose-control/trace-grep-uidle.txt
+file-grep-optional trace_grep_fence /sys/kernel/tracing/trace fence 65536 16 /tmp/expose-control/trace-grep-fence.txt
 file-grep-optional trace_grep_ept /sys/kernel/tracing/trace ept 65536 10 /tmp/expose-control/trace-grep-ept.txt
+file-grep-optional trace_grep_dsi /sys/kernel/tracing/trace dsi_ 65536 32 /tmp/expose-control/trace-grep-dsi.txt
+file-grep-optional trace_grep_dsi_ctrl /sys/kernel/tracing/trace dsi_ctrl 65536 24 /tmp/expose-control/trace-grep-dsi-ctrl.txt
+file-grep-optional trace_grep_encoder /sys/kernel/tracing/trace sde_encoder 65536 32 /tmp/expose-control/trace-grep-encoder.txt
+file-grep-optional trace_grep_phys /sys/kernel/tracing/trace phys 65536 32 /tmp/expose-control/trace-grep-phys.txt
+file-grep-optional trace_grep_frame_event /sys/kernel/tracing/trace frame_event 65536 16 /tmp/expose-control/trace-grep-frame-event.txt
+file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 65536 16 /tmp/expose-control/trace-grep-vblank.txt
+file-grep-optional trace_grep_vsync /sys/kernel/tracing/trace vsync 65536 16 /tmp/expose-control/trace-grep-vsync.txt
+file-grep-optional trace_grep_irq /sys/kernel/tracing/trace irq 65536 16 /tmp/expose-control/trace-grep-irq.txt
+file-grep-optional trace_grep_error /sys/kernel/tracing/trace error 65536 16 /tmp/expose-control/trace-grep-error.txt
+file-grep-optional trace_grep_underrun /sys/kernel/tracing/trace underrun 65536 16 /tmp/expose-control/trace-grep-underrun.txt
+file-grep-optional trace_grep_wait /sys/kernel/tracing/trace wait 65536 16 /tmp/expose-control/trace-grep-wait.txt
+file-grep-optional trace_grep_signal /sys/kernel/tracing/trace signal 65536 16 /tmp/expose-control/trace-grep-signal.txt
 write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
 write-file-line-optional sde_evtlog_disable /sys/kernel/tracing/events/sde/sde_evtlog/enable 0
 write-file-line-optional sde_hw_fence_disable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 0
