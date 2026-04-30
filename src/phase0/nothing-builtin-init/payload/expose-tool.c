@@ -3524,6 +3524,54 @@ static int drm_is_panel_feature_blob_property(const char *name) {
         strcmp(name, "SDE_PP_DITHER_V2") == 0;
 }
 
+static int ascii_tolower_int(int c) {
+    if (c >= 'A' && c <= 'Z') {
+        return c + ('a' - 'A');
+    }
+    return c;
+}
+
+static int ascii_contains_casefold(const char *text, const char *needle) {
+    size_t text_len;
+    size_t needle_len;
+    size_t i;
+    size_t j;
+
+    if (text == 0 || needle == 0) {
+        return 0;
+    }
+    text_len = strlen(text);
+    needle_len = strlen(needle);
+    if (needle_len == 0 || needle_len > text_len) {
+        return 0;
+    }
+    for (i = 0; i + needle_len <= text_len; i++) {
+        for (j = 0; j < needle_len; j++) {
+            if (ascii_tolower_int((unsigned char)text[i + j]) !=
+                    ascii_tolower_int((unsigned char)needle[j])) {
+                break;
+            }
+        }
+        if (j == needle_len) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int drm_is_target_scan_property(uint32_t obj_type, const char *name) {
+    return drm_is_private_kickoff_property(obj_type, name) ||
+        drm_is_panel_feature_blob_property(name) ||
+        ascii_contains_casefold(name, "demura") ||
+        ascii_contains_casefold(name, "spr");
+}
+
+static int drm_is_demura_spr_property(const char *name) {
+    return strcmp(name, "DEMURA_PANEL_ID") == 0 ||
+        ascii_contains_casefold(name, "demura") ||
+        ascii_contains_casefold(name, "spr");
+}
+
 static const char *drm_property_type_name(uint32_t flags) {
 #ifdef DRM_MODE_PROP_EXTENDED_TYPE
 #ifdef DRM_MODE_PROP_OBJECT
@@ -4607,6 +4655,9 @@ static void drm_log_compact_properties(int fd, const char *phase,
     char line[180];
     size_t line_len = 0;
     uint32_t line_start = 0;
+    uint32_t listed_props = 0;
+    uint32_t scan_matches = 0;
+    uint32_t watch_matches = 0;
     const char *obj_name = drm_object_type_name(obj_type);
 
     memset(&obj_props, 0, sizeof(obj_props));
@@ -4654,10 +4705,13 @@ static void drm_log_compact_properties(int fd, const char *phase,
 #endif
 
     line[0] = '\0';
-    for (i = 0; i < obj_props.count_props && i < max_props; i++) {
+    for (i = 0; i < obj_props.count_props; i++) {
         struct drm_mode_get_property prop;
         char name[DRM_PROP_NAME_LEN];
         char token[72];
+        int target_match;
+        int watch_match;
+        int listed;
         int written;
 
         memset(&prop, 0, sizeof(prop));
@@ -4677,15 +4731,37 @@ static void drm_log_compact_properties(int fd, const char *phase,
         }
         snprintf(name, sizeof(name), "%s", prop.name);
         sanitize_token(name);
-        kmsgf("event=payload_drm_prop_compact_item phase=%s obj=%s id=%u prop=%u name=%s value=%llu flags=0x%x",
-            phase, obj_name, obj_id, props[i], name,
-            (unsigned long long)values[i], prop.flags);
+        target_match = drm_is_target_scan_property(obj_type, prop.name);
+        watch_match = drm_is_demura_spr_property(prop.name);
+        listed = i < max_props;
+        if (target_match) {
+            scan_matches++;
+        }
+        if (watch_match) {
+            watch_matches++;
+        }
+        if (listed || target_match) {
+            kmsgf("event=payload_drm_prop_compact_item phase=%s obj=%s id=%u prop=%u index=%u listed=%d target=%d name=%s value=%llu flags=0x%x",
+                phase, obj_name, obj_id, props[i], i, listed,
+                target_match, name, (unsigned long long)values[i],
+                prop.flags);
+        }
+        if (watch_match || (!listed && target_match)) {
+            payload_hid_markerf("scan_match %s.%s idx=%u val=%llu",
+                obj_name, name, i, (unsigned long long)values[i]);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            if (g_drm_pmsg_property_markers_enabled) {
+                pmsg_markerf("event=payload_drm_prop_scan_match obj=%s id=%u index=%u name=%s value=%llu",
+                    obj_name, obj_id, i, name,
+                    (unsigned long long)values[i]);
+            }
+#endif
+        }
         if (drm_is_private_kickoff_property(obj_type, prop.name)) {
             drm_log_property_metadata(fd, phase, obj_id, obj_type, props[i],
                 values[i], &prop);
         }
-        if (obj_type == DRM_MODE_OBJECT_CONNECTOR &&
-                (prop.flags & DRM_MODE_PROP_BLOB) != 0 &&
+        if ((prop.flags & DRM_MODE_PROP_BLOB) != 0 &&
                 drm_is_panel_feature_blob_property(prop.name)) {
             drm_log_blob_hex(fd, phase, obj_id, obj_type, prop.name,
                 values[i], 512, 24);
@@ -4694,6 +4770,10 @@ static void drm_log_compact_properties(int fd, const char *phase,
             payload_hid_markerf("prop %s=%llu obj=%s id=%u",
                 name, (unsigned long long)values[i], obj_name, obj_id);
         }
+        if (!listed) {
+            continue;
+        }
+        listed_props++;
 
         written = snprintf(token, sizeof(token), "%s=%llu",
             name, (unsigned long long)values[i]);
@@ -4722,6 +4802,22 @@ static void drm_log_compact_properties(int fd, const char *phase,
             line_len += (size_t)written;
         }
     }
+    kmsgf("event=payload_drm_prop_target_scan phase=%s obj=%s id=%u scanned=%u listed=%u matches=%u watch=%u max_list=%u",
+        phase, obj_name, obj_id, obj_props.count_props, listed_props,
+        scan_matches, watch_matches, max_props);
+    payload_acm_markerf("event=payload_drm_prop_target_scan obj=%s id=%u scanned=%u listed=%u matches=%u watch=%u",
+        obj_name, obj_id, obj_props.count_props, listed_props, scan_matches,
+        watch_matches);
+    payload_hid_markerf("scan obj=%s id=%u s=%u l=%u m=%u w=%u",
+        obj_name, obj_id, obj_props.count_props, listed_props, scan_matches,
+        watch_matches);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    if (g_drm_pmsg_property_markers_enabled) {
+        pmsg_markerf("event=payload_drm_prop_target_scan obj=%s id=%u scanned=%u listed=%u matches=%u watch=%u max_list=%u",
+            obj_name, obj_id, obj_props.count_props, listed_props,
+            scan_matches, watch_matches, max_props);
+    }
+#endif
     if (line_len != 0) {
         payload_acm_markerf("event=payload_drm_prop_list obj=%s id=%u start=%u data=%s",
             obj_name, obj_id, line_start, line);
