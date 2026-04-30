@@ -52,7 +52,7 @@ file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 13
 file-grep-optional trace_grep_dsi_isr /sys/kernel/tracing/trace dsi_ctrl_isr 131072 12 /tmp/expose-control/trace-grep-dsi-isr.txt
 file-grep-optional trace_grep_underrun /sys/kernel/tracing/trace underrun 131072 12 /tmp/expose-control/trace-grep-underrun.txt
 
-read-file-chunks-optional hits_repaint /tmp/expose-control/kmsg-atomic-repaint.txt 4096 120 /tmp/expose-control/kmsg-atomic-repaint-readback.txt
+read-file-chunks-optional hits_repaint /tmp/expose-control/kmsg-atomic-repaint.txt 2048 120 /tmp/expose-control/kmsg-atomic-repaint-readback.txt
 read-file-chunks-optional hits_dcs /tmp/expose-control/kmsg-dcs-foreground.txt 2048 120 /tmp/expose-control/kmsg-dcs-foreground-readback.txt
 read-file-chunks-optional hits_frame_event /tmp/expose-control/trace-grep-frame-event.txt 2048 120 /tmp/expose-control/trace-grep-frame-event-readback.txt
 read-file-chunks-optional hits_signal /tmp/expose-control/trace-grep-signal.txt 2048 120 /tmp/expose-control/trace-grep-signal-readback.txt
