@@ -26,6 +26,8 @@ SGM force-enable run `050` closes that lead as sufficient cause. A small GPL hel
 
 SGM-held SDE/DSI debugfs run `052` makes that negative cleaner. With the helper-held rails still open, the RM target again accepted atomic `TEST_ONLY` and a real nonblocking commit, DSI-1 enabled, RM video clocks stayed on, Cesta votes were present, and bounded SDE/DSI register/debugfs windows were readable. The payload completed with `failures=0`, while `evtlog_dump` stayed `2`, `hw_fence_status` stayed `0`, `num_bl_frames` stayed `0` at all samples, command-DMA frame fields stayed `0000`, and the DSI controller register window did not move between `s0` and `s2`. Treat this as a downstream video-kickoff/latch problem, not a KMS candidate, SGM rail, or Cesta vote problem. The operator's later note that a rainbow was briefly visible means the next probe should preserve a longer visible hold and test one sequencing variable at a time rather than assuming scanout is impossible.
 
+EPT/debugfs run `066` and source-backed `frame_data` run `067` move the active Silver blocker below another layer of SDE plumbing. `066` proved the live ACM path is healthy on the Linux host, and that the accepted RM commit brings up RM `CTRL_ENGINE`/`VIDEO_ENGINE`, Cesta `dsi0` votes, and command-DMA line counters while `disable_early_EPT_handling=0`, `num_bl_frames=0`, and retire/EPT debugfs files remain absent. `067` then submitted the vendor-shaped CRTC `frame_data` struct recovered from `msm_drm.ko` disassembly, `{count=1, fb_ids[0]=fb_id, fb_ids[1]=0, fb_ids[2]=0}`; both `TEST_ONLY` and the real commit accepted it, but frame/retire state still did not advance. The next useful Silver run is static SDE trace events around the known-good commit, not another plain KMS property or framebuffer variant.
+
 ## Runs
 
 ### 027: RM69260 Observe-Wait
@@ -295,6 +297,31 @@ SGM-held SDE/DSI debugfs run `052` makes that negative cleaner. With the helper-
 - Negative: `num_bl_frames=0` pre-commit and at `s0`/`s2`/`s14`; `evtlog_dump=2`; `hw_fence_status=0`; command-DMA frame fields stayed `0000`; Cesta SCC `frame_region`, `scc_hshake`, `fsm_st`, and `flush_miss_cnt` stayed `0`; the `dsi0_ctrl_reg` window was unchanged between `s0` and `s2`.
 - Interpretation: this closes the broad debugfs inventory step with a clean negative. The blocker is downstream of atomic KMS acceptance, SGM rail opens, Cesta votes, RM clocks, and command-DMA success. The next useful Silver probe should test one video-kickoff sequencing variable and hold the proof pattern long enough to catch or reproduce the reported transient rainbow.
 
+### 066: EPT/Debugfs Baseline, Live ACM
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-ept-debugfs-fixedinit-acm-066-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260430T012702Z-bootimg-d1b-stockkmi-drm-rm69260-ept-debugfs-fixedinit-acm-066-silver-manual-acm/`
+- Analysis summary: `analysis-summary.txt` SHA-256 `593732932b7a573c8529f421382772b11e3d55f74c0200035d0c0ab8f7a5df32`
+- `boot.img` SHA-256: `a4309048ab7b54a5ee97e2a9ce0ad59d4439a03ddb9c6d1e6cc9cd2b6174e060`
+- Payload RC SHA-256: `adf940ca0722d189ccb17339a9dc03ad1e638209c2a46a2604dbcedf02f07b90`
+- Result: ACM opened as `/dev/ttyACM0` without sudo, `status` and `reboot` both acked, serial capture SHA-256 `bf0d88040f561ecef400175ed5e0700918823527e5d8e96f34052ecb9b7e0a00`, and Android returned on slot `_a` with `sys.boot_completed=1`.
+- Evidence: atomic `TEST_ONLY` and real nonblocking commit both returned `0` and latched connector `62`, CRTC `164`, plane `86`, `MODE_ID=63`, framebuffer `71`, and full-screen 1260x2800 geometry. RM `CTRL_ENGINE=ON` and `VIDEO_ENGINE=ON`, Cesta `dsi0` votes, and command-DMA line counters were live at `p0`/`p6`/`p20`.
+- Negative: `num_bl_frames=0`, command-DMA frame fields `0000`, `disable_early_EPT_handling=0`, no `early_ept_timeout` or per-CRTC `retire_frame_event` files, and no bounded `kickoff`/`framedone`/`timeout` hits.
+- Interpretation: the live ACM Silver path is now good enough for focused frame/retire diagnostics. The blocker is specifically frame progression after an accepted RM modeset.
+
+### 067: Source-Backed CRTC Frame Data
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-frame-data-ept-fixedinit-acm-067-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260430T014203Z-bootimg-d1b-stockkmi-drm-rm69260-frame-data-ept-fixedinit-acm-067-silver-manual-acm/`
+- Analysis summary: `analysis-summary.txt` SHA-256 `063e20b3079c62e152ef14c15e2b65155a4b0a852b64072fbca70275fc93ee45`
+- `boot.img` SHA-256: `b11316107b18977bded720c04a3e3613bf6418190c0cb5b42836201fa6a778e7`
+- Payload tool SHA-256: `4d231c4e86bc01a80eee40638a6c79a844236705c8e2de60d96227dbbc171a71`
+- Payload RC SHA-256: `95b2a01180b61e833a4babdad3371228099f9102ef5525b4e2ffde7cad65b3e3`
+- Result: ACM opened `/dev/ttyACM0`, `status` and `reboot` writes returned `ok`, `/expose-rc` completed with `lines=76 failures=0`, serial capture SHA-256 `5bb13a3704a8360d1b115386050211be0ce5da0dc9b77f3f627b73aa384aef83`, and Android returned on slot `_a` with `sys.boot_completed=1`.
+- Evidence: CRTC `164` exposed `frame_data` property `189`; the payload submitted the source-derived 16-byte struct `{count=1, fb_ids[0]=71, fb_ids[1]=0, fb_ids[2]=0}` by userspace pointer. Atomic `TEST_ONLY | ALLOW_MODESET` returned `0`, then the real nonblocking commit returned `0`. The normal RM state latched with DSI-1 enabled, brightness `16383`, RM engines on, Cesta votes, and command-DMA line counters.
+- Negative: `num_bl_frames=0` at `p0`/`p6`/`p20`, command-DMA frame fields `0000`, `disable_early_EPT_handling=0`, no retire/EPT debugfs files, and no bounded `kickoff`/`framedone`/`timeout` hits.
+- Interpretation: CRTC `frame_data` is present, source-shaped, accepted, and not sufficient. Continue with static SDE trace events around the known-good commit before trying the recovered private early-EPT ioctl.
+
 ## Next Silver Probe
 
-Run a sequencing-focused SGM-held kickoff probe on the corrected-init Silver lane. Keep the same fixed module-option path, SPMI/GENI/I2C/AW/SGM load set, and `expose_sgm_force_regulators` helper. Reuse the known-good RM target, then vary only one candidate ordering detail: prefer the current encoder CRTC and primary plane, keep SGM rails forced, disable DSI PHY power-off or clock gating if the debugfs control exists, and hold the rainbow proof pattern longer while sampling `num_bl_frames`, command-DMA frame fields, `cmd_sched_params`, `ulps_status`, RM `state_info`, Cesta SCC fields, and the compact SDE/DSI registers. Do not rerun generic KMS tuple variants or SGM force-only checks.
+Run the static SDE trace-event payload on the corrected-init Silver lane. Reuse the known-good RM target only as a liveness anchor, keep strict serial pinning, and collect tracefs `events/sde/*` output plus `num_bl_frames`, command-DMA frame fields, `cmd_sched_params`, `ulps_status`, RM `state_info`, and Cesta SCC fields around the accepted commit. Do not rerun generic KMS tuple variants, SGM force-only checks, transfer-time writes, ROI, or CRTC `frame_data` as standalone variants.
