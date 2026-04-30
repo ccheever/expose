@@ -8752,7 +8752,7 @@ static int drm_atomic_repaint_pump_sleep(int fd, uint32_t crtc_id,
         uint32_t fb0, void *map0, const struct drm_mode_create_dumb *dumb0,
         uint32_t fb1, void *map1, const struct drm_mode_create_dumb *dumb1,
         const char *label, const char *phase, unsigned int seconds,
-        unsigned int *tick_io) {
+        unsigned int *tick_io, int line_number) {
     const unsigned int period_ms = 500;
     unsigned int steps = (seconds * 1000U) / period_ms;
     unsigned int i;
@@ -8827,6 +8827,15 @@ static int drm_atomic_repaint_pump_sleep(int fd, uint32_t crtc_id,
                 phase, tick, fb, test_ret, test_errno, commit_ret,
                 commit_errno, ok, failed);
 #endif
+        }
+        if (tick != 0 && (tick % 120U) == 0U) {
+            char sample_phase[96];
+
+            snprintf(sample_phase, sizeof(sample_phase), "%s-t%u", phase,
+                tick);
+            display_log_dsi_minimal(sample_phase);
+            display_log_backlight_minimal(sample_phase, 0);
+            rm69260_log_live_counters(line_number, sample_phase);
         }
 
         *tick_io = tick + 1U;
@@ -12462,7 +12471,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
                     &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
                     &repaint_dumb, label, "target-foreground-p0-p3", 3,
-                    &animate_tick);
+                    &animate_tick, line_number);
             } else if (animate_framebuffer) {
                 drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
                     dumb.height, (size_t)dumb.size, label,
@@ -12488,7 +12497,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
                     &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
                     &repaint_dumb, label, "target-foreground-p3-p15", 12,
-                    &animate_tick);
+                    &animate_tick, line_number);
             } else if (animate_framebuffer) {
                 drm_frame_pump_sleep((uint32_t *)map, dumb.pitch, dumb.width,
                     dumb.height, (size_t)dumb.size, label,
@@ -12526,7 +12535,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
                         &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
                         &repaint_dumb, label, "target-foreground-hold",
-                        (unsigned int)(hold_seconds - 15), &animate_tick);
+                        (unsigned int)(hold_seconds - 15), &animate_tick,
+                        line_number);
                 } else if (animate_framebuffer) {
                     drm_frame_pump_sleep((uint32_t *)map, dumb.pitch,
                         dumb.width, dumb.height, (size_t)dumb.size, label,
