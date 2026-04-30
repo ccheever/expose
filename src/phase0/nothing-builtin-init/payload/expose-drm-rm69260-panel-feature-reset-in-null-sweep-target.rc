@@ -1,0 +1,29 @@
+# Expose stage0 D3 RM69260 panel-feature reset-in-null subset sweep payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - test one RM69260 panel-feature reset property at a time inside the stock-shaped null TEST_ONLY request.
+log begin d3 drm rm69260 panel feature reset in null sweep payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+stat drm_card0 /dev/dri/card0
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+drm-target-smoke pf-reset-null-spr-init /dev/dri/card0 8 0 /tmp/expose-control/pf-reset-null-spr-init.txt 62 164 86 1260 2800 panel-feature-reset-in-null-spr-init-testonly
+drm-target-smoke pf-reset-null-demura-init /dev/dri/card0 8 0 /tmp/expose-control/pf-reset-null-demura-init.txt 62 164 86 1260 2800 panel-feature-reset-in-null-demura-init-testonly
+drm-target-smoke pf-reset-null-demura-cfg0 /dev/dri/card0 8 0 /tmp/expose-control/pf-reset-null-demura-cfg0.txt 62 164 86 1260 2800 panel-feature-reset-in-null-demura-cfg0-testonly
+drm-target-smoke pf-reset-null-rc-mask /dev/dri/card0 8 0 /tmp/expose-control/pf-reset-null-rc-mask.txt 62 164 86 1260 2800 panel-feature-reset-in-null-rc-mask-testonly
+drm-target-smoke pf-reset-null-demura-boot-plane /dev/dri/card0 8 0 /tmp/expose-control/pf-reset-null-demura-boot-plane.txt 62 164 86 1260 2800 panel-feature-reset-in-null-demura-boot-plane-testonly
+drm-target-smoke pf-reset-null-spr-udc /dev/dri/card0 8 0 /tmp/expose-control/pf-reset-null-spr-udc.txt 62 164 86 1260 2800 panel-feature-reset-in-null-spr-udc-testonly
+drm-target-smoke pf-reset-null-demura-backlight /dev/dri/card0 8 0 /tmp/expose-control/pf-reset-null-demura-backlight.txt 62 164 86 1260 2800 panel-feature-reset-in-null-demura-backlight-testonly
+read-file result_spr_init /tmp/expose-control/pf-reset-null-spr-init.txt 1024 /tmp/expose-control/pf-reset-null-spr-init-readback.txt
+read-file result_demura_init /tmp/expose-control/pf-reset-null-demura-init.txt 1024 /tmp/expose-control/pf-reset-null-demura-init-readback.txt
+read-file result_demura_cfg0 /tmp/expose-control/pf-reset-null-demura-cfg0.txt 1024 /tmp/expose-control/pf-reset-null-demura-cfg0-readback.txt
+read-file result_rc_mask /tmp/expose-control/pf-reset-null-rc-mask.txt 1024 /tmp/expose-control/pf-reset-null-rc-mask-readback.txt
+read-file result_demura_boot_plane /tmp/expose-control/pf-reset-null-demura-boot-plane.txt 1024 /tmp/expose-control/pf-reset-null-demura-boot-plane-readback.txt
+read-file result_spr_udc /tmp/expose-control/pf-reset-null-spr-udc.txt 1024 /tmp/expose-control/pf-reset-null-spr-udc-readback.txt
+read-file result_demura_backlight /tmp/expose-control/pf-reset-null-demura-backlight.txt 1024 /tmp/expose-control/pf-reset-null-demura-backlight-readback.txt
+kmsg-grep-optional kreset null_modeset_panel_feature_reset 8192 14 /tmp/expose-control/kmsg-panel-feature-reset.txt
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 panel feature reset in null sweep payload
