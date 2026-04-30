@@ -1,0 +1,143 @@
+# Expose stage0 D3 RM69260 retire/frame-done trace payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - Silver 070 proved vblank IRQs arrive after kickoff but retire/frame-done still does not.
+log begin d3 drm rm69260 sde retire trace payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+list-dir-optional sys_class_drm /sys/class/drm 128 /tmp/expose-control/sys-class-drm.txt 32
+list-dir-optional sys_crtc0 /sys/class/drm/card0-sde-crtc-0 80 /tmp/expose-control/sys-crtc0.txt 16
+list-dir-optional sys_crtc1 /sys/class/drm/card0-sde-crtc-1 80 /tmp/expose-control/sys-crtc1.txt 16
+list-dir-optional sys_crtc2 /sys/class/drm/card0-sde-crtc-2 80 /tmp/expose-control/sys-crtc2.txt 16
+list-dir-optional sys_crtc3 /sys/class/drm/card0-sde-crtc-3 80 /tmp/expose-control/sys-crtc3.txt 16
+stat-optional sys_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event
+stat-optional sys_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event
+stat-optional sys_crtc1_vsync /sys/class/drm/card0-sde-crtc-1/vsync_event
+stat-optional sys_crtc1_retire /sys/class/drm/card0-sde-crtc-1/retire_frame_event
+stat-optional sys_crtc2_vsync /sys/class/drm/card0-sde-crtc-2/vsync_event
+stat-optional sys_crtc2_retire /sys/class/drm/card0-sde-crtc-2/retire_frame_event
+stat-optional sys_crtc3_vsync /sys/class/drm/card0-sde-crtc-3/vsync_event
+stat-optional sys_crtc3_retire /sys/class/drm/card0-sde-crtc-3/retire_frame_event
+stat-optional trace_events_sde /sys/kernel/tracing/events/sde
+list-dir-optional trace_events_sde_list /sys/kernel/tracing/events/sde 48 /tmp/expose-control/trace-events-sde.txt 15
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional trace_buffer_medium /sys/kernel/tracing/buffer_size_kb 128
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional sde_evtlog_enable /sys/kernel/tracing/events/sde/sde_evtlog/enable 1
+write-file-line-optional sde_hw_fence_enable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 1
+write-file-line-optional sde_perf_calc_enable /sys/kernel/tracing/events/sde/sde_perf_calc_crtc/enable 1
+write-file-line-optional sde_perf_update_enable /sys/kernel/tracing/events/sde/sde_perf_crtc_update/enable 1
+write-file-line-optional sde_perf_uidle_cntr_enable /sys/kernel/tracing/events/sde/sde_perf_uidle_cntr/enable 1
+write-file-line-optional sde_perf_uidle_status_enable /sys/kernel/tracing/events/sde/sde_perf_uidle_status/enable 1
+write-file-line-optional sde_perf_uidle_status_v1_enable /sys/kernel/tracing/events/sde/sde_perf_uidle_status_v1/enable 1
+write-file-line-optional sde_cmd_bw_enable /sys/kernel/tracing/events/sde/sde_cmd_release_bw/enable 1
+write-file-line-optional sde_underrun_enable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 1
+read-file-chunks-optional trace_on_pre /sys/kernel/tracing/tracing_on 80 64 /tmp/expose-control/tracing-on-pre.txt
+read-file-chunks-optional sde_evtlog_enabled /sys/kernel/tracing/events/sde/sde_evtlog/enable 80 64 /tmp/expose-control/sde-evtlog-enable.txt
+read-file-chunks-optional sde_perf_update_enabled /sys/kernel/tracing/events/sde/sde_perf_crtc_update/enable 80 64 /tmp/expose-control/sde-perf-update-enable.txt
+read-file-chunks-optional sde_uidle_enabled /sys/kernel/tracing/events/sde/sde_perf_uidle_status/enable 80 64 /tmp/expose-control/sde-uidle-enable.txt
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_retire_pre_commit
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-pre.txt
+read-file-chunks-timeout-optional pre_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 80 500 /tmp/expose-control/pre-crtc0-vsync.txt
+read-file-chunks-timeout-optional pre_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 80 500 /tmp/expose-control/pre-crtc0-retire.txt
+read-file-chunks-timeout-optional pre_crtc1_vsync /sys/class/drm/card0-sde-crtc-1/vsync_event 256 80 500 /tmp/expose-control/pre-crtc1-vsync.txt
+read-file-chunks-timeout-optional pre_crtc1_retire /sys/class/drm/card0-sde-crtc-1/retire_frame_event 256 80 500 /tmp/expose-control/pre-crtc1-retire.txt
+read-file-chunks-timeout-optional pre_crtc2_vsync /sys/class/drm/card0-sde-crtc-2/vsync_event 256 80 500 /tmp/expose-control/pre-crtc2-vsync.txt
+read-file-chunks-timeout-optional pre_crtc2_retire /sys/class/drm/card0-sde-crtc-2/retire_frame_event 256 80 500 /tmp/expose-control/pre-crtc2-retire.txt
+read-file-chunks-timeout-optional pre_crtc3_vsync /sys/class/drm/card0-sde-crtc-3/vsync_event 256 80 500 /tmp/expose-control/pre-crtc3-vsync.txt
+read-file-chunks-timeout-optional pre_crtc3_retire /sys/class/drm/card0-sde-crtc-3/retire_frame_event 256 80 500 /tmp/expose-control/pre-crtc3-retire.txt
+drm-core-state rm69260-retire-trace-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-sde-retire-trace /dev/dri/card0 8 120 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 brightness-16383-postmin
+write-file-line-optional trace_marker_post /sys/kernel/tracing/trace_marker expose_retire_post_commit
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+
+log sample rm69260 sde retire trace p0
+drm-core-state rm69260-retire-trace-p0 /dev/dri/card0 1 /tmp/expose-control/drm-core-p0.txt 62 164 86
+read-file-chunks-optional p0_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p0.txt
+read-file-chunks-optional p0_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p0.txt
+read-file-chunks-optional p0_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p0.txt
+read-file-chunks-optional p0_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-p0.txt
+read-file-chunks-timeout-optional p0_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 80 500 /tmp/expose-control/p0-crtc0-vsync.txt
+read-file-chunks-timeout-optional p0_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 80 500 /tmp/expose-control/p0-crtc0-retire.txt
+read-file-chunks-timeout-optional p0_crtc1_vsync /sys/class/drm/card0-sde-crtc-1/vsync_event 256 80 500 /tmp/expose-control/p0-crtc1-vsync.txt
+read-file-chunks-timeout-optional p0_crtc1_retire /sys/class/drm/card0-sde-crtc-1/retire_frame_event 256 80 500 /tmp/expose-control/p0-crtc1-retire.txt
+read-file-chunks-timeout-optional p0_crtc2_vsync /sys/class/drm/card0-sde-crtc-2/vsync_event 256 80 500 /tmp/expose-control/p0-crtc2-vsync.txt
+read-file-chunks-timeout-optional p0_crtc2_retire /sys/class/drm/card0-sde-crtc-2/retire_frame_event 256 80 500 /tmp/expose-control/p0-crtc2-retire.txt
+read-file-chunks-timeout-optional p0_crtc3_vsync /sys/class/drm/card0-sde-crtc-3/vsync_event 256 80 500 /tmp/expose-control/p0-crtc3-vsync.txt
+read-file-chunks-timeout-optional p0_crtc3_retire /sys/class/drm/card0-sde-crtc-3/retire_frame_event 256 80 500 /tmp/expose-control/p0-crtc3-retire.txt
+read-file-chunks-timeout-optional p0_crtc0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 80 500 /tmp/expose-control/p0-crtc0-fps.txt
+read-file-chunks-timeout-optional p0_crtc0_period /sys/class/drm/card0-sde-crtc-0/fps_periodicity_ms 256 80 500 /tmp/expose-control/p0-crtc0-period.txt
+read-file-chunks-optional trace_p0 /sys/kernel/tracing/trace 2048 96 /tmp/expose-control/trace-p0.txt
+
+sleep 5
+log sample rm69260 sde retire trace p5
+drm-core-state rm69260-retire-trace-p5 /dev/dri/card0 1 /tmp/expose-control/drm-core-p5.txt 62 164 86
+read-file-chunks-optional p5_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p5.txt
+read-file-chunks-optional p5_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p5.txt
+read-file-chunks-timeout-optional p5_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 80 500 /tmp/expose-control/p5-crtc0-vsync.txt
+read-file-chunks-timeout-optional p5_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 80 500 /tmp/expose-control/p5-crtc0-retire.txt
+read-file-chunks-timeout-optional p5_crtc0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 80 500 /tmp/expose-control/p5-crtc0-fps.txt
+
+sleep 20
+log sample rm69260 sde retire trace p25
+drm-core-state rm69260-retire-trace-p25 /dev/dri/card0 1 /tmp/expose-control/drm-core-p25.txt 62 164 86
+read-file-chunks-optional p25_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p25.txt
+read-file-chunks-optional p25_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p25.txt
+read-file-chunks-timeout-optional p25_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 80 500 /tmp/expose-control/p25-crtc0-vsync.txt
+read-file-chunks-timeout-optional p25_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 80 500 /tmp/expose-control/p25-crtc0-retire.txt
+read-file-chunks-timeout-optional p25_crtc0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 80 500 /tmp/expose-control/p25-crtc0-fps.txt
+
+sleep 35
+log sample rm69260 sde retire trace p60
+drm-core-state rm69260-retire-trace-p60 /dev/dri/card0 1 /tmp/expose-control/drm-core-p60.txt 62 164 86
+read-file-chunks-optional p60_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p60.txt
+read-file-chunks-optional p60_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p60.txt
+read-file-chunks-timeout-optional p60_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 80 500 /tmp/expose-control/p60-crtc0-vsync.txt
+read-file-chunks-timeout-optional p60_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 80 500 /tmp/expose-control/p60-crtc0-retire.txt
+read-file-chunks-timeout-optional p60_crtc0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 80 500 /tmp/expose-control/p60-crtc0-fps.txt
+read-file-chunks-optional trace_p60 /sys/kernel/tracing/trace 2048 96 /tmp/expose-control/trace-p60.txt
+
+file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 131072 24 /tmp/expose-control/trace-grep-frame-done.txt
+file-grep-optional trace_grep_framedone /sys/kernel/tracing/trace framedone 131072 16 /tmp/expose-control/trace-grep-framedone.txt
+file-grep-optional trace_grep_signal_frame_done /sys/kernel/tracing/trace _sde_encoder_phys_signal_frame_done 131072 16 /tmp/expose-control/trace-grep-signal-frame-done.txt
+file-grep-optional trace_grep_encoder_frame_done_cb /sys/kernel/tracing/trace sde_encoder_frame_done_callback 131072 16 /tmp/expose-control/trace-grep-encoder-frame-done-cb.txt
+file-grep-optional trace_grep_crtc_framedone /sys/kernel/tracing/trace sde_crtc_framedone_event_handler 131072 16 /tmp/expose-control/trace-grep-crtc-framedone.txt
+file-grep-optional trace_grep_retire_event /sys/kernel/tracing/trace retire_event 131072 16 /tmp/expose-control/trace-grep-retire-event.txt
+file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 131072 16 /tmp/expose-control/trace-grep-retire.txt
+file-grep-optional trace_grep_complete_commit /sys/kernel/tracing/trace complete_commit 131072 16 /tmp/expose-control/trace-grep-complete-commit.txt
+file-grep-optional trace_grep_crtc_frame_event_work /sys/kernel/tracing/trace sde_crtc_frame_event_work 131072 16 /tmp/expose-control/trace-grep-crtc-frame-event-work.txt
+file-grep-optional trace_grep_crtc_event_notify /sys/kernel/tracing/trace sde_crtc_event_notify 131072 16 /tmp/expose-control/trace-grep-crtc-event-notify.txt
+file-grep-optional trace_grep_vblank_irq /sys/kernel/tracing/trace sde_encoder_phys_vid_vblank_irq 131072 64 /tmp/expose-control/trace-grep-vblank-irq.txt
+file-grep-optional trace_grep_vblank_cb /sys/kernel/tracing/trace sde_encoder_vblank_callback 131072 64 /tmp/expose-control/trace-grep-vblank-cb.txt
+file-grep-optional trace_grep_crtc_vblank /sys/kernel/tracing/trace sde_crtc_vblank 131072 24 /tmp/expose-control/trace-grep-crtc-vblank.txt
+file-grep-optional trace_grep_wait_timeout /sys/kernel/tracing/trace _sde_encoder_wait_timeout 131072 16 /tmp/expose-control/trace-grep-wait-timeout.txt
+file-grep-optional trace_grep_helper_wait /sys/kernel/tracing/trace sde_encoder_helper_wait_for_irq 131072 24 /tmp/expose-control/trace-grep-helper-wait.txt
+file-grep-optional trace_grep_vid_wait_vblank /sys/kernel/tracing/trace _sde_encoder_phys_vid_wait_for_vblank 131072 16 /tmp/expose-control/trace-grep-vid-wait-vblank.txt
+file-grep-optional trace_grep_dsi_cmd_wait /sys/kernel/tracing/trace dsi_ctrl_dma_cmd_wait_for_done 131072 24 /tmp/expose-control/trace-grep-dsi-cmd-wait.txt
+file-grep-optional trace_grep_dsi_isr /sys/kernel/tracing/trace dsi_ctrl_isr 131072 24 /tmp/expose-control/trace-grep-dsi-isr.txt
+file-grep-optional trace_grep_tx_done /sys/kernel/tracing/trace tx_done 131072 16 /tmp/expose-control/trace-grep-tx-done.txt
+file-grep-optional trace_grep_ctl_done /sys/kernel/tracing/trace ctl_done 131072 16 /tmp/expose-control/trace-grep-ctl-done.txt
+file-grep-optional trace_grep_post_kickoff /sys/kernel/tracing/trace post_kickoff 131072 16 /tmp/expose-control/trace-grep-post-kickoff.txt
+file-grep-optional trace_grep_error /sys/kernel/tracing/trace error 131072 16 /tmp/expose-control/trace-grep-error.txt
+file-grep-optional trace_grep_underrun /sys/kernel/tracing/trace underrun 131072 16 /tmp/expose-control/trace-grep-underrun.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+write-file-line-optional sde_evtlog_disable /sys/kernel/tracing/events/sde/sde_evtlog/enable 0
+write-file-line-optional sde_hw_fence_disable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 0
+write-file-line-optional sde_perf_calc_disable /sys/kernel/tracing/events/sde/sde_perf_calc_crtc/enable 0
+write-file-line-optional sde_perf_update_disable /sys/kernel/tracing/events/sde/sde_perf_crtc_update/enable 0
+write-file-line-optional sde_perf_uidle_cntr_disable /sys/kernel/tracing/events/sde/sde_perf_uidle_cntr/enable 0
+write-file-line-optional sde_perf_uidle_status_disable /sys/kernel/tracing/events/sde/sde_perf_uidle_status/enable 0
+write-file-line-optional sde_perf_uidle_status_v1_disable /sys/kernel/tracing/events/sde/sde_perf_uidle_status_v1/enable 0
+write-file-line-optional sde_cmd_bw_disable /sys/kernel/tracing/events/sde/sde_cmd_release_bw/enable 0
+write-file-line-optional sde_underrun_disable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 0
+kmsg-grep-optional kframe_done frame_done 4096 8 /tmp/expose-control/kmsg-frame-done.txt
+kmsg-grep-optional kframedone framedone 4096 8 /tmp/expose-control/kmsg-framedone.txt
+kmsg-grep-optional kretire retire 4096 8 /tmp/expose-control/kmsg-retire.txt
+kmsg-grep-optional ktimeout timeout 4096 8 /tmp/expose-control/kmsg-timeout.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 sde retire trace payload

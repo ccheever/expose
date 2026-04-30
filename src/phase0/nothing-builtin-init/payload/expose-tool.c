@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -78,6 +79,7 @@ static unsigned char payload_hid_seq = 0;
 static int g_drm_pmsg_property_markers_enabled = 1;
 static int g_drm_pmsg_atomic_detail_markers_enabled = 1;
 static int g_stdout_mirror_enabled = -1;
+static volatile sig_atomic_t g_read_timeout_fired = 0;
 
 static void drm_log_object_properties(int fd, const char *phase,
         uint32_t obj_id, uint32_t obj_type, uint32_t max_props);
@@ -925,6 +927,202 @@ static int cmd_read_file_chunks_optional(int line_number, char **argv) {
     }
     return read_file_chunks_emit(line_number, label, path, max_bytes,
         chunk_bytes, out_path);
+}
+
+static void read_timeout_signal_handler(int signo) {
+    (void)signo;
+    g_read_timeout_fired = 1;
+}
+
+static void clear_read_timeout_timer(void) {
+    struct itimerval timer;
+
+    memset(&timer, 0, sizeof(timer));
+    (void)setitimer(ITIMER_REAL, &timer, 0);
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - event sysfs reads may block without retire/vsync.
+static int read_file_chunks_timeout_optional_emit(int line_number,
+        const char *label, const char *path, size_t max_bytes,
+        size_t chunk_bytes, size_t timeout_ms, const char *out_path) {
+    unsigned char buffer[MAX_IO_BYTES];
+    char text[MAX_IO_BYTES + 1];
+    struct sigaction action;
+    struct sigaction old_action;
+    struct itimerval timer;
+    ssize_t read_len = -1;
+    size_t offset;
+    size_t index = 0;
+    int fd = -1;
+    int saved_errno = 0;
+
+    if (max_bytes == 0 || max_bytes > MAX_IO_BYTES ||
+            chunk_bytes == 0 || chunk_bytes > 120 ||
+            timeout_ms == 0 || timeout_ms > 60000) {
+        kmsgf("event=payload_arg_failed line=%d command=read-file-chunks-timeout-optional",
+            line_number);
+        payload_acm_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=args",
+            label);
+        payload_hid_markerf("chunks_timeout_fail label=%s step=args", label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=args",
+            label);
+#endif
+        return -1;
+    }
+
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = read_timeout_signal_handler;
+    sigemptyset(&action.sa_mask);
+    if (sigaction(SIGALRM, &action, &old_action) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_read_file_chunks_timeout_failed line=%d label=%s step=sigaction errno=%d",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=sigaction errno=%d",
+            label, saved_errno);
+        payload_hid_markerf("chunks_timeout_fail label=%s step=sigaction errno=%d",
+            label, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=sigaction errno=%d",
+            label, saved_errno);
+#endif
+        return -1;
+    }
+
+    g_read_timeout_fired = 0;
+    memset(&timer, 0, sizeof(timer));
+    timer.it_value.tv_sec = (time_t)(timeout_ms / 1000);
+    timer.it_value.tv_usec = (suseconds_t)((timeout_ms % 1000) * 1000);
+    if (setitimer(ITIMER_REAL, &timer, 0) != 0) {
+        saved_errno = errno;
+        (void)sigaction(SIGALRM, &old_action, 0);
+        kmsgf("event=payload_read_file_chunks_timeout_failed line=%d label=%s step=setitimer errno=%d",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=setitimer errno=%d",
+            label, saved_errno);
+        payload_hid_markerf("chunks_timeout_fail label=%s step=setitimer errno=%d",
+            label, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=setitimer errno=%d",
+            label, saved_errno);
+#endif
+        return -1;
+    }
+
+    fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd >= 0) {
+        read_len = read(fd, buffer, max_bytes);
+        if (read_len < 0) {
+            saved_errno = errno;
+        }
+    } else {
+        saved_errno = errno;
+    }
+
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+    clear_read_timeout_timer();
+    (void)sigaction(SIGALRM, &old_action, 0);
+
+    if (fd < 0 || read_len < 0) {
+        const char *step = fd < 0 ? "open" :
+            (g_read_timeout_fired ? "timeout" : "read");
+
+        (void)write_file(out_path, "", 0);
+        kmsgf("event=payload_read_file_chunks_timeout_result line=%d label=%s path=%s step=%s errno=%d out=%s",
+            line_number, label, path, step, saved_errno, out_path);
+        payload_acm_markerf("event=payload_read_file_chunks_timeout_result label=%s step=%s errno=%d path=%s",
+            label, step, saved_errno, path);
+        payload_hid_markerf("chunks_timeout l=%s step=%s errno=%d",
+            label, step, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_timeout_result label=%s step=%s errno=%d",
+            label, step, saved_errno);
+#endif
+        return 0;
+    }
+
+    if (write_file(out_path, buffer, (size_t)read_len) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, saved_errno);
+        payload_acm_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=write errno=%d out=%s",
+            label, saved_errno, out_path);
+        payload_hid_markerf("chunks_timeout_fail label=%s step=write errno=%d",
+            label, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_timeout_failed label=%s step=write errno=%d",
+            label, saved_errno);
+#endif
+        return -1;
+    }
+
+    memcpy(text, buffer, (size_t)read_len);
+    sanitize_text(text, read_len);
+
+    kmsgf("event=payload_read_file_chunks_timeout line=%d label=%s path=%s bytes=%zd chunk=%zu timeout_ms=%zu out=%s",
+        line_number, label, path, read_len, chunk_bytes, timeout_ms, out_path);
+    payload_acm_markerf("event=payload_read_file_chunks_timeout label=%s bytes=%zd chunk=%zu timeout_ms=%zu",
+        label, read_len, chunk_bytes, timeout_ms);
+    payload_hid_markerf("chunks_to l=%s b=%zd c=%zu",
+        label, read_len, chunk_bytes);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_read_file_chunks_timeout label=%s bytes=%zd chunk=%zu timeout_ms=%zu",
+        label, read_len, chunk_bytes, timeout_ms);
+#endif
+
+    for (offset = 0; offset < (size_t)read_len; offset += chunk_bytes) {
+        char chunk[121];
+        size_t remaining = (size_t)read_len - offset;
+        size_t take = remaining < chunk_bytes ? remaining : chunk_bytes;
+
+        memcpy(chunk, text + offset, take);
+        chunk[take] = '\0';
+        kmsgf("event=payload_read_file_chunk_timeout line=%d label=%s index=%zu offset=%zu bytes=%zu data=%s",
+            line_number, label, index, offset, take, chunk);
+        payload_acm_markerf("event=payload_read_file_chunk_timeout label=%s idx=%zu off=%zu data=%s",
+            label, index, offset, chunk);
+        payload_hid_markerf("chunk_to l=%s i=%zu d=%s",
+            label, index, chunk);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunk_timeout label=%s idx=%zu off=%zu data=%s",
+            label, index, offset, chunk);
+#endif
+        index++;
+    }
+    return 0;
+}
+
+static int cmd_read_file_chunks_timeout_optional(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *out_path = argv[5];
+    size_t max_bytes;
+    size_t chunk_bytes;
+    size_t timeout_ms;
+
+    if (parse_size(argv[2], &max_bytes, MAX_IO_BYTES) != 0 ||
+            parse_size(argv[3], &chunk_bytes, 120) != 0 ||
+            parse_size(argv[4], &timeout_ms, 60000) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=read-file-chunks-timeout-optional",
+            line_number);
+        return -1;
+    }
+    if (!path_exists_quiet(path)) {
+        kmsgf("event=payload_read_file_chunks_timeout_optional_missing line=%d label=%s path=%s out=%s",
+            line_number, label, path, out_path);
+        payload_acm_markerf("event=payload_read_file_chunks_timeout_optional_missing label=%s path=%s",
+            label, path);
+        payload_hid_markerf("chunks_to_missing label=%s", label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_read_file_chunks_timeout_optional_missing label=%s",
+            label);
+#endif
+        return 0;
+    }
+    return read_file_chunks_timeout_optional_emit(line_number, label, path,
+        max_bytes, chunk_bytes, timeout_ms, out_path);
 }
 
 static int bytes_contain_string_ci(const unsigned char *haystack,
@@ -8533,6 +8731,10 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "read-file-chunks-optional") == 0 && argc == 5) {
         return cmd_read_file_chunks_optional(line_number, argv);
+    }
+    if (strcmp(command, "read-file-chunks-timeout-optional") == 0 &&
+            argc == 6) {
+        return cmd_read_file_chunks_timeout_optional(line_number, argv);
     }
     if (strcmp(command, "file-grep") == 0 && argc == 6) {
         return cmd_file_grep(line_number, argv, 0);

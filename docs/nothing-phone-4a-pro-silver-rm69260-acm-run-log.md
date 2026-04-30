@@ -349,6 +349,21 @@ EPT/debugfs run `066`, source-backed `frame_data` run `067`, static SDE trace ru
 - Negative: `trace_grep_retire` had `hits=0`; kmsg still had no `kickoff`, `framedone`, or `timeout`; `num_bl_frames=0` at `p0`/`p5`; command-DMA frame fields stayed `0000`; and Cesta `frame_region=0` / `scc_hshake=0`.
 - Interpretation: the accepted RM commit is not stuck before kickoff. It reaches CRTC/encoder/DSI kickoff and frame-event/fence signaling, then fails to produce retire/framedone or panel frame-count progress. The next payload should widen trace greps around `dsi_`, `dsi_ctrl`, `sde_encoder`, `phys`, `frame_event`, `vblank`, `vsync`, `irq`, `wait`, `signal`, `error`, and `underrun` before trying the recovered private early-EPT ioctl.
 
+### 070: Widened SDE/DSI Trace Grep
+
+- Artifact: `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d1b-stockkmi-drm-rm69260-sde-trace-wide-fixedinit-acm-070-silver/`
+- Run: `/home/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260430T023350Z-bootimg-d1b-stockkmi-drm-rm69260-sde-trace-wide-fixedinit-acm-070-silver-manual-acm/`
+- Analysis summary: `analysis-summary.txt` SHA-256 `252c1a0c60539ad3cb673d997cec9ace1263cf239ea22045ec0e88fdbda26ea6`
+- `boot.img` SHA-256: `18eff6e4a213d9b0d8bfc42d16009bd4865635cca9f8606a8527d8c7ca2b031a`
+- Replacement kernel SHA-256: `20a80cc97eeb155979d6f1a6dfa1e37f37d932565481aacf3529182fc1758f14`
+- Payload tool SHA-256: `aab126f46b9dba5d987902862a5999f9fd9ea0d51b2bc4d4b255dc1fce6385d6`
+- Payload RC SHA-256: `b2771755518d56b888dccea27690f7975d40b8fa6463bda8d436e74a1b9fd28f`
+- Result: ACM opened `/dev/ttyACM0`, `status` and `reboot` both returned `ok`, `/expose-rc` completed with `lines=87 failures=0`, serial capture SHA-256 `ff2c4e06930b516f3c25d5b206197abb0af4e6b716487a4a7f32528917caa29f`, and Android returned on slot `_a` with `sys.boot_completed=1`.
+- Evidence: the same RM tuple accepted `TEST_ONLY` and the real nonblocking commit, latching connector `62`, CRTC `164`, plane `86`, `MODE_ID=63`, framebuffer `71`, and full-screen `1260x2800`. Trace greps now prove DSI display prepare/enable, command DMA kickoff, command-DMA done wait/ISR cleanup, `sde_encoder_vblank_callback`, `sde_encoder_phys_vid_vblank_irq`, `sde_crtc_frame_event_work`, and `sde_fence_signal`.
+- Negative: `trace_grep_retire=hits0`, `trace_grep_vsync=hits0`, `trace_grep_error=hits0`, and `trace_grep_underrun=hits0`; `num_bl_frames=0` at `p0`/`p5`; command-DMA frame fields stayed `0000`; and Cesta `frame_region=0` / `scc_hshake=0`.
+- Follow-up discovery: stock Android exposes the CRTC event sysfs attributes under `/sys/class/drm/card0-sde-crtc-{0..3}/` (`vsync_event`, `retire_frame_event`, `measured_fps`, `fps_periodicity_ms`). Shell cannot read them because of permissions, but stage0 root can. The next payload should read those attributes with bounded timeouts while repeating the known-good RM commit as a liveness anchor.
+- Interpretation: Silver is past generic KMS, rail opens, DSI power, command DMA, and video-mode vblank IRQ arrival. The active gap is retire/vsync/frame accounting after successful kickoff.
+
 ## Next Silver Probe
 
-Run the widened SDE/DSI trace-grep payload on the corrected-init Silver lane. Reuse the known-good RM target only as a liveness anchor, keep strict serial pinning, and expand greps around DSI, encoder, physical-kickoff, frame-event, vblank/vsync/IRQ, wait/signal, error, and underrun terms. Do not rerun generic KMS tuple variants, SGM force-only checks, transfer-time writes, ROI, CRTC `frame_data`, or plain static trace chunks as standalone variants.
+Run the retire/vsync sysfs plus exact trace-term payload on the corrected-init Silver lane. Reuse the known-good RM target only as a liveness anchor, keep strict serial pinning, read `/sys/class/drm/card0-sde-crtc-*` event attributes with short timeouts, and keep exact greps for frame-done, retire, vblank, wait, command-DMA, error, and underrun terms. Do not rerun generic KMS tuple variants, SGM force-only checks, transfer-time writes, ROI, CRTC `frame_data`, or plain static trace chunks as standalone variants.
