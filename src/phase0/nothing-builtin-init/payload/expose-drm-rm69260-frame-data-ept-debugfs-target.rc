@@ -1,0 +1,76 @@
+# Expose stage0 D3 RM69260 frame_data + EPT/debugfs payload. Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane — vendor _sde_crtc_set_frame_data_buffers copies {count, fb_ids[3]}, so test the source-backed CRTC frame_data path.
+log begin d3 drm rm69260 frame data ept debugfs payload
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+stat-optional panel_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional rm_ctrl0 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0
+stat-optional sde_debug /sys/kernel/debug/dri/0/debug
+stat-optional trace_events_sde /sys/kernel/tracing/events/sde
+list-dir-optional debug_dri0_debug /sys/kernel/debug/dri/0/debug 80 /tmp/expose-control/debug-dri0-debug.txt 24
+list-dir-optional debug_dsi1 /sys/kernel/debug/dri/0/DSI-1 48 /tmp/expose-control/debug-dsi1.txt 16
+list-dir-optional debug_crtc0 /sys/kernel/debug/dri/0/crtc-0 48 /tmp/expose-control/debug-crtc0.txt 12
+list-dir-optional debug_crtc1 /sys/kernel/debug/dri/0/crtc-1 48 /tmp/expose-control/debug-crtc1.txt 12
+list-dir-optional debug_crtc2 /sys/kernel/debug/dri/0/crtc-2 48 /tmp/expose-control/debug-crtc2.txt 12
+list-dir-optional debug_crtc3 /sys/kernel/debug/dri/0/crtc-3 48 /tmp/expose-control/debug-crtc3.txt 12
+list-dir-optional trace_events /sys/kernel/tracing/events 48 /tmp/expose-control/trace-events.txt 12
+list-dir-optional trace_events_sde_list /sys/kernel/tracing/events/sde 48 /tmp/expose-control/trace-events-sde.txt 12
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+read-file-chunks-optional pre_disable_ept /sys/kernel/debug/dri/0/debug/disable_early_EPT_handling 256 64 /tmp/expose-control/disable-ept-pre.txt
+read-file-chunks-optional pre_early_ept_timeout /sys/kernel/debug/dri/0/debug/early_ept_timeout 256 64 /tmp/expose-control/early-ept-timeout-pre.txt
+read-file-chunks-optional pre_retire0 /sys/kernel/debug/dri/0/crtc-0/retire_frame_event 256 64 /tmp/expose-control/retire-crtc0-pre.txt
+read-file-chunks-optional pre_retire1 /sys/kernel/debug/dri/0/crtc-1/retire_frame_event 256 64 /tmp/expose-control/retire-crtc1-pre.txt
+read-file-chunks-optional pre_retire2 /sys/kernel/debug/dri/0/crtc-2/retire_frame_event 256 64 /tmp/expose-control/retire-crtc2-pre.txt
+read-file-chunks-optional pre_retire3 /sys/kernel/debug/dri/0/crtc-3/retire_frame_event 256 64 /tmp/expose-control/retire-crtc3-pre.txt
+read-file-chunks-optional pre_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-pre.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional pre_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-pre.txt
+drm-core-state rm69260-frame-data-ept-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-frame-data-ept /dev/dri/card0 8 48 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 frame-data-fb-brightness-16383-postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+
+log sample rm69260 frame data ept p0
+drm-core-state rm69260-frame-data-ept-p0 /dev/dri/card0 1 /tmp/expose-control/drm-core-p0.txt 62 164 86
+read-file-chunks-optional p0_disable_ept /sys/kernel/debug/dri/0/debug/disable_early_EPT_handling 256 64 /tmp/expose-control/disable-ept-p0.txt
+read-file-chunks-optional p0_early_ept_timeout /sys/kernel/debug/dri/0/debug/early_ept_timeout 256 64 /tmp/expose-control/early-ept-timeout-p0.txt
+read-file-chunks-optional p0_retire0 /sys/kernel/debug/dri/0/crtc-0/retire_frame_event 256 64 /tmp/expose-control/retire-crtc0-p0.txt
+read-file-chunks-optional p0_retire1 /sys/kernel/debug/dri/0/crtc-1/retire_frame_event 256 64 /tmp/expose-control/retire-crtc1-p0.txt
+read-file-chunks-optional p0_retire2 /sys/kernel/debug/dri/0/crtc-2/retire_frame_event 256 64 /tmp/expose-control/retire-crtc2-p0.txt
+read-file-chunks-optional p0_retire3 /sys/kernel/debug/dri/0/crtc-3/retire_frame_event 256 64 /tmp/expose-control/retire-crtc3-p0.txt
+read-file-chunks-optional p0_en /sys/class/drm/card0-DSI-1/enabled 80 64 /tmp/expose-control/dsi-enabled-p0.txt
+read-file-chunks-optional p0_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p0.txt
+read-file-chunks-optional p0_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p0.txt
+read-file-chunks-optional p0_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p0.txt
+read-file-chunks-optional p0_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-p0.txt
+read-file-chunks-optional p0_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 64 /tmp/expose-control/sde-evtlog-p0.txt
+
+sleep 6
+log sample rm69260 frame data ept p6
+drm-core-state rm69260-frame-data-ept-p6 /dev/dri/card0 1 /tmp/expose-control/drm-core-p6.txt 62 164 86
+read-file-chunks-optional p6_disable_ept /sys/kernel/debug/dri/0/debug/disable_early_EPT_handling 256 64 /tmp/expose-control/disable-ept-p6.txt
+read-file-chunks-optional p6_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p6.txt
+read-file-chunks-optional p6_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-p6.txt
+read-file-chunks-optional p6_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p6.txt
+read-file-chunks-optional p6_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-p6.txt
+
+sleep 14
+log sample rm69260 frame data ept p20
+drm-core-state rm69260-frame-data-ept-p20 /dev/dri/card0 1 /tmp/expose-control/drm-core-p20.txt 62 164 86
+read-file-chunks-optional p20_disable_ept /sys/kernel/debug/dri/0/debug/disable_early_EPT_handling 256 64 /tmp/expose-control/disable-ept-p20.txt
+read-file-chunks-optional p20_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-p20.txt
+read-file-chunks-optional p20_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-p20.txt
+read-file-chunks-optional p20_cesta /sys/kernel/debug/sde_cesta_0/status 512 64 /tmp/expose-control/cesta-p20.txt
+read-file-chunks-optional p20_evt /sys/kernel/debug/dri/0/debug/evtlog_dump 1024 64 /tmp/expose-control/sde-evtlog-p20.txt
+kmsg-grep-optional kEPT EPT 2048 8 /tmp/expose-control/kmsg-EPT.txt
+kmsg-grep-optional kept ept 2048 8 /tmp/expose-control/kmsg-ept.txt
+kmsg-grep-optional kearly early 2048 8 /tmp/expose-control/kmsg-early.txt
+kmsg-grep-optional kkick kickoff 2048 8 /tmp/expose-control/kmsg-kickoff.txt
+kmsg-grep-optional kframe framedone 2048 8 /tmp/expose-control/kmsg-framedone.txt
+kmsg-grep-optional ktimeout timeout 2048 8 /tmp/expose-control/kmsg-timeout.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 frame data ept debugfs payload
