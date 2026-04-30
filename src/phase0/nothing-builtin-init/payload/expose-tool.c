@@ -3144,6 +3144,11 @@ struct expose_input_device {
     char path[64];
 };
 
+static int drm_atomic_repaint_apply(int fd, uint32_t crtc_id,
+        uint32_t plane_id, uint32_t fb_id,
+        const struct drm_mode_modeinfo *mode, int test_only, int nonblock,
+        uint32_t request_index, const char *phase, int log_detail);
+
 static const char *input_key_name(unsigned short code) {
     switch (code) {
         case 1: return "ESC";
@@ -3288,12 +3293,25 @@ static size_t input_open_devices(struct expose_input_device *devices,
     return device_count;
 }
 
-static unsigned int input_force_pixel_host_roles(void) {
+static unsigned int input_force_host_roles(void) {
     static const char *const role_paths[] = {
+        "/sys/class/usb_role/a600000.ssusb-role-switch/role",
+        "/sys/class/usb_role/a600000.dwc3-role-switch/role",
+        "/sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role",
         "/sys/class/usb_role/c450000.usb3-role-switch/role",
         "/sys/class/usb_role/c400000.dwc3-role-switch/role",
         "/sys/class/usb_role/c410000.usb_phy-role-switch/role",
         "/sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role",
+    };
+    static const char *const host_mode_paths[] = {
+        "/sys/devices/platform/soc/a600000.ssusb/mode",
+    };
+    static const struct {
+        const char *path;
+        const char *value;
+    } host_enable_writes[] = {
+        { "/sys/devices/platform/soc/a600000.ssusb/dynamic_disable", "0\n" },
+        { "/sys/devices/platform/soc/a600000.ssusb/bus_vote", "1\n" },
     };
     unsigned int ok = 0;
     size_t i;
@@ -3304,6 +3322,27 @@ static unsigned int input_force_pixel_host_roles(void) {
             continue;
         }
         if (write_all(fd, "host\n", 5) == 0) {
+            ok++;
+        }
+        (void)close(fd);
+    }
+    for (i = 0; i < sizeof(host_mode_paths) / sizeof(host_mode_paths[0]); i++) {
+        int fd = open(host_mode_paths[i], O_WRONLY | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        if (write_all(fd, "host\n", 5) == 0) {
+            ok++;
+        }
+        (void)close(fd);
+    }
+    for (i = 0; i < sizeof(host_enable_writes) / sizeof(host_enable_writes[0]); i++) {
+        int fd = open(host_enable_writes[i].path, O_WRONLY | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        if (write_all(fd, host_enable_writes[i].value,
+                    strlen(host_enable_writes[i].value)) == 0) {
             ok++;
         }
         (void)close(fd);
@@ -3339,7 +3378,7 @@ static void drm_draw_keyboard_observe_screen(uint32_t *pixels, uint32_t pitch,
     drm_fill_rect(pixels, pitch, width, height, 0, height / 4, width, height / 16, 0xff4a148c);
     drm_draw_text(pixels, pitch, width, height, margin, line_y, scale,
         "EXPOSE D4 KBD", 0xffffffff);
-    snprintf(line, sizeof(line), "PIXEL EVDEV HOST");
+    snprintf(line, sizeof(line), "EVDEV USB HOST");
     drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 10,
         scale / 2 + 1, line, 0xfff5f5f5);
     snprintf(line, sizeof(line), "TIME %zu OF %zu", elapsed, hold_seconds);
@@ -3357,7 +3396,9 @@ static void drm_draw_keyboard_observe_screen(uint32_t *pixels, uint32_t pitch,
         scale / 2 + 1, label, 0xfff5f5f5);
 }
 
-static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
+static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
+        uint32_t plane_id, const struct drm_mode_modeinfo *mode,
+        uint32_t fb_id, uint32_t *pixels, uint32_t pitch,
         uint32_t width, uint32_t height, size_t map_size, const char *label,
         size_t hold_seconds) {
     struct expose_input_device devices[EXPOSE_INPUT_MAX_DEVICES];
@@ -3377,6 +3418,12 @@ static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
 
     kmsgf("event=payload_keyboard_observe_begin label=%s hold=%zu", label,
         hold_seconds);
+    payload_acm_markerf("event=payload_keyboard_observe_begin label=%s hold=%zu",
+        label, hold_seconds);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_keyboard_observe_begin hold=%zu",
+        hold_seconds);
+#endif
     for (elapsed = 0; elapsed <= hold_seconds; elapsed++) {
         unsigned int sys_events;
         struct pollfd pfds[EXPOSE_INPUT_MAX_DEVICES];
@@ -3385,7 +3432,7 @@ static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
         size_t redraw = 0;
         int idx;
 
-        role_writes = input_force_pixel_host_roles();
+        role_writes = input_force_host_roles();
         sys_events = (unsigned int)input_ensure_event_nodes();
         device_count = input_open_devices(devices, device_count,
             EXPOSE_INPUT_MAX_DEVICES);
@@ -3402,6 +3449,12 @@ static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
             elapsed, hold_seconds, role_writes, sys_events, device_count,
             key_events, last_code, last_value, last_name);
         (void)msync(pixels, map_size, MS_SYNC);
+        (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id, mode,
+            1, 0, 900000U + (uint32_t)(elapsed * 2U),
+            "keyboard-observe-refresh", elapsed < 3 || (elapsed % 10) == 0);
+        (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id, mode,
+            0, 1, 900001U + (uint32_t)(elapsed * 2U),
+            "keyboard-observe-refresh", elapsed < 3 || (elapsed % 10) == 0);
 
         for (idx = 0; idx < 10; idx++) {
             poll_result = poll(pfds, (nfds_t)poll_count, 100);
@@ -3425,6 +3478,13 @@ static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
                             kmsgf("event=payload_keyboard_observe_key idx=%zu code=%u value=%d name=%s count=%zu",
                                 i, last_code, last_value, last_name,
                                 key_events);
+                            payload_acm_markerf("event=payload_keyboard_observe_key idx=%zu code=%u value=%d name=%s count=%zu",
+                                i, last_code, last_value, last_name,
+                                key_events);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                            pmsg_markerf("event=payload_keyboard_observe_key code=%u value=%d name=%s count=%zu",
+                                last_code, last_value, last_name, key_events);
+#endif
                         }
                         continue;
                     }
@@ -3441,6 +3501,12 @@ static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
                     device_count, key_events, last_code, last_value,
                     last_name);
                 (void)msync(pixels, map_size, MS_SYNC);
+                (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id,
+                    mode, 1, 0, 910000U + (uint32_t)key_events,
+                    "keyboard-observe-key-refresh", 1);
+                (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id,
+                    mode, 0, 1, 920000U + (uint32_t)key_events,
+                    "keyboard-observe-key-refresh", 1);
                 redraw = 0;
             }
         }
@@ -3449,6 +3515,12 @@ static void drm_keyboard_observe_loop(uint32_t *pixels, uint32_t pitch,
     input_close_devices(devices, device_count);
     kmsgf("event=payload_keyboard_observe_done label=%s devices=%zu events=%zu last_code=%u last_value=%d last_name=%s",
         label, device_count, key_events, last_code, last_value, last_name);
+    payload_acm_markerf("event=payload_keyboard_observe_done label=%s devices=%zu events=%zu last_code=%u last_value=%d last_name=%s",
+        label, device_count, key_events, last_code, last_value, last_name);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_keyboard_observe_done devices=%zu events=%zu last_code=%u last_value=%d last_name=%s",
+        device_count, key_events, last_code, last_value, last_name);
+#endif
 }
 
 static int drm_get_resources(int fd, struct drm_mode_card_res *res,
@@ -11448,7 +11520,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-null-allplanes-foreground-atomic-repaint-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
                 strcmp(argv[10], "silver-rainbow-atomic-repaint") == 0 ||
                 strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs-brightness") == 0 ||
-                strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0) {
+                strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0 ||
+                strcmp(argv[10], "silver-rainbow-keyboard-observe") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - transient rainbow now needs real FB_ID flips, not mmap-only redraws.
             post_min = 1;
             post_debugfs_cmd_dma = 1;
@@ -11470,6 +11543,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs-brightness") == 0 ||
                     strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0) {
                 foreground_dcs_brightness = 1;
+            }
+            if (strcmp(argv[10], "silver-rainbow-keyboard-observe") == 0) {
+                keyboard_observe = 1;
             }
         } else if (strcmp(argv[10], "panel-feature-diagnostic-real") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-diagnostic-real") == 0 ||
@@ -12434,7 +12510,18 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post15", 250, 16);
             }
-            if (hold_seconds > 15) {
+            if (keyboard_observe) {
+                drm_keyboard_observe_loop(fd, crtc_id, plane_id, &mode,
+                    fb_id, (uint32_t *)map, dumb.pitch, dumb.width,
+                    dumb.height, (size_t)dumb.size, label, hold_seconds);
+                display_log_dsi_minimal("target-foreground-keyboard-post");
+                display_log_backlight_minimal("target-foreground-keyboard-post",
+                    0);
+                drm_log_post_minimal(fd, "target-foreground-keyboard-post",
+                    connector_id, crtc_id, plane_id);
+                drm_log_core_state(fd, "target-foreground-corekeyboard",
+                    connector_id, crtc_id, plane_id);
+            } else if (hold_seconds > 15) {
                 if (atomic_repaint_pump) {
                     (void)drm_atomic_repaint_pump_sleep(fd, crtc_id, plane_id,
                         &mode, fb_id, map, &dumb, repaint_fb_id, repaint_map,
@@ -12746,9 +12833,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
 #endif
             }
             if (child_result == 0 && keyboard_observe) {
-                drm_keyboard_observe_loop((uint32_t *)map, dumb.pitch,
-                    dumb.width, dumb.height, (size_t)dumb.size, label,
-                    hold_seconds);
+                drm_keyboard_observe_loop(fd, crtc_id, plane_id, &mode,
+                    fb_id, (uint32_t *)map, dumb.pitch, dumb.width,
+                    dumb.height, (size_t)dumb.size, label, hold_seconds);
             } else if (child_result == 0 && hold_seconds > 0) {
                 sleep((unsigned int)hold_seconds);
             }
