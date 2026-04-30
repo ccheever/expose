@@ -11037,6 +11037,21 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.crtc_idle_pc_state = 2;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "panel-feature-real-compact-idlepc-enable") == 0 ||
+                strcmp(argv[10], "stock-panel-feature-real-compact-idlepc-enable") == 0 ||
+                strcmp(argv[10], "pre-null-allplanes-real-compact-ab24-idlepc-enable-lp-brightness-16383") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::PowerOn writes idle_pc_state=1 before base PowerOn; test that enum on the compact foreground anchor.
+            post_min = 1;
+            foreground_commit = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_unset_all_planes = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
         } else if (strcmp(argv[10], "panel-feature-real-compact-dcs-brightness") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-real-compact-dcs-brightness") == 0 ||
                 strcmp(argv[10], "pre-null-allplanes-real-compact-dcs-brightness-ab24-idlepc-disable-lp-brightness-16383") == 0) {
