@@ -1,0 +1,37 @@
+# Expose stage0 D3 RM69260 refresh-command DT read payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - extract exact RM69260 refresh command bytes before any debugfs tx attempt.
+log begin d3 drm rm69260 refresh commands dt read payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+
+stat-optional fw_rm /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe
+stat-optional fw_t0 /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0
+
+read-file-hex-optional rm_supported_dfps /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-supported-dfps-list 128 32 /tmp/expose-control/rm-supported-dfps.hex
+read-file-hex-optional rm_dfps_hfp /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-dfps-hfp-list 128 32 /tmp/expose-control/rm-dfps-hfp.hex
+read-file-hex-optional rm_dfps_hbp /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-dfps-hbp-list 128 32 /tmp/expose-control/rm-dfps-hbp.hex
+read-file-hex-optional rm_dfps_hpw /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-dfps-hpw-list 128 32 /tmp/expose-control/rm-dfps-hpw.hex
+read-file-hex-optional rm_dfps_vfp /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-dfps-vfp-list 128 32 /tmp/expose-control/rm-dfps-vfp.hex
+read-file-hex-optional rm_dfps_vbp /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-dfps-vbp-list 128 32 /tmp/expose-control/rm-dfps-vbp.hex
+read-file-hex-optional rm_dfps_vpw /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-dfps-vpw-list 128 32 /tmp/expose-control/rm-dfps-vpw.hex
+read-file-chunks-optional rm_fps_update /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-pan-fps-update 96 64 /tmp/expose-control/rm-pan-fps-update.txt
+read-file-hex-optional rm_dyn_fps /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-pan-enable-dynamic-fps 32 16 /tmp/expose-control/rm-dyn-fps.hex
+read-file-hex-optional rm_qsync_steps /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-qsync-avr-step-list 128 32 /tmp/expose-control/rm-qsync-steps.hex
+read-file-hex-optional rm_qsync_fps /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,dsi-qsync-avr-step-fps 128 32 /tmp/expose-control/rm-qsync-fps.hex
+read-file-hex-optional rm_qsync_min /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-qsync-min-refresh-rate 32 16 /tmp/expose-control/rm-qsync-min.hex
+
+read-file-hex-optional t0_fps /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-panel-framerate 32 16 /tmp/expose-control/t0-framerate.hex
+read-file-hex-optional t0_sw120 /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-switch-120hz-command 512 32 /tmp/expose-control/t0-switch-120.hex
+read-file-chunks-optional t0_sw120_state /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-switch-120hz-command-state 96 64 /tmp/expose-control/t0-switch-120-state.txt
+read-file-hex-optional t0_sw60 /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-switch-60hz-command 512 32 /tmp/expose-control/t0-switch-60.hex
+read-file-chunks-optional t0_sw60_state /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-switch-60hz-command-state 96 64 /tmp/expose-control/t0-switch-60-state.txt
+read-file-hex-optional t0_sw30 /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-switch-30hz-command 512 32 /tmp/expose-control/t0-switch-30.hex
+read-file-chunks-optional t0_sw30_state /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-switch-30hz-command-state 96 64 /tmp/expose-control/t0-switch-30-state.txt
+read-file-hex-optional t0_exit30 /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-exit-30hz-command 512 32 /tmp/expose-control/t0-exit-30.hex
+read-file-chunks-optional t0_exit30_state /sys/firmware/devicetree/base/soc/qcom,mdss_mdp@ae00000/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/qcom,mdss-dsi-display-timings/timing@0/qcom,mdss-dsi-exit-30hz-command-state 96 64 /tmp/expose-control/t0-exit-30-state.txt
+
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 refresh commands dt read payload
