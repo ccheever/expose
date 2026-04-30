@@ -5644,6 +5644,30 @@ static int drm_choose_primary_plane_for_format(int fd, uint32_t crtc_id,
     return -1;
 }
 
+static int drm_find_crtc_index_by_id(int fd, uint32_t crtc_id,
+        uint32_t *crtc_index_out) {
+    struct drm_mode_card_res res;
+    uint32_t *connectors = 0;
+    uint32_t *crtcs = 0;
+    uint32_t i;
+
+    if (drm_get_resources(fd, &res, &connectors, &crtcs) != 0) {
+        return -1;
+    }
+    for (i = 0; i < res.count_crtcs; i++) {
+        if (crtcs[i] == crtc_id) {
+            *crtc_index_out = i;
+            free(connectors);
+            free(crtcs);
+            return 0;
+        }
+    }
+    free(connectors);
+    free(crtcs);
+    errno = ENODEV;
+    return -1;
+}
+
 struct drm_atomic_target_options {
     int set_mode_vrefresh;
     uint32_t mode_vrefresh;
@@ -5679,6 +5703,7 @@ struct drm_atomic_target_options {
     int pre_disable;
     int pre_null_commit;
     int pre_null_event_read;
+    int pre_null_unset_all_planes;
     int set_stock_poweron_fences;
     int register_msm_events;
 };
@@ -6218,6 +6243,53 @@ static int drm_atomic_disable_target(int fd, uint32_t connector_id,
     return 0;
 }
 
+#define EXPOSE_DRM_NULL_ATOMIC_MAX_OBJECTS 64
+#define EXPOSE_DRM_NULL_ATOMIC_MAX_PROPS 768
+
+static int drm_atomic_append_plane_clear(int fd, uint32_t plane_id,
+        uint32_t *objs, uint32_t *counts, uint32_t *props, uint64_t *values,
+        uint32_t *object_count, uint32_t *prop_count, uint32_t max_objects,
+        uint32_t max_props) {
+    static const char *prop_names[] = {
+        "FB_ID",
+        "CRTC_ID",
+        "SRC_X",
+        "SRC_Y",
+        "SRC_W",
+        "SRC_H",
+        "CRTC_X",
+        "CRTC_Y",
+        "CRTC_W",
+        "CRTC_H",
+    };
+    uint32_t plane_props[sizeof(prop_names) / sizeof(prop_names[0])];
+    uint32_t i;
+
+    if (*object_count >= max_objects ||
+            *prop_count + (uint32_t)(sizeof(prop_names) / sizeof(prop_names[0])) >
+                max_props) {
+        errno = ENOSPC;
+        return -1;
+    }
+
+    for (i = 0; i < sizeof(prop_names) / sizeof(prop_names[0]); i++) {
+        if (drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                    prop_names[i], &plane_props[i], 0) != 0) {
+            return -1;
+        }
+    }
+
+    objs[*object_count] = plane_id;
+    counts[*object_count] = (uint32_t)(sizeof(prop_names) / sizeof(prop_names[0]));
+    for (i = 0; i < sizeof(prop_names) / sizeof(prop_names[0]); i++) {
+        props[*prop_count + i] = plane_props[i];
+        values[*prop_count + i] = 0;
+    }
+    *prop_count += counts[*object_count];
+    *object_count += 1;
+    return 0;
+}
+
 // @ref LLP 0120#d3-display-up-per-lane - stock SDM wakes RM69260 with a CRTC null commit before layer composition.
 static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
         uint32_t crtc_id, uint32_t plane_id,
@@ -6229,26 +6301,18 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     struct drm_mode_atomic atomic;
     uint32_t conn_crtc_id = 0;
     uint32_t conn_retire_fence = 0;
+    uint32_t conn_lp = 0;
+    uint32_t conn_brightness = 0;
     uint32_t crtc_mode_id = 0;
     uint32_t crtc_active = 0;
     uint32_t crtc_idle_pc_state = 0;
     uint32_t crtc_out_fence_ptr = 0;
-    uint32_t plane_fb_id = 0;
-    uint32_t plane_crtc_id = 0;
-    uint32_t plane_src_x = 0;
-    uint32_t plane_src_y = 0;
-    uint32_t plane_src_w = 0;
-    uint32_t plane_src_h = 0;
-    uint32_t plane_crtc_x = 0;
-    uint32_t plane_crtc_y = 0;
-    uint32_t plane_crtc_w = 0;
-    uint32_t plane_crtc_h = 0;
-    uint32_t objs[3];
-    uint32_t counts[3];
-    uint32_t props[24];
-    uint64_t values[24];
-    uint32_t crtc_prop_offset;
-    uint32_t plane_prop_offset;
+    uint32_t objs[EXPOSE_DRM_NULL_ATOMIC_MAX_OBJECTS];
+    uint32_t counts[EXPOSE_DRM_NULL_ATOMIC_MAX_OBJECTS];
+    uint32_t props[EXPOSE_DRM_NULL_ATOMIC_MAX_PROPS];
+    uint64_t values[EXPOSE_DRM_NULL_ATOMIC_MAX_PROPS];
+    uint32_t object_count = 0;
+    uint32_t prop_count = 0;
     uint32_t conn_demura_panel_id = 0;
     uint32_t demura_source_blob = 0;
     uint32_t demura_clone_blob = 0;
@@ -6257,13 +6321,15 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
         target_options->set_stock_poweron_fences && !test_only;
     int have_conn_retire_fence = 0;
     int have_crtc_out_fence_ptr = 0;
+    int have_conn_lp = 0;
+    int have_conn_brightness = 0;
     int64_t conn_retire_fence_fd = -1;
     int crtc_out_fence_fd = -1;
     uint64_t conn_retire_fence_value =
         (uint64_t)(uintptr_t)&conn_retire_fence_fd;
     uint64_t crtc_out_fence_value =
         (uint64_t)(uintptr_t)&crtc_out_fence_fd;
-    int ret;
+    int ret = -1;
     int saved_errno;
 
     kmsgf("event=payload_drm_null_modeset_begin request=%u test_only=%d connector=%u crtc=%u plane=%u mode=%ux%u",
@@ -6285,27 +6351,7 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
             drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
                 "MODE_ID", &crtc_mode_id, 0) != 0 ||
             drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
-                "ACTIVE", &crtc_active, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "FB_ID", &plane_fb_id, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "CRTC_ID", &plane_crtc_id, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "SRC_X", &plane_src_x, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "SRC_Y", &plane_src_y, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "SRC_W", &plane_src_w, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "SRC_H", &plane_src_h, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "CRTC_X", &plane_crtc_x, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "CRTC_Y", &plane_crtc_y, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "CRTC_W", &plane_crtc_w, 0) != 0 ||
-            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
-                "CRTC_H", &plane_crtc_h, 0) != 0) {
+                "ACTIVE", &crtc_active, 0) != 0) {
         saved_errno = errno;
         kmsgf("event=payload_drm_null_modeset_props_failed conn=%u crtc=%u plane=%u errno=%d",
             connector_id, crtc_id, plane_id, saved_errno);
@@ -6354,6 +6400,62 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset obj=crtc name=OUT_FENCE_PTR present=%d prop=%u errno=%d",
             have_crtc_out_fence_ptr, crtc_out_fence_ptr, saved_errno);
+#endif
+    }
+    if (target_options != 0 && target_options->set_lp) {
+        if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                    "LP", &conn_lp, 0) != 0) {
+            saved_errno = errno;
+            kmsgf("event=payload_drm_null_modeset_lp_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+            payload_acm_markerf("event=payload_drm_null_modeset_lp_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+            payload_hid_markerf("null_lp_prop_fail conn=%u errno=%d",
+                connector_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_null_modeset_lp_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+#endif
+            errno = saved_errno;
+            return -1;
+        }
+        have_conn_lp = 1;
+        kmsgf("event=payload_drm_null_modeset_lp_prop id=%u value=%llu",
+            conn_lp, (unsigned long long)target_options->lp);
+        payload_acm_markerf("event=payload_drm_null_modeset_lp_prop id=%u value=%llu",
+            conn_lp, (unsigned long long)target_options->lp);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_null_modeset_lp_prop id=%u value=%llu",
+            conn_lp, (unsigned long long)target_options->lp);
+#endif
+    }
+    if (target_options != 0 && target_options->set_brightness) {
+        if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                    "brightness", &conn_brightness, 0) != 0) {
+            saved_errno = errno;
+            kmsgf("event=payload_drm_null_modeset_brightness_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+            payload_acm_markerf("event=payload_drm_null_modeset_brightness_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+            payload_hid_markerf("null_bright_prop_fail conn=%u errno=%d",
+                connector_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_null_modeset_brightness_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+#endif
+            errno = saved_errno;
+            return -1;
+        }
+        have_conn_brightness = 1;
+        kmsgf("event=payload_drm_null_modeset_brightness_prop id=%u value=%llu",
+            conn_brightness, (unsigned long long)target_options->brightness);
+        payload_acm_markerf("event=payload_drm_null_modeset_brightness_prop id=%u value=%llu",
+            conn_brightness, (unsigned long long)target_options->brightness);
+        payload_hid_markerf("null_bright prop=%u val=%llu",
+            conn_brightness, (unsigned long long)target_options->brightness);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_null_modeset_brightness_prop id=%u value=%llu",
+            conn_brightness, (unsigned long long)target_options->brightness);
 #endif
     }
     if (target_options != 0 && target_options->set_crtc_idle_pc_state) {
@@ -6433,70 +6535,206 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
         return -1;
     }
 
-    objs[0] = connector_id;
-    counts[0] = 1;
-    props[0] = conn_crtc_id;
-    values[0] = crtc_id;
+    objs[object_count] = connector_id;
+    counts[object_count] = 0;
+    props[prop_count] = conn_crtc_id;
+    values[prop_count] = crtc_id;
+    prop_count++;
+    counts[object_count]++;
     if (demura_clone_blob != 0) {
-        props[counts[0]] = conn_demura_panel_id;
-        values[counts[0]] = demura_clone_blob;
-        counts[0]++;
+        props[prop_count] = conn_demura_panel_id;
+        values[prop_count] = demura_clone_blob;
+        prop_count++;
+        counts[object_count]++;
+    }
+    if (have_conn_lp) {
+        props[prop_count] = conn_lp;
+        values[prop_count] = target_options->lp;
+        prop_count++;
+        counts[object_count]++;
+    }
+    if (have_conn_brightness) {
+        props[prop_count] = conn_brightness;
+        values[prop_count] = target_options->brightness;
+        prop_count++;
+        counts[object_count]++;
     }
     if (have_conn_retire_fence) {
-        props[counts[0]] = conn_retire_fence;
-        values[counts[0]] = conn_retire_fence_value;
-        counts[0]++;
+        props[prop_count] = conn_retire_fence;
+        values[prop_count] = conn_retire_fence_value;
+        prop_count++;
+        counts[object_count]++;
     }
+    object_count++;
 
-    crtc_prop_offset = counts[0];
-    objs[1] = crtc_id;
-    counts[1] = 2;
-    props[crtc_prop_offset] = crtc_mode_id;
-    values[crtc_prop_offset] = blob.blob_id;
-    props[crtc_prop_offset + 1] = crtc_active;
-    values[crtc_prop_offset + 1] = 1;
+    objs[object_count] = crtc_id;
+    counts[object_count] = 0;
+    props[prop_count] = crtc_mode_id;
+    values[prop_count] = blob.blob_id;
+    prop_count++;
+    counts[object_count]++;
+    props[prop_count] = crtc_active;
+    values[prop_count] = 1;
+    prop_count++;
+    counts[object_count]++;
     if (target_options != 0 && target_options->set_crtc_idle_pc_state) {
-        props[crtc_prop_offset + counts[1]] = crtc_idle_pc_state;
-        values[crtc_prop_offset + counts[1]] =
-            target_options->crtc_idle_pc_state;
-        counts[1]++;
+        props[prop_count] = crtc_idle_pc_state;
+        values[prop_count] = target_options->crtc_idle_pc_state;
+        prop_count++;
+        counts[object_count]++;
     }
     if (have_crtc_out_fence_ptr) {
-        props[crtc_prop_offset + counts[1]] = crtc_out_fence_ptr;
-        values[crtc_prop_offset + counts[1]] = crtc_out_fence_value;
-        counts[1]++;
+        props[prop_count] = crtc_out_fence_ptr;
+        values[prop_count] = crtc_out_fence_value;
+        prop_count++;
+        counts[object_count]++;
     }
+    object_count++;
 
-    plane_prop_offset = crtc_prop_offset + counts[1];
-    objs[2] = plane_id;
-    counts[2] = 10;
-    props[plane_prop_offset] = plane_fb_id;
-    values[plane_prop_offset] = 0;
-    props[plane_prop_offset + 1] = plane_crtc_id;
-    values[plane_prop_offset + 1] = 0;
-    props[plane_prop_offset + 2] = plane_src_x;
-    values[plane_prop_offset + 2] = 0;
-    props[plane_prop_offset + 3] = plane_src_y;
-    values[plane_prop_offset + 3] = 0;
-    props[plane_prop_offset + 4] = plane_src_w;
-    values[plane_prop_offset + 4] = 0;
-    props[plane_prop_offset + 5] = plane_src_h;
-    values[plane_prop_offset + 5] = 0;
-    props[plane_prop_offset + 6] = plane_crtc_x;
-    values[plane_prop_offset + 6] = 0;
-    props[plane_prop_offset + 7] = plane_crtc_y;
-    values[plane_prop_offset + 7] = 0;
-    props[plane_prop_offset + 8] = plane_crtc_w;
-    values[plane_prop_offset + 8] = 0;
-    props[plane_prop_offset + 9] = plane_crtc_h;
-    values[plane_prop_offset + 9] = 0;
+    if (target_options != 0 && target_options->pre_null_unset_all_planes) {
+        struct drm_mode_get_plane_res plane_res;
+        uint32_t *planes = 0;
+        uint32_t crtc_index = 0;
+        uint32_t i;
+        uint32_t unset_count = 0;
+        uint32_t considered_count = 0;
+        int target_included = 0;
+
+        if (drm_find_crtc_index_by_id(fd, crtc_id, &crtc_index) != 0) {
+            saved_errno = errno;
+            kmsgf("event=payload_drm_null_modeset_allplanes_crtc_index_failed crtc=%u errno=%d",
+                crtc_id, saved_errno);
+            payload_acm_markerf("event=payload_drm_null_modeset_allplanes_crtc_index_failed crtc=%u errno=%d",
+                crtc_id, saved_errno);
+            payload_hid_markerf("null_allplanes_crtc_fail crtc=%u errno=%d",
+                crtc_id, saved_errno);
+            errno = saved_errno;
+            goto out_destroy_blobs;
+        }
+
+        memset(&plane_res, 0, sizeof(plane_res));
+        if (ioctl(fd, DRM_IOCTL_MODE_GETPLANERESOURCES, &plane_res) != 0) {
+            saved_errno = errno;
+            kmsgf("event=payload_drm_null_modeset_allplanes_res_failed errno=%d",
+                saved_errno);
+            payload_acm_markerf("event=payload_drm_null_modeset_allplanes_res_failed errno=%d",
+                saved_errno);
+            payload_hid_markerf("null_allplanes_res_fail errno=%d",
+                saved_errno);
+            errno = saved_errno;
+            goto out_destroy_blobs;
+        }
+        planes = calloc(plane_res.count_planes ? plane_res.count_planes : 1,
+            sizeof(*planes));
+        if (planes == 0) {
+            saved_errno = ENOMEM;
+            errno = saved_errno;
+            goto out_destroy_blobs;
+        }
+        plane_res.plane_id_ptr = (uint64_t)(uintptr_t)planes;
+        if (ioctl(fd, DRM_IOCTL_MODE_GETPLANERESOURCES, &plane_res) != 0) {
+            saved_errno = errno;
+            free(planes);
+            kmsgf("event=payload_drm_null_modeset_allplanes_res2_failed errno=%d",
+                saved_errno);
+            payload_acm_markerf("event=payload_drm_null_modeset_allplanes_res2_failed errno=%d",
+                saved_errno);
+            payload_hid_markerf("null_allplanes_res2_fail errno=%d",
+                saved_errno);
+            errno = saved_errno;
+            goto out_destroy_blobs;
+        }
+
+        for (i = 0; i < plane_res.count_planes; i++) {
+            struct drm_mode_get_plane plane;
+            uint32_t *formats = 0;
+            int matches_target_crtc;
+
+            if (drm_load_plane(fd, planes[i], &plane, &formats) != 0) {
+                saved_errno = errno;
+                kmsgf("event=payload_drm_null_modeset_allplanes_plane_load_failed plane=%u errno=%d",
+                    planes[i], saved_errno);
+                free(planes);
+                errno = saved_errno;
+                goto out_destroy_blobs;
+            }
+            matches_target_crtc =
+                ((plane.possible_crtcs & (1U << crtc_index)) != 0) ||
+                plane.crtc_id == crtc_id;
+            if (matches_target_crtc) {
+                considered_count++;
+                if (drm_atomic_append_plane_clear(fd, plane.plane_id,
+                            objs, counts, props, values, &object_count,
+                            &prop_count, EXPOSE_DRM_NULL_ATOMIC_MAX_OBJECTS,
+                            EXPOSE_DRM_NULL_ATOMIC_MAX_PROPS) != 0) {
+                    saved_errno = errno;
+                    kmsgf("event=payload_drm_null_modeset_allplanes_append_failed plane=%u errno=%d",
+                        plane.plane_id, saved_errno);
+                    free(formats);
+                    free(planes);
+                    errno = saved_errno;
+                    goto out_destroy_blobs;
+                }
+                unset_count++;
+                if (plane.plane_id == plane_id) {
+                    target_included = 1;
+                }
+            }
+            free(formats);
+        }
+        free(planes);
+
+        if (!target_included) {
+            if (drm_atomic_append_plane_clear(fd, plane_id, objs, counts,
+                        props, values, &object_count, &prop_count,
+                        EXPOSE_DRM_NULL_ATOMIC_MAX_OBJECTS,
+                        EXPOSE_DRM_NULL_ATOMIC_MAX_PROPS) != 0) {
+                saved_errno = errno;
+                kmsgf("event=payload_drm_null_modeset_allplanes_target_append_failed plane=%u errno=%d",
+                    plane_id, saved_errno);
+                errno = saved_errno;
+                goto out_destroy_blobs;
+            }
+            unset_count++;
+        }
+
+        kmsgf("event=payload_drm_null_modeset_allplanes_summary request=%u crtc=%u crtc_index=%u total=%u considered=%u unset=%u target_included=%d objects=%u props=%u",
+            request_index, crtc_id, crtc_index, plane_res.count_planes,
+            considered_count, unset_count, target_included, object_count,
+            prop_count);
+        payload_acm_markerf("event=payload_drm_null_modeset_allplanes_summary req=%u crtc=%u idx=%u total=%u considered=%u unset=%u target=%d objects=%u props=%u",
+            request_index, crtc_id, crtc_index, plane_res.count_planes,
+            considered_count, unset_count, target_included, object_count,
+            prop_count);
+        payload_hid_markerf("null_allplanes req=%u total=%u unset=%u target=%d",
+            request_index, plane_res.count_planes, unset_count,
+            target_included);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_null_modeset_allplanes_summary req=%u total=%u unset=%u target=%d",
+            request_index, plane_res.count_planes, unset_count,
+            target_included);
+#endif
+    } else if (drm_atomic_append_plane_clear(fd, plane_id, objs, counts,
+                props, values, &object_count, &prop_count,
+                EXPOSE_DRM_NULL_ATOMIC_MAX_OBJECTS,
+                EXPOSE_DRM_NULL_ATOMIC_MAX_PROPS) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_null_modeset_plane_append_failed plane=%u errno=%d",
+            plane_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_null_modeset_plane_append_failed plane=%u errno=%d",
+            plane_id, saved_errno);
+        payload_hid_markerf("null_plane_append_fail plane=%u errno=%d",
+            plane_id, saved_errno);
+        errno = saved_errno;
+        goto out_destroy_blobs;
+    }
 
     memset(&atomic, 0, sizeof(atomic));
     atomic.flags = DRM_MODE_ATOMIC_ALLOW_MODESET;
     if (test_only) {
         atomic.flags |= DRM_MODE_ATOMIC_TEST_ONLY;
     }
-    atomic.count_objs = 3;
+    atomic.count_objs = object_count;
     atomic.objs_ptr = (uint64_t)(uintptr_t)objs;
     atomic.count_props_ptr = (uint64_t)(uintptr_t)counts;
     atomic.props_ptr = (uint64_t)(uintptr_t)props;
@@ -6560,6 +6798,7 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
             request_index, crtc_out_fence_fd);
     }
 
+out_destroy_blobs:
     memset(&destroy_blob, 0, sizeof(destroy_blob));
     destroy_blob.blob_id = blob.blob_id;
     (void)ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &destroy_blob);
@@ -9609,6 +9848,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int post_debugfs_mini = 0;
     int post_debugfs_cmd_dma = 0;
     int child_core_observe = 0;
+    int foreground_commit = 0;
     int keyboard_observe = 0;
     int real_nonblock = 1;
     uint32_t fb_format = DRM_FORMAT_XRGB8888;
@@ -9842,6 +10082,42 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             fb_format = DRM_FORMAT_ABGR8888;
             target_options.pre_null_commit = 1;
             target_options.pre_null_event_read = 1;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-allplanes-wait-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-allplanes-wait-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-allplanes-wait-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - libsdedrm validates/commits after UnsetUnusedResources, so mirror that all-plane null prune.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            child_core_observe = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.pre_null_unset_all_planes = 1;
+            target_options.set_stock_poweron_fences = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
+            target_options.set_crtc_idle_pc_state = 1;
+            target_options.crtc_idle_pc_state = 2;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10], "pre-null-allplanes-foreground-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "sdm-null-allplanes-foreground-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0 ||
+                strcmp(argv[10], "stock-null-allplanes-foreground-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - keep the committing DRM fd open while sampling the all-plane null-prune target.
+            post_min = 1;
+            post_debugfs_cmd_dma = 1;
+            foreground_commit = 1;
+            fb_format = DRM_FORMAT_ABGR8888;
+            target_options.pre_null_commit = 1;
+            target_options.pre_null_event_read = 1;
+            target_options.pre_null_unset_all_planes = 1;
+            target_options.set_stock_poweron_fences = 1;
+            target_options.set_lp = 1;
+            target_options.lp = 0;
             target_options.set_crtc_idle_pc_state = 1;
             target_options.crtc_idle_pc_state = 2;
             target_options.set_brightness = 1;
@@ -10341,10 +10617,54 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         drm_msm_drain_events(fd, "target-post-test", 50, 8);
     }
 
-    step = "atomic_child";
-    method = real_nonblock ? "target-atomic-child-nonblock" :
-        "target-atomic-child-blocking";
-    {
+    if (foreground_commit) {
+        step = "atomic_foreground";
+        method = real_nonblock ? "target-atomic-foreground-nonblock" :
+            "target-atomic-foreground-blocking";
+        result = drm_atomic_smoke_apply(fd, connector_id, crtc_id, plane_id,
+            fb_id, &mode, 0, real_nonblock, 2, &target_options);
+        saved_errno = result == 0 ? 0 : errno;
+        if (result == 0 && post_min) {
+            display_log_dsi_minimal("target-foreground-post");
+            display_log_backlight_minimal("target-foreground-post", 0);
+            drm_log_post_minimal(fd, "target-foreground-post",
+                connector_id, crtc_id, plane_id);
+            if (post_debugfs_cmd_dma) {
+                drm_log_post_debugfs_cmd_dma(line_number,
+                    "target-foreground-post");
+            }
+            drm_log_core_state(fd, "target-foreground-core0", connector_id,
+                crtc_id, plane_id);
+            sleep(3);
+            display_log_dsi_minimal("target-foreground-post3");
+            display_log_backlight_minimal("target-foreground-post3", 0);
+            drm_log_post_minimal(fd, "target-foreground-post3",
+                connector_id, crtc_id, plane_id);
+            if (post_debugfs_cmd_dma) {
+                drm_log_post_debugfs_cmd_dma(line_number,
+                    "target-foreground-post3");
+            }
+            drm_log_core_state(fd, "target-foreground-core3", connector_id,
+                crtc_id, plane_id);
+            sleep(12);
+            display_log_dsi_minimal("target-foreground-post15");
+            display_log_backlight_minimal("target-foreground-post15", 0);
+            drm_log_post_minimal(fd, "target-foreground-post15",
+                connector_id, crtc_id, plane_id);
+            if (post_debugfs_cmd_dma) {
+                drm_log_post_debugfs_cmd_dma(line_number,
+                    "target-foreground-post15");
+            }
+            drm_log_core_state(fd, "target-foreground-core15", connector_id,
+                crtc_id, plane_id);
+            if (hold_seconds > 15) {
+                sleep((unsigned int)(hold_seconds - 15));
+            }
+        }
+    } else {
+        step = "atomic_child";
+        method = real_nonblock ? "target-atomic-child-nonblock" :
+            "target-atomic-child-blocking";
         int pipe_fds[2];
         pid_t child_pid;
         int child_result = -1;
