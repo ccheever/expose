@@ -41,7 +41,7 @@ read-file-chunks-timeout-optional post_c0_vsync /sys/class/drm/card0-sde-crtc-0/
 read-file-chunks-timeout-optional post_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/post-c0-retire.txt
 read-file-chunks-timeout-optional post_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 250 /tmp/expose-control/post-c0-fps.txt
 
-kmsg-grep-optional krepaint payload_drm_atomic_repaint 16384 64 /tmp/expose-control/kmsg-atomic-repaint.txt
+kmsg-grep-optional krepaint payload_drm_atomic_repaint 4096 64 /tmp/expose-control/kmsg-atomic-repaint.txt
 file-grep-optional trace_grep_frame_event /sys/kernel/tracing/trace frame_event 131072 16 /tmp/expose-control/trace-grep-frame-event.txt
 file-grep-optional trace_grep_signal /sys/kernel/tracing/trace signal 131072 16 /tmp/expose-control/trace-grep-signal.txt
 file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 131072 16 /tmp/expose-control/trace-grep-vblank.txt
@@ -51,7 +51,7 @@ file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 13
 file-grep-optional trace_grep_dsi_isr /sys/kernel/tracing/trace dsi_ctrl_isr 131072 12 /tmp/expose-control/trace-grep-dsi-isr.txt
 file-grep-optional trace_grep_underrun /sys/kernel/tracing/trace underrun 131072 12 /tmp/expose-control/trace-grep-underrun.txt
 
-read-file-chunks-optional hits_repaint /tmp/expose-control/kmsg-atomic-repaint.txt 4096 160 /tmp/expose-control/kmsg-atomic-repaint-readback.txt
+read-file-chunks-optional hits_repaint /tmp/expose-control/kmsg-atomic-repaint.txt 4096 120 /tmp/expose-control/kmsg-atomic-repaint-readback.txt
 read-file-chunks-optional hits_frame_event /tmp/expose-control/trace-grep-frame-event.txt 2048 120 /tmp/expose-control/trace-grep-frame-event-readback.txt
 read-file-chunks-optional hits_signal /tmp/expose-control/trace-grep-signal.txt 2048 120 /tmp/expose-control/trace-grep-signal-readback.txt
 read-file-chunks-optional hits_vblank /tmp/expose-control/trace-grep-vblank.txt 2048 120 /tmp/expose-control/trace-grep-vblank-readback.txt

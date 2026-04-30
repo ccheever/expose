@@ -11444,7 +11444,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         } else if (strcmp(argv[10], "pre-null-allplanes-foreground-atomic-repaint-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
                 strcmp(argv[10], "sdm-null-allplanes-foreground-atomic-repaint-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
                 strcmp(argv[10], "stock-null-allplanes-foreground-atomic-repaint-ab24-idlepc-disable-lp-msm-events-brightness-16383-cmd-dma") == 0 ||
-                strcmp(argv[10], "silver-rainbow-atomic-repaint") == 0) {
+                strcmp(argv[10], "silver-rainbow-atomic-repaint") == 0 ||
+                strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs-brightness") == 0 ||
+                strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - transient rainbow now needs real FB_ID flips, not mmap-only redraws.
             post_min = 1;
             post_debugfs_cmd_dma = 1;
@@ -11463,6 +11465,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.register_msm_events = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+            if (strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs-brightness") == 0 ||
+                    strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0) {
+                foreground_dcs_brightness = 1;
+            }
         } else if (strcmp(argv[10], "panel-feature-diagnostic-real") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-diagnostic-real") == 0 ||
                 strcmp(argv[10], "pre-null-allplanes-real-ab24-idlepc-disable-lp-brightness-16383-cmd-dma") == 0) {
@@ -12439,6 +12445,22 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                         &animate_tick);
                 } else {
                     sleep((unsigned int)(hold_seconds - 15));
+                }
+                display_log_dsi_minimal("target-foreground-posthold");
+                display_log_backlight_minimal("target-foreground-posthold", 0);
+                drm_log_post_minimal(fd, "target-foreground-posthold",
+                    connector_id, crtc_id, plane_id);
+                if (post_debugfs_cmd_dma) {
+                    drm_log_post_debugfs_cmd_dma(line_number,
+                        "target-foreground-posthold");
+                }
+                drm_log_core_state(fd, "target-foreground-corehold",
+                    connector_id, crtc_id, plane_id);
+                rm69260_log_live_counters(line_number,
+                    "target-foreground-posthold");
+                if (target_options.register_msm_events) {
+                    drm_msm_drain_events(fd, "target-foreground-posthold",
+                        250, 16);
                 }
             }
         }
