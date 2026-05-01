@@ -1046,23 +1046,52 @@ control_seconds=600
 purpose=test the candidate "pixel-google-charger-gcpm-bind" - whether loading the missing PMIC/charger stack causes /sys/class/power_supply/gcpm to appear and lets the TCPC source contract complete
 ```
 
-Suggested operator sequence:
+A third artifact stages the role writes on top of the augmented module set,
+so a single operator session can pivot from "did gcpm bind" to "does the
+source contract complete and engage VBUS source for the hub".
 
-1. **diag-readonly first** (artifact 001 above): boot, attach powered hub +
-   keyboards at the D4 PWR screen, let the 120-second hold complete, return
-   to fastboot, restore stock. The pre/post snapshots prove what stage0 sees
+```text
+label=pixel-d4-card0-typec-charger-stockrole-displayfirst-nohandoff-001
+init_boot=/home/ccheever/expose-build/images/pixel-d4-card0-typec-charger-stockrole-displayfirst-nohandoff-001/init_boot.img
+init_boot_sha256=4b5aa8404e604987697473e59b795938e0a4e5f235cee0aa6bff9230e9c00c0e
+build_log=/home/ccheever/expose-build/images/pixel-d4-card0-typec-charger-stockrole-displayfirst-nohandoff-001/build.log
+payload_rc=src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-stock-role-display-first.rc
+modules_load=scripts/pixel-10-pro-xl-stage0-display-usb-charger-bind.modules.load (new)
+purpose=test "pixel-google-charger-gcpm-bind" candidate end-to-end - augmented module set plus stock-role port0 writes; should produce hub keyboard enumeration if the gcpm hypothesis is correct
+```
+
+Strengthening evidence (`strings usb_psy.ko`):
+
+- `chg-psy-name` (DT property name)
+- `chg-psy-name not set`
+- `chg_psy_name not found`
+- `Neither chg_psy nor main_chg_psy found for reading current_now`
+- `usb_find_chg_psy`, `usb_psy_setup`
+
+The usb_psy module explicitly bails when its named charger psy is absent.
+With stage0's existing module set, that name (`gcpm`) is absent.
+
+Suggested operator sequence (one named action per phone run, per LLP 0128):
+
+1. **diag-readonly** (artifact 001): boot, attach powered hub + keyboards
+   at the D4 PWR screen, let the 120-second hold complete, return to
+   fastboot, restore stock. The pre/post snapshots prove what stage0 sees
    at baseline. The kmsg/pmsg evidence confirms whether
-   `/sys/class/power_supply/gcpm` is present (it should be absent), and
+   `/sys/class/power_supply/gcpm` is present (it should be absent) and
    whether `port0-partner` appears under hub attach.
-2. **charger-diag** (artifact 002 above): same procedure. The pre snapshot
-   should now show `gcpm` (proving the modules bound) and the post snapshot
-   should show whether `port0` reaches `data_role=host` / `power_role=source`
-   under hub attach. If yes, the next build adds back the role writes; if no,
-   the candidate is disproved and DP altmode / DRD-software / desired_role
-   becomes the next direction.
+2. **charger-diag** (artifact 002): same procedure with the augmented
+   module set, still no role writes. The pre snapshot should now show
+   `gcpm`. The post snapshot should show whether `port0` reaches
+   `data_role=host` / `power_role=source` under hub attach without explicit
+   role writes (meaning the TCPC engaged the source contract on its own).
+3. **charger-stockrole** (artifact 003): same procedure with role writes
+   restored. If 002 showed gcpm bound but no port0 transition, this is the
+   end-to-end test of whether stock-role writes plus the augmented modules
+   produce hub keyboard enumeration.
 
-Neither artifact issues role writes, so neither should destabilize the D4
-display path.
+Artifact 001 issues no role writes. Artifacts 002 and 003 still keep the
+known-good D3 display path so any post-D4 destabilization still recovers
+through the existing fastboot return.
 
 Any further Pixel builds should run on the Hetzner builders, then be copied to
 `build-machine` only for serial-pinned physical phone orchestration. Pixel is
