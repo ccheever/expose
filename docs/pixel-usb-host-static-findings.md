@@ -551,3 +551,85 @@ gcpm is somehow present already (e.g. through a static link or a different
 provider), candidate pixel-google-charger-gcpm-bind is retired and the next
 delta becomes one of the role-switch chain or DP altmode candidates.
 
+### 2026-05-01 Unattended LLP 0130 Update
+
+LLP 0130 unattended work added stock no-hub evidence and staged the next
+operator artifacts. No powered-hub movement, keyboard observation, screen-only
+proof, or D4 role-write run was performed without an operator.
+
+Stock no-hub capture:
+
+- Path: `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-hub-state/20260501T201434Z-llp0130-stock-nohub-v2`
+- Manifest sha256: `da18c8068390b44f16ac4cd29bde918036fdceee4d0e369499fd96be3aaa8453`
+- Capture bundle sha256 file sha256: `8f06a9571f8df1252a59026b572f30906099f114933fb85f72fcb26c2b7c3b44`
+- `port0-values.txt` sha256: `5ce8fa3d29438fdca3f56ae926086dbc236cbe6cb0fd7e314a08d0c23f591769`
+- `proc-modules.txt` sha256: `912093b5bed8bc094d9cf2cfaab750b555ea7cb017c2c241c5e23c1518205902`
+- Topology: no hub, existing build-machine USB cable, stock Android
+  `CP1A.260405.005`, serial `58160DLCQ001ZL`, slot `_b`.
+- Type-C state: `data_role` shows `host [device]`, `power_role` shows
+  `source [sink]`, `port_type` shows `[dual] source sink`, and PD is active.
+- Stock `/sys/class/power_supply/` includes `gcpm`, `gcpm_pps`, `usb`,
+  `tcpm-source-psy-spmi-max77759tcpc`, `main-charger`, `max77779fg`, and
+  `vimon`.
+- Stock `/proc/modules` includes the `google_charger`, `google_bms`,
+  MAX77779 PMIC/SPMI/charger/fuel-gauge/vimon/i2cm stack, `tcpci_max77759`,
+  `tcpci_max777x9_spmi`, `usb_psy`, `google_role_sw`, `google_usb_phy`,
+  `dwc3_google`, `xhci_sideband`, `xhci_goog_dma`, and `aoc_usb_driver`.
+- `dmesg` is permission denied on stock user builds, so this bundle relies on
+  sysfs, `/proc/modules`, and getprop evidence.
+
+Read-only auto-return wrapper probes:
+
+- `pixel-u4-usb-charger-bind-handoff-props-001` completed and restored stock
+  `init_boot_b`. Summary:
+  `/home/ccheever/expose-build/images/pixel-u4-usb-charger-bind-handoff-props-001/run-20260501T201611Z-unattended-u4-charger-handoff.summary.txt`,
+  sha256 `86552348358820febb22c590a3fabb73f1e36cf5cdb474dbd98d19e424744efb`.
+  Probe image sha256:
+  `0192f4312622e01f6f7a0bbc21e1a6f1e727929243be1c3fc5ba6d08e0d4c5e9`.
+  Marker fields: `stage0=1`, `storage=1`, `ufsbound=1`, `byname=88`,
+  `realblk=93`, `modreq=114`, `modload=102`, `modfail=51`. Failure sample
+  includes display-side modules and `max77779_i2cm_spmi:2`.
+- `pixel-u4-usb-gcpm-min-handoff-props-001` completed and restored stock
+  `init_boot_b`. Summary:
+  `/home/ccheever/expose-build/images/pixel-u4-usb-gcpm-min-handoff-props-001/run-20260501T202145Z-unattended-u4-gcpm-min-handoff.summary.txt`,
+  sha256 `7b7f956d6855ffe6a5c4cdf7d5e072850b7fd0fd40e94ecfa0d1b67b23934c9c`.
+  Probe image sha256:
+  `07e878544e4a56d0c3abf6509aef6501ae7b95870c1c28107f7a9e650d1b1fb8`.
+  Module list sha256:
+  `c12fe8f8981f3bc43f66cb95a855ad5752d248fc3f4eebe994231fbb0090dd46`
+  for 60 requested modules. Marker fields: `stage0=1`, `storage=1`,
+  `ufsbound=1`, `byname=88`, `realblk=93`, `modreq=60`, `modload=57`,
+  `modfail=8`. Failure sample is only repeated `dwc_dptx:2` and
+  `dwc3-google:2`; `ufsdefsample` contains
+  `google_usbc_port_cooling_dev_platform:_supplier_spmi-max77759tcpc_not_ready`.
+  This is a narrower signal than the 114-module run and suggests the minimal
+  charger/PMIC set is much closer to binding cleanly, with the next unresolved
+  edge around TCPC supplier readiness and DWC3/DP.
+
+Build-only D4 artifacts:
+
+- `pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001`:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001/init_boot.img`,
+  sha256 `93bdefa088f777571419cdf1f6fe647ca1d79c55bbb92d83723e2b11ed1468dd`.
+  Build log sha256:
+  `1b8ceb1d2958c433197b79a87579a6301f911e876c9085fbfbf076c763310f71`.
+  Module list sha256:
+  `e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66`.
+  Run capsule marks this as `attention_class: attended`; future proof is
+  `gcpm`, USB power-supply state, `port0` partner/source/host, `xhci-hcd.6.auto`,
+  and HID/input.
+- `pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001`:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/init_boot.img`,
+  sha256 `1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2`.
+  Build log sha256:
+  `07ec693582d938a2d74417c9490bae0f34e51efc378d24c28996153b8016b1bb`.
+  Module list sha256:
+  `e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66`.
+  Run capsule marks this as `attention_class: attended`; it writes
+  `port0` source/host after the display-first wait and should not be run while
+  the operator is away.
+
+The next useful step is an operator-attended D4 run from one of the two
+`pixel-d4-card0-google-charger-gcpm-*` artifacts. The unattended lane is now
+exhausted because further proof depends on powered-hub topology, screen state,
+keyboard/HID observation, or role writes.
