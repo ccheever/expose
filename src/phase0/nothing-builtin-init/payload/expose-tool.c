@@ -44,6 +44,9 @@
 #define MAX_DIR_ENTRIES 512
 #define MAX_FIND_HITS 64
 #define MAX_FIND_DEPTH 16
+#define EXPOSE_KMSG_GREP_OUTPUT_BYTES 16384
+#define EXPOSE_KMSG_GREP_MAX_RECORDS 65536
+#define EXPOSE_KMSG_GREP_MAX_HITS 256
 #define EXPOSE_INPUT_MAX_DEVICES 16
 #define EXPOSE_INPUT_SCAN_MAX_INDEX 64
 #define EXPOSE_PIXEL_TYPEC_LADDER_STEP_SECONDS 15U
@@ -543,6 +546,22 @@ out_close:
     }
 }
 
+static int path_is_metadata_aconfig(const char *path) {
+    static const char prefix[] = "/expose-metadata/aconfig/";
+
+    return strncmp(path, prefix, sizeof(prefix) - 1) == 0;
+}
+
+// @ref LLP 0128#candidate-payload-rule - readable post-gadget proof must survive stock Android restore.
+static int write_payload_output_file(const char *path, const void *data,
+        size_t length) {
+    if (path_is_metadata_aconfig(path)) {
+        return write_regular_file_atomic(path, (const char *)data, length,
+            0644, 1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT);
+    }
+    return write_file(path, data, length);
+}
+
 static int write_regular_file_truncate_existing(const char *path,
         const char *data, size_t length) {
     int fd;
@@ -936,7 +955,7 @@ static int cmd_read_file(int line_number, char **argv) {
         return -1;
     }
 
-    if (write_file(out_path, buffer, (size_t)read_len) != 0) {
+    if (write_payload_output_file(out_path, buffer, (size_t)read_len) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
         return -1;
@@ -1015,7 +1034,7 @@ static int read_file_chunks_emit(int line_number, const char *label,
         return -1;
     }
 
-    if (write_file(out_path, buffer, (size_t)read_len) != 0) {
+    if (write_payload_output_file(out_path, buffer, (size_t)read_len) != 0) {
         int saved_errno = errno;
 
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -1217,7 +1236,7 @@ static int read_file_chunks_timeout_optional_emit(int line_number,
         const char *step = fd < 0 ? "open" :
             (g_read_timeout_fired ? "timeout" : "read");
 
-        (void)write_file(out_path, "", 0);
+        (void)write_payload_output_file(out_path, "", 0);
         kmsgf("event=payload_read_file_chunks_timeout_result line=%d label=%s path=%s step=%s errno=%d out=%s",
             line_number, label, path, step, saved_errno, out_path);
         payload_acm_markerf("event=payload_read_file_chunks_timeout_result label=%s step=%s errno=%d path=%s",
@@ -1231,7 +1250,7 @@ static int read_file_chunks_timeout_optional_emit(int line_number,
         return 0;
     }
 
-    if (write_file(out_path, buffer, (size_t)read_len) != 0) {
+    if (write_payload_output_file(out_path, buffer, (size_t)read_len) != 0) {
         saved_errno = errno;
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, saved_errno);
@@ -1460,7 +1479,7 @@ static int cmd_file_grep(int line_number, char **argv, int optional) {
             truncated = 1;
         }
     }
-    if (write_file(out_path, output, output_len) != 0) {
+    if (write_payload_output_file(out_path, output, output_len) != 0) {
         int saved_errno = errno;
 
         kmsgf("event=payload_file_grep_write_failed line=%d label=%s path=%s errno=%d",
@@ -1617,7 +1636,7 @@ static int cmd_scan_file_string(int line_number, char **argv, int optional) {
         truncated = 1;
     }
 
-    if (write_file(out_path, output, output_len) != 0) {
+    if (write_payload_output_file(out_path, output, output_len) != 0) {
         int saved_errno = errno;
 
         kmsgf("event=payload_scan_file_string_write_failed line=%d label=%s path=%s errno=%d",
@@ -1700,7 +1719,7 @@ static int read_file_hex_emit(int line_number, const char *label,
 
     bytes_to_hex(buffer, (size_t)read_len, hex, sizeof(hex));
     strncat(hex, "\n", sizeof(hex) - strlen(hex) - 1);
-    if (write_file(out_path, hex, strlen(hex)) != 0) {
+    if (write_payload_output_file(out_path, hex, strlen(hex)) != 0) {
         int saved_errno = errno;
 
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -1814,6 +1833,118 @@ static int cmd_sleep_seconds(int line_number, char **argv) {
     payload_hid_markerf("sleep_done seconds=%zu", seconds);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_sleep_done seconds=%zu", seconds);
+#endif
+    return 0;
+}
+
+// @ref LLP 0128#candidate-payload-rule - readiness waits must leave durable progress before any later role write.
+static int cmd_wait_path_durable_optional(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *out_path = argv[3];
+    size_t max_seconds;
+    size_t waited_ms = 0;
+    size_t last_report_second = (size_t)-1;
+    int exists = 0;
+    char marker[512];
+
+    if (parse_size(argv[2], &max_seconds, 120) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=wait-path-durable-optional",
+            line_number);
+        return -1;
+    }
+
+    kmsgf("event=payload_wait_path_begin line=%d label=%s path=%s max_seconds=%zu out=%s",
+        line_number, label, path, max_seconds, out_path);
+    payload_hid_markerf("wait_path_begin label=%s max=%zu", label, max_seconds);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_wait_path_begin label=%s max=%zu",
+        label, max_seconds);
+#endif
+
+    while (waited_ms <= max_seconds * 1000U) {
+        size_t report_second = waited_ms / 1000U;
+        int written;
+
+        exists = path_exists_quiet(path);
+        if (exists || report_second != last_report_second) {
+            written = snprintf(marker, sizeof(marker),
+                "label=%s\npath=%s\nphase=%s\nwaited_ms=%zu\nexists=%d\n",
+                label, path, exists ? "found" : "waiting", waited_ms, exists);
+            if (written > 0) {
+                marker[sizeof(marker) - 1] = '\0';
+                (void)write_payload_output_file(out_path, marker, strlen(marker));
+            }
+            payload_hid_markerf("wait_path label=%s ms=%zu exists=%d",
+                label, waited_ms, exists);
+            last_report_second = report_second;
+        }
+        if (exists || waited_ms == max_seconds * 1000U) {
+            break;
+        }
+        (void)poll(0, 0, 250);
+        waited_ms += 250U;
+    }
+
+    kmsgf("event=payload_wait_path_done line=%d label=%s path=%s waited_ms=%zu exists=%d out=%s",
+        line_number, label, path, waited_ms, exists, out_path);
+    payload_hid_markerf("wait_path_done label=%s ms=%zu exists=%d",
+        label, waited_ms, exists);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_wait_path_done label=%s ms=%zu exists=%d",
+        label, waited_ms, exists);
+#endif
+    return 0;
+}
+
+// @ref LLP 0128#candidate-payload-rule - HID-only readiness polling avoids repeated metadata fsync while timing UCSI/typec materialization.
+static int cmd_wait_path_optional(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    size_t max_seconds;
+    size_t waited_ms = 0;
+    size_t last_report_second = (size_t)-1;
+    int exists = 0;
+
+    if (parse_size(argv[2], &max_seconds, 120) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=wait-path-optional",
+            line_number);
+        return -1;
+    }
+
+    kmsgf("event=payload_wait_path_hid_begin line=%d label=%s path=%s max_seconds=%zu",
+        line_number, label, path, max_seconds);
+    payload_hid_markerf("wait_hid_begin label=%s max=%zu", label, max_seconds);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_wait_path_hid_begin label=%s max=%zu",
+        label, max_seconds);
+#endif
+
+    while (waited_ms <= max_seconds * 1000U) {
+        size_t report_second = waited_ms / 1000U;
+
+        exists = path_exists_quiet(path);
+        if (exists || report_second != last_report_second) {
+            kmsgf("event=payload_wait_path_hid line=%d label=%s path=%s waited_ms=%zu exists=%d",
+                line_number, label, path, waited_ms, exists);
+            payload_hid_markerf("wait_hid label=%s ms=%zu exists=%d",
+                label, waited_ms, exists);
+            last_report_second = report_second;
+        }
+        if (exists || waited_ms == max_seconds * 1000U) {
+            break;
+        }
+        (void)poll(0, 0, 250);
+        waited_ms += 250U;
+    }
+
+    kmsgf("event=payload_wait_path_hid_done line=%d label=%s path=%s waited_ms=%zu exists=%d",
+        line_number, label, path, waited_ms, exists);
+    payload_hid_markerf("wait_hid_done label=%s ms=%zu exists=%d",
+        label, waited_ms, exists);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_wait_path_hid_done label=%s ms=%zu exists=%d",
+        label, waited_ms, exists);
 #endif
     return 0;
 }
@@ -2058,7 +2189,7 @@ static int cmd_read_block(int line_number, char **argv) {
 
     bytes_to_hex(buffer, (size_t)read_len, hex, sizeof(hex));
     strncat(hex, "\n", sizeof(hex) - strlen(hex) - 1);
-    if (write_file(out_path, hex, strlen(hex)) != 0) {
+    if (write_payload_output_file(out_path, hex, strlen(hex)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
         return -1;
@@ -2200,7 +2331,7 @@ static int cmd_write_block(int line_number, char **argv, int optional) {
     return 0;
 }
 
-static int cmd_list_dir(int line_number, int argc, char **argv) {
+static int cmd_list_dir(int line_number, int argc, char **argv, int durable) {
     const char *label = argv[0];
     const char *path = argv[1];
     const char *out_path = argv[3];
@@ -2307,7 +2438,10 @@ static int cmd_list_dir(int line_number, int argc, char **argv) {
         count++;
     }
 
-    if (write_file(out_path, output, output_len) != 0) {
+    if (durable ?
+            write_regular_file_atomic(out_path, output, output_len, 0644,
+                1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT) :
+            write_payload_output_file(out_path, output, output_len)) {
         int saved_errno = errno;
 
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -2324,10 +2458,10 @@ static int cmd_list_dir(int line_number, int argc, char **argv) {
         return -1;
     }
 
-    kmsgf("event=payload_list_dir line=%d label=%s path=%s entries=%zu observed=%zu out=%s",
-        line_number, label, path, count, observed, out_path);
-    payload_acm_markerf("event=payload_list_dir label=%s entries=%zu observed=%zu",
-        label, count, observed);
+    kmsgf("event=payload_list_dir line=%d label=%s path=%s entries=%zu observed=%zu durable=%d out=%s",
+        line_number, label, path, count, observed, durable, out_path);
+    payload_acm_markerf("event=payload_list_dir label=%s entries=%zu observed=%zu durable=%d",
+        label, count, observed, durable);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_list_dir label=%s entries=%zu observed=%zu",
         label, count, observed);
@@ -2338,7 +2472,8 @@ static int cmd_list_dir(int line_number, int argc, char **argv) {
     return 0;
 }
 
-static int cmd_list_dir_optional(int line_number, int argc, char **argv) {
+static int cmd_list_dir_optional(int line_number, int argc, char **argv,
+        int durable) {
     const char *label = argv[0];
     const char *path = argv[1];
 
@@ -2354,7 +2489,7 @@ static int cmd_list_dir_optional(int line_number, int argc, char **argv) {
 #endif
         return 0;
     }
-    return cmd_list_dir(line_number, argc, argv);
+    return cmd_list_dir(line_number, argc, argv, durable);
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - framedone debugging needs runtime SDE/DRM debugfs discovery without a crashing commit.
@@ -2503,6 +2638,36 @@ static int cmd_write_file_create_text(int line_number, char **argv) {
         line_number, label, path, length);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_write_file_create_text label=%s bytes=%zu", label, length);
+#endif
+    return 0;
+}
+
+// @ref LLP 0128#candidate-payload-rule - Clear USB-host diagnostics need a
+// readable metadata marker before long waits that may return through fastboot.
+static int cmd_write_file_durable_text(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *value = argv[2];
+    size_t length = strlen(value);
+
+    if (write_regular_file_atomic(path, value, length, 0644, 1000, 1000,
+                EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_write_file_durable_text_failed line=%d label=%s path=%s errno=%d value=%s",
+            line_number, label, path, saved_errno, value);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_write_file_durable_text_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return -1;
+    }
+
+    kmsgf("event=payload_write_file_durable_text line=%d label=%s path=%s bytes=%zu",
+        line_number, label, path, length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_write_file_durable_text label=%s bytes=%zu",
+        label, length);
 #endif
     return 0;
 }
@@ -2724,7 +2889,7 @@ static int cmd_readlink_path(int line_number, char **argv, int optional) {
     target[target_len] = '\0';
     sanitize_text(target, target_len);
 
-    if (write_file(out_path, target, (size_t)target_len) != 0) {
+    if (write_payload_output_file(out_path, target, (size_t)target_len) != 0) {
         int saved_errno = errno;
 
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -2976,7 +3141,7 @@ static int cmd_find_path_name(int line_number, char **argv, int optional) {
         }
     }
 
-    if (write_file(out_path, ctx.output, ctx.output_len) != 0) {
+    if (write_payload_output_file(out_path, ctx.output, ctx.output_len) != 0) {
         int saved_errno = errno;
 
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -3149,7 +3314,7 @@ static int cmd_find_file_string(int line_number, char **argv, int optional) {
         }
     }
 
-    if (write_file(out_path, ctx.output, ctx.output_len) != 0) {
+    if (write_payload_output_file(out_path, ctx.output, ctx.output_len) != 0) {
         int saved_errno = errno;
 
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -3174,11 +3339,12 @@ static int cmd_find_file_string(int line_number, char **argv, int optional) {
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - failed Qualcomm panel helper binds need same-boot kernel probe logs.
-static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
+static int cmd_kmsg_grep(int line_number, char **argv, int optional,
+        int durable, int quiet) {
     const char *label = argv[0];
     const char *needle = argv[1];
     const char *out_path = argv[4];
-    char output[MAX_IO_BYTES + 1];
+    char output[EXPOSE_KMSG_GREP_OUTPUT_BYTES + 1];
     char record[8192];
     size_t max_records;
     size_t max_hits;
@@ -3188,8 +3354,10 @@ static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
     int truncated = 0;
     int fd;
 
-    if (parse_size(argv[2], &max_records, 4096) != 0 ||
-            parse_size(argv[3], &max_hits, MAX_FIND_HITS) != 0 ||
+    if (parse_size(argv[2], &max_records,
+                EXPOSE_KMSG_GREP_MAX_RECORDS) != 0 ||
+            parse_size(argv[3], &max_hits,
+                EXPOSE_KMSG_GREP_MAX_HITS) != 0 ||
             max_records == 0 || max_hits == 0 || needle[0] == '\0') {
         kmsgf("event=payload_arg_failed line=%d command=kmsg-grep",
             line_number);
@@ -3237,15 +3405,15 @@ static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
 
         record[read_len] = '\0';
         sanitize_text(record, read_len);
-        if (output_len < MAX_IO_BYTES) {
+        if (output_len < EXPOSE_KMSG_GREP_OUTPUT_BYTES) {
             int written = snprintf(output + output_len,
                 sizeof(output) - output_len, "%s\n", record);
 
             if (written < 0) {
                 truncated = 1;
             } else if ((size_t)written >= sizeof(output) - output_len) {
-                output_len = MAX_IO_BYTES;
-                output[MAX_IO_BYTES] = '\0';
+                output_len = EXPOSE_KMSG_GREP_OUTPUT_BYTES;
+                output[EXPOSE_KMSG_GREP_OUTPUT_BYTES] = '\0';
                 truncated = 1;
             } else {
                 output_len += (size_t)written;
@@ -3253,14 +3421,18 @@ static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
         } else {
             truncated = 1;
         }
-        payload_acm_markerf("event=payload_kmsg_grep_hit label=%s idx=%zu data=%.180s",
-            label, hits, record);
-        payload_hid_markerf("kh l=%s i=%zu d=%.38s",
-            label, hits, record);
+        // @ref LLP 0128#candidate-payload-rule - UCSI traces can be useful
+        // as durable files while per-hit USB reports perturb the host probe.
+        if (!quiet) {
+            payload_acm_markerf("event=payload_kmsg_grep_hit label=%s idx=%zu data=%.180s",
+                label, hits, record);
+            payload_hid_markerf("kh l=%s i=%zu d=%.38s",
+                label, hits, record);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_kmsg_grep_hit label=%s idx=%zu data=%.120s",
-            label, hits, record);
+            pmsg_markerf("event=payload_kmsg_grep_hit label=%s idx=%zu data=%.120s",
+                label, hits, record);
 #endif
+        }
         hits++;
     }
     (void)close(fd);
@@ -3273,7 +3445,10 @@ static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
             truncated = 1;
         }
     }
-    if (write_file(out_path, output, output_len) != 0) {
+    if (durable ?
+            write_regular_file_atomic(out_path, output, output_len, 0644,
+                1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT) :
+            write_payload_output_file(out_path, output, output_len)) {
         int saved_errno = errno;
 
         kmsgf("event=payload_kmsg_grep_write_failed line=%d label=%s path=%s errno=%d",
@@ -3283,16 +3458,16 @@ static int cmd_kmsg_grep(int line_number, char **argv, int optional) {
         return optional ? 0 : -1;
     }
 
-    kmsgf("event=payload_kmsg_grep line=%d label=%s needle=%s records=%zu hits=%zu max_records=%zu max_hits=%zu truncated=%d out=%s",
+    kmsgf("event=payload_kmsg_grep line=%d label=%s needle=%s records=%zu hits=%zu max_records=%zu max_hits=%zu truncated=%d durable=%d quiet=%d out=%s",
         line_number, label, needle, records, hits, max_records, max_hits,
-        truncated, out_path);
-    payload_acm_markerf("event=payload_kmsg_grep label=%s needle=%s records=%zu hits=%zu truncated=%d",
-        label, needle, records, hits, truncated);
-    payload_hid_markerf("kg l=%s h=%zu r=%zu t=%d",
-        label, hits, records, truncated);
+        truncated, durable, quiet, out_path);
+    payload_acm_markerf("event=payload_kmsg_grep label=%s needle=%s records=%zu hits=%zu truncated=%d durable=%d quiet=%d",
+        label, needle, records, hits, truncated, durable, quiet);
+    payload_hid_markerf("%s l=%s h=%zu r=%zu t=%d",
+        quiet ? "kgq" : "kg", label, hits, records, truncated);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_kmsg_grep label=%s needle=%s records=%zu hits=%zu truncated=%d",
-        label, needle, records, hits, truncated);
+    pmsg_markerf("event=payload_kmsg_grep label=%s needle=%s records=%zu hits=%zu truncated=%d quiet=%d",
+        label, needle, records, hits, truncated, quiet);
 #endif
     return 0;
 }
@@ -3638,6 +3813,18 @@ struct expose_usb_host_snapshot {
     int mod_phy_msm_m31_eusb2;
     int mod_phy_msm_ssusb_qmp;
     int mod_xhci_sideband;
+    int mod_qcom_ipc_logging;
+    int mod_qmi_helpers;
+    int mod_qcom_glink;
+    int mod_qcom_glink_smem;
+    int mod_rproc_qcom_common;
+    int mod_pdr_interface;
+    int mod_glink_probe;
+    int mod_qcom_smd;
+    int mod_smem;
+    int mod_qcom_ipcc;
+    int mod_qcom_glink_spss;
+    int mod_qrtr;
     int pixel_usb3_exists;
     int pixel_usb3_driver;
     int pixel_dwc3_exists;
@@ -3684,6 +3871,7 @@ enum expose_keyboard_host_action {
     EXPOSE_KEYBOARD_HOST_ACTION_ALL = 0,
     EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK = 1,
     EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER = 2,
+    EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY = 3,
 };
 
 static const char *pixel_typec_ladder_step_name(unsigned int step) {
@@ -4138,6 +4326,30 @@ static void usb_host_snapshot_capture(struct expose_usb_host_snapshot *snapshot,
         kernel_module_loaded_quiet("phy_msm_ssusb_qmp");
     snapshot->mod_xhci_sideband =
         kernel_module_loaded_quiet("xhci_sideband");
+    snapshot->mod_qcom_ipc_logging =
+        kernel_module_loaded_quiet("qcom_ipc_logging");
+    snapshot->mod_qmi_helpers =
+        kernel_module_loaded_quiet("qmi_helpers");
+    snapshot->mod_qcom_glink =
+        kernel_module_loaded_quiet("qcom_glink");
+    snapshot->mod_qcom_glink_smem =
+        kernel_module_loaded_quiet("qcom_glink_smem");
+    snapshot->mod_rproc_qcom_common =
+        kernel_module_loaded_quiet("rproc_qcom_common");
+    snapshot->mod_pdr_interface =
+        kernel_module_loaded_quiet("pdr_interface");
+    snapshot->mod_glink_probe =
+        kernel_module_loaded_quiet("glink_probe");
+    snapshot->mod_qcom_smd =
+        kernel_module_loaded_quiet("qcom_smd");
+    snapshot->mod_smem =
+        kernel_module_loaded_quiet("smem");
+    snapshot->mod_qcom_ipcc =
+        kernel_module_loaded_quiet("qcom_ipcc");
+    snapshot->mod_qcom_glink_spss =
+        kernel_module_loaded_quiet("qcom_glink_spss");
+    snapshot->mod_qrtr =
+        kernel_module_loaded_quiet("qrtr");
     snapshot->pixel_usb3_exists = path_exists_quiet(
         "/sys/bus/platform/devices/c450000.usb3") ? 1 : 0;
     snapshot->pixel_usb3_driver = path_exists_quiet(
@@ -4354,6 +4566,32 @@ static unsigned int input_disconnect_usb_gadget(void) {
         }
     }
     return ok;
+}
+
+static int cmd_disconnect_usb_gadget(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    unsigned int ok;
+    char summary[160];
+
+    ok = input_disconnect_usb_gadget();
+    kmsgf("event=payload_disconnect_usb_gadget line=%d label=%s ok=%u",
+        line_number, label, ok);
+    payload_acm_markerf("event=payload_disconnect_usb_gadget label=%s ok=%u",
+        label, ok);
+    payload_hid_markerf("disc_gadget label=%s ok=%u", label, ok);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_disconnect_usb_gadget label=%s ok=%u",
+        label, ok);
+#endif
+
+    snprintf(summary, sizeof(summary), "label=%s\nok=%u\n", label, ok);
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, errno);
+        return -1;
+    }
+    return 0;
 }
 
 static unsigned int input_force_pixel_typec_stock_roles(void) {
@@ -4748,6 +4986,8 @@ static int keyboard_write_durable_marker_file(const char *dir,
         "deferred_flags=pmic/ucsi/ssusb:%d/%d/%d\n"
         "module_names=qpg/ucsi/fsa/wcd/qbc/qbd/ulog/alt/adc/dbg/dwc3/rep/reppm/snps/m31/qmp/xside\n"
         "module_flags=%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d\n"
+        "dep_module_names=ipc/qmi/glink/glink_smem/rproc/pdr/glink_probe/smd/smem/ipcc/spss/qrtr\n"
+        "dep_module_flags=%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d\n"
         "native_usb=%s/%s/%s/%s\n"
         "gadget=%s/%d\n"
         "udc_entries=%u\n"
@@ -4792,6 +5032,12 @@ static int keyboard_write_durable_marker_file(const char *dir,
         snapshot->mod_repeater, snapshot->mod_repeater_qti_pmic_eusb2,
         snapshot->mod_phy_msm_snps_eusb2, snapshot->mod_phy_msm_m31_eusb2,
         snapshot->mod_phy_msm_ssusb_qmp, snapshot->mod_xhci_sideband,
+        snapshot->mod_qcom_ipc_logging, snapshot->mod_qmi_helpers,
+        snapshot->mod_qcom_glink, snapshot->mod_qcom_glink_smem,
+        snapshot->mod_rproc_qcom_common, snapshot->mod_pdr_interface,
+        snapshot->mod_glink_probe, snapshot->mod_qcom_smd,
+        snapshot->mod_smem, snapshot->mod_qcom_ipcc,
+        snapshot->mod_qcom_glink_spss, snapshot->mod_qrtr,
         snapshot->dynamic_disable,
         snapshot->bus_vote, snapshot->speed, snapshot->orientation,
         snapshot->gadget_udc, snapshot->gadget_udc_bound,
@@ -4924,6 +5170,8 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
             role_writes = input_force_pixel_typec_ladder(host_action_step);
         } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK) {
             role_writes = input_force_pixel_typec_stock_roles();
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY) {
+            role_writes = 0;
         } else {
             role_writes = input_force_host_roles();
         }
@@ -5049,7 +5297,8 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
             }
         }
         if (durable_markers &&
-                host_action == EXPOSE_KEYBOARD_HOST_ACTION_ALL &&
+                (host_action == EXPOSE_KEYBOARD_HOST_ACTION_ALL ||
+                 host_action == EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY) &&
                 usb_diag != 0 &&
                 (elapsed < 5 ||
                  (elapsed % EXPOSE_KEYBOARD_DURABLE_MARKER_INTERVAL_SECONDS) == 0)) {
@@ -5298,7 +5547,8 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
 #endif
 }
 
-static int cmd_keyboard_hostdiag_loop(int line_number, char **argv) {
+static int cmd_keyboard_hostdiag_loop_with_action(int line_number, char **argv,
+        int host_action) {
     const char *label = argv[0];
     const char *out_path = argv[4];
     struct drm_mode_modeinfo dummy_mode;
@@ -5338,12 +5588,12 @@ static int cmd_keyboard_hostdiag_loop(int line_number, char **argv) {
 
     drm_keyboard_observe_loop(-1, 0, 0, &dummy_mode, 0, 0, 0, 0, 0, 0,
         label, hold_seconds, (unsigned int)delay_seconds, usb_diag, 0,
-        EXPOSE_KEYBOARD_HOST_ACTION_ALL, 1);
+        host_action, 1);
 
     snprintf(summary, sizeof(summary),
         "label=%s\nresult=ok\nhold=%zu\ndelay=%zu\nusb_diag=%d\n",
         label, hold_seconds, delay_seconds, usb_diag);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
         return -1;
@@ -5357,6 +5607,16 @@ static int cmd_keyboard_hostdiag_loop(int line_number, char **argv) {
         hold_seconds);
 #endif
     return 0;
+}
+
+static int cmd_keyboard_hostdiag_loop(int line_number, char **argv) {
+    return cmd_keyboard_hostdiag_loop_with_action(line_number, argv,
+        EXPOSE_KEYBOARD_HOST_ACTION_ALL);
+}
+
+static int cmd_keyboard_hostdiag_observe_loop(int line_number, char **argv) {
+    return cmd_keyboard_hostdiag_loop_with_action(line_number, argv,
+        EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY);
 }
 
 static int cmd_reboot_auto(int line_number) {
@@ -11088,7 +11348,7 @@ static int cmd_drm_smoke(int line_number, int argc, char **argv) {
         snprintf(summary, sizeof(summary),
             "label=%s\nresult=open_failed\ncard=%s\nerrno=%d\nwaited=%zu\n",
             label, card_path, saved_errno, waited);
-        (void)write_file(out_path, summary, strlen(summary));
+        (void)write_payload_output_file(out_path, summary, strlen(summary));
         kmsgf("event=payload_drm_smoke_failed line=%d label=%s step=open errno=%d waited=%zu",
             line_number, label, saved_errno, waited);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -11323,7 +11583,7 @@ out:
         active_crtc_id, connector_id, encoder_id, crtc_id,
         plane_id, fb_id, fb_format_name, fb_method, mode.hdisplay, mode.vdisplay, mode.name, dumb.pitch,
         (unsigned long long)dumb.size, hold_seconds);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
         payload_acm_markerf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
@@ -11761,7 +12021,7 @@ out:
         "result=%s\nerrno=%d\ntests=%u\npasses=%u\nskips=%u\n",
         result == 0 ? "ok" : "failed", saved_errno, test_count, pass_count,
         skip_count);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -12110,7 +12370,7 @@ out:
         selected_conn_type, selected_conn_state, selected_encoder,
         selected_crtc, selected_plane, selected_width, selected_height,
         selected_mode_name, selected_format_name);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -12262,7 +12522,7 @@ out:
         label, result == 0 ? "ok" : "failed", step, card_path,
         saved_errno, waited, connector_id, connector_props, crtc_id,
         crtc_props);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -12445,7 +12705,7 @@ out:
         prop_name, prop_id, (unsigned long long)current_value,
         (unsigned long long)target_value, mode, test_ret, test_errno,
         real_ret, real_errno);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -12649,7 +12909,7 @@ out:
             (unsigned long long)current_values[i], i,
             (unsigned long long)values[i]);
     }
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -12785,7 +13045,7 @@ out:
         "label=%s\nresult=%s\ncard=%s\nerrno=%d\nwaited=%zu\nconnector=%u\ncrtc=%u\nplane=%u\nunblank=%u\n",
         label, result == 0 ? "ok" : "failed", card_path, saved_errno,
         waited, connector_id, crtc_id, plane_id, unblank);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -12914,7 +13174,7 @@ out:
         "label=%s\nresult=%s\ncard=%s\nerrno=%d\nwaited=%zu\nplane=%u\n",
         label, result == 0 ? "ok" : "failed", card_path, saved_errno,
         waited, plane_id);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -13025,7 +13285,7 @@ out:
         "label=%s\nresult=%s\ncard=%s\nerrno=%d\nwaited=%zu\nconnector=%u\ncrtc=%u\nplane=%u\n",
         label, result == 0 ? "ok" : "failed", card_path, saved_errno,
         waited, connector_id, crtc_id, plane_id);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -15048,7 +15308,7 @@ out:
         fb_format_name, fb_method, repaint_fb_method, mode_index,
         mode.hdisplay, mode.vdisplay, mode.name, dumb.pitch,
         (unsigned long long)dumb.size, hold_seconds);
-    if (write_file(out_path, summary, strlen(summary)) != 0) {
+    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
     }
@@ -15176,6 +15436,12 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "sleep") == 0 && argc == 1) {
         return cmd_sleep_seconds(line_number, argv);
     }
+    if (strcmp(command, "wait-path-durable-optional") == 0 && argc == 4) {
+        return cmd_wait_path_durable_optional(line_number, argv);
+    }
+    if (strcmp(command, "wait-path-optional") == 0 && argc == 3) {
+        return cmd_wait_path_optional(line_number, argv);
+    }
     if (strcmp(command, "write-file-text") == 0 && argc == 3) {
         return cmd_write_file_text(line_number, argv);
     }
@@ -15197,14 +15463,24 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "write-file-hexline-optional") == 0 && argc == 3) {
         return cmd_write_file_hexline(line_number, argv, 1);
     }
+    if (strcmp(command, "disconnect-usb-gadget") == 0 && argc == 2) {
+        return cmd_disconnect_usb_gadget(line_number, argv);
+    }
     if (strcmp(command, "read-block") == 0 && argc == 5) {
         return cmd_read_block(line_number, argv);
     }
     if (strcmp(command, "list-dir") == 0 && (argc == 4 || argc == 5)) {
-        return cmd_list_dir(line_number, argc, argv);
+        return cmd_list_dir(line_number, argc, argv, 0);
     }
     if (strcmp(command, "list-dir-optional") == 0 && (argc == 4 || argc == 5)) {
-        return cmd_list_dir_optional(line_number, argc, argv);
+        return cmd_list_dir_optional(line_number, argc, argv, 0);
+    }
+    if (strcmp(command, "list-dir-durable") == 0 && (argc == 4 || argc == 5)) {
+        return cmd_list_dir(line_number, argc, argv, 1);
+    }
+    if (strcmp(command, "list-dir-durable-optional") == 0 &&
+            (argc == 4 || argc == 5)) {
+        return cmd_list_dir_optional(line_number, argc, argv, 1);
     }
     if (strcmp(command, "mount-debugfs") == 0 && argc == 2) {
         return cmd_mount_debugfs(line_number, argv);
@@ -15226,6 +15502,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "write-file-create-text") == 0 && argc == 3) {
         return cmd_write_file_create_text(line_number, argv);
+    }
+    if (strcmp(command, "write-file-durable-text") == 0 && argc == 3) {
+        return cmd_write_file_durable_text(line_number, argv);
     }
     if (strcmp(command, "write-block") == 0 && argc == 4) {
         return cmd_write_block(line_number, argv, 0);
@@ -15282,10 +15561,28 @@ static int run_command(int line_number, char *line) {
         return cmd_find_path_name(line_number, argv, 1);
     }
     if (strcmp(command, "kmsg-grep") == 0 && argc == 5) {
-        return cmd_kmsg_grep(line_number, argv, 0);
+        return cmd_kmsg_grep(line_number, argv, 0, 0, 0);
     }
     if (strcmp(command, "kmsg-grep-optional") == 0 && argc == 5) {
-        return cmd_kmsg_grep(line_number, argv, 1);
+        return cmd_kmsg_grep(line_number, argv, 1, 0, 0);
+    }
+    if (strcmp(command, "kmsg-grep-quiet") == 0 && argc == 5) {
+        return cmd_kmsg_grep(line_number, argv, 0, 0, 1);
+    }
+    if (strcmp(command, "kmsg-grep-quiet-optional") == 0 && argc == 5) {
+        return cmd_kmsg_grep(line_number, argv, 1, 0, 1);
+    }
+    if (strcmp(command, "kmsg-grep-durable") == 0 && argc == 5) {
+        return cmd_kmsg_grep(line_number, argv, 0, 1, 0);
+    }
+    if (strcmp(command, "kmsg-grep-durable-optional") == 0 && argc == 5) {
+        return cmd_kmsg_grep(line_number, argv, 1, 1, 0);
+    }
+    if (strcmp(command, "kmsg-grep-durable-quiet") == 0 && argc == 5) {
+        return cmd_kmsg_grep(line_number, argv, 0, 1, 1);
+    }
+    if (strcmp(command, "kmsg-grep-durable-quiet-optional") == 0 && argc == 5) {
+        return cmd_kmsg_grep(line_number, argv, 1, 1, 1);
     }
     if (strcmp(command, "drm-smoke") == 0 && (argc == 5 || argc == 6)) {
         return cmd_drm_smoke(line_number, argc, argv);
@@ -15321,6 +15618,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "keyboard-hostdiag-loop") == 0 && argc == 5) {
         return cmd_keyboard_hostdiag_loop(line_number, argv);
+    }
+    if (strcmp(command, "keyboard-hostdiag-observe-loop") == 0 && argc == 5) {
+        return cmd_keyboard_hostdiag_observe_loop(line_number, argv);
     }
     if (strcmp(command, "reboot-auto") == 0 && argc == 0) {
         return cmd_reboot_auto(line_number);
