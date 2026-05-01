@@ -631,6 +631,10 @@ Build-only D4 artifacts:
   `1b8ceb1d2958c433197b79a87579a6301f911e876c9085fbfbf076c763310f71`.
   Module list sha256:
   `e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66`.
+  Reproducible module list:
+  `scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load`.
+  Local capsule:
+  `docs/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-capsule.yaml`.
   Run capsule marks this as `attention_class: attended`; future proof is
   `gcpm`, USB power-supply state, `port0` partner/source/host, `xhci-hcd.6.auto`,
   and HID/input.
@@ -641,6 +645,10 @@ Build-only D4 artifacts:
   `07ec693582d938a2d74417c9490bae0f34e51efc378d24c28996153b8016b1bb`.
   Module list sha256:
   `e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66`.
+  Reproducible module list:
+  `scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load`.
+  Local capsule:
+  `docs/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001-capsule.yaml`.
   Run capsule marks this as `attention_class: attended`; it writes
   `port0` source/host after the display-first wait and should not be run while
   the operator is away.

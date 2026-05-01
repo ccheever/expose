@@ -1,0 +1,82 @@
+capsule_version: 1
+attention_class: attended
+llp: LLP 0130
+
+device:
+  name: Pixel 10 Pro XL
+  serial: 58160DLCQ001ZL
+  product: mustang
+  current_slot: _b
+  expected_post_run_state: stock Android CP1A.260405.005
+
+host:
+  name: build-machine
+  transport: ssh
+  adb_expected: true
+  fastboot_expected: true
+  wifi_adb_expected: false
+  windows_pink_expected: false
+
+topology:
+  phone_cable: existing build-machine USB cable before operator setup
+  control_cable: build-machine direct USB
+  hub: powered hub required for future run
+  keyboard: USB keyboard required for future proof
+  power_source: powered hub plus phone battery
+  attach_sequence: operator-attended D4 setup before running; no unattended hub movement
+  operator_physical_steps:
+    - attach the powered hub to the Pixel in the D4 topology
+    - keep screen visible for display-first proof
+    - observe keyboard/HID or Caps Lock LED after the stock-role writes
+
+artifact:
+  label: pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001
+  image_path: /home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/init_boot.img
+  image_sha256: 1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2
+  payload_paths:
+    - /home/ccheever/expose-build/expose-pixel-d4-displayfirst-src/src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-stock-role-display-first.rc
+  payload_sha256:
+    - 38333cbce08b71af921745ae9854dfb1dc4765ec59f5184163277c34d604d98b
+  rc_files:
+    - expose-drm-pixel-card0-typec-stock-role-display-first.rc
+  module_lists:
+    - scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load
+    - /home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/pixel-google-charger-gcpm.modules.load
+  module_list_sha256:
+    - e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66
+  root_tree_manifest: /home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/inputs.txt
+
+writes:
+  class: public-class-typec
+  paths:
+    - /sys/class/typec/port0/power_role
+    - /sys/class/typec/port0/data_role
+  expected_effect: writes port0 source/host after display-first wait, then watches for xhci-hcd.6.auto and HID/input
+
+timeout:
+  max_runtime_seconds: 1200
+  recovery_watch: existing Pixel D1b runner, 600s active plus 600s recovery watch
+
+restore:
+  image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img
+  image_sha256: 65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7
+  slot: _b
+  command: serial-pinned fastboot flash init_boot_b, then reboot to stock Android
+  manual_buttons_expected: false
+  automatic_restore_prequalified: true
+
+proof:
+  evidence_path: future operator run summary and retained marker bundle
+  expected_signal: gcpm plus source/host plus xhci-hcd.6.auto, HID/input, or Caps Lock LED
+  secondary_attended_signal: keyboard enumeration or Caps Lock LED
+
+disproof:
+  evidence_path: future operator run summary and retained marker bundle
+  expected_signal: gcpm exists and port0 source/host is visible, but xhci-hcd.6.auto remains absent
+
+forbidden_post_steps:
+  - do not run while operator is away
+  - no extra broad ladder
+  - no live metadata loop
+
+classification_notes: Build-only LLP 0130 artifact. The future phone run is attended because it changes role state and proof depends on hub topology, screen state, and keyboard observation.
