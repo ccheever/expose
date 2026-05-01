@@ -974,6 +974,67 @@ next build add a specific Android-side delta beyond `port0` roles such as TCPC
 source/VBUS, `c400000.dwc3` child xHCI registration, or stock
 userspace/module ordering.
 
+The attended `-004` run on 2026-05-01 UTC proved that the on-screen D4 loop can
+advance when live metadata writes are removed, but it still did not enumerate
+the hub keyboards:
+
+```text
+run_summary=/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-screenonly-displayfirst-nohandoff-004/run-20260501T104239Z-attended-d4-typec-ladder-screenonly.summary.txt
+run_summary_sha256=a138e0a4497fc88bd7b1f6c2c628a88d59fe4e2d2bb0324d576345407b1ad5dc
+poll_log_sha256=3c98cc24f63a408c9a3ac2682a3a12ee453814885a30bf257014b836b377ef28
+human_observed_display_note=EXPOSE D4 PWR WAIT reached L1; hub keyboard and Caps Lock attempts caused no visible xHCI/USB/HID/event counter movement
+runner_result=recovery_watch_timeout; trap restore could not run because no Pixel adb or fastboot target was visible
+```
+
+This is the first positive evidence that the previous retained `elapsed=1`
+stall was caused by the live metadata path or by work immediately adjacent to
+it. It is not positive keyboard evidence: the hub still produced no Caps Lock
+LED response and no visible D4 event counter movement. After the operator moved
+Pixel back toward the build-machine cable, the host never saw serial
+`58160DLCQ001ZL` in ADB or fastboot before the recovery watch timed out. Manual
+fastboot recovery was required before the next probe. The operator reconnected
+Pixel to `build-machine`, fastboot appeared as serial `58160DLCQ001ZL`, and the
+manual restore completed:
+
+```text
+manual_restore_log=/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-screenonly-displayfirst-nohandoff-004/manual-restore-20260501T110610Z.log
+manual_restore_log_sha256=382709341bce4ddabea5a4d726f798bbb183270c7b0e541f6433e90311bcf378
+manual_restore_partition=init_boot_b
+postrestore_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T110703Z
+postrestore_product=mustang
+postrestore_slot=_b
+postrestore_build_fingerprint=google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys
+postrestore_boot_completed=1
+```
+
+Pixel is back on stock Android on slot `_b`. The next D4 probe may proceed only
+after choosing the next concrete USB-role delta; do not rerun the `-004`
+artifact unchanged except to reproduce the L1 screen-only behavior.
+
+A built read-only diagnostic artifact is now staged on `build-machine` ahead of
+the next operator session. It captures - but does not change - role state,
+DisplayPort altmode, `desired_role`, `waiting_for_supplier`, gadget vs xHCI
+child, and `power_supply` state at both pre-hub and post-hub timepoints under
+the existing `typec-power-observe-display-first` (no role-write) variant.
+
+```text
+label=pixel-d4-card0-typec-diag-readonly-displayfirst-nohandoff-001
+init_boot=/home/ccheever/expose-build/images/pixel-d4-card0-typec-diag-readonly-displayfirst-nohandoff-001/init_boot.img
+init_boot_sha256=6b8bc7198479db77d6afe025879cfcd738eb61311bbcb17ab074cd1a98976820
+build_log=/home/ccheever/expose-build/images/pixel-d4-card0-typec-diag-readonly-displayfirst-nohandoff-001/build.log
+payload_rc=src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-diag-readonly-display-first.rc
+stage0_seconds=120
+control_seconds=600
+purpose=read-only diagnostic; no role writes; safe for hub attach with no chance of role-write destabilization
+candidates_addressed=A,B,D,E,F,G,H per docs/pixel-usb-host-static-findings.md
+```
+
+The expected use is: boot the diag-readonly artifact, attach the powered hub
+plus keyboards, let the D4 PWR screen settle for the full 120-second hold while
+stage0 captures pre/post snapshots, and let it return to fastboot for stock
+restore. The runner reads the kmsg/pmsg evidence after restore to identify
+which candidate from `docs/pixel-usb-host-static-findings.md` is most likely.
+
 Any further Pixel builds should run on the Hetzner builders, then be copied to
 `build-machine` only for serial-pinned physical phone orchestration. Pixel is
 not D6-complete and should not start destructive writable-rootfs work until a

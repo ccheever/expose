@@ -1,0 +1,155 @@
+# Expose stage0 Pixel DRM card0 D4 display-first Type-C DIAGNOSTIC-ONLY payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#proposed-next-d4-payload-delta - capture full role-switch / DP-altmode /
+#      desired_role / power_supply / regulator / waiting_for_supplier / gadget-vs-xhci state
+#      under the powered-hub topology without writing any USB role.
+# This is a read-only superset of expose-drm-pixel-card0-typec-power-observe-display-first.rc.
+# Operator: this needs the powered hub plus keyboards attached so the post-snapshot reflects
+# what stock would have to react to. The phone makes no role writes.
+log begin pixel drm card0 typec diag readonly display-first payload
+stat drm_card0 /dev/dri/card0
+
+# --- pre-hub phase: directories ---
+list-dir-optional usb_role_pre /sys/class/usb_role 64 /tmp/expose-control/usb-role-pre.txt
+list-dir-optional typec_pre /sys/class/typec 64 /tmp/expose-control/typec-pre.txt
+list-dir-optional power_pre /sys/class/power_supply 96 /tmp/expose-control/power-pre.txt
+list-dir-optional regulator_pre /sys/class/regulator 64 /tmp/expose-control/regulator-pre.txt
+list-dir-optional usb_bus_pre /sys/bus/usb/devices 96 /tmp/expose-control/usb-bus-pre.txt
+list-dir-optional hidraw_pre /sys/class/hidraw 64 /tmp/expose-control/hidraw-pre.txt
+list-dir-optional pixel_dwc3_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 96 /tmp/expose-control/pixel-dwc3-pre.txt
+list-dir-optional pixel_c450_pre /sys/devices/platform/simple_usb_bus/c450000.usb3 96 /tmp/expose-control/pixel-c450-pre.txt
+list-dir-optional pixel_phy_pre /sys/devices/platform/c410000.usb_phy 64 /tmp/expose-control/pixel-phy-pre.txt
+list-dir-optional configfs_gadget_pre /config/usb_gadget 64 /tmp/expose-control/configfs-gadget-pre.txt
+
+# --- pre-hub phase: typec port0 ---
+read-file-chunks-optional typec_data_role_pre /sys/class/typec/port0/data_role 64 64 /tmp/expose-control/typec-data-role-pre.txt
+read-file-chunks-optional typec_power_role_pre /sys/class/typec/port0/power_role 64 64 /tmp/expose-control/typec-power-role-pre.txt
+read-file-chunks-optional typec_port_type_pre /sys/class/typec/port0/port_type 64 64 /tmp/expose-control/typec-port-type-pre.txt
+read-file-chunks-optional typec_preferred_role_pre /sys/class/typec/port0/preferred_role 64 64 /tmp/expose-control/typec-preferred-role-pre.txt
+read-file-chunks-optional typec_orientation_pre /sys/class/typec/port0/orientation 64 64 /tmp/expose-control/typec-orientation-pre.txt
+read-file-chunks-optional typec_pwr_op_mode_pre /sys/class/typec/port0/power_operation_mode 64 64 /tmp/expose-control/typec-pwr-op-mode-pre.txt
+read-file-chunks-optional typec_supported_acc_pre /sys/class/typec/port0/supported_accessory_modes 256 64 /tmp/expose-control/typec-supported-acc-pre.txt
+stat-optional typec_port0_partner_pre /sys/class/typec/port0/port0-partner
+
+# --- pre-hub phase: USB role switches (waiting_for_supplier matters even if role is not readable) ---
+read-file-chunks-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-pre.txt
+read-file-chunks-optional role_c400_pre /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-pre.txt
+read-file-chunks-optional role_c410_pre /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-pre.txt
+read-file-chunks-optional role_tcpc_pre /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-pre.txt
+read-file-chunks-optional role_eusb_pre /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64 64 /tmp/expose-control/role-eusb-pre.txt
+read-file-chunks-optional waitsup_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-c450-pre.txt
+read-file-chunks-optional waitsup_c400_pre /sys/class/usb_role/c400000.dwc3-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-c400-pre.txt
+read-file-chunks-optional waitsup_c410_pre /sys/class/usb_role/c410000.usb_phy-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-c410-pre.txt
+read-file-chunks-optional waitsup_tcpc_pre /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-tcpc-pre.txt
+read-file-chunks-optional waitsup_eusb_pre /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-eusb-pre.txt
+
+# --- pre-hub phase: dwc3-google's desired_role and DP altmode state ---
+read-file-chunks-optional desired_role_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role 64 64 /tmp/expose-control/desired-role-pre.txt
+read-file-chunks-optional dp_enabled_pre /sys/module/dwc_dptx/parameters/dp_enabled 16 16 /tmp/expose-control/dp-enabled-pre.txt
+read-file-chunks-optional dp_max_ver_pre /sys/module/dwc_dptx/parameters/max_ver 16 16 /tmp/expose-control/dp-max-ver-pre.txt
+read-file-chunks-optional dp_mode1_active_pre /sys/class/typec/port0/port0.0/mode1/active 16 16 /tmp/expose-control/dp-mode1-active-pre.txt
+read-file-chunks-optional disable_usb_data_pre /sys/devices/platform/goog_usb_role_sw/disable_usb_data 16 16 /tmp/expose-control/disable-usb-data-pre.txt
+
+# --- pre-hub phase: dwc3 / phy device-model state ---
+readlink-optional c450_driver_pre /sys/bus/platform/devices/c450000.usb3/driver /tmp/expose-control/c450-driver-pre.txt 160
+readlink-optional c400_driver_pre /sys/bus/platform/devices/c400000.dwc3/driver /tmp/expose-control/c400-driver-pre.txt 160
+readlink-optional c410_driver_pre /sys/bus/platform/devices/c410000.usb_phy/driver /tmp/expose-control/c410-driver-pre.txt 160
+readlink-optional xhci_driver_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/driver /tmp/expose-control/xhci-driver-pre.txt 160
+stat-optional c400_gadget_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/gadget.0
+stat-optional c400_xhci_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto
+
+# --- pre-hub phase: power_supply state ---
+read-file-chunks-optional usb_online_pre /sys/class/power_supply/usb/online 64 64 /tmp/expose-control/usb-online-pre.txt
+read-file-chunks-optional usb_present_pre /sys/class/power_supply/usb/present 64 64 /tmp/expose-control/usb-present-pre.txt
+read-file-chunks-optional usb_type_pre /sys/class/power_supply/usb/usb_type 128 64 /tmp/expose-control/usb-type-pre.txt
+read-file-chunks-optional usb_voltage_pre /sys/class/power_supply/usb/voltage_now 64 64 /tmp/expose-control/usb-voltage-pre.txt
+read-file-chunks-optional usb_current_pre /sys/class/power_supply/usb/current_now 64 64 /tmp/expose-control/usb-current-pre.txt
+read-file-chunks-optional tcpm_online_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online 64 64 /tmp/expose-control/tcpm-online-pre.txt
+read-file-chunks-optional tcpm_type_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type 128 64 /tmp/expose-control/tcpm-type-pre.txt
+read-file-chunks-optional tcpm_voltage_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/voltage_now 64 64 /tmp/expose-control/tcpm-voltage-pre.txt
+read-file-chunks-optional tcpm_current_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/current_now 64 64 /tmp/expose-control/tcpm-current-pre.txt
+
+# --- pre-hub phase: kmsg context ---
+kmsg-grep-optional kdwc3_pre dwc3 8192 96 /tmp/expose-control/kmsg-dwc3-pre.txt
+kmsg-grep-optional ktypec_pre typec 8192 96 /tmp/expose-control/kmsg-typec-pre.txt
+kmsg-grep-optional kmax_pre max77759 8192 96 /tmp/expose-control/kmsg-max77759-pre.txt
+kmsg-grep-optional kpsy_pre power_supply 8192 96 /tmp/expose-control/kmsg-psy-pre.txt
+kmsg-grep-optional krole_pre role_sw 8192 96 /tmp/expose-control/kmsg-role-sw-pre.txt
+kmsg-grep-optional kdrd_pre dwc3_drd 8192 96 /tmp/expose-control/kmsg-drd-pre.txt
+kmsg-grep-optional krepeater_pre repeater 8192 96 /tmp/expose-control/kmsg-repeater-pre.txt
+
+# --- DRM target / display ---
+drm-inventory pixel-card0-typec-diag-readonly-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
+drm-core-state pixel-card0-typec-diag-readonly-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 497 31 252
+# typec-power-observe-display-first uses a force-delay > hold so no role write happens for the entire hold.
+drm-target-smoke pixel-card0-typec-diag-readonly-display-first /dev/dri/card0 10 420 /tmp/expose-control/drm-typec-diag-readonly.txt 497 31 252 1344 2992 typec-power-observe-display-first
+drm-core-state pixel-card0-typec-diag-readonly-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 497 31 252
+
+# --- post-hub phase: same captures so we can compute deltas ---
+list-dir-optional usb_role_post /sys/class/usb_role 64 /tmp/expose-control/usb-role-post.txt
+list-dir-optional typec_post /sys/class/typec 64 /tmp/expose-control/typec-post.txt
+list-dir-optional power_post /sys/class/power_supply 96 /tmp/expose-control/power-post.txt
+list-dir-optional regulator_post /sys/class/regulator 64 /tmp/expose-control/regulator-post.txt
+list-dir-optional usb_bus_post /sys/bus/usb/devices 128 /tmp/expose-control/usb-bus-post.txt
+list-dir-optional hidraw_post /sys/class/hidraw 64 /tmp/expose-control/hidraw-post.txt
+list-dir-optional pixel_dwc3_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 128 /tmp/expose-control/pixel-dwc3-post.txt
+list-dir-optional pixel_c450_post /sys/devices/platform/simple_usb_bus/c450000.usb3 96 /tmp/expose-control/pixel-c450-post.txt
+list-dir-optional pixel_phy_post /sys/devices/platform/c410000.usb_phy 64 /tmp/expose-control/pixel-phy-post.txt
+list-dir-optional configfs_gadget_post /config/usb_gadget 64 /tmp/expose-control/configfs-gadget-post.txt
+
+read-file-chunks-optional typec_data_role_post /sys/class/typec/port0/data_role 64 64 /tmp/expose-control/typec-data-role-post.txt
+read-file-chunks-optional typec_power_role_post /sys/class/typec/port0/power_role 64 64 /tmp/expose-control/typec-power-role-post.txt
+read-file-chunks-optional typec_port_type_post /sys/class/typec/port0/port_type 64 64 /tmp/expose-control/typec-port-type-post.txt
+read-file-chunks-optional typec_preferred_role_post /sys/class/typec/port0/preferred_role 64 64 /tmp/expose-control/typec-preferred-role-post.txt
+read-file-chunks-optional typec_orientation_post /sys/class/typec/port0/orientation 64 64 /tmp/expose-control/typec-orientation-post.txt
+read-file-chunks-optional typec_pwr_op_mode_post /sys/class/typec/port0/power_operation_mode 64 64 /tmp/expose-control/typec-pwr-op-mode-post.txt
+stat-optional typec_port0_partner_post /sys/class/typec/port0/port0-partner
+
+read-file-chunks-optional role_c450_post /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-post.txt
+read-file-chunks-optional role_c400_post /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-post.txt
+read-file-chunks-optional role_c410_post /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-post.txt
+read-file-chunks-optional role_tcpc_post /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-post.txt
+read-file-chunks-optional role_eusb_post /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64 64 /tmp/expose-control/role-eusb-post.txt
+read-file-chunks-optional waitsup_c450_post /sys/class/usb_role/c450000.usb3-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-c450-post.txt
+read-file-chunks-optional waitsup_c400_post /sys/class/usb_role/c400000.dwc3-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-c400-post.txt
+read-file-chunks-optional waitsup_c410_post /sys/class/usb_role/c410000.usb_phy-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-c410-post.txt
+read-file-chunks-optional waitsup_tcpc_post /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-tcpc-post.txt
+read-file-chunks-optional waitsup_eusb_post /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/waiting_for_supplier 16 16 /tmp/expose-control/waitsup-eusb-post.txt
+
+read-file-chunks-optional desired_role_post /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role 64 64 /tmp/expose-control/desired-role-post.txt
+read-file-chunks-optional dp_enabled_post /sys/module/dwc_dptx/parameters/dp_enabled 16 16 /tmp/expose-control/dp-enabled-post.txt
+read-file-chunks-optional dp_mode1_active_post /sys/class/typec/port0/port0.0/mode1/active 16 16 /tmp/expose-control/dp-mode1-active-post.txt
+read-file-chunks-optional disable_usb_data_post /sys/devices/platform/goog_usb_role_sw/disable_usb_data 16 16 /tmp/expose-control/disable-usb-data-post.txt
+
+readlink-optional c450_driver_post /sys/bus/platform/devices/c450000.usb3/driver /tmp/expose-control/c450-driver-post.txt 160
+readlink-optional c400_driver_post /sys/bus/platform/devices/c400000.dwc3/driver /tmp/expose-control/c400-driver-post.txt 160
+readlink-optional c410_driver_post /sys/bus/platform/devices/c410000.usb_phy/driver /tmp/expose-control/c410-driver-post.txt 160
+readlink-optional xhci_driver_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/driver /tmp/expose-control/xhci-driver-post.txt 160
+stat-optional c400_gadget_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/gadget.0
+stat-optional c400_xhci_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto
+
+read-file-chunks-optional usb_online_post /sys/class/power_supply/usb/online 64 64 /tmp/expose-control/usb-online-post.txt
+read-file-chunks-optional usb_present_post /sys/class/power_supply/usb/present 64 64 /tmp/expose-control/usb-present-post.txt
+read-file-chunks-optional usb_type_post /sys/class/power_supply/usb/usb_type 128 64 /tmp/expose-control/usb-type-post.txt
+read-file-chunks-optional usb_voltage_post /sys/class/power_supply/usb/voltage_now 64 64 /tmp/expose-control/usb-voltage-post.txt
+read-file-chunks-optional usb_current_post /sys/class/power_supply/usb/current_now 64 64 /tmp/expose-control/usb-current-post.txt
+read-file-chunks-optional tcpm_online_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online 64 64 /tmp/expose-control/tcpm-online-post.txt
+read-file-chunks-optional tcpm_type_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type 128 64 /tmp/expose-control/tcpm-type-post.txt
+read-file-chunks-optional tcpm_voltage_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/voltage_now 64 64 /tmp/expose-control/tcpm-voltage-post.txt
+read-file-chunks-optional tcpm_current_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/current_now 64 64 /tmp/expose-control/tcpm-current-post.txt
+
+# --- post-hub phase: kmsg context (capture role-switch / typec / dwc3 events that fired during the hold) ---
+read-file drm_typec_diag_readonly_result /tmp/expose-control/drm-typec-diag-readonly.txt 2048 /tmp/expose-control/drm-typec-diag-readonly-readback.txt
+kmsg-grep-optional kha_post payload_keyboard_host_action 8192 128 /tmp/expose-control/kmsg-typec-diag-action.txt
+kmsg-grep-optional kdiag_post payload_keyboard_usb_diag 8192 128 /tmp/expose-control/kmsg-typec-diag.txt
+kmsg-grep-optional ktypec_post typec 16384 128 /tmp/expose-control/kmsg-typec-post.txt
+kmsg-grep-optional kusb_post usb 16384 128 /tmp/expose-control/kmsg-usb-post.txt
+kmsg-grep-optional kdwc3_post dwc3 16384 128 /tmp/expose-control/kmsg-dwc3-post.txt
+kmsg-grep-optional krole_post role_sw 16384 128 /tmp/expose-control/kmsg-role-sw-post.txt
+kmsg-grep-optional kdrd_post dwc3_drd 16384 128 /tmp/expose-control/kmsg-drd-post.txt
+kmsg-grep-optional krepeater_post repeater 16384 128 /tmp/expose-control/kmsg-repeater-post.txt
+kmsg-grep-optional kpsy_post power_supply 16384 128 /tmp/expose-control/kmsg-psy-post.txt
+kmsg-grep-optional kucsi_post UCSI 8192 128 /tmp/expose-control/kmsg-ucsi-post.txt
+kmsg-grep-optional kxhci_post xhci 16384 128 /tmp/expose-control/kmsg-xhci-post.txt
+
+log done pixel drm card0 typec diag readonly display-first payload
