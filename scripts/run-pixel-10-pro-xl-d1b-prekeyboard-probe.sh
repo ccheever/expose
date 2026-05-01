@@ -77,6 +77,7 @@ ACM_MONITOR_OPEN_TIMEOUT_SECONDS="${ACM_MONITOR_OPEN_TIMEOUT_SECONDS:-$WAIT_FOR_
 ACM_MONITOR_CAPTURE_SECONDS="${ACM_MONITOR_CAPTURE_SECONDS:-$WAIT_FOR_FASTBOOT_RETURN_SECONDS}"
 ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS="${ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS:-2}"
 TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-/data/local/tmp/expose-stage0-marker.txt}"
+DURABLE_STAGE0_MARKER_PATH="${DURABLE_STAGE0_MARKER_PATH:-/metadata/aconfig/boot/expose-pixel-d4-typec-ladder-live.txt}"
 
 PROBE_FLASHED=0
 INIT_BOOT_PARTITION=""
@@ -333,6 +334,7 @@ capture_post_restore_evidence() {
     PROBE_LABEL="$PROBE_LABEL-postrestore" \
     PROBE_BOOT_IMAGE="$PROBE_BOOT_IMAGE" \
     TARGET_MARKER_PATH="$TARGET_MARKER_PATH" \
+    DURABLE_STAGE0_MARKER_PATH="$DURABLE_STAGE0_MARKER_PATH" \
     WAIT_FOR_ADB_SECONDS="$WAIT_FOR_ADB_SECONDS" \
     WAIT_FOR_BOOT_COMPLETED_SECONDS="$WAIT_FOR_BOOT_COMPLETED_SECONDS" \
     "$SCRIPT_DIR/collect-pixel-10-pro-xl-probe-evidence.sh" >>"$SUMMARY_PATH" 2>&1
@@ -395,6 +397,7 @@ trap cleanup EXIT
     echo "acm_monitor_capture_seconds=$ACM_MONITOR_CAPTURE_SECONDS"
     echo "acm_monitor_first_write_delay_seconds=$ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS"
     echo "target_marker_path=$TARGET_MARKER_PATH"
+    echo "durable_stage0_marker_path=$DURABLE_STAGE0_MARKER_PATH"
     echo "host_user=$(id -un 2>/dev/null || true)"
     echo "host_groups=$(id -nG 2>/dev/null | tr ' ' ',' || true)"
     if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
@@ -485,6 +488,7 @@ EVIDENCE_DIR="$(capture_post_restore_evidence)"
     echo "postrestore_pre_keyboard_count=$(grep -h -c 'pre_keyboard' "$EVIDENCE_DIR"/logcat-last-*.txt 2>/dev/null | awk '{s+=$1} END {print s+0}')"
     echo "postrestore_drm_marker_lines=$(grep -h 'pre_keyboard\\|stage0_poll\\|stage0_ufs\\|usb_.*bind\\|stage0_control\\|stage0_payload' "$EVIDENCE_DIR"/logcat-last-*.txt 2>/dev/null | tail -40 | tr '\n' '|' | trim_cr || true)"
     echo "postrestore_target_marker_compact=$(grep -E '^(mode|display_card0|display_card0_dev|display_mipi_dsi_bound|display_mipi_dsi_driver|display_primary_panel|payload_drm_inventory|payload_drm_target)=' "$EVIDENCE_DIR/target-marker.txt" 2>/dev/null | tr '\n' '|' | trim_cr || true)"
+    echo "postrestore_durable_stage0_marker_compact=$(grep -E '^(version|kind|label|elapsed|host_delay_remaining|ladder_step|ladder_name|role_writes|sys_events|input_dev_entries|open_devices|key_events|last_code|last_value|last_name|led_ok|pixel_roles|pixel_drivers|typec|xhci|usb_counts|hidraw_entries|usb_power|tcpm_power|battery_status)=' "$EVIDENCE_DIR/durable-stage0-marker.txt" 2>/dev/null | tr '\n' '|' | trim_cr || true)"
     echo "result=done"
 } >>"$SUMMARY_PATH"
 

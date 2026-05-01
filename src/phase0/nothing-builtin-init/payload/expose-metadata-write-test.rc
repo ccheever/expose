@@ -1,16 +1,23 @@
-# Expose stage0 evidence-channel test: write a known marker to /metadata.
+# Expose stage0 evidence-channel test: write multi-stage markers to misc partition raw blocks (always-on diagnostic) plus the conventional /metadata mount+file (test of the file-based path).
 # Interpreted by /expose-tool, not by a shell.
-# @ref LLP 0120#evidence-channel - prove that stage0-written /metadata files survive stock restore and are shell-readable.
-log begin metadata-write evidence-channel test
-sleep 4
+# @ref LLP 0120#evidence-channel - misc partition raw-block writes survive bootloader DRAM wipes; readable from KSU-rooted Android via dd.
+log begin metadata-write evidence-channel test v4
+write-block stage_begin /dev/block/by-name/misc 0x40000 EXPOSE_V4_STAGE0_BEGIN_marker_pre_sleep
+sleep 10
+write-block stage_after_sleep /dev/block/by-name/misc 0x40080 EXPOSE_V4_STAGE0_AFTER_SLEEP_marker
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
-read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
-stat metadata_block /dev/block/by-name/metadata
-mount-block-rw metadata_f2fs /dev/block/by-name/metadata /expose-metadata f2fs -
-stat metadata_root /expose-metadata
-write-file-create-text marker_v1 /expose-metadata/expose-evidence.txt EXPOSE_METADATA_TEST_OK_v1_pink_d4_kbd_host_probe_evidence_channel
-chmod-path marker_perm /expose-metadata/expose-evidence.txt 0644
-chown-path marker_owner /expose-metadata/expose-evidence.txt 2000 2000
-stat marker_after_chown /expose-metadata/expose-evidence.txt
-umount-path metadata_unmount /expose-metadata
-log done metadata-write evidence-channel test
+list-dir-optional dev_block_byname /dev/block/by-name 256 /tmp/expose-control/dev-block-byname.txt
+stat-optional metadata_block /dev/block/by-name/metadata
+write-block stage_after_stat /dev/block/by-name/misc 0x40100 EXPOSE_V4_STAGE0_AFTER_STAT_metadata
+mount-block-rw-optional metadata_f2fs /dev/block/by-name/metadata /expose-metadata f2fs -
+write-block stage_after_mount /dev/block/by-name/misc 0x40180 EXPOSE_V4_STAGE0_AFTER_MOUNT_attempt
+stat-optional metadata_root /expose-metadata
+list-dir-optional metadata_contents /expose-metadata 256 /tmp/expose-control/metadata-contents.txt
+write-file-create-text marker_v4 /expose-metadata/expose-evidence.txt EXPOSE_METADATA_FILE_OK_v4_via_create_directive
+chmod-path-optional marker_perm /expose-metadata/expose-evidence.txt 0644
+chown-path-optional marker_owner /expose-metadata/expose-evidence.txt 2000 2000
+stat-optional marker_after /expose-metadata/expose-evidence.txt
+write-block stage_after_write /dev/block/by-name/misc 0x40200 EXPOSE_V4_STAGE0_AFTER_WRITE_attempt
+umount-path-optional metadata_unmount /expose-metadata
+write-block stage_end /dev/block/by-name/misc 0x40280 EXPOSE_V4_STAGE0_END_marker_pre_exit
+log done metadata-write evidence-channel test v4

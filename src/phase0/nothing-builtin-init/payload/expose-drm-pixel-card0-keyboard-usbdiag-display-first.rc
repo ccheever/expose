@@ -1,0 +1,51 @@
+# Expose stage0 Pixel DRM card0 D4 display-first USB-host diagnostic payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d4-usb-host--hid-keyboard - diagnose Pixel Type-C/USB/HID state after the D4 renderer is visible.
+log begin pixel drm card0 keyboard usbdiag display-first payload
+stat drm_card0 /dev/dri/card0
+list-dir-optional usb_role_pre /sys/class/usb_role 64 /tmp/expose-control/usb-role-pre.txt
+list-dir-optional usb_bus_pre /sys/bus/usb/devices 96 /tmp/expose-control/usb-bus-pre.txt
+list-dir-optional typec_pre /sys/class/typec 64 /tmp/expose-control/typec-pre.txt
+list-dir-optional hidraw_pre /sys/class/hidraw 64 /tmp/expose-control/hidraw-pre.txt
+list-dir-optional input_sys_pre /sys/class/input 96 /tmp/expose-control/input-sys-pre.txt
+list-dir-optional input_dev_pre /dev/input 96 /tmp/expose-control/input-dev-pre.txt
+read-file-chunks-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-pre.txt
+read-file-chunks-optional role_c400_pre /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-pre.txt
+read-file-chunks-optional role_c410_pre /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-pre.txt
+read-file-chunks-optional role_tcpc_pre /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-pre.txt
+read-file-chunks-optional role_repeater_pre /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64 64 /tmp/expose-control/role-repeater-pre.txt
+readlink-optional c450_driver_pre /sys/bus/platform/devices/c450000.usb3/driver /tmp/expose-control/c450-driver-pre.txt 160
+readlink-optional c400_driver_pre /sys/bus/platform/devices/c400000.dwc3/driver /tmp/expose-control/c400-driver-pre.txt 160
+readlink-optional c410_driver_pre /sys/bus/platform/devices/c410000.usb_phy/driver /tmp/expose-control/c410-driver-pre.txt 160
+read-file-chunks-optional usb_debug_pre /sys/kernel/debug/usb/devices 2048 120 /tmp/expose-control/usb-debug-pre.txt
+drm-inventory pixel-card0-keyboard-usbdiag-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
+drm-core-state pixel-card0-keyboard-usbdiag-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 497 31 252
+drm-target-smoke pixel-card0-keyboard-usbdiag-display-first /dev/dri/card0 10 300 /tmp/expose-control/drm-keyboard-usbdiag.txt 497 31 252 1344 2992 keyboard-usbdiag-display-first
+drm-core-state pixel-card0-keyboard-usbdiag-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 497 31 252
+list-dir-optional usb_role_post /sys/class/usb_role 64 /tmp/expose-control/usb-role-post.txt
+list-dir-optional usb_bus_post /sys/bus/usb/devices 128 /tmp/expose-control/usb-bus-post.txt
+list-dir-optional typec_post /sys/class/typec 64 /tmp/expose-control/typec-post.txt
+list-dir-optional hidraw_post /sys/class/hidraw 64 /tmp/expose-control/hidraw-post.txt
+list-dir-optional input_sys_post /sys/class/input 128 /tmp/expose-control/input-sys-post.txt
+list-dir-optional input_dev_post /dev/input 128 /tmp/expose-control/input-dev-post.txt
+read-file-chunks-optional role_c450_post /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-post.txt
+read-file-chunks-optional role_c400_post /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-post.txt
+read-file-chunks-optional role_c410_post /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-post.txt
+read-file-chunks-optional role_tcpc_post /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-post.txt
+read-file-chunks-optional role_repeater_post /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64 64 /tmp/expose-control/role-repeater-post.txt
+readlink-optional c450_driver_post /sys/bus/platform/devices/c450000.usb3/driver /tmp/expose-control/c450-driver-post.txt 160
+readlink-optional c400_driver_post /sys/bus/platform/devices/c400000.dwc3/driver /tmp/expose-control/c400-driver-post.txt 160
+readlink-optional c410_driver_post /sys/bus/platform/devices/c410000.usb_phy/driver /tmp/expose-control/c410-driver-post.txt 160
+read-file-chunks-optional usb_debug_post /sys/kernel/debug/usb/devices 2048 120 /tmp/expose-control/usb-debug-post.txt
+read-file drm_inventory_result /tmp/expose-control/drm-inventory.txt 1536 /tmp/expose-control/drm-inventory-readback.txt
+read-file drm_keyboard_usbdiag_result /tmp/expose-control/drm-keyboard-usbdiag.txt 2048 /tmp/expose-control/drm-keyboard-usbdiag-readback.txt
+read-file drm_core_pre_result /tmp/expose-control/drm-core-pre.txt 512 /tmp/expose-control/drm-core-pre-readback.txt
+read-file drm_core_post_result /tmp/expose-control/drm-core-post.txt 512 /tmp/expose-control/drm-core-post-readback.txt
+kmsg-grep-optional kdiag payload_keyboard_usb_diag 8192 128 /tmp/expose-control/kmsg-keyboard-usbdiag.txt
+kmsg-grep-optional kkeyboard payload_keyboard_observe 8192 96 /tmp/expose-control/kmsg-keyboard-observe.txt
+kmsg-grep-optional kusb usb 8192 96 /tmp/expose-control/kmsg-usb.txt
+kmsg-grep-optional kdwc3 dwc3 8192 96 /tmp/expose-control/kmsg-dwc3.txt
+kmsg-grep-optional kxhci xhci 8192 96 /tmp/expose-control/kmsg-xhci.txt
+kmsg-grep-optional khid hid 8192 96 /tmp/expose-control/kmsg-hid.txt
+kmsg-grep-optional ktypec typec 8192 96 /tmp/expose-control/kmsg-typec.txt
+log done pixel drm card0 keyboard usbdiag display-first payload

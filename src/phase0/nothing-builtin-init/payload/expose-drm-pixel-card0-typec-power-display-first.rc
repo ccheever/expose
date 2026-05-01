@@ -1,0 +1,57 @@
+# Expose stage0 Pixel DRM card0 D4 display-first Type-C power diagnostic payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d4-usb-host--hid-keyboard - isolate Pixel role/power state before expecting USB HID enumeration.
+log begin pixel drm card0 typec power display-first payload
+stat drm_card0 /dev/dri/card0
+list-dir-optional usb_role_pre /sys/class/usb_role 64 /tmp/expose-control/usb-role-pre.txt
+list-dir-optional typec_pre /sys/class/typec 64 /tmp/expose-control/typec-pre.txt
+list-dir-optional power_pre /sys/class/power_supply 96 /tmp/expose-control/power-pre.txt
+list-dir-optional usb_bus_pre /sys/bus/usb/devices 96 /tmp/expose-control/usb-bus-pre.txt
+list-dir-optional hidraw_pre /sys/class/hidraw 64 /tmp/expose-control/hidraw-pre.txt
+read-file-chunks-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-pre.txt
+read-file-chunks-optional role_c400_pre /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-pre.txt
+read-file-chunks-optional role_c410_pre /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-pre.txt
+read-file-chunks-optional role_tcpc_pre /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-pre.txt
+read-file-chunks-optional usb_online_pre /sys/class/power_supply/usb/online 64 64 /tmp/expose-control/usb-online-pre.txt
+read-file-chunks-optional usb_present_pre /sys/class/power_supply/usb/present 64 64 /tmp/expose-control/usb-present-pre.txt
+read-file-chunks-optional usb_type_pre /sys/class/power_supply/usb/usb_type 128 64 /tmp/expose-control/usb-type-pre.txt
+read-file-chunks-optional usb_voltage_pre /sys/class/power_supply/usb/voltage_now 64 64 /tmp/expose-control/usb-voltage-pre.txt
+read-file-chunks-optional usb_current_pre /sys/class/power_supply/usb/current_now 64 64 /tmp/expose-control/usb-current-pre.txt
+read-file-chunks-optional tcpm_online_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online 64 64 /tmp/expose-control/tcpm-online-pre.txt
+read-file-chunks-optional tcpm_type_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type 128 64 /tmp/expose-control/tcpm-type-pre.txt
+read-file-chunks-optional tcpm_voltage_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/voltage_now 64 64 /tmp/expose-control/tcpm-voltage-pre.txt
+read-file-chunks-optional tcpm_current_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/current_now 64 64 /tmp/expose-control/tcpm-current-pre.txt
+readlink-optional c450_driver_pre /sys/bus/platform/devices/c450000.usb3/driver /tmp/expose-control/c450-driver-pre.txt 160
+readlink-optional c400_driver_pre /sys/bus/platform/devices/c400000.dwc3/driver /tmp/expose-control/c400-driver-pre.txt 160
+readlink-optional c410_driver_pre /sys/bus/platform/devices/c410000.usb_phy/driver /tmp/expose-control/c410-driver-pre.txt 160
+drm-inventory pixel-card0-typec-power-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
+drm-core-state pixel-card0-typec-power-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 497 31 252
+drm-target-smoke pixel-card0-typec-power-display-first /dev/dri/card0 10 300 /tmp/expose-control/drm-typec-power.txt 497 31 252 1344 2992 typec-power-display-first
+drm-core-state pixel-card0-typec-power-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 497 31 252
+list-dir-optional usb_role_post /sys/class/usb_role 64 /tmp/expose-control/usb-role-post.txt
+list-dir-optional typec_post /sys/class/typec 64 /tmp/expose-control/typec-post.txt
+list-dir-optional power_post /sys/class/power_supply 96 /tmp/expose-control/power-post.txt
+list-dir-optional usb_bus_post /sys/bus/usb/devices 128 /tmp/expose-control/usb-bus-post.txt
+list-dir-optional hidraw_post /sys/class/hidraw 64 /tmp/expose-control/hidraw-post.txt
+read-file-chunks-optional role_c450_post /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-post.txt
+read-file-chunks-optional role_c400_post /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-post.txt
+read-file-chunks-optional role_c410_post /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-post.txt
+read-file-chunks-optional role_tcpc_post /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-post.txt
+read-file-chunks-optional usb_online_post /sys/class/power_supply/usb/online 64 64 /tmp/expose-control/usb-online-post.txt
+read-file-chunks-optional usb_present_post /sys/class/power_supply/usb/present 64 64 /tmp/expose-control/usb-present-post.txt
+read-file-chunks-optional usb_type_post /sys/class/power_supply/usb/usb_type 128 64 /tmp/expose-control/usb-type-post.txt
+read-file-chunks-optional usb_voltage_post /sys/class/power_supply/usb/voltage_now 64 64 /tmp/expose-control/usb-voltage-post.txt
+read-file-chunks-optional usb_current_post /sys/class/power_supply/usb/current_now 64 64 /tmp/expose-control/usb-current-post.txt
+read-file-chunks-optional tcpm_online_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online 64 64 /tmp/expose-control/tcpm-online-post.txt
+read-file-chunks-optional tcpm_type_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type 128 64 /tmp/expose-control/tcpm-type-post.txt
+read-file-chunks-optional tcpm_voltage_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/voltage_now 64 64 /tmp/expose-control/tcpm-voltage-post.txt
+read-file-chunks-optional tcpm_current_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/current_now 64 64 /tmp/expose-control/tcpm-current-post.txt
+readlink-optional c450_driver_post /sys/bus/platform/devices/c450000.usb3/driver /tmp/expose-control/c450-driver-post.txt 160
+readlink-optional c400_driver_post /sys/bus/platform/devices/c400000.dwc3/driver /tmp/expose-control/c400-driver-post.txt 160
+readlink-optional c410_driver_post /sys/bus/platform/devices/c410000.usb_phy/driver /tmp/expose-control/c410-driver-post.txt 160
+read-file drm_typec_power_result /tmp/expose-control/drm-typec-power.txt 2048 /tmp/expose-control/drm-typec-power-readback.txt
+kmsg-grep-optional kdiag payload_keyboard_usb_diag 8192 128 /tmp/expose-control/kmsg-typec-power.txt
+kmsg-grep-optional ktypec typec 8192 96 /tmp/expose-control/kmsg-typec.txt
+kmsg-grep-optional kusb usb 8192 96 /tmp/expose-control/kmsg-usb.txt
+kmsg-grep-optional kdwc3 dwc3 8192 96 /tmp/expose-control/kmsg-dwc3.txt
+log done pixel drm card0 typec power display-first payload

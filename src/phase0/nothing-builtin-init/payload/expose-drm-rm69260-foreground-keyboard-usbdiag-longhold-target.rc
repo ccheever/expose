@@ -1,0 +1,18 @@
+# Expose stage0 D4 RM69260 foreground keyboard USB-host long-hold live diagnostic payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d4-usb-host--hid-keyboard - draw the diagnostic frame before USB-host probing can strand the device without host telemetry.
+log begin d4 drm rm69260 foreground keyboard usbdiag live payload
+sleep 2
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_foreground_keyboard_usbdiag_live_pre_commit
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+drm-target-smoke d4-silver-usbdiag-live /dev/dri/card0 20 3600 /tmp/expose-control/drm-keyboard-usbdiag.txt 62 164 86 1260 2800 silver-rainbow-keyboard-usbdiag-early-loop
+read-file drm_keyboard_usbdiag_result /tmp/expose-control/drm-keyboard-usbdiag.txt 2048 /tmp/expose-control/drm-keyboard-usbdiag-readback.txt
+kmsg-grep-optional kdiag payload_keyboard_usb_diag 8192 128 /tmp/expose-control/kmsg-keyboard-usbdiag.txt
+kmsg-grep-optional kkeyboard payload_keyboard_observe 8192 96 /tmp/expose-control/kmsg-keyboard-observe.txt
+kmsg-grep-optional kusb usb 8192 96 /tmp/expose-control/kmsg-usb.txt
+kmsg-grep-optional kdwc3 dwc3 8192 96 /tmp/expose-control/kmsg-dwc3.txt
+kmsg-grep-optional khid hid 8192 96 /tmp/expose-control/kmsg-hid.txt
+write-file-line-optional trace_marker_done /sys/kernel/tracing/trace_marker expose_foreground_keyboard_usbdiag_live_done
+log done d4 drm rm69260 foreground keyboard usbdiag live payload

@@ -6083,7 +6083,7 @@ static int run_stage0_usb_control_probe(int tick) {
 
     if (udc_count <= 0 || stage0_first_dir_entry("/sys/class/udc", udc_name, sizeof(udc_name)) != 0) {
         kmsgf("event=stage0_usb_control_wait tick=%d reason=no_udc", tick);
-        if (tick == 0 || tick == EXPOSE_STAGE0_DWELL_SECONDS) {
+        if (tick == 0 || tick == EXPOSE_STAGE0_DWELL_SECONDS || (tick % 5) == 0) {
             STAGE0_USB_PMSG_MARKER("event=usb_wait tick=%d reason=no_udc", tick);
         }
         return 0;
@@ -6822,7 +6822,24 @@ static void run_stage0_payload_dispatch_delay(int trigger_tick) {
 #endif
     for (elapsed = 0; elapsed < EXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS; elapsed++) {
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL
-        stage0_usb_control_tick(trigger_tick + elapsed);
+        int delay_tick = trigger_tick + elapsed + 1;
+
+        if (stage0_usb_control_bound) {
+            stage0_usb_control_tick(delay_tick);
+        } else {
+            int usb_ready = run_stage0_usb_control_probe(delay_tick);
+
+            if (elapsed == 0 || usb_ready ||
+                    elapsed + 1 == EXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS ||
+                    ((elapsed + 1) % 5) == 0) {
+                kmsgf("event=stage0_payload_dispatch_delay_usb tick=%d elapsed=%d ready=%d bound=%d",
+                    delay_tick, elapsed + 1, usb_ready, stage0_usb_control_bound);
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_delay_usb tick=%d elapsed=%d ready=%d bound=%d",
+                    delay_tick, elapsed + 1, usb_ready, stage0_usb_control_bound);
+#endif
+            }
+        }
 #endif
         if (elapsed == 0 || elapsed + 1 == EXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS ||
                 ((elapsed + 1) % 5) == 0) {

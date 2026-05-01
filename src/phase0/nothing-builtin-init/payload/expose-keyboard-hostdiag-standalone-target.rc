@@ -1,0 +1,10 @@
+sleep 4
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+stat-optional metadata_aconfig /expose-metadata/aconfig
+stat-optional metadata_aconfig_boot /expose-metadata/aconfig/boot
+list-dir-optional input_dev_pre /dev/input 64 /tmp/expose-control/input-dev-pre.txt 32
+keyboard-hostdiag-loop d4-clear-hostdiag-typec-host-143 120 20 1 /tmp/expose-control/keyboard-hostdiag.txt
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

@@ -1,0 +1,20 @@
+# Expose stage0 D4 RM69260 foreground keyboard-observe short payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d4-usb-host--hid-keyboard - re-establish the known visible D4 keyboard surface before changing USB host bring-up again.
+log begin d4 drm rm69260 foreground keyboard observe short payload
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+list-dir-optional input_sys_pre /sys/class/input 48 /tmp/expose-control/input-sys-pre.txt
+list-dir-optional input_dev_pre /dev/input 48 /tmp/expose-control/input-dev-pre.txt
+read-file-chunks-optional role_ssusb_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /tmp/expose-control/role-ssusb-pre.txt
+read-file-chunks-optional role_dwc3_pre /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-dwc3-pre.txt
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_foreground_keyboard_observe_short_pre_commit
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+drm-target-smoke d4-silver-observe-short /dev/dri/card0 8 150 /tmp/expose-control/drm-keyboard-observe-short.txt 62 164 86 1260 2800 silver-rainbow-keyboard-observe
+read-file drm_keyboard_result /tmp/expose-control/drm-keyboard-observe-short.txt 2048 /tmp/expose-control/drm-keyboard-observe-short-readback.txt
+kmsg-grep-optional kkeyboard payload_keyboard_observe 8192 96 /tmp/expose-control/kmsg-keyboard-observe.txt
+kmsg-grep-optional kusb usb 8192 96 /tmp/expose-control/kmsg-usb.txt
+write-file-line-optional trace_marker_done /sys/kernel/tracing/trace_marker expose_foreground_keyboard_observe_short_done
+log done d4 drm rm69260 foreground keyboard observe short payload

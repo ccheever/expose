@@ -1,0 +1,37 @@
+# Expose stage0 D4 RM69260 foreground keyboard host-role diagnostic payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d4-usb-host--hid-keyboard - unbind the same-boot gadget before host-role forcing and keep a bounded self-return window.
+log begin d4 drm rm69260 foreground keyboard hostdiag payload
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+list-dir-optional usb_role_pre /sys/class/usb_role 48 /tmp/expose-control/usb-role-pre.txt
+list-dir-optional usb_bus_pre /sys/bus/usb/devices 96 /tmp/expose-control/usb-bus-pre.txt
+list-dir-optional udc_pre /sys/class/udc 48 /tmp/expose-control/udc-pre.txt
+list-dir-optional typec_pre /sys/class/typec 48 /tmp/expose-control/typec-pre.txt
+list-dir-optional hidraw_pre /sys/class/hidraw 48 /tmp/expose-control/hidraw-pre.txt
+list-dir-optional input_sys_pre /sys/class/input 96 /tmp/expose-control/input-sys-pre.txt
+list-dir-optional input_dev_pre /dev/input 96 /tmp/expose-control/input-dev-pre.txt
+read-file-chunks-optional gadget_udc_pre /config/usb_gadget/expose/UDC 80 64 /tmp/expose-control/gadget-udc-pre.txt
+read-file-chunks-optional role_ssusb_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /tmp/expose-control/role-ssusb-pre.txt
+read-file-chunks-optional role_dwc3_pre /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-dwc3-pre.txt
+read-file-chunks-optional ssusb_mode_pre /sys/devices/platform/soc/a600000.ssusb/mode 64 64 /tmp/expose-control/ssusb-mode-pre.txt
+readlink-optional ssusb_driver_pre /sys/devices/platform/soc/a600000.ssusb/driver /tmp/expose-control/ssusb-driver-pre.txt 160
+readlink-optional dwc3_driver_pre /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/driver /tmp/expose-control/dwc3-driver-pre.txt 160
+read-file-chunks-optional usb_debug_pre /sys/kernel/debug/usb/devices 2048 120 /tmp/expose-control/usb-debug-pre.txt
+drm-core-state foreground-keyboard-hostdiag-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d4-clear-hostdiag-precommit-loop /dev/dri/card0 8 150 /tmp/expose-control/drm-keyboard-hostdiag.txt 62 164 86 1260 2800 silver-rainbow-keyboard-hostdiag-precommit-loop
+read-file drm_keyboard_hostdiag_result /tmp/expose-control/drm-keyboard-hostdiag.txt 2048 /tmp/expose-control/drm-keyboard-hostdiag-readback.txt
+kmsg-grep-optional kdiag payload_keyboard_usb_diag 8192 128 /tmp/expose-control/kmsg-keyboard-hostdiag.txt
+kmsg-grep-optional kkeyboard payload_keyboard_observe 8192 96 /tmp/expose-control/kmsg-keyboard-observe.txt
+kmsg-grep-optional kusb usb 8192 96 /tmp/expose-control/kmsg-usb.txt
+kmsg-grep-optional kdwc3 dwc3 8192 96 /tmp/expose-control/kmsg-dwc3.txt
+kmsg-grep-optional kxhci xhci 8192 96 /tmp/expose-control/kmsg-xhci.txt
+kmsg-grep-optional khid hid 8192 96 /tmp/expose-control/kmsg-hid.txt
+kmsg-grep-optional ktypec typec 8192 96 /tmp/expose-control/kmsg-typec.txt
+list-dir-optional usb_bus_post /sys/bus/usb/devices 128 /tmp/expose-control/usb-bus-post.txt
+list-dir-optional hidraw_post /sys/class/hidraw 48 /tmp/expose-control/hidraw-post.txt
+list-dir-optional input_sys_post /sys/class/input 128 /tmp/expose-control/input-sys-post.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d4 drm rm69260 foreground keyboard hostdiag payload

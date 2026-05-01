@@ -1,0 +1,69 @@
+# Expose stage0 D4 RM69260 foreground keyboard USB-host diagnostic payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d4-usb-host--hid-keyboard - keep the display-first repaint path and expose USB host state before the gadget channel disappears.
+log begin d4 drm rm69260 foreground keyboard usbdiag payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+list-dir-optional usb_role_pre /sys/class/usb_role 48 /tmp/expose-control/usb-role-pre.txt
+list-dir-optional usb_bus_pre /sys/bus/usb/devices 96 /tmp/expose-control/usb-bus-pre.txt
+list-dir-optional typec_pre /sys/class/typec 48 /tmp/expose-control/typec-pre.txt
+list-dir-optional hidraw_pre /sys/class/hidraw 48 /tmp/expose-control/hidraw-pre.txt
+list-dir-optional input_sys_pre /sys/class/input 96 /tmp/expose-control/input-sys-pre.txt
+list-dir-optional input_dev_pre /dev/input 96 /tmp/expose-control/input-dev-pre.txt
+read-file-chunks-optional role_ssusb_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /tmp/expose-control/role-ssusb-pre.txt
+read-file-chunks-optional role_dwc3_pre /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-dwc3-pre.txt
+read-file-chunks-optional role_repeater_pre /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64 64 /tmp/expose-control/role-repeater-pre.txt
+read-file-chunks-optional ssusb_mode_pre /sys/devices/platform/soc/a600000.ssusb/mode 64 64 /tmp/expose-control/ssusb-mode-pre.txt
+read-file-chunks-optional ssusb_speed_pre /sys/devices/platform/soc/a600000.ssusb/speed 64 64 /tmp/expose-control/ssusb-speed-pre.txt
+read-file-chunks-optional ssusb_orientation_pre /sys/devices/platform/soc/a600000.ssusb/orientation 64 64 /tmp/expose-control/ssusb-orientation-pre.txt
+readlink-optional ssusb_driver_pre /sys/devices/platform/soc/a600000.ssusb/driver /tmp/expose-control/ssusb-driver-pre.txt 160
+readlink-optional dwc3_driver_pre /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/driver /tmp/expose-control/dwc3-driver-pre.txt 160
+read-file-chunks-optional usb_debug_pre /sys/kernel/debug/usb/devices 2048 120 /tmp/expose-control/usb-debug-pre.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional trace_buffer_small /sys/kernel/tracing/buffer_size_kb 128
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_foreground_keyboard_usbdiag_pre_commit
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+
+drm-core-state foreground-keyboard-usbdiag-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d4-clear-usbdiag-early-loop /dev/dri/card0 8 900 /tmp/expose-control/drm-keyboard-usbdiag.txt 62 164 86 1260 2800 silver-rainbow-keyboard-usbdiag-early-loop
+write-file-line-optional trace_marker_after_commit /sys/kernel/tracing/trace_marker expose_foreground_keyboard_usbdiag_after_commit
+read-file drm_keyboard_usbdiag_result /tmp/expose-control/drm-keyboard-usbdiag.txt 2048 /tmp/expose-control/drm-keyboard-usbdiag-readback.txt
+
+log sample rm69260 foreground keyboard usbdiag post-fd
+drm-core-state foreground-keyboard-usbdiag-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
+list-dir-optional usb_role_post /sys/class/usb_role 48 /tmp/expose-control/usb-role-post.txt
+list-dir-optional usb_bus_post /sys/bus/usb/devices 128 /tmp/expose-control/usb-bus-post.txt
+list-dir-optional typec_post /sys/class/typec 48 /tmp/expose-control/typec-post.txt
+list-dir-optional hidraw_post /sys/class/hidraw 48 /tmp/expose-control/hidraw-post.txt
+list-dir-optional input_sys_post /sys/class/input 128 /tmp/expose-control/input-sys-post.txt
+list-dir-optional input_dev_post /dev/input 128 /tmp/expose-control/input-dev-post.txt
+read-file-chunks-optional role_ssusb_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /tmp/expose-control/role-ssusb-post.txt
+read-file-chunks-optional role_dwc3_post /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-dwc3-post.txt
+read-file-chunks-optional role_repeater_post /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64 64 /tmp/expose-control/role-repeater-post.txt
+read-file-chunks-optional ssusb_mode_post /sys/devices/platform/soc/a600000.ssusb/mode 64 64 /tmp/expose-control/ssusb-mode-post.txt
+read-file-chunks-optional ssusb_speed_post /sys/devices/platform/soc/a600000.ssusb/speed 64 64 /tmp/expose-control/ssusb-speed-post.txt
+read-file-chunks-optional ssusb_orientation_post /sys/devices/platform/soc/a600000.ssusb/orientation 64 64 /tmp/expose-control/ssusb-orientation-post.txt
+readlink-optional ssusb_driver_post /sys/devices/platform/soc/a600000.ssusb/driver /tmp/expose-control/ssusb-driver-post.txt 160
+readlink-optional dwc3_driver_post /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/driver /tmp/expose-control/dwc3-driver-post.txt 160
+read-file-chunks-optional usb_debug_post /sys/kernel/debug/usb/devices 2048 120 /tmp/expose-control/usb-debug-post.txt
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+read-file-chunks-optional post_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-post.txt
+kmsg-grep-optional kdiag payload_keyboard_usb_diag 8192 128 /tmp/expose-control/kmsg-keyboard-usbdiag.txt
+kmsg-grep-optional kkeyboard payload_keyboard_observe 8192 96 /tmp/expose-control/kmsg-keyboard-observe.txt
+kmsg-grep-optional kusb usb 8192 96 /tmp/expose-control/kmsg-usb.txt
+kmsg-grep-optional kdwc3 dwc3 8192 96 /tmp/expose-control/kmsg-dwc3.txt
+kmsg-grep-optional kxhci xhci 8192 96 /tmp/expose-control/kmsg-xhci.txt
+kmsg-grep-optional khid hid 8192 96 /tmp/expose-control/kmsg-hid.txt
+kmsg-grep-optional ktypec typec 8192 96 /tmp/expose-control/kmsg-typec.txt
+kmsg-grep-optional kfailed failed 8192 96 /tmp/expose-control/kmsg-failed.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d4 drm rm69260 foreground keyboard usbdiag payload

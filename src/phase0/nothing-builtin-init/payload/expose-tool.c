@@ -17,9 +17,11 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
+#include <sys/reboot.h>
 #include <sys/time.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <sys/xattr.h>
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <sys/types.h>
@@ -44,7 +46,20 @@
 #define MAX_FIND_DEPTH 16
 #define EXPOSE_INPUT_MAX_DEVICES 16
 #define EXPOSE_INPUT_SCAN_MAX_INDEX 64
+#define EXPOSE_PIXEL_TYPEC_LADDER_STEP_SECONDS 15U
+#define EXPOSE_PIXEL_TYPEC_LADDER_LAST_STEP 5U
+#define EXPOSE_KEYBOARD_DURABLE_MARKER_INTERVAL_SECONDS 5U
+#define EXPOSE_KEYBOARD_DURABLE_MARKER_DIR "/expose-metadata/aconfig/boot"
+#define EXPOSE_KEYBOARD_DURABLE_MARKER_PATH "/expose-metadata/aconfig/boot/expose-pixel-d4-typec-ladder-live.txt"
+#define EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_DIR "/expose-metadata/aconfig"
+#define EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_PATH "/expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt"
+#define EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT "u:object_r:aconfig_storage_metadata_file:s0"
+#define EXPOSE_EV_SYN 0x00
 #define EXPOSE_EV_KEY 0x01
+#define EXPOSE_EV_LED 0x11
+#define EXPOSE_SYN_REPORT 0x00
+#define EXPOSE_LED_NUML 0x00
+#define EXPOSE_LED_CAPSL 0x01
 #define DRM_CONNECTED 1
 #ifndef DRM_MODE_ATOMIC_TEST_ONLY
 #define DRM_MODE_ATOMIC_TEST_ONLY 0x0100
@@ -157,6 +172,13 @@ struct android_log_header {
 
 static int pmsg_fd = -1;
 
+static void reset_pmsg_fd(void) {
+    if (pmsg_fd >= 0) {
+        (void)close(pmsg_fd);
+        pmsg_fd = -1;
+    }
+}
+
 static void ensure_pmsg(void) {
     if (pmsg_fd >= 0) {
         return;
@@ -214,6 +236,7 @@ static void pmsg_write_record(const char *tag, const char *message) {
     if (written_len == expected_len) {
         (void)fsync(pmsg_fd);
     }
+    reset_pmsg_fd();
 }
 
 static void pmsg_markerf(const char *format, ...) {
@@ -419,6 +442,128 @@ static int write_file(const char *path, const void *data, size_t length) {
     return result;
 }
 
+static int fsync_parent_dir(const char *path) {
+    char parent[PATH_MAX];
+    char *slash;
+    int fd;
+    int result = 0;
+
+    if (strlen(path) >= sizeof(parent)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    snprintf(parent, sizeof(parent), "%s", path);
+    slash = strrchr(parent, '/');
+    if (slash == 0) {
+        snprintf(parent, sizeof(parent), ".");
+    } else if (slash == parent) {
+        slash[1] = '\0';
+    } else {
+        *slash = '\0';
+    }
+
+    fd = open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) {
+        return -1;
+    }
+    if (fsync(fd) != 0) {
+        result = -1;
+    }
+    if (close(fd) != 0 && result == 0) {
+        result = -1;
+    }
+    return result;
+}
+
+static int write_regular_file_atomic(const char *path, const char *data,
+        size_t length, mode_t mode, uid_t uid, gid_t gid,
+        const char *selinux_context) {
+    char tmp_path[PATH_MAX];
+    int fd;
+    int result = -1;
+
+    if (snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path) >=
+            (int)sizeof(tmp_path)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+
+    fd = open(tmp_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, mode);
+    if (fd < 0) {
+        return -1;
+    }
+    if (fchmod(fd, mode) != 0) {
+        goto out_close;
+    }
+    if (fchown(fd, uid, gid) != 0) {
+        goto out_close;
+    }
+    if (selinux_context != 0 && selinux_context[0] != '\0' &&
+            fsetxattr(fd, "security.selinux", selinux_context,
+                strlen(selinux_context) + 1, 0) != 0) {
+        goto out_close;
+    }
+    if (write_all(fd, data, length) != 0) {
+        goto out_close;
+    }
+    if (fsync(fd) != 0) {
+        goto out_close;
+    }
+    if (close(fd) != 0) {
+        fd = -1;
+        goto out_unlink;
+    }
+    fd = -1;
+    if (rename(tmp_path, path) != 0) {
+        goto out_unlink;
+    }
+    if (fsync_parent_dir(path) != 0) {
+        return -1;
+    }
+    result = 0;
+
+out_unlink:
+    if (result != 0) {
+        int saved_errno = errno;
+
+        (void)unlink(tmp_path);
+        errno = saved_errno;
+    }
+    return result;
+
+out_close:
+    {
+        int saved_errno = errno;
+
+        if (fd >= 0) {
+            (void)close(fd);
+        }
+        errno = saved_errno;
+        goto out_unlink;
+    }
+}
+
+static int write_regular_file_truncate_existing(const char *path,
+        const char *data, size_t length) {
+    int fd;
+    int saved_errno;
+
+    fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC);
+    if (fd < 0) {
+        return -1;
+    }
+    if (write_all(fd, data, length) != 0) {
+        saved_errno = errno;
+        (void)close(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (close(fd) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
 static void append_summaryf(char *buffer, size_t buffer_size, size_t *offset,
         const char *format, ...) {
     va_list args;
@@ -455,6 +600,24 @@ static int write_sysfs_value(const char *path, const char *value) {
         result = -1;
     }
     return result;
+}
+
+static int write_sysfs_value_errno(const char *path, const char *value) {
+    int fd;
+    int result_errno = 0;
+
+    fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return errno != 0 ? errno : EIO;
+    }
+
+    if (write_all(fd, value, strlen(value)) != 0) {
+        result_errno = errno != 0 ? errno : EIO;
+    }
+    if (close(fd) != 0 && result_errno == 0) {
+        result_errno = errno != 0 ? errno : EIO;
+    }
+    return result_errno;
 }
 
 static int write_sysfs_line(const char *path, const char *value, int append) {
@@ -1907,6 +2070,136 @@ static int cmd_read_block(int line_number, char **argv) {
     return 0;
 }
 
+// @ref LLP 0120#evidence-channel - read a file's contents and persist them to a raw block offset; lets stage0 capture sysfs values (role-switch state, typec port state, etc) into the misc partition for post-boot inspection via root in stock Android.
+static int cmd_write_block_from_file(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *src_path = argv[3];
+    size_t max_bytes;
+    off_t offset;
+    unsigned char buffer[MAX_IO_BYTES];
+    ssize_t read_len;
+    ssize_t written;
+    int src_fd;
+    int dst_fd;
+    int saved_errno = 0;
+
+    if (parse_offset(argv[2], &offset) != 0 ||
+            parse_size(argv[4], &max_bytes, MAX_IO_BYTES) != 0 || max_bytes == 0) {
+        kmsgf("event=payload_arg_failed line=%d command=write-block-from-file", line_number);
+        return optional ? 0 : -1;
+    }
+
+    src_fd = open(src_path, O_RDONLY | O_CLOEXEC);
+    if (src_fd < 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_from_file_failed line=%d label=%s src=%s reason=open_src errno=%d optional=%d",
+            line_number, label, src_path, saved_errno, optional);
+        return optional ? 0 : -1;
+    }
+    read_len = read(src_fd, buffer, max_bytes);
+    (void)close(src_fd);
+    if (read_len <= 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_from_file_failed line=%d label=%s src=%s reason=read errno=%d read_len=%zd optional=%d",
+            line_number, label, src_path, saved_errno, read_len, optional);
+        return optional ? 0 : -1;
+    }
+
+    dst_fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (dst_fd < 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_from_file_failed line=%d label=%s dst=%s reason=open_dst errno=%d optional=%d",
+            line_number, label, path, saved_errno, optional);
+        return optional ? 0 : -1;
+    }
+    if (lseek(dst_fd, offset, SEEK_SET) < 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_from_file_failed line=%d label=%s dst=%s offset=%lld reason=seek errno=%d optional=%d",
+            line_number, label, path, (long long)offset, saved_errno, optional);
+        (void)close(dst_fd);
+        return optional ? 0 : -1;
+    }
+    written = write(dst_fd, buffer, (size_t)read_len);
+    if (written != read_len) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_from_file_failed line=%d label=%s dst=%s offset=%lld reason=write written=%zd want=%zd errno=%d optional=%d",
+            line_number, label, path, (long long)offset, written, read_len, saved_errno, optional);
+        (void)close(dst_fd);
+        return optional ? 0 : -1;
+    }
+    (void)fsync(dst_fd);
+    (void)close(dst_fd);
+
+    kmsgf("event=payload_write_block_from_file line=%d label=%s src=%s dst=%s offset=%lld bytes=%zd",
+        line_number, label, src_path, path, (long long)offset, read_len);
+    return 0;
+}
+
+// @ref LLP 0120#evidence-channel - raw block write evidence channel for stage0; pmsg/console-ramoops are wiped on pink between reboots, so persist diagnostic markers to a known offset of a partition we can read back via root in stock Android.
+static int cmd_write_block(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *value = argv[3];
+    off_t offset;
+    size_t length;
+    ssize_t written;
+    int fd;
+    int saved_errno = 0;
+
+    if (parse_offset(argv[2], &offset) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=write-block reason=offset", line_number);
+        return optional ? 0 : -1;
+    }
+    length = strlen(value);
+    if (length == 0) {
+        kmsgf("event=payload_arg_failed line=%d command=write-block reason=empty-value", line_number);
+        return optional ? 0 : -1;
+    }
+
+    fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_failed line=%d label=%s path=%s offset=%lld errno=%d reason=open optional=%d",
+            line_number, label, path, (long long)offset, saved_errno, optional);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_write_block_failed label=%s errno=%d reason=open", label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    if (lseek(fd, offset, SEEK_SET) < 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_failed line=%d label=%s path=%s offset=%lld errno=%d reason=seek optional=%d",
+            line_number, label, path, (long long)offset, saved_errno, optional);
+        (void)close(fd);
+        return optional ? 0 : -1;
+    }
+
+    written = write(fd, value, length);
+    if (written != (ssize_t)length) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_failed line=%d label=%s path=%s offset=%lld errno=%d reason=write written=%zd want=%zu optional=%d",
+            line_number, label, path, (long long)offset, saved_errno, written, length, optional);
+        (void)close(fd);
+        return optional ? 0 : -1;
+    }
+
+    if (fsync(fd) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_block_warn line=%d label=%s path=%s reason=fsync errno=%d",
+            line_number, label, path, saved_errno);
+    }
+
+    (void)close(fd);
+    kmsgf("event=payload_write_block line=%d label=%s path=%s offset=%lld bytes=%zu",
+        line_number, label, path, (long long)offset, length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_write_block label=%s offset=%lld bytes=%zu", label, (long long)offset, length);
+#endif
+    return 0;
+}
+
 static int cmd_list_dir(int line_number, int argc, char **argv) {
     const char *label = argv[0];
     const char *path = argv[1];
@@ -2184,6 +2477,151 @@ out:
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_mount_block_ro label=%s fs=%s result=%s errno=%d optional=%d",
         label, fstype, status, saved_errno, optional);
+#endif
+    return result;
+}
+
+// @ref LLP 0120#evidence-channel - cmd_write_file_text writes via O_WRONLY|O_TRUNC for sysfs nodes; this variant creates the file with O_CREAT for evidence files on real filesystems.
+static int cmd_write_file_create_text(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *value = argv[2];
+    size_t length = strlen(value);
+
+    if (write_file(path, value, length) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_write_file_create_text_failed line=%d label=%s path=%s errno=%d value=%s",
+            line_number, label, path, saved_errno, value);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_write_file_create_text_failed label=%s errno=%d", label, saved_errno);
+#endif
+        return -1;
+    }
+
+    kmsgf("event=payload_write_file_create_text line=%d label=%s path=%s bytes=%zu",
+        line_number, label, path, length);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_write_file_create_text label=%s bytes=%zu", label, length);
+#endif
+    return 0;
+}
+
+// @ref LLP 0120#evidence-channel - pink/Windows pmsg/pstore retention is the documented weak spot; mount /metadata r/w from stage0 so the probe can leave a shell-readable evidence file behind.
+static int cmd_mount_block_rw(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *source = argv[1];
+    const char *target = argv[2];
+    const char *fstype = argv[3];
+    const char *data = strcmp(argv[4], "-") == 0 ? "" : argv[4];
+    unsigned long flags = MS_NOSUID | MS_NODEV | MS_NOEXEC;
+    int result = 0;
+    int saved_errno = 0;
+    const char *status = "ok";
+
+    if (mkdir(target, 0755) != 0 && errno != EEXIST) {
+        saved_errno = errno;
+        status = "mkdir_failed";
+        result = -1;
+        goto out;
+    }
+
+    if (mount(source, target, fstype, flags, data) != 0) {
+        saved_errno = errno;
+        if (saved_errno == EBUSY) {
+            status = "busy";
+            result = 0;
+        } else {
+            status = "mount_failed";
+            result = optional ? 0 : -1;
+        }
+    }
+
+out:
+    kmsgf("event=payload_mount_block_rw line=%d label=%s source=%s target=%s fstype=%s result=%s errno=%d optional=%d",
+        line_number, label, source, target, fstype, status, saved_errno, optional);
+    payload_acm_markerf("event=payload_mount_block_rw label=%s fstype=%s result=%s errno=%d",
+        label, fstype, status, saved_errno);
+    payload_hid_markerf("mount_rw label=%s fs=%s result=%s errno=%d",
+        label, fstype, status, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_mount_block_rw label=%s fs=%s result=%s errno=%d optional=%d",
+        label, fstype, status, saved_errno, optional);
+#endif
+    return result;
+}
+
+static int cmd_umount_path(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *target = argv[1];
+    int result = 0;
+    int saved_errno = 0;
+    const char *status = "ok";
+
+    if (umount2(target, 0) != 0) {
+        saved_errno = errno;
+        status = "umount_failed";
+        result = optional ? 0 : -1;
+    }
+
+    kmsgf("event=payload_umount line=%d label=%s target=%s result=%s errno=%d optional=%d",
+        line_number, label, target, status, saved_errno, optional);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_umount label=%s result=%s errno=%d", label, status, saved_errno);
+#endif
+    return result;
+}
+
+static int cmd_chmod_path(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *mode_str = argv[2];
+    char *endptr = NULL;
+    long mode = strtol(mode_str, &endptr, 8);
+    int result = 0;
+    int saved_errno = 0;
+    const char *status = "ok";
+
+    if (endptr == mode_str || *endptr != '\0' || mode < 0 || mode > 07777) {
+        kmsgf("event=payload_chmod_failed line=%d label=%s path=%s mode=%s reason=parse",
+            line_number, label, path, mode_str);
+        return optional ? 0 : -1;
+    }
+
+    if (chmod(path, (mode_t)mode) != 0) {
+        saved_errno = errno;
+        status = "chmod_failed";
+        result = optional ? 0 : -1;
+    }
+
+    kmsgf("event=payload_chmod line=%d label=%s path=%s mode=%lo result=%s errno=%d optional=%d",
+        line_number, label, path, mode, status, saved_errno, optional);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_chmod label=%s mode=%lo result=%s errno=%d", label, mode, status, saved_errno);
+#endif
+    return result;
+}
+
+static int cmd_chown_path(int line_number, char **argv, int optional) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    long uid = strtol(argv[2], NULL, 10);
+    long gid = strtol(argv[3], NULL, 10);
+    int result = 0;
+    int saved_errno = 0;
+    const char *status = "ok";
+
+    if (chown(path, (uid_t)uid, (gid_t)gid) != 0) {
+        saved_errno = errno;
+        status = "chown_failed";
+        result = optional ? 0 : -1;
+    }
+
+    kmsgf("event=payload_chown line=%d label=%s path=%s uid=%ld gid=%ld result=%s errno=%d optional=%d",
+        line_number, label, path, uid, gid, status, saved_errno, optional);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_chown label=%s uid=%ld gid=%ld result=%s errno=%d",
+        label, uid, gid, status, saved_errno);
 #endif
     return result;
 }
@@ -3144,6 +3582,138 @@ struct expose_input_device {
     char path[64];
 };
 
+struct expose_usb_host_snapshot {
+    unsigned int role_writes;
+    unsigned int host_write_sequence;
+    unsigned int host_write_attempts;
+    unsigned int host_write_successes;
+    unsigned int usb_entries;
+    unsigned int usb_devices;
+    unsigned int usb_nonroot_devices;
+    unsigned int typec_entries;
+    unsigned int udc_entries;
+    unsigned int hidraw_entries;
+    unsigned int input_sys_entries;
+    unsigned int input_dev_entries;
+    int ssusb_exists;
+    int ssusb_driver;
+    int dwc3_exists;
+    int dwc3_driver;
+    int xhci_driver;
+    int pmic_glink_device;
+    int ucsi_connector_device;
+    int pmic_glink_bus_device;
+    int pmic_glink_soc_device;
+    int pmic_glink_log_device;
+    int ucsi_device;
+    int ucsi_typec_port;
+    int ucsi_power_supply;
+    int altmode_device;
+    int battery_charger_device;
+    int battery_debug_device;
+    int charger_ulog_device;
+    int glink_adc_device;
+    int pmic_glink_debug_device;
+    int pmic_glink_driver;
+    int ucsi_glink_driver;
+    int battery_charger_driver;
+    int altmode_glink_driver;
+    int pmic_glink_deferred;
+    int ucsi_deferred;
+    int ssusb_deferred;
+    int mod_qti_pmic_glink;
+    int mod_ucsi_qti_glink;
+    int mod_fsa4480_i2c;
+    int mod_wcd_usbss_i2c;
+    int mod_qti_battery_charger;
+    int mod_qti_battery_debug;
+    int mod_charger_ulog_glink;
+    int mod_altmode_glink;
+    int mod_qti_glink_adc;
+    int mod_pmic_glink_debug;
+    int mod_dwc3_msm;
+    int mod_repeater;
+    int mod_repeater_qti_pmic_eusb2;
+    int mod_phy_msm_snps_eusb2;
+    int mod_phy_msm_m31_eusb2;
+    int mod_phy_msm_ssusb_qmp;
+    int mod_xhci_sideband;
+    int pixel_usb3_exists;
+    int pixel_usb3_driver;
+    int pixel_dwc3_exists;
+    int pixel_dwc3_driver;
+    int pixel_phy_exists;
+    int pixel_phy_driver;
+    int pixel_role_sw_driver;
+    int pixel_xhci_exists;
+    int pixel_xhci_driver;
+    char ssusb_role[20];
+    char dwc3_role[20];
+    char repeater_role[20];
+    char pixel_usb3_role[20];
+    char pixel_dwc3_role[20];
+    char pixel_phy_role[20];
+    char pixel_tcpc_role[20];
+    char typec_data_role[32];
+    char typec_power_role[32];
+    char typec_port_type[32];
+    char typec_preferred_role[32];
+    char mode[20];
+    char dynamic_disable[20];
+    char bus_vote[20];
+    char orientation[20];
+    char speed[20];
+    char gadget_udc[32];
+    int gadget_udc_bound;
+    char usb_online[8];
+    char usb_present[8];
+    char usb_type[20];
+    char usb_mv[24];
+    char usb_ma[24];
+    char tcpm_online[8];
+    char tcpm_type[20];
+    char tcpm_mv[24];
+    char tcpm_ma[24];
+    char gcpm_online[8];
+    char main_charger_online[8];
+    char battery_status[20];
+    char host_write_errno[96];
+};
+
+enum expose_keyboard_host_action {
+    EXPOSE_KEYBOARD_HOST_ACTION_ALL = 0,
+    EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK = 1,
+    EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER = 2,
+};
+
+static const char *pixel_typec_ladder_step_name(unsigned int step) {
+    switch (step) {
+        case 0: return "GADGET-OFF";
+        case 1: return "PORT0";
+        case 2: return "TCPC";
+        case 3: return "C450";
+        case 4: return "C400";
+        case 5: return "C410";
+        default: return "DONE";
+    }
+}
+
+static unsigned int pixel_typec_ladder_step(size_t elapsed,
+        unsigned int host_force_delay_seconds) {
+    size_t since_delay;
+    unsigned int step;
+
+    if (elapsed < (size_t)host_force_delay_seconds) {
+        return 0;
+    }
+    since_delay = elapsed - (size_t)host_force_delay_seconds;
+    step = (unsigned int)(since_delay / EXPOSE_PIXEL_TYPEC_LADDER_STEP_SECONDS);
+    if (step > EXPOSE_PIXEL_TYPEC_LADDER_LAST_STEP) {
+        step = EXPOSE_PIXEL_TYPEC_LADDER_LAST_STEP;
+    }
+    return step;
+}
+
 static int drm_atomic_repaint_apply(int fd, uint32_t crtc_id,
         uint32_t plane_id, uint32_t fb_id,
         const struct drm_mode_modeinfo *mode, int test_only, int nonblock,
@@ -3256,6 +3826,429 @@ static int input_ensure_event_nodes(void) {
     return count;
 }
 
+static unsigned int count_dir_entries_quiet(const char *path,
+        const char *prefix, int no_colon) {
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int count = 0;
+    size_t prefix_len = prefix == 0 ? 0 : strlen(prefix);
+
+    dir = opendir(path);
+    if (dir == 0) {
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (prefix_len > 0 &&
+                strncmp(entry->d_name, prefix, prefix_len) != 0) {
+            continue;
+        }
+        if (no_colon && strchr(entry->d_name, ':') != 0) {
+            continue;
+        }
+        count++;
+    }
+    (void)closedir(dir);
+    return count;
+}
+
+static unsigned int count_usb_nonroot_devices(void) {
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int count = 0;
+
+    dir = opendir("/sys/bus/usb/devices");
+    if (dir == 0) {
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0 ||
+                strchr(entry->d_name, ':') != 0 ||
+                strncmp(entry->d_name, "usb", 3) == 0) {
+            continue;
+        }
+        count++;
+    }
+    (void)closedir(dir);
+    return count;
+}
+
+static int kernel_module_loaded_quiet(const char *name) {
+    FILE *file;
+    char line[256];
+    size_t name_len = strlen(name);
+    int loaded = 0;
+
+    file = fopen("/proc/modules", "r");
+    if (file == 0) {
+        return 0;
+    }
+    while (fgets(line, sizeof(line), file) != 0) {
+        if (strncmp(line, name, name_len) == 0 && line[name_len] == ' ') {
+            loaded = 1;
+            break;
+        }
+    }
+    (void)fclose(file);
+    return loaded;
+}
+
+static int file_contains_quiet(const char *path, const char *needle) {
+    FILE *file;
+    char line[512];
+    int found = 0;
+
+    file = fopen(path, "r");
+    if (file == 0) {
+        return 0;
+    }
+    while (fgets(line, sizeof(line), file) != 0) {
+        if (strstr(line, needle) != 0) {
+            found = 1;
+            break;
+        }
+    }
+    (void)fclose(file);
+    return found;
+}
+
+#define EXPOSE_HOST_ROLE_WRITE_MAX 15
+
+struct expose_host_role_write_diag {
+    unsigned int sequence;
+    unsigned int attempts;
+    unsigned int successes;
+    int errnos[EXPOSE_HOST_ROLE_WRITE_MAX];
+};
+
+static struct expose_host_role_write_diag host_role_write_diag;
+
+static void host_role_write_diag_begin(void) {
+    static unsigned int next_sequence;
+
+    memset(&host_role_write_diag, 0, sizeof(host_role_write_diag));
+    host_role_write_diag.sequence = ++next_sequence;
+}
+
+static int host_role_write_diag_try(const char *path, const char *value) {
+    int result_errno;
+
+    result_errno = write_sysfs_value_errno(path, value);
+    if (host_role_write_diag.attempts < EXPOSE_HOST_ROLE_WRITE_MAX) {
+        host_role_write_diag.errnos[host_role_write_diag.attempts] =
+            result_errno;
+    }
+    host_role_write_diag.attempts++;
+    if (result_errno == 0) {
+        host_role_write_diag.successes++;
+    }
+    return result_errno;
+}
+
+static void host_role_write_diag_format(char *buffer, size_t buffer_size) {
+    size_t offset = 0;
+    unsigned int i;
+
+    if (buffer_size == 0) {
+        return;
+    }
+    buffer[0] = '\0';
+    for (i = 0; i < host_role_write_diag.attempts &&
+            i < EXPOSE_HOST_ROLE_WRITE_MAX; i++) {
+        append_summaryf(buffer, buffer_size, &offset, "%s%d",
+            i == 0 ? "" : "/", host_role_write_diag.errnos[i]);
+    }
+    if (offset == 0) {
+        snprintf(buffer, buffer_size, "-");
+    }
+}
+
+static void usb_snapshot_read_value(const char *path, char *buffer,
+        size_t buffer_size) {
+    size_t i;
+
+    if (buffer_size == 0) {
+        return;
+    }
+    if (read_trimmed_file(path, buffer, buffer_size) != 0) {
+        snprintf(buffer, buffer_size, "-");
+        return;
+    }
+    if (buffer[0] == '\0') {
+        snprintf(buffer, buffer_size, "empty");
+        return;
+    }
+    for (i = 0; buffer[i] != '\0'; i++) {
+        if (buffer[i] == ' ' || buffer[i] == '\t' ||
+                buffer[i] == '\r' || buffer[i] == '\n') {
+            buffer[i] = '_';
+        }
+    }
+}
+
+static void usb_snapshot_read_milli_value(const char *path, char *buffer,
+        size_t buffer_size) {
+    char raw[32];
+    long value;
+    char *endp;
+
+    if (buffer_size == 0) {
+        return;
+    }
+    if (read_trimmed_file(path, raw, sizeof(raw)) != 0) {
+        snprintf(buffer, buffer_size, "-");
+        return;
+    }
+    value = strtol(raw, &endp, 10);
+    if (endp == raw) {
+        snprintf(buffer, buffer_size, "-");
+        return;
+    }
+    snprintf(buffer, buffer_size, "%ld", value / 1000L);
+}
+
+static void usb_host_snapshot_capture(struct expose_usb_host_snapshot *snapshot,
+        unsigned int role_writes) {
+    memset(snapshot, 0, sizeof(*snapshot));
+    snapshot->role_writes = role_writes;
+    snapshot->host_write_sequence = host_role_write_diag.sequence;
+    snapshot->host_write_attempts = host_role_write_diag.attempts;
+    snapshot->host_write_successes = host_role_write_diag.successes;
+    host_role_write_diag_format(snapshot->host_write_errno,
+        sizeof(snapshot->host_write_errno));
+    snapshot->usb_entries = count_dir_entries_quiet("/sys/bus/usb/devices",
+        0, 0);
+    snapshot->usb_devices = count_dir_entries_quiet("/sys/bus/usb/devices",
+        0, 1);
+    snapshot->usb_nonroot_devices = count_usb_nonroot_devices();
+    snapshot->typec_entries = count_dir_entries_quiet("/sys/class/typec",
+        0, 0);
+    snapshot->udc_entries = count_dir_entries_quiet("/sys/class/udc",
+        0, 0);
+    snapshot->hidraw_entries = count_dir_entries_quiet("/sys/class/hidraw",
+        0, 0);
+    snapshot->input_sys_entries = count_dir_entries_quiet("/sys/class/input",
+        "event", 0);
+    snapshot->input_dev_entries = count_dir_entries_quiet("/dev/input",
+        "event", 0);
+    snapshot->ssusb_exists = path_exists_quiet(
+        "/sys/devices/platform/soc/a600000.ssusb") ? 1 : 0;
+    snapshot->ssusb_driver = path_exists_quiet(
+        "/sys/devices/platform/soc/a600000.ssusb/driver") ? 1 : 0;
+    snapshot->dwc3_exists = path_exists_quiet(
+        "/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3") ? 1 : 0;
+    snapshot->dwc3_driver = path_exists_quiet(
+        "/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/driver") ? 1 : 0;
+    snapshot->xhci_driver = path_exists_quiet(
+        "/sys/bus/platform/drivers/xhci-hcd") ? 1 : 0;
+    snapshot->pmic_glink_device =
+        path_exists_quiet("/sys/bus/platform/devices/soc:qcom,pmic_glink") ||
+        path_exists_quiet("/sys/devices/platform/soc:qcom,pmic_glink") ||
+        path_exists_quiet("/sys/devices/platform/soc/soc:qcom,pmic_glink") ||
+        path_exists_quiet("/sys/devices/platform/soc/qcom,pmic_glink") ? 1 : 0;
+    snapshot->ucsi_connector_device =
+        path_exists_quiet(
+            "/sys/devices/platform/soc:qcom,pmic_glink/qcom,ucsi/connector") ||
+        path_exists_quiet(
+            "/sys/devices/platform/soc/qcom,pmic_glink/qcom,ucsi/connector") ||
+        path_exists_quiet(
+            "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0")
+        ? 1 : 0;
+    snapshot->pmic_glink_bus_device = path_exists_quiet(
+        "/sys/bus/platform/devices/soc:qcom,pmic_glink") ? 1 : 0;
+    snapshot->pmic_glink_soc_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink") ? 1 : 0;
+    snapshot->pmic_glink_log_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink_log") ? 1 : 0;
+    snapshot->ucsi_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi") ? 1 : 0;
+    snapshot->ucsi_typec_port = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0") ? 1 : 0;
+    snapshot->ucsi_power_supply = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply") ||
+        path_exists_quiet(
+            "/sys/class/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi1") ? 1 : 0;
+    snapshot->altmode_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,altmode") ? 1 : 0;
+    snapshot->battery_charger_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger") ? 1 : 0;
+    snapshot->battery_debug_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink_log/soc:qcom,pmic_glink_log:qcom,battery_debug") ? 1 : 0;
+    snapshot->charger_ulog_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink_log/soc:qcom,pmic_glink_log:qcom,charger_ulog_glink") ? 1 : 0;
+    snapshot->glink_adc_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink_log/soc:qcom,pmic_glink_log:qcom,glink-adc") ? 1 : 0;
+    snapshot->pmic_glink_debug_device = path_exists_quiet(
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink_log/soc:qcom,pmic_glink_log:qcom,pmic_glink_debug") ? 1 : 0;
+    snapshot->pmic_glink_driver =
+        path_exists_quiet("/sys/bus/platform/drivers/qti_pmic_glink") ||
+        path_exists_quiet("/sys/bus/platform/drivers/pmic_glink") ? 1 : 0;
+    snapshot->ucsi_glink_driver =
+        path_exists_quiet("/sys/bus/platform/drivers/ucsi_qti_glink") ||
+        path_exists_quiet("/sys/bus/platform/drivers/ucsi_glink") ||
+        path_exists_quiet("/sys/bus/platform/drivers/ucsi-qti-glink") ? 1 : 0;
+    snapshot->battery_charger_driver =
+        path_exists_quiet("/sys/bus/platform/drivers/qti_battery_charger") ||
+        path_exists_quiet("/sys/bus/platform/drivers/qcom,battery_charger") ? 1 : 0;
+    snapshot->altmode_glink_driver =
+        path_exists_quiet("/sys/bus/platform/drivers/altmode_glink") ? 1 : 0;
+    snapshot->pmic_glink_deferred =
+        file_contains_quiet("/sys/kernel/debug/devices_deferred",
+            "pmic_glink");
+    snapshot->ucsi_deferred =
+        file_contains_quiet("/sys/kernel/debug/devices_deferred", "ucsi");
+    snapshot->ssusb_deferred =
+        file_contains_quiet("/sys/kernel/debug/devices_deferred", "ssusb") ||
+        file_contains_quiet("/sys/kernel/debug/devices_deferred", "a600000");
+    snapshot->mod_qti_pmic_glink =
+        kernel_module_loaded_quiet("qti_pmic_glink");
+    snapshot->mod_ucsi_qti_glink =
+        kernel_module_loaded_quiet("ucsi_qti_glink");
+    snapshot->mod_fsa4480_i2c =
+        kernel_module_loaded_quiet("fsa4480_i2c");
+    snapshot->mod_wcd_usbss_i2c =
+        kernel_module_loaded_quiet("wcd_usbss_i2c");
+    snapshot->mod_qti_battery_charger =
+        kernel_module_loaded_quiet("qti_battery_charger");
+    snapshot->mod_qti_battery_debug =
+        kernel_module_loaded_quiet("qti_battery_debug");
+    snapshot->mod_charger_ulog_glink =
+        kernel_module_loaded_quiet("charger_ulog_glink");
+    snapshot->mod_altmode_glink =
+        kernel_module_loaded_quiet("altmode_glink");
+    snapshot->mod_qti_glink_adc =
+        kernel_module_loaded_quiet("qti_glink_adc");
+    snapshot->mod_pmic_glink_debug =
+        kernel_module_loaded_quiet("pmic_glink_debug");
+    snapshot->mod_dwc3_msm =
+        kernel_module_loaded_quiet("dwc3_msm");
+    snapshot->mod_repeater =
+        kernel_module_loaded_quiet("repeater");
+    snapshot->mod_repeater_qti_pmic_eusb2 =
+        kernel_module_loaded_quiet("repeater_qti_pmic_eusb2");
+    snapshot->mod_phy_msm_snps_eusb2 =
+        kernel_module_loaded_quiet("phy_msm_snps_eusb2");
+    snapshot->mod_phy_msm_m31_eusb2 =
+        kernel_module_loaded_quiet("phy_msm_m31_eusb2");
+    snapshot->mod_phy_msm_ssusb_qmp =
+        kernel_module_loaded_quiet("phy_msm_ssusb_qmp");
+    snapshot->mod_xhci_sideband =
+        kernel_module_loaded_quiet("xhci_sideband");
+    snapshot->pixel_usb3_exists = path_exists_quiet(
+        "/sys/bus/platform/devices/c450000.usb3") ? 1 : 0;
+    snapshot->pixel_usb3_driver = path_exists_quiet(
+        "/sys/bus/platform/devices/c450000.usb3/driver") ? 1 : 0;
+    snapshot->pixel_dwc3_exists = path_exists_quiet(
+        "/sys/bus/platform/devices/c400000.dwc3") ? 1 : 0;
+    snapshot->pixel_dwc3_driver = path_exists_quiet(
+        "/sys/bus/platform/devices/c400000.dwc3/driver") ? 1 : 0;
+    snapshot->pixel_phy_exists = path_exists_quiet(
+        "/sys/bus/platform/devices/c410000.usb_phy") ? 1 : 0;
+    snapshot->pixel_phy_driver = path_exists_quiet(
+        "/sys/bus/platform/devices/c410000.usb_phy/driver") ? 1 : 0;
+    snapshot->pixel_role_sw_driver = path_exists_quiet(
+        "/sys/bus/platform/drivers/google-usb-role-sw") ? 1 : 0;
+    snapshot->pixel_xhci_exists = path_exists_quiet(
+        "/sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto") ||
+        path_exists_quiet("/sys/bus/platform/devices/xhci-hcd.6.auto") ? 1 : 0;
+    snapshot->pixel_xhci_driver = path_exists_quiet(
+        "/sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/driver") ||
+        path_exists_quiet("/sys/bus/platform/devices/xhci-hcd.6.auto/driver") ? 1 : 0;
+    usb_snapshot_read_value(
+        "/sys/class/usb_role/a600000.ssusb-role-switch/role",
+        snapshot->ssusb_role, sizeof(snapshot->ssusb_role));
+    usb_snapshot_read_value(
+        "/sys/class/usb_role/a600000.dwc3-role-switch/role",
+        snapshot->dwc3_role, sizeof(snapshot->dwc3_role));
+    usb_snapshot_read_value(
+        "/sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role",
+        snapshot->repeater_role, sizeof(snapshot->repeater_role));
+    usb_snapshot_read_value(
+        "/sys/class/usb_role/c450000.usb3-role-switch/role",
+        snapshot->pixel_usb3_role, sizeof(snapshot->pixel_usb3_role));
+    usb_snapshot_read_value(
+        "/sys/class/usb_role/c400000.dwc3-role-switch/role",
+        snapshot->pixel_dwc3_role, sizeof(snapshot->pixel_dwc3_role));
+    usb_snapshot_read_value(
+        "/sys/class/usb_role/c410000.usb_phy-role-switch/role",
+        snapshot->pixel_phy_role, sizeof(snapshot->pixel_phy_role));
+    usb_snapshot_read_value(
+        "/sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role",
+        snapshot->pixel_tcpc_role, sizeof(snapshot->pixel_tcpc_role));
+    usb_snapshot_read_value("/sys/class/typec/port0/data_role",
+        snapshot->typec_data_role, sizeof(snapshot->typec_data_role));
+    if (strcmp(snapshot->typec_data_role, "-") == 0) {
+        usb_snapshot_read_value(
+            "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role",
+            snapshot->typec_data_role, sizeof(snapshot->typec_data_role));
+    }
+    usb_snapshot_read_value("/sys/class/typec/port0/power_role",
+        snapshot->typec_power_role, sizeof(snapshot->typec_power_role));
+    if (strcmp(snapshot->typec_power_role, "-") == 0) {
+        usb_snapshot_read_value(
+            "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role",
+            snapshot->typec_power_role, sizeof(snapshot->typec_power_role));
+    }
+    usb_snapshot_read_value("/sys/class/typec/port0/port_type",
+        snapshot->typec_port_type, sizeof(snapshot->typec_port_type));
+    usb_snapshot_read_value("/sys/class/typec/port0/preferred_role",
+        snapshot->typec_preferred_role, sizeof(snapshot->typec_preferred_role));
+    if (strcmp(snapshot->typec_preferred_role, "-") == 0) {
+        usb_snapshot_read_value(
+            "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/preferred_role",
+            snapshot->typec_preferred_role,
+            sizeof(snapshot->typec_preferred_role));
+    }
+    usb_snapshot_read_value("/sys/devices/platform/soc/a600000.ssusb/mode",
+        snapshot->mode, sizeof(snapshot->mode));
+    usb_snapshot_read_value(
+        "/sys/devices/platform/soc/a600000.ssusb/dynamic_disable",
+        snapshot->dynamic_disable, sizeof(snapshot->dynamic_disable));
+    usb_snapshot_read_value("/sys/devices/platform/soc/a600000.ssusb/bus_vote",
+        snapshot->bus_vote, sizeof(snapshot->bus_vote));
+    usb_snapshot_read_value("/sys/devices/platform/soc/a600000.ssusb/orientation",
+        snapshot->orientation, sizeof(snapshot->orientation));
+    usb_snapshot_read_value("/sys/devices/platform/soc/a600000.ssusb/speed",
+        snapshot->speed, sizeof(snapshot->speed));
+    usb_snapshot_read_value("/config/usb_gadget/expose/UDC",
+        snapshot->gadget_udc, sizeof(snapshot->gadget_udc));
+    snapshot->gadget_udc_bound =
+        (strcmp(snapshot->gadget_udc, "-") != 0 &&
+         strcmp(snapshot->gadget_udc, "empty") != 0) ? 1 : 0;
+    usb_snapshot_read_value("/sys/class/power_supply/usb/online",
+        snapshot->usb_online, sizeof(snapshot->usb_online));
+    usb_snapshot_read_value("/sys/class/power_supply/usb/present",
+        snapshot->usb_present, sizeof(snapshot->usb_present));
+    usb_snapshot_read_value("/sys/class/power_supply/usb/usb_type",
+        snapshot->usb_type, sizeof(snapshot->usb_type));
+    usb_snapshot_read_milli_value("/sys/class/power_supply/usb/voltage_now",
+        snapshot->usb_mv, sizeof(snapshot->usb_mv));
+    usb_snapshot_read_milli_value("/sys/class/power_supply/usb/current_now",
+        snapshot->usb_ma, sizeof(snapshot->usb_ma));
+    usb_snapshot_read_value(
+        "/sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online",
+        snapshot->tcpm_online, sizeof(snapshot->tcpm_online));
+    usb_snapshot_read_value(
+        "/sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type",
+        snapshot->tcpm_type, sizeof(snapshot->tcpm_type));
+    usb_snapshot_read_milli_value(
+        "/sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/voltage_now",
+        snapshot->tcpm_mv, sizeof(snapshot->tcpm_mv));
+    usb_snapshot_read_milli_value(
+        "/sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/current_now",
+        snapshot->tcpm_ma, sizeof(snapshot->tcpm_ma));
+    usb_snapshot_read_value("/sys/class/power_supply/gcpm/online",
+        snapshot->gcpm_online, sizeof(snapshot->gcpm_online));
+    usb_snapshot_read_value("/sys/class/power_supply/main-charger/online",
+        snapshot->main_charger_online, sizeof(snapshot->main_charger_online));
+    usb_snapshot_read_value("/sys/class/power_supply/battery/status",
+        snapshot->battery_status, sizeof(snapshot->battery_status));
+}
+
 static int input_device_known(const struct expose_input_device *devices,
         size_t device_count, const char *path) {
     size_t i;
@@ -3281,7 +4274,10 @@ static size_t input_open_devices(struct expose_input_device *devices,
         if (input_device_known(devices, device_count, path)) {
             continue;
         }
-        fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        fd = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) {
+            fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        }
         if (fd < 0) {
             continue;
         }
@@ -3293,8 +4289,147 @@ static size_t input_open_devices(struct expose_input_device *devices,
     return device_count;
 }
 
+static int input_emit_event(int fd, unsigned short type, unsigned short code,
+        int value) {
+    struct expose_input_event ev;
+
+    memset(&ev, 0, sizeof(ev));
+    (void)gettimeofday(&ev.time, 0);
+    ev.type = type;
+    ev.code = code;
+    ev.value = value;
+    return write_all(fd, &ev, sizeof(ev));
+}
+
+static unsigned int input_set_feedback_leds(
+        const struct expose_input_device *devices, size_t device_count,
+        int value) {
+    unsigned int ok = 0;
+    size_t i;
+
+    for (i = 0; i < device_count; i++) {
+        if (devices[i].fd < 0) {
+            continue;
+        }
+        if (input_emit_event(devices[i].fd, EXPOSE_EV_LED,
+                    EXPOSE_LED_CAPSL, value) == 0 &&
+                input_emit_event(devices[i].fd, EXPOSE_EV_LED,
+                    EXPOSE_LED_NUML, value ? 0 : 1) == 0 &&
+                input_emit_event(devices[i].fd, EXPOSE_EV_SYN,
+                    EXPOSE_SYN_REPORT, 0) == 0) {
+            ok++;
+        }
+    }
+    return ok;
+}
+
+static unsigned int input_disconnect_usb_gadget(void) {
+    unsigned int ok = 0;
+
+    if (write_sysfs_value("/config/usb_gadget/expose/UDC", "\n") == 0) {
+        ok++;
+    }
+    {
+        DIR *dir = opendir("/sys/class/udc");
+        struct dirent *entry;
+
+        if (dir != 0) {
+            while ((entry = readdir(dir)) != 0) {
+                char path[160];
+
+                if (strcmp(entry->d_name, ".") == 0 ||
+                        strcmp(entry->d_name, "..") == 0) {
+                    continue;
+                }
+                if (snprintf(path, sizeof(path),
+                            "/sys/class/udc/%s/soft_connect",
+                            entry->d_name) >= (int)sizeof(path)) {
+                    continue;
+                }
+                if (write_sysfs_value(path, "0\n") == 0) {
+                    ok++;
+                }
+            }
+            (void)closedir(dir);
+        }
+    }
+    return ok;
+}
+
+static unsigned int input_force_pixel_typec_stock_roles(void) {
+    // @ref LLP 0116#progress-note-pixel-d4-keyboard-observe-payload-and-topology-miss - mirror only the stock Android port0 role state before broader USB role writes.
+    static const struct {
+        const char *path;
+        const char *value;
+    } stock_role_writes[] = {
+        { "/sys/class/typec/port0/power_role", "source\n" },
+        { "/sys/class/typec/port0/data_role", "host\n" },
+    };
+    unsigned int ok;
+    size_t i;
+
+    ok = input_disconnect_usb_gadget();
+    for (i = 0; i < sizeof(stock_role_writes) / sizeof(stock_role_writes[0]); i++) {
+        int fd = open(stock_role_writes[i].path, O_WRONLY | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        if (write_all(fd, stock_role_writes[i].value,
+                    strlen(stock_role_writes[i].value)) == 0) {
+            ok++;
+        }
+        (void)close(fd);
+    }
+    return ok;
+}
+
+static unsigned int input_force_pixel_typec_ladder(unsigned int step) {
+    unsigned int ok;
+
+    ok = input_disconnect_usb_gadget();
+    if (step >= 1) {
+        if (write_sysfs_value("/sys/class/typec/port0/power_role",
+                    "source\n") == 0) {
+            ok++;
+        }
+        if (write_sysfs_value("/sys/class/typec/port0/data_role",
+                    "host\n") == 0) {
+            ok++;
+        }
+    }
+    if (step >= 2 &&
+            write_sysfs_value(
+                "/sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role",
+                "host\n") == 0) {
+        ok++;
+    }
+    if (step >= 3 &&
+            write_sysfs_value(
+                "/sys/class/usb_role/c450000.usb3-role-switch/role",
+                "host\n") == 0) {
+        ok++;
+    }
+    if (step >= 4 &&
+            write_sysfs_value(
+                "/sys/class/usb_role/c400000.dwc3-role-switch/role",
+                "host\n") == 0) {
+        ok++;
+    }
+    if (step >= 5 &&
+            write_sysfs_value(
+                "/sys/class/usb_role/c410000.usb_phy-role-switch/role",
+                "host\n") == 0) {
+        ok++;
+    }
+    return ok;
+}
+
 static unsigned int input_force_host_roles(void) {
     static const char *const role_paths[] = {
+        "/sys/class/typec/port0/power_role",
+        "/sys/class/typec/port0/data_role",
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role",
+        "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role",
         "/sys/class/usb_role/a600000.ssusb-role-switch/role",
         "/sys/class/usb_role/a600000.dwc3-role-switch/role",
         "/sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role",
@@ -3310,42 +4445,32 @@ static unsigned int input_force_host_roles(void) {
         const char *path;
         const char *value;
     } host_enable_writes[] = {
+        { "/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/preferred_role", "source\n" },
         { "/sys/devices/platform/soc/a600000.ssusb/dynamic_disable", "0\n" },
         { "/sys/devices/platform/soc/a600000.ssusb/bus_vote", "1\n" },
     };
-    unsigned int ok = 0;
+    unsigned int ok;
     size_t i;
 
+    ok = input_disconnect_usb_gadget();
+    host_role_write_diag_begin();
     for (i = 0; i < sizeof(role_paths) / sizeof(role_paths[0]); i++) {
-        int fd = open(role_paths[i], O_WRONLY | O_CLOEXEC);
-        if (fd < 0) {
-            continue;
-        }
-        if (write_all(fd, "host\n", 5) == 0) {
+        const char *value = strstr(role_paths[i], "power_role") != 0 ?
+            "source\n" : "host\n";
+        if (host_role_write_diag_try(role_paths[i], value) == 0) {
             ok++;
         }
-        (void)close(fd);
     }
     for (i = 0; i < sizeof(host_mode_paths) / sizeof(host_mode_paths[0]); i++) {
-        int fd = open(host_mode_paths[i], O_WRONLY | O_CLOEXEC);
-        if (fd < 0) {
-            continue;
-        }
-        if (write_all(fd, "host\n", 5) == 0) {
+        if (host_role_write_diag_try(host_mode_paths[i], "host\n") == 0) {
             ok++;
         }
-        (void)close(fd);
     }
     for (i = 0; i < sizeof(host_enable_writes) / sizeof(host_enable_writes[0]); i++) {
-        int fd = open(host_enable_writes[i].path, O_WRONLY | O_CLOEXEC);
-        if (fd < 0) {
-            continue;
-        }
-        if (write_all(fd, host_enable_writes[i].value,
-                    strlen(host_enable_writes[i].value)) == 0) {
+        if (host_role_write_diag_try(host_enable_writes[i].path,
+                    host_enable_writes[i].value) == 0) {
             ok++;
         }
-        (void)close(fd);
     }
     return ok;
 }
@@ -3364,7 +4489,8 @@ static void input_close_devices(struct expose_input_device *devices,
 
 static void drm_draw_keyboard_observe_screen(uint32_t *pixels, uint32_t pitch,
         uint32_t width, uint32_t height, const char *label, size_t elapsed,
-        size_t hold_seconds, unsigned int role_writes,
+        size_t hold_seconds, unsigned int host_delay_remaining,
+        unsigned int role_writes,
         unsigned int sys_events, size_t device_count, size_t key_events,
         unsigned int last_code, int last_value, const char *last_name) {
     unsigned int scale = width >= 1000 ? 9 : 5;
@@ -3384,8 +4510,13 @@ static void drm_draw_keyboard_observe_screen(uint32_t *pixels, uint32_t pitch,
     snprintf(line, sizeof(line), "TIME %zu OF %zu", elapsed, hold_seconds);
     drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 16,
         scale / 2 + 1, line, 0xfff5f5f5);
-    snprintf(line, sizeof(line), "ROLE %u SYS %u OPEN %zu",
-        role_writes, sys_events, device_count);
+    if (host_delay_remaining > 0) {
+        snprintf(line, sizeof(line), "HOST WAIT %u SYS %u OPEN %zu",
+            host_delay_remaining, sys_events, device_count);
+    } else {
+        snprintf(line, sizeof(line), "ROLE %u SYS %u OPEN %zu",
+            role_writes, sys_events, device_count);
+    }
     drm_draw_text(pixels, pitch, width, height, margin, line_y + scale * 22,
         scale / 2 + 1, line, 0xfff5f5f5);
     snprintf(line, sizeof(line), "EVENTS %zu LAST %u %d %s",
@@ -3396,11 +4527,351 @@ static void drm_draw_keyboard_observe_screen(uint32_t *pixels, uint32_t pitch,
         scale / 2 + 1, label, 0xfff5f5f5);
 }
 
+static void drm_draw_keyboard_usb_diag_screen(uint32_t *pixels, uint32_t pitch,
+        uint32_t width, uint32_t height, const char *label, size_t elapsed,
+        size_t hold_seconds, unsigned int host_delay_remaining,
+        const struct expose_usb_host_snapshot *snapshot,
+        unsigned int sys_events, size_t device_count, size_t key_events,
+        unsigned int last_code, int last_value, const char *last_name) {
+    unsigned int title_scale = width >= 1000 ? 9 : 5;
+    unsigned int scale = title_scale / 2 + 1;
+    uint32_t margin = width / 20;
+    uint32_t line_y = height / 5;
+    uint32_t step = scale * 7;
+    char line[128];
+
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height,
+        0xff101418);
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height / 8,
+        0xff004d40);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 8, width,
+        height / 8, 0xffbf360c);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 4, width,
+        height / 16, 0xff4a148c);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y, title_scale,
+        "EXPOSE D4 USB", 0xffffffff);
+    if (host_delay_remaining > 0) {
+        snprintf(line, sizeof(line), "HOST WAIT %u", host_delay_remaining);
+    } else {
+        snprintf(line, sizeof(line), "USB HOST DIAG");
+    }
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "TIME %zu OF %zu", elapsed, hold_seconds);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "P R %s/%s/%s/%s W %u",
+        snapshot->pixel_usb3_role, snapshot->pixel_dwc3_role,
+        snapshot->pixel_phy_role, snapshot->pixel_tcpc_role,
+        snapshot->role_writes);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 2, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "P D %d/%d %d/%d %d/%d GRS %d",
+        snapshot->pixel_usb3_exists, snapshot->pixel_usb3_driver,
+        snapshot->pixel_dwc3_exists, snapshot->pixel_dwc3_driver,
+        snapshot->pixel_phy_exists, snapshot->pixel_phy_driver,
+        snapshot->pixel_role_sw_driver);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 3, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "N R %s/%s/%s",
+        snapshot->ssusb_role, snapshot->dwc3_role,
+        snapshot->repeater_role);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 4, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "N D %d/%d %d/%d X %d U %u G %d",
+        snapshot->ssusb_exists, snapshot->ssusb_driver,
+        snapshot->dwc3_exists, snapshot->dwc3_driver,
+        snapshot->xhci_driver, snapshot->udc_entries,
+        snapshot->gadget_udc_bound);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 5, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "USB %u/%u/%u HID %u TC %u",
+        snapshot->usb_entries, snapshot->usb_devices,
+        snapshot->usb_nonroot_devices, snapshot->hidraw_entries,
+        snapshot->typec_entries);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 6, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "IN %u/%u OPEN %zu EV %zu",
+        sys_events, snapshot->input_dev_entries, device_count, key_events);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 7, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "MODE %s DD %s BV %s",
+        snapshot->mode, snapshot->dynamic_disable, snapshot->bus_vote);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 8, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "LAST %u %d %s",
+        last_code, last_value, last_name);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 9, scale, line, 0xffffffff);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 10, scale, label, 0xfff5f5f5);
+}
+
+static void drm_draw_typec_power_diag_screen(uint32_t *pixels, uint32_t pitch,
+        uint32_t width, uint32_t height, const char *label, size_t elapsed,
+        size_t hold_seconds, unsigned int host_delay_remaining,
+        const struct expose_usb_host_snapshot *snapshot,
+        unsigned int sys_events, size_t device_count, size_t key_events,
+        int host_action, unsigned int host_action_step) {
+    unsigned int title_scale = width >= 1000 ? 10 : 6;
+    unsigned int scale = width >= 1000 ? 6 : 5;
+    uint32_t margin = width / 18;
+    uint32_t line_y = height / 5;
+    uint32_t step = scale * 8;
+    char line[128];
+
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height,
+        0xff101418);
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height / 8,
+        0xff00695c);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 8, width,
+        height / 8, 0xffe65100);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 4, width,
+        height / 16, 0xff283593);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y, title_scale,
+        "EXPOSE D4 PWR", 0xffffffff);
+    if (host_delay_remaining > 0) {
+        snprintf(line, sizeof(line), "WAIT %u T %zu/%zu",
+            host_delay_remaining, elapsed, hold_seconds);
+    } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER) {
+        snprintf(line, sizeof(line), "L%u %s T %zu W %u",
+            host_action_step, pixel_typec_ladder_step_name(host_action_step),
+            elapsed, snapshot->role_writes);
+    } else {
+        snprintf(line, sizeof(line), "HOST T %zu/%zu W %u",
+            elapsed, hold_seconds, snapshot->role_writes);
+    }
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "R C450 %s C400 %s",
+        snapshot->pixel_usb3_role, snapshot->pixel_dwc3_role);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "R C410 %s TCPC %s",
+        snapshot->pixel_phy_role, snapshot->pixel_tcpc_role);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 2, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "D %d/%d %d/%d %d/%d GRS %d",
+        snapshot->pixel_usb3_exists, snapshot->pixel_usb3_driver,
+        snapshot->pixel_dwc3_exists, snapshot->pixel_dwc3_driver,
+        snapshot->pixel_phy_exists, snapshot->pixel_phy_driver,
+        snapshot->pixel_role_sw_driver);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 3, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "TC DR %s PR %s",
+        snapshot->typec_data_role, snapshot->typec_power_role);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 4, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "TC PT %s PF %s XHCI %d/%d",
+        snapshot->typec_port_type, snapshot->typec_preferred_role,
+        snapshot->pixel_xhci_exists, snapshot->pixel_xhci_driver);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 5, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "USB O/P %s/%s %s",
+        snapshot->usb_online, snapshot->usb_present, snapshot->usb_type);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 6, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "USB MV/MA %s/%s",
+        snapshot->usb_mv, snapshot->usb_ma);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 7, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "TC O %s %s %s/%s",
+        snapshot->tcpm_online, snapshot->tcpm_type,
+        snapshot->tcpm_mv, snapshot->tcpm_ma);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 8, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "U %u/%u/%u H %u TC %u",
+        snapshot->usb_entries, snapshot->usb_devices,
+        snapshot->usb_nonroot_devices, snapshot->hidraw_entries,
+        snapshot->typec_entries);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 9, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "EV %u/%u O %zu K %zu BAT %s",
+        sys_events, snapshot->input_dev_entries, device_count, key_events,
+        snapshot->battery_status);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 10, scale, line, 0xffffffff);
+    snprintf(line, sizeof(line), "GCPM %s MAIN %s %s",
+        snapshot->gcpm_online, snapshot->main_charger_online, label);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 11, scale, line, 0xfff5f5f5);
+}
+
+// @ref LLP 0116#progress-note-pixel-type-c-ladder-durable-stage0-sink-2026-05-01 - Pixel D4 no-handoff runs need recoverable per-step counters after stock restore.
+// @ref LLP 0120#evidence-channel - Clear D4 host handoff drops same-boot USB control, so hostdiag snapshots need /metadata.
+static int keyboard_write_durable_marker_file(const char *dir,
+        const char *path, const char *kind, int *marker_initialized,
+        const char *label, size_t elapsed, size_t hold_seconds,
+        unsigned int host_delay_remaining,
+        const struct expose_usb_host_snapshot *snapshot,
+        unsigned int sys_events, size_t device_count, size_t key_events,
+        unsigned int last_code, int last_value, const char *last_name,
+        int host_action, unsigned int host_action_step,
+        unsigned int led_ok) {
+    char marker[4096];
+    int written;
+
+    if (!path_exists_quiet(dir)) {
+        return 0;
+    }
+
+    written = snprintf(marker, sizeof(marker),
+        "version=3\n"
+        "kind=%s\n"
+        "label=%s\n"
+        "elapsed=%zu\n"
+        "hold=%zu\n"
+        "host_delay_remaining=%u\n"
+        "host_action=%d\n"
+        "ladder_step=%u\n"
+        "ladder_name=%s\n"
+        "role_writes=%u\n"
+        "host_write_seq=%u\n"
+        "host_write_counts=%u/%u\n"
+        "host_write_order=class_pr/class_dr/glink_pr/glink_dr/ssusb/dwc3/repeater/c450/c400/c410/tcpc/mode/glink_pref/dd/bv\n"
+        "host_write_errno=%s\n"
+        "sys_events=%u\n"
+        "input_sys_entries=%u\n"
+        "input_dev_entries=%u\n"
+        "open_devices=%zu\n"
+        "key_events=%zu\n"
+        "last_code=%u\n"
+        "last_value=%d\n"
+        "last_name=%s\n"
+        "led_ok=%u\n"
+        "native_roles=%s/%s/%s/%s\n"
+        "native_drivers=%d/%d/%d/%d/%d\n"
+        "pmic_paths=%d/%d\n"
+        "pmic_children=bus/soc/log/ucsi/typec/psy/alt/bchg/bdebug/ulog/adc/dbg\n"
+        "pmic_child_flags=%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d\n"
+        "pmic_driver_flags=%d/%d/%d/%d\n"
+        "deferred_flags=pmic/ucsi/ssusb:%d/%d/%d\n"
+        "module_names=qpg/ucsi/fsa/wcd/qbc/qbd/ulog/alt/adc/dbg/dwc3/rep/reppm/snps/m31/qmp/xside\n"
+        "module_flags=%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d\n"
+        "native_usb=%s/%s/%s/%s\n"
+        "gadget=%s/%d\n"
+        "udc_entries=%u\n"
+        "pixel_roles=%s/%s/%s/%s\n"
+        "pixel_drivers=%d/%d/%d/%d/%d/%d/%d\n"
+        "typec=%s/%s/%s/%s\n"
+        "typec_entries=%u\n"
+        "xhci=%d/%d\n"
+        "usb_counts=%u/%u/%u\n"
+        "hidraw_entries=%u\n"
+        "usb_power=%s/%s/%s/%s/%s\n"
+        "tcpm_power=%s/%s/%s/%s\n"
+        "charger=%s/%s\n"
+        "battery_status=%s\n",
+        kind, label, elapsed, hold_seconds, host_delay_remaining, host_action,
+        host_action_step, pixel_typec_ladder_step_name(host_action_step),
+        snapshot->role_writes, snapshot->host_write_sequence,
+        snapshot->host_write_attempts, snapshot->host_write_successes,
+        snapshot->host_write_errno, sys_events, snapshot->input_sys_entries,
+        snapshot->input_dev_entries, device_count, key_events, last_code,
+        last_value, last_name, led_ok, snapshot->ssusb_role,
+        snapshot->dwc3_role, snapshot->repeater_role, snapshot->mode,
+        snapshot->ssusb_exists, snapshot->ssusb_driver,
+        snapshot->dwc3_exists, snapshot->dwc3_driver,
+        snapshot->xhci_driver, snapshot->pmic_glink_device,
+        snapshot->ucsi_connector_device, snapshot->pmic_glink_bus_device,
+        snapshot->pmic_glink_soc_device, snapshot->pmic_glink_log_device,
+        snapshot->ucsi_device, snapshot->ucsi_typec_port,
+        snapshot->ucsi_power_supply, snapshot->altmode_device,
+        snapshot->battery_charger_device, snapshot->battery_debug_device,
+        snapshot->charger_ulog_device, snapshot->glink_adc_device,
+        snapshot->pmic_glink_debug_device, snapshot->pmic_glink_driver,
+        snapshot->ucsi_glink_driver, snapshot->battery_charger_driver,
+        snapshot->altmode_glink_driver, snapshot->pmic_glink_deferred,
+        snapshot->ucsi_deferred, snapshot->ssusb_deferred,
+        snapshot->mod_qti_pmic_glink,
+        snapshot->mod_ucsi_qti_glink, snapshot->mod_fsa4480_i2c,
+        snapshot->mod_wcd_usbss_i2c, snapshot->mod_qti_battery_charger,
+        snapshot->mod_qti_battery_debug, snapshot->mod_charger_ulog_glink,
+        snapshot->mod_altmode_glink, snapshot->mod_qti_glink_adc,
+        snapshot->mod_pmic_glink_debug, snapshot->mod_dwc3_msm,
+        snapshot->mod_repeater, snapshot->mod_repeater_qti_pmic_eusb2,
+        snapshot->mod_phy_msm_snps_eusb2, snapshot->mod_phy_msm_m31_eusb2,
+        snapshot->mod_phy_msm_ssusb_qmp, snapshot->mod_xhci_sideband,
+        snapshot->dynamic_disable,
+        snapshot->bus_vote, snapshot->speed, snapshot->orientation,
+        snapshot->gadget_udc, snapshot->gadget_udc_bound,
+        snapshot->udc_entries,
+        snapshot->pixel_usb3_role, snapshot->pixel_dwc3_role,
+        snapshot->pixel_phy_role, snapshot->pixel_tcpc_role,
+        snapshot->pixel_usb3_exists, snapshot->pixel_usb3_driver,
+        snapshot->pixel_dwc3_exists, snapshot->pixel_dwc3_driver,
+        snapshot->pixel_phy_exists, snapshot->pixel_phy_driver,
+        snapshot->pixel_role_sw_driver, snapshot->typec_data_role,
+        snapshot->typec_power_role, snapshot->typec_port_type,
+        snapshot->typec_preferred_role, snapshot->typec_entries,
+        snapshot->pixel_xhci_exists, snapshot->pixel_xhci_driver,
+        snapshot->usb_entries,
+        snapshot->usb_devices, snapshot->usb_nonroot_devices,
+        snapshot->hidraw_entries, snapshot->usb_online, snapshot->usb_present,
+        snapshot->usb_type, snapshot->usb_mv, snapshot->usb_ma,
+        snapshot->tcpm_online, snapshot->tcpm_type, snapshot->tcpm_mv,
+        snapshot->tcpm_ma, snapshot->gcpm_online,
+        snapshot->main_charger_online, snapshot->battery_status);
+    if (written < 0 || written >= (int)sizeof(marker)) {
+        errno = ENOSPC;
+        return -1;
+    }
+
+    if (!*marker_initialized) {
+        int result = write_regular_file_atomic(
+            path, marker, (size_t)written,
+            0644, 1000, 1000,
+            EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT);
+
+        if (result == 0) {
+            *marker_initialized = 1;
+        }
+        return result;
+    }
+
+    return write_regular_file_truncate_existing(path, marker, (size_t)written);
+}
+
+static int keyboard_write_durable_typec_ladder_marker(const char *label,
+        size_t elapsed, size_t hold_seconds, unsigned int host_delay_remaining,
+        const struct expose_usb_host_snapshot *snapshot,
+        unsigned int sys_events, size_t device_count, size_t key_events,
+        unsigned int last_code, int last_value, const char *last_name,
+        unsigned int host_action_step, unsigned int led_ok) {
+    static int durable_marker_initialized = 0;
+
+    return keyboard_write_durable_marker_file(EXPOSE_KEYBOARD_DURABLE_MARKER_DIR,
+        EXPOSE_KEYBOARD_DURABLE_MARKER_PATH, "pixel-d4-typec-ladder",
+        &durable_marker_initialized, label, elapsed, hold_seconds,
+        host_delay_remaining, snapshot, sys_events, device_count, key_events,
+        last_code, last_value, last_name,
+        EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER, host_action_step,
+        led_ok);
+}
+
+static int keyboard_write_durable_hostdiag_marker(const char *label,
+        size_t elapsed, size_t hold_seconds, unsigned int host_delay_remaining,
+        const struct expose_usb_host_snapshot *snapshot,
+        unsigned int sys_events, size_t device_count, size_t key_events,
+        unsigned int last_code, int last_value, const char *last_name,
+        int host_action, unsigned int host_action_step, unsigned int led_ok) {
+    static int durable_marker_initialized = 0;
+
+    return keyboard_write_durable_marker_file(
+        EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_DIR,
+        EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_PATH,
+        "clear-d4-keyboard-hostdiag", &durable_marker_initialized, label,
+        elapsed, hold_seconds, host_delay_remaining, snapshot, sys_events,
+        device_count, key_events, last_code, last_value, last_name,
+        host_action, host_action_step, led_ok);
+}
+
 static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
         uint32_t plane_id, const struct drm_mode_modeinfo *mode,
         uint32_t fb_id, uint32_t *pixels, uint32_t pitch,
         uint32_t width, uint32_t height, size_t map_size, const char *label,
-        size_t hold_seconds) {
+        size_t hold_seconds, unsigned int host_force_delay_seconds,
+        int usb_diag, int repaint, int host_action, int durable_markers) {
     struct expose_input_device devices[EXPOSE_INPUT_MAX_DEVICES];
     size_t device_count = 0;
     size_t key_events = 0;
@@ -3409,33 +4880,221 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
     int last_value = 0;
     const char *last_name = "NONE";
     unsigned int role_writes = 0;
+    int led_state = 0;
+    unsigned int led_ok = 0;
+    int durable_marker_failed = 0;
+    struct expose_usb_host_snapshot usb_snapshot;
     size_t i;
 
+    memset(&usb_snapshot, 0, sizeof(usb_snapshot));
     for (i = 0; i < EXPOSE_INPUT_MAX_DEVICES; i++) {
         devices[i].fd = -1;
         devices[i].path[0] = '\0';
     }
 
-    kmsgf("event=payload_keyboard_observe_begin label=%s hold=%zu", label,
-        hold_seconds);
-    payload_acm_markerf("event=payload_keyboard_observe_begin label=%s hold=%zu",
-        label, hold_seconds);
+    kmsgf("event=payload_keyboard_observe_begin label=%s hold=%zu host_force_delay=%u usb_diag=%d repaint=%d host_action=%d durable_markers=%d",
+        label, hold_seconds, host_force_delay_seconds, usb_diag, repaint,
+        host_action, durable_markers);
+    payload_acm_markerf("event=payload_keyboard_observe_begin label=%s hold=%zu host_force_delay=%u usb_diag=%d repaint=%d host_action=%d durable_markers=%d",
+        label, hold_seconds, host_force_delay_seconds, usb_diag, repaint,
+        host_action, durable_markers);
+    payload_hid_markerf("kbd_begin hold=%zu delay=%u usb=%d repaint=%d ha=%d dm=%d",
+        hold_seconds, host_force_delay_seconds, usb_diag, repaint, host_action,
+        durable_markers);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_keyboard_observe_begin hold=%zu",
-        hold_seconds);
+    pmsg_markerf("event=payload_keyboard_observe_begin hold=%zu host_force_delay=%u usb_diag=%d repaint=%d host_action=%d durable_markers=%d",
+        hold_seconds, host_force_delay_seconds, usb_diag, repaint, host_action,
+        durable_markers);
 #endif
     for (elapsed = 0; elapsed <= hold_seconds; elapsed++) {
         unsigned int sys_events;
+        unsigned int host_delay_remaining = 0;
+        unsigned int host_action_step = 0;
         struct pollfd pfds[EXPOSE_INPUT_MAX_DEVICES];
         int poll_count = 0;
         int poll_result;
         size_t redraw = 0;
         int idx;
 
-        role_writes = input_force_host_roles();
+        if (elapsed < host_force_delay_seconds) {
+            host_delay_remaining = host_force_delay_seconds - (unsigned int)elapsed;
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER) {
+            host_action_step = pixel_typec_ladder_step(elapsed,
+                host_force_delay_seconds);
+            role_writes = input_force_pixel_typec_ladder(host_action_step);
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK) {
+            role_writes = input_force_pixel_typec_stock_roles();
+        } else {
+            role_writes = input_force_host_roles();
+        }
         sys_events = (unsigned int)input_ensure_event_nodes();
         device_count = input_open_devices(devices, device_count,
             EXPOSE_INPUT_MAX_DEVICES);
+        if (device_count > 0 && host_delay_remaining == 0) {
+            led_state = !led_state;
+            led_ok = input_set_feedback_leds(devices, device_count, led_state);
+            if (elapsed < 5 || (elapsed % 5) == 0 || led_ok > 0) {
+                kmsgf("event=payload_keyboard_led elapsed=%zu value=%d ok=%u open=%zu",
+                    elapsed, led_state, led_ok, device_count);
+                payload_hid_markerf("kbd_led t=%zu val=%d ok=%u open=%zu",
+                    elapsed, led_state, led_ok, device_count);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_keyboard_led t=%zu value=%d ok=%u open=%zu",
+                    elapsed, led_state, led_ok, device_count);
+#endif
+            }
+        }
+        if (usb_diag) {
+            usb_host_snapshot_capture(&usb_snapshot, role_writes);
+            if (elapsed < 5 || (elapsed % 10) == 0) {
+                kmsgf("event=payload_keyboard_host_action elapsed=%zu action=%d step=%u name=%s role_writes=%u",
+                    elapsed, host_action, host_action_step,
+                    pixel_typec_ladder_step_name(host_action_step),
+                    usb_snapshot.role_writes);
+                payload_hid_markerf("kbd_ha t=%zu a=%d s=%u n=%s rw=%u",
+                    elapsed, host_action, host_action_step,
+                    pixel_typec_ladder_step_name(host_action_step),
+                    usb_snapshot.role_writes);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=keyboard_host_action t=%zu action=%d step=%u name=%s role=%u",
+                    elapsed, host_action, host_action_step,
+                    pixel_typec_ladder_step_name(host_action_step),
+                    usb_snapshot.role_writes);
+#endif
+                kmsgf("event=payload_keyboard_usb_diag elapsed=%zu role_writes=%u pixel_role=%s/%s/%s/%s pixel_drivers=%d/%d/%d/%d/%d/%d/%d role=%s/%s/%s mode=%s dynamic_disable=%s bus_vote=%s speed=%s orientation=%s gadget=%s/%d udc=%u usb=%u/%u/%u typec=%u hidraw=%u input=%u/%u open=%zu events=%zu drivers=%d/%d/%d/%d xhci=%d power_usb=%s/%s/%s/%s/%s tcpm=%s/%s/%s/%s",
+                    elapsed, usb_snapshot.role_writes,
+                    usb_snapshot.pixel_usb3_role,
+                    usb_snapshot.pixel_dwc3_role,
+                    usb_snapshot.pixel_phy_role,
+                    usb_snapshot.pixel_tcpc_role,
+                    usb_snapshot.pixel_usb3_exists,
+                    usb_snapshot.pixel_usb3_driver,
+                    usb_snapshot.pixel_dwc3_exists,
+                    usb_snapshot.pixel_dwc3_driver,
+                    usb_snapshot.pixel_phy_exists,
+                    usb_snapshot.pixel_phy_driver,
+                    usb_snapshot.pixel_role_sw_driver,
+                    usb_snapshot.ssusb_role, usb_snapshot.dwc3_role,
+                    usb_snapshot.repeater_role, usb_snapshot.mode,
+                    usb_snapshot.dynamic_disable, usb_snapshot.bus_vote,
+                    usb_snapshot.speed, usb_snapshot.orientation,
+                    usb_snapshot.gadget_udc,
+                    usb_snapshot.gadget_udc_bound,
+                    usb_snapshot.udc_entries,
+                    usb_snapshot.usb_entries, usb_snapshot.usb_devices,
+                    usb_snapshot.usb_nonroot_devices,
+                    usb_snapshot.typec_entries, usb_snapshot.hidraw_entries,
+                    sys_events, usb_snapshot.input_dev_entries, device_count,
+                    key_events, usb_snapshot.ssusb_exists,
+                    usb_snapshot.ssusb_driver, usb_snapshot.dwc3_exists,
+                    usb_snapshot.dwc3_driver, usb_snapshot.xhci_driver,
+                    usb_snapshot.usb_online, usb_snapshot.usb_present,
+                    usb_snapshot.usb_type, usb_snapshot.usb_mv,
+                    usb_snapshot.usb_ma, usb_snapshot.tcpm_online,
+                    usb_snapshot.tcpm_type, usb_snapshot.tcpm_mv,
+                    usb_snapshot.tcpm_ma);
+                payload_hid_markerf("kbd_usb t=%zu rw=%u usb=%u/%u/%u hid=%u input=%u/%u open=%zu ev=%zu",
+                    elapsed, usb_snapshot.role_writes,
+                    usb_snapshot.usb_entries, usb_snapshot.usb_devices,
+                    usb_snapshot.usb_nonroot_devices,
+                    usb_snapshot.hidraw_entries, sys_events,
+                    usb_snapshot.input_dev_entries, device_count, key_events);
+                payload_hid_markerf("kbd_role t=%zu ss=%s dw=%s mode=%s",
+                    elapsed, usb_snapshot.ssusb_role,
+                    usb_snapshot.dwc3_role, usb_snapshot.mode);
+                payload_hid_markerf("kbd_drv t=%zu s=%d/%d d=%d/%d x=%d u=%u g=%d",
+                    elapsed, usb_snapshot.ssusb_exists,
+                    usb_snapshot.ssusb_driver, usb_snapshot.dwc3_exists,
+                    usb_snapshot.dwc3_driver, usb_snapshot.xhci_driver,
+                    usb_snapshot.udc_entries, usb_snapshot.gadget_udc_bound);
+                payload_hid_markerf("kbd_tc t=%zu dr=%s pr=%s pt=%s pf=%s px=%d/%d",
+                    elapsed, usb_snapshot.typec_data_role,
+                    usb_snapshot.typec_power_role,
+                    usb_snapshot.typec_port_type,
+                    usb_snapshot.typec_preferred_role,
+                    usb_snapshot.pixel_xhci_exists,
+                    usb_snapshot.pixel_xhci_driver);
+                payload_hid_markerf("kbd_pwr t=%zu u=%s/%s tc=%s/%s",
+                    elapsed, usb_snapshot.usb_online,
+                    usb_snapshot.usb_present, usb_snapshot.tcpm_online,
+                    usb_snapshot.tcpm_type);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=keyboard_usb_diag t=%zu role=%u pr=%s/%s/%s/%s pd=%d/%d/%d/%d/%d/%d/%d r=%s/%s/%s mode=%s udc=%u g=%s/%d usb=%u/%u/%u hid=%u in=%u/%u open=%zu ev=%zu drv=%d/%d/%d/%d xhci=%d pwr=%s/%s/%s/%s",
+                    elapsed, usb_snapshot.role_writes,
+                    usb_snapshot.pixel_usb3_role,
+                    usb_snapshot.pixel_dwc3_role,
+                    usb_snapshot.pixel_phy_role,
+                    usb_snapshot.pixel_tcpc_role,
+                    usb_snapshot.pixel_usb3_exists,
+                    usb_snapshot.pixel_usb3_driver,
+                    usb_snapshot.pixel_dwc3_exists,
+                    usb_snapshot.pixel_dwc3_driver,
+                    usb_snapshot.pixel_phy_exists,
+                    usb_snapshot.pixel_phy_driver,
+                    usb_snapshot.pixel_role_sw_driver,
+                    usb_snapshot.ssusb_role, usb_snapshot.dwc3_role,
+                    usb_snapshot.repeater_role, usb_snapshot.mode,
+                    usb_snapshot.udc_entries, usb_snapshot.gadget_udc,
+                    usb_snapshot.gadget_udc_bound,
+                    usb_snapshot.usb_entries, usb_snapshot.usb_devices,
+                    usb_snapshot.usb_nonroot_devices,
+                    usb_snapshot.hidraw_entries, sys_events,
+                    usb_snapshot.input_dev_entries, device_count, key_events,
+                    usb_snapshot.ssusb_exists, usb_snapshot.ssusb_driver,
+                    usb_snapshot.dwc3_exists, usb_snapshot.dwc3_driver,
+                    usb_snapshot.xhci_driver, usb_snapshot.usb_online,
+                    usb_snapshot.usb_present, usb_snapshot.tcpm_online,
+                    usb_snapshot.tcpm_type);
+#endif
+            }
+        }
+        if (durable_markers &&
+                host_action == EXPOSE_KEYBOARD_HOST_ACTION_ALL &&
+                usb_diag != 0 &&
+                (elapsed < 5 ||
+                 (elapsed % EXPOSE_KEYBOARD_DURABLE_MARKER_INTERVAL_SECONDS) == 0)) {
+            if (keyboard_write_durable_hostdiag_marker(label, elapsed,
+                        hold_seconds, host_delay_remaining, &usb_snapshot,
+                        sys_events, device_count, key_events, last_code,
+                        last_value, last_name, host_action, host_action_step,
+                        led_ok) != 0 && !durable_marker_failed) {
+                int saved_errno = errno;
+
+                durable_marker_failed = 1;
+                kmsgf("event=payload_keyboard_durable_marker_failed elapsed=%zu errno=%d path=%s",
+                    elapsed, saved_errno,
+                    EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_PATH);
+                payload_hid_markerf("kbd_durable_fail t=%zu errno=%d",
+                    elapsed, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=keyboard_durable_marker_failed t=%zu errno=%d",
+                    elapsed, saved_errno);
+#endif
+            }
+        }
+        if (durable_markers &&
+                host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER &&
+                usb_diag == 2 &&
+                (elapsed < 5 ||
+                 (elapsed % EXPOSE_KEYBOARD_DURABLE_MARKER_INTERVAL_SECONDS) == 0)) {
+            if (keyboard_write_durable_typec_ladder_marker(label, elapsed,
+                        hold_seconds, host_delay_remaining, &usb_snapshot,
+                        sys_events, device_count, key_events, last_code,
+                        last_value, last_name, host_action_step, led_ok) != 0 &&
+                    !durable_marker_failed) {
+                int saved_errno = errno;
+
+                durable_marker_failed = 1;
+                kmsgf("event=payload_keyboard_durable_marker_failed elapsed=%zu errno=%d path=%s",
+                    elapsed, saved_errno, EXPOSE_KEYBOARD_DURABLE_MARKER_PATH);
+                payload_hid_markerf("kbd_durable_fail t=%zu errno=%d",
+                    elapsed, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=keyboard_durable_marker_failed t=%zu errno=%d",
+                    elapsed, saved_errno);
+#endif
+            }
+        }
         for (i = 0; i < device_count; i++) {
             if (devices[i].fd >= 0) {
                 pfds[poll_count].fd = devices[i].fd;
@@ -3445,16 +5104,35 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
             }
         }
 
-        drm_draw_keyboard_observe_screen(pixels, pitch, width, height, label,
-            elapsed, hold_seconds, role_writes, sys_events, device_count,
-            key_events, last_code, last_value, last_name);
-        (void)msync(pixels, map_size, MS_SYNC);
-        (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id, mode,
-            1, 0, 900000U + (uint32_t)(elapsed * 2U),
-            "keyboard-observe-refresh", elapsed < 3 || (elapsed % 10) == 0);
-        (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id, mode,
-            0, 1, 900001U + (uint32_t)(elapsed * 2U),
-            "keyboard-observe-refresh", elapsed < 3 || (elapsed % 10) == 0);
+        if (pixels != 0 && map_size > 0 && width > 0 && height > 0) {
+            if (usb_diag == 2) {
+                drm_draw_typec_power_diag_screen(pixels, pitch, width, height,
+                    label, elapsed, hold_seconds, host_delay_remaining,
+                    &usb_snapshot, sys_events, device_count, key_events,
+                    host_action, host_action_step);
+            } else if (usb_diag) {
+                drm_draw_keyboard_usb_diag_screen(pixels, pitch, width, height,
+                    label, elapsed, hold_seconds, host_delay_remaining,
+                    &usb_snapshot, sys_events, device_count, key_events,
+                    last_code, last_value, last_name);
+            } else {
+                drm_draw_keyboard_observe_screen(pixels, pitch, width, height,
+                    label, elapsed, hold_seconds, host_delay_remaining,
+                    role_writes, sys_events, device_count, key_events,
+                    last_code, last_value, last_name);
+            }
+            (void)msync(pixels, map_size, MS_SYNC);
+        }
+        if (repaint && pixels != 0 && map_size > 0) {
+            (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id, mode,
+                1, 0, 900000U + (uint32_t)(elapsed * 2U),
+                "keyboard-observe-refresh",
+                elapsed < 3 || (elapsed % 10) == 0);
+            (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id, mode,
+                0, 1, 900001U + (uint32_t)(elapsed * 2U),
+                "keyboard-observe-refresh",
+                elapsed < 3 || (elapsed % 10) == 0);
+        }
 
         for (idx = 0; idx < 10; idx++) {
             poll_result = poll(pfds, (nfds_t)poll_count, 100);
@@ -3475,16 +5153,85 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
                             last_value = ev.value;
                             last_name = input_key_name(ev.code);
                             redraw = 1;
+                            led_state = !led_state;
+                            led_ok = input_set_feedback_leds(devices,
+                                device_count, led_state);
                             kmsgf("event=payload_keyboard_observe_key idx=%zu code=%u value=%d name=%s count=%zu",
                                 i, last_code, last_value, last_name,
                                 key_events);
+                            kmsgf("event=payload_keyboard_led_key value=%d ok=%u open=%zu",
+                                led_state, led_ok, device_count);
                             payload_acm_markerf("event=payload_keyboard_observe_key idx=%zu code=%u value=%d name=%s count=%zu",
                                 i, last_code, last_value, last_name,
                                 key_events);
+                            payload_hid_markerf("kbd_key code=%u val=%d count=%zu led=%d ok=%u",
+                                last_code, last_value, key_events,
+                                led_state, led_ok);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
                             pmsg_markerf("event=payload_keyboard_observe_key code=%u value=%d name=%s count=%zu",
                                 last_code, last_value, last_name, key_events);
+                            pmsg_markerf("event=payload_keyboard_led_key value=%d ok=%u open=%zu",
+                                led_state, led_ok, device_count);
 #endif
+                            if (durable_markers &&
+                                    host_action == EXPOSE_KEYBOARD_HOST_ACTION_ALL &&
+                                    usb_diag != 0) {
+                                usb_host_snapshot_capture(&usb_snapshot,
+                                    role_writes);
+                                if (keyboard_write_durable_hostdiag_marker(
+                                            label, elapsed, hold_seconds,
+                                            host_delay_remaining,
+                                            &usb_snapshot, sys_events,
+                                            device_count, key_events,
+                                            last_code, last_value, last_name,
+                                            host_action, host_action_step,
+                                            led_ok) != 0 &&
+                                        !durable_marker_failed) {
+                                    int saved_errno = errno;
+
+                                    durable_marker_failed = 1;
+                                    kmsgf("event=payload_keyboard_durable_marker_failed elapsed=%zu errno=%d path=%s",
+                                        elapsed, saved_errno,
+                                        EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_PATH);
+                                    payload_hid_markerf(
+                                        "kbd_durable_fail t=%zu errno=%d",
+                                        elapsed, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                                    pmsg_markerf(
+                                        "event=keyboard_durable_marker_failed t=%zu errno=%d",
+                                        elapsed, saved_errno);
+#endif
+                                }
+                            }
+                            if (durable_markers &&
+                                    host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER &&
+                                    usb_diag == 2) {
+                                usb_host_snapshot_capture(&usb_snapshot,
+                                    role_writes);
+                                if (keyboard_write_durable_typec_ladder_marker(
+                                            label, elapsed, hold_seconds,
+                                            host_delay_remaining,
+                                            &usb_snapshot, sys_events,
+                                            device_count, key_events,
+                                            last_code, last_value, last_name,
+                                            host_action_step, led_ok) != 0 &&
+                                        !durable_marker_failed) {
+                                    int saved_errno = errno;
+
+                                    durable_marker_failed = 1;
+                                    kmsgf("event=payload_keyboard_durable_marker_failed elapsed=%zu errno=%d path=%s",
+                                        elapsed, saved_errno,
+                                        EXPOSE_KEYBOARD_DURABLE_MARKER_PATH);
+                                    payload_hid_markerf(
+                                        "kbd_durable_fail t=%zu errno=%d",
+                                        elapsed, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                                    pmsg_markerf(
+                                        "event=keyboard_durable_marker_failed t=%zu errno=%d",
+                                        elapsed, saved_errno);
+#endif
+                                }
+                            }
                         }
                         continue;
                     }
@@ -3496,17 +5243,43 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
                 }
             }
             if (redraw) {
-                drm_draw_keyboard_observe_screen(pixels, pitch, width, height,
-                    label, elapsed, hold_seconds, role_writes, sys_events,
-                    device_count, key_events, last_code, last_value,
-                    last_name);
-                (void)msync(pixels, map_size, MS_SYNC);
-                (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id,
-                    mode, 1, 0, 910000U + (uint32_t)key_events,
-                    "keyboard-observe-key-refresh", 1);
-                (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id, fb_id,
-                    mode, 0, 1, 920000U + (uint32_t)key_events,
-                    "keyboard-observe-key-refresh", 1);
+                if (pixels != 0 && map_size > 0 && width > 0 && height > 0 &&
+                        usb_diag) {
+                    usb_host_snapshot_capture(&usb_snapshot, role_writes);
+                    if (usb_diag == 2) {
+                        drm_draw_typec_power_diag_screen(pixels, pitch, width,
+                            height, label, elapsed, hold_seconds,
+                            host_delay_remaining, &usb_snapshot, sys_events,
+                            device_count, key_events, host_action,
+                            host_action_step);
+                    } else {
+                        drm_draw_keyboard_usb_diag_screen(pixels, pitch, width,
+                            height, label, elapsed, hold_seconds,
+                            host_delay_remaining, &usb_snapshot, sys_events,
+                            device_count, key_events, last_code, last_value,
+                            last_name);
+                    }
+                } else if (pixels != 0 && map_size > 0 && width > 0 &&
+                        height > 0) {
+                    drm_draw_keyboard_observe_screen(pixels, pitch, width,
+                        height, label, elapsed, hold_seconds,
+                        host_delay_remaining, role_writes, sys_events,
+                        device_count, key_events, last_code, last_value,
+                        last_name);
+                }
+                if (pixels != 0 && map_size > 0) {
+                    (void)msync(pixels, map_size, MS_SYNC);
+                }
+                if (repaint && pixels != 0 && map_size > 0) {
+                    (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id,
+                        fb_id, mode, 1, 0,
+                        910000U + (uint32_t)key_events,
+                        "keyboard-observe-key-refresh", 1);
+                    (void)drm_atomic_repaint_apply(fd, crtc_id, plane_id,
+                        fb_id, mode, 0, 1,
+                        920000U + (uint32_t)key_events,
+                        "keyboard-observe-key-refresh", 1);
+                }
                 redraw = 0;
             }
         }
@@ -3517,10 +5290,87 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
         label, device_count, key_events, last_code, last_value, last_name);
     payload_acm_markerf("event=payload_keyboard_observe_done label=%s devices=%zu events=%zu last_code=%u last_value=%d last_name=%s",
         label, device_count, key_events, last_code, last_value, last_name);
+    payload_hid_markerf("kbd_done open=%zu ev=%zu code=%u val=%d",
+        device_count, key_events, last_code, last_value);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_keyboard_observe_done devices=%zu events=%zu last_code=%u last_value=%d last_name=%s",
         device_count, key_events, last_code, last_value, last_name);
 #endif
+}
+
+static int cmd_keyboard_hostdiag_loop(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *out_path = argv[4];
+    struct drm_mode_modeinfo dummy_mode;
+    size_t hold_seconds;
+    size_t delay_seconds;
+    size_t usb_diag_size;
+    int usb_diag;
+    char summary[512];
+
+    if (parse_size(argv[1], &hold_seconds, 7200) != 0 ||
+            parse_size(argv[2], &delay_seconds, 600) != 0 ||
+            parse_size(argv[3], &usb_diag_size, 2) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=keyboard-hostdiag-loop label=%s hold_arg=%s delay_arg=%s usb_arg=%s",
+            line_number, label, argv[1], argv[2], argv[3]);
+        payload_acm_markerf("event=payload_arg_failed line=%d command=keyboard-hostdiag-loop label=%s",
+            line_number, label);
+        payload_hid_markerf("kbd_argfail line=%d label=%s", line_number, label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_arg_failed line=%d command=keyboard-hostdiag-loop label=%s",
+            line_number, label);
+#endif
+        return -1;
+    }
+
+    memset(&dummy_mode, 0, sizeof(dummy_mode));
+    usb_diag = (int)usb_diag_size;
+    kmsgf("event=payload_keyboard_hostdiag_loop_begin line=%d label=%s hold=%zu delay=%zu usb_diag=%d",
+        line_number, label, hold_seconds, delay_seconds, usb_diag);
+    payload_acm_markerf("event=payload_keyboard_hostdiag_loop_begin label=%s hold=%zu delay=%zu usb_diag=%d",
+        label, hold_seconds, delay_seconds, usb_diag);
+    payload_hid_markerf("kbd_standalone label=%s hold=%zu delay=%zu usb=%d",
+        label, hold_seconds, delay_seconds, usb_diag);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_keyboard_hostdiag_loop_begin hold=%zu delay=%zu usb_diag=%d",
+        hold_seconds, delay_seconds, usb_diag);
+#endif
+
+    drm_keyboard_observe_loop(-1, 0, 0, &dummy_mode, 0, 0, 0, 0, 0, 0,
+        label, hold_seconds, (unsigned int)delay_seconds, usb_diag, 0,
+        EXPOSE_KEYBOARD_HOST_ACTION_ALL, 1);
+
+    snprintf(summary, sizeof(summary),
+        "label=%s\nresult=ok\nhold=%zu\ndelay=%zu\nusb_diag=%d\n",
+        label, hold_seconds, delay_seconds, usb_diag);
+    if (write_file(out_path, summary, strlen(summary)) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, errno);
+        return -1;
+    }
+    kmsgf("event=payload_keyboard_hostdiag_loop_done line=%d label=%s hold=%zu",
+        line_number, label, hold_seconds);
+    payload_acm_markerf("event=payload_keyboard_hostdiag_loop_done label=%s",
+        label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_keyboard_hostdiag_loop_done hold=%zu",
+        hold_seconds);
+#endif
+    return 0;
+}
+
+static int cmd_reboot_auto(int line_number) {
+    kmsgf("event=payload_reboot_auto line=%d", line_number);
+    payload_acm_markerf("event=payload_reboot_auto line=%d", line_number);
+    payload_hid_markerf("reboot_auto line=%d", line_number);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_reboot_auto line=%d", line_number);
+#endif
+    sync();
+    (void)reboot(RB_AUTOBOOT);
+    kmsgf("event=payload_reboot_auto_failed line=%d errno=%d",
+        line_number, errno);
+    return -1;
 }
 
 static int drm_get_resources(int fd, struct drm_mode_card_res *res,
@@ -11236,6 +13086,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int animate_framebuffer = 0;
     int atomic_repaint_pump = 0;
     int keyboard_observe = 0;
+    int keyboard_usb_diag = 0;
+    int keyboard_observe_early = 0;
+    int keyboard_observe_precommit = 0;
+    int keyboard_observe_repaint = 1;
+    int keyboard_durable_markers = 1;
+    unsigned int keyboard_host_force_delay_seconds = 0;
+    int keyboard_host_action = EXPOSE_KEYBOARD_HOST_ACTION_ALL;
     int real_nonblock = 1;
     int keep_pmsg_detail = 0;
     uint32_t fb_format = DRM_FORMAT_XRGB8888;
@@ -11546,7 +13403,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs-brightness") == 0 ||
                 strcmp(argv[10], "silver-rainbow-atomic-repaint-dcs") == 0 ||
                 strcmp(argv[10], "silver-rainbow-atomic-repaint-raw-dcs") == 0 ||
-                strcmp(argv[10], "silver-rainbow-keyboard-observe") == 0) {
+                strcmp(argv[10], "silver-rainbow-keyboard-observe") == 0 ||
+                strcmp(argv[10], "silver-rainbow-keyboard-usbdiag") == 0 ||
+                strcmp(argv[10], "silver-rainbow-keyboard-usbdiag-display-first") == 0 ||
+                strcmp(argv[10], "silver-rainbow-keyboard-usbdiag-early-loop") == 0 ||
+                strcmp(argv[10], "silver-rainbow-keyboard-hostdiag-early-loop") == 0 ||
+                strcmp(argv[10], "silver-rainbow-keyboard-hostdiag-precommit-loop") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - transient rainbow now needs real FB_ID flips, not mmap-only redraws.
             post_min = 1;
             post_debugfs_cmd_dma = 1;
@@ -11575,6 +13437,31 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             if (strcmp(argv[10], "silver-rainbow-keyboard-observe") == 0) {
                 keyboard_observe = 1;
+            }
+            if (strcmp(argv[10], "silver-rainbow-keyboard-usbdiag") == 0 ||
+                    strcmp(argv[10], "silver-rainbow-keyboard-usbdiag-display-first") == 0 ||
+                    strcmp(argv[10], "silver-rainbow-keyboard-usbdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "silver-rainbow-keyboard-hostdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "silver-rainbow-keyboard-hostdiag-precommit-loop") == 0) {
+                keyboard_observe = 1;
+                keyboard_usb_diag = 1;
+            }
+            if (strcmp(argv[10], "silver-rainbow-keyboard-usbdiag-display-first") == 0 ||
+                    strcmp(argv[10], "silver-rainbow-keyboard-usbdiag-early-loop") == 0) {
+                keyboard_host_force_delay_seconds = 30;
+            }
+            if (strcmp(argv[10], "silver-rainbow-keyboard-hostdiag-early-loop") == 0) {
+                keyboard_host_force_delay_seconds = 10;
+            }
+            if (strcmp(argv[10], "silver-rainbow-keyboard-hostdiag-precommit-loop") == 0) {
+                keyboard_host_force_delay_seconds = 10;
+                keyboard_observe_precommit = 1;
+                keyboard_observe_repaint = 0;
+                atomic_repaint_pump = 0;
+            }
+            if (strcmp(argv[10], "silver-rainbow-keyboard-usbdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "silver-rainbow-keyboard-hostdiag-early-loop") == 0) {
+                keyboard_observe_early = 1;
             }
         } else if (strcmp(argv[10], "panel-feature-diagnostic-real") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-diagnostic-real") == 0 ||
@@ -12051,6 +13938,105 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "evdev-keyboard-observe") == 0) {
             keyboard_observe = 1;
             post_min = 1;
+        } else if (strcmp(argv[10], "keyboard-usbdiag") == 0 ||
+                strcmp(argv[10], "kbd-usbdiag") == 0 ||
+                strcmp(argv[10], "evdev-keyboard-usbdiag") == 0) {
+            keyboard_observe = 1;
+            keyboard_usb_diag = 1;
+            post_min = 1;
+        } else if (strcmp(argv[10], "keyboard-observe-display-first") == 0 ||
+                strcmp(argv[10], "kbd-observe-display-first") == 0 ||
+                strcmp(argv[10], "evdev-keyboard-observe-display-first") == 0) {
+            keyboard_observe = 1;
+            keyboard_host_force_delay_seconds = 8;
+            post_min = 1;
+        } else if (strcmp(argv[10], "keyboard-usbdiag-display-first") == 0 ||
+                strcmp(argv[10], "kbd-usbdiag-display-first") == 0 ||
+                strcmp(argv[10], "evdev-keyboard-usbdiag-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-usbdiag-early-loop") == 0 ||
+                strcmp(argv[10], "kbd-usbdiag-early-loop") == 0 ||
+                strcmp(argv[10], "evdev-keyboard-usbdiag-early-loop") == 0 ||
+                strcmp(argv[10], "keyboard-hostdiag-early-loop") == 0 ||
+                strcmp(argv[10], "kbd-hostdiag-early-loop") == 0 ||
+                strcmp(argv[10], "evdev-keyboard-hostdiag-early-loop") == 0 ||
+                strcmp(argv[10], "keyboard-hostdiag-precommit-loop") == 0 ||
+                strcmp(argv[10], "kbd-hostdiag-precommit-loop") == 0 ||
+                strcmp(argv[10], "evdev-keyboard-hostdiag-precommit-loop") == 0) {
+            keyboard_observe = 1;
+            keyboard_usb_diag = 1;
+            if (strcmp(argv[10], "keyboard-hostdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "kbd-hostdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "evdev-keyboard-hostdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "keyboard-hostdiag-precommit-loop") == 0 ||
+                    strcmp(argv[10], "kbd-hostdiag-precommit-loop") == 0 ||
+                    strcmp(argv[10], "evdev-keyboard-hostdiag-precommit-loop") == 0) {
+                keyboard_host_force_delay_seconds = 10;
+            } else {
+                keyboard_host_force_delay_seconds = 30;
+            }
+            if (strcmp(argv[10], "keyboard-usbdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "kbd-usbdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "evdev-keyboard-usbdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "keyboard-hostdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "kbd-hostdiag-early-loop") == 0 ||
+                    strcmp(argv[10], "evdev-keyboard-hostdiag-early-loop") == 0) {
+                keyboard_observe_early = 1;
+            }
+            if (strcmp(argv[10], "keyboard-hostdiag-precommit-loop") == 0 ||
+                    strcmp(argv[10], "kbd-hostdiag-precommit-loop") == 0 ||
+                    strcmp(argv[10], "evdev-keyboard-hostdiag-precommit-loop") == 0) {
+                keyboard_observe_precommit = 1;
+                keyboard_observe_repaint = 0;
+            }
+            post_min = 1;
+        } else if (strcmp(argv[10], "typec-power-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-typec-power-display-first") == 0 ||
+                strcmp(argv[10], "pixel-typec-power-display-first") == 0 ||
+                strcmp(argv[10], "d4-power-display-first") == 0) {
+            keyboard_observe = 1;
+            keyboard_usb_diag = 2;
+            keyboard_host_force_delay_seconds = 30;
+            post_min = 1;
+        } else if (strcmp(argv[10], "typec-stock-role-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-typec-stock-role-display-first") == 0 ||
+                strcmp(argv[10], "pixel-typec-stock-role-display-first") == 0 ||
+                strcmp(argv[10], "d4-stock-role-display-first") == 0) {
+            keyboard_observe = 1;
+            keyboard_usb_diag = 2;
+            keyboard_host_force_delay_seconds = 45;
+            keyboard_host_action = EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK;
+            post_min = 1;
+        } else if (strcmp(argv[10], "typec-ladder-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-typec-ladder-display-first") == 0 ||
+                strcmp(argv[10], "pixel-typec-ladder-display-first") == 0 ||
+                strcmp(argv[10], "d4-typec-ladder-display-first") == 0) {
+            keyboard_observe = 1;
+            keyboard_usb_diag = 2;
+            keyboard_host_force_delay_seconds = 45;
+            keyboard_host_action = EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER;
+            post_min = 1;
+        } else if (strcmp(argv[10], "typec-ladder-screenonly-display-first") == 0 ||
+                strcmp(argv[10], "typec-ladder-no-live-marker-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-typec-ladder-screenonly-display-first") == 0 ||
+                strcmp(argv[10], "pixel-typec-ladder-screenonly-display-first") == 0 ||
+                strcmp(argv[10], "d4-typec-ladder-screenonly-display-first") == 0) {
+            // @ref LLP 0116#progress-note-pixel-type-c-ladder-durable-stage0-sink-2026-05-01 - isolate D4 loop progress from live /metadata marker writes.
+            keyboard_observe = 1;
+            keyboard_usb_diag = 2;
+            keyboard_host_force_delay_seconds = 45;
+            keyboard_host_action = EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER;
+            keyboard_durable_markers = 0;
+            post_min = 1;
+        } else if (strcmp(argv[10], "typec-power-observe-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-typec-power-observe-display-first") == 0 ||
+                strcmp(argv[10], "pixel-typec-power-observe-display-first") == 0 ||
+                strcmp(argv[10], "d4-power-observe-display-first") == 0) {
+            keyboard_observe = 1;
+            keyboard_usb_diag = 2;
+            keyboard_host_force_delay_seconds =
+                hold_seconds >= (size_t)UINT_MAX ? UINT_MAX :
+                (unsigned int)hold_seconds + 1U;
+            post_min = 1;
         } else {
             kmsgf("event=payload_arg_failed line=%d command=drm-target-smoke optional=%s",
                 line_number, argv[10]);
@@ -12059,7 +14045,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d keyboard_early=%d keyboard_host_force_delay=%u keyboard_host_action=%d keyboard_durable_markers=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -12068,7 +14054,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         fb_format_name,
         target_option,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
-        post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
+        post_debugfs_cmd_dma, keyboard_observe, keyboard_observe_early,
+        keyboard_host_force_delay_seconds, keyboard_host_action,
+        keyboard_durable_markers, real_nonblock,
         foreground_dcs_brightness,
         animate_framebuffer,
         atomic_repaint_pump,
@@ -12104,14 +14092,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         target_options.set_pre_null_mode_vrefresh,
         target_options.pre_null_mode_vrefresh,
         hold_seconds,
         post_diag, post_min, post_debugfs, post_debugfs_mini,
-        post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
+        post_debugfs_cmd_dma, keyboard_observe, keyboard_observe_early,
+        keyboard_host_force_delay_seconds, keyboard_durable_markers,
+        real_nonblock,
         foreground_dcs_brightness,
         animate_framebuffer,
         atomic_repaint_pump,
@@ -12443,6 +14433,33 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     if (target_options.register_msm_events) {
         drm_msm_drain_events(fd, "target-post-test", 50, 8);
     }
+    if (keyboard_observe_precommit) {
+        step = "keyboard_precommit";
+        method = "target-keyboard-precommit";
+        result = 0;
+        saved_errno = 0;
+        kmsgf("event=payload_keyboard_observe_precommit_entry label=%s hold=%zu host_force_delay=%u usb_diag=%d repaint=%d",
+            label, hold_seconds, keyboard_host_force_delay_seconds,
+            keyboard_usb_diag, keyboard_observe_repaint);
+        payload_acm_markerf("event=payload_keyboard_observe_precommit_entry label=%s hold=%zu host_force_delay=%u usb_diag=%d repaint=%d",
+            label, hold_seconds, keyboard_host_force_delay_seconds,
+            keyboard_usb_diag, keyboard_observe_repaint);
+        payload_hid_markerf("kbd_precommit hold=%zu delay=%u usb=%d repaint=%d",
+            hold_seconds, keyboard_host_force_delay_seconds,
+            keyboard_usb_diag, keyboard_observe_repaint);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_keyboard_observe_precommit_entry hold=%zu host_force_delay=%u usb_diag=%d repaint=%d",
+            hold_seconds, keyboard_host_force_delay_seconds,
+            keyboard_usb_diag, keyboard_observe_repaint);
+#endif
+        drm_keyboard_observe_loop(fd, crtc_id, plane_id, &mode, fb_id,
+            (uint32_t *)map, dumb.pitch, dumb.width, dumb.height,
+            (size_t)dumb.size, label, hold_seconds,
+            keyboard_host_force_delay_seconds, keyboard_usb_diag,
+            keyboard_observe_repaint, keyboard_host_action,
+            keyboard_durable_markers);
+        goto out;
+    }
     if (target_options.main_test_only_only) {
         step = "atomic_test_only_done";
         method = "target-atomic-test-only";
@@ -12462,7 +14479,28 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         result = drm_atomic_smoke_apply(fd, connector_id, crtc_id, plane_id,
             fb_id, &mode, 0, real_nonblock, 2, &target_options);
         saved_errno = result == 0 ? 0 : errno;
-        if (result == 0 && post_min) {
+        if (result == 0 && keyboard_observe_early) {
+            kmsgf("event=payload_keyboard_observe_early_entry label=%s hold=%zu host_force_delay=%u usb_diag=%d",
+                label, hold_seconds, keyboard_host_force_delay_seconds,
+                keyboard_usb_diag);
+            payload_acm_markerf("event=payload_keyboard_observe_early_entry label=%s hold=%zu host_force_delay=%u usb_diag=%d",
+                label, hold_seconds, keyboard_host_force_delay_seconds,
+                keyboard_usb_diag);
+            payload_hid_markerf("kbd_early hold=%zu delay=%u usb=%d",
+                hold_seconds, keyboard_host_force_delay_seconds,
+                keyboard_usb_diag);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_keyboard_observe_early_entry hold=%zu host_force_delay=%u usb_diag=%d",
+                hold_seconds, keyboard_host_force_delay_seconds,
+                keyboard_usb_diag);
+#endif
+            drm_keyboard_observe_loop(fd, crtc_id, plane_id, &mode,
+                fb_id, (uint32_t *)map, dumb.pitch, dumb.width,
+                dumb.height, (size_t)dumb.size, label, hold_seconds,
+                keyboard_host_force_delay_seconds, keyboard_usb_diag,
+                keyboard_observe_repaint, keyboard_host_action,
+                keyboard_durable_markers);
+        } else if (result == 0 && post_min) {
             display_log_dsi_minimal("target-foreground-post");
             display_log_backlight_minimal("target-foreground-post", 0);
             drm_log_post_minimal(fd, "target-foreground-post",
@@ -12544,7 +14582,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (keyboard_observe) {
                 drm_keyboard_observe_loop(fd, crtc_id, plane_id, &mode,
                     fb_id, (uint32_t *)map, dumb.pitch, dumb.width,
-                    dumb.height, (size_t)dumb.size, label, hold_seconds);
+                    dumb.height, (size_t)dumb.size, label, hold_seconds,
+                    keyboard_host_force_delay_seconds, keyboard_usb_diag,
+                    keyboard_observe_repaint, keyboard_host_action,
+                    keyboard_durable_markers);
                 display_log_dsi_minimal("target-foreground-keyboard-post");
                 display_log_backlight_minimal("target-foreground-keyboard-post",
                     0);
@@ -12868,7 +14909,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (child_result == 0 && keyboard_observe) {
                 drm_keyboard_observe_loop(fd, crtc_id, plane_id, &mode,
                     fb_id, (uint32_t *)map, dumb.pitch, dumb.width,
-                    dumb.height, (size_t)dumb.size, label, hold_seconds);
+                    dumb.height, (size_t)dumb.size, label, hold_seconds,
+                    keyboard_host_force_delay_seconds, keyboard_usb_diag,
+                    keyboard_observe_repaint, keyboard_host_action,
+                    keyboard_durable_markers);
             } else if (child_result == 0 && hold_seconds > 0) {
                 sleep((unsigned int)hold_seconds);
             }
@@ -12953,14 +14997,18 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
         label, result == 0 ? "ok" : "failed", step, method, card_path,
         saved_errno, child_pending, post_diag, post_min, post_debugfs,
         post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
-        real_nonblock, animate_framebuffer, atomic_repaint_pump,
+        keyboard_observe_early, keyboard_observe_precommit,
+        keyboard_observe_repaint,
+        keyboard_host_force_delay_seconds, keyboard_host_action,
+        keyboard_durable_markers, real_nonblock, animate_framebuffer,
+        atomic_repaint_pump,
         keep_pmsg_detail,
         target_options.pre_disable,
         target_options.pre_null_commit, target_options.pre_null_test_only,
@@ -13170,6 +15218,45 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "mount-block-ro-optional") == 0 && argc == 5) {
         return cmd_mount_block_ro(line_number, argv, 1);
     }
+    if (strcmp(command, "mount-block-rw") == 0 && argc == 5) {
+        return cmd_mount_block_rw(line_number, argv, 0);
+    }
+    if (strcmp(command, "mount-block-rw-optional") == 0 && argc == 5) {
+        return cmd_mount_block_rw(line_number, argv, 1);
+    }
+    if (strcmp(command, "write-file-create-text") == 0 && argc == 3) {
+        return cmd_write_file_create_text(line_number, argv);
+    }
+    if (strcmp(command, "write-block") == 0 && argc == 4) {
+        return cmd_write_block(line_number, argv, 0);
+    }
+    if (strcmp(command, "write-block-optional") == 0 && argc == 4) {
+        return cmd_write_block(line_number, argv, 1);
+    }
+    if (strcmp(command, "write-block-from-file") == 0 && argc == 5) {
+        return cmd_write_block_from_file(line_number, argv, 0);
+    }
+    if (strcmp(command, "write-block-from-file-optional") == 0 && argc == 5) {
+        return cmd_write_block_from_file(line_number, argv, 1);
+    }
+    if (strcmp(command, "umount-path") == 0 && argc == 2) {
+        return cmd_umount_path(line_number, argv, 0);
+    }
+    if (strcmp(command, "umount-path-optional") == 0 && argc == 2) {
+        return cmd_umount_path(line_number, argv, 1);
+    }
+    if (strcmp(command, "chmod-path") == 0 && argc == 3) {
+        return cmd_chmod_path(line_number, argv, 0);
+    }
+    if (strcmp(command, "chmod-path-optional") == 0 && argc == 3) {
+        return cmd_chmod_path(line_number, argv, 1);
+    }
+    if (strcmp(command, "chown-path") == 0 && argc == 4) {
+        return cmd_chown_path(line_number, argv, 0);
+    }
+    if (strcmp(command, "chown-path-optional") == 0 && argc == 4) {
+        return cmd_chown_path(line_number, argv, 1);
+    }
     if (strcmp(command, "stat") == 0 && argc == 2) {
         return cmd_stat(line_number, argv);
     }
@@ -13231,6 +15318,12 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "drm-target-test-sweep") == 0 &&
             (argc == 9 || argc == 10)) {
         return cmd_drm_target_test_sweep(line_number, argc, argv);
+    }
+    if (strcmp(command, "keyboard-hostdiag-loop") == 0 && argc == 5) {
+        return cmd_keyboard_hostdiag_loop(line_number, argv);
+    }
+    if (strcmp(command, "reboot-auto") == 0 && argc == 0) {
+        return cmd_reboot_auto(line_number);
     }
 
     kmsgf("event=payload_unknown_command line=%d command=%s argc=%d", line_number, command, argc);

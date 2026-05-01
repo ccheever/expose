@@ -15,6 +15,7 @@ EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
 TARGET_PROCESS_NAME="${TARGET_PROCESS_NAME:-busybox}"
 TARGET_PROCESS_PREFIX="${TARGET_PROCESS_PREFIX:-busybox}"
 TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-}"
+DURABLE_STAGE0_MARKER_PATH="${DURABLE_STAGE0_MARKER_PATH:-}"
 PROBE_LABEL="${PROBE_LABEL:-}"
 PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-${BOOT_IMAGE:-}}"
 PROBE_BOOT_IMAGE_SHA256="${PROBE_BOOT_IMAGE_SHA256:-}"
@@ -281,6 +282,9 @@ ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
     if [ -n "$TARGET_MARKER_PATH" ]; then
         echo "target_marker_path=$TARGET_MARKER_PATH"
     fi
+    if [ -n "$DURABLE_STAGE0_MARKER_PATH" ]; then
+        echo "durable_stage0_marker_path=$DURABLE_STAGE0_MARKER_PATH"
+    fi
 } >"$OUTPUT_DIR/summary.txt"
 
 capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb shell getprop
@@ -298,6 +302,10 @@ capture_optional "$OUTPUT_DIR/tmp-expose-marker.txt" "tmp-expose-marker" adb she
 if [ -n "$TARGET_MARKER_PATH" ]; then
     capture_optional "$OUTPUT_DIR/target-marker-ls.txt" "target-marker-ls" adb shell ls -l "$TARGET_MARKER_PATH"
     capture_optional "$OUTPUT_DIR/target-marker.txt" "target-marker" adb shell cat "$TARGET_MARKER_PATH"
+fi
+if [ -n "$DURABLE_STAGE0_MARKER_PATH" ]; then
+    capture_optional "$OUTPUT_DIR/durable-stage0-marker-ls.txt" "durable-stage0-marker-ls" adb shell ls -l "$DURABLE_STAGE0_MARKER_PATH"
+    capture_optional "$OUTPUT_DIR/durable-stage0-marker.txt" "durable-stage0-marker" adb shell cat "$DURABLE_STAGE0_MARKER_PATH"
 fi
 capture_optional "$OUTPUT_DIR/ps-all.txt" "ps-all" adb shell sh -c 'ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A 2>/dev/null || ps 2>/dev/null'
 capture_optional "$OUTPUT_DIR/ps-selinux.txt" "ps-selinux" adb shell sh -c 'ps -A -Z -o LABEL,USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A -Z 2>/dev/null || ps -AZ 2>/dev/null'

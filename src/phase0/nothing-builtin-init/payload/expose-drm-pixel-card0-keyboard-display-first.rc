@@ -1,0 +1,20 @@
+# Expose stage0 Pixel DRM card0 D4 display-first keyboard-observe payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d4-usb-host--hid-keyboard - prove the D4 renderer before USB host-role writes.
+log begin pixel drm card0 keyboard display-first payload
+stat drm_card0 /dev/dri/card0
+list-dir-optional input_sys_pre /sys/class/input 32 /tmp/expose-control/input-sys-pre.txt
+list-dir-optional input_dev_pre /dev/input 32 /tmp/expose-control/input-dev-pre.txt
+read-file-chunks-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role 64 64 /tmp/expose-control/role-c450-pre.txt
+read-file-chunks-optional role_c400_pre /sys/class/usb_role/c400000.dwc3-role-switch/role 64 64 /tmp/expose-control/role-c400-pre.txt
+read-file-chunks-optional role_c410_pre /sys/class/usb_role/c410000.usb_phy-role-switch/role 64 64 /tmp/expose-control/role-c410-pre.txt
+read-file-chunks-optional role_tcpc_pre /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role 64 64 /tmp/expose-control/role-tcpc-pre.txt
+drm-inventory pixel-card0-keyboard-display-first-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
+drm-core-state pixel-card0-keyboard-display-first-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 497 31 252
+drm-target-smoke pixel-card0-keyboard-display-first /dev/dri/card0 10 300 /tmp/expose-control/drm-keyboard-observe.txt 497 31 252 1344 2992 keyboard-observe-display-first
+drm-core-state pixel-card0-keyboard-display-first-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 497 31 252
+read-file drm_inventory_result /tmp/expose-control/drm-inventory.txt 1536 /tmp/expose-control/drm-inventory-readback.txt
+read-file drm_keyboard_result /tmp/expose-control/drm-keyboard-observe.txt 1536 /tmp/expose-control/drm-keyboard-observe-readback.txt
+read-file drm_core_pre_result /tmp/expose-control/drm-core-pre.txt 512 /tmp/expose-control/drm-core-pre-readback.txt
+read-file drm_core_post_result /tmp/expose-control/drm-core-post.txt 512 /tmp/expose-control/drm-core-post-readback.txt
+log done pixel drm card0 keyboard display-first payload

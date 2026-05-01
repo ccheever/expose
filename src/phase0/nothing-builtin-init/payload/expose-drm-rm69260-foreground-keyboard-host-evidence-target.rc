@@ -1,0 +1,55 @@
+# Expose stage0 D4 RM69260 foreground keyboard USB-host probe with raw-block evidence.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#evidence-channel - emit stage markers + sysfs snapshots into the misc partition so we can finally see whether the role-force-host write actually transitioned USB-C to host mode (since pmsg/pstore is wiped between reboots on pink).
+log begin d4 keyboard-host evidence probe v1
+write-block stage_begin /dev/block/by-name/misc 0x40000 EXPOSE_KBDHOST_v1_BEGIN
+sleep 6
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+write-block stage_after_setup /dev/block/by-name/misc 0x40080 EXPOSE_KBDHOST_v1_AFTER_SETUP
+
+# Capture pre-state of all three role-switch files
+write-block-from-file-optional pre_ssusb_role /dev/block/by-name/misc 0x40100 /sys/class/usb_role/a600000.ssusb-role-switch/role 64
+write-block-from-file-optional pre_dwc3_role /dev/block/by-name/misc 0x40180 /sys/class/usb_role/a600000.dwc3-role-switch/role 64
+write-block-from-file-optional pre_repeater_role /dev/block/by-name/misc 0x40200 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64
+write-block-from-file-optional pre_ssusb_mode /dev/block/by-name/misc 0x40280 /sys/devices/platform/soc/a600000.ssusb/mode 64
+write-block stage_after_pre_capture /dev/block/by-name/misc 0x40300 EXPOSE_KBDHOST_v1_AFTER_PRE_CAPTURE
+
+# Display commit so the operator knows when to swap (rainbow on screen)
+drm-core-state pre_drm /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d4_kbdhost_evidence /dev/dri/card0 8 30 /tmp/expose-control/drm-keyboard-host.txt 62 164 86 1260 2800 silver-rainbow-d4-kbdhost-evidence
+write-block stage_after_drm /dev/block/by-name/misc 0x40380 EXPOSE_KBDHOST_v1_AFTER_DRM_COMMIT
+
+# Force USB-C role to host across all three role-switch files
+write-file-line-optional role_force_ssusb_host /sys/class/usb_role/a600000.ssusb-role-switch/role host
+write-file-line-optional role_force_dwc3_host /sys/class/usb_role/a600000.dwc3-role-switch/role host
+write-file-line-optional role_force_repeater_host /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role host
+write-block stage_after_role_writes /dev/block/by-name/misc 0x40400 EXPOSE_KBDHOST_v1_AFTER_ROLE_WRITES
+
+# Capture post-write role state immediately
+write-block-from-file-optional post_ssusb_role /dev/block/by-name/misc 0x40480 /sys/class/usb_role/a600000.ssusb-role-switch/role 64
+write-block-from-file-optional post_dwc3_role /dev/block/by-name/misc 0x40500 /sys/class/usb_role/a600000.dwc3-role-switch/role 64
+write-block-from-file-optional post_repeater_role /dev/block/by-name/misc 0x40580 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role 64
+write-block-from-file-optional post_ssusb_mode /dev/block/by-name/misc 0x40600 /sys/devices/platform/soc/a600000.ssusb/mode 64
+write-block stage_after_post_capture /dev/block/by-name/misc 0x40680 EXPOSE_KBDHOST_v1_AFTER_POST_CAPTURE
+
+# Sleep for typec PD negotiation, hub bind, keyboard enumerate, operator typing
+sleep 60
+
+# Capture settled state of role files + USB devices + input nodes
+write-block-from-file-optional settled_ssusb_role /dev/block/by-name/misc 0x40700 /sys/class/usb_role/a600000.ssusb-role-switch/role 64
+write-block-from-file-optional settled_dwc3_role /dev/block/by-name/misc 0x40780 /sys/class/usb_role/a600000.dwc3-role-switch/role 64
+write-block-from-file-optional settled_ssusb_mode /dev/block/by-name/misc 0x40800 /sys/devices/platform/soc/a600000.ssusb/mode 64
+write-block-from-file-optional settled_ssusb_speed /dev/block/by-name/misc 0x40880 /sys/devices/platform/soc/a600000.ssusb/speed 64
+list-dir-optional input_dev_settled /dev/input 256 /tmp/expose-control/input-dev-settled.txt
+write-block-from-file-optional settled_input_dev /dev/block/by-name/misc 0x40900 /tmp/expose-control/input-dev-settled.txt 256
+list-dir-optional hidraw_settled /sys/class/hidraw 128 /tmp/expose-control/hidraw-settled.txt
+write-block-from-file-optional settled_hidraw /dev/block/by-name/misc 0x40A00 /tmp/expose-control/hidraw-settled.txt 256
+list-dir-optional usb_bus_settled /sys/bus/usb/devices 256 /tmp/expose-control/usb-bus-settled.txt
+write-block-from-file-optional settled_usb_bus /dev/block/by-name/misc 0x40B00 /tmp/expose-control/usb-bus-settled.txt 256
+list-dir-optional typec_settled /sys/class/typec 128 /tmp/expose-control/typec-settled.txt
+write-block-from-file-optional settled_typec /dev/block/by-name/misc 0x40C00 /tmp/expose-control/typec-settled.txt 256
+write-block stage_end /dev/block/by-name/misc 0x40D00 EXPOSE_KBDHOST_v1_END
+log done d4 keyboard-host evidence probe v1
