@@ -871,6 +871,358 @@ Pixel host-role writes from inside the keyboard-observe loop. The next attended
 run should keep Pixel on the build-machine cable until the D4 screen appears,
 then move Pixel to the powered hub and press keys.
 
+Follow-up, 2026-05-01 UTC: the attended after-DRM D4b run
+`/home/ccheever/expose-build/images/pixel-d4-card0-keyboard-afterdrm-nohandoff-001/run-20260501T051134Z-attended-d4-keyboard-afterdrm.summary.txt`
+with post-restore evidence
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T052149Z`
+also stalled before the D4 renderer. The human-observed screen stayed on the
+colored Google `G` for more than five minutes; the Pixel never showed
+`EXPOSE`/rainbow stripes or keyboard-observe text and remained absent from
+`build-machine` adb/fastboot/Google USB enumeration until a manual bootloader
+chord returned fastboot at 473 seconds. The runner restored stock `init_boot_b`;
+an explicit serial-pinned `fastboot reboot` was needed after restore, and stock
+Android returned with `sys.boot_completed=1`.
+
+Interpretation: the after-DRM artifact preserved the restore path but did not
+reach the keyboard phase. Do not rerun it unchanged. The next Pixel D4 move
+should narrow the D3-to-D4b display/pre-keyboard regression with a smaller delta
+or earlier breadcrumbs before attempting host-role or evdev keyboard work.
+
+Rebuild, 2026-05-01 UTC: the display-first D4c artifact
+`pixel-d4-card0-keyboard-displayfirst-nohandoff-001`
+(`sha256=0afd9792a6c4c3ce783b008481ac50aae59cb106971909e6bc93d79ef672d01b`,
+build log
+`sha256=5860d16d3bdbeb4fb8a2e56f32ff738f4818ee40ec57f6fa2cc90b8e02e57ddf`)
+uses `keyboard-observe-display-first` with `stage0_seconds=120`,
+`control_seconds=360`, and `keyboard_host_force_delay_seconds=8`. It renders
+the D4 keyboard-observe surface first, displays `HOST WAIT <n>` during the
+initial delay, and only then starts the existing Pixel host-role writes from
+inside the evdev observation loop. The next attended run should keep Pixel on
+the build-machine cable until that screen appears, then move Pixel to the
+powered hub and press keys.
+
+Attended result, 2026-05-01 UTC: the display-first D4c run
+`/home/ccheever/expose-build/images/pixel-d4-card0-keyboard-displayfirst-nohandoff-001/run-20260501T054717Z-attended-d4-keyboard-displayfirst.summary.txt`
+with post-restore evidence
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T055655Z`
+reached the `EXPOSE D4 KBD` screen. The operator moved Pixel to the powered hub
+and typed on the keyboard, but the screen stayed at `ROLE 1 SYS 1 OPEN 1` and
+`EVENTS 0 LAST 0 0 NONE`. Pixel later returned to fastboot after manual
+bootloader guidance at 533 seconds; the runner restored stock `init_boot_b`,
+rebooted, and stock Android returned on slot `_b` with `sys.boot_completed=1`.
+
+Interpretation: display-first D4c fixes the immediate D3-to-D4 renderer
+regression, but does not prove keyboard input. The next Pixel D4 move should
+keep this display-first sequencing and add on-screen USB host diagnostics for
+the Type-C role, DWC3/xHCI binding, USB device enumeration, HID, and evdev
+counts before another keyboard-only proof attempt.
+
+USB diagnostic follow-up, 2026-05-01 UTC: the display-first USB diagnostic
+artifact `pixel-d4-card0-keyboard-usbdiag-displayfirst-nohandoff-001`
+(`sha256=b21849e73788f298442ca6dc9a26b9ad7453d930ab2d98eb8e29a00b627ac773`,
+build log
+`sha256=5dab7fe96a67d86215e25753699187e7d76bd76e7e20a9b86ac884c2d4e5684d`)
+used `keyboard-usbdiag-display-first`, `stage0_seconds=120`,
+`control_seconds=420`, and `keyboard_host_force_delay_seconds=30`. The
+attended run
+`/home/ccheever/expose-build/images/pixel-d4-card0-keyboard-usbdiag-displayfirst-nohandoff-001/run-20260501T061334Z-attended-d4-keyboard-usbdiag-displayfirst.summary.txt`
+with post-restore evidence
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T062405Z`
+reached the `EXPOSE D4 USB` screen. The operator moved Pixel to the powered hub
+and tried both keyboards; the displayed USB/HID/event counts did not change.
+The photo was not fully legible, but it showed USB/HID/EV remaining at zero
+with only the pre-existing/open input state. Unplugging the hub made the display
+go black; plugging Pixel back into the build-machine cable brought the
+`EXPOSE D4 USB` screen back. Manual bootloader guidance was needed after the
+control window; the runner restored stock `init_boot_b`, rebooted, and stock
+Android returned on slot `_b` with `sys.boot_completed=1`.
+
+Interpretation: Pixel D4 is now past the renderer gate and blocked in Type-C /
+USB host bring-up. The next Pixel D4 probe should make the role/power state
+larger and more legible on screen and isolate whether `c450000.usb3`,
+`c400000.dwc3`, `c410000.usb_phy`, and the TCPC/role-switch path are bound and
+in host mode before expecting hub HID enumeration.
+
+Type-C/power diagnostic follow-up, 2026-05-01 UTC: the larger display-first
+power probe `pixel-d4-card0-typec-power-displayfirst-nohandoff-001`
+(`sha256=2a3af0945a38224931a31f6df5bb266f1b40d4af8eb7441e9ca0ea6098d55f61`,
+build log
+`sha256=870f5687dada0d16288cfb0a96bf2e7eda82cbf9e3c85ccfad2c44d473972b41`)
+used `typec-power-display-first` and rendered `EXPOSE D4 PWR`. The attended run
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-power-displayfirst-nohandoff-001/run-20260501T063641Z-attended-d4-typec-power-displayfirst.summary.txt`
+with post-restore evidence
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T064713Z`
+again produced no visible keyboard/USB event movement after Pixel moved to the
+powered hub and both keyboards were pressed. The phone then went black, entered
+a restart loop, and returned to D4; after it was moved back to the build-machine
+cable the runner caught fastboot, restored stock `init_boot_b`, rebooted, and
+stock Android returned with `sys.boot_completed=1`. The host poll's persistent
+`1d6b:0104` entry was a separate bench HID/storage gadget, not Pixel.
+
+Observe-only follow-up, 2026-05-01 UTC:
+`pixel-d4-card0-typec-power-observe-displayfirst-nohandoff-001`
+(`sha256=a5304ce77bc3297ba6e9ac9ff42866452af521e0de6cf5950a2e37fa5da0e302`,
+build log
+`sha256=9e41163776cfc4dbc98b874486c70f08624adcbbc7e189ec567d559c8395439e`)
+used `typec-power-observe-display-first`, which keeps the D4 power screen in
+`WAIT` for the full hold and suppresses role writes. The attended run
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-power-observe-displayfirst-nohandoff-001/run-20260501T065030Z-attended-d4-typec-power-observe-displayfirst.summary.txt`
+with post-restore evidence
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T071042Z`
+reached the screen, was moved to the hub, and still showed no visible reaction
+to either keyboard. After the hold expired, Pixel was moved back to the
+build-machine cable; the runner caught fastboot, restored stock `init_boot_b`,
+and Android returned with `sys.boot_completed=1`.
+
+Interpretation: the forced host-role writes are likely destabilizing under the
+hub topology, but removing them does not make the keyboard enumerate. Do not
+repeat blanket writes to every Pixel role switch. The next D4 run should be a
+named-delta role/power action derived from a stock-Android working hub capture,
+or a stage0 probe that makes the exact stock-vs-stage0 `c450000.usb3`,
+`c400000.dwc3`, `c410000.usb_phy`, TCPC, and power-supply differences readable
+before attempting another HID proof.
+
+Stock Android working-hub capture, 2026-05-01 UTC: wireless ADB over
+`192.168.1.30:5555` stayed connected after Pixel moved from the build-machine
+cable to the powered hub, and the operator confirmed both hub keyboards typed
+in Android. Evidence is
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-hub-state/20260501T072211Z`.
+The decisive stock state is `dumpsys usb` `port0 current_mode=dfp`,
+`power_role=source`, `data_role=host`; sysfs agrees with
+`/sys/class/typec/port0/data_role` as `[host] device` and
+`/sys/class/typec/port0/power_role` as `[source] sink`. The working hub path is
+`/sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto`
+with `usb1`/`usb2`, five `hidraw` nodes, and input events 3 through 9. Raw input
+inventory confirms `HID Keyboard HID Keyboard` (`04b4:0510`) on events 3/4 and
+`Yiancar-Designs NK87` (`8968:4e4c`) keyboard/control/mouse functions on events
+5-9. The next Pixel D4 build should request this named Type-C state first
+(`port0 data_role=host`, `port0 power_role=source`) and wait for
+`xhci-hcd.6.auto` before trying any broader role-switch writes.
+
+A second stock Android working-hub capture was taken from the local Mac after
+the build-machine SSH path dropped while Pixel remained on the powered hub.
+Evidence is
+`/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-hub-state/20260501T100704Z`,
+using the same wireless ADB transport. The operator confirmed the white Dell
+keyboard typed in Android and pressed `n`, `u`, `l`, and Caps Lock during the
+capture. This bundle confirmed `port0 current_mode=dfp`, `power_role=source`,
+and `data_role=host`; `getevent -il` showed Dell KB216 keyboard events 3-5
+(`413c:2113`) and NK87 events 6-10 (`8968:4e4c`). It also makes the current
+stage0 gap sharper: the working stock system has `/sys/module` entries for the
+generic USB/HID core (`usbcore`, `xhci_hcd`, `usbhid`, `hid_generic`), but a
+live ADB check found no matching loadable `.ko` files in the stock module
+directories and those names did not appear in `/proc/modules`. Treat them as
+built-in kernel support, not missing module-list entries. The next D4 delta
+should focus on the Pixel-specific `xhci_goog_dma`, `dwc3_google`,
+`google_usb_phy`, `google_eusb2_repeater`, `google_role_sw`, and MAX77759/TCPCI
+path that creates the `xhci-hcd.6.auto` child and emits USB/HID uevents against
+that generic core.
+
+Stock-role named-delta follow-up, 2026-05-01 UTC:
+`pixel-d4-card0-typec-stockrole-displayfirst-nohandoff-001`
+(`sha256=0187ff9ab9232d0401249a35216c71b0ad9f452b73ff012a6260ae700a0d9fd6`,
+build log
+`sha256=2308c71623520264dbe2ab9ed2837d670c80ab04166f845584611a000ec5ed67`)
+used `typec-stock-role-display-first` and
+`src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-stock-role-display-first.rc`.
+The payload keeps display-first D4 sequencing, then unbinds the Expose gadget
+and requests only the stock Android `port0` roles:
+`/sys/class/typec/port0/power_role=source` and
+`/sys/class/typec/port0/data_role=host`. It also makes `port0` roles and
+`xhci-hcd.6.auto` presence visible on the D4 power screen. The attended run
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-stockrole-displayfirst-nohandoff-001/run-20260501T074520Z-attended-d4-typec-stockrole-displayfirst.summary.txt`
+(`sha256=616ef883ff96ebed972d7c70536ff34ec085e87a7f162724e76baf9f56997baf`;
+poll log
+`sha256=e8b4b65230d81e64b2f4c6e306e4885283b8032538984b0553912baf9d138fa0`)
+reached `EXPOSE D4 PWR`; Pixel was moved to the powered hub; pressing Caps Lock
+produced no Pixel display change and no keyboard Caps Lock LED response. After
+Pixel returned to the build-machine cable, the runner caught fastboot, restored
+factory `init_boot_b`, rebooted, and verified stock Android with
+`sys.boot_completed=1`; post-restore evidence is
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T075551Z`.
+
+Interpretation: the exact stock `port0` role request alone is insufficient in
+stage0. Keep avoiding blanket Pixel role-switch writes, but the next D4 probe
+must add one concrete Android-side delta beyond `port0` roles: TCPC/VBUS source
+bring-up, `c400000.dwc3` child xHCI registration, or the stock module/init/uevent
+ordering that creates `xhci-hcd.6.auto`, `usb1`/`usb2`, `hidraw`, and keyboard
+input events.
+
+Type-C ladder follow-up, 2026-05-01 UTC:
+`pixel-d4-card0-typec-ladder-displayfirst-nohandoff-001`
+(`sha256=6bdef7cf10bf56e5ff9784c99afd984337134020596e77be280f6ce5d1914b8e`,
+build log
+`sha256=462e30ecee9606b53ca7d3d49bc1050dc1db056b551cafe0923b59443ae9ed5b`)
+used `typec-ladder-display-first` and
+`src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-ladder-display-first.rc`.
+The ladder spends 15 seconds each on cumulative steps `L0 GADGET-OFF`,
+`L1 PORT0`, `L2 TCPC`, `L3 C450`, `L4 C400`, and `L5 C410`, while keeping the
+D4 power screen visible. The attended run
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-displayfirst-nohandoff-001/run-20260501T080514Z-attended-d4-typec-ladder-displayfirst.summary.txt`
+(`sha256=b796199799d91f0d294fe335b6254b1b6d6def6c1ebdda3ba60b7603bab4d42f`;
+poll log
+`sha256=2f343a8579ff04141b17e06b5c88a021a05a446ac25c149deb2f9380a91235a9`)
+completed and restored stock Android with post-restore evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T081546Z`.
+No operator readback/photo of the ladder counters was captured before restore,
+the build-machine poll did not see Pixel USB while stage0 ran, and post-restore
+retained no stage0 marker lines (`postrestore_expose_stage0_last_count=0`).
+
+Interpretation: the ladder image is recovery-safe, but the run is not a useful
+ladder result without either a human screen readback or a durable stage0 marker
+sink for the same per-step counters.
+
+Type-C ladder readback rerun, 2026-05-01 UTC: the same artifact was rerun as
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-displayfirst-nohandoff-001/run-20260501T082354Z-attended-d4-typec-ladder-rerun-readback.summary.txt`
+(`sha256=03377b30d3dbdfe6af6f1e22eaa31c1980c8306a97ebb781f95edd7063f033d4`;
+poll log
+`sha256=eff3bd6da43b3e43f56a67ae2b50181cd5e99862553274f2b5666210147e09e2`).
+The operator confirmed `EXPOSE D4 PWR`, moved Pixel to the hub, and pressed Caps
+Lock. The Pixel display did not visibly respond and the keyboard Caps Lock LED
+did not light. No readable per-step `L*`/Type-C/xHCI/USB/HID/event counter
+readback was captured before restore, so the rerun still does not localize the
+failing ladder step. The runner restored factory `init_boot_b`, rebooted, and
+verified stock Android with post-restore evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T083043Z`.
+
+Interpretation: the full ladder as operated still did not produce visible
+keyboard LED feedback. The next Pixel D4 engineering move should add a durable
+stage0 sink for the same per-step counters before spending another attended run
+on visual readback.
+
+### Progress note: Pixel Type-C ladder durable stage0 sink, 2026-05-01
+
+The next D4 artifact now has a retained evidence path for the Type-C ladder
+state. `typec-ladder-display-first` unmounts the read-only
+`/expose-control-metadata` view, mounts `/dev/block/by-name/metadata` read-write
+as F2FS at `/expose-metadata`, and lets the keyboard observer atomically update:
+
+```text
+/expose-metadata/aconfig/boot/expose-pixel-d4-typec-ladder-live.txt
+```
+
+The file is deliberately placed under `/metadata/aconfig/boot` because stock
+Android mounts `/metadata` and unprivileged `adb shell` can read that subtree
+after restore, while `/metadata` itself is not listable by shell. The marker is
+small, line-oriented, and shell-readable. It records the ladder step/name,
+remaining host-delay window, role-write count, Type-C roles, Pixel USB role
+switch and driver presence, xHCI presence, USB/HID/input counts, keyboard event
+state, LED-toggle result, USB/TCPM power-supply state, and battery status. The
+observer writes it during the first few seconds, then every five seconds, and
+immediately after any `EV_KEY` event.
+
+The payload RC reads the marker back into `/tmp/expose-control` if the D4 loop
+returns normally, but the important path is post-restore capture:
+`scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh` now passes the marker
+path to `scripts/collect-pixel-10-pro-xl-probe-evidence.sh`, which captures
+`durable-stage0-marker.txt` and summarizes the key fields as
+`postrestore_durable_stage0_marker_compact`. This is now the required evidence
+channel for the next attended D4 ladder run before spending another session on a
+TCPC/VBUS or xHCI registration delta.
+
+First attended run, 2026-05-01 UTC:
+`pixel-d4-card0-typec-ladder-durable-displayfirst-nohandoff-001`
+(`init_boot.img`
+`sha256=0ac38fb78a57f0a0154a004b1f39aec86f9dc60ed06e1aaad1acf517d070f513`,
+build log
+`sha256=15835f0f4d0a7b2a173c81231483ae34b650a0c52470b2dd520479854e8109c9`)
+ran as
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-durable-displayfirst-nohandoff-001/run-20260501T084815Z-attended-d4-typec-ladder-durable.summary.txt`
+(`sha256=d39a3c5a0af5672182934b110c6b7884478077eaa5e3814f7576a5de97fa3f01`;
+poll log
+`sha256=fa3d9afc70ff02c5f6857720465208b62b81d777f4c1f2e92928a85b622bfdcd`).
+The runner caught Pixel in fastboot after 587 seconds, restored factory
+`init_boot_b`, rebooted, and captured post-restore evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T085850Z`.
+The marker file did exist after restore, but Android reported it as
+`u:object_r:unlabeled:s0`; unprivileged `adb shell` was denied `getattr` and
+`read` on `/metadata/aconfig/boot/expose-pixel-d4-typec-ladder-live.txt`.
+
+Follow-up build, 2026-05-01 UTC:
+`pixel-d4-card0-typec-ladder-durable-displayfirst-nohandoff-002`
+(`init_boot.img`
+`sha256=43b73bc7204147dbcc4c8c4cc2845ea37f1114510f030b6638016bb389a65341`,
+build log
+`sha256=ef59070a9f7c6c7677d4f1def2f6d310803f11eebc902a3dd02d14414930ef4b`)
+keeps the same ladder and metadata path, but labels the temporary marker file
+with `u:object_r:aconfig_storage_metadata_file:s0` before the atomic rename.
+That is the same SELinux context stock Android shows for neighboring
+`/metadata/aconfig/boot/*.info` and `*.val` files. The next attended ladder run
+should use `-002`; the stale unlabeled `-001` marker is expected to be replaced
+by the next stage0 write.
+
+Second attended run, 2026-05-01 UTC: `-002` ran as
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-durable-displayfirst-nohandoff-002/run-20260501T091444Z-attended-d4-typec-ladder-durable.summary.txt`
+(`sha256=93aaaf8309cb41bb7316907e58772f0b311e1b11a4efff48b0340f168dae132f`;
+poll log
+`sha256=3cfe0e71cd7ff503df6ff97c26bbc80c894c55c4772a1376ef7cad88d5d901d1`).
+The operator moved Pixel to the powered hub during the D4 screen, pressed Caps
+Lock and normal keys on both keyboards, and observed no Caps Lock LED response
+and no visible counter increments. The runner caught Pixel in fastboot at 587
+seconds, restored stock `init_boot_b`, and captured post-restore evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T092515Z`.
+The post-restore collector successfully read the durable marker with the stock
+aconfig SELinux context, proving the path is recoverable, but the retained state
+was only `elapsed=1`, `host_delay_remaining=44`, `ladder_step=0`,
+`ladder_name=GADGET-OFF`, `usb_counts=0/0/0`, `hidraw_entries=0`, and
+`key_events=0`. Combined with the operator's "counters not counting" note, this
+suggests the repeated atomic/xattr/fsync marker update path itself can stall the
+D4 loop early.
+
+Follow-up build, 2026-05-01 UTC:
+`pixel-d4-card0-typec-ladder-durable-displayfirst-nohandoff-003`
+(`init_boot.img`
+`sha256=9d74767e1bdfe212398296a8a667a4c63da354eb41b0c2cf50e1b35c33997208`,
+build log
+`sha256=da29e387b04a5b57d0d8c6aebd601e1d2cbe40598f0e76bf9537a4f64d19cb12`)
+keeps the labeled initial marker replacement, then updates the existing marker
+in place with `O_TRUNC` writes instead of repeating the xattr, rename, and fsync
+sequence on every tick. The next attended ladder run should use `-003`; success
+is a marker with an elapsed value beyond the host-delay window and a nonzero
+ladder step, even if keyboard enumeration remains negative.
+
+Third attended run, 2026-05-01 UTC: `-003` ran as
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-durable-displayfirst-nohandoff-003/run-20260501T101850Z-attended-d4-typec-ladder-durable.summary.txt`
+(`sha256=59facecf2366c415ec34ec40c0103edb572eebbabb66e0336526ed6ea63e89d4`;
+poll log
+`sha256=d85c98bb138b4fd65a6c2ff56d65dd0f50567ff95a9b2e07e0012cf138e8f14c`).
+The runner caught Pixel fastboot at 588 seconds, restored stock `init_boot_b`,
+rebooted, and captured post-restore evidence at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T102922Z`.
+Stock Android returned on slot `_b` with `sys.boot_completed=1`. The retained
+durable marker was readable and hashed
+`sha256=a3a4596e5275cce183f4d83028b2fdc74c0ac90e51c654e86cf7e9cbf38fc1a1`, but
+it still recorded only `elapsed=1`, `host_delay_remaining=44`, `ladder_step=0`,
+`ladder_name=GADGET-OFF`, `xhci=0/0`, `usb_counts=0/0/0`,
+`hidraw_entries=0`, and `key_events=0`. The host poll saw no Pixel ADB during
+stage0 and no Pixel-side HID/ACM evidence channel.
+
+Interpretation: switching later marker updates to in-place writes did not clear
+the early durable-marker stall. Do not spend the next attended run on another
+same-shape metadata-live ladder. The next Pixel D4 artifact should either keep
+the ladder on-screen-only and rely on human readback, or write only coarse
+durable markers before/after the D4 loop. Once the loop is known to advance
+without live metadata writes, resume one concrete Android-side delta beyond
+`port0` roles: TCPC/VBUS source bring-up, `c400000.dwc3` child xHCI
+registration, or stock module/init/uevent ordering that creates
+`xhci-hcd.6.auto`, `usb1`/`usb2`, `hidraw`, and keyboard input events.
+
+Follow-up build, 2026-05-01 UTC:
+`pixel-d4-card0-typec-ladder-screenonly-displayfirst-nohandoff-004`
+(`init_boot.img`
+`sha256=3ddb51c5730d40e0df9f173e1ecd350f8af7b6d78e78c61bc2dfb5773a7de3d7`,
+build log
+`sha256=2d4b1c83a289325b08201ade691e9be02ebd2c8e4e538c3cd2e3cf5f93a5e6da`)
+uses
+`src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-ladder-screenonly-display-first.rc`.
+It keeps the display-first Type-C ladder and the same `L0..L5` role steps, but
+does not mount `/metadata` and sets the payload option
+`keyboard_durable_markers=0`, so the D4 loop has no live durable marker writes.
+The next attended run should use this artifact and rely on human screen readback
+for elapsed time, ladder step, xHCI/USB/HID counters, and keyboard events. The
+acceptance criterion is simply that the on-screen loop advances beyond the
+first second and ladder step 0; keyboard enumeration can remain negative.
+
 ### M1. Tensor kernel source build (cloud-builder only)
 
 Goal: produce a Pixel kernel artifact from public sources on a Hetzner cloud
