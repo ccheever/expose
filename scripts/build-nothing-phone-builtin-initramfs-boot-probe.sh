@@ -99,6 +99,12 @@ Important optional environment:
                             Absolute initramfs path for extra modules. Defaults to /expose-extra-modules.
   EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES
                             Optional newline-separated load entries for extra modules, appended after vendor modules.
+  EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE
+                            Optional newline-separated list of firmware blobs to copy into the initramfs.
+  EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR
+                            Directory containing files listed by EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE.
+  EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR
+                            Absolute initramfs path for extra firmware. Defaults to /lib/firmware.
   STAGE0_MODULE_LOAD_PASSES  Module load-list retry passes. Defaults to 4.
   STAGE0_DWELL_SECONDS      Dwell/poll duration. Defaults to 20 for no-handoff stage0, 3 for handoff stage0, and 10 for poll handoff.
   KERNEL_BASE_DIR          Android common kernel checkout.
@@ -464,6 +470,9 @@ EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
 EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
 EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
 EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES="${EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
 KERNEL_COMMIT="${KERNEL_COMMIT:-3637f4904cf55eb3e7eccb9d747d754a4e199740}"
 KERNEL_CONFIG="${KERNEL_CONFIG:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/.config}"
 ABI_SYMLIST="${ABI_SYMLIST:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/abi_symbollist.raw}"
@@ -532,6 +541,24 @@ if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_MO
             ;;
     esac
 fi
+if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" ]; then
+    if [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] || [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" ]; then
+        echo "ERROR: EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE and EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR must be set together." >&2
+        exit 1
+    fi
+    require_file "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
+    require_dir "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR"
+    if [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR" ]; then
+        EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR=/lib/firmware
+    fi
+    case "$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR" in
+        /*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR must be absolute." >&2
+            exit 1
+            ;;
+    esac
+fi
 
 EXPOSE_BUILD_ROOT="$(realpath "$EXPOSE_BUILD_ROOT")"
 OUTPUT_DIR="$(realpath -m "$OUTPUT_DIR")"
@@ -547,6 +574,16 @@ if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
     )"
     EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="$(
         cd "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" &&
+            pwd
+    )"
+fi
+if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="$(
+        cd "$(dirname "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE")" &&
+            printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE")"
+    )"
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="$(
+        cd "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" &&
             pwd
     )"
 fi
@@ -745,6 +782,9 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
         printf '%s\n' "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES"
         echo "extra_module_load_entries_end"
     fi
+    echo "extra_firmware_source=${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
+    echo "extra_firmware_source_dir=${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
+    echo "extra_firmware_base_dir=${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
     echo "stage0_module_load_passes=$STAGE0_MODULE_LOAD_PASSES"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
     echo "stage0_payload_dispatch_delay_seconds=$STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS"
@@ -887,7 +927,11 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
 
         module_src="$VENDOR_MODULES_DIR/$module_rel"
         module_dst="$INITRAMFS_ROOT/lib/modules/$module_rel"
-        require_file "$module_src"
+        if [ ! -f "$module_src" ]; then
+            # Vendor's modules.dep references some .ko files that aren't actually packaged in the partition (e.g. pcie-pdc.ko, qcom_glink_spss.ko on Nothing Phone 4a Pro). Skip them with a warning so dep-expanded builds proceed; modules genuinely required at runtime will surface as load failures during stage0.
+            echo "WARN: skipping missing vendor module: $module_src" >&2
+            continue
+        fi
         mkdir -p "$(dirname "$module_dst")"
         install -m 0644 "$module_src" "$module_dst"
         echo "$module_entry" >>"$MODULE_LOAD_OUTPUT"
@@ -948,6 +992,30 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
 
     echo "Copied $module_count vendor module load entries"
 fi
+if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
+    # @ref LLP 0128#candidate-payload-rule - stage exact remoteproc firmware for one bounded readiness test.
+    extra_firmware_base="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR#/}"
+    extra_firmware_dest="$INITRAMFS_ROOT/$extra_firmware_base"
+    extra_firmware_count=0
+    mkdir -p "$extra_firmware_dest"
+    while IFS= read -r firmware_entry || [ -n "$firmware_entry" ]; do
+        firmware_rel="${firmware_entry%%[[:space:]]*}"
+        case "$firmware_rel" in
+            ""|\#*) continue ;;
+            /*|*..*)
+                echo "ERROR: Unsafe extra firmware path in $EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE: $firmware_entry" >&2
+                exit 1
+                ;;
+        esac
+        firmware_src="$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR/$firmware_rel"
+        firmware_dst="$extra_firmware_dest/$firmware_rel"
+        require_file "$firmware_src"
+        mkdir -p "$(dirname "$firmware_dst")"
+        install -m 0644 "$firmware_src" "$firmware_dst"
+        extra_firmware_count=$((extra_firmware_count + 1))
+    done <"$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
+    echo "Copied $extra_firmware_count extra firmware entries"
+fi
 
 find "$INITRAMFS_ROOT" -maxdepth 3 -printf '%M %u %g %s %p -> %l\n' |
     sort >"$OUTPUT_DIR/initramfs-root-tree.txt"
@@ -977,6 +1045,27 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ] && [ -n "$EXPOSE_INIT_EXT
                 "$module_rel"
         done <"$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
     } >"$OUTPUT_DIR/extra-module-manifest.txt"
+fi
+if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
+    {
+        echo "extra_firmware_manifest_version=1"
+        echo "extra_firmware_source=$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
+        echo "extra_firmware_source_dir=$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR"
+        echo "extra_firmware_base_dir=$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR"
+        while IFS= read -r firmware_entry || [ -n "$firmware_entry" ]; do
+            firmware_rel="${firmware_entry%%[[:space:]]*}"
+            case "$firmware_rel" in
+                ""|\#*) continue ;;
+            esac
+            printf 'source_sha256 %s  %s\n' \
+                "$(sha256sum "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR/$firmware_rel" | awk '{ print $1 }')" \
+                "$firmware_rel"
+            printf 'initramfs_file %s %s  %s\n' \
+                "0644" \
+                "$(sha256sum "$INITRAMFS_ROOT/${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR#/}/$firmware_rel" | awk '{ print $1 }')" \
+                "${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR%/}/$firmware_rel"
+        done <"$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
+    } >"$OUTPUT_DIR/extra-firmware-manifest.txt"
 fi
 
 echo "Building source-kernel boot image"
