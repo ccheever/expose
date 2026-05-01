@@ -605,6 +605,22 @@ Read-only auto-return wrapper probes:
   This is a narrower signal than the 114-module run and suggests the minimal
   charger/PMIC set is much closer to binding cleanly, with the next unresolved
   edge around TCPC supplier readiness and DWC3/DP.
+- `pixel-u4-usb-gcpm-min-handoff-props-002` repeated that unattended
+  auto-return path with the 62-module local module list. Summary:
+  `/home/ccheever/expose-build/images/pixel-u4-usb-gcpm-min-handoff-props-002/run-20260501T202620Z-unattended-u4-gcpm-min-handoff.summary.txt`,
+  sha256 `80f662cac76e310aca9d8b86f87e9b9aef498c4477f96122b5ff8c122ca699b2`.
+  Probe image sha256:
+  `298fcc742893d566276950ac48205bd63fc8b247c45fd7e961e00a22374e57ab`.
+  Module list sha256:
+  `9c6e6091087102c4d378cfa12f17a46739c3925252f2a210d40890649b2b3bd0`
+  for 62 requested modules. Marker fields: `stage0=1`, `storage=1`,
+  `ufsbound=1`, `byname=88`, `realblk=93`, `modreq=62`, `modload=61`,
+  `modfail=0`, `modfailsample=-`, `modexist=1`. `ufsdefsample` again
+  contains `google_usbc_port_cooling_dev_platform:_supplier_spmi-max77759tcpc_not_ready`.
+  This is the cleanest unattended result so far: the minimal charger/PMIC
+  list loads without recorded module failures, and the remaining blocker is
+  TCPC supplier readiness plus the DWC3/DP edge that still requires an
+  operator-attended D4 topology test.
 
 Build-only D4 artifacts:
 
