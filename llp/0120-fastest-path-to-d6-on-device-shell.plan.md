@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-04-28
 **Revised:** 2026-05-01
-**Related:** LLP 0059, LLP 0091, LLP 0104, LLP 0105, LLP 0107, LLP 0108, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0113, LLP 0114, LLP 0116, LLP 0117, LLP 0118, LLP 0122, LLP 0123, LLP 0124
+**Related:** LLP 0059, LLP 0091, LLP 0104, LLP 0105, LLP 0107, LLP 0108, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0113, LLP 0114, LLP 0116, LLP 0117, LLP 0118, LLP 0122, LLP 0123, LLP 0124, LLP 0128, LLP 0129, LLP 0132, LLP 0133
 
 ## Summary
 
@@ -15,6 +15,8 @@ This plan defines the fastest path to a demoable on-device shell - **D6 On-Devic
 > **D6 On-Device Shell:** the phone boots from Expose-controlled code, an Expose-built kernel, and Expose-owned PID 1; text renders on the device's own display; a USB-attached keyboard types into an on-screen shell; files persist across reboots and power cycles; and the device can be recovered to stock Android by a documented procedure.
 
 D6 is intentionally below the reference-phone bar from LLP 0104. It is not a phone: no telephony, modem, audio, camera, sensors, accessibility, OTA, suspend/resume, or power claim. It is a proof that Expose can own real hardware from early boot through a persistent interactive shell.
+
+For a plain-language primer on what the vendor HAL is, why Expose is not inheriting it, and how the static-decompile / bus-side / trace-oracle workstreams fit together, see [LLP 0133: The Vendor HAL And How Expose Is Learning The Dance](./0133-vendor-hal-and-learning-the-dance.explainer.md).
 
 The boot image itself may be supplied per-session through `fastboot boot` or installed temporarily to `boot_a`/equivalent - only the rootfs and on-device files must persist. See [Explicit allowances](#explicit-allowances) for the full carve-out and what it does and does not commit to.
 
@@ -585,6 +587,8 @@ Silver/Linux MSM event trace-hit update, 2026-04-30 UTC: Silver `104` (`bootimg-
 Goal: a physical USB-C keyboard types into the on-screen shell.
 
 This is deliberately separate from E1. E1's best current path is USB gadget control, where the phone is a USB device. D4 needs the phone to act as a USB host for a physical keyboard unless a specific dock or dual-channel topology proves otherwise. The D6 recipe must make this role transition explicit rather than assuming both can happen at the same time on one port.
+
+LLP 0128 now owns the parallel static/decompile workstream for this gate. It should turn Pixel and Nothing stock Android USB behavior into small, named D4 payload deltas while attended phone runs continue.
 
 Tasks:
 

@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-05-01
 **Revised:** 2026-05-01
-**Related:** LLP 0114, LLP 0116, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0129, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/nothing-phone-usb-host-static-findings.md
+**Related:** LLP 0114, LLP 0116, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0129, LLP 0132, LLP 0133, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/nothing-phone-usb-host-static-findings.md
 
 ## Summary
 
@@ -15,6 +15,8 @@ This LLP defines a bounded static-analysis and decompile workstream for the D6 U
 This work runs in parallel with attended D4 phone probes. It should consume existing stock images, kernel modules, init scripts, logs, and already-captured evidence while the operator continues screen-only and hostdiag runs. It should produce clean findings and concrete next payload deltas, not checked-in decompiler output.
 
 The controlling question for every lane is: what is the first stock-vs-stage0 divergence along the USB transition chain? Later symptoms such as missing HID nodes or missing `xhci-hcd.*` are useful only when they are tied back to the earliest phase that diverged.
+
+For background on what the vendor HAL is and where this workstream fits among the static / bus-side / trace-oracle approaches, see [LLP 0133](./0133-vendor-hal-and-learning-the-dance.explainer.md).
 
 ## Motivation
 
