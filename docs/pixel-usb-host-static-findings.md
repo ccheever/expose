@@ -363,3 +363,191 @@ run unless a source finding says several actions are inseparable."
    (`/sys/devices/.../power/control`) that stage0 leaves at "auto" so the
    controller never wakes for the role transition?
 
+## Update 2026-05-01T13:00Z: DTB Confirms google-charger as VBUS-Source Gatekeeper
+
+Source artifact added:
+
+- decompiled vendor_kernel_boot base DTB:
+  `/home/ccheever/expose-build/scratch/usb-static-20260501T/pixel-base-dtb.dts`
+  (29157 lines)
+- decompiled dtbo overlay #0:
+  `/home/ccheever/expose-build/scratch/usb-static-20260501T/pixel-dtb.dts`
+  (12469 lines; one of 34 dtb entries in dtbo.img, but the USB additions are
+  identical across the laguna/mustang dtbs)
+
+### Base DTB (vendor_kernel_boot) - dwc3 controller side
+
+```dts
+fixed_usb_vreg {
+    compatible = "regulator-fixed";
+    status = "ok";
+    regulator-name = "fixed_usb_vreg";
+    regulator-always-on;          // <-- always-on logic supply, not VBUS source
+    phandle = <0x4bd>;
+};
+
+simple_usb_bus {
+    compatible = "simple-bus";
+    ...
+    usb3@c450000 {
+        compatible = "google,dwc3-lga";
+        ...
+        vdd0p75-supply = <0x4bd>; // fixed_usb_vreg, logic
+        vdd1p2-supply  = <0x4bd>; // fixed_usb_vreg, logic
+        usb-vc = <0x01>;
+        ...
+        dwc3@c400000 {
+            compatible = "snps,dwc3";
+            ...
+            usb-psy-name = "usb";
+            phys = <0x4bc 0x00 0x4bc 0x01>;
+            phy-names = "usb2-phy", "usb3-phy";
+            usb-role-switch;
+            role-switch-default-mode = "peripheral";   // !
+            ...
+        };
+    };
+};
+```
+
+Key facts:
+
+- `fixed_usb_vreg` is **always-on** and only powers the USB controller
+  logic rails (vdd0p75, vdd1p2). It is **not** the VBUS source rail. The
+  DTB has no `vbus-supply` for `c450000.usb3` or `c400000.dwc3`. VBUS
+  source on the cable is supplied by the **MAX77759 TCPC** internally
+  (the Maxim 77759 has built-in VBUS source/sink).
+- DWC3 has `role-switch-default-mode = "peripheral"`. When the role
+  switch state machine has no decisive partner state, DWC3 stays in
+  peripheral. Role transitions require something positive to push DWC3
+  into host.
+
+### dtbo overlay - MAX77759 TCPC and google,charger
+
+```dts
+max77759tcpc-spmi@4 {
+    dev-name = "max77759tcpc-spmi";
+    compatible = "max77759tcpc-spmi";
+    reg = <0x04 0x00>;
+    usb-psy-name = "usb";              // <-- usb_psy registers as "usb"
+    chg-psy-name = "gcpm";             // <-- TCPC looks up "gcpm" charger psy
+    conn = <0x5c>;
+    orientation-switch;
+    mode-switch;
+    pullup-supply = <0xffffffff>;
+    phy-mode-mux;
+    bcl-usb-voting;
+    phandle = <0x64>;                  // <-- referenced from google,charger
+
+    connector { ... usb-c-connector ... }
+};
+
+google,charger {
+    compatible = "google,charger";
+    google,chg-power-supply = "gcpm";  // <-- registers gcpm
+    google,bat-power-supply = "battery";
+    google,usb-power-supply = "usb";
+    google,tcpm-power-supply = <0x64>; // <-- references the TCPC by phandle
+    ...
+};
+
+max77779pmic@f {
+    compatible = "maxim,max77779pmic-spmi";
+    reg = <0x0f 0x00>;                 // <-- MAX77779 PMIC at SPMI addr 0x0f
+    ...
+};
+```
+
+### Interpretation - new lead candidate
+
+The Pixel TCPC has `chg-psy-name = "gcpm"` and `google,charger` has
+`google,chg-power-supply = "gcpm"`. Without `google-charger.ko` loaded:
+
+1. `gcpm` does not exist as a `/sys/class/power_supply/` entry.
+2. The TCPC driver (`tcpci_max77759.ko`) and `usb_psy.ko` cannot resolve
+   their `chg-psy-name` linkage; `usb_psy.ko` emits the
+   `chg-psy-name not set` / `chg psy not up` warning seen in its strings.
+3. The TCPC may still complete CC attach and PD partner detection at the
+   chip level, but the charger policy that decides "we are now the
+   source, sink the partner, and OK to enable VBUS source at N mA" lives
+   in the userspace/kernel `google_charger` agent that is missing.
+4. The TCPC's internal VBUS source path is not engaged because the
+   PD source/sink contract is never negotiated.
+5. Stage0 writes to `/sys/class/typec/port0/power_role=source` succeed
+   syntactically but the TCPC never enables VBUS source on the cable.
+6. With no VBUS source, the powered hub still self-powers from its own
+   adapter, but the phone's data role + power role never reach the
+   stock-source state, and DWC3's role-switch chain never gets the
+   positive "host mode now" trigger that overrides
+   `role-switch-default-mode = "peripheral"`.
+
+This is the strongest single explanation that ties together all of:
+
+- the 6+ stage0 D4 attempts that wrote `port0/power_role=source` and
+  `data_role=host` with no observable effect,
+- the missing PMIC stack in `pixel-10-pro-xl-stage0-display-usb-drm-core.modules.load`,
+- the live stock loaded modules including `google_charger`, `google_bms`,
+  `max77779_pmic`, `max77779_pmic_spmi`, `regmap_goog_spmi`,
+- the dwc3-google deferral message `probe deferred due to dwc3_drd_sw is not ready`.
+
+### Refined Candidate (supersedes pixel-pmic-vbus-source-stack)
+
+Candidate: pixel-google-charger-gcpm-bind
+Phase: 3. VBUS source power
+Status: open
+Hypothesis: stage0 is missing `google-charger.ko` and the `max77779_pmic_spmi.ko` / `regmap-goog-spmi.ko` / `google-bms.ko` stack that lets it bind. Without `google-charger`, the `gcpm` power_supply that the MAX77759 TCPC references via `chg-psy-name = "gcpm"` does not exist. The TCPC therefore cannot engage VBUS source on the cable when the hub is attached, and the role-switch chain never gets the positive "host" trigger that overrides DWC3's `role-switch-default-mode = "peripheral"`.
+Stock evidence:
+  - vendor_kernel_boot DTB on the TCPC: `chg-psy-name = "gcpm"`
+  - vendor_kernel_boot DTB on `google,charger`: `google,chg-power-supply = "gcpm"`, `google,tcpm-power-supply = <0x64>` (the TCPC phandle)
+  - live stock Android `/proc/modules` has google_charger, google_bms, max77779_pmic, max77779_pmic_spmi, regmap_goog_spmi, max77779_charger, max77779_charger_spmi, max77779_fg, max77779_fg_spmi, max77779_vimon, max77779_vimon_spmi, max77779_i2cm_spmi all loaded
+  - usb_psy.ko strings include "chg-psy-name not set" and "chg psy not up"
+  - dwc3-google base DTB has `role-switch-default-mode = "peripheral"`
+Stage0 divergent state: stage0 USB module list omits all of those charger / PMIC / regmap / bms modules. The TCPC driver loads but cannot find gcpm.
+Paths/functions:
+  - DT: `chg-psy-name`, `google,chg-power-supply`, `google,tcpm-power-supply`
+  - sysfs: `/sys/class/power_supply/gcpm` (must exist for stage0)
+  - sysfs: `/sys/class/power_supply/usb` (already gated by usb_psy.ko)
+  - kernel: `tcpci_max77759.c::tcpc_get_chg_psy()`, `usb_psy_setup()`,
+    `google-charger`'s `chg-power-supply` registration
+Payload delta: extend the stage0 module list in stock load order, after the existing TCPC group:
+  ```text
+  regmap-goog-spmi.ko
+  spmi-smartdv.ko
+  max77779_pmic.ko
+  max77779_pmic_irq.ko
+  max77779_pmic_pinctrl.ko
+  max77779_pmic_sgpio.ko
+  max77779_pmic_spmi.ko
+  max77779_charger.ko
+  max77779-charger-spmi.ko
+  max77779_fg.ko
+  max77779-fg-spmi.ko
+  max77779_sp.ko
+  max77779-sp-spmi.ko
+  max77779_vimon.ko
+  max77779-vimon-spmi.ko
+  max77779_i2cm.ko
+  max77779_i2cm_spmi.ko
+  max77729-pmic.ko
+  max77759-charger.ko
+  google-bms.ko
+  google-charger.ko
+  ```
+  Then the existing typec-power-observe-display-first or typec-stockrole-display-first variant. Persist `/sys/class/power_supply/gcpm` presence and contents as a durable marker so the run can prove whether google-charger bound.
+Proof signal: `/sys/class/power_supply/gcpm` exists, `power_supply/usb` reports a coherent state, port0 reaches `data_role=host`/`power_role=source` with `port0-partner` present, hub keyboard enumerates within the D4 hold.
+Disproof signal: gcpm exists and is registered, but D4 still does not produce `xhci-hcd.6.auto`. That moves the next candidate to DWC3 DRD-software wait or the desired_role direct write.
+Conflict set: pixel-displayport-altmode-clear, pixel-role-switch-supplier-bind, any payload that adds extra Pixel role writes on top of this delta.
+Confidence: high - this is the only candidate whose DT and live-module evidence converge on the same gap.
+
+### Operational Note
+
+The diag-readonly artifact built today
+(`pixel-d4-card0-typec-diag-readonly-displayfirst-nohandoff-001`,
+sha256 `6b8bc7198479db77d6afe025879cfcd738eb61311bbcb17ab074cd1a98976820`)
+is still the right *first* operator run because it cleanly proves whether
+gcpm is present in stage0 baseline. If it confirms gcpm is missing, the
+next build adds the charger/PMIC stack in stock load order. If it shows
+gcpm is somehow present already (e.g. through a static link or a different
+provider), candidate pixel-google-charger-gcpm-bind is retired and the next
+delta becomes one of the role-switch chain or DP altmode candidates.
+

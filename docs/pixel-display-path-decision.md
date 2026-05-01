@@ -1011,11 +1011,14 @@ Pixel is back on stock Android on slot `_b`. The next D4 probe may proceed only
 after choosing the next concrete USB-role delta; do not rerun the `-004`
 artifact unchanged except to reproduce the L1 screen-only behavior.
 
-A built read-only diagnostic artifact is now staged on `build-machine` ahead of
-the next operator session. It captures - but does not change - role state,
+Two built read-only diagnostic artifacts are now staged on `build-machine`
+ahead of the next operator session. The first uses the existing module list
+plus a no-role-write payload to capture pre/post snapshots of role state,
 DisplayPort altmode, `desired_role`, `waiting_for_supplier`, gadget vs xHCI
-child, and `power_supply` state at both pre-hub and post-hub timepoints under
-the existing `typec-power-observe-display-first` (no role-write) variant.
+child, and `power_supply` state. The second adds the missing MAX77779 PMIC
+SPMI and `google-bms` / `google-charger` module stack so that the same
+diagnostic captures whether `gcpm` (the power_supply named in the TCPC's DT
+`chg-psy-name = "gcpm"`) appears once those modules are present.
 
 ```text
 label=pixel-d4-card0-typec-diag-readonly-displayfirst-nohandoff-001
@@ -1023,17 +1026,43 @@ init_boot=/home/ccheever/expose-build/images/pixel-d4-card0-typec-diag-readonly-
 init_boot_sha256=6b8bc7198479db77d6afe025879cfcd738eb61311bbcb17ab074cd1a98976820
 build_log=/home/ccheever/expose-build/images/pixel-d4-card0-typec-diag-readonly-displayfirst-nohandoff-001/build.log
 payload_rc=src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-diag-readonly-display-first.rc
+modules_load=scripts/pixel-10-pro-xl-stage0-display-icc-bind.modules.load (existing)
 stage0_seconds=120
 control_seconds=600
-purpose=read-only diagnostic; no role writes; safe for hub attach with no chance of role-write destabilization
+purpose=read-only diagnostic on the existing module set; no role writes
 candidates_addressed=A,B,D,E,F,G,H per docs/pixel-usb-host-static-findings.md
 ```
 
-The expected use is: boot the diag-readonly artifact, attach the powered hub
-plus keyboards, let the D4 PWR screen settle for the full 120-second hold while
-stage0 captures pre/post snapshots, and let it return to fastboot for stock
-restore. The runner reads the kmsg/pmsg evidence after restore to identify
-which candidate from `docs/pixel-usb-host-static-findings.md` is most likely.
+```text
+label=pixel-d4-card0-typec-charger-diag-displayfirst-nohandoff-001
+init_boot=/home/ccheever/expose-build/images/pixel-d4-card0-typec-charger-diag-displayfirst-nohandoff-001/init_boot.img
+init_boot_sha256=902db7a9407d5b9b5b7e16b5ef2b7905de0d2866566618ed1541f74925a9bfc9
+build_log=/home/ccheever/expose-build/images/pixel-d4-card0-typec-charger-diag-displayfirst-nohandoff-001/build.log
+payload_rc=src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-diag-readonly-display-first.rc
+modules_load=scripts/pixel-10-pro-xl-stage0-display-usb-charger-bind.modules.load (new)
+extra_modules_added=regmap-goog-spmi, max77779_pmic, max77779_pmic_irq/pinctrl/sgpio, max77779_pmic_spmi, max77779_i2cm, max77779_i2cm_spmi, max77779-fg, max77779-fg-spmi, max77779-sp, max77779-sp-spmi, max77779-vimon, max77779-vimon-spmi, max77779-charger, max77779-charger-spmi, max1720x-battery, max77729-pmic, max77759-charger, google-bms, google-charger, google-cpm
+stage0_seconds=120
+control_seconds=600
+purpose=test the candidate "pixel-google-charger-gcpm-bind" - whether loading the missing PMIC/charger stack causes /sys/class/power_supply/gcpm to appear and lets the TCPC source contract complete
+```
+
+Suggested operator sequence:
+
+1. **diag-readonly first** (artifact 001 above): boot, attach powered hub +
+   keyboards at the D4 PWR screen, let the 120-second hold complete, return
+   to fastboot, restore stock. The pre/post snapshots prove what stage0 sees
+   at baseline. The kmsg/pmsg evidence confirms whether
+   `/sys/class/power_supply/gcpm` is present (it should be absent), and
+   whether `port0-partner` appears under hub attach.
+2. **charger-diag** (artifact 002 above): same procedure. The pre snapshot
+   should now show `gcpm` (proving the modules bound) and the post snapshot
+   should show whether `port0` reaches `data_role=host` / `power_role=source`
+   under hub attach. If yes, the next build adds back the role writes; if no,
+   the candidate is disproved and DP altmode / DRD-software / desired_role
+   becomes the next direction.
+
+Neither artifact issues role writes, so neither should destabilize the D4
+display path.
 
 Any further Pixel builds should run on the Hetzner builders, then be copied to
 `build-machine` only for serial-pinned physical phone orchestration. Pixel is
