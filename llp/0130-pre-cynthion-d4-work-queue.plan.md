@@ -1,0 +1,597 @@
+# LLP 0130: Pre-Cynthion D4 Work Queue
+
+**Type:** Plan
+**Status:** Active
+**Systems:** USB, Input, Stage0, Device Support, Operations, D6
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-05-01
+**Revised:** 2026-05-01
+**Related:** LLP 0120, LLP 0126, LLP 0128, LLP 0129, LLP 0131, LLP 0132, docs/run-capsule.template.yaml, docs/pixel-usb-host-static-findings.md, docs/nothing-phone-usb-host-static-findings.md
+
+## Summary
+
+This plan defines the useful work to do before the Cynthion USB diagnostic tool
+arrives. The goal is to keep making D4 progress without turning every attempt
+into a human-attended keyboard session.
+
+The immediate D4 blocker is now narrower than "USB keyboard does not work."
+Pixel reaches the D4 display-first screens, and stock Android proves the same
+powered hub and keyboards work. Nothing/Clear can reproduce a large part of the
+stock PMIC GLINK, UCSI, Type-C, DWC3, and same-boot HID substrate in stage0. The
+remaining uncertainty is where the stock-vs-stage0 USB host transition first
+diverges: gadget teardown, Type-C/PD partner state, VBUS/source power,
+DWC3/xHCI host registration, or HID/input binding.
+
+Cynthion will later provide bus-side truth. Until then, useful work should
+produce one of three outputs:
+
+1. a narrower software hypothesis for Cynthion to validate;
+2. a small candidate payload delta with concrete proof and disproof signals; or
+3. an unattended evidence bundle that makes the next attended run shorter.
+
+This plan is deliberately operational. It classifies each task by whether it can
+run unattended, needs periodic operator checks, or must be attended because it
+requires cable swaps, keyboard input, visual confirmation, or physical recovery.
+
+## Definitions
+
+### Unattended
+
+Unattended work can be started and left running while the operator is away. It
+must not require:
+
+- moving a phone between the host cable and a powered hub;
+- pressing keys on a physical keyboard;
+- reading the phone display in real time;
+- using display-only or camera-only evidence as the primary proof signal;
+- holding power/volume buttons;
+- entering EDL, fastboot manually, or using a service GUI;
+- destructive writes to persistent storage;
+- a role-write path already known to cause fastboot return without an automatic
+  restore path.
+
+Unattended phone tasks must have a bounded timeout, a serial-pinned target, and
+an automatic stock restore or no-reboot stock-only behavior. They must leave
+retained evidence in host logs, pmsg, kmsg, metadata, or a post-restore bundle.
+Screen text can be a useful secondary signal, but it cannot be the only signal
+for unattended work.
+
+### Semi-Attended
+
+Semi-attended work can run for long stretches without attention, but the
+operator should be available at the beginning or end to confirm physical state
+or recover a phone if the automation times out. It is acceptable when failure
+leaves the phone in normal fastboot or stock Android and the restore path is
+known.
+
+### Attended
+
+Attended work requires the operator to stay present. This includes hub swaps,
+keyboard/Caps Lock tests, screen readback, camera/video capture, Cynthion cable
+changes, direct PMIC/UCSI writes that may kick the phone to fastboot, Windows
+EDL/service-tool operations, and any run where the expected recovery path may
+require physical buttons.
+
+## Safety Rules
+
+1. Read LLP 0126 before any phone, `adb`, `fastboot`, Windows bench, Tailscale,
+   or builder work.
+2. Pin serials on hosts with multiple devices. On `build-machine`, Pixel and
+   Nothing are often both present.
+3. Do not rerun broad role ladders unchanged. Every phone run needs one named
+   hypothesis, one expected proof signal, and one expected disproof signal.
+4. Avoid direct PMIC/UCSI child-path data-role writes on Nothing unless a
+   source/static finding specifically justifies them; current evidence says that
+   path is reset-inducing.
+5. Avoid live metadata writes inside tight Pixel D4 loops unless the test is
+   explicitly about metadata durability; current evidence says that path can
+   stall visible progress.
+6. Do not start Pixel or Nothing destructive rootfs work under this LLP. D4
+   input work remains separate from S1 persistence.
+7. Treat a run that needs physical hub movement, keypresses, or screen reading
+   as attended even if the script itself is automated.
+8. Treat Nothing public class data-role writes as semi-attended only for exact
+   prequalified immediate-kmsg variants with a known automatic return. New
+   public class role-write shapes are attended-only until proven otherwise.
+9. Do not perform post-failure role-file reads, typec directory walks, or broad
+   sysfs inventory after a Nothing role-write failure unless the run is
+   explicitly testing those reads. Current evidence says the inspection itself
+   can perturb the phone.
+10. Only tasks in the unattended allowlist below may be left running while the
+    operator is away. Any task outside that list starts as semi-attended or
+    attended.
+
+In this LLP, "prequalified" means a previous run in the findings doc names the
+same artifact shape, the same physical topology, the same post-failure probing
+rules, and a successful automatic return to stock Android or normal fastboot.
+Changing any of those fields removes prequalification.
+
+## Repository Consistency
+
+Do not publish this LLP by itself if its related evidence documents are still
+missing from the target checkout. A clean reader needs LLP 0128, LLP 0129, and
+the Pixel/Nothing USB findings to understand why these tasks are ordered this
+way.
+
+When committing or sharing this plan, either:
+
+- include the related LLPs and USB findings docs in the same change; or
+- add a short evidence snapshot here that stands alone without those files.
+
+If the Pixel or Nothing sections keep growing, split the lane-specific state into
+separate current Plan LLPs and leave this document as the reusable operating
+framework. The framework is shared; the per-phone facts are not.
+
+## Run Capsules
+
+Every phone run promoted from this plan into an actual command needs a small run
+capsule before it starts. The capsule is the operator contract for whether the
+run may be unattended.
+
+Use `docs/run-capsule.template.yaml` as the canonical shape. A capsule can live
+inline in the evidence note or as a separate YAML file referenced by the run
+summary, but it should keep the same field names so operators and agents do not
+invent incompatible capsule dialects.
+
+Required fields:
+
+- `attention_class`: unattended, semi-attended, or attended.
+- `device`: product name, serial, current slot, and expected post-run state.
+- `host`: physical host, transport, and whether ADB, fastboot, Wi-Fi ADB, or
+  Windows/Pink is expected.
+- `topology`: exact cable, hub, keyboard, power source, and when each is
+  attached relative to boot and handoff.
+- `artifact`: image, payload, RC file, module list, and hashes.
+- `writes`: none, read-only inventory, public class typec write, direct
+  PMIC/UCSI write, role ladder, metadata write, or other.
+- `timeout`: maximum runtime and recovery watch behavior.
+- `restore`: restore image, slot, command, and whether manual buttons are ever
+  expected.
+- `proof`: retained evidence location and expected proof signal.
+- `disproof`: retained evidence location and expected disproof signal.
+- `forbidden_post_steps`: especially role-file reads or broad sysfs walks after
+  Nothing role-write failures.
+
+If any field is unknown, the run is not unattended.
+
+## Concrete Unattended Allowlist
+
+This is the current allowlist for work that can run while the operator is away.
+Phone tasks not listed here are semi-attended or attended until this LLP is
+revised.
+
+| Label | Devices | Allowed Work | Requirements | Explicitly Excluded |
+| --- | --- | --- | --- | --- |
+| `U-STATIC` | None | Source, strings, image, module, and init analysis. | No phone access. Update findings only with proof/disproof criteria. | Running or flashing artifacts. |
+| `U-BUILD` | None | Build boot images, initramfs payloads, module lists, manifests, and hashes. | Build host only; stage artifacts without running them. | Any automatic phone boot or flash. |
+| `U-STOCK-NOHUB-CAPTURE` | Pixel, Clear | Passive stock Android capture over existing ADB. | Phone already stock and ADB-visible; no cable move. | Hub movement, keypresses, service tools. |
+| `U-STOCK-ALREADY-HUBBED-WIFI` | Pixel, Clear | Passive stock Android hub snapshots. | Phone already on hub; Wi-Fi ADB already stable; no operator key test. | Moving to/from hub or proving keyboard input. |
+| `U-STAGE0-READONLY-AUTORETURN` | Pixel, Clear | Read-only stage0 snapshots with retained evidence. | No role writes; bounded watch; restore path already proven on that lane. | Display-only proof, hub movement, keyboard input. |
+| `U-PINK-NOFLASH-READY` | Pink | Windows/Pink readiness inventory. | No service-tool flash and no EDL action. | Flashing, EDL recovery, GUI steps. |
+
+The allowlist is intentionally narrow. Builds can prepare public-class or
+hub-present variants unattended, but running those variants is not unattended
+unless a later LLP revision explicitly promotes them.
+
+## Device Control Rig Impact
+
+LLP 0131 defines a device-control rig with camera capture, button actuation, and
+eventual USB switching. It can change attention classes only after the relevant
+rig phase is validated and named in the run capsule.
+
+The first useful promotion is narrow: once LLP 0131 R0/R1/R5 are validated on a
+specific host and phone cradle, runs whose only attended reason is screen
+readback or power/volume chord recovery may be reclassified from attended to
+semi-attended. The capsule must name the rig serial, cradle, camera evidence
+path, button recovery sequence, and fallback manual recovery path.
+
+The rig does not automatically make hub movement, keyboard proof, new role-write
+shapes, service-tool flashing, EDL work, or USB-C role experiments unattended.
+Those stay attended unless a later allowlist entry or run-specific capsule shows
+that the physical step is automated, observable, bounded, and recoverable.
+
+LLP 0131 R2 USB switching is not an operational dependency until its USB-C/CC
+safety question is resolved. A naive data/VBUS relay is not sufficient evidence
+that a phone saw a clean detach, attach, or role transition.
+
+## Unattended Work Queue
+
+These are the best tasks to run while the operator is away.
+
+LLP 0132 (USB daemon trace oracle) is a parallel source of unattended work that
+feeds this queue. Decoding `actions.txt`/`gates.txt` and diffing them against
+current stage0 behavior is pure desk work and belongs here. Trace capture
+attention class depends on the scenario: an already-prepared no-hub capture may
+be semi-attended, but `hub_attach`, `key_press`, and `gadget_to_host` are
+attended until LLP 0131 provides validated physical automation for the required
+cable, button, and visual steps. When a capture exists, prefer decoding it before
+generating new static-analysis candidates from scratch.
+
+### U1. Static Source And Artifact Analysis
+
+Owner: any local or builder shell.
+
+Inputs:
+
+- Pixel and Nothing stock images already extracted for LLP 0128.
+- Current findings in `docs/pixel-usb-host-static-findings.md` and
+  `docs/nothing-phone-usb-host-static-findings.md`.
+- Public Android common/GKI source and Qualcomm USB HAL source where already
+  cached.
+
+Tasks:
+
+1. Pixel: compare stock `modules.load` against the stage0 USB module list and
+   produce one minimal module-order delta. Keep separate candidates for
+   `xhci-sideband.ko`, PMIC/MAX77779 VBUS source modules, gadget teardown, and
+   explicit xHCI bind. Do not merge them unless source evidence says they are
+   inseparable.
+2. Pixel: inspect `dwc3-google`, `google-role-sw`, MAX77759/TCPCI, eUSB2
+   repeater, and xHCI sideband source/strings for the event chain that creates
+   `c400000.dwc3/xhci-hcd.6.auto`.
+3. Nothing: inspect Android common UCSI code, `ucsi_glink`, Qualcomm USB HAL
+   source, and stock init/ueventd policy for the `SET_UOR` failure path behind
+   `/sys/class/typec/port0/data_role=host`.
+4. Nothing: map which stock userspace service or kernel notifier observes the
+   partner state before it attempts host/source role switching.
+5. Both lanes: update the relevant USB static findings doc with candidate
+   records only when the record names a payload delta and proof/disproof signal.
+
+Done when:
+
+- a candidate has a single primary phase from LLP 0128's transition model;
+- the payload delta is small enough for one run; and
+- the proof signal is retained in pmsg, metadata, kmsg, host logs, or
+  post-restore evidence. Screen output may be listed as an attended secondary
+  signal.
+
+### U2. Build Candidate Artifacts
+
+Owner: Hetzner builders for heavy builds; phone hosts only for staging.
+
+Tasks:
+
+1. Build Pixel candidate artifacts from static findings, especially:
+   - stock-order USB module list plus `xhci-sideband.ko`;
+   - PMIC/VBUS source-stack diagnostic;
+   - read-only diagnostic that captures `port0`, partner, power-supply,
+     `c400000.dwc3`, and `xhci-hcd.6.auto` state without role writes.
+2. Build Nothing candidate artifacts from static findings, especially:
+   - read-only UCSI/PMIC/DWC3 one-shot snapshots;
+   - build-only public class data-role variants that capture immediate kmsg and
+     forbid post-failure role-file reads;
+   - hub-present role-swap variants staged but not run unattended. These need a
+     run capsule with exact topology and at least semi-attended classification.
+3. Verify boot image hashes, payload RC hashes, module-list hashes, and
+   initramfs root tree manifests.
+4. Stage the artifacts to the physical phone host, but do not run attended-only
+   tests automatically.
+
+Done when:
+
+- the artifact has a label that encodes the hypothesis;
+- the run command has serial pinning baked into the operator notes; and
+- the expected restore image, expected result, attention class, and run capsule
+  are written down.
+
+### U3. Stock Android Passive Captures
+
+Owner: current phone host, only if the phone is already in stock Android and
+ADB-visible.
+
+Unattended only when no cable move is required. If the capture requires moving
+the phone to a powered hub or typing on the keyboard, it becomes attended.
+
+Tasks:
+
+1. Capture no-hub stock state for Pixel and Clear:
+   - `dumpsys usb`;
+   - `getprop`;
+   - service list;
+   - `/sys/class/typec`, `/sys/class/usb_role`, `/sys/class/power_supply`;
+   - DWC3/xHCI platform paths;
+   - `/proc/modules`;
+   - filtered kernel log for USB, Type-C, UCSI, TCPC, DWC3, xHCI, HID, PMIC,
+     and role-switch terms.
+2. Capture already-connected hub state only if the phone is already on the
+   hub and ADB is reachable over Wi-Fi or another established route.
+3. Write a manifest with target serial, transport, host, timestamp, and whether
+   any physical topology was changed.
+
+Done when:
+
+- the bundle can be compared against current stage0 fields; and
+- it records whether the state was no-hub, hub-idle, or hub-after-keypress.
+
+### U4. Read-Only Stage0 Probes
+
+Owner: phone host, only for proven auto-return artifacts.
+
+Unattended only if all of the following are true:
+
+- no hub movement or keyboard input is required;
+- the artifact is read-only or exits to stock/fastboot by design;
+- the script has a bounded recovery watch;
+- the restore image and target slot are known;
+- the run has already been demonstrated to recover automatically on that lane,
+  or the expected result is stock Android without flashing.
+
+Good unattended examples:
+
+- Pixel read-only state capture that persists host-side, pmsg, kmsg, metadata,
+  or post-restore evidence and does not perform role writes.
+- Nothing read-only one-shot UCSI/PMIC/DWC3 snapshots that avoid the
+  reset-inducing direct PMIC/UCSI data-role path.
+- Windows pink no-flash readiness captures.
+
+Not unattended:
+
+- Pixel screen-only ladder with hub movement.
+- Pixel or Nothing display-only proof, even when the script itself is automated.
+- Nothing public class data-role write when the operator wants to observe a
+  keyboard or display response.
+- Any new Nothing public class data-role write shape that has not already been
+  prequalified for immediate-kmsg capture and automatic return.
+- Any direct PMIC/UCSI data-role write.
+- Any run that may require bootloader chord timing.
+
+Done when:
+
+- the post-restore evidence has a compact result line; and
+- the next run decision is clear without watching a video or reading the screen.
+
+## Semi-Attended Work Queue
+
+Semi-attended tasks are worthwhile when the operator can start the run, confirm
+the initial state, then step away while the script completes.
+
+### S1. Known-Restore Candidate Runs
+
+Use this for one-delta candidates that may return through fastboot but have a
+proven automatic restore path.
+
+Pixel examples:
+
+- stock USB module-order candidate without moving to the hub;
+- PMIC/VBUS source diagnostic that records power-supply and xHCI state but does
+  not require keyboard input;
+- explicit gadget teardown plus settle timing, if it avoids live metadata loops.
+
+Nothing examples:
+
+- the exact public class data-role write variant already prequalified for
+  immediate kmsg capture and automatic return, with no post-failure role-file
+  reads or typec directory walks;
+- delayed one-shot HAL-gate snapshots that are read-only;
+- UCSI `SET_UOR` evidence capture only when it uses the same prequalified
+  public class path. New `SET_UOR` or role-write shapes are attended-only until
+  reclassified.
+
+Operator responsibility:
+
+1. Confirm the correct phone is attached or reachable.
+2. Confirm serial pinning and expected slot.
+3. Confirm the run capsule says `attention_class: semi-attended`.
+4. Start the run.
+5. Check the final state later: stock Android, normal fastboot with restore
+   complete, or manually recover if the script asks for it.
+
+### S2. Stock Hub Oracle With Wi-Fi ADB
+
+If a phone is already on the powered hub and Wi-Fi ADB is stable, the operator
+can set up the topology once, then let multiple passive captures run.
+
+Acceptable unattended portion:
+
+- repeated state snapshots;
+- filtered logs;
+- `getevent -il`;
+- module and sysfs inventory.
+
+Attended portions:
+
+- moving the phone to the hub;
+- pressing a known key or Caps Lock;
+- confirming the keyboard typed into stock Android;
+- moving the phone back to a recovery cable.
+
+## Attended-Only Work Queue
+
+These should not run while the operator is away.
+
+### A1. Hub/Keyboard D4 Attempts
+
+Attended because they require physical topology changes and visual/keyboard
+feedback.
+
+Examples:
+
+- Pixel D4 screen-only ladder with powered hub transfer.
+- Pixel any run where Caps Lock LED feedback is the proof signal.
+- Clear hostdiag where the operator moves from Mac HID gadget control to the
+  powered hub after `kbd_begin`.
+
+Rules:
+
+1. Keep the phone on the control cable until the screen or HID status says the
+   handoff point is reached.
+2. Move to the powered hub only once per run.
+3. Use a short, predetermined key sequence.
+4. Record whether the keyboard LED changed, whether the screen counters moved,
+   and whether the display blacked or rebooted.
+
+### A2. Reset-Inducing Role Paths
+
+Attended because recovery may require timing, buttons, or manual fastboot
+restore.
+
+Examples:
+
+- Any new Nothing public class data-role write shape that is not the exact
+  prequalified immediate-kmsg variant.
+- Nothing direct PMIC/UCSI `typec/port0/data_role=host`.
+- Pixel broad role ladders that previously produced no ADB/fastboot until
+  manual recovery.
+- Any role write whose last result was fastboot return before automatic restore.
+
+### A3. Windows Bench And EDL Work
+
+Attended unless it is a documented no-flash readiness capture.
+
+Use Pink/Windows for recovery readiness and installed-mode safety validation,
+not as the default same-boot USB control lane. Do not start service-tool flash
+or EDL work unattended.
+
+## Pixel Pre-Cynthion Plan
+
+Current useful facts:
+
+- Pixel D4 display-first artifacts reach D4 screens.
+- Stock Android proves the hub and keyboards work.
+- Raw `port0` source/host writes are insufficient.
+- The next suspected phases are Type-C/TCPC policy, VBUS source power, and DWC3
+  xHCI child creation.
+- Live metadata writes can stall the D4 loop.
+
+Unattended Pixel priorities:
+
+1. Build and document the stock USB module-order candidate.
+2. Build and document the PMIC/VBUS source-stack candidate.
+3. Run read-only no-hub or already-hubbed stock captures.
+4. Run read-only stage0 probes that persist retained evidence. Display output is
+   allowed only as a secondary attended signal:
+   - `port0` and partner state;
+   - power-supply USB source/sink state;
+   - `c450000.usb3`, `c400000.dwc3`, `c410000.usb_phy`;
+   - `xhci-hcd.6.auto`;
+   - `usb1`/`usb2`;
+   - `hidraw` and input counts.
+
+Attended Pixel priorities:
+
+1. Test exactly one candidate with the powered hub present.
+2. Prefer screen counters and keyboard LEDs over live metadata writes.
+3. Do not rerun the `-004` screen-only ladder unchanged except to reproduce the
+   L1 behavior under a controlled comparison.
+
+Stop conditions:
+
+- If `xhci-hcd.6.auto` appears but HID/input do not, shift from Type-C/VBUS to
+  HID/input binding.
+- If `port0` source/host and VBUS source are proven but xHCI does not appear,
+  focus on DWC3/xHCI device-model registration.
+- If neither partner/source nor VBUS changes, focus on TCPC/PMIC/source-power
+  policy and avoid HID work.
+
+## Nothing Pre-Cynthion Plan
+
+Current useful facts:
+
+- Clear/macOS has the strongest same-boot control route.
+- Stage0 can reproduce ADSP/CDSP remoteproc, PMIC RPMSG, PMIC GLINK children,
+  UCSI/typec, DWC3, UDC, and HID gadget when the closure is correct.
+- The current active boundary is the UCSI data-role transition under the Mac
+  control topology.
+- `/sys/class/typec/port0/data_role=host` reaches the public UCSI path but
+  fails with `ECOMM`.
+- Direct PMIC/UCSI child data-role writes can return the phone to fastboot.
+- Unbinding the Stage0 gadget alone is insufficient.
+
+Unattended Nothing priorities:
+
+1. Continue static/source analysis of UCSI `SET_UOR`, Qualcomm USB HAL ordering,
+   PMIC GLINK child readiness, and stock hub transition logs.
+2. Build read-only variants and build-only public-class-write variants that
+   capture immediate kmsg without post-failure role-file reads. Building these
+   variants is unattended; running any write variant is not.
+3. Run no-flash Pink/Windows readiness captures if needed.
+4. Run read-only Clear snapshots only when they avoid the known reset-inducing
+   role paths.
+
+Semi-attended Nothing priorities:
+
+1. Exact prequalified public class data-role write with immediate kmsg,
+   automatic return, and no post-failure role-file reads.
+2. Delayed one-shot HAL-gate snapshot using the known full closure.
+3. Hub-present public class role-swap only after the operator sets the physical
+   topology, records that topology in the run capsule, and accepts possible
+   manual recovery. The capsule must state whether the hub is present before
+   boot, after boot, or only after a screen/HID handoff point; whether Wi-Fi ADB
+   is expected; and whether the Mac control cable remains attached.
+
+Attended Nothing priorities:
+
+1. Clear hostdiag with physical hub transfer.
+2. Any test where keyboard LED feedback is a proof signal.
+3. Direct PMIC/UCSI data-role writes.
+4. Any Windows service-tool or EDL recovery action.
+
+Stop conditions:
+
+- If the public class data-role write succeeds and xHCI appears, move to
+  HID/input and keyboard proof.
+- If it still fails with `ECOMM` even with hub present and HAL-gate inputs
+  visible, static/source analysis of UCSI PPM/partner role-swap rejection becomes
+  the next priority.
+- If source analysis says stock userspace ordering is essential, create a small
+  replay of that ordering rather than another raw sysfs role write.
+
+## Cynthion Readiness Deliverables
+
+Before Cynthion arrives, produce these artifacts so the first Cynthion session
+is focused:
+
+1. Pixel: one current best stage0 candidate image and one stock Android oracle
+   bundle for the same hub/keyboard.
+2. Nothing: one current best Clear hostdiag image and one stock Android oracle
+   bundle for the same hub/keyboard.
+3. For each lane, a one-page candidate summary:
+   - expected first bus event if the phone sources VBUS;
+   - expected retained marker if xHCI appears, plus any secondary screen marker
+     for attended observation;
+   - current best software hypothesis;
+   - exact serial, host, cable, hub, and keyboard topology.
+4. A list of what Cynthion should distinguish:
+   - no VBUS or attach;
+   - attach/reset but no descriptor request;
+   - descriptors but no configuration;
+   - configured HID but no interrupt polling;
+   - key reports visible on the bus but not consumed by stage0.
+
+## Daily Operating Loop
+
+Use this loop until Cynthion arrives:
+
+1. Run unattended static/build/capture work first.
+2. Promote only one candidate per lane to a semi-attended or attended phone run.
+3. After each phone run, update the relevant findings doc with:
+   - candidate name;
+   - artifact hash;
+   - run summary path;
+   - run capsule path or inline capsule;
+   - proof/disproof signal;
+   - next candidate or stop condition.
+4. Do not run another phone probe until the prior result changes the candidate
+   queue.
+5. Keep a short operator queue: at most one Pixel attended run and one Nothing
+   attended run ready at a time.
+
+## Done When
+
+This LLP is complete in either of two cases.
+
+Case 1: Cynthion arrives and the repo has:
+
+- current Pixel and Nothing USB findings with candidate records;
+- at least one current best stage0 candidate per lane;
+- current stock Android oracle bundles for the physical hub/keyboard topology;
+- a Cynthion first-session checklist that names the exact topology and expected
+  divergence for Pixel and Nothing.
+
+Case 2: Cynthion arrives before every item above is complete, and the remaining
+useful items have been copied into LLP 0129 or a current Cynthion session
+backlog. This LLP should not remain half-open once bus-side diagnostics become
+the active path.
+
+If one lane reaches D4 keyboard input before Cynthion arrives, close this LLP as
+superseded by the D4 result and update LLP 0120 with the winning route.

@@ -1,0 +1,73 @@
+# Expose phone-run capsule template.
+# Copy this shape into a run note before promoting any LLP 0130 task into a command.
+# Unknown fields mean the run is not unattended.
+
+capsule_version: 1
+attention_class: attended # unattended | semi-attended | attended
+
+device:
+  name: ""
+  serial: ""
+  product: ""
+  current_slot: ""
+  expected_post_run_state: ""
+
+host:
+  name: ""
+  transport: "" # local | ssh | tailscale | windows-ssh | other
+  adb_expected: false
+  fastboot_expected: false
+  wifi_adb_expected: false
+  windows_pink_expected: false
+
+topology:
+  phone_cable: ""
+  control_cable: ""
+  hub: ""
+  keyboard: ""
+  power_source: ""
+  attach_sequence: ""
+  operator_physical_steps: []
+
+artifact:
+  label: ""
+  image_path: ""
+  image_sha256: ""
+  payload_paths: []
+  payload_sha256: []
+  rc_files: []
+  module_lists: []
+  module_list_sha256: []
+  root_tree_manifest: ""
+
+writes:
+  class: none # none | read-only-inventory | public-class-typec | direct-pmic-ucsi | role-ladder | metadata | other
+  paths: []
+  expected_effect: ""
+
+timeout:
+  max_runtime_seconds: 0
+  recovery_watch: ""
+
+restore:
+  image_path: ""
+  image_sha256: ""
+  slot: ""
+  command: ""
+  manual_buttons_expected: false
+  automatic_restore_prequalified: false
+
+proof:
+  evidence_path: ""
+  expected_signal: ""
+  secondary_attended_signal: ""
+
+disproof:
+  evidence_path: ""
+  expected_signal: ""
+
+forbidden_post_steps:
+  - role-file reads after Nothing role-write failure unless explicitly tested
+  - broad typec/sysfs inventory after Nothing role-write failure unless explicitly tested
+
+classification_notes: ""
