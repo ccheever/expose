@@ -1223,6 +1223,45 @@ for elapsed time, ladder step, xHCI/USB/HID counters, and keyboard events. The
 acceptance criterion is simply that the on-screen loop advances beyond the
 first second and ladder step 0; keyboard enumeration can remain negative.
 
+Attended result, 2026-05-01 UTC: the `-004` run used
+`/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-screenonly-displayfirst-nohandoff-004/run-20260501T104239Z-attended-d4-typec-ladder-screenonly.summary.txt`
+(`sha256=a138e0a4497fc88bd7b1f6c2c628a88d59fe4e2d2bb0324d576345407b1ad5dc`;
+poll log
+`sha256=3c98cc24f63a408c9a3ac2682a3a12ee453814885a30bf257014b836b377ef28`).
+The operator observed `EXPOSE D4 PWR WAIT` advancing to `L1`, which clears the
+previous live-metadata `elapsed=1` stall as a pure display-loop problem. On the
+powered hub, both keyboards and Caps Lock still produced no visible xHCI, USB,
+HID, or event-counter movement. Pixel then rebooted back through the D4 loop.
+The runner exhausted both the normal no-handoff wait and the recovery watch:
+`no_handoff_fastboot_return=0`, `recovery_watch_after_timeout_return=0`,
+`trap_restore_done=0`, and
+`trap_restore_warning=no_adb_or_fastboot_target`.
+
+Interpretation: the D4 loop should stay screen-only or use only coarse
+pre/post-loop durable markers, but the next engineering blocker is recovery and
+USB-role bring-up, not more metadata tuning. Before any next Pixel probe, force
+Pixel into fastboot on `build-machine` and restore factory `init_boot_b`; then
+continue with one concrete Android-side delta such as TCPC/VBUS source bring-up,
+`c400000.dwc3` child xHCI registration, or the stock userspace/module ordering
+that creates `xhci-hcd.6.auto`, `usb1`/`usb2`, `hidraw`, and keyboard input
+events.
+
+Manual recovery, 2026-05-01 UTC: after the attended runner timed out, the
+operator reconnected Pixel to `build-machine` and fastboot appeared as serial
+`58160DLCQ001ZL`. The factory `init_boot.img`
+(`sha256=65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7`)
+was flashed back to `init_boot_b`, then Pixel rebooted to stock Android:
+
+```text
+manual_restore_log=/home/ccheever/expose-build/images/pixel-d4-card0-typec-ladder-screenonly-displayfirst-nohandoff-004/manual-restore-20260501T110610Z.log
+manual_restore_log_sha256=382709341bce4ddabea5a4d726f798bbb183270c7b0e541f6433e90311bcf378
+postrestore_evidence=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260501T110703Z
+postrestore_product=mustang
+postrestore_slot=_b
+postrestore_build_fingerprint=google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys
+postrestore_boot_completed=1
+```
+
 ### M1. Tensor kernel source build (cloud-builder only)
 
 Goal: produce a Pixel kernel artifact from public sources on a Hetzner cloud
