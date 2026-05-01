@@ -1,0 +1,29 @@
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+stat-optional metadata_aconfig /expose-metadata/aconfig
+stat-optional pmic_parent_pre /sys/devices/platform/soc/soc:qcom,pmic_glink
+stat-optional pmic_log_pre /sys/devices/platform/soc/soc:qcom,pmic_glink_log
+stat-optional ucsi_child_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional altmode_child_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,altmode
+stat-optional charger_child_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger
+find-path-name-optional sys_pmic_pre /sys/devices/platform/soc pmic_glink 128 16 /tmp/expose-control/sys-pmic-pre.txt
+find-path-name-optional sys_ucsi_pre /sys/devices/platform/soc ucsi 128 16 /tmp/expose-control/sys-ucsi-pre.txt
+kmsg-grep-durable-optional kpmic_pre pmic_glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-pre-149.txt
+kmsg-grep-durable-optional kpdr_pre pdr 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pdr-pre-149.txt
+kmsg-grep-durable-optional kucsi_pre ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-pre-149.txt
+sleep 160
+stat-optional pmic_parent_post /sys/devices/platform/soc/soc:qcom,pmic_glink
+stat-optional pmic_log_post /sys/devices/platform/soc/soc:qcom,pmic_glink_log
+stat-optional ucsi_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional altmode_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,altmode
+stat-optional charger_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger
+find-path-name-optional sys_pmic_post /sys/devices/platform/soc pmic_glink 128 16 /tmp/expose-control/sys-pmic-post.txt
+find-path-name-optional sys_ucsi_post /sys/devices/platform/soc ucsi 128 16 /tmp/expose-control/sys-ucsi-post.txt
+kmsg-grep-durable-optional kpmic_post pmic_glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-post-149.txt
+kmsg-grep-durable-optional kpdr_post pdr 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pdr-post-149.txt
+kmsg-grep-durable-optional kucsi_post ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-post-149.txt
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

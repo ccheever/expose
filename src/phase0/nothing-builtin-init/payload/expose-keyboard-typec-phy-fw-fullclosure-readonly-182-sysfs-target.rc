@@ -1,0 +1,37 @@
+# Expose stage0 Clear Type-C PD readiness read-only diagnostic with full vendor_dlkm module closure.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - one-shot HAL-gate snapshot after the native dispatch delay, with no role writes.
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-fullclosure-readonly-182-phase.txt version=36,label=d6-clear-typec-phy-fw-fullclosure-readonly-182,phase=start
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_class_port0 /sys/class/typec/port0
+stat-optional class_partner /sys/class/typec/port0-partner
+stat-optional glink_typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+stat-optional glink_partner /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+readlink-optional class_port0_link /sys/class/typec/port0 /expose-metadata/aconfig/expose-clear-class-port0-link-182.txt 256
+readlink-optional class_partner_link /sys/class/typec/port0-partner /expose-metadata/aconfig/expose-clear-class-port0-partner-link-182.txt 256
+list-dir-durable-optional typec_class_snapshot /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-snapshot-182.txt 0
+list-dir-durable-optional typec_port_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-snapshot-182.txt 0
+list-dir-durable-optional typec_partner_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner 80 /expose-metadata/aconfig/expose-clear-typec-partner-snapshot-182.txt 0
+list-dir-durable-optional usb_pd_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/usb_power_delivery 80 /expose-metadata/aconfig/expose-clear-usb-pd-snapshot-182.txt 0
+list-dir-durable-optional usb_role_snapshot /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-snapshot-182.txt 0
+read-file-chunks-optional class_data_snapshot /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-class-data-role-snapshot-182.txt
+read-file-chunks-optional class_power_snapshot /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-class-power-role-snapshot-182.txt
+read-file-chunks-optional class_port_type_snapshot /sys/class/typec/port0/port_type 64 64 /expose-metadata/aconfig/expose-clear-class-port-type-snapshot-182.txt
+read-file-chunks-optional class_power_op_snapshot /sys/class/typec/port0/power_operation_mode 128 64 /expose-metadata/aconfig/expose-clear-class-power-operation-mode-snapshot-182.txt
+read-file-chunks-optional class_partner_pd_snapshot /sys/class/typec/port0-partner/supports_usb_power_delivery 64 64 /expose-metadata/aconfig/expose-clear-class-partner-supports-pd-snapshot-182.txt
+read-file-chunks-optional glink_data_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-glink-data-role-snapshot-182.txt
+read-file-chunks-optional glink_power_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-glink-power-role-snapshot-182.txt
+read-file-chunks-optional glink_power_op_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_operation_mode 128 64 /expose-metadata/aconfig/expose-clear-glink-power-operation-mode-snapshot-182.txt
+read-file-chunks-optional glink_partner_pd_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner/supports_usb_power_delivery 64 64 /expose-metadata/aconfig/expose-clear-glink-partner-supports-pd-snapshot-182.txt
+kmsg-grep-durable-quiet-optional kucsi_snapshot ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-snapshot-182.txt
+kmsg-grep-durable-quiet-optional ktypec_snapshot typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-snapshot-182.txt
+find-path-name-optional xhci_snapshot /sys/devices/platform/soc xhci 64 16 /expose-metadata/aconfig/expose-clear-xhci-find-snapshot-182.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-fullclosure-readonly-182-phase.txt version=36,label=d6-clear-typec-phy-fw-fullclosure-readonly-182,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

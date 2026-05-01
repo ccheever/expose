@@ -1,0 +1,51 @@
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=12,label=d4-clear-smp2p-adsp-sysfs-158,phase=start
+stat-optional smp2p_module /sys/module/smp2p
+stat-optional smp2p_sleepstate_module /sys/module/smp2p_sleepstate
+stat-optional smp2p_adsp_bus /sys/bus/platform/devices/soc:qcom,smp2p-adsp
+stat-optional smp2p_adsp_soc /sys/devices/platform/soc/soc:qcom,smp2p-adsp
+stat-optional smp2p_adsp_slave /sys/devices/platform/soc/soc:qcom,smp2p-adsp/soc:qcom,smp2p-adsp:slave-kernel
+stat-optional q6v5_pas_driver /sys/bus/platform/drivers/qcom_q6v5_pas
+stat-optional adsp_platform /sys/bus/platform/devices/3000000.remoteproc-adsp
+stat-optional adsp_bound /sys/bus/platform/drivers/qcom_q6v5_pas/3000000.remoteproc-adsp
+stat-optional remoteproc_class /sys/class/remoteproc
+stat-optional rpmsg_devices_path /sys/bus/rpmsg/devices
+stat-optional pmic_rpmsg_driver /sys/bus/rpmsg/drivers/pmic_glink_rpmsg
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+list-dir-durable-optional smp2p_adsp_pre /sys/devices/platform/soc/soc:qcom,smp2p-adsp 128 /expose-metadata/aconfig/expose-clear-smp2p-adsp-pre-158.txt 0
+list-dir-durable-optional q6v5_pas_driver_pre /sys/bus/platform/drivers/qcom_q6v5_pas 128 /expose-metadata/aconfig/expose-clear-q6v5-pas-driver-pre-158.txt 0
+list-dir-durable-optional adsp_platform_pre /sys/bus/platform/devices/3000000.remoteproc-adsp 128 /expose-metadata/aconfig/expose-clear-adsp-platform-pre-158.txt 0
+list-dir-durable-optional remoteproc_pre /sys/class/remoteproc 64 /expose-metadata/aconfig/expose-clear-remoteproc-pre-158.txt 0
+list-dir-durable-optional rpmsg_devices_pre /sys/bus/rpmsg/devices 128 /expose-metadata/aconfig/expose-clear-rpmsg-devices-pre-158.txt 0
+list-dir-durable-optional rpmsg_pmic_driver_pre /sys/bus/rpmsg/drivers/pmic_glink_rpmsg 80 /expose-metadata/aconfig/expose-clear-rpmsg-pmic-driver-pre-158.txt 0
+list-dir-durable-optional pmic_parent_pre /sys/devices/platform/soc/soc:qcom,pmic_glink 128 /expose-metadata/aconfig/expose-clear-pmic-parent-pre-158.txt 0
+kmsg-grep-durable-quiet-optional ksmp2p_pre smp2p 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-smp2p-pre-158.txt
+kmsg-grep-durable-quiet-optional kremoteproc_pre remoteproc 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-remoteproc-pre-158.txt
+kmsg-grep-durable-quiet-optional kq6v5_pre q6v5 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-q6v5-pre-158.txt
+kmsg-grep-durable-quiet-optional kadsp_pre adsp 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-adsp-pre-158.txt
+kmsg-grep-durable-quiet-optional kglink_pre glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-glink-pre-158.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=12,label=d4-clear-smp2p-adsp-sysfs-158,phase=after_pre
+sleep 1
+write-file-durable-text marker_after_wait /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=12,label=d4-clear-smp2p-adsp-sysfs-158,phase=after_wait
+stat-optional smp2p_adsp_slave_post /sys/devices/platform/soc/soc:qcom,smp2p-adsp/soc:qcom,smp2p-adsp:slave-kernel
+stat-optional adsp_bound_post /sys/bus/platform/drivers/qcom_q6v5_pas/3000000.remoteproc-adsp
+stat-optional ucsi_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+list-dir-durable-optional smp2p_adsp_post /sys/devices/platform/soc/soc:qcom,smp2p-adsp 128 /expose-metadata/aconfig/expose-clear-smp2p-adsp-post-158.txt 0
+list-dir-durable-optional q6v5_pas_driver_post /sys/bus/platform/drivers/qcom_q6v5_pas 128 /expose-metadata/aconfig/expose-clear-q6v5-pas-driver-post-158.txt 0
+list-dir-durable-optional adsp_platform_post /sys/bus/platform/devices/3000000.remoteproc-adsp 128 /expose-metadata/aconfig/expose-clear-adsp-platform-post-158.txt 0
+list-dir-durable-optional remoteproc_post /sys/class/remoteproc 64 /expose-metadata/aconfig/expose-clear-remoteproc-post-158.txt 0
+list-dir-durable-optional rpmsg_devices_post /sys/bus/rpmsg/devices 128 /expose-metadata/aconfig/expose-clear-rpmsg-devices-post-158.txt 0
+list-dir-durable-optional rpmsg_pmic_driver_post /sys/bus/rpmsg/drivers/pmic_glink_rpmsg 80 /expose-metadata/aconfig/expose-clear-rpmsg-pmic-driver-post-158.txt 0
+list-dir-durable-optional pmic_parent_post /sys/devices/platform/soc/soc:qcom,pmic_glink 128 /expose-metadata/aconfig/expose-clear-pmic-parent-post-158.txt 0
+kmsg-grep-durable-quiet-optional ksmp2p_post smp2p 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-smp2p-post-158.txt
+kmsg-grep-durable-quiet-optional kremoteproc_post remoteproc 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-remoteproc-post-158.txt
+kmsg-grep-durable-quiet-optional kq6v5_post q6v5 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-q6v5-post-158.txt
+kmsg-grep-durable-quiet-optional kadsp_post adsp 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-adsp-post-158.txt
+kmsg-grep-durable-quiet-optional kglink_post glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-glink-post-158.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=12,label=d4-clear-smp2p-adsp-sysfs-158,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

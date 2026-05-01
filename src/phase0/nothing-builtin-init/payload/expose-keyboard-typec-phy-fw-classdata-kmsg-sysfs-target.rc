@@ -1,0 +1,54 @@
+# Expose stage0 Clear public Type-C data-role diagnostic with UCSI kmsg evidence.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - run 168 showed public class data_role=host returns ECOMM; retain UCSI/PMIC evidence without touching the unsafe direct PMIC/UCSI data_role file.
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-kmsg-169-phase.txt version=23,label=d4-clear-typec-phy-fw-classdata-kmsg-169,phase=start
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_class_port0 /sys/class/typec/port0
+stat-optional glink_typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+stat-optional ssusb_role /sys/class/usb_role/a600000.ssusb-role-switch/role
+stat-optional dwc3_role /sys/class/usb_role/a600000.dwc3-role-switch/role
+list-dir-durable-optional typec_class_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-pre-169.txt 0
+list-dir-durable-optional typec_port_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-pre-169.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-pre-169.txt 0
+read-file-chunks-optional class_pref_pre /sys/class/typec/port0/preferred_role 64 64 /expose-metadata/aconfig/expose-clear-class-preferred-role-pre-169.txt
+read-file-chunks-optional class_power_pre /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-class-power-role-pre-169.txt
+read-file-chunks-optional class_data_pre /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-class-data-role-pre-169.txt
+read-file-chunks-optional glink_pref_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/preferred_role 64 64 /expose-metadata/aconfig/expose-clear-glink-preferred-role-pre-169.txt
+read-file-chunks-optional glink_power_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-glink-power-role-pre-169.txt
+read-file-chunks-optional glink_data_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-glink-data-role-pre-169.txt
+kmsg-grep-durable-quiet-optional kucsi_pre UCSI 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-UCSI-pre-169.txt
+kmsg-grep-durable-quiet-optional kucsi_lc_pre ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-pre-169.txt
+kmsg-grep-durable-quiet-optional kpmic_pre PMIC_GLINK 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-PMIC-GLINK-pre-169.txt
+kmsg-grep-durable-quiet-optional kpmic_lc_pre pmic_glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-glink-pre-169.txt
+kmsg-grep-durable-quiet-optional ktypec_pre typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-pre-169.txt
+kmsg-grep-durable-quiet-optional kdwc3_pre dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-pre-169.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-kmsg-169-phase.txt version=23,label=d4-clear-typec-phy-fw-classdata-kmsg-169,phase=after_pre
+write-file-line-optional class_data_host /sys/class/typec/port0/data_role host
+write-file-durable-text marker_after_class_data /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-kmsg-169-phase.txt version=23,label=d4-clear-typec-phy-fw-classdata-kmsg-169,phase=after_class_data
+sleep 1
+list-dir-durable-optional typec_class_post /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-post-169.txt 0
+list-dir-durable-optional typec_port_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-post-169.txt 0
+list-dir-durable-optional usb_role_post /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-post-169.txt 0
+read-file-chunks-optional class_pref_post /sys/class/typec/port0/preferred_role 64 64 /expose-metadata/aconfig/expose-clear-class-preferred-role-post-169.txt
+read-file-chunks-optional class_power_post /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-class-power-role-post-169.txt
+read-file-chunks-optional class_data_post /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-class-data-role-post-169.txt
+read-file-chunks-optional glink_pref_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/preferred_role 64 64 /expose-metadata/aconfig/expose-clear-glink-preferred-role-post-169.txt
+read-file-chunks-optional glink_power_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-glink-power-role-post-169.txt
+read-file-chunks-optional glink_data_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-glink-data-role-post-169.txt
+kmsg-grep-durable-quiet-optional kucsi_post UCSI 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-UCSI-post-169.txt
+kmsg-grep-durable-quiet-optional kucsi_lc_post ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-post-169.txt
+kmsg-grep-durable-quiet-optional kpmic_post PMIC_GLINK 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-PMIC-GLINK-post-169.txt
+kmsg-grep-durable-quiet-optional kpmic_lc_post pmic_glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-glink-post-169.txt
+kmsg-grep-durable-quiet-optional ktypec_post typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-post-169.txt
+kmsg-grep-durable-quiet-optional kdwc3_post dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-post-169.txt
+kmsg-grep-durable-quiet-optional kwrite_post payload_write_file_line 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-write-line-post-169.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-kmsg-169-phase.txt version=23,label=d4-clear-typec-phy-fw-classdata-kmsg-169,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

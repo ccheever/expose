@@ -1,0 +1,38 @@
+# Expose stage0 Clear Type-C PD readiness HID-wait read-only diagnostic.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - poll the stock USB HAL role-switch gate without issuing a role write.
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-pd-hidwait-readonly-175-phase.txt version=29,label=d4-clear-typec-phy-fw-pd-hidwait-readonly-175,phase=start
+wait-path-optional wait_class_port0 /sys/class/typec/port0 20
+write-file-durable-text marker_after_wait /expose-metadata/aconfig/expose-clear-typec-phy-fw-pd-hidwait-readonly-175-phase.txt version=29,label=d4-clear-typec-phy-fw-pd-hidwait-readonly-175,phase=after_wait
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_class_port0 /sys/class/typec/port0
+stat-optional class_partner /sys/class/typec/port0-partner
+stat-optional glink_typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+stat-optional glink_partner /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+readlink-optional class_port0_link /sys/class/typec/port0 /expose-metadata/aconfig/expose-clear-class-port0-link-175.txt 256
+readlink-optional class_partner_link /sys/class/typec/port0-partner /expose-metadata/aconfig/expose-clear-class-port0-partner-link-175.txt 256
+list-dir-durable-optional typec_class_postwait /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-postwait-175.txt 0
+list-dir-durable-optional typec_port_postwait /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-postwait-175.txt 0
+list-dir-durable-optional typec_partner_postwait /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner 80 /expose-metadata/aconfig/expose-clear-typec-partner-postwait-175.txt 0
+list-dir-durable-optional usb_pd_postwait /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/usb_power_delivery 80 /expose-metadata/aconfig/expose-clear-usb-pd-postwait-175.txt 0
+list-dir-durable-optional usb_role_postwait /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-postwait-175.txt 0
+read-file-chunks-optional class_data_postwait /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-class-data-role-postwait-175.txt
+read-file-chunks-optional class_power_postwait /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-class-power-role-postwait-175.txt
+read-file-chunks-optional class_port_type_postwait /sys/class/typec/port0/port_type 64 64 /expose-metadata/aconfig/expose-clear-class-port-type-postwait-175.txt
+read-file-chunks-optional class_power_op_postwait /sys/class/typec/port0/power_operation_mode 128 64 /expose-metadata/aconfig/expose-clear-class-power-operation-mode-postwait-175.txt
+read-file-chunks-optional class_partner_pd_postwait /sys/class/typec/port0-partner/supports_usb_power_delivery 64 64 /expose-metadata/aconfig/expose-clear-class-partner-supports-pd-postwait-175.txt
+read-file-chunks-optional glink_data_postwait /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-glink-data-role-postwait-175.txt
+read-file-chunks-optional glink_power_postwait /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-glink-power-role-postwait-175.txt
+read-file-chunks-optional glink_power_op_postwait /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_operation_mode 128 64 /expose-metadata/aconfig/expose-clear-glink-power-operation-mode-postwait-175.txt
+read-file-chunks-optional glink_partner_pd_postwait /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner/supports_usb_power_delivery 64 64 /expose-metadata/aconfig/expose-clear-glink-partner-supports-pd-postwait-175.txt
+kmsg-grep-durable-quiet-optional kucsi_postwait ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-postwait-175.txt
+kmsg-grep-durable-quiet-optional ktypec_postwait typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-postwait-175.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-pd-hidwait-readonly-175-phase.txt version=29,label=d4-clear-typec-phy-fw-pd-hidwait-readonly-175,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

@@ -1,0 +1,25 @@
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=6,label=d4-clear-ucsi-step-no-ucsi-post-152,phase=start
+stat-optional pmic_parent /sys/devices/platform/soc/soc:qcom,pmic_glink
+stat-optional pmic_log /sys/devices/platform/soc/soc:qcom,pmic_glink_log
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional altmode_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,altmode
+stat-optional charger_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger
+kmsg-grep-durable-optional kpmic_pre pmic_glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-pre-152.txt
+kmsg-grep-durable-optional kpdr_pre pdr 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pdr-pre-152.txt
+kmsg-grep-durable-optional krpmsg_pre rpmsg 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-rpmsg-pre-152.txt
+kmsg-grep-durable-optional kucsi_pre ucsi 8192 32 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-pre-152.txt
+write-file-durable-text marker_after_pre_greps /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=6,label=d4-clear-ucsi-step-no-ucsi-post-152,phase=after_pre_greps
+stat-optional ucsi_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional altmode_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,altmode
+stat-optional charger_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger
+kmsg-grep-durable-optional kpmic_post pmic_glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-post-152.txt
+kmsg-grep-durable-optional kpdr_post pdr 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pdr-post-152.txt
+kmsg-grep-durable-optional krpmsg_post rpmsg 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-rpmsg-post-152.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=6,label=d4-clear-ucsi-step-no-ucsi-post-152,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

@@ -1,0 +1,34 @@
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=10,label=d4-clear-pmiclink-sysfs-156,phase=start
+stat-optional pmic_parent /sys/devices/platform/soc/soc:qcom,pmic_glink
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional altmode_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,altmode
+stat-optional charger_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger
+stat-optional remoteproc_class /sys/class/remoteproc
+stat-optional rpmsg_devices_path /sys/bus/rpmsg/devices
+stat-optional pmic_rpmsg_driver /sys/bus/rpmsg/drivers/pmic_glink_rpmsg
+list-dir-durable-optional remoteproc_pre /sys/class/remoteproc 64 /expose-metadata/aconfig/expose-clear-remoteproc-pre-156.txt 0
+list-dir-durable-optional rpmsg_devices_pre /sys/bus/rpmsg/devices 128 /expose-metadata/aconfig/expose-clear-rpmsg-devices-pre-156.txt 0
+list-dir-durable-optional rpmsg_pmic_driver_pre /sys/bus/rpmsg/drivers/pmic_glink_rpmsg 80 /expose-metadata/aconfig/expose-clear-rpmsg-pmic-driver-pre-156.txt 0
+list-dir-durable-optional pmic_parent_pre /sys/devices/platform/soc/soc:qcom,pmic_glink 128 /expose-metadata/aconfig/expose-clear-pmic-parent-pre-156.txt 0
+kmsg-grep-durable-quiet-optional kpmicrtr_pre PMIC_RTR 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-rtr-pre-156.txt
+kmsg-grep-durable-quiet-optional kpmiclogs_pre PMIC_LOGS 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-logs-pre-156.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=10,label=d4-clear-pmiclink-sysfs-156,phase=after_pre
+sleep 1
+write-file-durable-text marker_after_wait /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=10,label=d4-clear-pmiclink-sysfs-156,phase=after_wait
+stat-optional ucsi_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional altmode_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,altmode
+stat-optional charger_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger
+list-dir-durable-optional remoteproc_post /sys/class/remoteproc 64 /expose-metadata/aconfig/expose-clear-remoteproc-post-156.txt 0
+list-dir-durable-optional rpmsg_devices_post /sys/bus/rpmsg/devices 128 /expose-metadata/aconfig/expose-clear-rpmsg-devices-post-156.txt 0
+list-dir-durable-optional rpmsg_pmic_driver_post /sys/bus/rpmsg/drivers/pmic_glink_rpmsg 80 /expose-metadata/aconfig/expose-clear-rpmsg-pmic-driver-post-156.txt 0
+list-dir-durable-optional pmic_parent_post /sys/devices/platform/soc/soc:qcom,pmic_glink 128 /expose-metadata/aconfig/expose-clear-pmic-parent-post-156.txt 0
+kmsg-grep-durable-quiet-optional kpmicrtr_post PMIC_RTR 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-rtr-post-156.txt
+kmsg-grep-durable-quiet-optional kpmiclogs_post PMIC_LOGS 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-pmic-logs-post-156.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=10,label=d4-clear-pmiclink-sysfs-156,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

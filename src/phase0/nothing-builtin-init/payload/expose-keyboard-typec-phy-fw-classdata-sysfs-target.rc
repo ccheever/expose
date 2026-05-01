@@ -1,0 +1,26 @@
+# Expose stage0 Clear class Type-C data-role-only diagnostic.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - run 167 reset on direct PMIC/UCSI data_role=host; isolate whether the class data_role path succeeds or only fails harmlessly.
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-168-phase.txt version=22,label=d4-clear-typec-phy-fw-classdata-168,phase=start
+stat-optional typec_class_port0 /sys/class/typec/port0
+stat-optional class_data_role /sys/class/typec/port0/data_role
+stat-optional glink_data_role /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+list-dir-durable-optional typec_class_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-pre-168.txt 0
+list-dir-durable-optional typec_port_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-pre-168.txt 0
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-168-phase.txt version=22,label=d4-clear-typec-phy-fw-classdata-168,phase=after_pre
+write-file-line-optional class_data_host /sys/class/typec/port0/data_role host
+write-file-durable-text marker_after_class_data /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-168-phase.txt version=22,label=d4-clear-typec-phy-fw-classdata-168,phase=after_class_data
+sleep 1
+list-dir-durable-optional typec_class_post /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-post-168.txt 0
+list-dir-durable-optional typec_port_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-post-168.txt 0
+kmsg-grep-durable-quiet-optional kwrite_post payload_write_file_line 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-write-line-post-168.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-classdata-168-phase.txt version=22,label=d4-clear-typec-phy-fw-classdata-168,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

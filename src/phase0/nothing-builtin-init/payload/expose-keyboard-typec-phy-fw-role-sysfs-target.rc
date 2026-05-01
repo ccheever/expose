@@ -1,0 +1,76 @@
+# Expose stage0 Clear firmware-staged Type-C role diagnostic with exact eUSB2 PHY suppliers.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - run 160 left a600000.ssusb deferred on HS PHY; this keeps the same bounded Clear role request while testing the recovery eUSB2 PHY supplier set.
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-role-161-phase.txt version=15,label=d4-clear-typec-phy-fw-role-161,phase=start
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+stat-optional ssusb_role /sys/class/usb_role/a600000.ssusb-role-switch/role
+stat-optional dwc3_role /sys/class/usb_role/a600000.dwc3-role-switch/role
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+stat-optional phy_snps_eusb2 /sys/module/phy_msm_snps_eusb2
+stat-optional phy_m31_eusb2 /sys/module/phy_msm_m31_eusb2
+stat-optional repeater_pmic_eusb2 /sys/module/repeater_qti_pmic_eusb2
+list-dir-durable-optional typec_class_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-pre-161.txt 0
+list-dir-durable-optional typec_port_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-pre-161.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-pre-161.txt 0
+list-dir-durable-optional power_supply_pre /sys/class/power_supply 128 /expose-metadata/aconfig/expose-clear-power-supply-pre-161.txt 0
+list-dir-durable-optional ucsi_power_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply 64 /expose-metadata/aconfig/expose-clear-ucsi-power-pre-161.txt 0
+list-dir-durable-optional ssusb_pre /sys/devices/platform/soc/a600000.ssusb 128 /expose-metadata/aconfig/expose-clear-ssusb-pre-161.txt 0
+list-dir-durable-optional dwc3_pre /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3 128 /expose-metadata/aconfig/expose-clear-dwc3-pre-161.txt 0
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-usb-devices-pre-161.txt 0
+read-file-chunks-optional glink_data_role_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-glink-data-role-pre-161.txt
+read-file-chunks-optional glink_power_role_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-glink-power-role-pre-161.txt
+read-file-chunks-optional glink_pref_role_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/preferred_role 64 64 /expose-metadata/aconfig/expose-clear-glink-preferred-role-pre-161.txt
+read-file-chunks-optional role_ssusb_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-ssusb-pre-161.txt
+read-file-chunks-optional role_dwc3_pre /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-dwc3-pre-161.txt
+read-file-chunks-optional ssusb_mode_pre /sys/devices/platform/soc/a600000.ssusb/mode 64 64 /expose-metadata/aconfig/expose-clear-ssusb-mode-pre-161.txt
+read-file-chunks-optional ssusb_dynamic_pre /sys/devices/platform/soc/a600000.ssusb/dynamic_disable 64 64 /expose-metadata/aconfig/expose-clear-ssusb-dynamic-pre-161.txt
+read-file-chunks-optional ssusb_bus_vote_pre /sys/devices/platform/soc/a600000.ssusb/bus_vote 64 64 /expose-metadata/aconfig/expose-clear-ssusb-bus-vote-pre-161.txt
+read-file-chunks-optional usb_online_pre /sys/class/power_supply/usb/online 64 64 /expose-metadata/aconfig/expose-clear-usb-online-pre-161.txt
+read-file-chunks-optional usb_present_pre /sys/class/power_supply/usb/present 64 64 /expose-metadata/aconfig/expose-clear-usb-present-pre-161.txt
+find-path-name-optional xhci_pre /sys/devices/platform/soc xhci 64 16 /expose-metadata/aconfig/expose-clear-xhci-find-pre-161.txt
+kmsg-grep-durable-quiet-optional kucsi_pre ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-pre-161.txt
+kmsg-grep-durable-quiet-optional ktypec_pre typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-pre-161.txt
+kmsg-grep-durable-quiet-optional kdwc3_pre dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-pre-161.txt
+kmsg-grep-durable-quiet-optional kphy_pre phy 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-phy-pre-161.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-typec-phy-fw-role-161-phase.txt version=15,label=d4-clear-typec-phy-fw-role-161,phase=after_pre
+write-file-line-optional udc_soft_off /sys/class/udc/a600000.dwc3/soft_connect 0
+write-file-line-optional class_pref_source /sys/class/typec/port0/preferred_role source
+write-file-line-optional class_power_source /sys/class/typec/port0/power_role source
+write-file-line-optional class_data_host /sys/class/typec/port0/data_role host
+write-file-line-optional glink_pref_source /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/preferred_role source
+write-file-line-optional glink_power_source /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role source
+write-file-line-optional glink_data_host /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role host
+write-file-line-optional ssusb_role_host /sys/class/usb_role/a600000.ssusb-role-switch/role host
+write-file-line-optional dwc3_role_host /sys/class/usb_role/a600000.dwc3-role-switch/role host
+write-file-durable-text marker_after_role /expose-metadata/aconfig/expose-clear-typec-phy-fw-role-161-phase.txt version=15,label=d4-clear-typec-phy-fw-role-161,phase=after_role
+sleep 2
+keyboard-hostdiag-observe-loop d4-clear-typec-phy-fw-role-161 25 0 1 /expose-metadata/aconfig/expose-clear-keyboard-observe-161.txt
+write-file-durable-text marker_after_observe /expose-metadata/aconfig/expose-clear-typec-phy-fw-role-161-phase.txt version=15,label=d4-clear-typec-phy-fw-role-161,phase=after_observe
+list-dir-durable-optional typec_class_post /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-post-161.txt 0
+list-dir-durable-optional typec_port_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-post-161.txt 0
+list-dir-durable-optional usb_role_post /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-post-161.txt 0
+list-dir-durable-optional power_supply_post /sys/class/power_supply 128 /expose-metadata/aconfig/expose-clear-power-supply-post-161.txt 0
+list-dir-durable-optional ucsi_power_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply 64 /expose-metadata/aconfig/expose-clear-ucsi-power-post-161.txt 0
+list-dir-durable-optional ssusb_post /sys/devices/platform/soc/a600000.ssusb 128 /expose-metadata/aconfig/expose-clear-ssusb-post-161.txt 0
+list-dir-durable-optional dwc3_post /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3 128 /expose-metadata/aconfig/expose-clear-dwc3-post-161.txt 0
+list-dir-durable-optional usb_devices_post /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-usb-devices-post-161.txt 0
+read-file-chunks-optional glink_data_role_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-glink-data-role-post-161.txt
+read-file-chunks-optional glink_power_role_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-glink-power-role-post-161.txt
+read-file-chunks-optional role_ssusb_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-ssusb-post-161.txt
+read-file-chunks-optional role_dwc3_post /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-dwc3-post-161.txt
+find-path-name-optional xhci_post /sys/devices/platform/soc xhci 64 16 /expose-metadata/aconfig/expose-clear-xhci-find-post-161.txt
+kmsg-grep-durable-quiet-optional kucsi_post ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-post-161.txt
+kmsg-grep-durable-quiet-optional ktypec_post typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-post-161.txt
+kmsg-grep-durable-quiet-optional kdwc3_post dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-post-161.txt
+kmsg-grep-durable-quiet-optional kphy_post phy 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-phy-post-161.txt
+kmsg-grep-durable-quiet-optional kwrite_post payload_write_file_line 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-write-line-post-161.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-role-161-phase.txt version=15,label=d4-clear-typec-phy-fw-role-161,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

@@ -1,0 +1,47 @@
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=11,label=d4-clear-adsp-pas-sysfs-157,phase=start
+stat-optional q6v5_pas_driver /sys/bus/platform/drivers/qcom_q6v5_pas
+stat-optional adsp_platform /sys/bus/platform/devices/3000000.remoteproc-adsp
+stat-optional adsp_soc /sys/devices/platform/soc/3000000.remoteproc-adsp
+stat-optional adsp_bound /sys/bus/platform/drivers/qcom_q6v5_pas/3000000.remoteproc-adsp
+stat-optional remoteproc_class /sys/class/remoteproc
+stat-optional rpmsg_devices_path /sys/bus/rpmsg/devices
+stat-optional pmic_rpmsg_driver /sys/bus/rpmsg/drivers/pmic_glink_rpmsg
+stat-optional pmic_parent /sys/devices/platform/soc/soc:qcom,pmic_glink
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+list-dir-durable-optional remoteproc_pre /sys/class/remoteproc 64 /expose-metadata/aconfig/expose-clear-remoteproc-pre-157.txt 0
+list-dir-durable-optional rpmsg_devices_pre /sys/bus/rpmsg/devices 128 /expose-metadata/aconfig/expose-clear-rpmsg-devices-pre-157.txt 0
+list-dir-durable-optional q6v5_pas_driver_pre /sys/bus/platform/drivers/qcom_q6v5_pas 128 /expose-metadata/aconfig/expose-clear-q6v5-pas-driver-pre-157.txt 0
+list-dir-durable-optional adsp_platform_pre /sys/bus/platform/devices/3000000.remoteproc-adsp 128 /expose-metadata/aconfig/expose-clear-adsp-platform-pre-157.txt 0
+list-dir-durable-optional rpmsg_pmic_driver_pre /sys/bus/rpmsg/drivers/pmic_glink_rpmsg 80 /expose-metadata/aconfig/expose-clear-rpmsg-pmic-driver-pre-157.txt 0
+list-dir-durable-optional pmic_parent_pre /sys/devices/platform/soc/soc:qcom,pmic_glink 128 /expose-metadata/aconfig/expose-clear-pmic-parent-pre-157.txt 0
+kmsg-grep-durable-quiet-optional kremoteproc_pre remoteproc 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-remoteproc-pre-157.txt
+kmsg-grep-durable-quiet-optional kq6v5_pre q6v5 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-q6v5-pre-157.txt
+kmsg-grep-durable-quiet-optional kadsp_pre adsp 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-adsp-pre-157.txt
+kmsg-grep-durable-quiet-optional kfirmware_pre firmware 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-firmware-pre-157.txt
+kmsg-grep-durable-quiet-optional kglink_pre glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-glink-pre-157.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=11,label=d4-clear-adsp-pas-sysfs-157,phase=after_pre
+sleep 1
+write-file-durable-text marker_after_wait /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=11,label=d4-clear-adsp-pas-sysfs-157,phase=after_wait
+stat-optional q6v5_pas_driver_post /sys/bus/platform/drivers/qcom_q6v5_pas
+stat-optional adsp_platform_post /sys/bus/platform/devices/3000000.remoteproc-adsp
+stat-optional adsp_bound_post /sys/bus/platform/drivers/qcom_q6v5_pas/3000000.remoteproc-adsp
+stat-optional ucsi_child_post /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+list-dir-durable-optional remoteproc_post /sys/class/remoteproc 64 /expose-metadata/aconfig/expose-clear-remoteproc-post-157.txt 0
+list-dir-durable-optional rpmsg_devices_post /sys/bus/rpmsg/devices 128 /expose-metadata/aconfig/expose-clear-rpmsg-devices-post-157.txt 0
+list-dir-durable-optional q6v5_pas_driver_post /sys/bus/platform/drivers/qcom_q6v5_pas 128 /expose-metadata/aconfig/expose-clear-q6v5-pas-driver-post-157.txt 0
+list-dir-durable-optional adsp_platform_post /sys/bus/platform/devices/3000000.remoteproc-adsp 128 /expose-metadata/aconfig/expose-clear-adsp-platform-post-157.txt 0
+list-dir-durable-optional rpmsg_pmic_driver_post /sys/bus/rpmsg/drivers/pmic_glink_rpmsg 80 /expose-metadata/aconfig/expose-clear-rpmsg-pmic-driver-post-157.txt 0
+list-dir-durable-optional pmic_parent_post /sys/devices/platform/soc/soc:qcom,pmic_glink 128 /expose-metadata/aconfig/expose-clear-pmic-parent-post-157.txt 0
+kmsg-grep-durable-quiet-optional kremoteproc_post remoteproc 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-remoteproc-post-157.txt
+kmsg-grep-durable-quiet-optional kq6v5_post q6v5 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-q6v5-post-157.txt
+kmsg-grep-durable-quiet-optional kadsp_post adsp 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-adsp-post-157.txt
+kmsg-grep-durable-quiet-optional kfirmware_post firmware 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-firmware-post-157.txt
+kmsg-grep-durable-quiet-optional kglink_post glink 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-glink-post-157.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt version=11,label=d4-clear-adsp-pas-sysfs-157,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

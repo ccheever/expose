@@ -1,0 +1,36 @@
+# Expose stage0 Clear Type-C PD readiness dispatch-delay read-only diagnostic.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - rerun the run 176 one-shot HAL-gate snapshot with the firmware-staged ADSP/PMIC module closure restored.
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-pd-dispatchdelay-readonly-177-phase.txt version=31,label=d4-clear-typec-phy-fw-pd-dispatchdelay-readonly-177,phase=start
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_class_port0 /sys/class/typec/port0
+stat-optional class_partner /sys/class/typec/port0-partner
+stat-optional glink_typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+stat-optional glink_partner /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+readlink-optional class_port0_link /sys/class/typec/port0 /expose-metadata/aconfig/expose-clear-class-port0-link-177.txt 256
+readlink-optional class_partner_link /sys/class/typec/port0-partner /expose-metadata/aconfig/expose-clear-class-port0-partner-link-177.txt 256
+list-dir-durable-optional typec_class_snapshot /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-snapshot-177.txt 0
+list-dir-durable-optional typec_port_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-snapshot-177.txt 0
+list-dir-durable-optional typec_partner_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner 80 /expose-metadata/aconfig/expose-clear-typec-partner-snapshot-177.txt 0
+list-dir-durable-optional usb_pd_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/usb_power_delivery 80 /expose-metadata/aconfig/expose-clear-usb-pd-snapshot-177.txt 0
+list-dir-durable-optional usb_role_snapshot /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-snapshot-177.txt 0
+read-file-chunks-optional class_data_snapshot /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-class-data-role-snapshot-177.txt
+read-file-chunks-optional class_power_snapshot /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-class-power-role-snapshot-177.txt
+read-file-chunks-optional class_port_type_snapshot /sys/class/typec/port0/port_type 64 64 /expose-metadata/aconfig/expose-clear-class-port-type-snapshot-177.txt
+read-file-chunks-optional class_power_op_snapshot /sys/class/typec/port0/power_operation_mode 128 64 /expose-metadata/aconfig/expose-clear-class-power-operation-mode-snapshot-177.txt
+read-file-chunks-optional class_partner_pd_snapshot /sys/class/typec/port0-partner/supports_usb_power_delivery 64 64 /expose-metadata/aconfig/expose-clear-class-partner-supports-pd-snapshot-177.txt
+read-file-chunks-optional glink_data_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-glink-data-role-snapshot-177.txt
+read-file-chunks-optional glink_power_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-glink-power-role-snapshot-177.txt
+read-file-chunks-optional glink_power_op_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/power_operation_mode 128 64 /expose-metadata/aconfig/expose-clear-glink-power-operation-mode-snapshot-177.txt
+read-file-chunks-optional glink_partner_pd_snapshot /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/port0-partner/supports_usb_power_delivery 64 64 /expose-metadata/aconfig/expose-clear-glink-partner-supports-pd-snapshot-177.txt
+kmsg-grep-durable-quiet-optional kucsi_snapshot ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-snapshot-177.txt
+kmsg-grep-durable-quiet-optional ktypec_snapshot typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-snapshot-177.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-pd-dispatchdelay-readonly-177-phase.txt version=31,label=d4-clear-typec-phy-fw-pd-dispatchdelay-readonly-177,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

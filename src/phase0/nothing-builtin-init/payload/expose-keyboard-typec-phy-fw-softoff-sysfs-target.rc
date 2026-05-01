@@ -1,0 +1,42 @@
+# Expose stage0 Clear firmware-staged DWC3 soft-disconnect split diagnostic.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - run 161 stopped after the pre-role marker; split the first UDC soft-connect action from later Type-C role writes.
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-softoff-164-phase.txt version=18,label=d4-clear-typec-phy-fw-softoff-164,phase=start
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+stat-optional ssusb_role /sys/class/usb_role/a600000.ssusb-role-switch/role
+stat-optional dwc3_role /sys/class/usb_role/a600000.dwc3-role-switch/role
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+stat-optional udc /sys/class/udc/a600000.dwc3
+list-dir-durable-optional typec_class_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-pre-164.txt 0
+list-dir-durable-optional typec_port_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-pre-164.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-pre-164.txt 0
+list-dir-durable-optional ssusb_pre /sys/devices/platform/soc/a600000.ssusb 128 /expose-metadata/aconfig/expose-clear-ssusb-pre-164.txt 0
+list-dir-durable-optional dwc3_pre /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3 128 /expose-metadata/aconfig/expose-clear-dwc3-pre-164.txt 0
+list-dir-durable-optional udc_pre /sys/class/udc/a600000.dwc3 128 /expose-metadata/aconfig/expose-clear-udc-pre-164.txt 0
+read-file-chunks-optional udc_soft_pre /sys/class/udc/a600000.dwc3/soft_connect 64 64 /expose-metadata/aconfig/expose-clear-udc-soft-pre-164.txt
+read-file-chunks-optional role_ssusb_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-ssusb-pre-164.txt
+read-file-chunks-optional role_dwc3_pre /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-dwc3-pre-164.txt
+kmsg-grep-durable-quiet-optional kdwc3_pre dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-pre-164.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-typec-phy-fw-softoff-164-phase.txt version=18,label=d4-clear-typec-phy-fw-softoff-164,phase=after_pre
+write-file-line-optional udc_soft_off /sys/class/udc/a600000.dwc3/soft_connect 0
+write-file-durable-text marker_after_softoff /expose-metadata/aconfig/expose-clear-typec-phy-fw-softoff-164-phase.txt version=18,label=d4-clear-typec-phy-fw-softoff-164,phase=after_softoff
+sleep 1
+list-dir-durable-optional typec_class_post /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-post-164.txt 0
+list-dir-durable-optional usb_role_post /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-post-164.txt 0
+list-dir-durable-optional ssusb_post /sys/devices/platform/soc/a600000.ssusb 128 /expose-metadata/aconfig/expose-clear-ssusb-post-164.txt 0
+list-dir-durable-optional dwc3_post /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3 128 /expose-metadata/aconfig/expose-clear-dwc3-post-164.txt 0
+list-dir-durable-optional udc_post /sys/class/udc/a600000.dwc3 128 /expose-metadata/aconfig/expose-clear-udc-post-164.txt 0
+read-file-chunks-optional udc_soft_post /sys/class/udc/a600000.dwc3/soft_connect 64 64 /expose-metadata/aconfig/expose-clear-udc-soft-post-164.txt
+read-file-chunks-optional role_ssusb_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-ssusb-post-164.txt
+read-file-chunks-optional role_dwc3_post /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-role-dwc3-post-164.txt
+kmsg-grep-durable-quiet-optional kdwc3_post dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-post-164.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-softoff-164-phase.txt version=18,label=d4-clear-typec-phy-fw-softoff-164,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

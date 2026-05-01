@@ -1,0 +1,30 @@
+# Expose stage0 Clear firmware-staged Type-C/DWC3 pre-role baseline diagnostic.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - isolate the complete firmware + recovery PHY baseline from hostdiag sampling and role writes.
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-preonly-163-phase.txt version=17,label=d4-clear-typec-phy-fw-preonly-163,phase=start
+stat-optional ucsi_child /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+stat-optional ssusb_role /sys/class/usb_role/a600000.ssusb-role-switch/role
+stat-optional dwc3_role /sys/class/usb_role/a600000.dwc3-role-switch/role
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+list-dir-durable-optional typec_class_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-pre-163.txt 0
+list-dir-durable-optional typec_port_pre /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0 128 /expose-metadata/aconfig/expose-clear-typec-port0-pre-163.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-pre-163.txt 0
+list-dir-durable-optional power_supply_pre /sys/class/power_supply 128 /expose-metadata/aconfig/expose-clear-power-supply-pre-163.txt 0
+list-dir-durable-optional ssusb_pre /sys/devices/platform/soc/a600000.ssusb 128 /expose-metadata/aconfig/expose-clear-ssusb-pre-163.txt 0
+list-dir-durable-optional dwc3_pre /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3 128 /expose-metadata/aconfig/expose-clear-dwc3-pre-163.txt 0
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-usb-devices-pre-163.txt 0
+kmsg-grep-durable-quiet-optional kucsi_pre ucsi 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-pre-163.txt
+kmsg-grep-durable-quiet-optional ktypec_pre typec 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-typec-pre-163.txt
+kmsg-grep-durable-quiet-optional kdwc3_pre dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-pre-163.txt
+kmsg-grep-durable-quiet-optional kxhci_pre xhci 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-xhci-pre-163.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-typec-phy-fw-preonly-163-phase.txt version=17,label=d4-clear-typec-phy-fw-preonly-163,phase=after_pre
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-preonly-163-phase.txt version=17,label=d4-clear-typec-phy-fw-preonly-163,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto
