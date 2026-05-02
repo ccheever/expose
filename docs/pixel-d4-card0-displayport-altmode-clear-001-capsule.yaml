@@ -31,19 +31,21 @@ topology:
 
 artifact:
   label: pixel-d4-card0-displayport-altmode-clear-001
-  image_path: TBD-after-build
-  image_sha256: TBD-after-build
+  image_path: /home/ccheever/expose-build/images/pixel-d4-card0-displayport-altmode-clear-001/init_boot.img
+  image_sha256: 0f73346df84b2e3d41564189e4b2639d75745a960ee1c74e713cbb7e8a2e771a
+  build_host: expose-builder-pixel-a (Hetzner Builder 1)
+  build_commit: d03ccf644cfc5e35b02153898dd0d10808a2d573
+  build_log_sha256: 68753ee1461a7af2cdbcb5c71e710b8eeeef9a188d3ebab029596f0c0f4c5683
   payload_paths:
     - src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-stock-role-dp-clear-display-first.rc
   payload_sha256:
-    - TBD-after-build
+    - 93d68cdc2776af071ece6087cd34fe90f61e243670bde40bd553e375170930b6
   rc_files:
     - expose-drm-pixel-card0-typec-stock-role-dp-clear-display-first.rc
   module_lists:
     - scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load
   module_list_sha256:
-    - TBD-after-build
-  root_tree_manifest: TBD-after-build
+    - e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66
 
 writes:
   class: dwc-dptx-altmode-clear-plus-public-class-typec
