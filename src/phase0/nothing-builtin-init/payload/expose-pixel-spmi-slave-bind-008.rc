@@ -1,0 +1,42 @@
+# Pixel SPMI slave bind diagnostic.
+# Probe 007 found 8 SPMI slaves at /sys/bus/spmi/devices/0-{01..0f} but the
+# tcpc role-switch's supplier link names "spmi-max77759tcpc" which doesn't
+# appear under /sys/bus/spmi/devices. The tcpc role-switch has suffix @4
+# suggesting SPMI address 0-04 is max77759tcpc. This probe inventories the
+# uevent + driver symlink for each SPMI slave, plus lists the devices bound
+# to each SPMI driver.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-role-switch-supplier-bind
+log begin pixel spmi slave bind 008 payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+
+sleep 5
+
+# Per-slave uevents — confirms compatible / driver name.
+dump-sysfs-to-durable-optional spmi_0_01 /sys/bus/spmi/devices/0-01/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-01.txt 256
+dump-sysfs-to-durable-optional spmi_0_02 /sys/bus/spmi/devices/0-02/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-02.txt 256
+dump-sysfs-to-durable-optional spmi_0_03 /sys/bus/spmi/devices/0-03/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-03.txt 256
+dump-sysfs-to-durable-optional spmi_0_04 /sys/bus/spmi/devices/0-04/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-04.txt 256
+dump-sysfs-to-durable-optional spmi_0_05 /sys/bus/spmi/devices/0-05/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-05.txt 256
+dump-sysfs-to-durable-optional spmi_0_06 /sys/bus/spmi/devices/0-06/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-06.txt 256
+dump-sysfs-to-durable-optional spmi_0_07 /sys/bus/spmi/devices/0-07/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-07.txt 256
+dump-sysfs-to-durable-optional spmi_0_0f /sys/bus/spmi/devices/0-0f/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-0f.txt 256
+dump-sysfs-to-durable-optional spmi_0_ctrl /sys/bus/spmi/devices/spmi-0/uevent /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-ctrl.txt 256
+
+# Per-driver bound-device lists.
+list-dir-durable-optional drv_max77759tcpc /sys/bus/spmi/drivers/max77759tcpc-spmi 64 /expose-metadata/aconfig/expose-pixel-d4-008-drv-max77759tcpc.txt
+list-dir-durable-optional drv_max77779_pmic /sys/bus/spmi/drivers/max77779-pmic 64 /expose-metadata/aconfig/expose-pixel-d4-008-drv-max77779-pmic.txt
+list-dir-durable-optional drv_max77779_charger /sys/bus/spmi/drivers/max77779-charger 64 /expose-metadata/aconfig/expose-pixel-d4-008-drv-max77779-charger.txt
+list-dir-durable-optional drv_max77779_fg /sys/bus/spmi/drivers/max77779-fg 64 /expose-metadata/aconfig/expose-pixel-d4-008-drv-max77779-fg.txt
+list-dir-durable-optional drv_max77779_sp /sys/bus/spmi/drivers/max77779-sp 64 /expose-metadata/aconfig/expose-pixel-d4-008-drv-max77779-sp.txt
+list-dir-durable-optional drv_max77779_vimon /sys/bus/spmi/drivers/max77779-vimon 64 /expose-metadata/aconfig/expose-pixel-d4-008-drv-max77779-vimon.txt
+list-dir-durable-optional drv_max77779_i2cm /sys/bus/spmi/drivers/max77779_i2cm 64 /expose-metadata/aconfig/expose-pixel-d4-008-drv-max77779-i2cm.txt
+
+# Per-slave driver symlink target (will fail if not bound).
+dump-sysfs-to-durable-optional spmi_0_04_modalias /sys/bus/spmi/devices/0-04/modalias /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-04-modalias.txt 256
+dump-sysfs-to-durable-optional spmi_0_05_modalias /sys/bus/spmi/devices/0-05/modalias /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-05-modalias.txt 256
+dump-sysfs-to-durable-optional spmi_0_06_modalias /sys/bus/spmi/devices/0-06/modalias /expose-metadata/aconfig/expose-pixel-d4-008-spmi-0-06-modalias.txt 256
+
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-008-marker.txt label=pixel-d4-spmi-slave-bind-008
+log done pixel spmi slave bind 008 payload
