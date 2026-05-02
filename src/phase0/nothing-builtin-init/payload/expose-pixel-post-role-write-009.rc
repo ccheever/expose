@@ -1,0 +1,45 @@
+# Pixel post-role-write durable state capture.
+# Probes 002-008 captured pre-role-write state. Probe 009 fires the
+# typec-stock-role action (drm-target-smoke with the 45s host-force-delay
+# label that drives the C-side port0 power_role=source / data_role=host
+# writes), then captures the post-role-write state into /metadata/aconfig.
+# This is what probe 001 should have produced if typec-stock-role wrote
+# the durable marker.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-displayport-altmode-clear
+log begin pixel post-role-write 009 payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+
+# Pre-state captures (mode1/active is writable; clear DP altmode in case it gates the role switch).
+dump-sysfs-to-durable-optional dp_enabled_pre /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-009-dp-enabled-pre.txt 64
+dump-sysfs-to-durable-optional mode1_pre /sys/class/typec/port0/port0.0/mode1/active /expose-metadata/aconfig/expose-pixel-d4-009-mode1-pre.txt 64
+dump-sysfs-to-durable-optional port0_data_pre /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-009-port0-data-pre.txt 64
+dump-sysfs-to-durable-optional port0_power_pre /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-009-port0-power-pre.txt 64
+dump-sysfs-to-durable-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-009-role-c450-pre.txt 64
+
+# Clear DP altmode before the role action.
+write-file-line-optional dp_clear /sys/module/dwc_dptx/parameters/dp_enabled 0
+write-file-line-optional mode1_clear /sys/class/typec/port0/port0.0/mode1/active no
+
+# Drive the typec-stock-role action via drm-target-smoke. Hold 60s so the
+# 45s host-force-delay fires + leaves 15s of post-write settle time.
+drm-inventory pixel-card0-009-inventory /dev/dri/card0 10 /tmp/expose-control/drm-inventory.txt 16 48
+drm-target-smoke pixel-card0-009-stock-role-dp-clear /dev/dri/card0 10 60 /tmp/expose-control/drm-typec-stock-role.txt 497 31 252 1344 2992 typec-stock-role-display-first
+
+# Post-state captures.
+dump-sysfs-to-durable-optional dp_enabled_post /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-009-dp-enabled-post.txt 64
+dump-sysfs-to-durable-optional mode1_post /sys/class/typec/port0/port0.0/mode1/active /expose-metadata/aconfig/expose-pixel-d4-009-mode1-post.txt 64
+dump-sysfs-to-durable-optional port0_data_post /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-009-port0-data-post.txt 64
+dump-sysfs-to-durable-optional port0_power_post /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-009-port0-power-post.txt 64
+dump-sysfs-to-durable-optional role_c450_post /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-009-role-c450-post.txt 64
+dump-sysfs-to-durable-optional role_repeater_post /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-009-role-repeater-post.txt 64
+dump-sysfs-to-durable-optional xhci_uevent_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/uevent /expose-metadata/aconfig/expose-pixel-d4-009-xhci-uevent-post.txt 256
+dump-sysfs-to-durable-optional usb_present_post /sys/class/power_supply/usb/present /expose-metadata/aconfig/expose-pixel-d4-009-usb-present-post.txt 32
+dump-sysfs-to-durable-optional tcpm_online_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online /expose-metadata/aconfig/expose-pixel-d4-009-tcpm-online-post.txt 32
+list-dir-durable-optional simple_usb_post /sys/devices/platform/simple_usb_bus 64 /expose-metadata/aconfig/expose-pixel-d4-009-simple-usb-post.txt
+list-dir-durable-optional c450_children_post /sys/devices/platform/simple_usb_bus/c450000.usb3 128 /expose-metadata/aconfig/expose-pixel-d4-009-c450-children-post.txt
+list-dir-durable-optional c400_children_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 128 /expose-metadata/aconfig/expose-pixel-d4-009-c400-children-post.txt
+
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-009-marker.txt label=pixel-d4-post-role-write-009
+log done pixel post-role-write 009 payload
