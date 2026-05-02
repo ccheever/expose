@@ -5,7 +5,7 @@
 **Systems:** USB, Input, Stage0, Device Support, Reverse Engineering, D6
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-05-01
-**Revised:** 2026-05-01
+**Revised:** 2026-05-02
 **Related:** LLP 0114, LLP 0116, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0129, LLP 0132, LLP 0133, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/nothing-phone-usb-host-static-findings.md
 
 ## Summary
@@ -459,3 +459,99 @@ and stock `init_boot_b` restore on `build-machine`. The older
 `pixel-d4-card0-typec-charger-*` artifacts remain useful provenance, but the
 current next Pixel step should come from the two `google-charger-gcpm`
 capsules.
+
+## Progress Note 2026-05-02T09:15Z (Clear run 194 crosses HID enumeration)
+
+The attended Clear D4 run for
+`bootimg-d4-clear-keyboard-ssusb-host-metadata-194` completed with the
+manual-switch topology that the single USB-C port requires: `fastboot boot`
+from the direct Mac cable, then operator movement to the powered hub with a
+Dell KB216 and Yiancar-Designs NK87 attached after upload. The phone returned
+to stock Android on slot `_a` with verified boot still `orange`; pre/post
+bootloader captures are recorded under
+`20260502T090311Z-pre-d4-clear-keyboard-ssusb-host-metadata-194-manual` and
+`20260502T091211Z-post-d4-clear-keyboard-ssusb-host-metadata-194-manual-switch`.
+
+The retained metadata closes the downstream enumeration part of D4 for
+Clear's powered-hub topology. The payload reached `phase=done`; Type-C stayed
+`host [device]` and `source [sink]`; `ssusb` readback stayed `host`;
+`xhci-hcd.1.auto`, `usb1`, and `usb2` existed; `/sys/bus/usb/devices`
+contained the hub tree; `/sys/class/hidraw` exposed `hidraw0..4`; and
+`/sys/class/input` exposed `event0..7` / `input0..7`. Kmsg shows both
+keyboards enumerating as HID/input under `usb-xhci-hcd.1.auto`.
+
+This is not yet D4-complete because `/dev/input` was missing in stage0 and the
+RM69260 DRM diagnostic failed at `/dev/dri/card0` open after the manual cable
+switch. The next payload should preserve the same manual-switch host topology,
+synthesize `/dev/input` event nodes from `/sys/class/input`, add a small
+evdev-to-counter or evdev-to-shell loop, and either restore a visible display
+path after the switch or persist a key-event proof to metadata. Do not return
+to broad Type-C role ladders for Clear unless this narrower input/display
+follow-up regresses.
+
+## Progress Note 2026-05-02T09:35Z (Clear run 195 captures evdev keys)
+
+The attended follow-up `bootimg-d4-clear-keyboard-ssusb-evdev-195` used the
+same single-port manual-switch topology as run 194, but removed the DRM
+dependency and exercised the existing evdev observer. Fastboot upload happened
+over the direct Mac cable; after `Booting` the operator moved Clear to the
+powered hub with the keyboards attached and pressed `A`, `S`, `D`, `Enter`,
+and Caps Lock during the observer window.
+
+The phone returned to stock Android on slot `_a` with verified boot still
+`orange`. Evidence is in
+`20260502T093106Z-d4-clear-keyboard-ssusb-evdev-195-postandroid`; pre/post
+bootloader captures are
+`20260502T092838Z-pre-d4-clear-keyboard-ssusb-evdev-195-manual` and
+`20260502T093115Z-post-d4-clear-keyboard-ssusb-evdev-195-manual-switch`.
+
+This closes the "can stage0 read real keyboard events?" layer. The payload
+reached `phase=done`, `ssusb` remained `host`, Type-C stayed `host [device]`
+and `source [sink]`, HID exposed `hidraw0..4`, and the observer opened 8 input
+event devices. Kmsg captured `payload_keyboard_observe_key` lines for `A`,
+`S`, `D`, `ENTER`, and Caps Lock-related codes; the final observer line reports
+`devices=8 events=378 last_code=30 last_value=0 last_name=A`.
+
+Run 195 is still not an on-device shell. The remaining D4 step is a small
+key-sequence-to-command bridge, plus a separate display-retention check for why
+`/dev/dri/card0` is absent after the cable switch. A nonblocking rc bug in the
+195 artifact used `160` for optional directory snapshot limits where the
+payload parser accepts at most `128`; it prevented some post-loop directory
+files from persisting but did not affect evdev capture. The checked-in rc was
+corrected after the run for future rebuilds.
+
+## Progress Note 2026-05-02T09:55Z (Clear run 196 triggers stage0 control)
+
+The attended follow-up `bootimg-d4-clear-keyboard-ssusb-command-196` added a
+minimal key-sequence-to-control bridge rather than a shell dependency, because
+the stage0 initramfs carries `/expose-init` and `/expose-tool` but no shell or
+toybox. The new `keyboard-command-nothing-ssusb-loop` command recognizes the
+key-down sequence `A,S,D,ENTER` and writes a durable
+`stage0-key-sequence-control` action file under `/metadata/aconfig`.
+
+The first attempt intentionally remains in the evidence trail as a topology
+miss: the phone was left on the Mac cable, and the action file reported
+`result=not_triggered`, `key_events=0`, and no HID/input devices. The retry used
+the same manual-switch topology as runs 194 and 195. After `fastboot boot`
+reported `Booting`, the operator moved Clear to the powered hub, typed the
+sequence, and moved the phone back to the Mac for collection.
+
+The retry returned to stock Android on slot `_a` with verified boot still
+`orange`. Evidence is in
+`20260502T095306Z-d4-clear-keyboard-ssusb-command-196-retry-postandroid`;
+pre/post bootloader captures are
+`20260502T095142Z-pre-d4-clear-keyboard-ssusb-command-196-retry-manual` and
+`20260502T095330Z-post-d4-clear-keyboard-ssusb-command-196-retry-triggered`.
+
+This closes the "can physical keyboard input trigger trusted stage0 control?"
+layer. The action file reports `result=triggered`, `triggered=1`,
+`sequence=A,S,D,ENTER`, `trigger_elapsed=6`, and `trigger_key_events=62`.
+The command summary reports `open_devices=8`, `input_dev_entries=8`,
+`hidraw_entries=5`, and `usb_counts=20/8/6`; kmsg contains
+`payload_keyboard_command_triggered ... sequence=A,S,D,ENTER`.
+
+Run 196 is still not an interactive on-device shell. The next D4 step is either
+to promote the internal control action into real shell/command semantics or to
+separately recover a visible display path after the manual cable switch. USB
+host mode, HID/input enumeration, evdev capture, and key-triggered control are
+no longer the active Clear blockers.

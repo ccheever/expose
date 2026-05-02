@@ -1,0 +1,96 @@
+# Run capsule for the 196 D4 Clear ssusb key-sequence command proof.
+# Authoritative source: LLP 0128 progress note 2026-05-02T09:55Z.
+
+capsule_version: 1
+attention_class: attended
+llp: LLP 0128
+
+device:
+  name: Nothing Phone (4a) Pro Clear
+  serial: 00339362A001843
+  product: FroggerPro
+  current_slot: _a
+  expected_post_run_state: stock Android, slot _a, automatic return via reboot-auto + EXIT_BOOTLOADER
+
+topology:
+  phone_cable: direct Mac cable for fastboot upload, then powered hub/keyboard D4 topology after upload
+  hub: known-good powered USB-C hub required
+  keyboard: known-good USB keyboard required
+  attach_sequence: fastboot boot over direct Mac cable, switch Clear to the powered hub immediately after fastboot reports Booting/OKAY, wait for hub/keyboard settle, then type the sequence during the 90-second command window
+  operator_key_sequence: press A, S, D, Enter deliberately; repeat if uncertain
+
+artifact:
+  label: bootimg-d4-clear-keyboard-ssusb-command-196
+  image_path: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-command-196/boot.img
+  remote_image_path: /home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-command-196/boot.img
+  image_sha256: "93f95ad275ade7ec4afd8138547513e53ead122b705a37278ef83d9c1ad0be94"
+  built_at_utc: "2026-05-02T09:43:28Z"
+  built_on: expose-builder-nothing-primary (linux_host_name=expose-builder-pixel)
+  built_repo_commit: 7430238e387904c3f772d71f020fafabecb5a983 (repo_dirty=yes)
+  stock_input_image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  replacement_kernel_sha256: "d893cd6845c7a9f15213e8e8a0e0397349bafa46e7c91448036d2ac8b87c50bd"
+  replacement_kernel_release: "6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+"
+  builtin_initramfs_manifest_sha256: "c1b9d52941394e053d3d0b3d95153a4c3099408893e1370cbd9fc9bd2dbba96c"
+  stage0_payload_manifest_sha256: "fcff418e9080dfae568bdbabc30be0bd577aa1926cf5944fadfb3769947a3405"
+  native_init_sha256: "c2ec6391bbcce51981924b2c00ea434521083b13aa831f01250083315de28f7e"
+  native_init_usb_role_force: 0
+  native_init_usb_driver_diag: 0
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-ssusb-command-196-sysfs-target.rc
+    - src/phase0/nothing-builtin-init/payload/expose-tool.c
+  source_sha256:
+    - "07e2d35ec9dd1dce9e28e9e9b2eb18b837787712e76503f423f35ebb2b197500"
+    - "382689764cb6aaaba21a0fe673699e8b8514f02b61e7a9e4aae2c93f38866d16"
+  initramfs_payload_sha256:
+    expose_rc: "07e2d35ec9dd1dce9e28e9e9b2eb18b837787712e76503f423f35ebb2b197500"
+    expose_tool: "5b9a0007fefa5ee54cc34c9c27cfde324025eff4dfc254c31e5005934b5e1332"
+  module_manifest_sha256:
+    vendor: "9608d54b0ca13f57012f3816cad01d2b65fd8862fbb11a698bd84290d440b5e7"
+    extra_modules: "519c5b0526d9926b16b489efd4aa20905af48838057b8327d538bf583d0cb7d2"
+    extra_firmware: "421a23d926d8b4dabb3845adf19e01fa0d7f54a5d762bec92680303a4c6127e8"
+
+runner:
+  manual_fastboot_command: fastboot -s 00339362A001843 boot /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-command-196/boot.img
+  precondition: operator is present and ready to move Clear from the Mac fastboot cable to the powered hub/keyboard topology immediately after fastboot upload/boot starts
+  forbidden_context: unattended, leaving the phone on the bare Mac control cable for the payload window
+
+writes:
+  class: metadata
+  paths:
+    - synthesized /dev/input/event* nodes from /sys/class/input/event*/dev
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-command-196-action.txt durable action proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-command-196-summary.txt durable command-loop summary
+    - /expose-metadata/aconfig/expose-clear-d4-ssusb-command-*-196.txt durable USB/HID/input/kmsg evidence files
+  expected_effect: recognize A,S,D,ENTER key-down events, write a stage0-key-sequence-control action file, then persist key/done/USB/HID/input evidence before reboot-auto
+
+proof:
+  evidence_path: /metadata/aconfig/expose-clear-d4-keyboard-ssusb-command-196-*.txt and /metadata/aconfig/expose-clear-d4-ssusb-command-*-196.txt
+  host_capture_env:
+    METADATA_ACONFIG_PATTERNS: "expose-clear-d4-keyboard-ssusb-command-196-*.txt expose-clear-d4-ssusb-command-*-196.txt"
+  expected_signal: action file reports result=triggered and triggered=1; summary reports triggered=1; kmsg contains payload_keyboard_command_triggered; key log shows A, S, D, ENTER
+  disproof_signal: hub/HID/input appears but action remains not_triggered, moving the blocker from USB host/HID/evdev to sequence parsing or command dispatch
+
+restore:
+  image_path: stock boot.img already remains on slot _a; fastboot boot is temporary
+  image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  slot: _a
+  command: payload self-reboots via reboot-auto + EXIT_BOOTLOADER; no persistent partition write is expected
+  automatic_restore_prequalified: true
+
+observed_result_2026_05_02:
+  status: key_sequence_control_action_captured
+  first_attempt_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T095012Z-d4-clear-keyboard-ssusb-command-196-postandroid
+  first_attempt_status: not_triggered because the phone was not moved to the powered hub during the payload window
+  post_android_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T095306Z-d4-clear-keyboard-ssusb-command-196-retry-postandroid
+  pre_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T095142Z-pre-d4-clear-keyboard-ssusb-command-196-retry-manual
+  post_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T095330Z-post-d4-clear-keyboard-ssusb-command-196-retry-triggered
+  result:
+    - phone returned to stock Android on slot _a with verified boot orange
+    - action file reports result=triggered and triggered=1
+    - summary reports triggered=1 sequence=A,S,D,ENTER trigger_elapsed=6 trigger_key_events=62
+    - kmsg contains payload_keyboard_command_triggered for A,S,D,ENTER
+    - HID/input topology at trigger had hidraw_entries=5, input_sys_entries=8, input_dev_entries=8, open_devices=8
+    - USB topology at trigger had usb_counts=20/8/6 and native roles host/-/-/host
+  caveats:
+    - this is an internal stage0 control action proof, not yet an interactive shell
+    - because the phone had already been switched to the hub, the sequence completed before the command loop's delayed ssusb write cadence; role state was already host

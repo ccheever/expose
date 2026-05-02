@@ -236,6 +236,62 @@ Scope: LLP 0128 Nothing lane, with Clear as the active local phone. This note re
   - build-only 194 native init: `9e6168411b18aa7e03bd93d355b7cb40e6dc83a7ec2d14ef8d7c91fcb61fbde5` (`native_init_stage0_usb_role_force=0`, `native_init_stage0_usb_driver_diag=0`)
   - build-only 194 payload binaries: `payload/expose-tool` `1e4fb5c5b7ec4702612fb9d08d0ed0cc1bb50ccc7fe0d4d9cb6ec842e7e062c0`, `payload/expose-rc` `89eedb5f4652a010355434197aea450cb14ca34ef90ac9960dd05ab03a1beccf`
   - build-only 194 attended run capsule: `docs/nothing-d4-clear-keyboard-ssusb-host-metadata-194-capsule.yaml`
+  - build-only 195 boot: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-evdev-195/boot.img`: `b48f8dd19dfd3787f5755abe8d7e188cb2e4e29a43f8d9388969819eefa85d43`
+  - build-only 195 stage0 payload manifest: `6bc0dc28dc5f47c8f091af8e580c40a8407c87efa9bdc58feef09907ec371bff`
+  - build-only 195 builtin initramfs manifest: `0e11994ae86a063193720e78cb3524d9f19ec7bcd405264838226074cd4720ce`
+  - build-only 195 native init: `2af3a4191d88496bdd5beb93546be0343b20667102682b5bbc29abedc203ee69` (`native_init_stage0_usb_role_force=0`, `native_init_stage0_usb_driver_diag=0`)
+  - build-only 195 payload binaries: `payload/expose-tool` `1e4fb5c5b7ec4702612fb9d08d0ed0cc1bb50ccc7fe0d4d9cb6ec842e7e062c0`, `payload/expose-rc` `779adb681b3b29884c0ac2262281205876ae02317267f14cfb69b87567c54fe3`
+  - build-only 195 attended run capsule: `docs/nothing-d4-clear-keyboard-ssusb-evdev-195-capsule.yaml`
+  - build-only 196 boot: `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-command-196/boot.img`: `93f95ad275ade7ec4afd8138547513e53ead122b705a37278ef83d9c1ad0be94`
+  - build-only 196 stage0 payload manifest: `fcff418e9080dfae568bdbabc30be0bd577aa1926cf5944fadfb3769947a3405`
+  - build-only 196 builtin initramfs manifest: `c1b9d52941394e053d3d0b3d95153a4c3099408893e1370cbd9fc9bd2dbba96c`
+  - build-only 196 native init: `c2ec6391bbcce51981924b2c00ea434521083b13aa831f01250083315de28f7e` (`native_init_stage0_usb_role_force=0`, `native_init_usb_driver_diag=0`)
+  - build-only 196 payload binaries: `payload/expose-tool` `5b9a0007fefa5ee54cc34c9c27cfde324025eff4dfc254c31e5005934b5e1332`, `payload/expose-rc` `07e2d35ec9dd1dce9e28e9e9b2eb18b837787712e76503f423f35ebb2b197500`
+  - build-only 196 attended run capsule: `docs/nothing-d4-clear-keyboard-ssusb-command-196-capsule.yaml`
+- Attended manual-switch run 194, 2026-05-02 UTC (`fastboot boot` from the
+  direct Mac cable, then operator moved Clear to the powered hub + keyboards
+  after upload):
+  - manual run bundle:
+    `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T090848Z-d4-clear-keyboard-ssusb-host-metadata-194-manual-switch`
+  - post-Android evidence:
+    `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T091419Z-d4-clear-keyboard-ssusb-host-metadata-194-fixed-collector-check-2`
+  - pre bootloader bundle:
+    `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T090311Z-pre-d4-clear-keyboard-ssusb-host-metadata-194-manual`
+  - post bootloader bundle:
+    `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T091211Z-post-d4-clear-keyboard-ssusb-host-metadata-194-manual-switch`
+  - boot image sha256:
+    `f72e9af79e675283cc3f259f288f2d0a050a555777da5c3e8f01b5df90f64cb7`
+  - result: phase marker reached `done`; `ssusb` role was `host` before and
+    after the diagnostic loop; `xhci-hcd.1.auto`, `usb1`, `usb2`, hub devices,
+    `hidraw0..4`, and `input0..7` appeared; kmsg shows `Dell KB216 Wired
+    Keyboard` and `Yiancar-Designs NK87` HID/input devices enumerated under
+    `usb-xhci-hcd.1.auto`.
+  - caveats: `/dev/dri/card0` was absent after the manual cable switch, so the
+    RM69260 DRM diagnostic frame failed at open (`errno=2`); `/dev/input` was
+    not synthesized in stage0 even though `/sys/class/input` exists. This is D4
+    USB/HID enumeration progress, not an on-screen shell/input proof yet.
+- Attended manual-switch run 195, 2026-05-02 UTC, reused the 194 topology but
+  replaced the DRM dependency with an evdev observer:
+  - post-Android evidence:
+    `/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T093106Z-d4-clear-keyboard-ssusb-evdev-195-postandroid`
+  - pre bootloader bundle:
+    `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T092838Z-pre-d4-clear-keyboard-ssusb-evdev-195-manual`
+  - post bootloader bundle:
+    `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T093115Z-post-d4-clear-keyboard-ssusb-evdev-195-manual-switch`
+  - boot image sha256:
+    `b48f8dd19dfd3787f5755abe8d7e188cb2e4e29a43f8d9388969819eefa85d43`
+  - result: phase marker reached `done`; `ssusb` stayed `host`; Type-C stayed
+    `host [device]` / `source [sink]`; HID still exposed `hidraw0..4`; the
+    observer opened 8 event devices and logged `payload_keyboard_observe_key`
+    for `A`, `S`, `D`, `ENTER`, and Caps Lock-related key codes. The final
+    observe line reports `devices=8 events=378 last_code=30 last_value=0
+    last_name=A`.
+  - caveat: the 195 rc used `160` for several optional directory snapshot
+    limits even though the payload parser caps that argument at `128`, so some
+    post-loop directory listing files were not persisted. This did not affect
+    the evdev proof because the observer itself created/opened the event nodes
+    and the kmsg USB/HID/input/key slices persisted. The rc was corrected after
+    the run for future rebuilds.
 - Temporary boot images tested after this note was started:
   - `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-ucsi-kmsg-durable-146/boot.img`: `b0d9466b5af98b831fb288300785df7d599f621bfbee5e612a4e7029e3345813`
   - `/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-ucsi-kmsg-durable-long-147/boot.img`: `a119b05c92518ae46db8a40c21d06ba68e2e34a0af48bbda58ac6548bfcda85b`
@@ -626,30 +682,69 @@ Run 189 repeated the public class `data_role=host` write under the fixed closure
 
 Run 190 split the direct controller role-switch path from the UCSI class path. Its pre-state had `/sys/class/usb_role/a600000.ssusb-role-switch/role=device`, Type-C still `host [device]` / `source [sink]`, and no USB bus devices. The payload wrote `host` to `/sys/class/usb_role/a600000.ssusb-role-switch/role`; the syscall reported `errno=22`, but the state changed to `host`, `/sys/bus/usb/devices` gained `usb1`, `usb2`, `1-0:1.0`, and `2-0:1.0`, and `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/xhci-hcd.1.auto` appeared. The `a600000.dwc3-role-switch` sysfs directory appeared as a downstream class entry, but it still had no writable `role` file, so the attempted DWC3 role write failed with `ENOENT`. Type-C data and power role files remained `host [device]` and `source [sink]`. This validates `a600000.ssusb-role-switch` as the authoritative DWC3/xHCI host-mode trigger, independent of UCSI `data_role` success; the remaining unproven layer is downstream device/HID enumeration under a physical hub/keyboard topology.
 
-Build-only 194 packages that run 190 finding into the D4 keyboard path. `expose-tool` now has a Nothing-specific keyboard host action that disconnects the gadget and writes only `a600000.ssusb-role-switch=host`; it does not touch Type-C class `data_role`, the direct PMIC/UCSI child path, the DWC3 mirror, or the repeater mirror. The staged RC draws the RM69260 keyboard diagnostic frame, runs the USB/input observer with that action, writes durable metadata snapshots for xHCI, USB bus, HID, and input state, and self-reboots. It is not proof of HID yet because it was only build-validated; it is the ready artifact for the next attended powered-hub/keyboard session. Build-only 191 was superseded because native init still compiled the periodic device-role force path; intermediate 192/193 builds validated the wrapper fixes but missed either the fixed closure or the extra vendor_dlkm/firmware staging. The post-return collector now accepts `METADATA_ACONFIG_PATTERNS` and the 194 capsule records the exact phase/ssusb metadata globs to pull after Android returns. The run contract is captured in `docs/nothing-d4-clear-keyboard-ssusb-host-metadata-194-capsule.yaml`, which explicitly forbids a bare-control-cable unattended rerun.
+Run 194 packages the run 190 finding into the D4 keyboard path and proves downstream hub/HID enumeration. The operator used a manual switch topology: `fastboot boot` over the direct Mac cable, then moved Clear to the powered hub with a Dell KB216 and Yiancar-Designs NK87 attached immediately after upload. The payload reached `phase=done` and returned to stock Android without a panic. `ssusb` was already `host` in the pre snapshot, Type-C stayed `host [device]` / `source [sink]`, and `xhci-hcd.1.auto` was present. `/sys/bus/usb/devices` contained the hub tree before and after the diagnostic loop; `/sys/class/hidraw` contained `hidraw0..4`; `/sys/class/input` contained `event0..7` and `input0..7`; kmsg shows both the Dell KB216 and NK87 enumerated as USB HID/input devices under `usb-xhci-hcd.1.auto`. This closes downstream USB/HID enumeration for Clear's powered-hub topology. Caveats: `/dev/dri/card0` was absent after the manual cable switch, so the RM69260 display diagnostic failed at open (`errno=2`), and stage0 had not synthesized `/dev/input`, so keyboard events are not yet wired into an on-screen shell. Build-only 191 was superseded because native init still compiled the periodic device-role force path; intermediate 192/193 builds validated the wrapper fixes but missed either the fixed closure or the extra vendor_dlkm/firmware staging. The post-return collector now accepts `METADATA_ACONFIG_PATTERNS`, including globbed metadata files after the 2026-05-02 stdin/glob fix, and the 194 capsule records the exact phase/ssusb metadata globs to pull after Android returns.
+
+Run 195 closes the next D4 runtime layer. It reused the manual-switch topology,
+kept the same Nothing-specific ssusb host action, synthesized `/dev/input`
+event nodes from `/sys/class/input`, and ran the existing evdev observer without
+requiring `/dev/dri/card0`. The run reached `phase=done`, returned to stock
+Android, opened 8 event devices, and recorded 378 `EV_KEY` events. The key log
+captures the requested attended sequence, including `A`, `S`, `D`, `ENTER`, and
+Caps Lock-related codes, and the USB diagnostic counters show `events` climbing
+from 0 to 348 during the loop. This is a real keyboard input proof in stage0,
+not just HID enumeration. The remaining D4 work is to connect those key events
+to a command/shell path and, separately, recover a visible display path after
+the manual cable switch.
+
+Run 196 closes the next command/control layer. It added
+`keyboard-command-nothing-ssusb-loop`, a tiny internal stage0 command bridge
+that recognizes the key-down sequence `A,S,D,ENTER` and writes a durable
+`stage0-key-sequence-control` action file. The first attended attempt did not
+move the phone to the hub and correctly produced `result=not_triggered`. The
+retry used the same manual-switch topology and succeeded:
+`expose-clear-d4-keyboard-ssusb-command-196-action.txt` reports
+`result=triggered`, `triggered=1`, `sequence=A,S,D,ENTER`,
+`trigger_elapsed=6`, and `trigger_key_events=62`; the summary also reports
+`triggered=1`, `open_devices=8`, `input_dev_entries=8`, `hidraw_entries=5`,
+and `usb_counts=20/8/6`. Kmsg contains
+`payload_keyboard_command_triggered ... sequence=A,S,D,ENTER`. Evidence is in
+`20260502T095306Z-d4-clear-keyboard-ssusb-command-196-retry-postandroid`;
+pre/post bootloader captures are
+`20260502T095142Z-pre-d4-clear-keyboard-ssusb-command-196-retry-manual` and
+`20260502T095330Z-post-d4-clear-keyboard-ssusb-command-196-retry-triggered`.
+This is not yet an interactive shell, but it proves physical USB keyboard input
+can trigger trusted stage0 control behavior and persist the control output
+after Android returns.
 
 Source inspection explains the run 168 and 178 error shape. The public Type-C class `data_role` store requires a DRD port and calls the port's `dr_set` operation; the role-file brackets show the current role, so `host [device]` means host-capable but currently device. For UCSI connectors, `dr_set` is `ucsi_dr_swap`: it requires a partner, sends `UCSI_SET_UOR` with `UCSI_SET_UOR_ACCEPT_ROLE_SWAPS`, and waits for a connector-change completion. The common UCSI error mapping returns `-ECOMM` only for `UCSI_ERROR_CC_COMMUNICATION_ERR`, after the PPM reports an error for the command. Qualcomm's `ucsi_glink` driver is just the PMIC GLINK transport for UCSI read/write/notify; it does not expose a separate vendor role path. The Qualcomm HAL also writes this same public class node for data-role swaps. That means the public class path is not a permission, HAL-gate, or Stage0-gadget failure; it reaches the UCSI role-swap machinery and is rejected by the partner/PPM communication state.
 
 ## Working Conclusion
 
-The first known Clear divergence has moved downstream again. Stage0 can reproduce the stock ADSP/CDSP remoteproc, PMIC RPMSG, PMIC GLINK child-device layer, UCSI `typec/port0`, UCSI source power supply, `a600000.ssusb`, `a600000.dwc3`, USB role-switch class entries, UDC, same-boot HID gadget, and now the DWC3/xHCI host root-hub layer. The required software baseline is: smp2p plus PAS loaded in dependency-expanded order, exact ADSP/CDSP firmware staged, recovery eUSB2/QMP PHY suppliers loaded, and vendor_dlkm modules loaded from their extra source directory at their requested positions instead of only being copied.
+The first known Clear divergence has moved downstream again. Stage0 can reproduce the stock ADSP/CDSP remoteproc, PMIC RPMSG, PMIC GLINK child-device layer, UCSI `typec/port0`, UCSI source power supply, `a600000.ssusb`, `a600000.dwc3`, USB role-switch class entries, UDC, same-boot HID gadget, DWC3/xHCI host root hubs, downstream powered-hub keyboard HID/input enumeration, synthesized `/dev/input` event nodes, real evdev key events, and a key-sequence-triggered stage0 control action. The required software baseline is: smp2p plus PAS loaded in dependency-expanded order, exact ADSP/CDSP firmware staged, recovery eUSB2/QMP PHY suppliers loaded, vendor_dlkm modules loaded from their extra source directory at their requested positions instead of only being copied, and the phone physically moved from the Mac fastboot cable to the powered hub/keyboard topology after `fastboot boot` upload.
 
 There are now two separate role paths with different meanings. The public Type-C class path `/sys/class/typec/port0/data_role=host` still reaches UCSI `SET_UOR` and fails with `errno=70` (`ECOMM`) even after the fixed closure and even after unbinding the Stage0 HID gadget. That path remains a partner/PPM communication problem under the Mac-control topology. The direct controller path `/sys/class/usb_role/a600000.ssusb-role-switch/role=host` is authoritative for DWC3 host mode: run 190 changes `ssusb` from `device` to `host` and creates `xhci-hcd.1.auto`, `usb1`, and `usb2`, even though the write syscall reports `EINVAL`. The downstream `a600000.dwc3-role-switch` class entry is a mirror without a writable `role` file in this boot shape.
 
-The next low-risk phone run is no longer another bare Type-C class role write. It should be a metadata-backed D4/host candidate that writes only `a600000.ssusb-role-switch=host`, treats readback plus xHCI/root hubs as the proof signal rather than the write return code, then waits for a real physical hub/keyboard topology and persists `/sys/bus/usb/devices`, `hidraw`, `/dev/input`, and kmsg evidence after the Mac control channel disappears. Static/source work on UCSI `SET_UOR` is still useful for explaining why the Type-C class state remains `host [device]`, but it is no longer blocking the controller-level host transition.
+The next low-risk phone run is no longer another bare Type-C class role write,
+generic host-enumeration probe, standalone evdev proof, or internal control
+action proof. It should keep the 194/195/196 manual-switch topology and either
+promote the control bridge toward an actual shell/command interpreter or
+separately probe why `/dev/dri/card0` disappears after the cable switch.
+Static/source work on UCSI `SET_UOR` is still useful for explaining why the
+Type-C class state remains `host [device]`, but it is no longer blocking
+controller host, HID enumeration, key-event capture, or key-triggered control.
 
 ## Candidates
 
 Candidate: clear-pmic-glink-ucsi-child-wait-and-kmsg
 Phase: Type-C / PD partner state
-Status: validated for child materialization; follow-up role state open
+Status: validated for child materialization, controller host, downstream HID enumeration, and stage0 evdev key events
 Hypothesis: Stage0 loads `qti_pmic_glink` and `ucsi_qti_glink`, but the PMIC GLINK child layer does not finish materializing until the ADSP PMIC RPMSG endpoints are present. Without the UCSI/typec/power/mux child devices, writes to `a600000.ssusb` can update a visible role path while failing to run the stock partner/VBUS/mux path that leads to DWC3 host mode and xHCI.
 Stock evidence: Stock Android has DFP/source/host in `dumpsys usb`, FSA4480 UCSI events in `logcat-kernel.txt`, `xhci-hcd.1.auto`, root hubs, HID nodes, and keyboard input events. Static dependencies connect `dwc3-msm`, `wcd_usbss_i2c`, `fsa4480-i2c`, `ucsi_qti_glink`, and `qti_pmic_glink`.
 Stage0 divergent state: Hostdiag 144 has all tracked module flags set and reports native role host on `a600000.ssusb`, but `pmic_child_flags=1/1/1/0/0/0/0/0/0/0/0/0`, `typec_entries=0`, `xhci=0/0`, `hidraw_entries=0`, and `key_events=0`. Runs 145 through 156 repeatedly show the same missing PMIC/UCSI child layer. Runs 155 and 156 narrow the missing prerequisite to ADSP PMIC RPMSG: no remoteproc class entries, no RPMSG devices, no `pmic_glink_rpmsg` bound endpoint entries, and no PMIC GLINK platform children. Run 159 closes this candidate's child-materialization portion: with smp2p, PAS, and the staged ADSP/CDSP firmware, the PMIC RPMSG endpoints bind and the PMIC parent gains `qcom,ucsi`, `qcom,altmode`, and `qcom,battery_charger`.
 Paths/functions: `/sys/devices/platform/soc/soc:qcom,pmic_glink`, `/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi`, `/sys/class/typec`, `/sys/class/usb_role/a600000.ssusb-role-switch/role`, `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/`, `qti_pmic_glink`, `ucsi_qti_glink`, `fsa4480-i2c`, `wcd_usbss_i2c`, `dwc3-msm`.
 Payload delta: Keep the firmware-staged closure and corrected vendor_dlkm load order as the baseline for future USB host tests. For controller-host tests, use `a600000.ssusb-role-switch=host` as the bounded role action and treat role readback plus xHCI/root hubs as the proof signal.
-Proof signal: Already met for child materialization in run 159 and controller host registration in run 190. Future proof for the full D4 path is HID nodes, key events, or Caps Lock LED feedback behind a real downstream hub/keyboard.
-Disproof signal: If the fixed closure plus `ssusb-role-switch=host` produces xHCI/root hubs but no downstream HID under a known-good hub topology, move the first remaining divergence to VBUS/hub power, HID/input, or physical topology evidence.
+Proof signal: Met for child materialization in run 159, controller host registration in run 190, hub/keyboard HID/input enumeration in run 194, and real evdev key events in run 195.
+Disproof signal: Not hit for enumeration or evdev. Future failures should be assigned to key-to-shell/control bridging or display retention after the manual switch rather than to VBUS/hub power.
 Conflict set: clear-broad-role-force, clear-dwc3-softdep-exact-preload, clear-eud-detach.
 Confidence: medium-high
 
@@ -694,14 +789,14 @@ Confidence: medium-high
 
 Candidate: clear-ssusb-role-switch-authoritative-host
 Phase: DRD / DWC3 host mode
-Status: validated for controller host and xHCI root-hub creation; downstream HID/input open
+Status: validated for controller host, xHCI root hubs, downstream HID/input enumeration, stage0 evdev key events, and key-triggered stage0 control
 Hypothesis: On Nothing/Clear, `/sys/class/usb_role/a600000.ssusb-role-switch/role` is the authoritative role-switch path for the Qualcomm controller. Writing `host` there can move `a600000.ssusb`/DWC3 into host mode and register xHCI even if UCSI Type-C `data_role` remains bracketed as current device.
 Stock evidence: Stock hub oracle has `a600000.ssusb/a600000.dwc3/xhci-hcd.1.auto`, `usb1`, `usb2`, hub and keyboard devices, HID raw, and input events. Stock no-hub baselines list `a600000.ssusb-role-switch` and `a600000.dwc3-role-switch`, but the latter is downstream of DWC3 creation.
-Stage0 divergent state: Run 190 starts with `ssusb` role `device`, no USB bus entries, and Type-C `host [device]` / `source [sink]`. After writing `host` to `a600000.ssusb-role-switch/role`, readback is `host`, `/sys/bus/usb/devices` contains `usb1`, `usb2`, `1-0:1.0`, and `2-0:1.0`, and `xhci-hcd.1.auto` appears under `a600000.dwc3`. The write returns `EINVAL`, so payloads must validate by readback and sysfs side effect instead of syscall success. The later `a600000.dwc3-role-switch` directory has no `role` file, so direct DWC3 role writes are not useful in this boot shape.
+Stage0 divergent state: Run 190 starts with `ssusb` role `device`, no USB bus entries, and Type-C `host [device]` / `source [sink]`. After writing `host` to `a600000.ssusb-role-switch/role`, readback is `host`, `/sys/bus/usb/devices` contains `usb1`, `usb2`, `1-0:1.0`, and `2-0:1.0`, and `xhci-hcd.1.auto` appears under `a600000.dwc3`. The write returns `EINVAL`, so payloads must validate by readback and sysfs side effect instead of syscall success. The later `a600000.dwc3-role-switch` directory has no `role` file, so direct DWC3 role writes are not useful in this boot shape. Run 194 then used the manual-switch powered-hub topology and preserved hub plus keyboard enumeration: `Dell KB216 Wired Keyboard` and `Yiancar-Designs NK87` appeared as HID/input devices under `usb-xhci-hcd.1.auto`. Run 195 used the same topology, synthesized `/dev/input` nodes, opened 8 event devices, and captured 378 key events including `A`, `S`, `D`, `ENTER`, and Caps Lock-related codes. Run 196 used those events to trigger a durable `stage0-key-sequence-control` action from `A,S,D,ENTER`.
 Paths/functions: `/sys/class/usb_role/a600000.ssusb-role-switch/role`, `/sys/devices/platform/soc/a600000.ssusb`, `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3`, `/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/xhci-hcd.1.auto`, `/sys/bus/usb/devices`.
-Payload delta: Build the next D4 host candidate around one explicit `a600000.ssusb-role-switch=host` write, then wait and persist role readback, xHCI/root hubs, `/sys/bus/usb/devices`, HID raw, `/dev/input`, and kmsg evidence to `/metadata/aconfig`.
-Proof signal: Met for controller host in run 190. Full D4 proof requires a known-good powered hub/keyboard attached and retained HID/input/key evidence after the role switch.
-Disproof signal: In a hub-attached run, `ssusb` readback remains host and xHCI/root hubs appear, but no downstream hub or HID devices enumerate. That would move the first remaining divergence to VBUS/hub power, FSA4480/mux, or HID/input.
+Payload delta: Keep the single `a600000.ssusb-role-switch=host` action and the `keyboard-command-nothing-ssusb-loop` control bridge; next payloads can focus on shell semantics or display-retention recovery after the hub enumerates.
+Proof signal: Met for controller host in run 190, downstream powered-hub HID/input enumeration in run 194, evdev key-event capture in run 195, and key-triggered stage0 control in run 196.
+Disproof signal: Not hit for enumeration, evdev, or internal control. If a future run sees the key-triggered control action but no shell behavior, isolate the shell/command interpreter rather than USB host mode.
 Conflict set: clear-typec-role-after-pmic-child, clear-dwc3-softdep-exact-preload, clear-eud-detach.
 Confidence: high
 

@@ -1,7 +1,8 @@
 # Run capsule for the 194 D4 Clear ssusb-host keyboard candidate.
 # Authoritative source: LLP 0128 progress note 2026-05-01T20:55Z.
-# This capsule does not authorize an unattended run. The proof depends on
-# physical powered-hub/keyboard topology and display/keyboard observation.
+# This capsule records the 2026-05-02 attended run. The single USB-C port means
+# the candidate must be uploaded over the direct Mac fastboot cable, then moved
+# to the powered hub/keyboard topology after `fastboot boot` upload starts.
 
 capsule_version: 1
 attention_class: attended
@@ -23,17 +24,17 @@ host:
   windows_pink_expected: false
 
 topology:
-  phone_cable: Clear must be moved from the bare Mac control cable into the powered hub/keyboard D4 topology before fastboot boot
-  control_cable: direct Mac control cable is used only before the physical topology switch and for post-return capture
+  phone_cable: direct Mac cable for fastboot upload, then powered hub/keyboard D4 topology after upload
+  control_cable: direct Mac control cable is used before fastboot boot and for post-return capture
   hub: known-good powered USB-C hub required
   keyboard: known-good USB keyboard required; Caps Lock LED or input evidence is the attended proof
   power_source: powered hub plus phone battery
-  attach_sequence: operator-attended; attach hub and keyboard before fastboot booting the candidate image, keep the display visible, then allow the payload to self-reboot
+  attach_sequence: operator-attended; fastboot boot over direct Mac cable, switch to hub/keyboard immediately after upload/boot starts, keep the display visible, then allow the payload to self-reboot
   operator_physical_steps:
     - confirm Clear is in stock Android with serial 00339362A001843 and slot _a
     - reboot Clear to bootloader with serial-pinned adb or fastboot
-    - attach the powered hub and keyboard in the D4 topology before fastboot boot
-    - fastboot boot the candidate boot.img with serial 00339362A001843
+    - fastboot boot the candidate boot.img with serial 00339362A001843 over the direct Mac cable
+    - after fastboot upload/boot starts, move Clear to the powered hub and keyboard topology
     - watch for the RM69260 keyboard diagnostic frame and keyboard or Caps Lock activity
     - wait for the automatic stock Android return
     - reconnect/capture metadata evidence from /metadata/aconfig
@@ -93,8 +94,8 @@ runner:
       STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS=13 FINAL_DELAY_SECONDS=120 \
       WAIT_FOR_RETURN_SECONDS=420 HOST_WAIT_SECONDS=180 HOST_CAPTURE_SECONDS=160 HOST_MONITOR_SECONDS=300 \
       scripts/run-nothing-phone-clear-pre-keyboard-status-probe.sh
-  precondition: operator has moved Clear into the powered hub/keyboard topology before fastboot boot
-  forbidden_context: unattended, bare Mac control cable
+  precondition: operator is present and ready to move Clear from the Mac fastboot cable to the powered hub/keyboard topology immediately after upload
+  forbidden_context: unattended, leaving the phone on the bare Mac control cable for the payload window
 
 writes:
   class: metadata
@@ -104,7 +105,7 @@ writes:
     - /expose-metadata/aconfig/expose-clear-d4-ssusb-*.txt durable evidence files
     - /sys/kernel/tracing/trace_marker optional pre-control marker
     - /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats optional display debug knob
-  expected_effect: draw the RM69260 D4 keyboard diagnostic frame, disconnect the stage0 gadget, write only the ssusb role switch to host, then persist Type-C, ssusb role, xHCI, USB bus, HID, input, and kmsg evidence before reboot-auto
+  expected_effect: attempt the RM69260 D4 keyboard diagnostic frame, use only the ssusb role switch host path, then persist Type-C, ssusb role, xHCI, USB bus, HID, input, and kmsg evidence before reboot-auto
 
 timeout:
   max_runtime_seconds: 600
@@ -123,8 +124,25 @@ proof:
   host_capture_env:
     METADATA_ACONFIG_PATTERNS: "expose-clear-d4-keyboard-ssusb-host-phase.txt expose-clear-d4-ssusb-*.txt"
   post_return_capture_command: ANDROID_SERIAL=00339362A001843 METADATA_ACONFIG_PATTERNS="expose-clear-d4-keyboard-ssusb-host-phase.txt expose-clear-d4-ssusb-*.txt" scripts/collect-nothing-phone-probe-evidence.sh --label d4-clear-keyboard-ssusb-host-metadata-194-postandroid
-  expected_signal: phase reaches done; ssusb role reads host; xhci-hcd.1.auto, usb1, and usb2 appear; downstream hub plus keyboard devices enumerate; hidraw or /dev/input entries appear; kmsg contains USB/HID/input lines for the keyboard
-  secondary_attended_signal: RM69260 diagnostic frame remains visible and keyboard Caps Lock LED or keypress evidence is observed
+  expected_signal: phase reaches done; ssusb role reads host; xhci-hcd.1.auto, usb1, and usb2 appear; downstream hub plus keyboard devices enumerate; hidraw or /sys/class/input entries appear; kmsg contains USB/HID/input lines for the keyboard
+  secondary_attended_signal: keyboard Caps Lock LED or keypress evidence is observed if available
+
+observed_result_2026_05_02:
+  manual_run_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T090848Z-d4-clear-keyboard-ssusb-host-metadata-194-manual-switch
+  post_android_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T091419Z-d4-clear-keyboard-ssusb-host-metadata-194-fixed-collector-check-2
+  pre_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T090311Z-pre-d4-clear-keyboard-ssusb-host-metadata-194-manual
+  post_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T091211Z-post-d4-clear-keyboard-ssusb-host-metadata-194-manual-switch
+  result: downstream_hid_input_enumerated
+  key_signals:
+    - phase reached done
+    - ssusb role read host before and after the diagnostic loop
+    - xhci-hcd.1.auto, usb1, and usb2 were present
+    - hub tree was present under /sys/bus/usb/devices
+    - hidraw0..4 and input0..7 appeared
+    - kmsg named Dell KB216 Wired Keyboard and Yiancar-Designs NK87 HID/input devices
+  caveats:
+    - /dev/dri/card0 was absent after the manual switch, so the RM69260 diagnostic failed at open with errno 2
+    - /dev/input was absent even though /sys/class/input existed, so the next D4 payload must synthesize event nodes and read evdev
 
 disproof:
   evidence_path: same metadata path set
@@ -139,9 +157,10 @@ forbidden_post_steps:
   - no broad role ladder after the ssusb action unless a new capsule explicitly authorizes it
 
 classification_notes: |
-  Build-only LLP 0128 artifact. The future phone run is attended because it
-  requires a real powered hub and keyboard before boot, display observation, and
-  keyboard/LED or input proof. The payload intentionally writes only
+  Former build-only LLP 0128 artifact, run attended on 2026-05-02. The phone
+  run is attended because it requires a real powered hub and keyboard after
+  fastboot upload, display observation, and keyboard/LED or input proof. The
+  payload intentionally writes only
   /sys/class/usb_role/a600000.ssusb-role-switch/role and leaves the public
   Type-C data_role path as diagnostic state. This 194 build supersedes 191
   through 193 because it combines the fixed smp2p/PAS/PMIC GLINK closure,

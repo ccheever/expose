@@ -670,3 +670,58 @@ candidate's `Disproof signal` line: if no `typec port0` uevent ever fires under
 the Mac control cable boot, the kernel is not seeing the partner-state-change
 that the stock HAL listens for, and the next experiment is a hub-attach
 semi-attended run rather than another role-write variant.
+
+## Progress Note 2026-05-02T09:15Z (Clear manual-switch D4 result)
+
+The attended queue item for `bootimg-d4-clear-keyboard-ssusb-host-metadata-194`
+ran with a corrected single-port topology: `fastboot boot` over the direct Mac
+cable, then operator movement to the powered hub + keyboard after upload. The
+run reached `phase=done` and returned to stock Android. Retained metadata shows
+`ssusb=host`, `xhci-hcd.1.auto`, a populated USB hub tree, `hidraw0..4`, and
+`input0..7`; kmsg names both the Dell KB216 and Yiancar-Designs NK87 as HID
+input devices. This closes the pre-Cynthion "can Clear enumerate keyboards in
+stage0 with a powered hub?" question positively.
+
+The remaining D4 work is no longer a pre-Cynthion static/build queue item. It
+is a focused stage0 runtime task: synthesize `/dev/input`, consume evdev key
+events, and produce visible or metadata-backed keypress proof while preserving
+the 194 manual-switch topology.
+
+## Progress Note 2026-05-02T09:35Z (Clear evdev keyproof complete)
+
+The next attended Clear run, `bootimg-d4-clear-keyboard-ssusb-evdev-195`,
+completed the focused runtime task above. It used the same manual-switch
+topology, synthesized `/dev/input` event nodes, opened 8 evdev devices, and
+captured 378 key events. The key log includes the operator's `A`, `S`, `D`,
+`ENTER`, and Caps Lock-related inputs, and the phone returned to stock Android
+on slot `_a`.
+
+The pre-Cynthion queue should now treat Clear keyboard input as proven through
+evdev. The remaining D4 task is a command bridge: map a deliberate key sequence
+to a shell/control action and persist that action's output, while separately
+investigating display loss after the manual cable switch.
+
+## Progress Note 2026-05-02T09:55Z (Clear key-sequence control proof complete)
+
+The follow-up Clear run `bootimg-d4-clear-keyboard-ssusb-command-196` completed
+the command-bridge portion of the pre-Cynthion queue. The payload added
+`keyboard-command-nothing-ssusb-loop`, which recognizes the deliberate
+`A,S,D,ENTER` key-down sequence and persists a
+`stage0-key-sequence-control` action file. The first attempt stayed on the Mac
+cable and correctly produced `not_triggered`; the retry used the attended
+manual switch to the powered hub and triggered successfully.
+
+The successful retry evidence bundle is
+`20260502T095306Z-d4-clear-keyboard-ssusb-command-196-retry-postandroid`.
+It reports `triggered=1`, `trigger_elapsed=6`, `trigger_key_events=62`,
+`open_devices=8`, `input_dev_entries=8`, `hidraw_entries=5`, and
+`usb_counts=20/8/6`; kmsg includes
+`payload_keyboard_command_triggered ... sequence=A,S,D,ENTER`. The phone
+returned to stock Android on slot `_a`; pre/post bootloader bundles are
+`20260502T095142Z-pre-d4-clear-keyboard-ssusb-command-196-retry-manual` and
+`20260502T095330Z-post-d4-clear-keyboard-ssusb-command-196-retry-triggered`.
+
+The pre-Cynthion queue should now treat Clear as proven through USB host,
+downstream HID/input enumeration, evdev key capture, and key-triggered stage0
+control. The remaining D4 tasks are shell semantics and display retention after
+the manual cable switch, not another role-switch or keyboard-enumeration run.

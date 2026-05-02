@@ -1,0 +1,97 @@
+# Run capsule for the 195 D4 Clear ssusb evdev keyproof candidate.
+# Authoritative source: LLP 0128 progress note 2026-05-02T09:15Z.
+
+capsule_version: 1
+attention_class: attended
+llp: LLP 0128
+
+device:
+  name: Nothing Phone (4a) Pro Clear
+  serial: 00339362A001843
+  product: FroggerPro
+  current_slot: _a
+  expected_post_run_state: stock Android, slot _a, automatic return via reboot-auto + EXIT_BOOTLOADER
+
+topology:
+  phone_cable: direct Mac cable for fastboot upload, then powered hub/keyboard D4 topology after upload
+  hub: known-good powered USB-C hub required
+  keyboard: known-good USB keyboard required
+  attach_sequence: fastboot boot over direct Mac cable, switch Clear to the powered hub immediately after fastboot reports Booting/OKAY, wait 5-10 seconds, then press a known key sequence during the 75-second observer window
+  operator_key_sequence: press A, S, D, Enter, and Caps Lock repeatedly for roughly 30 seconds
+
+artifact:
+  label: bootimg-d4-clear-keyboard-ssusb-evdev-195
+  image_path: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-evdev-195/boot.img
+  remote_image_path: /home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-evdev-195/boot.img
+  image_sha256: "b48f8dd19dfd3787f5755abe8d7e188cb2e4e29a43f8d9388969819eefa85d43"
+  built_at_utc: "2026-05-02T09:23:54Z"
+  built_on: expose-builder-nothing-primary (linux_host_name=expose-builder-pixel)
+  built_repo_commit: 7430238e387904c3f772d71f020fafabecb5a983 (repo_dirty=yes)
+  stock_input_image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  replacement_kernel_sha256: "83f262917fab0afd3cdde27a439cd0c5927fcd1af4335c7f146915b6a26ce619"
+  replacement_kernel_release: "6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+"
+  builtin_initramfs_manifest_sha256: "0e11994ae86a063193720e78cb3524d9f19ec7bcd405264838226074cd4720ce"
+  stage0_payload_manifest_sha256: "6bc0dc28dc5f47c8f091af8e580c40a8407c87efa9bdc58feef09907ec371bff"
+  native_init_sha256: "2af3a4191d88496bdd5beb93546be0343b20667102682b5bbc29abedc203ee69"
+  native_init_usb_role_force: 0
+  native_init_usb_driver_diag: 0
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-ssusb-evdev-195-sysfs-target.rc
+    - src/phase0/nothing-builtin-init/payload/expose-tool.c
+  payload_sha256:
+    - "779adb681b3b29884c0ac2262281205876ae02317267f14cfb69b87567c54fe3"
+    - "6de810dd5215ddbc191461d34482f273d284ce336afa89a9d34f86a79b624b0a"
+  initramfs_payload_sha256:
+    expose_rc: "779adb681b3b29884c0ac2262281205876ae02317267f14cfb69b87567c54fe3"
+    expose_tool: "1e4fb5c5b7ec4702612fb9d08d0ed0cc1bb50ccc7fe0d4d9cb6ec842e7e062c0"
+  module_manifest_sha256:
+    vendor: "c8069b24db9373fa9b42370b7c111e680b92dd015d65a60e5db9d43d568df8d6"
+    extra_modules: "519c5b0526d9926b16b489efd4aa20905af48838057b8327d538bf583d0cb7d2"
+    extra_firmware: "421a23d926d8b4dabb3845adf19e01fa0d7f54a5d762bec92680303a4c6127e8"
+
+runner:
+  manual_fastboot_command: fastboot -s 00339362A001843 boot /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-evdev-195/boot.img
+  precondition: operator is present and ready to move Clear from the Mac fastboot cable to the powered hub/keyboard topology immediately after fastboot upload/boot starts
+  forbidden_context: unattended, leaving the phone on the bare Mac control cable for the payload window
+
+writes:
+  class: metadata
+  paths:
+    - /sys/class/usb_role/a600000.ssusb-role-switch/role = host, from the Nothing-specific expose-tool host action
+    - synthesized /dev/input/event* nodes from /sys/class/input/event*/dev
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-evdev-195-*.txt durable evidence files
+    - /expose-metadata/aconfig/expose-clear-d4-ssusb-evdev-*-195.txt durable evidence files
+  expected_effect: keep ssusb host mode, open synthesized evdev nodes, log payload_keyboard_observe_key for real key presses, then persist key/done/USB/HID/input evidence before reboot-auto
+
+proof:
+  evidence_path: /metadata/aconfig/expose-clear-d4-keyboard-ssusb-evdev-195-*.txt and /metadata/aconfig/expose-clear-d4-ssusb-evdev-*-195.txt
+  host_capture_env:
+    METADATA_ACONFIG_PATTERNS: "expose-clear-d4-keyboard-ssusb-evdev-195-*.txt expose-clear-d4-ssusb-evdev-*-195.txt"
+  expected_signal: phase reaches done; /dev/input/event* exists after the observer; kmsg grep for payload_keyboard_observe_key captures A/S/D/ENTER/Caps-related EV_KEY codes; payload_keyboard_observe_done reports events > 0
+  disproof_signal: hub/HID still enumerates but observe_done reports events=0 and no payload_keyboard_observe_key lines, moving the blocker from USB host/HID enumeration to evdev open/poll/input permissions
+
+restore:
+  image_path: stock boot.img already remains on slot _a; fastboot boot is temporary
+  image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  slot: _a
+  command: payload self-reboots via reboot-auto + EXIT_BOOTLOADER; no persistent partition write is expected
+  automatic_restore_prequalified: true
+
+observed_result_2026_05_02:
+  status: evdev_keyproof_captured
+  post_android_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T093106Z-d4-clear-keyboard-ssusb-evdev-195-postandroid
+  pre_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T092838Z-pre-d4-clear-keyboard-ssusb-evdev-195-manual
+  post_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T093115Z-post-d4-clear-keyboard-ssusb-evdev-195-manual-switch
+  result:
+    - phase reached done
+    - phone returned to stock Android on slot _a with verified boot orange
+    - ssusb role stayed host
+    - Type-C stayed host [device] and source [sink]
+    - hidraw0..4 persisted
+    - evdev observer opened 8 devices
+    - payload_keyboard_observe_key captured A, S, D, ENTER, and Caps Lock-related key codes
+    - payload_keyboard_observe_done reported devices=8 events=378 last_code=30 last_value=0 last_name=A
+  caveats:
+    - the built artifact's rc used 160 for a few optional list-dir limits where expose-tool accepts at most 128, so some post-loop directory snapshot files did not persist
+    - the checked-in rc was corrected after this run; the artifact sha256 above remains the exact image that was run
+    - this proves stage0 keyboard events, not yet key-driven shell/control behavior
