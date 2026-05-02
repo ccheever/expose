@@ -42,6 +42,26 @@ brew install android-platform-tools
 
 On Linux, use the distro packages or Android SDK platform-tools.
 
+## Recommended
+
+Install PowerShell on Mac/Linux operator workstations that edit or review
+Windows bench scripts:
+
+```sh
+brew install powershell
+pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+```
+
+This is not required for normal Mac/Linux probe operation, but it lets the
+operator parse-check checked-in `.ps1` files before pushing changes that must
+later run on the Windows bench.
+
+Example parser check:
+
+```sh
+pwsh -NoLogo -NoProfile -Command '$tokens=$null; $errors=$null; [System.Management.Automation.Language.Parser]::ParseFile("scripts/capture-nothing-phone-pink-stock-android-usb-state.ps1",[ref]$tokens,[ref]$errors) > $null; if ($errors.Count) { $errors | Format-List *; exit 1 }'
+```
+
 ## Local-Only State
 
 These are intentionally not committed:

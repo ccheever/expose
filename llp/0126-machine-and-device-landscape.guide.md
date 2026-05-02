@@ -5,6 +5,7 @@
 **Systems:** Operations, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-29
+**Revised:** 2026-05-02
 **Related:** LLP 0107, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0125, docs/build-infrastructure.md, docs/nothing-phone-4a-pro-pink-windows-bench.md
 
 ## Summary
@@ -74,6 +75,12 @@ Current local host as captured on 2026-04-29:
 - Tailscale: not installed locally as of this capture; other tailnet nodes see a `charlies-macbook-pro.tailb248b0.ts.net` entry at `100.88.75.121`
 
 Use this Mac for repo editing, macOS-only USB monitoring scripts, local review of evidence copied back from other hosts, and Clear/macOS same-boot control runs when the Clear phone is physically attached. As of this guide's creation, `adb devices -l` on this Mac showed no attached Android devices.
+
+2026-05-02 update: this Mac now has PowerShell installed from Homebrew's stable
+`powershell` formula (`pwsh` 7.6.1 at `/opt/homebrew/bin/pwsh`). Use it for
+local parser checks of Windows bench `.ps1` scripts before pushing changes; it
+does not replace running those scripts on the Windows bench for device-specific
+validation.
 
 Relevant scripts:
 
