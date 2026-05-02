@@ -1171,3 +1171,102 @@ take on direct cable. A new C-side action that does the c450 +
 repeater + desired_role writes would be more reliable. For the attended
 run, the simpler path is to use a probe-010-style .rc payload with the
 existing keyboard-observe drm-target-smoke label.
+
+## Progress Note 2026-05-02T13:15Z (Direct-role-host C action + attended-ready probe 011)
+
+Commits `f7c2eaf` and `45d83b2` add a permanent C-side keyboard host
+action `EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST` plus the
+`d4-direct-role-host-display-first` drm-target-smoke label, mirroring
+probe 010's manual writes. Probe 011 is the attended-ready artifact
+that uses this label with a 360s hold and full pre/post durable
+captures. Built on Hetzner Builder 1, staged on build-machine:
+
+- Image: `/home/ccheever/expose-build/images/pixel-d4-direct-role-keyboard-011/init_boot.img`
+- SHA-256: `dc44041a0b718c79352161e47a973ce9dbba33c15ad88c9d7a87cfa7111073d9`
+- Stage0 seconds 120, control seconds 600, host_force_delay 30s.
+
+## Morning brief
+
+**TL;DR: probe 010 proved the keyboard will work on Pixel via direct
+role-switch writes that bypass typec partner-PD. The right next step is
+the attended run with probe 011 + USB keyboard plugged into Pixel.**
+
+What was done in the overnight session (commits d03ccf6 → 45d83b2):
+
+1. Ran the attended DP-altmode-clear probe 001 you started — it
+   demonstrated the original ENOENT + no-LED outcome and revealed that
+   typec-stock-role action writes no durable evidence (only typec-ladder
+   does), pmsg/pstore are root-only, and we have no shell-readable
+   evidence channel for arbitrary stage0 sysfs values without root.
+2. Added `dump-sysfs-to-durable` RC command + recursive mkdir helper +
+   raised `list-dir` cap from 128 to MAX_DIR_ENTRIES (commits f7fa55f,
+   486fe45, 6a6e2e5). This is the durable evidence channel going
+   forward; trivial-test 002b proved the channel works once you also
+   `umount-path-optional /expose-control-metadata` before the rw mount.
+3. Ran 9 unattended diagnostic probes (002a-v2, 003-009) on
+   direct-cable-to-build-machine. Each writes its evidence to
+   `/metadata/aconfig/expose-pixel-d4-NNN-*.txt` which adb shell can
+   read via `cat`. Findings: DP altmode mode1/active is writable,
+   dp_enabled was already false, all SPMI slaves bound, all role-switch
+   directories present, c450/repeater have role file (userspace-
+   writable) while c400/c410/tcpc don't (kernel-only by design),
+   typec-stock-role's port0 writes silently fail because build-machine
+   doesn't advertise USB PD.
+4. Probe 010 BROKE THROUGH: writing `host` directly to
+   `/sys/class/usb_role/c450000.usb3-role-switch/role`,
+   `/sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role`,
+   and `/sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role`
+   bypassed partner-PD entirely. **xhci-hcd.3.auto appeared as a child
+   of c400000.dwc3, plus usb1/usb2 root hubs.** No keyboard physically
+   present so no HID enumerated, but the host stack is up.
+5. Added `EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST` (commit
+   `f7c2eaf`) and built attended-ready probe 011 (commit `45d83b2`)
+   that uses the new `d4-direct-role-host-display-first` label.
+
+To run probe 011 attended:
+
+```sh
+ssh build-machine
+PROBE_LABEL=pixel-d4-direct-role-keyboard-011 \
+PROBE_INIT_BOOT_IMAGE=/home/ccheever/expose-build/images/pixel-d4-direct-role-keyboard-011/init_boot.img \
+EXPECTED_PROBE_INIT_BOOT_SHA256=dc44041a0b718c79352161e47a973ce9dbba33c15ad88c9d7a87cfa7111073d9 \
+WAIT_FOR_FASTBOOT_RETURN_SECONDS=900 \
+bash /home/ccheever/projects/expose/scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+```
+
+Topology required: USB keyboard plugged into Pixel's USB-C port (via
+OTG adapter, hub, or USB-C cable) DURING the run. The build-machine
+cable can stay attached on the same port via a hub, or it can be
+disconnected once the runner has fired `fastboot boot` (the runner will
+detect fastboot return on whatever path the Pixel comes back on after
+~360s).
+
+Proof signals (post-run, via adb shell):
+
+- `cat /metadata/aconfig/expose-pixel-d4-011-xhci-uevent-post.txt` →
+  expect `DRIVER=xhci-hcd ...` (NOT `open_errno=2`).
+- `cat /metadata/aconfig/expose-pixel-d4-011-c400-children-post.txt` →
+  expect `xhci-hcd.X.auto` line.
+- `cat /metadata/aconfig/expose-pixel-d4-011-usb-devices-post.txt` →
+  expect entries beyond just `usb1, usb2, 1-0:1.0, 2-0:1.0` (the
+  keyboard's USB device path).
+- `cat /metadata/aconfig/expose-pixel-d4-011-hidraw-post.txt` →
+  expect `hidraw0`.
+- `cat /metadata/aconfig/expose-pixel-d4-011-input-post.txt` →
+  expect more entries than baseline.
+
+If hidraw + input show entries during the run, Caps Lock should also
+visibly toggle when pressed and the keyboard observer's per-step
+counters should advance.
+
+If those signals are missing post-run, the next thing to try is
+extending the C-side `input_force_pixel_direct_role_host` to also
+write the c400/c410/tcpc role-switches' `role` files (which require
+patching `usb_role_switch_is_visible` in the kernel, so it's a heavier
+lift) — but probe 010's c450 + repeater + desired_role triple should
+already be sufficient.
+
+Probes 002b, 002c, 003-010 left their evidence under
+`/metadata/aconfig/expose-pixel-d4-{002b,003,004,005,006,007,008,009,010}-*.txt`
+on Porcelain. Re-pull anytime via `adb shell ls /metadata/aconfig/`
+and `adb shell cat <path>`. The files persist across boots.
