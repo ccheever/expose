@@ -1187,12 +1187,37 @@ captures. Built on Hetzner Builder 1, staged on build-machine:
 
 ## Morning brief
 
+**⚠️ Pixel may be unresponsive on build-machine USB.** Probe 012's
+.rc had ~240 seconds of sleeps but `EXPOSE_INIT_STAGE0_CONTROL_SECONDS`
+was set to 120, so the payload was killed mid-run with the role-
+switches stuck at `host`. expose-init's exit-to-bootloader path
+apparently couldn't recover cleanly: as of 2026-05-02T14:33Z, Pixel is
+not visible to build-machine via fastboot, adb, or `lsusb`. The
+recovery action when you wake up is: **physically long-press the Pixel
+power button to force a reboot.** That should reset the USB role-switch
+to its default and Pixel will reappear in adb (stock Android) or
+fastboot. Once Pixel is reachable again, manually re-flash stock
+init_boot if needed:
+
+```sh
+ssh build-machine 'fastboot -s 58160DLCQ001ZL flash init_boot_b /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img && fastboot -s 58160DLCQ001ZL reboot'
+```
+
+**Lesson for future probes:** any .rc whose total sleep/run time
+exceeds `EXPOSE_INIT_STAGE0_CONTROL_SECONDS` will be killed mid-run.
+That's especially dangerous for direct-role-host probes because the
+role-switch is left at `host` when expose-init exits, and the recovery
+path through fastboot may not work cleanly. Probe 010's ~15s payload
+is well within any reasonable budget; multi-time-point probes should
+use `EXPOSE_INIT_STAGE0_CONTROL_SECONDS=400+` for 240s of sleeps.
+
 **TL;DR: probe 010 reliably brings up xhci-hcd + USB root hubs on
 Porcelain via direct role-switch writes. With a USB keyboard physically
 attached to the Pixel during a probe-010 run, HID should enumerate.
 Post-run evidence is in `/metadata/aconfig/expose-pixel-d4-010-*.txt`.
 Probes 011 v1/v2/v3 all failed because adding drm-target-smoke
-disrupts the role-switch state.**
+disrupts the role-switch state. Probe 012 left Pixel in an
+unresponsive state due to the payload-timeout bug above.**
 
 What was done in the overnight session (commits d03ccf6 → 45d83b2):
 
