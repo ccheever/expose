@@ -810,3 +810,139 @@ This remains attended-only because it uses the same Mac-to-hub physical switch
 and keyboard sequence as run 197. Its proof signal is either successful
 `/dev/dri/card0` open/commit before the switch, or a sharper negative showing
 `card0` absent despite `msm_drm` being loaded with the RM69260 selector.
+
+## Progress Note 2026-05-02T10:52Z (Pixel D4 DP-altmode-clear-001 attended run)
+
+The attended Pixel D4 run for the `pixel-displayport-altmode-clear` candidate
+(`docs/pixel-usb-host-static-findings.md` lines 215-226) completed.
+
+Build:
+- Image: `/home/ccheever/expose-build/images/pixel-d4-card0-displayport-altmode-clear-001/init_boot.img`
+- SHA-256: `0f73346df84b2e3d41564189e4b2639d75745a960ee1c74e713cbb7e8a2e771a`
+- Built on Hetzner Builder 1 (`expose-builder-pixel-a`) from repo commit
+  `d03ccf644cfc5e35b02153898dd0d10808a2d573`.
+- Capsule: `docs/pixel-d4-card0-displayport-altmode-clear-001-capsule.yaml`.
+- Payload: `src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-stock-role-dp-clear-display-first.rc`
+  (mirrors the prior stockrole .rc but writes `dp_enabled=0` and `mode1/active=no`
+  before drm-target-smoke; reuses the `typec-stock-role-display-first` label so
+  the C-side `port0` source/host writes still fire 45s into the hold).
+
+Run summary:
+`/home/ccheever/expose-build/images/pixel-d4-card0-displayport-altmode-clear-001/run-20260502T105242Z-attended-d4-displayport-altmode-clear.summary.txt`.
+Post-restore evidence:
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260502T110314Z`.
+
+Operator observation: `EXPOSE D4 PWR` rendered, Pixel was moved to the powered
+hub with USB keyboard attached, A/S/D/Enter and Caps Lock produced no on-screen
+event count and no Caps Lock LED feedback. Stock restore + Android boot
+completed cleanly (`postrestore_boot_completed=1`).
+
+Important evidence gap discovered: `EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK`
+does NOT write the durable marker (only typec-ladder, observe-only, and ALL
+host actions do, per `expose-tool.c:5361,5386,5487,5517`). The
+`postrestore_durable_stage0_marker_compact` line in the summary therefore comes
+from a prior typec-ladder run (`kind=pixel-d4-typec-ladder`,
+`elapsed=1`, `host_delay_remaining=44`), not from this run. Combined with
+unprivileged `adb shell` having no read access to `/sys/fs/pstore`
+(`Permission denied`) and no `/proc/last_kmsg`, the run produced zero shell-
+readable evidence for the DP-clear writes themselves. We know xHCI didn't
+enumerate (no LED, no on-screen events), but we cannot tell from existing
+evidence channels whether DP-clear actually took.
+
+Interpretation: insufficient evidence to mark the candidate proven or
+disproven. Either:
+
+1. DP-clear writes failed silently (paths read-only or stage0 lacks write
+   permission), so DP altmode remained active and dwc3-google deferred the
+   role switch past the D4 hold; or
+2. DP-clear writes succeeded but DP wasn't the gating cause, so xHCI failed
+   for an unrelated reason.
+
+To distinguish without root access to `/sys/fs/pstore`, we need a stage0
+evidence channel that survives stock restore. The follow-up commit `f7fa55f`
+adds a `dump-sysfs-to-durable` RC command that snapshots a sysfs read into
+`/metadata/aconfig/expose-pixel-d4-*` files where unprivileged `adb shell`
+can read them. Probe `pixel-d4-displayport-altmode-writability-002a` uses
+this to test writability conclusively before any further DP-clear runs.
+
+## Progress Note 2026-05-02T11:13Z (Pixel D4 DP-writability probes 002a / 002b / 002c)
+
+To resolve the DP-clear-001 evidence gap without rooting Porcelain, the
+unattended lane added a generic `dump-sysfs-to-durable` RC command
+(`expose-tool.c` commit `f7fa55f`) and built three diagnostic probes.
+
+Probes 002a (initial) and 002b (trivial fixed-string write test) both ran
+to clean fastboot exit but produced **zero** durable files. The
+`/metadata/aconfig/expose-pixel-d4-*` paths simply did not appear after
+stock boot. The cause: probes mounted `/dev/block/by-name/metadata` at
+`/expose-metadata` *while expose-init was still holding a read-only mount of
+the same block device at `/expose-control-metadata`*. The RW mount silently
+failed and writes went to the stage0 ramdisk where they vanished on reboot.
+The existing typec-ladder payload (`expose-drm-pixel-card0-typec-ladder-display-first.rc:8`)
+gets this right with a leading `umount-path-optional metadata_parent_ro
+/expose-control-metadata` before the rw mount. Commit `486fe45` added the
+same line to probes 002a and 002b.
+
+Probe 002c (rebuilt 002b with the umount fix) wrote both
+`/metadata/aconfig/expose-pixel-d4-trivial-test-002b.txt` (`label=trivial-002b`)
+and `/metadata/aconfig/boot/expose-pixel-d4-trivial-test-002b.txt`
+(`label=trivial-002b-boot`) — channel proven.
+
+Probe 002a-v2 (rebuilt 002a with the umount fix) then captured the full
+DP-altmode + role-switch + port0 state durably. SHA-256 of the probe init_boot
+image: `aac9dce8b5b8e6700e7ff58108295dafd5404d62e21dc71bacaf00e267a0e78c`.
+All 14 dump targets wrote successfully. Findings (verbatim adb-shell reads):
+
+- `/metadata/aconfig/expose-pixel-d4-dp-enabled-pre.txt` → `N\n`
+- `/metadata/aconfig/expose-pixel-d4-dp-enabled-post.txt` → `N\n`
+  (write of `0` had no observable effect; `dp_enabled` was already false at
+  stage0 baseline. Writability of this kernel module bool param remains
+  indeterminate without first forcing it on with `Y` / `1`.)
+- `/metadata/aconfig/expose-pixel-d4-mode1-active-pre.txt` → `yes\n`
+- `/metadata/aconfig/expose-pixel-d4-mode1-active-post.txt` → `no\n`
+  (**writable; DP altmode mode1/active was active at stage0 baseline and
+  our write turned it off.**)
+- `/metadata/aconfig/expose-pixel-d4-typec-data-role-pre.txt` → `host [device]\n`
+- `/metadata/aconfig/expose-pixel-d4-typec-power-role-pre.txt` → `source [sink]\n`
+  (current is in brackets — port0 was at `device` / `sink` at stage0 baseline,
+  not yet transitioned to host/source.)
+- `/metadata/aconfig/expose-pixel-d4-role-c450-pre.txt` → `none\n`
+  (the c450000.usb3 role-switch entry exists but is at role `none`.)
+- `/metadata/aconfig/expose-pixel-d4-role-c400-pre.txt` → `open_errno=2`
+- `/metadata/aconfig/expose-pixel-d4-role-c410-pre.txt` → `open_errno=2`
+- `/metadata/aconfig/expose-pixel-d4-role-tcpc-pre.txt` → `open_errno=2`
+  (**3 of the 4 expected role-switch sysfs entries do not exist at stage0** —
+  the c400000.dwc3, c410000.usb_phy, and max77759tcpc role-switches return
+  ENOENT. Their kernel modules are loaded per the gcpm modules.load list,
+  but the role-switch device entries haven't been created yet.)
+- `/metadata/aconfig/expose-pixel-d4-xhci-uevent-pre.txt` → `open_errno=2`
+  (xhci-hcd.6.auto does not exist — no DWC3 child registered.)
+- `/metadata/aconfig/expose-pixel-d4-usb-online-pre.txt` → `0\n`
+
+**Interpretation.** This run produces direct evidence for two things:
+
+1. **DP altmode mode1/active is writable from stage0** (proven). The
+   pixel-displayport-altmode-clear candidate's writability prerequisite is
+   satisfied for mode1/active. dp_enabled writability is still uncertain
+   because the parameter was already false; a follow-up probe should write
+   `Y`/`1` first to force it on, then verify the clear.
+2. **Stage0 starts with only one of four expected USB role-switch
+   sysfs entries actually populated.** This is direct evidence for the
+   pixel-stock-usb-module-order-and-policy-wait candidate
+   (`docs/pixel-usb-host-static-findings.md`) — modules are loaded but
+   bind/probe order leaves role-switch device creation pending. The
+   role-write fired by `EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK` only
+   touches `/sys/class/typec/port0/{power_role,data_role}`, not the role-
+   switch nodes, so even if those nodes appear later, port0 alone won't
+   wire xhci-hcd.6.auto.
+
+The DP-altmode-clear candidate from 001 is therefore **not the right next
+step in isolation**. The next probe should focus on the role-switch
+supplier-bind / module-order side of the static findings, with multi-time-
+point captures (immediate boot vs. after a settle delay) to see whether
+c400/c410/tcpc role-switches appear if given more time.
+
+The new `dump-sysfs-to-durable` RC command + the umount-first mount pattern
+is the durable evidence channel going forward for unattended probes; this
+is the first time we have shell-readable post-restore evidence for
+arbitrary stage0 sysfs values without root.
