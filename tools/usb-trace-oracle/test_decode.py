@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Regression tests for LLP 0132 trace-oracle decoding."""
+
+from __future__ import annotations
+
+import importlib.util
+import shutil
+import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent
+DECODE_PATH = ROOT / "decode.py"
+
+
+def load_decode_module():
+    spec = importlib.util.spec_from_file_location("usb_trace_oracle_decode", DECODE_PATH)
+    assert spec is not None
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def copy_fixture(tmp_path: Path) -> Path:
+    source = ROOT / "test-capture"
+    target = tmp_path / "fixture"
+    shutil.copytree(source, target)
+    return target
+
+
+def test_decode_synthetic_stock_capture(tmp_path: Path) -> None:
+    decode = load_decode_module()
+    bundle = copy_fixture(tmp_path)
+
+    assert decode.main([str(bundle)]) == 0
+
+    actual = (bundle / "decoded" / "actions.txt").read_text(encoding="utf-8")
+    expected = (bundle / "expected" / "actions.txt").read_text(encoding="utf-8")
+    assert actual == expected
+
+    gates = (bundle / "decoded" / "candidate_gates.txt").read_text(encoding="utf-8")
+    assert "/sys/class/typec/port0/data_role -> device" in gates
+    assert "/sys/class/typec/port0/preferred_role source" in gates
+
+    summary = (bundle / "decoded" / "decode-summary.txt").read_text(encoding="utf-8")
+    assert "raw_lines: 19" in summary
+    assert "netlink_uevent_count: 1" in summary
+    assert "opaque_binder_handle_count: 1" in summary
+
+
+def test_decode_stage0_events(tmp_path: Path) -> None:
+    decode = load_decode_module()
+    bundle = copy_fixture(tmp_path)
+
+    assert decode.main(["--stage0", str(bundle / "stage0")]) == 0
+
+    actual = (bundle / "stage0" / "stage0-actions.txt").read_text(encoding="utf-8")
+    expected = (bundle / "expected" / "stage0-actions.txt").read_text(encoding="utf-8")
+    assert actual == expected

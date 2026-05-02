@@ -1,7 +1,7 @@
 # LLP 0132: USB Daemon Trace Oracle Workstream
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Active
 **Systems:** USB, Input, Stage0, Reverse Engineering, Tooling, D6
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-05-01
@@ -192,6 +192,17 @@ This is a required Phase 0 artifact because the stock decoder cannot simply be "
 A recorded synthetic capture used to develop and regression-test the decoder *without consuming phone bench time*. It includes fd reuse, sysfs-like reads/writes against `/tmp` test files, ioctl fixtures, anonymized netlink-uevent `recvmsg` fixtures, binder `BINDER_WRITE_READ` header fixtures without payload bytes, property-service socket connect/write fixtures, and noisy poll loops. The expected `actions.txt` is hand-labeled. The decoder ships with a `pytest` that diffs decoder output against the labeled expectation; passing the test is recorded in Phase 0 exit evidence and re-run before any new capture decode.
 
 The decoder must pass against the test capture *before* the first phone capture.
+
+### Phase 0 Exit Evidence
+
+Phase 0 completed on 2026-05-02:
+
+- `tools/usb-trace-oracle/scenario.sh` exists and creates the capture bundle layout in dry-run mode.
+- `tools/usb-trace-oracle/decode.py` exists and decodes the stock synthetic fixture plus `stage0/stage0-events.tsv`.
+- `tools/usb-trace-oracle/stage0-capture.md` defines the negative-capture event schema.
+- `tools/usb-trace-oracle/test-capture/` contains the synthetic fixture and expected stock/stage0 action lists.
+- Validation run: `python3 -m pytest tools/usb-trace-oracle/test_decode.py -q` passed (`2 passed`) with pytest installed into a temporary `/tmp` target because the repo does not yet carry a Python test environment.
+- Additional validation: `python3 -m py_compile tools/usb-trace-oracle/decode.py tools/usb-trace-oracle/test_decode.py`, `sh -n tools/usb-trace-oracle/scenario.sh`, and a local `scenario.sh --dry-run` invocation passed.
 
 ## Capture Stack
 

@@ -1,0 +1,8 @@
++1.000  [R]  sysfs.read         /sys/class/typec/port0/data_role -> device
++6.000  [R]  sysfs.write        /sys/class/typec/port0/preferred_role source
++7.000  [O]  uevent.recv        ACTION=change SUBSYSTEM=typec DEVPATH=/devices/platform/soc/typec/port0
++9.000  [R]  sysfs.write        /sys/class/typec/port0/data_role host
++11.000  [R]  ioctl              /dev/ucsi UCSI_SET_UOR -> ok
++13.000  [A]  binder.call        vendor.binder.opaque::BINDER_WRITE_READ -> ok
++16.000  [A]  property.service   sys.usb.config <payload-redacted>
++17.000  [R]  sleep              2.000ms

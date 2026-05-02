@@ -1,0 +1,19 @@
+1111 1770000000.000000 openat(AT_FDCWD, "/tmp/usb-trace-sys/class/typec/port0/data_role", O_RDONLY|O_CLOEXEC) = 3</tmp/usb-trace-sys/class/typec/port0/data_role> <0.000010>
+1111 1770000000.001000 read(3</tmp/usb-trace-sys/class/typec/port0/data_role>, "device\n", 4096) = 7 <0.000020>
+1111 1770000000.002000 futex(0x7f0000, FUTEX_WAIT_PRIVATE, 0, NULL) = 0 <0.000030>
+1111 1770000000.003000 socket(AF_NETLINK, SOCK_DGRAM|SOCK_CLOEXEC, NETLINK_KOBJECT_UEVENT) = 4<socket:[4001]> <0.000010>
+1111 1770000000.004000 bind(4<socket:[4001]>, {sa_family=AF_NETLINK, nl_pid=1111, nl_groups=0xffffffff}, 12) = 0 <0.000010>
+1111 1770000000.005000 openat(AT_FDCWD, "/tmp/usb-trace-sys/class/typec/port0/preferred_role", O_WRONLY|O_CLOEXEC) = 5</tmp/usb-trace-sys/class/typec/port0/preferred_role> <0.000010>
+1111 1770000000.006000 write(5</tmp/usb-trace-sys/class/typec/port0/preferred_role>, "source\n", 7) = 7 <0.000020>
+1111 1770000000.007000 recvmsg(4<socket:[4001]>, {msg_name=NULL, msg_iov=[{iov_base="ACTION=change\0SUBSYSTEM=typec\0DEVPATH=/devices/platform/soc/typec/port0\0", iov_len=2048}], msg_iovlen=1}, 0) = 74 <0.000050>
+1111 1770000000.008000 openat(AT_FDCWD, "/tmp/usb-trace-sys/class/typec/port0/data_role", O_WRONLY|O_CLOEXEC) = 6</tmp/usb-trace-sys/class/typec/port0/data_role> <0.000010>
+1111 1770000000.009000 write(6</tmp/usb-trace-sys/class/typec/port0/data_role>, "host\n", 5) = 5 <0.000020>
+1111 1770000000.010000 openat(AT_FDCWD, "/dev/ucsi", O_RDWR|O_CLOEXEC) = 7</dev/ucsi> <0.000010>
+1111 1770000000.011000 ioctl(7</dev/ucsi>, 0xc008551b, 0x7fdedbeef000) = 0 <0.000100>
+1111 1770000000.012000 openat(AT_FDCWD, "/dev/vndbinder", O_RDWR|O_CLOEXEC) = 8</dev/vndbinder> <0.000010>
+1111 1770000000.013000 ioctl(8</dev/vndbinder>, BINDER_WRITE_READ, 0x7fdedbeef100) = 0 <0.000100>
+1111 1770000000.014000 socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC, 0) = 9<socket:[5001]> <0.000010>
+1111 1770000000.015000 connect(9<socket:[5001]>, {sa_family=AF_UNIX, sun_path="/dev/socket/property_service"}, 32) = 0 <0.000020>
+1111 1770000000.016000 write(9</dev/socket/property_service>, "sys.usb.config\0mtp,adb\0", 23) = 23 <0.000020>
+1111 1770000000.017000 nanosleep({tv_sec=0, tv_nsec=2000000}, NULL) = 0 <0.002100>
+1111 1770000000.018000 epoll_wait(10<anon_inode:[eventpoll]>, [], 16, 0) = 0 <0.000010>
