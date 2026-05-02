@@ -1,0 +1,34 @@
+# Pixel /sys/bus + /sys/class inventory.
+# Probe 005 found that /sys/bus/spmi/devices and /sys/class/spmi do not
+# even exist in stage0 (list-dir-durable wrote no destination file).
+# This probe inventories the full /sys/bus and /sys/class trees so we
+# can see which subsystems are present versus missing.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-role-switch-supplier-bind
+log begin pixel bus class inventory 006 payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+
+sleep 5
+
+list-dir-durable-optional sys_bus /sys/bus 256 /expose-metadata/aconfig/expose-pixel-d4-006-sys-bus.txt
+list-dir-durable-optional sys_class /sys/class 256 /expose-metadata/aconfig/expose-pixel-d4-006-sys-class.txt
+list-dir-durable-optional sys_module /sys/module 512 /expose-metadata/aconfig/expose-pixel-d4-006-sys-module.txt
+
+# Check whether /sys/bus/spmi itself exists (just the parent dir, no /devices /drivers).
+list-dir-durable-optional sys_bus_spmi /sys/bus/spmi 64 /expose-metadata/aconfig/expose-pixel-d4-006-sys-bus-spmi.txt
+
+# Some buses we expect (control vs. expected absence).
+list-dir-durable-optional bus_platform /sys/bus/platform 64 /expose-metadata/aconfig/expose-pixel-d4-006-bus-platform.txt
+list-dir-durable-optional bus_i2c /sys/bus/i2c 64 /expose-metadata/aconfig/expose-pixel-d4-006-bus-i2c.txt
+list-dir-durable-optional bus_usb /sys/bus/usb 64 /expose-metadata/aconfig/expose-pixel-d4-006-bus-usb.txt
+list-dir-durable-optional bus_pci /sys/bus/pci 64 /expose-metadata/aconfig/expose-pixel-d4-006-bus-pci.txt
+
+# /proc tree — proc/bus/spmi if present.
+list-dir-durable-optional proc_bus /proc/bus 64 /expose-metadata/aconfig/expose-pixel-d4-006-proc-bus.txt
+
+# The dmesg path on Linux — always 0 on user builds, but worth probing.
+dump-sysfs-to-durable-optional kmsg_test /proc/version /expose-metadata/aconfig/expose-pixel-d4-006-proc-version.txt 256
+
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-006-marker.txt label=pixel-d4-bus-class-inventory-006
+log done pixel bus class inventory 006 payload
