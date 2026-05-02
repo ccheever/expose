@@ -946,3 +946,85 @@ The new `dump-sysfs-to-durable` RC command + the umount-first mount pattern
 is the durable evidence channel going forward for unattended probes; this
 is the first time we have shell-readable post-restore evidence for
 arbitrary stage0 sysfs values without root.
+
+## Progress Note 2026-05-02T11:54Z (Pixel D4 role-switch supplier-bind probe 003)
+
+Probe 003 (`pixel-d4-role-switch-supplier-bind-003`,
+`b9533bfe0fbe6243e02d0c1c26c3eb95478719e364deada818c51cfe2c814a77`) ran a
+multi-time-point capture (t0, t+5s, t+20s) of `/sys/class/usb_role/`,
+`/sys/devices/platform/simple_usb_bus/`, and per-role-switch `role` /
+`waiting_for_supplier` files. Findings:
+
+- `/sys/class/usb_role/` lists **5** entries at every time point:
+  c450000.usb3-role-switch, c400000.dwc3-role-switch,
+  c410000.usb_phy-role-switch, max77759tcpc-spmi@4-role-switch, and
+  i2c-10-003e-eusb2-repeater-role-switch. Probe 002a's earlier ENOENT
+  results were because the per-entry `role` file was missing, not the
+  directory itself.
+- c450000.usb3-role-switch's `role` file went `none → device → device`
+  between t0 → t5 → t20. Something in the first 5 seconds caused it to
+  pick up the device role.
+- c450's `waiting_for_supplier` reads `0` at every time point.
+- `/sys/devices/platform/simple_usb_bus/` shows only `c450000.usb3` at
+  every time point.
+
+## Progress Note 2026-05-02T12:04Z (Pixel D4 dwc3 child-bind probe 004)
+
+Probe 004 (`pixel-d4-dwc3-child-bind-004`,
+`075325ac346fd8c638d96349f041b2026f992115d3cc9fedfd33b2db79e7f181`) listed
+each role-switch directory, captured uevent on the c400000.dwc3 nested
+path, and dumped /proc/modules. Key findings:
+
+- **Per-role-switch directory contents differ:**
+  - c450000.usb3-role-switch: `device, power, role, subsystem, uevent,
+    waiting_for_supplier` — *role file present*
+  - i2c-10-003e-eusb2-repeater-role-switch: same set as c450 — *role file
+    present*
+  - c400000.dwc3-role-switch, c410000.usb_phy-role-switch: `device, power,
+    subsystem, uevent, waiting_for_supplier` — **no role file**
+  - max77759tcpc-spmi@4-role-switch: `device, power, subsystem,
+    supplier:spmi:spmi-max77759tcpc, uevent, waiting_for_supplier` —
+    **no role file, plus a visible unresolved supplier link**
+- The c400000.dwc3 device DOES exist at
+  `/sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3` —
+  bound to `dwc3` (snps,dwc3, the generic driver). Its parent
+  c450000.usb3 is bound to `dwc3-google` (google,dwc3-lga, the wrapper).
+  The wrapper instantiated the inner IP block; the device exists.
+- xhci-hcd.6.auto still does not exist — dwc3 has not yet entered host
+  mode because role-switch chain isn't propagating.
+- /proc/modules confirms all expected USB / TCPCI / MAX77759 / MAX77779
+  modules are LIVE with non-zero refcounts. The issue is not missing
+  modules.
+- /sys/class/typec/port0 has the full attribute set (data_role,
+  power_role, port_type, preferred_role, port0-partner, port0.0,
+  vconn_source, etc.). port0-partner exists — a partner is detected.
+- /sys/class/power_supply/usb/present = `1` and tcpm-source-psy/online =
+  `1`. VBUS is detected and TCPM source PSY is online.
+- google-usb-role-sw driver has only `goog_usb_role_sw` bound (a probe
+  device, not the actual role-switches).
+
+**Synthesis.** The blocker is now well-defined: the
+max77759tcpc-spmi@4-role-switch entry has an unresolved supplier link
+`supplier:spmi:spmi-max77759tcpc`. tcpci_max77759 and tcpci_max777x9_spmi
+are loaded (refcount 2 and 7 respectively), but the SPMI bus device
+`spmi-max77759tcpc` has not yet bound to any driver. Until that supplier
+binds, the tcpc role-switch never gets its `role` attribute, so the
+typec-port0-driven chain (port0 → tcpc → c450 → c400) never propagates,
+and dwc3 never enters host mode.
+
+This rules out the original `pixel-stock-usb-module-order-and-policy-wait`
+candidate as misdiagnosed: the modules ARE loaded in a workable order,
+but a specific SPMI bus device (`spmi-max77759tcpc`) is not getting
+enumerated.
+
+The next-step diagnostic should focus on the SPMI bus tree: list
+`/sys/bus/spmi/devices`, look for `spmi-max77759tcpc` entry, and check
+whether the SPMI controller (likely a Tensor-internal device) is bound.
+
+For the operator returning to this work: probes 002a-v2, 003, 004 ran
+unattended on direct cable to build-machine. Their durable files persist
+in `/metadata/aconfig/expose-pixel-d4-*` on Porcelain and can be re-pulled
+via `adb shell cat`. The durable channel mechanism (`umount-path-optional
+metadata_parent_ro /expose-control-metadata` then `mount-block-rw-optional
+... /expose-metadata f2fs -`) is now proven working for arbitrary new
+probe payloads.

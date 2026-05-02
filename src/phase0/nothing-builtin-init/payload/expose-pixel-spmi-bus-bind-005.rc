@@ -1,0 +1,46 @@
+# Pixel SPMI bus bind diagnostic.
+# Probe 004 found that the max77759tcpc role-switch entry has an
+# unresolved supplier link "supplier:spmi:spmi-max77759tcpc" — meaning
+# the SPMI bus device "spmi-max77759tcpc" hasn't bound. Until it does,
+# the tcpc role-switch never gets its `role` attribute and the
+# port0 → tcpc → c450 → c400 host-role chain can't propagate.
+# This probe inventories the SPMI bus to find what's bound, what isn't,
+# and which SPMI controller might be missing.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-role-switch-supplier-bind
+log begin pixel spmi bus bind 005 payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+
+sleep 5
+
+# SPMI bus inventory.
+list-dir-durable-optional spmi_devices /sys/bus/spmi/devices 256 /expose-metadata/aconfig/expose-pixel-d4-005-spmi-devices.txt
+list-dir-durable-optional spmi_drivers /sys/bus/spmi/drivers 256 /expose-metadata/aconfig/expose-pixel-d4-005-spmi-drivers.txt
+
+# SPMI controllers.
+list-dir-durable-optional spmi_controllers /sys/class/spmi 64 /expose-metadata/aconfig/expose-pixel-d4-005-spmi-controllers.txt
+
+# Look at /sys/bus/platform/drivers for any SPMI controller driver candidates (Tensor uses GS101 SPMI which differs from Qualcomm spmi-pmic-arb).
+list-dir-durable-optional plat_drv_spmi /sys/bus/platform/drivers 512 /expose-metadata/aconfig/expose-pixel-d4-005-platform-drivers.txt
+
+# Look for spmi-max77759tcpc specifically.
+dump-sysfs-to-durable-optional spmi_max77759tcpc_uevent /sys/bus/spmi/devices/spmi-max77759tcpc/uevent /expose-metadata/aconfig/expose-pixel-d4-005-spmi-max77759tcpc-uevent.txt 256
+list-dir-durable-optional spmi_max77759tcpc_dir /sys/bus/spmi/devices/spmi-max77759tcpc 64 /expose-metadata/aconfig/expose-pixel-d4-005-spmi-max77759tcpc-dir.txt
+
+# Tensor-style SPMI controller candidates.
+list-dir-durable-optional plat_dev_filter /sys/bus/platform/devices 512 /expose-metadata/aconfig/expose-pixel-d4-005-platform-devices.txt
+
+# Read max77759 platform device locations if present.
+dump-sysfs-to-durable-optional max77759_platform_uevent /sys/bus/platform/devices/max77759/uevent /expose-metadata/aconfig/expose-pixel-d4-005-max77759-platform-uevent.txt 256
+dump-sysfs-to-durable-optional spmi0_uevent /sys/class/spmi/spmi-0/uevent /expose-metadata/aconfig/expose-pixel-d4-005-spmi-0-uevent.txt 256
+
+# tcpc role-switch waiting_for_supplier specifically (probe 003 read 0 for c450 — let's see all five).
+dump-sysfs-to-durable-optional waiting_c450_005 /sys/class/usb_role/c450000.usb3-role-switch/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-005-waiting-c450.txt 64
+dump-sysfs-to-durable-optional waiting_c400_005 /sys/class/usb_role/c400000.dwc3-role-switch/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-005-waiting-c400.txt 64
+dump-sysfs-to-durable-optional waiting_c410_005 /sys/class/usb_role/c410000.usb_phy-role-switch/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-005-waiting-c410.txt 64
+dump-sysfs-to-durable-optional waiting_tcpc_005 /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-005-waiting-tcpc.txt 64
+dump-sysfs-to-durable-optional waiting_repeater_005 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-005-waiting-repeater.txt 64
+
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-005-marker.txt label=pixel-d4-spmi-bus-bind-005
+log done pixel spmi bus bind 005 payload
