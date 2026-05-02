@@ -2672,6 +2672,138 @@ static int cmd_write_file_durable_text(int line_number, char **argv) {
     return 0;
 }
 
+// Ensure each intermediate directory of `path` exists (mkdir -p semantics).
+// Operates only on the parent of `path` — the leaf is the file the caller is
+// about to write. EEXIST is silently fine.
+static int dump_sysfs_mkdir_parents(const char *path) {
+    char buf[PATH_MAX];
+    size_t len;
+    size_t i;
+
+    len = strlen(path);
+    if (len == 0 || len >= sizeof(buf)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(buf, path, len + 1);
+    // Trim final segment so we mkdir parents only.
+    while (len > 0 && buf[len - 1] != '/') {
+        len--;
+    }
+    if (len > 0) {
+        buf[len - 1] = '\0';
+    } else {
+        return 0;
+    }
+
+    for (i = 1; buf[i] != '\0'; i++) {
+        if (buf[i] == '/') {
+            buf[i] = '\0';
+            if (mkdir(buf, 0755) != 0 && errno != EEXIST) {
+                return -1;
+            }
+            buf[i] = '/';
+        }
+    }
+    if (mkdir(buf, 0755) != 0 && errno != EEXIST) {
+        return -1;
+    }
+    return 0;
+}
+
+// @ref LLP 0130#pixel-d4-displayport-altmode-clear - Pixel stage0 has no shell-readable evidence channel for ad-hoc sysfs values during typec-stock-role runs; this command snapshots a sysfs read into the /metadata/aconfig tree so it survives a stock restore boot.
+static int cmd_dump_sysfs_to_durable(int line_number, char **argv,
+        int optional) {
+    const char *label = argv[0];
+    const char *src = argv[1];
+    const char *dst = argv[2];
+    size_t max_bytes;
+    char buffer[4096];
+    char failure_marker[256];
+    int fd;
+    ssize_t read_len;
+    int saved_errno;
+
+    if (parse_size(argv[3], &max_bytes, sizeof(buffer) - 1) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=dump-sysfs-to-durable label=%s",
+            line_number, label);
+        return optional ? 0 : -1;
+    }
+
+    if (dump_sysfs_mkdir_parents(dst) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_dump_sysfs_to_durable_mkdir_failed line=%d label=%s dst=%s errno=%d",
+            line_number, label, dst, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_dump_sysfs_to_durable_mkdir_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        // Continue anyway — the write will fail loudly if dirs really are missing.
+    }
+
+    fd = open(src, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        saved_errno = errno;
+        size_t mlen = (size_t)snprintf(failure_marker, sizeof(failure_marker),
+            "label=%s\nsrc=%s\nopen_errno=%d\n", label, src, saved_errno);
+        if (mlen >= sizeof(failure_marker)) {
+            mlen = sizeof(failure_marker) - 1;
+        }
+        (void)write_regular_file_atomic(dst, failure_marker, mlen, 0644,
+            1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT);
+        kmsgf("event=payload_dump_sysfs_to_durable_open_failed line=%d label=%s src=%s errno=%d",
+            line_number, label, src, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_dump_sysfs_to_durable_open_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    read_len = read(fd, buffer, max_bytes);
+    saved_errno = (read_len < 0) ? errno : 0;
+    (void)close(fd);
+    if (read_len < 0) {
+        size_t mlen = (size_t)snprintf(failure_marker, sizeof(failure_marker),
+            "label=%s\nsrc=%s\nread_errno=%d\n", label, src, saved_errno);
+        if (mlen >= sizeof(failure_marker)) {
+            mlen = sizeof(failure_marker) - 1;
+        }
+        (void)write_regular_file_atomic(dst, failure_marker, mlen, 0644,
+            1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT);
+        kmsgf("event=payload_dump_sysfs_to_durable_read_failed line=%d label=%s src=%s errno=%d",
+            line_number, label, src, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_dump_sysfs_to_durable_read_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    sanitize_text(buffer, (size_t)read_len);
+
+    if (write_regular_file_atomic(dst, buffer, (size_t)read_len, 0644,
+            1000, 1000,
+            EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_dump_sysfs_to_durable_write_failed line=%d label=%s dst=%s errno=%d bytes=%zd",
+            line_number, label, dst, saved_errno, read_len);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_dump_sysfs_to_durable_write_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    kmsgf("event=payload_dump_sysfs_to_durable line=%d label=%s src=%s dst=%s bytes=%zd",
+        line_number, label, src, dst, read_len);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_dump_sysfs_to_durable label=%s bytes=%zd",
+        label, read_len);
+#endif
+    return 0;
+}
+
 // @ref LLP 0120#evidence-channel - pink/Windows pmsg/pstore retention is the documented weak spot; mount /metadata r/w from stage0 so the probe can leave a shell-readable evidence file behind.
 static int cmd_mount_block_rw(int line_number, char **argv, int optional) {
     const char *label = argv[0];
@@ -17114,6 +17246,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "write-file-durable-text") == 0 && argc == 3) {
         return cmd_write_file_durable_text(line_number, argv);
+    }
+    if (strcmp(command, "dump-sysfs-to-durable") == 0 && argc == 4) {
+        return cmd_dump_sysfs_to_durable(line_number, argv, 0);
+    }
+    if (strcmp(command, "dump-sysfs-to-durable-optional") == 0 && argc == 4) {
+        return cmd_dump_sysfs_to_durable(line_number, argv, 1);
     }
     if (strcmp(command, "write-block") == 0 && argc == 4) {
         return cmd_write_block(line_number, argv, 0);

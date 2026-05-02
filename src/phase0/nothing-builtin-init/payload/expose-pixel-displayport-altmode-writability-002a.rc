@@ -1,0 +1,22 @@
+# Expose stage0 Pixel DP altmode writability diagnostic (no role-switch attempt).
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0130#pixel-d4-displayport-altmode-clear - prove whether dp_enabled and port0.0/mode1/active are writable from stage0; capture pre/post values to /metadata/aconfig so they survive stock restore.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-displayport-altmode-clear - DP-clear writability is a prerequisite to any DP-as-gating-cause hypothesis.
+log begin pixel dp altmode writability 002a payload
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+dump-sysfs-to-durable-optional dp_enabled_pre /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-dp-enabled-pre.txt 64
+dump-sysfs-to-durable-optional mode1_active_pre /sys/class/typec/port0/port0.0/mode1/active /expose-metadata/aconfig/expose-pixel-d4-mode1-active-pre.txt 64
+dump-sysfs-to-durable-optional typec_data_role_pre /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-typec-data-role-pre.txt 64
+dump-sysfs-to-durable-optional typec_power_role_pre /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-typec-power-role-pre.txt 64
+dump-sysfs-to-durable-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-role-c450-pre.txt 64
+dump-sysfs-to-durable-optional role_c400_pre /sys/class/usb_role/c400000.dwc3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-role-c400-pre.txt 64
+dump-sysfs-to-durable-optional role_c410_pre /sys/class/usb_role/c410000.usb_phy-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-role-c410-pre.txt 64
+dump-sysfs-to-durable-optional role_tcpc_pre /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-role-tcpc-pre.txt 64
+dump-sysfs-to-durable-optional xhci_uevent_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/uevent /expose-metadata/aconfig/expose-pixel-d4-xhci-uevent-pre.txt 256
+dump-sysfs-to-durable-optional usb_online_pre /sys/class/power_supply/usb/online /expose-metadata/aconfig/expose-pixel-d4-usb-online-pre.txt 32
+write-file-line-optional dp_enabled_clear /sys/module/dwc_dptx/parameters/dp_enabled 0
+write-file-line-optional mode1_active_clear /sys/class/typec/port0/port0.0/mode1/active no
+dump-sysfs-to-durable-optional dp_enabled_post /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-dp-enabled-post.txt 64
+dump-sysfs-to-durable-optional mode1_active_post /sys/class/typec/port0/port0.0/mode1/active /expose-metadata/aconfig/expose-pixel-d4-mode1-active-post.txt 64
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-writability-002a-marker.txt label=pixel-d4-dp-altmode-writability-002a
+log done pixel dp altmode writability 002a payload
