@@ -4807,10 +4807,17 @@ static unsigned int input_force_pixel_typec_stock_roles(void) {
 // @ref LLP 0130#progress-note-2026-05-02t1308z-pixel-d4-direct-role-switch-write-probe-010-breakthrough
 // Direct role-switch writes that bypass typec-port0 partner-PD negotiation.
 // Probe 010 proved this brings up xhci-hcd + root hubs even on direct cable
-// to a non-PD Linux host. Probe 011 v1 wrapped the writes with
-// input_disconnect_usb_gadget() (mirroring typec_stock_roles); that
-// reverted the c450 role to device. Skip the disconnect — the bare writes
-// are what produced host mode + xhci-hcd in probe 010.
+// to a non-PD Linux host.
+//
+// HOWEVER: probe 011 v1/v2/v3 (which call this function from inside the
+// keyboard observer's loop AT elapsed=host_force_delay_seconds) failed to
+// reproduce probe 010's host-mode result — the c450 role-switch reverted
+// from "host" to "device" within 2 seconds of the write. Probe 010's
+// .rc-driven writes at the very start of stage0 (before drm-target-smoke
+// or any other init) DID stick. So this function may not be useful inside
+// the observer's host-action dispatch yet; prefer pure-.rc payloads for
+// now (see expose-pixel-direct-role-write-010.rc /
+// expose-pixel-direct-role-keyboard-watch-012.rc).
 static unsigned int input_force_pixel_direct_role_host(void) {
     static const struct {
         const char *path;
