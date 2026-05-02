@@ -1187,9 +1187,12 @@ captures. Built on Hetzner Builder 1, staged on build-machine:
 
 ## Morning brief
 
-**TL;DR: probe 010 proved the keyboard will work on Pixel via direct
-role-switch writes that bypass typec partner-PD. The right next step is
-the attended run with probe 011 + USB keyboard plugged into Pixel.**
+**TL;DR: probe 010 reliably brings up xhci-hcd + USB root hubs on
+Porcelain via direct role-switch writes. With a USB keyboard physically
+attached to the Pixel during a probe-010 run, HID should enumerate.
+Post-run evidence is in `/metadata/aconfig/expose-pixel-d4-010-*.txt`.
+Probes 011 v1/v2/v3 all failed because adding drm-target-smoke
+disrupts the role-switch state.**
 
 What was done in the overnight session (commits d03ccf6 → 45d83b2):
 
@@ -1223,41 +1226,48 @@ What was done in the overnight session (commits d03ccf6 → 45d83b2):
    `f7c2eaf`) and built attended-ready probe 011 (commit `45d83b2`)
    that uses the new `d4-direct-role-host-display-first` label.
 
-To run probe 011 attended:
+To run probe 010 attended (or unattended-with-keyboard-plugged):
 
 ```sh
 ssh build-machine
-PROBE_LABEL=pixel-d4-direct-role-keyboard-011 \
-PROBE_INIT_BOOT_IMAGE=/home/ccheever/expose-build/images/pixel-d4-direct-role-keyboard-011/init_boot.img \
-EXPECTED_PROBE_INIT_BOOT_SHA256=dc44041a0b718c79352161e47a973ce9dbba33c15ad88c9d7a87cfa7111073d9 \
-WAIT_FOR_FASTBOOT_RETURN_SECONDS=900 \
+PROBE_LABEL=pixel-d4-direct-role-write-010 \
+PROBE_INIT_BOOT_IMAGE=/home/ccheever/expose-build/images/pixel-d4-direct-role-write-010/init_boot.img \
+EXPECTED_PROBE_INIT_BOOT_SHA256=10543bb3934fe14c5a2d4580f848a45c33bce6574b007f7973fd046c7896420d \
+WAIT_FOR_FASTBOOT_RETURN_SECONDS=300 \
 bash /home/ccheever/projects/expose/scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
 ```
 
+Re-validated 2026-05-02T14:01Z: c450 transitions `device → host`
+within 1s, stays `host` at t+13s, c400000.dwc3 children include
+`xhci-hcd.3.auto`, /sys/bus/usb/devices has `usb1, usb2, 1-0:1.0,
+2-0:1.0`. Without a keyboard plugged in, hidraw stays empty.
+
 Topology required: USB keyboard plugged into Pixel's USB-C port (via
-OTG adapter, hub, or USB-C cable) DURING the run. The build-machine
-cable can stay attached on the same port via a hub, or it can be
-disconnected once the runner has fired `fastboot boot` (the runner will
-detect fastboot return on whatever path the Pixel comes back on after
-~360s).
+OTG adapter, USB-C-to-USB-A adapter, or hub with the build-machine
+cable on a separate port) DURING the run. The build-machine cable can
+stay attached on the same port via a hub, or it can be disconnected
+once the runner has fired `fastboot boot` (the runner will detect
+fastboot return on whatever path the Pixel comes back on).
 
-Proof signals (post-run, via adb shell):
+Proof signals (post-run, via adb shell — the durable files are written
+to /metadata/aconfig and survive stock restore):
 
-- `cat /metadata/aconfig/expose-pixel-d4-011-xhci-uevent-post.txt` →
-  expect `DRIVER=xhci-hcd ...` (NOT `open_errno=2`).
-- `cat /metadata/aconfig/expose-pixel-d4-011-c400-children-post.txt` →
-  expect `xhci-hcd.X.auto` line.
-- `cat /metadata/aconfig/expose-pixel-d4-011-usb-devices-post.txt` →
-  expect entries beyond just `usb1, usb2, 1-0:1.0, 2-0:1.0` (the
-  keyboard's USB device path).
-- `cat /metadata/aconfig/expose-pixel-d4-011-hidraw-post.txt` →
-  expect `hidraw0`.
-- `cat /metadata/aconfig/expose-pixel-d4-011-input-post.txt` →
-  expect more entries than baseline.
+- `cat /metadata/aconfig/expose-pixel-d4-010-c400-children-post.txt` →
+  expect `xhci-hcd.X.auto` line (this is the dwc3 controller's host
+  child being created).
+- `cat /metadata/aconfig/expose-pixel-d4-010-usb-devices-post.txt` →
+  baseline (no keyboard) shows just `usb1, usb2, 1-0:1.0, 2-0:1.0`.
+  With a keyboard plugged in, expect additional entries like `1-1` or
+  `2-1` (the keyboard's USB device path).
+- `cat /metadata/aconfig/expose-pixel-d4-010-hidraw-post.txt` →
+  baseline (no keyboard) is empty. With a keyboard, expect `hidraw0`.
 
-If hidraw + input show entries during the run, Caps Lock should also
-visibly toggle when pressed and the keyboard observer's per-step
-counters should advance.
+Probe 010 has no display feedback (no drm-target-smoke). The keyboard's
+Caps Lock LED won't light during the run because there's no userspace
+to drive it. The proof of host-mode operation is purely sysfs evidence
+post-run. Probe 011 attempted to add display + observer but the
+drm-target-smoke initialization disrupts the role-switch — that path
+is not yet working and is not the recommended attended artifact.
 
 If those signals are missing post-run, the next thing to try is
 extending the C-side `input_force_pixel_direct_role_host` to also
