@@ -3,7 +3,10 @@
 # the durable-evidence channel is broken for our payload runs and we need
 # to look at mount/SELinux first.
 log begin pixel trivial durable test 002b payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
 mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+stat-optional metadata_aconfig_boot /expose-metadata/aconfig/boot
 write-file-durable-text trivial_test /expose-metadata/aconfig/expose-pixel-d4-trivial-test-002b.txt label=trivial-002b
 write-file-durable-text trivial_test_boot /expose-metadata/aconfig/boot/expose-pixel-d4-trivial-test-002b.txt label=trivial-002b-boot
 log done pixel trivial durable test 002b payload
