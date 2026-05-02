@@ -1,0 +1,9 @@
+# Stage0 trivial durable-write test: prove that mounting /metadata and writing
+# a single durable file works on Porcelain. If this probe writes nothing,
+# the durable-evidence channel is broken for our payload runs and we need
+# to look at mount/SELinux first.
+log begin pixel trivial durable test 002b payload
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text trivial_test /expose-metadata/aconfig/expose-pixel-d4-trivial-test-002b.txt label=trivial-002b
+write-file-durable-text trivial_test_boot /expose-metadata/aconfig/boot/expose-pixel-d4-trivial-test-002b.txt label=trivial-002b-boot
+log done pixel trivial durable test 002b payload
