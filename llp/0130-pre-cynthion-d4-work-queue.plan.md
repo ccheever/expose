@@ -595,3 +595,78 @@ the active path.
 
 If one lane reaches D4 keyboard input before Cynthion arrives, close this LLP as
 superseded by the D4 result and update LLP 0120 with the winning route.
+
+## Progress Note 2026-05-01T20:00-21:00Z (unattended Silver static + build session)
+
+This session worked the unattended queue against the silver Nothing on
+`build-machine`. The phone stayed in stock Android the whole time; no stage0
+image was booted. Outputs:
+
+1. `U3-A` (silver no-hub stock oracle bundle): captured at
+   `/Users/ccheever/expose-build/oracle-bundles/silver-stock-nohub-20260501T201311Z`
+   (mirrored on `build-machine`). Captured `dumpsys usb`, `getprop`,
+   `service list`, `/proc/modules`, sysfs listings for `typec`, `usb_role`,
+   `power_supply`, `udc`, `hidraw`, `input`, the live `init.qcom.usb.rc`
+   (1901 lines) plus the seven other vendor RC files, and supporting state.
+   No topology change, no role writes. Silver `_a` slot, fingerprint
+   `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407`.
+2. `U1` static contributions to `docs/nothing-phone-usb-host-static-findings.md`:
+   - Silver oracle bundle added to Sources with file hashes.
+   - Stock-RC role-write absence paragraph added to Stock Sequence Summary,
+     proving the live phone runs unmodified vendor init RCs that contain zero
+     references to typec/role/data_role/power_role/preferred_role/usb_role.
+   - New candidate `nothing-stock-init-rc-role-write-absence` (closed):
+     formally rules out init RC as the missing trigger.
+   - New candidate `nothing-stock-hal-event-driven-role-trigger` (open):
+     the leading hypothesis that the stock HAL writes data_role only after a
+     Type-C uevent, which stage0 never observes.
+   - New candidate `nothing-ucsi-cc-comm-vs-partner-rejection-distinction`
+     (open): kernel-side disambiguation - `errno=70` is exclusively
+     `UCSI_ERROR_CC_COMMUNICATION_ERR` mapped to `-ECOMM`, not partner
+     rejection. The PPM cannot complete the CC PD exchange. The next physical
+     test must change the partner topology.
+   - Extended `nothing-host-pd-claim-vs-actual-dr-swap` (added by a parallel
+     agent during the same session) with the Silver-on-Linux third data point:
+     Silver/Linux looks like Clear/Mac (`can_change_data_role=true`,
+     four role combinations), confirming the differential is "non-Windows
+     host" rather than "Mac specifically".
+   - Stock vendor_boot.img DTB graph mapping recorded informally: ssusb
+     `usb-role-switch` plus inner dwc3 `usb-role-switch` (explains both
+     `a600000.dwc3-role-switch` and `a600000.ssusb-role-switch` /sys/class
+     entries), `dr_mode = "otg"`, `qcom,use-eusb2-phy`, port endpoint
+     bidirectional graph to `qcom,pmic_glink:qcom,ucsi:connector`, and
+     `extcon = <eud>` so the EUD platform device is the cable-detect source
+     (not a gadget detacher; clarifies `clear-eud-detach` priority). DT path
+     for stock decompile: `vboot-dt-002.dtb` from
+     `/home/ccheever/expose-build/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/vendor_boot.img`.
+3. `U2-N` build artifact ready on `build-machine`:
+   - new RC `src/phase0/nothing-builtin-init/payload/expose-keyboard-typec-phy-fw-uevent-watch-readonly-188-sysfs-target.rc`
+     sha256 `529264a9125cf3f49efd888eafff0f05505b124f25416b007500d461abf1dfda`
+   - boot.img at `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-keyboard-typec-uevent-watch-readonly-188-clear/boot.img`
+     sha256 `1b82862372a0e717396c9652e5f088af31ff6c6848e890adddacacccadf64312`
+     built 2026-05-01T20:29:24Z on `build-machine` against repo commit
+     `4211198517e491d52ec18476bccd492554e54aeb` (with 188 RC rsynced atop the
+     working tree). Read-only diagnostic: stat module/closure flags, list
+     typec/usb_role/typec-port0 directories, read role + partner-PD files,
+     bounded second-pass read after a 6-second sleep, then kmsg-grep for
+     `typec`, `ucsi`, `connector`, `partner`, `dr_swap`, `SET_UOR`,
+     `pmic_glink`, `fsa4480`, `ucsi_glink`, `dwc3-msm`, `role-switch`,
+     `xhci`. Auto-return via `reboot-auto` + `EXIT_BOOTLOADER=1`.
+4. Run capsule for the 188 candidate at
+   `docs/nothing-uevent-watch-readonly-188-capsule.yaml`. Classification:
+   semi-attended (no role writes, no hub movement, but operator confirms the
+   phone is on the expected control cable and starts the run).
+
+The only physical work remaining for D6 progress is attended-only: a
+hub-attached run with a powered OTG hub plus keyboard as the partner, to test
+whether the same CC PD exchange that returned `-ECOMM` under Mac/Linux/Windows
+control cables completes successfully under a hub-mediated topology.
+
+## Progress Note 2026-05-01T22:30Z follow-on candidate item
+
+If the next operator session promotes the 188 read-only run on Silver or Clear,
+the resulting evidence should sharpen the `nothing-stock-hal-event-driven-role-trigger`
+candidate's `Disproof signal` line: if no `typec port0` uevent ever fires under
+the Mac control cable boot, the kernel is not seeing the partner-state-change
+that the stock HAL listens for, and the next experiment is a hub-attach
+semi-attended run rather than another role-write variant.

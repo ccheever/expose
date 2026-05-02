@@ -375,3 +375,59 @@ SELinux blocks much of the typec class to shell, so the silver capture
 is limited but confirms only `a600000.dwc3-role-switch` and
 `a600000.ssusb-role-switch` exist on Nothing's role-switch chain (vs
 five on Pixel).
+
+## Progress Note 2026-05-01T20:55Z (Clear fixed-closure role split)
+
+The Nothing lane made two material advances. First, runs 182 through 186
+were reclassified as under-loaded vendor_dlkm closure runs rather than
+true full-closure failures: `smp2p.ko` and `smp2p_sleepstate.ko` were
+copied into `/lib/modules` but omitted from `/expose-modules.load`. The
+build script now resolves requested vendor modules from
+`EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR` when they are missing from
+`VENDOR_MODULES_DIR`, preserving the dependency-expanded load position.
+Run 187 proves the fix: `smp2p`, PAS, PMIC GLINK, UCSI, remoteproc
+`remoteproc0..3`, `port0`/partner, and PMIC UCSI all materialize again.
+
+Second, runs 189 and 190 split Type-C UCSI role state from Qualcomm
+controller host mode. Run 189 repeats `/sys/class/typec/port0/data_role=host`
+under the fixed closure and still gets `errno=70` (`ECOMM`); Type-C remains
+`host [device]` and no USB bus devices appear. Run 190 writes only
+`/sys/class/usb_role/a600000.ssusb-role-switch/role=host`; the write
+returns `EINVAL`, but readback becomes `host`, `xhci-hcd.1.auto` appears,
+and `/sys/bus/usb/devices` gains `usb1`, `usb2`, `1-0:1.0`, and `2-0:1.0`.
+The downstream `a600000.dwc3-role-switch` class entry has no writable
+`role` file. Therefore `a600000.ssusb-role-switch` is the authoritative
+DWC3/xHCI host-mode trigger on Clear, while UCSI `data_role` remains a
+separate partner/PPM communication problem under the Mac control-cable
+topology.
+Vendor `dwc3-msm.ko` strings and `modinfo` back this interpretation: the
+module exposes Qualcomm's role-switch set/get path, host start/stop path,
+`mode_store`, `dynamic_disable`, `bus_vote`, and the same `min/max/cancel
+only.` message that appears around the run 190 transition.
+
+The next Clear D4 payload should use the fixed closure plus one explicit
+`a600000.ssusb-role-switch=host` write, ignore the write return code in
+favor of readback and xHCI/root-hub evidence, and persist the post-control
+state in `/metadata/aconfig`: role readback, `xhci-hcd.1.auto`,
+`/sys/bus/usb/devices`, `/sys/class/hidraw`, `/dev/input`, and USB/DWC3/HID
+kmsg summaries. Full proof still requires an attended physical topology with
+a known-good powered hub/keyboard, because the successful run 190 was cabled
+to the Mac host and could only prove root hubs, not downstream HID.
+
+That payload is now staged as corrected build-only artifact
+`bootimg-d4-clear-keyboard-ssusb-host-metadata-194`:
+`boot.img` sha256 `f72e9af79e675283cc3f259f288f2d0a050a555777da5c3e8f01b5df90f64cb7`,
+`stage0-payload.manifest` sha256
+`8db7ee1259f4f32895bbfc89764a4909e8ff9cc0f57b364f0615782877abd564`,
+and `payload/expose-rc` sha256
+`89eedb5f4652a010355434197aea450cb14ca34ef90ac9960dd05ab03a1beccf`.
+It uses a new `expose-tool` host action that disconnects the gadget and writes
+only `a600000.ssusb-role-switch=host`, then relies on readback, xHCI/root-hub,
+HID, input, and durable metadata evidence. Its native init is built with
+`native_init_stage0_usb_role_force=0` and `native_init_stage0_usb_driver_diag=0`,
+so the payload is no longer fighting the older periodic device-role force loop.
+Build-only 191 through 193 are superseded intermediate artifacts. Do not run
+this unattended against the bare Mac control cable; it is intended for the next
+powered-hub/keyboard topology slot.
+The attended run contract is recorded in
+`docs/nothing-d4-clear-keyboard-ssusb-host-metadata-194-capsule.yaml`.

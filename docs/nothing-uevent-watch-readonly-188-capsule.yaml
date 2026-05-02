@@ -1,0 +1,122 @@
+# Run capsule for the 188 read-only Type-C uevent-watch candidate.
+# Authoritative source: LLP 0130 §Run Capsules + LLP 0128 candidate `nothing-stock-hal-event-driven-role-trigger`.
+# This capsule classifies the run as semi-attended because the operator must verify
+# the phone is on the expected control cable, start the run, and confirm the post-run
+# state. The payload itself does no role writes.
+
+capsule_version: 1
+attention_class: semi-attended
+
+device:
+  name: Nothing Phone (4a) Pro Clear (or Silver if attached to build-machine)
+  serial: "" # Operator fills with 00339362A001843 (Clear) or 00339362A000940 (Silver)
+  product: FroggerPro
+  current_slot: _a
+  expected_post_run_state: stock Android, slot _a, automatic return via reboot-auto + EXIT_BOOTLOADER
+
+host:
+  name: this Mac (Clear) or build-machine (Silver)
+  transport: local
+  adb_expected: true
+  fastboot_expected: true
+  wifi_adb_expected: false
+  windows_pink_expected: false
+
+topology:
+  phone_cable: USB-C control cable on the host that owns the serial
+  control_cable: same as phone_cable
+  hub: not required for the read-only variant; topology MUST match the topology used in run 177 for cross-compare. Adding a hub turns this into an attended run because hub attach is operator-driven.
+  keyboard: none for read-only; keyboard is observed via a future variant only
+  power_source: host port; phone battery
+  attach_sequence: phone attached to host before fastboot boot of the candidate image
+  operator_physical_steps:
+    - confirm phone is in stock Android with serial pinned
+    - reboot phone to bootloader (single fastboot reboot bootloader)
+    - fastboot boot the candidate image
+    - wait for automatic stock return (reboot-auto path)
+    - confirm Android is up
+    - capture /metadata/aconfig/expose-clear-typec-*-188.txt evidence files
+
+artifact:
+  label: bootimg-builtin-native-stage0-keyboard-typec-uevent-watch-readonly-188-clear
+  image_path: /home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-builtin-native-stage0-keyboard-typec-uevent-watch-readonly-188-clear/boot.img
+  image_sha256: "1b82862372a0e717396c9652e5f088af31ff6c6848e890adddacacccadf64312"
+  built_at_utc: "2026-05-01T20:29:24Z"
+  built_on: build-machine (ccheever-minisforum-AI-Series)
+  built_repo_commit: 4211198517e491d52ec18476bccd492554e54aeb (repo_dirty=yes; new RC rsynced atop existing tree)
+  replacement_kernel_sha256: "4f92bc35baf420170c25e9a4d2c7f9c8e7dfd116f7b658461eb4bb4121251783"
+  replacement_kernel_release: "6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+"
+  initramfs_expose_rc_sha256: "529264a9125cf3f49efd888eafff0f05505b124f25416b007500d461abf1dfda"
+  initramfs_expose_tool_sha256: "0b8bfa76286befb86815f2770d95944702fe6df0effa8682a7c572790a6dddc1"
+  initramfs_expose_init_sha256: "8f8ceb74b762681445adc52ca9e9a5e55daf4e24fa5a609e8e58774fa8385f3b"
+  builtin_initramfs_manifest_sha256: "787d8407265fe5d18816220ec0b8f0a035777c9673d95223e6efff46d2a0170e"
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-typec-phy-fw-uevent-watch-readonly-188-sysfs-target.rc
+    - src/phase0/nothing-builtin-init/payload/expose-tool.c
+    - src/phase0/nothing-builtin-init/expose-init.c
+  payload_sha256:
+    - "529264a9125cf3f49efd888eafff0f05505b124f25416b007500d461abf1dfda" # 188 RC source matches initramfs/expose-rc binary
+    - "7e22143c21e588369e9d0ec473a339a6b211222bc3009d1618a71fdb8a9b2089" # expose-tool.c source ON build-machine working tree (operator's local Mac checkout differs at 1149906...; the build was compiled from build-machine's source). This is the same hash recorded in stage0-payload.manifest source_sha256 line.
+    - "0215fd27eb5dda4454d8cb33456e0266f720d2a76fb22c7d00444b47c7292bb1" # expose-init.c source ON build-machine working tree
+  rc_files:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-typec-phy-fw-uevent-watch-readonly-188-sysfs-target.rc
+  module_lists:
+    - inline DEFAULT_USB_MODULES from scripts/run-nothing-phone-clear-pre-keyboard-status-probe.sh (qti_pmic_glink, ucsi_qti_glink, qti_battery_*, charger-ulog-glink, qti-glink-adc, pmic-glink-debug, eud, wcd_usbss_i2c, repeater, dwc3-msm, phy-msm-m31-eusb2, phy-msm-snps-eusb2, phy-msm-ssusb-qmp, repeater-qti-pmic-eusb2, fsa4480-i2c, altmode-glink, xhci-sideband, usb_f_gsi, usb_f_cdev, usb_f_qdss)
+  module_list_sha256: []
+  root_tree_manifest: build manifest at $OUTPUT_DIR/initramfs-manifest.txt (operator captures)
+
+writes:
+  class: read-only-inventory
+  paths:
+    - reads /sys/class/typec/port0/{data_role,power_role,preferred_role,power_operation_mode}
+    - reads /sys/class/typec/port0-partner/supports_usb_power_delivery
+    - reads /sys/class/power_supply/usb/{online,pd_active}
+    - lists /sys/class/typec, /sys/class/usb_role, /sys/devices/.../qcom,ucsi/typec/port0
+    - greps kmsg for typec, ucsi, connector, partner, dr_swap, SET_UOR, pmic_glink, fsa4480, ucsi_glink, dwc3-msm, role-switch, xhci
+  expected_effect: durable evidence files written to /metadata/aconfig under f2fs RW remount; no role state change; auto-return via reboot-auto + EXIT_BOOTLOADER
+
+timeout:
+  max_runtime_seconds: 240
+  recovery_watch: stock fingerprint visible via adb after reboot-auto path; WAIT_FOR_RETURN_SECONDS=240
+
+restore:
+  image_path: stock boot.img already on slot _a; nothing to flash
+  image_sha256: "" # operator records pre-run fingerprint
+  slot: _a
+  command: phone returns automatically via reboot-auto + EXIT_BOOTLOADER, no fastboot command needed
+  manual_buttons_expected: false
+  automatic_restore_prequalified: true
+
+proof:
+  evidence_path: /metadata/aconfig/expose-clear-typec-phy-fw-uevent-watch-readonly-188-phase.txt and the *-snapshot-188.txt set; copied back by post-restore script
+  expected_signal: marker reaches phase=done; kmsg captures contain at least one `typec` line and at least one `ucsi` or `pmic_glink` line; partner_pd_t0 contains `yes` if hub plus partner attached, otherwise empty
+  secondary_attended_signal: not required (no display/keyboard observation)
+
+disproof:
+  evidence_path: same metadata path
+  expected_signal: any of - phase marker stays at after_t0 or earlier (phone returned to fastboot before completing); typec/ucsi snapshots empty when run 177 baseline says they should be populated; kmsg snapshots contain unexpected hard errors not seen in 177
+
+forbidden_post_steps:
+  - role-file reads after Nothing role-write failure unless explicitly tested (this RC does not write any role; rule still preserved as the per-LLP-0130 default)
+  - broad typec/sysfs inventory after Nothing role-write failure unless explicitly tested
+  - direct PMIC/UCSI typec/port0/data_role write (not in this RC)
+
+classification_notes: |
+  Read-only variant; no role writes. Build is unattended-allowed per LLP 0130 §U2.
+  Running becomes semi-attended only when an operator confirms the phone is on the expected
+  control cable and the restore path is the exact same auto-return path proven in run 163.
+  This capsule does NOT authorize hub-attached runs. A hub-attached variant would need a
+  separate capsule documenting the hub topology and would still be at most semi-attended.
+
+  Build provenance note: the boot.img was compiled on `build-machine` against its
+  local working-tree versions of `src/phase0/nothing-builtin-init/expose-init.c`
+  (sha256 0215fd27...) and `src/phase0/nothing-builtin-init/payload/expose-tool.c`
+  (sha256 7e22143c...). These working-tree versions diverge from the local Mac
+  checkout (`expose-init.c` 5879 lines changed, `expose-tool.c` 15094 lines changed)
+  but contain a strict superset of the verbs the 188 RC uses
+  (find-path-name-optional, kmsg-grep-durable-quiet-optional, list-dir-durable-optional,
+  mount-block-rw-optional, mount-debugfs, read-file-chunks-optional, reboot-auto,
+  sleep, stat-optional, umount-path-optional, write-file-durable-text), so the RC
+  parses identically. The 188 RC source itself (sha256 529264a9...) matches the
+  initramfs/expose-rc binary in the boot.img. Operators reproducing this build
+  must rsync `build-machine`'s working tree, not the local Mac main branch.
