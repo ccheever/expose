@@ -539,17 +539,15 @@ Disproof signal: gcpm exists and is registered, but D4 still does not produce `x
 Conflict set: pixel-displayport-altmode-clear, pixel-role-switch-supplier-bind, any payload that adds extra Pixel role writes on top of this delta.
 Confidence: high - this is the only candidate whose DT and live-module evidence converge on the same gap.
 
-### Operational Note
+### Superseded Operational Note
 
 The diag-readonly artifact built today
 (`pixel-d4-card0-typec-diag-readonly-displayfirst-nohandoff-001`,
 sha256 `6b8bc7198479db77d6afe025879cfcd738eb61311bbcb17ab074cd1a98976820`)
-is still the right *first* operator run because it cleanly proves whether
-gcpm is present in stage0 baseline. If it confirms gcpm is missing, the
-next build adds the charger/PMIC stack in stock load order. If it shows
-gcpm is somehow present already (e.g. through a static link or a different
-provider), candidate pixel-google-charger-gcpm-bind is retired and the next
-delta becomes one of the role-switch chain or DP altmode candidates.
+was the right first run before the later LLP 0130 unattended work produced
+cleaner `pixel-d4-card0-google-charger-gcpm-*` build-only artifacts and local
+capsules. Keep this older three-artifact sequence as provenance, but use the
+2026-05-01 LLP 0130 update below as the current operator handoff.
 
 ### 2026-05-01 Unattended LLP 0130 Update
 

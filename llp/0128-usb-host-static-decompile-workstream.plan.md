@@ -431,3 +431,30 @@ this unattended against the bare Mac control cable; it is intended for the next
 powered-hub/keyboard topology slot.
 The attended run contract is recorded in
 `docs/nothing-d4-clear-keyboard-ssusb-host-metadata-194-capsule.yaml`.
+
+## Progress Note 2026-05-01T22:05Z (Pixel capsule reconciliation)
+
+The Pixel lane has a later, cleaner handoff than the three-artifact list in
+the 13:30Z progress note. LLP 0130 unattended work proved the minimal Pixel
+charger/PMIC module list can load without recorded module failures in an
+auto-return probe, and staged two current build-only D4 artifacts on
+`build-machine`:
+
+1. `pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001`
+   (sha256 `93bdefa088f777571419cdf1f6fe647ca1d79c55bbb92d83723e2b11ed1468dd`)
+   - augmented `pixel-google-charger-gcpm` module list, read-only diagnostic
+     payload, no role writes
+   - local attended capsule:
+     `docs/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-capsule.yaml`
+2. `pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001`
+   (sha256 `1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2`)
+   - same augmented module list plus the display-first stock-role payload
+   - local attended capsule:
+     `docs/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001-capsule.yaml`
+
+Both are attended only. Do not run them while the operator is away: the proof
+depends on powered-hub topology, visible screen state, keyboard/HID evidence,
+and stock `init_boot_b` restore on `build-machine`. The older
+`pixel-d4-card0-typec-charger-*` artifacts remain useful provenance, but the
+current next Pixel step should come from the two `google-charger-gcpm`
+capsules.

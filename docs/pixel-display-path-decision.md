@@ -1093,6 +1093,26 @@ Artifact 001 issues no role writes. Artifacts 002 and 003 still keep the
 known-good D3 display path so any post-D4 destabilization still recovers
 through the existing fastboot return.
 
+Supersession note, 2026-05-01: later LLP 0130 unattended work replaced the
+older `typec-charger-*` operator sequence with two cleaner local-capsule
+artifacts:
+
+- `pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001`
+  (`init_boot.img` sha256
+  `93bdefa088f777571419cdf1f6fe647ca1d79c55bbb92d83723e2b11ed1468dd`),
+  read-only diagnostic payload plus the current
+  `pixel-google-charger-gcpm` module list. Capsule:
+  `docs/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-capsule.yaml`.
+- `pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001`
+  (`init_boot.img` sha256
+  `1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2`),
+  same module list plus display-first `port0` source/host writes. Capsule:
+  `docs/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001-capsule.yaml`.
+
+Both are attended-only because proof still depends on powered-hub topology,
+visible screen state, keyboard/HID evidence, and stock `init_boot_b` restore
+on `build-machine`.
+
 Any further Pixel builds should run on the Hetzner builders, then be copied to
 `build-machine` only for serial-pinned physical phone orchestration. Pixel is
 not D6-complete and should not start destructive writable-rootfs work until a
