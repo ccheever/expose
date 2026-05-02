@@ -25,6 +25,38 @@ STRING_RE = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 POLICY_KEYWORDS = ("role", "swap", "host", "device", "vbus", "partner", "ucsi", "dwc3")
 
+POLICY_SYSFS_PREFIXES = (
+    "/sys/class/typec/",
+    "/sys/class/usb_role/",
+    "/sys/class/power_supply/",
+    "/sys/class/qcom-battery/",
+    "/sys/class/hidraw/",
+    "/sys/class/input/",
+    "/sys/bus/typec/",
+)
+POLICY_SYSFS_TOKENS = (
+    "a600000.ssusb",
+    "dwc3",
+    "xhci-hcd",
+    "usb",
+    "typec",
+    "ucsi",
+    "pmic_glink",
+    "fsa4480",
+    "eud",
+    "hid",
+    "input",
+)
+NON_POLICY_SYSFS_TOKENS = (
+    "/backlight/",
+    "mdss_mdp",
+)
+RUNTIME_PM_WRITE_DEFAULTS = {
+    "autosuspend_delay_ms": "60000",
+    "control": "auto",
+    "wakeup": "enabled",
+}
+
 
 @dataclasses.dataclass(frozen=True)
 class Marker:
@@ -148,10 +180,21 @@ def is_sysfs_path(path: str) -> bool:
     return normalized.startswith("/sys/") or normalized.startswith("/tmp/usb-trace-sys/")
 
 
+def is_policy_sysfs_path(path: str) -> bool:
+    normalized = normalize_path(path)
+    if not normalized.startswith("/sys/"):
+        return False
+    if any(token in normalized for token in NON_POLICY_SYSFS_TOKENS):
+        return False
+    return normalized.startswith(POLICY_SYSFS_PREFIXES) or any(
+        token in normalized for token in POLICY_SYSFS_TOKENS
+    )
+
+
 def is_policy_fd_path(path: str) -> bool:
     normalized = normalize_path(path)
     if is_sysfs_path(normalized):
-        return True
+        return is_policy_sysfs_path(normalized)
     return (
         normalized.startswith("/dev/ucsi")
         or normalized.startswith("/dev/usb")
@@ -339,14 +382,20 @@ def action_from_call(
         value = first_quoted_string(rest)
         if value is None:
             return None
-        return Action(now_ms, "R", "sysfs.read", f"{normalize_path(path)} -> {value.strip()}", body)
+        stripped = value.strip()
+        if not stripped or not is_policy_sysfs_path(path):
+            return None
+        return Action(now_ms, "R", "sysfs.read", f"{normalize_path(path)} -> {stripped}", body)
 
     if call == "write" and path:
         value = first_quoted_string(rest)
         if is_sysfs_path(path):
             if value is None:
                 return None
-            return Action(now_ms, "R", "sysfs.write", f"{normalize_path(path)} {value.strip()}", body)
+            stripped = value.strip()
+            if not stripped or not is_policy_sysfs_path(path):
+                return None
+            return Action(now_ms, "R", "sysfs.write", f"{normalize_path(path)} {stripped}", body)
         if path == "/dev/socket/property_service":
             key = "<payload-redacted>"
             if value:
@@ -375,6 +424,54 @@ def action_from_call(
             return Action(now_ms, "R", "ioctl", f"{path} {cmd} -> {status}", body)
 
     return None
+
+
+def parse_sysfs_read_detail(detail: str) -> tuple[str, str] | None:
+    if " -> " not in detail:
+        return None
+    path, value = detail.split(" -> ", 1)
+    return path, value
+
+
+def parse_sysfs_write_detail(detail: str) -> tuple[str, str] | None:
+    if " " not in detail:
+        return None
+    path, value = detail.split(" ", 1)
+    return path, value
+
+
+def is_runtime_pm_housekeeping_write(path: str, value: str) -> bool:
+    if "/power/" not in path:
+        return False
+    leaf = path.rsplit("/", 1)[-1]
+    return RUNTIME_PM_WRITE_DEFAULTS.get(leaf) == value
+
+
+def filter_actions(actions: Sequence[Action]) -> list[Action]:
+    filtered: list[Action] = []
+    last_sysfs_read_by_path: dict[str, str] = {}
+    seen_runtime_pm_writes: set[tuple[str, str]] = set()
+
+    for action in sorted(actions, key=lambda item: item.rel_ms):
+        if action.kind == "sysfs.read":
+            parsed = parse_sysfs_read_detail(action.detail)
+            if parsed:
+                path, value = parsed
+                if last_sysfs_read_by_path.get(path) == value:
+                    continue
+                last_sysfs_read_by_path[path] = value
+        elif action.kind == "sysfs.write":
+            parsed = parse_sysfs_write_detail(action.detail)
+            if parsed:
+                path, value = parsed
+                if is_runtime_pm_housekeeping_write(path, value):
+                    signature = (path, value)
+                    if signature in seen_runtime_pm_writes:
+                        continue
+                    seen_runtime_pm_writes.add(signature)
+        filtered.append(action)
+
+    return filtered
 
 
 def decode_stock(bundle: Path, output_dir: Path, max_raw_lines: int) -> None:
@@ -416,6 +513,7 @@ def decode_stock(bundle: Path, output_dir: Path, max_raw_lines: int) -> None:
         action = action_from_call(parsed, markers, fallback_start_s, fd_paths)
         if action is not None:
             actions.append(action)
+    actions = filter_actions(actions)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     write_text(output_dir / "actions.txt", render_actions(actions))

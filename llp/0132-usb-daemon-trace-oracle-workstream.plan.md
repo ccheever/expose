@@ -201,7 +201,7 @@ Phase 0 completed on 2026-05-02:
 - `tools/usb-trace-oracle/decode.py` exists and decodes the stock synthetic fixture plus `stage0/stage0-events.tsv`.
 - `tools/usb-trace-oracle/stage0-capture.md` defines the negative-capture event schema.
 - `tools/usb-trace-oracle/test-capture/` contains the synthetic fixture and expected stock/stage0 action lists.
-- Validation run: `PYTHONPATH=/tmp/expose-pytest python3 -m pytest tools/usb-trace-oracle/test_decode.py -q` passed (`4 passed`) with pytest installed into a temporary `/tmp` target because the repo does not yet carry a Python test environment.
+- Validation run: `PYTHONPATH=/tmp/expose-pytest python3 -m pytest tools/usb-trace-oracle/test_decode.py -q` passed (`6 passed`) with pytest installed into a temporary `/tmp` target because the repo does not yet carry a Python test environment. The added regression coverage drops empty sysfs EOF reads, drops unrelated non-policy sysfs reads, and collapses repeated runtime-PM housekeeping.
 - Additional validation: `python3 -m py_compile tools/usb-trace-oracle/decode.py tools/usb-trace-oracle/test_decode.py`, `sh -n tools/usb-trace-oracle/scenario.sh`, and a local `scenario.sh --dry-run` invocation passed.
 
 ### Phase 1 Initial Capture Evidence
@@ -224,6 +224,24 @@ Follow-up tracer smoke on 2026-05-02 unblocked that limitation:
 - `raw/strace.attach.log` shows the static tracer attached to USB HAL PID `1612` with two threads and detached cleanly.
 - Decoder update: `decode.py` now reads all `raw/strace.log*` thread files emitted by `strace -ff`, de-duplicates the copied main-thread file, sorts by timestamp, and records the source file in local-only `actions.raw.txt`.
 - Decoded smoke result: `raw_lines: 2`, `curated_lines: 0`, `missing_strace: false`, `strace_unavailable: false`. Zero curated actions is still expected for an idle 5-second no-hub smoke capture; the point of this capture is attach viability, not oracle content.
+
+### Phase 2 Initial Capture Evidence
+
+Phase 2 `hub_attach` capture began on 2026-05-02 against Nothing Pink moved onto the powered USB hub, controlled through Windows bench TCP ADB (`192.168.1.21:5555`) while tracing `/vendor/bin/hw/android.hardware.usb-service.qti` PID `1612` with `/data/local/tmp/strace`.
+
+Captures recorded so far:
+
+- `20260502T103330Z-nothing-pink-hub_attach-001`: quiet already-attached control; `raw_lines: 2`, `curated_lines: 0`.
+- `20260502T103427Z-nothing-pink-hub_attach-002`: real transition capture; `raw_lines: 6438`, `curated_lines: 43`, action histogram `A=8, R=35`.
+- `20260502T103942Z-nothing-pink-hub_attach-003`: quiet control; `raw_lines: 2`, `curated_lines: 0`.
+- `20260502T104047Z-nothing-pink-hub_attach-004`: quiet control; `raw_lines: 4`, `curated_lines: 0`.
+- `20260502T104308Z-nothing-pink-hub_attach-005`: real transition capture; `raw_lines: 11260`, `curated_lines: 38`, action histogram `A=5, R=33`.
+- `20260502T104501Z-nothing-pink-hub_attach-006`: quiet control; `raw_lines: 2`, `curated_lines: 0`.
+- `20260502T104639Z-nothing-pink-hub_attach-007`: quiet control; `raw_lines: 4`, `curated_lines: 0`.
+
+The two transition captures agree on the high-level stock HAL observation sequence: UCSI/typec state reads move through `power_operation_mode=1.5A`, `power_role=[source] sink`, `data_role=[host] device`, `supports_usb_power_delivery=no`, then `power_operation_mode=usb_power_delivery` and `supports_usb_power_delivery=yes`; opaque binder calls follow the policy reads; enumeration then reads the root hub, the Dell keyboard HID interfaces, other hub devices, and applies runtime-PM defaults (`power/control auto`, `power/wakeup enabled`, `autosuspend_delay_ms`). The traces do **not** yet show a replayable HAL write to `/sys/class/typec/port0/data_role` or `/sys/class/usb_role/a600000.ssusb-role-switch/role`; the observed stock HAL surface in these captures is mostly policy reads, opaque binder calls, and post-enumeration device power management.
+
+This is not enough to promote `gates.txt`. Phase 2 still needs one more real transition capture, then a determinism pass over captures 002/005/<next-transition>. The quiet controls are retained as useful negative evidence that a stable already-attached hub produces almost no USB HAL syscall surface under this tracer.
 
 ## Capture Stack
 
@@ -362,6 +380,10 @@ The decoder drops or collapses the following before emitting `actions.txt`:
 - `clock_gettime`, `gettimeofday` — drop.
 - `prctl`, `setpriority`, `sched_yield` — drop unless immediately adjacent to a kept policy fd event.
 - `socket`, `bind`, `connect`, `getsockopt`, `setsockopt`, `sendmsg`, `recvmsg`, `poll`, `ppoll`, `select`, `pselect6`, and IPC-family syscalls — keep only when the fd maps to a known policy surface (`NETLINK_KOBJECT_UEVENT`, binder, property service socket, `/dev/ucsi`, `/dev/usb*`, typec/role/power sysfs, HID/input, or a candidate path named by LLP 0128). Drop or collapse the rest.
+- Sysfs reads returning an empty string after stripping — drop as EOF/no-value reads.
+- Sysfs paths outside the USB/typec/UCSI/HID/input/power policy surface — drop by default. Example: display backlight reads are not part of `hub_attach` unless a display-retention scenario explicitly admits them.
+- Unchanged repeated sysfs reads from the same path — collapse until the value changes.
+- Repeated runtime-PM maintenance writes on enumerated USB devices — keep the first per path/value pair and collapse repeats for default values such as `autosuspend_delay_ms=60000`, `power/control=auto`, and `power/wakeup=enabled`.
 - Repeated `read` from a `logcat` or perfetto fd — collapse to single line.
 - `write` to `/dev/log/*` or vendor log fds — drop unless the message contains a recognized policy keyword (`role`, `swap`, `host`, `device`, `vbus`, `partner`, `ucsi`, `dwc3`).
 - `epoll_wait` returning no fds of interest — drop. Keep when followed by a fd that maps to a known policy file.
@@ -411,7 +433,7 @@ Phases run in this order unless explicitly marked parallel. Estimates are workin
 
 **Phase 1 — Nothing Pink, idle\_no\_hub.** Smallest scenario; validates capture + decode against a real phone. Exit: clean `actions.txt` reviewable side-by-side with the manifest. Estimate: 1-2 days after Phase 0.
 
-**Phase 2 — Nothing Pink, hub\_attach.** Adds the role-stable side-effect chain. Exit: deterministic core identified across ≥3 captures. Estimate: 2-3 days. If the available physical topology cannot preserve an ADB/control path while the powered hub is attached, do not burn bench time trying to force this on Pink; move to an attended or LLP 0131-assisted capture shape and record the deferral.
+**Phase 2 — Nothing Pink, hub\_attach.** Adds the role-stable side-effect chain. Exit: deterministic core identified across ≥3 captures. Estimate: 2-3 days. If the available physical topology cannot preserve an ADB/control path while the powered hub is attached, do not burn bench time trying to force this on Pink; move to an attended or LLP 0131-assisted capture shape and record the deferral. Current status on 2026-05-02: two real transition captures exist (002 and 005), plus quiet controls; one more real transition capture is required before gate promotion.
 
 **Phase 3 — Nothing Pink, gadget\_to\_host.** The scenario that maps to D4. Exit: M1 (clean `stock-actions.txt` and `candidate_gates.txt`, with at least three captures so the determinism rule can run and the first set of gates can be promoted into `gates.txt`) plus M1.5 (stage0 negative capture and side-by-side diff). Estimate: 3-5 days. This phase is most likely to expose control-path issues.
 
