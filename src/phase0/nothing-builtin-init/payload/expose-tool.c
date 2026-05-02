@@ -4807,8 +4807,10 @@ static unsigned int input_force_pixel_typec_stock_roles(void) {
 // @ref LLP 0130#progress-note-2026-05-02t1308z-pixel-d4-direct-role-switch-write-probe-010-breakthrough
 // Direct role-switch writes that bypass typec-port0 partner-PD negotiation.
 // Probe 010 proved this brings up xhci-hcd + root hubs even on direct cable
-// to a non-PD Linux host. Use when typec-stock-role action is silently
-// failing because the partner won't accept a DR/PR swap.
+// to a non-PD Linux host. Probe 011 v1 wrapped the writes with
+// input_disconnect_usb_gadget() (mirroring typec_stock_roles); that
+// reverted the c450 role to device. Skip the disconnect — the bare writes
+// are what produced host mode + xhci-hcd in probe 010.
 static unsigned int input_force_pixel_direct_role_host(void) {
     static const struct {
         const char *path;
@@ -4818,10 +4820,9 @@ static unsigned int input_force_pixel_direct_role_host(void) {
         { "/sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role", "host\n" },
         { "/sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role", "host\n" },
     };
-    unsigned int ok;
+    unsigned int ok = 0;
     size_t i;
 
-    ok = input_disconnect_usb_gadget();
     for (i = 0; i < sizeof(direct_writes) / sizeof(direct_writes[0]); i++) {
         int fd = open(direct_writes[i].path, O_WRONLY | O_CLOEXEC);
         if (fd < 0) {
