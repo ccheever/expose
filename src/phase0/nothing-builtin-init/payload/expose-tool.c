@@ -4005,6 +4005,12 @@ enum expose_keyboard_host_action {
     EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER = 2,
     EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY = 3,
     EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB = 4,
+    // @ref LLP 0130#progress-note-2026-05-02t1308z-pixel-d4-direct-role-switch-write-probe-010-breakthrough
+    // probe 010 proved direct role-switch writes (c450 + repeater +
+    // desired_role) bring up xhci-hcd + root hubs without needing a
+    // PD-capable partner. Use this when the typec-port0 path can't
+    // negotiate (Linux/Windows host or no hub).
+    EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST = 5,
 };
 
 static const char *pixel_typec_ladder_step_name(unsigned int step) {
@@ -4798,6 +4804,38 @@ static unsigned int input_force_pixel_typec_stock_roles(void) {
     return ok;
 }
 
+// @ref LLP 0130#progress-note-2026-05-02t1308z-pixel-d4-direct-role-switch-write-probe-010-breakthrough
+// Direct role-switch writes that bypass typec-port0 partner-PD negotiation.
+// Probe 010 proved this brings up xhci-hcd + root hubs even on direct cable
+// to a non-PD Linux host. Use when typec-stock-role action is silently
+// failing because the partner won't accept a DR/PR swap.
+static unsigned int input_force_pixel_direct_role_host(void) {
+    static const struct {
+        const char *path;
+        const char *value;
+    } direct_writes[] = {
+        { "/sys/class/usb_role/c450000.usb3-role-switch/role", "host\n" },
+        { "/sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role", "host\n" },
+        { "/sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role", "host\n" },
+    };
+    unsigned int ok;
+    size_t i;
+
+    ok = input_disconnect_usb_gadget();
+    for (i = 0; i < sizeof(direct_writes) / sizeof(direct_writes[0]); i++) {
+        int fd = open(direct_writes[i].path, O_WRONLY | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        if (write_all(fd, direct_writes[i].value,
+                    strlen(direct_writes[i].value)) == 0) {
+            ok++;
+        }
+        (void)close(fd);
+    }
+    return ok;
+}
+
 static unsigned int input_force_pixel_typec_ladder(unsigned int step) {
     unsigned int ok;
 
@@ -5361,6 +5399,8 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
             role_writes = input_force_pixel_typec_ladder(host_action_step);
         } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK) {
             role_writes = input_force_pixel_typec_stock_roles();
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST) {
+            role_writes = input_force_pixel_direct_role_host();
         } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY) {
             role_writes = 0;
         } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB) {
@@ -15712,6 +15752,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             keyboard_usb_diag = 2;
             keyboard_host_force_delay_seconds = 45;
             keyboard_host_action = EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK;
+            post_min = 1;
+        } else if (strcmp(argv[10], "direct-role-host-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-direct-role-host-display-first") == 0 ||
+                strcmp(argv[10], "pixel-direct-role-host-display-first") == 0 ||
+                strcmp(argv[10], "d4-direct-role-host-display-first") == 0) {
+            // @ref LLP 0130#progress-note-2026-05-02t1308z-pixel-d4-direct-role-switch-write-probe-010-breakthrough
+            keyboard_observe = 1;
+            keyboard_usb_diag = 2;
+            keyboard_host_force_delay_seconds = 30;
+            keyboard_host_action = EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST;
             post_min = 1;
         } else if (strcmp(argv[10], "typec-ladder-display-first") == 0 ||
                 strcmp(argv[10], "keyboard-typec-ladder-display-first") == 0 ||
