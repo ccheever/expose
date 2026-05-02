@@ -1,0 +1,59 @@
+# Pixel direct role-switch write probe.
+# Probe 009 proved typec port0/power_role and port0/data_role writes don't
+# transition on direct-cable-to-build-machine (no PD-capable partner).
+# But the c450 role-switch and the eUSB2 repeater role-switch DO have
+# userspace-writable `role` attributes. This probe writes "host" directly
+# to those role-switches, bypassing the typec policy negotiation, then
+# captures whether dwc3 follows them into host mode and creates xhci-hcd.
+# If this works, we have a hub-free path to test xhci enumeration; if it
+# doesn't, we know dwc3 is also gated on the kernel-internal role-switch
+# chain that requires the typec policy.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-role-switch-supplier-bind
+log begin pixel direct role-write 010 payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+
+sleep 5
+
+# Pre-state captures.
+dump-sysfs-to-durable-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-010-role-c450-pre.txt 64
+dump-sysfs-to-durable-optional role_repeater_pre /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-010-role-repeater-pre.txt 64
+dump-sysfs-to-durable-optional desired_role_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-010-desired-role-pre.txt 64
+
+# DP altmode clear (since it costs us nothing and might still gate dwc3-google).
+write-file-line-optional dp_clear /sys/module/dwc_dptx/parameters/dp_enabled 0
+write-file-line-optional mode1_clear /sys/class/typec/port0/port0.0/mode1/active no
+
+# Direct role-switch writes.
+write-file-line-optional c450_to_host /sys/class/usb_role/c450000.usb3-role-switch/role host
+write-file-line-optional repeater_to_host /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role host
+write-file-line-optional desired_role_host /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role host
+
+sleep 3
+
+# Read role-switch state immediately after write (in case it's about to revert).
+dump-sysfs-to-durable-optional role_c450_t1 /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-010-role-c450-t1.txt 64
+dump-sysfs-to-durable-optional role_repeater_t1 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-010-role-repeater-t1.txt 64
+dump-sysfs-to-durable-optional desired_role_t1 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-010-desired-role-t1.txt 64
+
+sleep 10
+
+# Read again (in case the policy reverts after some time).
+dump-sysfs-to-durable-optional role_c450_t13 /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-010-role-c450-t13.txt 64
+dump-sysfs-to-durable-optional role_repeater_t13 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-010-role-repeater-t13.txt 64
+dump-sysfs-to-durable-optional desired_role_t13 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-010-desired-role-t13.txt 64
+
+# Did dwc3 enter host mode? Check xhci + c400000.dwc3 children.
+dump-sysfs-to-durable-optional xhci_uevent_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/uevent /expose-metadata/aconfig/expose-pixel-d4-010-xhci-uevent-post.txt 256
+list-dir-durable-optional c400_children_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 128 /expose-metadata/aconfig/expose-pixel-d4-010-c400-children-post.txt
+list-dir-durable-optional c450_children_post /sys/devices/platform/simple_usb_bus/c450000.usb3 128 /expose-metadata/aconfig/expose-pixel-d4-010-c450-children-post.txt
+list-dir-durable-optional sys_class_typec_port0_post /sys/class/typec/port0 64 /expose-metadata/aconfig/expose-pixel-d4-010-port0-dir-post.txt
+
+dump-sysfs-to-durable-optional port0_data_post /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-010-port0-data-post.txt 64
+dump-sysfs-to-durable-optional port0_power_post /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-010-port0-power-post.txt 64
+list-dir-durable-optional usb_devices_post /sys/bus/usb/devices 64 /expose-metadata/aconfig/expose-pixel-d4-010-usb-devices-post.txt
+list-dir-durable-optional hidraw_post /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-010-hidraw-post.txt
+
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-010-marker.txt label=pixel-d4-direct-role-write-010
+log done pixel direct role-write 010 payload
