@@ -1114,3 +1114,60 @@ Porcelain):**
 - All probes pair `umount-path-optional metadata_parent_ro
   /expose-control-metadata` + `mount-block-rw-optional ... /expose-metadata
   f2fs -` to avoid the silent ramdisk-shadow trap.
+
+## Progress Note 2026-05-02T13:08Z (Pixel D4 direct role-switch write probe 010 — BREAKTHROUGH)
+
+Probe 010 (`pixel-d4-direct-role-write-010`,
+`10543bb3934fe14c5a2d4580f848a45c33bce6574b007f7973fd046c7896420d`)
+**bypassed the typec partner-PD negotiation by writing `host` directly to
+the userspace-writable role-switches and the c450 desired_role file.**
+This produced the host-mode USB topology that the typec port0 writes
+couldn't.
+
+Writes:
+- `write-file-line-optional c450_to_host /sys/class/usb_role/c450000.usb3-role-switch/role host`
+- `write-file-line-optional repeater_to_host /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role host`
+- `write-file-line-optional desired_role_host /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role host`
+
+Results (durable, post-stock-restore):
+- c450 role: `none` → `host` → `host` (stable; not reverted by typec policy)
+- repeater role: `device` → `host` → `host` (stable)
+- desired_role: `device` → `host`
+- **`xhci-hcd.3.auto` appeared as a child of c400000.dwc3** (numbered .3.auto
+  on Porcelain — different from the .6.auto seen on stock Pixel; likely
+  a stage0 enumeration order difference)
+- /sys/bus/usb/devices has `usb1`, `usb2`, `1-0:1.0`, `2-0:1.0` (USB root
+  hubs running)
+- /sys/class/hidraw is empty (no HID — direct-cable-to-build-machine has
+  no USB keyboard plugged in)
+- port0/data_role still `host [device]`, port0/power_role still `source
+  [sink]` (typec policy unchanged — by design, since we bypassed it)
+
+**Implications:**
+
+1. The **partner-PD limitation only blocks the typec-port0 path**. Direct
+   role-switch writes circumvent it entirely.
+2. The Pixel's USB host mode infrastructure (dwc3 + xhci + root hubs)
+   works correctly when role-switch is forced to `host`.
+3. Stage0 can drive Pixel into USB host mode WITHOUT a powered hub or
+   PD-capable partner. Just the role-switch writes.
+4. A USB keyboard physically plugged into the Pixel's USB-C port (via
+   any cable, OTG adapter, or hub) **should enumerate as HID** when
+   probe 010's approach is in effect.
+
+**For the original keyboard goal:** the missing piece is a USB keyboard
+attached to the Pixel during the run. Direct cable to build-machine
+won't work (build-machine is also a host), but a hub + keyboard, an OTG
+adapter + keyboard, or a USB-C-to-USB-A adapter + keyboard would. Probe
+010's payload approach replaces the typec-stock-role-display-first label
+which has been silently failing because the typec port0 writes don't
+take. Future runs (attended or unattended-with-physical-keyboard-plugged)
+should use the direct role-switch write pattern from probe 010 instead.
+
+**Updated `EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK` in
+expose-tool.c is now suspect.** It calls `input_force_pixel_typec_stock_roles()`
+which only writes `port0/{power_role,data_role}` — those writes don't
+take on direct cable. A new C-side action that does the c450 +
+repeater + desired_role writes would be more reliable. For the attended
+run, the simpler path is to use a probe-010-style .rc payload with the
+existing keyboard-observe drm-target-smoke label.
