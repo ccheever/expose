@@ -620,7 +620,7 @@ Prerequisites:
 
 S1a tasks:
 
-1. Write `docs/<device>-rootfs-target-decision.md` before the first destructive write. It must record partition identity, slot behavior, wipe cost, recovery path, whether stock Android `userdata` is intentionally sacrificed or preserved, FBE/metadata interactions, dm-verity/AVB implications, and the exact rollback/reset procedure.
+1. Write `docs/<device>-rootfs-target-decision.md` before the first destructive write. It must record partition identity, slot behavior, wipe cost, recovery path, whether stock Android `userdata` is intentionally sacrificed or preserved, FBE/metadata interactions, dm-verity/AVB implications, and the exact rollback/reset procedure. (Nothing draft at `docs/nothing-rootfs-target-decision.md` as of 2026-05-02 recommending `metadata` as the primary target with `userdata` as fallback; awaiting passive pre-write capture and Charlie sign-off.)
 2. For Nothing, the decision record must map the exact recovery target through LLP 0113's known ambiguity: service-tool `Slot A`/`Slot B` labels, Android `_a`/`_b` partition names, and UFS boot LUN selection are not fully understood. Before formatting `userdata` or any other target, record how that exact target is recovered, not just a generic "use the service tool" path.
 3. Choose the storage target deliberately. `userdata` is the likely target, but it is not approved until the rootfs target decision exists.
 4. Stop-loss: if the exact target/recovery mapping cannot be made concrete for a lane, do not destructively write that lane. Either pick a different storage target, route to another lane, or record a lower-scope partial demo.
@@ -647,7 +647,7 @@ Goal: one repeatable, witnessable demo on one device.
 Tasks:
 
 1. Freeze the winning lane's artifacts: source ref, kernel config, module list, boot image, rootfs image/partition recipe, and recovery image.
-2. Write `docs/d6-on-device-shell-demo.md` with exact steps from stock/recovery baseline to demo and back, including host OS, cable, hub/keyboard, boot mode (`fastboot boot` vs installed `boot_a`), active slot, stock restore image, cloud builder/source inputs, and recovery route.
+2. Write `docs/d6-on-device-shell-demo.md` with exact steps from stock/recovery baseline to demo and back, including host OS, cable, hub/keyboard, boot mode (`fastboot boot` vs installed `boot_a`), active slot, stock restore image, cloud builder/source inputs, and recovery route. (Stub at `docs/d6-on-device-shell-demo.md` as of 2026-05-02 with all required section headers and TBD placeholders; fill in when winning lane is locked.)
 3. Record the final E1/D4 evidence transition: same-boot gadget setup, Expose-side writer, dual-channel topology, or the explicit reason visible shell + persistent readback is sufficient for this demo.
 4. Capture a video showing boot trigger, Expose PID 1/no-stock-init state, kernel build ID, visible display text, keyboard input, mounted rootfs target, persistence write, reboot/power-cycle, re-entry through the documented Expose boot path, and persisted readback.
 5. Have someone other than the operator reproduce the demo from the doc under the documented environment contract.
