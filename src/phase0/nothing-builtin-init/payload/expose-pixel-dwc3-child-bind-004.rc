@@ -1,0 +1,55 @@
+# Pixel dwc3 child-bind diagnostic.
+# Probe 003 found that c450000.usb3 is bound to dwc3-google but the dwc3 IP
+# child block (c400000.dwc3) is not instantiated under simple_usb_bus, and
+# the role files for c400/c410/tcpc role-switches return ENOENT despite
+# their role-switch directories existing. This probe inventories the full
+# /sys/bus/platform device + driver tree at high limit to find c400000.dwc3
+# and similar nodes wherever they sit, and dumps the bind/unbind state of
+# every USB-relevant driver.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-role-switch-supplier-bind
+log begin pixel dwc3 child-bind 004 payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+
+# Settle a few seconds so module bind has the same head start as probe 003.
+sleep 5
+
+# Full driver and device listings — bump limit so we see every entry.
+list-dir-durable-optional drivers_full /sys/bus/platform/drivers 256 /expose-metadata/aconfig/expose-pixel-d4-004-drivers-full.txt
+list-dir-durable-optional devices_full /sys/bus/platform/devices 256 /expose-metadata/aconfig/expose-pixel-d4-004-devices-full.txt
+list-dir-durable-optional platform_root /sys/devices/platform 256 /expose-metadata/aconfig/expose-pixel-d4-004-platform-root.txt
+
+# Specific driver dirs (each contains the device names that bound to that driver).
+list-dir-durable-optional drv_dwc3_google /sys/bus/platform/drivers/dwc3-google 64 /expose-metadata/aconfig/expose-pixel-d4-004-drv-dwc3-google.txt
+list-dir-durable-optional drv_dwc3 /sys/bus/platform/drivers/dwc3 64 /expose-metadata/aconfig/expose-pixel-d4-004-drv-dwc3.txt
+list-dir-durable-optional drv_role_sw /sys/bus/platform/drivers/google-usb-role-sw 64 /expose-metadata/aconfig/expose-pixel-d4-004-drv-google-usb-role-sw.txt
+list-dir-durable-optional drv_phy /sys/bus/platform/drivers/google_usb_phy 64 /expose-metadata/aconfig/expose-pixel-d4-004-drv-google-usb-phy.txt
+list-dir-durable-optional drv_dptx /sys/bus/platform/drivers/dwc_dptx 64 /expose-metadata/aconfig/expose-pixel-d4-004-drv-dwc-dptx.txt
+
+# /sys/class/usb_role per-entry directory listings to see which expose `role` and waiting_for_supplier.
+list-dir-durable-optional cls_role_c450 /sys/class/usb_role/c450000.usb3-role-switch 64 /expose-metadata/aconfig/expose-pixel-d4-004-cls-role-c450.txt
+list-dir-durable-optional cls_role_c400 /sys/class/usb_role/c400000.dwc3-role-switch 64 /expose-metadata/aconfig/expose-pixel-d4-004-cls-role-c400.txt
+list-dir-durable-optional cls_role_c410 /sys/class/usb_role/c410000.usb_phy-role-switch 64 /expose-metadata/aconfig/expose-pixel-d4-004-cls-role-c410.txt
+list-dir-durable-optional cls_role_tcpc /sys/class/usb_role/max77759tcpc-spmi@4-role-switch 64 /expose-metadata/aconfig/expose-pixel-d4-004-cls-role-tcpc.txt
+list-dir-durable-optional cls_role_repeater /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch 64 /expose-metadata/aconfig/expose-pixel-d4-004-cls-role-repeater.txt
+
+# Look for c400000.dwc3 wherever it sits (might be at platform root, not under simple_usb_bus).
+dump-sysfs-to-durable-optional c400_uevent_root /sys/devices/platform/c400000.dwc3/uevent /expose-metadata/aconfig/expose-pixel-d4-004-c400-uevent-root.txt 256
+dump-sysfs-to-durable-optional c400_uevent_nested /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/uevent /expose-metadata/aconfig/expose-pixel-d4-004-c400-uevent-nested.txt 256
+dump-sysfs-to-durable-optional c450_uevent /sys/devices/platform/simple_usb_bus/c450000.usb3/uevent /expose-metadata/aconfig/expose-pixel-d4-004-c450-uevent.txt 256
+
+# c450 power_supply / online state to check VBUS detection.
+dump-sysfs-to-durable-optional usb_present /sys/class/power_supply/usb/present /expose-metadata/aconfig/expose-pixel-d4-004-usb-present.txt 32
+dump-sysfs-to-durable-optional tcpm_online /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online /expose-metadata/aconfig/expose-pixel-d4-004-tcpm-online.txt 32
+dump-sysfs-to-durable-optional tcpm_type /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type /expose-metadata/aconfig/expose-pixel-d4-004-tcpm-type.txt 128
+
+# Capture port0/partner detection state.
+list-dir-durable-optional port0_dir /sys/class/typec/port0 64 /expose-metadata/aconfig/expose-pixel-d4-004-port0-dir.txt
+dump-sysfs-to-durable-optional port0_partner /sys/class/typec/port0/port0-partner/uevent /expose-metadata/aconfig/expose-pixel-d4-004-port0-partner.txt 256
+
+# /proc/modules listing snippet (limited size since it can be large).
+dump-sysfs-to-durable-optional proc_modules /proc/modules /expose-metadata/aconfig/expose-pixel-d4-004-proc-modules.txt 4000
+
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-004-marker.txt label=pixel-d4-dwc3-child-bind-004
+log done pixel dwc3 child-bind 004 payload
