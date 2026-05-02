@@ -104,10 +104,11 @@ Payload delta:
 Proof signal:
 Disproof signal:
 Conflict set:
+Oracle:
 Confidence:
 ```
 
-`Conflict set` names candidates that touch the same controller, role path, module, regulator, or device-model edge and therefore should not be merged into the same phone run without source evidence that they are inseparable. `Proof signal` and `Disproof signal` must be concrete enough to evaluate from the next evidence bundle.
+`Conflict set` names candidates that touch the same controller, role path, module, regulator, or device-model edge and therefore should not be merged into the same phone run without source evidence that they are inseparable. `Proof signal` and `Disproof signal` must be concrete enough to evaluate from the next evidence bundle. `Oracle` is the LLP 0132 trace-oracle attestation field; use `none` until a trace exists, then update it as `confirmed | refuted | partial — <date> — <capture_id>` with a short note when the action list materially changes the candidate.
 
 ## Pixel Work Package
 
