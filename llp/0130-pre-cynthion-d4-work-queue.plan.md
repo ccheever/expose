@@ -1187,29 +1187,41 @@ captures. Built on Hetzner Builder 1, staged on build-machine:
 
 ## Morning brief
 
-**⚠️ Pixel may be unresponsive on build-machine USB.** Probe 012's
-.rc had ~240 seconds of sleeps but `EXPOSE_INIT_STAGE0_CONTROL_SECONDS`
-was set to 120, so the payload was killed mid-run with the role-
-switches stuck at `host`. expose-init's exit-to-bootloader path
-apparently couldn't recover cleanly: as of 2026-05-02T14:33Z, Pixel is
-not visible to build-machine via fastboot, adb, or `lsusb`. The
-recovery action when you wake up is: **physically long-press the Pixel
-power button to force a reboot.** That should reset the USB role-switch
-to its default and Pixel will reappear in adb (stock Android) or
-fastboot. Once Pixel is reachable again, manually re-flash stock
-init_boot if needed:
-
-```sh
-ssh build-machine 'fastboot -s 58160DLCQ001ZL flash init_boot_b /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img && fastboot -s 58160DLCQ001ZL reboot'
-```
+**Note on probe 012 recovery:** probe 012's .rc had ~240 seconds of
+sleeps but `EXPOSE_INIT_STAGE0_CONTROL_SECONDS` was set to 120, so the
+payload was SIGKILLed mid-run. The runner's 20-minute fastboot/adb
+recovery loop timed out without seeing Pixel return. **However, Pixel
+DID self-recover ~5 minutes after the runner gave up** (verified
+2026-05-02T14:34Z: Pixel is back as adb device `58160DLCQ001ZL`,
+lsusb shows it as `18d1:4ee7 Pixel Device (charging + debug)`, stock
+Android booted). No manual intervention needed.
 
 **Lesson for future probes:** any .rc whose total sleep/run time
 exceeds `EXPOSE_INIT_STAGE0_CONTROL_SECONDS` will be killed mid-run.
-That's especially dangerous for direct-role-host probes because the
-role-switch is left at `host` when expose-init exits, and the recovery
-path through fastboot may not work cleanly. Probe 010's ~15s payload
-is well within any reasonable budget; multi-time-point probes should
-use `EXPOSE_INIT_STAGE0_CONTROL_SECONDS=400+` for 240s of sleeps.
+For multi-time-point probes with 240s+ sleep, set
+`EXPOSE_INIT_STAGE0_CONTROL_SECONDS=400+`. Probe 010's ~15s payload
+is well within any reasonable budget.
+
+**Important caveat on probe 010 reproducibility.** Probe 012's t=10
+and t=60 captures showed c450 role at `device`, NOT `host`, even
+though the .rc wrote `host` early (just like probe 010 did). Probe
+012's c400-children at t=10 had `gadget.0` + `udc` (device mode), no
+xhci-hcd. This means probe 010's "c450 stays at host" outcome was
+race-dependent — our write happens, xhci-hcd binds, then the typec
+policy reverts c450 to `device` because build-machine isn't a PD-
+capable partner. Probe 010's t=1s read happened to catch the window
+*before* the revert; probe 012's t=10s read missed it.
+
+The xhci-hcd bind itself MAY or MAY NOT persist after the revert. In
+probe 010's runs xhci-hcd.3.auto was still listed at t=13s post-run.
+In probe 012 (same approach but later read) xhci-hcd was missing.
+
+Practical implication: **even probe 010's success is non-deterministic.**
+A user who runs probe 010 may or may not see xhci-hcd appear. The
+reliable workaround is the powered-hub topology (where the partner
+DOES advertise PD), in which case the typec-port0 path probably works
+without needing direct role-switch writes at all. The unhubbed
+direct-cable approach is opportunistic.
 
 **TL;DR: probe 010 reliably brings up xhci-hcd + USB root hubs on
 Porcelain via direct role-switch writes. With a USB keyboard physically
