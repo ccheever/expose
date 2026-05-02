@@ -1266,6 +1266,18 @@ patching `usb_role_switch_is_visible` in the kernel, so it's a heavier
 lift) — but probe 010's c450 + repeater + desired_role triple should
 already be sufficient.
 
+**Note on probe 011 v1 → v2 fix:** the first build of probe 011 (SHA
+`dc44041a0b718c79352161e47a973ce9dbba33c15ad88c9d7a87cfa7111073d9`) had
+a bug where `input_force_pixel_direct_role_host` called
+`input_disconnect_usb_gadget()` first, mirroring typec-stock-roles. That
+disconnect reverted the c450 role to `device` and prevented host-mode
+entry. Commit `3dd3e7a` removes the disconnect; v2 image SHA is
+`445fc31aede6370f861fa34f53a437ad284aef82cf2388a7010855c1cc39c6ef` at
+`/home/ccheever/expose-build/images/pixel-d4-direct-role-keyboard-011-v2/init_boot.img`.
+**Use the v2 image for the attended run, not v1.** Update the run
+command's `EXPECTED_PROBE_INIT_BOOT_SHA256` and `PROBE_INIT_BOOT_IMAGE`
+accordingly.
+
 Probes 002b, 002c, 003-010 left their evidence under
 `/metadata/aconfig/expose-pixel-d4-{002b,003,004,005,006,007,008,009,010}-*.txt`
 on Porcelain. Re-pull anytime via `adb shell ls /metadata/aconfig/`
