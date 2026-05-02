@@ -163,7 +163,9 @@ capture_metadata_aconfig_patterns() {
     fi
 
     mkdir -p "$metadata_dir"
-    if ! adb_cmd shell "cd /metadata/aconfig 2>/dev/null || exit 0; for pattern in $patterns; do for file in \$pattern; do [ -f \"\$file\" ] && printf '%s\n' \"\$file\"; done; done; true" |
+    # Keep the globs literal until they reach the Android shell. Expanding a
+    # glob through an intermediate variable does not reliably re-glob on-device.
+    if ! adb_cmd shell "cd /metadata/aconfig 2>/dev/null || exit 0; for file in $patterns; do [ -f \"\$file\" ] && printf '%s\n' \"\$file\"; done; true" |
             trim_cr | LC_ALL=C sort -u >"$list_file"; then
         FAILURES+=("metadata-aconfig-list")
         return 0
@@ -176,7 +178,7 @@ capture_metadata_aconfig_patterns() {
                 ;;
         esac
         capture_optional "$metadata_dir/$name" "metadata-aconfig-$name" \
-            adb_cmd shell cat "/metadata/aconfig/$name"
+            adb_cmd shell cat "/metadata/aconfig/$name" </dev/null
     done <"$list_file"
 
     if find "$metadata_dir" -maxdepth 1 -type f | grep -q .; then
