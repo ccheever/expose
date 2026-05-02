@@ -77,3 +77,30 @@ def test_decode_idle_capture_without_strace(tmp_path: Path) -> None:
     assert "missing_strace: true" in summary
     assert "strace_unavailable: false" in summary
     assert "curated_lines: 0" in summary
+
+
+def test_decode_reads_all_strace_thread_files_once(tmp_path: Path) -> None:
+    decode = load_decode_module()
+    bundle = copy_fixture(tmp_path)
+    raw = bundle / "raw"
+    base = raw / "strace.log"
+
+    shutil.copyfile(base, raw / "strace.log.1111")
+    (raw / "strace.log.2222").write_text(
+        "\n".join(
+            [
+                '2222 1770000000.019000 openat(AT_FDCWD, "/tmp/usb-trace-sys/class/typec/port0/mode", O_RDONLY|O_CLOEXEC) = 42</tmp/usb-trace-sys/class/typec/port0/mode> <0.000010>',
+                '2222 1770000000.020000 read(42</tmp/usb-trace-sys/class/typec/port0/mode>, "dfp\\n", 4096) = 4 <0.000020>',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    assert decode.main([str(bundle)]) == 0
+
+    actions = (bundle / "decoded" / "actions.txt").read_text(encoding="utf-8")
+    assert "/sys/class/typec/port0/mode -> dfp" in actions
+
+    summary = (bundle / "decoded" / "decode-summary.txt").read_text(encoding="utf-8")
+    assert "raw_lines: 21" in summary

@@ -201,7 +201,7 @@ Phase 0 completed on 2026-05-02:
 - `tools/usb-trace-oracle/decode.py` exists and decodes the stock synthetic fixture plus `stage0/stage0-events.tsv`.
 - `tools/usb-trace-oracle/stage0-capture.md` defines the negative-capture event schema.
 - `tools/usb-trace-oracle/test-capture/` contains the synthetic fixture and expected stock/stage0 action lists.
-- Validation run: `python3 -m pytest tools/usb-trace-oracle/test_decode.py -q` passed (`2 passed`) with pytest installed into a temporary `/tmp` target because the repo does not yet carry a Python test environment.
+- Validation run: `PYTHONPATH=/tmp/expose-pytest python3 -m pytest tools/usb-trace-oracle/test_decode.py -q` passed (`4 passed`) with pytest installed into a temporary `/tmp` target because the repo does not yet carry a Python test environment.
 - Additional validation: `python3 -m py_compile tools/usb-trace-oracle/decode.py tools/usb-trace-oracle/test_decode.py`, `sh -n tools/usb-trace-oracle/scenario.sh`, and a local `scenario.sh --dry-run` invocation passed.
 
 ### Phase 1 Initial Capture Evidence
@@ -213,7 +213,17 @@ Phase 1 initial `idle_no_hub` capture completed on 2026-05-02 against Nothing Pi
 - Control path: Windows bench ADB, serial `003163628001520`, root via KernelSU.
 - Decoded result: clean `actions.txt` with zero actions, which is expected for `idle_no_hub` because the first-capture discipline uses no primary dynamic tracer for this scenario.
 - Stock state summary: `dumpsys usb` reported `port0` connected as `ufp`, `power_role=sink`, `data_role=device`, with role combinations limited to `source/host` and `sink/device`; sysfs pre/post snapshots were identical.
-- Target limitation surfaced: `strace` is not installed on Pink. This does not invalidate the idle baseline, but Phase 2+ needs either a pushed static `strace` binary, a rooted observability image that includes it, or a different first-pass userspace tracer before `hub_attach` and `gadget_to_host` can produce syscall action lists.
+- Target limitation surfaced: `strace` is not installed on Pink by default. This does not invalidate the idle baseline, but Phase 2+ needs a pushed static `strace` binary, a rooted observability image that includes it, or a different first-pass userspace tracer before `hub_attach` and `gadget_to_host` can produce syscall action lists.
+
+Follow-up tracer smoke on 2026-05-02 unblocked that limitation:
+
+- Static `strace` 5.19 for aarch64 was built locally from the official strace source with bundled Linux headers and Zig's ELF archive tools, then pushed to Pink at `/data/local/tmp/strace`.
+- `capture_id`: `20260502T102642Z-nothing-pink-idle_no_hub-002`
+- Local raw bundle: `/Users/ccheever/expose-build/oracle-bundles/20260502T102642Z-nothing-pink-idle_no_hub-002`
+- Manifest records `strace_path: /data/local/tmp/strace`, `strace_version: strace -- version 5.19`, and `usb_hal_exe: /vendor/bin/hw/android.hardware.usb-service.qti`.
+- `raw/strace.attach.log` shows the static tracer attached to USB HAL PID `1612` with two threads and detached cleanly.
+- Decoder update: `decode.py` now reads all `raw/strace.log*` thread files emitted by `strace -ff`, de-duplicates the copied main-thread file, sorts by timestamp, and records the source file in local-only `actions.raw.txt`.
+- Decoded smoke result: `raw_lines: 2`, `curated_lines: 0`, `missing_strace: false`, `strace_unavailable: false`. Zero curated actions is still expected for an idle 5-second no-hub smoke capture; the point of this capture is attach viability, not oracle content.
 
 ## Capture Stack
 
@@ -401,11 +411,11 @@ Phases run in this order unless explicitly marked parallel. Estimates are workin
 
 **Phase 1 — Nothing Pink, idle\_no\_hub.** Smallest scenario; validates capture + decode against a real phone. Exit: clean `actions.txt` reviewable side-by-side with the manifest. Estimate: 1-2 days after Phase 0.
 
-**Phase 2 — Nothing Pink, hub\_attach.** Adds the role-stable side-effect chain. Exit: deterministic core identified across ≥3 captures. Estimate: 2-3 days.
+**Phase 2 — Nothing Pink, hub\_attach.** Adds the role-stable side-effect chain. Exit: deterministic core identified across ≥3 captures. Estimate: 2-3 days. If the available physical topology cannot preserve an ADB/control path while the powered hub is attached, do not burn bench time trying to force this on Pink; move to an attended or LLP 0131-assisted capture shape and record the deferral.
 
 **Phase 3 — Nothing Pink, gadget\_to\_host.** The scenario that maps to D4. Exit: M1 (clean `stock-actions.txt` and `candidate_gates.txt`, with at least three captures so the determinism rule can run and the first set of gates can be promoted into `gates.txt`) plus M1.5 (stage0 negative capture and side-by-side diff). Estimate: 3-5 days. This phase is most likely to expose control-path issues.
 
-**Phase 4 — First Nothing replay.** Build a single bounded RC from the Phase 3 diff. Run on Pink, then on Clear under the post-194 manual-switch topology. Exit: M2 — at least one observable advancement that the post-194 baseline does not already produce: key reports flow into a stage0-visible `/dev/input` consumer, Caps Lock LED responds to a stage0 write, or stock's named pre-`ssusb-role-switch` action sequence reproduces in stage0 with kernel `[K]` confirmation. Note: `xhci-hcd.1.auto` creation and HID enumeration are *baseline* on Clear post-194; an M2 advancement on Nothing must move beyond that. Estimate: 1-2 weeks. This is where the lane either pays off or names a hidden-state problem.
+**Phase 4 — First Nothing replay.** Build a single bounded RC from the Phase 3 diff only if the diff names a still-open D6 gap. Run on Pink, then on Clear under the post-196 manual-switch topology. Exit: M2 — at least one observable advancement that the post-196 baseline does not already produce: stock's named pre-`ssusb-role-switch` action sequence reproduces in stage0 with kernel `[K]` confirmation and reduces the manual-switch dependency, Caps Lock LED responds to a stage0 write, display retention improves after the handoff, or the trace identifies a missing action needed by the interactive shell/control path. Note: `xhci-hcd.1.auto` creation, HID enumeration, synthesized `/dev/input/event*` nodes, and key-sequence stage0 control are *baseline* on Clear post-196; an M2 advancement on Nothing must move beyond those. Estimate: 1-2 weeks. This is where the lane either pays off or names a hidden-state problem.
 
 **Phase 5 — Pixel observability decision spike.** Runs in parallel with Phases 1-4 starting after Phase 0. Exit: `docs/pixel-usb-trace-oracle-observability-decision.md` exists with chosen label. Hard 5-day budget; if no decision in 5 days, the lane defaults to `deferred` for Pixel and may be reopened later.
 
@@ -434,18 +444,20 @@ Spike budget: 5 working days. If the spike has not produced a decision by then, 
 
 ## Nothing Lane Plan
 
-The Nothing lane has shifted because runs 187-194 closed several earlier questions. The plan below reflects the post-194 state, not the run 163/168/178 baseline that earlier drafts assumed.
+The Nothing lane has shifted because runs 187-196 closed several earlier questions. The plan below reflects the post-196 state, not the run 163/168/178 baseline that earlier drafts assumed.
 
-**Current Nothing baseline (Clear, manual-switch topology, post run 194).**
+**Current Nothing baseline (Clear, manual-switch topology, post run 196).**
 - Build closure: smp2p plus PAS in dependency-expanded order, ADSP/CDSP firmware staged, recovery eUSB2/QMP PHY suppliers loaded, vendor_dlkm modules loaded from extra source directory at requested positions.
 - Pre-state has `a600000.ssusb-role-switch=device`, `port0` typec class present, PMIC GLINK UCSI/altmode/charger children present, UCSI source power supply present.
 - Authoritative host trigger is `/sys/class/usb_role/a600000.ssusb-role-switch/role=host`. Public Type-C class write at `/sys/class/typec/port0/data_role=host` still returns `errno=70` (`ECOMM`) and is no longer the path under test for host-mode entry.
 - Run 194 closes downstream USB/HID enumeration: `/sys/class/hidraw` populated, `/sys/class/input` populated, kmsg shows hub plus both keyboards enumerated.
-- Outstanding Nothing-side D4 gaps after 194: `/dev/input` is not synthesized in stage0, so HID/event nodes are not visible to a stage0 shell; `/dev/dri/card0` is absent after the manual cable switch; no evdev-to-shell or input-counter loop yet.
+- Run 195 closes stage0 evdev visibility: the payload synthesized `/dev/input/event*`, opened eight devices, and captured real keyboard `EV_KEY` traffic including A, S, D, Enter, and Caps Lock-related codes.
+- Run 196 closes key-sequence stage0 control: A, S, D, Enter triggered a durable action proof while the phone was on the powered hub topology.
+- Outstanding Nothing-side D6 gaps after 196: turn key-event/control proof into an interactive on-screen shell path, retain or recover display after the manual cable switch, and land the metadata-backed rootfs/persistence proof. The trace oracle is no longer the primary path to "keyboard reaches stage0" on Nothing.
 
 **What the trace oracle adds against this baseline.**
 
-1. Capture on Pink first (KernelSU root already), Clear second once observability is verified. The stock baseline for `gadget_to_host` is the working stock Android transition, not any specific stage0 run; the stage0 negative capture comes from a fresh run that uses the post-194 baseline build.
+1. Capture on Pink first (KernelSU root already), Clear second once observability is verified. The stock baseline for `gadget_to_host` is the working stock Android transition, not any specific stage0 run; the stage0 negative capture comes from a fresh run that uses the post-196 baseline build.
 2. Capture targets are listed in `docs/nothing-phone-usb-host-static-findings.md`. Particular attention to:
    - The full ordering between UCSI activity (`SET_UOR`, `UCSI_GET_*`) and the direct `a600000.ssusb-role-switch` write — does stock use both, only one, or sequence them in a specific order?
    - Whether stock writes the `[R]` role-switch path at all, or whether its host transition is driven entirely through UCSI plus partner-state notifications.
@@ -453,9 +465,10 @@ The Nothing lane has shifted because runs 187-194 closed several earlier questio
    - `dwc3-msm` host-mode entry (`[K]`).
    - EUD detach behavior.
    - Binder calls into the charger and PMIC HALs (`[A]`) and any sysfs reads they cause as side effects (`[O]`).
-3. **Add `key_press` and post-enumeration scenarios as primary investigations**, not just `gadget_to_host`. With HID/input nodes already created on Clear, the remaining D4 question is what stock does to make key reports flow from those nodes into the input subsystem and onward — `getevent` on stock during a key press, plus an HID/input ftrace probe, is the relevant signal here.
-4. Decode. Diff the action list against the upstream `Usb.cpp` actions already mapped in the static findings note. Anything in the binary trace that does not appear in upstream is the proprietary portion worth investigating.
-5. Replay into a single new D4 RC. Compare result to the post-194 baseline build. The replay's first goal is no longer "explain ECOMM" — it is to confirm or refute that stock takes a different path to the same controller-host outcome, and to expose any actions that are needed for input-event flow but missing from the current stage0 path.
+3. **Use `key_press` and post-enumeration scenarios only where they answer a still-open question.** With HID/input nodes and key-sequence control already proven on Clear, do not duplicate run 195/196 with stock tracing just to reconfirm key traffic. Stock `getevent` plus HID/input ftrace is still valuable if Caps Lock LED behavior, input repeat semantics, or shell/control dispatch diverges from the stage0 path.
+4. Treat `gadget_to_host` as an optimization/explanation lane for Nothing, not the critical path. It is useful if stock's ordering can reduce the manual-switch dependency, explain display loss, or name a hidden `[A]` dependency. If it does not name one of those, keep D6 moving through the already-proven Clear keyboard-control path and use this LLP for Pixel or for later refresh captures.
+5. Decode. Diff the action list against the upstream `Usb.cpp` actions already mapped in the static findings note. Anything in the binary trace that does not appear in upstream is the proprietary portion worth investigating.
+6. Replay into a single new D4/D6 RC only if the diff names an action that advances beyond the post-196 baseline. The replay's first goal is no longer "explain ECOMM" or "make key reports flow" — those are closed on Clear. The replay must either improve topology/display/control ergonomics on Nothing or feed a Pixel-side candidate.
 
 ## Cross-Phone Learning
 

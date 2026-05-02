@@ -156,6 +156,19 @@ resolve_usb_hal_pid() {
     ps -A 2>/dev/null | awk '/android\.hardware\.usb|vendor\.usb/ {print $2; exit}'
 }
 
+resolve_strace_bin() {
+    if command -v strace >/dev/null 2>&1; then
+        command -v strace
+        return
+    fi
+    for candidate in /data/local/tmp/strace /system/bin/strace /vendor/bin/strace; do
+        if [ -x "$candidate" ]; then
+            echo "$candidate"
+            return
+        fi
+    done
+}
+
 snapshot_sysfs() {
     dest="$1"
     for root in /sys/class/typec /sys/class/usb_role /sys/class/power_supply /sys/bus/typec /sys/class/regulator; do
@@ -181,6 +194,15 @@ hash_artifacts() {
 }
 
 USB_HAL_PID="$(resolve_usb_hal_pid || true)"
+USB_HAL_EXE="unresolved"
+if [ -n "$USB_HAL_PID" ]; then
+    USB_HAL_EXE="$(readlink -f "/proc/$USB_HAL_PID/exe" 2>/dev/null || echo unresolved)"
+fi
+STRACE_BIN="$(resolve_strace_bin || true)"
+STRACE_VERSION="unavailable"
+if [ -n "$STRACE_BIN" ]; then
+    STRACE_VERSION="$("$STRACE_BIN" -V 2>/dev/null | sed -n '1p' || echo unavailable)"
+fi
 
 cat >"$BUNDLE/manifest.yaml" <<EOF
 capture_id: "$CAPTURE_ID"
@@ -192,6 +214,9 @@ host: "$(hostname 2>/dev/null || getprop ro.product.device 2>/dev/null || echo u
 control_path: "${CONTROL_PATH:-unknown}"
 start_wallclock_utc: "$STAMP"
 usb_hal_pid: "${USB_HAL_PID:-unresolved}"
+usb_hal_exe: "$USB_HAL_EXE"
+strace_path: "${STRACE_BIN:-unavailable}"
+strace_version: "$STRACE_VERSION"
 dry_run: "$DRY_RUN"
 duration_s: "$DURATION"
 bundle_root: "$BUNDLE"
@@ -222,8 +247,8 @@ if command -v logcat >/dev/null 2>&1; then
 fi
 
 STRACE_PID=""
-if command -v strace >/dev/null 2>&1; then
-    strace -ff -ttt -T -y -yy -s 256 \
+if [ -n "$STRACE_BIN" ]; then
+    "$STRACE_BIN" -ff -ttt -T -y -yy -s 256 \
         -e trace=%file,%desc,%network,%ipc,ioctl,futex,nanosleep,poll,ppoll,epoll_wait,epoll_pwait,select,pselect6,clock_nanosleep,prctl,setpriority,sched_yield \
         -p "$USB_HAL_PID" -o "$RAW/strace.log" 2>"$RAW/strace.attach.log" &
     STRACE_PID="$!"

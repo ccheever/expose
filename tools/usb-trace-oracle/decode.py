@@ -38,6 +38,7 @@ class ParsedLine:
     timestamp_s: float
     body: str
     duration_s: float | None
+    source: str = "strace.log"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -101,7 +102,7 @@ def load_markers(bundle: Path) -> list[Marker]:
     return markers
 
 
-def parse_strace_line(line: str) -> ParsedLine | None:
+def parse_strace_line(line: str, source: str = "strace.log") -> ParsedLine | None:
     match = LINE_RE.match(line.rstrip("\n"))
     if match is None:
         return None
@@ -110,6 +111,7 @@ def parse_strace_line(line: str) -> ParsedLine | None:
         timestamp_s=float(match.group("ts")),
         body=match.group("body"),
         duration_s=float(duration) if duration else None,
+        source=source,
     )
 
 
@@ -377,19 +379,32 @@ def action_from_call(
 
 def decode_stock(bundle: Path, output_dir: Path, max_raw_lines: int) -> None:
     start_time = time.monotonic()
-    strace_path = bundle / "raw" / "strace.log"
     attach_log = bundle / "raw" / "strace.attach.log"
     strace_unavailable = (
         attach_log.exists()
         and "strace unavailable" in attach_log.read_text(encoding="utf-8", errors="replace")
     )
-    missing_strace = not strace_path.exists() or strace_unavailable
-    lines = [] if missing_strace else strace_path.read_text(encoding="utf-8").splitlines()
+    lines: list[tuple[str, str]] = []
+    strace_files = [] if strace_unavailable else sorted((bundle / "raw").glob("strace.log*"))
+    seen_contents: set[bytes] = set()
+    for path in strace_files:
+        contents = path.read_bytes()
+        if contents in seen_contents:
+            continue
+        seen_contents.add(contents)
+        text = contents.decode("utf-8", errors="replace")
+        lines.extend((path.name, line) for line in text.splitlines())
+    missing_strace = not strace_files or strace_unavailable
     if len(lines) > max_raw_lines:
         raise SystemExit(f"raw strace line count {len(lines)} exceeds budget {max_raw_lines}")
 
     markers = load_markers(bundle)
-    parsed_lines = [parsed for line in lines if (parsed := parse_strace_line(line)) is not None]
+    parsed_lines = [
+        parsed
+        for source, line in lines
+        if (parsed := parse_strace_line(line, source=source)) is not None
+    ]
+    parsed_lines.sort(key=lambda item: item.timestamp_s)
     fallback_start_s = parsed_lines[0].timestamp_s if parsed_lines else 0.0
     fd_paths: dict[int, str] = {}
     actions: list[Action] = []
@@ -397,7 +412,7 @@ def decode_stock(bundle: Path, output_dir: Path, max_raw_lines: int) -> None:
 
     for parsed in parsed_lines:
         now_ms = rel_ms(parsed.timestamp_s, markers, fallback_start_s)
-        raw_entries.append(f"+{now_ms:.3f}\tstrace\t{parsed.body}")
+        raw_entries.append(f"+{now_ms:.3f}\t{parsed.source}\t{parsed.body}")
         action = action_from_call(parsed, markers, fallback_start_s, fd_paths)
         if action is not None:
             actions.append(action)
