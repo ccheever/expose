@@ -1,0 +1,65 @@
+# Expose stage0 D4 keyboard command proof with MSM DRM loaded before the pre-open attempt.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#progress-note-2026-05-02t1025z-clear-run-197-keeps-keyboard-control-but-card0-is-still-absent - run 197 proved the command path but its module request did not include msm_drm; this variant tests display registration with the DRM module closure present.
+log begin d4 keyboard ssusb display command msmdrm 200 payload
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+stat-optional drm_card0_pre /dev/dri/card0
+stat-optional module_msm_drm_pre /sys/module/msm_drm
+stat-optional debugfs_dri_pre /sys/kernel/debug/dri
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-msmdrm-200,phase=start
+list-dir-durable-optional drm_class_pre /sys/class/drm 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-drm-class-pre-200.txt 0
+list-dir-durable-optional dev_dri_pre /dev/dri 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-dev-dri-pre-200.txt 0
+list-dir-durable-optional debugfs_dri_pre /sys/kernel/debug/dri 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-debugfs-dri-pre-200.txt 0
+read-file-chunks-optional proc_modules_pre /proc/modules 4096 96 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-proc-modules-pre-200.txt
+read-file-chunks-optional msm_drm_dsi0_pre /sys/module/msm_drm/parameters/dsi_display0 256 96 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-msm-drm-dsi0-pre-200.txt
+list-dir-durable-optional typec_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-typec-pre-200.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-usb-role-pre-200.txt 0
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-usb-devices-pre-200.txt 0
+list-dir-durable-optional hidraw_pre /sys/class/hidraw 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-hidraw-pre-200.txt 0
+list-dir-durable-optional input_sys_pre /sys/class/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-input-sys-pre-200.txt 0
+list-dir-durable-optional input_dev_pre /dev/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-input-dev-pre-200.txt 0
+read-file-chunks-optional typec_data_pre /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-typec-data-pre-200.txt
+read-file-chunks-optional typec_power_pre /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-typec-power-pre-200.txt
+read-file-chunks-optional ssusb_role_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-role-pre-200.txt
+find-path-name-optional xhci_pre /sys/devices/platform/soc xhci 80 24 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-xhci-pre-200.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-msmdrm-200,phase=after_pre
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_d4_keyboard_ssusb_display_command_msmdrm_200_pre_loop
+drm-keyboard-command-nothing-ssusb-loop d4-clear-keyboard-ssusb-display-command-msmdrm-200 /dev/dri/card0 20 120 25 1 /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-summary.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-action.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-display.txt 62 164 86 1260 2800
+write-file-durable-text marker_after_loop /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-msmdrm-200,phase=after_loop
+read-file-chunks-optional typec_data_post /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-typec-data-post-200.txt
+read-file-chunks-optional typec_power_post /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-typec-power-post-200.txt
+read-file-chunks-optional ssusb_role_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-role-post-200.txt
+list-dir-durable-optional drm_class_post /sys/class/drm 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-drm-class-post-200.txt 0
+list-dir-durable-optional dev_dri_post /dev/dri 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-dev-dri-post-200.txt 0
+list-dir-durable-optional debugfs_dri_post /sys/kernel/debug/dri 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-debugfs-dri-post-200.txt 0
+list-dir-durable-optional usb_devices_post /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-usb-devices-post-200.txt 0
+list-dir-durable-optional hidraw_post /sys/class/hidraw 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-hidraw-post-200.txt 0
+list-dir-durable-optional input_sys_post /sys/class/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-input-sys-post-200.txt 0
+list-dir-durable-optional input_dev_post /dev/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-input-dev-post-200.txt 0
+find-path-name-optional xhci_post /sys/devices/platform/soc xhci 80 24 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-xhci-post-200.txt
+kmsg-grep-durable-quiet-optional kdrm_command_begin payload_drm_keyboard_command_begin 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-drm-begin-200.txt
+kmsg-grep-durable-quiet-optional kdrm_command_done payload_drm_keyboard_command_done 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-drm-done-200.txt
+kmsg-grep-durable-quiet-optional katomic_begin payload_drm_atomic_begin 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-atomic-begin-200.txt
+kmsg-grep-durable-quiet-optional katomic_result payload_drm_atomic_result 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-atomic-result-200.txt
+kmsg-grep-durable-quiet-optional kcommand_begin payload_keyboard_command_begin 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-begin-200.txt
+kmsg-grep-durable-quiet-optional kcommand_key payload_keyboard_command_key 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-key-200.txt
+kmsg-grep-durable-quiet-optional kcommand_trigger payload_keyboard_command_triggered 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-trigger-200.txt
+kmsg-grep-durable-quiet-optional kcommand_done payload_keyboard_command_done 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-done-200.txt
+kmsg-grep-durable-quiet-optional kdiag payload_keyboard_usb_diag 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-usbdiag-200.txt
+kmsg-grep-durable-quiet-optional kled payload_keyboard_command_led 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-led-200.txt
+kmsg-grep-durable-quiet-optional kmsm msm_drm 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-msm-drm-200.txt
+kmsg-grep-durable-quiet-optional ksde sde 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-sde-200.txt
+kmsg-grep-durable-quiet-optional kdsi dsi 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-dsi-200.txt
+kmsg-grep-durable-quiet-optional kdrm drm 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-drm-200.txt
+kmsg-grep-durable-quiet-optional kusb usb 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-usb-200.txt
+kmsg-grep-durable-quiet-optional kxhci xhci 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-xhci-200.txt
+kmsg-grep-durable-quiet-optional khid hid 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-hid-200.txt
+kmsg-grep-durable-quiet-optional kinput input 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-kmsg-input-200.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-msmdrm-200,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

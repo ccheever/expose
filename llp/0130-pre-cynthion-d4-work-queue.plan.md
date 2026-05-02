@@ -790,3 +790,23 @@ commands. The intended next attended sequence is `mark d6` Enter, `readmark`
 Enter, `status` Enter, and `done` Enter. The proof signal is indexed result
 files showing marker write/read, status capture, and `done_requested=1` in the
 summary.
+
+## Progress Note 2026-05-02T11:10Z (Clear MSM DRM display-command build staged, not run)
+
+The unattended lane also staged the display half of the next attended Clear
+session. `bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200` is a
+build-only retry of the run 197 display pre-open shape with the missing MSM DRM
+module closure added. Its module request includes
+`msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:`,
+and the dependency-expanded module list confirms `drm_display_helper.ko` before
+`msm_drm.ko`.
+
+The image is
+`/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200/boot.img`,
+SHA-256 `f9db191be6210cfc8041ecc3dd0353f2e7664adda78c7864abe24b2f545ace42`.
+Capsule:
+`docs/nothing-d4-clear-keyboard-ssusb-display-command-msmdrm-200-capsule.yaml`.
+This remains attended-only because it uses the same Mac-to-hub physical switch
+and keyboard sequence as run 197. Its proof signal is either successful
+`/dev/dri/card0` open/commit before the switch, or a sharper negative showing
+`card0` absent despite `msm_drm` being loaded with the RM69260 selector.

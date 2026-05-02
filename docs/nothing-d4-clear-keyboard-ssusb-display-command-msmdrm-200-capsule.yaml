@@ -1,0 +1,86 @@
+# Run capsule for the staged 200 D4 Clear ssusb keyboard command plus MSM DRM pre-open attempt.
+# Build-only artifact prepared 2026-05-02; not yet run on the phone.
+
+capsule_version: 1
+attention_class: attended
+llp: LLP 0128
+
+device:
+  name: Nothing Phone (4a) Pro Clear
+  serial: 00339362A001843
+  product: FroggerPro
+  current_slot: _a
+  expected_post_run_state: stock Android, slot _a, automatic return via reboot-auto + EXIT_BOOTLOADER
+
+topology:
+  phone_cable: direct Mac cable for fastboot upload and attempted DRM pre-open, then powered hub/keyboard D4 topology
+  hub: known-good powered USB-C hub required
+  keyboard: known-good USB keyboard required
+  attach_sequence: fastboot boot over direct Mac cable; leave Clear on the Mac through the display pre-open window; then move Clear to the powered hub, wait for keyboard settle, type A,S,D,ENTER, and return Clear to the Mac for evidence capture
+  operator_key_sequence: press A, S, D, Enter deliberately; repeat if uncertain
+
+artifact:
+  label: bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200
+  build_only: true
+  image_path: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200/boot.img
+  remote_image_path: /home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200/boot.img
+  image_sha256: "f9db191be6210cfc8041ecc3dd0353f2e7664adda78c7864abe24b2f545ace42"
+  built_at_utc: "2026-05-02T11:07:31Z"
+  built_on: expose-builder-nothing-primary (linux_host_name=expose-builder-pixel)
+  built_repo_commit: 7430238e387904c3f772d71f020fafabecb5a983 (repo_dirty=yes)
+  stock_input_image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  replacement_kernel_sha256: "aef6eec886eeb1533547d2a5de5d355f1e8270aa5cd21ed34551c8bd58e2fb1f"
+  replacement_kernel_release: "6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+"
+  builtin_initramfs_manifest_sha256: "6da453b45471de602db5a167b88b0b1bcb2e747051428d31e88fb2f20c526b5e"
+  vendor_module_load_request_sha256: "540ed9cf15ff5ef953592eb0e6f997d58595fb12c14e31b7b5d2ec650ff18a7b"
+  vendor_module_load_expanded_sha256: "80bfc216c6800a3c90c0dc1e86a9202cf2692cf0e2997c1dff5fa2464666587e"
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-ssusb-display-command-msmdrm-200-sysfs-target.rc
+    - src/phase0/nothing-builtin-init/payload/expose-tool.c
+  source_sha256:
+    expose_rc: "5cc2ce4aa099a0c134647a9c81d2d2bdce80ce9e9596b5f03545e39866921d52"
+    expose_tool_builder_source: "30af5d8e5710a364a53f74a065ad3b60112eb8d067458aa39a2230b0f636f471"
+  initramfs_payload_sha256:
+    expose_rc: "5cc2ce4aa099a0c134647a9c81d2d2bdce80ce9e9596b5f03545e39866921d52"
+    expose_tool: "1fc1837cf2575d7ddffa4deceac6d563992e325b27a859ac20e2fb2ddd8b4baa"
+    expose_init: "886e548a3575abba911996db02508ecec323c66a5dfaa4466ab15519c3cf57b5"
+  module_delta_from_197:
+    - "msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:"
+    - dependency expansion adds drm_display_helper.ko before msm_drm.ko
+
+runner:
+  manual_fastboot_command: fastboot -s 00339362A001843 boot /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200/boot.img
+  precondition: operator is present and watching the switch cue; Clear starts on the direct Mac cable, then moves to the powered hub/keyboard topology during the payload window
+  forbidden_context: unattended, or leaving the phone on the Mac cable for the entire payload window when the goal is keyboard evidence
+
+writes:
+  class: metadata
+  paths:
+    - synthesized /dev/input/event* nodes from /sys/class/input/event*/dev
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-action.txt durable action proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-summary.txt durable command-loop summary
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-display.txt durable DRM pre-open summary
+    - /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-*-200.txt durable USB/HID/input/DRM/kmsg/module evidence files
+  expected_effect: load the MSM DRM display module closure, attempt to open and keep /dev/dri/card0 before the manual hub switch, then recognize A,S,D,ENTER and persist the control action
+
+proof:
+  evidence_path: /metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-*.txt and /metadata/aconfig/expose-clear-d4-ssusb-display-command-msmdrm-*-200.txt
+  host_capture_env:
+    METADATA_ACONFIG_PATTERNS: "expose-clear-d4-keyboard-ssusb-display-command-msmdrm-200-*.txt expose-clear-d4-ssusb-display-command-msmdrm-*-200.txt"
+  expected_signal: display summary reports /dev/dri/card0 opened or gives a new DRM/module-specific failure; module evidence shows msm_drm loaded with the RM69260 dsi_display0 selector
+  disproof_signal: display summary still reports result=display_failed step=open errno=2 while module evidence shows msm_drm loaded and /sys/class/drm lacks card0
+
+restore:
+  image_path: stock boot.img already remains on slot _a; fastboot boot is temporary
+  image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  slot: _a
+  command: payload self-reboots via reboot-auto + EXIT_BOOTLOADER; no persistent partition write is expected
+  automatic_restore_prequalified: true
+
+observed_result_2026_05_02:
+  status: build_only_not_phone_run
+  build_output: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200
+  caveats:
+    - this artifact has only been compiled and packaged
+    - it still requires the attended manual cable switch and physical keyboard input
+    - it tests whether run 197's card0 absence was caused by the missing MSM DRM module closure, not whether scanout is stable

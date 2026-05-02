@@ -767,6 +767,26 @@ with SHA-256
 does not change the physical classification: it still requires the attended
 Mac-to-hub switch and keyboard input.
 
+Run 200 is also staged build-only, not phone-run. It is the direct correction
+to run 197's display pre-open hypothesis: run 197's packaged module request was
+the fixed USB host closure and did not include the MSM DRM display module
+closure. The new
+`bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200` artifact keeps the
+same keyboard-command/manual-switch shape but adds
+`msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:`
+to the module request. Dependency expansion placed `drm_display_helper.ko`
+before `msm_drm.ko`, and the build records
+`vendor-module-load-expanded.txt` SHA-256
+`80bfc216c6800a3c90c0dc1e86a9202cf2692cf0e2997c1dff5fa2464666587e`. The boot
+image is
+`/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200/boot.img`
+with SHA-256
+`f9db191be6210cfc8041ecc3dd0353f2e7664adda78c7864abe24b2f545ace42`; capsule:
+`docs/nothing-d4-clear-keyboard-ssusb-display-command-msmdrm-200-capsule.yaml`.
+The next attended result should therefore distinguish "card0 absent because
+MSM DRM was not packaged" from "card0 absent despite MSM DRM loading with the
+RM69260 selector."
+
 Source inspection explains the run 168 and 178 error shape. The public Type-C class `data_role` store requires a DRD port and calls the port's `dr_set` operation; the role-file brackets show the current role, so `host [device]` means host-capable but currently device. For UCSI connectors, `dr_set` is `ucsi_dr_swap`: it requires a partner, sends `UCSI_SET_UOR` with `UCSI_SET_UOR_ACCEPT_ROLE_SWAPS`, and waits for a connector-change completion. The common UCSI error mapping returns `-ECOMM` only for `UCSI_ERROR_CC_COMMUNICATION_ERR`, after the PPM reports an error for the command. Qualcomm's `ucsi_glink` driver is just the PMIC GLINK transport for UCSI read/write/notify; it does not expose a separate vendor role path. The Qualcomm HAL also writes this same public class node for data-role swaps. That means the public class path is not a permission, HAL-gate, or Stage0-gadget failure; it reaches the UCSI role-swap machinery and is rejected by the partner/PPM communication state.
 
 ## Working Conclusion
@@ -779,9 +799,9 @@ The next low-risk phone run is no longer another bare Type-C class role write,
 generic host-enumeration probe, standalone evdev proof, internal control action
 proof, "open DRM slightly earlier while waiting for the hub switch" retry, or
 single-command shell proof. The 199 build-only artifact is the queued keyboard
-vocabulary expansion and should keep the 194/195/196/197/198 manual-switch
-topology. Separately, display work should probe display-device materialization
-before `/dev/dri/card0` exists.
+vocabulary expansion, and the 200 build-only artifact is the queued display
+materialization retry with the MSM DRM module closure present. Both should keep
+the 194/195/196/197/198 manual-switch topology.
 Static/source work on UCSI `SET_UOR` is still useful for explaining why the
 Type-C class state remains `host [device]`, but it is no longer blocking
 controller host, HID enumeration, key-event capture, or key-triggered control.

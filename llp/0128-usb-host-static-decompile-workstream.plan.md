@@ -655,3 +655,37 @@ Capsule: `docs/nothing-d4-clear-keyboard-ssusb-shell-session-199-capsule.yaml`.
 This artifact is not a phone result and does not reduce the attention class:
 the run still requires the Mac fastboot cable, a switch to the powered hub, and
 physical keyboard input.
+
+## Progress Note 2026-05-02T11:10Z (Clear run 200 stages the MSM DRM closure for the display pre-open)
+
+The same unattended build window also staged a display-materialization follow-up:
+`bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200`. This is not a
+phone result. It corrects a build-level gap in run 197: the run 197 module
+request was the fixed USB host closure and did not include the MSM DRM display
+module closure, so `/dev/dri/card0` being absent was not yet a clean display
+registration negative.
+
+The 200 artifact keeps the 197 control shape but requests
+`msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:`
+alongside the proven USB host modules. Dependency expansion preserved the panel
+selector and inserted `drm_display_helper.ko` before `msm_drm.ko`; the expanded
+module list SHA-256 is
+`80bfc216c6800a3c90c0dc1e86a9202cf2692cf0e2997c1dff5fa2464666587e`.
+The RC also persists `/proc/modules`, `/sys/module/msm_drm/parameters/dsi_display0`,
+`/dev/dri`, `/sys/class/drm`, `/sys/kernel/debug/dri`, and DRM/SDE/DSI kmsg
+greps to metadata before/after the pre-open attempt.
+
+The image is
+`/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-msmdrm-200/boot.img`
+with SHA-256
+`f9db191be6210cfc8041ecc3dd0353f2e7664adda78c7864abe24b2f545ace42`.
+It was built at `2026-05-02T11:07:31Z` on `expose-builder-nothing-primary`
+(`linux_host_name=expose-builder-pixel`) from repo commit
+`7430238e387904c3f772d71f020fafabecb5a983` with a dirty tree. Payload hashes:
+`expose-tool` `1fc1837cf2575d7ddffa4deceac6d563992e325b27a859ac20e2fb2ddd8b4baa`;
+`expose-rc` `5cc2ce4aa099a0c134647a9c81d2d2bdce80ce9e9596b5f03545e39866921d52`.
+Capsule:
+`docs/nothing-d4-clear-keyboard-ssusb-display-command-msmdrm-200-capsule.yaml`.
+The next attended result should distinguish "card0 absent because MSM DRM was
+not packaged" from "card0 absent despite MSM DRM loading with the RM69260
+selector."
