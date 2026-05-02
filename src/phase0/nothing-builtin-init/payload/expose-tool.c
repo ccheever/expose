@@ -2346,7 +2346,7 @@ static int cmd_list_dir(int line_number, int argc, char **argv, int durable) {
     size_t count = 0;
     size_t i;
 
-    if (parse_size(argv[2], &max_entries, 128) != 0) {
+    if (parse_size(argv[2], &max_entries, MAX_DIR_ENTRIES) != 0) {
         kmsgf("event=payload_arg_failed line=%d command=list-dir arg=max_entries value=%s",
             line_number, argv[2]);
         payload_acm_markerf("event=payload_list_dir_failed label=%s step=args errno=0",
