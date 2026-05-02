@@ -1266,17 +1266,58 @@ patching `usb_role_switch_is_visible` in the kernel, so it's a heavier
 lift) — but probe 010's c450 + repeater + desired_role triple should
 already be sufficient.
 
-**Note on probe 011 v1 → v2 fix:** the first build of probe 011 (SHA
-`dc44041a0b718c79352161e47a973ce9dbba33c15ad88c9d7a87cfa7111073d9`) had
-a bug where `input_force_pixel_direct_role_host` called
-`input_disconnect_usb_gadget()` first, mirroring typec-stock-roles. That
-disconnect reverted the c450 role to `device` and prevented host-mode
-entry. Commit `3dd3e7a` removes the disconnect; v2 image SHA is
-`445fc31aede6370f861fa34f53a437ad284aef82cf2388a7010855c1cc39c6ef` at
-`/home/ccheever/expose-build/images/pixel-d4-direct-role-keyboard-011-v2/init_boot.img`.
-**Use the v2 image for the attended run, not v1.** Update the run
-command's `EXPECTED_PROBE_INIT_BOOT_SHA256` and `PROBE_INIT_BOOT_IMAGE`
-accordingly.
+**Note on probe 011 v1 → v2 → v3 — none reproduced probe 010's host-mode
+result.** Probe 011 v1 had a gadget-disconnect bug; v2 fixed that but
+c450 still reverted to `device`; v3 moved the writes from C-side back
+into the .rc (mirroring probe 010 verbatim) and *still* c450 reverted
+to `device` within 2 seconds of the write. The probe 010 → probe 011 v3
+result regression looks like a race: the role-switch state at boot is
+nondeterministic, and drm-target-smoke or some other Linux/Tensor
+policy can revert `host` back to `device` even when writes from the
+.rc visibly succeed.
+
+**Recommendation for the attended keyboard test: use probe 010's image
+SHA `10543bb3934fe14c5a2d4580f848a45c33bce6574b007f7973fd046c7896420d`
+at `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-010/init_boot.img`.**
+That image was the one validated to bring up xhci-hcd + USB root hubs.
+It has no drm-target-smoke, no keyboard observer, no display feedback.
+The operator test plan:
+
+1. Plug a USB keyboard into the Pixel's USB-C port (via OTG / hub /
+   adapter) before starting the run.
+2. Run with the probe-010 image:
+   ```sh
+   PROBE_LABEL=pixel-d4-direct-role-write-010 \
+   PROBE_INIT_BOOT_IMAGE=/home/ccheever/expose-build/images/pixel-d4-direct-role-write-010/init_boot.img \
+   EXPECTED_PROBE_INIT_BOOT_SHA256=10543bb3934fe14c5a2d4580f848a45c33bce6574b007f7973fd046c7896420d \
+   WAIT_FOR_FASTBOOT_RETURN_SECONDS=300 \
+   bash /home/ccheever/projects/expose/scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+   ```
+3. After the runner completes (~5 min total), read the durable evidence:
+   ```sh
+   adb -s 58160DLCQ001ZL shell "ls /metadata/aconfig/expose-pixel-d4-010-*"
+   adb -s 58160DLCQ001ZL shell "cat /metadata/aconfig/expose-pixel-d4-010-c400-children-post.txt"
+   adb -s 58160DLCQ001ZL shell "cat /metadata/aconfig/expose-pixel-d4-010-usb-devices-post.txt"
+   adb -s 58160DLCQ001ZL shell "cat /metadata/aconfig/expose-pixel-d4-010-hidraw-post.txt"
+   ```
+4. Expected (success): `c400-children-post.txt` contains `xhci-hcd.X.auto`,
+   `usb-devices-post.txt` shows entries beyond `usb1, usb2, 1-0:1.0,
+   2-0:1.0` (the keyboard's USB device path), `hidraw-post.txt` shows
+   `hidraw0`.
+
+If the user wants visual feedback on the screen (for typing test), the
+existing typec-stock-role-display-first label is the only way to get
+the keyboard observer running with display, but **the typec port0
+writes that label fires don't take on direct cable** (probe 009
+proved). A future improvement would be to write a stage0 payload that
+combines probe 010's role-switch writes with a keyboard observer that
+DOESN'T write role-switches itself, on the same expose-init run.
+Probe 011 v3 attempted this with the typec-power-display-first label
+(observe-only) but the role still reverted, suggesting drm-target-smoke
+itself perturbs the USB stack. Resolving that would need either
+(a) instrumenting the kernel to find the reversion source, or
+(b) implementing a non-DRM evdev-only keyboard observer in expose-tool
+(skip drm-target-smoke entirely).
 
 Probes 002b, 002c, 003-010 left their evidence under
 `/metadata/aconfig/expose-pixel-d4-{002b,003,004,005,006,007,008,009,010}-*.txt`
