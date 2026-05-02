@@ -1,0 +1,54 @@
+# Expose stage0 D4 keyboard command proof with a pre-opened DRM status screen.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#progress-note-2026-05-02t0955z-clear-command-trigger-run-196 - run 196 proved keyboard-triggered stage0 control; this run keeps a DRM status screen open across the manual USB switch.
+log begin d4 keyboard ssusb display command 197 payload
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+stat-optional drm_card0_pre /dev/dri/card0
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-197,phase=start
+list-dir-durable-optional drm_class_pre /sys/class/drm 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-drm-class-pre-197.txt 0
+list-dir-durable-optional typec_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-typec-pre-197.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-usb-role-pre-197.txt 0
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-usb-devices-pre-197.txt 0
+list-dir-durable-optional hidraw_pre /sys/class/hidraw 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-hidraw-pre-197.txt 0
+list-dir-durable-optional input_sys_pre /sys/class/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-input-sys-pre-197.txt 0
+list-dir-durable-optional input_dev_pre /dev/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-input-dev-pre-197.txt 0
+read-file-chunks-optional typec_data_pre /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-typec-data-pre-197.txt
+read-file-chunks-optional typec_power_pre /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-typec-power-pre-197.txt
+read-file-chunks-optional ssusb_role_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-role-pre-197.txt
+find-path-name-optional xhci_pre /sys/devices/platform/soc xhci 80 24 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-xhci-pre-197.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-197,phase=after_pre
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_d4_keyboard_ssusb_display_command_197_pre_loop
+drm-keyboard-command-nothing-ssusb-loop d4-clear-keyboard-ssusb-display-command-197 /dev/dri/card0 20 120 25 1 /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-summary.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-action.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-display.txt 62 164 86 1260 2800
+write-file-durable-text marker_after_loop /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-197,phase=after_loop
+read-file-chunks-optional typec_data_post /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-typec-data-post-197.txt
+read-file-chunks-optional typec_power_post /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-typec-power-post-197.txt
+read-file-chunks-optional ssusb_role_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-role-post-197.txt
+list-dir-durable-optional drm_class_post /sys/class/drm 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-drm-class-post-197.txt 0
+list-dir-durable-optional usb_devices_post /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-usb-devices-post-197.txt 0
+list-dir-durable-optional hidraw_post /sys/class/hidraw 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-hidraw-post-197.txt 0
+list-dir-durable-optional input_sys_post /sys/class/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-input-sys-post-197.txt 0
+list-dir-durable-optional input_dev_post /dev/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-input-dev-post-197.txt 0
+find-path-name-optional xhci_post /sys/devices/platform/soc xhci 80 24 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-xhci-post-197.txt
+kmsg-grep-durable-quiet-optional kdrm_command_begin payload_drm_keyboard_command_begin 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-drm-begin-197.txt
+kmsg-grep-durable-quiet-optional kdrm_command_done payload_drm_keyboard_command_done 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-drm-done-197.txt
+kmsg-grep-durable-quiet-optional katomic_begin payload_drm_atomic_begin 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-atomic-begin-197.txt
+kmsg-grep-durable-quiet-optional katomic_result payload_drm_atomic_result 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-atomic-result-197.txt
+kmsg-grep-durable-quiet-optional kcommand_begin payload_keyboard_command_begin 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-begin-197.txt
+kmsg-grep-durable-quiet-optional kcommand_key payload_keyboard_command_key 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-key-197.txt
+kmsg-grep-durable-quiet-optional kcommand_trigger payload_keyboard_command_triggered 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-trigger-197.txt
+kmsg-grep-durable-quiet-optional kcommand_done payload_keyboard_command_done 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-done-197.txt
+kmsg-grep-durable-quiet-optional kdiag payload_keyboard_usb_diag 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-usbdiag-197.txt
+kmsg-grep-durable-quiet-optional kled payload_keyboard_command_led 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-led-197.txt
+kmsg-grep-durable-quiet-optional kdrm drm 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-drm-197.txt
+kmsg-grep-durable-quiet-optional kusb usb 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-usb-197.txt
+kmsg-grep-durable-quiet-optional kxhci xhci 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-xhci-197.txt
+kmsg-grep-durable-quiet-optional khid hid 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-hid-197.txt
+kmsg-grep-durable-quiet-optional kinput input 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-kmsg-input-197.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-phase.txt version=1,label=d4-clear-keyboard-ssusb-display-command-197,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto
