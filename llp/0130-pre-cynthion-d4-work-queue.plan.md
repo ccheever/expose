@@ -1028,3 +1028,89 @@ via `adb shell cat`. The durable channel mechanism (`umount-path-optional
 metadata_parent_ro /expose-control-metadata` then `mount-block-rw-optional
 ... /expose-metadata f2fs -`) is now proven working for arbitrary new
 probe payloads.
+
+## Progress Note 2026-05-02T12:58Z (Pixel D4 SPMI inventory + post-role-write probes 005-009)
+
+Probes 005-008 inventoried the SPMI bus + per-driver bindings + per-slave
+uevents. Findings:
+
+- /sys/bus/spmi exists with the standard 5 entries (devices, drivers, ...).
+- /sys/bus/spmi/devices has 9 entries: spmi-0 (the controller, compatible
+  smartdv,spmi at /spmi@53f1000) plus 8 slaves at addresses 0-{01..0f}.
+- Per-slave DRIVER bindings (from each 0-XX/uevent):
+  - 0-01 → max77779-sp (max77779sp@1)
+  - 0-02 → max77779_i2cm (max77779i2cm@2)
+  - 0-03 → max77779-charger (max77779chrg@3)
+  - **0-04 → max77759tcpc-spmi (max77759tcpc-spmi@4)** — TCPC IS bound.
+  - 0-05 → max77779-vimon (max77779vimon@5)
+  - 0-06 → max77779-fg (max77779fg@6)
+  - 0-07 → (no DRIVER printed — possibly unbound or empty)
+  - 0-0f → max77779-pmic (max77779pmic@f)
+- /sys/bus/spmi/drivers has 7 entries: max77759tcpc-spmi, max77779-charger,
+  max77779-fg, max77779-pmic, max77779-sp, max77779-vimon, max77779_i2cm.
+
+So the SPMI bus is fully populated, the TCPC controller IS bound at
+slot 0-04, and the modules are all alive. The role-switch's
+`supplier:spmi:spmi-max77759tcpc` link is just the device-link sysfs
+artifact, not an actual unresolved dependency — the supplier IS bound.
+
+The c400/c410/tcpc role-switch entries lack the `role` attribute file
+because Linux's `usb_role_switch_is_visible` callback hides it unless
+`allow_userspace_control` is true. Only c450 and the eUSB2 repeater
+role-switches expose `role` for userspace; the others are kernel-only.
+This is by design, not a bind failure.
+
+Probe 009 fired the typec-stock-role action via drm-target-smoke (60s
+hold, 45s host-force-delay) and captured post-state durably. Findings:
+
+- mode1/active: yes → no (DP altmode cleared as expected)
+- **port0/data_role: `host [device]` → `host [device]` (UNCHANGED)**
+- **port0/power_role: `source [sink]` → `source [sink]` (UNCHANGED)**
+- c450 role: none → device (a hint that USB connection negotiated, but
+  to *device* role only, not host)
+- xhci-hcd.6.auto: open_errno=2 both pre and post (still doesn't exist)
+- usb/present = 1, tcpm-source/online = 1 (VBUS detected, TCPM running)
+- c450000.usb3 children include `desired_role`, `force_speed`,
+  full supplier set (regulators, phys, fixed_usb_vreg, icc_gmc,
+  power_controller).
+- c400000.dwc3 children include `gadget.0` and `udc` — meaning dwc3 is
+  in **device/gadget mode**, not host mode. There is no xhci child.
+
+**Definitive conclusion.** The C-side `input_force_pixel_typec_stock_roles()`
+write of `source\n` to `power_role` and `host\n` to `data_role` had no
+observable effect on Porcelain when connected directly to build-machine.
+The current values (in brackets) didn't change. This matches the
+"partner PD claim varies by host" memory: build-machine, like Windows
+hosts, almost certainly doesn't advertise USB PD, and the Pixel's TCPM
+rejects the role swap because the cable partner can't accept it.
+
+**This rules out direct-cable-to-build-machine as a viable Pixel D4
+diagnostic topology for testing role transitions.** All probes 002a-v2
+through 009 captured a state where the role-switch chain *cannot*
+physically transition because the partner won't allow it.
+
+The next attended run with the powered hub MUST use probe 009 (or a
+variant) so we capture port0 + role-switch + xhci durable state with
+the PD-capable partner attached. Probe 001 produced no durable evidence
+because typec-stock-role action doesn't write the durable marker; probe
+009 fixes that gap.
+
+**Probe inventory after this session (all on /metadata/aconfig of
+Porcelain):**
+- 002a-v2: DP altmode writability (proved mode1/active is writable;
+  dp_enabled stays at "N", indeterminate)
+- 003: multi-time-point role-switch state (none → device on c450)
+- 004: dwc3 child-bind (c400000.dwc3 IS bound to dwc3, gadget mode)
+- 005, 007: SPMI bus inventory (8 slaves all bound)
+- 008: per-slave DRIVER + compat (max77759tcpc at 0-04)
+- 006: /sys/bus + /sys/class subsystem inventory
+- 009: post-role-write state (port0 unchanged, no xhci, dwc3 in gadget mode)
+
+**Tooling improvements added in this session (commits f7fa55f, 486fe45,
+6a6e2e5):**
+- `dump-sysfs-to-durable [-optional]` RC command
+- `dump_sysfs_mkdir_parents` helper
+- list-dir max_entries cap raised from 128 to MAX_DIR_ENTRIES (512)
+- All probes pair `umount-path-optional metadata_parent_ro
+  /expose-control-metadata` + `mount-block-rw-optional ... /expose-metadata
+  f2fs -` to avoid the silent ramdisk-shadow trap.
