@@ -1,0 +1,95 @@
+capsule_version: 1
+attention_class: attended
+llp: LLP 0130
+
+device:
+  name: Pixel 10 Pro XL
+  serial: 58160DLCQ001ZL
+  product: mustang
+  current_slot: _b
+  expected_post_run_state: stock Android CP1A.260405.005
+
+host:
+  name: build-machine
+  transport: ssh
+  adb_expected: true
+  fastboot_expected: true
+  wifi_adb_expected: false
+  windows_pink_expected: false
+
+topology:
+  phone_cable: existing build-machine USB cable before operator setup
+  control_cable: build-machine direct USB
+  hub: powered hub required for keyboard enumeration
+  keyboard: USB keyboard required for proof
+  power_source: powered hub plus phone battery
+  attach_sequence: operator-attended D4 setup before running; no unattended hub movement
+  operator_physical_steps:
+    - attach the powered hub to the Pixel in the D4 topology
+    - keep screen visible for display-first proof
+    - observe keyboard/HID or Caps Lock LED after the dp-clear plus stock-role writes
+
+artifact:
+  label: pixel-d4-card0-displayport-altmode-clear-001
+  image_path: TBD-after-build
+  image_sha256: TBD-after-build
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-stock-role-dp-clear-display-first.rc
+  payload_sha256:
+    - TBD-after-build
+  rc_files:
+    - expose-drm-pixel-card0-typec-stock-role-dp-clear-display-first.rc
+  module_lists:
+    - scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load
+  module_list_sha256:
+    - TBD-after-build
+  root_tree_manifest: TBD-after-build
+
+writes:
+  class: dwc-dptx-altmode-clear-plus-public-class-typec
+  paths:
+    - /sys/module/dwc_dptx/parameters/dp_enabled
+    - /sys/class/typec/port0/port0.0/mode1/active
+    - /sys/class/typec/port0/power_role
+    - /sys/class/typec/port0/data_role
+  expected_effect: clears DisplayPort altmode (dp_enabled=0, mode1/active=no) at start of payload, then writes port0 source/host after display-first wait, then watches for xhci-hcd.6.auto and HID/input
+
+candidate:
+  name: pixel-displayport-altmode-clear
+  reference: docs/pixel-usb-host-static-findings.md
+  hypothesis: dwc3-google.ko emits "DP active, deferring role switch" when DisplayPort altmode is active; stage0 inherits a stale enable-state that defers the role switch past the D4 hold
+  confidence: medium
+
+timeout:
+  max_runtime_seconds: 1200
+  recovery_watch: existing Pixel D1b runner, 600s active plus 600s recovery watch
+
+restore:
+  image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img
+  image_sha256: 65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7
+  slot: _b
+  command: serial-pinned fastboot flash init_boot_b, then reboot to stock Android
+  manual_buttons_expected: false
+  automatic_restore_prequalified: true
+
+proof:
+  evidence_path: future operator run summary and retained marker bundle
+  primary_signal: dp_enabled_post_clear reads 0, mode1_active_post_clear reads "no", subsequently xhci-hcd.6.auto child appears under c400000.dwc3, hidraw0/input0 enumerate
+  secondary_attended_signal: keyboard enumeration or Caps Lock LED toggle in response to A/S/D/ENTER
+
+disproof:
+  evidence_path: future operator run summary and retained marker bundle
+  primary_signal: dp_enabled and mode1/active were already 0/"no" at baseline (nothing to clear), or writes succeed but xhci-hcd.6.auto still does not appear after stock-role transitions to source/host
+  meaning: rules out dp-altmode as the gating cause; queue pixel-stock-usb-module-order-and-policy-wait or pixel-pmic-vbus-source-stack next
+
+forbidden_post_steps:
+  - do not run while operator is away
+  - no extra broad ladder
+  - no live metadata loop
+
+classification_notes: |
+  First test of the pixel-displayport-altmode-clear candidate from docs/pixel-usb-host-static-findings.md.
+  Builds on pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001 by adding two pre-role-switch writes
+  to clear DP altmode state. Reuses the existing typec-stock-role-display-first label so the C-side role
+  writes are unchanged. Attended because role state changes and proof depends on hub topology, screen state,
+  and keyboard observation. Build-only artifact pending operator availability for D4 setup.
