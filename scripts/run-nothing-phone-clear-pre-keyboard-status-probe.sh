@@ -26,6 +26,14 @@ Important optional environment:
   FINAL_DELAY_SECONDS     Delay before FINAL_COMMAND. Defaults to 35.
   STAGE0_DWELL_SECONDS    Stage0 no-handoff poll duration. Defaults to 45.
   STAGE0_PAYLOAD_RC       Optional /expose-tool rc file to package.
+  METADATA_ACONFIG_PATTERNS
+                          Optional space-separated /metadata/aconfig filename
+                          globs for post-return evidence capture.
+  NATIVE_INIT_STAGE0_USB_ROLE_FORCE
+                          Set to 0 for payloads that own the USB role transition.
+                          Defaults to 1 for legacy pre-keyboard status probes.
+  NATIVE_INIT_STAGE0_USB_DRIVER_DIAG
+                          Defaults to NATIVE_INIT_STAGE0_USB_ROLE_FORCE.
 EOF
 }
 
@@ -90,8 +98,34 @@ STAGE0_DWELL_SECONDS="${STAGE0_DWELL_SECONDS:-45}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
 STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS="${STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS:-0}"
 STAGE0_USB_ROLE_FORCE_INTERVAL="${STAGE0_USB_ROLE_FORCE_INTERVAL:-5}"
+NATIVE_INIT_STAGE0_USB_ROLE_FORCE="${NATIVE_INIT_STAGE0_USB_ROLE_FORCE:-1}"
+NATIVE_INIT_STAGE0_USB_DRIVER_DIAG="${NATIVE_INIT_STAGE0_USB_DRIVER_DIAG:-$NATIVE_INIT_STAGE0_USB_ROLE_FORCE}"
+METADATA_ACONFIG_PATTERNS="${METADATA_ACONFIG_PATTERNS:-}"
 STAGE0_MODULE_LOAD_PASSES="${STAGE0_MODULE_LOAD_PASSES:-4}"
 STAGE0_PAYLOAD_RC="${STAGE0_PAYLOAD_RC:-}"
+DEFAULT_NOTHING_OTA_PAYLOAD_DIR="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/ota-payload/FroggerPro_B4.1-260323-1635"
+EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
+EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
+EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
+if [ -z "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] &&
+        [ -z "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ] &&
+        [ -f "$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/vendor_dlkm-extra-module-list.txt" ] &&
+        [ -d "$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/vendor_dlkm.erofs/lib/modules" ]; then
+    EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/vendor_dlkm-extra-module-list.txt"
+    EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/vendor_dlkm.erofs/lib/modules"
+    EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-/lib/modules}"
+fi
+if [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] &&
+        [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" ] &&
+        [ -f "$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/modem-extract/adsp-cdsp-firmware-list.txt" ] &&
+        [ -d "$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/modem-extract/adsp-cdsp-firmware" ]; then
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/modem-extract/adsp-cdsp-firmware-list.txt"
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="$DEFAULT_NOTHING_OTA_PAYLOAD_DIR/modem-extract/adsp-cdsp-firmware"
+    EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-/lib/firmware}"
+fi
 TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-/metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt}"
 MAKE_JOBS="${MAKE_JOBS:-24}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-${ANDROID_SERIAL:-}}"
@@ -132,6 +166,13 @@ ln -sfn "$(basename "$RUN_DIR")" "$OUTPUT_ROOT/latest-pre-keyboard-orchestrator"
     echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
     echo "stage0_payload_dispatch_delay_seconds=$STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS"
+    echo "native_init_stage0_usb_role_force=$NATIVE_INIT_STAGE0_USB_ROLE_FORCE"
+    echo "native_init_stage0_usb_driver_diag=$NATIVE_INIT_STAGE0_USB_DRIVER_DIAG"
+    echo "metadata_aconfig_patterns=$METADATA_ACONFIG_PATTERNS"
+    echo "expose_init_extra_module_copy_source=$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
+    echo "expose_init_extra_module_source_dir=$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR"
+    echo "expose_init_extra_firmware_source=$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
+    echo "expose_init_extra_firmware_source_dir=$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR"
     echo "stage0_payload_rc=$STAGE0_PAYLOAD_RC"
     echo "target_marker_path=$TARGET_MARKER_PATH"
     echo "first_command=$FIRST_COMMAND"
@@ -141,7 +182,10 @@ ln -sfn "$(basename "$RUN_DIR")" "$OUTPUT_ROOT/latest-pre-keyboard-orchestrator"
 } >"$RUN_DIR/summary.txt"
 
 if [ -z "$BOOT_IMAGE" ]; then
-    DEFAULT_USB_MODULES=$'qti_pmic_glink.ko\nucsi_qti_glink.ko\nqti_battery_debug.ko\nqti_battery_charger.ko\ncharger-ulog-glink.ko\nqti-glink-adc.ko\npmic-glink-debug.ko\neud.ko\nwcd_usbss_i2c.ko\nrepeater.ko\ndwc3-msm.ko\nphy-msm-m31-eusb2.ko\nphy-msm-snps-eusb2.ko\nphy-msm-ssusb-qmp.ko\nrepeater-qti-pmic-eusb2.ko\nfsa4480-i2c.ko\naltmode-glink.ko\nxhci-sideband.ko\nusb_f_gsi.ko\nusb_f_cdev.ko\nusb_f_qdss.ko'
+    # @ref LLP 0128#progress-note-2026-05-01t2055z-clear-fixed-closure-role-split - Clear
+    # USB host candidates need the fixed smp2p/PAS/PMIC GLINK closure before
+    # UCSI and DWC3 role work.
+    DEFAULT_USB_MODULES=$'smp2p.ko\nsmp2p_sleepstate.ko\nqcom_q6v5_pas.ko\nqti_pmic_glink.ko\nucsi_qti_glink.ko\nqti_battery_debug.ko\nqti_battery_charger.ko\ncharger-ulog-glink.ko\nqti-glink-adc.ko\npmic-glink-debug.ko\neud.ko\nwcd_usbss_i2c.ko\nrepeater.ko\ndwc3-msm.ko\nphy-msm-m31-eusb2.ko\nphy-msm-snps-eusb2.ko\nphy-msm-ssusb-qmp.ko\nrepeater-qti-pmic-eusb2.ko\nfsa4480-i2c.ko\naltmode-glink.ko\nxhci-sideband.ko\nusb_f_gsi.ko\nusb_f_cdev.ko\nusb_f_qdss.ko'
     BOOT_CMDLINE_APPEND="${BOOT_CMDLINE_APPEND:-rdinit=/expose-init init=/expose-init expose.probe=$PROBE_TAG panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2}"
 
     echo "Building pre-keyboard status boot image"
@@ -158,12 +202,18 @@ if [ -z "$BOOT_IMAGE" ]; then
     NATIVE_INIT_STAGE0_USB_CONTROL=1 \
     NATIVE_INIT_STAGE0_USB_CONTROL_BIND=1 \
     NATIVE_INIT_STAGE0_USB_GADGET_HID="$([ "$CHANNEL" = "hid" ] && echo 1 || echo 0)" \
-    NATIVE_INIT_STAGE0_USB_ROLE_FORCE=1 \
-    NATIVE_INIT_STAGE0_USB_DRIVER_DIAG=1 \
+    NATIVE_INIT_STAGE0_USB_ROLE_FORCE="$NATIVE_INIT_STAGE0_USB_ROLE_FORCE" \
+    NATIVE_INIT_STAGE0_USB_DRIVER_DIAG="$NATIVE_INIT_STAGE0_USB_DRIVER_DIAG" \
     NATIVE_INIT_STAGE0_PRE_KEYBOARD_STATUS=1 \
     NATIVE_INIT_STAGE0_PAYLOAD=1 \
     VENDOR_MODULE_EXPAND_DEPS=1 \
     VENDOR_MODULE_EXTRA_LOAD_ENTRIES="${VENDOR_MODULE_EXTRA_LOAD_ENTRIES:-$DEFAULT_USB_MODULES}" \
+    EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" \
+    EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" \
+    EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" \
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" \
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" \
+    EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR="$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR" \
     STAGE0_MODULE_LOAD_PASSES="$STAGE0_MODULE_LOAD_PASSES" \
     STAGE0_CONTROL_SECONDS="$STAGE0_CONTROL_SECONDS" \
     STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS="$STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS" \
@@ -244,6 +294,7 @@ PROBE_LABEL="$PROBE_LABEL" \
 FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
 ANDROID_SERIAL="${ANDROID_SERIAL:-}" \
 TARGET_MARKER_PATH="$TARGET_MARKER_PATH" \
+METADATA_ACONFIG_PATTERNS="$METADATA_ACONFIG_PATTERNS" \
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}" \
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-FroggerPro}" \
 WAIT_FOR_HANDOFF_SECONDS="$WAIT_FOR_HANDOFF_SECONDS" \

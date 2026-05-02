@@ -1,0 +1,42 @@
+# Expose stage0 D4 RM69260 foreground keyboard probe using the Clear ssusb host trigger.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#progress-note-2026-05-01t2055z-clear-fixed-closure-role-split - use only a600000.ssusb-role-switch=host and persist post-gadget evidence through metadata.
+log begin d4 drm rm69260 foreground keyboard ssusb host metadata payload
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-host-phase.txt version=1,label=d4-clear-keyboard-ssusb-host,phase=start
+stat drm_card0 /dev/dri/card0
+list-dir-durable-optional typec_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-typec-pre.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-usb-role-pre.txt 0
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-usb-devices-pre.txt 0
+read-file-chunks-optional typec_data_pre /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-typec-data-pre.txt
+read-file-chunks-optional typec_power_pre /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-typec-power-pre.txt
+read-file-chunks-optional ssusb_role_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-role-pre.txt
+find-path-name-optional xhci_pre /sys/devices/platform/soc xhci 64 16 /expose-metadata/aconfig/expose-clear-d4-ssusb-xhci-pre.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-host-phase.txt version=1,label=d4-clear-keyboard-ssusb-host,phase=after_pre
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_d4_keyboard_ssusb_host_pre_commit
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+drm-target-smoke d4-clear-keyboard-ssusb-host /dev/dri/card0 20 75 /tmp/expose-control/drm-keyboard-ssusb-host.txt 62 164 86 1260 2800 nothing-ssusb-hostdiag-display-first
+write-file-durable-text marker_after_loop /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-host-phase.txt version=1,label=d4-clear-keyboard-ssusb-host,phase=after_loop
+read-file-chunks-optional typec_data_post /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-typec-data-post.txt
+read-file-chunks-optional typec_power_post /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-typec-power-post.txt
+read-file-chunks-optional ssusb_role_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-role-post.txt
+list-dir-durable-optional usb_devices_post /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-usb-devices-post.txt 0
+list-dir-durable-optional hidraw_post /sys/class/hidraw 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-hidraw-post.txt 0
+list-dir-durable-optional input_sys_post /sys/class/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-input-sys-post.txt 0
+list-dir-durable-optional input_dev_post /dev/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-input-dev-post.txt 0
+find-path-name-optional xhci_post /sys/devices/platform/soc xhci 64 16 /expose-metadata/aconfig/expose-clear-d4-ssusb-xhci-post.txt
+kmsg-grep-durable-quiet-optional kdiag_post payload_keyboard_usb_diag 8192 96 /expose-metadata/aconfig/expose-clear-d4-ssusb-kmsg-keyboard-usbdiag.txt
+kmsg-grep-durable-quiet-optional khaction_post payload_keyboard_host_action 8192 96 /expose-metadata/aconfig/expose-clear-d4-ssusb-kmsg-keyboard-host-action.txt
+kmsg-grep-durable-quiet-optional kusb_post usb 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-kmsg-usb.txt
+kmsg-grep-durable-quiet-optional kdwc3_post dwc3 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-kmsg-dwc3.txt
+kmsg-grep-durable-quiet-optional kxhci_post xhci 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-kmsg-xhci.txt
+kmsg-grep-durable-quiet-optional khid_post hid 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-kmsg-hid.txt
+kmsg-grep-durable-quiet-optional kinput_post input 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-kmsg-input.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-host-phase.txt version=1,label=d4-clear-keyboard-ssusb-host,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

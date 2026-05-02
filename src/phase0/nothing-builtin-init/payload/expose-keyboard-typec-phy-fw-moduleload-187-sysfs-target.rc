@@ -1,0 +1,35 @@
+# Expose stage0 Clear ordered extra-module load diagnostic for the Type-C/PMIC-GLINK gate.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - verify vendor_dlkm extras are both copied and loaded before UCSI/Type-C checks.
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-typec-phy-fw-moduleload-187-phase.txt version=41,label=d6-clear-typec-phy-fw-moduleload-187,phase=start
+stat-optional module_smp2p /sys/module/smp2p
+stat-optional module_smp2p_sleepstate /sys/module/smp2p_sleepstate
+stat-optional module_qcom_q6v5_pas /sys/module/qcom_q6v5_pas
+stat-optional module_qti_pmic_glink /sys/module/qti_pmic_glink
+stat-optional module_ucsi_qti_glink /sys/module/ucsi_qti_glink
+stat-optional module_qcom_glink /sys/module/qcom_glink
+stat-optional module_qcom_glink_smem /sys/module/qcom_glink_smem
+stat-optional pmic_glink_parent /sys/devices/platform/soc/soc:qcom,pmic_glink
+stat-optional pmic_glink_ucsi /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi
+stat-optional typec_class_port0 /sys/class/typec/port0
+stat-optional glink_typec_port0 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0
+list-dir-durable-optional remoteproc_class /sys/class/remoteproc 64 /expose-metadata/aconfig/expose-clear-remoteproc-class-snapshot-187.txt 0
+list-dir-durable-optional rpmsg_devices /sys/bus/rpmsg/devices 160 /expose-metadata/aconfig/expose-clear-rpmsg-devices-snapshot-187.txt 0
+list-dir-durable-optional pmic_glink_children /sys/devices/platform/soc/soc:qcom,pmic_glink 160 /expose-metadata/aconfig/expose-clear-pmic-glink-children-snapshot-187.txt 0
+list-dir-durable-optional typec_class_snapshot /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-snapshot-187.txt 0
+list-dir-durable-optional usb_role_snapshot /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-snapshot-187.txt 0
+kmsg-grep-durable-quiet-optional kstage0_module stage0_module 65536 256 /expose-metadata/aconfig/expose-clear-kmsg-stage0-module-snapshot-187.txt
+kmsg-grep-durable-quiet-optional kdeferred devices_deferred 65536 80 /expose-metadata/aconfig/expose-clear-kmsg-devices-deferred-snapshot-187.txt
+kmsg-grep-durable-quiet-optional ksmp2p smp2p 65536 128 /expose-metadata/aconfig/expose-clear-kmsg-smp2p-snapshot-187.txt
+kmsg-grep-durable-quiet-optional kremoteproc remoteproc 65536 128 /expose-metadata/aconfig/expose-clear-kmsg-remoteproc-snapshot-187.txt
+kmsg-grep-durable-quiet-optional krpmsg glink-edge 65536 128 /expose-metadata/aconfig/expose-clear-kmsg-rpmsg-snapshot-187.txt
+kmsg-grep-durable-quiet-optional kpmic pmic_glink 65536 128 /expose-metadata/aconfig/expose-clear-kmsg-pmic-glink-snapshot-187.txt
+kmsg-grep-durable-quiet-optional kucsi ucsi 65536 128 /expose-metadata/aconfig/expose-clear-kmsg-ucsi-snapshot-187.txt
+find-path-name-optional xhci_snapshot /sys/devices/platform/soc xhci 64 16 /expose-metadata/aconfig/expose-clear-xhci-find-snapshot-187.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-typec-phy-fw-moduleload-187-phase.txt version=41,label=d6-clear-typec-phy-fw-moduleload-187,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

@@ -26,6 +26,7 @@ ACM_MONITOR_FIRST_WRITE="${ACM_MONITOR_FIRST_WRITE:-status}"
 ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS="${ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS:-2}"
 ACM_MONITOR_FINAL_WRITE="${ACM_MONITOR_FINAL_WRITE:-}"
 ACM_MONITOR_FINAL_WRITE_DELAY_SECONDS="${ACM_MONITOR_FINAL_WRITE_DELAY_SECONDS:-0}"
+METADATA_ACONFIG_PATTERNS="${METADATA_ACONFIG_PATTERNS:-}"
 ACM_MONITOR_PID=""
 
 require_command() {
@@ -156,6 +157,7 @@ ln -sfn "$(basename "$OUTPUT_DIR")" "$OUTPUT_ROOT/latest"
     echo "acm_monitor_first_write_delay_seconds=$ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS"
     echo "acm_monitor_final_write=$ACM_MONITOR_FINAL_WRITE"
     echo "acm_monitor_final_write_delay_seconds=$ACM_MONITOR_FINAL_WRITE_DELAY_SECONDS"
+    echo "metadata_aconfig_patterns=$METADATA_ACONFIG_PATTERNS"
     echo "expected_adb_product=$EXPECTED_ADB_PRODUCT"
     echo "expected_fastboot_product=$EXPECTED_FASTBOOT_PRODUCT"
 } >"$OUTPUT_DIR/summary.txt"
@@ -260,6 +262,7 @@ case "$result_state" in
     android)
         echo "Capturing Android-side post-probe evidence"
         ANDROID_SERIAL="${ANDROID_SERIAL:-}" \
+        METADATA_ACONFIG_PATTERNS="$METADATA_ACONFIG_PATTERNS" \
         "$SCRIPT_DIR/collect-nothing-phone-probe-evidence.sh" --label "$PROBE_LABEL" \
             >"$OUTPUT_DIR/post-probe-evidence.txt" 2>&1
         post_evidence_bundle="$(readlink -f "$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/probe-evidence/latest" 2>/dev/null || true)"

@@ -1,0 +1,52 @@
+# Expose stage0 Clear direct USB role-switch host writes with fixed vendor_dlkm load closure.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#candidate-payload-rule - after Type-C data_role returns UCSI errno 70, test the public usb_role class as a separate controller path.
+mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-usb-role-switch-host-190-phase.txt version=42,label=d6-clear-usb-role-switch-host-190,phase=start
+stat-optional typec_class_port0 /sys/class/typec/port0
+stat-optional ssusb_role_dir /sys/class/usb_role/a600000.ssusb-role-switch
+stat-optional dwc3_role_dir /sys/class/usb_role/a600000.dwc3-role-switch
+stat-optional ssusb_role_file /sys/class/usb_role/a600000.ssusb-role-switch/role
+stat-optional dwc3_role_file /sys/class/usb_role/a600000.dwc3-role-switch/role
+stat-optional ssusb /sys/devices/platform/soc/a600000.ssusb
+stat-optional dwc3 /sys/devices/platform/soc/a600000.ssusb/a600000.dwc3
+list-dir-durable-optional typec_class_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-typec-class-pre-190.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 32 /expose-metadata/aconfig/expose-clear-usb-role-class-pre-190.txt 0
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-usb-devices-pre-190.txt 0
+read-file-chunks-optional typec_data_pre /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-typec-data-role-pre-190.txt
+read-file-chunks-optional typec_power_pre /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-typec-power-role-pre-190.txt
+read-file-chunks-optional ssusb_role_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-ssusb-role-pre-190.txt
+read-file-chunks-optional dwc3_role_pre /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-dwc3-role-pre-190.txt
+read-file-chunks-optional udc_state_pre /sys/class/udc/a600000.dwc3/state 128 64 /expose-metadata/aconfig/expose-clear-udc-state-pre-190.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-usb-role-switch-host-190-phase.txt version=42,label=d6-clear-usb-role-switch-host-190,phase=after_pre
+write-file-line-optional ssusb_role_host /sys/class/usb_role/a600000.ssusb-role-switch/role host
+write-file-durable-text marker_after_ssusb_host /expose-metadata/aconfig/expose-clear-usb-role-switch-host-190-phase.txt version=42,label=d6-clear-usb-role-switch-host-190,phase=after_ssusb_host
+sleep 2
+read-file-chunks-optional typec_data_after_ssusb /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-typec-data-role-after-ssusb-190.txt
+read-file-chunks-optional typec_power_after_ssusb /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-typec-power-role-after-ssusb-190.txt
+read-file-chunks-optional ssusb_role_after_ssusb /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-ssusb-role-after-ssusb-190.txt
+read-file-chunks-optional dwc3_role_after_ssusb /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-dwc3-role-after-ssusb-190.txt
+read-file-chunks-optional udc_state_after_ssusb /sys/class/udc/a600000.dwc3/state 128 64 /expose-metadata/aconfig/expose-clear-udc-state-after-ssusb-190.txt
+list-dir-durable-optional usb_devices_after_ssusb /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-usb-devices-after-ssusb-190.txt 0
+kmsg-grep-durable-quiet-optional kwrite_after_ssusb payload_write_file_line 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-write-line-after-ssusb-190.txt
+kmsg-grep-durable-quiet-optional krole_after_ssusb usb_role 8192 96 /expose-metadata/aconfig/expose-clear-kmsg-usb-role-after-ssusb-190.txt
+kmsg-grep-durable-quiet-optional kdwc3_after_ssusb dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-after-ssusb-190.txt
+write-file-line-optional dwc3_role_host /sys/class/usb_role/a600000.dwc3-role-switch/role host
+write-file-durable-text marker_after_dwc3_host /expose-metadata/aconfig/expose-clear-usb-role-switch-host-190-phase.txt version=42,label=d6-clear-usb-role-switch-host-190,phase=after_dwc3_host
+sleep 2
+read-file-chunks-optional typec_data_after_dwc3 /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-typec-data-role-after-dwc3-190.txt
+read-file-chunks-optional typec_power_after_dwc3 /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-typec-power-role-after-dwc3-190.txt
+read-file-chunks-optional ssusb_role_after_dwc3 /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-ssusb-role-after-dwc3-190.txt
+read-file-chunks-optional dwc3_role_after_dwc3 /sys/class/usb_role/a600000.dwc3-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-dwc3-role-after-dwc3-190.txt
+read-file-chunks-optional udc_state_after_dwc3 /sys/class/udc/a600000.dwc3/state 128 64 /expose-metadata/aconfig/expose-clear-udc-state-after-dwc3-190.txt
+list-dir-durable-optional usb_devices_after_dwc3 /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-usb-devices-after-dwc3-190.txt 0
+kmsg-grep-durable-quiet-optional kwrite_after_dwc3 payload_write_file_line 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-write-line-after-dwc3-190.txt
+kmsg-grep-durable-quiet-optional krole_after_dwc3 usb_role 8192 96 /expose-metadata/aconfig/expose-clear-kmsg-usb-role-after-dwc3-190.txt
+kmsg-grep-durable-quiet-optional kdwc3_after_dwc3 dwc3 8192 64 /expose-metadata/aconfig/expose-clear-kmsg-dwc3-after-dwc3-190.txt
+find-path-name-optional xhci_after_dwc3 /sys/devices/platform/soc xhci 64 16 /expose-metadata/aconfig/expose-clear-xhci-find-after-dwc3-190.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-usb-role-switch-host-190-phase.txt version=42,label=d6-clear-usb-role-switch-host-190,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

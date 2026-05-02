@@ -926,6 +926,17 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         esac
 
         module_src="$VENDOR_MODULES_DIR/$module_rel"
+        if [ ! -f "$module_src" ] &&
+                [ -n "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ] &&
+                [ "${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR%/}" = "/lib/modules" ]; then
+            extra_ordered_module_src="$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR/$module_rel"
+            if [ -f "$extra_ordered_module_src" ]; then
+                # @ref LLP 0128#candidate-payload-rule - vendor_dlkm closure
+                # probes need extra modules loaded at the dependency-expanded
+                # request position, not merely copied into the initramfs.
+                module_src="$extra_ordered_module_src"
+            fi
+        fi
         module_dst="$INITRAMFS_ROOT/lib/modules/$module_rel"
         if [ ! -f "$module_src" ]; then
             # Vendor's modules.dep references some .ko files that aren't actually packaged in the partition (e.g. pcie-pdc.ko, qcom_glink_spss.ko on Nothing Phone 4a Pro). Skip them with a warning so dep-expanded builds proceed; modules genuinely required at runtime will surface as load failures during stage0.

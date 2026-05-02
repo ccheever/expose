@@ -15,6 +15,7 @@ WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-60}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-FroggerPro}"
 TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-}"
 RAMDISK_MARKER_PATH="${RAMDISK_MARKER_PATH:-}"
+METADATA_ACONFIG_PATTERNS="${METADATA_ACONFIG_PATTERNS:-}"
 ADB_SERIAL="${ANDROID_SERIAL:-}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 FAILURES=()
@@ -24,6 +25,13 @@ usage() {
 Usage: $0 [--label LABEL] [--output-dir DIR]
 
 Captures post-probe Android evidence from the Nothing Phone target.
+
+Optional environment:
+  TARGET_MARKER_PATH           Single Android-visible marker file to capture.
+  RAMDISK_MARKER_PATH          Single ramdisk marker file to capture.
+  METADATA_ACONFIG_PATTERNS    Space-separated filename globs under
+                               /metadata/aconfig to capture, e.g.
+                               'expose-clear-d4-ssusb-*.txt'.
 EOF
 }
 
@@ -61,6 +69,14 @@ capture_optional() {
 
 trim_cr() {
     tr -d '\r'
+}
+
+sha256_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1"
+    else
+        shasum -a 256 "$1"
+    fi
 }
 
 adb_cmd() {
@@ -133,6 +149,45 @@ filter_log_file() {
         rg -i "$pattern" "$source" >"$target" || true
     else
         grep -Ei "$pattern" "$source" >"$target" || true
+    fi
+}
+
+capture_metadata_aconfig_patterns() {
+    local patterns="$1"
+    local list_file="$OUTPUT_DIR/metadata-aconfig-files.txt"
+    local metadata_dir="$OUTPUT_DIR/metadata-aconfig"
+    local name
+
+    if [ -z "$patterns" ]; then
+        return 0
+    fi
+
+    mkdir -p "$metadata_dir"
+    if ! adb_cmd shell "cd /metadata/aconfig 2>/dev/null || exit 0; for pattern in $patterns; do for file in \$pattern; do [ -f \"\$file\" ] && printf '%s\n' \"\$file\"; done; done; true" |
+            trim_cr | LC_ALL=C sort -u >"$list_file"; then
+        FAILURES+=("metadata-aconfig-list")
+        return 0
+    fi
+
+    while IFS= read -r name; do
+        case "$name" in
+            ""|*/*)
+                continue
+                ;;
+        esac
+        capture_optional "$metadata_dir/$name" "metadata-aconfig-$name" \
+            adb_cmd shell cat "/metadata/aconfig/$name"
+    done <"$list_file"
+
+    if find "$metadata_dir" -maxdepth 1 -type f | grep -q .; then
+        (
+            cd "$OUTPUT_DIR"
+            find metadata-aconfig -maxdepth 1 -type f |
+                LC_ALL=C sort |
+                while IFS= read -r file; do
+                    sha256_file "$file"
+                done
+        ) >"$OUTPUT_DIR/metadata-selected.sha256"
     fi
 }
 
@@ -269,6 +324,9 @@ esac
     if [ -n "$RAMDISK_MARKER_PATH" ]; then
         echo "ramdisk_marker_path=$RAMDISK_MARKER_PATH"
     fi
+    if [ -n "$METADATA_ACONFIG_PATTERNS" ]; then
+        echo "metadata_aconfig_patterns=$METADATA_ACONFIG_PATTERNS"
+    fi
 } >"$OUTPUT_DIR/summary.txt"
 
 capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb_cmd shell getprop
@@ -282,6 +340,7 @@ if [ -n "$RAMDISK_MARKER_PATH" ]; then
     capture_optional "$OUTPUT_DIR/ramdisk-marker-ls.txt" "ramdisk-marker-ls" adb_cmd shell ls -l "$RAMDISK_MARKER_PATH"
     capture_optional "$OUTPUT_DIR/ramdisk-marker.txt" "ramdisk-marker" adb_cmd shell cat "$RAMDISK_MARKER_PATH"
 fi
+capture_metadata_aconfig_patterns "$METADATA_ACONFIG_PATTERNS"
 capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb_cmd logcat -b all -d
 capture_optional "$OUTPUT_DIR/logcat-last-all.txt" "logcat-last-all" adb_cmd logcat -L -b all -d
 capture_optional "$OUTPUT_DIR/dmesg.txt" "dmesg" adb_cmd shell dmesg

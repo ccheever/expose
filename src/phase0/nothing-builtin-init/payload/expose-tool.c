@@ -3872,6 +3872,7 @@ enum expose_keyboard_host_action {
     EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK = 1,
     EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER = 2,
     EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY = 3,
+    EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB = 4,
 };
 
 static const char *pixel_typec_ladder_step_name(unsigned int step) {
@@ -4662,6 +4663,20 @@ static unsigned int input_force_pixel_typec_ladder(unsigned int step) {
     return ok;
 }
 
+static unsigned int input_force_nothing_ssusb_host(void) {
+    unsigned int ok;
+
+    ok = input_disconnect_usb_gadget();
+    host_role_write_diag_begin();
+    /* @ref LLP 0128#progress-note-2026-05-01t2055z-clear-fixed-closure-role-split - Clear's authoritative host trigger is the ssusb role switch; UCSI data_role writes remain diagnostic only. */
+    if (host_role_write_diag_try(
+                "/sys/class/usb_role/a600000.ssusb-role-switch/role",
+                "host\n") == 0) {
+        ok++;
+    }
+    return ok;
+}
+
 static unsigned int input_force_host_roles(void) {
     static const char *const role_paths[] = {
         "/sys/class/typec/port0/power_role",
@@ -5172,6 +5187,8 @@ static void drm_keyboard_observe_loop(int fd, uint32_t crtc_id,
             role_writes = input_force_pixel_typec_stock_roles();
         } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY) {
             role_writes = 0;
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB) {
+            role_writes = input_force_nothing_ssusb_host();
         } else {
             role_writes = input_force_host_roles();
         }
@@ -5617,6 +5634,11 @@ static int cmd_keyboard_hostdiag_loop(int line_number, char **argv) {
 static int cmd_keyboard_hostdiag_observe_loop(int line_number, char **argv) {
     return cmd_keyboard_hostdiag_loop_with_action(line_number, argv,
         EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY);
+}
+
+static int cmd_keyboard_hostdiag_nothing_ssusb_loop(int line_number, char **argv) {
+    return cmd_keyboard_hostdiag_loop_with_action(line_number, argv,
+        EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB);
 }
 
 static int cmd_reboot_auto(int line_number) {
@@ -14221,10 +14243,18 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "evdev-keyboard-hostdiag-early-loop") == 0 ||
                 strcmp(argv[10], "keyboard-hostdiag-precommit-loop") == 0 ||
                 strcmp(argv[10], "kbd-hostdiag-precommit-loop") == 0 ||
-                strcmp(argv[10], "evdev-keyboard-hostdiag-precommit-loop") == 0) {
+                strcmp(argv[10], "evdev-keyboard-hostdiag-precommit-loop") == 0 ||
+                strcmp(argv[10], "nothing-ssusb-hostdiag-display-first") == 0 ||
+                strcmp(argv[10], "keyboard-nothing-ssusb-hostdiag-display-first") == 0 ||
+                strcmp(argv[10], "d4-nothing-ssusb-hostdiag-display-first") == 0) {
             keyboard_observe = 1;
             keyboard_usb_diag = 1;
-            if (strcmp(argv[10], "keyboard-hostdiag-early-loop") == 0 ||
+            if (strcmp(argv[10], "nothing-ssusb-hostdiag-display-first") == 0 ||
+                    strcmp(argv[10], "keyboard-nothing-ssusb-hostdiag-display-first") == 0 ||
+                    strcmp(argv[10], "d4-nothing-ssusb-hostdiag-display-first") == 0) {
+                keyboard_host_force_delay_seconds = 10;
+                keyboard_host_action = EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB;
+            } else if (strcmp(argv[10], "keyboard-hostdiag-early-loop") == 0 ||
                     strcmp(argv[10], "kbd-hostdiag-early-loop") == 0 ||
                     strcmp(argv[10], "evdev-keyboard-hostdiag-early-loop") == 0 ||
                     strcmp(argv[10], "keyboard-hostdiag-precommit-loop") == 0 ||
@@ -15621,6 +15651,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "keyboard-hostdiag-observe-loop") == 0 && argc == 5) {
         return cmd_keyboard_hostdiag_observe_loop(line_number, argv);
+    }
+    if (strcmp(command, "keyboard-hostdiag-nothing-ssusb-loop") == 0 && argc == 5) {
+        return cmd_keyboard_hostdiag_nothing_ssusb_loop(line_number, argv);
     }
     if (strcmp(command, "reboot-auto") == 0 && argc == 0) {
         return cmd_reboot_auto(line_number);
