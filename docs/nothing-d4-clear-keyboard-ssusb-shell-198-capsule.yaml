@@ -1,0 +1,88 @@
+# Run capsule for the 198 D4 Clear ssusb keyboard shell/status command proof.
+# Authoritative source: LLP 0128 progress note 2026-05-02T10:45Z.
+
+capsule_version: 1
+attention_class: attended
+llp: LLP 0128
+
+device:
+  name: Nothing Phone (4a) Pro Clear
+  serial: 00339362A001843
+  product: FroggerPro
+  current_slot: _a
+  expected_post_run_state: stock Android, slot _a, automatic return via reboot-auto + EXIT_BOOTLOADER
+
+topology:
+  phone_cable: direct Mac cable for fastboot upload, then powered hub/keyboard D4 topology after upload
+  hub: known-good powered USB-C hub required
+  keyboard: known-good USB keyboard required
+  attach_sequence: fastboot boot over direct Mac cable, switch Clear to the powered hub after Booting/OKAY, wait for hub/keyboard settle, type status then Enter, then return Clear to the Mac for evidence capture
+  operator_key_sequence: type status and press Enter; repeat if uncertain
+
+artifact:
+  label: bootimg-d4-clear-keyboard-ssusb-shell-198
+  image_path: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-198/boot.img
+  remote_image_path: /home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-198/boot.img
+  image_sha256: "a92fbe27243018580055d1738b4d89d19bc1b2bd8878a6967c39b6952bd55da8"
+  built_at_utc: "2026-05-02T10:38:39Z"
+  built_on: expose-builder-nothing-primary (linux_host_name=expose-builder-pixel)
+  built_repo_commit: 7430238e387904c3f772d71f020fafabecb5a983 (repo_dirty=yes)
+  stock_input_image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  replacement_kernel_sha256: "6cea84227894d06c17542aa6d7633bf174fc64624e3b95317c414faa167f2a5e"
+  replacement_kernel_release: "6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+"
+  builtin_initramfs_manifest_sha256: "2e5baa613c259c3a5c59c0a706cf7d9fd93bdac2da1105d00741fc08b112ca3e"
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-ssusb-shell-198-sysfs-target.rc
+    - src/phase0/nothing-builtin-init/payload/expose-tool.c
+  source_sha256:
+    expose_rc: "660314b7c608a3476a0837440cd4ac74e9397be76d20cab6f79567383777030c"
+    expose_tool: "71be5e86addcb87e323569c604c887d93c28e3ff0829be17e39489b30247c987"
+  initramfs_payload_sha256:
+    expose_rc: "660314b7c608a3476a0837440cd4ac74e9397be76d20cab6f79567383777030c"
+    expose_tool: "2924b147097a4fd21abebf3e4147fd64be950dfa6eefee742ee9bee7d0ecb0c9"
+
+runner:
+  manual_fastboot_command: fastboot -s 00339362A001843 boot /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-198/boot.img
+  precondition: operator is present and ready to move Clear from the Mac fastboot cable to the powered hub/keyboard topology after fastboot Booting/OKAY
+  forbidden_context: unattended, leaving the phone on the Mac cable for the payload window
+
+writes:
+  class: metadata
+  paths:
+    - synthesized /dev/input/event* nodes from /sys/class/input/event*/dev
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-198-line.txt durable typed line proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-198-result.txt durable command output proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-198-summary.txt durable shell-loop summary
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-198-transcript.txt durable key transcript
+    - /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-*-198.txt durable USB/HID/input/kmsg evidence files
+  expected_effect: parse a typed keyboard command line, execute STATUS, and persist a status snapshot from stage0
+
+proof:
+  evidence_path: /metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-198-*.txt and /metadata/aconfig/expose-clear-d4-ssusb-shell-*-198.txt
+  host_capture_env:
+    METADATA_ACONFIG_PATTERNS: "expose-clear-d4-keyboard-ssusb-shell-198-*.txt expose-clear-d4-ssusb-shell-*-198.txt"
+  expected_signal: result file reports result=ok, line=STATUS, command=STATUS, message=status_snapshot_captured; summary reports command_executed=1
+  disproof_signal: command_attempted=0, result missing, or only unknown_command results despite visible key events
+
+restore:
+  image_path: stock boot.img already remains on slot _a; fastboot boot is temporary
+  image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  slot: _a
+  command: payload self-reboots via reboot-auto + EXIT_BOOTLOADER; no persistent partition write is expected
+  automatic_restore_prequalified: true
+
+observed_result_2026_05_02:
+  status: keyboard_shell_status_command_captured
+  post_android_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T104320Z-d4-clear-keyboard-ssusb-shell-198-postandroid
+  pre_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T104120Z-pre-d4-clear-keyboard-ssusb-shell-198-manual
+  post_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T104352Z-post-d4-clear-keyboard-ssusb-shell-198-status-command
+  result:
+    - phone returned to stock Android on slot _a with verified boot orange and sys.boot_completed=1
+    - result file reports result=ok, line=STATUS, trimmed_line=STATUS, command=STATUS, message=status_snapshot_captured
+    - status command executed at elapsed=10 with key_events=25, open_devices=8, input_dev_entries=8, hidraw_entries=5, usb_counts=20/8/6
+    - role_writes=1, host_write_counts=1/1, host_write_errno=0, native roles host/-/-/host
+    - pmic_ucsi=1/1/1/1 and modules=1/1/1/1/1 in the command output
+    - transcript records a first mistyped line TATUS, then successful STATUS
+  caveats:
+    - this is a tiny built-in command interpreter, not a general POSIX shell
+    - display is still absent; all proof is metadata-backed after Android return

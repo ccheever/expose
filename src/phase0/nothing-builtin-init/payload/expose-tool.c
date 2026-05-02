@@ -3960,6 +3960,49 @@ static const char *input_key_name(unsigned short code) {
     }
 }
 
+static int input_key_ascii(unsigned short code, char *out) {
+    switch (code) {
+        case 2: *out = '1'; return 1;
+        case 3: *out = '2'; return 1;
+        case 4: *out = '3'; return 1;
+        case 5: *out = '4'; return 1;
+        case 6: *out = '5'; return 1;
+        case 7: *out = '6'; return 1;
+        case 8: *out = '7'; return 1;
+        case 9: *out = '8'; return 1;
+        case 10: *out = '9'; return 1;
+        case 11: *out = '0'; return 1;
+        case 16: *out = 'Q'; return 1;
+        case 17: *out = 'W'; return 1;
+        case 18: *out = 'E'; return 1;
+        case 19: *out = 'R'; return 1;
+        case 20: *out = 'T'; return 1;
+        case 21: *out = 'Y'; return 1;
+        case 22: *out = 'U'; return 1;
+        case 23: *out = 'I'; return 1;
+        case 24: *out = 'O'; return 1;
+        case 25: *out = 'P'; return 1;
+        case 30: *out = 'A'; return 1;
+        case 31: *out = 'S'; return 1;
+        case 32: *out = 'D'; return 1;
+        case 33: *out = 'F'; return 1;
+        case 34: *out = 'G'; return 1;
+        case 35: *out = 'H'; return 1;
+        case 36: *out = 'J'; return 1;
+        case 37: *out = 'K'; return 1;
+        case 38: *out = 'L'; return 1;
+        case 44: *out = 'Z'; return 1;
+        case 45: *out = 'X'; return 1;
+        case 46: *out = 'C'; return 1;
+        case 47: *out = 'V'; return 1;
+        case 48: *out = 'B'; return 1;
+        case 49: *out = 'N'; return 1;
+        case 50: *out = 'M'; return 1;
+        case 57: *out = ' '; return 1;
+        default: return 0;
+    }
+}
+
 static int input_create_event_node_from_sysfs(const char *event_name) {
     char sysfs_path[128];
     char node_path[128];
@@ -6105,6 +6148,703 @@ static int cmd_keyboard_command_nothing_ssusb_loop(int line_number,
     pmsg_markerf("event=payload_keyboard_command_done triggered=%d devices=%zu events=%zu sequence_progress=%u last_code=%u last_value=%d last_name=%s",
         triggered, device_count, key_events, sequence_progress, last_code,
         last_value, input_key_name((unsigned short)last_code));
+#endif
+    return 0;
+}
+
+#define EXPOSE_KEYBOARD_SHELL_LINE_MAX 96
+#define EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS 8
+
+static const char *keyboard_shell_trim_line(const char *line,
+        char *trimmed, size_t trimmed_size) {
+    size_t start = 0;
+    size_t end;
+    size_t length;
+
+    if (trimmed_size == 0) {
+        return "";
+    }
+    while (line[start] == ' ' || line[start] == '\t') {
+        start++;
+    }
+    end = strlen(line);
+    while (end > start && (line[end - 1] == ' ' || line[end - 1] == '\t')) {
+        end--;
+    }
+    length = end - start;
+    if (length >= trimmed_size) {
+        length = trimmed_size - 1;
+    }
+    memcpy(trimmed, line + start, length);
+    trimmed[length] = '\0';
+    return trimmed;
+}
+
+static int keyboard_shell_index_path(const char *path, unsigned int index,
+        char *out, size_t out_size) {
+    const char *dot;
+    size_t prefix_len;
+
+    if (out_size == 0) {
+        errno = ENOSPC;
+        return -1;
+    }
+    dot = strrchr(path, '.');
+    if (dot == 0 || strchr(dot, '/') != 0) {
+        if (snprintf(out, out_size, "%s-%02u", path, index) >=
+                (int)out_size) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        return 0;
+    }
+    prefix_len = (size_t)(dot - path);
+    if (prefix_len + 4 + strlen(dot) + 1 > out_size) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(out, path, prefix_len);
+    snprintf(out + prefix_len, out_size - prefix_len, "-%02u%s", index, dot);
+    return 0;
+}
+
+static int keyboard_shell_write_line_file(const char *path, const char *label,
+        const char *line, const char *trimmed_line, size_t elapsed,
+        size_t key_events, unsigned int sys_events, size_t device_count,
+        const struct expose_usb_host_snapshot *snapshot) {
+    char output[2048];
+    size_t offset = 0;
+
+    append_summaryf(output, sizeof(output), &offset,
+        "version=1\n"
+        "label=%s\n"
+        "action=stage0-keyboard-shell-line\n"
+        "line=%s\n"
+        "trimmed_line=%s\n"
+        "elapsed=%zu\n"
+        "key_events=%zu\n"
+        "sys_events=%u\n"
+        "input_sys_entries=%u\n"
+        "input_dev_entries=%u\n"
+        "open_devices=%zu\n"
+        "native_roles=%s/%s/%s/%s\n"
+        "typec=%s/%s/%s/%s\n"
+        "usb_counts=%u/%u/%u\n"
+        "hidraw_entries=%u\n",
+        label, line, trimmed_line, elapsed, key_events, sys_events,
+        snapshot->input_sys_entries, snapshot->input_dev_entries,
+        device_count, snapshot->ssusb_role, snapshot->dwc3_role,
+        snapshot->repeater_role, snapshot->mode, snapshot->typec_data_role,
+        snapshot->typec_power_role, snapshot->typec_port_type,
+        snapshot->typec_preferred_role, snapshot->usb_entries,
+        snapshot->usb_devices, snapshot->usb_nonroot_devices,
+        snapshot->hidraw_entries);
+    return write_payload_output_file(path, output, strlen(output));
+}
+
+static int keyboard_shell_write_marker_file(const char *path, const char *label,
+        const char *value, const char *line, size_t elapsed, size_t key_events,
+        unsigned int sys_events, size_t device_count,
+        const struct expose_usb_host_snapshot *snapshot) {
+    char output[2048];
+    size_t offset = 0;
+
+    if (path == 0 || path[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    append_summaryf(output, sizeof(output), &offset,
+        "version=1\n"
+        "label=%s\n"
+        "action=stage0-keyboard-shell-marker\n"
+        "value=%s\n"
+        "line=%s\n"
+        "elapsed=%zu\n"
+        "key_events=%zu\n"
+        "sys_events=%u\n"
+        "open_devices=%zu\n"
+        "native_roles=%s/%s/%s/%s\n"
+        "typec=%s/%s/%s/%s\n"
+        "usb_counts=%u/%u/%u\n"
+        "hidraw_entries=%u\n",
+        label, value, line, elapsed, key_events, sys_events, device_count,
+        snapshot->ssusb_role, snapshot->dwc3_role, snapshot->repeater_role,
+        snapshot->mode, snapshot->typec_data_role, snapshot->typec_power_role,
+        snapshot->typec_port_type, snapshot->typec_preferred_role,
+        snapshot->usb_entries, snapshot->usb_devices,
+        snapshot->usb_nonroot_devices, snapshot->hidraw_entries);
+    return write_payload_output_file(path, output, strlen(output));
+}
+
+static int keyboard_shell_read_marker_value(const char *path, char *value,
+        size_t value_size) {
+    char buffer[1024];
+    const char *cursor;
+
+    if (path == 0 || path[0] == '\0' || value_size == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (read_trimmed_file(path, buffer, sizeof(buffer)) != 0) {
+        return -1;
+    }
+    cursor = buffer;
+    while (cursor[0] != '\0') {
+        const char *line_end = strchr(cursor, '\n');
+        size_t line_len = line_end != 0 ? (size_t)(line_end - cursor) :
+            strlen(cursor);
+
+        if (line_len >= 6 && strncmp(cursor, "value=", 6) == 0) {
+            size_t copy_len = line_len - 6;
+
+            if (copy_len >= value_size) {
+                copy_len = value_size - 1;
+            }
+            memcpy(value, cursor + 6, copy_len);
+            value[copy_len] = '\0';
+            return 0;
+        }
+        if (line_end == 0) {
+            break;
+        }
+        cursor = line_end + 1;
+    }
+    if (strchr(buffer, '\n') == 0 && strchr(buffer, '=') == 0) {
+        snprintf(value, value_size, "%s", buffer);
+        return 0;
+    }
+    errno = ENOENT;
+    return -1;
+}
+
+static int keyboard_shell_write_result_file(const char *path,
+        const char *label, const char *line, const char *trimmed_line,
+        const char *command, unsigned int command_index, const char *result,
+        const char *message, const char *marker_path,
+        const char *marker_result, int marker_errno,
+        const char *marker_value, size_t elapsed, size_t key_events,
+        unsigned int sys_events, size_t device_count,
+        const struct expose_usb_host_snapshot *snapshot) {
+    char output[4096];
+    char proc_version[256];
+    char proc_cmdline[512];
+    size_t offset = 0;
+
+    keyboard_read_command_context(proc_version, sizeof(proc_version),
+        proc_cmdline, sizeof(proc_cmdline));
+    append_summaryf(output, sizeof(output), &offset,
+        "version=1\n"
+        "label=%s\n"
+        "action=stage0-keyboard-shell-command\n"
+        "result=%s\n"
+        "line=%s\n"
+        "trimmed_line=%s\n"
+        "command=%s\n"
+        "command_index=%u\n"
+        "message=%s\n"
+        "marker_path=%s\n"
+        "marker_result=%s\n"
+        "marker_errno=%d\n"
+        "marker_value=%s\n"
+        "elapsed=%zu\n"
+        "key_events=%zu\n"
+        "sys_events=%u\n"
+        "input_sys_entries=%u\n"
+        "input_dev_entries=%u\n"
+        "open_devices=%zu\n"
+        "role_writes=%u\n"
+        "host_write_seq=%u\n"
+        "host_write_counts=%u/%u\n"
+        "host_write_errno=%s\n"
+        "native_roles=%s/%s/%s/%s\n"
+        "typec=%s/%s/%s/%s\n"
+        "usb_counts=%u/%u/%u\n"
+        "hidraw_entries=%u\n"
+        "pmic_ucsi=%d/%d/%d/%d\n"
+        "modules=%d/%d/%d/%d/%d\n"
+        "proc_version=%s\n"
+        "proc_cmdline=%s\n",
+        label, result, line, trimmed_line, command, command_index, message,
+        marker_path, marker_result, marker_errno, marker_value, elapsed,
+        key_events, sys_events, snapshot->input_sys_entries,
+        snapshot->input_dev_entries, device_count, snapshot->role_writes,
+        snapshot->host_write_sequence, snapshot->host_write_attempts,
+        snapshot->host_write_successes, snapshot->host_write_errno,
+        snapshot->ssusb_role, snapshot->dwc3_role, snapshot->repeater_role,
+        snapshot->mode, snapshot->typec_data_role, snapshot->typec_power_role,
+        snapshot->typec_port_type, snapshot->typec_preferred_role,
+        snapshot->usb_entries, snapshot->usb_devices,
+        snapshot->usb_nonroot_devices, snapshot->hidraw_entries,
+        snapshot->pmic_glink_device, snapshot->ucsi_device,
+        snapshot->ucsi_typec_port, snapshot->ucsi_power_supply,
+        snapshot->mod_qti_pmic_glink, snapshot->mod_ucsi_qti_glink,
+        snapshot->mod_dwc3_msm, snapshot->mod_phy_msm_snps_eusb2,
+        snapshot->mod_phy_msm_ssusb_qmp, proc_version, proc_cmdline);
+    return write_payload_output_file(path, output, strlen(output));
+}
+
+static int keyboard_shell_execute_line(const char *label, const char *line,
+        const char *line_path, const char *result_path,
+        const char *marker_path, unsigned int command_index, size_t elapsed,
+        size_t key_events, unsigned int sys_events, size_t device_count,
+        const struct expose_usb_host_snapshot *snapshot, int *done_requested) {
+    char trimmed[EXPOSE_KEYBOARD_SHELL_LINE_MAX + 1];
+    char indexed_line_path[256];
+    char indexed_result_path[256];
+    char marker_value[128];
+    const char *command;
+    const char *result = "unknown_command";
+    const char *message = "supported_commands_STATUS_HELP_ECHO_MARK_READMARK_DONE";
+    const char *result_command = "UNKNOWN";
+    const char *marker_result = "-";
+    int marker_errno = 0;
+    int recognized = 0;
+
+    *done_requested = 0;
+    marker_value[0] = '\0';
+    indexed_line_path[0] = '\0';
+    indexed_result_path[0] = '\0';
+    command = keyboard_shell_trim_line(line, trimmed, sizeof(trimmed));
+    if (keyboard_shell_write_line_file(line_path, label, line, command,
+                elapsed, key_events, sys_events, device_count, snapshot) != 0) {
+        kmsgf("event=payload_write_failed label=%s path=%s errno=%d",
+            label, line_path, errno);
+    }
+    if (keyboard_shell_index_path(line_path, command_index, indexed_line_path,
+                sizeof(indexed_line_path)) == 0) {
+        if (keyboard_shell_write_line_file(indexed_line_path, label, line,
+                    command, elapsed, key_events, sys_events, device_count,
+                    snapshot) != 0) {
+            kmsgf("event=payload_write_failed label=%s path=%s errno=%d",
+                label, indexed_line_path, errno);
+        }
+    }
+    if (strcmp(command, "STATUS") == 0 || strcmp(command, "S") == 0) {
+        result = "ok";
+        message = "status_snapshot_captured";
+        result_command = "STATUS";
+        recognized = 1;
+    } else if (strcmp(command, "HELP") == 0 || strcmp(command, "H") == 0) {
+        result = "ok";
+        message = "commands_STATUS_HELP_ECHO_MARK_READMARK_DONE";
+        result_command = "HELP";
+        recognized = 1;
+    } else if (strncmp(command, "ECHO ", 5) == 0) {
+        result = "ok";
+        message = command + 5;
+        result_command = "ECHO";
+        recognized = 1;
+    } else if (strcmp(command, "MARK") == 0 ||
+            strncmp(command, "MARK ", 5) == 0) {
+        const char *value = command[4] == '\0' ? "D6MARK" : command + 5;
+
+        snprintf(marker_value, sizeof(marker_value), "%s", value);
+        if (keyboard_shell_write_marker_file(marker_path, label, marker_value,
+                    line, elapsed, key_events, sys_events, device_count,
+                    snapshot) == 0) {
+            result = "ok";
+            message = "marker_written";
+            marker_result = "write_ok";
+        } else {
+            marker_errno = errno;
+            result = "marker_write_failed";
+            message = "marker_write_failed";
+            marker_result = "write_failed";
+        }
+        result_command = "MARK";
+        recognized = 1;
+    } else if (strcmp(command, "READMARK") == 0 ||
+            strcmp(command, "READ") == 0) {
+        if (marker_path != 0 && marker_path[0] != '\0' &&
+                keyboard_shell_read_marker_value(marker_path, marker_value,
+                    sizeof(marker_value)) == 0) {
+            sanitize_token(marker_value);
+            result = "ok";
+            message = "marker_read";
+            marker_result = "read_ok";
+        } else {
+            marker_errno = errno;
+            result = "marker_read_failed";
+            message = "marker_read_failed";
+            marker_result = "read_failed";
+            marker_value[0] = '\0';
+        }
+        result_command = "READMARK";
+        recognized = 1;
+    } else if (strcmp(command, "DONE") == 0 || strcmp(command, "EXIT") == 0 ||
+            strcmp(command, "QUIT") == 0) {
+        result = "ok";
+        message = "done_requested";
+        result_command = "DONE";
+        *done_requested = 1;
+        recognized = 1;
+    }
+    if (keyboard_shell_write_result_file(result_path, label, line, command,
+                result_command, command_index, result, message,
+                marker_path != 0 ? marker_path : "", marker_result,
+                marker_errno, marker_value, elapsed, key_events, sys_events,
+                device_count, snapshot) != 0) {
+        kmsgf("event=payload_write_failed label=%s path=%s errno=%d",
+            label, result_path, errno);
+    }
+    if (keyboard_shell_index_path(result_path, command_index,
+                indexed_result_path, sizeof(indexed_result_path)) == 0) {
+        if (keyboard_shell_write_result_file(indexed_result_path, label, line,
+                    command, result_command, command_index, result, message,
+                    marker_path != 0 ? marker_path : "", marker_result,
+                    marker_errno, marker_value, elapsed, key_events,
+                    sys_events, device_count, snapshot) != 0) {
+            kmsgf("event=payload_write_failed label=%s path=%s errno=%d",
+                label, indexed_result_path, errno);
+        }
+    }
+    kmsgf("event=payload_keyboard_shell_execute label=%s idx=%u line=%s command=%s result=%s marker=%s elapsed=%zu events=%zu open=%zu usb=%u/%u/%u",
+        label, command_index, line, result_command, result, marker_result,
+        elapsed, key_events, device_count, snapshot->usb_entries,
+        snapshot->usb_devices, snapshot->usb_nonroot_devices);
+    payload_acm_markerf("event=payload_keyboard_shell_execute label=%s idx=%u command=%s result=%s elapsed=%zu events=%zu",
+        label, command_index, result_command, result, elapsed, key_events);
+    payload_hid_markerf("kbd_shell_exec cmd=%s result=%s t=%zu ev=%zu",
+        result_command, result, elapsed, key_events);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_keyboard_shell_execute idx=%u command=%s result=%s elapsed=%zu events=%zu",
+        command_index, result_command, result, elapsed, key_events);
+#endif
+    return recognized ? 0 : 1;
+}
+
+static int keyboard_shell_write_summary_file(const char *path,
+        const char *label, size_t hold_seconds, size_t delay_seconds,
+        int usb_diag, int session_mode, int command_executed,
+        int command_attempted, unsigned int command_count,
+        unsigned int command_successes, unsigned int unknown_commands,
+        int done_requested, const char *last_line,
+        size_t command_elapsed, size_t key_events, unsigned int sys_events,
+        size_t device_count, unsigned int last_code, int last_value,
+        const char *last_name, const struct expose_usb_host_snapshot *snapshot) {
+    char output[2048];
+    size_t offset = 0;
+
+    append_summaryf(output, sizeof(output), &offset,
+        "version=1\n"
+        "label=%s\n"
+        "result=ok\n"
+        "hold=%zu\n"
+        "delay=%zu\n"
+        "usb_diag=%d\n"
+        "session_mode=%d\n"
+        "command_executed=%d\n"
+        "command_attempted=%d\n"
+        "command_count=%u\n"
+        "command_successes=%u\n"
+        "unknown_commands=%u\n"
+        "done_requested=%d\n"
+        "max_commands=%u\n"
+        "last_line=%s\n"
+        "command_elapsed=%zu\n"
+        "key_events=%zu\n"
+        "sys_events=%u\n"
+        "input_sys_entries=%u\n"
+        "input_dev_entries=%u\n"
+        "open_devices=%zu\n"
+        "last_code=%u\n"
+        "last_value=%d\n"
+        "last_name=%s\n"
+        "role_writes=%u\n"
+        "host_write_seq=%u\n"
+        "host_write_counts=%u/%u\n"
+        "host_write_errno=%s\n"
+        "native_roles=%s/%s/%s/%s\n"
+        "typec=%s/%s/%s/%s\n"
+        "usb_counts=%u/%u/%u\n"
+        "hidraw_entries=%u\n",
+        label, hold_seconds, delay_seconds, usb_diag, session_mode,
+        command_executed, command_attempted, command_count, command_successes,
+        unknown_commands, done_requested, EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS,
+        last_line, command_elapsed, key_events, sys_events,
+        snapshot->input_sys_entries, snapshot->input_dev_entries,
+        device_count, last_code, last_value, last_name, snapshot->role_writes,
+        snapshot->host_write_sequence, snapshot->host_write_attempts,
+        snapshot->host_write_successes, snapshot->host_write_errno,
+        snapshot->ssusb_role, snapshot->dwc3_role, snapshot->repeater_role,
+        snapshot->mode, snapshot->typec_data_role, snapshot->typec_power_role,
+        snapshot->typec_port_type, snapshot->typec_preferred_role,
+        snapshot->usb_entries, snapshot->usb_devices,
+        snapshot->usb_nonroot_devices, snapshot->hidraw_entries);
+    return write_payload_output_file(path, output, strlen(output));
+}
+
+// @ref LLP 0128#progress-note-2026-05-02t1025z-clear-run-197-keeps-keyboard-control-but-card0-is-still-absent - build on the proven keyboard path by accepting a typed command line instead of a fixed key chord.
+static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
+        int argc, char **argv, int session_mode) {
+    const char *label = argv[0];
+    const char *summary_path = argv[4];
+    const char *line_path = argv[5];
+    const char *result_path = argv[6];
+    const char *transcript_path = argv[7];
+    const char *marker_path = argc >= 9 ? argv[8] : "";
+    struct expose_input_device devices[EXPOSE_INPUT_MAX_DEVICES];
+    struct expose_usb_host_snapshot usb_snapshot;
+    char current_line[EXPOSE_KEYBOARD_SHELL_LINE_MAX + 1];
+    char last_line[EXPOSE_KEYBOARD_SHELL_LINE_MAX + 1];
+    char transcript[4096];
+    size_t transcript_offset = 0;
+    size_t line_len = 0;
+    size_t hold_seconds;
+    size_t delay_seconds;
+    size_t usb_diag_size;
+    size_t device_count = 0;
+    size_t key_events = 0;
+    size_t elapsed;
+    size_t command_elapsed = 0;
+    unsigned int last_code = 0;
+    unsigned int sys_events = 0;
+    unsigned int role_writes = 0;
+    unsigned int led_ok = 0;
+    unsigned int command_count = 0;
+    unsigned int command_successes = 0;
+    unsigned int unknown_commands = 0;
+    int last_value = 0;
+    int usb_diag;
+    int command_executed = 0;
+    int command_attempted = 0;
+    int done_requested = 0;
+    int led_state = 0;
+    size_t i;
+
+    if (parse_size(argv[1], &hold_seconds, 7200) != 0 ||
+            parse_size(argv[2], &delay_seconds, 600) != 0 ||
+            parse_size(argv[3], &usb_diag_size, 2) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=keyboard-shell-nothing-ssusb-loop label=%s",
+            line_number, label);
+        return -1;
+    }
+
+    usb_diag = (int)usb_diag_size;
+    current_line[0] = '\0';
+    last_line[0] = '\0';
+    transcript[0] = '\0';
+    append_summaryf(transcript, sizeof(transcript), &transcript_offset,
+        "version=1\nlabel=%s\naction=stage0-keyboard-shell-transcript\nsession_mode=%d\nmax_commands=%u\n",
+        label, session_mode, EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS);
+    memset(&usb_snapshot, 0, sizeof(usb_snapshot));
+    for (i = 0; i < EXPOSE_INPUT_MAX_DEVICES; i++) {
+        devices[i].fd = -1;
+        devices[i].path[0] = '\0';
+    }
+
+    kmsgf("event=payload_keyboard_shell_begin line=%d label=%s hold=%zu delay=%zu usb_diag=%d session=%d marker=%s commands=STATUS,HELP,ECHO,MARK,READMARK,DONE",
+        line_number, label, hold_seconds, delay_seconds, usb_diag,
+        session_mode, marker_path);
+    payload_acm_markerf("event=payload_keyboard_shell_begin label=%s hold=%zu delay=%zu usb_diag=%d session=%d",
+        label, hold_seconds, delay_seconds, usb_diag, session_mode);
+    payload_hid_markerf("kbd_shell_begin hold=%zu delay=%zu usb=%d sess=%d",
+        hold_seconds, delay_seconds, usb_diag, session_mode);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_keyboard_shell_begin hold=%zu delay=%zu usb_diag=%d session=%d",
+        hold_seconds, delay_seconds, usb_diag, session_mode);
+#endif
+
+    for (elapsed = 0; elapsed <= hold_seconds && !done_requested &&
+            (session_mode || !command_executed) &&
+            command_count < EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS; elapsed++) {
+        unsigned int host_delay_remaining = 0;
+        struct pollfd pfds[EXPOSE_INPUT_MAX_DEVICES];
+        int poll_count = 0;
+        int idx;
+
+        if (elapsed < delay_seconds) {
+            host_delay_remaining = (unsigned int)(delay_seconds - elapsed);
+            role_writes = 0;
+        } else {
+            role_writes = input_force_nothing_ssusb_host();
+        }
+        sys_events = (unsigned int)input_ensure_event_nodes();
+        device_count = input_open_devices(devices, device_count,
+            EXPOSE_INPUT_MAX_DEVICES);
+        if (device_count > 0 && host_delay_remaining == 0) {
+            led_state = !led_state;
+            led_ok = input_set_feedback_leds(devices, device_count, led_state);
+            if (elapsed < 5 || (elapsed % 5) == 0 || led_ok > 0) {
+                kmsgf("event=payload_keyboard_shell_led elapsed=%zu value=%d ok=%u open=%zu",
+                    elapsed, led_state, led_ok, device_count);
+                payload_hid_markerf("kbd_shell_led t=%zu val=%d ok=%u open=%zu",
+                    elapsed, led_state, led_ok, device_count);
+            }
+        }
+        usb_host_snapshot_capture(&usb_snapshot, role_writes);
+        if (usb_diag && (elapsed < 5 || (elapsed % 10) == 0)) {
+            kmsgf("event=payload_keyboard_shell_usb_diag elapsed=%zu role_writes=%u role=%s/%s/%s mode=%s typec=%s/%s/%s/%s usb=%u/%u/%u hidraw=%u input=%u/%u open=%zu events=%zu line=%s executed=%d commands=%u done=%d",
+                elapsed, usb_snapshot.role_writes, usb_snapshot.ssusb_role,
+                usb_snapshot.dwc3_role, usb_snapshot.repeater_role,
+                usb_snapshot.mode, usb_snapshot.typec_data_role,
+                usb_snapshot.typec_power_role, usb_snapshot.typec_port_type,
+                usb_snapshot.typec_preferred_role, usb_snapshot.usb_entries,
+                usb_snapshot.usb_devices, usb_snapshot.usb_nonroot_devices,
+                usb_snapshot.hidraw_entries, sys_events,
+                usb_snapshot.input_dev_entries, device_count, key_events,
+                current_line, command_executed, command_count,
+                done_requested);
+            payload_hid_markerf("kbd_shell_usb t=%zu usb=%u/%u/%u hid=%u input=%u/%u open=%zu ev=%zu",
+                elapsed, usb_snapshot.usb_entries, usb_snapshot.usb_devices,
+                usb_snapshot.usb_nonroot_devices, usb_snapshot.hidraw_entries,
+                sys_events, usb_snapshot.input_dev_entries, device_count,
+                key_events);
+        }
+
+        for (i = 0; i < device_count; i++) {
+            if (devices[i].fd >= 0) {
+                pfds[poll_count].fd = devices[i].fd;
+                pfds[poll_count].events = POLLIN;
+                pfds[poll_count].revents = 0;
+                poll_count++;
+            }
+        }
+        for (idx = 0; idx < 10 && !done_requested &&
+                (session_mode || !command_executed) &&
+                command_count < EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS; idx++) {
+            int poll_result = poll(pfds, (nfds_t)poll_count, 100);
+
+            if (poll_result <= 0) {
+                continue;
+            }
+            for (i = 0; i < (size_t)poll_count && !done_requested &&
+                    (session_mode || !command_executed) &&
+                    command_count < EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS; i++) {
+                if ((pfds[i].revents & (POLLIN | POLLERR | POLLHUP)) == 0) {
+                    continue;
+                }
+                for (;;) {
+                    struct expose_input_event ev;
+                    ssize_t got = read(pfds[i].fd, &ev, sizeof(ev));
+
+                    if (got == (ssize_t)sizeof(ev)) {
+                        if (ev.type == EXPOSE_EV_KEY) {
+                            const char *last_name;
+                            char ch = '\0';
+
+                            key_events++;
+                            last_code = ev.code;
+                            last_value = ev.value;
+                            last_name = input_key_name(ev.code);
+                            if (ev.value == 1) {
+                                if (ev.code == 28) {
+                                    char trimmed_line[
+                                        EXPOSE_KEYBOARD_SHELL_LINE_MAX + 1];
+                                    const char *submitted_line;
+
+                                    snprintf(last_line, sizeof(last_line), "%s",
+                                        current_line);
+                                    submitted_line = keyboard_shell_trim_line(
+                                        last_line, trimmed_line,
+                                        sizeof(trimmed_line));
+                                    if (submitted_line[0] == '\0') {
+                                        line_len = 0;
+                                        current_line[0] = '\0';
+                                        continue;
+                                    }
+                                    command_count++;
+                                    command_attempted = command_count > 0;
+                                    command_elapsed = elapsed;
+                                    usb_host_snapshot_capture(&usb_snapshot,
+                                        role_writes);
+                                    append_summaryf(transcript,
+                                        sizeof(transcript), &transcript_offset,
+                                        "line%u_elapsed=%zu\nline%u=%s\nline%u_trimmed=%s\n",
+                                        command_count, elapsed, command_count,
+                                        last_line, command_count,
+                                        submitted_line);
+                                    if (keyboard_shell_execute_line(label,
+                                                current_line, line_path,
+                                                result_path, marker_path,
+                                                command_count, elapsed,
+                                                key_events, sys_events,
+                                                device_count, &usb_snapshot,
+                                                &done_requested) == 0) {
+                                        command_successes++;
+                                        command_executed = 1;
+                                    } else {
+                                        unknown_commands++;
+                                    }
+                                    line_len = 0;
+                                    current_line[0] = '\0';
+                                } else if (ev.code == 14) {
+                                    if (line_len > 0) {
+                                        line_len--;
+                                        current_line[line_len] = '\0';
+                                    }
+                                } else if (input_key_ascii(ev.code, &ch)) {
+                                    if (line_len + 1 <
+                                            sizeof(current_line)) {
+                                        current_line[line_len++] = ch;
+                                        current_line[line_len] = '\0';
+                                    }
+                                }
+                            }
+                            append_summaryf(transcript, sizeof(transcript),
+                                &transcript_offset,
+                                "key%zu_elapsed=%zu code=%u value=%d name=%s line=%s\n",
+                                key_events, elapsed, last_code, last_value,
+                                last_name, current_line);
+                            kmsgf("event=payload_keyboard_shell_key idx=%zu code=%u value=%d name=%s count=%zu line=%s executed=%d",
+                                i, last_code, last_value, last_name,
+                                key_events, current_line, command_executed);
+                            payload_acm_markerf("event=payload_keyboard_shell_key idx=%zu code=%u value=%d name=%s count=%zu line=%s",
+                                i, last_code, last_value, last_name,
+                                key_events, current_line);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                            pmsg_markerf("event=payload_keyboard_shell_key code=%u value=%d name=%s count=%zu line=%s executed=%d",
+                                last_code, last_value, last_name, key_events,
+                                current_line, command_executed);
+#endif
+                        }
+                        continue;
+                    }
+                    if (got < 0 && (errno == EAGAIN ||
+                                errno == EWOULDBLOCK || errno == EINTR)) {
+                        break;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    usb_host_snapshot_capture(&usb_snapshot, role_writes);
+    input_close_devices(devices, device_count);
+    if (keyboard_shell_write_summary_file(summary_path, label, hold_seconds,
+                delay_seconds, usb_diag, session_mode, command_executed,
+                command_attempted, command_count, command_successes,
+                unknown_commands, done_requested,
+                last_line[0] != '\0' ? last_line : current_line,
+                command_elapsed, key_events, sys_events, device_count,
+                last_code, last_value,
+                input_key_name((unsigned short)last_code),
+                &usb_snapshot) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, summary_path, errno);
+        return -1;
+    }
+    if (write_payload_output_file(transcript_path, transcript,
+                strlen(transcript)) != 0) {
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, transcript_path, errno);
+    }
+    kmsgf("event=payload_keyboard_shell_done line=%d label=%s session=%d executed=%d attempted=%d commands=%u successes=%u unknown=%u done=%d devices=%zu events=%zu last_line=%s",
+        line_number, label, session_mode, command_executed,
+        command_attempted, command_count, command_successes,
+        unknown_commands, done_requested, device_count, key_events,
+        last_line[0] != '\0' ? last_line : current_line);
+    payload_acm_markerf("event=payload_keyboard_shell_done label=%s session=%d executed=%d attempted=%d commands=%u successes=%u events=%zu",
+        label, session_mode, command_executed, command_attempted,
+        command_count, command_successes, key_events);
+    payload_hid_markerf("kbd_shell_done sess=%d exec=%d count=%u ok=%u ev=%zu",
+        session_mode, command_executed, command_count, command_successes,
+        key_events);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_keyboard_shell_done session=%d executed=%d attempted=%d commands=%u successes=%u events=%zu",
+        session_mode, command_executed, command_attempted, command_count,
+        command_successes, key_events);
 #endif
     return 0;
 }
@@ -15995,6 +16735,7 @@ static int drm_keyboard_command_write_display_summary(const char *path,
     return write_payload_output_file(path, summary, strlen(summary));
 }
 
+// @ref LLP 0128#progress-note-2026-05-02t1025z-clear-run-197-keeps-keyboard-control-but-card0-is-still-absent - pre-open the DRM node before entering the proven keyboard-command loop.
 static int cmd_drm_keyboard_command_nothing_ssusb_loop(int line_number,
         char **argv) {
     const char *label = argv[0];
@@ -16153,9 +16894,12 @@ static int cmd_drm_keyboard_command_nothing_ssusb_loop(int line_number,
         struct expose_usb_host_snapshot initial_snapshot;
 
         usb_host_snapshot_capture(&initial_snapshot, 0);
+        previous_display_ctx = g_keyboard_command_display;
+        g_keyboard_command_display = &display_ctx;
         keyboard_command_display_update(label, 0, hold_seconds,
             (unsigned int)delay_seconds, &initial_snapshot, 0, 0, 0, 0, 0,
             "KEY", 0, 0, 1);
+        g_keyboard_command_display = previous_display_ctx;
     }
 
     step = "atomic_test";
@@ -16492,6 +17236,13 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "keyboard-command-nothing-ssusb-loop") == 0 && argc == 6) {
         return cmd_keyboard_command_nothing_ssusb_loop(line_number, argv);
+    }
+    if (strcmp(command, "keyboard-shell-nothing-ssusb-loop") == 0 && argc == 8) {
+        return cmd_keyboard_shell_nothing_ssusb_loop(line_number, argc, argv, 0);
+    }
+    if (strcmp(command, "keyboard-shell-session-nothing-ssusb-loop") == 0 &&
+            argc == 9) {
+        return cmd_keyboard_shell_nothing_ssusb_loop(line_number, argc, argv, 1);
     }
     if (strcmp(command, "drm-keyboard-command-nothing-ssusb-loop") == 0 &&
             argc == 14) {

@@ -725,3 +725,68 @@ The pre-Cynthion queue should now treat Clear as proven through USB host,
 downstream HID/input enumeration, evdev key capture, and key-triggered stage0
 control. The remaining D4 tasks are shell semantics and display retention after
 the manual cable switch, not another role-switch or keyboard-enumeration run.
+
+## Progress Note 2026-05-02T10:25Z (Clear display pre-open attempt preserves control but fails at card0 open)
+
+The follow-up `bootimg-d4-clear-keyboard-ssusb-display-command-197` tested the
+display-retention branch of the remaining D4 queue. It left Clear on the Mac
+through a pre-open window, then moved to the powered hub/keyboard and reused
+the same `A,S,D,ENTER` command trigger.
+
+The keyboard command path stayed proven. The retry evidence bundle
+`20260502T102525Z-d4-clear-keyboard-ssusb-display-command-197-retry-postandroid`
+reports `triggered=1`, `trigger_elapsed=19`, `trigger_key_events=7`,
+`open_devices=3`, `input_dev_entries=3`, `hidraw_entries=2`, and
+`usb_counts=16/7/5`. The phone returned to stock Android on slot `_a`; the
+post-run bootloader bundle is
+`20260502T102608Z-post-d4-clear-keyboard-ssusb-display-command-197-retry-triggered`.
+
+The display pre-open branch failed earlier than expected:
+`expose-clear-d4-keyboard-ssusb-display-command-197-display.txt` reports
+`result=display_failed`, `step=open`, `errno=2`, and `waited=21`. So the
+pre-Cynthion queue should not spend another attended run on "open card0 before
+switch" without changing DRM materialization timing or instrumentation. The
+main D4 progress path should now promote the keyboard control bridge toward
+real command/shell semantics; display investigation is a separate branch.
+
+## Progress Note 2026-05-02T10:45Z (Clear typed command semantics proven)
+
+The follow-up `bootimg-d4-clear-keyboard-ssusb-shell-198` completed the next
+pre-Cynthion keyboard-control step. It added
+`keyboard-shell-nothing-ssusb-loop`, a tiny line-oriented command interpreter
+for the physical USB keyboard. The operator moved Clear to the powered
+hub/keyboard, typed `status` then Enter, and moved the phone back to the Mac
+for collection.
+
+The retained evidence bundle is
+`20260502T104320Z-d4-clear-keyboard-ssusb-shell-198-postandroid`. It reports a
+first mistyped line `TATUS`, followed by successful `STATUS`. The result file
+has `result=ok`, `command=STATUS`, `message=status_snapshot_captured`,
+`elapsed=10`, `key_events=25`, `open_devices=8`, `input_dev_entries=8`,
+`hidraw_entries=5`, `usb_counts=20/8/6`, and `host_write_counts=1/1`. The phone
+returned to stock Android on slot `_a`; the post-run bootloader bundle is
+`20260502T104352Z-post-d4-clear-keyboard-ssusb-shell-198-status-command`.
+
+The queue should now treat Clear as proven through typed command semantics, not
+only fixed key chords. Remaining useful work is to expand the command
+vocabulary into the D6-facing demo operations and separately investigate
+display materialization; another single `STATUS` proof or fixed sequence proof
+would be redundant.
+
+## Progress Note 2026-05-02T11:00Z (Clear session-command build staged, not run)
+
+The unattended lane completed the next useful non-physical step: a build-only
+Clear artifact for a bounded multi-command keyboard session. The staged image is
+`bootimg-d4-clear-keyboard-ssusb-shell-session-199`, local path
+`/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-session-199/boot.img`,
+SHA-256 `586fa0ff415efbec161ff9ca0028d85faa81997af6a279415b3a0b7ca688b71d`.
+Capsule:
+`docs/nothing-d4-clear-keyboard-ssusb-shell-session-199-capsule.yaml`.
+
+This is deliberately not a phone run. It preserves the attended classification
+from the 194-198 sequence because the phone must still be moved from the Mac
+fastboot cable to the powered hub/keyboard topology and the operator must type
+commands. The intended next attended sequence is `mark d6` Enter, `readmark`
+Enter, `status` Enter, and `done` Enter. The proof signal is indexed result
+files showing marker write/read, status capture, and `done_requested=1` in the
+summary.

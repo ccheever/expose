@@ -1,0 +1,47 @@
+# Expose stage0 D4 keyboard shell session proof using the Clear ssusb host trigger.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0128#progress-note-2026-05-02t1045z-clear-run-198-executes-a-typed-status-command - extend the proven one-line keyboard shell into a bounded multi-command session.
+log begin d4 keyboard ssusb shell session 199 payload
+sleep 4
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-phase.txt version=1,label=d4-clear-keyboard-ssusb-shell-session-199,phase=start
+list-dir-durable-optional typec_pre /sys/class/typec 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-typec-pre-199.txt 0
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-usb-role-pre-199.txt 0
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-usb-devices-pre-199.txt 0
+list-dir-durable-optional hidraw_pre /sys/class/hidraw 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-hidraw-pre-199.txt 0
+list-dir-durable-optional input_sys_pre /sys/class/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-input-sys-pre-199.txt 0
+list-dir-durable-optional input_dev_pre /dev/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-input-dev-pre-199.txt 0
+read-file-chunks-optional typec_data_pre /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-typec-data-pre-199.txt
+read-file-chunks-optional typec_power_pre /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-typec-power-pre-199.txt
+read-file-chunks-optional ssusb_role_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-role-pre-199.txt
+find-path-name-optional xhci_pre /sys/devices/platform/soc xhci 80 24 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-xhci-pre-199.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-phase.txt version=1,label=d4-clear-keyboard-ssusb-shell-session-199,phase=after_pre
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_d4_keyboard_ssusb_shell_session_199_pre_loop
+keyboard-shell-session-nothing-ssusb-loop d4-clear-keyboard-ssusb-shell-session-199 150 10 1 /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-summary.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-line.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-result.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-transcript.txt /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-marker.txt
+write-file-durable-text marker_after_loop /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-phase.txt version=1,label=d4-clear-keyboard-ssusb-shell-session-199,phase=after_loop
+read-file-chunks-optional marker_post /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-marker.txt 1024 1024 /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-marker-post.txt
+read-file-chunks-optional typec_data_post /sys/class/typec/port0/data_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-typec-data-post-199.txt
+read-file-chunks-optional typec_power_post /sys/class/typec/port0/power_role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-typec-power-post-199.txt
+read-file-chunks-optional ssusb_role_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-role-post-199.txt
+list-dir-durable-optional usb_devices_post /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-usb-devices-post-199.txt 0
+list-dir-durable-optional hidraw_post /sys/class/hidraw 80 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-hidraw-post-199.txt 0
+list-dir-durable-optional input_sys_post /sys/class/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-input-sys-post-199.txt 0
+list-dir-durable-optional input_dev_post /dev/input 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-input-dev-post-199.txt 0
+find-path-name-optional xhci_post /sys/devices/platform/soc xhci 80 24 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-xhci-post-199.txt
+kmsg-grep-durable-quiet-optional kshell_begin payload_keyboard_shell_begin 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-begin-199.txt
+kmsg-grep-durable-quiet-optional kshell_key payload_keyboard_shell_key 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-key-199.txt
+kmsg-grep-durable-quiet-optional kshell_exec payload_keyboard_shell_execute 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-exec-199.txt
+kmsg-grep-durable-quiet-optional kshell_done payload_keyboard_shell_done 8192 64 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-done-199.txt
+kmsg-grep-durable-quiet-optional kdiag payload_keyboard_shell_usb_diag 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-usbdiag-199.txt
+kmsg-grep-durable-quiet-optional kled payload_keyboard_shell_led 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-led-199.txt
+kmsg-grep-durable-quiet-optional kusb usb 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-usb-199.txt
+kmsg-grep-durable-quiet-optional kxhci xhci 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-xhci-199.txt
+kmsg-grep-durable-quiet-optional khid hid 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-hid-199.txt
+kmsg-grep-durable-quiet-optional kinput input 16384 128 /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-kmsg-input-199.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-phase.txt version=1,label=d4-clear-keyboard-ssusb-shell-session-199,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+reboot-auto

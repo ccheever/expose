@@ -555,3 +555,103 @@ to promote the internal control action into real shell/command semantics or to
 separately recover a visible display path after the manual cable switch. USB
 host mode, HID/input enumeration, evdev capture, and key-triggered control are
 no longer the active Clear blockers.
+
+## Progress Note 2026-05-02T10:25Z (Clear run 197 keeps keyboard control but card0 is still absent)
+
+The attended follow-up `bootimg-d4-clear-keyboard-ssusb-display-command-197`
+tested whether the display problem was only caused by switching away from the
+Mac before stage0 opened the DRM device. The payload wrapped the proven
+`keyboard-command-nothing-ssusb-loop` with a new
+`drm-keyboard-command-nothing-ssusb-loop`, intended to open `/dev/dri/card0`,
+commit a status framebuffer, keep the fd live, and then run the same
+`A,S,D,ENTER` command loop across the manual hub switch.
+
+The first attempt missed the switch cue and returned to fastboot. The retry
+left Clear on the Mac through the pre-open window, then moved to the powered
+hub/keyboard and typed the sequence. The phone returned to stock Android on
+slot `_a` with verified boot still `orange`; evidence is in
+`20260502T102525Z-d4-clear-keyboard-ssusb-display-command-197-retry-postandroid`.
+Pre/post bootloader captures are
+`20260502T101615Z-pre-d4-clear-keyboard-ssusb-display-command-197-manual` and
+`20260502T102608Z-post-d4-clear-keyboard-ssusb-display-command-197-retry-triggered`.
+
+The keyboard/control layer stayed good: the action file reports
+`result=triggered`, `triggered=1`, `sequence=A,S,D,ENTER`,
+`trigger_elapsed=19`, and `trigger_key_events=7`. The command summary reports
+`open_devices=3`, `input_dev_entries=3`, `hidraw_entries=2`, and
+`usb_counts=16/7/5`.
+
+The display hypothesis did not hold. The display summary reports
+`result=display_failed`, `step=open`, `errno=2`, `waited=21`, `fb=0`, and
+`draw_count=0`. That means `/dev/dri/card0` was absent for the whole 20-second
+open window, even before the successful hub switch. The next display task is
+therefore not another "keep card0 open across the switch" retry; it needs to
+explain or change DRM device materialization timing before `/dev/dri/card0`
+exists. In parallel, D4 can keep moving by turning the proven keyboard-control
+bridge into real command/shell semantics.
+
+## Progress Note 2026-05-02T10:45Z (Clear run 198 executes a typed STATUS command)
+
+The attended follow-up `bootimg-d4-clear-keyboard-ssusb-shell-198` promoted the
+keyboard control bridge from a fixed chord to a tiny command-line interpreter.
+The new `keyboard-shell-nothing-ssusb-loop` collects printable key-down events
+into a line buffer, treats Enter as submit, and executes built-in commands
+without requiring a POSIX shell in the initramfs. The first proof command is
+`STATUS`, which captures and persists a live USB/input/Type-C/module snapshot.
+
+The run used the same manual-switch topology as the 194-197 sequence: fastboot
+upload from the direct Mac cable, move Clear to the powered hub/keyboard after
+Booting/OKAY, type `status` Enter, then move back to the Mac for evidence. The
+phone returned to stock Android on slot `_a` with verified boot still `orange`;
+evidence is in
+`20260502T104320Z-d4-clear-keyboard-ssusb-shell-198-postandroid`. Pre/post
+bootloader captures are
+`20260502T104120Z-pre-d4-clear-keyboard-ssusb-shell-198-manual` and
+`20260502T104352Z-post-d4-clear-keyboard-ssusb-shell-198-status-command`.
+
+The result file reports `result=ok`, `line=STATUS`,
+`trimmed_line=STATUS`, `command=STATUS`,
+`message=status_snapshot_captured`, `elapsed=10`, `key_events=25`,
+`open_devices=8`, `input_dev_entries=8`, `hidraw_entries=5`,
+`usb_counts=20/8/6`, `role_writes=1`, `host_write_counts=1/1`, and
+`host_write_errno=0`. It also reports `pmic_ucsi=1/1/1/1` and
+`modules=1/1/1/1/1` in the command output. The transcript shows one mistyped
+line, `TATUS`, followed by the successful `STATUS` submission.
+
+This is not a general shell yet, but it is D4-useful shell semantics: physical
+keyboard input now enters a command line, stage0 parses that command, executes
+logic selected by the line, and persists command output for post-Android
+verification. The next D4 progress step should expand the command vocabulary
+toward the D6 demo contract while display materialization remains a separate
+branch.
+
+## Progress Note 2026-05-02T11:00Z (Clear run 199 staged as a shell session build)
+
+The unattended follow-up stayed off the phone and produced a build-only artifact
+for the next attended manual-switch run:
+`bootimg-d4-clear-keyboard-ssusb-shell-session-199`. It extends the run 198
+one-line interpreter with `keyboard-shell-session-nothing-ssusb-loop`, a bounded
+multi-command session that accepts up to eight non-empty submitted lines and
+exits on `DONE`, `EXIT`, or `QUIT`.
+
+The staged vocabulary is `STATUS`, `HELP`, `ECHO <text>`, `MARK <text>`,
+`READMARK`/`READ`, and `DONE`. Each command writes the latest durable line/result
+files and an indexed `-NN` copy, so the next run can prove a sequence like
+`mark d6`, `readmark`, `status`, `done` without losing the earlier command
+outputs. `MARK` writes a durable metadata marker file and `READMARK` extracts
+the marker value back from that file.
+
+The image is
+`/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-session-199/boot.img`
+with SHA-256
+`586fa0ff415efbec161ff9ca0028d85faa81997af6a279415b3a0b7ca688b71d`.
+It was built at `2026-05-02T10:58:42Z` on `expose-builder-nothing-primary`
+(`linux_host_name=expose-builder-pixel`) from repo commit
+`7430238e387904c3f772d71f020fafabecb5a983` with a dirty tree. The payload
+hashes are `expose-tool`
+`1fc1837cf2575d7ddffa4deceac6d563992e325b27a859ac20e2fb2ddd8b4baa` and
+`expose-rc` `401f04f952499c4159b4d611dc29fae097237ea95f83d5a66b45e0b045b5866b`.
+Capsule: `docs/nothing-d4-clear-keyboard-ssusb-shell-session-199-capsule.yaml`.
+This artifact is not a phone result and does not reduce the attention class:
+the run still requires the Mac fastboot cable, a switch to the powered hub, and
+physical keyboard input.

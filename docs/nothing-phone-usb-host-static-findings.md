@@ -716,6 +716,57 @@ This is not yet an interactive shell, but it proves physical USB keyboard input
 can trigger trusted stage0 control behavior and persist the control output
 after Android returns.
 
+Run 197 tested the display-retention side without regressing the control path.
+It wrapped the proven `keyboard-command-nothing-ssusb-loop` with
+`drm-keyboard-command-nothing-ssusb-loop`, whose intent was to open and commit
+`/dev/dri/card0` while the phone was still attached to the Mac, then keep that
+DRM fd alive while the operator moved Clear to the powered hub and typed
+`A,S,D,ENTER`. The first attempt missed the switch cue and returned to
+fastboot; the retry moved to the hub and triggered successfully. The action
+file reports `result=triggered`, `triggered=1`, `trigger_elapsed=19`,
+`trigger_key_events=7`, `open_devices=3`, `hidraw_entries=2`, and
+`usb_counts=16/7/5`. The DRM pre-open failed before the switch was relevant:
+`expose-clear-d4-keyboard-ssusb-display-command-197-display.txt` reports
+`result=display_failed`, `step=open`, `errno=2`, `waited=21`, `fb=0`, and
+`draw_count=0`. So run 197 preserves the keyboard command proof but moves the
+display blocker earlier: `/dev/dri/card0` is not yet materialized during this
+stage0 window, even while the phone remains on the Mac cable.
+
+Run 198 promoted the keyboard bridge from a fixed chord to tiny command-line
+semantics. `keyboard-shell-nothing-ssusb-loop` collects printable key-down
+events into a line buffer, treats Enter as submit, and executes built-in
+commands. The attended run used the same manual-switch topology and asked the
+operator to type `status` then Enter. The transcript records a first mistyped
+line `TATUS`, then the successful line `STATUS`. The result file reports
+`result=ok`, `line=STATUS`, `trimmed_line=STATUS`, `command=STATUS`, and
+`message=status_snapshot_captured`. It executed at `elapsed=10` with
+`key_events=25`, `open_devices=8`, `input_dev_entries=8`, `hidraw_entries=5`,
+`usb_counts=20/8/6`, `role_writes=1`, `host_write_counts=1/1`,
+`pmic_ucsi=1/1/1/1`, and `modules=1/1/1/1/1`. Evidence is in
+`20260502T104320Z-d4-clear-keyboard-ssusb-shell-198-postandroid`, with
+pre/post bootloader bundles
+`20260502T104120Z-pre-d4-clear-keyboard-ssusb-shell-198-manual` and
+`20260502T104352Z-post-d4-clear-keyboard-ssusb-shell-198-status-command`.
+This is still a small built-in interpreter, not a POSIX shell, but it proves
+physical keyboard input can drive a typed stage0 command and persist that
+command's output.
+
+Run 199 is staged as a build-only follow-up, not yet phone-run. It extends the
+198 one-line command path with `keyboard-shell-session-nothing-ssusb-loop`, a
+bounded session mode that accepts up to eight submitted lines and exits on
+`DONE`/`EXIT`/`QUIT`. The vocabulary is now `STATUS`, `HELP`, `ECHO <text>`,
+`MARK <text>`, `READMARK`/`READ`, and `DONE`. Each non-empty submitted line
+writes both latest and indexed durable line/result files, so the next attended
+run can prove a command sequence rather than overwrite the previous command's
+result. The intended operator sequence is `mark d6` Enter, `readmark` Enter,
+`status` Enter, and `done` Enter. The build-only artifact is
+`/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-session-199/boot.img`
+with SHA-256
+`586fa0ff415efbec161ff9ca0028d85faa81997af6a279415b3a0b7ca688b71d`; capsule:
+`docs/nothing-d4-clear-keyboard-ssusb-shell-session-199-capsule.yaml`. This
+does not change the physical classification: it still requires the attended
+Mac-to-hub switch and keyboard input.
+
 Source inspection explains the run 168 and 178 error shape. The public Type-C class `data_role` store requires a DRD port and calls the port's `dr_set` operation; the role-file brackets show the current role, so `host [device]` means host-capable but currently device. For UCSI connectors, `dr_set` is `ucsi_dr_swap`: it requires a partner, sends `UCSI_SET_UOR` with `UCSI_SET_UOR_ACCEPT_ROLE_SWAPS`, and waits for a connector-change completion. The common UCSI error mapping returns `-ECOMM` only for `UCSI_ERROR_CC_COMMUNICATION_ERR`, after the PPM reports an error for the command. Qualcomm's `ucsi_glink` driver is just the PMIC GLINK transport for UCSI read/write/notify; it does not expose a separate vendor role path. The Qualcomm HAL also writes this same public class node for data-role swaps. That means the public class path is not a permission, HAL-gate, or Stage0-gadget failure; it reaches the UCSI role-swap machinery and is rejected by the partner/PPM communication state.
 
 ## Working Conclusion
@@ -725,10 +776,12 @@ The first known Clear divergence has moved downstream again. Stage0 can reproduc
 There are now two separate role paths with different meanings. The public Type-C class path `/sys/class/typec/port0/data_role=host` still reaches UCSI `SET_UOR` and fails with `errno=70` (`ECOMM`) even after the fixed closure and even after unbinding the Stage0 HID gadget. That path remains a partner/PPM communication problem under the Mac-control topology. The direct controller path `/sys/class/usb_role/a600000.ssusb-role-switch/role=host` is authoritative for DWC3 host mode: run 190 changes `ssusb` from `device` to `host` and creates `xhci-hcd.1.auto`, `usb1`, and `usb2`, even though the write syscall reports `EINVAL`. The downstream `a600000.dwc3-role-switch` class entry is a mirror without a writable `role` file in this boot shape.
 
 The next low-risk phone run is no longer another bare Type-C class role write,
-generic host-enumeration probe, standalone evdev proof, or internal control
-action proof. It should keep the 194/195/196 manual-switch topology and either
-promote the control bridge toward an actual shell/command interpreter or
-separately probe why `/dev/dri/card0` disappears after the cable switch.
+generic host-enumeration probe, standalone evdev proof, internal control action
+proof, "open DRM slightly earlier while waiting for the hub switch" retry, or
+single-command shell proof. The 199 build-only artifact is the queued keyboard
+vocabulary expansion and should keep the 194/195/196/197/198 manual-switch
+topology. Separately, display work should probe display-device materialization
+before `/dev/dri/card0` exists.
 Static/source work on UCSI `SET_UOR` is still useful for explaining why the
 Type-C class state remains `host [device]`, but it is no longer blocking
 controller host, HID enumeration, key-event capture, or key-triggered control.

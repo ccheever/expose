@@ -1,0 +1,87 @@
+# Run capsule for the 197 D4 Clear ssusb keyboard command plus DRM pre-open attempt.
+# Authoritative source: LLP 0128 progress note 2026-05-02T10:25Z.
+
+capsule_version: 1
+attention_class: attended
+llp: LLP 0128
+
+device:
+  name: Nothing Phone (4a) Pro Clear
+  serial: 00339362A001843
+  product: FroggerPro
+  current_slot: _a
+  expected_post_run_state: stock Android, slot _a, automatic return via reboot-auto + EXIT_BOOTLOADER
+
+topology:
+  phone_cable: direct Mac cable for fastboot upload and attempted DRM pre-open, then powered hub/keyboard D4 topology
+  hub: known-good powered USB-C hub required
+  keyboard: known-good USB keyboard required
+  attach_sequence: fastboot boot over direct Mac cable; leave Clear on the Mac through the display pre-open window; then move Clear to the powered hub, wait for keyboard settle, type A,S,D,ENTER, and return Clear to the Mac for evidence capture
+  operator_key_sequence: press A, S, D, Enter deliberately; repeat if uncertain
+
+artifact:
+  label: bootimg-d4-clear-keyboard-ssusb-display-command-197
+  image_path: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-197/boot.img
+  remote_image_path: /home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-197/boot.img
+  image_sha256: "23773019ca72d15cf764a4b18b54f67c732e0caee13cee933edcb46a3f62d8f0"
+  built_at_utc: "2026-05-02T10:12:32Z"
+  built_on: expose-builder-nothing-primary (linux_host_name=expose-builder-pixel)
+  built_repo_commit: 7430238e387904c3f772d71f020fafabecb5a983 (repo_dirty=yes)
+  stock_input_image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  replacement_kernel_sha256: "387d4f0b088aeca24cc47d49ecf9afc262a83deefa668f31cd83d6ef51ddaecd"
+  replacement_kernel_release: "6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+"
+  builtin_initramfs_manifest_sha256: "cc37974bef7c16c34e432d87927bbf6ce11712579e663e81207f6d532e73be6c"
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-ssusb-display-command-197-sysfs-target.rc
+    - src/phase0/nothing-builtin-init/payload/expose-tool.c
+  source_sha256:
+    expose_rc: "e2dc4da179edd2f8bfb9bfef5904c00b1a43fa11096d4ea2b87037d2a91f126f"
+    expose_tool: "d6ee3615c1774e6ffee487b29bba0fec7cf09effe2ad61ff1891feeeb7891ccf"
+  initramfs_payload_sha256:
+    expose_rc: "e2dc4da179edd2f8bfb9bfef5904c00b1a43fa11096d4ea2b87037d2a91f126f"
+    expose_tool: "fec7d2769403c5953fdf899e1d5be366e1fdb4a94dc98294a5797b0e131635d4"
+
+runner:
+  manual_fastboot_command: fastboot -s 00339362A001843 boot /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-display-command-197/boot.img
+  precondition: operator is present and watching the switch cue; Clear starts on the direct Mac cable, then moves to the powered hub/keyboard topology during the payload window
+  forbidden_context: unattended, or leaving the phone on the Mac cable for the entire payload window when the goal is keyboard evidence
+
+writes:
+  class: metadata
+  paths:
+    - synthesized /dev/input/event* nodes from /sys/class/input/event*/dev
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-action.txt durable action proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-summary.txt durable command-loop summary
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-display.txt durable DRM pre-open summary
+    - /expose-metadata/aconfig/expose-clear-d4-ssusb-display-command-*-197.txt durable USB/HID/input/DRM/kmsg evidence files
+  expected_effect: attempt to open and keep /dev/dri/card0 before the manual hub switch, then recognize A,S,D,ENTER and persist the control action
+
+proof:
+  evidence_path: /metadata/aconfig/expose-clear-d4-keyboard-ssusb-display-command-197-*.txt and /metadata/aconfig/expose-clear-d4-ssusb-display-command-*-197.txt
+  host_capture_env:
+    METADATA_ACONFIG_PATTERNS: "expose-clear-d4-keyboard-ssusb-display-command-197-*.txt expose-clear-d4-ssusb-display-command-*-197.txt"
+  expected_signal: action file reports triggered=1; display summary reports whether /dev/dri/card0 opened, committed, and survived through the keyboard loop
+  disproof_signal: display summary reports result=display_failed step=open errno=2, proving card0 is absent before the switch timing used here
+
+restore:
+  image_path: stock boot.img already remains on slot _a; fastboot boot is temporary
+  image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  slot: _a
+  command: payload self-reboots via reboot-auto + EXIT_BOOTLOADER; no persistent partition write is expected
+  automatic_restore_prequalified: true
+
+observed_result_2026_05_02:
+  status: keyboard_control_triggered_display_preopen_failed
+  first_attempt_status: operator missed the switch cue; phone stayed on the Mac cable and returned to fastboot, then the same image was rerun from fastboot
+  post_android_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260502T102525Z-d4-clear-keyboard-ssusb-display-command-197-retry-postandroid
+  pre_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T101615Z-pre-d4-clear-keyboard-ssusb-display-command-197-manual
+  post_bootloader_bundle: /Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260502T102608Z-post-d4-clear-keyboard-ssusb-display-command-197-retry-triggered
+  result:
+    - phone returned to stock Android on slot _a with verified boot orange and sys.boot_completed=1
+    - action file reports result=triggered, triggered=1, sequence=A,S,D,ENTER, trigger_elapsed=19, trigger_key_events=7
+    - summary reports open_devices=3, input_dev_entries=3, hidraw_entries=2, usb_counts=16/7/5
+    - native roles at trigger were host/-/-/host and Type-C read host/source capability/current-state strings
+    - display summary reports result=display_failed, step=open, errno=2, waited=21, fb=0, draw_count=0
+  caveats:
+    - this preserves the keyboard control proof but does not recover a visible display path
+    - the successful trigger occurred before the loop's delayed ssusb write cadence; the controller was already in host mode under the hub topology

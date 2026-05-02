@@ -1,0 +1,85 @@
+# Run capsule for the staged 199 D4 Clear ssusb keyboard shell session proof.
+# Build-only artifact prepared 2026-05-02; not yet run on the phone.
+
+capsule_version: 1
+attention_class: attended
+llp: LLP 0128
+
+device:
+  name: Nothing Phone (4a) Pro Clear
+  serial: 00339362A001843
+  product: FroggerPro
+  current_slot: _a
+  expected_post_run_state: stock Android, slot _a, automatic return via reboot-auto + EXIT_BOOTLOADER
+
+topology:
+  phone_cable: direct Mac cable for fastboot upload, then powered hub/keyboard D4 topology after upload
+  hub: known-good powered USB-C hub required
+  keyboard: known-good USB keyboard required
+  attach_sequence: fastboot boot over direct Mac cable, switch Clear to the powered hub after Booting/OKAY, wait for hub/keyboard settle, type the session commands, then return Clear to the Mac for evidence capture
+  operator_key_sequence: type "mark d6" Enter, "readmark" Enter, "status" Enter, then "done" Enter
+
+artifact:
+  label: bootimg-d4-clear-keyboard-ssusb-shell-session-199
+  build_only: true
+  image_path: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-session-199/boot.img
+  remote_image_path: /home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-session-199/boot.img
+  image_sha256: "586fa0ff415efbec161ff9ca0028d85faa81997af6a279415b3a0b7ca688b71d"
+  built_at_utc: "2026-05-02T10:58:42Z"
+  built_on: expose-builder-nothing-primary (linux_host_name=expose-builder-pixel)
+  built_repo_commit: 7430238e387904c3f772d71f020fafabecb5a983 (repo_dirty=yes)
+  stock_input_image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  replacement_kernel_sha256: "637af8d72f4fbd72cb7166d60665925393e73300722a4f9e1896d56beee55e31"
+  replacement_kernel_release: "6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+"
+  builtin_initramfs_manifest_sha256: "bec9e3ee4ef39b133cde70fb358a5f5d66546c12317a731ac39d1dec534d6df8"
+  payload_paths:
+    - src/phase0/nothing-builtin-init/payload/expose-keyboard-ssusb-shell-session-199-sysfs-target.rc
+    - src/phase0/nothing-builtin-init/payload/expose-tool.c
+  source_sha256:
+    expose_rc: "401f04f952499c4159b4d611dc29fae097237ea95f83d5a66b45e0b045b5866b"
+    expose_tool: "30af5d8e5710a364a53f74a065ad3b60112eb8d067458aa39a2230b0f636f471"
+  initramfs_payload_sha256:
+    expose_rc: "401f04f952499c4159b4d611dc29fae097237ea95f83d5a66b45e0b045b5866b"
+    expose_tool: "1fc1837cf2575d7ddffa4deceac6d563992e325b27a859ac20e2fb2ddd8b4baa"
+    expose_init: "e1a2c00c45ed726b7ade78a30d556a3d676fef6ea9374b3206231f8a88ce9734"
+
+runner:
+  manual_fastboot_command: fastboot -s 00339362A001843 boot /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-session-199/boot.img
+  precondition: operator is present and ready to move Clear from the Mac fastboot cable to the powered hub/keyboard topology after fastboot Booting/OKAY
+  forbidden_context: unattended, leaving the phone on the Mac cable for the payload window
+
+writes:
+  class: metadata
+  paths:
+    - synthesized /dev/input/event* nodes from /sys/class/input/event*/dev
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-line.txt latest durable typed line proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-line-*.txt indexed typed line proofs
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-result.txt latest durable command output proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-result-*.txt indexed command output proofs
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-marker.txt durable MARK/READMARK proof
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-summary.txt durable shell-loop summary
+    - /expose-metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-transcript.txt durable key transcript
+    - /expose-metadata/aconfig/expose-clear-d4-ssusb-shell-session-*-199.txt durable USB/HID/input/kmsg evidence files
+  expected_effect: parse multiple typed keyboard commands in one stage0 session, persist a marker, read it back, capture STATUS, and exit on DONE
+
+proof:
+  evidence_path: /metadata/aconfig/expose-clear-d4-keyboard-ssusb-shell-session-199-*.txt and /metadata/aconfig/expose-clear-d4-ssusb-shell-session-*-199.txt
+  host_capture_env:
+    METADATA_ACONFIG_PATTERNS: "expose-clear-d4-keyboard-ssusb-shell-session-199-*.txt expose-clear-d4-ssusb-shell-session-*-199.txt"
+  expected_signal: indexed result files show MARK write_ok with marker_value=D6, READMARK read_ok with marker_value=D6, STATUS result=ok, DONE result=ok, and summary command_count>=4 command_successes>=4 done_requested=1
+  disproof_signal: command_count=0, missing indexed results, marker_read_failed after a successful MARK, or only unknown_command results despite visible key events
+
+restore:
+  image_path: stock boot.img already remains on slot _a; fastboot boot is temporary
+  image_sha256: "119191c2641ab69d329200b5af3046a03e0d25e85d7b7947ec667fe6ee7377d4"
+  slot: _a
+  command: payload self-reboots via reboot-auto + EXIT_BOOTLOADER; no persistent partition write is expected
+  automatic_restore_prequalified: true
+
+observed_result_2026_05_02:
+  status: build_only_not_phone_run
+  build_output: /Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d4-clear-keyboard-ssusb-shell-session-199
+  caveats:
+    - this artifact has only been compiled and packaged
+    - it still requires the attended manual cable switch and physical keyboard input
+    - the interpreter is a tiny built-in command session, not a general POSIX shell
