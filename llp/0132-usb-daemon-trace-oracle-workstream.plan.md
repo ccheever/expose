@@ -204,6 +204,17 @@ Phase 0 completed on 2026-05-02:
 - Validation run: `python3 -m pytest tools/usb-trace-oracle/test_decode.py -q` passed (`2 passed`) with pytest installed into a temporary `/tmp` target because the repo does not yet carry a Python test environment.
 - Additional validation: `python3 -m py_compile tools/usb-trace-oracle/decode.py tools/usb-trace-oracle/test_decode.py`, `sh -n tools/usb-trace-oracle/scenario.sh`, and a local `scenario.sh --dry-run` invocation passed.
 
+### Phase 1 Initial Capture Evidence
+
+Phase 1 initial `idle_no_hub` capture completed on 2026-05-02 against Nothing Pink on the Windows bench:
+
+- `capture_id`: `20260502T100527Z-nothing-pink-idle_no_hub-001`
+- Local raw bundle: `/Users/ccheever/expose-build/oracle-bundles/20260502T100527Z-nothing-pink-idle_no_hub-001`
+- Control path: Windows bench ADB, serial `003163628001520`, root via KernelSU.
+- Decoded result: clean `actions.txt` with zero actions, which is expected for `idle_no_hub` because the first-capture discipline uses no primary dynamic tracer for this scenario.
+- Stock state summary: `dumpsys usb` reported `port0` connected as `ufp`, `power_role=sink`, `data_role=device`, with role combinations limited to `source/host` and `sink/device`; sysfs pre/post snapshots were identical.
+- Target limitation surfaced: `strace` is not installed on Pink. This does not invalidate the idle baseline, but Phase 2+ needs either a pushed static `strace` binary, a rooted observability image that includes it, or a different first-pass userspace tracer before `hub_attach` and `gadget_to_host` can produce syscall action lists.
+
 ## Capture Stack
 
 ### Stock-equivalent observability gate

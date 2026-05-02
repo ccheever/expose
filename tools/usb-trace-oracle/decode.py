@@ -378,10 +378,13 @@ def action_from_call(
 def decode_stock(bundle: Path, output_dir: Path, max_raw_lines: int) -> None:
     start_time = time.monotonic()
     strace_path = bundle / "raw" / "strace.log"
-    if not strace_path.exists():
-        raise SystemExit(f"missing stock strace input: {strace_path}")
-
-    lines = strace_path.read_text(encoding="utf-8").splitlines()
+    attach_log = bundle / "raw" / "strace.attach.log"
+    strace_unavailable = (
+        attach_log.exists()
+        and "strace unavailable" in attach_log.read_text(encoding="utf-8", errors="replace")
+    )
+    missing_strace = not strace_path.exists() or strace_unavailable
+    lines = [] if missing_strace else strace_path.read_text(encoding="utf-8").splitlines()
     if len(lines) > max_raw_lines:
         raise SystemExit(f"raw strace line count {len(lines)} exceeds budget {max_raw_lines}")
 
@@ -408,7 +411,7 @@ def decode_stock(bundle: Path, output_dir: Path, max_raw_lines: int) -> None:
     write_text(output_dir / "expected_divergences.txt", "# No expected divergences recorded.\n")
     write_text(
         output_dir / "decode-summary.txt",
-        render_summary(lines, actions, start_time),
+        render_summary(lines, actions, start_time, missing_strace, strace_unavailable),
     )
 
 
@@ -453,7 +456,13 @@ def render_candidate_gates(actions: Sequence[Action]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_summary(raw_lines: Sequence[str], actions: Sequence[Action], start_time: float) -> str:
+def render_summary(
+    raw_lines: Sequence[str],
+    actions: Sequence[Action],
+    start_time: float,
+    missing_strace: bool = False,
+    strace_unavailable: bool = False,
+) -> str:
     action_count = len(actions)
     raw_count = len(raw_lines)
     class_counts: dict[str, int] = {}
@@ -464,6 +473,8 @@ def render_summary(raw_lines: Sequence[str], actions: Sequence[Action], start_ti
     return (
         "raw_lines: " + str(raw_count) + "\n"
         "curated_lines: " + str(action_count) + "\n"
+        f"missing_strace: {str(missing_strace).lower()}\n"
+        f"strace_unavailable: {str(strace_unavailable).lower()}\n"
         f"noise_ratio: {ratio:.2f}\n"
         f"action_class_histogram: {histogram}\n"
         "unknown_ioctl_count: 0\n"

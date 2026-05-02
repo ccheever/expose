@@ -136,7 +136,7 @@ write_marker() {
     wall="$(wall_ns)"
     printf '%s\t%s\t%s\n' "$mono" "$wall" "$label" >>"$BUNDLE/markers.txt"
     if [ -w /sys/kernel/tracing/trace_marker ]; then
-        printf '%s\n' "$label" >/sys/kernel/tracing/trace_marker || true
+        (printf '%s\n' "$label" >/sys/kernel/tracing/trace_marker) 2>/dev/null || true
     fi
     if command -v getprop >/dev/null 2>&1 && command -v log >/dev/null 2>&1; then
         log -t expose_usb_trace_marker "$label" >/dev/null 2>&1 || true
@@ -227,6 +227,9 @@ if command -v strace >/dev/null 2>&1; then
         -e trace=%file,%desc,%network,%ipc,ioctl,futex,nanosleep,poll,ppoll,epoll_wait,epoll_pwait,select,pselect6,clock_nanosleep,prctl,setpriority,sched_yield \
         -p "$USB_HAL_PID" -o "$RAW/strace.log" 2>"$RAW/strace.attach.log" &
     STRACE_PID="$!"
+else
+    : >"$RAW/strace.log"
+    echo "strace unavailable on target" >"$RAW/strace.attach.log"
 fi
 
 write_marker "START_${SCENARIO}"

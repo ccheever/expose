@@ -59,3 +59,21 @@ def test_decode_stage0_events(tmp_path: Path) -> None:
     actual = (bundle / "stage0" / "stage0-actions.txt").read_text(encoding="utf-8")
     expected = (bundle / "expected" / "stage0-actions.txt").read_text(encoding="utf-8")
     assert actual == expected
+
+
+def test_decode_idle_capture_without_strace(tmp_path: Path) -> None:
+    decode = load_decode_module()
+    bundle = tmp_path / "idle"
+    (bundle / "raw").mkdir(parents=True)
+    (bundle / "markers.txt").write_text(
+        "100000000000\t1770000000000000000\tPRE_idle_no_hub\n",
+        encoding="utf-8",
+    )
+
+    assert decode.main([str(bundle)]) == 0
+
+    assert (bundle / "decoded" / "actions.txt").read_text(encoding="utf-8") == "\n"
+    summary = (bundle / "decoded" / "decode-summary.txt").read_text(encoding="utf-8")
+    assert "missing_strace: true" in summary
+    assert "strace_unavailable: false" in summary
+    assert "curated_lines: 0" in summary
