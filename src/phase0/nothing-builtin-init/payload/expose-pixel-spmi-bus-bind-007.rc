@@ -1,0 +1,26 @@
+# Pixel SPMI bus bind diagnostic v2 (probe 005 redo with corrected limits).
+# Probe 005 silently failed because list-dir-durable was capped at 128 entries,
+# and we used 256/512. Probe 007 uses values within range and adds the parent
+# /sys/bus listing for sanity.
+# @ref docs/pixel-usb-host-static-findings.md#candidate-pixel-role-switch-supplier-bind
+log begin pixel spmi bus bind 007 payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+
+sleep 5
+
+list-dir-durable-optional spmi_devices /sys/bus/spmi/devices 128 /expose-metadata/aconfig/expose-pixel-d4-007-spmi-devices.txt
+list-dir-durable-optional spmi_drivers /sys/bus/spmi/drivers 128 /expose-metadata/aconfig/expose-pixel-d4-007-spmi-drivers.txt
+list-dir-durable-optional spmi_class /sys/class/spmi 128 /expose-metadata/aconfig/expose-pixel-d4-007-spmi-class.txt
+list-dir-durable-optional plat_drivers /sys/bus/platform/drivers 512 /expose-metadata/aconfig/expose-pixel-d4-007-platform-drivers.txt
+list-dir-durable-optional plat_devices /sys/bus/platform/devices 512 /expose-metadata/aconfig/expose-pixel-d4-007-platform-devices.txt
+list-dir-durable-optional sys_devices_platform /sys/devices/platform 512 /expose-metadata/aconfig/expose-pixel-d4-007-sys-devices-platform.txt
+list-dir-durable-optional sys_module_full /sys/module 512 /expose-metadata/aconfig/expose-pixel-d4-007-sys-module-full.txt
+
+# tcpci-related platform device probes.
+dump-sysfs-to-durable-optional max77759_uevent /sys/bus/platform/devices/max77759/uevent /expose-metadata/aconfig/expose-pixel-d4-007-max77759-uevent.txt 256
+dump-sysfs-to-durable-optional max77759tcpc_uevent /sys/bus/platform/devices/max77759tcpc/uevent /expose-metadata/aconfig/expose-pixel-d4-007-max77759tcpc-uevent.txt 256
+
+write-file-durable-text marker /expose-metadata/aconfig/expose-pixel-d4-007-marker.txt label=pixel-d4-spmi-bus-bind-007
+log done pixel spmi bus bind 007 payload
