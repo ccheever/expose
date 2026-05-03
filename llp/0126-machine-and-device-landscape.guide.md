@@ -151,7 +151,7 @@ ssh build-machine
 ssh build-machine-ts
 ```
 
-Devices physically attached to this host as of 2026-05-03: silver Nothing (`00339362A000940`), Pixel 10 Pro XL Porcelain (`58160DLCQ001ZL`), Pixel 10 Pro XL Green (box SN `63180DLCQ000AN`), and Pixel 10a Lavender (serial pending first ADB handshake). Green and Lavender were plugged in on 2026-05-03 and are in early Phase 0 setup (USB debugging and bootloader unlock in progress); they may not appear in `adb devices -l` until USB debugging is enabled.
+Devices physically attached to this host as of 2026-05-03: silver Nothing (`00339362A000940`), Pixel 10 Pro XL Porcelain (`58160DLCQ001ZL`), Pixel 10 Pro XL Green (`63180DLCQ000AN`), and Pixel 10a Lavender (`5B281JEA315841`). Green and Lavender were plugged in on 2026-05-03 and are in early Phase 0 setup; both appeared in `adb devices -l` during the 2026-05-03T23:27Z dry inventory.
 
 Historical 2026-04-29 capture, before the new units arrived:
 
@@ -174,23 +174,26 @@ export ANDROID_SERIAL=58160DLCQ001ZL
 export FASTBOOT_SERIAL=58160DLCQ001ZL
 export EXPECTED_FASTBOOT_PRODUCT=mustang
 
-# Pixel 10 Pro XL Green (box SN; confirm via `adb devices -l` once USB debugging is enabled).
+# Pixel 10 Pro XL Green.
 export ANDROID_SERIAL=63180DLCQ000AN
 export FASTBOOT_SERIAL=63180DLCQ000AN
 export EXPECTED_FASTBOOT_PRODUCT=mustang
 
-# Pixel 10a Lavender (serial pending first ADB handshake; do NOT assume `EXPECTED_FASTBOOT_PRODUCT=mustang` - Pixel 10a is a different generation).
-# export ANDROID_SERIAL=<lavender-serial-once-known>
-# export FASTBOOT_SERIAL=<lavender-serial-once-known>
+# Pixel 10a Lavender (do NOT assume `EXPECTED_FASTBOOT_PRODUCT=mustang` - Pixel 10a is a different generation).
+export ANDROID_SERIAL=5B281JEA315841
+export FASTBOOT_SERIAL=5B281JEA315841
 ```
 
 Known local issue: silver no-handoff ACM can enumerate on `/dev/ttyACM0`, but user permissions have blocked opening it in at least one D1b run. See `docs/nothing-phone-4a-pro-display-path-decision.md`.
 
-2026-05-03 attachment update: Pixel 10 Pro XL Green (box SN `63180DLCQ000AN`)
-and Pixel 10a Lavender were plugged into this host on 2026-05-03 alongside the
-existing silver Nothing and Porcelain units. Both new units are in early
-Phase 0 bring-up (USB debugging and bootloader unlock in progress, no stock
-capture or restore proof yet). Per-unit identifiers and serial-pinning command
+2026-05-03 attachment update: Pixel 10 Pro XL Green (`63180DLCQ000AN`) and
+Pixel 10a Lavender (`5B281JEA315841`) are ADB-visible on this host alongside
+the existing silver Nothing and Porcelain units. Green has a read-only stock
+Android admission capture at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260503T232923Z-p-green-admission-stock`;
+bootloader-side capture, unlock transition, and restore proof remain pending.
+Lavender still needs its own stock capture, bootloader capture, and restore
+proof before D6 probes. Per-unit identifiers and serial-pinning command
 templates are in `## Pixel Devices` below.
 
 Current Pixel lane note, 2026-04-29 (Porcelain-specific): Pixel 10 Pro XL
@@ -323,8 +326,8 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 | Nothing Phone (4a) Pro Silver | `00339362A000940` | Linux build machine | Linux-side reversible probes and display/storage work |
 | Nothing Phone (4a) Pro Clear | `00339362A001843` | this Mac when attached | Clear/macOS temporary no-handoff control route |
 | Pixel 10 Pro XL Porcelain | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
-| Pixel 10 Pro XL Green | `63180DLCQ000AN` (box SN; confirm at first ADB handshake) | Linux build machine | unboxed and plugged in 2026-05-03; Phase 0 bring-up in progress |
-| Pixel 10a Lavender | not yet recorded | Linux build machine | unboxed and plugged in 2026-05-03; Phase 0 bring-up in progress |
+| Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | stock Android admission capture complete; bootloader capture / unlock / restore proof pending |
+| Pixel 10a Lavender | `5B281JEA315841` | Linux build machine | ADB transport serial confirmed; stock capture / bootloader capture / restore proof pending |
 
 ## Nothing Phone Fleet
 
@@ -426,7 +429,7 @@ Relevant docs:
 Full identity from the retail box (captured 2026-05-03):
 
 - Model: Pixel 10 Pro XL
-- Codename/product: `mustang` (assumed; confirm at first ADB handshake)
+- Codename/product: `mustang`
 - SoC: Tensor G5
 - Color: Green
 - Box SN: `63180DLCQ000AN`
@@ -435,11 +438,11 @@ Full identity from the retail box (captured 2026-05-03):
 - EID: `89033023553439009100064570994872`
 - SKU: `GA10432-US`
 - EAN/UPC: `840353927537`
-- Storage: TBD (not visible on the captured side of the box label; record at first boot)
+- Storage: TBD (not visible on the captured side of the box label; record after bootloader or settings capture)
 - Host: Linux build machine (plugged in 2026-05-03 alongside Porcelain and the silver Nothing; serial pinning is mandatory)
-- Status: in hand and physically connected on 2026-05-03; USB debugging and bootloader unlock in progress per the operator. First ADB handshake serial confirmation, stock capture, locked-bootloader capture, and Phase 0 restore proof per LLP 0105 are all pending.
+- Status: in hand and physically connected on 2026-05-03. ADB handshake and stock Android capture are complete. The 2026-05-03T23:29Z capture reports serial `63180DLCQ000AN`, model Pixel 10 Pro XL, product `mustang`, platform `laguna`, Tensor G5, build fingerprint `google/mustang/mustang:16/CP1A.260305.018/14887507:user/release-keys`, slot property `_a`, locked bootloader properties, verified boot green, `flash_locked=1`, bootloader `deepspace-16.4-14791471`, and baseband `g5400i-251201-260127-B-14784805,g5400i-251201-260127-B-14784805`. Locked-bootloader capture, unlock transition, and Phase 0 restore proof per LLP 0105 are still pending.
 
-Linux command template (uses box SN; confirm against `adb devices -l` once USB debugging is enabled):
+Linux command template:
 
 ```sh
 ssh build-machine
@@ -460,7 +463,8 @@ Relevant docs (shared with Porcelain until Green has its own evidence):
 Full identity from the retail box (captured 2026-05-03):
 
 - Model: Pixel 10a
-- Codename/product: TBD (different generation than `mustang`; record on first ADB handshake)
+- ADB serial: `5B281JEA315841`
+- Codename/product: `stallion` from 2026-05-03T23:27Z `adb devices -l` dry inventory (different generation than `mustang`; confirm with full stock capture)
 - SoC: Tensor (variant TBD; do not assume Tensor G5)
 - Color: Lavender (Google's official color name; sometimes referred to as "Blue" informally)
 - IMEI (1): `351558613133729`
@@ -473,15 +477,14 @@ Full identity from the retail box (captured 2026-05-03):
 - Pre-install software: `BD6A.251031.001.A4`
 - Box label number: `251206`
 - Host: Linux build machine (plugged in 2026-05-03)
-- Status: in hand and physically connected on 2026-05-03; USB debugging and bootloader unlock in progress per the operator. The earlier "Pixel 10a remains planning-only until an actual unit is in hand" caveat is now narrowed: the unit is in hand, but the operational rule "do not route work to a Pixel 10a lane based on assumptions about Tensor variant, display, storage, or recovery behavior" still applies until stock capture, locked-bootloader capture, and a functional restore path are proven.
+- Status: in hand and physically connected on 2026-05-03. The ADB transport serial and product appeared in the 2026-05-03T23:27Z dry inventory, but the operational rule "do not route work to a Pixel 10a lane based on assumptions about Tensor variant, display, storage, or recovery behavior" still applies until stock capture, locked-bootloader capture, and a functional restore path are proven.
 
-Linux command template (serial capture and pinning required first):
+Linux command template:
 
 ```sh
 ssh build-machine
-# Capture the actual serial via `adb devices -l` once USB debugging is enabled.
-# export ANDROID_SERIAL=<lavender-serial-once-known>
-# export FASTBOOT_SERIAL=<lavender-serial-once-known>
+export ANDROID_SERIAL=5B281JEA315841
+export FASTBOOT_SERIAL=5B281JEA315841
 # Do NOT export EXPECTED_FASTBOOT_PRODUCT=mustang - Pixel 10a is a different generation.
 ```
 
