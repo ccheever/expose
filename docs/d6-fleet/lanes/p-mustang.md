@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-03T23:44:24Z
+Updated: 2026-05-03T23:49:11Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -25,6 +25,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 - Next semi-attended: `pixel-d4-direct-role-vbus-rootdiag-017-attended-wait` only after board claims, operator hub move, and recovery plan are explicit.
 - Next attended: run 017 with P-MUSTANG moved from build-machine USB to the powered hub/keyboard during the 60-second switch window, then move it back or use manual bootloader recovery if needed.
 - Conditional successor after 017: if 017 shows xHCI/root hubs plus non-none orientation but no downstream `1-1`/`2-1`, move the next variable to P-GREEN after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path, not another userspace role ladder.
+- Post-run analyzer: run `./scripts/analyze-pixel-017-durable-evidence.sh <bundle-or-aconfig-dir>` against the retained 017 bundle before choosing the next variable; it maps proof, downstream-without-HID, root-hub splits, and negative role-switch evidence to the documented next action.
 - Work explicitly not worth repeating: direct-cable keyboard claims, the read-only `gcpm` artifact unchanged, the 016 stock Type-C role trigger unchanged, arbitrary new role-write ladders without a named TCPC/VBUS/xHCI delta, raw TCPC/SPMI register pokes from P-MUSTANG before 017, and Pixel destructive rootfs work before a rootfs target decision.
 
 ## Evidence
@@ -36,6 +37,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-03T22:50:00Z | `pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z` | negative, recovered | `docs/d6-fleet/runs/20260503T223738Z-p-mustang-stockrole-durable-016.md` | Durable metadata retained; hub reached PD, stock Type-C source/host trigger did not move c450/desired role out of device mode |
 | 2026-05-03T23:36:25Z | `pixel-d4-direct-role-vbus-rootdiag-017-attended-wait` | build-only artifact ready; not run | `docs/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-capsule.yaml` | Source-backed successor keeps 014 writes but adds durable Type-C orientation/VBUS/root-port/HID/kmsg captures; image sha256 `33196a28b57941c008741551d1f77c8f82923988cba9f2d5a7d82f275b8e3558` |
 | 2026-05-03T23:44:24Z | post-017 MAX77759 USB-switch source review | conditional only | `docs/pixel-usb-host-static-findings.md` | Source shows TCPM enables MAX77759 vendor USB data switch register `0x93=0x9` only through partner USB-communication-capable negotiation; use only if 017 proves root hubs/non-none orientation but no downstream devices |
+| 2026-05-03T23:49:11Z | 017 durable evidence analyzer | ready | `scripts/analyze-pixel-017-durable-evidence.sh` | Read-only local classifier for retained `expose-pixel-d4-017-*` bundles; tested against synthetic proof, MAX77759-candidate split, and incomplete cases |
 
 ## Risks
 
