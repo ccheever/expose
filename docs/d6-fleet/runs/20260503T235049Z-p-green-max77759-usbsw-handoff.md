@@ -1,0 +1,128 @@
+# P-GREEN Conditional MAX77759 USB Data-Switch Handoff
+
+Time: 2026-05-03T23:50:49Z
+Lane: P-GREEN
+Attention: attended
+Classification: blocked
+
+## Purpose
+
+This is a conditional P-GREEN handoff capsule for the Pixel USB input blocker.
+It exists so the next risky Pixel variable is already scoped if P-MUSTANG 017
+proves the specific split documented in
+`docs/pixel-usb-host-static-findings.md`: xHCI/root hubs exist, Type-C
+orientation is non-none, but no downstream `1-1` or `2-1` hub/keyboard device
+appears and kmsg lacks a positive `usb_comm capable true` transition.
+
+Do not run or build this as a phone artifact yet. It is blocked until P-GREEN
+has admission, unlock, restore proof, and qualification smoke, and until
+P-MUSTANG 017 classifies the split.
+
+## Capsule
+
+```yaml
+capsule_version: 1
+lane_id: P-GREEN
+board_claims:
+  - operator
+  - build-machine-adb-server
+  - build-machine-fastboot
+  - build-machine-usb-p-green
+  - powered-hub-keyboard
+cross_lane_dependency: P-MUSTANG 017 must prove root hubs plus non-none orientation but no downstream device and no positive USB-communication-capable transition.
+serial_pinning:
+  adb: adb -s 63180DLCQ000AN
+  fastboot: fastboot -s 63180DLCQ000AN
+stop_conditions:
+  - P-GREEN bootloader baseline is missing
+  - P-GREEN unlock/restore proof is missing
+  - P-GREEN qualification smoke is missing
+  - P-MUSTANG 017 is missing, incomplete, or does not classify the MAX77759 USB-switch split
+  - implementation is a raw unreviewed SPMI/register poke instead of a source-backed TCPCI/MAX77759 driver-path helper or kernel change
+  - operator cannot move Green to the powered hub/keyboard during the switch window
+post_run_board_update: Record whether the MAX77759 data-switch variable creates downstream USB devices, HID/input, or a sharper negative split; update P-GREEN and Pixel USB findings.
+attention_class: attended
+device:
+  name: Pixel 10 Pro XL Green
+  serial: 63180DLCQ000AN
+  product: mustang
+  current_slot: capture immediately before run
+  expected_post_run_state: stock Android with stock init_boot restored
+host:
+  name: build-machine
+  transport: ssh
+  adb_expected: true before run
+  fastboot_expected: true
+  wifi_adb_expected: false
+  windows_pink_expected: false
+topology:
+  phone_cable: start on build-machine USB, then operator moves Green to powered hub/keyboard during the payload switch window
+  control_cable: build-machine USB before and after the hub phase
+  hub: powered USB-C hub with known keyboard
+  keyboard: Dell KB216 and/or NK87 as used in Pixel stock oracle work
+  power_source: powered hub during host-input phase
+  attach_sequence: stock Android -> bootloader -> flash/boot approved `init_boot` artifact -> display wait -> operator hub move -> role/data-switch probe -> restore stock init_boot
+  operator_physical_steps:
+    - move Green from build-machine USB to powered hub/keyboard during the switch window
+    - observe display/keyboard LEDs if visible
+    - recover with Power+Volume Down only if automatic restore does not regain fastboot/ADB
+artifact:
+  label: p-green-max77759-usbsw-conditional
+  image_path: ""
+  image_sha256: ""
+  payload_paths: []
+  payload_sha256: []
+  rc_files: []
+  module_lists: []
+  module_list_sha256: []
+  root_tree_manifest: ""
+writes:
+  class: other
+  paths:
+    - active-slot init_boot
+    - source-backed MAX77759/TCPCI USB data-switch path during stage0 only
+  expected_effect: test whether enabling the TCPC USB data switch connects the powered hub downstream after role/root-hub creation
+timeout:
+  max_runtime_seconds: 900
+  recovery_watch: leave phone in bootloader and wait for operator if automatic restore fails
+restore:
+  image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img
+  image_sha256: 65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7
+  slot: active slot captured immediately before run
+  command: serial-pinned stock `init_boot` flash, then reboot to stock Android
+  manual_buttons_expected: only if automatic recovery fails
+  automatic_restore_prequalified: false until P-GREEN qualification smoke passes
+proof:
+  evidence_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/<timestamp>/durable-max77759-green
+  expected_signal: after the data-switch variable, downstream `1-1` or `2-1` descriptors plus HID/input appear under the same orientation/root-hub state that 017 lacked.
+  secondary_attended_signal: operator reports keyboard LED or on-screen input response if visible.
+disproof:
+  evidence_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/<timestamp>/durable-max77759-green
+  expected_signal: root hubs still no downstream, no role/root-hub creation, data-switch helper cannot reach the TCPCI/MAX77759 path, or stock restore failure.
+forbidden_post_steps:
+  - no raw SPMI writes without a separate review
+  - no metadata rootfs write in the same run
+  - no second risky Pixel run until Green is restored or parked in a documented state
+classification_notes: Conditional only. This capsule scopes the next risky variable, but does not authorize implementation or phone execution before the 017 result and P-GREEN admission gates.
+```
+
+## Implementation Notes
+
+`docs/pixel-usb-host-static-findings.md` says the relevant register is
+`TCPC_VENDOR_USBSW_CTRL = 0x93`, with enable value `0x9`, but also says the
+safer implementation route is through the existing TCPCI/MAX77759 driver path,
+not an arbitrary raw register poke. The first implementation should therefore
+be one of:
+
+- a tiny source-backed kernel change that exposes or triggers the existing
+  `set_partner_usb_comm_capable(true)` path only for this diagnostic build; or
+- a helper that calls into an existing reviewed TCPCI/MAX77759 control path if
+  one is available in stage0.
+
+The run should retain the same evidence shape as 017 so the only new variable
+is the data-switch enablement.
+
+## Result
+
+Blocked. Prepared only so P-GREEN has a named follow-up if P-MUSTANG 017
+classifies the MAX77759 USB data-switch split.
