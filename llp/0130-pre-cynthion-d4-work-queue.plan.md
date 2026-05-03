@@ -1522,3 +1522,20 @@ unchanged. The next Pixel `gcpm` candidate must first add run-specific durable
 captures for pre/post `gcpm`, `port0`, USB power-supply, xHCI, USB device,
 HID, and marker state, and its capsule should be updated under LLP 0134's
 lane/board fields before another attended phone run.
+
+Build-only follow-up `pixel-d4-card0-gcpm-durable-nohandoff-015` now stages
+that fix. It was built from clean source commit
+`bead59a4d345002dc45e62dbcec71017b3b09ee4` and writes run-specific
+`/metadata/aconfig/expose-pixel-d4-015-*.txt` files around the same read-only
+display-first hold:
+
+- Image:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015/init_boot.img`
+- Image sha256:
+  `4694b89802c3a0a634328e7786352178792c8e7b38c6f1b9434a7e9139393058`
+- Capsule:
+  `docs/pixel-d4-card0-gcpm-durable-nohandoff-015-capsule.yaml`
+
+The next attended Pixel `gcpm` run should use this artifact, pass
+`METADATA_ACONFIG_PATTERNS='expose-pixel-d4-015-*.txt'` to the Pixel runner,
+and satisfy LLP 0134 P-MUSTANG board claims first.

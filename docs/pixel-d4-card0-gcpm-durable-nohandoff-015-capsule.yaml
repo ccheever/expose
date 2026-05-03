@@ -1,0 +1,95 @@
+capsule_version: 1
+attention_class: attended
+lane_id: P-MUSTANG
+llp:
+  - LLP 0130
+  - LLP 0134
+
+device:
+  name: Pixel 10 Pro XL Porcelain
+  serial: 58160DLCQ001ZL
+  product: mustang
+  expected_slot: _b
+  expected_post_run_state: stock Android CP1A.260405.005
+
+host:
+  name: build-machine
+  transport: ssh
+  serial_pinning:
+    adb: adb -s 58160DLCQ001ZL
+    fastboot: fastboot -s 58160DLCQ001ZL
+  wifi_adb_expected: false
+
+board_claims:
+  build_only_status: no physical resources claimed to build this artifact
+  future_phone_run_required_claims:
+    - operator
+    - build-machine-usb
+    - powered-hub-keyboard
+  future_phone_run_status: not authorized until docs/d6-fleet/board.md exists and these resources are claimed
+
+topology:
+  start: Pixel attached to build-machine direct USB for serial-pinned fastboot flash and boot
+  attended_switch_1: move Pixel to powered hub with keyboards during the display-first hold
+  attended_switch_2: move Pixel back to build-machine before or at fastboot return for stock restore
+  no_unattended_hub_movement: true
+
+artifact:
+  label: pixel-d4-card0-gcpm-durable-nohandoff-015
+  source_commit: bead59a4d345002dc45e62dbcec71017b3b09ee4
+  image_path: /home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015/init_boot.img
+  image_sha256: 4694b89802c3a0a634328e7786352178792c8e7b38c6f1b9434a7e9139393058
+  build_log: /home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015/build.log
+  build_log_sha256: d651ea809db6612813fcca8bf7a6a1a3b99c1779a7bad017c2392bab3fd31ad5
+  inputs: /home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015/inputs.txt
+  inputs_sha256: 9c71025d680cadc633f7b90ddb55acc8ff2540bb3c6abce9f450aa4f93c49f12
+  payload_rc: src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-gcpm-durable-display-first-015.rc
+  payload_rc_sha256: 69d47adca177956f1f9d102be175e4b815530bce07290144ec7bfe8ce75e11c3
+  module_list: scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load
+  module_list_sha256: e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66
+  sha256sums: /home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015/SHA256SUMS
+
+writes:
+  phone_partition_write: temporary init_boot_b flash through the Pixel D1b runner
+  payload_role_writes: none
+  payload_metadata_writes:
+    - /expose-metadata/aconfig/expose-pixel-d4-015-*.txt
+  destructive_storage: false
+
+runner:
+  script: scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+  required_env:
+    ANDROID_SERIAL: 58160DLCQ001ZL
+    FASTBOOT_SERIAL: 58160DLCQ001ZL
+    PROBE_LABEL: pixel-d4-card0-gcpm-durable-nohandoff-015-run-<timestamp>
+    PROBE_INIT_BOOT_IMAGE: /home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015/init_boot.img
+    EXPECTED_PROBE_INIT_BOOT_SHA256: 4694b89802c3a0a634328e7786352178792c8e7b38c6f1b9434a7e9139393058
+    METADATA_ACONFIG_PATTERNS: expose-pixel-d4-015-*.txt
+    DURABLE_STAGE0_MARKER_PATH: /metadata/aconfig/expose-pixel-d4-015-gcpm-phase.txt
+  suggested_timeouts:
+    WAIT_FOR_FASTBOOT_RETURN_SECONDS: 900
+    RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS: 300
+    USB_POLL_INTERVAL_SECONDS: 5
+
+proof:
+  primary: metadata-aconfig bundle includes phase=done plus pre/post gcpm, Type-C, USB power, xHCI, USB device, HID, and input files
+  positive_signal: gcpm exists and powered-hub attach reaches source/host with xHCI and downstream HID/input
+  disproof_signal: gcpm exists but powered-hub attach still lacks xHCI/downstream HID/input
+  inconclusive_signal: phase file missing, phase not done, or no metadata-selected.sha256
+
+stop_conditions:
+  - wrong adb or fastboot serial
+  - fastboot product is not mustang
+  - Pixel is not on slot _b before flash
+  - operator unavailable for both cable moves
+  - docs/d6-fleet board missing or resource claims unclear before a future phone run
+
+restore:
+  image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img
+  expected_action: serial-pinned fastboot flash init_boot_b, then reboot
+  expected_post_restore: stock Android boot_completed=1 and CP1A.260405.005 fingerprint
+
+post_run_board_update:
+  lane_file: docs/d6-fleet/lanes/p-mustang.md
+  run_file: docs/d6-fleet/runs/<timestamp>-p-mustang-gcpm-durable-015.md
+  status: record positive, negative, or inconclusive evidence and release claimed resources

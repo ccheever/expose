@@ -654,6 +654,25 @@ Build-only D4 artifacts:
   data. Do not rerun this artifact unchanged. The next `gcpm` probe must write
   the key pre/post `gcpm`, `port0`, xHCI, HID, and USB power-supply state to a
   run-specific durable path before the phone returns to fastboot.
+- `pixel-d4-card0-gcpm-durable-nohandoff-015` fixes that retained-evidence
+  gap as a build-only successor. It keeps the same read-only GCPM module list
+  and display-first hold, performs no role writes, and writes pre/post
+  `/metadata/aconfig/expose-pixel-d4-015-*.txt` files for `gcpm`, `port0`,
+  USB power-supply state, xHCI, USB devices, HID, and input state. Image:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015/init_boot.img`,
+  sha256 `4694b89802c3a0a634328e7786352178792c8e7b38c6f1b9434a7e9139393058`.
+  Build log sha256:
+  `d651ea809db6612813fcca8bf7a6a1a3b99c1779a7bad017c2392bab3fd31ad5`.
+  Inputs sha256:
+  `9c71025d680cadc633f7b90ddb55acc8ff2540bb3c6abce9f450aa4f93c49f12`.
+  Payload sha256:
+  `69d47adca177956f1f9d102be175e4b815530bce07290144ec7bfe8ce75e11c3`.
+  Local capsule:
+  `docs/pixel-d4-card0-gcpm-durable-nohandoff-015-capsule.yaml`. A future run
+  must pass `METADATA_ACONFIG_PATTERNS='expose-pixel-d4-015-*.txt'` and
+  `DURABLE_STAGE0_MARKER_PATH=/metadata/aconfig/expose-pixel-d4-015-gcpm-phase.txt`
+  to the Pixel runner. Under LLP 0134, it also needs P-MUSTANG board claims
+  before any phone work.
 - `pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001`:
   `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/init_boot.img`,
   sha256 `1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2`.
