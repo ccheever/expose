@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-03T23:34:49Z
+Updated: 2026-05-03T23:35:59Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -29,6 +29,7 @@ only after admission and a short qualification phase.
 - Next semi-attended: serial-pinned bootloader baseline capture with automatic return to stock Android.
 - Next attended: unlock bootloader only after the bootloader baseline is captured; then prove restore on this physical unit.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
+- Candidate sacrificial handoff from P-MUSTANG: if the 017 orientation/VBUS/root-port diagnostic needs a riskier repeat, P-GREEN should take the follow-up after admission instead of burning Porcelain's controlled evidence lane.
 - Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, running D4 role probes before Green admission, or performing Pixel destructive rootfs work before a Pixel rootfs target decision.
 
 ## Evidence
