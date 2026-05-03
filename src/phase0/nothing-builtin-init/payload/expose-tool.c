@@ -8629,6 +8629,164 @@ static void display_send_foreground_refresh120(int line_number,
 #endif
 }
 
+struct rm69260_vidon_packet {
+    const char *label;
+    const char *hex;
+};
+
+// @ref LLP 0120#d3-display-up-per-lane - Clear 131 proved the 120 Hz foreground commit reaches DSI/vblank paths; replay the DT vid-on sequence before the foreground fd closes.
+static void display_send_foreground_vidon_sequence(int line_number,
+        const char *phase) {
+    static const struct rm69260_vidon_packet packets[] = {
+        { "cmd_00", "15010000000002fea0" },
+        { "cmd_01", "150100000000020676" },
+        { "cmd_02", "150100000000027c1f" },
+        { "cmd_03", "15010000000002fe42" },
+        { "cmd_04", "150100000000027815" },
+        { "cmd_05", "15010000000002fed4" },
+        { "cmd_06", "150100000000024003" },
+        { "cmd_07", "150100000000024200" },
+        { "cmd_08", "15010000000002fef7" },
+        { "cmd_09", "150100000000028006" },
+        { "cmd_10", "150100000000028300" },
+        { "cmd_11", "15010000000002fea1" },
+        { "cmd_12", "150100000000027472" },
+        { "cmd_13", "15010000000002c383" },
+        { "cmd_14", "15010000000002c4ff" },
+        { "cmd_15", "15010000000002c53f" },
+        { "cmd_16", "15010000000002fe67" },
+        { "cmd_17", "15010000000002d000" },
+        { "cmd_18", "15010000000002fea4" },
+        { "cmd_19", "150100000000020100" },
+        { "cmd_20", "15010000000002fe9c" },
+        { "cmd_21", "150100000000021255" },
+        { "cmd_22", "15010000000002bdbb" },
+        { "cmd_23", "15010000000002bbbb" },
+        { "cmd_24", "15010000000002bcbb" },
+        { "cmd_25", "150100000000022300" },
+        { "cmd_26", "15010000000002fe9a" },
+        { "cmd_27", "1501000000000264e0" },
+        { "cmd_28", "15010000000002bf0e" },
+        { "cmd_29", "15010000000002c001" },
+        { "cmd_30", "15010000000002c200" },
+        { "cmd_31", "15010000000002c303" },
+        { "cmd_32", "15010000000002fe9b" },
+        { "cmd_33", "150100000000025227" },
+        { "cmd_34", "150100000000021432" },
+        { "cmd_35", "15010000000002fe46" },
+        { "cmd_36", "150100000000026006" },
+        { "cmd_37", "15010000000002fe40" },
+        { "cmd_38", "150100000000023a0c" },
+        { "cmd_39", "150100000000023b30" },
+        { "cmd_40", "15010000000002fe00" },
+        { "cmd_41", "150100000000023701" },
+        { "cmd_42", "15010000000002fa01" },
+        { "cmd_43", "15010000000002c103" },
+        { "cmd_44", "15010000000002c203" },
+        { "cmd_45", "150100000000023500" },
+        { "sleep_out", "0501000069000111" },
+        { "display_on", "050100000a000129" }
+    };
+    char path[] = "/sys/kernel/debug/dri/0/DSI-1/tx_cmd";
+    int enable_ret;
+    int enable_errno = 0;
+    size_t i;
+    int write_failures = 0;
+
+    enable_ret = write_sysfs_value(
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats",
+        "Y\n");
+    if (enable_ret != 0) {
+        enable_errno = errno;
+    }
+
+    kmsgf("event=payload_display_vidon_foreground_begin phase=%s enable_cmd_dma_ret=%d errno=%d packets=%zu",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno,
+        sizeof(packets) / sizeof(packets[0]));
+    payload_acm_markerf("event=payload_display_vidon_foreground_begin phase=%s enable_ret=%d errno=%d packets=%zu",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno,
+        sizeof(packets) / sizeof(packets[0]));
+    payload_hid_markerf("fg_vidon_begin phase=%s packets=%zu enable=%d/%d",
+        phase, sizeof(packets) / sizeof(packets[0]), enable_ret,
+        enable_ret == 0 ? 0 : enable_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_display_vidon_foreground_begin phase=%s enable_ret=%d errno=%d packets=%zu",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno,
+        sizeof(packets) / sizeof(packets[0]));
+#endif
+
+    for (i = 0; i < sizeof(packets) / sizeof(packets[0]); i++) {
+        char label[64];
+        char hex[64];
+        char *argv[3];
+
+        (void)snprintf(label, sizeof(label), "foreground_vidon_%02zu_%s",
+            i, packets[i].label);
+        (void)snprintf(hex, sizeof(hex), "%s", packets[i].hex);
+        argv[0] = label;
+        argv[1] = path;
+        argv[2] = hex;
+        if (cmd_write_file_hexline(line_number, argv, 1) != 0) {
+            write_failures++;
+        }
+    }
+
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_tx_status",
+        "/sys/kernel/debug/dri/0/DSI-1/tx_cmd",
+        160, 80, 500,
+        "/tmp/expose-control/fg-vidon-tx-status.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_num_bl_frames",
+        "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames",
+        80, 40, 500,
+        "/tmp/expose-control/fg-vidon-num-bl-frames.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_cmd_dma",
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats",
+        192, 80, 500,
+        "/tmp/expose-control/fg-vidon-cmd-dma-stats.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_rm_state",
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info",
+        192, 80, 500,
+        "/tmp/expose-control/fg-vidon-rm-state.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_c0_vsync",
+        "/sys/class/drm/card0-sde-crtc-0/vsync_event",
+        128, 64, 500,
+        "/tmp/expose-control/fg-vidon-c0-vsync.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_c0_retire",
+        "/sys/class/drm/card0-sde-crtc-0/retire_frame_event",
+        128, 64, 500,
+        "/tmp/expose-control/fg-vidon-c0-retire.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_c0_fps",
+        "/sys/class/drm/card0-sde-crtc-0/measured_fps",
+        128, 64, 500,
+        "/tmp/expose-control/fg-vidon-c0-fps.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_vidon_cesta_status",
+        "/sys/kernel/debug/sde_cesta_0/status",
+        384, 96, 500,
+        "/tmp/expose-control/fg-vidon-cesta-status.txt");
+
+    display_log_dsi_minimal(phase);
+    display_log_backlight_minimal(phase, 0);
+
+    kmsgf("event=payload_display_vidon_foreground_done phase=%s write_failures=%d",
+        phase, write_failures);
+    payload_acm_markerf("event=payload_display_vidon_foreground_done phase=%s write_failures=%d",
+        phase, write_failures);
+    payload_hid_markerf("fg_vidon_done phase=%s fails=%d", phase,
+        write_failures);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_display_vidon_foreground_done phase=%s write_failures=%d",
+        phase, write_failures);
+#endif
+}
+
 static void drm_log_in_formats_blob(int fd, uint32_t plane_id, uint64_t blob_value) {
     struct expose_drm_mode_get_blob blob;
     unsigned char *data = 0;
@@ -14914,6 +15072,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int foreground_dcs_brightness = 0;
     int foreground_raw_dcs_brightness = 0;
     int foreground_refresh120 = 0;
+    int foreground_vidon_sequence = 0;
     int animate_framebuffer = 0;
     int atomic_repaint_pump = 0;
     int keyboard_observe = 0;
@@ -15375,7 +15534,9 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.brightness = 16383;
         } else if (strcmp(argv[10], "target-mode120-stock-poweron-real-compact-ab24-lp-brightness-16383") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-real-compact") == 0 ||
-                strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0) {
+                strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
             post_min = 1;
             foreground_commit = 1;
@@ -15391,6 +15552,15 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - Clear 128 showed the RC-level DCS refresh write happens after foreground KMS release; keep the write inside the live foreground window.
                 foreground_refresh120 = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - replay the DT vid-on packets during the same live foreground hold as the 120 Hz first-frame commit.
+                foreground_vidon_sequence = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - Clear 132 enabled DSI but kept actual_brightness at zero; send brightness after vid-on while the foreground fd is still live.
+                foreground_vidon_sequence = 1;
+                foreground_dcs_brightness = 1;
             }
         } else if (strcmp(argv[10], "panel-feature-real-compact-dcs-brightness") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-real-compact-dcs-brightness") == 0 ||
@@ -16375,6 +16545,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     connector_id, crtc_id, plane_id);
                 rm69260_log_live_counters(line_number,
                     "target-foreground-refresh120");
+            }
+            if (foreground_vidon_sequence) {
+                display_send_foreground_vidon_sequence(line_number,
+                    "target-foreground-vidon");
+                drm_log_post_minimal(fd, "target-foreground-vidon",
+                    connector_id, crtc_id, plane_id);
+                drm_log_core_state(fd, "target-foreground-vidon-core",
+                    connector_id, crtc_id, plane_id);
+                rm69260_log_live_counters(line_number,
+                    "target-foreground-vidon");
             }
             if (foreground_dcs_brightness) {
                 display_send_foreground_dcs_brightness(line_number,

@@ -155,6 +155,24 @@ and `vsync` trace terms were absent, and `_sde_encoder_wait_timeout` appeared.
 This closes broad trace widening on the live first-frame 120 path and does not
 change the D6 result.
 
+Post-audit continuation note 6: Clear ACM live vid-on probes `132` and `133`
+completed unattended and returned Clear to stock Android. `132`
+(`bootimg-d6-clear-drm-rm69260-mode120-vidon-during-hold-acm-132`,
+`boot.img sha256=09fec06454b7aa4cd023094fb9046dd5fdc44911fc82a14771c0ebeac3eae367`)
+moved the DT-extracted 48-packet RM69260 vid-on sequence into the live
+first-frame 120 foreground window; all writes succeeded, DSI-1 reported
+enabled, command-DMA success used nonzero line fields, and CRTC retire time
+became nonzero. `133`
+(`bootimg-d6-clear-drm-rm69260-mode120-vidon-brightness-during-hold-acm-133`,
+`boot.img sha256=5f34bdbc8808e162de5688f409fb8ba48fea8e411be930d861141795b9ff27bc`)
+then sent the full DCS brightness packet after vid-on while the fd/fb were
+still live; tx status and command-DMA also succeeded. Neither produced D6
+visible display evidence: `actual_brightness=0`, `num_bl_frames=0`, userspace
+`VSYNC=0`, measured frame count returned to zero, and trace still lacked
+`frame_done`, `framedone`, `retire`, or `vsync` hits. This closes live
+vid-on/full-brightness replay as accepted-but-insufficient and does not change
+the audit result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
