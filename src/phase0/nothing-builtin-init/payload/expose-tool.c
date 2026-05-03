@@ -9967,6 +9967,10 @@ struct drm_atomic_target_options {
     int set_crtc_frame_data_fb;
     int set_brightness;
     uint64_t brightness;
+    int set_plane_src_config;
+    uint64_t plane_src_config;
+    int set_plane_input_fence;
+    uint64_t plane_input_fence;
     int set_demura_panel_id_clone;
     int set_crtc_panel_feature_reset;
     uint32_t crtc_panel_feature_reset_mask;
@@ -11673,6 +11677,8 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t plane_crtc_y = 0;
     uint32_t plane_crtc_w = 0;
     uint32_t plane_crtc_h = 0;
+    uint32_t plane_src_config = 0;
+    uint32_t plane_input_fence = 0;
     uint32_t objs[3];
     uint32_t counts[3];
     uint32_t props[48];
@@ -11950,6 +11956,40 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_atomic_bl_scale_prop_failed conn=%u errno=%d",
             connector_id, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+    if (target_options != 0 && target_options->set_plane_src_config &&
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "src_config", &plane_src_config, 0) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_atomic_plane_src_config_prop_failed plane=%u errno=%d",
+            plane_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_atomic_plane_src_config_prop_failed plane=%u errno=%d",
+            plane_id, saved_errno);
+        payload_hid_markerf("atomic_plane_src_config_prop_fail plane=%u errno=%d",
+            plane_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_plane_src_config_prop_failed plane=%u errno=%d",
+            plane_id, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+    if (target_options != 0 && target_options->set_plane_input_fence &&
+            drm_find_property(fd, plane_id, DRM_MODE_OBJECT_PLANE,
+                "input_fence", &plane_input_fence, 0) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_atomic_plane_input_fence_prop_failed plane=%u errno=%d",
+            plane_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_atomic_plane_input_fence_prop_failed plane=%u errno=%d",
+            plane_id, saved_errno);
+        payload_hid_markerf("atomic_plane_input_fence_prop_fail plane=%u errno=%d",
+            plane_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_plane_input_fence_prop_failed plane=%u errno=%d",
+            plane_id, saved_errno);
 #endif
         errno = saved_errno;
         return -1;
@@ -12360,6 +12400,38 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             conn_bl_scale, (unsigned long long)target_options->bl_scale);
 #endif
     }
+    if (target_options != 0 && target_options->set_plane_src_config) {
+        kmsgf("event=payload_drm_atomic_plane_src_config_prop id=%u value=%llu",
+            plane_src_config,
+            (unsigned long long)target_options->plane_src_config);
+        payload_acm_markerf("event=payload_drm_atomic_plane_src_config_prop id=%u value=%llu",
+            plane_src_config,
+            (unsigned long long)target_options->plane_src_config);
+        payload_hid_markerf("atomic_plane_src_config prop=%u val=%llu",
+            plane_src_config,
+            (unsigned long long)target_options->plane_src_config);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_plane_src_config_prop id=%u value=%llu",
+            plane_src_config,
+            (unsigned long long)target_options->plane_src_config);
+#endif
+    }
+    if (target_options != 0 && target_options->set_plane_input_fence) {
+        kmsgf("event=payload_drm_atomic_plane_input_fence_prop id=%u value=%llu",
+            plane_input_fence,
+            (unsigned long long)target_options->plane_input_fence);
+        payload_acm_markerf("event=payload_drm_atomic_plane_input_fence_prop id=%u value=%llu",
+            plane_input_fence,
+            (unsigned long long)target_options->plane_input_fence);
+        payload_hid_markerf("atomic_plane_input_fence prop=%u val=%llu",
+            plane_input_fence,
+            (unsigned long long)target_options->plane_input_fence);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_plane_input_fence_prop id=%u value=%llu",
+            plane_input_fence,
+            (unsigned long long)target_options->plane_input_fence);
+#endif
+    }
     if (target_options != 0 && target_options->set_brightness) {
         kmsgf("event=payload_drm_atomic_brightness_prop id=%u value=%llu",
             conn_brightness,
@@ -12644,8 +12716,20 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     values[plane_prop_offset + 8] = mode->hdisplay;
     props[plane_prop_offset + 9] = plane_crtc_h;
     values[plane_prop_offset + 9] = mode->vdisplay;
+    if (target_options != 0 && target_options->set_plane_src_config) {
+        props[plane_prop_offset + counts[2]] = plane_src_config;
+        values[plane_prop_offset + counts[2]] =
+            target_options->plane_src_config;
+        counts[2]++;
+    }
+    if (target_options != 0 && target_options->set_plane_input_fence) {
+        props[plane_prop_offset + counts[2]] = plane_input_fence;
+        values[plane_prop_offset + counts[2]] =
+            target_options->plane_input_fence;
+        counts[2]++;
+    }
 
-    kmsgf("event=payload_drm_atomic_request obj0=%u count0=%u prop0=%u value0=%llu frame_trigger_prop=%u frame_trigger_value=%llu dsc_prop=%u dsc_value=%llu topology_prop=%u topology_value=%llu power_prop=%u power_value=%llu dpms_prop=%u dpms_value=%llu lp_prop=%u lp_value=%llu autorefresh_prop=%u autorefresh_value=%llu avr_step_state_prop=%u avr_step_state_value=%llu brightness_prop=%u brightness_value=%llu idle_pc_state_prop=%u idle_pc_state_value=%llu vm_request_state_prop=%u vm_request_state_value=%llu obj1=%u count1=%u prop1=%u value1=%llu prop2=%u value2=%llu",
+    kmsgf("event=payload_drm_atomic_request obj0=%u count0=%u prop0=%u value0=%llu frame_trigger_prop=%u frame_trigger_value=%llu dsc_prop=%u dsc_value=%llu topology_prop=%u topology_value=%llu power_prop=%u power_value=%llu dpms_prop=%u dpms_value=%llu lp_prop=%u lp_value=%llu autorefresh_prop=%u autorefresh_value=%llu avr_step_state_prop=%u avr_step_state_value=%llu brightness_prop=%u brightness_value=%llu idle_pc_state_prop=%u idle_pc_state_value=%llu vm_request_state_prop=%u vm_request_state_value=%llu plane_src_config_prop=%u plane_src_config_value=%llu plane_input_fence_prop=%u plane_input_fence_value=%llu obj1=%u count1=%u prop1=%u value1=%llu prop2=%u value2=%llu",
         objs[0], counts[0], props[0], (unsigned long long)values[0],
         target_options != 0 && target_options->set_frame_trigger_mode ?
             conn_frame_trigger_mode : 0,
@@ -12693,6 +12777,14 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         target_options != 0 &&
                 target_options->set_crtc_vm_request_state_on_target ?
             (unsigned long long)target_options->crtc_vm_request_state_target : 0ULL,
+        target_options != 0 && target_options->set_plane_src_config ?
+            plane_src_config : 0,
+        target_options != 0 && target_options->set_plane_src_config ?
+            (unsigned long long)target_options->plane_src_config : 0ULL,
+        target_options != 0 && target_options->set_plane_input_fence ?
+            plane_input_fence : 0,
+        target_options != 0 && target_options->set_plane_input_fence ?
+            (unsigned long long)target_options->plane_input_fence : 0ULL,
         objs[1], counts[1], props[crtc_prop_offset],
         (unsigned long long)values[crtc_prop_offset],
         props[crtc_prop_offset + 1],
@@ -16134,6 +16226,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-blscale-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-plane-meta-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
@@ -16189,6 +16282,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 // @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::SetBLScale writes connector bl_scale through DRM op 0x4b.
                 target_options.set_bl_scale = 1;
                 target_options.bl_scale = 1024;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-plane-meta-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock HWDeviceDRM::SetupAtomic writes neutral plane src_config=0 and input_fence=-1 before optional scaler_v2 blobs.
+                target_options.set_plane_src_config = 1;
+                target_options.plane_src_config = 0;
+                target_options.set_plane_input_fence = 1;
+                target_options.plane_input_fence = UINT64_MAX;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
                     strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0) {
