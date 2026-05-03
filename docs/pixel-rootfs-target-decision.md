@@ -133,6 +133,19 @@ Latest prepared P-GREEN bundle:
   `2a9f6592cb2c4cb7ee52fe40a9b7c890d564c0c86c864f18785d3201c3923ce5`
 - Target lane/serial in manifest: P-GREEN / `63180DLCQ000AN`.
 
+Bundle review is repeatable with:
+
+```sh
+scripts/review-pixel-d6-metadata-rootfs-bundle.sh \
+  /Users/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260503T234446Z-pixel-d6-metadata-rootfs
+```
+
+The 2026-05-03 P-GREEN review passed with `pass_count=38`, `gap_count=0`.
+It verified the lane/serial/product, `/expose-metadata/d6` target, payload
+size, required file layout, executable bits, marker fields, checksum entries,
+and tarball paths. Evidence:
+`docs/d6-fleet/runs/20260503T235719Z-p-green-rootfs-bundle-review.md`.
+
 This removes the host-side rootfs artifact-prep piece from a future Pixel S1b
 run. It does not approve or perform a metadata write.
 

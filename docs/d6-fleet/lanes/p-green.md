@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-03T23:54:09Z
+Updated: 2026-05-03T23:57:19Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -47,6 +47,7 @@ only after admission and a short qualification phase.
 | 2026-05-03T23:48:13Z | unlock and restore-proof capsule | blocked | `docs/d6-fleet/runs/20260503T234813Z-p-green-unlock-restore-proof.md` | Prepared the attended sequence for locked baseline, `fastboot flashing unlock`, serial-pinned official CP1A.260405.005 restore, and post-restore stock/bootloader recapture; restore wrapper now pins `flash-all.sh` through a local fastboot wrapper |
 | 2026-05-03T23:50:49Z | conditional MAX77759 USB-switch handoff | blocked | `docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md` | Prepared a Green-only conditional capsule for the post-017 split where xHCI/root hubs and non-none orientation exist but no downstream hub/keyboard appears and kmsg lacks `usb_comm capable true`; blocked until P-MUSTANG 017 and all Green admission gates |
 | 2026-05-03T23:54:09Z | restore-run reviewer | ready | `scripts/review-pixel-10-pro-xl-restore-run.sh` | Added a serial/product/checksum/transcript reviewer for the P-GREEN official restore proof; `bash -n` passed and a synthetic restore-run fixture returned `result=PASS` |
+| 2026-05-03T23:57:19Z | Pixel D6 rootfs bundle reviewer | pass, host-side | `docs/d6-fleet/runs/20260503T235719Z-p-green-rootfs-bundle-review.md` | Added and ran `scripts/review-pixel-d6-metadata-rootfs-bundle.sh` against the staged bundle; reviewer returned `pass_count=38`, `gap_count=0`, `result=PASS`; no phone commands or destructive-write authorization |
 
 ## Risks
 
