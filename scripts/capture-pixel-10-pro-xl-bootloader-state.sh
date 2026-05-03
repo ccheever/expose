@@ -10,6 +10,8 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 REBOOT_AFTER_CAPTURE="${REBOOT_AFTER_CAPTURE:-yes}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-mustang}"
+ADB_SERIAL="${ANDROID_SERIAL:-}"
+FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 LABEL=""
 FAILURES=()
 
@@ -49,8 +51,38 @@ trim_cr() {
     tr -d '\r'
 }
 
+adb_cmd() {
+    # @ref LLP 0126#first-rule-find-the-host-before-the-phone - build-machine hosts multiple phones; bootloader captures must pin the intended serial.
+    if [ -n "$ADB_SERIAL" ]; then
+        adb -s "$ADB_SERIAL" "$@"
+    else
+        adb "$@"
+    fi
+}
+
+fastboot_cmd() {
+    # @ref LLP 0134#common-safety-rules - Pixel admission work must never guess among visible fastboot targets.
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot -s "$FASTBOOT_SERIAL" "$@"
+    else
+        fastboot "$@"
+    fi
+}
+
 fastboot_has_device() {
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot devices 2>/dev/null | awk '{ print $1 }' | grep -Fx -q "$FASTBOOT_SERIAL"
+        return
+    fi
     fastboot devices 2>/dev/null | grep -q .
+}
+
+capture_fastboot_devices() {
+    if [ -n "$FASTBOOT_SERIAL" ]; then
+        fastboot devices | awk -v serial="$FASTBOOT_SERIAL" '$1 == serial'
+        return
+    fi
+    fastboot devices
 }
 
 while [ "$#" -gt 0 ]; do
@@ -90,7 +122,7 @@ wait_for_fastboot() {
 assert_adb_product() {
     local product
 
-    product="$(adb shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
+    product="$(adb_cmd shell getprop ro.product.device 2>/dev/null | trim_cr || true)"
     if [ -z "$product" ]; then
         echo "ERROR: Could not determine adb product before rebooting to bootloader." >&2
         exit 1
@@ -121,7 +153,7 @@ assert_fastboot_product() {
 fastboot_var() {
     local var_name="$1"
 
-    fastboot getvar "$var_name" 2>&1 |
+    fastboot_cmd getvar "$var_name" 2>&1 |
         awk -F': ' -v key="$var_name" '$1 == key { print $2; exit }' |
         trim_cr
 }
@@ -129,13 +161,13 @@ fastboot_var() {
 capture_var() {
     local var_name="$1"
     local target="$2"
-    capture_optional "$target" "getvar:$var_name" fastboot getvar "$var_name"
+    capture_optional "$target" "getvar:$var_name" fastboot_cmd getvar "$var_name"
 }
 
 capture_var_required() {
     local var_name="$1"
     local target="$2"
-    capture_required "$target" "getvar:$var_name" fastboot getvar "$var_name"
+    capture_required "$target" "getvar:$var_name" fastboot_cmd getvar "$var_name"
 }
 
 ensure_bootloader_fastboot() {
@@ -145,14 +177,14 @@ ensure_bootloader_fastboot() {
         :
     else
         require_command adb
-        if ! adb get-state >/dev/null 2>&1; then
+        if ! adb_cmd get-state >/dev/null 2>&1; then
             echo "ERROR: No device is available over adb or fastboot." >&2
             exit 1
         fi
 
         assert_adb_product
         echo "Rebooting device into bootloader"
-        adb reboot bootloader
+        adb_cmd reboot bootloader
         if ! wait_for_fastboot 60; then
             echo "ERROR: Device did not appear in fastboot mode." >&2
             exit 1
@@ -163,7 +195,7 @@ ensure_bootloader_fastboot() {
     is_userspace="$(fastboot_var is-userspace || true)"
     if [ "$is_userspace" = "yes" ]; then
         echo "Rebooting from userspace fastbootd to bootloader fastboot"
-        fastboot reboot bootloader
+        fastboot_cmd reboot bootloader
         if ! wait_for_fastboot 60; then
             echo "ERROR: Device did not return to bootloader fastboot." >&2
             exit 1
@@ -178,8 +210,8 @@ ensure_bootloader_fastboot
 mkdir -p "$OUTPUT_DIR"
 ln -sfn "$(basename "$OUTPUT_DIR")" "$OUTPUT_ROOT/latest"
 
-capture_required "$OUTPUT_DIR/fastboot-devices.txt" "fastboot-devices" fastboot devices
-capture_required "$OUTPUT_DIR/getvar-all.txt" "getvar-all" fastboot getvar all
+capture_required "$OUTPUT_DIR/fastboot-devices.txt" "fastboot-devices" capture_fastboot_devices
+capture_required "$OUTPUT_DIR/getvar-all.txt" "getvar-all" fastboot_cmd getvar all
 if command -v rg >/dev/null 2>&1; then
     rg -i 'avb|custom[_-]?key|verified|device[_-]?state|unlock|secure|slot|product' \
         "$OUTPUT_DIR/getvar-all.txt" >"$OUTPUT_DIR/bootloader-hints.txt" || true
@@ -258,7 +290,7 @@ fi
 
 if [ "$REBOOT_AFTER_CAPTURE" = "yes" ]; then
     echo "Rebooting device back to Android"
-    fastboot reboot >/dev/null 2>&1 || true
+    fastboot_cmd reboot >/dev/null 2>&1 || true
 fi
 
 echo "Saved bootloader-state bundle to: $OUTPUT_DIR"
