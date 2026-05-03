@@ -133,6 +133,28 @@ there were no `frame_done`, `retire`, or `vsync` trace hits. These runs close
 the stock 120 Hz refresh command as accepted-but-insufficient and do not change
 the D6 result.
 
+Post-audit continuation note 5: Clear ACM trace-wide probes `130` and `131`
+also completed unattended and returned Clear to stock Android. `130`
+(`bootimg-d6-clear-drm-rm69260-mode120-trace-wide-acm-130`,
+`boot.img sha256=8a46de4721f42dc46b3ec538bc24f5b76ca9c01b0ad0803aede12d86f78c1a1d`)
+is only a timing-negative: without the 4 second card0 settle delay used by the
+successful first-frame payloads, `drm-target-smoke` failed at `atomic_cap` with
+`errno=25`. `131`
+(`bootimg-d6-clear-drm-rm69260-mode120-trace-wide-acm-131`,
+`boot.img sha256=37d80dec0fa711146d0c35c9ee0bef044582dd7dd24779656caef913695936e6`)
+restored that delay and completed with `payload_done ... failures=0`. It
+confirmed that the first-frame 120 branch reaches the late SDE/DSI path:
+`compact=r=ok,st=atomic_foreground`, connector `62`, CRTC `164`, plane `86`,
+`fb=71`, full `1260x2800` geometry, RM `CTRL_ENGINE=ON` / `VIDEO_ENGINE=ON`
+by post3/post15/posthold, Cesta `dsi0 en:1`, SDE commit/kickoff, DSI kickoff,
+CRTC frame-event work, fence signal, repeated video vblank IRQ/callbacks, DSI
+command-DMA wait, and DSI ISR. It still did not produce visible-display
+evidence: `num_bl_frames=0`, userspace `VSYNC=0`, measured FPS/frame count
+returned to zero, exact `frame_done`, `framedone`, `retire`, `signal_frame`,
+and `vsync` trace terms were absent, and `_sde_encoder_wait_timeout` appeared.
+This closes broad trace widening on the live first-frame 120 path and does not
+change the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
