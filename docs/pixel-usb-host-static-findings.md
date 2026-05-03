@@ -935,3 +935,26 @@ This payload remains attended or semi-attended only. It needs the operator to
 move P-MUSTANG to the powered hub/keyboard during the 60-second switch window,
 and 014 showed this family may require Power+Volume Down before stock
 `init_boot_b` can be restored.
+
+Build-only artifact, 2026-05-03T23:36Z:
+
+- Image:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait/init_boot.img`
+- Image sha256:
+  `33196a28b57941c008741551d1f77c8f82923988cba9f2d5a7d82f275b8e3558`
+- Source commit:
+  `3f0a1fc652dc6897ce344fd9b558fb035e803828`
+- Payload sha256:
+  `58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70`
+- Build log sha256:
+  `73f414dadcbbab2a75d1ade5636f935119bf4f07e56e4c5120df7b2d50a86d10`
+- Inputs sha256:
+  `c8ae5e0b97d49cf033c90a3e0db0b351232f6475ddc60744e1fbcf204150d8e3`
+- Capsule:
+  `docs/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-capsule.yaml`
+
+Unpack/AVB verification found `expose-tool`, `expose-rc`,
+`expose-modules.load`, `init`, and `init.expose-stock` in the ramdisk and a
+valid `init_boot` AVB footer. The no-root unpack command could not recreate
+device nodes under `dev/`, which is expected for a non-root cpio extraction and
+does not affect the file-presence check.

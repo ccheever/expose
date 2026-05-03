@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-03T23:32:31Z
+Updated: 2026-05-03T23:36:25Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -21,7 +21,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 
 ## Next Work
 
-- Next unattended: build and document the 017 source-backed orientation/VBUS/root-port diagnostic artifact; do not run phone-side payloads unattended.
+- Next unattended: continue source review for a single-variable successor after 017, and monitor other Pixel lanes for stock/bootloader admission facts; do not run phone-side payloads unattended.
 - Next semi-attended: `pixel-d4-direct-role-vbus-rootdiag-017-attended-wait` only after board claims, operator hub move, and recovery plan are explicit.
 - Next attended: run 017 with P-MUSTANG moved from build-machine USB to the powered hub/keyboard during the 60-second switch window, then move it back or use manual bootloader recovery if needed.
 - Work explicitly not worth repeating: direct-cable keyboard claims, the read-only `gcpm` artifact unchanged, the 016 stock Type-C role trigger unchanged, arbitrary new role-write ladders without a named TCPC/VBUS/xHCI delta, and Pixel destructive rootfs work before a rootfs target decision.
@@ -33,7 +33,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-03T21:00:27Z | preflight for `pixel-d4-card0-gcpm-durable-nohandoff-015` | ready | `docs/pixel-d4-card0-gcpm-durable-nohandoff-015-capsule.yaml` | Pixel visible on `build-machine`, stock booted, slot `_b`, artifact SHA matched |
 | 2026-05-03T21:13:33Z | `pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z` | negative, recovered | `docs/d6-fleet/runs/20260503T210139Z-p-mustang-gcpm-durable-015.md` | Durable metadata retained; hub reached PD sink/device state, but `gcpm`, xHCI, USB devices, and HID were absent |
 | 2026-05-03T22:50:00Z | `pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z` | negative, recovered | `docs/d6-fleet/runs/20260503T223738Z-p-mustang-stockrole-durable-016.md` | Durable metadata retained; hub reached PD, stock Type-C source/host trigger did not move c450/desired role out of device mode |
-| 2026-05-03T23:32:31Z | `pixel-d4-direct-role-vbus-rootdiag-017-attended-wait` | payload source staged; not run | `src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc` | Source-backed successor keeps 014 writes but adds durable Type-C orientation/VBUS/root-port/HID/kmsg captures |
+| 2026-05-03T23:36:25Z | `pixel-d4-direct-role-vbus-rootdiag-017-attended-wait` | build-only artifact ready; not run | `docs/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-capsule.yaml` | Source-backed successor keeps 014 writes but adds durable Type-C orientation/VBUS/root-port/HID/kmsg captures; image sha256 `33196a28b57941c008741551d1f77c8f82923988cba9f2d5a7d82f275b8e3558` |
 
 ## Risks
 

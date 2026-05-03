@@ -1,0 +1,124 @@
+capsule_version: 1
+attention_class: attended
+lane_id: P-MUSTANG
+llp:
+  - LLP 0130
+  - LLP 0134
+
+device:
+  name: Pixel 10 Pro XL Porcelain
+  serial: 58160DLCQ001ZL
+  product: mustang
+  expected_slot: _b
+  expected_post_run_state: stock Android CP1A.260405.005
+
+host:
+  name: build-machine
+  transport: ssh
+  serial_pinning:
+    adb: adb -s 58160DLCQ001ZL
+    fastboot: fastboot -s 58160DLCQ001ZL
+  wifi_adb_expected: false
+
+board_claims:
+  build_only_status: no physical resources claimed to build this artifact
+  future_phone_run_required_claims:
+    - operator
+    - build-machine-adb-server
+    - build-machine-fastboot
+    - build-machine-usb-p-mustang
+    - powered-hub-keyboard
+  future_phone_run_conditional_claims:
+    - metadata-destructive-write if the active board policy treats /metadata/aconfig evidence as a destructive-write lock
+  future_phone_run_status: not authorized while the operator is away
+
+topology:
+  start: Pixel attached to build-machine direct USB for serial-pinned fastboot flash and boot
+  attended_switch_1: move Pixel to powered hub with keyboards during the 60-second switch window
+  attended_switch_2: move Pixel back to build-machine before or during recovery, unless manual bootloader recovery is needed
+  no_unattended_hub_movement: true
+
+artifact:
+  label: pixel-d4-direct-role-vbus-rootdiag-017-attended-wait
+  source_commit: 3f0a1fc652dc6897ce344fd9b558fb035e803828
+  image_path: /home/ccheever/expose-build/images/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait/init_boot.img
+  image_sha256: 33196a28b57941c008741551d1f77c8f82923988cba9f2d5a7d82f275b8e3558
+  build_log: /home/ccheever/expose-build/images/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait/build.log
+  build_log_sha256: 73f414dadcbbab2a75d1ade5636f935119bf4f07e56e4c5120df7b2d50a86d10
+  inputs: /home/ccheever/expose-build/images/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait/inputs.txt
+  inputs_sha256: c8ae5e0b97d49cf033c90a3e0db0b351232f6475ddc60744e1fbcf204150d8e3
+  payload_rc: src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc
+  payload_rc_sha256: 58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70
+  payload_tool_sha256: 6bde8bf7b4c04ff659e06919b00098bf4b582afafdb65fad66363e92fb02fda7
+  module_list: scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load
+  module_list_sha256: e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66
+  sha256sums: /home/ccheever/expose-build/images/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait/SHA256SUMS
+
+build:
+  wrapper_mode: expose-init-poll-no-handoff-with-build-prop
+  stage0_seconds: 300
+  control_seconds: 240
+  durable_evidence: true
+  exit_bootloader: true
+  module_count: 115
+  unpack_check:
+    present:
+      - expose-tool
+      - expose-rc
+      - expose-modules.load
+      - init
+      - init.expose-stock
+    avb_partition_name: init_boot
+    avb_footer_preserved: true
+
+writes:
+  phone_partition_write: temporary init_boot_b flash through the Pixel D1b runner
+  payload_role_writes:
+    - /sys/module/dwc_dptx/parameters/dp_enabled = 0
+    - /sys/class/typec/port0/port0.0/mode1/active = no
+    - /sys/class/usb_role/c450000.usb3-role-switch/role = host
+    - /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role = host
+    - /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role = host
+  payload_metadata_writes:
+    - /expose-metadata/aconfig/expose-pixel-d4-017-*.txt
+  rootfs_or_userdata_write: false
+
+runner:
+  script: scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+  required_env:
+    ANDROID_SERIAL: 58160DLCQ001ZL
+    FASTBOOT_SERIAL: 58160DLCQ001ZL
+    PROBE_LABEL: pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-run-<timestamp>
+    PROBE_INIT_BOOT_IMAGE: /home/ccheever/expose-build/images/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait/init_boot.img
+    EXPECTED_PROBE_INIT_BOOT_SHA256: 33196a28b57941c008741551d1f77c8f82923988cba9f2d5a7d82f275b8e3558
+    METADATA_ACONFIG_PATTERNS: expose-pixel-d4-017-*.txt
+    DURABLE_STAGE0_MARKER_PATH: /metadata/aconfig/expose-pixel-d4-017-marker-done.txt
+  suggested_timeouts:
+    WAIT_FOR_FASTBOOT_RETURN_SECONDS: 1500
+    RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS: 600
+    USB_POLL_INTERVAL_SECONDS: 5
+
+proof:
+  primary: retained metadata-aconfig bundle contains marker_done plus Type-C orientation/power, role-switch, power-supply, xHCI/root-hub, USB descriptor, HID/input, and kmsg files
+  positive_signal: powered-hub attach reaches host/source with downstream 1-1 or 2-1 descriptors and HID/input
+  split_signal: xHCI/root hubs appear, but Type-C orientation, C410/MAX77759 role, root-hub authorization, or kmsg state identifies the missing downstream-connect step
+  disproof_signal: orientation/PD/root-hub state is stock-like but no downstream connect or HID/input appears by t+60
+
+stop_conditions:
+  - wrong adb or fastboot serial
+  - fastboot product is not mustang
+  - Pixel is not on slot _b before flash
+  - operator unavailable for the hub move and possible manual bootloader recovery
+  - powered hub and keyboard cannot be physically attached during the switch window
+  - board claims are not clear before the future phone run
+
+restore:
+  image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img
+  expected_action: serial-pinned fastboot flash init_boot_b, then reboot
+  manual_recovery_expected: possible; 014 required Power+Volume Down after no adb/fastboot target
+  expected_post_restore: stock Android boot_completed=1 and CP1A.260405.005 fingerprint
+
+post_run_board_update:
+  lane_file: docs/d6-fleet/lanes/p-mustang.md
+  run_file: docs/d6-fleet/runs/<timestamp>-p-mustang-direct-role-vbus-rootdiag-017.md
+  status: record positive, negative, split, or inconclusive evidence and release claimed resources
