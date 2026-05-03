@@ -53,6 +53,14 @@ Do not run the drill unless the Windows-side `boot.img` hash is exactly:
 51a2195a634871545c5926c1ebf50ced0da6fa4fa84187634667ed94fab74f83
 ```
 
+Staging check completed 2026-05-03T23:41:59Z without touching the phone:
+
+```text
+exists=True
+sha256=51a2195a634871545c5926c1ebf50ced0da6fa4fa84187634667ed94fab74f83
+path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-clear-drm-rm69260-sgm-force-hid-060c\boot.img
+```
+
 ## Command
 
 Run only after the board claims and local lock are in place.
