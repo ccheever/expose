@@ -1,0 +1,170 @@
+# Pixel 10 Pro XL - D6 Rootfs Target Decision
+
+**Status:** Draft (not approved for destructive Pixel writes)
+**Required by:** LLP 0120 S1 storage/rootfs planning for a Pixel D6 hedge
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-05-03
+**Related:** LLP 0108, LLP 0116, LLP 0120, LLP 0126, LLP 0130, LLP 0134,
+`docs/pixel-s0p-platform-device-diagnostic.md`,
+`docs/d6-fleet/lanes/p-green.md`
+
+## Proposed Decision
+
+**Leading D6 rootfs target: `metadata`, with destructive use explicitly
+blocked until P-GREEN proves bootloader baseline, unlock, and restore.**
+
+This is a planning decision, not a write approval. The Pixel D6 rootfs need is
+small: busybox, a tiny init/shell loop, marker files, and evidence written by
+Expose-owned PID 1. `metadata` is the only current Pixel candidate that is
+small, non-slotted, visible from the proven `init_boot` wrapper lane, already
+used by Pixel stage0 for bounded durable markers, and recoverable through the
+factory image's wipe path. The price is real: Pixel D4 already uses
+`/metadata/aconfig/boot` for durable evidence, and Android FBE state is coupled
+to metadata. Therefore the first destructive write must be done on P-GREEN only
+after physical-unit restore proof and explicit sign-off.
+
+## Current Gates
+
+No command in this document authorizes a phone-side write. Before the first
+Pixel D6 rootfs write:
+
+1. P-GREEN must complete the serial-pinned bootloader baseline capsule in
+   `docs/d6-fleet/runs/20260503T233302Z-p-green-bootloader-baseline.md`.
+2. P-GREEN must complete the unlock transition and prove a restore path on the
+   same physical serial, `63180DLCQ000AN`.
+3. Pre-write capture must record `fastboot getvar all`,
+   `partition-size:metadata`, `partition-size:userdata`,
+   `partition-size:super`, `current-slot`, `/dev/block/by-name`,
+   `/proc/partitions`, stock fingerprint, and factory-image hashes.
+4. The D6 board must claim P-GREEN for a destructive Pixel storage run and the
+   run capsule must name `metadata` as the only writable target.
+5. Charlie must sign off on this draft or an updated successor.
+
+Until those gates pass, Pixel storage work remains planning, artifact review,
+or read-only capture only.
+
+## Evidence Baseline
+
+- P-GREEN stock admission captured serial `63180DLCQ000AN`, product
+  `mustang`, Pixel 10 Pro XL, build
+  `google/mustang/mustang:16/CP1A.260305.018/14887507:user/release-keys`,
+  Android slot property `_a`, locked bootloader properties, green verified
+  boot, and `flash_locked=1`. Evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260503T232923Z-p-green-admission-stock`,
+  indexed by `SHA256SUMS` sha256
+  `1e65df4c0547df50f88580d41ec1c827fdcf167475dd50db326bbee01ce5fd81`.
+- P-GREEN stock `/dev/block/by-name` shows `metadata -> /dev/block/sdb10`,
+  `super -> /dev/block/sdb31`, `userdata_exp.ai -> /dev/block/sdb34`, and
+  `userdata -> /dev/block/sdb35`. It also shows the device-unique and identity
+  partitions that must not be touched: `efs`, `efs_backup`, `persist`,
+  `modem_userdata`, `trusty_persist`, `trusty_userdata`, `frp`, `mfg_data`,
+  and related bootloader/private state partitions.
+- LLP 0108 recorded the same model's non-slotted partition sizes:
+  `metadata=0x4000000`, `super=0x1fc800000`,
+  `userdata=0x7d2b15000`, with `super`, `metadata`, `misc`, and `userdata`
+  present but not slotted. P-GREEN still needs its own fastboot-side size
+  capture before any write.
+- The staged CP1A.260405.005 Pixel factory image on `build-machine` has
+  `fastboot-info.txt` entries `if-wipe erase userdata` and
+  `if-wipe erase metadata`. That proves the official wipe flow includes
+  metadata erase, but it does not by itself prove P-GREEN restore, because
+  P-GREEN has not yet been unlocked, flashed, or restored.
+- LLP 0116 and `docs/pixel-s0p-platform-device-diagnostic.md` clear early
+  Tensor storage visibility in the proven Pixel `init_boot` wrapper lane:
+  `google-ufshcd` binds, real block devices appear, `/dev/block/by-name` is
+  stable, `super` logical-partition metadata is readable, and `metadata`
+  mounted read-only before stock handoff.
+- Later Pixel D4 work used `metadata` for small durable marker files under
+  `/metadata/aconfig/boot`, including the Type-C ladder live marker. One run
+  showed an SELinux-label mistake, and the follow-up fixed the intended
+  `aconfig_storage_metadata_file` label. That history is a reason to isolate
+  D6 rootfs files outside `aconfig/`, not a reason to write metadata casually.
+
+## Candidates Considered
+
+| Candidate | Evidence | Decision |
+| --- | --- | --- |
+| `metadata` | Non-slotted; 64 MiB on same-model baseline; P-GREEN maps it to `sdb10`; stage0 has mounted it read-only and later read-write for tiny D4 markers; factory wipe flow can erase it. | Leading target, still gated. Use only after P-GREEN restore proof and sign-off. |
+| `userdata` | Large non-slotted storage; P-GREEN maps it to `sdb35`; factory wipe flow can erase it. | Fallback only. It is FBE-coupled, wipes user state, and is not needed for D6's tiny rootfs. |
+| `userdata_exp.ai` | P-GREEN maps it to `sdb34`; purpose is device/vendor-specific and not yet characterized. | Reject for D6. Treat as device/vendor data until an LLP says otherwise. |
+| `super` | Large non-slotted dynamic-partition container; Pixel S0.P reads its logical-partition geometry magic. | Reject. It is the logical partition container for Android system/vendor/product state. |
+| Boot chain: `boot`, `init_boot`, `vendor_boot`, `vendor_kernel_boot`, `dtbo`, `vbmeta*`, `pvmfw` | Slotted boot and AVB-sensitive surface already used for transient probes and restore. | Reject as rootfs storage. D6 may boot from host-supplied images, but rootfs persistence must not live in boot-chain partitions. |
+| Identity/private state: `efs`, `efs_backup`, `persist`, `modem_userdata`, `trusty_persist`, `trusty_userdata`, `frp`, `mfg_data`, `devinfo`, `blenv`, `pinfo`, `rdbl` | Device identity, modem, Trusty, factory, anti-theft, bootloader, or private state. | Reject categorically. Do not include these in destructive experiments. |
+
+## Metadata Constraints
+
+The D6 layout must avoid the existing Pixel D4 marker namespace:
+
+- D4 / instrumentation markers stay under `/expose-metadata/aconfig/` and,
+  where stock Android readback is needed, `/metadata/aconfig/boot/`.
+- D6 rootfs files use `/expose-metadata/d6/` only:
+  `/expose-metadata/d6/bin/busybox`,
+  `/expose-metadata/d6/init`,
+  `/expose-metadata/d6/marker.txt`, and
+  `/expose-metadata/d6/evidence/`.
+- The first write should create only the minimum files needed for D6
+  persistence. No recursive format, no partition table edits, and no writes to
+  sibling by-name targets.
+- The D6 run capsule must record whether stock Android is expected to relabel,
+  ignore, or complain about `/metadata/d6`. D6 proof comes from the Expose
+  shell readback across power cycle, not from stock Android browsing the files.
+
+## FBE And Recovery Consequences
+
+Metadata is not device identity, but it is not disposable scratch space either.
+It participates in Android's FBE and recovery state. Erasing or corrupting it
+can force a userdata wipe before stock Android becomes usable again.
+
+That consequence is acceptable only on a unit assigned to the sacrificial Pixel
+storage lane. For now that unit is P-GREEN after admission and qualification;
+Porcelain/P-MUSTANG should remain the controlled Pixel evidence lane.
+
+## First Destructive Write Shape
+
+Pre-write:
+
+1. Claim the D6 board resources for `build-machine`, P-GREEN USB, and the
+   destructive Pixel metadata run.
+2. Confirm `adb` and `fastboot` serials are `63180DLCQ000AN`; abort on any
+   product other than `mustang`.
+3. Capture stock Android and bootloader baselines, including the fastboot
+   partition sizes listed in "Current Gates".
+4. Save a host-side metadata image if stage0 or recovery can read it safely:
+   `dd if=/dev/block/by-name/metadata of=<host>/metadata-pre-d6.img bs=1M`.
+5. Confirm the staged stock `init_boot`, factory image, and wipe-capable
+   restore flow are still present and hash-verified.
+
+Write:
+
+1. Boot the signed-off Pixel D6 image through the proven `init_boot` wrapper
+   lane.
+2. Mount `/dev/block/by-name/metadata` as the existing Pixel stage0 path does.
+3. Create only `/expose-metadata/d6/...` files needed for the rootfs and
+   marker proof.
+4. Unmount metadata before reboot or handoff.
+
+Power-cycle proof:
+
+1. Power off the device.
+2. Re-enter the documented Expose boot path.
+3. From the on-screen Expose shell, read
+   `/expose-metadata/d6/marker.txt` and record the exact contents.
+
+Rollback:
+
+1. Use `fastboot -s 63180DLCQ000AN erase metadata` as the first expected
+   rollback if P-GREEN has already proven that path.
+2. If stock Android does not recover cleanly, use the staged factory image
+   flow with wipe, which includes `erase userdata` and `erase metadata`.
+3. Re-capture stock fingerprint, fastboot partition sizes, slot state, and
+   lock/unlock state after rollback.
+
+## Open Questions
+
+- P-GREEN fastboot-side slot and partition-size facts are still missing.
+- P-GREEN restore has not been proven, so rollback is a design, not evidence.
+- The exact stock Android behavior after `/metadata/d6` files exist is not yet
+  recorded.
+- Pixel D6 still lacks D4 keyboard input, an on-screen shell loop, and a final
+  no-handoff/control story, so this decision only removes one storage-planning
+  blocker.
