@@ -1,0 +1,182 @@
+# D6 Unattended Completion Audit - 2026-05-03
+
+**Status:** Blocked; D6 not achieved
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-05-03
+**Related:** `docs/d6-on-device-shell-demo.md`, `docs/nothing-rootfs-target-decision.md`, `docs/nothing-phone-usb-host-static-findings.md`, `docs/nothing-phone-4a-pro-display-path-decision.md`, `docs/pixel-usb-host-static-findings.md`, `docs/pixel-display-path-decision.md`, LLP 0120, LLP 0126, LLP 0130
+
+This audit records the end state of the unattended D6 attempt requested on
+2026-05-03. It is intentionally stricter than the probe logs: proxy progress
+such as root hubs, committed DRM state, or staged rootfs bundles is counted
+only when it covers a D6 requirement directly.
+
+## Objective Restatement
+
+Achieve D6 on both a Nothing Phone (4a) Pro and Pixel 10 Pro XL while the
+operator is absent. The unattended constraint means no request for the
+operator to:
+
+- move a phone between the host cable and powered hub;
+- press keys on a physical keyboard;
+- read or confirm the phone screen;
+- connect a keyboard, hub, cable, KVM, or USB switching rig.
+
+For each phone, D6 requires the demo contract in
+`docs/d6-on-device-shell-demo.md`: Expose-built kernel, Expose-owned PID 1
+with no stock `/init` handoff, repeatable boot path, visible built-in-display
+text, physical USB-C keyboard characters in an on-screen shell, rootfs file
+write, persistence across reboot and physical power cycle, recovery docs, and
+recorded evidence/control transition through the USB-host keyboard phase.
+
+## Prompt-To-Artifact Checklist
+
+| Requirement | Nothing evidence | Pixel evidence | Audit result |
+| --- | --- | --- | --- |
+| Work unattended, with no operator screen read, keypress, or cable movement | Current Clear and silver stock health can be checked by serial-pinned ADB. Unattended no-hub probes are allowed by LLP 0130 only when they do not require hub movement or keyboard proof. | Current Pixel stock health can be checked by serial-pinned ADB. Corrected probe 013 ran and recovered without operator action. | Partial. Health checks and no-hub probes are unattended; the remaining keyboard/display proof is not. |
+| Expose-built kernel active | Multiple Nothing temporary boot artifacts exist and run under Expose stage0. | Pixel D3/D4/013 artifacts run under Expose stage0. | Partial. Existing artifacts prove this for specific runs, but no final D6 image is locked for both phones. |
+| Expose-owned PID 1; no stock `/init` handoff during demo | No-handoff Stage0 payloads exist in the Nothing D1/D3/D4 lanes. | Pixel no-handoff D3/D4 payloads exist and corrected 013 used the direct role-write stage0 path. | Partial. This is demonstrated in probe lanes, not in a completed D6 shell demo. |
+| Repeatable boot path from stock baseline | Nothing temporary boot and recovery flows are proven on Clear/silver. | Pixel temporary boot plus recovery-watch stock restore are proven; corrected 013 returned to stock. | Partial. Repeatable probe boot exists; D6 reproduction doc is still a stub until a winning lane is locked. |
+| Visible built-in display text | Nothing RM69260 commits latch but remain not D3-visible: `num_bl_frames=0`, VSYNC/fps/frame accounting stay dead; see `docs/nothing-phone-4a-pro-display-path-decision.md`. | Pixel has an attended human-observed D3 visible DRM/KMS path; see `docs/pixel-display-path-decision.md`. | Missing for unattended D6. Nothing display is not proven visible; Pixel visibility was attended and not tied to completed keyboard/rootfs proof. |
+| Physical USB-C keyboard produces characters in on-screen shell | Nothing Clear run 194 proves powered-hub HID/input enumeration after manual cable switch; 195 captures evdev key events; 196 triggers a stage0 action; 198 proves one-line shell semantics. All require manual switch and physical typing. | Pixel stock Android hub topology is proven, and stage0 direct role-write 013 creates xHCI/root hubs. Under the current build-machine cable, USB devices stay root hubs only and HID is empty. | Missing. Nothing keyboard proof is attended-only; Pixel lacks a downstream keyboard in current unattended topology. |
+| File written from shell to on-device rootfs | Nothing metadata target selected and non-destructive rootfs bundle staged; metadata writes under `/expose-metadata/aconfig/` are proven by D4 evidence. Charlie sign-off for D6 destructive metadata write is still unchecked. | Pixel has no D6 rootfs target decision or shell write proof. | Missing. Nothing has staging and target decision, not approved D6 shell write; Pixel lacks rootfs write proof. |
+| File survives reboot and physical power cycle | Nothing metadata persistence is proven for evidence files across reboot to stock Android; D6 rootfs marker across power cycle is not run. | No Pixel D6 rootfs marker persistence proof. | Missing. |
+| Evidence/control transition through USB-host keyboard phase | Nothing same-boot Mac HID control works before host transition, and powered-hub keyboard works after manual switch, but the transition itself is attended and loses the Mac control cable. | Pixel corrected 013 records pre/post durable root-hub state but has no downstream HID device. | Missing. No unattended transition has both control/evidence and physical keyboard proof. |
+| Recovery / repro docs complete | `docs/d6-on-device-shell-demo.md` is a stub. Nothing rootfs target/recovery decision is drafted. Pixel and Nothing static findings record many lane states. | Pixel recovery docs and static findings are updated; D6 demo recipe is not complete. | Missing. |
+
+## Current Device State
+
+At the end of this audit, all attached devices were back in stock Android:
+
+```text
+Clear Nothing 00339362A001843:
+sys.boot_completed=1
+fingerprint=Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys
+slot=_a
+
+Silver Nothing 00339362A000940:
+sys.boot_completed=1
+fingerprint=Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys
+slot=_a
+
+Pixel 58160DLCQ001ZL:
+sys.boot_completed=1
+fingerprint=google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys
+slot=_b
+```
+
+The repo was clean on `main` at `532cc28` (`Advance unattended D6 prep`) when
+this audit started.
+
+## Pixel Topology Audit
+
+Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
+
+- image:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-rebuilt-20260503T110500Z/init_boot.img`
+- image sha256:
+  `1d0d0e4ad441e6f8d057048bb425d549fd77dd0a5d270cd47699e55a8c6234cf`
+- run summary:
+  `/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260503T105854Z.summary.txt`
+- pulled durable files:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T111022Z/durable-013`
+
+The durable result shows `c450` and desired role changed from `device` to
+`host`, and `c400000.dwc3` gained `xhci-hcd.3.auto`. `/sys/bus/usb/devices`
+contained only `usb1`, `usb2`, `1-0:1.0`, and `2-0:1.0`; `1-1` descriptors
+returned `open_errno=2`; HID and hidraw listings were empty. This proves the
+direct role-write host-controller path, not keyboard enumeration.
+
+Host capability checks also close the software-emulated-keyboard idea for the
+current physical layout:
+
+- `build-machine` sees Pixel as a Google USB device on Bus 005 Port 001.
+- `build-machine` has no `/sys/class/udc`, so it cannot become a USB device
+  and emulate HID over the same cable.
+- The JetKVM `1d6b:0104` multifunction gadget is attached to `build-machine`
+  as a HID/storage device for that host; it is not downstream of the Pixel.
+- The local Mac has no Linux USB gadget surface.
+
+Therefore the Pixel cannot receive a physical USB keyboard over the current
+unattended tether. Another direct-cable role-write rerun would only reproduce
+root hubs without downstream devices.
+
+## Nothing Topology Audit
+
+The Nothing USB-host lane has stronger keyboard progress than Pixel, but its
+successful keyboard evidence is explicitly attended:
+
+- run 190 validates `/sys/class/usb_role/a600000.ssusb-role-switch/role=host`
+  as the controller host trigger and creates xHCI/root hubs;
+- run 194 uses a manual switch from Mac fastboot cable to powered hub and
+  proves downstream hub + keyboard HID/input enumeration;
+- run 195 synthesizes `/dev/input` and records real key events;
+- run 196 uses `A,S,D,ENTER` to trigger a durable stage0 control action;
+- run 198 proves one-line shell semantics from the same physical topology;
+- build-only 199 stages multi-command shell-session semantics;
+- build-only 200 stages a display-materialization retry with the MSM DRM
+  module closure.
+
+Those are not unattended D6 evidence because the operator must move Clear from
+the Mac control cable to the powered hub/keyboard topology and type on the
+keyboard. The current Mac-control topology can drive Stage0 HID before the
+switch, but after the phone changes to host mode the direct Mac cable is not a
+downstream keyboard.
+
+The Nothing display lane is also still not D6-visible. The corrected RM69260
+surface accepts and latches atomic commits, powers DSI/SDE engines in several
+probes, and keeps DRM core state alive, but `num_bl_frames`, VSYNC, measured
+FPS, and frame accounting remain absent. `docs/nothing-phone-4a-pro-display-path-decision.md`
+requires the next display probe to be source/stock-informed around a named
+panel-feature, display-power, refresh, frame-event, or video-engine side
+effect, not another generic KMS write.
+
+## Rootfs Audit
+
+Nothing has a credible D6 rootfs target but not an approved D6 write:
+
+- primary target decision: `metadata`;
+- prewrite baseline:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles/20260503T104147Z-clear-d6-prewrite/`;
+- non-destructive rootfs bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/d6-rootfs-bundles/20260503T111636Z-nothing-d6-metadata-rootfs/`;
+- payload bytes: `2,368,975`;
+- tarball sha256:
+  `2dcf18d96342788b698a0d31a475050b12953c81c8b182f8e575fafa82c7676d`.
+
+The destructive write is intentionally not run: `docs/nothing-rootfs-target-decision.md`
+still requires Charlie sign-off before the first S1b metadata write. Pixel has
+no equivalent D6 rootfs target decision or persistence proof.
+
+## Blocker
+
+The active goal is blocked by hardware topology and one missing Nothing display
+breakthrough:
+
+1. Pixel needs a real downstream USB device, a validated gadget-capable
+   intermediary, or the LLP 0131 USB switching/control rig. The current
+   build-machine cable cannot be converted into a keyboard in software.
+2. Nothing needs the powered-hub/keyboard topology without manual cable
+   movement, or a validated switching rig that can perform the Mac-control to
+   hub-keyboard transition unattended.
+3. Nothing still lacks a proven visible built-in display path long enough to
+   host the D6 shell.
+4. D6 rootfs destructive writing remains gated on explicit sign-off, and Pixel
+   rootfs persistence is not started.
+
+## Next Productive Actions
+
+No further unattended phone run should be promoted as D6 evidence unless one
+of these preconditions changes:
+
+- Pixel is already attached to a powered hub/keyboard topology with a control
+  route that does not require manual cable movement;
+- a validated USB switching/gadget rig can put a keyboard downstream of Pixel
+  or move Nothing from Mac control to hub/keyboard automatically;
+- Nothing display work lands a source-backed RM69260 side effect that produces
+  visible built-in display text;
+- Charlie signs off on the Nothing metadata D6 write after the display and
+  keyboard shell path is actually ready.
+
+Until then, the safe work is build/static/doc preparation: source-backed
+Nothing display analysis, Pixel/Nothing run-capsule preparation for an
+already-hubbed topology, and rig integration.
