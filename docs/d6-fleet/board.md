@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-03T23:38:31Z
+Updated: 2026-05-03T23:39:36Z
 Operator status: away
 
 ## Resource Claims
@@ -27,7 +27,7 @@ Operator status: away
 | Lane | Agent | Risk role | State | Last evidence | Next unattended | Next attended | Blocker |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | N-CLEAR | Codex N-CLEAR | integration | active-static | `docs/d6-unattended-completion-audit-2026-05-03.md` note 16 / `docs/d6-fleet/lanes/n-clear.md` | source-backed RM69260/SDM side-effect analysis after BL-scale closure | display probe only after a named candidate + capsule; keyboard/rootfs only after visible text | Nothing display scanout still not visible; hub keyboard topology is attended; D6 metadata write lacks sign-off |
-| N-SILVER | Codex N-SILVER lane | controlled-evidence | blocked/static | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | source review of RM69260 post-kickoff/frame-accounting gap and latest plane-meta target | one-variable Silver display run only after board claim, capsule, and transport recovery/confirmation | RM69260 first-frame commits latch but no sustained VSYNC/FPS/`num_bl_frames`; Silver may need physical recovery after packet-DCS instability |
+| N-SILVER | Codex N-SILVER lane | controlled-evidence | blocked/static-built | `docs/d6-fleet/lanes/n-silver.md` (`149` artifact) | source review of RM69260 post-kickoff/frame-accounting gap before spending Silver transport | one-variable Silver display run only after board claim, capsule, and transport recovery/confirmation | Current plane-metadata boot image is built but not run; RM69260 first-frame commits latch without sustained VSYNC/FPS/`num_bl_frames`; Silver may need physical recovery after packet-DCS instability |
 | N-PINK | Codex N-PINK | sacrificial | blocked/static | `docs/d6-fleet/runs/20260503T233742Z-n-pink-static-candidate-audit-001.md` | prepare a fresh current-stock Pink rebuild/capsule or select a documented Clear-built display image for an attended repeat; no phone claim needed | installed `boot_a`, hub-from-start, service-tool, EDL, and first metadata writes need operator presence or explicit semi-attended approval | Existing bare Pink metadata/evidence images are not acceptable next-run inputs; no same-boot control or D6 display/input/rootfs proof |
 | P-MUSTANG | Codex P-MUSTANG | controlled-evidence | blocked/artifact-ready | `docs/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-capsule.yaml` | source review for a single-variable successor after 017; monitor other Pixel admission facts | run 017 with operator hub move and possible manual bootloader recovery | 014 reaches xHCI/root hubs but no downstream hub; 015/016 reach PD but remain device/sink |
 | P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-blocked-semi-attended | `docs/d6-fleet/runs/20260503T233756Z-p-green-vbus-rootdiag-handoff.md` | monitor P-MUSTANG 017 result for a source-backed Green follow-up; no phone work unattended | bootloader capture, unlock, restore proof, qualification smoke, then possible 017 handoff | bootloader-side baseline / restore proof |
