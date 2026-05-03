@@ -958,3 +958,45 @@ Unpack/AVB verification found `expose-tool`, `expose-rc`,
 valid `init_boot` AVB footer. The no-root unpack command could not recreate
 device nodes under `dev/`, which is expected for a non-root cpio extraction and
 does not affect the file-presence check.
+
+### Conditional Post-017 Candidate: MAX77759 USB Data-Switch Enable (2026-05-03)
+
+Source review after staging 017 found one concrete single-variable successor,
+but it should stay conditional until 017 is run. In the public Pixel common
+source, `drivers/usb/typec/tcpm/tcpci_maxim_core.c` defines the MAX77759 TCPC
+vendor USB switch register as `TCPC_VENDOR_USBSW_CTRL = 0x93`, with
+`TCPC_VENDOR_USBSW_CTRL_ENABLE_USB_DATA = 0x9` and disable value `0`. The
+driver callback `max_tcpci_set_partner_usb_comm_capable()` writes that register
+when TCPM reports whether the partner is USB-communication capable.
+
+The callback is not an arbitrary side effect. `drivers/usb/typec/tcpm/tcpci.c`
+wires it into `tcpc.set_partner_usb_comm_capable`, and
+`drivers/usb/typec/tcpm/tcpm.c` calls it in the PD negotiation states:
+
+- source path: after accepting a sink request, using `RDO_USB_COMM`;
+- sink path: after seeing source capabilities, using `PDO_FIXED_USB_COMM`;
+- reset path: clears the flag on port reset.
+
+This explains a plausible 014/017 split. A direct write to the Google role
+switch can drive DWC3 into host and create `xhci-hcd.*.auto` plus root hubs,
+but it may bypass the TCPM PD state transition that tells MAX77759 to connect
+the physical USB data path. If the TCPC data switch remains disabled, the root
+hub can exist while no downstream `1-1` or `2-1` device ever connects.
+
+Decision rule after 017:
+
+- If 017 proves downstream `1-1`/`2-1` plus HID/input, this candidate is
+  obsolete.
+- If 017 shows no xHCI/root hubs, this candidate is not first; stay on the
+  DWC3/role-switch path.
+- If 017 shows xHCI/root hubs, non-none orientation, and no downstream device,
+  and kmsg lacks a positive `usb_comm capable true` style transition, then the
+  next Pixel variable should be MAX77759 USB data-switch enablement.
+
+Do not implement that variable as another userspace role ladder. The register
+is behind the TCPC/SPMI/regmap driver path (`spmi-0/0-04` on stock Pixel), and
+there is no documented stage0 sysfs knob for raw `0x93` access. The safer
+implementation route is a source-backed kernel change or tiny helper that uses
+the existing TCPCI/MAX77759 driver path, captures before/after evidence, and
+is run first on P-GREEN after admission/restore proof. P-MUSTANG should remain
+the controlled-evidence lane until 017 names the split.

@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-03T23:41:59Z
+Updated: 2026-05-03T23:44:24Z
 Operator status: away
 
 ## Resource Claims
@@ -29,7 +29,7 @@ Operator status: away
 | N-CLEAR | Codex N-CLEAR | integration | active-static | `docs/d6-unattended-completion-audit-2026-05-03.md` note 16 / `docs/d6-fleet/lanes/n-clear.md` | source-backed RM69260/SDM side-effect analysis after BL-scale closure | display probe only after a named candidate + capsule; keyboard/rootfs only after visible text | Nothing display scanout still not visible; hub keyboard topology is attended; D6 metadata write lacks sign-off |
 | N-SILVER | Codex N-SILVER lane | controlled-evidence | blocked/static-built | `docs/d6-fleet/lanes/n-silver.md` (`149` artifact) | source review of RM69260 post-kickoff/frame-accounting gap before spending Silver transport | one-variable Silver display run only after board claim, capsule, and transport recovery/confirmation | Current plane-metadata boot image is built but not run; RM69260 first-frame commits latch without sustained VSYNC/FPS/`num_bl_frames`; Silver may need physical recovery after packet-DCS instability |
 | N-PINK | Codex N-PINK | sacrificial | queued-attended | `docs/d6-fleet/runs/20260503T234030Z-n-pink-sgm-force-060c-repeat-camera.md` | none for the queued `060c` repeat; Windows artifact exists and SHA is verified | run `n-pink-sgm-force-060c-repeat-camera` with operator/camera capture; later gates cover hub, service-tool/EDL, and first metadata write | Attended repeat is queued, but no same-boot control or D6 display/input/rootfs proof exists yet |
-| P-MUSTANG | Codex P-MUSTANG | controlled-evidence | blocked/artifact-ready | `docs/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-capsule.yaml` | source review for a single-variable successor after 017; monitor other Pixel admission facts | run 017 with operator hub move and possible manual bootloader recovery | 014 reaches xHCI/root hubs but no downstream hub; 015/016 reach PD but remain device/sink |
+| P-MUSTANG | Codex P-MUSTANG | controlled-evidence | blocked/artifact-ready | `docs/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-capsule.yaml` / MAX77759 USB-switch note in `docs/pixel-usb-host-static-findings.md` | monitor Pixel lanes; no further unattended phone work before 017 | run 017 with operator hub move and possible manual bootloader recovery | 014 reaches xHCI/root hubs but no downstream hub; conditional successor is MAX77759 USB data-switch enablement only if 017 proves root hubs/non-none orientation with no downstream |
 | P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-blocked-semi-attended | `docs/d6-fleet/runs/20260503T233756Z-p-green-vbus-rootdiag-handoff.md` | monitor P-MUSTANG 017 result for a source-backed Green follow-up; no phone work unattended | bootloader capture, unlock, restore proof, qualification smoke, then possible 017 handoff | bootloader-side baseline / restore proof |
 | P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | admission-stock-captured | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | verify official Pixel 10a factory/OTA restore bundle and prepare bootloader-baseline capsule | bootloader capture, unlock, and restore proof | bootloader-side baseline / restore proof |
 
