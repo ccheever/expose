@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-03T23:50:49Z
+Updated: 2026-05-03T23:54:09Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -46,6 +46,7 @@ only after admission and a short qualification phase.
 | 2026-05-03T23:44:46Z | Pixel D6 metadata-rootfs host bundle | artifact | `/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260503T234446Z-pixel-d6-metadata-rootfs` | Built by `scripts/build-pixel-d6-metadata-rootfs-bundle.sh`; payload 2,369,087 bytes, tar sha256 `a8fe13c87b339918abbac12a9572ad0938fa5d197cda479cb5bfac405fc33116`, `SHA256SUMS` sha256 `2a9f6592cb2c4cb7ee52fe40a9b7c890d564c0c86c864f18785d3201c3923ce5`; host-only artifact, no phone writes |
 | 2026-05-03T23:48:13Z | unlock and restore-proof capsule | blocked | `docs/d6-fleet/runs/20260503T234813Z-p-green-unlock-restore-proof.md` | Prepared the attended sequence for locked baseline, `fastboot flashing unlock`, serial-pinned official CP1A.260405.005 restore, and post-restore stock/bootloader recapture; restore wrapper now pins `flash-all.sh` through a local fastboot wrapper |
 | 2026-05-03T23:50:49Z | conditional MAX77759 USB-switch handoff | blocked | `docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md` | Prepared a Green-only conditional capsule for the post-017 split where xHCI/root hubs and non-none orientation exist but no downstream hub/keyboard appears and kmsg lacks `usb_comm capable true`; blocked until P-MUSTANG 017 and all Green admission gates |
+| 2026-05-03T23:54:09Z | restore-run reviewer | ready | `scripts/review-pixel-10-pro-xl-restore-run.sh` | Added a serial/product/checksum/transcript reviewer for the P-GREEN official restore proof; `bash -n` passed and a synthetic restore-run fixture returned `result=PASS` |
 
 ## Risks
 

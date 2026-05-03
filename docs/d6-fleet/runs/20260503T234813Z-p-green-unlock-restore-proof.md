@@ -73,6 +73,7 @@ artifact:
   payload_paths:
     - /home/ccheever/projects/expose/scripts/capture-pixel-10-pro-xl-bootloader-state.sh
     - /home/ccheever/projects/expose/scripts/restore-pixel-10-pro-xl-stock.sh
+    - /home/ccheever/projects/expose/scripts/review-pixel-10-pro-xl-restore-run.sh
     - /home/ccheever/projects/expose/scripts/collect-pixel-10-pro-xl-device-info.sh
   payload_sha256: capture immediately before run
   rc_files: []
@@ -134,6 +135,11 @@ EXPECTED_ADB_PRODUCT=mustang \
 EXPECTED_FASTBOOT_PRODUCT=mustang \
 ./scripts/restore-pixel-10-pro-xl-stock.sh --execute \
   /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273
+
+RESTORE_RUN="$(ls -td /home/ccheever/expose-build/firmware/pixel-10-pro-xl/restore-runs/* | head -1)"
+EXPECTED_SERIAL=63180DLCQ000AN \
+EXPECTED_PRODUCT=mustang \
+./scripts/review-pixel-10-pro-xl-restore-run.sh "$RESTORE_RUN"
 
 ANDROID_SERIAL=63180DLCQ000AN \
 EXPECTED_ADB_PRODUCT=mustang \
