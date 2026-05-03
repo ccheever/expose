@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-03T23:31:43Z
+Updated: 2026-05-03T23:32:38Z
 Operator status: away
 
 ## Resource Claims
@@ -9,12 +9,12 @@ Operator status: away
 | --- | --- | --- | --- | --- | --- | --- |
 | operator | none | - | - | - | - | - |
 | this-mac-usb | none | - | - | - | - | - |
-| build-machine-adb-server | none | - | - | - | - | - |
-| build-machine-fastboot | none | - | - | - | - | - |
+| build-machine-adb-server | Codex P-LAVENDER | P-LAVENDER | 2026-05-03T23:32:38Z | 2026-05-03T23:47:38Z | `p-lavender-stock-admission-001` read-only stock admission | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` |
+| build-machine-fastboot | Codex P-LAVENDER | P-LAVENDER | 2026-05-03T23:32:38Z | 2026-05-03T23:47:38Z | `p-lavender-stock-admission-001` transport inventory only | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` |
 | build-machine-usb-silver | none | - | - | - | - | - |
 | build-machine-usb-p-mustang | none | - | - | - | - | - |
 | build-machine-usb-p-green | none | - | - | - | - | - |
-| build-machine-usb-p-lavender | none | - | - | - | - | - |
+| build-machine-usb-p-lavender | Codex P-LAVENDER | P-LAVENDER | 2026-05-03T23:32:38Z | 2026-05-03T23:47:38Z | `p-lavender-stock-admission-001` read-only stock admission | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` |
 | windows-bench-usb | Codex N-PINK | N-PINK | 2026-05-03T23:29:00Z | 2026-05-03T23:59:00Z | `n-pink-stock-usb-oracle-001` no-flash stock USB oracle | `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` |
 | powered-hub-keyboard | none | - | - | - | - | - |
 | sacrificial-installed-boot | none | - | - | - | - | - |
@@ -31,7 +31,7 @@ Operator status: away
 | N-PINK | Codex N-PINK | sacrificial | active-oracle | `docs/d6-fleet/runs/20260503T232652Z-n-pink-windows-ready-001.md` | no-flash stock Android USB oracle `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` | installed `boot_a`, hub-from-start, service-tool, EDL, and first metadata writes need operator presence or explicit semi-attended approval | Pink is recovery-ready on stock Android/ADB; no same-boot control or D6 display/input/rootfs proof |
 | P-MUSTANG | unassigned | controlled-evidence | blocked | `docs/d6-fleet/runs/20260503T223738Z-p-mustang-stockrole-durable-016.md` | static/source analysis for a different host-role trigger or hardware switch route | source-backed successor only | Powered-hub attach reaches PD, but stock Type-C source/host trigger still leaves USB in device mode |
 | P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-stock-captured | `docs/d6-fleet/runs/20260503T232847Z-p-green-stock-admission.md` | verify restore-image compatibility and prepare bootloader-baseline capsule | bootloader capture, unlock, and restore proof | bootloader-side baseline / restore proof |
-| P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | admission-inventory | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | queued read-only stock admission after P-GREEN claim clears | USB debugging / bootloader confirmation if not visible | serial/product / restore proof |
+| P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | admission-capturing | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | read-only stock admission in progress | USB debugging / bootloader confirmation if not visible | serial/product / restore proof |
 
 ## Proposed Phone Runs
 
