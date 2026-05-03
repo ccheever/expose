@@ -186,6 +186,26 @@ Rollback:
 3. Re-capture stock fingerprint, fastboot partition sizes, slot state, and
    lock/unlock state after rollback.
 
+## Sign-off
+
+Pixel metadata is approved for a first destructive S1b write only after:
+
+- [x] A host-side rootfs bundle exists and fits inside the 16,777,216-byte
+      guard.
+- [ ] P-GREEN bootloader baseline has captured fastboot slot, lock state, and
+      `partition-size:metadata`.
+- [ ] P-GREEN unlock transition is recorded.
+- [ ] P-GREEN restore path is proven on physical serial `63180DLCQ000AN`.
+- [ ] A run capsule names the exact boot image, rootfs bundle, metadata target,
+      board claim, pre/post evidence, and rollback path.
+- [ ] Charlie has reviewed this doc and recorded approval here.
+
+Approved by: _________________________ Date: __________
+
+Approval applies only to `metadata` on the unit named in the run capsule.
+`userdata`, `userdata_exp.ai`, `super`, slotted boot-chain partitions, GPT
+modification, and identity/private state partitions remain out of scope.
+
 ## Open Questions
 
 - P-GREEN fastboot-side slot and partition-size facts are still missing.
