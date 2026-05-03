@@ -239,6 +239,17 @@ shows `num_bl_frames=0`, `fps: 0.0 frame_count:0`, no
 closes SDM DisplayEvent/FrameDone as accepted-but-insufficient and does not
 change the D6 result.
 
+Post-audit continuation note 10: static `libsdmdal.so` decode identified
+`HWDeviceDRM::DisplayEarlyWakeUp()` as the next source-named Nothing display
+side effect. It issues private msm_drm ioctl `0x40106485` with a 16-byte
+request that points to `{enable=1, display_id}`; adjacent DAL paths indicate
+the display id is the active CRTC id, so the staged target uses CRTC `164`.
+The new `stock-mode120-firstframe-early-wakeup-real-compact` option and
+`expose-drm-rm69260-mode120-early-wakeup-target.rc` persist
+`/metadata/aconfig/expose-clear-d3-early-wakeup-*` evidence. This is staged
+for classification only and does not change the D6 result until a source-kernel
+Clear run produces evidence.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:

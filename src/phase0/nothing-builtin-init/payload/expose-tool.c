@@ -72,6 +72,7 @@
 #endif
 #define EXPOSE_MSM_IOCTL_REGISTER_EVENT 0x40206481UL
 #define EXPOSE_MSM_IOCTL_DEREGISTER_EVENT 0x40206482UL
+#define EXPOSE_MSM_IOCTL_DISPLAY_EARLY_WAKEUP 0x40106485UL
 #define EXPOSE_MSM_IOCTL_DISPLAY_EARLY_EPT 0x40186486UL
 #define EXPOSE_DRM_EVENT_HISTOGRAM 0x80000000U
 #define EXPOSE_DRM_EVENT_AD_BACKLIGHT 0x80000001U
@@ -9947,6 +9948,7 @@ struct drm_atomic_target_options {
     uint64_t dyn_transfer_time;
     int set_msm_early_ept_hint;
     uint64_t msm_early_ept_offset_ms;
+    int set_msm_display_early_wakeup;
     int set_connector_roi_full;
     int set_crtc_roi_full;
     int set_crtc_idle_pc_state;
@@ -10014,6 +10016,20 @@ struct expose_msm_early_ept_hint {
     uint32_t connector_id;
     uint32_t reserved1;
 };
+
+struct expose_msm_display_early_wakeup_item {
+    uint32_t enable;
+    uint32_t display_id;
+};
+
+struct expose_msm_display_early_wakeup_req {
+    uint64_t items_ptr;
+    uint32_t count;
+    uint32_t reserved0;
+};
+
+_Static_assert(sizeof(struct expose_msm_display_early_wakeup_req) == 16,
+    "stock display early wakeup ioctl payload size changed");
 
 // @ref LLP 0120#d3-display-up-per-lane - downstream msm_drm exposes custom CRTC/panel event registration through vendor ioctls 0x41/0x42.
 struct expose_msm_event_req {
@@ -10483,6 +10499,42 @@ static int drm_msm_early_ept_hint(int fd, uint32_t connector_id,
     pmsg_markerf("event=payload_msm_early_ept_hint phase=%s conn=%u offset_ms=%llu ret=%d errno=%d",
         phase, connector_id, (unsigned long long)offset_ms, ret,
         ret == 0 ? 0 : saved_errno);
+#endif
+    if (ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - stock HWDeviceDRM::DisplayEarlyWakeUp issues private msm_drm ioctl 0x40106485 with a single CRTC display id.
+static int drm_msm_display_early_wakeup(int fd, uint32_t display_id,
+        const char *phase) {
+    struct expose_msm_display_early_wakeup_item item;
+    struct expose_msm_display_early_wakeup_req req;
+    int ret;
+    int saved_errno;
+
+    memset(&item, 0, sizeof(item));
+    memset(&req, 0, sizeof(req));
+    item.enable = 1;
+    item.display_id = display_id;
+    req.items_ptr = (uint64_t)(uintptr_t)&item;
+    req.count = 1;
+
+    ret = ioctl(fd, EXPOSE_MSM_IOCTL_DISPLAY_EARLY_WAKEUP, &req);
+    saved_errno = ret == 0 ? 0 : errno;
+    kmsgf("event=payload_msm_display_early_wakeup phase=%s display=%u enable=%u count=%u req=0x%lx ret=%d errno=%d",
+        phase, display_id, item.enable, req.count,
+        (unsigned long)EXPOSE_MSM_IOCTL_DISPLAY_EARLY_WAKEUP, ret,
+        saved_errno);
+    payload_acm_markerf("event=payload_msm_display_early_wakeup phase=%s display=%u enable=%u count=%u ret=%d errno=%d",
+        phase, display_id, item.enable, req.count, ret, saved_errno);
+    payload_hid_markerf("early_wakeup phase=%s display=%u ret=%d err=%d",
+        phase, display_id, ret, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_msm_display_early_wakeup phase=%s display=%u ret=%d errno=%d",
+        phase, display_id, ret, saved_errno);
 #endif
     if (ret != 0) {
         errno = saved_errno;
@@ -12580,6 +12632,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     atomic.count_props_ptr = (uint64_t)(uintptr_t)counts;
     atomic.props_ptr = (uint64_t)(uintptr_t)props;
     atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
+    if (!test_only && target_options != 0 &&
+            target_options->set_msm_display_early_wakeup) {
+        (void)drm_msm_display_early_wakeup(fd, crtc_id,
+            "pre-real-atomic");
+    }
     if (!test_only && target_options != 0 &&
             target_options->set_msm_early_ept_hint) {
         (void)drm_msm_early_ept_hint(fd, connector_id,
@@ -15871,6 +15928,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         } else if (strcmp(argv[10], "target-mode120-stock-poweron-real-compact-ab24-lp-brightness-16383") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-early-wakeup-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-hwevents-real-compact") == 0 ||
@@ -15892,6 +15950,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - Clear 128 showed the RC-level DCS refresh write happens after foreground KMS release; keep the write inside the live foreground window.
                 foreground_refresh120 = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-early-wakeup-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock HWDeviceDRM::DisplayEarlyWakeUp hits msm_drm ioctl 0x40106485 immediately before the real display wake path.
+                target_options.set_msm_display_early_wakeup = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
                     strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0) {
@@ -16427,7 +16489,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d keyboard_early=%d keyboard_host_force_delay=%u keyboard_host_action=%d keyboard_durable_markers=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d keyboard_early=%d keyboard_host_force_delay=%u keyboard_host_action=%d keyboard_durable_markers=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu display_early_wakeup=%d frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -16467,6 +16529,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         (unsigned long long)target_options.crtc_idle_pc_state,
         target_options.set_crtc_vm_request_state,
         (unsigned long long)target_options.crtc_vm_request_state,
+        target_options.set_msm_display_early_wakeup,
         target_options.set_crtc_frame_data_fb,
         target_options.set_brightness,
         (unsigned long long)target_options.brightness);
@@ -16475,7 +16538,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu early_wakeup=%d frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         target_options.set_pre_null_mode_vrefresh,
@@ -16513,6 +16576,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         (unsigned long long)target_options.crtc_idle_pc_state,
         target_options.set_crtc_vm_request_state,
         (unsigned long long)target_options.crtc_vm_request_state,
+        target_options.set_msm_display_early_wakeup,
         target_options.set_crtc_frame_data_fb,
         target_options.set_brightness,
         (unsigned long long)target_options.brightness);
@@ -17427,7 +17491,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17473,6 +17537,7 @@ out:
         (unsigned long long)target_options.crtc_idle_pc_state,
         target_options.set_crtc_vm_request_state,
         (unsigned long long)target_options.crtc_vm_request_state,
+        target_options.set_msm_display_early_wakeup,
         target_options.set_crtc_frame_data_fb,
         target_options.set_demura_panel_id_clone,
         target_options.set_brightness,
@@ -17511,7 +17576,7 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d atomic_repaint=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
+        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d atomic_repaint=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu early_wakeup=%d frame_data=%d bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
         animate_framebuffer,
@@ -17540,6 +17605,7 @@ out:
         (unsigned long long)target_options.crtc_idle_pc_state,
         target_options.set_crtc_vm_request_state,
         (unsigned long long)target_options.crtc_vm_request_state,
+        target_options.set_msm_display_early_wakeup,
         target_options.set_crtc_frame_data_fb,
         target_options.set_brightness,
         (unsigned long long)target_options.brightness,
