@@ -1,0 +1,49 @@
+# N-SILVER: Nothing Phone (4a) Pro Silver
+
+Updated: 2026-05-03T23:25:40Z
+Agent: Codex N-SILVER lane
+
+## Current State
+
+- Device: Nothing Phone (4a) Pro Silver
+- Serial: `00339362A000940`
+- Host: `build-machine`
+- Active slot: last recorded `_a`; current slot unverified without a new serial-pinned phone command
+- Stock baseline: `FroggerPro_B4.1-260323-1635` stock artifact set; last known Android baseline returned on slot `_a`
+- D-level reached: D3-class DRM/KMS commit and live Linux ACM telemetry; stable physical text output not proven
+- Risk role: controlled-evidence
+- Restore path: prefer transient `fastboot boot` probes with bounded auto-return; if left in fastboot, serial-pinned `fastboot -s 00339362A000940 reboot`; persistent writes require a separate board decision and reviewed stock restore set
+- Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance and the lane needs transport confirmation or physical recovery before another phone run
+
+## Current Blocker
+
+Silver has narrowed the Nothing display problem below generic KMS tuple selection, module load order, SGM/AW rail binding, Cesta votes, brightness properties, bpp mode, BL scale, and broad stock-like PowerOn/null-commit variants. The RM69260 first-frame path accepts and latches connector `62`, CRTC `164`, plane `86`, and the full `1260x2800` framebuffer with RM engines and Cesta votes, but it still does not produce sustained `VSYNC`, measured FPS/frame count, `num_bl_frames`, command-DMA frame accounting, or repeatable visible text.
+
+## Next Work
+
+- Next unattended: inspect the latest RM69260 plane metadata target and downstream MSM/SDE/RM69260 source or static evidence for a single missing post-kickoff/frame-accounting side effect.
+- Next semi-attended: after board claim and atomic locks, run only a serial-pinned passive transport inventory if needed to confirm whether Silver recovered from the packet-DCS instability.
+- Next attended: one-variable Silver display probe only after a capsule names the exact stock side effect, proof/disproof signals, stop conditions, and restore route.
+- Next aggressive/sacrificial: none; Silver is not assigned destructive or installed-mode work.
+- Work explicitly not worth repeating: generic KMS mode/format/ROI/brightness/rail/SGM-force/Cesta/fence/reset/idle-PC/bpp/BL-scale variants already closed in LLP 0120 and the Silver run log; unqualified `adb` or `fastboot`; destructive rootfs work.
+
+## Evidence
+
+| Time | Label | Result | Evidence path | Notes |
+| --- | --- | --- | --- | --- |
+| 2026-04-29T05:11:08Z | `d1b-stockkmi-display-prekeyboard-acm-001-silver` | DRM nodes and ACM gadget reproduced on Silver/Linux | `docs/nothing-phone-4a-pro-display-path-decision.md` | First Silver no-handoff DRM/ACM cross-check; early ACM host permissions were still weak |
+| 2026-04-29T19:42:04Z | `047` corrected RM69260 vid-on | accepted KMS target, dark panel | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Corrected module options, AW/SGM bound, RM engines on, brightness command delivered, `num_bl_frames=0` |
+| 2026-04-29T20:22:29Z | `049` regulator compare | SGM bound but regulators not consumer-opened by KMS | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Led to SGM force-enable follow-up |
+| 2026-04-29T20:xxZ | `050` SGM force-enable | SGM rails held open, still no frames | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Closes missing SGM opens as sufficient cause |
+| 2026-04-29T21:xxZ | `052` SGM-held SDE/DSI debugfs | downstream video-kickoff/latch problem narrowed | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | RM/DSI state readable; command-DMA frame fields still dead |
+| 2026-04-30Txx:xxZ | `066`-`080` SDE/CRTC/event series | event bridge crossed, frame accounting still dead | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Vblank/commit traces occur; no sustained VSYNC/FPS/`num_bl_frames` |
+| 2026-04-30Txx:xxZ | `122b` foreground atomic repaint | long hold accepted with live ACM, no display proof | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | `ok=14370`, `failed=0`, engines/votes present, `actual_brightness=0`, `num_bl_frames=0` |
+| 2026-04-30Txx:xxZ | `123` packet-DCS pulse | useful instability, not clean display success | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Repeated packet DCS writes succeeded, then Silver disappeared from ACM/ADB/fastboot; raw-DCS `124` must wait for recovery |
+
+## Risks
+
+- Serial/host: `build-machine` has multiple phones; every command must pin `00339362A000940` and hold the relevant board resource plus `~/.expose/d6-fleet/locks/` lock.
+- Recovery: Silver is useful as a controlled Nothing evidence lane; avoid persistent writes unless the board deliberately promotes it and records a write-scope/restore decision.
+- Display: transient rainbow observations are clues only; D3 requires repeatable visible text or retained proof tied to the same display path.
+- Input: Silver is not the current keyboard topology lane; do not spend Silver time on D4 hub/keyboard unless the board promotes it.
+- Storage: no destructive D6 rootfs work is authorized on Silver.
