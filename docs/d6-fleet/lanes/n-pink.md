@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-03T23:29:53Z
+Updated: 2026-05-03T23:34:44Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -13,15 +13,15 @@ Agent: Codex N-PINK lane
 - D-level reached: installed `boot_a` source-kernel/stage0 survivability and stock rollback are proven; no Pink same-boot control, built-in display text, USB keyboard shell, or persistent rootfs readback is proven
 - Risk role: sacrificial
 - Restore path: Windows `run-nothing-phone-persistent-boot-a-handoff-drill.ps1` restores stock `boot_a` for installed boot drills; fallback is LLP 0113 `NothingFlashTool` / `25111Pro` service path with `Flash Userdata` unchecked unless a wipe is explicit
-- Last known good state: stock Android/ADB on Windows bench; 2026-05-03 no-flash readiness review passed with serial `003163628001520`, slot `_a`, and stock `boot_a` / `init_boot_a` restore hashes present
+- Last known good state: stock Android/ADB on Windows bench; 2026-05-03 no-flash readiness review passed with serial `003163628001520`, slot `_a`, and stock `boot_a` / `init_boot_a` restore hashes present; 2026-05-03 stock USB oracle passed with the phone in no-hub `ufp`/`sink`/`device` posture
 
 ## Current Blocker
 
-Pink is the right Nothing unit for installed-mode and recovery-risk experiments, but it cannot claim D6 today because it lacks a proven Pink/Windows same-boot evidence channel, visible display text, USB keyboard shell input, and approved persistence write/readback. While the operator is away, the lane can only do passive Windows readiness and static/build preparation; service-tool actions, EDL, hub moves, first destructive metadata writes, and screen/keyboard observations remain attended.
+Pink is the right Nothing unit for installed-mode and recovery-risk experiments, but it cannot claim D6 today because it lacks a proven Pink/Windows same-boot evidence channel, visible display text, USB keyboard shell input, and approved persistence write/readback. While the operator is away, the lane can do passive Windows readiness, stock Android oracle capture, and static/build preparation; service-tool actions, EDL, hub moves, first destructive metadata writes, installed `boot_a` drills, and screen/keyboard observations remain attended or explicitly semi-attended.
 
 ## Next Work
 
-- Next unattended: run `n-pink-stock-usb-oracle-001`, a no-flash stock Android USB/Type-C oracle capture for comparison against Clear/Silver host-role work.
+- Next unattended: audit existing Pink prebuilt installed-mode candidates and USB oracle deltas, then prepare a hash-named capsule for the next approved installed `boot_a` run; no phone resource claim is needed for this static pass.
 - Next semi-attended: installed `boot_a` flash/restore drill for a prebuilt no-handoff or persistence candidate only after a capsule names the image hash, expected fastboot/Android result, restore image, and automatic rollback.
 - Next attended: hub-from-start installed-mode run, service-tool/EDL recovery drill, or first Pink metadata destructive write after the rootfs target sign-off and destructive-write board decision exist.
 - Next aggressive/sacrificial: installed `boot_a` no-handoff and early metadata/rootfs validation that de-risks the final Clear route, provided the run has a fresh readiness capture, recovery path, board claim, and operator/semi-attended approval.
@@ -36,7 +36,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-04-29T21:47:25Z | `bootimg-d6-pink-rm69260-kickoff-snapshot-061-repeat-002` | positive survivability, not D6 | `docs/nothing-phone-4a-pro-pink-windows-bench.md` | Repeat installed-mode restore passed; physical display observation, if any, was attended-only. |
 | 2026-04-30T10:10:56Z | `bootimg-d6-pink-rm69260-panel-feature-reset-in-null-111-installed` | positive survivability, not D6 | `docs/nothing-phone-4a-pro-pink-windows-bench.md` | Latest recorded installed-mode safety coverage returned to stock Android. |
 | 2026-05-03T23:29:35Z | `n-pink-windows-ready-001` | positive readiness, no flash | `docs/d6-fleet/runs/20260503T232652Z-n-pink-windows-ready-001.md` | Review passed with `gap_count=0`; Pink visible as Android/ADB on serial `003163628001520`, slot `_a`. |
-| 2026-05-03T23:29:53Z | `n-pink-stock-usb-oracle-001` | planned | `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` | No-flash stock Android USB/Type-C oracle queued under the existing Windows bench claim. |
+| 2026-05-03T23:30:38Z | `n-pink-stock-usb-oracle-001` | positive stock oracle, no flash | `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` | Stock Android capture passed; Pink stayed serial-pinned on Windows bench, slot `_a`, `ufp`/`sink`/`device`, with no same-boot host/control proof. |
 
 ## Risks
 
