@@ -20,11 +20,10 @@ re-read `/expose-metadata/aconfig/*.txt` across reboot to stock Android),
 is not slotted, is not under verified boot, has a clean `fastboot erase
 metadata` recovery path that the device performs in normal flows, and has no
 device-identity content. Choosing metadata removes the LLP 0113 service-tool
-ambiguity from the S1 critical path entirely. The price is small storage
-(metadata is ~16-32 MB on this class of device — confirm exact size by passive
-readback before sign-off, see "Pre-write check" below) and a one-time conflict
-with the existing `expose-clear-*` evidence writers, both of which are
-manageable.
+ambiguity from the S1 critical path entirely. The price is the small but now
+quantified storage surface (64 MiB on Clear per the 2026-05-03 pre-write
+baseline below) and a one-time conflict with the existing `expose-clear-*`
+evidence writers, both of which are manageable.
 
 This decision applies to D6 only. Post-D6 work that needs a real `userdata`
 or a carved partition gets its own decision record.
@@ -33,7 +32,7 @@ or a carved partition gets its own decision record.
 
 | Candidate | Size | Slotted | AVB-covered | Wipe cost | Recovery path | LLP 0113 ambiguity | Current users |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `metadata` | ~16-32 MB (verify) | No | No | clean wipe is intended | `fastboot erase metadata` (runs in normal flows) | None — not slotted, not in service-tool slot UI | Stage0 evidence files under `/expose-metadata/aconfig/*` |
+| `metadata` | 64 MiB on Clear | No | No | clean wipe is intended | `fastboot erase metadata` (runs in normal flows) | None — not slotted, not in service-tool slot UI | Stage0 evidence files under `/expose-metadata/aconfig/*` |
 | `userdata` | several GB | No | No | full user-data wipe | `fastboot -w` or service-tool `Flash Userdata` checked | **Yes** — LLP 0113 §"Open Questions" not yet resolved on what `Slot B` UI write to `_a` partitions actually means; LLP 0113 §"Things To Avoid" explicitly says keep `Flash Userdata` unchecked by default | Stock Android user data; FBE-encrypted |
 | Carved new partition | n/a | n/a | n/a | requires GPT modification | repartition + restore | High — modifying the GPT on a Qualcomm device with vendor partitioning rules is in the "device-unique partitions" risk class | None |
 | `persist` / `modemst*` / `fsg` / `frp` / calibration / IMEI partitions | varies | No | varies | catastrophic | none safe | n/a | Device identity, modem calibration, anti-rollback |
@@ -259,12 +258,61 @@ These three artifacts pin the rollback verification criteria. Capture is
 unattended-allowed under LLP 0130 §"U-STOCK-NOHUB-CAPTURE" because no cable
 move or role write is required.
 
+### Pre-write check result, 2026-05-03
+
+Captured for Clear serial `00339362A001843` from the local Mac with no cable
+move and no role write:
+
+- D6 prewrite bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles/20260503T104147Z-clear-d6-prewrite/`
+- Bootloader baseline:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260503T104147Z-d6-clear-prewrite-baseline/`
+- Stock fingerprint:
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+- Slot and boot state: slot `_a`, verified boot `orange`, verity mode
+  `enforcing`, Android boot completed after the bootloader capture.
+- Metadata block path: `/dev/block/by-name/metadata -> /dev/block/sda11`.
+- Exact metadata size: `partition-size:metadata: 0x4000000`, 67,108,864
+  bytes / 64 MiB. The 25% D6 budget is therefore 16,777,216 bytes.
+- Reference BusyBox already staged in the build tree is 2,368,240 bytes
+  (`sha256=78d159f088f53d38f4c6bc0963b2b3afcb666a25dcb60b116414e537c6faa2c9`),
+  leaving ample margin for a tiny init, marker file, and evidence directory.
+
+Stock Android's unprivileged shell cannot read `/proc/partitions` or run
+`blockdev --getsize64` on `metadata`; the exact size is therefore taken from
+the fastboot `partition-size:metadata` value in the bootloader bundle.
+
+### Host-side bundle prep, 2026-05-03
+
+Non-destructive D6 rootfs staging is now repeatable with:
+
+```sh
+scripts/build-nothing-d6-metadata-rootfs-bundle.sh
+```
+
+The script builds a host-side payload tree and tarball only. It does not write
+to the phone. The payload target remains `/expose-metadata/d6/` and the script
+fails if the bundle exceeds the 16,777,216-byte budget.
+
+Latest prepared bundle:
+
+- Bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/d6-rootfs-bundles/20260503T111636Z-nothing-d6-metadata-rootfs/`
+- Payload bytes: 2,368,975.
+- Tarball sha256:
+  `2dcf18d96342788b698a0d31a475050b12953c81c8b182f8e575fafa82c7676d`
+- `SHA256SUMS` sha256:
+  `f8ada79e3e50d47614c73fd0f85316c93f8a7971bd075a0edd47b999eeef8364`
+
+This removes the build/artifact-prep piece from the future S1b destructive
+write. It does not approve or perform the write.
+
 ## Sign-off
 
 D6 metadata target is approved for the first S1b destructive write only after:
 
-- [ ] The "Pre-write check" artifacts above are captured and reviewed.
-- [ ] The metadata partition size confirms busybox + init + evidence fits
+- [x] The "Pre-write check" artifacts above are captured and reviewed.
+- [x] The metadata partition size confirms busybox + init + evidence fits
       with margin (target: ≤25% of partition size used by D6).
 - [ ] Charlie has reviewed this doc and recorded approval here.
 

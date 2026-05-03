@@ -5,7 +5,7 @@
 **Systems:** USB, Input, Stage0, Device Support, Operations, D6
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-05-01
-**Revised:** 2026-05-01
+**Revised:** 2026-05-03
 **Related:** LLP 0120, LLP 0126, LLP 0128, LLP 0129, LLP 0131, LLP 0132, docs/run-capsule.template.yaml, docs/pixel-usb-host-static-findings.md, docs/nothing-phone-usb-host-static-findings.md
 
 ## Summary
@@ -1370,3 +1370,64 @@ Probes 002b, 002c, 003-010 left their evidence under
 `/metadata/aconfig/expose-pixel-d4-{002b,003,004,005,006,007,008,009,010}-*.txt`
 on Porcelain. Re-pull anytime via `adb shell ls /metadata/aconfig/`
 and `adb shell cat <path>`. The files persist across boots.
+
+### 2026-05-03 Pixel Probe 013 Correction
+
+The first staged probe 013 image was a bad build artifact. Unpack showed only
+the minimal wrapper, stock init backup, and BusyBox; it lacked `expose-tool`,
+`expose-rc`, payload commands, and module lists. Its sha256 was
+`7b1ddad504217e86598d1c3da63e0f9802257d90481efb63b72571d1ff453174`; do not use
+it as D4 evidence.
+
+A corrected descriptor-capture image was rebuilt and unpack-verified:
+
+- Image:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-rebuilt-20260503T110500Z/init_boot.img`
+- Image sha256:
+  `1d0d0e4ad441e6f8d057048bb425d549fd77dd0a5d270cd47699e55a8c6234cf`
+- Build log sha256:
+  `aeaca2f21b8c9cf7ff6c0429232b38b249670f5b8009af19742beee03b2fca60`
+- Unpack result: `expose-tool`, `expose-rc`, `expose-modules.load`, and the
+  extra modules were present.
+
+The corrected run completed without operator action:
+
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260503T105854Z.summary.txt`
+  sha256 `6f739c47ef325ea21d4b31c1b2ae2891417c74f6430785a59ec12fb54dfd38ad`
+- Poll log:
+  `/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260503T105854Z.poll.txt`
+  sha256 `98f45718a5546111d12619eac8cb2d76c7f9f609e5ce451c57b39de4abd597e2`
+- Postrestore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T111022Z`
+- Pulled durable 013 files:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T111022Z/durable-013`
+  with `SHA256SUMS` sha256
+  `ca912f0904c2854c5b267388363c250c077f891c5f397ad6b0531f91034965c8`
+- Recovery: no primary fastboot return within 300 seconds; recovery watch saw
+  fastboot at `seconds=643` / 2026-05-03T11:09:37Z, restored stock
+  `init_boot_b`, and returned to stock Android with `sys.boot_completed=1`.
+
+Durable result:
+
+- c450 role: `device -> host`, still `host` at t+13s.
+- desired role: `device -> host`.
+- `c400-children-post.txt` includes `xhci-hcd.3.auto`.
+- `/sys/bus/usb/devices` stayed at root hubs only:
+  `usb1`, `usb2`, `1-0:1.0`, `2-0:1.0`.
+- `1-1` and `1-1:1.0` descriptor files have `open_errno=2`.
+- `hidraw` and HID bus listings stayed empty.
+
+This narrows the Pixel state: the direct role-write path is still a valid way
+to create xHCI/root hubs, but direct build-machine tether topology does not
+provide a downstream keyboard or hub. Further Pixel D4 keyboard proof remains
+attended until the powered-hub/keyboard movement or USB switching rig is
+automated and validated. Do not promote arbitrary new Pixel role-write runs to
+the unattended allowlist based on this one exact recovered run.
+
+Follow-up host-capability audit: `build-machine` has configfs mounted but no
+entries under `/sys/class/udc`, and the local Mac has no Linux USB gadget
+surface. The current hosts therefore cannot emulate a USB HID keyboard for
+Pixel over the existing cable in software. A Pixel keyboard proof still needs a
+real downstream USB device, a validated gadget-capable intermediary, or the LLP
+0131 USB switching/control rig.

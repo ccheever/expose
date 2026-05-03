@@ -651,7 +651,77 @@ Build-only D4 artifacts:
   `port0` source/host after the display-first wait and should not be run while
   the operator is away.
 
+### 2026-05-03 Direct Role-Write 013 Rebuild And Run
+
+The originally staged `pixel-d4-direct-role-write-013` image was not a valid
+descriptor-capture artifact. Unpacking
+`/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013/init_boot.img`
+showed only the minimal wrapper plus stock init backup: no `expose-tool`, no
+`expose-rc`, no module list, and no payload. Its sha256 was
+`7b1ddad504217e86598d1c3da63e0f9802257d90481efb63b72571d1ff453174`; do not
+reuse that image for D4 evidence.
+
+A corrected image was rebuilt from a narrow source sync and verified by unpack:
+
+- Image:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-rebuilt-20260503T110500Z/init_boot.img`
+- Image sha256:
+  `1d0d0e4ad441e6f8d057048bb425d549fd77dd0a5d270cd47699e55a8c6234cf`
+- Build log sha256:
+  `aeaca2f21b8c9cf7ff6c0429232b38b249670f5b8009af19742beee03b2fca60`
+- Unpack check: ramdisk contains `expose-tool`, `expose-rc`,
+  `expose-modules.load`, and the expected extra modules.
+
+The corrected run was bounded and restored stock:
+
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260503T105854Z.summary.txt`
+  sha256 `6f739c47ef325ea21d4b31c1b2ae2891417c74f6430785a59ec12fb54dfd38ad`
+- Poll log:
+  `/home/ccheever/expose-build/images/pixel-d1b-prekeyboard-20260503T105854Z.poll.txt`
+  sha256 `98f45718a5546111d12619eac8cb2d76c7f9f609e5ce451c57b39de4abd597e2`
+- Postrestore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T111022Z`
+- Pulled durable 013 files:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T111022Z/durable-013`
+  with `SHA256SUMS` sha256
+  `ca912f0904c2854c5b267388363c250c077f891c5f397ad6b0531f91034965c8`
+- Recovery: primary 300-second fastboot wait expired, recovery watch caught
+  Pixel fastboot at 2026-05-03T11:09:37Z (`seconds=643`), stock `init_boot_b`
+  was restored, Android returned with `sys.boot_completed=1` and fingerprint
+  `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`.
+
+Durable 013 evidence:
+
+- `role-c450-pre.txt`: `device`
+- `role-c450-t1.txt` and `role-c450-t13.txt`: `host`
+- `desired-role-pre.txt`: `device`
+- `desired-role-t13.txt`: `host`
+- `c400-children-post.txt`: includes `xhci-hcd.3.auto`
+- `usb-devices-{t3,t8,post}.txt`: only `usb1`, `usb2`, `1-0:1.0`, `2-0:1.0`
+- descriptor paths for `1-1` and `1-1:1.0`: `open_errno=2`
+- `class-hidraw-post.txt` and `bus-hid-post.txt`: empty
+- `class-input-post.txt`: `event0`, `input0`
+
+Interpretation: the probe 010 direct role-write shape still creates the Pixel
+host controller and root hubs when rebuilt as 013, but the current unattended
+build-machine tether topology provides no downstream USB device for descriptor
+capture. The absence of `1-1` descriptors in 013 is a topology result, not a HID
+binding result. The next useful Pixel proof still needs a powered-hub/keyboard
+topology or a validated USB switching rig; otherwise direct role-write reruns
+will keep proving only `xhci-hcd.*` plus root hubs.
+
 The next useful step is an operator-attended D4 run from one of the two
-`pixel-d4-card0-google-charger-gcpm-*` artifacts. The unattended lane is now
-exhausted because further proof depends on powered-hub topology, screen state,
-keyboard/HID observation, or role writes.
+`pixel-d4-card0-google-charger-gcpm-*` artifacts or the proven probe-010 direct
+role-write image with a keyboard/hub already attached. The unattended lane is
+exhausted for keyboard proof because further proof depends on powered-hub
+topology, screen state, keyboard/HID observation, or validated physical
+automation.
+
+Host-side HID emulation check, 2026-05-03: `build-machine` has configfs mounted
+but `/sys/class/udc` is empty, and the local Mac has no Linux USB gadget
+surface. That means the existing Pixel-to-build-machine cable cannot be turned
+into a host-emulated HID keyboard in software from these hosts. This matches
+the corrected 013 result: Pixel can become USB host and create root hubs, but
+there is no downstream USB device to enumerate unless physical topology changes
+or a separate validated USB gadget/switching rig is introduced.
