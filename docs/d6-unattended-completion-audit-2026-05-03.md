@@ -351,6 +351,23 @@ Therefore the Pixel cannot receive a physical USB keyboard over the current
 unattended tether. Another direct-cable role-write rerun would only reproduce
 root hubs without downstream devices.
 
+Missed-switch Pixel rerun `pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z`
+does not change this audit result. The run was launched for an attended hub
+test, but the operator later reported that Pixel was never moved to the
+powered hub. Classify it as another direct-cable 013 run, not as powered-hub
+evidence. The wrapper saw fastboot return at `seconds=643`, restored stock
+`init_boot_b`, and Android returned with `sys.boot_completed=1`; summary/poll
+evidence is under
+`/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z/`
+and postrestore evidence is
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T193642Z`.
+Durable files pulled under `durable-013-attended-hub` show the same result as
+unattended 013: `c450` and desired role reached `host`, `xhci-hcd.3.auto`
+appeared, but `/sys/bus/usb/devices` stayed at root hubs only and HID/hidraw
+were empty. This rerun therefore does not test downstream hub/keyboard
+enumeration; the next Pixel attended artifact needs an unmissable switch/ack
+point or repeated late descriptor captures across the hub window.
+
 ## Nothing Topology Audit
 
 The Nothing USB-host lane has stronger keyboard progress than Pixel, but its

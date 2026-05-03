@@ -1431,3 +1431,36 @@ surface. The current hosts therefore cannot emulate a USB HID keyboard for
 Pixel over the existing cable in software. A Pixel keyboard proof still needs a
 real downstream USB device, a validated gadget-capable intermediary, or the LLP
 0131 USB switching/control rig.
+
+### 2026-05-03 Pixel 013 Missed-Switch Rerun
+
+The corrected 013 image was launched for an attended hub test: Pixel started on
+the Linux build-machine cable and the host issued `fastboot boot`. The operator
+later reported that the switch signal was missed and Pixel was never moved to
+the powered hub. Classify this as another direct-cable 013 run, not as
+powered-hub evidence.
+
+- Label:
+  `pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z`
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z.summary.txt`
+- Poll log:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z.poll.txt`
+- Postrestore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T193642Z`
+- Pulled durable 013 attended files:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T193642Z/durable-013-attended-hub`
+
+The wrapper recovered cleanly: fastboot appeared at `seconds=643`, stock
+`init_boot_b` was restored, and Android returned with `sys.boot_completed=1`.
+The stage0 durable result matched the no-hub 013 state. `c450` and
+`desired_role` changed from `device` to `host`, `c400000.dwc3` gained
+`xhci-hcd.3.auto`, but `/sys/bus/usb/devices` stayed at `usb1`, `usb2`,
+`1-0:1.0`, and `2-0:1.0`; `1-1` descriptor paths returned `open_errno=2`,
+and HID/hidraw listings were empty.
+
+Interpretation: this rerun does not test downstream hub/keyboard enumeration.
+It reconfirms only that direct cable reaches host role plus root hubs and no
+downstream device. The next Pixel attended artifact should explicitly wait for
+an operator acknowledgement before firing role writes or keep repeated
+descriptor/HID captures alive across the entire hub window.

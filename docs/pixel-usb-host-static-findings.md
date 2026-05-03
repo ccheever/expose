@@ -725,3 +725,41 @@ into a host-emulated HID keyboard in software from these hosts. This matches
 the corrected 013 result: Pixel can become USB host and create root hubs, but
 there is no downstream USB device to enumerate unless physical topology changes
 or a separate validated USB gadget/switching rig is introduced.
+
+Missed-switch rerun, 2026-05-03T19:25Z: the corrected 013 image was launched
+for an attended hub test, but the operator later reported that Pixel was never
+moved to the powered hub. Classify this as another direct-cable 013 run, not as
+powered-hub evidence. The run still recovered cleanly without hardware-key
+intervention:
+
+- Label:
+  `pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z`
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z.summary.txt`
+  sha256 `1405d3b2f0e1907bea4a676c15b52b6bad089e97c98bec94a3beaedeeb57d8d6`
+- Poll log:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z/pixel-d4-direct-role-write-013-attended-hub-20260503T192515Z.poll.txt`
+  sha256 `fefc1e9e204cf37f33180a9e2aeaec77fe04982493220052031890d7cbee9ae8`
+- Postrestore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T193642Z`
+- Pulled durable 013 attended files:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T193642Z/durable-013-attended-hub`
+  with `SHA256SUMS` sha256
+  `b2c966ffe589e1d8b8070f8e268657989938136d601a8004ce016a3afb1e0866`
+- Recovery: fastboot appeared at `seconds=643`, stock `init_boot_b` was
+  restored, and Android returned with `sys.boot_completed=1` and fingerprint
+  `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`.
+
+The durable result matched the no-hub 013 state: `c450` and
+`desired_role` changed from `device` to `host`, `c400000.dwc3` gained
+`xhci-hcd.3.auto`, but `/sys/bus/usb/devices` still contained only `usb1`,
+`usb2`, `1-0:1.0`, and `2-0:1.0`. `1-1` and downstream `1-1.*` descriptor
+paths returned `open_errno=2`, `class-hidraw-post.txt` and
+`bus-hid-post.txt` were empty, and `class-input-post.txt` contained only
+`event0` / `input0`.
+
+Interpretation: this run does not test Pixel downstream hub/keyboard
+enumeration. It only reconfirms that the direct build-machine cable path reaches
+host role plus root hubs and no downstream device. The next Pixel attended
+topology artifact should give an unmissable switch/ack point before role writes
+or use repeated late descriptor captures across the whole hub window.
