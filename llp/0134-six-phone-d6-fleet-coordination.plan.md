@@ -5,6 +5,7 @@
 **Systems:** D6, Operations, Device Support, Multi-Agent Coordination, Boot, Display, Input, Storage, Recovery
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-05-03
+**Revised:** 2026-05-03 (risk posture, diversity axes, atomic locks, sacrificial-write classes, lane-mission tightening)
 **Related:** LLP 0107, LLP 0108, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0124, LLP 0126, LLP 0130, LLP 0131, LLP 0132, docs/d6-on-device-shell-demo.md, docs/nothing-rootfs-target-decision.md
 
 ## Summary
@@ -13,20 +14,26 @@ This plan defines how six device-dedicated agents should coordinate while
 pursuing D6 across the current six-phone fleet: three Nothing phones and three
 Pixel phones.
 
-The operating model is **six lane agents, one phone each**. Each agent owns one
-device lane, keeps that lane's status current, prepares build/static work for
-that lane, and proposes phone runs through a shared coordination board. Agents
-may work in parallel on source analysis, build artifacts, run capsules, and
-evidence review. They must coordinate before touching physical devices,
-`adb`, `fastboot`, Windows service tooling, destructive storage writes, or
-shared host resources.
+The operating model is **six lane agents, one phone each**, with deliberately
+different risk profiles. One lane integrates the most likely demo path, two
+lanes preserve high-quality evidence/control, and at least two lanes are
+explicitly allowed to be sacrificial acceleration lanes once their restore paths
+are proven. Each agent owns one device lane, keeps that lane's status current,
+prepares build/static work for that lane, and proposes phone runs through a
+shared coordination board. Agents may work in parallel on source analysis,
+build artifacts, run capsules, and evidence review. They must coordinate before
+touching physical devices, `adb`, `fastboot`, Windows service tooling,
+destructive storage writes, or shared host resources.
 
 D6 still means exactly what LLP 0120 says: one device reaches a repeatable
 on-device shell with an Expose-built kernel, Expose-owned PID 1, built-in
 display text, USB keyboard input, persistent files, documented recovery, and
 non-operator reproduction. Six lanes increase search throughput; they do not
 change the D6 contract, and they do not allow partial achievements on different
-devices to be combined into a fake D6.
+devices to be combined into a fake D6. The fleet's current recovery confidence
+changes the risk budget, not the evidence standard: agents may take riskier
+device actions on assigned lanes, but they must still leave clean proof,
+disproof, and recovery records.
 
 ## Scope
 
@@ -43,6 +50,54 @@ When this LLP conflicts with a lane-specific safety rule, use the stricter
 rule. When this LLP conflicts with LLP 0126 about a host or serial, stop and
 update LLP 0126 before running phone commands.
 
+## Risk Posture
+
+This six-phone sprint should be more aggressive than the earlier one- or
+two-device posture, but the headline permission is "fleet recovery confidence
+is high enough to absorb a brick" — it is not standing authorization for any
+individual run. Bricking an assigned sacrificial lane is acceptable **only
+after** the per-write gates in §Destructive Write Policy are satisfied: a
+current run capsule, an explicit board claim on the relevant destructive-write
+resource, a proven restore path for the physical unit, and (for destructive
+writes) operator presence or an explicit recovery-safe semi-attended marker.
+LLP 0120 assumed fewer phones and a tighter posture; this LLP raises risk
+tolerance against the recovery substrate captured in LLP 0107, LLP 0113, and
+LLP 0126. Losing evidence, confusing serials, or colliding with another agent
+is still not acceptable at any risk level.
+
+Aggressive work includes:
+
+- installed `boot_a` / `init_boot` experiments once restore is proven for that
+  physical unit;
+- early writable-target and rootfs preparation before display is solved, when
+  the lane's job is to de-risk persistence in parallel;
+- direct Type-C, VBUS, xHCI, metadata, or partition experiments on sacrificial
+  lanes when a proof/disproof signal is named;
+- longer recovery windows and manual recovery expectations on lanes assigned to
+  sacrificial work;
+- parking a lane quickly after negative evidence and reassigning its hypothesis
+  instead of preserving every unit in a pristine state.
+
+Aggressive work does not include:
+
+- unqualified `adb` or `fastboot`;
+- stale serial, slot, or stock-image assumptions;
+- undocumented destructive writes;
+- repeating broad probes without a sharper proof/disproof signal;
+- treating a recovery success as a D6 proof.
+
+The intended operating shape is: **one lead integration lane, two controlled
+evidence lanes, two sacrificial acceleration lanes, and one hardware-diversity
+lane**. The board may change those assignments, but it should record the reason.
+
+Each role implies which axes from §Diversity Axes (below) it should mainly
+advance: the integration lane converges all axes onto a single demo path,
+controlled lanes prefer the conservative side of each axis to keep evidence
+clean, sacrificial lanes prefer the aggressive/diverse side, and the
+hardware-diversity lane prefers axes where its different hardware actually
+changes the answer. A run capsule should be able to point at one row of the
+diversity table and one role in this paragraph and explain how they line up.
+
 ## Fleet Lanes
 
 The six lanes are named by stable lane ID. Agents should use these IDs in run
@@ -50,12 +105,12 @@ labels, capsules, evidence directories, and coordination-board entries.
 
 | Lane | Device | Serial | Primary host | Current role |
 | --- | --- | --- | --- | --- |
-| `N-CLEAR` | Nothing Phone (4a) Pro Clear | `00339362A001843` | This Mac when attached | Lead Nothing same-boot control and D4 keyboard/shell-semantics lane |
-| `N-SILVER` | Nothing Phone (4a) Pro Silver | `00339362A000940` | `build-machine` | Linux-side live ACM, display instrumentation, and non-persistent probe lane |
-| `N-PINK` | Nothing Phone (4a) Pro Pink | `003163628001520` | Windows bench | Recovery-heavy, installed-mode validation, and EDL/service-tool readiness lane |
-| `P-MUSTANG` | Pixel 10 Pro XL `mustang` | `58160DLCQ001ZL` | `build-machine` | D3-visible Pixel lane, D4 USB-host/keyboard hedge |
-| `P-GREEN` | Pixel 10 Pro XL Green | `63180DLCQ000AN` box SN; confirm via ADB/fastboot | `build-machine` | Admission lane for the second `mustang` body until stock baseline, serial confirmation, unlock state, and restore path are recorded |
-| `P-LAVENDER` | Pixel 10a Lavender | pending first ADB handshake | `build-machine` | Admission lane for Pixel 10a until exact codename, serial, stock baseline, unlock state, and restore path are recorded |
+| `N-CLEAR` | Nothing Phone (4a) Pro Clear | `00339362A001843` | This Mac when attached | Lead Nothing integration lane: temporary boot, same-boot control, display+keyboard+rootfs convergence |
+| `N-SILVER` | Nothing Phone (4a) Pro Silver | `00339362A000940` | `build-machine` | Controlled Nothing display-telemetry lane: live ACM and one-variable RM69260/SDE experiments |
+| `N-PINK` | Nothing Phone (4a) Pro Pink | `003163628001520` | Windows bench | Sacrificial Nothing installed-mode lane: installed boot, hub-from-start, early writable-rootfs/recovery drills |
+| `P-MUSTANG` | Pixel 10 Pro XL Porcelain `mustang` | `58160DLCQ001ZL` | `build-machine` | Controlled Pixel evidence lane: preserve known D3 path, careful powered-hub D4 attempts |
+| `P-GREEN` | Pixel 10 Pro XL Green | `63180DLCQ000AN` box SN; confirm via ADB/fastboot | `build-machine` | Sacrificial Pixel acceleration lane after admission: persistent `init_boot`, risky role/VBUS/xHCI, early Pixel storage |
+| `P-LAVENDER` | Pixel 10a Lavender | pending first ADB handshake | `build-machine` | Hardware-diversity lane after admission: test whether Pixel 10a changes display/storage/USB odds |
 
 `P-GREEN` and `P-LAVENDER` must not run D6 probes, flashing, or destructive
 storage commands until their physical-unit identity, serial, host, stock build,
@@ -65,6 +120,24 @@ pinning hypothesis until `adb devices -l` or fastboot confirms the real
 transport serial. `P-LAVENDER` must not inherit `mustang` assumptions:
 Pixel 10a needs its own codename, Tensor variant, display, storage, and restore
 facts before it becomes an active D6 probe lane.
+
+## Diversity Axes
+
+The six lanes should not all test the same cautious path. Each active phone run
+should say which diversity axis it advances.
+
+| Axis | Conservative side | Aggressive/diverse side | Primary lanes |
+| --- | --- | --- | --- |
+| Boot mode | temporary `fastboot boot` | installed `boot_a` / persistent `init_boot` | `N-CLEAR` vs `N-PINK`, `P-MUSTANG` vs `P-GREEN` |
+| USB topology | host cable first, manual hub switch | already on powered hub / switch rig / no gadget control | `N-CLEAR`, `P-MUSTANG` vs `N-PINK`, `P-GREEN` |
+| Evidence/control | ACM/HID gadget or retained telemetry | visible/persistent self-proof after gadget loss | `N-CLEAR`, `N-SILVER`, `P-MUSTANG` vs sacrificial lanes |
+| Display | stock-KMI DRM side-effect closure | bootloader/simpledrm escape hatch, minimal vendor-userspace bootstrap, alternate hardware | `N-SILVER`, `N-CLEAR`, `P-LAVENDER` |
+| Input | proven manual hub keyboard path | boot already in host mode, direct role/VBUS/xHCI writes | `N-CLEAR`, `P-MUSTANG`, `P-GREEN` |
+| Persistence | target decision before write | early writable-target/rootfs proof on sacrificial unit | `N-CLEAR`, `P-MUSTANG` vs `N-PINK`, `P-GREEN` |
+
+The board should become suspicious if the proposed run list contains six
+variants of the same axis. Parallelism should buy independent search, not just
+more logs for the same hypothesis.
 
 ## Agent Contract
 
@@ -112,12 +185,26 @@ docs/d6-fleet/lanes/p-green.md
 docs/d6-fleet/lanes/p-lavender.md
 docs/d6-fleet/runs/YYYYMMDDTHHMMSSZ-<lane>-<label>.md
 docs/d6-fleet/decisions.md
+~/.expose/d6-fleet/locks/   (shared across worktrees; outside any repo checkout)
 ```
 
 The board is the current coordination surface. Lane files are durable status
 summaries. Run files are the markdown companion to the run capsule and evidence
 directory. `decisions.md` records cross-lane choices such as promoting a lead,
 parking a lane, or approving a first destructive write.
+
+### Migration From Earlier Schema
+
+Some coordination files already exist under `docs/d6-fleet/` (`board.md` and
+`docs/d6-fleet/lanes/p-mustang.md` at the time of this revision). They use the
+earlier schema: a single `build-machine-usb` row in Resource Claims, no
+`Risk role` column in Lane Status, no per-family destructive-write resources,
+and no `Risk role` / `Next aggressive/sacrificial` fields in lane files.
+Six-agent mode must not start until those files are regenerated against the
+templates in this LLP. Land that migration in the same change that activates
+the mode; otherwise the first agent to read the LLP will diverge from the live
+board on its first claim. The migration is a documentation operation, not a
+phone operation, and may run unattended.
 
 ### Board Template
 
@@ -135,21 +222,29 @@ Operator status: available | away | attended-window | recovery-only
 | --- | --- | --- | --- | --- | --- | --- |
 | operator | none | - | - | - | - | - |
 | this-mac-usb | none | - | - | - | - | - |
-| build-machine-usb | none | - | - | - | - | - |
+| build-machine-adb-server | none | - | - | - | - | - |
+| build-machine-fastboot | none | - | - | - | - | - |
+| build-machine-usb-silver | none | - | - | - | - | - |
+| build-machine-usb-p-mustang | none | - | - | - | - | - |
+| build-machine-usb-p-green | none | - | - | - | - | - |
+| build-machine-usb-p-lavender | none | - | - | - | - | - |
 | windows-bench-usb | none | - | - | - | - | - |
 | powered-hub-keyboard | none | - | - | - | - | - |
+| sacrificial-installed-boot | none | - | - | - | - | - |
 | metadata-destructive-write | none | - | - | - | - | - |
+| nothing-destructive-write | none | - | - | - | - | - |
+| pixel-destructive-write | none | - | - | - | - | - |
 
 ## Lane Status
 
-| Lane | Agent | State | Last evidence | Next unattended | Next attended | Blocker |
-| --- | --- | --- | --- | --- | --- | --- |
-| N-CLEAR | unassigned | - | - | - | - | - |
-| N-SILVER | unassigned | - | - | - | - | - |
-| N-PINK | unassigned | - | - | - | - | - |
-| P-MUSTANG | unassigned | - | - | - | - | - |
-| P-GREEN | unassigned | admission | - | inventory | - | serial confirmation / restore proof |
-| P-LAVENDER | unassigned | admission | - | inventory | - | serial/product / restore proof |
+| Lane | Agent | Risk role | State | Last evidence | Next unattended | Next attended | Blocker |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| N-CLEAR | unassigned | integration | - | - | - | - | - |
+| N-SILVER | unassigned | controlled-evidence | - | - | - | - | - |
+| N-PINK | unassigned | sacrificial | - | - | - | - | - |
+| P-MUSTANG | unassigned | controlled-evidence | - | - | - | - | - |
+| P-GREEN | unassigned | sacrificial-after-admission | admission | - | inventory | - | serial confirmation / restore proof |
+| P-LAVENDER | unassigned | hardware-diversity-after-admission | admission | - | inventory | - | serial/product / restore proof |
 
 ## Proposed Phone Runs
 
@@ -175,6 +270,7 @@ Agent: <name or session id>
 - Active slot:
 - Stock baseline:
 - D-level reached:
+- Risk role:
 - Restore path:
 - Last known good state:
 
@@ -187,6 +283,7 @@ One paragraph naming the blocker and why it blocks D6 on this lane.
 - Next unattended:
 - Next semi-attended:
 - Next attended:
+- Next aggressive/sacrificial:
 - Work explicitly not worth repeating:
 
 ## Evidence
@@ -215,9 +312,11 @@ resource discipline. These rules make the six-agent mode safe enough to run:
 2. An agent must claim every resource it needs before the command starts.
 3. Claims must include an expiration time. Expired claims are stale, but another
    agent should still check for running processes before taking the resource.
-4. Claims are per physical resource, not only per device. `build-machine-usb`
-   is shared by `N-SILVER` and `P-MUSTANG`; Windows bench is shared by `N-PINK`;
-   the powered hub and the operator are shared globally.
+4. Claims are per physical resource, not only per device. `build-machine`
+   currently hosts `N-SILVER`, `P-MUSTANG`, `P-GREEN`, and `P-LAVENDER`, so
+   agents must claim both the global ADB/fastboot surface and the per-phone USB
+   lane. Windows bench is shared by `N-PINK`; the powered hub and the operator
+   are shared globally.
 5. No two agents may run `adb` or `fastboot` on the same host at the same time
    unless both commands are read-only, serial-pinned, and explicitly recorded as
    compatible on the board.
@@ -232,6 +331,44 @@ resource discipline. These rules make the six-agent mode safe enough to run:
 Claiming a resource does not approve the run. It only prevents collisions. The
 run still needs the attention class, capsule, restore path, and proof/disproof
 signals required by LLP 0130 and this LLP.
+
+### Atomic Locks
+
+The markdown board is not atomic. Six agents must also use filesystem locks for
+resources before phone commands. Worktree-safety matters: agents may run from
+different repo checkouts, and per-checkout lock roots silently fail to mutually
+exclude. The lock root must therefore be a single shared absolute path that
+lives outside any repo checkout. Use `~/.expose/d6-fleet/locks/`:
+
+```sh
+LOCK_ROOT="$HOME/.expose/d6-fleet/locks"
+mkdir -p "$LOCK_ROOT"
+if mkdir "$LOCK_ROOT/build-machine-fastboot.lock"; then
+  {
+    echo "lane=P-MUSTANG"
+    echo "agent=<agent-id>"
+    echo "created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "expires_utc=<timestamp>"
+    echo "operation=<short-label>"
+    echo "worktree=$(pwd)"
+  } > "$LOCK_ROOT/build-machine-fastboot.lock/owner"
+else
+  cat "$LOCK_ROOT/build-machine-fastboot.lock/owner"
+  exit 1
+fi
+```
+
+Do not place the lock root under `.cache/` inside the repo: each worktree owns
+its own `.cache/`, so per-worktree lock roots silently fail to mutually exclude.
+On a host shared across multiple operators, override `LOCK_ROOT` with a
+machine-wide path (for example `/var/lib/expose/d6-fleet/locks`) and record the
+override in the board header so other agents pick the same path.
+
+An agent removes only locks it created, and only after the post-run board update
+or blocked-run note is written. If a lock is expired, another agent may take it
+only after checking for live local or SSH processes that match the owner file.
+If the lock owner and board disagree, phone work stops and the board is repaired
+before continuing.
 
 ## Attention Classes
 
@@ -250,7 +387,8 @@ capture, service-tool actions, EDL, physical button recovery, first use of a
 new role-write shape, and first destructive rootfs writes.
 
 The six-agent mode increases the amount of unattended build/static work. It
-does not make physical work unattended.
+does not make physical work unattended. Sacrificial lanes may have expected
+manual recovery, but that makes them attended or semi-attended, not unattended.
 
 ## Run Capsule Requirements
 
@@ -287,8 +425,9 @@ If any of those fields is unknown, the run is not ready.
 7. Never start Pixel or Nothing destructive rootfs work without a lane-specific
    rootfs target decision and an explicit board decision.
 8. Never perform persistent operations on multiple Nothing units in parallel.
-9. Never use Pink/Windows service tooling casually. Pink's role is recovery and
-   installed-mode validation unless the board deliberately promotes it.
+9. Never use Pink/Windows service tooling casually. Pink is allowed to be
+   sacrificial, but service-tool and EDL actions still need a capsule, a board
+   claim, and a recovery/evidence goal.
 10. Never let the six agents optimize for local novelty over the shortest
     credible path to one complete D6.
 
@@ -296,9 +435,11 @@ If any of those fields is unknown, the run is not ready.
 
 ### N-CLEAR
 
-Primary mission: pursue the fastest Nothing D6 route in the temporary
+Primary mission: integrate the fastest Nothing D6 route in the temporary
 `fastboot boot` mode, using Clear/macOS same-boot control and the proven manual
-switch to powered hub plus keyboard.
+switch to powered hub plus keyboard. Clear is the lane where promising ideas
+become a repeatable demo path; it is not the lane for every risky destructive
+variant.
 
 Read first:
 
@@ -330,6 +471,8 @@ Best next work:
    visible text loop.
 4. Only after display plus keyboard semantics are on the same lane, promote S1
    metadata-rootfs work under `docs/nothing-rootfs-target-decision.md`.
+5. Pull in successful display/input/storage deltas from `N-SILVER` or `N-PINK`
+   only after adapting them to Clear's temporary-boot, same-boot-control route.
 
 Do not spend Clear time on:
 
@@ -377,9 +520,19 @@ Do not spend Silver time on:
 
 ### N-PINK
 
-Primary mission: keep the Nothing recovery and installed-mode validation lane
-warm. Pink is the fleet's recovery-heavy Nothing unit, not the default D6
-interaction lane.
+Primary mission: act as the sacrificial installed-mode Nothing acceleration
+lane. Pink should still keep Windows recovery warm, but with the current fleet
+size and recovery confidence it should also explore risky installed-boot and
+early persistence paths that would be too disruptive for Clear.
+
+While Pink is mid-experiment in a state where Windows service tooling cannot
+immediately recover it, the Nothing recovery anchor shifts to Clear via this
+Mac's serial-pinned fastboot path against retained stock images, with Silver
+on `build-machine` as the secondary anchor. The board must record which
+Nothing unit currently owns the recovery-anchor role before authorizing any
+Pink destructive run, and Pink must not start a destructive run while either
+Clear or Silver is itself in a non-stock state. Two Nothing units in
+non-recoverable states at once is a fleet-level stop condition.
 
 Read first:
 
@@ -395,26 +548,38 @@ Current useful state:
 - Pink has validated many Clear-built images in installed `boot_a` mode and
   returned to stock Android.
 - Pink/Windows does not currently own same-boot ACM/HID control.
+- Pink is the right Nothing unit for experiments where the expected recovery
+  path may be Windows service tooling or EDL.
 
 Best next work:
 
 1. Passive readiness captures when the bench state may have changed.
-2. Installed-mode safety validation for candidate images only when that
-   validation materially helps the likely D6 route.
-3. Recovery drills or evidence exports when the board needs confidence before a
-   destructive Nothing write.
+2. Installed `boot_a` no-handoff variants that start closer to the final D6
+   posture than Clear's temporary boot path.
+3. Hub-from-start or minimal-gadget variants that avoid Clear's Mac-to-hub
+   handoff assumption.
+4. Early metadata/rootfs target validation after the Nothing rootfs target
+   decision is current, even if display is not solved yet. These runs de-risk
+   persistence; they do not claim D6 until readback happens from the on-screen
+   Expose shell.
+5. Recovery drills or evidence exports after risky runs, so the board knows how
+   much aggression remains affordable.
 
 Do not spend Pink time on:
 
-- trying to make Pink/Windows same-boot endpoints work unless Clear fails or
-  the board promotes Pink as the D6 unit;
-- broad Windows service-tool exploration during active D6 phone sessions;
-- persistent writes without a board decision and recovery preflight.
+- trying to make Pink/Windows same-boot endpoints pretty unless it directly
+  enables an installed-mode D6 attempt;
+- broad Windows service-tool exploration unrelated to a current recovery or
+  installed-mode run;
+- destructive writes without a target decision, board claim, and recovery
+  preflight.
 
 ### P-MUSTANG
 
-Primary mission: pursue the known Pixel 10 Pro XL hedge, especially D4 keyboard
-input after D3 display is already physically proven.
+Primary mission: preserve the known Pixel 10 Pro XL evidence path and make
+careful D4 powered-hub keyboard attempts after D3 display is already physically
+proven. Porcelain is the controlled Pixel lane; risky Pixel variants should move
+to `P-GREEN` once Green is admitted.
 
 Read first:
 
@@ -444,6 +609,9 @@ Best next work:
    watch.
 3. If keyboard input succeeds, add a shell loop and only then write a
    Pixel-specific rootfs target decision before persistence work.
+4. Feed a compact, known-good Pixel baseline to `P-GREEN` so Green can take the
+   riskier persistent/role-write variants without jeopardizing Porcelain's
+   controlled evidence lane.
 
 Do not spend Pixel time on:
 
@@ -453,9 +621,10 @@ Do not spend Pixel time on:
 
 ### P-GREEN
 
-Primary mission: admission for the second Pixel 10 Pro XL body. This lane turns
-the Green `mustang` unit from "plugged into build-machine" into a usable D6
-experiment lane with its own restore proof.
+Primary mission: admission, then sacrificial Pixel acceleration. This lane turns
+the Green `mustang` unit from "plugged into build-machine" into the Pixel unit
+that can take riskier persistent `init_boot`, direct role/VBUS/xHCI, and early
+storage/rootfs experiments.
 
 Required first steps:
 
@@ -468,18 +637,39 @@ Required first steps:
 5. Prove a restore path for this physical unit.
 6. Only after restore proof, run the smallest `mustang` stage0 smoke.
 
-After admission, the board assigns this lane one of these roles:
+After admission, the lane progresses through a short qualification phase
+before becoming aggressive:
 
-- Porcelain comparison lane for D4 USB-host deltas;
-- Pixel storage/persistence target lane after a Pixel rootfs decision exists;
-- spare recovery/control lane for Pixel 10 Pro XL;
-- parked lane if it adds no near-term D6 value.
+1. One no-op stage0 smoke that reproduces a known-good Porcelain baseline on
+   Green, with retained evidence and a clean restore back to stock.
+2. One read-only gadget/USB/storage capture that establishes Green's own
+   topology baseline so later anomalies can be attributed to a variant rather
+   than to Green's inherent state.
+3. One restore-and-rebaseline cycle to confirm the stock path on Green is
+   actually robust under the same conditions used during admission.
+
+Only after qualification passes does the lane assume its default aggressive
+acceleration role:
+
+- persistent `init_boot` and longer no-handoff windows;
+- direct role/VBUS/xHCI experiments that are too destabilizing for Porcelain;
+- Pixel metadata/userdata writable-target validation after a Pixel rootfs
+  target decision exists;
+- powered-hub-from-start or switch-rig variants once physical topology allows;
+- spare recovery/control lane only if the board deliberately parks aggression.
+
+Green's first risky run must not also be Green's first real run. Confounders
+cluster on first runs; the qualification phase exists so any later anomaly can
+be attributed to the new variant rather than to Green itself.
 
 Do not copy `P-MUSTANG` evidence to `P-GREEN` as proof. It can justify using
 the same first smoke artifact, but Green needs its own stock capture, restore
 proof, and run evidence.
 
-Until admission passes, `P-GREEN` does not run D6 probes.
+Until admission passes, `P-GREEN` does not run D6 probes. Until qualification
+passes, `P-GREEN` does not run risky variants. After qualification, `P-GREEN`
+should not spend many sessions merely reproducing Porcelain positives; it
+should take the next risk that Porcelain should not.
 
 ### P-LAVENDER
 
@@ -505,6 +695,8 @@ After admission, the board assigns this lane one of these roles:
 - Pixel 10a display/storage exploration lane;
 - fallback Pixel D6 lane if it clears early gates faster than the 10 Pro XL
   units;
+- hardware-diversity lane for alternate bootloader framebuffer, display module,
+  storage, and USB-role behavior;
 - parked lane if the restore path, boot chain, or hardware facts make it slower
   than the other five lanes.
 
@@ -530,27 +722,80 @@ The board may promote, demote, or park lanes. Use these rules:
 6. If a lane reaches D6 minus persistence, it becomes the only candidate for
    the first destructive write unless its recovery mapping is weaker than
    another lane's complete route.
+7. Sacrificial lanes are allowed to fail harder, but they should not consume the
+   operator's prime attended window unless the proof/disproof signal could
+   unblock the lead integration lane or overtake it.
+8. A controlled lane should hand a risky follow-up to its matching sacrificial
+   lane when the result would mainly test recovery tolerance, persistent boot,
+   destructive writes, or destabilizing role changes.
+9. Sacrificial lanes accelerate **search**, not promotion. A sacrificial-lane
+   advance produces a hypothesis for a controlled lane, not a D6 candidate.
+   D6 itself must be reached on a lane whose recovery and evidence posture
+   meets the LLP 0120 contract; sacrificial-lane evidence is supporting, not
+   load-bearing, for the final claim. A sacrificial lane may be promoted to
+   integration only after it has independently rebuilt its evidence in a
+   controlled posture (clean restore, full capsule, retained on-device proof).
 
 ## Destructive Write Policy
 
-Destructive rootfs work is not a six-agent free-for-all.
+Destructive rootfs work is not a six-agent free-for-all, but it also should not
+wait for the final display/input demo if a sacrificial lane can de-risk
+persistence in parallel.
 
-Before the first destructive write on any lane:
+There are two classes of destructive writes:
 
-1. The lane has Expose PID 1, visible display text, and USB keyboard shell
-   input in the same boot route, or the board records an explicit lower-scope
-   reason for testing persistence earlier.
-2. The lane has a rootfs target decision document.
-3. The restore path has been tested recently on the same physical unit or an
-   explicitly equivalent recovery unit.
-4. The board claims `metadata-destructive-write` or another named destructive
-   resource.
-5. The operator is present.
-6. The run capsule includes stock baseline, pre-write snapshot, target
-   partition, image hash, rollback command, and post-write verification.
+**Integration destructive write:** the write that will be used to claim D6.
+This still requires Expose PID 1, visible display text, and USB keyboard shell
+input in the same boot route before it can count as the final persistence proof.
+
+**Sacrificial destructive write:** an earlier write whose purpose is to answer
+storage, formatting, rootfs, boot, and recovery questions. It can run before
+display/input are solved if all of the following are true:
+
+1. The lane is explicitly assigned sacrificial status on the board.
+2. The physical unit has a proven restore path.
+3. The lane has passed enough S0/storage visibility to identify the target
+   device or partition.
+4. A lane-specific rootfs target decision or addendum names the exact target,
+   expected damage, and recovery route.
+5. The board claims a destructive-write resource (see resource-scope rules
+   below) plus `sacrificial-installed-boot` when relevant.
+6. The operator is present or has explicitly marked the run as recovery-safe
+   semi-attended.
+7. The run capsule includes stock baseline, pre-write snapshot, target
+   partition, image hash, rollback command, expected failure modes, and
+   post-write verification.
+
+Sacrificial destructive writes can prove that a rootfs target is writable,
+mountable, recoverable, and readable on a later Expose boot. They do **not**
+complete D6 until the marker is written and read back from the on-screen Expose
+shell in the winning lane's final route.
 
 Only one lane may perform the fleet's first destructive rootfs write. After it
-recovers cleanly, the board may authorize another lane.
+recovers cleanly, the board may authorize a second sacrificial family lane or
+the integration lane.
+
+### Destructive-Write Resource Scope
+
+The destructive-write resources on the board are tiered by scope:
+
+- `metadata-destructive-write` is **fleet-global** and serializes the fleet's
+  first destructive rootfs write across both phone families. It must be held
+  for that first write regardless of family.
+- `nothing-destructive-write` and `pixel-destructive-write` are **family-scoped**
+  and may be held in parallel by different families — but only after the fleet's
+  first destructive rootfs write has recovered cleanly and the recovery is
+  recorded in `docs/d6-fleet/decisions.md`. Until that decision exists, both
+  family resources defer to `metadata-destructive-write` and cannot be held
+  concurrently.
+- Within a single family, only one destructive write may be in flight at a
+  time, even after the family resource is unlocked. This preserves
+  §Common Safety Rules item 8 (no parallel persistent operations on multiple
+  Nothing units) and the equivalent Pixel constraint once it applies.
+
+The board's `decisions.md` is authoritative for whether the family resources
+have been unlocked. If `decisions.md` does not record the fleet's first clean
+destructive-write recovery, treat all destructive writes as fleet-global.
 
 ## Evidence And Result Standards
 
@@ -582,7 +827,15 @@ The result should use one of these classifications:
 All agents stop phone work and update the board if any of these happen:
 
 - serial mismatch;
-- unexpected second device on the same host;
+- unexpected unclaimed or unpinned device on the same host. **Unclaimed**
+  means a transport-visible device whose serial is not recorded in any active
+  lane file or in any current `Resource Claims` row on the board. **Unpinned**
+  means the pending command does not carry an `adb -s <serial>` /
+  `fastboot -s <serial>` argument (or the Windows equivalent for service
+  tooling) that exactly matches the intended physical unit. A second device
+  appearing on a host is also a stop condition even when one is correctly
+  pinned, because the wrong-device hazard becomes available the moment the
+  serial pin is dropped from any future command in the session;
 - missing stock restore image;
 - unexpected boot slot for a persistent or destructive operation;
 - phone disappears from both ADB and fastboot outside the expected timeout;
@@ -600,10 +853,14 @@ This LLP succeeds when the six-agent mode produces one of the LLP 0120 outcomes
 without unsafe coordination drift:
 
 1. One lane reaches D6, `docs/d6-on-device-shell-demo.md` is completed, and
-   every non-winning lane has a current status.
-2. All six lanes hit documented hard walls, with evidence and a successor plan.
+   every non-winning lane has a current status recorded in its lane file by
+   that lane's agent.
+2. All six lanes hit documented hard walls, with evidence and a successor plan,
+   recorded by each lane's agent in its lane file and summarized in
+   `docs/d6-fleet/decisions.md` by the board owner.
 3. A lower-scope demo is intentionally recorded as not-D6, with exact missing
-   requirements and follow-up work.
+   requirements and follow-up work, captured in
+   `docs/d6-fleet/decisions.md` by the board owner.
 
 The six-agent mode fails if agents produce many artifacts but the board cannot
 answer: which lane is leading, what each phone's current state is, which
@@ -614,8 +871,10 @@ physical resource is safe to touch, and what the next D6-relevant run should be.
 1. `P-GREEN` needs serial confirmation and restore proof; `P-LAVENDER` needs
    serial, codename/product, stock baseline, and restore proof before D6 phone
    probes.
-2. The shared coordination files under `docs/d6-fleet/` need to be created
-   before the six agents start.
+2. The shared coordination files under `docs/d6-fleet/` already exist in the
+   earlier schema (`board.md` and `lanes/p-mustang.md` at minimum). They need
+   to be migrated to the schema in this LLP before six-agent mode starts. See
+   §Shared Coordination Files §Migration From Earlier Schema.
 3. The first run of the six-agent mode should be a dry inventory pass, not six
    simultaneous phone probes.
 4. If `docs/d6-fleet/board.md` becomes noisy or conflict-prone, replace the
