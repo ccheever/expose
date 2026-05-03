@@ -1,6 +1,6 @@
 # Nothing Phone USB Host Static Findings
 
-Date: 2026-05-01
+Date: 2026-05-03
 
 Scope: LLP 0128 Nothing lane, with Clear as the active local phone. This note records clean stock-vs-stage0 USB host findings for Nothing Phone (4a) Pro. It does not include stock blob contents, decompiler output, or proprietary pseudocode.
 
@@ -55,6 +55,14 @@ Scope: LLP 0128 Nothing lane, with Clear as the active local phone. This note re
   - `soc-rpmsg-tree.txt`: `1a8930e90d9a74eaf5b14f274aef0a306bd382c9db73a7ad59742d8a9e55288d`
   - `soc-pmic-glink-listing.txt`: `6cd61ca79570db69fafcdb4a9f7cd644156ed926e7289e3a500e9e907f97ea73`
   - `soc-ssusb-listing.txt`: `29242ddd2b080062e2e9f5ef0ccdb6680ab3ec0beba819abd7643c0d8928aa34`
+- Pink fleet stock Android no-hub USB oracle (N-PINK fleet run, Windows bench `DESKTOP-L4B2E3H`, serial `003163628001520`, slot `_a`, fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys`, kernel `6.6.92-android15-8-g3637f4904cf5-ab13944661-4k`, captured 2026-05-03T23:30:38Z): `roms-etc/nothing-pink-stock-android-usb-state/20260503T233038Z-n-pink-stock-usb-oracle-001`
+  - `manifest.sha256`: `609ee565eac690e9406a09269b909d54f5713818d6a308d608418d11c48b6615`
+  - `summary.txt`: `fe095bc880e32763285636a118a5077d75dd701d7f5ea9898d125f97a3809c05`
+  - `dumpsys-usb.txt`: `b4cde25626cb9ca40a2ef19d568993fd99ca51d65ad779a5eb9a59d391284abd`
+  - `proc-modules-usb-related.txt`: `f0ad797c06ebc4aaa0e3b9445ce4ed10bbd77388bdf9ad8e02d78d7758872574`
+  - `sys-class-usb-role.txt`: `66d5af8056108463df987a8ce6e181bd8b06e97263688351e8b2d2f6042acb62`
+  - `soc-pmic-glink-listing.txt`: `6cd61ca79570db69fafcdb4a9f7cd644156ed926e7289e3a500e9e907f97ea73`
+  - `soc-ssusb-listing.txt`: `935c374ca6f432479c28834d525846e90066e1ede4c10da695ed1976d6d50f00`
 - Pink Windows bench readiness inventory (LLP 0130 §U-PINK-NOFLASH-READY, no-flash, no-EDL, captured 2026-05-01T20:13:40Z): `roms-etc/nothing-pink-windows-bench-state/20260501T201340Z-pink-windows-bench-state`
   - confirms: pink boots Android 16 build incremental `2602042215`, slot `_a`, `verifiedbootstate=orange`, ADB visible to Windows (`VID_18D1&PID_4E11`), no EDL/9008 visible, `NothingFlashTool.exe` (sha `053f6d26f41b13879b7b6d1d77f91944e50a488d4987eefaa0ec45c518c57ccc`) and `25111Pro_release_user_20260204_221542.ntpi` (sha `4be6c3bf3ec78e6cd464aff38541aa7505897089c2034b6374e865f87bfc0c1e`) staged.
 - Clear hostdiag markers:
