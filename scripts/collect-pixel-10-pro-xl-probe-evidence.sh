@@ -16,6 +16,7 @@ TARGET_PROCESS_NAME="${TARGET_PROCESS_NAME:-busybox}"
 TARGET_PROCESS_PREFIX="${TARGET_PROCESS_PREFIX:-busybox}"
 TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-}"
 DURABLE_STAGE0_MARKER_PATH="${DURABLE_STAGE0_MARKER_PATH:-}"
+METADATA_ACONFIG_PATTERNS="${METADATA_ACONFIG_PATTERNS:-}"
 PROBE_LABEL="${PROBE_LABEL:-}"
 PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-${BOOT_IMAGE:-}}"
 PROBE_BOOT_IMAGE_SHA256="${PROBE_BOOT_IMAGE_SHA256:-}"
@@ -176,6 +177,45 @@ filter_log_file() {
     fi
 }
 
+capture_metadata_aconfig_patterns() {
+    local patterns="$1"
+    local list_file="$OUTPUT_DIR/metadata-aconfig-files.txt"
+    local metadata_dir="$OUTPUT_DIR/metadata-aconfig"
+    local name
+
+    if [ -z "$patterns" ]; then
+        return 0
+    fi
+
+    mkdir -p "$metadata_dir"
+    # Keep the globs literal until they reach the Android shell. Expanding a
+    # glob through an intermediate variable does not reliably re-glob on-device.
+    if ! adb shell "cd /metadata/aconfig 2>/dev/null || exit 0; for file in $patterns; do [ -f \"\$file\" ] && printf '%s\n' \"\$file\"; done; true" |
+            trim_cr | LC_ALL=C sort -u >"$list_file"; then
+        FAILURES+=("metadata-aconfig-list")
+        return 0
+    fi
+
+    while IFS= read -r name; do
+        case "$name" in
+            ""|*/*)
+                continue
+                ;;
+        esac
+        capture_optional "$metadata_dir/$name" "metadata-aconfig-$name" \
+            adb shell cat "/metadata/aconfig/$name" </dev/null
+    done <"$list_file"
+
+    if find "$metadata_dir" -maxdepth 1 -type f | grep -q .; then
+        (
+            cd "$OUTPUT_DIR"
+            find metadata-aconfig -maxdepth 1 -type f |
+                LC_ALL=C sort |
+                xargs sha256sum
+        ) >"$OUTPUT_DIR/metadata-selected.sha256"
+    fi
+}
+
 capture_filtered_logcat() {
     local target="$1"
     local pattern
@@ -285,6 +325,9 @@ ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
     if [ -n "$DURABLE_STAGE0_MARKER_PATH" ]; then
         echo "durable_stage0_marker_path=$DURABLE_STAGE0_MARKER_PATH"
     fi
+    if [ -n "$METADATA_ACONFIG_PATTERNS" ]; then
+        echo "metadata_aconfig_patterns=$METADATA_ACONFIG_PATTERNS"
+    fi
 } >"$OUTPUT_DIR/summary.txt"
 
 capture_required "$OUTPUT_DIR/getprop.txt" "getprop" adb shell getprop
@@ -307,6 +350,7 @@ if [ -n "$DURABLE_STAGE0_MARKER_PATH" ]; then
     capture_optional "$OUTPUT_DIR/durable-stage0-marker-ls.txt" "durable-stage0-marker-ls" adb shell ls -l "$DURABLE_STAGE0_MARKER_PATH"
     capture_optional "$OUTPUT_DIR/durable-stage0-marker.txt" "durable-stage0-marker" adb shell cat "$DURABLE_STAGE0_MARKER_PATH"
 fi
+capture_metadata_aconfig_patterns "$METADATA_ACONFIG_PATTERNS"
 capture_optional "$OUTPUT_DIR/ps-all.txt" "ps-all" adb shell sh -c 'ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A 2>/dev/null || ps 2>/dev/null'
 capture_optional "$OUTPUT_DIR/ps-selinux.txt" "ps-selinux" adb shell sh -c 'ps -A -Z -o LABEL,USER,PID,PPID,NAME,ARGS 2>/dev/null || ps -A -Z 2>/dev/null || ps -AZ 2>/dev/null'
 capture_required "$OUTPUT_DIR/logcat-all.txt" "logcat-all" adb logcat -b all -d

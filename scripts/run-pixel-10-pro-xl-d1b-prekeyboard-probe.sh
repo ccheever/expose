@@ -34,6 +34,9 @@ Important optional environment:
   USB_POLL_INTERVAL_SECONDS          Defaults to 10.
   ENABLE_LINUX_ACM_MONITOR           Set to 1 to run the Linux ttyACM monitor.
   ACM_MONITOR_OUTPUT_DIR             Output directory for the ttyACM monitor.
+  METADATA_ACONFIG_PATTERNS          Optional space-separated filename globs
+                                     under /metadata/aconfig to pull after
+                                     stock Android returns.
 EOF
 }
 
@@ -78,6 +81,7 @@ ACM_MONITOR_CAPTURE_SECONDS="${ACM_MONITOR_CAPTURE_SECONDS:-$WAIT_FOR_FASTBOOT_R
 ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS="${ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS:-2}"
 TARGET_MARKER_PATH="${TARGET_MARKER_PATH:-/data/local/tmp/expose-stage0-marker.txt}"
 DURABLE_STAGE0_MARKER_PATH="${DURABLE_STAGE0_MARKER_PATH:-/metadata/aconfig/boot/expose-pixel-d4-typec-ladder-live.txt}"
+METADATA_ACONFIG_PATTERNS="${METADATA_ACONFIG_PATTERNS:-}"
 
 PROBE_FLASHED=0
 INIT_BOOT_PARTITION=""
@@ -335,6 +339,7 @@ capture_post_restore_evidence() {
     PROBE_BOOT_IMAGE="$PROBE_BOOT_IMAGE" \
     TARGET_MARKER_PATH="$TARGET_MARKER_PATH" \
     DURABLE_STAGE0_MARKER_PATH="$DURABLE_STAGE0_MARKER_PATH" \
+    METADATA_ACONFIG_PATTERNS="$METADATA_ACONFIG_PATTERNS" \
     WAIT_FOR_ADB_SECONDS="$WAIT_FOR_ADB_SECONDS" \
     WAIT_FOR_BOOT_COMPLETED_SECONDS="$WAIT_FOR_BOOT_COMPLETED_SECONDS" \
     "$SCRIPT_DIR/collect-pixel-10-pro-xl-probe-evidence.sh" >>"$SUMMARY_PATH" 2>&1
@@ -398,6 +403,7 @@ trap cleanup EXIT
     echo "acm_monitor_first_write_delay_seconds=$ACM_MONITOR_FIRST_WRITE_DELAY_SECONDS"
     echo "target_marker_path=$TARGET_MARKER_PATH"
     echo "durable_stage0_marker_path=$DURABLE_STAGE0_MARKER_PATH"
+    echo "metadata_aconfig_patterns=$METADATA_ACONFIG_PATTERNS"
     echo "host_user=$(id -un 2>/dev/null || true)"
     echo "host_groups=$(id -nG 2>/dev/null | tr ' ' ',' || true)"
     if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then

@@ -1,0 +1,103 @@
+# Pixel D4 read-only GCPM/Type-C diagnostic with durable retained evidence.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0130#2026-05-03-pixel-gcpm-diagnostic-attended-run-inconclusive - the
+#      previous GCPM artifact returned cleanly but did not retain run-specific
+#      diagnostic files, so this variant writes pre/post state to metadata.
+log begin pixel drm card0 gcpm durable display-first 015 payload
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-phase.txt version=1,label=pixel-d4-gcpm-durable-015,phase=start
+
+# Pre-hub/pre-display durable state.
+list-dir-durable-optional power_pre /sys/class/power_supply 128 /expose-metadata/aconfig/expose-pixel-d4-015-power-pre.txt
+list-dir-durable-optional gcpm_dir_pre /sys/class/power_supply/gcpm 128 /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-dir-pre.txt
+list-dir-durable-optional main_charger_dir_pre /sys/class/power_supply/main-charger 128 /expose-metadata/aconfig/expose-pixel-d4-015-main-charger-dir-pre.txt
+list-dir-durable-optional typec_pre /sys/class/typec 128 /expose-metadata/aconfig/expose-pixel-d4-015-typec-pre.txt
+list-dir-durable-optional usb_role_pre /sys/class/usb_role 128 /expose-metadata/aconfig/expose-pixel-d4-015-usb-role-pre.txt
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-pixel-d4-015-usb-devices-pre.txt
+list-dir-durable-optional hidraw_pre /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-015-hidraw-pre.txt
+list-dir-durable-optional input_pre /sys/class/input 128 /expose-metadata/aconfig/expose-pixel-d4-015-input-pre.txt
+list-dir-durable-optional c450_pre /sys/devices/platform/simple_usb_bus/c450000.usb3 128 /expose-metadata/aconfig/expose-pixel-d4-015-c450-pre.txt
+list-dir-durable-optional c400_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 128 /expose-metadata/aconfig/expose-pixel-d4-015-c400-pre.txt
+
+dump-sysfs-to-durable-optional gcpm_online_pre /sys/class/power_supply/gcpm/online /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-online-pre.txt 64
+dump-sysfs-to-durable-optional main_charger_online_pre /sys/class/power_supply/main-charger/online /expose-metadata/aconfig/expose-pixel-d4-015-main-charger-online-pre.txt 64
+dump-sysfs-to-durable-optional usb_online_pre /sys/class/power_supply/usb/online /expose-metadata/aconfig/expose-pixel-d4-015-usb-online-pre.txt 64
+dump-sysfs-to-durable-optional usb_present_pre /sys/class/power_supply/usb/present /expose-metadata/aconfig/expose-pixel-d4-015-usb-present-pre.txt 64
+dump-sysfs-to-durable-optional usb_type_pre /sys/class/power_supply/usb/usb_type /expose-metadata/aconfig/expose-pixel-d4-015-usb-type-pre.txt 128
+dump-sysfs-to-durable-optional usb_voltage_pre /sys/class/power_supply/usb/voltage_now /expose-metadata/aconfig/expose-pixel-d4-015-usb-voltage-pre.txt 64
+dump-sysfs-to-durable-optional usb_current_pre /sys/class/power_supply/usb/current_now /expose-metadata/aconfig/expose-pixel-d4-015-usb-current-pre.txt 64
+dump-sysfs-to-durable-optional tcpm_online_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-online-pre.txt 64
+dump-sysfs-to-durable-optional tcpm_type_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-type-pre.txt 128
+dump-sysfs-to-durable-optional tcpm_voltage_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/voltage_now /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-voltage-pre.txt 64
+dump-sysfs-to-durable-optional tcpm_current_pre /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/current_now /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-current-pre.txt 64
+dump-sysfs-to-durable-optional typec_data_pre /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-015-typec-data-pre.txt 64
+dump-sysfs-to-durable-optional typec_power_pre /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-015-typec-power-pre.txt 64
+dump-sysfs-to-durable-optional typec_port_type_pre /sys/class/typec/port0/port_type /expose-metadata/aconfig/expose-pixel-d4-015-typec-port-type-pre.txt 64
+dump-sysfs-to-durable-optional typec_orientation_pre /sys/class/typec/port0/orientation /expose-metadata/aconfig/expose-pixel-d4-015-typec-orientation-pre.txt 64
+dump-sysfs-to-durable-optional typec_pwr_op_mode_pre /sys/class/typec/port0/power_operation_mode /expose-metadata/aconfig/expose-pixel-d4-015-typec-pwr-op-mode-pre.txt 128
+dump-sysfs-to-durable-optional partner_pd_pre /sys/class/typec/port0/port0-partner/supports_usb_power_delivery /expose-metadata/aconfig/expose-pixel-d4-015-partner-pd-pre.txt 64
+dump-sysfs-to-durable-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-015-role-c450-pre.txt 64
+dump-sysfs-to-durable-optional role_eusb_pre /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-015-role-eusb-pre.txt 64
+dump-sysfs-to-durable-optional desired_role_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-015-desired-role-pre.txt 64
+dump-sysfs-to-durable-optional dp_enabled_pre /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-015-dp-enabled-pre.txt 64
+readlink-optional c450_driver_pre /sys/bus/platform/devices/c450000.usb3/driver /expose-metadata/aconfig/expose-pixel-d4-015-c450-driver-pre.txt 160
+readlink-optional c400_driver_pre /sys/bus/platform/devices/c400000.dwc3/driver /expose-metadata/aconfig/expose-pixel-d4-015-c400-driver-pre.txt 160
+readlink-optional xhci_driver_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/driver /expose-metadata/aconfig/expose-pixel-d4-015-xhci-driver-pre.txt 160
+kmsg-grep-durable-quiet-optional ktypec_pre typec 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-typec-pre.txt
+kmsg-grep-durable-quiet-optional kpsy_pre power_supply 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-psy-pre.txt
+kmsg-grep-durable-quiet-optional kdwc3_pre dwc3 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-dwc3-pre.txt
+write-file-durable-text marker_after_pre /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-phase.txt version=1,label=pixel-d4-gcpm-durable-015,phase=after_pre
+
+# Display-first hold; typec-power-observe-display-first performs no role writes.
+drm-inventory pixel-card0-gcpm-durable-inventory /dev/dri/card0 10 /expose-metadata/aconfig/expose-pixel-d4-015-drm-inventory.txt 16 48
+drm-core-state pixel-card0-gcpm-durable-pre /dev/dri/card0 1 /expose-metadata/aconfig/expose-pixel-d4-015-drm-core-pre.txt 497 31 252
+drm-target-smoke pixel-card0-gcpm-durable-display-first /dev/dri/card0 10 420 /tmp/expose-control/drm-gcpm-durable.txt 497 31 252 1344 2992 typec-power-observe-display-first
+read-file-chunks-optional drm_gcpm_result /tmp/expose-control/drm-gcpm-durable.txt 2048 96 /expose-metadata/aconfig/expose-pixel-d4-015-drm-gcpm-result.txt
+drm-core-state pixel-card0-gcpm-durable-post /dev/dri/card0 1 /expose-metadata/aconfig/expose-pixel-d4-015-drm-core-post.txt 497 31 252
+write-file-durable-text marker_after_drm /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-phase.txt version=1,label=pixel-d4-gcpm-durable-015,phase=after_drm
+
+# Post-hub durable state.
+list-dir-durable-optional power_post /sys/class/power_supply 128 /expose-metadata/aconfig/expose-pixel-d4-015-power-post.txt
+list-dir-durable-optional gcpm_dir_post /sys/class/power_supply/gcpm 128 /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-dir-post.txt
+list-dir-durable-optional main_charger_dir_post /sys/class/power_supply/main-charger 128 /expose-metadata/aconfig/expose-pixel-d4-015-main-charger-dir-post.txt
+list-dir-durable-optional typec_post /sys/class/typec 128 /expose-metadata/aconfig/expose-pixel-d4-015-typec-post.txt
+list-dir-durable-optional usb_role_post /sys/class/usb_role 128 /expose-metadata/aconfig/expose-pixel-d4-015-usb-role-post.txt
+list-dir-durable-optional usb_devices_post /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-pixel-d4-015-usb-devices-post.txt
+list-dir-durable-optional hidraw_post /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-015-hidraw-post.txt
+list-dir-durable-optional input_post /sys/class/input 128 /expose-metadata/aconfig/expose-pixel-d4-015-input-post.txt
+list-dir-durable-optional c450_post /sys/devices/platform/simple_usb_bus/c450000.usb3 128 /expose-metadata/aconfig/expose-pixel-d4-015-c450-post.txt
+list-dir-durable-optional c400_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 128 /expose-metadata/aconfig/expose-pixel-d4-015-c400-post.txt
+
+dump-sysfs-to-durable-optional gcpm_online_post /sys/class/power_supply/gcpm/online /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-online-post.txt 64
+dump-sysfs-to-durable-optional main_charger_online_post /sys/class/power_supply/main-charger/online /expose-metadata/aconfig/expose-pixel-d4-015-main-charger-online-post.txt 64
+dump-sysfs-to-durable-optional usb_online_post /sys/class/power_supply/usb/online /expose-metadata/aconfig/expose-pixel-d4-015-usb-online-post.txt 64
+dump-sysfs-to-durable-optional usb_present_post /sys/class/power_supply/usb/present /expose-metadata/aconfig/expose-pixel-d4-015-usb-present-post.txt 64
+dump-sysfs-to-durable-optional usb_type_post /sys/class/power_supply/usb/usb_type /expose-metadata/aconfig/expose-pixel-d4-015-usb-type-post.txt 128
+dump-sysfs-to-durable-optional usb_voltage_post /sys/class/power_supply/usb/voltage_now /expose-metadata/aconfig/expose-pixel-d4-015-usb-voltage-post.txt 64
+dump-sysfs-to-durable-optional usb_current_post /sys/class/power_supply/usb/current_now /expose-metadata/aconfig/expose-pixel-d4-015-usb-current-post.txt 64
+dump-sysfs-to-durable-optional tcpm_online_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-online-post.txt 64
+dump-sysfs-to-durable-optional tcpm_type_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-type-post.txt 128
+dump-sysfs-to-durable-optional tcpm_voltage_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/voltage_now /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-voltage-post.txt 64
+dump-sysfs-to-durable-optional tcpm_current_post /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/current_now /expose-metadata/aconfig/expose-pixel-d4-015-tcpm-current-post.txt 64
+dump-sysfs-to-durable-optional typec_data_post /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-015-typec-data-post.txt 64
+dump-sysfs-to-durable-optional typec_power_post /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-015-typec-power-post.txt 64
+dump-sysfs-to-durable-optional typec_port_type_post /sys/class/typec/port0/port_type /expose-metadata/aconfig/expose-pixel-d4-015-typec-port-type-post.txt 64
+dump-sysfs-to-durable-optional typec_orientation_post /sys/class/typec/port0/orientation /expose-metadata/aconfig/expose-pixel-d4-015-typec-orientation-post.txt 64
+dump-sysfs-to-durable-optional typec_pwr_op_mode_post /sys/class/typec/port0/power_operation_mode /expose-metadata/aconfig/expose-pixel-d4-015-typec-pwr-op-mode-post.txt 128
+dump-sysfs-to-durable-optional partner_pd_post /sys/class/typec/port0/port0-partner/supports_usb_power_delivery /expose-metadata/aconfig/expose-pixel-d4-015-partner-pd-post.txt 64
+dump-sysfs-to-durable-optional role_c450_post /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-015-role-c450-post.txt 64
+dump-sysfs-to-durable-optional role_eusb_post /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-015-role-eusb-post.txt 64
+dump-sysfs-to-durable-optional desired_role_post /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-015-desired-role-post.txt 64
+dump-sysfs-to-durable-optional dp_enabled_post /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-015-dp-enabled-post.txt 64
+readlink-optional c450_driver_post /sys/bus/platform/devices/c450000.usb3/driver /expose-metadata/aconfig/expose-pixel-d4-015-c450-driver-post.txt 160
+readlink-optional c400_driver_post /sys/bus/platform/devices/c400000.dwc3/driver /expose-metadata/aconfig/expose-pixel-d4-015-c400-driver-post.txt 160
+readlink-optional xhci_driver_post /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/driver /expose-metadata/aconfig/expose-pixel-d4-015-xhci-driver-post.txt 160
+kmsg-grep-durable-quiet-optional ktypec_post typec 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-typec-post.txt
+kmsg-grep-durable-quiet-optional kpsy_post power_supply 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-psy-post.txt
+kmsg-grep-durable-quiet-optional kdwc3_post dwc3 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-dwc3-post.txt
+kmsg-grep-durable-quiet-optional kxhci_post xhci 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-xhci-post.txt
+kmsg-grep-durable-quiet-optional khid_post hid 16384 128 /expose-metadata/aconfig/expose-pixel-d4-015-kmsg-hid-post.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-pixel-d4-015-gcpm-phase.txt version=1,label=pixel-d4-gcpm-durable-015,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+log done pixel drm card0 gcpm durable display-first 015 payload
