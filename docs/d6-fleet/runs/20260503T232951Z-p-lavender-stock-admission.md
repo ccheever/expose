@@ -60,6 +60,8 @@ Completed on `build-machine` from a temporary copy of
 - Slot from Android: `_a`
 - Bootloader state from Android properties: locked, green verified boot, `flash_locked=1`
 - Bootloader/baseband properties: `stallion-16.4-14387552`, `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203`
+- Display: `1080x2424`, density `420`, 60 Hz / 120 Hz stock modes
+- Storage: Android `/dev/block/by-name` captured slotted boot-chain partitions plus `metadata`, `super`, and `userdata`
 - Capture failures: optional `proc-cmdline`; required captures succeeded.
 
 Interpretation: P-LAVENDER passed the stock Android identity part of admission

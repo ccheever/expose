@@ -72,8 +72,8 @@ These are empty until captured from P-LAVENDER:
 | Verified boot state | green from Android | `getprop ro.boot.verifiedbootstate`; bootloader capture pending |
 | Flash lock state | `1` from Android | `getprop ro.boot.flash.locked`; bootloader capture pending |
 | Baseband | `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203` | Android stock capture; fastboot capture pending |
-| Display size/density | captured in evidence bundle | `dumpsys display`, `wm size`, `wm density`; summary extraction pending |
-| Storage layout | captured in evidence bundle | `/dev/block/by-name`; factory-image metadata pending |
+| Display size/density | `1080x2424`, density `420` | `wm size`, `wm density`, `dumpsys display` |
+| Storage layout | Android by-name capture present | `/dev/block/by-name`; factory-image metadata pending |
 | Restore image | not staged | pending official bundle discovery, checksum verification, and staging |
 | Restore proof | not proven | blocked until a Pixel 10a restore path is selected and tested |
 
@@ -85,6 +85,12 @@ Additional stock properties:
 - GPU properties: `ro.hardware.egl=mali`, `ro.hardware.vulkan=mali`
 - Bootloader property: `stallion-16.4-14387552`
 - First API level: `35`
+- Built-in display: `1080x2424`, 60 Hz / 120 Hz stock modes, display product
+  info `staea-00C-00`
+- Android by-name storage includes slotted `boot`, `init_boot`,
+  `vendor_boot`, `vendor_kernel_boot`, `dtbo`, `pvmfw`, `vbmeta`,
+  `vbmeta_system`, and `vbmeta_vendor`, plus unslotted `metadata`, `misc`,
+  `super`, and `userdata`
 
 ## Admission Run Plan
 

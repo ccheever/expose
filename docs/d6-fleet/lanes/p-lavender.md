@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-03T23:34:10Z
+Updated: 2026-05-03T23:36:56Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -22,7 +22,7 @@ P-LAVENDER has passed stock Android identity capture, but it still cannot run D6
 ## Next Work
 
 - Next unattended: verify official Pixel 10a factory/OTA restore bundle availability and prepare a bootloader-baseline capsule; do not reboot the phone unattended.
-- Next semi-attended: serial-pinned bootloader capture only if the operator is okay with a controlled `adb -s 5B281JEA315841 reboot bootloader` / return-to-stock-Android cycle while away, otherwise leave it queued.
+- Next semi-attended: `docs/d6-fleet/runs/20260503T233656Z-p-lavender-bootloader-baseline.md` only when the operator accepts a controlled bootloader cycle before restore proof.
 - Next attended: bootloader unlock and first restore proof.
 - Next aggressive/sacrificial: none until admission and restore proof pass.
 - Work explicitly not worth repeating: Pixel 10 Pro XL `mustang` D4 probes, `mustang` restore assumptions, destructive writes, or any stage0 boot image before Pixel 10a stock and restore facts exist.
@@ -35,6 +35,7 @@ P-LAVENDER has passed stock Android identity capture, but it still cannot run D6
 | 2026-05-03T23:29:51Z | `p-lavender-stock-admission-001` capsule | queued | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` / `scripts/capture-pixel-10a-stock-admission.sh` | Read-only transport identity capture is prepared; blocked on P-GREEN's active build-machine claim. |
 | 2026-05-03T23:29:51Z | Pixel 10a stock-findings LLP | draft | `llp/0135-pixel-10a-initial-stock-findings.research.md` | Public codename/build reports recorded as hypotheses; device-specific facts remain pending. |
 | 2026-05-03T23:33:42Z | `p-lavender-stock-admission-001` | positive | `/home/ccheever/expose-build/firmware/pixel-10a/stock-state/20260503T233342Z-p-lavender-admission-final` / `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | Serial `5B281JEA315841`, product `stallion`, Tensor G4 / `zumapro`, stock `BD6A.251031.001.A4`, locked/green boot state captured. |
+| 2026-05-03T23:36:56Z | `p-lavender-bootloader-baseline-001` capsule | queued-semi-attended | `docs/d6-fleet/runs/20260503T233656Z-p-lavender-bootloader-baseline.md` | Prepared but not run while operator is away; requires an intentional bootloader cycle before restore proof. |
 
 ## Risks
 
