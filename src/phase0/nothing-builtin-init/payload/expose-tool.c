@@ -80,6 +80,11 @@
 #define EXPOSE_DRM_EVENT_SDE_POWER 0x80000004U
 #define EXPOSE_DRM_EVENT_IDLE_NOTIFY 0x80000005U
 #define EXPOSE_DRM_EVENT_PANEL_DEAD 0x80000006U
+#define EXPOSE_DRM_EVENT_HW_RECOVERY 0x80000007U
+#define EXPOSE_DRM_EVENT_MMRM 0x8000000bU
+#define EXPOSE_DRM_EVENT_VM_RELEASE 0x8000000eU
+#define EXPOSE_DRM_EVENT_CRTC_FRAME_EVENT_13 0x80000013U
+#define EXPOSE_DRM_EVENT_VM_RECLAIM 0x80000014U
 #ifndef DRM_FORMAT_ABGR8888
 #define DRM_FORMAT_ABGR8888 fourcc_code('A', 'B', '2', '4')
 #endif
@@ -9961,6 +9966,8 @@ struct drm_atomic_target_options {
     int set_stock_poweron_fences;
     int set_stock_poweron_fence_offsets;
     int register_msm_events;
+    int register_stock_hw_events;
+    int queue_wait_vblank_events;
 };
 
 // @ref LLP 0120#d3-display-up-per-lane — vendor _sde_crtc_set_frame_data_buffers copies a 16-byte {count, fb_ids[3]} user struct.
@@ -10036,6 +10043,16 @@ static const char *drm_msm_event_name(uint32_t event) {
             return "idle_notify";
         case EXPOSE_DRM_EVENT_PANEL_DEAD:
             return "panel_dead";
+        case EXPOSE_DRM_EVENT_HW_RECOVERY:
+            return "hw_recovery";
+        case EXPOSE_DRM_EVENT_MMRM:
+            return "mmrm";
+        case EXPOSE_DRM_EVENT_VM_RELEASE:
+            return "vm_release";
+        case EXPOSE_DRM_EVENT_CRTC_FRAME_EVENT_13:
+            return "crtc_frame_event_13";
+        case EXPOSE_DRM_EVENT_VM_RECLAIM:
+            return "vm_reclaim";
         default:
             return "unknown";
     }
@@ -10079,21 +10096,13 @@ static int drm_msm_event_ioctl(int fd, unsigned long request,
     return 0;
 }
 
-static void drm_msm_register_target_events(int fd, const char *phase,
-        uint32_t connector_id, uint32_t crtc_id) {
-    struct expose_msm_event_candidate candidates[] = {
-        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_CRTC_POWER, "crtc_power" },
-        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_SDE_POWER, "sde_power" },
-        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_IDLE_NOTIFY, "idle_notify" },
-        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_HISTOGRAM, "histogram" },
-        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_PANEL_DEAD, "panel_dead" },
-        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_AD_BACKLIGHT, "ad_backlight" },
-        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_SYS_BACKLIGHT, "sys_backlight" },
-    };
+static void drm_msm_register_event_candidates(int fd, const char *phase,
+        const struct expose_msm_event_candidate *candidates,
+        size_t count, uint32_t connector_id, uint32_t crtc_id) {
     size_t i;
     uint32_t ok = 0;
 
-    for (i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+    for (i = 0; i < count; i++) {
         uint64_t context = 0x4558544500000000ULL | (uint64_t)(i + 1U);
 
         if (drm_msm_event_ioctl(fd, EXPOSE_MSM_IOCTL_REGISTER_EVENT,
@@ -10104,15 +10113,99 @@ static void drm_msm_register_target_events(int fd, const char *phase,
         }
     }
     kmsgf("event=payload_msm_event_register_summary phase=%s attempted=%zu ok=%u conn=%u crtc=%u",
-        phase, sizeof(candidates) / sizeof(candidates[0]), ok, connector_id,
-        crtc_id);
+        phase, count, ok, connector_id, crtc_id);
     payload_acm_markerf("event=payload_msm_event_register_summary phase=%s attempted=%zu ok=%u conn=%u crtc=%u",
-        phase, sizeof(candidates) / sizeof(candidates[0]), ok, connector_id,
-        crtc_id);
+        phase, count, ok, connector_id, crtc_id);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_msm_event_register_summary phase=%s attempted=%zu ok=%u",
-        phase, sizeof(candidates) / sizeof(candidates[0]), ok);
+        phase, count, ok);
 #endif
+}
+
+static void drm_msm_register_target_events(int fd, const char *phase,
+        uint32_t connector_id, uint32_t crtc_id, int stock_hw_events) {
+    const struct expose_msm_event_candidate candidates[] = {
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_CRTC_POWER, "crtc_power" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_SDE_POWER, "sde_power" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_IDLE_NOTIFY, "idle_notify" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_HISTOGRAM, "histogram" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_PANEL_DEAD, "panel_dead" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_AD_BACKLIGHT, "ad_backlight" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_SYS_BACKLIGHT, "sys_backlight" },
+    };
+    const struct expose_msm_event_candidate stock_candidates[] = {
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_HW_RECOVERY, "hw_recovery" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_MMRM, "mmrm" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_VM_RELEASE, "vm_release" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_VM_RECLAIM, "vm_reclaim" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_CRTC_FRAME_EVENT_13, "crtc_frame_event_13" },
+    };
+
+    drm_msm_register_event_candidates(fd, phase, candidates,
+        sizeof(candidates) / sizeof(candidates[0]), connector_id, crtc_id);
+    if (stock_hw_events) {
+        // @ref LLP 0120#d3-display-up-per-lane - stock HWEventsDRM registers hw_recovery/MMRM/VM events beyond the minimal downstream event set.
+        drm_msm_register_event_candidates(fd, "target-stock-hwevents",
+            stock_candidates,
+            sizeof(stock_candidates) / sizeof(stock_candidates[0]),
+            connector_id, crtc_id);
+    }
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - stock HWEventsDRM::RegisterVSync queues DRM_IOCTL_WAIT_VBLANK with EVENT and the CRTC index bits set.
+static int drm_queue_wait_vblank_event(int fd, const char *phase,
+        uint32_t crtc_id) {
+    union drm_wait_vblank vblank;
+    uint32_t crtc_index = 0;
+    uint32_t req_type;
+    unsigned long signal;
+    int ret;
+    int saved_errno;
+
+    if (drm_find_crtc_index_by_id(fd, crtc_id, &crtc_index) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_wait_vblank_index_failed phase=%s crtc=%u errno=%d",
+            phase, crtc_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_wait_vblank_index_failed phase=%s crtc=%u errno=%d",
+            phase, crtc_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_wait_vblank_index_failed phase=%s crtc=%u errno=%d",
+            phase, crtc_id, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+
+    memset(&vblank, 0, sizeof(vblank));
+    req_type = _DRM_VBLANK_RELATIVE | _DRM_VBLANK_EVENT |
+        (crtc_index << _DRM_VBLANK_HIGH_CRTC_SHIFT);
+    signal = (unsigned long)(0x4558545600000000ULL |
+        ((uint64_t)crtc_index << 32) | (uint64_t)crtc_id);
+    vblank.request.type = req_type;
+    vblank.request.sequence = 1;
+    vblank.request.signal = signal;
+
+    ret = ioctl(fd, DRM_IOCTL_WAIT_VBLANK, &vblank);
+    saved_errno = ret == 0 ? 0 : errno;
+    kmsgf("event=payload_drm_wait_vblank phase=%s crtc=%u crtc_index=%u req_type=0x%x req_sequence=1 signal=%llu ret=%d errno=%d reply_type=0x%x reply_sequence=%u reply_sec=%ld reply_usec=%ld",
+        phase, crtc_id, crtc_index, req_type, (unsigned long long)signal,
+        ret, saved_errno, vblank.reply.type, vblank.reply.sequence,
+        (long)vblank.reply.tval_sec, (long)vblank.reply.tval_usec);
+    payload_acm_markerf("event=payload_drm_wait_vblank phase=%s crtc=%u idx=%u type=0x%x ret=%d errno=%d reply_seq=%u",
+        phase, crtc_id, crtc_index, req_type, ret, saved_errno,
+        vblank.reply.sequence);
+    payload_hid_markerf("wait_vblank %s crtc=%u idx=%u ret=%d err=%d",
+        phase, crtc_id, crtc_index, ret, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_wait_vblank phase=%s crtc=%u idx=%u type=0x%x ret=%d errno=%d reply_seq=%u",
+        phase, crtc_id, crtc_index, req_type, ret, saved_errno,
+        vblank.reply.sequence);
+#endif
+    if (ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
 }
 
 static void drm_msm_drain_events(int fd, const char *phase, int timeout_ms,
@@ -10243,6 +10336,29 @@ static void drm_msm_drain_events(int fd, const char *phase, int timeout_ms,
                 }
                 bytes_to_hex(buffer + offset, take, first_hex,
                     sizeof(first_hex));
+                if (base.type == DRM_EVENT_VBLANK &&
+                        length >= sizeof(struct drm_event_vblank)) {
+                    struct drm_event_vblank event_vblank;
+
+                    memcpy(&event_vblank, buffer + offset,
+                        sizeof(event_vblank));
+                    kmsgf("event=payload_drm_wait_vblank_read phase=%s idx=%d type=0x%x len=%u user=%llu sequence=%u crtc=%u tv=%u.%06u first=%s",
+                        phase, events, base.type, length,
+                        (unsigned long long)event_vblank.user_data,
+                        event_vblank.sequence, event_vblank.crtc_id,
+                        event_vblank.tv_sec, event_vblank.tv_usec,
+                        first_hex);
+                    payload_acm_markerf("event=payload_drm_wait_vblank_read phase=%s idx=%d len=%u user=%llu seq=%u crtc=%u",
+                        phase, events, length,
+                        (unsigned long long)event_vblank.user_data,
+                        event_vblank.sequence, event_vblank.crtc_id);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                    pmsg_markerf("event=payload_drm_wait_vblank_read phase=%s idx=%d len=%u user=%llu seq=%u crtc=%u",
+                        phase, events, length,
+                        (unsigned long long)event_vblank.user_data,
+                        event_vblank.sequence, event_vblank.crtc_id);
+#endif
+                }
                 kmsgf("event=payload_msm_event_read phase=%s idx=%d type=0x%x len=%u info_obj=%u info_type=%s info_event=0x%x info_name=%s ctx=%llu index=%u data_len=%u first=%s",
                     phase, events, base.type, length, info.object_id,
                     drm_object_type_name(info.object_type), info.event,
@@ -15288,7 +15404,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     char fb_method[16];
     char repaint_fb_method[16];
     char fb_format_name[5];
-    char summary[3072];
+    char summary[3584];
     unsigned int animate_tick = 0;
 
     memset(&res, 0, sizeof(res));
@@ -15724,6 +15840,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-hwevents-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
@@ -15747,6 +15864,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 // @ref LLP 0120#d3-display-up-per-lane - stock PowerOn sends SyncPoints through CRTC output_fence_offset before waiting for completion.
                 target_options.set_stock_poweron_fences = 1;
                 target_options.set_stock_poweron_fence_offsets = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-hwevents-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock SDM HWEventsDRM registers extra CRTC/connector event IDs and queues DRM_WAIT_VBLANK for VSYNC.
+                target_options.register_msm_events = 1;
+                target_options.register_stock_hw_events = 1;
+                target_options.queue_wait_vblank_events = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - replay the DT vid-on packets during the same live foreground hold as the 120 Hz first-frame commit.
@@ -16468,8 +16591,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         pmsg_markerf("event=payload_drm_target_step step=msm_event_register");
 #endif
         drm_msm_register_target_events(fd, "target-pre-null", connector_id,
-            crtc_id);
+            crtc_id, target_options.register_stock_hw_events);
         drm_msm_drain_events(fd, "target-pre-null", 20, 4);
+        if (target_options.queue_wait_vblank_events) {
+            (void)drm_queue_wait_vblank_event(fd, "target-pre-test",
+                crtc_id);
+            drm_msm_drain_events(fd, "target-pre-test-vblank", 50, 8);
+        }
     }
 
     if (target_options.pre_null_commit) {
@@ -16700,6 +16828,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         result = drm_atomic_smoke_apply(fd, connector_id, crtc_id, plane_id,
             fb_id, &mode, 0, real_nonblock, 2, &target_options);
         saved_errno = result == 0 ? 0 : errno;
+        if (result == 0 && target_options.queue_wait_vblank_events) {
+            (void)drm_queue_wait_vblank_event(fd, "target-foreground-post",
+                crtc_id);
+            drm_msm_drain_events(fd, "target-foreground-vblank-post",
+                1000, 16);
+        }
         if (result == 0 && keyboard_observe_early) {
             kmsgf("event=payload_keyboard_observe_early_entry label=%s hold=%zu host_force_delay=%u usb_diag=%d",
                 label, hold_seconds, keyboard_host_force_delay_seconds,
@@ -16790,6 +16924,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             drm_log_core_state(fd, "target-foreground-core3", connector_id,
                 crtc_id, plane_id);
             rm69260_log_live_counters(line_number, "target-foreground-post3");
+            if (target_options.queue_wait_vblank_events) {
+                (void)drm_queue_wait_vblank_event(fd,
+                    "target-foreground-post3", crtc_id);
+            }
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post3", 250, 16);
             }
@@ -16817,6 +16955,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             drm_log_core_state(fd, "target-foreground-core15", connector_id,
                 crtc_id, plane_id);
             rm69260_log_live_counters(line_number, "target-foreground-post15");
+            if (target_options.queue_wait_vblank_events) {
+                (void)drm_queue_wait_vblank_event(fd,
+                    "target-foreground-post15", crtc_id);
+            }
             if (target_options.register_msm_events) {
                 drm_msm_drain_events(fd, "target-foreground-post15", 250, 16);
             }
@@ -16862,6 +17004,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     connector_id, crtc_id, plane_id);
                 rm69260_log_live_counters(line_number,
                     "target-foreground-posthold");
+                if (target_options.queue_wait_vblank_events) {
+                    (void)drm_queue_wait_vblank_event(fd,
+                        "target-foreground-posthold", crtc_id);
+                }
                 if (target_options.register_msm_events) {
                     drm_msm_drain_events(fd, "target-foreground-posthold",
                         250, 16);
@@ -17240,7 +17386,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17258,7 +17404,9 @@ out:
         target_options.pre_null_event_read,
         target_options.main_test_only_only,
         target_options.set_stock_poweron_fences,
-        target_options.set_stock_poweron_fence_offsets, target_option,
+        target_options.set_stock_poweron_fence_offsets,
+        target_options.register_stock_hw_events,
+        target_options.queue_wait_vblank_events, target_option,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,

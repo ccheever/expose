@@ -188,6 +188,25 @@ had no vblank, DSI ISR, command-wait, frame-done, or retire hits. This closes
 the minimal `output_fence_offset`/SyncPoints replay as invalid for the real
 foreground commit and does not change the audit result.
 
+Post-audit continuation note 8: Clear ACM stock HWEvents/vblank probes `135`
+and `136` completed the next source-informed display branch. `135`
+(`bootimg-d6-clear-drm-rm69260-mode120-hwevents-acm-135`,
+`boot.img sha256=bc439bde3d8d151c7248d0a21053c84a609a9b2a11c28944e8f877973b6f8d1c`)
+proved the registrations and vblank queue path but is partial because its
+40 second control window killed the payload at post15. `136`
+(`bootimg-d6-clear-drm-rm69260-mode120-hwevents-longctl-acm-136`,
+`boot.img sha256=3c9e1d06a6df32b1c54a01ebe1e0f8021642e85324946468d6a24fde737548d0`)
+completed with a 120 second control window, intentionally returned to
+bootloader fastboot, and was manually rebooted to stock Android on slot `_a`.
+The base MSM event set registered `6/7`, all five stock HWEvent candidates
+registered, the foreground first-frame 120 atomic returned ok, and explicit
+wait-vblank calls delivered generic `DRM_EVENT_VBLANK` records at post15 and
+posthold. This moved CRTC-side evidence: userspace `VSYNC` became nonzero and
+`RETIRE_FRAME_TIME=6043821663`. It did not produce visible display evidence:
+`AVR_STATUS=-61`, measured FPS stayed `0.0`, `frame_count:0`, `num_bl_frames=0`,
+and there was no physical text. This closes stock HWEvents/wait-vblank as
+accepted-but-insufficient and does not change the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
