@@ -1,0 +1,78 @@
+# Pixel direct role-switch attended hub probe with a long pre-role wait.
+# This is intentionally source-shaped like 013, but gives the operator time to
+# move Pixel from the Linux build-machine cable to the powered hub/keyboard
+# before role writes and keeps descriptor/HID captures running after host mode.
+log begin pixel direct role-write 014 attended wait payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-pixel-d4-014-marker-start.txt label=pixel-d4-direct-role-write-014-attended-wait
+
+# Operator switch window. The host runner says the switch instruction aloud,
+# mirrors it in chat, and holds long enough for the physical hub move.
+sleep 60
+
+# Pre-role state captures after the physical switch window.
+dump-sysfs-to-durable-optional role_c450_pre /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-014-role-c450-pre.txt 64
+dump-sysfs-to-durable-optional role_repeater_pre /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-014-role-repeater-pre.txt 64
+dump-sysfs-to-durable-optional desired_role_pre /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-014-desired-role-pre.txt 64
+list-dir-durable-optional usb_devices_pre /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-pixel-d4-014-usb-devices-pre.txt
+list-dir-durable-optional class_hidraw_pre /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-hidraw-pre.txt
+
+# DP altmode clear plus direct role-switch writes.
+write-file-line-optional dp_clear /sys/module/dwc_dptx/parameters/dp_enabled 0
+write-file-line-optional mode1_clear /sys/class/typec/port0/port0.0/mode1/active no
+write-file-line-optional c450_to_host /sys/class/usb_role/c450000.usb3-role-switch/role host
+write-file-line-optional repeater_to_host /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role host
+write-file-line-optional desired_role_host /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role host
+
+sleep 3
+dump-sysfs-to-durable-optional role_c450_t3 /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-014-role-c450-t3.txt 64
+dump-sysfs-to-durable-optional desired_role_t3 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-014-desired-role-t3.txt 64
+list-dir-durable-optional c400_children_t3 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 128 /expose-metadata/aconfig/expose-pixel-d4-014-c400-children-t3.txt
+list-dir-durable-optional usb_devices_t3 /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-pixel-d4-014-usb-devices-t3.txt
+list-dir-durable-optional class_hidraw_t3 /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-hidraw-t3.txt
+list-dir-durable-optional bus_hid_t3 /sys/bus/hid/devices 64 /expose-metadata/aconfig/expose-pixel-d4-014-bus-hid-t3.txt
+list-dir-durable-optional class_input_t3 /sys/class/input 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-input-t3.txt
+
+sleep 7
+list-dir-durable-optional usb_devices_t10 /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-pixel-d4-014-usb-devices-t10.txt
+list-dir-durable-optional class_hidraw_t10 /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-hidraw-t10.txt
+list-dir-durable-optional bus_hid_t10 /sys/bus/hid/devices 64 /expose-metadata/aconfig/expose-pixel-d4-014-bus-hid-t10.txt
+list-dir-durable-optional class_input_t10 /sys/class/input 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-input-t10.txt
+dump-sysfs-to-durable-optional dev11_idVendor_t10 /sys/bus/usb/devices/1-1/idVendor /expose-metadata/aconfig/expose-pixel-d4-014-dev11-idVendor-t10.txt 64
+dump-sysfs-to-durable-optional dev11_idProduct_t10 /sys/bus/usb/devices/1-1/idProduct /expose-metadata/aconfig/expose-pixel-d4-014-dev11-idProduct-t10.txt 64
+dump-sysfs-to-durable-optional dev11_product_t10 /sys/bus/usb/devices/1-1/product /expose-metadata/aconfig/expose-pixel-d4-014-dev11-product-t10.txt 256
+dump-sysfs-to-durable-optional dev111_idVendor_t10 /sys/bus/usb/devices/1-1.1/idVendor /expose-metadata/aconfig/expose-pixel-d4-014-dev111-idVendor-t10.txt 64
+dump-sysfs-to-durable-optional dev111_idProduct_t10 /sys/bus/usb/devices/1-1.1/idProduct /expose-metadata/aconfig/expose-pixel-d4-014-dev111-idProduct-t10.txt 64
+dump-sysfs-to-durable-optional dev111_product_t10 /sys/bus/usb/devices/1-1.1/product /expose-metadata/aconfig/expose-pixel-d4-014-dev111-product-t10.txt 256
+
+sleep 20
+list-dir-durable-optional usb_devices_t30 /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-pixel-d4-014-usb-devices-t30.txt
+list-dir-durable-optional class_hidraw_t30 /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-hidraw-t30.txt
+list-dir-durable-optional bus_hid_t30 /sys/bus/hid/devices 64 /expose-metadata/aconfig/expose-pixel-d4-014-bus-hid-t30.txt
+list-dir-durable-optional class_input_t30 /sys/class/input 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-input-t30.txt
+dump-sysfs-to-durable-optional dev11_idVendor_t30 /sys/bus/usb/devices/1-1/idVendor /expose-metadata/aconfig/expose-pixel-d4-014-dev11-idVendor-t30.txt 64
+dump-sysfs-to-durable-optional dev11_idProduct_t30 /sys/bus/usb/devices/1-1/idProduct /expose-metadata/aconfig/expose-pixel-d4-014-dev11-idProduct-t30.txt 64
+dump-sysfs-to-durable-optional dev11_product_t30 /sys/bus/usb/devices/1-1/product /expose-metadata/aconfig/expose-pixel-d4-014-dev11-product-t30.txt 256
+dump-sysfs-to-durable-optional dev111_idVendor_t30 /sys/bus/usb/devices/1-1.1/idVendor /expose-metadata/aconfig/expose-pixel-d4-014-dev111-idVendor-t30.txt 64
+dump-sysfs-to-durable-optional dev111_idProduct_t30 /sys/bus/usb/devices/1-1.1/idProduct /expose-metadata/aconfig/expose-pixel-d4-014-dev111-idProduct-t30.txt 64
+dump-sysfs-to-durable-optional dev111_product_t30 /sys/bus/usb/devices/1-1.1/product /expose-metadata/aconfig/expose-pixel-d4-014-dev111-product-t30.txt 256
+
+sleep 30
+dump-sysfs-to-durable-optional role_c450_t60 /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-014-role-c450-t60.txt 64
+dump-sysfs-to-durable-optional desired_role_t60 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-014-desired-role-t60.txt 64
+list-dir-durable-optional c400_children_t60 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 128 /expose-metadata/aconfig/expose-pixel-d4-014-c400-children-t60.txt
+list-dir-durable-optional usb_devices_t60 /sys/bus/usb/devices 128 /expose-metadata/aconfig/expose-pixel-d4-014-usb-devices-t60.txt
+list-dir-durable-optional class_hidraw_t60 /sys/class/hidraw 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-hidraw-t60.txt
+list-dir-durable-optional bus_hid_t60 /sys/bus/hid/devices 64 /expose-metadata/aconfig/expose-pixel-d4-014-bus-hid-t60.txt
+list-dir-durable-optional class_input_t60 /sys/class/input 64 /expose-metadata/aconfig/expose-pixel-d4-014-class-input-t60.txt
+dump-sysfs-to-durable-optional dev11_idVendor_t60 /sys/bus/usb/devices/1-1/idVendor /expose-metadata/aconfig/expose-pixel-d4-014-dev11-idVendor-t60.txt 64
+dump-sysfs-to-durable-optional dev11_idProduct_t60 /sys/bus/usb/devices/1-1/idProduct /expose-metadata/aconfig/expose-pixel-d4-014-dev11-idProduct-t60.txt 64
+dump-sysfs-to-durable-optional dev11_product_t60 /sys/bus/usb/devices/1-1/product /expose-metadata/aconfig/expose-pixel-d4-014-dev11-product-t60.txt 256
+dump-sysfs-to-durable-optional dev111_idVendor_t60 /sys/bus/usb/devices/1-1.1/idVendor /expose-metadata/aconfig/expose-pixel-d4-014-dev111-idVendor-t60.txt 64
+dump-sysfs-to-durable-optional dev111_idProduct_t60 /sys/bus/usb/devices/1-1.1/idProduct /expose-metadata/aconfig/expose-pixel-d4-014-dev111-idProduct-t60.txt 64
+dump-sysfs-to-durable-optional dev111_product_t60 /sys/bus/usb/devices/1-1.1/product /expose-metadata/aconfig/expose-pixel-d4-014-dev111-product-t60.txt 256
+
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-pixel-d4-014-marker-done.txt label=pixel-d4-direct-role-write-014-attended-wait
+log done pixel direct role-write 014 attended wait payload

@@ -368,6 +368,19 @@ were empty. This rerun therefore does not test downstream hub/keyboard
 enumeration; the next Pixel attended artifact needs an unmissable switch/ack
 point or repeated late descriptor captures across the hub window.
 
+Follow-up attended Pixel rerun `pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z`
+did use an explicit spoken/chat switch cue, a 60-second pre-role delay, and
+durable captures through t+60 after role writes. Evidence is under
+`/home/ccheever/expose-build/images/pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z/`
+and
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T202711Z/durable-014-attended-wait`.
+It reached `c450`/`desired_role=host` and `xhci-hcd.3.auto`, but USB devices
+remained root hubs only, `1-1`/`1-1.1` descriptors returned `open_errno=2`, and
+HID/hidraw stayed empty. Recovery required manual Power+Volume Down entry into
+fastboot before stock `init_boot_b` could be restored. This makes Pixel
+keyboard proof still absent and keeps role-write hub tests out of the
+unattended D6 evidence set.
+
 ## Nothing Topology Audit
 
 The Nothing USB-host lane has stronger keyboard progress than Pixel, but its

@@ -1464,3 +1464,32 @@ It reconfirms only that direct cable reaches host role plus root hubs and no
 downstream device. The next Pixel attended artifact should explicitly wait for
 an operator acknowledgement before firing role writes or keep repeated
 descriptor/HID captures alive across the entire hub window.
+
+### 2026-05-03 Pixel 014 Attended Hub-Switch Negative
+
+Probe 014 was created as the direct-role-write 013 retry with an explicit
+spoken/chat switch cue, a 60-second pre-role wait, and repeated t+3/t+10/t+30/
+t+60 descriptor/HID captures:
+
+- Payload RC:
+  `src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-write-014-attended-wait.rc`
+- Image:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-014-attended-wait-20260503T195900Z/init_boot.img`
+- Image sha256:
+  `e091cf059865e8aefb01c15def1891bd608582a250b4b948c92f363ac72697c2`
+- Run summary:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z/pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z.summary.txt`
+- Pulled durable 014 files:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T202711Z/durable-014-attended-wait`
+
+The durable evidence shows the role path changed from `device` to `host` and
+`c400000.dwc3` gained `xhci-hcd.3.auto`, but `/sys/bus/usb/devices` never grew
+beyond `usb1`, `usb2`, `1-0:1.0`, and `2-0:1.0`; `1-1` / `1-1.1` descriptor
+paths returned `open_errno=2`; and HID/hidraw stayed empty through t+60.
+
+The recovery behavior changes the operating classification. The wrapper's
+1200-second primary fastboot wait and 300-second recovery watch both timed out,
+with `trap_restore_warning=no_adb_or_fastboot_target`. Pixel later exposed MTP,
+and stock `init_boot_b` was restored only after manual Power+Volume Down entry
+to fastboot. Future Pixel role-write hub tests are attended or semi-attended
+until a run-specific capsule has a validated automatic recovery path.

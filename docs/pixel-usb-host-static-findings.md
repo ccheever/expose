@@ -763,3 +763,57 @@ enumeration. It only reconfirms that the direct build-machine cable path reaches
 host role plus root hubs and no downstream device. The next Pixel attended
 topology artifact should give an unmissable switch/ack point before role writes
 or use repeated late descriptor captures across the whole hub window.
+
+### 2026-05-03 Direct Role-Write 014 Attended Hub Switch
+
+Probe 014 was built to retry the attended Pixel hub test with an explicit
+spoken switch cue, a 60-second pre-role wait, and repeated durable captures
+through t+60 after the role writes.
+
+- Payload RC:
+  `src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-write-014-attended-wait.rc`
+- Image:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-014-attended-wait-20260503T195900Z/init_boot.img`
+  sha256 `e091cf059865e8aefb01c15def1891bd608582a250b4b948c92f363ac72697c2`
+- Build log sha256:
+  `f418be8abb4d6f36d2e3c189d22978c693caad89775e94035ebc56315b05cf9a`
+- Run label:
+  `pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z`
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z/pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z.summary.txt`
+  sha256 `7747492418f945eb866d027f9e57317c36135d80ecbebfb4fc4e8ea67682952c`
+- Poll log:
+  `/home/ccheever/expose-build/images/pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z/pixel-d4-direct-role-write-014-attended-wait-run-20260503T195946Z.poll.txt`
+  sha256 `b33f88ae910c715343266023a1bcb992b2eec0178a35b8c204d697b8bc4dc1c2`
+- Manual post-restore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T202711Z`
+  with `summary.txt` sha256
+  `0b7898db3e553e1d95d42ac7dbd786fdcf7366ad32122337d3a445986d0aebb9`
+- Pulled durable 014 files:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T202711Z/durable-014-attended-wait`
+  with `SHA256SUMS` sha256
+  `ceb6ae05ba7feec7c313f225723cac4f15986acbce70e72d10b5aec5a4f5a737`
+
+The durable result shows the direct role writes landed after the switch window:
+`role-c450-pre.txt` and `desired-role-pre.txt` were `device`, while the t+3 and
+t+60 captures were `host`. `c400000.dwc3` contained `xhci-hcd.3.auto` at t+3
+and t+60. However, `/sys/bus/usb/devices` still contained only root hubs
+(`usb1`, `usb2`, `1-0:1.0`, `2-0:1.0`) at t+3, t+10, t+30, and t+60; `1-1`
+and `1-1.1` descriptor paths returned `open_errno=2`; `class-hidraw` and
+`/sys/bus/hid/devices` stayed empty; and `/sys/class/input` contained only
+`event0` / `input0`.
+
+Recovery was not automatic. The wrapper timed out its primary 1200-second
+fastboot wait and 300-second recovery watch with no ADB or fastboot target,
+then recorded `trap_restore_warning=no_adb_or_fastboot_target`. At the recovery
+timeout Linux saw Pixel MTP interfaces, and manual Power+Volume Down entry into
+fastboot allowed stock `init_boot_b` to be flashed. Android then returned with
+`sys.boot_completed=1` and fingerprint
+`google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`.
+
+Interpretation: 014 is an attended physical-switch negative for downstream
+enumeration. It confirms that the Pixel can reach host role and xHCI/root hubs
+after the operator hub move, but the attached hub/keyboards still did not appear
+as `1-1`/HID within a 60-second post-role window. It also downgrades this
+role-write shape from unattended-safe to attended/semi-attended: recovery may
+require a hardware bootloader chord.
