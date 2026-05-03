@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-03T23:42:03Z
+Updated: 2026-05-03T23:44:46Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -25,7 +25,7 @@ only after admission and a short qualification phase.
 
 ## Next Work
 
-- Next unattended: no further phone work while operator is away; Pixel rootfs planning can continue from `docs/pixel-rootfs-target-decision.md` without touching the phone.
+- Next unattended: no further phone work while operator is away; Pixel rootfs planning and host-side bundle review can continue from `docs/pixel-rootfs-target-decision.md` without touching the phone.
 - Next semi-attended: serial-pinned bootloader baseline capture with automatic return to stock Android.
 - Next attended: unlock bootloader only after the bootloader baseline is captured; then prove restore on this physical unit.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
@@ -43,6 +43,7 @@ only after admission and a short qualification phase.
 | 2026-05-03T23:34:14Z | qualification smoke capsule | blocked | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` | Prepared the first post-restore-proof smoke using the known Porcelain common/GKI + `init_boot` wrapper lane; blocked until bootloader baseline, unlock, and restore proof |
 | 2026-05-03T23:37:56Z | P-MUSTANG 017 sacrificial handoff capsule | blocked | `docs/d6-fleet/runs/20260503T233756Z-p-green-vbus-rootdiag-handoff.md` | Prepared a P-GREEN-only future capsule for the Pixel 017 orientation/VBUS/root-port diagnostic if the board hands the risky follow-up from Porcelain to Green after admission and qualification |
 | 2026-05-03T23:42:03Z | Pixel rootfs target decision draft | planning | `docs/pixel-rootfs-target-decision.md` | Draft names `metadata` as the leading D6 Pixel rootfs target but keeps destructive writes blocked until P-GREEN bootloader baseline, unlock, restore proof, pre-write fastboot partition-size capture, board claim, and sign-off |
+| 2026-05-03T23:44:46Z | Pixel D6 metadata-rootfs host bundle | artifact | `/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260503T234446Z-pixel-d6-metadata-rootfs` | Built by `scripts/build-pixel-d6-metadata-rootfs-bundle.sh`; payload 2,369,087 bytes, tar sha256 `a8fe13c87b339918abbac12a9572ad0938fa5d197cda479cb5bfac405fc33116`, `SHA256SUMS` sha256 `2a9f6592cb2c4cb7ee52fe40a9b7c890d564c0c86c864f18785d3201c3923ce5`; host-only artifact, no phone writes |
 
 ## Risks
 
@@ -50,4 +51,4 @@ only after admission and a short qualification phase.
 - Recovery: no physical-unit restore proof exists yet; custom probes, persistent writes, and bootloader unlock are blocked until the remaining admission captures are complete.
 - Display: P-GREEN inherits no D3 proof from Porcelain until reproduced on this unit.
 - Input: P-GREEN should eventually take risky Pixel USB role/VBUS/xHCI work, but only after admission and qualification.
-- Storage: Pixel rootfs target decision draft exists; destructive metadata/userdata work remains blocked pending sign-off, P-GREEN restore proof, and pre-write fastboot partition-size capture.
+- Storage: Pixel rootfs target decision draft and host-side bundle exist; destructive metadata/userdata work remains blocked pending sign-off, P-GREEN restore proof, and pre-write fastboot partition-size capture.

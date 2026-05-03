@@ -109,6 +109,33 @@ The D6 layout must avoid the existing Pixel D4 marker namespace:
   ignore, or complain about `/metadata/d6`. D6 proof comes from the Expose
   shell readback across power cycle, not from stock Android browsing the files.
 
+### Host-side bundle prep, 2026-05-03
+
+Non-destructive D6 rootfs staging is now repeatable with:
+
+```sh
+scripts/build-pixel-d6-metadata-rootfs-bundle.sh
+```
+
+The script builds a host-side payload tree and tarball only. It does not call
+`adb`, `fastboot`, or write to a phone. The payload target remains
+`/expose-metadata/d6/` and the script fails if the bundle exceeds the
+16,777,216-byte budget.
+
+Latest prepared P-GREEN bundle:
+
+- Bundle:
+  `/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260503T234446Z-pixel-d6-metadata-rootfs/`
+- Payload bytes: 2,369,087.
+- Tarball sha256:
+  `a8fe13c87b339918abbac12a9572ad0938fa5d197cda479cb5bfac405fc33116`
+- `SHA256SUMS` sha256:
+  `2a9f6592cb2c4cb7ee52fe40a9b7c890d564c0c86c864f18785d3201c3923ce5`
+- Target lane/serial in manifest: P-GREEN / `63180DLCQ000AN`.
+
+This removes the host-side rootfs artifact-prep piece from a future Pixel S1b
+run. It does not approve or perform a metadata write.
+
 ## FBE And Recovery Consequences
 
 Metadata is not device identity, but it is not disposable scratch space either.
