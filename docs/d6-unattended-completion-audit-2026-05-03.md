@@ -297,6 +297,27 @@ engines off, and no on-device text proof. This closes stock-shaped
 NotifyExpectedPresent as accepted-but-insufficient and does not change the D6
 result.
 
+Post-audit continuation note 14: Clear ACM bridge/post-enable probe `144`
+also completed and recovered to stock Android. DTBO inspection first closed a
+possible shortcut: Clear's raw DTBO readback contains RM69260 on/vid-on/switch
+120 command data but no `mdss-dsi-post-panel-on-command` or
+`mdss-dsi-post-on-command` property. `bootimg-d6-clear-drm-rm69260-mode120-bridge-postenable-acm-144`
+(`boot.img sha256=ffd06ae033c47f62ce8f5605a844aced5d8fd2b403addfa2b55183e53b8c93fe`)
+ran the strongest expected-present plus early-wakeup first-frame 120 path.
+Evidence is
+`20260503T190258Z-d6-clear-drm-rm69260-mode120-bridge-postenable-acm-144-nowrap-orchestrator`
+and durable pull
+`20260503T191145Z-post-d6-clear-drm-rm69260-mode120-bridge-postenable-acm-144`.
+It improves the internal display classification while still failing D6:
+during the live foreground hold DSI-1 became enabled, RM `CTRL_ENGINE` /
+`VIDEO_ENGINE` were on, Cesta showed `dsi0 en:1`, command-DMA line counters
+advanced, retire time became nonzero, and one measured-FPS sample briefly saw
+`frame_count:1`. After the DRM fd closed the durable p5 sample returned to
+RM engines off, Cesta `dsi0 en:0`, `VSYNC=0 AVR_STATUS=-32`, and
+`fps: 0.0 frame_count:0`; throughout, `num_bl_frames=0`, sustained VSYNC/FPS
+and on-device text proof were absent. This closes the bridge/post-enable and
+DT post-on replay hypothesis as insufficient and does not change the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
