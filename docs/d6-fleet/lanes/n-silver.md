@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-03T23:25:40Z
+Updated: 2026-05-03T23:39:36Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -14,6 +14,7 @@ Agent: Codex N-SILVER lane
 - Risk role: controlled-evidence
 - Restore path: prefer transient `fastboot boot` probes with bounded auto-return; if left in fastboot, serial-pinned `fastboot -s 00339362A000940 reboot`; persistent writes require a separate board decision and reviewed stock restore set
 - Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance and the lane needs transport confirmation or physical recovery before another phone run
+- Latest unattended artifact: `bootimg-d6-silver-drm-rm69260-mode120-plane-meta-acm-149`, built from repo commit `62c1165b9d62b08af53abcea031b709835be5657` with `repo_dirty=no`; boot image SHA-256 `22d3580b466f1e868ea3f558cfad6534a92ad33377a7eb19ae5a9013473a278f`
 
 ## Current Blocker
 
@@ -21,7 +22,7 @@ Silver has narrowed the Nothing display problem below generic KMS tuple selectio
 
 ## Next Work
 
-- Next unattended: inspect the latest RM69260 plane metadata target and downstream MSM/SDE/RM69260 source or static evidence for a single missing post-kickoff/frame-accounting side effect.
+- Next unattended: inspect downstream MSM/SDE/RM69260 source or static evidence for a single missing post-kickoff/frame-accounting side effect that would justify running the current plane-metadata artifact.
 - Next semi-attended: after board claim and atomic locks, run only a serial-pinned passive transport inventory if needed to confirm whether Silver recovered from the packet-DCS instability.
 - Next attended: one-variable Silver display probe only after a capsule names the exact stock side effect, proof/disproof signals, stop conditions, and restore route.
 - Next aggressive/sacrificial: none; Silver is not assigned destructive or installed-mode work.
@@ -39,6 +40,7 @@ Silver has narrowed the Nothing display problem below generic KMS tuple selectio
 | 2026-04-30Txx:xxZ | `066`-`080` SDE/CRTC/event series | event bridge crossed, frame accounting still dead | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Vblank/commit traces occur; no sustained VSYNC/FPS/`num_bl_frames` |
 | 2026-04-30Txx:xxZ | `122b` foreground atomic repaint | long hold accepted with live ACM, no display proof | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | `ok=14370`, `failed=0`, engines/votes present, `actual_brightness=0`, `num_bl_frames=0` |
 | 2026-04-30Txx:xxZ | `123` packet-DCS pulse | useful instability, not clean display success | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Repeated packet DCS writes succeeded, then Silver disappeared from ACM/ADB/fastboot; raw-DCS `124` must wait for recovery |
+| 2026-05-03T23:36:27Z | `bootimg-d6-silver-drm-rm69260-mode120-plane-meta-acm-149` | build-only artifact ready, not run on phone | `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-silver-drm-rm69260-mode120-plane-meta-acm-149/manifest.txt` | Clean builder checkout at `62c1165b9d62b08af53abcea031b709835be5657`, `repo_dirty=no`, boot SHA-256 `22d3580b466f1e868ea3f558cfad6534a92ad33377a7eb19ae5a9013473a278f`; source hashes: `expose-tool.c` `6bde8bf7...`, Silver RC `ff3228e6...` |
 
 ## Risks
 
