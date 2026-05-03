@@ -11,7 +11,8 @@ stat-optional metadata_block /dev/block/by-name/metadata
 umount-path-optional metadata_parent_ro /expose-control-metadata
 mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
 write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d3-early-wakeup-phase.txt version=1,label=d3-clear-early-wakeup,phase=start
-stat drm_card0 /dev/dri/card0
+wait-path-durable-optional wait_card0 /dev/dri/card0 60 /expose-metadata/aconfig/expose-clear-d3-early-wakeup-card0-wait.txt
+stat-optional drm_card0 /dev/dri/card0
 stat-optional sys_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event
 stat-optional sys_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event
 read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
@@ -33,8 +34,8 @@ write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
 write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
 write-file-durable-text marker_precommit /expose-metadata/aconfig/expose-clear-d3-early-wakeup-phase.txt version=1,label=d3-clear-early-wakeup,phase=precommit
 
-drm-core-state mode120-early-wakeup-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
-drm-target-smoke d3-drm-rm69260-mode120-early-wakeup /dev/dri/card0 8 75 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 stock-mode120-firstframe-early-wakeup-real-compact
+drm-core-state mode120-early-wakeup-pre /dev/dri/card0 20 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-mode120-early-wakeup /dev/dri/card0 60 75 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 stock-mode120-firstframe-early-wakeup-real-compact
 write-file-line-optional trace_marker_after_commit /sys/kernel/tracing/trace_marker expose_mode120_early_wakeup_after
 read-file drm_target_result /tmp/expose-control/drm-target.txt 3584 /tmp/expose-control/drm-target-readback.txt
 dump-sysfs-to-durable-optional durable_target /tmp/expose-control/drm-target.txt /expose-metadata/aconfig/expose-clear-d3-early-wakeup-drm-target.txt 4095
@@ -90,6 +91,9 @@ dump-sysfs-to-durable-optional durable_trace_dsi_wait /tmp/expose-control/trace-
 dump-sysfs-to-durable-optional durable_trace_dsi_isr /tmp/expose-control/trace-grep-dsi-isr.txt /expose-metadata/aconfig/expose-clear-d3-early-wakeup-trace-dsi-isr.txt 4095
 kmsg-grep-durable-quiet-optional ktarget_durable payload_drm_target 16384 96 /expose-metadata/aconfig/expose-clear-d3-early-wakeup-kmsg-drm-target.txt
 kmsg-grep-durable-quiet-optional kearlywakeup_durable payload_msm_display_early_wakeup 8192 48 /expose-metadata/aconfig/expose-clear-d3-early-wakeup-kmsg-early-wakeup.txt
+kmsg-grep-durable-quiet-optional kmsmdrm_durable msm_drm 16384 64 /expose-metadata/aconfig/expose-clear-d3-early-wakeup-kmsg-msm-drm.txt
+kmsg-grep-durable-quiet-optional kdsi_durable dsi_display 16384 64 /expose-metadata/aconfig/expose-clear-d3-early-wakeup-kmsg-dsi-display.txt
+kmsg-grep-durable-quiet-optional kcard0_durable card0 16384 64 /expose-metadata/aconfig/expose-clear-d3-early-wakeup-kmsg-card0.txt
 kmsg-grep-durable-quiet-optional kdone_durable payload_done 8192 16 /expose-metadata/aconfig/expose-clear-d3-early-wakeup-kmsg-payload-done.txt
 write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d3-early-wakeup-phase.txt version=1,label=d3-clear-early-wakeup,phase=done
 umount-path-optional metadata_rw_done /expose-metadata

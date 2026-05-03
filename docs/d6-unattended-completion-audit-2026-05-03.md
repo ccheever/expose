@@ -250,6 +250,16 @@ The new `stock-mode120-firstframe-early-wakeup-real-compact` option and
 for classification only and does not change the D6 result until a source-kernel
 Clear run produces evidence.
 
+Post-audit continuation note 11: the first source-kernel DisplayEarlyWakeUp
+Clear run, `bootimg-d6-clear-drm-rm69260-mode120-early-wakeup-durable-acm-141`
+(`boot.img sha256=94e5e60135e4e65ede72c86fbfa7d0c0f9c147309469747ddab71120a07de9bb`),
+is invalid as display evidence. Durable metadata survived and shows the payload
+ran to `phase=done`, but the target failed at `step=open` with `errno=2` after
+the 8-second resource wait, so `/dev/dri/card0` was absent and the early-wakeup
+ioctl was never issued. The target RC now waits durably up to 60 seconds for
+`card0` and uses a 60-second target resource wait before the next classification
+run. This does not change the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
