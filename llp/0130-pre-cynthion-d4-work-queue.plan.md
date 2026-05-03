@@ -1493,3 +1493,32 @@ with `trap_restore_warning=no_adb_or_fastboot_target`. Pixel later exposed MTP,
 and stock `init_boot_b` was restored only after manual Power+Volume Down entry
 to fastboot. Future Pixel role-write hub tests are attended or semi-attended
 until a run-specific capsule has a validated automatic recovery path.
+
+### 2026-05-03 Pixel GCPM Diagnostic Attended Run (Inconclusive)
+
+The read-only charger/PMIC diagnostic artifact
+`pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001` was run on Porcelain as
+`pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z`.
+This was chosen over another 014-style role-write retry because the next useful
+question was whether the `gcpm` charger stack and Type-C/power-supply state are
+visible under the powered-hub topology without forcing host role.
+
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z.summary.txt`
+- Summary sha256:
+  `d6013a53d68c8a6cb89ad92a4335ad0e89ed7028f98f965c8fa5d8360d6e85ec`
+- Poll log sha256:
+  `c2c02636783cf5102263708fe232c17113ee7c3b3ff5802046b6ca3734f4db81`
+- Post-restore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T204907Z`
+
+The operational part succeeded: Pixel returned to fastboot at runner second
+806 after the switch-back cue, stock `init_boot_b` was restored, and stock
+Android returned on slot `b`. The diagnostic part did not succeed. The
+post-restore collector found no retained `gcpm`, `typec-diag-readonly`, or
+run-specific payload marker; `durable-stage0-marker.txt` contained older
+`pixel-card0-typec-ladder-display-first` data. Do not rerun this artifact
+unchanged. The next Pixel `gcpm` candidate must first add run-specific durable
+captures for pre/post `gcpm`, `port0`, USB power-supply, xHCI, USB device,
+HID, and marker state, and its capsule should be updated under LLP 0134's
+lane/board fields before another attended phone run.

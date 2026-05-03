@@ -381,6 +381,21 @@ fastboot before stock `init_boot_b` could be restored. This makes Pixel
 keyboard proof still absent and keeps role-write hub tests out of the
 unattended D6 evidence set.
 
+Follow-up attended Pixel `gcpm` diagnostic
+`pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z`
+used the read-only charger/PMIC module-list artifact instead of another
+role-write payload. Pixel was moved to the powered hub after the spoken switch
+cue, then back to the Linux build machine for recovery. The runner caught
+fastboot at second 806, restored stock `init_boot_b`, and booted stock Android
+with `sys.boot_completed=1`. Evidence is under
+`/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z/`
+and
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T204907Z`.
+This run is not D6 progress evidence: the post-restore collector retained no
+run-specific `gcpm`/Type-C diagnostic files and only found a stale ladder marker.
+Treat it as an orchestration/recovery result and fix durable `gcpm` diagnostics
+before any repeat.
+
 ## Nothing Topology Audit
 
 The Nothing USB-host lane has stronger keyboard progress than Pixel, but its

@@ -636,6 +636,24 @@ Build-only D4 artifacts:
   Run capsule marks this as `attention_class: attended`; future proof is
   `gcpm`, USB power-supply state, `port0` partner/source/host, `xhci-hcd.6.auto`,
   and HID/input.
+  Attended run
+  `pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z`
+  was operationally clean but diagnostically inconclusive. Pixel was flashed on
+  `build-machine`, moved to the powered hub after the spoken switch cue, moved
+  back to `build-machine` during the recovery window, returned to fastboot at
+  runner second 806, restored stock `init_boot_b`, and booted stock Android
+  (`sys.boot_completed=1`). Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z/pixel-d4-card0-google-charger-gcpm-diag-nohandoff-001-run-20260503T203445Z.summary.txt`,
+  sha256 `d6013a53d68c8a6cb89ad92a4335ad0e89ed7028f98f965c8fa5d8360d6e85ec`.
+  Poll log sha256:
+  `c2c02636783cf5102263708fe232c17113ee7c3b3ff5802046b6ca3734f4db81`.
+  Post-restore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T204907Z`.
+  The collector found no `gcpm` or `typec-diag-readonly` retained marker; the
+  only durable stage0 marker was stale `pixel-card0-typec-ladder-display-first`
+  data. Do not rerun this artifact unchanged. The next `gcpm` probe must write
+  the key pre/post `gcpm`, `port0`, xHCI, HID, and USB power-supply state to a
+  run-specific durable path before the phone returns to fastboot.
 - `pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001`:
   `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/init_boot.img`,
   sha256 `1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2`.
