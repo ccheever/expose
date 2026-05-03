@@ -78,6 +78,42 @@ arrived, and post-reboot Android did not retain pmsg/logcat-last data. This
 does not change the audit result; D6 remains blocked on visible scanout,
 unattended keyboard topology, and rootfs proof.
 
+Post-audit continuation note 2: Clear ACM `125`
+(`bootimg-d6-clear-drm-rm69260-postkickoff-kmsg-acm-125`,
+`boot.img sha256=21b5bdcfcd483eac6bb156b503d281581e472505718994813813c56251460029`)
+reran the same postkickoff payload over CDC ACM and supersedes `124` for
+display classification. Evidence
+`/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260503T120139Z-d6-clear-drm-rm69260-postkickoff-kmsg-acm-125-orchestrator/`
+captured 118737 serial bytes, completed `/expose-rc` with zero failures, sent
+`status` and `reboot`, and returned Clear to stock Android on slot `_a`. The
+foreground target atomic request returned ok and latched connector `62`, CRTC
+`164`, plane `86`, `ACTIVE=1`, fb `192`, and full `1260x2800` geometry, but
+scanout did not start: `num_bl_frames=0`, `VSYNC=0`, FPS/frame count zero,
+trace had vblank hits but no `frame_done` or `retire`, RM engines were off by
+the post15 sample, and kmsg showed `dsi_display_set_mode` at `fps=144` followed
+by DFPS/mode failures ending in `dsi_conn_post_kickoff ... rc=-22` and
+`sde_kms_complete_commit ... Connector Post kickoff failed rc=-22`. This
+narrows the Nothing display blocker but still does not satisfy D6 visible
+display.
+
+Post-audit continuation note 3: Clear ACM mode-isolation probes `126` and
+`127` completed without operator action and returned Clear to stock Android.
+`126` (`bootimg-d6-clear-drm-rm69260-mode120-firstframe-acm-126`,
+`boot.img sha256=9db1f4224cb2d83618bf47fac9bf93e9725b890934e97267f498279b8f9166e3`)
+shows that first-frame 120 Hz avoids the `125` DFPS/postkickoff `rc=-22` path:
+the target atomic request returned ok, no `dsi_conn_post_kickoff` or
+`sde_kms_complete_commit` error hit appeared, and RM `CTRL_ENGINE` /
+`VIDEO_ENGINE` plus Cesta `dsi0` stayed on through post15/posthold. It still
+did not produce visible-display evidence: `num_bl_frames=0`, `VSYNC=0`,
+measured FPS and frame count stayed zero, and there were no `frame_done` or
+`retire` trace hits. `127`
+(`bootimg-d6-clear-drm-rm69260-mode144-firstframe-acm-127`,
+`boot.img sha256=72612250bee27b04e78692724bf39892e6f644a6d95bc46c328f89b3908afc8e`)
+hit `dsi_display_prepare ... DMS not supported on first frame` and left RM
+engines off. These probes narrow Nothing display work to the missing frame
+start/done side effect in the 120 Hz first-frame branch; they do not change
+the D6 audit result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
