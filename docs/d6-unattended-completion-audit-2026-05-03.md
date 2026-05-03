@@ -209,21 +209,35 @@ accepted-but-insufficient and does not change the D6 result.
 
 Post-audit continuation note 9: static SDM `DisplayEventIntfImpl::EnablePPEvent`
 decode corrected the event naming from the previous HWEvents note: SDM
-`FrameDone` is event `0x08000011`, while `0x80000013` is COPR/status. The new
-`stock-mode120-firstframe-sdm-events-real-compact` target and
-`expose-drm-rm69260-mode120-sdm-events-target.rc` register `opr`, `misr`,
-`backlight`, `frame_done`, `art_done`, and `copr_status` around the known
-first-frame 120 foreground anchor. `137`
+`FrameDone` is event `0x08000011`, while `0x80000013` is COPR/status. The
+`stock-mode120-firstframe-sdm-events-real-compact` target registers `opr`,
+`misr`, `backlight`, `frame_done`, `art_done`, and `copr_status` around the
+known first-frame 120 foreground anchor. `137`
 (`bootimg-d6-clear-drm-rm69260-mode120-sdm-events-longctl-acm-137`,
 `boot.img sha256=49a54d375bf97955c81439745d282fad0f480f3a1bd3f8b4c8a39795299de1d4`)
 and delayed-dispatch `138`
 (`bootimg-d6-clear-drm-rm69260-mode120-sdm-events-delay-acm-138`,
 `boot.img sha256=6b32d8ef8761aeb077b22cda6a200f17aa8312e2a721f507057e6edca7047b9c`)
-booted safely, but the runs are not display-classifiable: ACM serial capture was
-empty except for one stage0 tick in the delayed image, host writes failed with
-`Device not configured`, and no durable pmsg/logcat-last payload evidence
-survived after recovery. Clear returned to stock Android on slot `_a`. This
-does not close SDM DisplayEvent/FrameDone and does not change the D6 result.
+booted safely but were not display-classifiable because ACM evidence failed.
+The no-write wrapper fix plus durable metadata RC made the branch classifiable.
+`139`
+(`bootimg-d6-clear-drm-rm69260-mode120-sdm-events-durable-acm-139`,
+`boot.img sha256=f9b7e0da3c110ef65e50dc48bcf9bebc173a835777383b693db3d058372ffb77`)
+proved durable metadata capture but is invalid as display evidence because it
+omitted the source-kernel/MSM-DRM module closure and `/dev/dri/card0` was
+absent. `140`
+(`bootimg-d6-clear-drm-rm69260-mode120-sdm-events-durable-acm-140`,
+`boot.img sha256=030faaa527d5a237a4e32b8ddfdcf31a07297e27db1fb3727c78b4545f3eeb2c`)
+restored the source-kernel path and RM69260 `msm_drm.ko dsi_display0=...` load;
+evidence is
+`20260503T165542Z-d6-clear-drm-rm69260-mode120-sdm-events-durable-acm-140-nowrap-orchestrator`.
+The foreground atomic returned ok, base MSM events registered `6/7`, all six
+SDM DisplayEvent candidates registered including `frame_done`, and generic
+wait-vblank records arrived. It still did not satisfy display: durable evidence
+shows `num_bl_frames=0`, `fps: 0.0 frame_count:0`, no
+`frame_done`/`retire`/`vsync` trace hits, and no on-device text proof. This
+closes SDM DisplayEvent/FrameDone as accepted-but-insufficient and does not
+change the D6 result.
 
 ## Pixel Topology Audit
 

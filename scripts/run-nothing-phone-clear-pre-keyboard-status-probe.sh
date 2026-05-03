@@ -22,6 +22,7 @@ Important optional environment:
   BOOT_IMAGE              Existing boot.img to run. If unset, this script builds one.
   BUILD_ONLY              Set to 1 to build but not boot.
   SKIP_HOST_MONITORS      Set to 1 to run only the fastboot boot runner.
+  FIRST_COMMAND           Host command sent after ACM/HID opens. Defaults to status. Set empty to disable.
   FINAL_COMMAND           Host command sent after status. Defaults to reboot. Set empty to disable.
   FINAL_DELAY_SECONDS     Delay before FINAL_COMMAND. Defaults to 35.
   STAGE0_DWELL_SECONDS    Stage0 no-handoff poll duration. Defaults to 45.
@@ -88,7 +89,7 @@ SKIP_HOST_MONITORS="${SKIP_HOST_MONITORS:-0}"
 HOST_WAIT_SECONDS="${HOST_WAIT_SECONDS:-150}"
 HOST_CAPTURE_SECONDS="${HOST_CAPTURE_SECONDS:-70}"
 HOST_MONITOR_SECONDS="${HOST_MONITOR_SECONDS:-180}"
-FIRST_COMMAND="${FIRST_COMMAND:-status}"
+FIRST_COMMAND="${FIRST_COMMAND-status}"
 FIRST_DELAY_SECONDS="${FIRST_DELAY_SECONDS:-2}"
 FINAL_COMMAND="${FINAL_COMMAND-reboot}"
 FINAL_DELAY_SECONDS="${FINAL_DELAY_SECONDS:-35}"

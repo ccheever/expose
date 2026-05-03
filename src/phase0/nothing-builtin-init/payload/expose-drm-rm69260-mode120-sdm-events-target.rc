@@ -7,6 +7,10 @@ read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
 read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
 mount-debugfs debugfs /sys/kernel/debug
 mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d3-sdm-events-phase.txt version=1,label=d3-clear-sdm-events,phase=start
 stat drm_card0 /dev/dri/card0
 stat-optional sys_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event
 stat-optional sys_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event
@@ -27,11 +31,14 @@ write-file-line-optional sde_underrun_enable /sys/kernel/tracing/events/sde/sde_
 write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_mode120_sdm_events_pre
 write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
 write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+write-file-durable-text marker_precommit /expose-metadata/aconfig/expose-clear-d3-sdm-events-phase.txt version=1,label=d3-clear-sdm-events,phase=precommit
 
 drm-core-state mode120-sdm-events-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
 drm-target-smoke d3-drm-rm69260-mode120-sdm-events /dev/dri/card0 8 75 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 stock-mode120-firstframe-sdm-events-real-compact
 write-file-line-optional trace_marker_after_commit /sys/kernel/tracing/trace_marker expose_mode120_sdm_events_after
 read-file drm_target_result /tmp/expose-control/drm-target.txt 3584 /tmp/expose-control/drm-target-readback.txt
+dump-sysfs-to-durable-optional durable_target /tmp/expose-control/drm-target.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-drm-target.txt 4095
+write-file-durable-text marker_after_target /expose-metadata/aconfig/expose-clear-d3-sdm-events-phase.txt version=1,label=d3-clear-sdm-events,phase=after_target
 drm-core-state mode120-sdm-events-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
 read-file-chunks-optional post_core_irq /sys/kernel/debug/dri/0/debug/core_irq 512 96 /tmp/expose-control/core-irq-post.txt
 read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
@@ -62,5 +69,25 @@ kmsg-grep-optional kcomplete sde_kms_complete_commit 4096 12 /tmp/expose-control
 kmsg-grep-optional kframe frame_done 4096 12 /tmp/expose-control/kmsg-frame-done.txt
 kmsg-grep-optional kretire retire 4096 8 /tmp/expose-control/kmsg-retire.txt
 kmsg-grep-optional ktimeout timeout 4096 8 /tmp/expose-control/kmsg-timeout.txt
+dump-sysfs-to-durable-optional durable_core_post /tmp/expose-control/core-irq-post.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-core-irq-post.txt 4095
+dump-sysfs-to-durable-optional durable_blf_post /tmp/expose-control/num-bl-frames-post.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-num-bl-frames-post.txt 512
+dump-sysfs-to-durable-optional durable_rm_post /tmp/expose-control/rm-state-post.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-rm-state-post.txt 4095
+dump-sysfs-to-durable-optional durable_dma_post /tmp/expose-control/cmd-dma-post.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-cmd-dma-post.txt 4095
+dump-sysfs-to-durable-optional durable_cesta_post /tmp/expose-control/sde-cesta-status-post.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-cesta-post.txt 4095
+dump-sysfs-to-durable-optional durable_vsync_post /tmp/expose-control/post-c0-vsync.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-c0-vsync-post.txt 4095
+dump-sysfs-to-durable-optional durable_retire_post /tmp/expose-control/post-c0-retire.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-c0-retire-post.txt 4095
+dump-sysfs-to-durable-optional durable_fps_post /tmp/expose-control/post-c0-fps.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-c0-fps-post.txt 4095
+dump-sysfs-to-durable-optional durable_trace_frame_done /tmp/expose-control/trace-grep-frame-done.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-trace-frame-done.txt 4095
+dump-sysfs-to-durable-optional durable_trace_retire /tmp/expose-control/trace-grep-retire.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-trace-retire.txt 4095
+dump-sysfs-to-durable-optional durable_trace_vblank /tmp/expose-control/trace-grep-vblank.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-trace-vblank.txt 4095
+dump-sysfs-to-durable-optional durable_trace_vsync /tmp/expose-control/trace-grep-vsync.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-trace-vsync.txt 4095
+dump-sysfs-to-durable-optional durable_trace_dsi_wait /tmp/expose-control/trace-grep-dsi-cmd-wait.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-trace-dsi-wait.txt 4095
+dump-sysfs-to-durable-optional durable_trace_dsi_isr /tmp/expose-control/trace-grep-dsi-isr.txt /expose-metadata/aconfig/expose-clear-d3-sdm-events-trace-dsi-isr.txt 4095
+kmsg-grep-durable-quiet-optional ktarget_durable payload_drm_target 16384 96 /expose-metadata/aconfig/expose-clear-d3-sdm-events-kmsg-drm-target.txt
+kmsg-grep-durable-quiet-optional ksdmevents_durable payload_msm_event 16384 96 /expose-metadata/aconfig/expose-clear-d3-sdm-events-kmsg-msm-events.txt
+kmsg-grep-durable-quiet-optional kwaitvblank_durable payload_drm_wait_vblank 8192 48 /expose-metadata/aconfig/expose-clear-d3-sdm-events-kmsg-wait-vblank.txt
+kmsg-grep-durable-quiet-optional kdone_durable payload_done 8192 16 /expose-metadata/aconfig/expose-clear-d3-sdm-events-kmsg-payload-done.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d3-sdm-events-phase.txt version=1,label=d3-clear-sdm-events,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
 read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
 log done d3 drm rm69260 mode120 sdm events payload
