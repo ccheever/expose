@@ -16,9 +16,10 @@ not yet passed bootloader-side capture, unlock transition, factory-image
 staging, or restore proof.
 
 The immediate job is to turn Pixel 10a from "stock Android ADB-visible on
-`build-machine`" into a documented, recoverable D6 experiment lane. Until the
-remaining bootloader and restore facts are real evidence, P-LAVENDER must not
-run D6 probes, Pixel 10 Pro XL artifacts, flashing, or destructive storage work.
+`build-machine`" into a documented, recoverable D6 experiment lane. Official
+Google factory and OTA source URLs are now recorded, but until the remaining
+bootloader and restore facts are real evidence, P-LAVENDER must not run D6
+probes, Pixel 10 Pro XL artifacts, flashing, or destructive storage work.
 
 ## Public Preflight
 
@@ -35,16 +36,32 @@ snapshot did not list Pixel 10a in its codename table:
 
 - <https://source.android.com/docs/setup/reference/build-numbers>
 
-Public reporting says Google released Pixel 10a factory images under codename
-`stallion`, with two March 2026 Android 16 builds:
+After setting the documented DevSite acknowledgement cookie, Google's official
+factory and OTA pages list Pixel 10a under codename `stallion`. The pages list
+three Android 16 builds as of the 2026-04-07 page revision:
 
 - `BD6A.251031.001.A4`
 - `CP1A.260305.018`
+- `CP1A.260405.005`
 
-That public report is now partially corroborated by the physical unit's stock
-Android capture: this Lavender unit reports product `stallion` and build
-`BD6A.251031.001.A4`. The report is still not a substitute for Google's direct
-factory/OTA URL and full SHA-256 before restore work.
+The physical unit's stock Android capture matches the first official build:
+this Lavender unit reports product `stallion` and build `BD6A.251031.001.A4`.
+The official source table is therefore no longer just a public-report
+hypothesis. A local restore proof is still pending.
+
+Official source rows captured for the attached unit's current build:
+
+| Kind | Build | URL | SHA-256 |
+| --- | --- | --- | --- |
+| Factory | `BD6A.251031.001.A4` | <https://dl.google.com/dl/android/aosp/stallion-bd6a.251031.001.a4-factory-7420a527.zip> | `7420a527d57c9f52192c4d54e0add37ae41c87b3f0f5c468b3c467cfc9c33182` |
+| Full OTA | `BD6A.251031.001.A4` | <https://dl.google.com/dl/android/aosp/stallion-ota-bd6a.251031.001.a4-babc6d73.zip> | `babc6d7386f898f76a3502ed0818b5ea607e813d5b088208d4efa637047bcadd` |
+
+Additional official Pixel 10a rows:
+
+| Build | Factory SHA-256 | OTA SHA-256 |
+| --- | --- | --- |
+| `CP1A.260305.018` | `0967f30d6b1ff3a52b42b13eec6ee437f2ae56a039c47a35cace341a16e6d205` | `c157843ae2a6d5031008efdafed278ceb4662e38c2827751b900f8e1127951ea` |
+| `CP1A.260405.005` | `3ad1a9c15f8aaaffa69c985b43858ebdf94198ed04caa8ec99d0047ea9c2bc07` | `0a525a41af41cd1b245f67d6a4c1f2180ac3fdfdbba0a6180f5357a9d987e8ea` |
 
 ## Stock Android Capture
 
@@ -74,7 +91,7 @@ These are empty until captured from P-LAVENDER:
 | Baseband | `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203` | Android stock capture; fastboot capture pending |
 | Display size/density | `1080x2424`, density `420` | `wm size`, `wm density`, `dumpsys display` |
 | Storage layout | Android by-name capture present | `/dev/block/by-name`; factory-image metadata pending |
-| Restore image | not staged | pending official bundle discovery, checksum verification, and staging |
+| Restore image | official URLs/SHA captured; local staging incomplete | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md` |
 | Restore proof | not proven | blocked until a Pixel 10a restore path is selected and tested |
 
 Additional stock properties:
@@ -115,13 +132,22 @@ the Pixel 10 Pro XL recovery ladder only as a starting point:
 - a local factory-image restore is not the active path until the exact official
   Pixel 10a bundle is staged and checksum-verified.
 
+Official source discovery completed on 2026-05-03:
+
+- Run note: `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md`
+- Build-machine manifest path: `/home/ccheever/expose-build/firmware/pixel-10a/restore-images/20260503T234154Z-official-stallion-bd6a.251031.001.a4`
+- Status: official source URLs and SHA-256 values recorded; the build-machine
+  factory download was intentionally stopped after slow single-stream transfer
+  and renamed to `.partial`, so no local restore image is checksum-verified yet.
+
 No P-LAVENDER custom boot or persistent write is authorized until this document
-records a physical-unit restore proof.
+records a complete checksum-verified restore image and a physical-unit restore
+proof.
 
 ## Next Updates
 
-1. Add the exact official factory or OTA bundle names, direct source URLs, and
-   full SHA-256 values once the attached device reports its build.
+1. Resume or restart restore-image staging until at least one official Pixel 10a
+   restore bundle is fully downloaded and matches its official SHA-256.
 2. Capture bootloader-side product, serial, slot, lock, bootloader, baseband,
    and partition facts.
 3. Record the first restore proof or the exact attended blocker preventing it.
