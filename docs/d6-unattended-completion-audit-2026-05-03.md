@@ -207,6 +207,24 @@ posthold. This moved CRTC-side evidence: userspace `VSYNC` became nonzero and
 and there was no physical text. This closes stock HWEvents/wait-vblank as
 accepted-but-insufficient and does not change the D6 result.
 
+Post-audit continuation note 9: static SDM `DisplayEventIntfImpl::EnablePPEvent`
+decode corrected the event naming from the previous HWEvents note: SDM
+`FrameDone` is event `0x08000011`, while `0x80000013` is COPR/status. The new
+`stock-mode120-firstframe-sdm-events-real-compact` target and
+`expose-drm-rm69260-mode120-sdm-events-target.rc` register `opr`, `misr`,
+`backlight`, `frame_done`, `art_done`, and `copr_status` around the known
+first-frame 120 foreground anchor. `137`
+(`bootimg-d6-clear-drm-rm69260-mode120-sdm-events-longctl-acm-137`,
+`boot.img sha256=49a54d375bf97955c81439745d282fad0f480f3a1bd3f8b4c8a39795299de1d4`)
+and delayed-dispatch `138`
+(`bootimg-d6-clear-drm-rm69260-mode120-sdm-events-delay-acm-138`,
+`boot.img sha256=6b32d8ef8761aeb077b22cda6a200f17aa8312e2a721f507057e6edca7047b9c`)
+booted safely, but the runs are not display-classifiable: ACM serial capture was
+empty except for one stage0 tick in the delayed image, host writes failed with
+`Device not configured`, and no durable pmsg/logcat-last payload evidence
+survived after recovery. Clear returned to stock Android on slot `_a`. This
+does not close SDM DisplayEvent/FrameDone and does not change the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:

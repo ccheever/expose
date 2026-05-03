@@ -82,8 +82,13 @@
 #define EXPOSE_DRM_EVENT_PANEL_DEAD 0x80000006U
 #define EXPOSE_DRM_EVENT_HW_RECOVERY 0x80000007U
 #define EXPOSE_DRM_EVENT_MMRM 0x8000000bU
+#define EXPOSE_DRM_EVENT_BACKLIGHT 0x8000000dU
 #define EXPOSE_DRM_EVENT_VM_RELEASE 0x8000000eU
-#define EXPOSE_DRM_EVENT_CRTC_FRAME_EVENT_13 0x80000013U
+#define EXPOSE_DRM_EVENT_OPR 0x8000000fU
+#define EXPOSE_DRM_EVENT_MISR 0x80000010U
+#define EXPOSE_DRM_EVENT_FRAME_DONE 0x08000011U
+#define EXPOSE_DRM_EVENT_ART_DONE 0x80000012U
+#define EXPOSE_DRM_EVENT_COPR_STATUS 0x80000013U
 #define EXPOSE_DRM_EVENT_VM_RECLAIM 0x80000014U
 #ifndef DRM_FORMAT_ABGR8888
 #define DRM_FORMAT_ABGR8888 fourcc_code('A', 'B', '2', '4')
@@ -9967,6 +9972,7 @@ struct drm_atomic_target_options {
     int set_stock_poweron_fence_offsets;
     int register_msm_events;
     int register_stock_hw_events;
+    int register_sdm_display_events;
     int queue_wait_vblank_events;
 };
 
@@ -10047,10 +10053,20 @@ static const char *drm_msm_event_name(uint32_t event) {
             return "hw_recovery";
         case EXPOSE_DRM_EVENT_MMRM:
             return "mmrm";
+        case EXPOSE_DRM_EVENT_BACKLIGHT:
+            return "backlight";
         case EXPOSE_DRM_EVENT_VM_RELEASE:
             return "vm_release";
-        case EXPOSE_DRM_EVENT_CRTC_FRAME_EVENT_13:
-            return "crtc_frame_event_13";
+        case EXPOSE_DRM_EVENT_OPR:
+            return "opr";
+        case EXPOSE_DRM_EVENT_MISR:
+            return "misr";
+        case EXPOSE_DRM_EVENT_FRAME_DONE:
+            return "frame_done";
+        case EXPOSE_DRM_EVENT_ART_DONE:
+            return "art_done";
+        case EXPOSE_DRM_EVENT_COPR_STATUS:
+            return "copr_status";
         case EXPOSE_DRM_EVENT_VM_RECLAIM:
             return "vm_reclaim";
         default:
@@ -10123,7 +10139,8 @@ static void drm_msm_register_event_candidates(int fd, const char *phase,
 }
 
 static void drm_msm_register_target_events(int fd, const char *phase,
-        uint32_t connector_id, uint32_t crtc_id, int stock_hw_events) {
+        uint32_t connector_id, uint32_t crtc_id, int stock_hw_events,
+        int sdm_display_events) {
     const struct expose_msm_event_candidate candidates[] = {
         { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_CRTC_POWER, "crtc_power" },
         { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_SDE_POWER, "sde_power" },
@@ -10138,7 +10155,15 @@ static void drm_msm_register_target_events(int fd, const char *phase,
         { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_MMRM, "mmrm" },
         { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_VM_RELEASE, "vm_release" },
         { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_VM_RECLAIM, "vm_reclaim" },
-        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_CRTC_FRAME_EVENT_13, "crtc_frame_event_13" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_COPR_STATUS, "copr_status" },
+    };
+    const struct expose_msm_event_candidate sdm_display_candidates[] = {
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_OPR, "opr" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_MISR, "misr" },
+        { connector_id, DRM_MODE_OBJECT_CONNECTOR, EXPOSE_DRM_EVENT_BACKLIGHT, "backlight" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_FRAME_DONE, "frame_done" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_ART_DONE, "art_done" },
+        { crtc_id, DRM_MODE_OBJECT_CRTC, EXPOSE_DRM_EVENT_COPR_STATUS, "copr_status" },
     };
 
     drm_msm_register_event_candidates(fd, phase, candidates,
@@ -10148,6 +10173,14 @@ static void drm_msm_register_target_events(int fd, const char *phase,
         drm_msm_register_event_candidates(fd, "target-stock-hwevents",
             stock_candidates,
             sizeof(stock_candidates) / sizeof(stock_candidates[0]),
+            connector_id, crtc_id);
+    }
+    if (sdm_display_events) {
+        // @ref LLP 0120#d3-display-up-per-lane - stock DisplayEventIntfImpl::EnablePPEvent maps SDM display events to downstream msm event IDs before SetPPConfig.
+        drm_msm_register_event_candidates(fd, "target-sdm-display-events",
+            sdm_display_candidates,
+            sizeof(sdm_display_candidates) /
+                sizeof(sdm_display_candidates[0]),
             connector_id, crtc_id);
     }
 }
@@ -15841,6 +15874,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-hwevents-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-sdm-events-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
@@ -15869,6 +15903,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 // @ref LLP 0120#d3-display-up-per-lane - stock SDM HWEventsDRM registers extra CRTC/connector event IDs and queues DRM_WAIT_VBLANK for VSYNC.
                 target_options.register_msm_events = 1;
                 target_options.register_stock_hw_events = 1;
+                target_options.queue_wait_vblank_events = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-sdm-events-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock DisplayEventIntfImpl::EnablePPEvent includes the 0x08000011 FrameDone event, which is separate from HWEventsDRM's generic vblank path.
+                target_options.register_msm_events = 1;
+                target_options.register_sdm_display_events = 1;
                 target_options.queue_wait_vblank_events = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0) {
@@ -16591,7 +16631,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         pmsg_markerf("event=payload_drm_target_step step=msm_event_register");
 #endif
         drm_msm_register_target_events(fd, "target-pre-null", connector_id,
-            crtc_id, target_options.register_stock_hw_events);
+            crtc_id, target_options.register_stock_hw_events,
+            target_options.register_sdm_display_events);
         drm_msm_drain_events(fd, "target-pre-null", 20, 4);
         if (target_options.queue_wait_vblank_events) {
             (void)drm_queue_wait_vblank_event(fd, "target-pre-test",
@@ -17386,7 +17427,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17406,6 +17447,7 @@ out:
         target_options.set_stock_poweron_fences,
         target_options.set_stock_poweron_fence_offsets,
         target_options.register_stock_hw_events,
+        target_options.register_sdm_display_events,
         target_options.queue_wait_vblank_events, target_option,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
