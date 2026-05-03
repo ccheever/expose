@@ -1539,3 +1539,28 @@ display-first hold:
 The next attended Pixel `gcpm` run should use this artifact, pass
 `METADATA_ACONFIG_PATTERNS='expose-pixel-d4-015-*.txt'` to the Pixel runner,
 and satisfy LLP 0134 P-MUSTANG board claims first.
+
+Attended follow-up
+`pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z` closed the
+diagnostic gap and recovered stock cleanly. The runner caught fastboot return at
+second 588, restored stock `init_boot_b`, and post-restore Android reported
+`sys.boot_completed=1` on slot `_b` with fingerprint
+`google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`.
+Evidence:
+
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z/pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z.summary.txt`
+- Summary sha256:
+  `aa06316ef29bf819a1885592a836f9c82ebcb9f9cb0242d5bb61f0b61df02225`
+- Post-restore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T211218Z`
+- Fleet run record:
+  `docs/d6-fleet/runs/20260503T210139Z-p-mustang-gcpm-durable-015.md`
+
+Result: negative for the read-only `gcpm` hypothesis. `gcpm` remained absent,
+but the powered hub was visible as a PD sink (`port0-partner`, TCPM online,
+5 V / 3 A). The port stayed `device`/`sink`, `desired_role=device`,
+`xhci-hcd.6.auto` was absent, `/sys/bus/usb/devices` was empty, and no HID
+appeared. Do not rerun the read-only `gcpm` artifact unchanged; the next Pixel
+keyboard candidate needs a different host-role trigger while the hub is
+attached, or a hardware switching route.

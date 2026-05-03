@@ -673,6 +673,27 @@ Build-only D4 artifacts:
   `DURABLE_STAGE0_MARKER_PATH=/metadata/aconfig/expose-pixel-d4-015-gcpm-phase.txt`
   to the Pixel runner. Under LLP 0134, it also needs P-MUSTANG board claims
   before any phone work.
+  Attended run
+  `pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z` executed
+  the artifact and recovered cleanly. Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z/pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z.summary.txt`,
+  sha256 `aa06316ef29bf819a1885592a836f9c82ebcb9f9cb0242d5bb61f0b61df02225`.
+  Poll log sha256:
+  `f65e8368c76847dcf96a016e581f5c1f2cf3765b29342ae2a18f3b6ce91e296f`.
+  Post-restore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T211218Z`;
+  metadata index sha256:
+  `1afbd3412c77617e075b0e444e29f84c6c31c8fb4879c99de50dc2dda4538936`.
+  The retained marker was `phase=done`. This is a useful negative for the
+  read-only `gcpm` hypothesis: `/sys/class/power_supply/gcpm` was absent before
+  and after hub attach (`gcpm/online` `open_errno=2`). The hub did attach as a
+  PD sink: post-hub `port0-partner` existed, orientation was `normal`, partner
+  PD support was `yes`, USB and TCPM were online, `tcpm_voltage=5000000`, and
+  `tcpm_current=3000000`. It did not reach host mode: Type-C stayed
+  `host [device]` / `source [sink]`, both role switches and `desired_role`
+  were `device`, `xhci-hcd.6.auto` was absent, `/sys/bus/usb/devices` was
+  empty, `hidraw` was empty, and input stayed at the baseline `event0/input0`.
+  Do not rerun this read-only `gcpm` artifact unchanged.
 - `pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001`:
   `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/init_boot.img`,
   sha256 `1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2`.

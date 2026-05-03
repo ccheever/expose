@@ -396,6 +396,19 @@ run-specific `gcpm`/Type-C diagnostic files and only found a stale ladder marker
 Treat it as an orchestration/recovery result and fix durable `gcpm` diagnostics
 before any repeat.
 
+The durable follow-up
+`pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z` fixed the
+retained-evidence problem and recovered stock cleanly. Evidence is under
+`/home/ccheever/expose-build/images/pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z/`
+and
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T211218Z`.
+The retained marker was `phase=done`. The run is a useful negative: `gcpm` was
+absent before and after attach, the powered hub appeared as a PD partner with
+5 V / 3 A sink power, but Type-C and USB role state remained `device`/`sink`,
+`desired_role=device`, `xhci-hcd.6.auto` was absent, `/sys/bus/usb/devices` was
+empty, and HID stayed empty. This lowers the priority of read-only `gcpm`
+follow-ups and does not change the D6 result.
+
 ## Nothing Topology Audit
 
 The Nothing USB-host lane has stronger keyboard progress than Pixel, but its
