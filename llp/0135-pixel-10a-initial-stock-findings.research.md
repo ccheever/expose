@@ -11,14 +11,14 @@
 
 This document is the admission notebook for the Pixel 10a Lavender lane
 (`P-LAVENDER`) in LLP 0134. It is intentionally not yet an Active stock finding:
-the attached physical unit has not reported its transport serial, product,
-stock build, active slot, bootloader state, or restore path.
+the attached physical unit has reported its stock Android identity, but it has
+not yet passed bootloader-side capture, unlock transition, factory-image
+staging, or restore proof.
 
-The immediate job is to turn Pixel 10a from "physically attached to
+The immediate job is to turn Pixel 10a from "stock Android ADB-visible on
 `build-machine`" into a documented, recoverable D6 experiment lane. Until the
-facts below are filled from the real device and a restore path is proven,
-P-LAVENDER must not run D6 probes, Pixel 10 Pro XL artifacts, flashing, or
-destructive storage work.
+remaining bootloader and restore facts are real evidence, P-LAVENDER must not
+run D6 probes, Pixel 10 Pro XL artifacts, flashing, or destructive storage work.
 
 ## Public Preflight
 
@@ -41,10 +41,19 @@ Public reporting says Google released Pixel 10a factory images under codename
 - `BD6A.251031.001.A4`
 - `CP1A.260305.018`
 
-That public report is useful for search and staging hypotheses only. It is not
-proof for this physical unit. The attached device must confirm its own product
-and build through ADB or fastboot before any restore or probe work depends on
-those values.
+That public report is now partially corroborated by the physical unit's stock
+Android capture: this Lavender unit reports product `stallion` and build
+`BD6A.251031.001.A4`. The report is still not a substitute for Google's direct
+factory/OTA URL and full SHA-256 before restore work.
+
+## Stock Android Capture
+
+Read-only stock Android admission completed on 2026-05-03:
+
+- Evidence path: `/home/ccheever/expose-build/firmware/pixel-10a/stock-state/20260503T233342Z-p-lavender-admission-final`
+- Bundle index: `SHA256SUMS` sha256 `a6e08cec255415f2402048bcd524bec1a94ac35749034d018d17bb995747ee99`
+- Lane run: `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md`
+- Capture script: `scripts/capture-pixel-10a-stock-admission.sh`
 
 ## Required Admission Facts
 
@@ -52,21 +61,30 @@ These are empty until captured from P-LAVENDER:
 
 | Fact | Status | Evidence |
 | --- | --- | --- |
-| Transport serial | unknown | pending `p-lavender-stock-admission-001` |
-| ADB product/codename | unknown | pending `getprop ro.product.device` |
+| Transport serial | `5B281JEA315841` | stock admission capture |
+| ADB product/codename | `stallion` | `getprop ro.product.device` |
 | Fastboot product | unknown | pending already-visible fastboot or later bootloader capture |
-| Retail model | unknown | pending `getprop ro.product.model` |
-| Stock build ID | unknown | pending `getprop ro.build.id` |
-| Stock fingerprint | unknown | pending `getprop ro.build.fingerprint` |
-| Active slot | unknown | pending Android slot suffix and later fastboot current-slot |
-| Bootloader state | unknown | pending Android boot properties and later bootloader capture |
-| Verified boot state | unknown | pending Android boot properties and later bootloader capture |
-| Flash lock state | unknown | pending Android boot properties and later bootloader capture |
-| Baseband | unknown | pending Android and later fastboot captures |
-| Display size/density | unknown | pending stock Android display capture |
-| Storage layout | unknown | pending `/dev/block/by-name` and later factory-image metadata |
+| Retail model | Pixel 10a | `getprop ro.product.model` |
+| Stock build ID | `BD6A.251031.001.A4` | `getprop ro.build.id` |
+| Stock fingerprint | `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys` | `getprop ro.build.fingerprint` |
+| Active slot | `_a` from Android | `getprop ro.boot.slot_suffix`; fastboot current-slot pending |
+| Bootloader state | locked from Android | `getprop ro.boot.vbmeta.device_state`; bootloader capture pending |
+| Verified boot state | green from Android | `getprop ro.boot.verifiedbootstate`; bootloader capture pending |
+| Flash lock state | `1` from Android | `getprop ro.boot.flash.locked`; bootloader capture pending |
+| Baseband | `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203` | Android stock capture; fastboot capture pending |
+| Display size/density | captured in evidence bundle | `dumpsys display`, `wm size`, `wm density`; summary extraction pending |
+| Storage layout | captured in evidence bundle | `/dev/block/by-name`; factory-image metadata pending |
 | Restore image | not staged | pending official bundle discovery, checksum verification, and staging |
 | Restore proof | not proven | blocked until a Pixel 10a restore path is selected and tested |
+
+Additional stock properties:
+
+- Hardware SKU: `GE1GQ`
+- Platform: `zumapro`
+- SoC: Google Tensor G4
+- GPU properties: `ro.hardware.egl=mali`, `ro.hardware.vulkan=mali`
+- Bootloader property: `stallion-16.4-14387552`
+- First API level: `35`
 
 ## Admission Run Plan
 
@@ -96,9 +114,10 @@ records a physical-unit restore proof.
 
 ## Next Updates
 
-1. Fill the required admission table from `p-lavender-stock-admission-001`.
-2. Add the exact official factory or OTA bundle names, direct source URLs, and
+1. Add the exact official factory or OTA bundle names, direct source URLs, and
    full SHA-256 values once the attached device reports its build.
+2. Capture bootloader-side product, serial, slot, lock, bootloader, baseband,
+   and partition facts.
 3. Record the first restore proof or the exact attended blocker preventing it.
 4. Promote this LLP to Active only after the stock capture and restore path are
    real evidence, not public-report hypotheses.

@@ -1,29 +1,29 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-03T23:29:51Z
+Updated: 2026-05-03T23:34:10Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
 
 - Device: Pixel 10a Lavender
-- Serial: unknown; pending first ADB or fastboot handshake
+- Serial: `5B281JEA315841`
 - Host: `build-machine`
-- Active slot: unknown
-- Stock baseline: unknown
-- D-level reached: admission only; no D6 probes authorized
+- Active slot: `_a` from Android property; fastboot current-slot still pending
+- Stock baseline: `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`
+- D-level reached: stock Android admission identity captured; no D6 probes authorized
 - Risk role: hardware-diversity-after-admission
 - Restore path: none proven for this physical unit
-- Last known good state: physically attached to `build-machine` per LLP 0126, but transport identity has not yet been captured
+- Last known good state: stock Android ADB-visible on `build-machine`, locked/green verified boot, `flash_locked=1`
 
 ## Current Blocker
 
-P-LAVENDER cannot run D6 probes, flashing, or destructive storage work until its actual transport serial, codename/product, stock build, active slot, bootloader state, unlock state, and restore path are recorded. It also must not inherit `mustang` assumptions from the Pixel 10 Pro XL lanes because Pixel 10a may differ in boot chain, display, storage, USB role behavior, and factory-image target.
+P-LAVENDER has passed stock Android identity capture, but it still cannot run D6 probes, flashing, or destructive storage work until bootloader-side state, unlock transition, a checksum-verified Pixel 10a restore image, and a functional restore path are recorded. It also must not inherit `mustang` assumptions from the Pixel 10 Pro XL lanes because Pixel 10a is `stallion` with Tensor G4 / `zumapro` on current evidence.
 
 ## Next Work
 
-- Next unattended: run `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` after the active `P-GREEN` build-machine ADB/fastboot claim clears.
-- Next semi-attended: if the phone is not visible over ADB/fastboot, wait for operator USB debugging, bootloader, or screen-state confirmation.
-- Next attended: bootloader unlock or Android setup actions only if admission evidence shows the unit needs manual setup.
+- Next unattended: verify official Pixel 10a factory/OTA restore bundle availability and prepare a bootloader-baseline capsule; do not reboot the phone unattended.
+- Next semi-attended: serial-pinned bootloader capture only if the operator is okay with a controlled `adb -s 5B281JEA315841 reboot bootloader` / return-to-stock-Android cycle while away, otherwise leave it queued.
+- Next attended: bootloader unlock and first restore proof.
 - Next aggressive/sacrificial: none until admission and restore proof pass.
 - Work explicitly not worth repeating: Pixel 10 Pro XL `mustang` D4 probes, `mustang` restore assumptions, destructive writes, or any stage0 boot image before Pixel 10a stock and restore facts exist.
 
@@ -34,11 +34,12 @@ P-LAVENDER cannot run D6 probes, flashing, or destructive storage work until its
 | 2026-05-03T23:27:19Z | initial lane inventory | admission-blocked | `docs/d6-fleet/lanes/p-lavender.md` | Inventory file created before any phone command; serial/product/restore remain unknown. |
 | 2026-05-03T23:29:51Z | `p-lavender-stock-admission-001` capsule | queued | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` / `scripts/capture-pixel-10a-stock-admission.sh` | Read-only transport identity capture is prepared; blocked on P-GREEN's active build-machine claim. |
 | 2026-05-03T23:29:51Z | Pixel 10a stock-findings LLP | draft | `llp/0135-pixel-10a-initial-stock-findings.research.md` | Public codename/build reports recorded as hypotheses; device-specific facts remain pending. |
+| 2026-05-03T23:33:42Z | `p-lavender-stock-admission-001` | positive | `/home/ccheever/expose-build/firmware/pixel-10a/stock-state/20260503T233342Z-p-lavender-admission-final` / `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | Serial `5B281JEA315841`, product `stallion`, Tensor G4 / `zumapro`, stock `BD6A.251031.001.A4`, locked/green boot state captured. |
 
 ## Risks
 
-- Serial/host: `build-machine` has multiple attached phones; no target command may run until P-LAVENDER's actual serial is captured and pinned.
+- Serial/host: `build-machine` has multiple attached phones; all target commands must pin `5B281JEA315841`.
 - Recovery: no Pixel 10a stock factory image or restore proof is recorded yet.
-- Display: hardware may differ from `mustang`; no display path should be assumed.
-- Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized during admission.
+- Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; no `mustang` display path should be assumed.
+- Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized before restore proof.
 - Storage: no storage layout or rootfs target decision exists for Pixel 10a.

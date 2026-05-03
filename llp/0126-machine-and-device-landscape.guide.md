@@ -327,7 +327,7 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 | Nothing Phone (4a) Pro Clear | `00339362A001843` | this Mac when attached | Clear/macOS temporary no-handoff control route |
 | Pixel 10 Pro XL Porcelain | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
 | Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | stock Android admission capture complete; bootloader capture / unlock / restore proof pending |
-| Pixel 10a Lavender | `5B281JEA315841` | Linux build machine | ADB transport serial confirmed; stock capture / bootloader capture / restore proof pending |
+| Pixel 10a Lavender | `5B281JEA315841` | Linux build machine | stock Android admission capture complete; bootloader capture / unlock / restore proof pending |
 
 ## Nothing Phone Fleet
 
@@ -464,8 +464,8 @@ Full identity from the retail box (captured 2026-05-03):
 
 - Model: Pixel 10a
 - ADB serial: `5B281JEA315841`
-- Codename/product: `stallion` from 2026-05-03T23:27Z `adb devices -l` dry inventory (different generation than `mustang`; confirm with full stock capture)
-- SoC: Tensor (variant TBD; do not assume Tensor G5)
+- Codename/product: `stallion`
+- SoC: Tensor G4
 - Color: Lavender (Google's official color name; sometimes referred to as "Blue" informally)
 - IMEI (1): `351558613133729`
 - IMEI (2): `351558613133737`
@@ -477,7 +477,7 @@ Full identity from the retail box (captured 2026-05-03):
 - Pre-install software: `BD6A.251031.001.A4`
 - Box label number: `251206`
 - Host: Linux build machine (plugged in 2026-05-03)
-- Status: in hand and physically connected on 2026-05-03. The ADB transport serial and product appeared in the 2026-05-03T23:27Z dry inventory, but the operational rule "do not route work to a Pixel 10a lane based on assumptions about Tensor variant, display, storage, or recovery behavior" still applies until stock capture, locked-bootloader capture, and a functional restore path are proven.
+- Status: in hand and physically connected on 2026-05-03. ADB transport serial and stock Android identity capture are complete. The 2026-05-03T23:33Z capture reports serial `5B281JEA315841`, model Pixel 10a, product `stallion`, platform `zumapro`, Tensor G4, Mali EGL/Vulkan properties, hardware SKU `GE1GQ`, build fingerprint `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`, slot property `_a`, locked bootloader properties, verified boot green, `flash_locked=1`, bootloader `stallion-16.4-14387552`, and baseband `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203`. Locked-bootloader capture, unlock transition, and Phase 0 restore proof are still pending.
 
 Linux command template:
 
@@ -488,7 +488,11 @@ export FASTBOOT_SERIAL=5B281JEA315841
 # Do NOT export EXPECTED_FASTBOOT_PRODUCT=mustang - Pixel 10a is a different generation.
 ```
 
-No Pixel 10a docs exist yet; the first should be a stock-findings doc analogous to `docs/phase0-pixel-10-pro-xl-getting-started.md`.
+Relevant docs:
+
+- LLP 0135
+- `docs/d6-fleet/lanes/p-lavender.md`
+- `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md`
 
 ## Canonical Host Selection
 

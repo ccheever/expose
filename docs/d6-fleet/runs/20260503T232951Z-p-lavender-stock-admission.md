@@ -2,7 +2,7 @@
 
 Lane: `P-LAVENDER`
 Attention: unattended if the phone is already ADB-visible; semi-attended if USB debugging, screen prompts, bootloader entry, or unlock actions are needed
-Status: queued; blocked on active `P-GREEN` build-machine ADB/fastboot claim
+Status: positive stock Android admission capture; bootloader capture and restore proof still pending
 
 ## Capsule
 
@@ -45,4 +45,26 @@ Status: queued; blocked on active `P-GREEN` build-machine ADB/fastboot claim
 
 ## Result
 
-Pending.
+Completed on `build-machine` from a temporary copy of
+`scripts/capture-pixel-10a-stock-admission.sh`, pinned to serial
+`5B281JEA315841`.
+
+- Evidence path: `/home/ccheever/expose-build/firmware/pixel-10a/stock-state/20260503T233342Z-p-lavender-admission-final`
+- Bundle index: `SHA256SUMS` sha256 `a6e08cec255415f2402048bcd524bec1a94ac35749034d018d17bb995747ee99`
+- Serial: `5B281JEA315841`
+- Product/model: `stallion` / Pixel 10a
+- Platform/SoC: `zumapro` / Tensor G4
+- GPU properties: `mali` EGL and Vulkan
+- Hardware SKU: `GE1GQ`
+- Stock build: `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`
+- Slot from Android: `_a`
+- Bootloader state from Android properties: locked, green verified boot, `flash_locked=1`
+- Bootloader/baseband properties: `stallion-16.4-14387552`, `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203`
+- Capture failures: optional `proc-cmdline`; required captures succeeded.
+
+Interpretation: P-LAVENDER passed the stock Android identity part of admission
+and confirmed the expected Pixel 10a product is `stallion`, not `mustang`.
+It remains blocked on bootloader-side baseline, unlock state transition, a
+staged/checksum-verified Pixel 10a restore image, and physical-unit restore
+proof before any D6 probe, stage0 smoke, flashing, or destructive Pixel storage
+work.
