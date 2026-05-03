@@ -9948,6 +9948,9 @@ struct drm_atomic_target_options {
     uint64_t dyn_transfer_time;
     int set_msm_early_ept_hint;
     uint64_t msm_early_ept_offset_ms;
+    int set_msm_expected_present_hint;
+    uint64_t msm_expected_present_offset_ms;
+    uint64_t msm_expected_present_frame_interval_ns;
     int set_msm_display_early_wakeup;
     int set_connector_roi_full;
     int set_crtc_roi_full;
@@ -10016,6 +10019,16 @@ struct expose_msm_early_ept_hint {
     uint32_t connector_id;
     uint32_t reserved1;
 };
+
+struct expose_msm_expected_present_hint {
+    uint64_t expected_present_time_ns;
+    uint64_t frame_interval_ns;
+    uint32_t display_id;
+    uint32_t type;
+};
+
+_Static_assert(sizeof(struct expose_msm_expected_present_hint) == 24,
+    "stock NotifyExpectedPresent ioctl payload size changed");
 
 struct expose_msm_display_early_wakeup_item {
     uint32_t enable;
@@ -10499,6 +10512,71 @@ static int drm_msm_early_ept_hint(int fd, uint32_t connector_id,
     pmsg_markerf("event=payload_msm_early_ept_hint phase=%s conn=%u offset_ms=%llu ret=%d errno=%d",
         phase, connector_id, (unsigned long long)offset_ms, ret,
         ret == 0 ? 0 : saved_errno);
+#endif
+    if (ret != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - stock HWDeviceDRM::NotifyExpectedPresent sends msm_drm ioctl 0x40186486 with display id, frame interval, and type 70.
+static int drm_msm_expected_present_hint(int fd, uint32_t display_id,
+        uint64_t offset_ms, uint64_t frame_interval_ns,
+        const char *phase) {
+    struct expose_msm_expected_present_hint hint;
+    struct timespec now;
+    uint64_t now_ns;
+    uint64_t offset_ns;
+    int ret;
+    int saved_errno;
+
+    memset(&hint, 0, sizeof(hint));
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_msm_expected_present_clock_failed phase=%s errno=%d",
+            phase, saved_errno);
+        payload_acm_markerf("event=payload_msm_expected_present_clock_failed phase=%s errno=%d",
+            phase, saved_errno);
+        payload_hid_markerf("expected_present_clock_fail errno=%d",
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_msm_expected_present_clock_failed phase=%s errno=%d",
+            phase, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+
+    now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
+    offset_ns = offset_ms * 1000000ULL;
+    hint.expected_present_time_ns = now_ns + offset_ns;
+    hint.frame_interval_ns = frame_interval_ns;
+    hint.display_id = display_id;
+    hint.type = 70;
+
+    ret = ioctl(fd, EXPOSE_MSM_IOCTL_DISPLAY_EARLY_EPT, &hint);
+    saved_errno = ret == 0 ? 0 : errno;
+    kmsgf("event=payload_msm_expected_present_hint phase=%s display=%u offset_ms=%llu now_ns=%llu ept_ns=%llu interval_ns=%llu type=%u req=0x%lx ret=%d errno=%d",
+        phase, display_id, (unsigned long long)offset_ms,
+        (unsigned long long)now_ns,
+        (unsigned long long)hint.expected_present_time_ns,
+        (unsigned long long)hint.frame_interval_ns, hint.type,
+        (unsigned long)EXPOSE_MSM_IOCTL_DISPLAY_EARLY_EPT, ret,
+        saved_errno);
+    payload_acm_markerf("event=payload_msm_expected_present_hint phase=%s display=%u offset_ms=%llu ept_ns=%llu interval_ns=%llu type=%u ret=%d errno=%d",
+        phase, display_id, (unsigned long long)offset_ms,
+        (unsigned long long)hint.expected_present_time_ns,
+        (unsigned long long)hint.frame_interval_ns, hint.type, ret,
+        saved_errno);
+    payload_hid_markerf("expected_present phase=%s display=%u off=%llu int=%llu ret=%d err=%d",
+        phase, display_id, (unsigned long long)offset_ms,
+        (unsigned long long)frame_interval_ns, ret, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_msm_expected_present_hint phase=%s display=%u offset_ms=%llu interval_ns=%llu type=%u ret=%d errno=%d",
+        phase, display_id, (unsigned long long)offset_ms,
+        (unsigned long long)frame_interval_ns, hint.type, ret,
+        saved_errno);
 #endif
     if (ret != 0) {
         errno = saved_errno;
@@ -12641,6 +12719,13 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             target_options->set_msm_early_ept_hint) {
         (void)drm_msm_early_ept_hint(fd, connector_id,
             target_options->msm_early_ept_offset_ms, "pre-real-atomic");
+    }
+    if (!test_only && target_options != 0 &&
+            target_options->set_msm_expected_present_hint) {
+        (void)drm_msm_expected_present_hint(fd, crtc_id,
+            target_options->msm_expected_present_offset_ms,
+            target_options->msm_expected_present_frame_interval_ns,
+            "pre-real-atomic");
     }
     if (add_stock_poweron_fences || add_stock_poweron_fence_offsets) {
         kmsgf("event=payload_drm_stock_poweron_fence_request phase=atomic request=%u conn_prop=%u conn_ptr=%llu crtc_prop=%u crtc_ptr=%llu crtc_offset_prop=%u crtc_offset_ptr=%llu crtc_offset_count=%u crtc_offset_flags=0x%x conn_offset_prop=%u count0=%u count1=%u",
@@ -15494,7 +15579,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     char fb_method[16];
     char repaint_fb_method[16];
     char fb_format_name[5];
-    char summary[3584];
+    char summary[4096];
     unsigned int animate_tick = 0;
 
     memset(&res, 0, sizeof(res));
@@ -15933,6 +16018,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-hwevents-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-sdm-events-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-expected-present-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
@@ -15953,6 +16040,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-early-wakeup-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - stock HWDeviceDRM::DisplayEarlyWakeUp hits msm_drm ioctl 0x40106485 immediately before the real display wake path.
+                target_options.set_msm_display_early_wakeup = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-real-compact") == 0 ||
+                    strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock NotifyExpectedPresent uses display/CRTC id plus type 70, not the older connector-only early-EPT probe shape.
+                target_options.set_msm_expected_present_hint = 1;
+                target_options.msm_expected_present_offset_ms = 80;
+                target_options.msm_expected_present_frame_interval_ns = 8333333;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0) {
                 target_options.set_msm_display_early_wakeup = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
@@ -16536,6 +16633,24 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     if (post_debugfs_mini) {
         payload_hid_markerf("target_begin conn=%u crtc=%u plane=%u mode=%ux%u",
             connector_id, crtc_id, plane_id, width, height);
+    }
+    if (target_options.set_msm_expected_present_hint) {
+        kmsgf("event=payload_drm_target_expected_present_enabled label=%s option=%s offset_ms=%llu interval_ns=%llu",
+            label, target_option,
+            (unsigned long long)target_options.msm_expected_present_offset_ms,
+            (unsigned long long)target_options.msm_expected_present_frame_interval_ns);
+        payload_acm_markerf("event=payload_drm_target_expected_present_enabled label=%s offset_ms=%llu interval_ns=%llu",
+            label,
+            (unsigned long long)target_options.msm_expected_present_offset_ms,
+            (unsigned long long)target_options.msm_expected_present_frame_interval_ns);
+        payload_hid_markerf("target_expected_present off=%llu int=%llu",
+            (unsigned long long)target_options.msm_expected_present_offset_ms,
+            (unsigned long long)target_options.msm_expected_present_frame_interval_ns);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_target_expected_present_enabled offset_ms=%llu interval_ns=%llu",
+            (unsigned long long)target_options.msm_expected_present_offset_ms,
+            (unsigned long long)target_options.msm_expected_present_frame_interval_ns);
+#endif
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu early_wakeup=%d frame_data=%d bright=%d/%llu",
@@ -17491,7 +17606,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nexpected_present_set=%d\nexpected_present_offset_ms=%llu\nexpected_present_frame_interval_ns=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17538,6 +17653,9 @@ out:
         target_options.set_crtc_vm_request_state,
         (unsigned long long)target_options.crtc_vm_request_state,
         target_options.set_msm_display_early_wakeup,
+        target_options.set_msm_expected_present_hint,
+        (unsigned long long)target_options.msm_expected_present_offset_ms,
+        (unsigned long long)target_options.msm_expected_present_frame_interval_ns,
         target_options.set_crtc_frame_data_fb,
         target_options.set_demura_panel_id_clone,
         target_options.set_brightness,

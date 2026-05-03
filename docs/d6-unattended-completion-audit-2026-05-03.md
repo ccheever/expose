@@ -276,6 +276,27 @@ AB24 `fb=71`. Retained evidence still shows `num_bl_frames=0`, `VSYNC=0`,
 closes DisplayEarlyWakeUp as another accepted stock side effect that does not
 change the D6 result.
 
+Post-audit continuation note 13: static decode then corrected the older
+early-EPT hypothesis. Stock `HWDeviceDRM::NotifyExpectedPresent` uses private
+msm_drm ioctl `0x40186486` with `{expected_present_time_ns,
+frame_interval_ns, display_id, type=70}`, where `display_id` is the active
+CRTC/display id `164`. `bootimg-d6-clear-drm-rm69260-mode120-expected-present-acm-143`
+(`boot.img sha256=d0f11d8d53777e81117e04dcf4257c770af111ec4d05c9af9478be778dbd05a0`)
+ran that stock-shaped expected-present hint plus DisplayEarlyWakeUp before the
+foreground first-frame 120 atomic. Evidence is
+`20260503T182450Z-d6-clear-drm-rm69260-mode120-expected-present-acm-143-nowrap-orchestrator`
+and post-Android durable pull
+`20260503T183332Z-post-d6-clear-drm-rm69260-mode120-expected-present-acm-143`.
+Durable metadata proves the expected-present ioctl returned success
+(`display=164`, `offset_ms=80`, `interval_ns=8333333`, `type=70`,
+`ret=0`), DisplayEarlyWakeUp again returned success, and the foreground atomic
+returned ok on connector `62`, CRTC `164`, plane `86`, AB24 `fb=71`. The
+display result is still negative: `num_bl_frames=0`, `VSYNC=0`,
+`fps: 0.0 frame_count:0`, command-DMA frame fields `0000`, post-fd-close RM
+engines off, and no on-device text proof. This closes stock-shaped
+NotifyExpectedPresent as accepted-but-insufficient and does not change the D6
+result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:

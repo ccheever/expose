@@ -1,0 +1,88 @@
+# Expose stage0 D3 RM69260 first-frame 120 Hz NotifyExpectedPresent payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - stock HWDeviceDRM::NotifyExpectedPresent sends msm_drm ioctl 0x40186486 with display id, frame interval, and type 70 before the first-frame commit.
+log begin d3 drm rm69260 mode120 expected present payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d3-expected-present-phase.txt version=1,label=d3-clear-expected-present,phase=start
+wait-path-durable-optional wait_card0 /dev/dri/card0 60 /expose-metadata/aconfig/expose-clear-d3-expected-present-card0-wait.txt
+stat-optional drm_card0 /dev/dri/card0
+stat-optional sys_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event
+stat-optional sys_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional modes /sys/class/drm/card0-DSI-1/modes 320 64 /tmp/expose-control/dsi1-modes.txt
+read-file-chunks-optional pre_core_irq /sys/kernel/debug/dri/0/debug/core_irq 512 96 /tmp/expose-control/core-irq-pre.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional pre_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-pre.txt
+read-file-chunks-timeout-optional pre_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 250 /tmp/expose-control/pre-c0-vsync.txt
+read-file-chunks-timeout-optional pre_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 250 /tmp/expose-control/pre-c0-retire.txt
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional trace_buffer_medium /sys/kernel/tracing/buffer_size_kb 256
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional sde_evtlog_enable /sys/kernel/tracing/events/sde/sde_evtlog/enable 1
+write-file-line-optional sde_hw_fence_enable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 1
+write-file-line-optional sde_underrun_enable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 1
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_mode120_expected_present_pre
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+write-file-durable-text marker_precommit /expose-metadata/aconfig/expose-clear-d3-expected-present-phase.txt version=1,label=d3-clear-expected-present,phase=precommit
+
+drm-core-state mode120-expected-present-pre /dev/dri/card0 20 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-mode120-expected-present /dev/dri/card0 60 75 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 stock-mode120-firstframe-expected-present-early-wakeup-real-compact
+write-file-line-optional trace_marker_after_commit /sys/kernel/tracing/trace_marker expose_mode120_expected_present_after
+read-file drm_target_result /tmp/expose-control/drm-target.txt 4096 /tmp/expose-control/drm-target-readback.txt
+dump-sysfs-to-durable-optional durable_target /tmp/expose-control/drm-target.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-drm-target.txt 4095
+write-file-durable-text marker_after_target /expose-metadata/aconfig/expose-clear-d3-expected-present-phase.txt version=1,label=d3-clear-expected-present,phase=after_target
+drm-core-state mode120-expected-present-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
+read-file-chunks-optional post_core_irq /sys/kernel/debug/dri/0/debug/core_irq 512 96 /tmp/expose-control/core-irq-post.txt
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+read-file-chunks-optional post_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-post.txt
+read-file-chunks-optional post_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-post.txt
+read-file-chunks-optional post_cesta /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-post.txt
+read-file-chunks-timeout-optional post_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 500 /tmp/expose-control/post-c0-vsync.txt
+read-file-chunks-timeout-optional post_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 500 /tmp/expose-control/post-c0-retire.txt
+read-file-chunks-timeout-optional post_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 500 /tmp/expose-control/post-c0-fps.txt
+file-grep-optional trace_grep_expected /sys/kernel/tracing/trace expected 131072 24 /tmp/expose-control/trace-grep-expected.txt
+file-grep-optional trace_grep_early /sys/kernel/tracing/trace early 131072 24 /tmp/expose-control/trace-grep-early.txt
+file-grep-optional trace_grep_crtc_frame_event /sys/kernel/tracing/trace sde_crtc_frame_event_work 131072 24 /tmp/expose-control/trace-grep-crtc-frame-event.txt
+file-grep-optional trace_grep_fence_signal /sys/kernel/tracing/trace sde_fence_signal 131072 24 /tmp/expose-control/trace-grep-fence-signal.txt
+file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 131072 24 /tmp/expose-control/trace-grep-frame-done.txt
+file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 131072 24 /tmp/expose-control/trace-grep-retire.txt
+file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 131072 64 /tmp/expose-control/trace-grep-vblank.txt
+file-grep-optional trace_grep_vsync /sys/kernel/tracing/trace vsync 131072 24 /tmp/expose-control/trace-grep-vsync.txt
+file-grep-optional trace_grep_dsi_cmd_wait /sys/kernel/tracing/trace dsi_ctrl_dma_cmd_wait_for_done 131072 24 /tmp/expose-control/trace-grep-dsi-cmd-wait.txt
+file-grep-optional trace_grep_dsi_isr /sys/kernel/tracing/trace dsi_ctrl_isr 131072 24 /tmp/expose-control/trace-grep-dsi-isr.txt
+file-grep-optional trace_grep_underrun /sys/kernel/tracing/trace underrun 131072 16 /tmp/expose-control/trace-grep-underrun.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+write-file-line-optional sde_evtlog_disable /sys/kernel/tracing/events/sde/sde_evtlog/enable 0
+write-file-line-optional sde_hw_fence_disable /sys/kernel/tracing/events/sde/sde_hw_fence_status/enable 0
+write-file-line-optional sde_underrun_disable /sys/kernel/tracing/events/sde/sde_encoder_underrun/enable 0
+kmsg-grep-optional kexpected payload_msm_expected_present_hint 8192 48 /tmp/expose-control/kmsg-expected-present.txt
+kmsg-grep-optional kearlywakeup payload_msm_display_early_wakeup 8192 32 /tmp/expose-control/kmsg-early-wakeup.txt
+kmsg-grep-optional ktarget payload_drm_target 16384 96 /tmp/expose-control/kmsg-drm-target.txt
+kmsg-grep-optional kframe frame_done 4096 12 /tmp/expose-control/kmsg-frame-done.txt
+kmsg-grep-optional kretire retire 4096 8 /tmp/expose-control/kmsg-retire.txt
+kmsg-grep-optional ktimeout timeout 4096 8 /tmp/expose-control/kmsg-timeout.txt
+dump-sysfs-to-durable-optional durable_blf_post /tmp/expose-control/num-bl-frames-post.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-num-bl-frames-post.txt 512
+dump-sysfs-to-durable-optional durable_rm_post /tmp/expose-control/rm-state-post.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-rm-state-post.txt 4095
+dump-sysfs-to-durable-optional durable_dma_post /tmp/expose-control/cmd-dma-post.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-cmd-dma-post.txt 4095
+dump-sysfs-to-durable-optional durable_cesta_post /tmp/expose-control/sde-cesta-status-post.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-cesta-post.txt 4095
+dump-sysfs-to-durable-optional durable_vsync_post /tmp/expose-control/post-c0-vsync.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-c0-vsync-post.txt 4095
+dump-sysfs-to-durable-optional durable_retire_post /tmp/expose-control/post-c0-retire.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-c0-retire-post.txt 4095
+dump-sysfs-to-durable-optional durable_fps_post /tmp/expose-control/post-c0-fps.txt /expose-metadata/aconfig/expose-clear-d3-expected-present-c0-fps-post.txt 4095
+kmsg-grep-durable-quiet-optional ktarget_durable payload_drm_target 16384 96 /expose-metadata/aconfig/expose-clear-d3-expected-present-kmsg-drm-target.txt
+kmsg-grep-durable-quiet-optional kexpected_durable payload_msm_expected_present_hint 8192 48 /expose-metadata/aconfig/expose-clear-d3-expected-present-kmsg-expected-present.txt
+kmsg-grep-durable-quiet-optional kearlywakeup_durable payload_msm_display_early_wakeup 8192 48 /expose-metadata/aconfig/expose-clear-d3-expected-present-kmsg-early-wakeup.txt
+kmsg-grep-durable-quiet-optional kmsmdrm_durable msm_drm 16384 64 /expose-metadata/aconfig/expose-clear-d3-expected-present-kmsg-msm-drm.txt
+kmsg-grep-durable-quiet-optional kdone_durable payload_done 8192 16 /expose-metadata/aconfig/expose-clear-d3-expected-present-kmsg-payload-done.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d3-expected-present-phase.txt version=1,label=d3-clear-expected-present,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 mode120 expected present payload
