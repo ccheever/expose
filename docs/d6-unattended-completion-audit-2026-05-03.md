@@ -114,6 +114,25 @@ engines off. These probes narrow Nothing display work to the missing frame
 start/done side effect in the 120 Hz first-frame branch; they do not change
 the D6 audit result.
 
+Post-audit continuation note 4: Clear ACM refresh-command probes `128` and
+`129` also completed unattended and returned Clear to stock Android. `128`
+(`bootimg-d6-clear-drm-rm69260-mode120-refresh-after-commit-acm-128`,
+`boot.img sha256=0b8ff1bf6ceb73b93d101b74e074ecba9b3236e1c3643f507d46eb2ff3d1c0eb`)
+proved the RC-level refresh-command placement was too late: its `tx120` write
+ran after `drm-target-smoke` closed the foreground DRM fd, with RM engines and
+Cesta `dsi0` already off. `129`
+(`bootimg-d6-clear-drm-rm69260-mode120-refresh-during-hold-acm-129`,
+`boot.img sha256=25dde925cc7052f795c7cb5ba42689031c01757732bffce0faf217edd390ced1`)
+added an internal `stock-mode120-firstframe-refresh120-real-compact` target
+option and sent the stock `15010040000002fe00150100000000023701` refresh
+command while the first-frame 120 foreground fd was live. The live write
+succeeded (`last_cmd_tx_sts:0x1`, command-DMA success with nonzero line
+values) and RM/Cesta stayed on, but scanout still did not start:
+`num_bl_frames=0`, `VSYNC=0`, frame count returned to zero by post3, and
+there were no `frame_done`, `retire`, or `vsync` trace hits. These runs close
+the stock 120 Hz refresh command as accepted-but-insufficient and do not change
+the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:

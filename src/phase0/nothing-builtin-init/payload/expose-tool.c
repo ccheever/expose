@@ -8546,6 +8546,89 @@ static void display_send_foreground_dcs_brightness(int line_number,
 #endif
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - Clear 128 proved RC-level refresh runs after the foreground fd closes; send the stock refresh command while that fd is still live.
+static void display_send_foreground_refresh120(int line_number,
+        const char *phase) {
+    char label[] = "foreground_refresh120";
+    char path[] = "/sys/kernel/debug/dri/0/DSI-1/tx_cmd";
+    char hex[] = "15010040000002fe00150100000000023701";
+    char *argv[3] = {
+        label,
+        path,
+        hex
+    };
+    int enable_ret;
+    int enable_errno = 0;
+
+    enable_ret = write_sysfs_value(
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats",
+        "Y\n");
+    if (enable_ret != 0) {
+        enable_errno = errno;
+    }
+
+    kmsgf("event=payload_display_refresh120_foreground_begin phase=%s enable_cmd_dma_ret=%d errno=%d hex=%s",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+    payload_acm_markerf("event=payload_display_refresh120_foreground_begin phase=%s enable_ret=%d errno=%d hex=%s",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+    payload_hid_markerf("fg_refresh120_begin phase=%s enable=%d/%d",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_display_refresh120_foreground_begin phase=%s enable_ret=%d errno=%d hex=%s",
+        phase, enable_ret, enable_ret == 0 ? 0 : enable_errno, hex);
+#endif
+
+    (void)cmd_write_file_hexline(line_number, argv, 1);
+
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_refresh120_tx_status",
+        "/sys/kernel/debug/dri/0/DSI-1/tx_cmd",
+        160, 80, 500,
+        "/tmp/expose-control/fg-refresh120-tx-status.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_refresh120_num_bl_frames",
+        "/sys/kernel/debug/dri/0/DSI-1/num_bl_frames",
+        80, 40, 500,
+        "/tmp/expose-control/fg-refresh120-num-bl-frames.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_refresh120_cmd_dma",
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats",
+        192, 80, 500,
+        "/tmp/expose-control/fg-refresh120-cmd-dma-stats.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_refresh120_rm_state",
+        "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info",
+        192, 80, 500,
+        "/tmp/expose-control/fg-refresh120-rm-state.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_refresh120_c0_vsync",
+        "/sys/class/drm/card0-sde-crtc-0/vsync_event",
+        128, 64, 500,
+        "/tmp/expose-control/fg-refresh120-c0-vsync.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_refresh120_c0_retire",
+        "/sys/class/drm/card0-sde-crtc-0/retire_frame_event",
+        128, 64, 500,
+        "/tmp/expose-control/fg-refresh120-c0-retire.txt");
+    (void)read_file_chunks_timeout_optional_emit(line_number,
+        "fg_refresh120_c0_fps",
+        "/sys/class/drm/card0-sde-crtc-0/measured_fps",
+        128, 64, 500,
+        "/tmp/expose-control/fg-refresh120-c0-fps.txt");
+
+    display_log_dsi_minimal(phase);
+    display_log_backlight_minimal(phase, 0);
+
+    kmsgf("event=payload_display_refresh120_foreground_done phase=%s", phase);
+    payload_acm_markerf("event=payload_display_refresh120_foreground_done phase=%s",
+        phase);
+    payload_hid_markerf("fg_refresh120_done phase=%s", phase);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_display_refresh120_foreground_done phase=%s",
+        phase);
+#endif
+}
+
 static void drm_log_in_formats_blob(int fd, uint32_t plane_id, uint64_t blob_value) {
     struct expose_drm_mode_get_blob blob;
     unsigned char *data = 0;
@@ -14830,6 +14913,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int foreground_commit = 0;
     int foreground_dcs_brightness = 0;
     int foreground_raw_dcs_brightness = 0;
+    int foreground_refresh120 = 0;
     int animate_framebuffer = 0;
     int atomic_repaint_pump = 0;
     int keyboard_observe = 0;
@@ -15290,7 +15374,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
         } else if (strcmp(argv[10], "target-mode120-stock-poweron-real-compact-ab24-lp-brightness-16383") == 0 ||
-                strcmp(argv[10], "stock-mode120-firstframe-real-compact") == 0) {
+                strcmp(argv[10], "stock-mode120-firstframe-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
             post_min = 1;
             foreground_commit = 1;
@@ -15303,6 +15388,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.crtc_idle_pc_state = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
+            if (strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - Clear 128 showed the RC-level DCS refresh write happens after foreground KMS release; keep the write inside the live foreground window.
+                foreground_refresh120 = 1;
+            }
         } else if (strcmp(argv[10], "panel-feature-real-compact-dcs-brightness") == 0 ||
                 strcmp(argv[10], "stock-panel-feature-real-compact-dcs-brightness") == 0 ||
                 strcmp(argv[10], "pre-null-allplanes-real-compact-dcs-brightness-ab24-idlepc-disable-lp-brightness-16383") == 0) {
@@ -16277,6 +16366,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             drm_log_core_state(fd, "target-foreground-core0", connector_id,
                 crtc_id, plane_id);
             rm69260_log_live_counters(line_number, "target-foreground-post");
+            if (foreground_refresh120) {
+                display_send_foreground_refresh120(line_number,
+                    "target-foreground-refresh120");
+                drm_log_post_minimal(fd, "target-foreground-refresh120",
+                    connector_id, crtc_id, plane_id);
+                drm_log_core_state(fd, "target-foreground-refresh120-core",
+                    connector_id, crtc_id, plane_id);
+                rm69260_log_live_counters(line_number,
+                    "target-foreground-refresh120");
+            }
             if (foreground_dcs_brightness) {
                 display_send_foreground_dcs_brightness(line_number,
                     "target-foreground-dcs", foreground_raw_dcs_brightness);
