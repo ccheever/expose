@@ -67,6 +67,17 @@ slot=_b
 The repo was clean on `main` at `532cc28` (`Advance unattended D6 prep`) when
 this audit started.
 
+Post-audit continuation note: Clear `124`
+(`bootimg-d6-clear-drm-rm69260-postkickoff-kmsg-hid-124`,
+`boot.img sha256=0c2b2dfe3d030a878335134c3356e4e9461a7acd022bd41eb289ace4ed3b12c9`)
+was built to instrument the `dsi_conn_post_kickoff` blocker. Two temporary
+Clear runs on 2026-05-03 were survivable and recovered to stock Android on slot
+`_a`, but they produced no display/payload evidence: the Stage0 HID device
+enumerated, macOS output reports failed with `0xe00002c2`, no input reports
+arrived, and post-reboot Android did not retain pmsg/logcat-last data. This
+does not change the audit result; D6 remains blocked on visible scanout,
+unattended keyboard topology, and rootfs proof.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
