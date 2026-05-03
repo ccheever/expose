@@ -893,3 +893,45 @@ after the operator hub move, but the attached hub/keyboards still did not appear
 as `1-1`/HID within a 60-second post-role window. It also downgrades this
 role-write shape from unattended-safe to attended/semi-attended: recovery may
 require a hardware bootloader chord.
+
+### Source-Backed P-MUSTANG 017 Orientation/VBUS Root-Port Diagnostic (2026-05-03)
+
+The next P-MUSTANG successor should not add another blind role ladder. Public
+Pixel USB PHY source now gives a narrower diagnostic target:
+`drivers/phy/phy-google-usb.c` defines `USBCS_PHY_CFG1_SYS_VBUSVALID`, clears
+it when Type-C orientation is `TYPEC_ORIENTATION_NONE`, and sets it for any
+non-none orientation through `google_usb_set_orientation()` and PHY init. That
+fits the 014 split: direct role writes created `xhci-hcd.3.auto`, `usb1`, and
+`usb2`, but no `1-1` or `2-1` downstream connection appeared.
+
+The stock hub oracle has the missing full-host side of the split: `port0` is
+`[host]` / `[source]`, `gcpm` exists, `xhci-hcd.6.auto` owns both root hubs, and
+the Dell/NK87 devices appear under `1-1*` / `2-1*` with HID/input symlinks.
+Runs 015 and 016 prove the powered hub can supply PD while Pixel remains
+device/sink; run 014 proves host/root-hub creation is possible but does not
+prove the Type-C orientation/VBUS-valid and root-port connect path.
+
+Staged payload source:
+`src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc`.
+It intentionally keeps the 014 action shape unchanged: clear DP altmode, write
+`c450000.usb3-role-switch=host`, write eUSB repeater role `host`, and write
+`desired_role=host`. It adds durable pre/t+3/t+15/t+60 captures for:
+
+- `port0` data/power/orientation/power-operation and partner PD state.
+- c450/c400/c410/MAX77759/eUSB role-switch leaf state and `desired_role`.
+- `gcpm`, TCPM, and USB power-supply online state.
+- `c400000.dwc3` children, root-hub directories, `usb1`/`usb2` authorization,
+  `1-1`/`2-1` descriptors, HID, input, and filtered kmsg for VBUS,
+  orientation, xHCI, DWC3, USB, and role messages.
+
+Expected proof: after the operator hub switch, 017 captures non-none
+orientation plus host/source state, downstream `1-1` or `2-1` descriptors, and
+HID/input. Expected disproof: orientation/PD/root-hub state looks stock-like
+but the root-hub port still never sees a downstream connect. Expected split:
+host/root hubs appear while orientation, C410/MAX77759 role, or root-hub port
+state diverges; that would name the next single-variable candidate.
+
+This payload remains attended or semi-attended only. It needs the operator to
+move P-MUSTANG to the powered hub/keyboard during the 60-second switch window,
+and 014 showed this family may require Power+Volume Down before stock
+`init_boot_b` can be restored.
