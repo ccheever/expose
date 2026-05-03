@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-03T23:38:31Z
+Updated: 2026-05-03T23:42:03Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -25,12 +25,12 @@ only after admission and a short qualification phase.
 
 ## Next Work
 
-- Next unattended: no further phone work while operator is away; monitor P-MUSTANG 017 results and refine the P-GREEN handoff only if a new source-backed delta appears.
+- Next unattended: no further phone work while operator is away; Pixel rootfs planning can continue from `docs/pixel-rootfs-target-decision.md` without touching the phone.
 - Next semi-attended: serial-pinned bootloader baseline capture with automatic return to stock Android.
 - Next attended: unlock bootloader only after the bootloader baseline is captured; then prove restore on this physical unit.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
 - Candidate sacrificial handoff from P-MUSTANG: if the 017 orientation/VBUS/root-port diagnostic needs a riskier repeat, P-GREEN should take the follow-up after admission instead of burning Porcelain's controlled evidence lane.
-- Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, running D4 role probes before Green admission, or performing Pixel destructive rootfs work before a Pixel rootfs target decision.
+- Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, running D4 role probes before Green admission, or performing Pixel destructive rootfs work before the Pixel rootfs target decision is signed off and Green restore proof exists.
 
 ## Evidence
 
@@ -42,6 +42,7 @@ only after admission and a short qualification phase.
 | 2026-05-03T23:33:02Z | bootloader baseline capsule | blocked | `docs/d6-fleet/runs/20260503T233302Z-p-green-bootloader-baseline.md` | Capsule is ready but not run unattended because it reboots the phone to bootloader and LLP 0130 does not allow that class while the operator is away |
 | 2026-05-03T23:34:14Z | qualification smoke capsule | blocked | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` | Prepared the first post-restore-proof smoke using the known Porcelain common/GKI + `init_boot` wrapper lane; blocked until bootloader baseline, unlock, and restore proof |
 | 2026-05-03T23:37:56Z | P-MUSTANG 017 sacrificial handoff capsule | blocked | `docs/d6-fleet/runs/20260503T233756Z-p-green-vbus-rootdiag-handoff.md` | Prepared a P-GREEN-only future capsule for the Pixel 017 orientation/VBUS/root-port diagnostic if the board hands the risky follow-up from Porcelain to Green after admission and qualification |
+| 2026-05-03T23:42:03Z | Pixel rootfs target decision draft | planning | `docs/pixel-rootfs-target-decision.md` | Draft names `metadata` as the leading D6 Pixel rootfs target but keeps destructive writes blocked until P-GREEN bootloader baseline, unlock, restore proof, pre-write fastboot partition-size capture, board claim, and sign-off |
 
 ## Risks
 
@@ -49,4 +50,4 @@ only after admission and a short qualification phase.
 - Recovery: no physical-unit restore proof exists yet; custom probes, persistent writes, and bootloader unlock are blocked until the remaining admission captures are complete.
 - Display: P-GREEN inherits no D3 proof from Porcelain until reproduced on this unit.
 - Input: P-GREEN should eventually take risky Pixel USB role/VBUS/xHCI work, but only after admission and qualification.
-- Storage: no Pixel rootfs target decision exists; destructive metadata/userdata work is blocked.
+- Storage: Pixel rootfs target decision draft exists; destructive metadata/userdata work remains blocked pending sign-off, P-GREEN restore proof, and pre-write fastboot partition-size capture.
