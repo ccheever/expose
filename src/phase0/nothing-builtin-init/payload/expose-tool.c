@@ -16094,6 +16094,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-sdm-events-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-expected-present-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-bpp24-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
@@ -16125,6 +16126,15 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 target_options.msm_expected_present_frame_interval_ns = 8333333;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0) {
+                target_options.set_msm_display_early_wakeup = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-bpp24-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - isolate stock bpp_mode=24bpp from the pre-disable/reconfigure approximation after Clear 145 left RM engines off.
+                target_options.set_bpp_mode = 1;
+                target_options.bpp_mode = 1;
+                target_options.set_msm_expected_present_hint = 1;
+                target_options.msm_expected_present_offset_ms = 80;
+                target_options.msm_expected_present_frame_interval_ns = 8333333;
                 target_options.set_msm_display_early_wakeup = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0) {
