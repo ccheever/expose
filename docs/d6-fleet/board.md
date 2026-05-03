@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-03T23:36:25Z
+Updated: 2026-05-03T23:38:31Z
 Operator status: away
 
 ## Resource Claims
@@ -28,9 +28,9 @@ Operator status: away
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | N-CLEAR | Codex N-CLEAR | integration | active-static | `docs/d6-unattended-completion-audit-2026-05-03.md` note 16 / `docs/d6-fleet/lanes/n-clear.md` | source-backed RM69260/SDM side-effect analysis after BL-scale closure | display probe only after a named candidate + capsule; keyboard/rootfs only after visible text | Nothing display scanout still not visible; hub keyboard topology is attended; D6 metadata write lacks sign-off |
 | N-SILVER | Codex N-SILVER lane | controlled-evidence | blocked/static | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | source review of RM69260 post-kickoff/frame-accounting gap and latest plane-meta target | one-variable Silver display run only after board claim, capsule, and transport recovery/confirmation | RM69260 first-frame commits latch but no sustained VSYNC/FPS/`num_bl_frames`; Silver may need physical recovery after packet-DCS instability |
-| N-PINK | Codex N-PINK | sacrificial | blocked/static | `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` | static audit of existing Pink installed-mode boot candidates and stock USB oracle deltas; no phone claim needed | installed `boot_a`, hub-from-start, service-tool, EDL, and first metadata writes need operator presence or explicit semi-attended approval | Pink is recovery-ready on stock Android/ADB and stock USB oracle is captured; no same-boot control or D6 display/input/rootfs proof |
+| N-PINK | Codex N-PINK | sacrificial | blocked/static | `docs/d6-fleet/runs/20260503T233742Z-n-pink-static-candidate-audit-001.md` | prepare a fresh current-stock Pink rebuild/capsule or select a documented Clear-built display image for an attended repeat; no phone claim needed | installed `boot_a`, hub-from-start, service-tool, EDL, and first metadata writes need operator presence or explicit semi-attended approval | Existing bare Pink metadata/evidence images are not acceptable next-run inputs; no same-boot control or D6 display/input/rootfs proof |
 | P-MUSTANG | Codex P-MUSTANG | controlled-evidence | blocked/artifact-ready | `docs/pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-capsule.yaml` | source review for a single-variable successor after 017; monitor other Pixel admission facts | run 017 with operator hub move and possible manual bootloader recovery | 014 reaches xHCI/root hubs but no downstream hub; 015/016 reach PD but remain device/sink |
-| P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-blocked-semi-attended | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` | review other Pixel lane results for a post-admission sacrificial delta | bootloader capture, unlock, restore proof, then qualification smoke | bootloader-side baseline / restore proof |
+| P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-blocked-semi-attended | `docs/d6-fleet/runs/20260503T233756Z-p-green-vbus-rootdiag-handoff.md` | monitor P-MUSTANG 017 result for a source-backed Green follow-up; no phone work unattended | bootloader capture, unlock, restore proof, qualification smoke, then possible 017 handoff | bootloader-side baseline / restore proof |
 | P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | admission-stock-captured | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | verify official Pixel 10a factory/OTA restore bundle and prepare bootloader-baseline capsule | bootloader capture, unlock, and restore proof | bootloader-side baseline / restore proof |
 
 ## Proposed Phone Runs
