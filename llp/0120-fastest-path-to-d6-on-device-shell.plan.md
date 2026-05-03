@@ -681,12 +681,14 @@ Strengths:
 
 Risks:
 
-- display path is still unknown and may be vendor-module heavy
+- display path is Path B stock-KMI DRM/KMS; first-frame 120, live refresh,
+  DT vid-on, full DCS brightness, and minimal stock PowerOn SyncPoints
+  replays are all insufficient for visible scanout
 - USB host/role switching is not yet solved
 - durable no-handoff evidence/control needs improvement
 - EDL recovery costs hours and Windows coordination
 
-Default routing: spend the majority of D6 operator time on Nothing until a hard display/input/rootfs wall appears, but keep roles distinct: Clear/macOS/temporary `fastboot boot` owns same-boot control for now, while Pink/Windows owns recovery readiness and installed-mode `boot_a` validation.
+Default routing: spend the majority of D6 operator time on Nothing until a hard display/input/rootfs wall appears, but keep roles distinct: Clear/macOS/temporary `fastboot boot` owns same-boot control for now, while Pink/Windows owns recovery readiness and installed-mode `boot_a` validation. As of Clear ACM `134`, do not spend additional probe time on generic first-frame 120 KMS latches, post-close DCS writes, live DT vid-on/full-brightness replay, or the minimal CRTC `output_fence_offset` SyncPoints shape; the next display attempt needs a named stock side effect that explains missing frame-done/retire/`num_bl_frames` progression.
 
 ### Pixel 10 Pro XL
 

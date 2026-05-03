@@ -9959,6 +9959,7 @@ struct drm_atomic_target_options {
     int pre_null_unset_all_planes;
     int main_test_only_only;
     int set_stock_poweron_fences;
+    int set_stock_poweron_fence_offsets;
     int register_msm_events;
 };
 
@@ -9967,6 +9968,32 @@ struct expose_sde_frame_data_buffers {
     uint32_t count;
     uint32_t fb_ids[3];
 };
+
+// @ref LLP 0120#d3-display-up-per-lane - stock SDM PowerOn passes a 136-byte SyncPoints payload through CRTC output_fence_offset.
+struct expose_sde_sync_point {
+    uint32_t flags;
+    uint32_t reserved0;
+    uint64_t reserved1;
+    uint64_t reserved2;
+    uint64_t reserved3;
+};
+
+struct expose_sde_sync_points {
+    uint32_t count;
+    uint32_t reserved0;
+    struct expose_sde_sync_point points[4];
+};
+
+_Static_assert(sizeof(struct expose_sde_sync_points) == 136,
+    "stock SyncPoints payload size changed");
+
+static uint64_t drm_prepare_stock_poweron_sync_points(
+        struct expose_sde_sync_points *sync_points) {
+    memset(sync_points, 0, sizeof(*sync_points));
+    sync_points->count = 1;
+    sync_points->points[0].flags = 3;
+    return (uint64_t)(uintptr_t)sync_points;
+}
 
 struct expose_msm_early_ept_hint {
     uint64_t ept_ns;
@@ -10579,6 +10606,10 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     uint32_t crtc_idle_pc_state = 0;
     uint32_t crtc_vm_request_state = 0;
     uint32_t crtc_out_fence_ptr = 0;
+    uint32_t crtc_output_fence_offset = 0;
+    uint32_t conn_retire_fence_offset = 0;
+    uint64_t crtc_output_fence_offset_current = 0;
+    uint64_t conn_retire_fence_offset_current = 0;
     uint32_t crtc_panel_feature_reset_props[
         EXPOSE_RM69260_PANEL_FEATURE_RESET_CRTC_PROP_COUNT];
     uint64_t crtc_panel_feature_reset_current[
@@ -10595,6 +10626,8 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     uint32_t demura_blob_length = 0;
     int add_stock_poweron_fences = target_options != 0 &&
         target_options->set_stock_poweron_fences && !test_only;
+    int add_stock_poweron_fence_offsets = target_options != 0 &&
+        target_options->set_stock_poweron_fence_offsets && !test_only;
     int add_crtc_panel_feature_reset = target_options != 0 &&
         target_options->set_crtc_panel_feature_reset;
     uint32_t crtc_panel_feature_reset_mask = add_crtc_panel_feature_reset ?
@@ -10602,14 +10635,18 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     uint32_t crtc_panel_feature_reset_count = 0;
     int have_conn_retire_fence = 0;
     int have_crtc_out_fence_ptr = 0;
+    int have_crtc_output_fence_offset = 0;
+    int have_conn_retire_fence_offset = 0;
     int have_conn_lp = 0;
     int have_conn_brightness = 0;
     int64_t conn_retire_fence_fd = -1;
     int crtc_out_fence_fd = -1;
+    struct expose_sde_sync_points stock_sync_points;
     uint64_t conn_retire_fence_value =
         (uint64_t)(uintptr_t)&conn_retire_fence_fd;
     uint64_t crtc_out_fence_value =
         (uint64_t)(uintptr_t)&crtc_out_fence_fd;
+    uint64_t crtc_output_fence_offset_value = 0;
     int ret = -1;
     int saved_errno;
     uint32_t i;
@@ -10682,6 +10719,61 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_stock_poweron_fence_prop phase=null_modeset obj=crtc name=OUT_FENCE_PTR present=%d prop=%u errno=%d",
             have_crtc_out_fence_ptr, crtc_out_fence_ptr, saved_errno);
+#endif
+    }
+    if (add_stock_poweron_fence_offsets) {
+        crtc_output_fence_offset_value =
+            drm_prepare_stock_poweron_sync_points(&stock_sync_points);
+        if (drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
+                    "output_fence_offset", &crtc_output_fence_offset,
+                    &crtc_output_fence_offset_current) == 0) {
+            have_crtc_output_fence_offset = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_offset_prop phase=null_modeset request=%u obj=crtc id=%u name=output_fence_offset present=%d prop=%u current=%llu errno=%d ptr=%llu count=%u flags=0x%x size=%zu",
+            request_index, crtc_id, have_crtc_output_fence_offset,
+            crtc_output_fence_offset,
+            (unsigned long long)crtc_output_fence_offset_current,
+            saved_errno,
+            (unsigned long long)crtc_output_fence_offset_value,
+            stock_sync_points.count, stock_sync_points.points[0].flags,
+            sizeof(stock_sync_points));
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=null_modeset obj=crtc id=%u name=output_fence_offset present=%d prop=%u current=%llu errno=%d",
+            crtc_id, have_crtc_output_fence_offset,
+            crtc_output_fence_offset,
+            (unsigned long long)crtc_output_fence_offset_current,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=null_modeset obj=crtc present=%d prop=%u current=%llu errno=%d",
+            have_crtc_output_fence_offset, crtc_output_fence_offset,
+            (unsigned long long)crtc_output_fence_offset_current,
+            saved_errno);
+#endif
+        if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                    "RETIRE_FENCE_OFFSET", &conn_retire_fence_offset,
+                    &conn_retire_fence_offset_current) == 0) {
+            have_conn_retire_fence_offset = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_offset_prop phase=null_modeset request=%u obj=connector id=%u name=RETIRE_FENCE_OFFSET present=%d prop=%u current=%llu errno=%d action=log_only",
+            request_index, connector_id, have_conn_retire_fence_offset,
+            conn_retire_fence_offset,
+            (unsigned long long)conn_retire_fence_offset_current,
+            saved_errno);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=null_modeset obj=connector id=%u name=RETIRE_FENCE_OFFSET present=%d prop=%u current=%llu errno=%d action=log_only",
+            connector_id, have_conn_retire_fence_offset,
+            conn_retire_fence_offset,
+            (unsigned long long)conn_retire_fence_offset_current,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=null_modeset obj=connector present=%d prop=%u current=%llu errno=%d action=log_only",
+            have_conn_retire_fence_offset, conn_retire_fence_offset,
+            (unsigned long long)conn_retire_fence_offset_current,
+            saved_errno);
 #endif
     }
     if (target_options != 0 && target_options->set_lp) {
@@ -10975,6 +11067,12 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
         prop_count++;
         counts[object_count]++;
     }
+    if (have_crtc_output_fence_offset) {
+        props[prop_count] = crtc_output_fence_offset;
+        values[prop_count] = crtc_output_fence_offset_value;
+        prop_count++;
+        counts[object_count]++;
+    }
     object_count++;
 
     if (target_options != 0 && target_options->pre_null_unset_all_planes) {
@@ -11126,20 +11224,29 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     atomic.props_ptr = (uint64_t)(uintptr_t)props;
     atomic.prop_values_ptr = (uint64_t)(uintptr_t)values;
 
-    if (add_stock_poweron_fences) {
-        kmsgf("event=payload_drm_stock_poweron_fence_request phase=null_modeset request=%u conn_prop=%u conn_ptr=%llu crtc_prop=%u crtc_ptr=%llu count0=%u count1=%u",
+    if (add_stock_poweron_fences || add_stock_poweron_fence_offsets) {
+        kmsgf("event=payload_drm_stock_poweron_fence_request phase=null_modeset request=%u conn_prop=%u conn_ptr=%llu crtc_prop=%u crtc_ptr=%llu crtc_offset_prop=%u crtc_offset_ptr=%llu crtc_offset_count=%u crtc_offset_flags=0x%x conn_offset_prop=%u count0=%u count1=%u",
             request_index, have_conn_retire_fence ? conn_retire_fence : 0,
             (unsigned long long)conn_retire_fence_value,
             have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
-            (unsigned long long)crtc_out_fence_value, counts[0], counts[1]);
-        payload_acm_markerf("event=payload_drm_stock_poweron_fence_request phase=null_modeset req=%u conn_prop=%u crtc_prop=%u count=%u/%u",
+            (unsigned long long)crtc_out_fence_value,
+            have_crtc_output_fence_offset ? crtc_output_fence_offset : 0,
+            (unsigned long long)crtc_output_fence_offset_value,
+            add_stock_poweron_fence_offsets ? stock_sync_points.count : 0,
+            add_stock_poweron_fence_offsets ? stock_sync_points.points[0].flags : 0,
+            have_conn_retire_fence_offset ? conn_retire_fence_offset : 0,
+            counts[0], counts[1]);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_request phase=null_modeset req=%u conn_prop=%u crtc_prop=%u crtc_offset_prop=%u conn_offset_prop=%u count=%u/%u",
             request_index, have_conn_retire_fence ? conn_retire_fence : 0,
             have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            have_crtc_output_fence_offset ? crtc_output_fence_offset : 0,
+            have_conn_retire_fence_offset ? conn_retire_fence_offset : 0,
             counts[0], counts[1]);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_stock_poweron_fence_request phase=null_modeset req=%u conn_prop=%u crtc_prop=%u",
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_request phase=null_modeset req=%u conn_prop=%u crtc_prop=%u crtc_offset_prop=%u",
             request_index, have_conn_retire_fence ? conn_retire_fence : 0,
-            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0);
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            have_crtc_output_fence_offset ? crtc_output_fence_offset : 0);
 #endif
     }
 
@@ -11230,6 +11337,10 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t crtc_vm_request_state = 0;
     uint32_t crtc_frame_data = 0;
     uint32_t crtc_out_fence_ptr = 0;
+    uint32_t crtc_output_fence_offset = 0;
+    uint32_t conn_retire_fence_offset = 0;
+    uint64_t crtc_output_fence_offset_current = 0;
+    uint64_t conn_retire_fence_offset_current = 0;
     uint32_t plane_fb_id = 0;
     uint32_t plane_crtc_id = 0;
     uint32_t plane_src_x = 0;
@@ -11257,14 +11368,20 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t demura_blob_length = 0;
     int add_stock_poweron_fences = target_options != 0 &&
         target_options->set_stock_poweron_fences && !test_only;
+    int add_stock_poweron_fence_offsets = target_options != 0 &&
+        target_options->set_stock_poweron_fence_offsets && !test_only;
     int have_conn_retire_fence = 0;
     int have_crtc_out_fence_ptr = 0;
+    int have_crtc_output_fence_offset = 0;
+    int have_conn_retire_fence_offset = 0;
     int64_t conn_retire_fence_fd = -1;
     int crtc_out_fence_fd = -1;
+    struct expose_sde_sync_points stock_sync_points;
     uint64_t conn_retire_fence_value =
         (uint64_t)(uintptr_t)&conn_retire_fence_fd;
     uint64_t crtc_out_fence_value =
         (uint64_t)(uintptr_t)&crtc_out_fence_fd;
+    uint64_t crtc_output_fence_offset_value = 0;
     int ret;
     int saved_errno;
 
@@ -11654,6 +11771,61 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_stock_poweron_fence_prop phase=atomic obj=crtc name=OUT_FENCE_PTR present=%d prop=%u errno=%d",
             have_crtc_out_fence_ptr, crtc_out_fence_ptr, saved_errno);
+#endif
+    }
+    if (add_stock_poweron_fence_offsets) {
+        crtc_output_fence_offset_value =
+            drm_prepare_stock_poweron_sync_points(&stock_sync_points);
+        if (drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
+                    "output_fence_offset", &crtc_output_fence_offset,
+                    &crtc_output_fence_offset_current) == 0) {
+            have_crtc_output_fence_offset = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_offset_prop phase=atomic request=%u obj=crtc id=%u name=output_fence_offset present=%d prop=%u current=%llu errno=%d ptr=%llu count=%u flags=0x%x size=%zu",
+            request_index, crtc_id, have_crtc_output_fence_offset,
+            crtc_output_fence_offset,
+            (unsigned long long)crtc_output_fence_offset_current,
+            saved_errno,
+            (unsigned long long)crtc_output_fence_offset_value,
+            stock_sync_points.count, stock_sync_points.points[0].flags,
+            sizeof(stock_sync_points));
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=atomic obj=crtc id=%u name=output_fence_offset present=%d prop=%u current=%llu errno=%d",
+            crtc_id, have_crtc_output_fence_offset,
+            crtc_output_fence_offset,
+            (unsigned long long)crtc_output_fence_offset_current,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=atomic obj=crtc present=%d prop=%u current=%llu errno=%d",
+            have_crtc_output_fence_offset, crtc_output_fence_offset,
+            (unsigned long long)crtc_output_fence_offset_current,
+            saved_errno);
+#endif
+        if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                    "RETIRE_FENCE_OFFSET", &conn_retire_fence_offset,
+                    &conn_retire_fence_offset_current) == 0) {
+            have_conn_retire_fence_offset = 1;
+            saved_errno = 0;
+        } else {
+            saved_errno = errno;
+        }
+        kmsgf("event=payload_drm_stock_poweron_fence_offset_prop phase=atomic request=%u obj=connector id=%u name=RETIRE_FENCE_OFFSET present=%d prop=%u current=%llu errno=%d action=log_only",
+            request_index, connector_id, have_conn_retire_fence_offset,
+            conn_retire_fence_offset,
+            (unsigned long long)conn_retire_fence_offset_current,
+            saved_errno);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=atomic obj=connector id=%u name=RETIRE_FENCE_OFFSET present=%d prop=%u current=%llu errno=%d action=log_only",
+            connector_id, have_conn_retire_fence_offset,
+            conn_retire_fence_offset,
+            (unsigned long long)conn_retire_fence_offset_current,
+            saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_offset_prop phase=atomic obj=connector present=%d prop=%u current=%llu errno=%d action=log_only",
+            have_conn_retire_fence_offset, conn_retire_fence_offset,
+            (unsigned long long)conn_retire_fence_offset_current,
+            saved_errno);
 #endif
     }
     kmsgf("event=payload_drm_atomic_prop_ids conn_crtc=%u crtc_mode=%u crtc_active=%u plane_fb=%u plane_crtc=%u src=%u/%u/%u/%u crtc_box=%u/%u/%u/%u",
@@ -12052,6 +12224,12 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         values[crtc_prop_offset + counts[1]] = crtc_out_fence_value;
         counts[1]++;
     }
+    if (have_crtc_output_fence_offset) {
+        props[crtc_prop_offset + counts[1]] = crtc_output_fence_offset;
+        values[crtc_prop_offset + counts[1]] =
+            crtc_output_fence_offset_value;
+        counts[1]++;
+    }
 
     plane_prop_offset = crtc_prop_offset + counts[1];
     objs[2] = plane_id;
@@ -12258,20 +12436,29 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         (void)drm_msm_early_ept_hint(fd, connector_id,
             target_options->msm_early_ept_offset_ms, "pre-real-atomic");
     }
-    if (add_stock_poweron_fences) {
-        kmsgf("event=payload_drm_stock_poweron_fence_request phase=atomic request=%u conn_prop=%u conn_ptr=%llu crtc_prop=%u crtc_ptr=%llu count0=%u count1=%u",
+    if (add_stock_poweron_fences || add_stock_poweron_fence_offsets) {
+        kmsgf("event=payload_drm_stock_poweron_fence_request phase=atomic request=%u conn_prop=%u conn_ptr=%llu crtc_prop=%u crtc_ptr=%llu crtc_offset_prop=%u crtc_offset_ptr=%llu crtc_offset_count=%u crtc_offset_flags=0x%x conn_offset_prop=%u count0=%u count1=%u",
             request_index, have_conn_retire_fence ? conn_retire_fence : 0,
             (unsigned long long)conn_retire_fence_value,
             have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
-            (unsigned long long)crtc_out_fence_value, counts[0], counts[1]);
-        payload_acm_markerf("event=payload_drm_stock_poweron_fence_request phase=atomic req=%u conn_prop=%u crtc_prop=%u count=%u/%u",
+            (unsigned long long)crtc_out_fence_value,
+            have_crtc_output_fence_offset ? crtc_output_fence_offset : 0,
+            (unsigned long long)crtc_output_fence_offset_value,
+            add_stock_poweron_fence_offsets ? stock_sync_points.count : 0,
+            add_stock_poweron_fence_offsets ? stock_sync_points.points[0].flags : 0,
+            have_conn_retire_fence_offset ? conn_retire_fence_offset : 0,
+            counts[0], counts[1]);
+        payload_acm_markerf("event=payload_drm_stock_poweron_fence_request phase=atomic req=%u conn_prop=%u crtc_prop=%u crtc_offset_prop=%u conn_offset_prop=%u count=%u/%u",
             request_index, have_conn_retire_fence ? conn_retire_fence : 0,
             have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            have_crtc_output_fence_offset ? crtc_output_fence_offset : 0,
+            have_conn_retire_fence_offset ? conn_retire_fence_offset : 0,
             counts[0], counts[1]);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_stock_poweron_fence_request phase=atomic req=%u conn_prop=%u crtc_prop=%u",
+        pmsg_markerf("event=payload_drm_stock_poweron_fence_request phase=atomic req=%u conn_prop=%u crtc_prop=%u crtc_offset_prop=%u",
             request_index, have_conn_retire_fence ? conn_retire_fence : 0,
-            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0);
+            have_crtc_out_fence_ptr ? crtc_out_fence_ptr : 0,
+            have_crtc_output_fence_offset ? crtc_output_fence_offset : 0);
 #endif
     }
     ret = ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &atomic);
@@ -15535,6 +15722,8 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         } else if (strcmp(argv[10], "target-mode120-stock-poweron-real-compact-ab24-lp-brightness-16383") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
@@ -15552,6 +15741,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             if (strcmp(argv[10], "stock-mode120-firstframe-refresh120-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - Clear 128 showed the RC-level DCS refresh write happens after foreground KMS release; keep the write inside the live foreground window.
                 foreground_refresh120 = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
+                    strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock PowerOn sends SyncPoints through CRTC output_fence_offset before waiting for completion.
+                target_options.set_stock_poweron_fences = 1;
+                target_options.set_stock_poweron_fence_offsets = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - replay the DT vid-on packets during the same live foreground hold as the 120 Hz first-frame commit.
@@ -16069,7 +16264,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d keyboard_early=%d keyboard_host_force_delay=%u keyboard_host_action=%d keyboard_durable_markers=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d keyboard_early=%d keyboard_host_force_delay=%u keyboard_host_action=%d keyboard_durable_markers=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -16088,6 +16283,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
         target_options.set_stock_poweron_fences,
+        target_options.set_stock_poweron_fence_offsets,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -16116,7 +16312,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             connector_id, crtc_id, plane_id, width, height);
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         target_options.set_pre_null_mode_vrefresh,
@@ -16133,6 +16329,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
         target_options.set_stock_poweron_fences,
+        target_options.set_stock_poweron_fence_offsets,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -16835,12 +17032,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 (void)write_all(pipe_fds[1], child_summary,
                     (size_t)child_summary_len);
             }
-            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d stock_fences=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
+            kmsgf("event=payload_drm_target_child_result label=%s ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d real_nonblock=%d pre_disable=%d pre_null=%d stock_fences=%d stock_fence_offsets=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu frame_data_set=%d brightness_set=%d brightness=%llu",
                 label, child_result, child_errno, hold_seconds, post_diag,
                 post_min, post_debugfs, post_debugfs_mini,
                 post_debugfs_cmd_dma, keyboard_observe, real_nonblock,
                 target_options.pre_disable, target_options.pre_null_commit,
                 target_options.set_stock_poweron_fences,
+                target_options.set_stock_poweron_fence_offsets,
                 target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
@@ -16869,12 +17067,13 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                     child_result, child_errno, hold_seconds);
             }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
+            pmsg_markerf("event=payload_drm_target_child_result ret=%d errno=%d hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d real_nb=%d pre_disable=%d pre_null=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu",
                 child_result, child_errno, hold_seconds, post_diag, post_min,
                 post_debugfs, post_debugfs_mini, post_debugfs_cmd_dma,
                 keyboard_observe, real_nonblock, target_options.pre_disable,
                 target_options.pre_null_commit,
                 target_options.set_stock_poweron_fences,
+                target_options.set_stock_poweron_fence_offsets,
                 target_options.set_frame_trigger_mode,
                 (unsigned long long)target_options.frame_trigger_mode,
                 target_options.set_dsc_mode,
@@ -17041,7 +17240,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17058,7 +17257,8 @@ out:
         target_options.pre_null_commit, target_options.pre_null_test_only,
         target_options.pre_null_event_read,
         target_options.main_test_only_only,
-        target_options.set_stock_poweron_fences, target_option,
+        target_options.set_stock_poweron_fences,
+        target_options.set_stock_poweron_fence_offsets, target_option,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,
@@ -17121,7 +17321,7 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d atomic_repaint=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
+        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d atomic_repaint=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu frame_data=%d bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
         animate_framebuffer,
@@ -17129,6 +17329,7 @@ out:
         target_options.pre_disable, target_options.pre_null_commit,
         target_options.pre_null_test_only, target_options.main_test_only_only,
         target_options.set_stock_poweron_fences,
+        target_options.set_stock_poweron_fence_offsets,
         target_options.set_frame_trigger_mode,
         (unsigned long long)target_options.frame_trigger_mode,
         target_options.set_dsc_mode,

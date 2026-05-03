@@ -173,6 +173,21 @@ visible display evidence: `actual_brightness=0`, `num_bl_frames=0`, userspace
 vid-on/full-brightness replay as accepted-but-insufficient and does not change
 the audit result.
 
+Post-audit continuation note 7: Clear ACM stock PowerOn fence-offset probe
+`134` completed unattended and returned Clear to stock Android. The image
+(`bootimg-d6-clear-drm-rm69260-mode120-fence-offsets-acm-134`,
+`boot.img sha256=a9200ab26699b52ef8e024606c63f5a64717f6cc26464a23890df8de8ab66350`)
+tested the static stock SDM `DRMAtomicReq::Perform(0x32, display_id,
+sync_points)` path by adding a 136-byte source-shaped SyncPoints payload to
+CRTC `output_fence_offset` on the live first-frame 120 foreground request.
+The properties were present and the `TEST_ONLY` request still passed, but the
+real foreground atomic failed with `EINVAL`; connector/plane state then stayed
+released, RM engines were off, Cesta `dsi0` was disabled, `num_bl_frames=0`,
+`VSYNC=0`, `RETIRE_FRAME_TIME=0`, measured frame count stayed zero, and trace
+had no vblank, DSI ISR, command-wait, frame-done, or retire hits. This closes
+the minimal `output_fence_offset`/SyncPoints replay as invalid for the real
+foreground commit and does not change the audit result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
