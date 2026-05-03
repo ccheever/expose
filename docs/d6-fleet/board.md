@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-03T23:35:06Z
+Updated: 2026-05-03T23:35:20Z
 Operator status: away
 
 ## Resource Claims
@@ -9,12 +9,12 @@ Operator status: away
 | --- | --- | --- | --- | --- | --- | --- |
 | operator | none | - | - | - | - | - |
 | this-mac-usb | none | - | - | - | - | - |
-| build-machine-adb-server | Codex P-LAVENDER | P-LAVENDER | 2026-05-03T23:32:38Z | 2026-05-03T23:47:38Z | `p-lavender-stock-admission-001` read-only stock admission | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` |
-| build-machine-fastboot | Codex P-LAVENDER | P-LAVENDER | 2026-05-03T23:32:38Z | 2026-05-03T23:47:38Z | `p-lavender-stock-admission-001` transport inventory only | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` |
+| build-machine-adb-server | none | - | - | - | - | - |
+| build-machine-fastboot | none | - | - | - | - | - |
 | build-machine-usb-silver | none | - | - | - | - | - |
 | build-machine-usb-p-mustang | none | - | - | - | - | - |
 | build-machine-usb-p-green | none | - | - | - | - | - |
-| build-machine-usb-p-lavender | Codex P-LAVENDER | P-LAVENDER | 2026-05-03T23:32:38Z | 2026-05-03T23:47:38Z | `p-lavender-stock-admission-001` read-only stock admission | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` |
+| build-machine-usb-p-lavender | none | - | - | - | - | - |
 | windows-bench-usb | none | - | - | - | - | - |
 | powered-hub-keyboard | none | - | - | - | - | - |
 | sacrificial-installed-boot | none | - | - | - | - | - |
@@ -31,10 +31,9 @@ Operator status: away
 | N-PINK | Codex N-PINK | sacrificial | blocked/static | `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` | static audit of existing Pink installed-mode boot candidates and stock USB oracle deltas; no phone claim needed | installed `boot_a`, hub-from-start, service-tool, EDL, and first metadata writes need operator presence or explicit semi-attended approval | Pink is recovery-ready on stock Android/ADB and stock USB oracle is captured; no same-boot control or D6 display/input/rootfs proof |
 | P-MUSTANG | unassigned | controlled-evidence | blocked | `docs/d6-fleet/runs/20260503T223738Z-p-mustang-stockrole-durable-016.md` | static/source analysis for a different host-role trigger or hardware switch route | source-backed successor only | Powered-hub attach reaches PD, but stock Type-C source/host trigger still leaves USB in device mode |
 | P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-blocked-semi-attended | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` | review other Pixel lane results for a post-admission sacrificial delta | bootloader capture, unlock, restore proof, then qualification smoke | bootloader-side baseline / restore proof |
-| P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | admission-capturing | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | read-only stock admission in progress | USB debugging / bootloader confirmation if not visible | serial/product / restore proof |
+| P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | admission-stock-captured | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | verify official Pixel 10a factory/OTA restore bundle and prepare bootloader-baseline capsule | bootloader capture, unlock, and restore proof | bootloader-side baseline / restore proof |
 
 ## Proposed Phone Runs
 
 | Priority | Lane | Attention | Label | Capsule | Resource needs | Proof | Disproof |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | P-LAVENDER | unattended if already ADB-visible; semi-attended if prompts are needed | `p-lavender-stock-admission-001` | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | `build-machine-adb-server`, `build-machine-usb-p-lavender`; `build-machine-fastboot` only if already-visible fastboot reads are needed | actual Pixel 10a serial/product, stock fingerprint/build, slot suffix, boot properties, display size/density, and evidence path | absent/unauthorized/offline transport, indistinguishable unknown Pixel target, product mismatch, or any screen/operator prompt |
