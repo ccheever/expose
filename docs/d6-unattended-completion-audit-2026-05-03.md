@@ -260,6 +260,22 @@ ioctl was never issued. The target RC now waits durably up to 60 seconds for
 `card0` and uses a 60-second target resource wait before the next classification
 run. This does not change the D6 result.
 
+Post-audit continuation note 12: the hardened source-kernel DisplayEarlyWakeUp
+rerun, `bootimg-d6-clear-drm-rm69260-mode120-early-wakeup-waitcard0-acm-142`
+(`boot.img sha256=b48ba9ee9e073dfaa9faf0b8c8568b677e316fa3a2fa5dca3fdfc54fddb5fc96`),
+is classifiable and accepted-but-insufficient. Evidence is
+`20260503T174812Z-d6-clear-drm-rm69260-mode120-early-wakeup-waitcard0-acm-142-nowrap-orchestrator`
+and post-Android durable pull
+`20260503T180050Z-post-d6-clear-drm-rm69260-mode120-early-wakeup-waitcard0-acm-142`.
+The durable `card0` wait found `/dev/dri/card0`, the private
+`0x40106485` ioctl returned success for display/CRTC `164`, and the foreground
+first-frame 120 atomic returned ok on connector `62`, CRTC `164`, plane `86`,
+AB24 `fb=71`. Retained evidence still shows `num_bl_frames=0`, `VSYNC=0`,
+`fps: 0.0 frame_count:0`, command-DMA frame fields `0000`, no
+`frame_done`/`retire`/`vsync` trace hits, and no on-device text proof. This
+closes DisplayEarlyWakeUp as another accepted stock side effect that does not
+change the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
