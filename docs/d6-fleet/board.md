@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-03T23:32:38Z
+Updated: 2026-05-03T23:33:39Z
 Operator status: away
 
 ## Resource Claims
@@ -30,7 +30,7 @@ Operator status: away
 | N-SILVER | Codex N-SILVER lane | controlled-evidence | blocked/static | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | source review of RM69260 post-kickoff/frame-accounting gap and latest plane-meta target | one-variable Silver display run only after board claim, capsule, and transport recovery/confirmation | RM69260 first-frame commits latch but no sustained VSYNC/FPS/`num_bl_frames`; Silver may need physical recovery after packet-DCS instability |
 | N-PINK | Codex N-PINK | sacrificial | active-oracle | `docs/d6-fleet/runs/20260503T232652Z-n-pink-windows-ready-001.md` | no-flash stock Android USB oracle `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` | installed `boot_a`, hub-from-start, service-tool, EDL, and first metadata writes need operator presence or explicit semi-attended approval | Pink is recovery-ready on stock Android/ADB; no same-boot control or D6 display/input/rootfs proof |
 | P-MUSTANG | unassigned | controlled-evidence | blocked | `docs/d6-fleet/runs/20260503T223738Z-p-mustang-stockrole-durable-016.md` | static/source analysis for a different host-role trigger or hardware switch route | source-backed successor only | Powered-hub attach reaches PD, but stock Type-C source/host trigger still leaves USB in device mode |
-| P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-stock-captured | `docs/d6-fleet/runs/20260503T232847Z-p-green-stock-admission.md` | verify restore-image compatibility and prepare bootloader-baseline capsule | bootloader capture, unlock, and restore proof | bootloader-side baseline / restore proof |
+| P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-blocked-semi-attended | `docs/d6-fleet/runs/20260503T233302Z-p-green-bootloader-baseline.md` | static prepare post-restore qualification smoke only | bootloader capture, unlock, and restore proof | bootloader-side baseline / restore proof |
 | P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | admission-capturing | `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | read-only stock admission in progress | USB debugging / bootloader confirmation if not visible | serial/product / restore proof |
 
 ## Proposed Phone Runs

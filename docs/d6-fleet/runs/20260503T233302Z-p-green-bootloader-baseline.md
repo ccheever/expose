@@ -1,0 +1,104 @@
+# P-GREEN Bootloader Baseline Capsule
+
+Time: 2026-05-03T23:33:02Z
+Lane: P-GREEN
+Attention: semi-attended
+Classification: blocked
+
+## Capsule
+
+```yaml
+capsule_version: 1
+lane_id: P-GREEN
+board_claims:
+  - build-machine-adb-server
+  - build-machine-fastboot
+  - build-machine-usb-p-green
+cross_lane_dependency: P-MUSTANG proves the script shape on a Pixel 10 Pro XL, but Green must capture its own fastboot slot and lock state.
+serial_pinning:
+  adb: adb -s 63180DLCQ000AN
+  fastboot: fastboot -s 63180DLCQ000AN
+stop_conditions:
+  - any visible target other than known lane serials appears on build-machine
+  - `fastboot -s 63180DLCQ000AN getvar product` is not `mustang`
+  - device fails to return to stock Android without manual action
+post_run_board_update: Update P-GREEN lane file with bootloader evidence path, fastboot slot, lock state, and next unlock/restore step.
+attention_class: semi-attended
+device:
+  name: Pixel 10 Pro XL Green
+  serial: 63180DLCQ000AN
+  product: mustang
+  current_slot: _a from Android property; fastboot slot to be captured
+  expected_post_run_state: stock Android, no unlock, no flash
+host:
+  name: build-machine
+  transport: ssh
+  adb_expected: true
+  fastboot_expected: true
+  wifi_adb_expected: false
+  windows_pink_expected: false
+topology:
+  phone_cable: existing build-machine USB cable, no movement
+  control_cable: same USB cable
+  hub: none
+  keyboard: none
+  power_source: build-machine USB
+  attach_sequence: adb stock Android -> reboot bootloader -> serial-pinned fastboot reads -> reboot Android
+  operator_physical_steps:
+    - confirm phone returns to Android if the script does not see ADB again
+artifact:
+  label: p-green-locked-bootloader-baseline
+  image_path: ""
+  image_sha256: ""
+  payload_paths: []
+  payload_sha256: []
+  rc_files: []
+  module_lists: []
+  module_list_sha256: []
+  root_tree_manifest: ""
+writes:
+  class: read-only-inventory
+  paths: []
+  expected_effect: fastboot read-only bundle only
+timeout:
+  max_runtime_seconds: 180
+  recovery_watch: if ADB does not return, leave phone in bootloader and wait for operator
+restore:
+  image_path: ""
+  image_sha256: ""
+  slot: ""
+  command: none
+  manual_buttons_expected: false
+  automatic_restore_prequalified: false
+proof:
+  evidence_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/<timestamp>-p-green-locked
+  expected_signal: product `mustang`, serial `63180DLCQ000AN`, current slot, locked state, slot health, partition sizes.
+  secondary_attended_signal: operator confirms phone returned to Android if automation is uncertain.
+disproof:
+  evidence_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/<timestamp>-p-green-locked
+  expected_signal: product mismatch, serial mismatch, timeout waiting for fastboot, or no automatic return to Android.
+forbidden_post_steps:
+  - no unlock
+  - no flashing
+  - no fastboot erase
+classification_notes: Not run while operator is away because LLP 0130's unattended allowlist does not include reboot-to-bootloader capture.
+```
+
+## Command
+
+```sh
+ssh build-machine
+cd /home/ccheever/projects/expose
+ANDROID_SERIAL=63180DLCQ000AN \
+FASTBOOT_SERIAL=63180DLCQ000AN \
+EXPECTED_ADB_PRODUCT=mustang \
+EXPECTED_FASTBOOT_PRODUCT=mustang \
+REBOOT_AFTER_CAPTURE=yes \
+./scripts/capture-pixel-10-pro-xl-bootloader-state.sh --label p-green-locked
+```
+
+## Result
+
+Blocked until a semi-attended window. The stock Android capture and factory
+image compatibility check are sufficient unattended progress for now; this
+capsule is ready for the next operator window.

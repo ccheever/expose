@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-03T23:30:04Z
+Updated: 2026-05-03T23:33:23Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -25,7 +25,7 @@ only after admission and a short qualification phase.
 
 ## Next Work
 
-- Next unattended: verify staged Pixel factory image compatibility against the captured bootloader/baseband/build facts and prepare a bootloader-baseline capsule.
+- Next unattended: static prepare the first post-restore qualification smoke, but do not run it until bootloader capture, unlock, and restore proof are complete.
 - Next semi-attended: serial-pinned bootloader baseline capture with automatic return to stock Android.
 - Next attended: unlock bootloader only after the bootloader baseline is captured; then prove restore on this physical unit.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
@@ -37,6 +37,8 @@ only after admission and a short qualification phase.
 | --- | --- | --- | --- | --- |
 | 2026-05-03T23:27:11Z | initial lane inventory | blocked | `docs/d6-fleet/lanes/p-green.md` | Lane file created from LLP 0134; transport serial, stock baseline, and restore proof are still missing |
 | 2026-05-03T23:29:23Z | stock admission capture | inventory | `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260503T232923Z-p-green-admission-stock` | Confirmed serial `63180DLCQ000AN`, product `mustang`, Pixel 10 Pro XL, build `CP1A.260305.018`, slot property `_a`, locked/green boot state; `SHA256SUMS` sha256 `1e65df4c0547df50f88580d41ec1c827fdcf167475dd50db326bbee01ce5fd81` |
+| 2026-05-03T23:31:00Z | staged factory compatibility check | inventory | `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273` | Staged bundle full-sha verified (`7d9d82730ac54306622ca666cd97cc13991a33c05983a9aa75b6b8d4d61f1ab1`); `android-info.txt` requires bootloader `deepspace-16.4-14791471` and baseband `g5400i-251201-260127-B-14784805`, matching Green stock Android properties |
+| 2026-05-03T23:33:02Z | bootloader baseline capsule | blocked | `docs/d6-fleet/runs/20260503T233302Z-p-green-bootloader-baseline.md` | Capsule is ready but not run unattended because it reboots the phone to bootloader and LLP 0130 does not allow that class while the operator is away |
 
 ## Risks
 
