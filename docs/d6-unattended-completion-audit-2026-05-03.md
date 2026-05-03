@@ -456,6 +456,21 @@ absent before and after attach, the powered hub appeared as a PD partner with
 empty, and HID stayed empty. This lowers the priority of read-only `gcpm`
 follow-ups and does not change the D6 result.
 
+The stock-role durable follow-up
+`pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z` then
+tested the explicit `typec-stock-role-display-first` trigger under the same
+powered-hub topology. Evidence is under
+`/home/ccheever/expose-build/images/pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z/`
+and
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T224820Z`.
+Manual durable files were pulled to
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T224820Z/durable-016-manual`.
+This is another useful negative: the hub reached PD (`partner_pd=yes`, TCPM
+online, 5 V / 3 A), but the Type-C source/host request did not move c450/eUSB
+or `desired_role` out of `device`, DWC3 stayed on `gadget.0`/`udc`, no xHCI
+child appeared, `/sys/bus/usb/devices` stayed empty, and HID stayed empty. This
+closes the unchanged stock Type-C role trigger as a D4/D6 candidate.
+
 ## Nothing Topology Audit
 
 The Nothing USB-host lane has stronger keyboard progress than Pixel, but its

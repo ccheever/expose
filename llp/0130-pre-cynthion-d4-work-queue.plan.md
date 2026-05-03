@@ -1564,3 +1564,32 @@ but the powered hub was visible as a PD sink (`port0-partner`, TCPM online,
 appeared. Do not rerun the read-only `gcpm` artifact unchanged; the next Pixel
 keyboard candidate needs a different host-role trigger while the hub is
 attached, or a hardware switching route.
+
+## Progress Note 2026-05-03T22:50Z (Pixel D4 stock-role durable 016 negative)
+
+Attended follow-up
+`pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z` tested the
+same powered-hub topology with the durable 015 capture shape, but changed the
+payload action to `typec-stock-role-display-first` so stage0 explicitly
+requested `port0` source/host during the display-first hold.
+
+Evidence:
+
+- Summary:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z/pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z.summary.txt`
+- Summary sha256:
+  `65d0350c4a46f8c67d38052a4dd46f1df93c19e7b737051a48adf06c876ce7ec`
+- Post-restore evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T224820Z`
+- Fleet run record:
+  `docs/d6-fleet/runs/20260503T223738Z-p-mustang-stockrole-durable-016.md`
+
+Result: negative for the unchanged stock Type-C role trigger. The hub was again
+visible as a PD partner: `supports_usb_power_delivery=yes`, TCPM online,
+`tcpm_voltage=5000000`, and `tcpm_current=3000000`. The requested source/host
+transition still did not take. `typec/data_role` stayed `host [device]`,
+`typec/power_role` stayed `source [sink]`, both c450/eUSB role switches were
+`device`, and `desired_role=device`. The DWC3 node still had `gadget.0`/`udc`
+and no `xhci-hcd.*.auto`; `/sys/bus/usb/devices` and `/sys/class/hidraw` stayed
+empty. Do not rerun `typec-stock-role-display-first` unchanged under the same
+hub topology.

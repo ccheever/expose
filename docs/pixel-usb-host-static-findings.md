@@ -694,6 +694,24 @@ Build-only D4 artifacts:
   were `device`, `xhci-hcd.6.auto` was absent, `/sys/bus/usb/devices` was
   empty, `hidraw` was empty, and input stayed at the baseline `event0/input0`.
   Do not rerun this read-only `gcpm` artifact unchanged.
+- `pixel-d4-card0-stockrole-durable-nohandoff-016`:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-stockrole-durable-nohandoff-016/init_boot.img`,
+  sha256 `51d9af1a2548b669b1c4431db64aafee5b058c532e5f780f11210aec1e47cb9e`.
+  This was an attended durable follow-up that changed the action from read-only
+  observation to `typec-stock-role-display-first`, while keeping the powered hub
+  and retained evidence shape. Run summary:
+  `/home/ccheever/expose-build/images/pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z/pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z.summary.txt`,
+  sha256 `65d0350c4a46f8c67d38052a4dd46f1df93c19e7b737051a48adf06c876ce7ec`.
+  Manual retained bundle:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260503T224820Z/durable-016-manual`,
+  SHA256SUMS sha256
+  `cd63fbe4e3283df236d9cf1457106a9b62ee78f9a6570bb1dd37a3e2108ffd01`.
+  Result: the hub again supplied PD (`partner_pd=yes`, TCPM online,
+  `5000000` uV, `3000000` uA), but the Type-C role request still left Pixel in
+  device/sink: `host [device]`, `source [sink]`, c450/eUSB role `device`,
+  `desired_role=device`, no `xhci-hcd.*.auto`, empty `/sys/bus/usb/devices`,
+  empty `hidraw`, and descriptor `1-1` paths `open_errno=2`. Do not rerun the
+  unchanged stock-role trigger under this topology.
 - `pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001`:
   `/home/ccheever/expose-build/images/pixel-d4-card0-google-charger-gcpm-stockrole-nohandoff-001/init_boot.img`,
   sha256 `1055fc17b4c82b0ed3ad7035bd014192d289b1c40df15fd6e39f04879aad07f2`.

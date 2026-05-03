@@ -1113,6 +1113,24 @@ Both are attended-only because proof still depends on powered-hub topology,
 visible screen state, keyboard/HID evidence, and stock `init_boot_b` restore
 on `build-machine`.
 
+Later durable attended runs superseded the GCPM/stock-role queue as D4
+candidates:
+
+```text
+label=pixel-d4-card0-gcpm-durable-nohandoff-015-run-20260503T210139Z
+run_record=docs/d6-fleet/runs/20260503T210139Z-p-mustang-gcpm-durable-015.md
+result=negative; hub PD sink visible, but gcpm absent, port stayed device/sink, no xHCI/HID
+
+label=pixel-d4-card0-stockrole-durable-nohandoff-016-run-20260503T223738Z
+run_record=docs/d6-fleet/runs/20260503T223738Z-p-mustang-stockrole-durable-016.md
+result=negative; explicit typec-stock-role source/host trigger still left c450/eUSB/desired_role=device, no xHCI/HID
+```
+
+Do not rerun the read-only GCPM artifact or the unchanged
+`typec-stock-role-display-first` stock-role trigger under the same powered-hub
+topology. The next Pixel keyboard candidate needs a different host-role trigger,
+a source-backed TCPC/VBUS/xHCI change, or a hardware switching route.
+
 Any further Pixel builds should run on the Hetzner builders, then be copied to
 `build-machine` only for serial-pinned physical phone orchestration. Pixel is
 not D6-complete and should not start destructive writable-rootfs work until a
