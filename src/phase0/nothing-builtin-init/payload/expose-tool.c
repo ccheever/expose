@@ -9946,6 +9946,8 @@ struct drm_atomic_target_options {
     uint64_t avr_step_state;
     int set_dyn_transfer_time;
     uint64_t dyn_transfer_time;
+    int set_bpp_mode;
+    uint64_t bpp_mode;
     int set_msm_early_ept_hint;
     uint64_t msm_early_ept_offset_ms;
     int set_msm_expected_present_hint;
@@ -10880,6 +10882,7 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     uint32_t conn_retire_fence = 0;
     uint32_t conn_lp = 0;
     uint32_t conn_brightness = 0;
+    uint32_t conn_bpp_mode = 0;
     uint32_t crtc_mode_id = 0;
     uint32_t crtc_active = 0;
     uint32_t crtc_idle_pc_state = 0;
@@ -10918,6 +10921,7 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     int have_conn_retire_fence_offset = 0;
     int have_conn_lp = 0;
     int have_conn_brightness = 0;
+    int have_conn_bpp_mode = 0;
     int64_t conn_retire_fence_fd = -1;
     int crtc_out_fence_fd = -1;
     struct expose_sde_sync_points stock_sync_points;
@@ -11111,6 +11115,35 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
             conn_brightness, (unsigned long long)target_options->brightness);
 #endif
     }
+    if (target_options != 0 && target_options->set_bpp_mode) {
+        if (drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                    "bpp_mode", &conn_bpp_mode, 0) != 0) {
+            saved_errno = errno;
+            kmsgf("event=payload_drm_null_modeset_bpp_mode_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+            payload_acm_markerf("event=payload_drm_null_modeset_bpp_mode_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+            payload_hid_markerf("null_bpp_prop_fail conn=%u errno=%d",
+                connector_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_null_modeset_bpp_mode_prop_failed conn=%u errno=%d",
+                connector_id, saved_errno);
+#endif
+            errno = saved_errno;
+            return -1;
+        }
+        have_conn_bpp_mode = 1;
+        kmsgf("event=payload_drm_null_modeset_bpp_mode_prop id=%u value=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+        payload_acm_markerf("event=payload_drm_null_modeset_bpp_mode_prop id=%u value=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+        payload_hid_markerf("null_bpp prop=%u val=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_null_modeset_bpp_mode_prop id=%u value=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+#endif
+    }
     if (target_options != 0 && target_options->set_crtc_idle_pc_state) {
         if (drm_find_property(fd, crtc_id, DRM_MODE_OBJECT_CRTC,
                     "idle_pc_state", &crtc_idle_pc_state, 0) != 0) {
@@ -11289,6 +11322,12 @@ static int drm_atomic_null_modeset(int fd, uint32_t connector_id,
     if (have_conn_brightness) {
         props[prop_count] = conn_brightness;
         values[prop_count] = target_options->brightness;
+        prop_count++;
+        counts[object_count]++;
+    }
+    if (have_conn_bpp_mode) {
+        props[prop_count] = conn_bpp_mode;
+        values[prop_count] = target_options->bpp_mode;
         prop_count++;
         counts[object_count]++;
     }
@@ -11605,6 +11644,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t conn_autorefresh = 0;
     uint32_t conn_avr_step_state = 0;
     uint32_t conn_dyn_transfer_time = 0;
+    uint32_t conn_bpp_mode = 0;
     uint32_t conn_roi_v1 = 0;
     uint32_t conn_brightness = 0;
     uint32_t conn_demura_panel_id = 0;
@@ -11872,6 +11912,23 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             connector_id, saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_atomic_dyn_transfer_prop_failed conn=%u errno=%d",
+            connector_id, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+    if (target_options != 0 && target_options->set_bpp_mode &&
+            drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                "bpp_mode", &conn_bpp_mode, 0) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_atomic_bpp_mode_prop_failed connector=%u errno=%d",
+            connector_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_atomic_bpp_mode_prop_failed conn=%u errno=%d",
+            connector_id, saved_errno);
+        payload_hid_markerf("atomic_bpp_prop_fail conn=%u errno=%d",
+            connector_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_bpp_mode_prop_failed conn=%u errno=%d",
             connector_id, saved_errno);
 #endif
         errno = saved_errno;
@@ -12259,6 +12316,18 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             (unsigned long long)target_options->dyn_transfer_time);
 #endif
     }
+    if (target_options != 0 && target_options->set_bpp_mode) {
+        kmsgf("event=payload_drm_atomic_bpp_mode_prop id=%u value=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+        payload_acm_markerf("event=payload_drm_atomic_bpp_mode_prop id=%u value=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+        payload_hid_markerf("atomic_bpp prop=%u val=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_bpp_mode_prop id=%u value=%llu",
+            conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
+#endif
+    }
     if (target_options != 0 && target_options->set_brightness) {
         kmsgf("event=payload_drm_atomic_brightness_prop id=%u value=%llu",
             conn_brightness,
@@ -12445,6 +12514,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     if (target_options != 0 && target_options->set_dyn_transfer_time) {
         props[counts[0]] = conn_dyn_transfer_time;
         values[counts[0]] = target_options->dyn_transfer_time;
+        counts[0]++;
+    }
+    if (target_options != 0 && target_options->set_bpp_mode) {
+        props[counts[0]] = conn_bpp_mode;
+        values[counts[0]] = target_options->bpp_mode;
         counts[0]++;
     }
     if (target_options != 0 && target_options->set_connector_roi_full) {
@@ -16020,6 +16094,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-sdm-events-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-expected-present-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
@@ -16050,6 +16125,16 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 target_options.msm_expected_present_frame_interval_ns = 8333333;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0) {
+                target_options.set_msm_display_early_wakeup = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock DisplayBuiltIn::SetBppMode reaches DRMConnector::SetBppMode, then reconfigures and cycles display state.
+                target_options.pre_disable = 1;
+                target_options.set_bpp_mode = 1;
+                target_options.bpp_mode = 1;
+                target_options.set_msm_expected_present_hint = 1;
+                target_options.msm_expected_present_offset_ms = 80;
+                target_options.msm_expected_present_frame_interval_ns = 8333333;
                 target_options.set_msm_display_early_wakeup = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
@@ -17606,7 +17691,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nexpected_present_set=%d\nexpected_present_offset_ms=%llu\nexpected_present_frame_interval_ns=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nbpp_mode_set=%d\nbpp_mode=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nexpected_present_set=%d\nexpected_present_offset_ms=%llu\nexpected_present_frame_interval_ns=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17646,6 +17731,8 @@ out:
         (unsigned long long)target_options.avr_step_state,
         target_options.set_dyn_transfer_time,
         (unsigned long long)target_options.dyn_transfer_time,
+        target_options.set_bpp_mode,
+        (unsigned long long)target_options.bpp_mode,
         target_options.set_connector_roi_full,
         target_options.set_crtc_roi_full,
         target_options.set_crtc_idle_pc_state,

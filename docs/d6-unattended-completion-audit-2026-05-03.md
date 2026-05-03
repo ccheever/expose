@@ -318,6 +318,23 @@ RM engines off, Cesta `dsi0 en:0`, `VSYNC=0 AVR_STATUS=-32`, and
 and on-device text proof were absent. This closes the bridge/post-enable and
 DT post-on replay hypothesis as insufficient and does not change the D6 result.
 
+Post-audit continuation note 15: the next Nothing display artifact is now
+staged but unrun. Static stock `DisplayBuiltIn::SetBppMode(unsigned int)`
+decode points at connector `bpp_mode` as the next source-backed side effect:
+Clear exposes connector `62` enum values `0/none`, `1/dsi_24bpp`, and
+`2/dsi_30bpp`, with current value `0`. The new
+`stock-mode120-firstframe-bpp24-reconfigure-real-compact` target writes
+`bpp_mode=1`, uses pre-disable as the nearest stage0 approximation of stock's
+blank/reconfigure cycle, and keeps stock-shaped expected-present plus
+DisplayEarlyWakeUp before the first-frame 120 atomic. Build-only artifact
+`bootimg-d6-clear-drm-rm69260-mode120-bpp24-reconfigure-acm-145` is staged at
+`/Users/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-rm69260-mode120-bpp24-reconfigure-acm-145/boot.img`
+and
+`/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-clear-drm-rm69260-mode120-bpp24-reconfigure-acm-145/boot.img`;
+`boot.img sha256=6ad1eae831a9942b95e8be51ba3bdda0c91246baac475652f96186efbc7ec664`.
+Because it has not run on a phone, this is not D3/D6 evidence and does not
+change the D6 result.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
