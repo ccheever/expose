@@ -9948,6 +9948,8 @@ struct drm_atomic_target_options {
     uint64_t dyn_transfer_time;
     int set_bpp_mode;
     uint64_t bpp_mode;
+    int set_bl_scale;
+    uint64_t bl_scale;
     int set_msm_early_ept_hint;
     uint64_t msm_early_ept_offset_ms;
     int set_msm_expected_present_hint;
@@ -11645,6 +11647,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t conn_avr_step_state = 0;
     uint32_t conn_dyn_transfer_time = 0;
     uint32_t conn_bpp_mode = 0;
+    uint32_t conn_bl_scale = 0;
     uint32_t conn_roi_v1 = 0;
     uint32_t conn_brightness = 0;
     uint32_t conn_demura_panel_id = 0;
@@ -11929,6 +11932,23 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             connector_id, saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_atomic_bpp_mode_prop_failed conn=%u errno=%d",
+            connector_id, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+    if (target_options != 0 && target_options->set_bl_scale &&
+            drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                "bl_scale", &conn_bl_scale, 0) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_atomic_bl_scale_prop_failed connector=%u errno=%d",
+            connector_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_atomic_bl_scale_prop_failed conn=%u errno=%d",
+            connector_id, saved_errno);
+        payload_hid_markerf("atomic_bl_scale_prop_fail conn=%u errno=%d",
+            connector_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_bl_scale_prop_failed conn=%u errno=%d",
             connector_id, saved_errno);
 #endif
         errno = saved_errno;
@@ -12328,6 +12348,18 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             conn_bpp_mode, (unsigned long long)target_options->bpp_mode);
 #endif
     }
+    if (target_options != 0 && target_options->set_bl_scale) {
+        kmsgf("event=payload_drm_atomic_bl_scale_prop id=%u value=%llu",
+            conn_bl_scale, (unsigned long long)target_options->bl_scale);
+        payload_acm_markerf("event=payload_drm_atomic_bl_scale_prop id=%u value=%llu",
+            conn_bl_scale, (unsigned long long)target_options->bl_scale);
+        payload_hid_markerf("atomic_bl_scale prop=%u val=%llu",
+            conn_bl_scale, (unsigned long long)target_options->bl_scale);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_bl_scale_prop id=%u value=%llu",
+            conn_bl_scale, (unsigned long long)target_options->bl_scale);
+#endif
+    }
     if (target_options != 0 && target_options->set_brightness) {
         kmsgf("event=payload_drm_atomic_brightness_prop id=%u value=%llu",
             conn_brightness,
@@ -12519,6 +12551,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     if (target_options != 0 && target_options->set_bpp_mode) {
         props[counts[0]] = conn_bpp_mode;
         values[counts[0]] = target_options->bpp_mode;
+        counts[0]++;
+    }
+    if (target_options != 0 && target_options->set_bl_scale) {
+        props[counts[0]] = conn_bl_scale;
+        values[counts[0]] = target_options->bl_scale;
         counts[0]++;
     }
     if (target_options != 0 && target_options->set_connector_roi_full) {
@@ -16096,6 +16133,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-blscale-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-brightness-real-compact") == 0) {
             // @ref LLP 0120#d3-display-up-per-lane - Silver 109 proved 144 Hz first-frame trips the RM DMS guard; compare the stock default 120 Hz first.
@@ -16146,6 +16184,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 target_options.msm_expected_present_offset_ms = 80;
                 target_options.msm_expected_present_frame_interval_ns = 8333333;
                 target_options.set_msm_display_early_wakeup = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-blscale-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::SetBLScale writes connector bl_scale through DRM op 0x4b.
+                target_options.set_bl_scale = 1;
+                target_options.bl_scale = 1024;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-fence-offsets-real-compact") == 0 ||
                     strcmp(argv[10], "stock-mode120-firstframe-syncpoints-real-compact") == 0) {
@@ -17701,7 +17744,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nbpp_mode_set=%d\nbpp_mode=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nexpected_present_set=%d\nexpected_present_offset_ms=%llu\nexpected_present_frame_interval_ns=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nbpp_mode_set=%d\nbpp_mode=%llu\nbl_scale_set=%d\nbl_scale=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nexpected_present_set=%d\nexpected_present_offset_ms=%llu\nexpected_present_frame_interval_ns=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17743,6 +17786,8 @@ out:
         (unsigned long long)target_options.dyn_transfer_time,
         target_options.set_bpp_mode,
         (unsigned long long)target_options.bpp_mode,
+        target_options.set_bl_scale,
+        (unsigned long long)target_options.bl_scale,
         target_options.set_connector_roi_full,
         target_options.set_crtc_roi_full,
         target_options.set_crtc_idle_pc_state,

@@ -347,6 +347,24 @@ through posthold. It still failed D6: `num_bl_frames=0`,
 and no on-device text proof. Close connector `bpp_mode=1` and the pre-disable
 reconfigure approximation as insufficient; the D6 result is unchanged.
 
+Post-audit continuation note 16: Clear ACM BL-scale probe `147` completed and
+recovered to stock Android. Static `HWPeripheralDRM::SetBLScale(unsigned int)`
+decode identified stock DRM op `0x4b` as a connector `bl_scale` write.
+`bootimg-d6-clear-drm-rm69260-mode120-blscale-acm-147`
+(`boot.img sha256=26d16281423af391834d764f8384555405c04dea750d1b20b8dfb3649324ab28`)
+set `bl_scale=1024` on the first-frame 120 foreground request. Evidence is
+`20260503T221534Z-d6-clear-drm-rm69260-mode120-blscale-acm-147-nowrap-orchestrator`
+and durable pull
+`20260503T222456Z-post-d6-clear-drm-rm69260-mode120-blscale-acm-147`. The
+payload completed with zero RC failures; connector property `bl_scale` existed
+as id `56`; and serial plus durable kmsg captured
+`payload_drm_atomic_bl_scale_prop id=56 value=1024`. The foreground atomic
+accepted and kept the known live RM/Cesta state through posthold, but it still
+failed D6: `num_bl_frames=0`, `VSYNC=0 AVR_STATUS=-61`, FPS
+`0.0 frame_count:0`, command-DMA frame fields `0000`, post-close RM/Cesta
+release, and no on-device text proof. Close `bl_scale=1024` as
+accepted-but-insufficient; the D6 result is unchanged.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
