@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T00:27:14Z
+Updated: 2026-05-04T00:30:10Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -21,10 +21,10 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 
 ## Next Work
 
-- Next unattended: no more Porcelain phone payloads; monitor P-GREEN admission and keep the 017 evidence/analysis available for the MAX77759 handoff.
+- Next unattended: no more Porcelain phone payloads; monitor P-GREEN restore/qualification/MAX77759 progress and keep the 017 evidence/analysis available for the handoff.
 - Next semi-attended: none on P-MUSTANG until a new source-backed variable is named that does not repeat the closed direct-role ladder.
-- Next attended: none on P-MUSTANG; the next risky Pixel USB variable belongs on P-GREEN after bootloader baseline, unlock/restore proof, and qualification.
-- Conditional successor after 017: condition satisfied. 017 shows xHCI/root hubs plus non-none orientation but no downstream `1-1`/`2-1` and no positive `usb_comm capable true`; move the next variable to P-GREEN after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path, not another userspace role ladder.
+- Next attended: none on P-MUSTANG; the next risky Pixel USB variable belongs on P-GREEN after unlock/restore proof and qualification.
+- Conditional successor after 017: condition satisfied. 017 shows xHCI/root hubs plus non-none orientation but no downstream `1-1`/`2-1` and no positive `usb_comm capable true`; move the next variable to P-GREEN after its remaining restore/qualification gates: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path, not another userspace role ladder.
 - Post-run analyzer: `./scripts/analyze-pixel-017-durable-evidence.sh <bundle-or-aconfig-dir>` classifies the retained 017 bundle as `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`.
 - Work explicitly not worth repeating: direct-cable keyboard claims, the read-only `gcpm` artifact unchanged, the 016 stock Type-C role trigger unchanged, arbitrary new role-write ladders without a named TCPC/VBUS/xHCI delta, raw TCPC/SPMI register pokes from P-MUSTANG, and Pixel destructive rootfs work before a rootfs target decision.
 
@@ -43,6 +43,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T00:22:06Z | build-machine analyzer snapshot | ready, no phone run | `docs/d6-fleet/runs/20260504T002206Z-p-mustang-build-machine-analyzer-snapshot.md` | Created clean build-machine checkout `/home/ccheever/projects/expose-p-mustang-main-20260504T002206Z` and stable symlink `/home/ccheever/projects/expose-p-mustang-main`; analyzer reproduced 017 `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW` verdict against retained evidence |
 | 2026-05-04T00:24:11Z | controlled replication gate | blocked, no phone run | `docs/d6-fleet/runs/20260504T002411Z-p-mustang-controlled-replication-gate.md` | Prepared an attended-only, board-gated capsule for a future Porcelain replication after P-GREEN produces a source-backed MAX77759/non-role-ladder result; explicitly forbids another standalone Porcelain role ladder |
 | 2026-05-04T00:27:14Z | USB evidence comparator | ready, no phone run | `docs/d6-fleet/runs/20260504T002714Z-p-mustang-usb-evidence-comparator.md` | Added `scripts/compare-pixel-usb-evidence-signals.sh` to compare future Pixel USB bundles against P-MUSTANG 017; verified with synthetic proof candidate and the real 017 retained bundle on `build-machine` |
+| 2026-05-04T00:30:10Z | P-GREEN monitor update | still blocked | `docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md` | Green now has a passing locked bootloader baseline and a build-only MAX77759 common/GKI artifact, but still lacks unlock/restore proof, qualification smoke, and a phone-run MAX77759 result; no P-MUSTANG reopen condition is met |
 
 ## Risks
 
