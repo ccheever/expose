@@ -1,0 +1,185 @@
+#!/bin/bash
+# Expose OS - read-only P-MUSTANG lane status checker
+# @ref LLP 0134#p-mustang - Porcelain is parked until Green produces reviewed source-backed candidate evidence.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/check-p-mustang-lane-status.sh [--status-file PATH] [--check-device]
+
+Runs read-only/dry-run P-MUSTANG gate checks and writes a key=value status file.
+This script does not flash, reboot, or start a phone probe.
+
+Options:
+  --status-file PATH   Write status to PATH.
+  --check-device       Include serial-pinned read-only P-MUSTANG stock check.
+  -h, --help           Show this help.
+
+Environment:
+  EXPECTED_SERIAL      Defaults to P-MUSTANG serial 58160DLCQ001ZL.
+  EXPOSE_BUILD_ROOT    Defaults to $HOME/expose-build.
+EOF
+}
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-status"
+STATUS_FILE=""
+CHECK_DEVICE=no
+EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --status-file)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-file requires a path." >&2; exit 2; }
+            STATUS_FILE="$2"
+            shift 2
+            ;;
+        --check-device)
+            CHECK_DEVICE=yes
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+if [ -z "$STATUS_FILE" ]; then
+    STATUS_FILE="$STATUS_ROOT/p-mustang-status-$STAMP.txt"
+fi
+
+STATUS_DIR="$(dirname "$STATUS_FILE")"
+LOG_DIR="$STATUS_DIR/logs-$STAMP"
+mkdir -p "$LOG_DIR"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+write_status() {
+    printf '%s=%s\n' "$1" "$2" >>"$STATUS_FILE"
+}
+
+run_capture() {
+    local label="$1"
+    shift
+    local log="$LOG_DIR/$label.log"
+
+    set +e
+    "$@" >"$log" 2>&1
+    local rc=$?
+    set -e
+    write_status "${label}_exit_code" "$rc"
+    write_status "${label}_log" "$log"
+    return 0
+}
+
+: >"$STATUS_FILE"
+write_status timestamp_utc "$STAMP"
+write_status expected_serial "$EXPECTED_SERIAL"
+write_status check_device "$CHECK_DEVICE"
+write_status status_file "$STATUS_FILE"
+write_status log_dir "$LOG_DIR"
+
+GREEN_STATUS_FILE="$STATUS_DIR/p-green-status-for-p-mustang-$STAMP.txt"
+INTAKE_STATUS_FILE="$STATUS_DIR/p-mustang-intake-$STAMP.txt"
+
+run_capture green_lane_status \
+    "$SCRIPT_DIR/check-p-green-lane-status.sh" \
+    --status-file "$GREEN_STATUS_FILE"
+
+write_status green_status_file "$GREEN_STATUS_FILE"
+write_status green_lane_status "$(summary_value lane_status "$GREEN_STATUS_FILE")"
+write_status green_recapture_result "$(summary_value recapture_result "$GREEN_STATUS_FILE")"
+write_status green_qualification_result "$(summary_value qualification_result "$GREEN_STATUS_FILE")"
+write_status green_max77759_result "$(summary_value max77759_result "$GREEN_STATUS_FILE")"
+write_status green_max77759_gate_gap_count "$(summary_value max77759_gate_gap_count "$GREEN_STATUS_FILE")"
+
+intake_args=(
+    --status-file "$INTAKE_STATUS_FILE"
+    --green-status-file "$GREEN_STATUS_FILE"
+)
+if [ "$CHECK_DEVICE" = yes ]; then
+    intake_args+=(--check-device)
+fi
+
+run_capture mustang_intake \
+    "$SCRIPT_DIR/check-p-mustang-max77759-intake.sh" \
+    "${intake_args[@]}"
+
+write_status intake_status_file "$INTAKE_STATUS_FILE"
+write_status intake_result "$(summary_value intake_result "$INTAKE_STATUS_FILE")"
+write_status intake_gate_result "$(summary_value gate_result "$INTAKE_STATUS_FILE")"
+write_status intake_artifact_gaps "$(summary_value artifact_gaps "$INTAKE_STATUS_FILE")"
+write_status intake_gap_count "$(summary_value gap_count "$INTAKE_STATUS_FILE")"
+write_status intake_pass_count "$(summary_value pass_count "$INTAKE_STATUS_FILE")"
+write_status intake_exit_status "$(summary_value exit_status "$INTAKE_STATUS_FILE")"
+
+GREEN_LANE_STATUS="$(summary_value green_lane_status "$STATUS_FILE")"
+INTAKE_RESULT="$(summary_value intake_result "$STATUS_FILE")"
+INTAKE_EXIT_STATUS="$(summary_value intake_exit_status "$STATUS_FILE")"
+
+LANE_STATUS=UNKNOWN
+EXIT_STATUS=3
+
+case "$INTAKE_RESULT" in
+    READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL)
+        LANE_STATUS=READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL
+        EXIT_STATUS=0
+        ;;
+    ERROR_*)
+        LANE_STATUS="$INTAKE_RESULT"
+        EXIT_STATUS=1
+        ;;
+    BLOCKED_NO_READY_GREEN_CANDIDATE)
+        case "$GREEN_LANE_STATUS" in
+            BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER)
+                LANE_STATUS=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+                ;;
+            READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN)
+                LANE_STATUS=BLOCKED_GREEN_READY_FOR_RECAPTURE_AND_QUALIFICATION
+                ;;
+            READY_FOR_BOOTLOADER_ONLY_RECAPTURE)
+                LANE_STATUS=BLOCKED_GREEN_READY_FOR_BOOTLOADER_RECAPTURE
+                ;;
+            READY_FOR_MAX77759_ATTENDED_GATE)
+                LANE_STATUS=BLOCKED_GREEN_READY_FOR_MAX77759_ATTENDED_RUN
+                ;;
+            *)
+                LANE_STATUS=BLOCKED_NO_READY_GREEN_CANDIDATE
+                ;;
+        esac
+        EXIT_STATUS=3
+        ;;
+    *)
+        if [ "$INTAKE_EXIT_STATUS" = 0 ]; then
+            LANE_STATUS=READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL
+            EXIT_STATUS=0
+        elif [ "$INTAKE_EXIT_STATUS" = 1 ]; then
+            LANE_STATUS=ERROR_INTAKE_CHECK
+            EXIT_STATUS=1
+        else
+            LANE_STATUS=BLOCKED_UNKNOWN
+            EXIT_STATUS=3
+        fi
+        ;;
+esac
+
+write_status lane_status "$LANE_STATUS"
+write_status exit_status "$EXIT_STATUS"
+ln -sfn "$(basename "$STATUS_FILE")" "$STATUS_DIR/latest.txt"
+
+cat "$STATUS_FILE"
+exit "$EXIT_STATUS"
