@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-04T03:50:11Z
+Updated: 2026-05-04T03:57:56Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex N-SILVER lane
 - D-level reached: D3-class DRM/KMS commit and live Linux ACM telemetry; stable physical text output not proven
 - Risk role: controlled-evidence
 - Restore path: prefer transient `fastboot boot` probes with bounded auto-return; if left in fastboot, serial-pinned `fastboot -s 00339362A000940 reboot`; persistent writes require a separate board decision and reviewed stock restore set
-- Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance and the lane needs transport confirmation or physical recovery before another phone run
+- Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance, but a passive build-machine watcher check at `2026-05-04T03:57:56Z` saw Silver serial `00339362A000940` listed as ADB `device`. No serial-pinned Silver inventory has run under a current board claim.
 - Latest unattended artifacts: `149` plane metadata built from `62c1165b9d62b08af53abcea031b709835be5657`, `150` Silver dim-layer clear built from `12e24089b6e1804e3fe998edcd6e61613da4f43a`, and `151` Silver `sv_bl_scale=65535` built from `cdbcb4f3afb247d503974efd970d511df54678cc`; all are build-only and have not run on Silver. Static follow-up mapped stock `HWPeripheralDRM::SetBLScale()` to `sv_bl_scale`, but Clear `156` then ran the equivalent Clear-specific `sv_bl_scale=65535` path with retained metadata proving the atomic write and no display-start improvement. Clear `157` likewise ran the stock `SetDimmingEnable(1)` / `dimming_dyn_ctrl=1` side effect with accepted atomic evidence, no sustained display-start improvement, and stock recovery. Silver `151` and a duplicate Silver `dimming_dyn_ctrl=1` run are therefore superseded unless a later board update records a Silver-specific reason to reopen either.
 
 ## Current Blocker
@@ -77,6 +77,7 @@ Clear `157` now closes the duplicate Silver branch for stock `SetDimmingEnable(1
 | 2026-05-04T03:27:00Z | repaint/refresh cross-lane closure | source/static only, no phone run | `docs/d6-fleet/runs/20260504T032700Z-n-silver-repaint-refresh-crosslane-closure.md` | Clear `155` accepted expected-present, DisplayEarlyWakeUp, and real repaint (`ok=160 failed=0`) with short live FPS samples, but no `num_bl_frames`, userspace `VSYNC`, command-DMA frame progress, or visual text; static SDM refresh/framebuffer decode closes duplicate refresh/fd-lifetime Silver variants. |
 | 2026-05-04T03:30:59Z | AIQE/ABC AIDL closure | source/static only, no phone run | `docs/d6-fleet/runs/20260504T033059Z-n-silver-aiqe-abc-aidl-static.md` | AIQE AIDL exports binder SSRC/ABC/COPR calls only; stock SDM gates those paths on missing AIQE/ABC interfaces, selected DT has no AIQE properties, and Clear `154` found no live `SDE_DSPP_AIQE_*` property. |
 | 2026-05-04T03:50:11Z | `dimming_dyn_ctrl` cross-lane closure | source/static only, no Silver phone run | `docs/d6-fleet/runs/20260504T035011Z-n-silver-dimming-enable-crosslane-closure.md` | Clear `157` ran stock `SetDimmingEnable(1)` / `dimming_dyn_ctrl=1`; the atomic write and foreground latch succeeded, sustained display signals stayed negative, and N-CLEAR outcome evidence records stock recovery. |
+| 2026-05-04T03:57:56Z | passive Silver transport observation | passive only, no Silver command | `docs/d6-fleet/runs/20260504T035756Z-n-silver-passive-transport-observation.md` | Build-machine global `adb devices -l` listed Silver serial `00339362A000940` as Android `device`; no serial-pinned inventory or phone run was performed under the P-GREEN shared ADB claim. |
 
 ## Risks
 
