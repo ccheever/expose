@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T12:35:29Z
+Updated: 2026-05-04T12:39:13Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -112,6 +112,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T12:18:13Z | watchers carry Green 018 fields | ready, no phone run | `docs/d6-fleet/runs/20260504T121813Z-p-mustang-watchers-green-018-fields.md` | P-MUSTANG local SSH and build-machine-local watchers now carry passive Green 018 result/gate/qualification/image/hash/board/lock fields into progress files, final summaries, and status-change command environments; one-iteration no-device checks timed out at the expected `BLOCKED_OPERATOR_UNAVAILABLE_018_READY` baseline |
 | 2026-05-04T12:28:12Z | 018 neutral boot policy | ready, no phone run | `docs/d6-fleet/runs/20260504T122812Z-p-mustang-018-neutral-boot-policy.md` | Corrected P-MUSTANG 018 to use neutral common/GKI source boot image `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3` instead of the reviewed-negative P-GREEN MAX77759 force-path boot image; the dry-run gate now fails non-neutral or force-USB boot policy; build-machine and Mac launcher dry-runs report `probe_boot_policy=neutral_common_gki_no_force_usb_comm`, `probe_boot_policy_status=pass`, `probe_boot_force_usb_comm_capable=no`, `gate_gap_count=0`, and Porcelain remains operator-blocked |
 | 2026-05-04T12:35:29Z | 018 force-policy negative gate | ready, no phone run | `docs/d6-fleet/runs/20260504T123529Z-p-mustang-018-force-policy-negative-gate.md` | Added an isolated output-root override for 018 dry-run tests, proved the old P-GREEN MAX77759 boot image blocks with `gate_gap_count=1` and `probe_boot_policy_status=force_usb_comm_capable_blocked`, then reran the normal neutral dry-run so the real lane latest is ready at `20260504T123519Z` |
+| 2026-05-04T12:39:13Z | watchers carry 018 boot policy | ready, no phone run | `docs/d6-fleet/runs/20260504T123913Z-p-mustang-watchers-018-boot-policy.md` | P-MUSTANG local SSH and build-machine-local watchers now carry `mustang_018_probe_boot_status`, `probe_boot_policy`, `probe_boot_policy_status`, and `probe_boot_force_usb_comm_capable` into progress files, final summaries, and status-change environments; one-iteration no-device checks timed out at baseline with neutral policy pass |
 
 ## Risks
 
