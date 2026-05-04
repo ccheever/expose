@@ -27,6 +27,24 @@ The wake-up packet and build-machine wrapper now propagate the same fields into
 their summaries and operator handoff text. This makes the practical unblock
 clear without touching Green, board rows, locks, or any phone.
 
+Follow-up: the wake-up freshness checker now normalizes the build-machine
+packet's remote holder and Green lane status fields, and
+`check-p-mustang-lane-status.sh` exposes them as:
+
+```text
+mustang_018_build_machine_wakeup_remote_other_lane_claim_holders
+mustang_018_build_machine_wakeup_remote_green_lane_status
+mustang_018_build_machine_wakeup_remote_green_next_operator_action
+mustang_018_build_machine_wakeup_remote_green_supervisor_final_result
+mustang_018_build_machine_wakeup_remote_green_supervisor_action_result
+mustang_018_build_machine_wakeup_remote_green_supervisor_progress_stale
+```
+
+The local and build-machine watchers also carry these fields in progress files,
+final summaries, status-change environment variables, and stdout. This keeps
+local Porcelain status from hiding differences between local Green state and
+the authoritative build-machine packet.
+
 ## Live State
 
 Latest local P-MUSTANG status after refreshing the dry-run and build-machine
@@ -51,9 +69,13 @@ lane_status=BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS
 
 ```text
 bash -n scripts/summarize-p-mustang-018-blocker.sh scripts/prepare-p-mustang-018-wakeup-packet.sh scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh scripts/test-p-mustang-018-blocker-summary.sh scripts/test-p-mustang-018-wakeup-packet.sh scripts/test-p-mustang-018-build-machine-wakeup-packet.sh
+bash -n scripts/check-p-mustang-018-wakeup-packet-current.sh scripts/check-p-mustang-lane-status.sh scripts/watch-p-mustang-lane-status.sh scripts/watch-p-mustang-build-machine-status.sh scripts/test-p-mustang-018-wakeup-packet-current.sh scripts/test-p-mustang-018-attended-preflight.sh scripts/test-p-mustang-watcher-source-ref-env.sh
 scripts/test-p-mustang-018-blocker-summary.sh
 scripts/test-p-mustang-018-wakeup-packet.sh
 scripts/test-p-mustang-018-build-machine-wakeup-packet.sh
+scripts/test-p-mustang-018-wakeup-packet-current.sh
+scripts/test-p-mustang-018-attended-preflight.sh
+scripts/test-p-mustang-watcher-source-ref-env.sh
 for t in $(rg --files scripts | rg '^scripts/test-p-mustang-.*\.sh$' | sort); do "$t" || exit $?; done
 ```
 

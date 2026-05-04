@@ -303,6 +303,12 @@ write_current_wakeup_wrapper() {
         echo "remote_candidate_scan_ready=0"
         echo "remote_candidate_scan_malformed=0"
         echo "remote_candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt"
+        echo "remote_other_lane_claim_holders=P-GREEN"
+        echo "remote_green_lane_status=BLOCKED_TARGET_ABSENT"
+        echo "remote_green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader"
+        echo "remote_green_supervisor_final_result=missing"
+        echo "remote_green_supervisor_action_result=missing"
+        echo "remote_green_supervisor_progress_stale=missing"
         echo "remote_green_module_bind_audit_018_summary=/fixture/p-green-selected-summary.txt"
         echo "remote_green_module_bind_audit_018_summary_source=reviewed_summary_fallback"
         echo "remote_green_module_bind_audit_018_latest_summary=/fixture/p-green-latest-summary.txt"
@@ -361,6 +367,12 @@ write_current_authoritative_wakeup_packet() {
         echo "candidate_scan_ready=0"
         echo "candidate_scan_malformed=0"
         echo "candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt"
+        echo "other_lane_claim_holders=P-GREEN"
+        echo "green_lane_status=BLOCKED_TARGET_ABSENT"
+        echo "green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader"
+        echo "green_supervisor_final_result=missing"
+        echo "green_supervisor_action_result=missing"
+        echo "green_supervisor_progress_stale=missing"
         echo "green_module_bind_audit_018_summary=/fixture/p-green-selected-summary.txt"
         echo "green_module_bind_audit_018_summary_source=reviewed_summary_fallback"
         echo "green_module_bind_audit_018_latest_summary=/fixture/p-green-latest-summary.txt"
@@ -421,6 +433,9 @@ run_case() {
     local actual_build_machine_wakeup_remote_d6_gap_count
     local actual_build_machine_wakeup_remote_d6_audit_next_step
     local actual_build_machine_wakeup_remote_d6_next_step
+    local actual_build_machine_wakeup_remote_other_lane_holders
+    local actual_build_machine_wakeup_remote_green_lane_status
+    local actual_build_machine_wakeup_remote_green_next_operator_action
     local actual_build_machine_wakeup_remote_green_latest_result
     local actual_build_machine_wakeup_remote_green_latest_stale
     local actual_build_machine_wakeup_remote_green_review_freshness_result
@@ -495,6 +510,9 @@ run_case() {
     actual_build_machine_wakeup_remote_d6_gap_count="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$status_file")"
     actual_build_machine_wakeup_remote_d6_audit_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$status_file")"
     actual_build_machine_wakeup_remote_d6_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
+    actual_build_machine_wakeup_remote_other_lane_holders="$(summary_value mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$status_file")"
+    actual_build_machine_wakeup_remote_green_lane_status="$(summary_value mustang_018_build_machine_wakeup_remote_green_lane_status "$status_file")"
+    actual_build_machine_wakeup_remote_green_next_operator_action="$(summary_value mustang_018_build_machine_wakeup_remote_green_next_operator_action "$status_file")"
     actual_build_machine_wakeup_remote_green_latest_result="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result "$status_file")"
     actual_build_machine_wakeup_remote_green_latest_stale="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale "$status_file")"
     actual_build_machine_wakeup_remote_green_review_freshness_result="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result "$status_file")"
@@ -543,6 +561,9 @@ run_case() {
     assert_eq "$name build-machine wakeup remote d6 gap count" 25 "$actual_build_machine_wakeup_remote_d6_gap_count"
     assert_eq "$name build-machine wakeup remote d6 audit next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_audit_next_step"
     assert_eq "$name build-machine wakeup remote d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_next_step"
+    assert_eq "$name build-machine wakeup remote other lane" P-GREEN "$actual_build_machine_wakeup_remote_other_lane_holders"
+    assert_eq "$name build-machine wakeup remote green lane" BLOCKED_TARGET_ABSENT "$actual_build_machine_wakeup_remote_green_lane_status"
+    assert_eq "$name build-machine wakeup remote green action" connect_green_to_build_machine_or_enter_bootloader "$actual_build_machine_wakeup_remote_green_next_operator_action"
     assert_eq "$name build-machine wakeup remote green latest" MODULE_BIND_AUDIT_018_RUNNING "$actual_build_machine_wakeup_remote_green_latest_result"
     assert_eq "$name build-machine wakeup remote green stale" yes "$actual_build_machine_wakeup_remote_green_latest_stale"
     assert_eq "$name build-machine wakeup remote green review freshness" STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$actual_build_machine_wakeup_remote_green_review_freshness_result"
@@ -677,6 +698,8 @@ run_authoritative_wakeup_fallback_case() {
     assert_eq "$name remote source ref" fixture-source-ref "$(summary_value mustang_018_build_machine_wakeup_remote_source_ref "$status_file")"
     assert_eq "$name wakeup remote d6 result" FAIL_D6_INCOMPLETE "$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$status_file")"
     assert_eq "$name wakeup remote next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$status_file")"
+    assert_eq "$name wakeup remote other lane" P-GREEN "$(summary_value mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$status_file")"
+    assert_eq "$name wakeup remote green lane" BLOCKED_TARGET_ABSENT "$(summary_value mustang_018_build_machine_wakeup_remote_green_lane_status "$status_file")"
     assert_eq "$name wakeup remote green stale" yes "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale "$status_file")"
     assert_eq "$name wakeup remote green review" STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result "$status_file")"
     assert_eq "$name effective next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_effective_minimum_next_step "$status_file")"

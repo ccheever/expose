@@ -70,6 +70,12 @@ candidate_scan_scanned=2
 candidate_scan_ready=0
 candidate_scan_malformed=0
 candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt
+other_lane_claim_holders=P-GREEN
+green_lane_status=BLOCKED_TARGET_ABSENT
+green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
+green_supervisor_final_result=missing
+green_supervisor_action_result=missing
+green_supervisor_progress_stale=missing
 green_module_bind_audit_018_summary=/fixture/p-green-selected-summary.txt
 green_module_bind_audit_018_summary_source=reviewed_summary_fallback
 green_module_bind_audit_018_latest_summary=/fixture/p-green-latest-summary.txt
@@ -121,6 +127,12 @@ remote_candidate_scan_scanned=2
 remote_candidate_scan_ready=0
 remote_candidate_scan_malformed=0
 remote_candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt
+remote_other_lane_claim_holders=P-GREEN
+remote_green_lane_status=BLOCKED_TARGET_ABSENT
+remote_green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
+remote_green_supervisor_final_result=missing
+remote_green_supervisor_action_result=missing
+remote_green_supervisor_progress_stale=missing
 remote_green_module_bind_audit_018_summary=/fixture/p-green-selected-summary.txt
 remote_green_module_bind_audit_018_summary_source=reviewed_summary_fallback
 remote_green_module_bind_audit_018_latest_summary=/fixture/p-green-latest-summary.txt
@@ -186,6 +198,9 @@ assert_eq current_d6_missing manifest:keyboard_shell_input,rootfs_write_readback
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
 assert_eq current_candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$OUT_CURRENT")"
 assert_eq current_candidate_ready 0 "$(summary_value remote_candidate_scan_ready "$OUT_CURRENT")"
+assert_eq current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_CURRENT")"
+assert_eq current_green_lane BLOCKED_TARGET_ABSENT "$(summary_value remote_green_lane_status "$OUT_CURRENT")"
+assert_eq current_green_next connect_green_to_build_machine_or_enter_bootloader "$(summary_value remote_green_next_operator_action "$OUT_CURRENT")"
 assert_eq current_green_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value remote_green_module_bind_audit_018_latest_result "$OUT_CURRENT")"
 assert_eq current_green_stale yes "$(summary_value remote_green_module_bind_audit_018_latest_stale "$OUT_CURRENT")"
 assert_eq current_green_review STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value remote_green_module_bind_audit_018_review_freshness_result "$OUT_CURRENT")"
@@ -202,6 +217,8 @@ assert_eq packet_current_sync yes "$(summary_value sync_remote_ok "$OUT_PACKET_C
 assert_eq packet_current_wrapper_result REMOTE_PACKET_BLOCKED "$(summary_value wrapper_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_packet BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6 FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_green_lane BLOCKED_TARGET_ABSENT "$(summary_value remote_green_lane_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value remote_green_module_bind_audit_018_latest_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_stale yes "$(summary_value remote_green_module_bind_audit_018_latest_stale "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_review STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value remote_green_module_bind_audit_018_review_freshness_result "$OUT_PACKET_CURRENT")"
