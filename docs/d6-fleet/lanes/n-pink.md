@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T03:18:59Z
+Updated: 2026-05-04T03:24:56Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -64,6 +64,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T02:55:15Z | `n-pink-volatile-002-status-after-photo` | ready, attended blocked | `docs/d6-fleet/runs/20260504T025515Z-n-pink-volatile-002-status-after-photo.md` | Follow-up host-only checker after the operator photo verified the staged Windows `-002` image SHA, no local/Windows pollers, no matching `-002` drill/zip evidence, and `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`; the checker now avoids treating benign Windows SSH evidence collection as a stale local poller. |
 | 2026-05-04T03:05:08Z | `n-pink-volatile-002-evidence-watch-active` | watcher running, no phone | `docs/d6-fleet/runs/20260504T030508Z-n-pink-volatile-002-evidence-watch-active.md` | Started detached host-only watcher `28179.npink-volatile-002-watch-20260504T030446Z`; first poll found `windows_poller_count=0`, `windows_volatile_drill_count=0`, `windows_volatile_zip_count=0`, and `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`; on future `-002` evidence it will auto-export/copy/review the Windows zip. |
 | 2026-05-04T03:11:11Z | `n-pink-metadata-rootfs-currentness-audit` | ready, no rebuild needed | `docs/d6-fleet/runs/20260504T031111Z-n-pink-metadata-rootfs-currentness-audit.md` | Host-only audit verified the builder metadata-rootfs image and bundle are still present, the boot image hash remains `49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61`, the bundle reviewer still passes, and the source commit used for `-001` already contains the `EXPOSE D6 SHELL` / `EXPOSE D6 OK` label logic; the later source diffs do not require a rebuild before the blocked destructive gate. |
+| 2026-05-04T03:16:20Z | Nothing rootfs embed builder hook | ready, no phone | `docs/d6-fleet/runs/20260504T031620Z-nothing-rootfs-embed-builder-hook.md` | Added `EXPOSE_D6_ROOTFS_BUNDLE_DIR` / `EXPOSE_D6_ROOTFS_SOURCE_DIR` support to the Nothing builtin-initramfs builder so future approved metadata-rootfs images can embed reviewed `/expose-d6-rootfs` contents without hand-copying through generic firmware paths; syntax/help/diff checks passed. |
 | 2026-05-04T03:18:59Z | `n-pink-volatile-watch-launcher` | ready, duplicate-safe | `docs/d6-fleet/runs/20260504T031859Z-n-pink-volatile-watch-launcher.md` | Added `scripts/launch-n-pink-volatile-evidence-watch.sh` so the existing host-only watch/collect/review loop can be restarted without hand-built shell quoting; syntax/help/dry-run checks passed, duplicate `screen` launch refused while watcher `28179...` is alive, and a one-iteration foreground smoke check found no `-002` drill/zip evidence. |
 
 ## Risks

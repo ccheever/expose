@@ -1,6 +1,6 @@
 #!/bin/bash
 # Expose OS - collect read-only Nothing D6 metadata-rootfs evidence from stock Android.
-# @ref LLP 0120#s1-storage-rootfs-and-persistence - D6 needs an on-device rootfs file write and later readback evidence.
+# @ref LLP 0120#s1-writable-persistent-rootfs - D6 needs an on-device rootfs file write and later readback evidence.
 
 set -euo pipefail
 

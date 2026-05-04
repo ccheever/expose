@@ -105,6 +105,13 @@ Important optional environment:
                             Directory containing files listed by EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE.
   EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR
                             Absolute initramfs path for extra firmware. Defaults to /lib/firmware.
+  EXPOSE_D6_ROOTFS_BUNDLE_DIR
+                            Optional host-side D6 rootfs bundle to embed at
+                            /expose-d6-rootfs. Accepts a bundle root containing
+                            payload/d6 or a direct d6 directory.
+  EXPOSE_D6_ROOTFS_SOURCE_DIR
+                            Optional direct source directory for /expose-d6-rootfs.
+                            Mutually exclusive with EXPOSE_D6_ROOTFS_BUNDLE_DIR.
   STAGE0_MODULE_LOAD_PASSES  Module load-list retry passes. Defaults to 4.
   STAGE0_DWELL_SECONDS      Dwell/poll duration. Defaults to 20 for no-handoff stage0, 3 for handoff stage0, and 10 for poll handoff.
   KERNEL_BASE_DIR          Android common kernel checkout.
@@ -264,6 +271,7 @@ if [ "$#" -ne 0 ]; then
 fi
 
 require_command file
+require_command cp
 require_command find
 require_command install
 require_command ln
@@ -271,6 +279,7 @@ require_command mkdir
 require_command realpath
 require_command rm
 require_command sha256sum
+require_command stat
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
@@ -473,6 +482,8 @@ EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES="${EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES:-
 EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
 EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
 EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
+EXPOSE_D6_ROOTFS_BUNDLE_DIR="${EXPOSE_D6_ROOTFS_BUNDLE_DIR:-}"
+EXPOSE_D6_ROOTFS_SOURCE_DIR="${EXPOSE_D6_ROOTFS_SOURCE_DIR:-}"
 KERNEL_COMMIT="${KERNEL_COMMIT:-3637f4904cf55eb3e7eccb9d747d754a4e199740}"
 KERNEL_CONFIG="${KERNEL_CONFIG:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/.config}"
 ABI_SYMLIST="${ABI_SYMLIST:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/abi_symbollist.raw}"
@@ -559,6 +570,10 @@ if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_FIRMW
             ;;
     esac
 fi
+if [ -n "$EXPOSE_D6_ROOTFS_BUNDLE_DIR" ] && [ -n "$EXPOSE_D6_ROOTFS_SOURCE_DIR" ]; then
+    echo "ERROR: Set only one of EXPOSE_D6_ROOTFS_BUNDLE_DIR or EXPOSE_D6_ROOTFS_SOURCE_DIR." >&2
+    exit 1
+fi
 
 EXPOSE_BUILD_ROOT="$(realpath "$EXPOSE_BUILD_ROOT")"
 OUTPUT_DIR="$(realpath -m "$OUTPUT_DIR")"
@@ -586,6 +601,21 @@ if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
         cd "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" &&
             pwd
     )"
+fi
+if [ -n "$EXPOSE_D6_ROOTFS_BUNDLE_DIR" ]; then
+    require_dir "$EXPOSE_D6_ROOTFS_BUNDLE_DIR"
+    EXPOSE_D6_ROOTFS_BUNDLE_DIR="$(cd "$EXPOSE_D6_ROOTFS_BUNDLE_DIR" && pwd)"
+    if [ -d "$EXPOSE_D6_ROOTFS_BUNDLE_DIR/payload/d6" ]; then
+        EXPOSE_D6_ROOTFS_SOURCE_DIR="$EXPOSE_D6_ROOTFS_BUNDLE_DIR/payload/d6"
+    elif [ -d "$EXPOSE_D6_ROOTFS_BUNDLE_DIR/d6" ]; then
+        EXPOSE_D6_ROOTFS_SOURCE_DIR="$EXPOSE_D6_ROOTFS_BUNDLE_DIR/d6"
+    else
+        echo "ERROR: EXPOSE_D6_ROOTFS_BUNDLE_DIR must contain payload/d6 or d6: $EXPOSE_D6_ROOTFS_BUNDLE_DIR" >&2
+        exit 1
+    fi
+elif [ -n "$EXPOSE_D6_ROOTFS_SOURCE_DIR" ]; then
+    require_dir "$EXPOSE_D6_ROOTFS_SOURCE_DIR"
+    EXPOSE_D6_ROOTFS_SOURCE_DIR="$(cd "$EXPOSE_D6_ROOTFS_SOURCE_DIR" && pwd)"
 fi
 NATIVE_INIT_BUILD_DIR="$OUTPUT_DIR/native-init"
 NATIVE_INIT_BINARY="$NATIVE_INIT_BUILD_DIR/expose-init"
@@ -785,6 +815,8 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "extra_firmware_source=${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
     echo "extra_firmware_source_dir=${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
     echo "extra_firmware_base_dir=${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
+    echo "d6_rootfs_bundle_dir=${EXPOSE_D6_ROOTFS_BUNDLE_DIR:-}"
+    echo "d6_rootfs_source_dir=${EXPOSE_D6_ROOTFS_SOURCE_DIR:-}"
     echo "stage0_module_load_passes=$STAGE0_MODULE_LOAD_PASSES"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
     echo "stage0_payload_dispatch_delay_seconds=$STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS"
@@ -1026,6 +1058,40 @@ if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
         extra_firmware_count=$((extra_firmware_count + 1))
     done <"$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
     echo "Copied $extra_firmware_count extra firmware entries"
+fi
+if [ -n "$EXPOSE_D6_ROOTFS_SOURCE_DIR" ]; then
+    # @ref LLP 0120#s1-writable-persistent-rootfs - D6 metadata-rootfs
+    # payloads are copied into the initramfs first, then stage0 copies them
+    # into /expose-metadata/d6 only in an explicitly approved phone run.
+    d6_rootfs_dest="$INITRAMFS_ROOT/expose-d6-rootfs"
+    require_dir "$EXPOSE_D6_ROOTFS_SOURCE_DIR"
+    if find "$EXPOSE_D6_ROOTFS_SOURCE_DIR" -type l -print -quit | grep -q .; then
+        echo "ERROR: Refusing D6 rootfs source with symlinks: $EXPOSE_D6_ROOTFS_SOURCE_DIR" >&2
+        exit 1
+    fi
+    rm -rf "$d6_rootfs_dest"
+    mkdir -p "$d6_rootfs_dest"
+    cp -a "$EXPOSE_D6_ROOTFS_SOURCE_DIR/." "$d6_rootfs_dest/"
+    require_file "$d6_rootfs_dest/bin/busybox"
+    require_file "$d6_rootfs_dest/init"
+    {
+        echo "d6_rootfs_manifest_version=1"
+        echo "d6_rootfs_bundle_dir=${EXPOSE_D6_ROOTFS_BUNDLE_DIR:-}"
+        echo "d6_rootfs_source_dir=$EXPOSE_D6_ROOTFS_SOURCE_DIR"
+        echo "d6_rootfs_initramfs_dir=/expose-d6-rootfs"
+        (
+            cd "$d6_rootfs_dest"
+            find . -type f | sort | while IFS= read -r path; do
+                rel="${path#./}"
+                mode="$(stat -c '%a' "$rel")"
+                printf 'initramfs_file %s %s %s\n' \
+                    "$mode" \
+                    "$(sha256sum "$rel" | awk '{ print $1 }')" \
+                    "/expose-d6-rootfs/$rel"
+            done
+        )
+    } >"$OUTPUT_DIR/d6-rootfs-manifest.txt"
+    echo "Copied D6 rootfs payload from: $EXPOSE_D6_ROOTFS_SOURCE_DIR"
 fi
 
 find "$INITRAMFS_ROOT" -maxdepth 3 -printf '%M %u %g %s %p -> %l\n' |
