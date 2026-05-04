@@ -780,6 +780,63 @@ run_dryrun_wrapper_selection_case() {
     echo "PASS $name source=local_attended_remote_wrapper"
 }
 
+run_raw_current_over_stale_wrapper_case() {
+    local name=raw_current_over_stale_wrapper
+    local case_dir="$TMP_ROOT/$name"
+    local board="$case_dir/board.md"
+    local lock_root="$case_dir/locks"
+    local raw_dir="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20990101T000000Z"
+    local wrapper_dir="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/20990101T000300Z"
+    local raw_latest="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest"
+    local wrapper_latest="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/latest"
+    local stale_summary="$case_dir/stale-summary.txt"
+    local status_file="$case_dir/status.txt"
+    local log_file="$case_dir/stdout.log"
+    local rc=0
+
+    mkdir -p "$raw_dir" "$wrapper_dir"
+    write_current_wakeup_wrapper "$case_dir/build" fixture-source-ref
+    write_board "$board" available-attended-window "$FUTURE"
+    write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" pixel-destructive-write P-MUSTANG fixture-source-ref
+    write_mustang_summary "$raw_dir/summary.txt" "$FUTURE" P-MUSTANG fixture-source-ref fixture-source-ref
+    write_mustang_summary "$stale_summary" "$FUTURE" P-MUSTANG fixture-source-ref old-wrapper-source-ref
+    {
+        echo "result=DRY_RUN_COMPLETE"
+        sed 's/^/remote_/' "$stale_summary"
+    } >"$wrapper_dir/summary.txt"
+    ln -sfn "$(basename "$raw_dir")" "$raw_latest"
+    ln -sfn "$(basename "$wrapper_dir")" "$wrapper_latest"
+
+    set +e
+    BOARD_FILE="$board" \
+        LOCK_ROOT="$lock_root" \
+        EXPOSE_BUILD_ROOT="$case_dir/build" \
+        P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
+        P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
+        P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
+        P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; then
+        echo "FAIL $name: unexpected checker rc $rc" >&2
+        cat "$log_file" >&2
+        exit 1
+    fi
+
+    assert_eq "$name summary source" raw "$(summary_value mustang_018_summary_source "$status_file")"
+    assert_eq "$name result" DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE "$(summary_value mustang_018_result "$status_file")"
+    assert_eq "$name summary source ref" fixture-source-ref "$(summary_value mustang_018_summary_source_ref "$status_file")"
+    assert_eq "$name source ref match" yes "$(summary_value mustang_018_summary_source_ref_matches "$status_file")"
+    assert_eq "$name preflight" READY_FOR_018_ATTENDED_EXECUTE "$(summary_value mustang_018_attended_preflight_status "$status_file")"
+
+    echo "PASS $name source=raw"
+}
+
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-preflight-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 mkdir -p "$TMP_ROOT/build" "$TMP_ROOT/logs"
@@ -811,3 +868,4 @@ run_authoritative_wakeup_fallback_case
 run_stale_wakeup_wrapper_next_step_case
 run_wrapper_selection_case
 run_dryrun_wrapper_selection_case
+run_raw_current_over_stale_wrapper_case

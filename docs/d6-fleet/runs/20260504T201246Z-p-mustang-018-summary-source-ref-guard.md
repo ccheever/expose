@@ -41,6 +41,12 @@ summary and then fail the guard as `018_summary_source_ref_missing`, even
 though the remote dry-run itself was source-ref current. The fixture
 `local_wrapper_dryrun_remote` covers that selection path.
 
+Follow-up: summary selection now prefers a source-ref-current raw or local
+wrapper summary over a newer stale summary. This keeps a stale launcher wrapper
+from masking a current raw dry-run, while still failing closed when neither
+summary matches the current checkout. The fixture
+`raw_current_over_stale_wrapper` covers that fallback.
+
 ## Live No-Device Check
 
 Command:

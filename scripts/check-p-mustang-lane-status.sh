@@ -380,11 +380,32 @@ summary_mtime_epoch() {
     fi
 }
 
+mustang_018_summary_source_ref_value() {
+    local file="$1"
+    local value
+
+    value="$(summary_value remote_source_ref "$file")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+        return
+    fi
+
+    value="$(summary_value previous_wrapper_source_ref "$file")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+        return
+    fi
+
+    summary_value source_ref "$file"
+}
+
 select_mustang_018_summary() {
     local raw_resolved
     local wrapper_resolved
     local raw_mtime
     local wrapper_mtime
+    local raw_source_ref
+    local wrapper_source_ref
 
     if [ "$MUSTANG_018_SUMMARY_EXPLICIT" = yes ]; then
         MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
@@ -397,6 +418,19 @@ select_mustang_018_summary() {
     if [ ! -f "$wrapper_resolved" ] \
         || { [ -z "$(summary_value remote_result "$wrapper_resolved")" ] \
             && [ -z "$(summary_value previous_wrapper_result "$wrapper_resolved")" ]; }; then
+        MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
+        MUSTANG_018_SUMMARY_SOURCE=raw
+        return
+    fi
+
+    raw_source_ref="$(mustang_018_summary_source_ref_value "$raw_resolved")"
+    wrapper_source_ref="$(mustang_018_summary_source_ref_value "$wrapper_resolved")"
+    if [ "$wrapper_source_ref" = "$MUSTANG_018_STATUS_SOURCE_REF" ] && [ "$raw_source_ref" != "$MUSTANG_018_STATUS_SOURCE_REF" ]; then
+        MUSTANG_018_SUMMARY="$MUSTANG_018_LOCAL_ATTENDED_SUMMARY"
+        MUSTANG_018_SUMMARY_SOURCE=local_attended_remote_wrapper
+        return
+    fi
+    if [ "$raw_source_ref" = "$MUSTANG_018_STATUS_SOURCE_REF" ] && [ "$wrapper_source_ref" != "$MUSTANG_018_STATUS_SOURCE_REF" ]; then
         MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
         MUSTANG_018_SUMMARY_SOURCE=raw
         return
