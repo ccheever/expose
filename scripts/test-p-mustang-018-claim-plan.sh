@@ -51,7 +51,9 @@ assert_contains board_resources "required_board_resources=operator,powered-hub-k
 assert_contains lock_resources "required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$PLAN"
 assert_contains since "since_utc=2026-05-04T14:00:00Z" "$PLAN"
 assert_contains expires "expires_utc=2026-05-04T14:45:00Z" "$PLAN"
-assert_contains operator_status "board_header_operator_status_line=Operator status: available-attended-window" "$PLAN"
+assert_contains desired_operator_status "desired_board_header_operator_status_line=Operator status: available-attended-window" "$PLAN"
+assert_contains operator_status_meaning "board_header_operator_status_line_meaning=desired_for_attended_window_not_current_state" "$PLAN"
+assert_contains operator_status_compat "board_header_operator_status_line=Operator status: available-attended-window" "$PLAN"
 assert_contains operator_row "| operator | Codex P-MUSTANG | P-MUSTANG | 2026-05-04T14:00:00Z | 2026-05-04T14:45:00Z | p-mustang-module-bind-audit-018 | \`docs/d6-fleet/runs/20260504T092627Z-p-mustang-module-bind-audit-018-capsule.md\` |" "$PLAN"
 assert_contains usb_row "| build-machine-usb-p-mustang | Codex P-MUSTANG | P-MUSTANG | 2026-05-04T14:00:00Z | 2026-05-04T14:45:00Z | p-mustang-module-bind-audit-018 | \`docs/d6-fleet/runs/20260504T092627Z-p-mustang-module-bind-audit-018-capsule.md\` |" "$PLAN"
 assert_contains owner_lane "lock_owner_build-machine-fastboot_begin

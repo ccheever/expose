@@ -225,6 +225,8 @@ lock_root=$LOCK_ROOT
 worktree=$WORKTREE
 required_board_resources=$(join_csv "${BOARD_RESOURCES[@]}")
 required_lock_resources=$(join_csv "${LOCK_RESOURCES[@]}")
+desired_board_header_operator_status_line=Operator status: available-attended-window
+board_header_operator_status_line_meaning=desired_for_attended_window_not_current_state
 board_header_operator_status_line=Operator status: available-attended-window
 preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 preflight_command=./scripts/watch-p-mustang-build-machine-status.sh --sync-remote --max-iterations 1 --interval-seconds 1 --status-root /tmp/p-mustang-018-pre-execute
