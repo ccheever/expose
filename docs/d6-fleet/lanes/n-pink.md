@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T00:26:38Z
+Updated: 2026-05-04T00:40:48Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -14,6 +14,7 @@ Agent: Codex N-PINK lane
 - Risk role: sacrificial
 - Restore path: Windows `run-nothing-phone-persistent-boot-a-handoff-drill.ps1` restores stock `boot_a` for installed boot drills; fallback is LLP 0113 `NothingFlashTool` / `25111Pro` service path with `Flash Userdata` unchecked unless a wipe is explicit
 - Last known good state: stock Android/ADB on Windows bench after the 2026-05-04 current-stock `060c` drill; slot `_a`, `sys.boot_completed=1`, stock `boot_a` restored, and local review `20260504T002542Z` passed with `gap_count=0`
+- Staged next candidate: `bootimg-d6-pink-current-rm69260-keyboard-host-001`, SHA-256 `2ac80bfce668446df8e3c60dd466a43bd833772ce7dcf7b77de1527a4877ba26`, staged at `C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-host-001\boot.img`
 
 ## Current Blocker
 
@@ -21,9 +22,9 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 
 ## Next Work
 
-- Next unattended: rebuild/stage a current-Pink-stock keyboard-host or shell-session candidate that starts from the now photo-proven `060c` display shape; do not touch the phone unattended.
-- Next semi-attended: installed `boot_a` flash/restore drill for a prebuilt keyboard-host, shell-session, or persistence candidate only after a capsule names the image hash, `ExpectedProbeResult`, restore image, and automatic rollback.
-- Next attended: run a hub/keyboard variant after the board claims `operator`, `windows-bench-usb`, `sacrificial-installed-boot`, and `powered-hub-keyboard`; capture whether the visible Expose screen and USB keyboard input coexist.
+- Next unattended: static review or shell-session build preparation only; do not touch the phone unattended.
+- Next semi-attended: installed `boot_a` flash/restore drill for the staged keyboard-host candidate only after a fresh board read and exact topology choice.
+- Next attended: run `bootimg-d6-pink-current-rm69260-keyboard-host-001` after the board claims `operator`, `windows-bench-usb`, `sacrificial-installed-boot`, and likely `powered-hub-keyboard`; capture whether the visible Expose screen and USB keyboard/input-device evidence coexist.
 - Next aggressive/sacrificial: first Pink metadata/rootfs validation only after target sign-off, board destructive-write claim, recovery preflight, and a capsule that does not confuse metadata evidence with D6 shell persistence.
 - Work explicitly not worth repeating: Pink/Windows same-boot endpoint polish unless it directly enables an installed-mode D6 attempt; broad service-tool exploration unrelated to recovery; destructive writes without target sign-off, board claim, and recovery preflight.
 
@@ -41,11 +42,12 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T00:13:14Z | `n-pink-sgm-force-060c-repeat-camera` | positive attended display, manual restore | `docs/d6-fleet/runs/20260503T234030Z-n-pink-sgm-force-060c-repeat-camera.md` | Operator photo captured Pink built-in panel text `EXPOSE D3 DRM` / `CARD0 KMS SMOKE`; wrapper expected Android and marked failed, but manual serial-pinned stock `boot_a` restore returned Android with readiness `status=passed`. |
 | 2026-05-04T00:01:55Z | `n-pink-current-stock-060c-build-001` | positive build/stage, no phone | `docs/d6-fleet/runs/20260504T000155Z-n-pink-current-stock-060c-build-001.md` | Built clean current-Pink-stock `060c` alternate on Builder 2; staged on Windows with SHA `bd334a2490a62f076d9f745bc4b39faff9a7544de5b739ab59ccff338cb9102e`. |
 | 2026-05-04T00:22:14Z | `n-pink-current-sgm-force-060c-repeat-camera` | positive clean current-stock drill | `docs/d6-fleet/runs/20260504T002214Z-n-pink-current-sgm-force-060c-repeat-camera.md` | Current-stock rebuilt `060c` image passed with `probe_fastboot_ok=True`, `restore_boot_ok=True`, and local review `status=passed`, `gap_count=0`; second-run screen observation still needs operator note if available. |
+| 2026-05-04T00:34:13Z | `n-pink-current-keyboard-host-build-001` | positive build/stage, no phone | `docs/d6-fleet/runs/20260504T003413Z-n-pink-current-keyboard-host-build-001.md` | Built current-Pink-stock keyboard/display convergence candidate on Builder 2 and staged it to Windows; SHA `2ac80bfce668446df8e3c60dd466a43bd833772ce7dcf7b77de1527a4877ba26`. |
 
 ## Risks
 
 - Serial/host: Pink belongs on the Windows bench and must use serial `003163628001520`; do not route Pink through this Mac or `build-machine` without updating LLP 0126.
 - Recovery: `boot_a` restore drills are well exercised; persistent `init_boot`, service-tool, and EDL work remain high-risk and attended.
 - Display: attended installed-mode built-in display text is proven for the `060c` shape, but there is no retained Pink same-boot display telemetry and no non-operator reproduction.
-- Input: no Pink hub-from-start or same-boot keyboard path is proven; keyboard work is attended.
+- Input: no Pink hub-from-start or same-boot keyboard path is proven; a current-stock keyboard-host candidate is staged, but keyboard work is attended.
 - Storage: Nothing `metadata` is the draft D6 target, but first destructive write still needs sign-off, board decision, and operator/semi-attended approval.
