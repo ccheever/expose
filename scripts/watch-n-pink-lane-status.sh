@@ -245,13 +245,14 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         exit 1
     fi
 
-    if [ "$last_status" != "$BASELINE_STATUS" ]; then
+    if [ "$last_status" != "$BASELINE_STATUS" ] && [ "$last_status" != "BLOCKED_STALE_WINDOWS_POLLER" ]; then
         finish_summary STATUS_CHANGED "$iteration" 0
         run_status_change_command STATUS_CHANGED
         exit 0
     fi
 
-    if [ "${last_windows_volatile_drill_count:-0}" != 0 ] || [ "${last_windows_volatile_zip_count:-0}" != 0 ]; then
+    if [ "${last_windows_poller_count:-missing}" = 0 ] &&
+        { [ "${last_windows_volatile_drill_count:-0}" != 0 ] || [ "${last_windows_volatile_zip_count:-0}" != 0 ]; }; then
         finish_summary VOLATILE_EVIDENCE_AVAILABLE "$iteration" 0
         run_status_change_command VOLATILE_EVIDENCE_AVAILABLE
         exit 0
