@@ -1,0 +1,346 @@
+#!/bin/bash
+# Expose OS - P-LAVENDER unattended post-restore transport supervisor
+# @ref LLP 0134#p-lavender - Lavender can advance only after serial-pinned ADB or fastboot appears.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/supervise-p-lavender-postrestore-unattended.sh [options]
+
+Polls the P-LAVENDER lane status and, with --execute, starts the next allowed
+post-restore action as soon as Lavender becomes reachable:
+  - authorized ADB: run the full post-restore recapture + qualification chain;
+  - fastboot only: capture the unlocked bootloader state, then stop for ADB;
+  - qualification already passed: stop at the next D6 planning gate.
+
+Default behavior is a single dry-run status/action decision. This script does
+not run display, powered-hub, keyboard, or destructive rootfs actions.
+
+Before --execute, the board must claim:
+  build-machine-adb-server, build-machine-fastboot, build-machine-usb-p-lavender.
+
+Options:
+  --execute              Permit the supervisor to run the allowed next action.
+  --status-root DIR      Directory for supervisor output.
+  --interval-seconds N   Seconds between blocked polls. Default: 60.
+  --max-iterations N     Number of polls before timeout. Default: 1.
+  -h, --help             Show this help.
+
+Environment:
+  ANDROID_SERIAL / FASTBOOT_SERIAL   Defaults to P-LAVENDER serial 5B281JEA315841.
+  EXPECTED_ADB_PRODUCT               Defaults to stallion.
+  EXPECTED_FASTBOOT_PRODUCT          Defaults to stallion.
+  EXPOSE_BUILD_ROOT                  Defaults to $HOME/expose-build.
+EOF
+}
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10a/p-lavender-postrestore-supervisor"
+INTERVAL_SECONDS=60
+MAX_ITERATIONS=1
+EXECUTE="no"
+
+P_LAVENDER_SERIAL="5B281JEA315841"
+ADB_SERIAL="${ANDROID_SERIAL:-$P_LAVENDER_SERIAL}"
+FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
+EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-stallion}"
+EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-stallion}"
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --execute)
+            EXECUTE="yes"
+            shift
+            ;;
+        --status-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-root requires a value." >&2; exit 2; }
+            STATUS_ROOT="$2"
+            shift 2
+            ;;
+        --interval-seconds)
+            [ "$#" -ge 2 ] || { echo "ERROR: --interval-seconds requires a value." >&2; exit 2; }
+            INTERVAL_SECONDS="$2"
+            shift 2
+            ;;
+        --max-iterations)
+            [ "$#" -ge 2 ] || { echo "ERROR: --max-iterations requires a value." >&2; exit 2; }
+            MAX_ITERATIONS="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+case "$INTERVAL_SECONDS" in
+    ''|*[!0-9]*)
+        echo "ERROR: --interval-seconds must be a non-negative integer." >&2
+        exit 2
+        ;;
+esac
+
+case "$MAX_ITERATIONS" in
+    ''|*[!0-9]*)
+        echo "ERROR: --max-iterations must be a positive integer." >&2
+        exit 2
+        ;;
+esac
+
+if [ "$MAX_ITERATIONS" -le 0 ]; then
+    echo "ERROR: --max-iterations must be greater than zero." >&2
+    exit 2
+fi
+
+require_command() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "ERROR: Missing required command: $1" >&2
+        exit 1
+    fi
+}
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+summary_set() {
+    printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
+}
+
+latest_summary() {
+    readlink -f "$1/latest/summary.txt" 2>/dev/null || true
+}
+
+write_progress() {
+    local progress_tmp="$PROGRESS_FILE.tmp"
+
+    {
+        echo "timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+        echo "supervisor_started_utc=$STAMP"
+        echo "execute=$EXECUTE"
+        echo "status_root=$STATUS_ROOT"
+        echo "run_dir=$RUN_DIR"
+        echo "iteration=$iteration"
+        echo "checker_rc=$checker_rc"
+        echo "lane_status=${lane_status:-missing}"
+        echo "recapture_result=${recapture_result:-missing}"
+        echo "qualification_result=${qualification_result:-missing}"
+        echo "d6_audit_result=${d6_audit_result:-missing}"
+        echo "last_action=${last_action:-none}"
+        echo "last_action_result=${last_action_result:-none}"
+        echo "status_file=${status_file:-missing}"
+        echo "log_file=${log_file:-missing}"
+    } >"$progress_tmp"
+    mv "$progress_tmp" "$PROGRESS_FILE"
+}
+
+run_status_check() {
+    status_file="$RUN_DIR/p-lavender-status-$iter_stamp.txt"
+    log_file="$RUN_DIR/p-lavender-status-$iter_stamp.log"
+
+    set +e
+    ANDROID_SERIAL="$ADB_SERIAL" \
+    FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
+    EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+    EXPECTED_FASTBOOT_PRODUCT="$EXPECTED_FASTBOOT_PRODUCT" \
+    "$SCRIPT_DIR/check-p-lavender-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+    checker_rc=$?
+    set -e
+
+    if [ -f "$status_file" ]; then
+        lane_status="$(summary_value lane_status "$status_file")"
+        recapture_result="$(summary_value recapture_result "$status_file")"
+        qualification_result="$(summary_value qualification_result "$status_file")"
+        d6_audit_result="$(summary_value d6_audit_result "$status_file")"
+    else
+        lane_status=missing
+        recapture_result=missing
+        qualification_result=missing
+        d6_audit_result=missing
+    fi
+}
+
+run_bootloader_recapture() {
+    local action_stamp action_log action_summary action_rc
+
+    action_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    action_log="$RUN_DIR/bootloader-recapture-$action_stamp.log"
+    last_action=bootloader_recapture_execute
+
+    set +e
+    ANDROID_SERIAL="$ADB_SERIAL" \
+    FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
+    EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+    EXPECTED_FASTBOOT_PRODUCT="$EXPECTED_FASTBOOT_PRODUCT" \
+    "$SCRIPT_DIR/recapture-p-lavender-post-restore-state.sh" --execute --mode bootloader >"$action_log" 2>&1
+    action_rc=$?
+    set -e
+
+    action_summary="$(latest_summary "$EXPOSE_BUILD_ROOT/firmware/pixel-10a/post-restore-recapture-runs")"
+    last_action_result="$(summary_value result "$action_summary")"
+    summary_set action "$last_action"
+    summary_set action_log "$action_log"
+    summary_set action_exit_code "$action_rc"
+    summary_set action_summary "${action_summary:-missing}"
+    summary_set action_result "${last_action_result:-missing}"
+
+    if [ "$action_rc" -eq 0 ] && [ "$last_action_result" = "PASS_BOOTLOADER_RECAPTURED" ]; then
+        summary_set final_result PASS_BOOTLOADER_RECAPTURED_AWAITING_ADB
+        summary_set exit_status 0
+        exit 0
+    fi
+
+    summary_set final_result "FAIL_BOOTLOADER_RECAPTURE_${last_action_result:-UNKNOWN}"
+    summary_set exit_status 4
+    exit 4
+}
+
+run_qualification_chain() {
+    local action_stamp action_log action_summary action_rc
+
+    action_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    action_log="$RUN_DIR/qualification-chain-$action_stamp.log"
+    last_action=qualification_chain_execute
+
+    set +e
+    ANDROID_SERIAL="$ADB_SERIAL" \
+    FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
+    EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+    EXPECTED_FASTBOOT_PRODUCT="$EXPECTED_FASTBOOT_PRODUCT" \
+    "$SCRIPT_DIR/run-p-lavender-postrestore-qualification-chain.sh" --execute >"$action_log" 2>&1
+    action_rc=$?
+    set -e
+
+    action_summary="$(latest_summary "$EXPOSE_BUILD_ROOT/firmware/pixel-10a/p-lavender-qualification-chain-runs")"
+    last_action_result="$(summary_value result "$action_summary")"
+    summary_set action "$last_action"
+    summary_set action_log "$action_log"
+    summary_set action_exit_code "$action_rc"
+    summary_set action_summary "${action_summary:-missing}"
+    summary_set action_result "${last_action_result:-missing}"
+
+    if [ "$action_rc" -eq 0 ] && [ "$last_action_result" = "PASS_QUALIFICATION_SMOKE" ]; then
+        summary_set final_result PASS_QUALIFICATION_SMOKE
+        summary_set exit_status 0
+        exit 0
+    fi
+
+    summary_set final_result "FAIL_QUALIFICATION_${last_action_result:-UNKNOWN}"
+    summary_set exit_status 5
+    exit 5
+}
+
+require_command adb
+require_command fastboot
+require_command awk
+require_command readlink
+
+RUN_DIR="$STATUS_ROOT/$STAMP"
+SUMMARY_FILE="$RUN_DIR/summary.txt"
+PROGRESS_FILE="$RUN_DIR/progress.txt"
+mkdir -p "$RUN_DIR"
+ln -sfn "$STAMP" "$STATUS_ROOT/latest"
+ln -sfn "$STAMP/progress.txt" "$STATUS_ROOT/latest-progress.txt"
+
+{
+    echo "timestamp_utc=$STAMP"
+    echo "execute=$EXECUTE"
+    echo "status_root=$STATUS_ROOT"
+    echo "run_dir=$RUN_DIR"
+    echo "progress_file=$PROGRESS_FILE"
+    echo "interval_seconds=$INTERVAL_SECONDS"
+    echo "max_iterations=$MAX_ITERATIONS"
+    echo "android_serial=$ADB_SERIAL"
+    echo "fastboot_serial=$FASTBOOT_SERIAL"
+    echo "expected_adb_product=$EXPECTED_ADB_PRODUCT"
+    echo "expected_fastboot_product=$EXPECTED_FASTBOOT_PRODUCT"
+} >"$SUMMARY_FILE"
+
+last_action=none
+last_action_result=none
+checker_rc=missing
+lane_status=missing
+recapture_result=missing
+qualification_result=missing
+d6_audit_result=missing
+status_file=missing
+log_file=missing
+
+iteration=1
+while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
+    iter_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    run_status_check
+    write_progress
+
+    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s qualification_result=%s d6_audit_result=%s action=%s status_file=%s\n' \
+        "$iteration" "$checker_rc" "${lane_status:-missing}" "${recapture_result:-missing}" \
+        "${qualification_result:-missing}" "${d6_audit_result:-missing}" "$last_action" "$status_file"
+
+    if { [ "$checker_rc" -ne 0 ] && [ "$checker_rc" -ne 3 ]; } ||
+        [ -z "$lane_status" ] ||
+        [ "$lane_status" = missing ]; then
+        summary_set final_result ERROR_STATUS_CHECK
+        summary_set final_iteration "$iteration"
+        summary_set final_checker_rc "$checker_rc"
+        summary_set final_status_file "$status_file"
+        summary_set exit_status 1
+        exit 1
+    fi
+
+    case "$lane_status" in
+        READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN|READY_FOR_QUALIFICATION_CHAIN)
+            if [ "$EXECUTE" != "yes" ]; then
+                summary_set final_result DRY_RUN_WOULD_RUN_QUALIFICATION_CHAIN
+                summary_set final_iteration "$iteration"
+                summary_set final_status_file "$status_file"
+                summary_set exit_status 0
+                exit 0
+            fi
+            run_qualification_chain
+            ;;
+        READY_FOR_BOOTLOADER_ONLY_RECAPTURE)
+            if [ "$EXECUTE" != "yes" ]; then
+                summary_set final_result DRY_RUN_WOULD_RUN_BOOTLOADER_RECAPTURE
+                summary_set final_iteration "$iteration"
+                summary_set final_status_file "$status_file"
+                summary_set exit_status 0
+                exit 0
+            fi
+            run_bootloader_recapture
+            ;;
+        QUALIFICATION_SMOKE_PASSED_READY_FOR_NEXT_D6_GATE)
+            summary_set final_result QUALIFICATION_SMOKE_PASSED_READY_FOR_NEXT_D6_GATE
+            summary_set final_iteration "$iteration"
+            summary_set final_status_file "$status_file"
+            summary_set exit_status 0
+            exit 0
+            ;;
+    esac
+
+    if [ "$iteration" -lt "$MAX_ITERATIONS" ]; then
+        sleep "$INTERVAL_SECONDS"
+    fi
+    iteration=$((iteration + 1))
+done
+
+summary_set final_result TIMEOUT_NO_RUNNABLE_TRANSPORT
+summary_set final_iteration "$MAX_ITERATIONS"
+summary_set final_lane_status "$lane_status"
+summary_set final_recapture_result "$recapture_result"
+summary_set final_qualification_result "$qualification_result"
+summary_set final_d6_audit_result "$d6_audit_result"
+summary_set final_status_file "$status_file"
+summary_set exit_status 3
+exit 3
