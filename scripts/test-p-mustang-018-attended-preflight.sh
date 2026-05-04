@@ -173,6 +173,7 @@ run_case() {
     local actual_claim_plan_command
     local actual_preflight_ready_check
     local actual_source_ref
+    local actual_summary_source_ref
     local actual_lock_source_ref
     local actual_review_packet_status
     local actual_review_packet_result
@@ -190,6 +191,7 @@ run_case() {
         P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
+        P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e
@@ -209,6 +211,7 @@ run_case() {
     actual_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
     actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
+    actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
     actual_lock_source_ref="$(summary_value mustang_018_lock_build-machine-adb-server_source_ref "$status_file")"
     actual_review_packet_status="$(summary_value mustang_018_review_packet_status "$status_file")"
     actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
@@ -223,6 +226,7 @@ run_case() {
     assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
+    assert_eq "$name summary source ref" fixture-source-ref "$actual_summary_source_ref"
     assert_eq "$name lock source ref" fixture-source-ref "$actual_lock_source_ref"
     assert_eq "$name review packet status" ready "$actual_review_packet_status"
     assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
@@ -268,6 +272,7 @@ run_wrapper_selection_case() {
         P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
         P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
+        P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e

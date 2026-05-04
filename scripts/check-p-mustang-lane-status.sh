@@ -54,6 +54,14 @@ MUSTANG_018_REQUIRED_LOCK_RESOURCES="build-machine-adb-server,build-machine-fast
 MUSTANG_018_ATTENDED_EXECUTE_COMMAND="./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute"
 MUSTANG_018_CLAIM_PLAN_COMMAND="./scripts/print-p-mustang-018-claim-plan.sh"
 MUSTANG_018_PREFLIGHT_READY_CHECK="mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE"
+MUSTANG_018_STATUS_SOURCE_REF="${P_MUSTANG_STATUS_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
+MUSTANG_018_STATUS_SOURCE_REF_STATUS=local_git_head
+if [ -n "${P_MUSTANG_STATUS_SOURCE_REF:-}" ]; then
+    MUSTANG_018_STATUS_SOURCE_REF_STATUS=env_override
+elif [ -z "$MUSTANG_018_STATUS_SOURCE_REF" ]; then
+    MUSTANG_018_STATUS_SOURCE_REF=missing
+    MUSTANG_018_STATUS_SOURCE_REF_STATUS=missing
+fi
 GREEN_SUPERVISOR_PROGRESS="${P_GREEN_SUPERVISOR_PROGRESS:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest-progress.txt}"
 GREEN_SUPERVISOR_SUMMARY="${P_GREEN_SUPERVISOR_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest/summary.txt}"
 GREEN_SUPERVISOR_MAX_AGE_SECONDS="${P_GREEN_SUPERVISOR_MAX_AGE_SECONDS:-900}"
@@ -413,8 +421,10 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_probe_boot_force_usb_comm_capable "$(mustang_018_summary_value_or_missing probe_boot_force_usb_comm_capable)"
     write_status mustang_018_probe_boot_cmdline_append "$(mustang_018_summary_value_or_missing probe_boot_cmdline_append)"
     write_status mustang_018_artifact_sha256s_status "$(mustang_018_summary_value_or_missing artifact_sha256s_status)"
-    write_status mustang_018_source_ref "$(mustang_018_summary_value_or_missing source_ref)"
-    write_status mustang_018_source_ref_status "$(mustang_018_summary_value_or_missing source_ref_status)"
+    write_status mustang_018_summary_source_ref "$(mustang_018_summary_value_or_missing source_ref)"
+    write_status mustang_018_summary_source_ref_status "$(mustang_018_summary_value_or_missing source_ref_status)"
+    write_status mustang_018_source_ref "$MUSTANG_018_STATUS_SOURCE_REF"
+    write_status mustang_018_source_ref_status "$MUSTANG_018_STATUS_SOURCE_REF_STATUS"
     write_status mustang_018_board_operator_status "$(mustang_018_summary_value_or_missing board_operator_status)"
     write_status mustang_018_board_operator_lane "$(mustang_018_summary_value_or_missing board_operator_lane)"
     write_status mustang_018_board_operator_expires "$(mustang_018_summary_value_or_missing board_operator_expires)"
@@ -452,8 +462,10 @@ else
     write_status mustang_018_probe_boot_force_usb_comm_capable missing
     write_status mustang_018_probe_boot_cmdline_append missing
     write_status mustang_018_artifact_sha256s_status missing
-    write_status mustang_018_source_ref missing
-    write_status mustang_018_source_ref_status missing
+    write_status mustang_018_summary_source_ref missing
+    write_status mustang_018_summary_source_ref_status missing
+    write_status mustang_018_source_ref "$MUSTANG_018_STATUS_SOURCE_REF"
+    write_status mustang_018_source_ref_status "$MUSTANG_018_STATUS_SOURCE_REF_STATUS"
     write_status mustang_018_board_operator_status missing
     write_status mustang_018_board_operator_lane missing
     write_status mustang_018_board_operator_expires missing
