@@ -1,0 +1,138 @@
+#!/bin/bash
+# Expose OS - fixture test for P-MUSTANG watcher source-ref status-change env.
+# @ref LLP 0134#p-mustang - Porcelain unattended watchers may alert, but must not run phone commands.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+assert_eq() {
+    local label="$1"
+    local expected="$2"
+    local actual="$3"
+
+    if [ "$actual" != "$expected" ]; then
+        echo "FAIL $label: expected '$expected', got '$actual'" >&2
+        exit 1
+    fi
+}
+
+assert_file_contains() {
+    local label="$1"
+    local needle="$2"
+    local file="$3"
+
+    if ! grep -Fqx "$needle" "$file"; then
+        echo "FAIL $label: missing '$needle' in $file" >&2
+        exit 1
+    fi
+}
+
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-watcher-source-ref-env-test.XXXXXX")"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+
+STATUS_CHECKER="$TMP_ROOT/status-checker.sh"
+ENV_CAPTURE="$TMP_ROOT/capture-env.sh"
+ENV_OUTPUT="$TMP_ROOT/status-change-env.txt"
+STATUS_ROOT="$TMP_ROOT/watch"
+STDOUT="$TMP_ROOT/stdout.txt"
+STDERR="$TMP_ROOT/stderr.txt"
+
+cat >"$STATUS_CHECKER" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+status_file=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --status-file)
+            status_file="$2"
+            shift 2
+            ;;
+        --check-device)
+            echo "ERROR: fixture status checker must not receive --check-device" >&2
+            exit 1
+            ;;
+        *)
+            echo "ERROR: unknown fixture argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+[ -n "$status_file" ] || { echo "ERROR: missing --status-file" >&2; exit 2; }
+mkdir -p "$(dirname "$status_file")"
+cat >"$status_file" <<'STATUS'
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
+mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+mustang_018_gate_gap_count=0
+mustang_018_summary_source_ref=fixture-summary-source-ref
+mustang_018_summary_source_ref_status=fixture
+mustang_018_source_ref=fixture-current-source-ref
+mustang_018_source_ref_status=fixture
+mustang_018_attended_preflight_status=BLOCKED_018_CLAIMS_OR_LOCKS
+mustang_018_attended_preflight_gap_count=1
+mustang_018_attended_preflight_gaps=lock_pixel-destructive-write_source_ref_mismatch
+mustang_018_required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
+mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
+mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+STATUS
+exit 3
+EOF
+chmod +x "$STATUS_CHECKER"
+
+cat >"$ENV_CAPTURE" <<EOF
+#!/bin/bash
+set -euo pipefail
+env | sort >'$ENV_OUTPUT'
+EOF
+chmod +x "$ENV_CAPTURE"
+
+set +e
+P_MUSTANG_STATUS_CHECKER="$STATUS_CHECKER" \
+    "$REPO_ROOT/scripts/watch-p-mustang-lane-status.sh" \
+    --status-root "$STATUS_ROOT" \
+    --interval-seconds 1 \
+    --max-iterations 1 \
+    --baseline-status FORCE_STATUS_CHANGE \
+    --status-change-command "$ENV_CAPTURE" \
+    >"$STDOUT" 2>"$STDERR"
+rc=$?
+set -e
+
+assert_eq watcher_rc 0 "$rc"
+assert_eq final_result STATUS_CHANGED "$(summary_value final_result "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_source_ref fixture-current-source-ref "$(summary_value final_mustang_018_source_ref "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_source_ref_blocker yes "$(summary_value final_source_ref_blocker "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_source_ref_blockers pixel-destructive-write "$(summary_value final_source_ref_blockers "$STATUS_ROOT/latest/summary.txt")"
+assert_eq progress_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/progress.txt")"
+assert_eq blocker_summary_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
+assert_eq blocker_summary_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
+assert_eq command_rc 0 "$(summary_value final_status_change_command_rc "$STATUS_ROOT/latest/summary.txt")"
+blocker_summary_file="$(summary_value final_blocker_summary_file "$STATUS_ROOT/latest/summary.txt")"
+
+assert_file_contains env_summary_ref P_MUSTANG_018_SUMMARY_SOURCE_REF=fixture-summary-source-ref "$ENV_OUTPUT"
+assert_file_contains env_source_ref P_MUSTANG_018_SOURCE_REF=fixture-current-source-ref "$ENV_OUTPUT"
+assert_file_contains env_source_ref_status P_MUSTANG_018_SOURCE_REF_STATUS=fixture "$ENV_OUTPUT"
+assert_file_contains env_source_ref_blocker P_MUSTANG_018_SOURCE_REF_BLOCKER=yes "$ENV_OUTPUT"
+assert_file_contains env_source_ref_blockers P_MUSTANG_018_SOURCE_REF_BLOCKERS=pixel-destructive-write "$ENV_OUTPUT"
+assert_file_contains env_blocker_file "P_MUSTANG_BLOCKER_SUMMARY_FILE=$blocker_summary_file" "$ENV_OUTPUT"
+
+grep -Fq "mustang_018_source_ref=fixture-current-source-ref" "$STDOUT"
+grep -Fq "source_ref_blocker=yes" "$STDOUT"
+
+echo "PASS p-mustang-watcher-source-ref-env"

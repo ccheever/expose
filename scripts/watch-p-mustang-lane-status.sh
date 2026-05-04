@@ -25,6 +25,11 @@ Options:
                           by default.
   -h, --help              Show this help.
 
+Environment:
+  P_MUSTANG_STATUS_CHECKER
+                          Override the status checker command for fixture
+                          tests. The command must accept --status-file.
+
 Exit status:
   0  Lane status changed from the baseline status.
   3  Max iterations reached while still blocked at the baseline status.
@@ -113,6 +118,7 @@ RUN_DIR="$STATUS_ROOT/$STAMP"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
 PROGRESS_FILE="$RUN_DIR/progress.txt"
 BLOCKER_SUMMARIZER="$SCRIPT_DIR/summarize-p-mustang-018-blocker.sh"
+STATUS_CHECKER="${P_MUSTANG_STATUS_CHECKER:-$SCRIPT_DIR/check-p-mustang-lane-status.sh}"
 mkdir -p "$RUN_DIR"
 ln -sfn "$STAMP" "$STATUS_ROOT/latest"
 ln -sfn "$STAMP/progress.txt" "$STATUS_ROOT/latest-progress.txt"
@@ -511,7 +517,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     fi
 
     set +e
-    "$SCRIPT_DIR/check-p-mustang-lane-status.sh" "${args[@]}" >"$log_file" 2>&1
+    "$STATUS_CHECKER" "${args[@]}" >"$log_file" 2>&1
     checker_rc=$?
     set -e
 
