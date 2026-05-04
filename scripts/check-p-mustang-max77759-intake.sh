@@ -16,6 +16,7 @@ DEFAULT_ROOTFS_SOURCE_REF="601d934caedf0c7d55796c519715fc37c4cd5dc5"
 DEFAULT_ROOTFS_DOC_PATH="docs/pixel-rootfs-target-decision.md"
 DEFAULT_GREEN_CHAIN_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt"
 DEFAULT_GREEN_STATUS_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status/latest.txt"
+DEFAULT_GREEN_MAX77759_REVIEW_LOG="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 EXPECTED_FINGERPRINT="${EXPECTED_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
 EXPECTED_ROOTFS_SOURCE_REF="${EXPECTED_ROOTFS_SOURCE_REF:-}"
@@ -43,8 +44,13 @@ Options:
                             default: $DEFAULT_GREEN_CHAIN_SUMMARY
   --green-status-file FILE  Read P-GREEN lane status checker output
                             default: $DEFAULT_GREEN_STATUS_FILE
+  --green-max77759-review-log FILE
+                            Read P-GREEN MAX77759 handoff review output
+                            default: $DEFAULT_GREEN_MAX77759_REVIEW_LOG
   --skip-green-chain        Do not report P-GREEN qualification-chain status
   --skip-green-status       Do not report P-GREEN lane status checker output
+  --skip-green-max77759-review
+                            Do not require reviewed P-GREEN handoff output
   --skip-artifacts          Do not check host-side Green artifact hashes
   --skip-d6-audit           Do not run the D6 completion audit
   --check-device            Also run serial-pinned read-only ADB/fastboot stock check
@@ -72,8 +78,10 @@ rootfs_expected_source_ref="$EXPECTED_ROOTFS_SOURCE_REF"
 rootfs_expected_doc_path="$EXPECTED_ROOTFS_DOC_PATH"
 green_chain_summary="$DEFAULT_GREEN_CHAIN_SUMMARY"
 green_status_file="$DEFAULT_GREEN_STATUS_FILE"
+green_max77759_review_log="$DEFAULT_GREEN_MAX77759_REVIEW_LOG"
 skip_green_chain=no
 skip_green_status=no
+skip_green_max77759_review=no
 skip_artifacts=no
 skip_d6_audit=no
 check_device=no
@@ -121,12 +129,21 @@ while [ "$#" -gt 0 ]; do
             green_status_file="$2"
             shift 2
             ;;
+        --green-max77759-review-log)
+            [ "$#" -ge 2 ] || { echo "ERROR: --green-max77759-review-log needs a value" >&2; exit 2; }
+            green_max77759_review_log="$2"
+            shift 2
+            ;;
         --skip-green-chain)
             skip_green_chain=yes
             shift
             ;;
         --skip-green-status)
             skip_green_status=yes
+            shift
+            ;;
+        --skip-green-max77759-review)
+            skip_green_max77759_review=yes
             shift
             ;;
         --skip-artifacts)
@@ -261,6 +278,9 @@ fi
 if [ "$skip_green_status" != yes ]; then
     echo "green_status_file=$green_status_file"
 fi
+if [ "$skip_green_max77759_review" != yes ]; then
+    echo "green_max77759_review_log=$green_max77759_review_log"
+fi
 echo
 
 artifact_gaps_before="$gap_count"
@@ -360,6 +380,51 @@ else
     green_status_max77759_gate_gap_count="$(parse_field "$green_status_file" max77759_gate_gap_count)"
     status_line INFO green_lane_status \
         "lane_status=$green_status_lane recapture=$green_status_recapture_result qualification=$green_status_qualification_result max77759=$green_status_max77759_result gaps=$green_status_max77759_gate_gap_count"
+fi
+
+green_max77759_review_result=skipped
+green_max77759_review_pass_count=skipped
+green_max77759_review_gap_count=skipped
+green_max77759_review_candidate_verdict=skipped
+green_max77759_review_candidate_downstream=skipped
+green_max77759_review_candidate_hid=skipped
+green_max77759_review_candidate_input=skipped
+green_max77759_review_candidate_usb_comm_true=skipped
+green_max77759_review_passed=no
+
+if [ "$skip_green_max77759_review" = yes ]; then
+    green_max77759_review_passed=skipped
+    status_line INFO green_max77759_review "skipped"
+elif [ ! -f "$green_max77759_review_log" ]; then
+    green_max77759_review_result=missing
+    green_max77759_review_pass_count=missing
+    green_max77759_review_gap_count=missing
+    green_max77759_review_candidate_verdict=missing
+    green_max77759_review_candidate_downstream=missing
+    green_max77759_review_candidate_hid=missing
+    green_max77759_review_candidate_input=missing
+    green_max77759_review_candidate_usb_comm_true=missing
+    status_line INFO green_max77759_review "missing $green_max77759_review_log"
+else
+    green_max77759_review_result="$(parse_field "$green_max77759_review_log" result)"
+    green_max77759_review_pass_count="$(parse_field "$green_max77759_review_log" pass_count)"
+    green_max77759_review_gap_count="$(parse_field "$green_max77759_review_log" gap_count)"
+    green_max77759_review_candidate_verdict="$(parse_field "$green_max77759_review_log" candidate_verdict)"
+    green_max77759_review_candidate_downstream="$(parse_field "$green_max77759_review_log" candidate_downstream)"
+    green_max77759_review_candidate_hid="$(parse_field "$green_max77759_review_log" candidate_hid)"
+    green_max77759_review_candidate_input="$(parse_field "$green_max77759_review_log" candidate_input)"
+    green_max77759_review_candidate_usb_comm_true="$(parse_field "$green_max77759_review_log" candidate_usb_comm_true)"
+    case "$green_max77759_review_result" in
+        PASS_D4_KEYBOARD_CANDIDATE_NOT_D6|PASS_MAX77759_USB_DELTA_NOT_D6)
+            green_max77759_review_passed=yes
+            status_line PASS green_max77759_review \
+                "result=$green_max77759_review_result verdict=$green_max77759_review_candidate_verdict"
+            ;;
+        *)
+            status_line INFO green_max77759_review \
+                "result=$green_max77759_review_result verdict=$green_max77759_review_candidate_verdict"
+            ;;
+    esac
 fi
 
 gate_ready=0
@@ -514,6 +579,16 @@ finish() {
             echo "green_status_qualification_result=$green_status_qualification_result"
             echo "green_status_max77759_result=$green_status_max77759_result"
             echo "green_status_max77759_gate_gap_count=$green_status_max77759_gate_gap_count"
+            echo "green_max77759_review_log=$green_max77759_review_log"
+            echo "green_max77759_review_result=$green_max77759_review_result"
+            echo "green_max77759_review_pass_count=$green_max77759_review_pass_count"
+            echo "green_max77759_review_gap_count=$green_max77759_review_gap_count"
+            echo "green_max77759_review_candidate_verdict=$green_max77759_review_candidate_verdict"
+            echo "green_max77759_review_candidate_downstream=$green_max77759_review_candidate_downstream"
+            echo "green_max77759_review_candidate_hid=$green_max77759_review_candidate_hid"
+            echo "green_max77759_review_candidate_input=$green_max77759_review_candidate_input"
+            echo "green_max77759_review_candidate_usb_comm_true=$green_max77759_review_candidate_usb_comm_true"
+            echo "green_max77759_review_passed=$green_max77759_review_passed"
             echo "pass_count=$pass_count"
             echo "gap_count=$gap_count"
             echo "info_count=$info_count"
@@ -537,11 +612,21 @@ if [ "$artifact_gaps" -gt 0 ]; then
 fi
 
 if [ "$gate_malformed" -gt 0 ]; then
+    if [ "$green_max77759_review_result" = FAIL_MATCHES_BASELINE_SPLIT ]; then
+        finish BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE 3
+    fi
     finish ERROR_MALFORMED_CANDIDATE 1
 fi
 
 if [ "$gate_ready" -gt 0 ]; then
+    if [ "$skip_green_max77759_review" != yes ] && [ "$green_max77759_review_passed" != yes ]; then
+        finish BLOCKED_GREEN_MAX77759_REVIEW_REQUIRED 3
+    fi
     finish READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL 0
+fi
+
+if [ "$green_max77759_review_result" = FAIL_MATCHES_BASELINE_SPLIT ]; then
+    finish BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE 3
 fi
 
 finish BLOCKED_NO_READY_GREEN_CANDIDATE 3

@@ -25,6 +25,8 @@ Environment:
                        Optional P-GREEN supervisor summary file.
   P_GREEN_SUPERVISOR_MAX_AGE_SECONDS
                        Defaults to 900. Stale progress changes lane status.
+  P_GREEN_MAX77759_REVIEW_LOG
+                       Optional P-GREEN MAX77759 handoff review output.
 EOF
 }
 
@@ -38,6 +40,7 @@ EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 GREEN_SUPERVISOR_PROGRESS="${P_GREEN_SUPERVISOR_PROGRESS:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest-progress.txt}"
 GREEN_SUPERVISOR_SUMMARY="${P_GREEN_SUPERVISOR_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest/summary.txt}"
 GREEN_SUPERVISOR_MAX_AGE_SECONDS="${P_GREEN_SUPERVISOR_MAX_AGE_SECONDS:-900}"
+GREEN_MAX77759_REVIEW_LOG="${P_GREEN_MAX77759_REVIEW_LOG:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -258,6 +261,7 @@ write_status green_next_operator_action "$GREEN_NEXT_OPERATOR_ACTION"
 intake_args=(
     --status-file "$INTAKE_STATUS_FILE"
     --green-status-file "$GREEN_STATUS_FILE"
+    --green-max77759-review-log "$GREEN_MAX77759_REVIEW_LOG"
 )
 if [ "$CHECK_DEVICE" = yes ]; then
     intake_args+=(--check-device)
@@ -274,6 +278,16 @@ write_status intake_artifact_gaps "$(summary_value artifact_gaps "$INTAKE_STATUS
 write_status intake_gap_count "$(summary_value gap_count "$INTAKE_STATUS_FILE")"
 write_status intake_pass_count "$(summary_value pass_count "$INTAKE_STATUS_FILE")"
 write_status intake_exit_status "$(summary_value exit_status "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_log "$GREEN_MAX77759_REVIEW_LOG"
+write_status green_max77759_review_result "$(summary_value green_max77759_review_result "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_pass_count "$(summary_value green_max77759_review_pass_count "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_gap_count "$(summary_value green_max77759_review_gap_count "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_candidate_verdict "$(summary_value green_max77759_review_candidate_verdict "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_candidate_downstream "$(summary_value green_max77759_review_candidate_downstream "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_candidate_hid "$(summary_value green_max77759_review_candidate_hid "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_candidate_input "$(summary_value green_max77759_review_candidate_input "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_candidate_usb_comm_true "$(summary_value green_max77759_review_candidate_usb_comm_true "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_passed "$(summary_value green_max77759_review_passed "$INTAKE_STATUS_FILE")"
 write_status d6_audit_result "$(summary_value d6_audit_result "$INTAKE_STATUS_FILE")"
 write_status d6_audit_gap_count "$(summary_value d6_audit_gap_count "$INTAKE_STATUS_FILE")"
 write_status d6_audit_pass_count "$(summary_value d6_audit_pass_count "$INTAKE_STATUS_FILE")"
@@ -316,6 +330,14 @@ case "$INTAKE_RESULT" in
                 LANE_STATUS=BLOCKED_NO_READY_GREEN_CANDIDATE
                 ;;
         esac
+        EXIT_STATUS=3
+        ;;
+    BLOCKED_GREEN_MAX77759_REVIEW_REQUIRED)
+        LANE_STATUS=BLOCKED_GREEN_MAX77759_REVIEW_REQUIRED
+        EXIT_STATUS=3
+        ;;
+    BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE)
+        LANE_STATUS=BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE
         EXIT_STATUS=3
         ;;
     *)

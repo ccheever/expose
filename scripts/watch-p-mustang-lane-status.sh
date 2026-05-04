@@ -151,6 +151,8 @@ write_progress() {
         echo "green_recapture_result=${last_green_recapture_result:-missing}"
         echo "green_qualification_result=${last_green_qualification_result:-missing}"
         echo "green_max77759_result=${last_green_max77759_result:-missing}"
+        echo "green_max77759_review_result=${last_green_max77759_review_result:-missing}"
+        echo "green_max77759_review_passed=${last_green_max77759_review_passed:-missing}"
         echo "green_d6_audit_result=${last_green_d6_audit_result:-missing}"
         echo "green_d6_audit_gap_count=${last_green_d6_audit_gap_count:-missing}"
         echo "intake_result=${last_intake_result:-missing}"
@@ -186,6 +188,8 @@ run_status_change_command() {
         P_MUSTANG_GREEN_RECAPTURE_RESULT="$last_green_recapture_result" \
         P_MUSTANG_GREEN_QUALIFICATION_RESULT="$last_green_qualification_result" \
         P_MUSTANG_GREEN_MAX77759_RESULT="$last_green_max77759_result" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_RESULT="$last_green_max77759_review_result" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_PASSED="$last_green_max77759_review_passed" \
         P_MUSTANG_GREEN_D6_AUDIT_RESULT="$last_green_d6_audit_result" \
         P_MUSTANG_GREEN_D6_AUDIT_GAP_COUNT="$last_green_d6_audit_gap_count" \
         P_MUSTANG_INTAKE_RESULT="$last_intake_result" \
@@ -230,6 +234,8 @@ last_green_next_operator_action=missing
 last_green_recapture_result=missing
 last_green_qualification_result=missing
 last_green_max77759_result=missing
+last_green_max77759_review_result=missing
+last_green_max77759_review_passed=missing
 last_green_d6_audit_result=missing
 last_green_d6_audit_gap_count=missing
 last_intake_result=missing
@@ -268,6 +274,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_green_recapture_result="$(summary_value green_recapture_result "$status_file")"
         last_green_qualification_result="$(summary_value green_qualification_result "$status_file")"
         last_green_max77759_result="$(summary_value green_max77759_result "$status_file")"
+        last_green_max77759_review_result="$(summary_value green_max77759_review_result "$status_file")"
+        last_green_max77759_review_passed="$(summary_value green_max77759_review_passed "$status_file")"
         last_green_d6_audit_result="$(summary_value green_d6_audit_result "$status_file")"
         last_green_d6_audit_gap_count="$(summary_value green_d6_audit_gap_count "$status_file")"
         last_intake_result="$(summary_value intake_result "$status_file")"
@@ -288,6 +296,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_green_recapture_result=missing
         last_green_qualification_result=missing
         last_green_max77759_result=missing
+        last_green_max77759_review_result=missing
+        last_green_max77759_review_passed=missing
         last_green_d6_audit_result=missing
         last_green_d6_audit_gap_count=missing
         last_intake_result=missing
@@ -295,7 +305,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_d6_audit_gap_count=missing
     fi
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_green_status_source:-missing}" \
         "${last_green_supervisor_status_check_timeout_seconds:-missing}" \
         "${last_green_supervisor_final_result:-missing}" "${last_green_supervisor_action_result:-missing}" \
@@ -305,6 +315,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_green_next_operator_action:-missing}" \
         "${last_green_recapture_result:-missing}" "${last_green_qualification_result:-missing}" \
         "${last_green_max77759_result:-missing}" \
+        "${last_green_max77759_review_result:-missing}" "${last_green_max77759_review_passed:-missing}" \
         "${last_green_d6_audit_result:-missing}" "${last_green_d6_audit_gap_count:-missing}" \
         "${last_intake_result:-missing}" \
         "${last_d6_audit_result:-missing}" "${last_d6_audit_gap_count:-missing}" "$status_file"
