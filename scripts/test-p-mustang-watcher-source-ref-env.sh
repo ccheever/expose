@@ -108,12 +108,16 @@ mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_phone_run_authorized=no
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_source_ref=fixture-d6-source-ref
+d6_audit_source_ref_status=fixture
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
 d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
 d6_audit_log=/tmp/fixture-d6-audit.txt
 d6_audit_effective_authority=build_machine_wakeup_wrapper
 d6_audit_effective_result=FAIL_D6_INCOMPLETE
+d6_audit_effective_source_ref=fixture-d6-effective-source-ref
+d6_audit_effective_source_ref_status=fixture-effective
 d6_audit_effective_gap_count=25
 d6_audit_effective_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
 d6_audit_effective_log=/tmp/wrapper-d6-audit.txt
@@ -168,15 +172,24 @@ assert_eq progress_remote_green_lane BLOCKED_TARGET_ABSENT "$(summary_value must
 assert_eq progress_remote_green_age 3121 "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_age_seconds "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_green_stale yes "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_green_next pixel_role_switch_supplier_bind_followup "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_d6_source_ref fixture-d6-source-ref "$(summary_value d6_audit_source_ref "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_d6_source_ref_status fixture "$(summary_value d6_audit_source_ref_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_minimum_next_step "$STATUS_ROOT/latest/progress.txt")"
+assert_eq final_d6_source_ref fixture-d6-source-ref "$(summary_value final_d6_audit_source_ref "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_d6_source_ref_status fixture "$(summary_value final_d6_audit_source_ref_status "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value final_d6_audit_gap_keys "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value final_d6_audit_minimum_next_step "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_d6_effective_authority build_machine_wakeup_wrapper "$(summary_value d6_audit_effective_authority "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_d6_effective_source_ref fixture-d6-effective-source-ref "$(summary_value d6_audit_effective_source_ref "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_d6_effective_source_ref_status fixture-effective "$(summary_value d6_audit_effective_source_ref_status "$STATUS_ROOT/latest/progress.txt")"
+assert_eq final_d6_effective_source_ref fixture-d6-effective-source-ref "$(summary_value final_d6_audit_effective_source_ref "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_d6_effective_source_ref_status fixture-effective "$(summary_value final_d6_audit_effective_source_ref_status "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_d6_effective_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value final_d6_audit_effective_minimum_next_step "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/progress.txt")"
 assert_eq blocker_summary_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
+assert_eq blocker_summary_d6_effective_ref fixture-d6-effective-source-ref "$(summary_value d6_audit_effective_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq command_rc 0 "$(summary_value final_status_change_command_rc "$STATUS_ROOT/latest/summary.txt")"
 blocker_summary_file="$(summary_value final_blocker_summary_file "$STATUS_ROOT/latest/summary.txt")"
 
@@ -194,11 +207,15 @@ assert_file_contains env_remote_green_latest P_MUSTANG_018_BUILD_MACHINE_WAKEUP_
 assert_file_contains env_remote_green_stale P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_LATEST_STALE=yes "$ENV_OUTPUT"
 assert_file_contains env_remote_green_review P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_REVIEW_FRESHNESS_RESULT=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$ENV_OUTPUT"
 assert_file_contains env_remote_green_authorized P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_REVIEW_PHONE_RUN_AUTHORIZED=no "$ENV_OUTPUT"
+assert_file_contains env_d6_source_ref P_MUSTANG_D6_AUDIT_SOURCE_REF=fixture-d6-source-ref "$ENV_OUTPUT"
+assert_file_contains env_d6_source_ref_status P_MUSTANG_D6_AUDIT_SOURCE_REF_STATUS=fixture "$ENV_OUTPUT"
 assert_file_contains env_d6_gap_keys P_MUSTANG_D6_AUDIT_GAP_KEYS=manifest:keyboard_shell_input,rootfs_write_readback "$ENV_OUTPUT"
 assert_file_contains env_d6_next P_MUSTANG_D6_AUDIT_MINIMUM_NEXT_STEP=attended_018_module_bind_audit_before_rootfs_persistence "$ENV_OUTPUT"
 assert_file_contains env_d6_log P_MUSTANG_D6_AUDIT_LOG=/tmp/fixture-d6-audit.txt "$ENV_OUTPUT"
 assert_file_contains env_d6_effective_authority P_MUSTANG_D6_AUDIT_EFFECTIVE_AUTHORITY=build_machine_wakeup_wrapper "$ENV_OUTPUT"
 assert_file_contains env_d6_effective_result P_MUSTANG_D6_AUDIT_EFFECTIVE_RESULT=FAIL_D6_INCOMPLETE "$ENV_OUTPUT"
+assert_file_contains env_d6_effective_source_ref P_MUSTANG_D6_AUDIT_EFFECTIVE_SOURCE_REF=fixture-d6-effective-source-ref "$ENV_OUTPUT"
+assert_file_contains env_d6_effective_source_ref_status P_MUSTANG_D6_AUDIT_EFFECTIVE_SOURCE_REF_STATUS=fixture-effective "$ENV_OUTPUT"
 assert_file_contains env_d6_effective_next P_MUSTANG_D6_AUDIT_EFFECTIVE_MINIMUM_NEXT_STEP=attended_018_module_bind_audit_before_rootfs_persistence "$ENV_OUTPUT"
 assert_file_contains env_source_ref_blocker P_MUSTANG_018_SOURCE_REF_BLOCKER=yes "$ENV_OUTPUT"
 assert_file_contains env_source_ref_blockers P_MUSTANG_018_SOURCE_REF_BLOCKERS=pixel-destructive-write "$ENV_OUTPUT"
@@ -209,6 +226,8 @@ grep -Fq "mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wake
 grep -Fq "mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=P-GREEN" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes" "$STDOUT"
+grep -Fq "d6_audit_source_ref=fixture-d6-source-ref" "$STDOUT"
+grep -Fq "d6_audit_effective_source_ref=fixture-d6-effective-source-ref" "$STDOUT"
 grep -Fq "source_ref_blocker=yes" "$STDOUT"
 
 echo "PASS p-mustang-watcher-source-ref-env"

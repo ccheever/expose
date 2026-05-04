@@ -258,12 +258,16 @@ write_progress() {
         echo "green_d6_audit_gap_count=${last_green_d6_audit_gap_count:-missing}"
         echo "intake_result=${last_intake_result:-missing}"
         echo "d6_audit_result=${last_d6_audit_result:-missing}"
+        echo "d6_audit_source_ref=${last_d6_audit_source_ref:-missing}"
+        echo "d6_audit_source_ref_status=${last_d6_audit_source_ref_status:-missing}"
         echo "d6_audit_gap_count=${last_d6_audit_gap_count:-missing}"
         echo "d6_audit_gap_keys=${last_d6_audit_gap_keys:-missing}"
         echo "d6_audit_minimum_next_step=${last_d6_audit_minimum_next_step:-missing}"
         echo "d6_audit_log=${last_d6_audit_log:-missing}"
         echo "d6_audit_effective_authority=${last_d6_audit_effective_authority:-missing}"
         echo "d6_audit_effective_result=${last_d6_audit_effective_result:-missing}"
+        echo "d6_audit_effective_source_ref=${last_d6_audit_effective_source_ref:-missing}"
+        echo "d6_audit_effective_source_ref_status=${last_d6_audit_effective_source_ref_status:-missing}"
         echo "d6_audit_effective_gap_count=${last_d6_audit_effective_gap_count:-missing}"
         echo "d6_audit_effective_gap_keys=${last_d6_audit_effective_gap_keys:-missing}"
         echo "d6_audit_effective_log=${last_d6_audit_effective_log:-missing}"
@@ -492,12 +496,16 @@ run_status_change_command() {
         P_MUSTANG_GREEN_D6_AUDIT_GAP_COUNT="$last_green_d6_audit_gap_count" \
         P_MUSTANG_INTAKE_RESULT="$last_intake_result" \
         P_MUSTANG_D6_AUDIT_RESULT="$last_d6_audit_result" \
+        P_MUSTANG_D6_AUDIT_SOURCE_REF="$last_d6_audit_source_ref" \
+        P_MUSTANG_D6_AUDIT_SOURCE_REF_STATUS="$last_d6_audit_source_ref_status" \
         P_MUSTANG_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
         P_MUSTANG_D6_AUDIT_GAP_KEYS="$last_d6_audit_gap_keys" \
         P_MUSTANG_D6_AUDIT_MINIMUM_NEXT_STEP="$last_d6_audit_minimum_next_step" \
         P_MUSTANG_D6_AUDIT_LOG="$last_d6_audit_log" \
         P_MUSTANG_D6_AUDIT_EFFECTIVE_AUTHORITY="$last_d6_audit_effective_authority" \
         P_MUSTANG_D6_AUDIT_EFFECTIVE_RESULT="$last_d6_audit_effective_result" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_SOURCE_REF="$last_d6_audit_effective_source_ref" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_SOURCE_REF_STATUS="$last_d6_audit_effective_source_ref_status" \
         P_MUSTANG_D6_AUDIT_EFFECTIVE_GAP_COUNT="$last_d6_audit_effective_gap_count" \
         P_MUSTANG_D6_AUDIT_EFFECTIVE_GAP_KEYS="$last_d6_audit_effective_gap_keys" \
         P_MUSTANG_D6_AUDIT_EFFECTIVE_LOG="$last_d6_audit_effective_log" \
@@ -648,12 +656,16 @@ last_green_d6_audit_result=missing
 last_green_d6_audit_gap_count=missing
 last_intake_result=missing
 last_d6_audit_result=missing
+last_d6_audit_source_ref=missing
+last_d6_audit_source_ref_status=missing
 last_d6_audit_gap_count=missing
 last_d6_audit_gap_keys=missing
 last_d6_audit_minimum_next_step=missing
 last_d6_audit_log=missing
 last_d6_audit_effective_authority=missing
 last_d6_audit_effective_result=missing
+last_d6_audit_effective_source_ref=missing
+last_d6_audit_effective_source_ref_status=missing
 last_d6_audit_effective_gap_count=missing
 last_d6_audit_effective_gap_keys=missing
 last_d6_audit_effective_log=missing
@@ -769,12 +781,16 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_green_d6_audit_gap_count="$(summary_value green_d6_audit_gap_count "$status_file")"
         last_intake_result="$(summary_value intake_result "$status_file")"
         last_d6_audit_result="$(summary_value d6_audit_result "$status_file")"
+        last_d6_audit_source_ref="$(summary_value d6_audit_source_ref "$status_file")"
+        last_d6_audit_source_ref_status="$(summary_value d6_audit_source_ref_status "$status_file")"
         last_d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
         last_d6_audit_gap_keys="$(summary_value d6_audit_gap_keys "$status_file")"
         last_d6_audit_minimum_next_step="$(summary_value d6_audit_minimum_next_step "$status_file")"
         last_d6_audit_log="$(summary_value d6_audit_log "$status_file")"
         last_d6_audit_effective_authority="$(summary_value d6_audit_effective_authority "$status_file")"
         last_d6_audit_effective_result="$(summary_value d6_audit_effective_result "$status_file")"
+        last_d6_audit_effective_source_ref="$(summary_value d6_audit_effective_source_ref "$status_file")"
+        last_d6_audit_effective_source_ref_status="$(summary_value d6_audit_effective_source_ref_status "$status_file")"
         last_d6_audit_effective_gap_count="$(summary_value d6_audit_effective_gap_count "$status_file")"
         last_d6_audit_effective_gap_keys="$(summary_value d6_audit_effective_gap_keys "$status_file")"
         last_d6_audit_effective_log="$(summary_value d6_audit_effective_log "$status_file")"
@@ -873,12 +889,16 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_green_d6_audit_gap_count=missing
         last_intake_result=missing
         last_d6_audit_result=missing
+        last_d6_audit_source_ref=missing
+        last_d6_audit_source_ref_status=missing
         last_d6_audit_gap_count=missing
         last_d6_audit_gap_keys=missing
         last_d6_audit_minimum_next_step=missing
         last_d6_audit_log=missing
         last_d6_audit_effective_authority=missing
         last_d6_audit_effective_result=missing
+        last_d6_audit_effective_source_ref=missing
+        last_d6_audit_effective_source_ref_status=missing
         last_d6_audit_effective_gap_count=missing
         last_d6_audit_effective_gap_keys=missing
         last_d6_audit_effective_log=missing
@@ -889,7 +909,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     last_source_ref_blocker="$(summary_value source_ref_blocker "$last_blocker_summary_file")"
     last_source_ref_blockers="$(summary_value source_ref_blockers "$last_blocker_summary_file")"
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_summary_source_ref=%s mustang_018_source_ref=%s mustang_018_source_ref_status=%s source_ref_blocker=%s source_ref_blockers=%s mustang_018_wakeup_packet_command=%s mustang_018_build_machine_wakeup_packet_command=%s mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=%s mustang_018_build_machine_wakeup_remote_green_lane_status=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=%s mustang_018_attended_preflight_status=%s mustang_018_attended_preflight_gap_count=%s mustang_018_attended_preflight_gaps=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_module_bind_audit_018_result=%s green_module_bind_audit_018_gate_gap_count=%s green_module_bind_audit_018_qualification_result=%s green_module_bind_audit_018_board_operator_lane=%s green_module_bind_audit_018_board_powered-hub-keyboard_lane=%s green_module_bind_audit_018_board_build-machine-adb-server_lane=%s green_module_bind_audit_018_board_build-machine-fastboot_lane=%s green_module_bind_audit_018_board_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_board_pixel-destructive-write_lane=%s green_module_bind_audit_018_lock_build-machine-adb-server_lane=%s green_module_bind_audit_018_lock_build-machine-fastboot_lane=%s green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s d6_audit_gap_keys=%s d6_audit_minimum_next_step=%s d6_audit_log=%s status_file=%s blocker_summary_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_summary_source_ref=%s mustang_018_source_ref=%s mustang_018_source_ref_status=%s source_ref_blocker=%s source_ref_blockers=%s mustang_018_wakeup_packet_command=%s mustang_018_build_machine_wakeup_packet_command=%s mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=%s mustang_018_build_machine_wakeup_remote_green_lane_status=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=%s mustang_018_attended_preflight_status=%s mustang_018_attended_preflight_gap_count=%s mustang_018_attended_preflight_gaps=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_module_bind_audit_018_result=%s green_module_bind_audit_018_gate_gap_count=%s green_module_bind_audit_018_qualification_result=%s green_module_bind_audit_018_board_operator_lane=%s green_module_bind_audit_018_board_powered-hub-keyboard_lane=%s green_module_bind_audit_018_board_build-machine-adb-server_lane=%s green_module_bind_audit_018_board_build-machine-fastboot_lane=%s green_module_bind_audit_018_board_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_board_pixel-destructive-write_lane=%s green_module_bind_audit_018_lock_build-machine-adb-server_lane=%s green_module_bind_audit_018_lock_build-machine-fastboot_lane=%s green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_source_ref=%s d6_audit_source_ref_status=%s d6_audit_gap_count=%s d6_audit_gap_keys=%s d6_audit_minimum_next_step=%s d6_audit_log=%s d6_audit_effective_authority=%s d6_audit_effective_result=%s d6_audit_effective_source_ref=%s d6_audit_effective_source_ref_status=%s status_file=%s blocker_summary_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_next_p_mustang_action:-missing}" \
         "${last_mustang_018_result:-missing}" "${last_mustang_018_gate_gap_count:-missing}" \
         "${last_mustang_018_summary_source_ref:-missing}" "${last_mustang_018_source_ref:-missing}" \
@@ -924,8 +944,11 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_green_max77759_review_result:-missing}" "${last_green_max77759_review_passed:-missing}" \
         "${last_green_d6_audit_result:-missing}" "${last_green_d6_audit_gap_count:-missing}" \
         "${last_intake_result:-missing}" "${last_d6_audit_result:-missing}" \
+        "${last_d6_audit_source_ref:-missing}" "${last_d6_audit_source_ref_status:-missing}" \
         "${last_d6_audit_gap_count:-missing}" "${last_d6_audit_gap_keys:-missing}" \
         "${last_d6_audit_minimum_next_step:-missing}" "${last_d6_audit_log:-missing}" \
+        "${last_d6_audit_effective_authority:-missing}" "${last_d6_audit_effective_result:-missing}" \
+        "${last_d6_audit_effective_source_ref:-missing}" "${last_d6_audit_effective_source_ref_status:-missing}" \
         "$status_file" "${last_blocker_summary_file:-missing}"
     write_progress
 
@@ -953,12 +976,16 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_green_d6_audit_gap_count "${last_green_d6_audit_gap_count:-missing}"
         summary_set final_intake_result "${last_intake_result:-missing}"
         summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+        summary_set final_d6_audit_source_ref "${last_d6_audit_source_ref:-missing}"
+        summary_set final_d6_audit_source_ref_status "${last_d6_audit_source_ref_status:-missing}"
         summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_d6_audit_gap_keys "${last_d6_audit_gap_keys:-missing}"
         summary_set final_d6_audit_minimum_next_step "${last_d6_audit_minimum_next_step:-missing}"
         summary_set final_d6_audit_log "${last_d6_audit_log:-missing}"
         summary_set final_d6_audit_effective_authority "${last_d6_audit_effective_authority:-missing}"
         summary_set final_d6_audit_effective_result "${last_d6_audit_effective_result:-missing}"
+        summary_set final_d6_audit_effective_source_ref "${last_d6_audit_effective_source_ref:-missing}"
+        summary_set final_d6_audit_effective_source_ref_status "${last_d6_audit_effective_source_ref_status:-missing}"
         summary_set final_d6_audit_effective_gap_count "${last_d6_audit_effective_gap_count:-missing}"
         summary_set final_d6_audit_effective_gap_keys "${last_d6_audit_effective_gap_keys:-missing}"
         summary_set final_d6_audit_effective_log "${last_d6_audit_effective_log:-missing}"
@@ -993,12 +1020,16 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_green_d6_audit_gap_count "${last_green_d6_audit_gap_count:-missing}"
         summary_set final_intake_result "${last_intake_result:-missing}"
         summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+        summary_set final_d6_audit_source_ref "${last_d6_audit_source_ref:-missing}"
+        summary_set final_d6_audit_source_ref_status "${last_d6_audit_source_ref_status:-missing}"
         summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_d6_audit_gap_keys "${last_d6_audit_gap_keys:-missing}"
         summary_set final_d6_audit_minimum_next_step "${last_d6_audit_minimum_next_step:-missing}"
         summary_set final_d6_audit_log "${last_d6_audit_log:-missing}"
         summary_set final_d6_audit_effective_authority "${last_d6_audit_effective_authority:-missing}"
         summary_set final_d6_audit_effective_result "${last_d6_audit_effective_result:-missing}"
+        summary_set final_d6_audit_effective_source_ref "${last_d6_audit_effective_source_ref:-missing}"
+        summary_set final_d6_audit_effective_source_ref_status "${last_d6_audit_effective_source_ref_status:-missing}"
         summary_set final_d6_audit_effective_gap_count "${last_d6_audit_effective_gap_count:-missing}"
         summary_set final_d6_audit_effective_gap_keys "${last_d6_audit_effective_gap_keys:-missing}"
         summary_set final_d6_audit_effective_log "${last_d6_audit_effective_log:-missing}"
@@ -1039,12 +1070,16 @@ summary_set final_green_d6_audit_result "${last_green_d6_audit_result:-missing}"
 summary_set final_green_d6_audit_gap_count "${last_green_d6_audit_gap_count:-missing}"
 summary_set final_intake_result "${last_intake_result:-missing}"
 summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+summary_set final_d6_audit_source_ref "${last_d6_audit_source_ref:-missing}"
+summary_set final_d6_audit_source_ref_status "${last_d6_audit_source_ref_status:-missing}"
 summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_d6_audit_gap_keys "${last_d6_audit_gap_keys:-missing}"
         summary_set final_d6_audit_minimum_next_step "${last_d6_audit_minimum_next_step:-missing}"
         summary_set final_d6_audit_log "${last_d6_audit_log:-missing}"
 summary_set final_d6_audit_effective_authority "${last_d6_audit_effective_authority:-missing}"
 summary_set final_d6_audit_effective_result "${last_d6_audit_effective_result:-missing}"
+summary_set final_d6_audit_effective_source_ref "${last_d6_audit_effective_source_ref:-missing}"
+summary_set final_d6_audit_effective_source_ref_status "${last_d6_audit_effective_source_ref_status:-missing}"
 summary_set final_d6_audit_effective_gap_count "${last_d6_audit_effective_gap_count:-missing}"
 summary_set final_d6_audit_effective_gap_keys "${last_d6_audit_effective_gap_keys:-missing}"
 summary_set final_d6_audit_effective_log "${last_d6_audit_effective_log:-missing}"
