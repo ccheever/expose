@@ -122,6 +122,9 @@ be one of:
 The run should retain the same evidence shape as 017 so the only new variable
 is the data-switch enablement.
 
+The source-backed implementation plan is recorded in
+`docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md`.
+
 ## 017 Condition Status
 
 Satisfied by
