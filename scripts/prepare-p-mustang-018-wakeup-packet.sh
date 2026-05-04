@@ -148,6 +148,7 @@ CLAIM_PLAN_FILE="$RUN_DIR/claim-plan.txt"
 CLAIM_PLAN_STDERR="$RUN_DIR/claim-plan-stderr.txt"
 HANDOFF_FILE="$RUN_DIR/operator-handoff.md"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
+D6_GAPS_FILE="$RUN_DIR/d6-audit-gaps.txt"
 
 mkdir -p "$RUN_DIR"
 ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
@@ -204,6 +205,7 @@ d6_audit_result="$(value_or_missing d6_audit_result "$STATUS_FILE")"
 d6_audit_gap_count="$(value_or_missing d6_audit_gap_count "$STATUS_FILE")"
 d6_audit_gap_keys="$(value_or_missing d6_audit_gap_keys "$STATUS_FILE")"
 d6_audit_log="$(value_or_missing d6_audit_log "$STATUS_FILE")"
+d6_audit_gap_file="$D6_GAPS_FILE"
 blocker_result="$(value_or_missing summary_result "$BLOCKER_FILE")"
 operator_blocker="$(value_or_missing operator_blocker "$BLOCKER_FILE")"
 gate_blocker="$(value_or_missing gate_blocker "$BLOCKER_FILE")"
@@ -225,6 +227,15 @@ if [ "$blocker_result" = READY_FOR_ATTENDED_EXECUTE ] && [ "$status_rc" -eq 0 ];
     packet_result=READY_FOR_OPERATOR_CONFIRMATION_AND_ATTENDED_LAUNCHER
 else
     packet_result=BLOCKED_OPERATOR_OR_CLAIMS
+fi
+
+if [ -f "$d6_audit_log" ]; then
+    awk '$1 == "GAP" { print }' "$d6_audit_log" >"$D6_GAPS_FILE"
+    if [ ! -s "$D6_GAPS_FILE" ]; then
+        echo "no_gap_lines_found_in=$d6_audit_log" >"$D6_GAPS_FILE"
+    fi
+else
+    echo "d6_audit_log_missing=$d6_audit_log" >"$D6_GAPS_FILE"
 fi
 
 {
@@ -263,6 +274,7 @@ fi
     echo "d6_audit_gap_count=$d6_audit_gap_count"
     echo "d6_audit_gap_keys=$d6_audit_gap_keys"
     echo "d6_audit_log=$d6_audit_log"
+    echo "d6_audit_gap_file=$d6_audit_gap_file"
     echo "claim_plan_source_ref=$claim_source_ref"
     echo "claim_plan_source_ref_status=$claim_source_ref_status"
     echo "claim_plan_since_utc=$claim_since"
@@ -304,6 +316,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - D6 audit: \`$d6_audit_result\` / gaps \`$d6_audit_gap_count\`
 - D6 gap keys: \`$d6_audit_gap_keys\`
 - D6 audit log: \`$d6_audit_log\`
+- D6 gap file: \`$d6_audit_gap_file\`
 
 ## Blockers
 
@@ -316,6 +329,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 
 - Status: \`$STATUS_FILE\`
 - Blocker summary: \`$BLOCKER_FILE\`
+- D6 audit gaps: \`$D6_GAPS_FILE\`
 - Claim plan: \`$CLAIM_PLAN_FILE\`
 - Summary: \`$SUMMARY_FILE\`
 

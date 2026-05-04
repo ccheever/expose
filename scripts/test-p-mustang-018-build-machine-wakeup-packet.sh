@@ -154,6 +154,8 @@ assert_eq locks no "$(summary_value mutates_locks "$WRAPPER")"
 assert_eq wrapper_ref fixture-wrapper-source-ref "$(summary_value wrapper_source_ref "$WRAPPER")"
 assert_eq wrapper_ref_status env_override "$(summary_value wrapper_source_ref_status "$WRAPPER")"
 assert_eq sync_remote no "$(summary_value sync_remote "$WRAPPER")"
+assert_eq local_d6_log missing "$(summary_value local_d6_audit_log "$WRAPPER")"
+assert_eq local_d6_gap_file "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" "$(summary_value local_d6_audit_gap_file "$WRAPPER")"
 assert_eq remote_rc 3 "$(summary_value remote_exit_code "$WRAPPER")"
 assert_eq download_rc 0 "$(summary_value download_exit_code "$WRAPPER")"
 assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$WRAPPER")"
@@ -168,6 +170,7 @@ assert_eq d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log 
 
 [ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
+[ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
 [ "$(readlink "$LOCAL_OUTPUT_ROOT/latest")" = 20990101T010101Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
 
 assert_file_contains stdout_wrapper "local_wrapper_summary=$WRAPPER" "$STDOUT"

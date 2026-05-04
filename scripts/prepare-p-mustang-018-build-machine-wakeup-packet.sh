@@ -201,6 +201,8 @@ ln -sfn "$STAMP" "$LOCAL_OUTPUT_ROOT/latest"
 
 REMOTE_PACKET_SUMMARY="$LOCAL_RUN_DIR/summary.txt"
 LOCAL_WRAPPER_SUMMARY="$LOCAL_RUN_DIR/local-wrapper-summary.txt"
+LOCAL_D6_AUDIT_LOG="$LOCAL_RUN_DIR/d6-audit.txt"
+LOCAL_D6_AUDIT_GAP_FILE="$LOCAL_RUN_DIR/d6-audit-gaps.txt"
 remote_packet_result="missing"
 remote_lane_status="missing"
 remote_d6_result="missing"
@@ -253,6 +255,16 @@ fi
     echo "local_run_dir=$LOCAL_RUN_DIR"
     echo "local_packet_summary=$REMOTE_PACKET_SUMMARY"
     echo "local_wrapper_summary=$LOCAL_WRAPPER_SUMMARY"
+    if [ -f "$LOCAL_D6_AUDIT_LOG" ]; then
+        echo "local_d6_audit_log=$LOCAL_D6_AUDIT_LOG"
+    else
+        echo "local_d6_audit_log=missing"
+    fi
+    if [ -f "$LOCAL_D6_AUDIT_GAP_FILE" ]; then
+        echo "local_d6_audit_gap_file=$LOCAL_D6_AUDIT_GAP_FILE"
+    else
+        echo "local_d6_audit_gap_file=missing"
+    fi
     echo "remote_packet_result=$remote_packet_result"
     echo "remote_lane_status=$remote_lane_status"
     echo "remote_mustang_018_source_ref=$remote_source_ref"

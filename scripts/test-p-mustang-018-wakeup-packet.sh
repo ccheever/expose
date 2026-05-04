@@ -117,6 +117,7 @@ HANDOFF="$OUTPUT_ROOT/20990101T000000Z/operator-handoff.md"
 CLAIM_PLAN="$OUTPUT_ROOT/20990101T000000Z/claim-plan.txt"
 BLOCKER="$OUTPUT_ROOT/20990101T000000Z/blocker-summary.txt"
 STATUS="$OUTPUT_ROOT/20990101T000000Z/status.txt"
+D6_GAPS="$OUTPUT_ROOT/20990101T000000Z/d6-audit-gaps.txt"
 
 assert_eq packet_rc 3 "$rc"
 assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value packet_result "$SUMMARY")"
@@ -138,6 +139,7 @@ assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY
 assert_eq d6_gaps 25 "$(summary_value d6_audit_gap_count "$SUMMARY")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$SUMMARY")"
 assert_eq d6_log /tmp/fixture-d6-audit.txt "$(summary_value d6_audit_log "$SUMMARY")"
+assert_eq d6_gap_file "$D6_GAPS" "$(summary_value d6_audit_gap_file "$SUMMARY")"
 assert_eq claim_source fixture-current-source-ref "$(summary_value claim_plan_source_ref "$SUMMARY")"
 assert_eq claim_since 2099-01-01T00:00:00Z "$(summary_value claim_plan_since_utc "$SUMMARY")"
 assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires_utc "$SUMMARY")"
@@ -146,12 +148,14 @@ assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires
 [ -f "$CLAIM_PLAN" ] || { echo "FAIL claim plan missing" >&2; exit 1; }
 [ -f "$BLOCKER" ] || { echo "FAIL blocker summary missing" >&2; exit 1; }
 [ -f "$STATUS" ] || { echo "FAIL status missing" >&2; exit 1; }
+[ -f "$D6_GAPS" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
 [ "$(readlink "$OUTPUT_ROOT/latest")" = 20990101T000000Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
 
 assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
 assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_input,rootfs_write_readback\`" "$HANDOFF"
+assert_file_contains d6_gap_missing "d6_audit_log_missing=/tmp/fixture-d6-audit.txt" "$D6_GAPS"
 assert_file_contains handoff_execute "./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$HANDOFF"
 assert_file_contains claim_source "source_ref=fixture-current-source-ref" "$CLAIM_PLAN"
 assert_file_contains claim_board "required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$CLAIM_PLAN"
