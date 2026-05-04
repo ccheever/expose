@@ -80,5 +80,18 @@ gate_gap_count=0
 result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 ```
 
+After commit `9f38868` was pushed and the P-MUSTANG build-machine checkout was
+fast-forwarded, the checked-in default runner was verified again:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T111349Z/summary.txt
+probe_init_boot_path=/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-supplier-refresh/init_boot.img
+probe_init_boot_status=pass
+artifact_sha256s_path=/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-supplier-refresh/SHA256SUMS
+artifact_sha256s_status=pass
+gate_gap_count=0
+result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+```
+
 Execution remains blocked until the operator is present and P-MUSTANG owns the
 required board rows and build-machine lock files.
