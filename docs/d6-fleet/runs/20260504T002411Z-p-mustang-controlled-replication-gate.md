@@ -82,16 +82,44 @@ topology:
     - return Porcelain to build-machine USB for restore
     - use Power+Volume Down only if automatic recovery does not regain fastboot/ADB
 artifact:
-  label: p-mustang-controlled-replication-after-green
-  image_path: ""
-  image_sha256: ""
-  source_refs: []
-  payload_paths: []
-  payload_sha256: []
-  rc_files: []
-  module_lists: []
-  module_list_sha256: []
-  root_tree_manifest: ""
+  label: p-mustang-controlled-replication-after-green-max77759-usbsw
+  candidate_source: >
+    P-GREEN host-only MAX77759 USB data-switch artifact set. This records the
+    source-backed variable Porcelain may later replicate; it is not approval to
+    run Green or Porcelain.
+  upstream_green_label: p-green-max77759-usbsw-rootdiag-001-attended-wait
+  upstream_green_init_boot_image_path: /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/init_boot.img
+  upstream_green_init_boot_image_sha256: e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0
+  upstream_green_boot_image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/p-green-max77759-usbsw-builtin-initramfs-pmsg-poll-handoff-001/boot.img
+  upstream_green_boot_image_sha256: 2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749
+  upstream_green_kernel_base: android15-6.6-2025-10_r22
+  upstream_green_kernel_commit: 6eb5b2a8c46b6393ccde67a51f2e2f56277791c6
+  upstream_green_patch_diff_sha256: 28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50
+  upstream_green_kernel_release: 6.6.102-android15-8-g6eb5b2a8c46b-dirty-ab14739656-4k
+  upstream_green_boot_cmdline_delta: tcpci_maxim.force_usb_comm_capable=1
+  source_refs:
+    - docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md
+    - docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md
+    - docs/d6-fleet/runs/20260504T003755Z-p-green-max77759-boot-image-packaging.md
+    - docs/d6-fleet/runs/20260504T010126Z-p-green-max77759-init-boot-wrapper-build.md
+    - docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md
+  payload_paths:
+    - /home/ccheever/projects/expose-p-green-main/scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+    - /home/ccheever/projects/expose-p-green-main/src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc
+  payload_sha256:
+    - capture from committed snapshot immediately before any Green or Porcelain run
+    - 58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70
+  rc_files:
+    - src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc
+  module_lists:
+    - /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/pixel-google-charger-gcpm.modules.load
+  module_list_sha256:
+    - e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66
+  root_tree_manifest: /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/SHA256SUMS
+  required_before_p_mustang_image: >
+    A Green phone run must first pass P-GREEN restore, qualification, and
+    MAX77759 evidence review. Then the board must name whether Porcelain uses
+    this same artifact set or a rebuilt Porcelain-specific derivative.
 writes:
   class: other
   paths:
@@ -130,9 +158,11 @@ classification_notes: >
 
 ## Current Status
 
-Blocked. P-GREEN has not yet run the MAX77759 data-switch variable, and the
-board has not asked P-MUSTANG to replicate anything. Porcelain remains a stock
-controlled evidence unit. The post-run audit path now explicitly includes
+Blocked. The source-backed MAX77759 variable now has exact Green host-only
+artifact paths, hashes, source refs, and runner shape recorded above, but
+P-GREEN has not yet run the data-switch variable on a phone and the board has
+not asked P-MUSTANG to replicate anything. Porcelain remains a stock controlled
+evidence unit. The post-run audit path now explicitly includes
 `scripts/audit-p-mustang-d6-completion.sh`, so downstream/HID evidence cannot
 be promoted to D6 without the shell, persistence, recovery, and reproduction
 manifest passing on Porcelain.

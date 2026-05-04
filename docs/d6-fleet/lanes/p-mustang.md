@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:16:33Z
+Updated: 2026-05-04T01:22:11Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -55,6 +55,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:11:13Z | Green MAX77759 wrapper monitor | still blocked | `docs/d6-fleet/runs/20260504T011113Z-p-mustang-green-wrapper-monitor.md` | Reviewed P-GREEN's build-only MAX77759 `init_boot` wrapper package from commit `2c6bdb2`; it adds a future attended Green artifact but is not phone-approved and provides no candidate evidence for Porcelain; current P-MUSTANG scanner still returns `NO_READY_CANDIDATES`, exit `3` |
 | 2026-05-04T01:14:10Z | D6 evidence-path auditor | ready, no phone run | `docs/d6-fleet/runs/20260504T011410Z-p-mustang-d6-evidence-path-auditor.md` | Strengthened `scripts/audit-p-mustang-d6-completion.sh` so every manifest `yes` gate also needs an existing evidence path; synthetic keyboard-positive fixture still fails without a P-MUSTANG rootfs bundle, and current retained 017 returns `FAIL_D6_INCOMPLETE` with `gap_count=30` |
 | 2026-05-04T01:16:33Z | P-MUSTANG rootfs bundle audit | host-side prep, D6 still blocked | `docs/d6-fleet/runs/20260504T011633Z-p-mustang-rootfs-bundle-audit.md` | Built and reviewed a Porcelain-targeted metadata-rootfs bundle; reviewer returned `PASS` with `pass_count=38`, but the D6 auditor over retained 017 still returned `FAIL_D6_INCOMPLETE` with `gap_count=29`; stock Android read-only check returned `adb_state=device`, `sys.boot_completed=1` |
+| 2026-05-04T01:22:11Z | Green MAX77759 artifact intake | ready gate prep, still blocked | `docs/d6-fleet/runs/20260504T012211Z-p-mustang-green-max77759-artifact-intake.md` | Filled the blocked Porcelain replication capsule with exact P-GREEN host-only MAX77759 artifact paths/hashes and source refs; build-machine scanner still returned `NO_READY_CANDIDATES`, so P-MUSTANG remains parked until a reviewed Green phone result passes the gate and the board assigns replication |
 
 ## Risks
 
