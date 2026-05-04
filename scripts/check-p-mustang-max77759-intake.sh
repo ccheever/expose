@@ -675,17 +675,22 @@ finish() {
     echo "intake_result=$result"
 
     if [ -n "$status_file" ]; then
+        local status_sidecar_base="$status_file"
+        case "$status_sidecar_base" in
+            *.txt) status_sidecar_base="${status_sidecar_base%.txt}" ;;
+        esac
+
         mkdir -p "$(dirname "$status_file")"
         if [ -n "$audit_out" ] && [ -f "$audit_out" ]; then
-            d6_audit_log="$(dirname "$status_file")/d6-audit.txt"
+            d6_audit_log="$status_sidecar_base-d6-audit.txt"
             cp "$audit_out" "$d6_audit_log"
         fi
         if [ -n "$candidate_scan_log" ] && [ -f "$candidate_scan_log" ]; then
             candidate_scan_log_src="$candidate_scan_log"
             if [ -n "$candidate_dir" ]; then
-                candidate_scan_log="$(dirname "$status_file")/candidate-gate.txt"
+                candidate_scan_log="$status_sidecar_base-candidate-gate.txt"
             else
-                candidate_scan_log="$(dirname "$status_file")/candidate-scan.txt"
+                candidate_scan_log="$status_sidecar_base-candidate-scan.txt"
             fi
             cp "$candidate_scan_log_src" "$candidate_scan_log"
         fi
