@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T13:33:22Z
+Updated: 2026-05-04T13:39:01Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -119,6 +119,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T13:25:40Z | current D6 audit after supplier reviewer | blocked, no phone run | `docs/d6-fleet/runs/20260504T132540Z-p-mustang-current-d6-audit-after-supplier-reviewer.md` | Build-machine completion audit at `c575850` still returns `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`; USB comparator and rootfs bundle review pass, but manifest, keyboard shell input, rootfs write/readback, reboot/power-cycle persistence, recovery/source evidence, evidence-control transition, and non-operator reproduction are missing |
 | 2026-05-04T13:28:54Z | current 018 ref-match dry-run | blocked, no phone run | `docs/d6-fleet/runs/20260504T132854Z-p-mustang-018-current-refmatch-dryrun.md` | Mac attended launcher dry-run reports local/remote ref match at `08ca880`, remote tree clean, 018 `gate_gap_count=0`, neutral boot policy pass, and authoritative watcher still reports `BLOCKED_OPERATOR_UNAVAILABLE_018_READY` with attended-preflight 17 gaps |
 | 2026-05-04T13:33:21Z | post-58a8f54 no-device status | blocked, no phone run | `docs/d6-fleet/runs/20260504T133321Z-p-mustang-post-58a8f54-status.md` | Authoritative no-device watcher after `58a8f54` reports `BLOCKED_OPERATOR_UNAVAILABLE_018_READY`, 018 `gate_gap_count=0`, attended-preflight 17 gaps, Green MAX77759 reviewed negative, and P-MUSTANG D6 `gap_count=29` |
+| 2026-05-04T13:39:01Z | local launcher dirty guard | ready, no phone run | `docs/d6-fleet/runs/20260504T133901Z-p-mustang-local-launcher-dirty-guard.md` | Mac-side 018 attended launcher now blocks `--execute` if the launcher file itself is dirty, without blocking on unrelated local fleet edits |
 
 ## Risks
 

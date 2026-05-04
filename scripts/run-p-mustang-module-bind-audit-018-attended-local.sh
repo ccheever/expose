@@ -29,6 +29,9 @@ Options:
   --allow-remote-dirty         Allow --execute even if the remote checkout has
                                uncommitted or untracked files. Default: block
                                before any remote runner starts.
+  --allow-local-launcher-dirty Allow --execute when this launcher file has
+                               uncommitted local changes. Default: block
+                               before any remote runner starts.
   -h, --help                   Show this help.
 
 Dry-run mode runs the remote P-MUSTANG artifact gate only; it does not speak,
@@ -46,6 +49,7 @@ HOOK_TIMEOUT_SECONDS="${HOOK_TIMEOUT_SECONDS:-240}"
 EXECUTE=no
 ALLOW_REMOTE_REF_MISMATCH=no
 ALLOW_REMOTE_DIRTY=no
+ALLOW_LOCAL_LAUNCHER_DIRTY=no
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -86,6 +90,10 @@ while [ "$#" -gt 0 ]; do
             ALLOW_REMOTE_DIRTY=yes
             shift
             ;;
+        --allow-local-launcher-dirty)
+            ALLOW_LOCAL_LAUNCHER_DIRTY=yes
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -111,6 +119,10 @@ local_git_head() {
 
 local_git_status_count() {
     git -C "$LOCAL_REPO" status --short 2>/dev/null | wc -l | tr -d '[:space:]' || true
+}
+
+local_git_path_status_count() {
+    git -C "$LOCAL_REPO" status --short -- "$1" 2>/dev/null | wc -l | tr -d '[:space:]' || true
 }
 
 remote_quote() {
@@ -221,6 +233,7 @@ require_command git
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LOCAL_REPO="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+LOCAL_LAUNCHER_PATH="$SCRIPT_DIR/$(basename "$0")"
 LOCAL_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_DIR="$LOCAL_ROOT/$STAMP"
@@ -239,6 +252,7 @@ REMOTE_EXECUTE_CMD="cd $(remote_quote "$REMOTE_REPO") && rm -f $(remote_quote "$
 LOCAL_GIT_HEAD="$(local_git_head)"
 REMOTE_GIT_HEAD="$(remote_git_head)"
 LOCAL_GIT_STATUS_COUNT="$(local_git_status_count)"
+LOCAL_LAUNCHER_STATUS_COUNT="$(local_git_path_status_count "$LOCAL_LAUNCHER_PATH")"
 REMOTE_GIT_STATUS_COUNT="$(remote_git_status_count)"
 if [ -n "$LOCAL_GIT_HEAD" ] && [ "$LOCAL_GIT_HEAD" = "$REMOTE_GIT_HEAD" ]; then
     REMOTE_REF_STATUS=match
@@ -287,14 +301,17 @@ REMOTE_STATUS_KEYS=(
     echo "execute=$EXECUTE"
     echo "build_host=$BUILD_HOST"
     echo "local_repo=$LOCAL_REPO"
+    echo "local_launcher_path=$LOCAL_LAUNCHER_PATH"
     echo "local_git_head=${LOCAL_GIT_HEAD:-missing}"
     echo "local_git_status_count=${LOCAL_GIT_STATUS_COUNT:-missing}"
+    echo "local_launcher_status_count=${LOCAL_LAUNCHER_STATUS_COUNT:-missing}"
     echo "remote_repo=$REMOTE_REPO"
     echo "remote_git_head=${REMOTE_GIT_HEAD:-missing}"
     echo "remote_git_status_count=${REMOTE_GIT_STATUS_COUNT:-missing}"
     echo "remote_ref_status=$REMOTE_REF_STATUS"
     echo "allow_remote_ref_mismatch=$ALLOW_REMOTE_REF_MISMATCH"
     echo "allow_remote_dirty=$ALLOW_REMOTE_DIRTY"
+    echo "allow_local_launcher_dirty=$ALLOW_LOCAL_LAUNCHER_DIRTY"
     echo "remote_build_root=$REMOTE_BUILD_ROOT"
     echo "remote_output_root=$REMOTE_OUTPUT_ROOT"
     echo "remote_latest_summary=$REMOTE_LATEST_SUMMARY"
@@ -306,6 +323,14 @@ REMOTE_STATUS_KEYS=(
 } >"$SUMMARY_FILE"
 
 cat "$SUMMARY_FILE"
+
+# @ref LLP 0134#p-mustang — attended prompts must come from a reviewed launcher, while unrelated local edits may coexist.
+if [ "$EXECUTE" = yes ] && [ "${LOCAL_LAUNCHER_STATUS_COUNT:-missing}" != 0 ] && [ "$ALLOW_LOCAL_LAUNCHER_DIRTY" != yes ]; then
+    append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
+    echo "result=BLOCKED_LOCAL_LAUNCHER_DIRTY" | tee -a "$SUMMARY_FILE"
+    echo "ERROR: local attended launcher has uncommitted changes; commit or revert $LOCAL_LAUNCHER_PATH before --execute." >&2
+    exit 2
+fi
 
 # @ref LLP 0134#p-mustang — execute only from the reviewed/synced P-MUSTANG lane checkout.
 if [ "$EXECUTE" = yes ] && [ "$REMOTE_REF_STATUS" != match ] && [ "$ALLOW_REMOTE_REF_MISMATCH" != yes ]; then
