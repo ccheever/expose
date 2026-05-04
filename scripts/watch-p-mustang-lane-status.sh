@@ -124,6 +124,13 @@ summary_set() {
 last_status=missing
 last_status_file=missing
 last_exit_code=missing
+last_green_lane_status=missing
+last_green_recapture_result=missing
+last_green_qualification_result=missing
+last_green_max77759_result=missing
+last_intake_result=missing
+last_d6_audit_result=missing
+last_d6_audit_gap_count=missing
 
 iteration=1
 while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
@@ -144,18 +151,42 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     last_exit_code="$checker_rc"
     if [ -f "$status_file" ]; then
         last_status="$(summary_value lane_status "$status_file")"
+        last_green_lane_status="$(summary_value green_lane_status "$status_file")"
+        last_green_recapture_result="$(summary_value green_recapture_result "$status_file")"
+        last_green_qualification_result="$(summary_value green_qualification_result "$status_file")"
+        last_green_max77759_result="$(summary_value green_max77759_result "$status_file")"
+        last_intake_result="$(summary_value intake_result "$status_file")"
+        last_d6_audit_result="$(summary_value d6_audit_result "$status_file")"
+        last_d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
     else
         last_status=missing
+        last_green_lane_status=missing
+        last_green_recapture_result=missing
+        last_green_qualification_result=missing
+        last_green_max77759_result=missing
+        last_intake_result=missing
+        last_d6_audit_result=missing
+        last_d6_audit_gap_count=missing
     fi
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s status_file=%s\n' \
-        "$iteration" "$checker_rc" "${last_status:-missing}" "$status_file"
+    printf 'iteration=%s checker_rc=%s lane_status=%s green_lane_status=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
+        "$iteration" "$checker_rc" "${last_status:-missing}" "${last_green_lane_status:-missing}" \
+        "${last_green_recapture_result:-missing}" "${last_green_qualification_result:-missing}" \
+        "${last_green_max77759_result:-missing}" "${last_intake_result:-missing}" \
+        "${last_d6_audit_result:-missing}" "${last_d6_audit_gap_count:-missing}" "$status_file"
 
     if [ "$checker_rc" -eq 1 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
         summary_set final_result ERROR_STATUS_CHECK
         summary_set final_iteration "$iteration"
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "${last_status:-missing}"
+        summary_set final_green_lane_status "${last_green_lane_status:-missing}"
+        summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
+        summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
+        summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+        summary_set final_intake_result "${last_intake_result:-missing}"
+        summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+        summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_status_file "$last_status_file"
         summary_set exit_status 1
         exit 1
@@ -166,6 +197,13 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_iteration "$iteration"
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "$last_status"
+        summary_set final_green_lane_status "${last_green_lane_status:-missing}"
+        summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
+        summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
+        summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+        summary_set final_intake_result "${last_intake_result:-missing}"
+        summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+        summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_status_file "$last_status_file"
         summary_set exit_status 0
         exit 0
@@ -181,6 +219,13 @@ summary_set final_result TIMEOUT_BASELINE_STATUS
 summary_set final_iteration "$MAX_ITERATIONS"
 summary_set final_checker_rc "$last_exit_code"
 summary_set final_lane_status "$last_status"
+summary_set final_green_lane_status "${last_green_lane_status:-missing}"
+summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
+summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
+summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+summary_set final_intake_result "${last_intake_result:-missing}"
+summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
 summary_set final_status_file "$last_status_file"
 summary_set exit_status 3
 exit 3
