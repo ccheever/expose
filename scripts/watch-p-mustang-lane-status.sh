@@ -139,6 +139,8 @@ write_progress() {
         echo "checker_rc=$checker_rc"
         echo "lane_status=${last_status:-missing}"
         echo "green_status_source=${last_green_status_source:-missing}"
+        echo "green_supervisor_progress_age_seconds=${last_green_supervisor_progress_age_seconds:-missing}"
+        echo "green_supervisor_progress_stale=${last_green_supervisor_progress_stale:-missing}"
         echo "green_supervisor_last_action=${last_green_supervisor_last_action:-missing}"
         echo "green_supervisor_last_action_result=${last_green_supervisor_last_action_result:-missing}"
         echo "green_lane_status=${last_green_lane_status:-missing}"
@@ -169,6 +171,8 @@ run_status_change_command() {
     P_MUSTANG_WATCH_RESULT=STATUS_CHANGED \
         P_MUSTANG_LANE_STATUS="$last_status" \
         P_MUSTANG_GREEN_STATUS_SOURCE="$last_green_status_source" \
+        P_MUSTANG_GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS="$last_green_supervisor_progress_age_seconds" \
+        P_MUSTANG_GREEN_SUPERVISOR_PROGRESS_STALE="$last_green_supervisor_progress_stale" \
         P_MUSTANG_GREEN_SUPERVISOR_LAST_ACTION="$last_green_supervisor_last_action" \
         P_MUSTANG_GREEN_SUPERVISOR_LAST_ACTION_RESULT="$last_green_supervisor_last_action_result" \
         P_MUSTANG_GREEN_LANE_STATUS="$last_green_lane_status" \
@@ -208,6 +212,8 @@ last_status=missing
 last_status_file=missing
 last_exit_code=missing
 last_green_status_source=missing
+last_green_supervisor_progress_age_seconds=missing
+last_green_supervisor_progress_stale=missing
 last_green_supervisor_last_action=missing
 last_green_supervisor_last_action_result=missing
 last_green_lane_status=missing
@@ -241,6 +247,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     if [ -f "$status_file" ]; then
         last_status="$(summary_value lane_status "$status_file")"
         last_green_status_source="$(summary_value green_status_source "$status_file")"
+        last_green_supervisor_progress_age_seconds="$(summary_value green_supervisor_progress_age_seconds "$status_file")"
+        last_green_supervisor_progress_stale="$(summary_value green_supervisor_progress_stale "$status_file")"
         last_green_supervisor_last_action="$(summary_value green_supervisor_last_action "$status_file")"
         last_green_supervisor_last_action_result="$(summary_value green_supervisor_last_action_result "$status_file")"
         last_green_lane_status="$(summary_value green_lane_status "$status_file")"
@@ -256,6 +264,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     else
         last_status=missing
         last_green_status_source=missing
+        last_green_supervisor_progress_age_seconds=missing
+        last_green_supervisor_progress_stale=missing
         last_green_supervisor_last_action=missing
         last_green_supervisor_last_action_result=missing
         last_green_lane_status=missing
@@ -270,8 +280,9 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_d6_audit_gap_count=missing
     fi
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s green_status_source=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s green_status_source=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_green_status_source:-missing}" \
+        "${last_green_supervisor_progress_age_seconds:-missing}" "${last_green_supervisor_progress_stale:-missing}" \
         "${last_green_supervisor_last_action:-missing}" "${last_green_supervisor_last_action_result:-missing}" \
         "${last_green_lane_status:-missing}" \
         "${last_green_next_operator_action:-missing}" \
@@ -288,6 +299,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "${last_status:-missing}"
         summary_set final_green_status_source "${last_green_status_source:-missing}"
+        summary_set final_green_supervisor_progress_age_seconds "${last_green_supervisor_progress_age_seconds:-missing}"
+        summary_set final_green_supervisor_progress_stale "${last_green_supervisor_progress_stale:-missing}"
         summary_set final_green_supervisor_last_action "${last_green_supervisor_last_action:-missing}"
         summary_set final_green_supervisor_last_action_result "${last_green_supervisor_last_action_result:-missing}"
         summary_set final_green_lane_status "${last_green_lane_status:-missing}"
@@ -311,6 +324,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "$last_status"
         summary_set final_green_status_source "${last_green_status_source:-missing}"
+        summary_set final_green_supervisor_progress_age_seconds "${last_green_supervisor_progress_age_seconds:-missing}"
+        summary_set final_green_supervisor_progress_stale "${last_green_supervisor_progress_stale:-missing}"
         summary_set final_green_supervisor_last_action "${last_green_supervisor_last_action:-missing}"
         summary_set final_green_supervisor_last_action_result "${last_green_supervisor_last_action_result:-missing}"
         summary_set final_green_lane_status "${last_green_lane_status:-missing}"
@@ -340,6 +355,8 @@ summary_set final_iteration "$MAX_ITERATIONS"
 summary_set final_checker_rc "$last_exit_code"
 summary_set final_lane_status "$last_status"
 summary_set final_green_status_source "${last_green_status_source:-missing}"
+summary_set final_green_supervisor_progress_age_seconds "${last_green_supervisor_progress_age_seconds:-missing}"
+summary_set final_green_supervisor_progress_stale "${last_green_supervisor_progress_stale:-missing}"
 summary_set final_green_supervisor_last_action "${last_green_supervisor_last_action:-missing}"
 summary_set final_green_supervisor_last_action_result "${last_green_supervisor_last_action_result:-missing}"
 summary_set final_green_lane_status "${last_green_lane_status:-missing}"

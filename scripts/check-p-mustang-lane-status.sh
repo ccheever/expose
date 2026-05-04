@@ -21,6 +21,8 @@ Environment:
   EXPOSE_BUILD_ROOT    Defaults to $HOME/expose-build.
   P_GREEN_SUPERVISOR_PROGRESS
                        Optional P-GREEN supervisor progress file.
+  P_GREEN_SUPERVISOR_MAX_AGE_SECONDS
+                       Defaults to 900. Stale progress changes lane status.
 EOF
 }
 
@@ -32,6 +34,7 @@ STATUS_FILE=""
 CHECK_DEVICE=no
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 GREEN_SUPERVISOR_PROGRESS="${P_GREEN_SUPERVISOR_PROGRESS:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest-progress.txt}"
+GREEN_SUPERVISOR_MAX_AGE_SECONDS="${P_GREEN_SUPERVISOR_MAX_AGE_SECONDS:-900}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -55,6 +58,13 @@ while [ "$#" -gt 0 ]; do
             ;;
     esac
 done
+
+case "$GREEN_SUPERVISOR_MAX_AGE_SECONDS" in
+    ''|*[!0-9]*)
+        echo "ERROR: P_GREEN_SUPERVISOR_MAX_AGE_SECONDS must be a non-negative integer." >&2
+        exit 2
+        ;;
+esac
 
 if [ -z "$STATUS_FILE" ]; then
     STATUS_FILE="$STATUS_ROOT/p-mustang-status-$STAMP.txt"
@@ -80,6 +90,17 @@ summary_value_or_missing() {
     else
         printf 'missing\n'
     fi
+}
+
+is_uint() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+file_mtime_epoch() {
+    stat -Lc %Y "$1" 2>/dev/null || stat -L -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || printf 'missing\n'
 }
 
 write_status() {
@@ -112,7 +133,25 @@ INTAKE_STATUS_FILE="$STATUS_DIR/p-mustang-intake-$STAMP.txt"
 
 GREEN_STATUS_SOURCE=direct_checker
 GREEN_SUPERVISOR_STATUS_FILE=""
+GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH=missing
+GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS=missing
+GREEN_SUPERVISOR_PROGRESS_STALE=missing
 if [ -f "$GREEN_SUPERVISOR_PROGRESS" ]; then
+    GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH="$(file_mtime_epoch "$GREEN_SUPERVISOR_PROGRESS")"
+    if is_uint "$GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH"; then
+        NOW_EPOCH="$(date -u +%s)"
+        GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS=$((NOW_EPOCH - GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH))
+        if [ "$GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS" -lt 0 ]; then
+            GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS=0
+        fi
+        if [ "$GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS" -gt "$GREEN_SUPERVISOR_MAX_AGE_SECONDS" ]; then
+            GREEN_SUPERVISOR_PROGRESS_STALE=yes
+        else
+            GREEN_SUPERVISOR_PROGRESS_STALE=no
+        fi
+    else
+        GREEN_SUPERVISOR_PROGRESS_STALE=unknown
+    fi
     GREEN_SUPERVISOR_STATUS_FILE="$(summary_value status_file "$GREEN_SUPERVISOR_PROGRESS")"
     if [ -n "$GREEN_SUPERVISOR_STATUS_FILE" ] &&
         [ "$GREEN_SUPERVISOR_STATUS_FILE" != missing ] &&
@@ -133,6 +172,10 @@ fi
 write_status green_status_file "$GREEN_STATUS_FILE"
 write_status green_status_source "$GREEN_STATUS_SOURCE"
 write_status green_supervisor_progress "$GREEN_SUPERVISOR_PROGRESS"
+write_status green_supervisor_max_age_seconds "$GREEN_SUPERVISOR_MAX_AGE_SECONDS"
+write_status green_supervisor_progress_mtime_epoch "$GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH"
+write_status green_supervisor_progress_age_seconds "$GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS"
+write_status green_supervisor_progress_stale "$GREEN_SUPERVISOR_PROGRESS_STALE"
 write_status green_supervisor_iteration "$(summary_value_or_missing iteration "$GREEN_SUPERVISOR_PROGRESS")"
 write_status green_supervisor_last_action "$(summary_value_or_missing last_action "$GREEN_SUPERVISOR_PROGRESS")"
 write_status green_supervisor_last_action_result "$(summary_value_or_missing last_action_result "$GREEN_SUPERVISOR_PROGRESS")"
@@ -165,6 +208,10 @@ if [ -z "$GREEN_NEXT_OPERATOR_ACTION" ]; then
             GREEN_NEXT_OPERATOR_ACTION=reconnect_green_to_build_machine_or_place_in_bootloader
             ;;
     esac
+fi
+if [ "$GREEN_STATUS_SOURCE" = supervisor_latest_progress ] &&
+    [ "$GREEN_SUPERVISOR_PROGRESS_STALE" = yes ]; then
+    GREEN_NEXT_OPERATOR_ACTION=check_or_restart_p_green_supervisor
 fi
 write_status green_next_operator_action "$GREEN_NEXT_OPERATOR_ACTION"
 
@@ -241,6 +288,12 @@ case "$INTAKE_RESULT" in
         fi
         ;;
 esac
+
+if [ "$GREEN_STATUS_SOURCE" = supervisor_latest_progress ] &&
+    [ "$GREEN_SUPERVISOR_PROGRESS_STALE" = yes ] &&
+    [ "$LANE_STATUS" = BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER ]; then
+    LANE_STATUS=BLOCKED_GREEN_SUPERVISOR_STALE
+fi
 
 write_status lane_status "$LANE_STATUS"
 write_status exit_status "$EXIT_STATUS"
