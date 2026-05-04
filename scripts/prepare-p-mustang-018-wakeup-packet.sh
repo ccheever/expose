@@ -68,6 +68,103 @@ value_or_missing() {
     fi
 }
 
+write_d6_gap_summary() {
+    local gaps_file="$1"
+    local summary_file="$2"
+
+    awk -v source_file="$gaps_file" '
+        function yn(value) {
+            return value ? "yes" : "no"
+        }
+
+        function add_unknown(key) {
+            if (unknown == "") {
+                unknown = key
+            } else if (("," unknown ",") !~ ("," key ",")) {
+                unknown = unknown "," key
+            }
+        }
+
+        BEGIN {
+            gap_count = 0
+            missing_log = 0
+            builtin_shell_display = 0
+            usb_keyboard_input = 0
+            rootfs_persistence = 0
+            recovery_reproduction = 0
+            evidence_paths = 0
+            unknown = ""
+        }
+
+        /^d6_audit_log_missing=/ {
+            missing_log = 1
+        }
+
+        $1 == "GAP" {
+            gap_count += 1
+            key = $2
+            classified = 0
+
+            if (key ~ /_evidence$/ || key == "manifest:display_text_evidence") {
+                evidence_paths = 1
+            }
+
+            if (key ~ /^manifest:(expose_kernel_active|expose_pid1|no_stock_init|host_repeatable_boot|built_in_display_text|expose_kernel_evidence|expose_pid1_evidence|no_stock_init_evidence|host_repeatable_boot_evidence|display_text_evidence)$/) {
+                builtin_shell_display = 1
+                classified = 1
+            }
+            if (key == "usb_keyboard_candidate" || key ~ /^manifest:keyboard_shell_input/) {
+                usb_keyboard_input = 1
+                classified = 1
+            }
+            if (key ~ /^manifest:(rootfs_write_readback|reboot_persistence|power_cycle_persistence)/) {
+                rootfs_persistence = 1
+                classified = 1
+            }
+            if (key ~ /^manifest:(image_source_partition_recovery_doc|non_operator_reproduction|evidence_control_transition)/) {
+                recovery_reproduction = 1
+                classified = 1
+            }
+
+            if (!classified) {
+                add_unknown(key)
+            }
+        }
+
+        END {
+            if (missing_log) {
+                result = "D6_AUDIT_LOG_MISSING"
+                next_step = "inspect_d6_audit_log_path"
+            } else if (gap_count > 0) {
+                result = "BLOCKED_D6_INCOMPLETE"
+                if (builtin_shell_display || usb_keyboard_input) {
+                    next_step = "attended_018_module_bind_audit_before_rootfs_persistence"
+                } else if (rootfs_persistence) {
+                    next_step = "rootfs_readback_and_persistence_after_keyboard_positive"
+                } else if (recovery_reproduction) {
+                    next_step = "recovery_reproduction_and_evidence_control_after_d6_run"
+                } else {
+                    next_step = "review_remaining_d6_gaps"
+                }
+            } else {
+                result = "NO_D6_GAP_LINES"
+                next_step = "review_d6_audit_log"
+            }
+
+            print "d6_gap_summary_result=" result
+            print "d6_gap_source_file=" source_file
+            print "d6_gap_line_count=" gap_count
+            print "d6_gap_bucket_builtin_shell_display=" yn(builtin_shell_display)
+            print "d6_gap_bucket_usb_keyboard_input=" yn(usb_keyboard_input)
+            print "d6_gap_bucket_rootfs_persistence=" yn(rootfs_persistence)
+            print "d6_gap_bucket_recovery_reproduction=" yn(recovery_reproduction)
+            print "d6_gap_bucket_evidence_paths=" yn(evidence_paths)
+            print "d6_gap_unknown_keys=" (unknown == "" ? "none" : unknown)
+            print "d6_gap_minimum_next_step=" next_step
+        }
+    ' "$gaps_file" >"$summary_file"
+}
+
 is_uint() {
     case "$1" in
         ''|*[!0-9]*) return 1 ;;
@@ -149,6 +246,7 @@ CLAIM_PLAN_STDERR="$RUN_DIR/claim-plan-stderr.txt"
 HANDOFF_FILE="$RUN_DIR/operator-handoff.md"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
 D6_GAPS_FILE="$RUN_DIR/d6-audit-gaps.txt"
+D6_GAP_SUMMARY_FILE="$RUN_DIR/d6-audit-gap-summary.txt"
 
 mkdir -p "$RUN_DIR"
 ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
@@ -206,6 +304,7 @@ d6_audit_gap_count="$(value_or_missing d6_audit_gap_count "$STATUS_FILE")"
 d6_audit_gap_keys="$(value_or_missing d6_audit_gap_keys "$STATUS_FILE")"
 d6_audit_log="$(value_or_missing d6_audit_log "$STATUS_FILE")"
 d6_audit_gap_file="$D6_GAPS_FILE"
+d6_audit_gap_summary_file="$D6_GAP_SUMMARY_FILE"
 blocker_result="$(value_or_missing summary_result "$BLOCKER_FILE")"
 operator_blocker="$(value_or_missing operator_blocker "$BLOCKER_FILE")"
 gate_blocker="$(value_or_missing gate_blocker "$BLOCKER_FILE")"
@@ -237,6 +336,16 @@ if [ -f "$d6_audit_log" ]; then
 else
     echo "d6_audit_log_missing=$d6_audit_log" >"$D6_GAPS_FILE"
 fi
+write_d6_gap_summary "$D6_GAPS_FILE" "$D6_GAP_SUMMARY_FILE"
+
+d6_gap_summary_result="$(value_or_missing d6_gap_summary_result "$D6_GAP_SUMMARY_FILE")"
+d6_gap_line_count="$(value_or_missing d6_gap_line_count "$D6_GAP_SUMMARY_FILE")"
+d6_gap_bucket_builtin_shell_display="$(value_or_missing d6_gap_bucket_builtin_shell_display "$D6_GAP_SUMMARY_FILE")"
+d6_gap_bucket_usb_keyboard_input="$(value_or_missing d6_gap_bucket_usb_keyboard_input "$D6_GAP_SUMMARY_FILE")"
+d6_gap_bucket_rootfs_persistence="$(value_or_missing d6_gap_bucket_rootfs_persistence "$D6_GAP_SUMMARY_FILE")"
+d6_gap_bucket_recovery_reproduction="$(value_or_missing d6_gap_bucket_recovery_reproduction "$D6_GAP_SUMMARY_FILE")"
+d6_gap_bucket_evidence_paths="$(value_or_missing d6_gap_bucket_evidence_paths "$D6_GAP_SUMMARY_FILE")"
+d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_SUMMARY_FILE")"
 
 {
     echo "packet_result=$packet_result"
@@ -275,6 +384,15 @@ fi
     echo "d6_audit_gap_keys=$d6_audit_gap_keys"
     echo "d6_audit_log=$d6_audit_log"
     echo "d6_audit_gap_file=$d6_audit_gap_file"
+    echo "d6_audit_gap_summary_file=$d6_audit_gap_summary_file"
+    echo "d6_gap_summary_result=$d6_gap_summary_result"
+    echo "d6_gap_line_count=$d6_gap_line_count"
+    echo "d6_gap_bucket_builtin_shell_display=$d6_gap_bucket_builtin_shell_display"
+    echo "d6_gap_bucket_usb_keyboard_input=$d6_gap_bucket_usb_keyboard_input"
+    echo "d6_gap_bucket_rootfs_persistence=$d6_gap_bucket_rootfs_persistence"
+    echo "d6_gap_bucket_recovery_reproduction=$d6_gap_bucket_recovery_reproduction"
+    echo "d6_gap_bucket_evidence_paths=$d6_gap_bucket_evidence_paths"
+    echo "d6_gap_minimum_next_step=$d6_gap_minimum_next_step"
     echo "claim_plan_source_ref=$claim_source_ref"
     echo "claim_plan_source_ref_status=$claim_source_ref_status"
     echo "claim_plan_since_utc=$claim_since"
@@ -317,6 +435,8 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - D6 gap keys: \`$d6_audit_gap_keys\`
 - D6 audit log: \`$d6_audit_log\`
 - D6 gap file: \`$d6_audit_gap_file\`
+- D6 gap summary: \`$d6_gap_summary_result\`; built-in shell/display \`$d6_gap_bucket_builtin_shell_display\`, USB keyboard \`$d6_gap_bucket_usb_keyboard_input\`, rootfs/persistence \`$d6_gap_bucket_rootfs_persistence\`, recovery/reproduction \`$d6_gap_bucket_recovery_reproduction\`
+- D6 next minimum step: \`$d6_gap_minimum_next_step\`
 
 ## Blockers
 
@@ -330,6 +450,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Status: \`$STATUS_FILE\`
 - Blocker summary: \`$BLOCKER_FILE\`
 - D6 audit gaps: \`$D6_GAPS_FILE\`
+- D6 audit gap summary: \`$D6_GAP_SUMMARY_FILE\`
 - Claim plan: \`$CLAIM_PLAN_FILE\`
 - Summary: \`$SUMMARY_FILE\`
 

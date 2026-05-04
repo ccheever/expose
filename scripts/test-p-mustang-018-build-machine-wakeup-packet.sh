@@ -46,6 +46,15 @@ REMOTE_OUTPUT_ROOT="$TMP_ROOT/remote-packets"
 LOCAL_OUTPUT_ROOT="$TMP_ROOT/local-packets"
 STDOUT="$TMP_ROOT/stdout.txt"
 STDERR="$TMP_ROOT/stderr.txt"
+FIXTURE_D6_AUDIT_LOG="$TMP_ROOT/fixture-d6-audit.txt"
+
+cat >"$FIXTURE_D6_AUDIT_LOG" <<'EOF'
+GAP   manifest:expose_kernel_active - expected yes, got no
+GAP   manifest:expose_kernel_evidence - expected existing path, got
+GAP   usb_keyboard_candidate - verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW downstream=no hid=no input=no
+GAP   manifest:rootfs_write_readback - expected yes, got no
+GAP   manifest:non_operator_reproduction - expected yes, got no
+EOF
 
 cat >"$FAKE_SSH" <<'EOF'
 #!/bin/bash
@@ -75,6 +84,7 @@ cat >"$STATUS_CHECKER" <<'EOF'
 set -euo pipefail
 
 status_file=""
+fixture_d6_audit_log="${P_MUSTANG_FIXTURE_D6_AUDIT_LOG:-/tmp/fixture-d6-audit.txt}"
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --status-file)
@@ -94,7 +104,7 @@ done
 
 [ -n "$status_file" ] || { echo "ERROR: missing --status-file" >&2; exit 2; }
 mkdir -p "$(dirname "$status_file")"
-cat >"$status_file" <<'STATUS'
+cat >"$status_file" <<STATUS
 lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
 next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
 mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
@@ -116,7 +126,7 @@ mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FO
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
-d6_audit_log=/tmp/fixture-d6-audit.txt
+d6_audit_log=$fixture_d6_audit_log
 STATUS
 exit 3
 EOF
@@ -127,6 +137,7 @@ P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T010101Z \
 P_MUSTANG_WRAPPER_SOURCE_REF=fixture-wrapper-source-ref \
 P_MUSTANG_PACKET_SSH_COMMAND="$FAKE_SSH" \
 P_MUSTANG_PACKET_SCP_COMMAND="$FAKE_SCP" \
+P_MUSTANG_FIXTURE_D6_AUDIT_LOG="$FIXTURE_D6_AUDIT_LOG" \
 P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
     "$REPO_ROOT/scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" \
     --build-host fake-build \
@@ -156,6 +167,7 @@ assert_eq wrapper_ref_status env_override "$(summary_value wrapper_source_ref_st
 assert_eq sync_remote no "$(summary_value sync_remote "$WRAPPER")"
 assert_eq local_d6_log missing "$(summary_value local_d6_audit_log "$WRAPPER")"
 assert_eq local_d6_gap_file "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" "$(summary_value local_d6_audit_gap_file "$WRAPPER")"
+assert_eq local_d6_gap_summary_file "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gap-summary.txt" "$(summary_value local_d6_audit_gap_summary_file "$WRAPPER")"
 assert_eq remote_rc 3 "$(summary_value remote_exit_code "$WRAPPER")"
 assert_eq download_rc 0 "$(summary_value download_exit_code "$WRAPPER")"
 assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$WRAPPER")"
@@ -166,15 +178,19 @@ assert_eq build_machine_wakeup_cmd "./scripts/prepare-p-mustang-018-build-machin
 assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
 assert_eq d6_gaps 25 "$(summary_value remote_d6_audit_gap_count "$WRAPPER")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$WRAPPER")"
-assert_eq d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$WRAPPER")"
+assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value remote_d6_audit_log "$WRAPPER")"
+assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value remote_d6_gap_summary_result "$WRAPPER")"
+assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_gap_minimum_next_step "$WRAPPER")"
 
 [ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
+[ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gap-summary.txt" ] || { echo "FAIL D6 gap summary missing" >&2; exit 1; }
 [ "$(readlink "$LOCAL_OUTPUT_ROOT/latest")" = 20990101T010101Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
 
 assert_file_contains stdout_wrapper "local_wrapper_summary=$WRAPPER" "$STDOUT"
 assert_file_contains packet_status "packet_result=BLOCKED_OPERATOR_OR_CLAIMS" "$PACKET"
+assert_file_contains packet_d6_gap_summary "d6_gap_summary_result=BLOCKED_D6_INCOMPLETE" "$PACKET"
 assert_file_contains handoff_command "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 
 echo "PASS p-mustang-018-build-machine-wakeup-packet"

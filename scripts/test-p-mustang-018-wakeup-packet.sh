@@ -44,12 +44,22 @@ OUTPUT_ROOT="$TMP_ROOT/packets"
 STDOUT="$TMP_ROOT/stdout.txt"
 STDERR="$TMP_ROOT/stderr.txt"
 LOCK_ROOT="$TMP_ROOT/no-locks-created"
+FIXTURE_D6_AUDIT_LOG="$TMP_ROOT/fixture-d6-audit.txt"
+
+cat >"$FIXTURE_D6_AUDIT_LOG" <<'EOF'
+GAP   manifest:expose_kernel_active - expected yes, got no
+GAP   manifest:expose_kernel_evidence - expected existing path, got
+GAP   usb_keyboard_candidate - verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW downstream=no hid=no input=no
+GAP   manifest:rootfs_write_readback - expected yes, got no
+GAP   manifest:non_operator_reproduction - expected yes, got no
+EOF
 
 cat >"$STATUS_CHECKER" <<'EOF'
 #!/bin/bash
 set -euo pipefail
 
 status_file=""
+fixture_d6_audit_log="${P_MUSTANG_FIXTURE_D6_AUDIT_LOG:-/tmp/fixture-d6-audit.txt}"
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --status-file)
@@ -69,7 +79,7 @@ done
 
 [ -n "$status_file" ] || { echo "ERROR: missing --status-file" >&2; exit 2; }
 mkdir -p "$(dirname "$status_file")"
-cat >"$status_file" <<'STATUS'
+cat >"$status_file" <<STATUS
 lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
 next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
 mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
@@ -91,7 +101,7 @@ mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FO
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
-d6_audit_log=/tmp/fixture-d6-audit.txt
+d6_audit_log=$fixture_d6_audit_log
 STATUS
 exit 3
 EOF
@@ -99,6 +109,7 @@ chmod +x "$STATUS_CHECKER"
 
 set +e
 P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T000000Z \
+P_MUSTANG_FIXTURE_D6_AUDIT_LOG="$FIXTURE_D6_AUDIT_LOG" \
 P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
     "$REPO_ROOT/scripts/prepare-p-mustang-018-wakeup-packet.sh" \
     --output-root "$OUTPUT_ROOT" \
@@ -118,6 +129,7 @@ CLAIM_PLAN="$OUTPUT_ROOT/20990101T000000Z/claim-plan.txt"
 BLOCKER="$OUTPUT_ROOT/20990101T000000Z/blocker-summary.txt"
 STATUS="$OUTPUT_ROOT/20990101T000000Z/status.txt"
 D6_GAPS="$OUTPUT_ROOT/20990101T000000Z/d6-audit-gaps.txt"
+D6_GAP_SUMMARY="$OUTPUT_ROOT/20990101T000000Z/d6-audit-gap-summary.txt"
 
 assert_eq packet_rc 3 "$rc"
 assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value packet_result "$SUMMARY")"
@@ -138,8 +150,16 @@ assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
 assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
 assert_eq d6_gaps 25 "$(summary_value d6_audit_gap_count "$SUMMARY")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$SUMMARY")"
-assert_eq d6_log /tmp/fixture-d6-audit.txt "$(summary_value d6_audit_log "$SUMMARY")"
+assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value d6_audit_log "$SUMMARY")"
 assert_eq d6_gap_file "$D6_GAPS" "$(summary_value d6_audit_gap_file "$SUMMARY")"
+assert_eq d6_gap_summary_file "$D6_GAP_SUMMARY" "$(summary_value d6_audit_gap_summary_file "$SUMMARY")"
+assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value d6_gap_summary_result "$SUMMARY")"
+assert_eq d6_gap_line_count 5 "$(summary_value d6_gap_line_count "$SUMMARY")"
+assert_eq d6_gap_builtin yes "$(summary_value d6_gap_bucket_builtin_shell_display "$SUMMARY")"
+assert_eq d6_gap_usb yes "$(summary_value d6_gap_bucket_usb_keyboard_input "$SUMMARY")"
+assert_eq d6_gap_rootfs yes "$(summary_value d6_gap_bucket_rootfs_persistence "$SUMMARY")"
+assert_eq d6_gap_recovery yes "$(summary_value d6_gap_bucket_recovery_reproduction "$SUMMARY")"
+assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_gap_minimum_next_step "$SUMMARY")"
 assert_eq claim_source fixture-current-source-ref "$(summary_value claim_plan_source_ref "$SUMMARY")"
 assert_eq claim_since 2099-01-01T00:00:00Z "$(summary_value claim_plan_since_utc "$SUMMARY")"
 assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires_utc "$SUMMARY")"
@@ -149,13 +169,17 @@ assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires
 [ -f "$BLOCKER" ] || { echo "FAIL blocker summary missing" >&2; exit 1; }
 [ -f "$STATUS" ] || { echo "FAIL status missing" >&2; exit 1; }
 [ -f "$D6_GAPS" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
+[ -f "$D6_GAP_SUMMARY" ] || { echo "FAIL D6 gap summary missing" >&2; exit 1; }
 [ "$(readlink "$OUTPUT_ROOT/latest")" = 20990101T000000Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
 
 assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
 assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_input,rootfs_write_readback\`" "$HANDOFF"
-assert_file_contains d6_gap_missing "d6_audit_log_missing=/tmp/fixture-d6-audit.txt" "$D6_GAPS"
+assert_file_contains handoff_d6_summary "D6 gap summary: \`BLOCKED_D6_INCOMPLETE\`" "$HANDOFF"
+assert_file_contains handoff_d6_next "D6 next minimum step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
+assert_file_contains d6_gap_line "GAP   usb_keyboard_candidate" "$D6_GAPS"
+assert_file_contains d6_gap_summary_bucket "d6_gap_bucket_usb_keyboard_input=yes" "$D6_GAP_SUMMARY"
 assert_file_contains handoff_execute "./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$HANDOFF"
 assert_file_contains claim_source "source_ref=fixture-current-source-ref" "$CLAIM_PLAN"
 assert_file_contains claim_board "required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$CLAIM_PLAN"
