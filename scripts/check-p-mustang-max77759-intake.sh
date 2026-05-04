@@ -495,6 +495,13 @@ fi
 gate_ready=0
 gate_malformed=0
 gate_result=missing
+candidate_scan_result=not_run
+candidate_scan_scanned=0
+candidate_scan_ready=0
+candidate_scan_malformed=0
+candidate_scan_log=none
+gate_out=""
+scan_out=""
 if [ -n "$candidate_dir" ]; then
     gate_out="$tmp_dir/candidate-gate.txt"
     set +e
@@ -507,9 +514,13 @@ if [ -n "$candidate_dir" ]; then
     set -e
     gate_result="$(parse_field "$gate_out" gate_result)"
     gate_reason="$(parse_field "$gate_out" gate_reason)"
+    candidate_scan_result=single_candidate
+    candidate_scan_scanned=1
+    candidate_scan_log="$gate_out"
     case "$gate_rc:$gate_result" in
         0:READY_FOR_BOARD_REVIEW)
             gate_ready=1
+            candidate_scan_ready=1
             status_line PASS candidate_gate "$gate_result: $gate_reason"
             ;;
         3:*)
@@ -517,6 +528,7 @@ if [ -n "$candidate_dir" ]; then
             ;;
         *)
             gate_malformed=1
+            candidate_scan_malformed=1
             status_line GAP candidate_gate "malformed rc=$gate_rc result=$gate_result"
             ;;
     esac
@@ -530,8 +542,14 @@ else
     scan_rc=$?
     set -e
     scan_result="$(parse_field "$scan_out" scan_result)"
+    scan_scanned="$(parse_field "$scan_out" scanned)"
     scan_ready="$(parse_field "$scan_out" ready)"
     scan_malformed="$(parse_field "$scan_out" malformed)"
+    candidate_scan_result="$scan_result"
+    candidate_scan_scanned="$scan_scanned"
+    candidate_scan_ready="$scan_ready"
+    candidate_scan_malformed="$scan_malformed"
+    candidate_scan_log="$scan_out"
     case "$scan_rc:$scan_result" in
         0:READY_CANDIDATE_FOUND)
             gate_ready=1
@@ -635,6 +653,11 @@ echo "gap_count=$gap_count"
 echo "info_count=$info_count"
 echo "artifact_gaps=$artifact_gaps"
 echo "gate_result=$gate_result"
+echo "candidate_scan_result=$candidate_scan_result"
+echo "candidate_scan_scanned=$candidate_scan_scanned"
+echo "candidate_scan_ready=$candidate_scan_ready"
+echo "candidate_scan_malformed=$candidate_scan_malformed"
+echo "candidate_scan_log=$candidate_scan_log"
 echo "d6_audit_source_ref=$d6_audit_source_ref"
 echo "d6_audit_source_ref_status=$d6_audit_source_ref_status"
 echo "d6_audit_gap_keys=$d6_audit_gap_keys"
@@ -656,6 +679,15 @@ finish() {
         if [ -n "$audit_out" ] && [ -f "$audit_out" ]; then
             d6_audit_log="$(dirname "$status_file")/d6-audit.txt"
             cp "$audit_out" "$d6_audit_log"
+        fi
+        if [ -n "$candidate_scan_log" ] && [ -f "$candidate_scan_log" ]; then
+            candidate_scan_log_src="$candidate_scan_log"
+            if [ -n "$candidate_dir" ]; then
+                candidate_scan_log="$(dirname "$status_file")/candidate-gate.txt"
+            else
+                candidate_scan_log="$(dirname "$status_file")/candidate-scan.txt"
+            fi
+            cp "$candidate_scan_log_src" "$candidate_scan_log"
         fi
         {
             echo "created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -699,6 +731,11 @@ finish() {
             echo "info_count=$info_count"
             echo "artifact_gaps=$artifact_gaps"
             echo "gate_result=$gate_result"
+            echo "candidate_scan_result=$candidate_scan_result"
+            echo "candidate_scan_scanned=$candidate_scan_scanned"
+            echo "candidate_scan_ready=$candidate_scan_ready"
+            echo "candidate_scan_malformed=$candidate_scan_malformed"
+            echo "candidate_scan_log=$candidate_scan_log"
             echo "d6_audit_result=$d6_audit_result"
             echo "d6_audit_source_ref=$d6_audit_source_ref"
             echo "d6_audit_source_ref_status=$d6_audit_source_ref_status"

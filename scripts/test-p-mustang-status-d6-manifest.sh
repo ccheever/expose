@@ -99,6 +99,14 @@ esac
     exit 1
 }
 assert_value d6_audit_exit_status 3 "$status_file"
+assert_value candidate_scan_result single_candidate "$status_file"
+assert_value candidate_scan_scanned 1 "$status_file"
+assert_value candidate_scan_ready 0 "$status_file"
+assert_value candidate_scan_malformed 0 "$status_file"
+[ -f "$(summary_value candidate_scan_log "$status_file")" ] || {
+    echo "FAIL candidate_scan_log missing" >&2
+    exit 1
+}
 assert_value intake_result BLOCKED_NO_READY_GREEN_CANDIDATE "$status_file"
 
 echo "PASS p-mustang-status-d6-manifest"
