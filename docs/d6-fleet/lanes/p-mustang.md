@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T11:02:00Z
+Updated: 2026-05-04T11:03:00Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -96,6 +96,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T10:45:00Z | 018 execution monitor | blocked by P-LAVENDER Pixel rows and attended queue | `docs/d6-fleet/board.md` | P-MUSTANG 018 remains ready, but board rows show P-LAVENDER owns `build-machine-adb-server`, `build-machine-fastboot`, `build-machine-usb-p-lavender`, and `pixel-destructive-write` until `2026-05-04T11:12:00Z`; the expired N-CLEAR hub/operator claim is stale but N-PINK has an active watcher/queued XR24-007 attended run, so no Porcelain phone command was run |
 | 2026-05-04T10:58:03Z | 018 attended launcher dry-run | ready, no phone run | `docs/d6-fleet/runs/20260504T105803Z-p-mustang-018-attended-launcher-dry-run.md` | Fast-forwarded build-machine P-MUSTANG checkout to `d70f9a3`, added `scripts/run-p-mustang-module-bind-audit-018-attended-local.sh`, moved wrapper summary paths earlier for active-run monitoring, and verified the local launcher dry-run against remote wrapper summary `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T105804Z/summary.txt`; result `DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`, `gate_gap_count=0`; no `say`, board claim, lock, or phone command |
 | 2026-05-04T11:01:12Z | 018 lock format guard | ready, no phone run | `docs/d6-fleet/runs/20260504T110112Z-p-mustang-018-lock-format-guard.md` | Mirrored the P-GREEN live-lock parser hardening so P-MUSTANG accepts `owner`, `claim.txt`, direct `.lock`, direct resource-file, `lane=`, `Lane:`, and pipe-delimited lock shapes while still requiring parsed lane `P-MUSTANG`; build-machine fixture `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T110213Z/summary.txt` parsed all four required Pixel lock lanes as P-MUSTANG with `gate_gap_count=0` and no phone command |
+| 2026-05-04T11:03:09Z | no-device status audit | blocked, no phone run | `docs/d6-fleet/runs/20260504T110309Z-p-mustang-no-device-status-audit.md` | Build-machine read-only status without `--check-device` returned `lane_status=BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE`, `intake_gate_result=NO_READY_CANDIDATES`, and `d6_audit_result=FAIL_D6_INCOMPLETE` with `gap_count=29`; confirms the next useful Porcelain phone action remains 018 only when operator/board/locks are available |
 
 ## Risks
 
