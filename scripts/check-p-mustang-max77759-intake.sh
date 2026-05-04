@@ -12,6 +12,7 @@ DEFAULT_EVIDENCE_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidenc
 DEFAULT_BASELINE_DIR="$DEFAULT_EVIDENCE_ROOT/20260504T000514Z"
 DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
 DEFAULT_ROOTFS_BUNDLE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit"
+DEFAULT_GREEN_CHAIN_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 EXPECTED_FINGERPRINT="${EXPECTED_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
 
@@ -30,6 +31,9 @@ Options:
   --candidate-prefix NAME   Candidate filename stem when --candidate-dir is set
   --rootfs-bundle DIR       P-MUSTANG rootfs bundle for the D6 audit
                             default: $DEFAULT_ROOTFS_BUNDLE
+  --green-chain-summary FILE Read P-GREEN qualification-chain status
+                            default: $DEFAULT_GREEN_CHAIN_SUMMARY
+  --skip-green-chain        Do not report P-GREEN qualification-chain status
   --skip-artifacts          Do not check host-side Green artifact hashes
   --skip-d6-audit           Do not run the D6 completion audit
   --check-device            Also run serial-pinned read-only ADB/fastboot stock check
@@ -53,6 +57,8 @@ baseline_prefix="$DEFAULT_BASELINE_PREFIX"
 candidate_dir=""
 candidate_prefix=""
 rootfs_bundle="$DEFAULT_ROOTFS_BUNDLE"
+green_chain_summary="$DEFAULT_GREEN_CHAIN_SUMMARY"
+skip_green_chain=no
 skip_artifacts=no
 skip_d6_audit=no
 check_device=no
@@ -89,6 +95,15 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || { echo "ERROR: --rootfs-bundle needs a value" >&2; exit 2; }
             rootfs_bundle="$2"
             shift 2
+            ;;
+        --green-chain-summary)
+            [ "$#" -ge 2 ] || { echo "ERROR: --green-chain-summary needs a value" >&2; exit 2; }
+            green_chain_summary="$2"
+            shift 2
+            ;;
+        --skip-green-chain)
+            skip_green_chain=yes
+            shift
             ;;
         --skip-artifacts)
             skip_artifacts=yes
@@ -211,6 +226,9 @@ echo "rootfs_bundle=$rootfs_bundle"
 if [ -n "$status_file" ]; then
     echo "status_file=$status_file"
 fi
+if [ "$skip_green_chain" != yes ]; then
+    echo "green_chain_summary=$green_chain_summary"
+fi
 echo
 
 artifact_gaps_before="$gap_count"
@@ -253,6 +271,34 @@ if [ -x "$reviewer" ] && [ -d "$rootfs_bundle" ]; then
     fi
 else
     status_line INFO rootfs_bundle_review "skipped or missing $rootfs_bundle"
+fi
+
+green_chain_result=skipped
+green_recapture_result=skipped
+green_recapture_adb_state=skipped
+green_recapture_fastboot_present=skipped
+green_recapture_usb_present=skipped
+green_recapture_usb_sysfs_first_line=skipped
+
+if [ "$skip_green_chain" = yes ]; then
+    status_line INFO green_qualification_chain "skipped"
+elif [ ! -f "$green_chain_summary" ]; then
+    green_chain_result=missing
+    green_recapture_result=missing
+    green_recapture_adb_state=missing
+    green_recapture_fastboot_present=missing
+    green_recapture_usb_present=missing
+    green_recapture_usb_sysfs_first_line=missing
+    status_line INFO green_qualification_chain "missing $green_chain_summary"
+else
+    green_chain_result="$(parse_field "$green_chain_summary" result)"
+    green_recapture_result="$(parse_field "$green_chain_summary" recapture_result)"
+    green_recapture_adb_state="$(parse_field "$green_chain_summary" recapture_adb_state)"
+    green_recapture_fastboot_present="$(parse_field "$green_chain_summary" recapture_fastboot_present)"
+    green_recapture_usb_present="$(parse_field "$green_chain_summary" recapture_usb_present)"
+    green_recapture_usb_sysfs_first_line="$(parse_field "$green_chain_summary" recapture_usb_sysfs_first_line)"
+    status_line INFO green_qualification_chain \
+        "result=$green_chain_result recapture=$green_recapture_result adb=$green_recapture_adb_state fastboot=$green_recapture_fastboot_present usb=$green_recapture_usb_present"
 fi
 
 gate_ready=0
@@ -384,6 +430,13 @@ finish() {
             echo "candidate_dir=${candidate_dir:-scan}"
             echo "candidate_prefix=${candidate_prefix:-}"
             echo "rootfs_bundle=$rootfs_bundle"
+            echo "green_chain_summary=$green_chain_summary"
+            echo "green_chain_result=$green_chain_result"
+            echo "green_recapture_result=$green_recapture_result"
+            echo "green_recapture_adb_state=$green_recapture_adb_state"
+            echo "green_recapture_fastboot_present=$green_recapture_fastboot_present"
+            echo "green_recapture_usb_present=$green_recapture_usb_present"
+            echo "green_recapture_usb_sysfs_first_line=$green_recapture_usb_sysfs_first_line"
             echo "pass_count=$pass_count"
             echo "gap_count=$gap_count"
             echo "info_count=$info_count"
