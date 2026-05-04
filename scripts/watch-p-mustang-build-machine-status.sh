@@ -252,9 +252,18 @@ write_progress() {
         echo "green_recapture_result=${last_green_recapture_result:-missing}"
         echo "green_qualification_result=${last_green_qualification_result:-missing}"
         echo "green_max77759_result=${last_green_max77759_result:-missing}"
+        echo "green_max77759_gate_gap_count=${last_green_max77759_gate_gap_count:-missing}"
         echo "green_max77759_review_result=${last_green_max77759_review_result:-missing}"
+        echo "green_max77759_review_pass_count=${last_green_max77759_review_pass_count:-missing}"
+        echo "green_max77759_review_gap_count=${last_green_max77759_review_gap_count:-missing}"
+        echo "green_max77759_review_candidate_verdict=${last_green_max77759_review_candidate_verdict:-missing}"
+        echo "green_max77759_review_candidate_downstream=${last_green_max77759_review_candidate_downstream:-missing}"
+        echo "green_max77759_review_candidate_hid=${last_green_max77759_review_candidate_hid:-missing}"
+        echo "green_max77759_review_candidate_input=${last_green_max77759_review_candidate_input:-missing}"
+        echo "green_max77759_review_candidate_usb_comm_true=${last_green_max77759_review_candidate_usb_comm_true:-missing}"
         echo "green_max77759_review_passed=${last_green_max77759_review_passed:-missing}"
         echo "green_d6_audit_result=${last_green_d6_audit_result:-missing}"
+        echo "green_d6_audit_pass_count=${last_green_d6_audit_pass_count:-missing}"
         echo "green_d6_audit_gap_count=${last_green_d6_audit_gap_count:-missing}"
         echo "intake_result=${last_intake_result:-missing}"
         echo "d6_audit_result=${last_d6_audit_result:-missing}"
@@ -492,9 +501,18 @@ run_status_change_command() {
         P_MUSTANG_GREEN_RECAPTURE_RESULT="$last_green_recapture_result" \
         P_MUSTANG_GREEN_QUALIFICATION_RESULT="$last_green_qualification_result" \
         P_MUSTANG_GREEN_MAX77759_RESULT="$last_green_max77759_result" \
+        P_MUSTANG_GREEN_MAX77759_GATE_GAP_COUNT="$last_green_max77759_gate_gap_count" \
         P_MUSTANG_GREEN_MAX77759_REVIEW_RESULT="$last_green_max77759_review_result" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_PASS_COUNT="$last_green_max77759_review_pass_count" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_GAP_COUNT="$last_green_max77759_review_gap_count" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_VERDICT="$last_green_max77759_review_candidate_verdict" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_DOWNSTREAM="$last_green_max77759_review_candidate_downstream" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_HID="$last_green_max77759_review_candidate_hid" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_INPUT="$last_green_max77759_review_candidate_input" \
+        P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_USB_COMM_TRUE="$last_green_max77759_review_candidate_usb_comm_true" \
         P_MUSTANG_GREEN_MAX77759_REVIEW_PASSED="$last_green_max77759_review_passed" \
         P_MUSTANG_GREEN_D6_AUDIT_RESULT="$last_green_d6_audit_result" \
+        P_MUSTANG_GREEN_D6_AUDIT_PASS_COUNT="$last_green_d6_audit_pass_count" \
         P_MUSTANG_GREEN_D6_AUDIT_GAP_COUNT="$last_green_d6_audit_gap_count" \
         P_MUSTANG_INTAKE_RESULT="$last_intake_result" \
         P_MUSTANG_D6_AUDIT_RESULT="$last_d6_audit_result" \
@@ -654,9 +672,18 @@ last_green_next_operator_action=missing
 last_green_recapture_result=missing
 last_green_qualification_result=missing
 last_green_max77759_result=missing
+last_green_max77759_gate_gap_count=missing
 last_green_max77759_review_result=missing
+last_green_max77759_review_pass_count=missing
+last_green_max77759_review_gap_count=missing
+last_green_max77759_review_candidate_verdict=missing
+last_green_max77759_review_candidate_downstream=missing
+last_green_max77759_review_candidate_hid=missing
+last_green_max77759_review_candidate_input=missing
+last_green_max77759_review_candidate_usb_comm_true=missing
 last_green_max77759_review_passed=missing
 last_green_d6_audit_result=missing
+last_green_d6_audit_pass_count=missing
 last_green_d6_audit_gap_count=missing
 last_intake_result=missing
 last_d6_audit_result=missing
@@ -781,9 +808,18 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_green_recapture_result="$(summary_value green_recapture_result "$status_file")"
         last_green_qualification_result="$(summary_value green_qualification_result "$status_file")"
         last_green_max77759_result="$(summary_value green_max77759_result "$status_file")"
+        last_green_max77759_gate_gap_count="$(summary_value green_max77759_gate_gap_count "$status_file")"
         last_green_max77759_review_result="$(summary_value green_max77759_review_result "$status_file")"
+        last_green_max77759_review_pass_count="$(summary_value green_max77759_review_pass_count "$status_file")"
+        last_green_max77759_review_gap_count="$(summary_value green_max77759_review_gap_count "$status_file")"
+        last_green_max77759_review_candidate_verdict="$(summary_value green_max77759_review_candidate_verdict "$status_file")"
+        last_green_max77759_review_candidate_downstream="$(summary_value green_max77759_review_candidate_downstream "$status_file")"
+        last_green_max77759_review_candidate_hid="$(summary_value green_max77759_review_candidate_hid "$status_file")"
+        last_green_max77759_review_candidate_input="$(summary_value green_max77759_review_candidate_input "$status_file")"
+        last_green_max77759_review_candidate_usb_comm_true="$(summary_value green_max77759_review_candidate_usb_comm_true "$status_file")"
         last_green_max77759_review_passed="$(summary_value green_max77759_review_passed "$status_file")"
         last_green_d6_audit_result="$(summary_value green_d6_audit_result "$status_file")"
+        last_green_d6_audit_pass_count="$(summary_value green_d6_audit_pass_count "$status_file")"
         last_green_d6_audit_gap_count="$(summary_value green_d6_audit_gap_count "$status_file")"
         last_intake_result="$(summary_value intake_result "$status_file")"
         last_d6_audit_result="$(summary_value d6_audit_result "$status_file")"
@@ -891,9 +927,18 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_green_recapture_result=missing
         last_green_qualification_result=missing
         last_green_max77759_result=missing
+        last_green_max77759_gate_gap_count=missing
         last_green_max77759_review_result=missing
+        last_green_max77759_review_pass_count=missing
+        last_green_max77759_review_gap_count=missing
+        last_green_max77759_review_candidate_verdict=missing
+        last_green_max77759_review_candidate_downstream=missing
+        last_green_max77759_review_candidate_hid=missing
+        last_green_max77759_review_candidate_input=missing
+        last_green_max77759_review_candidate_usb_comm_true=missing
         last_green_max77759_review_passed=missing
         last_green_d6_audit_result=missing
+        last_green_d6_audit_pass_count=missing
         last_green_d6_audit_gap_count=missing
         last_intake_result=missing
         last_d6_audit_result=missing
@@ -919,7 +964,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     last_source_ref_blocker="$(summary_value source_ref_blocker "$last_blocker_summary_file")"
     last_source_ref_blockers="$(summary_value source_ref_blockers "$last_blocker_summary_file")"
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_summary_source_ref=%s mustang_018_source_ref=%s mustang_018_source_ref_status=%s source_ref_blocker=%s source_ref_blockers=%s mustang_018_wakeup_packet_command=%s mustang_018_build_machine_wakeup_packet_command=%s mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=%s mustang_018_build_machine_wakeup_remote_green_lane_status=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=%s mustang_018_attended_preflight_status=%s mustang_018_attended_preflight_gap_count=%s mustang_018_attended_preflight_gaps=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_module_bind_audit_018_result=%s green_module_bind_audit_018_gate_gap_count=%s green_module_bind_audit_018_qualification_result=%s green_module_bind_audit_018_board_operator_lane=%s green_module_bind_audit_018_board_powered-hub-keyboard_lane=%s green_module_bind_audit_018_board_build-machine-adb-server_lane=%s green_module_bind_audit_018_board_build-machine-fastboot_lane=%s green_module_bind_audit_018_board_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_board_pixel-destructive-write_lane=%s green_module_bind_audit_018_lock_build-machine-adb-server_lane=%s green_module_bind_audit_018_lock_build-machine-fastboot_lane=%s green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_source_ref=%s d6_audit_source_ref_status=%s d6_audit_pass_count=%s d6_audit_gap_count=%s d6_audit_gap_keys=%s d6_audit_minimum_next_step=%s d6_audit_log=%s d6_audit_effective_authority=%s d6_audit_effective_result=%s d6_audit_effective_source_ref=%s d6_audit_effective_source_ref_status=%s d6_audit_effective_pass_count=%s status_file=%s blocker_summary_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_summary_source_ref=%s mustang_018_source_ref=%s mustang_018_source_ref_status=%s source_ref_blocker=%s source_ref_blockers=%s mustang_018_wakeup_packet_command=%s mustang_018_build_machine_wakeup_packet_command=%s mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=%s mustang_018_build_machine_wakeup_remote_green_lane_status=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=%s mustang_018_attended_preflight_status=%s mustang_018_attended_preflight_gap_count=%s mustang_018_attended_preflight_gaps=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_module_bind_audit_018_result=%s green_module_bind_audit_018_gate_gap_count=%s green_module_bind_audit_018_qualification_result=%s green_module_bind_audit_018_board_operator_lane=%s green_module_bind_audit_018_board_powered-hub-keyboard_lane=%s green_module_bind_audit_018_board_build-machine-adb-server_lane=%s green_module_bind_audit_018_board_build-machine-fastboot_lane=%s green_module_bind_audit_018_board_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_board_pixel-destructive-write_lane=%s green_module_bind_audit_018_lock_build-machine-adb-server_lane=%s green_module_bind_audit_018_lock_build-machine-fastboot_lane=%s green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_gate_gap_count=%s green_max77759_review_result=%s green_max77759_review_pass_count=%s green_max77759_review_gap_count=%s green_max77759_review_candidate_verdict=%s green_max77759_review_candidate_downstream=%s green_max77759_review_candidate_hid=%s green_max77759_review_candidate_input=%s green_max77759_review_candidate_usb_comm_true=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_pass_count=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_source_ref=%s d6_audit_source_ref_status=%s d6_audit_pass_count=%s d6_audit_gap_count=%s d6_audit_gap_keys=%s d6_audit_minimum_next_step=%s d6_audit_log=%s d6_audit_effective_authority=%s d6_audit_effective_result=%s d6_audit_effective_source_ref=%s d6_audit_effective_source_ref_status=%s d6_audit_effective_pass_count=%s status_file=%s blocker_summary_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_next_p_mustang_action:-missing}" \
         "${last_mustang_018_result:-missing}" "${last_mustang_018_gate_gap_count:-missing}" \
         "${last_mustang_018_summary_source_ref:-missing}" "${last_mustang_018_source_ref:-missing}" \
@@ -951,8 +996,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_green_lane_status:-missing}" \
         "${last_green_next_operator_action:-missing}" "${last_green_recapture_result:-missing}" \
         "${last_green_qualification_result:-missing}" "${last_green_max77759_result:-missing}" \
-        "${last_green_max77759_review_result:-missing}" "${last_green_max77759_review_passed:-missing}" \
-        "${last_green_d6_audit_result:-missing}" "${last_green_d6_audit_gap_count:-missing}" \
+        "${last_green_max77759_gate_gap_count:-missing}" "${last_green_max77759_review_result:-missing}" \
+        "${last_green_max77759_review_pass_count:-missing}" "${last_green_max77759_review_gap_count:-missing}" \
+        "${last_green_max77759_review_candidate_verdict:-missing}" "${last_green_max77759_review_candidate_downstream:-missing}" \
+        "${last_green_max77759_review_candidate_hid:-missing}" "${last_green_max77759_review_candidate_input:-missing}" \
+        "${last_green_max77759_review_candidate_usb_comm_true:-missing}" "${last_green_max77759_review_passed:-missing}" \
+        "${last_green_d6_audit_result:-missing}" "${last_green_d6_audit_pass_count:-missing}" "${last_green_d6_audit_gap_count:-missing}" \
         "${last_intake_result:-missing}" "${last_d6_audit_result:-missing}" \
         "${last_d6_audit_source_ref:-missing}" "${last_d6_audit_source_ref_status:-missing}" \
         "${last_d6_audit_pass_count:-missing}" \
@@ -984,7 +1033,18 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
         summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
         summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+        summary_set final_green_max77759_gate_gap_count "${last_green_max77759_gate_gap_count:-missing}"
+        summary_set final_green_max77759_review_result "${last_green_max77759_review_result:-missing}"
+        summary_set final_green_max77759_review_pass_count "${last_green_max77759_review_pass_count:-missing}"
+        summary_set final_green_max77759_review_gap_count "${last_green_max77759_review_gap_count:-missing}"
+        summary_set final_green_max77759_review_candidate_verdict "${last_green_max77759_review_candidate_verdict:-missing}"
+        summary_set final_green_max77759_review_candidate_downstream "${last_green_max77759_review_candidate_downstream:-missing}"
+        summary_set final_green_max77759_review_candidate_hid "${last_green_max77759_review_candidate_hid:-missing}"
+        summary_set final_green_max77759_review_candidate_input "${last_green_max77759_review_candidate_input:-missing}"
+        summary_set final_green_max77759_review_candidate_usb_comm_true "${last_green_max77759_review_candidate_usb_comm_true:-missing}"
+        summary_set final_green_max77759_review_passed "${last_green_max77759_review_passed:-missing}"
         summary_set final_green_d6_audit_result "${last_green_d6_audit_result:-missing}"
+        summary_set final_green_d6_audit_pass_count "${last_green_d6_audit_pass_count:-missing}"
         summary_set final_green_d6_audit_gap_count "${last_green_d6_audit_gap_count:-missing}"
         summary_set final_intake_result "${last_intake_result:-missing}"
         summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
@@ -1030,7 +1090,18 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
         summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
         summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+        summary_set final_green_max77759_gate_gap_count "${last_green_max77759_gate_gap_count:-missing}"
+        summary_set final_green_max77759_review_result "${last_green_max77759_review_result:-missing}"
+        summary_set final_green_max77759_review_pass_count "${last_green_max77759_review_pass_count:-missing}"
+        summary_set final_green_max77759_review_gap_count "${last_green_max77759_review_gap_count:-missing}"
+        summary_set final_green_max77759_review_candidate_verdict "${last_green_max77759_review_candidate_verdict:-missing}"
+        summary_set final_green_max77759_review_candidate_downstream "${last_green_max77759_review_candidate_downstream:-missing}"
+        summary_set final_green_max77759_review_candidate_hid "${last_green_max77759_review_candidate_hid:-missing}"
+        summary_set final_green_max77759_review_candidate_input "${last_green_max77759_review_candidate_input:-missing}"
+        summary_set final_green_max77759_review_candidate_usb_comm_true "${last_green_max77759_review_candidate_usb_comm_true:-missing}"
+        summary_set final_green_max77759_review_passed "${last_green_max77759_review_passed:-missing}"
         summary_set final_green_d6_audit_result "${last_green_d6_audit_result:-missing}"
+        summary_set final_green_d6_audit_pass_count "${last_green_d6_audit_pass_count:-missing}"
         summary_set final_green_d6_audit_gap_count "${last_green_d6_audit_gap_count:-missing}"
         summary_set final_intake_result "${last_intake_result:-missing}"
         summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
@@ -1082,7 +1153,18 @@ summary_set final_green_next_operator_action "${last_green_next_operator_action:
 summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
 summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
 summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+summary_set final_green_max77759_gate_gap_count "${last_green_max77759_gate_gap_count:-missing}"
+summary_set final_green_max77759_review_result "${last_green_max77759_review_result:-missing}"
+summary_set final_green_max77759_review_pass_count "${last_green_max77759_review_pass_count:-missing}"
+summary_set final_green_max77759_review_gap_count "${last_green_max77759_review_gap_count:-missing}"
+summary_set final_green_max77759_review_candidate_verdict "${last_green_max77759_review_candidate_verdict:-missing}"
+summary_set final_green_max77759_review_candidate_downstream "${last_green_max77759_review_candidate_downstream:-missing}"
+summary_set final_green_max77759_review_candidate_hid "${last_green_max77759_review_candidate_hid:-missing}"
+summary_set final_green_max77759_review_candidate_input "${last_green_max77759_review_candidate_input:-missing}"
+summary_set final_green_max77759_review_candidate_usb_comm_true "${last_green_max77759_review_candidate_usb_comm_true:-missing}"
+summary_set final_green_max77759_review_passed "${last_green_max77759_review_passed:-missing}"
 summary_set final_green_d6_audit_result "${last_green_d6_audit_result:-missing}"
+summary_set final_green_d6_audit_pass_count "${last_green_d6_audit_pass_count:-missing}"
 summary_set final_green_d6_audit_gap_count "${last_green_d6_audit_gap_count:-missing}"
 summary_set final_intake_result "${last_intake_result:-missing}"
 summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"

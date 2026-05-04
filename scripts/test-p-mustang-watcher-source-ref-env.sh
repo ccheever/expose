@@ -107,6 +107,20 @@ mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate=pixel_role_switch_supplier_bind_followup
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_phone_run_authorized=no
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
+green_max77759_result=BLOCKED_GATES_INCOMPLETE
+green_max77759_gate_gap_count=4
+green_max77759_review_result=FAIL_MATCHES_BASELINE_SPLIT
+green_max77759_review_pass_count=34
+green_max77759_review_gap_count=0
+green_max77759_review_candidate_verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW
+green_max77759_review_candidate_downstream=no
+green_max77759_review_candidate_hid=no
+green_max77759_review_candidate_input=no
+green_max77759_review_candidate_usb_comm_true=no
+green_max77759_review_passed=no
+green_d6_audit_result=FAIL_D6_INCOMPLETE
+green_d6_audit_pass_count=6
+green_d6_audit_gap_count=25
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_source_ref=fixture-d6-source-ref
 d6_audit_source_ref_status=fixture
@@ -174,6 +188,12 @@ assert_eq progress_remote_green_lane BLOCKED_TARGET_ABSENT "$(summary_value must
 assert_eq progress_remote_green_age 3121 "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_age_seconds "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_green_stale yes "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_green_next pixel_role_switch_supplier_bind_followup "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_green_max_result BLOCKED_GATES_INCOMPLETE "$(summary_value green_max77759_result "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_green_max_review_result FAIL_MATCHES_BASELINE_SPLIT "$(summary_value green_max77759_review_result "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_green_max_review_candidate SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW "$(summary_value green_max77759_review_candidate_verdict "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_green_d6_pass_count 6 "$(summary_value green_d6_audit_pass_count "$STATUS_ROOT/latest/progress.txt")"
+assert_eq final_green_max_review_candidate SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW "$(summary_value final_green_max77759_review_candidate_verdict "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_green_d6_pass_count 6 "$(summary_value final_green_d6_audit_pass_count "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_d6_source_ref fixture-d6-source-ref "$(summary_value d6_audit_source_ref "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_source_ref_status fixture "$(summary_value d6_audit_source_ref_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_pass_count 17 "$(summary_value d6_audit_pass_count "$STATUS_ROOT/latest/progress.txt")"
@@ -214,6 +234,11 @@ assert_file_contains env_remote_green_latest P_MUSTANG_018_BUILD_MACHINE_WAKEUP_
 assert_file_contains env_remote_green_stale P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_LATEST_STALE=yes "$ENV_OUTPUT"
 assert_file_contains env_remote_green_review P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_REVIEW_FRESHNESS_RESULT=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$ENV_OUTPUT"
 assert_file_contains env_remote_green_authorized P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_REVIEW_PHONE_RUN_AUTHORIZED=no "$ENV_OUTPUT"
+assert_file_contains env_green_max_gate_gap P_MUSTANG_GREEN_MAX77759_GATE_GAP_COUNT=4 "$ENV_OUTPUT"
+assert_file_contains env_green_max_review_pass_count P_MUSTANG_GREEN_MAX77759_REVIEW_PASS_COUNT=34 "$ENV_OUTPUT"
+assert_file_contains env_green_max_review_candidate P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_VERDICT=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW "$ENV_OUTPUT"
+assert_file_contains env_green_max_review_downstream P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_DOWNSTREAM=no "$ENV_OUTPUT"
+assert_file_contains env_green_d6_pass_count P_MUSTANG_GREEN_D6_AUDIT_PASS_COUNT=6 "$ENV_OUTPUT"
 assert_file_contains env_d6_source_ref P_MUSTANG_D6_AUDIT_SOURCE_REF=fixture-d6-source-ref "$ENV_OUTPUT"
 assert_file_contains env_d6_source_ref_status P_MUSTANG_D6_AUDIT_SOURCE_REF_STATUS=fixture "$ENV_OUTPUT"
 assert_file_contains env_d6_pass_count P_MUSTANG_D6_AUDIT_PASS_COUNT=17 "$ENV_OUTPUT"
@@ -235,6 +260,8 @@ grep -Fq "mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wake
 grep -Fq "mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=P-GREEN" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes" "$STDOUT"
+grep -Fq "green_max77759_review_candidate_verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW" "$STDOUT"
+grep -Fq "green_d6_audit_pass_count=6" "$STDOUT"
 grep -Fq "d6_audit_source_ref=fixture-d6-source-ref" "$STDOUT"
 grep -Fq "d6_audit_pass_count=17" "$STDOUT"
 grep -Fq "d6_audit_effective_source_ref=fixture-d6-effective-source-ref" "$STDOUT"
