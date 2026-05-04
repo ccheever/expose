@@ -33,7 +33,7 @@ FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-stallion}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-stallion}"
 D6_MANIFEST_FILE="${D6_MANIFEST_FILE:-$REPO_ROOT/docs/d6-fleet/templates/p-lavender-d6-claimed-run.manifest.template}"
-D6_ROOTFS_BUNDLE="${D6_ROOTFS_BUNDLE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10a/d6-rootfs-bundles/20260504T021228Z-p-lavender-d6-metadata-rootfs-audit}"
+D6_ROOTFS_BUNDLE="${D6_ROOTFS_BUNDLE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10a/d6-rootfs-bundles/20260504T030822Z-p-lavender-d6-metadata-rootfs-source-doc-pin-001}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in

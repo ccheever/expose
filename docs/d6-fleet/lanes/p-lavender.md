@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T03:00:44Z
+Updated: 2026-05-04T03:08:51Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -69,6 +69,7 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T02:50:48Z | unattended supervisor ready | ready, not launched | `docs/d6-fleet/runs/20260504T025048Z-p-lavender-unattended-supervisor-ready.md` / `scripts/supervise-p-lavender-postrestore-unattended.sh` | Added a P-LAVENDER post-restore transport supervisor. It can run only the allowed next serial-pinned recapture/qualification action after ADB or fastboot appears, but it was not launched because P-GREEN currently owns the shared build-machine ADB/fastboot claims. |
 | 2026-05-04T02:57:53Z | completion audit | incomplete | `docs/d6-fleet/runs/20260504T025753Z-p-lavender-completion-audit.md` | Audited P-LAVENDER against LLP 0120 D6 and LLP 0134 lane gates. Result remains `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`; the only passing D6-adjacent items are identity/template checks, USB comparator execution, and rootfs bundle review. |
 | 2026-05-04T03:00:44Z | post-unlock operator-window poll | blocked-usb-only | `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T023538Z/p-lavender-status-20260504T030043Z.txt` | Watcher iteration 6 still saw Lavender as Pixel MTP on USB path `4-2`, serial `5B281JEA315841`, product name `Pixel 10a`, with ADB absent and fastboot absent. |
+| 2026-05-04T03:08:22Z | rootfs source/doc pin | host rootfs review pass; D6 audit fail | `docs/d6-fleet/runs/20260504T030822Z-p-lavender-rootfs-source-doc-pin.md` / `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T030822Z-p-lavender-d6-metadata-rootfs-source-doc-pin-001` | Rebuilt the P-LAVENDER metadata-rootfs bundle with `source_ref=601d934caedf0c7d55796c519715fc37c4cd5dc5` and `docs=pixel-10a-rootfs-target-decision.md`. Review passes with `pass_count=42`, `gap_count=0`; D6 audit remains `FAIL_D6_INCOMPLETE`, `gap_count=25`. |
 
 ## Risks
 
@@ -78,4 +79,4 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 - Boot artifacts: staged Pixel 10a boot artifact is public common/GKI source only; no Pixel 10a Tensor G4 device-kernel source tree has been proven.
 - Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; no `mustang` display path should be assumed.
 - Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized before restore proof.
-- Storage: retained pre-restore/pre-unlock facts show non-slotted `metadata` at `0x4000000` bytes and stock `/dev/block/by-name` mapping, and a host-side P-LAVENDER metadata-rootfs bundle is staged/reviewed. `docs/pixel-10a-rootfs-target-decision.md` records `metadata` as a planning target only; no Pixel 10a metadata/userdata write is approved.
+- Storage: retained pre-restore/pre-unlock facts show non-slotted `metadata` at `0x4000000` bytes and stock `/dev/block/by-name` mapping, and a source/doc-pinned host-side P-LAVENDER metadata-rootfs bundle is staged/reviewed. `docs/pixel-10a-rootfs-target-decision.md` records `metadata` as a planning target only; no Pixel 10a metadata/userdata write is approved.

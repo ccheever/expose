@@ -103,20 +103,25 @@ Current transport blocker:
 
 ## Host-Side Bundle
 
-P-LAVENDER already has a reviewed non-destructive metadata-rootfs bundle:
+P-LAVENDER already has a reviewed non-destructive metadata-rootfs bundle. The
+current source/doc-pinned bundle is:
 
 - Bundle:
-  `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T021228Z-p-lavender-d6-metadata-rootfs-audit`
+  `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T030822Z-p-lavender-d6-metadata-rootfs-source-doc-pin-001`
+- Source ref:
+  `601d934caedf0c7d55796c519715fc37c4cd5dc5`
+- Rootfs decision doc:
+  `docs/pixel-10a-rootfs-target-decision.md`
 - Target lane/serial/product:
   `P-LAVENDER` / `5B281JEA315841` / `stallion`
 - Target directory:
   `/expose-metadata/d6`
 - Payload bytes:
-  `2369102`
+  `2369147`
 - Tarball SHA-256:
-  `d8ee1af823337251dee7425b02acbe7080802886f3fa051046d5ddd083db87a7`
+  `9153731257679f9964c6de2c4ef9ecd6507300ca7ea484aa5825765a567903d5`
 - Bundle review:
-  `pass_count=38`, `gap_count=0`, `result=PASS`
+  `pass_count=42`, `gap_count=0`, `result=PASS`
 
 The bundle only proves host-side layout, size, and checksum discipline. It does
 not prove on-device write/readback, reboot persistence, or power-cycle
