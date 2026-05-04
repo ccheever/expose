@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T19:54:52Z
+Updated: 2026-05-04T20:01:11Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -30,7 +30,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 
 ## Next Work
 
-- Next unattended: write the display-regression note or prepare a successor candidate; no unattended phone work from `010`.
+- Next unattended: prepare a static display discriminator successor for Pink; no unattended phone work from `010`.
 - Next semi-attended: none for the current keyboard shell path; screen/keyboard typing is attended.
 - Next attended: do not repeat `010` unchanged; choose a successor rather than repeating `-sgm-003`, `sgm-modefix-004`, `006`, `007`, `009`, or `010` unchanged.
 - Next aggressive/sacrificial: first Pink metadata/rootfs validation only after a distinct volatile shell path passes, target sign-off, board destructive-write claim, recovery preflight, and the blocked destructive capsule `docs/d6-fleet/runs/20260504T113357Z-n-pink-metadata-rootfs-brightness-011-destructive-capsule.md` is reread and refreshed if stale.
@@ -96,6 +96,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T11:23:39Z | `n-pink-sgm-metadata-rootfs-brightness-011-build` | positive build-only, phone blocked | `docs/d6-fleet/runs/20260504T112339Z-n-pink-sgm-metadata-rootfs-brightness-011-build-stage.md` | Built a Pink metadata-rootfs successor to `008` with the same embedded rootfs manifest plus the brightness-capable payload tool from `010`; SHA is `ba15ce3dd3ecce45663b8942a98f8f6b5e435f4d7f920758fbb24a807f03dbc1`; it is not staged to Windows, and follow-up status `20260504T113220Z` still reports `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`, no pollers, and no matching volatile drill/zip evidence. |
 | 2026-05-04T11:33:57Z | `n-pink-metadata-rootfs-brightness-011-destructive-capsule` | blocked destructive capsule | `docs/d6-fleet/runs/20260504T113357Z-n-pink-metadata-rootfs-brightness-011-destructive-capsule.md` | Refreshed the later Pink metadata-rootfs destructive capsule to name candidate `011`, its SHA, Windows staging path, required claims, pre-write snapshot, proof, recovery, and post-run evidence. Follow-up status `20260504T113549Z` reports this capsule as `later_destructive_capsule`; it remains blocked and was not staged or run. |
 | 2026-05-04T19:34:40Z | `n-pink-volatile-xr24-trace-brightness-010` | host pass, visual negative | `docs/d6-fleet/runs/20260504T193440Z-n-pink-volatile-xr24-trace-brightness-010-host-pass-visual-pending.md` / review `/Users/ccheever/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260504T193440Z` | Windows drill passed (`probe_fastboot_ok=True`, `restore_boot_ok=True`, review `gap_count=0`), exported zip SHA `8781ffecfefa05984d495bbd91c84b77b5f8f04be7d1709f0d631203bcc80873`, and stock Android returned. Operator reported no `EXPOSE D6 SHELL`; final intake `20260504T195327Z` is `NO_EXPOSE_TEXT_VISIBLE`, `d6_claim_allowed=no`. |
+| 2026-05-04T20:01:11Z | `n-pink-010-display-regression-note` | successor prep, no phone | `docs/d6-fleet/runs/20260504T200111Z-n-pink-010-display-regression-note.md` | Retained 010 evidence cannot recover `/tmp/expose-control` display checkpoints after a fastboot-return probe, and pmsg/logcat did not retain payload markers. Next Pink work should isolate static visible D6 banner rendering before reintroducing SSUSB host and the line editor. |
 
 ## Risks
 
