@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T02:50:48Z
+Updated: 2026-05-04T03:00:44Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -67,6 +67,8 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T02:42:04Z | operator unblock queue | ready, operator-needed | `docs/d6-fleet/runs/20260504T023718Z-p-lavender-operator-unblock-queue.md` / `docs/d6-fleet/operator-action-log.md` | Replaced the stale P-LAVENDER operator action with the current post-restore unblock. After the operator reported pressing the bootloader-unlock button, a build-machine poll still saw Lavender as USB-only/MTP with ADB and fastboot absent; next action remains enable/authorize USB debugging or manually enter bootloader, then run the serial-pinned post-restore recapture helper before any qualification smoke. |
 | 2026-05-04T02:46:04Z | rootfs target decision | draft, no write approval | `docs/d6-fleet/runs/20260504T024604Z-p-lavender-rootfs-target-decision.md` / `docs/pixel-10a-rootfs-target-decision.md` | Recorded a Pixel 10a-specific D6 rootfs target decision. `metadata` is the planning target, but all P-LAVENDER writes remain blocked until post-restore recaptures, qualification smoke, board claims/locks, a write capsule, and operator approval. Fresh status check `20260504T024552Z` still reports USB-only/MTP and D6 audit `FAIL_D6_INCOMPLETE`. |
 | 2026-05-04T02:50:48Z | unattended supervisor ready | ready, not launched | `docs/d6-fleet/runs/20260504T025048Z-p-lavender-unattended-supervisor-ready.md` / `scripts/supervise-p-lavender-postrestore-unattended.sh` | Added a P-LAVENDER post-restore transport supervisor. It can run only the allowed next serial-pinned recapture/qualification action after ADB or fastboot appears, but it was not launched because P-GREEN currently owns the shared build-machine ADB/fastboot claims. |
+| 2026-05-04T02:57:53Z | completion audit | incomplete | `docs/d6-fleet/runs/20260504T025753Z-p-lavender-completion-audit.md` | Audited P-LAVENDER against LLP 0120 D6 and LLP 0134 lane gates. Result remains `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`; the only passing D6-adjacent items are identity/template checks, USB comparator execution, and rootfs bundle review. |
+| 2026-05-04T03:00:44Z | post-unlock operator-window poll | blocked-usb-only | `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T023538Z/p-lavender-status-20260504T030043Z.txt` | Watcher iteration 6 still saw Lavender as Pixel MTP on USB path `4-2`, serial `5B281JEA315841`, product name `Pixel 10a`, with ADB absent and fastboot absent. |
 
 ## Risks
 
