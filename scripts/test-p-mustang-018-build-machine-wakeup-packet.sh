@@ -157,6 +157,7 @@ mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_resul
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
 d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_pass_count=6
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
 d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
@@ -255,6 +256,7 @@ assert_eq remote_green_018_review_next_result WAIT_FOR_GREEN_REVIEW "$(summary_v
 assert_eq remote_green_018_review_next_candidate p-green-module-bind-audit-018 "$(summary_value remote_green_module_bind_audit_018_review_next_candidate "$WRAPPER")"
 assert_eq remote_green_018_review_phone_authorized no "$(summary_value remote_green_module_bind_audit_018_review_phone_run_authorized "$WRAPPER")"
 assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
+assert_eq d6_passes 6 "$(summary_value remote_d6_audit_pass_count "$WRAPPER")"
 assert_eq d6_gaps 25 "$(summary_value remote_d6_audit_gap_count "$WRAPPER")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$WRAPPER")"
 assert_eq d6_audit_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$WRAPPER")"

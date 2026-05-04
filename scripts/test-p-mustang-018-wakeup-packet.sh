@@ -132,6 +132,7 @@ mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_resul
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
 d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_pass_count=6
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
 d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
@@ -233,6 +234,7 @@ assert_eq remote_green_018_stale yes "$(summary_value remote_green_module_bind_a
 assert_eq remote_green_018_review STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value remote_green_module_bind_audit_018_review_freshness_result "$SUMMARY")"
 assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
 assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
+assert_eq d6_passes 6 "$(summary_value d6_audit_pass_count "$SUMMARY")"
 assert_eq d6_gaps 25 "$(summary_value d6_audit_gap_count "$SUMMARY")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$SUMMARY")"
 assert_eq d6_audit_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_minimum_next_step "$SUMMARY")"
@@ -276,6 +278,7 @@ assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_green_latest "Green 018 latest: \`MODULE_BIND_AUDIT_018_RUNNING\`; age \`42\` seconds, stale \`no\` at threshold \`900\`" "$HANDOFF"
 assert_file_contains handoff_green_review "Green 018 review freshness: \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`; next result \`WAIT_FOR_GREEN_REVIEW\`" "$HANDOFF"
+assert_file_contains handoff_d6_audit "D6 audit: \`FAIL_D6_INCOMPLETE\` / passes \`6\` / gaps \`25\`" "$HANDOFF"
 assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_input,rootfs_write_readback\`" "$HANDOFF"
 assert_file_contains handoff_d6_audit_next "D6 auditor next step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_d6_completion "D6 completion status: \`FAIL\`" "$HANDOFF"
