@@ -363,9 +363,18 @@ operator_blocker="$(value_or_missing operator_blocker "$BLOCKER_FILE")"
 gate_blocker="$(value_or_missing gate_blocker "$BLOCKER_FILE")"
 board_claim_blockers="$(value_or_missing board_claim_blockers "$BLOCKER_FILE")"
 lock_blockers="$(value_or_missing lock_blockers "$BLOCKER_FILE")"
+other_lane_claim_holders="$(value_or_missing other_lane_claim_holders "$BLOCKER_FILE")"
 source_ref_blocker="$(value_or_missing source_ref_blocker "$BLOCKER_FILE")"
 source_ref_blockers="$(value_or_missing source_ref_blockers "$BLOCKER_FILE")"
 blocker_count="$(value_or_missing blocker_count "$BLOCKER_FILE")"
+green_lane_status="$(value_or_missing green_lane_status "$BLOCKER_FILE")"
+green_next_operator_action="$(value_or_missing green_next_operator_action "$BLOCKER_FILE")"
+green_supervisor_final_result="$(value_or_missing green_supervisor_final_result "$BLOCKER_FILE")"
+green_supervisor_action_result="$(value_or_missing green_supervisor_action_result "$BLOCKER_FILE")"
+green_supervisor_progress_stale="$(value_or_missing green_supervisor_progress_stale "$BLOCKER_FILE")"
+remote_green_018_latest_result="$(value_or_missing remote_green_module_bind_audit_018_latest_result "$BLOCKER_FILE")"
+remote_green_018_latest_stale="$(value_or_missing remote_green_module_bind_audit_018_latest_stale "$BLOCKER_FILE")"
+remote_green_018_review_freshness_result="$(value_or_missing remote_green_module_bind_audit_018_review_freshness_result "$BLOCKER_FILE")"
 claim_source_ref="$(value_or_missing source_ref "$CLAIM_PLAN_FILE")"
 claim_source_ref_status="$(value_or_missing source_ref_status "$CLAIM_PLAN_FILE")"
 claim_since="$(value_or_missing since_utc "$CLAIM_PLAN_FILE")"
@@ -458,9 +467,18 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "gate_blocker=$gate_blocker"
     echo "board_claim_blockers=$board_claim_blockers"
     echo "lock_blockers=$lock_blockers"
+    echo "other_lane_claim_holders=$other_lane_claim_holders"
     echo "source_ref_blocker=$source_ref_blocker"
     echo "source_ref_blockers=$source_ref_blockers"
     echo "blocker_count=$blocker_count"
+    echo "green_lane_status=$green_lane_status"
+    echo "green_next_operator_action=$green_next_operator_action"
+    echo "green_supervisor_final_result=$green_supervisor_final_result"
+    echo "green_supervisor_action_result=$green_supervisor_action_result"
+    echo "green_supervisor_progress_stale=$green_supervisor_progress_stale"
+    echo "remote_green_module_bind_audit_018_latest_result=$remote_green_018_latest_result"
+    echo "remote_green_module_bind_audit_018_latest_stale=$remote_green_018_latest_stale"
+    echo "remote_green_module_bind_audit_018_review_freshness_result=$remote_green_018_review_freshness_result"
     echo "d6_audit_result=$d6_audit_result"
     echo "d6_audit_gap_count=$d6_audit_gap_count"
     echo "d6_audit_gap_keys=$d6_audit_gap_keys"
@@ -546,6 +564,11 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Gate: \`$gate_blocker\`
 - Board claims: \`$board_claim_blockers\`
 - Locks: \`$lock_blockers\`
+- Other lane holders: \`$other_lane_claim_holders\`
+- Green lane status: \`$green_lane_status\`
+- Green next operator action: \`$green_next_operator_action\`
+- Green supervisor: final \`$green_supervisor_final_result\`, action result \`$green_supervisor_action_result\`, progress stale \`$green_supervisor_progress_stale\`
+- Remote Green 018: latest \`$remote_green_018_latest_result\`, stale \`$remote_green_018_latest_stale\`, review \`$remote_green_018_review_freshness_result\`
 
 ## Files
 

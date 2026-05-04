@@ -148,6 +148,14 @@ green_module_bind_audit_018_review_gap_count=1
 green_module_bind_audit_018_review_next_result=WAIT_FOR_GREEN_REVIEW
 green_module_bind_audit_018_review_next_candidate=p-green-module-bind-audit-018
 green_module_bind_audit_018_review_phone_run_authorized=no
+green_lane_status=BLOCKED_TARGET_ABSENT
+green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
+green_supervisor_final_result=missing
+green_supervisor_action_result=missing
+green_supervisor_progress_stale=missing
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=MODULE_BIND_AUDIT_018_RUNNING
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
@@ -262,6 +270,9 @@ assert_eq candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_s
 assert_eq candidate_scan_scanned 2 "$(summary_value remote_candidate_scan_scanned "$WRAPPER")"
 assert_eq candidate_scan_ready 0 "$(summary_value remote_candidate_scan_ready "$WRAPPER")"
 assert_eq candidate_scan_malformed 0 "$(summary_value remote_candidate_scan_malformed "$WRAPPER")"
+assert_eq other_lane_holders none "$(summary_value remote_other_lane_claim_holders "$WRAPPER")"
+assert_eq remote_green_lane_status BLOCKED_TARGET_ABSENT "$(summary_value remote_green_lane_status "$WRAPPER")"
+assert_eq remote_green_next_operator_action connect_green_to_build_machine_or_enter_bootloader "$(summary_value remote_green_next_operator_action "$WRAPPER")"
 assert_eq freshness_rc 3 "$(summary_value local_freshness_check_exit_code "$WRAPPER")"
 assert_eq freshness_result STALE_OR_INCOMPLETE "$(summary_value local_packet_freshness_result "$WRAPPER")"
 assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes "$(summary_value local_packet_freshness_gaps "$WRAPPER")"
@@ -280,6 +291,7 @@ assert_file_contains packet_d6_gap_summary "d6_gap_summary_result=BLOCKED_D6_INC
 assert_file_contains packet_d6_gap_unknown "d6_gap_unknown_keys=none" "$PACKET"
 assert_file_contains packet_green_latest "green_module_bind_audit_018_latest_stale=no" "$PACKET"
 assert_file_contains packet_green_review "green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY" "$PACKET"
+assert_file_contains packet_green_lane "green_lane_status=BLOCKED_TARGET_ABSENT" "$PACKET"
 assert_file_contains handoff_command "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 
 echo "PASS p-mustang-018-build-machine-wakeup-packet"

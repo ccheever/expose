@@ -123,6 +123,14 @@ green_module_bind_audit_018_review_gap_count=1
 green_module_bind_audit_018_review_next_result=WAIT_FOR_GREEN_REVIEW
 green_module_bind_audit_018_review_next_candidate=p-green-module-bind-audit-018
 green_module_bind_audit_018_review_phone_run_authorized=no
+green_lane_status=BLOCKED_TARGET_ABSENT
+green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
+green_supervisor_final_result=missing
+green_supervisor_action_result=missing
+green_supervisor_progress_stale=missing
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=MODULE_BIND_AUDIT_018_RUNNING
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
@@ -217,6 +225,12 @@ assert_eq green_018_review_next_result WAIT_FOR_GREEN_REVIEW "$(summary_value gr
 assert_eq green_018_review_next_candidate p-green-module-bind-audit-018 "$(summary_value green_module_bind_audit_018_review_next_candidate "$SUMMARY")"
 assert_eq green_018_review_phone_authorized no "$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$SUMMARY")"
 assert_eq operator_blocker yes "$(summary_value operator_blocker "$SUMMARY")"
+assert_eq other_lane_holders none "$(summary_value other_lane_claim_holders "$SUMMARY")"
+assert_eq green_lane_status BLOCKED_TARGET_ABSENT "$(summary_value green_lane_status "$SUMMARY")"
+assert_eq green_next_operator_action connect_green_to_build_machine_or_enter_bootloader "$(summary_value green_next_operator_action "$SUMMARY")"
+assert_eq remote_green_018_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value remote_green_module_bind_audit_018_latest_result "$SUMMARY")"
+assert_eq remote_green_018_stale yes "$(summary_value remote_green_module_bind_audit_018_latest_stale "$SUMMARY")"
+assert_eq remote_green_018_review STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value remote_green_module_bind_audit_018_review_freshness_result "$SUMMARY")"
 assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
 assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
 assert_eq d6_gaps 25 "$(summary_value d6_audit_gap_count "$SUMMARY")"
@@ -269,6 +283,8 @@ assert_file_contains handoff_d6_missing "D6 missing requirements: \`manifest:key
 assert_file_contains handoff_d6_summary "D6 gap summary: \`BLOCKED_D6_INCOMPLETE\`" "$HANDOFF"
 assert_file_contains handoff_d6_next "D6 next minimum step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_candidate_scan "Retained Pixel candidate scan: \`NO_READY_CANDIDATES\`" "$HANDOFF"
+assert_file_contains handoff_green_lane "Green lane status: \`BLOCKED_TARGET_ABSENT\`" "$HANDOFF"
+assert_file_contains handoff_green_operator "Green next operator action: \`connect_green_to_build_machine_or_enter_bootloader\`" "$HANDOFF"
 assert_file_contains d6_gap_line "GAP   usb_keyboard_candidate" "$D6_GAPS"
 assert_file_contains d6_gap_summary_bucket "d6_gap_bucket_usb_keyboard_input=yes" "$D6_GAP_SUMMARY"
 assert_file_contains handoff_execute "./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$HANDOFF"

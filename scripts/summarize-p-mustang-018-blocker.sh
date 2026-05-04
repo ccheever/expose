@@ -114,6 +114,14 @@ review_packet_usb_power_uevent_present="$(field_value mustang_018_review_packet_
 review_packet_tcpm_power_uevent_present="$(field_value mustang_018_review_packet_tcpm_power_uevent_present final_mustang_018_review_packet_tcpm_power_uevent_present)"
 review_packet_usb_voltage_current_present="$(field_value mustang_018_review_packet_usb_voltage_current_present final_mustang_018_review_packet_usb_voltage_current_present)"
 review_packet_tcpm_voltage_current_present="$(field_value mustang_018_review_packet_tcpm_voltage_current_present final_mustang_018_review_packet_tcpm_voltage_current_present)"
+green_lane_status="$(field_value green_lane_status final_green_lane_status)"
+green_next_operator_action="$(field_value green_next_operator_action final_green_next_operator_action)"
+green_supervisor_final_result="$(field_value green_supervisor_final_result final_green_supervisor_final_result)"
+green_supervisor_action_result="$(field_value green_supervisor_action_result final_green_supervisor_action_result)"
+green_supervisor_progress_stale="$(field_value green_supervisor_progress_stale final_green_supervisor_progress_stale)"
+remote_green_018_latest_result="$(field_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result final_mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result)"
+remote_green_018_latest_stale="$(field_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale final_mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale)"
+remote_green_018_review_freshness_result="$(field_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result final_mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result)"
 
 operator_blocker=no
 gate_blocker=no
@@ -121,10 +129,24 @@ board_claim_blockers=""
 lock_blockers=""
 source_ref_blocker=no
 source_ref_blockers=""
+other_lane_claim_holders=""
 
 case ",$preflight_gaps," in
     *,operator_unavailable,*|*,operator_status_missing,*) operator_blocker=yes ;;
 esac
+
+IFS=, read -r -a preflight_gap_items <<<"$preflight_gaps"
+for gap in "${preflight_gap_items[@]}"; do
+    case "$gap" in
+        *_lane_*)
+            holder="${gap##*_lane_}"
+            case "$holder" in
+                ""|"-"|missing|P-MUSTANG) ;;
+                N-*|P-*) other_lane_claim_holders="$(append_csv_unique "$other_lane_claim_holders" "$holder")" ;;
+            esac
+            ;;
+    esac
+done
 
 case "$mustang_018_result/$mustang_018_gate_gap_count" in
     DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE/0) ;;
@@ -201,9 +223,18 @@ operator_blocker=$operator_blocker
 gate_blocker=$gate_blocker
 board_claim_blockers=${board_claim_blockers:-none}
 lock_blockers=${lock_blockers:-none}
+other_lane_claim_holders=${other_lane_claim_holders:-none}
 source_ref_blocker=$source_ref_blocker
 source_ref_blockers=${source_ref_blockers:-none}
 blocker_count=$blocker_count
+green_lane_status=$green_lane_status
+green_next_operator_action=$green_next_operator_action
+green_supervisor_final_result=$green_supervisor_final_result
+green_supervisor_action_result=$green_supervisor_action_result
+green_supervisor_progress_stale=$green_supervisor_progress_stale
+remote_green_module_bind_audit_018_latest_result=$remote_green_018_latest_result
+remote_green_module_bind_audit_018_latest_stale=$remote_green_018_latest_stale
+remote_green_module_bind_audit_018_review_freshness_result=$remote_green_018_review_freshness_result
 d6_audit_result=$d6_audit_result
 d6_audit_gap_count=$d6_audit_gap_count
 d6_audit_gap_keys=$d6_audit_gap_keys
