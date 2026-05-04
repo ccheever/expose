@@ -37,6 +37,32 @@ PASS supplier_refresh_missing_file_blocks
 PASS shared_reviewer_supplier_refresh_opt_in
 ```
 
+Build-machine verification after syncing `/home/ccheever/projects/expose-p-mustang-main`
+to `7cdd4ac`:
+
+```text
+PASS supplier_refresh_complete
+PASS supplier_refresh_missing_file_blocks
+PASS shared_reviewer_supplier_refresh_opt_in
+PASS ready status=READY_FOR_018_ATTENDED_EXECUTE gaps=0
+PASS operator_unavailable status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING gaps=1
+PASS missing_lock status=BLOCKED_018_CLAIMS_OR_LOCKS gaps=1
+PASS expired_claim status=BLOCKED_018_CLAIMS_OR_LOCKS gaps=6
+```
+
+The post-sync no-device status sample is:
+
+```text
+/tmp/p-mustang-build-machine-status-after-supplier-reviewer-gate/20260504T131940Z/p-mustang-build-machine-status-20260504T131940Z.txt
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+mustang_018_gate_gap_count=0
+mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+mustang_018_attended_preflight_gap_count=17
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=29
+```
+
 ## Next
 
 No Porcelain phone command was run. The next phone action remains the 018
