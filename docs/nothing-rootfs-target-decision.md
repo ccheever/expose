@@ -1,6 +1,6 @@
 # Nothing Phone (4a) Pro — D6 Rootfs Target Decision
 
-**Status:** Draft (awaiting Charlie sign-off before any S1b destructive write)
+**Status:** Approved for Clear metadata target (no S1b destructive write scheduled)
 **Required by:** LLP 0120 §S1.1 task 1
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-05-02
@@ -314,9 +314,10 @@ D6 metadata target is approved for the first S1b destructive write only after:
 - [x] The "Pre-write check" artifacts above are captured and reviewed.
 - [x] The metadata partition size confirms busybox + init + evidence fits
       with margin (target: ≤25% of partition size used by D6).
-- [ ] Charlie has reviewed this doc and recorded approval here.
+- [x] Charlie has reviewed this doc and recorded approval here.
 
-Approved by: _________________________ Date: __________
+Approved by: Charlie Cheever (`APPROVE CLEAR METADATA` in attended chat)
+Date: 2026-05-04T04:26:07Z
 
 Approval applies only to the metadata target on the unit named in the run
 capsule. Userdata, slotted partitions, GPT modification, and persist/modem
