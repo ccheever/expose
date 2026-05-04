@@ -4,6 +4,14 @@ Date: 2026-05-04T00:37:25Z
 Lane: N-SILVER
 Scope: source/static only; no phone commands
 
+Correction, 2026-05-04T01:49:04Z: this string-only guard is superseded by
+`docs/d6-fleet/runs/20260504T014904Z-n-silver-aiqe-runtime-name-static.md`.
+The kernel does not need a literal `SDE_DSPP_AIQE_AI_SCALER_V1` string: it
+formats the base `SDE_DSPP_AIQE_AI_SCALER_V` with the parsed AI-scaler DT
+version. AI-scaler remains unbuildable for Silver because the live merged-DT
+and CRTC blob property/blob surface are unproven, not because of a hard
+property-name mismatch.
+
 ## Inputs
 
 - Stock user-space DRM library: `/home/ccheever/expose-build/tmp/display-debugdata/libsdedrm.so`
@@ -33,6 +41,6 @@ Current HEAD inventory helpers recognize `SDE_DSPP_AIQE_AI_SCALER_V1` as an exac
 
 ## Conclusion
 
-Do not build a Silver AI-scaler display probe from the static `SetPanelFeature(id=14, size=1968)` clue alone. The source-backed branch remains interesting, but the stock artifacts currently disagree on the property name boundary: user space maps feature `15` to `SDE_DSPP_AIQE_AI_SCALER_V1`, while the stock kernel module contains `SDE_DSPP_AIQE_AI_SCALER_V` with no trailing `1`.
+Do not build a Silver AI-scaler display probe from the static `SetPanelFeature(id=14, size=1968)` clue alone. The reason is narrower than this note originally claimed: later static decode shows the kernel dynamically formats the versioned property name and can match user space when the parsed DT version is `1`.
 
-The next valid step is source/static or a passive current inventory that confirms the exact live property name and blob surface. Until that exists, AI-scaler is not safer or more justified than the already closed generic panel-feature/reset/scalar variants.
+The next valid step is source/static or a passive current inventory that confirms the live merged-DT AIQE enablement, CRTC property, and blob surface. Until that exists, AI-scaler is not safer or more justified than the already closed generic panel-feature/reset/scalar variants.
