@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T02:27:57Z
+Updated: 2026-05-04T02:42:04Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -19,7 +19,7 @@ when back at the bench.
 | P-GREEN | Enable/authorize USB debugging on Green after setup, then run the Green post-restore qualification chain. If ADB setup is not possible, manually place Green in bootloader and run the bootloader-only recapture path. | The operator confirmed unlock and the official restore transcript reviewed PASS; latest watcher output still reports Green as MTP-only on build-machine path `4-1`, so it is physically connected but unavailable to ADB/fastboot. | Preferred ADB-authorized command: `cd /home/ccheever/projects/expose-p-green-main && ANDROID_SERIAL=63180DLCQ000AN FASTBOOT_SERIAL=63180DLCQ000AN ./scripts/run-p-green-postrestore-qualification-chain.sh --execute`. Bootloader-only fallback: same directory/env with `./scripts/recapture-p-green-post-restore-state.sh --execute --mode bootloader`; then return to stock Android and authorize ADB before qualification can pass. |
 | P-GREEN | During the qualification chain, be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android. | The chain reproduces the known Porcelain common/GKI plus `init_boot` wrapper path on Green before Green takes role/VBUS/xHCI or storage risk. | Use `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` for the smoke capsule and `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` for the guarded chain wrapper; do not run MAX77759 or storage writes until the chain reports `PASS_QUALIFICATION_SMOKE`. |
 | P-GREEN | If P-MUSTANG 017 justifies Green follow-up, move Green from the build-machine USB cable to the powered hub/keyboard during the switch window and observe screen text, keyboard LEDs, and input. | This is the physical action needed for the risky Pixel USB-input handoff after Green is admitted and qualified. | P-MUSTANG 017 classified; Green bootloader baseline, unlock/restore proof, and qualification smoke reviewed as PASS; use the Green 017 or MAX77759 handoff capsule selected by the board. |
-| P-LAVENDER | Approve a controlled bootloader-baseline capture, then unlock and prove Pixel 10a restore when an official bundle is staged. | Lavender has stock Android identity now; it still needs bootloader-side facts and restore proof before any D6 hardware-diversity probe. | All reads are serial-pinned to `5B281JEA315841`; no Pixel 10a factory/OTA restore bundle is checksum-verified yet. |
+| P-LAVENDER | Enable and authorize USB debugging on Lavender after setup, or manually place Lavender in bootloader with Power + Volume Down. | Unlock confirmation and official `CP1A.260405.005` restore proof passed, but the restored phone is still MTP-only on build-machine path `4-2` after the operator's latest unlock-button report; post-restore stock/bootloader recaptures and the staged smoke remain blocked until ADB or fastboot is visible. | Preferred ADB-authorized command: `cd /tmp/expose-p-lavender-watch && ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 EXPECTED_ADB_PRODUCT=stallion EXPECTED_FASTBOOT_PRODUCT=stallion scripts/recapture-p-lavender-post-restore-state.sh --execute`. Bootloader-only fallback: same directory/env with `scripts/recapture-p-lavender-post-restore-state.sh --execute --mode bootloader`; then return to stock Android and authorize ADB before qualification can pass. |
 | P-MUSTANG | No pending operator action. Keep Porcelain on stock Android as the controlled Pixel evidence unit. | 017 has already classified the root-hub/no-downstream split and restored stock `init_boot_b`; repeating the Porcelain role ladder is not useful. | A new source-backed P-MUSTANG variable must be named before any further Porcelain phone work. |
 
 ## Ideas To Revisit
@@ -50,6 +50,7 @@ when back at the bench.
   a display proof: atomic repaint reached `ok=160 failed=0` and frame count `2`,
   Clear recovered to stock Android, but no built-in text or sustained
   `num_bl_frames` was proven.
-- Treat P-LAVENDER `stallion` stock Android facts as real for serial/product
-  routing, but still block boot images and D6 probes until the official restore
-  bundle and bootloader-side facts are captured.
+- Treat P-LAVENDER `stallion` stock Android, official restore, rootfs bundle,
+  and D6 manifest facts as real for serial/product routing, but still block
+  boot images and D6 probes until post-restore stock Android and bootloader
+  recaptures close.

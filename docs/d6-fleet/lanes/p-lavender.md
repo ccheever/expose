@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T02:34:18Z
+Updated: 2026-05-04T02:42:04Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -64,6 +64,7 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T02:28:03Z | `p-lavender-lane-status-watcher` | ready, baseline blocked | `docs/d6-fleet/runs/20260504T022803Z-p-lavender-lane-status-watcher.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T022803Z` | Added `scripts/watch-p-lavender-lane-status.sh`, a read-only polling wrapper around the lane checker. Build-machine one-iteration verification exited `3` at the expected baseline with `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `recapture_result=DRY_RUN_USB_ONLY`, `qualification_result=DRY_RUN_BLOCKED_USB_ONLY`, and `next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader`; no phone commands beyond dry-run/status checks. |
 | 2026-05-04T02:30:32Z | D6 manifest template | ready, expected audit failure | `docs/d6-fleet/runs/20260504T023032Z-p-lavender-d6-manifest-template.md` / `docs/d6-fleet/templates/p-lavender-d6-claimed-run.manifest.template` | Added a P-LAVENDER claimed-run manifest template. Build-machine audit with the reviewed rootfs bundle returns `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`: lane/serial/product identity, USB comparator execution, and rootfs bundle review pass, but Lavender still lacks every on-phone D6 proof gate. |
 | 2026-05-04T02:34:18Z | D6 audit in lane status | ready, current gate blocked | `docs/d6-fleet/runs/20260504T023418Z-p-lavender-d6-audit-status.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T023418Z` | Extended `scripts/check-p-lavender-lane-status.sh` and `scripts/watch-p-lavender-lane-status.sh` so status output includes the D6 audit result. Build-machine verification still reports `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `qualification_result=DRY_RUN_BLOCKED_USB_ONLY`, `d6_audit_result=FAIL_D6_INCOMPLETE`, and `d6_audit_gap_count=25`. |
+| 2026-05-04T02:42:04Z | operator unblock queue | ready, operator-needed | `docs/d6-fleet/runs/20260504T023718Z-p-lavender-operator-unblock-queue.md` / `docs/d6-fleet/operator-action-log.md` | Replaced the stale P-LAVENDER operator action with the current post-restore unblock. After the operator reported pressing the bootloader-unlock button, a build-machine poll still saw Lavender as USB-only/MTP with ADB and fastboot absent; next action remains enable/authorize USB debugging or manually enter bootloader, then run the serial-pinned post-restore recapture helper before any qualification smoke. |
 
 ## Risks
 
