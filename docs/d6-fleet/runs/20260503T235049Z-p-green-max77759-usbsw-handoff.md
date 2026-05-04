@@ -67,15 +67,24 @@ topology:
     - observe display/keyboard LEDs if visible
     - recover with Power+Volume Down only if automatic restore does not regain fastboot/ADB
 artifact:
-  label: p-green-max77759-usbsw-conditional
-  image_path: ""
-  image_sha256: ""
-  payload_paths: []
-  payload_sha256: []
-  rc_files: []
-  module_lists: []
-  module_list_sha256: []
-  root_tree_manifest: ""
+  label: p-green-max77759-usbsw-rootdiag-001-attended-wait
+  init_boot_image_path: /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/init_boot.img
+  init_boot_image_sha256: e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0
+  boot_image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/p-green-max77759-usbsw-builtin-initramfs-pmsg-poll-handoff-001/boot.img
+  boot_image_sha256: 2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749
+  payload_paths:
+    - /home/ccheever/projects/expose-p-green-main/scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+    - /home/ccheever/projects/expose-p-green-main/src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc
+  payload_sha256:
+    - capture from committed snapshot immediately before run
+    - 58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70
+  rc_files:
+    - src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc
+  module_lists:
+    - /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/pixel-google-charger-gcpm.modules.load
+  module_list_sha256:
+    - e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66
+  root_tree_manifest: /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/SHA256SUMS
 writes:
   class: other
   paths:
@@ -105,6 +114,44 @@ forbidden_post_steps:
   - no second risky Pixel run until Green is restored or parked in a documented state
 classification_notes: The 017 condition is satisfied. This capsule scopes the next risky variable, but does not authorize implementation or phone execution before P-GREEN admission gates and source-backed implementation review.
 ```
+
+## Runner
+
+When the post-restore recaptures and qualification smoke have both passed, and
+the operator has claimed the powered hub/keyboard window, use the existing D1b
+no-handoff runner with the Green MAX77759 boot image and wrapper:
+
+```sh
+cd /home/ccheever/projects/expose-p-green-main
+
+LABEL=p-green-max77759-usbsw-rootdiag-001-attended-wait-run-$(date -u +%Y%m%dT%H%M%SZ)
+SUMMARY_PATH=/home/ccheever/expose-build/images/$LABEL.summary.txt
+
+ANDROID_SERIAL=63180DLCQ000AN \
+FASTBOOT_SERIAL=63180DLCQ000AN \
+PIXEL_SERIAL=63180DLCQ000AN \
+EXPECTED_ADB_PRODUCT=mustang \
+EXPECTED_FASTBOOT_PRODUCT=mustang \
+PROBE_LABEL="$LABEL" \
+PROBE_INIT_BOOT_IMAGE=/home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/init_boot.img \
+EXPECTED_PROBE_INIT_BOOT_SHA256=e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0 \
+PROBE_BOOT_IMAGE=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/p-green-max77759-usbsw-builtin-initramfs-pmsg-poll-handoff-001/boot.img \
+STOCK_INIT_BOOT_IMAGE=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img \
+SUMMARY_PATH="$SUMMARY_PATH" \
+POLL_LOG_PATH="${SUMMARY_PATH%.summary.txt}.poll.txt" \
+WAIT_FOR_FASTBOOT_RETURN_SECONDS=1500 \
+RECOVERY_WATCH_AFTER_TIMEOUT_SECONDS=600 \
+USB_POLL_INTERVAL_SECONDS=5 \
+METADATA_ACONFIG_PATTERNS='expose-pixel-d4-017-*.txt' \
+DURABLE_STAGE0_MARKER_PATH=/metadata/aconfig/expose-pixel-d4-017-marker-done.txt \
+./scripts/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh
+```
+
+The operator move remains mandatory: Green starts on the build-machine USB
+cable, then the operator moves it to the powered hub/keyboard during the
+payload's 60-second switch window. If automatic recovery does not regain
+fastboot, stop and use Power+Volume Down only to return Green to bootloader for
+the serial-pinned stock `init_boot` restore.
 
 ## Implementation Notes
 
