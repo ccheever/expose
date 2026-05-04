@@ -96,8 +96,11 @@ write_mustang_summary() {
     local path="$1"
     local expires="$2"
     local lock_pixel_lane="$3"
+    local lock_pixel_source_ref="${4:-fixture-source-ref}"
 
     {
+        echo "source_ref=fixture-source-ref"
+        echo "source_ref_status=fixture"
         echo "result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE"
         echo "gate_gap_count=0"
         echo "probe_init_boot_status=pass"
@@ -123,12 +126,16 @@ write_mustang_summary() {
         echo "board_pixel-destructive-write_lane=P-MUSTANG"
         echo "board_pixel-destructive-write_expires=$expires"
         echo "lock_build-machine-adb-server_lane=P-MUSTANG"
+        echo "lock_build-machine-adb-server_source_ref=fixture-source-ref"
         echo "lock_build-machine-adb-server_owner_file=/tmp/synthetic/build-machine-adb-server/owner"
         echo "lock_build-machine-fastboot_lane=P-MUSTANG"
+        echo "lock_build-machine-fastboot_source_ref=fixture-source-ref"
         echo "lock_build-machine-fastboot_owner_file=/tmp/synthetic/build-machine-fastboot/owner"
         echo "lock_build-machine-usb-p-mustang_lane=P-MUSTANG"
+        echo "lock_build-machine-usb-p-mustang_source_ref=fixture-source-ref"
         echo "lock_build-machine-usb-p-mustang_owner_file=/tmp/synthetic/build-machine-usb-p-mustang/owner"
         echo "lock_pixel-destructive-write_lane=$lock_pixel_lane"
+        echo "lock_pixel-destructive-write_source_ref=$lock_pixel_source_ref"
         echo "lock_pixel-destructive-write_owner_file=/tmp/synthetic/pixel-destructive-write/owner"
         echo "post_run_review_packet_status=ready"
         echo "post_run_review_packet_exit_code=0"
@@ -150,6 +157,7 @@ run_case() {
     local expected_status="$5"
     local expected_gap_count="$6"
     local expected_gap="${7:-}"
+    local lock_pixel_source_ref="${8:-fixture-source-ref}"
     local case_dir="$TMP_ROOT/$name"
     local board="$case_dir/board.md"
     local mustang_summary="$case_dir/mustang-summary.txt"
@@ -164,6 +172,8 @@ run_case() {
     local actual_attended_execute_command
     local actual_claim_plan_command
     local actual_preflight_ready_check
+    local actual_source_ref
+    local actual_lock_source_ref
     local actual_review_packet_status
     local actual_review_packet_result
     local actual_review_packet_next_candidate
@@ -171,7 +181,7 @@ run_case() {
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status"
-    write_mustang_summary "$mustang_summary" "$expires" "$lock_pixel_lane"
+    write_mustang_summary "$mustang_summary" "$expires" "$lock_pixel_lane" "$lock_pixel_source_ref"
 
     set +e
     BOARD_FILE="$board" \
@@ -198,6 +208,8 @@ run_case() {
     actual_attended_execute_command="$(summary_value mustang_018_attended_execute_command "$status_file")"
     actual_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
+    actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
+    actual_lock_source_ref="$(summary_value mustang_018_lock_build-machine-adb-server_source_ref "$status_file")"
     actual_review_packet_status="$(summary_value mustang_018_review_packet_status "$status_file")"
     actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
     actual_review_packet_next_candidate="$(summary_value mustang_018_review_packet_next_candidate "$status_file")"
@@ -210,6 +222,8 @@ run_case() {
     assert_eq "$name attended execute command" "$EXPECTED_EXECUTE_COMMAND" "$actual_attended_execute_command"
     assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
+    assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
+    assert_eq "$name lock source ref" fixture-source-ref "$actual_lock_source_ref"
     assert_eq "$name review packet status" ready "$actual_review_packet_status"
     assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
     assert_eq "$name review packet next candidate" pixel_role_switch_supplier_bind_followup "$actual_review_packet_next_candidate"
@@ -295,5 +309,6 @@ PAST="$(past_utc)"
 run_case ready available-attended-window "$FUTURE" P-MUSTANG READY_FOR_018_ATTENDED_EXECUTE 0
 run_case operator_unavailable unavailable-asleep-no-attended-runs "$FUTURE" P-MUSTANG BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING 1 operator_unavailable
 run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_missing
+run_case source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_source_ref_mismatch old-source-ref
 run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired
 run_wrapper_selection_case

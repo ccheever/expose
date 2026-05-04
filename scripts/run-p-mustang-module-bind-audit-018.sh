@@ -52,6 +52,14 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 BOARD_FILE="${BOARD_FILE:-$REPO_ROOT/docs/d6-fleet/board.md}"
 LOCK_ROOT="${LOCK_ROOT:-$HOME/.expose/d6-fleet/locks}"
+SOURCE_REF="${P_MUSTANG_EXPECTED_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
+SOURCE_REF_STATUS=local_git_head
+if [ -n "${P_MUSTANG_EXPECTED_SOURCE_REF:-}" ]; then
+    SOURCE_REF_STATUS=env_override
+elif [ -z "$SOURCE_REF" ]; then
+    SOURCE_REF=missing
+    SOURCE_REF_STATUS=missing
+fi
 OUTPUT_ROOT="${P_MUSTANG_MODULE_BIND_AUDIT_018_OUTPUT_ROOT:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_ID="$STAMP"
@@ -208,6 +216,14 @@ lock_claim_lane() {
     awk -F'|' 'NF >= 2 { print $2; exit }' "$owner_file" 2>/dev/null | trim
 }
 
+lock_claim_source_ref() {
+    local resource="$1"
+    local owner_file
+
+    owner_file="$(lock_owner_file "$resource")"
+    awk -F= '$1 == "source_ref" { print substr($0, length($1) + 2); exit }' "$owner_file" 2>/dev/null | trim
+}
+
 lock_owner_file() {
     local resource="$1"
     local owner_file
@@ -246,12 +262,15 @@ record_lock_claim() {
     local resource="$1"
     local owner_file
     local lane=missing
+    local source_ref=missing
 
     owner_file="$(lock_owner_file "$resource")"
     if [ -f "$owner_file" ]; then
         lane="$(lock_claim_lane "$resource")"
+        source_ref="$(lock_claim_source_ref "$resource")"
     fi
     summary_set "lock_${resource}_lane" "${lane:-missing}"
+    summary_set "lock_${resource}_source_ref" "${source_ref:-missing}"
     summary_set "lock_${resource}_owner_file" "$owner_file"
 }
 
@@ -337,6 +356,7 @@ require_lock_claim() {
     local resource="$1"
     local owner_file
     local lane
+    local source_ref
 
     owner_file="$(lock_owner_file "$resource")"
     if [ ! -f "$owner_file" ]; then
@@ -354,6 +374,24 @@ require_lock_claim() {
         summary_set blocked_expected_lane P-MUSTANG
         summary_set blocked_actual_lane "${lane:-missing}"
         echo "ERROR: --execute requires lock $resource -> P-MUSTANG; got '${lane:-missing}'." >&2
+        exit 2
+    fi
+
+    source_ref="$(lock_claim_source_ref "$resource")"
+    if [ -z "$source_ref" ]; then
+        summary_set result BLOCKED_LOCK_SOURCE_REF_MISSING
+        summary_set blocked_resource "$resource"
+        summary_set blocked_expected_source_ref "$SOURCE_REF"
+        echo "ERROR: --execute requires lock $resource to include source_ref=$SOURCE_REF." >&2
+        exit 2
+    fi
+
+    if [ "$source_ref" != "$SOURCE_REF" ]; then
+        summary_set result BLOCKED_LOCK_SOURCE_REF_MISMATCH
+        summary_set blocked_resource "$resource"
+        summary_set blocked_expected_source_ref "$SOURCE_REF"
+        summary_set blocked_actual_source_ref "$source_ref"
+        echo "ERROR: --execute requires lock $resource source_ref=$SOURCE_REF; got '$source_ref'." >&2
         exit 2
     fi
 }
@@ -607,6 +645,8 @@ ln -sfn "$RUN_ID" "$OUTPUT_ROOT/latest"
     echo "expected_fastboot_product=$EXPECTED_FASTBOOT_PRODUCT"
     echo "expected_build_fingerprint=$EXPECTED_BUILD_FINGERPRINT"
     echo "output_dir=$OUTPUT_DIR"
+    echo "source_ref=$SOURCE_REF"
+    echo "source_ref_status=$SOURCE_REF_STATUS"
     echo "board_file=$BOARD_FILE"
     echo "lock_root=$LOCK_ROOT"
     echo "payload_policy=no_typec_role_usb_role_charger_userdata_or_d6_rootfs_writes"

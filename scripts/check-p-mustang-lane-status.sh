@@ -275,9 +275,12 @@ evaluate_mustang_018_attended_preflight() {
     local expires
     local expires_epoch
     local status
+    local source_ref
+    local expected_source_ref
 
     result="$(summary_value mustang_018_result "$STATUS_FILE")"
     gate_gap_count="$(summary_value mustang_018_gate_gap_count "$STATUS_FILE")"
+    expected_source_ref="$(summary_value mustang_018_source_ref "$STATUS_FILE")"
     if [ "$result" != DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE ]; then
         gaps="$(append_gap "$gaps" "018_result_${result:-missing}")"
         gap_count=$((gap_count + 1))
@@ -330,6 +333,22 @@ evaluate_mustang_018_attended_preflight() {
         lane="$(summary_value "mustang_018_lock_${resource}_lane" "$STATUS_FILE")"
         if [ "$lane" != P-MUSTANG ]; then
             gaps="$(append_gap "$gaps" "lock_${resource}_lane_${lane:-missing}")"
+            gap_count=$((gap_count + 1))
+            locks_blocked=yes
+            continue
+        fi
+
+        source_ref="$(summary_value "mustang_018_lock_${resource}_source_ref" "$STATUS_FILE")"
+        if [ -z "$expected_source_ref" ] || [ "$expected_source_ref" = missing ]; then
+            gaps="$(append_gap "$gaps" "018_source_ref_missing")"
+            gap_count=$((gap_count + 1))
+            locks_blocked=yes
+        elif [ -z "$source_ref" ] || [ "$source_ref" = missing ]; then
+            gaps="$(append_gap "$gaps" "lock_${resource}_source_ref_missing")"
+            gap_count=$((gap_count + 1))
+            locks_blocked=yes
+        elif [ "$source_ref" != "$expected_source_ref" ]; then
+            gaps="$(append_gap "$gaps" "lock_${resource}_source_ref_mismatch")"
             gap_count=$((gap_count + 1))
             locks_blocked=yes
         fi
@@ -394,6 +413,8 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_probe_boot_force_usb_comm_capable "$(mustang_018_summary_value_or_missing probe_boot_force_usb_comm_capable)"
     write_status mustang_018_probe_boot_cmdline_append "$(mustang_018_summary_value_or_missing probe_boot_cmdline_append)"
     write_status mustang_018_artifact_sha256s_status "$(mustang_018_summary_value_or_missing artifact_sha256s_status)"
+    write_status mustang_018_source_ref "$(mustang_018_summary_value_or_missing source_ref)"
+    write_status mustang_018_source_ref_status "$(mustang_018_summary_value_or_missing source_ref_status)"
     write_status mustang_018_board_operator_status "$(mustang_018_summary_value_or_missing board_operator_status)"
     write_status mustang_018_board_operator_lane "$(mustang_018_summary_value_or_missing board_operator_lane)"
     write_status mustang_018_board_operator_expires "$(mustang_018_summary_value_or_missing board_operator_expires)"
@@ -408,12 +429,16 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_board_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing board_pixel-destructive-write_lane)"
     write_status mustang_018_board_pixel-destructive-write_expires "$(mustang_018_summary_value_or_missing board_pixel-destructive-write_expires)"
     write_status mustang_018_lock_build-machine-adb-server_lane "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_lane)"
+    write_status mustang_018_lock_build-machine-adb-server_source_ref "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_source_ref)"
     write_status mustang_018_lock_build-machine-adb-server_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_owner_file)"
     write_status mustang_018_lock_build-machine-fastboot_lane "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_lane)"
+    write_status mustang_018_lock_build-machine-fastboot_source_ref "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_source_ref)"
     write_status mustang_018_lock_build-machine-fastboot_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_owner_file)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_lane)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_source_ref)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_owner_file)"
     write_status mustang_018_lock_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_lane)"
+    write_status mustang_018_lock_pixel-destructive-write_source_ref "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_source_ref)"
     write_status mustang_018_lock_pixel-destructive-write_owner_file "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_owner_file)"
 else
     write_status mustang_018_result missing
@@ -427,6 +452,8 @@ else
     write_status mustang_018_probe_boot_force_usb_comm_capable missing
     write_status mustang_018_probe_boot_cmdline_append missing
     write_status mustang_018_artifact_sha256s_status missing
+    write_status mustang_018_source_ref missing
+    write_status mustang_018_source_ref_status missing
     write_status mustang_018_board_operator_status missing
     write_status mustang_018_board_operator_lane missing
     write_status mustang_018_board_operator_expires missing
@@ -441,12 +468,16 @@ else
     write_status mustang_018_board_pixel-destructive-write_lane missing
     write_status mustang_018_board_pixel-destructive-write_expires missing
     write_status mustang_018_lock_build-machine-adb-server_lane missing
+    write_status mustang_018_lock_build-machine-adb-server_source_ref missing
     write_status mustang_018_lock_build-machine-adb-server_owner_file missing
     write_status mustang_018_lock_build-machine-fastboot_lane missing
+    write_status mustang_018_lock_build-machine-fastboot_source_ref missing
     write_status mustang_018_lock_build-machine-fastboot_owner_file missing
     write_status mustang_018_lock_build-machine-usb-p-mustang_lane missing
+    write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref missing
     write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file missing
     write_status mustang_018_lock_pixel-destructive-write_lane missing
+    write_status mustang_018_lock_pixel-destructive-write_source_ref missing
     write_status mustang_018_lock_pixel-destructive-write_owner_file missing
 fi
 evaluate_mustang_018_attended_preflight
