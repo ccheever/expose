@@ -1,0 +1,49 @@
+# Expose stage0 D6-facing RM69260 foreground keyboard shell-session payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0134#destructive-write-resource-scope — keep this attended display+keyboard probe volatile so it does not consume the first metadata/rootfs write gate.
+log begin d6-facing drm rm69260 foreground keyboard shell session volatile payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+stat-optional drm_card0_pre /dev/dri/card0
+list-dir-optional drm_class_pre /sys/class/drm 128 /tmp/expose-control/expose-pink-kbd-shell-drm-class-pre.txt
+list-dir-optional dev_dri_pre /dev/dri 80 /tmp/expose-control/expose-pink-kbd-shell-dev-dri-pre.txt
+list-dir-optional typec_pre /sys/class/typec 80 /tmp/expose-control/expose-pink-kbd-shell-typec-pre.txt
+list-dir-optional usb_role_pre /sys/class/usb_role 64 /tmp/expose-control/expose-pink-kbd-shell-usb-role-pre.txt
+list-dir-optional usb_devices_pre /sys/bus/usb/devices 128 /tmp/expose-control/expose-pink-kbd-shell-usb-devices-pre.txt
+list-dir-optional hidraw_pre /sys/class/hidraw 80 /tmp/expose-control/expose-pink-kbd-shell-hidraw-pre.txt
+list-dir-optional input_sys_pre /sys/class/input 128 /tmp/expose-control/expose-pink-kbd-shell-input-sys-pre.txt
+list-dir-optional input_dev_pre /dev/input 128 /tmp/expose-control/expose-pink-kbd-shell-input-dev-pre.txt
+read-file-chunks-optional typec_data_pre /sys/class/typec/port0/data_role 64 64 /tmp/expose-control/expose-pink-kbd-shell-typec-data-pre.txt
+read-file-chunks-optional typec_power_pre /sys/class/typec/port0/power_role 64 64 /tmp/expose-control/expose-pink-kbd-shell-typec-power-pre.txt
+read-file-chunks-optional ssusb_role_pre /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /tmp/expose-control/expose-pink-kbd-shell-role-pre.txt
+find-path-name-optional xhci_pre /sys/devices/platform/soc xhci 80 24 /tmp/expose-control/expose-pink-kbd-shell-xhci-pre.txt
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_d6_pink_keyboard_shell_session_volatile_pre_loop
+drm-keyboard-shell-session-nothing-ssusb-loop d6-pink-keyboard-shell-volatile /dev/dri/card0 20 240 10 1 /tmp/expose-control/expose-pink-kbd-shell-summary.txt /tmp/expose-control/expose-pink-kbd-shell-line.txt /tmp/expose-control/expose-pink-kbd-shell-result.txt /tmp/expose-control/expose-pink-kbd-shell-transcript.txt /tmp/expose-control/expose-pink-kbd-shell-marker.txt /tmp/expose-control/expose-pink-kbd-shell-display.txt 62 164 86 1260 2800
+read-file-chunks-optional marker_post /tmp/expose-control/expose-pink-kbd-shell-marker.txt 1024 1024 /tmp/expose-control/expose-pink-kbd-shell-marker-post.txt
+read-file-chunks-optional typec_data_post /sys/class/typec/port0/data_role 64 64 /tmp/expose-control/expose-pink-kbd-shell-typec-data-post.txt
+read-file-chunks-optional typec_power_post /sys/class/typec/port0/power_role 64 64 /tmp/expose-control/expose-pink-kbd-shell-typec-power-post.txt
+read-file-chunks-optional ssusb_role_post /sys/class/usb_role/a600000.ssusb-role-switch/role 64 64 /tmp/expose-control/expose-pink-kbd-shell-role-post.txt
+list-dir-optional drm_class_post /sys/class/drm 128 /tmp/expose-control/expose-pink-kbd-shell-drm-class-post.txt
+list-dir-optional dev_dri_post /dev/dri 80 /tmp/expose-control/expose-pink-kbd-shell-dev-dri-post.txt
+list-dir-optional usb_devices_post /sys/bus/usb/devices 128 /tmp/expose-control/expose-pink-kbd-shell-usb-devices-post.txt
+list-dir-optional hidraw_post /sys/class/hidraw 80 /tmp/expose-control/expose-pink-kbd-shell-hidraw-post.txt
+list-dir-optional input_sys_post /sys/class/input 128 /tmp/expose-control/expose-pink-kbd-shell-input-sys-post.txt
+list-dir-optional input_dev_post /dev/input 128 /tmp/expose-control/expose-pink-kbd-shell-input-dev-post.txt
+find-path-name-optional xhci_post /sys/devices/platform/soc xhci 80 24 /tmp/expose-control/expose-pink-kbd-shell-xhci-post.txt
+kmsg-grep-quiet-optional kdrm_shell_begin payload_drm_keyboard_shell_begin 8192 64 /tmp/expose-control/expose-pink-kbd-shell-kmsg-drm-begin.txt
+kmsg-grep-quiet-optional kdrm_shell_done payload_drm_keyboard_shell_done 8192 64 /tmp/expose-control/expose-pink-kbd-shell-kmsg-drm-done.txt
+kmsg-grep-quiet-optional kshell_begin payload_keyboard_shell_begin 8192 64 /tmp/expose-control/expose-pink-kbd-shell-kmsg-begin.txt
+kmsg-grep-quiet-optional kshell_key payload_keyboard_shell_key 16384 128 /tmp/expose-control/expose-pink-kbd-shell-kmsg-key.txt
+kmsg-grep-quiet-optional kshell_exec payload_keyboard_shell_execute 8192 64 /tmp/expose-control/expose-pink-kbd-shell-kmsg-exec.txt
+kmsg-grep-quiet-optional kshell_done payload_keyboard_shell_done 8192 64 /tmp/expose-control/expose-pink-kbd-shell-kmsg-done.txt
+kmsg-grep-quiet-optional kdiag payload_keyboard_shell_usb_diag 16384 128 /tmp/expose-control/expose-pink-kbd-shell-kmsg-usbdiag.txt
+kmsg-grep-quiet-optional katomic payload_drm_atomic_result 16384 128 /tmp/expose-control/expose-pink-kbd-shell-kmsg-atomic.txt
+kmsg-grep-quiet-optional kusb usb 16384 128 /tmp/expose-control/expose-pink-kbd-shell-kmsg-usb.txt
+kmsg-grep-quiet-optional kxhci xhci 16384 128 /tmp/expose-control/expose-pink-kbd-shell-kmsg-xhci.txt
+kmsg-grep-quiet-optional khid hid 16384 128 /tmp/expose-control/expose-pink-kbd-shell-kmsg-hid.txt
+kmsg-grep-quiet-optional kinput input 16384 128 /tmp/expose-control/expose-pink-kbd-shell-kmsg-input.txt
+log done d6-facing drm rm69260 foreground keyboard shell session volatile payload
