@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:57:12Z
+Updated: 2026-05-04T01:59:57Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -65,6 +65,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:52:34Z | lane status checker | ready, current gate blocked | `docs/d6-fleet/runs/20260504T015234Z-p-mustang-lane-status-checker.md` | Added `scripts/check-p-mustang-lane-status.sh`, a read-only wrapper that refreshes P-GREEN lane status, runs the P-MUSTANG MAX77759 intake gate against it, and writes one status file; build-machine verification reports `lane_status=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with Porcelain stock check enabled |
 | 2026-05-04T01:55:21Z | lane status watcher | ready, baseline blocked | `docs/d6-fleet/runs/20260504T015521Z-p-mustang-lane-status-watcher.md` | Added `scripts/watch-p-mustang-lane-status.sh` for unattended polling of the combined P-MUSTANG lane status; build-machine one-iteration verification timed out at the expected baseline `BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` |
 | 2026-05-04T01:57:12Z | current D6 completion audit | blocked, no phone run | `docs/d6-fleet/runs/20260504T015712Z-p-mustang-current-d6-audit.md` | Re-ran the LLP 0120/P-MUSTANG completion audit against retained 017 evidence plus the current P-MUSTANG rootfs bundle; result remains `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`, with USB verdict `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW` and no manifest, keyboard shell, persistence, recovery recipe, or non-operator reproduction evidence |
+| 2026-05-04T01:59:57Z | D6 audit in lane status | ready, current gate blocked | `docs/d6-fleet/runs/20260504T015957Z-p-mustang-d6-audit-status.md` | Extended P-MUSTANG status files to carry the D6 audit result from the intake checker up to the lane checker; build-machine verification reports `d6_audit_result=FAIL_D6_INCOMPLETE`, `d6_audit_gap_count=29`, `d6_audit_pass_count=2`, and `lane_status=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` |
 
 ## Risks
 
