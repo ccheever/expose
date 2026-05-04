@@ -30,6 +30,7 @@ kernel_release=6.6.102-android15-8-g6eb5b2a8c46b-dirty-ab14739656-4k
 cmdline_delta=tcpci_maxim.force_usb_comm_capable=1
 payload_rc_sha256=58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70
 module_list_sha256=e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66
+wrapper_sha256sums_sha256=f84eeb04e750db784663a7522e2e490dd6c0e6662ccd8af94222a5921df5fff2
 ```
 
 Source and build records:
@@ -53,6 +54,22 @@ MAX77759 phone run before Porcelain can even be reviewed for replication.
 The update intentionally does not name a Porcelain image to run. If Green later
 passes the replication gate, the board still has to choose whether Porcelain
 uses the same `mustang` artifact set or a rebuilt Porcelain-specific derivative.
+
+## Artifact Existence Check
+
+Build-machine hash check after the capsule update:
+
+```text
+e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0  /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/init_boot.img
+2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749  /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/p-green-max77759-usbsw-builtin-initramfs-pmsg-poll-handoff-001/boot.img
+e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66  /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/pixel-google-charger-gcpm.modules.load
+f84eeb04e750db784663a7522e2e490dd6c0e6662ccd8af94222a5921df5fff2  /home/ccheever/expose-build/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/SHA256SUMS
+28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50  /home/ccheever/expose-build/kernel/worktrees/pixel-green-max77759-usbsw-20260504T001614Z/expose-p-green-max77759-usbsw-applied.diff
+58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70  /home/ccheever/projects/expose-p-mustang-main/src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc
+```
+
+The recorded upstream artifact set exists on the phone host. This still does
+not make it a phone-approved Green or Porcelain run.
 
 ## Current Scanner Result
 
