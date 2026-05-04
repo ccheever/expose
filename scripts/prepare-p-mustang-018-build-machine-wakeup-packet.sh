@@ -323,6 +323,24 @@ if [ -f "$REMOTE_PACKET_SUMMARY" ]; then
     remote_build_machine_wakeup_packet_command="$(value_or_missing mustang_018_build_machine_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
 fi
 
+if [ "$remote_d6_log" != missing ]; then
+    case "$remote_d6_log" in
+        "$REMOTE_RUN_DIR"/*)
+            local_d6_candidate="$LOCAL_RUN_DIR/${remote_d6_log#"$REMOTE_RUN_DIR"/}"
+            if [ -f "$local_d6_candidate" ]; then
+                LOCAL_D6_AUDIT_LOG="$local_d6_candidate"
+            fi
+            ;;
+    esac
+fi
+
+if [ ! -f "$LOCAL_D6_AUDIT_LOG" ]; then
+    while IFS= read -r local_d6_candidate; do
+        LOCAL_D6_AUDIT_LOG="$local_d6_candidate"
+        break
+    done < <(find "$LOCAL_RUN_DIR" -maxdepth 1 -type f -name '*-d6-audit.txt' -print 2>/dev/null | sort)
+fi
+
 if [ "$remote_rc" -eq 0 ]; then
     wrapper_result=REMOTE_PACKET_READY
 elif [ "$remote_rc" -eq 3 ]; then

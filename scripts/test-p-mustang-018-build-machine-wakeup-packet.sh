@@ -108,6 +108,12 @@ done
 
 [ -n "$status_file" ] || { echo "ERROR: missing --status-file" >&2; exit 2; }
 mkdir -p "$(dirname "$status_file")"
+status_sidecar_base="$status_file"
+case "$status_sidecar_base" in
+    *.txt) status_sidecar_base="${status_sidecar_base%.txt}" ;;
+esac
+d6_audit_sidecar="$status_sidecar_base-d6-audit.txt"
+cp "$fixture_d6_audit_log" "$d6_audit_sidecar"
 cat >"$status_file" <<STATUS
 lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
 next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
@@ -168,7 +174,7 @@ d6_required_deliverables=$D6_DELIVERABLES
 d6_required_evidence_paths=$D6_EVIDENCE_PATHS
 d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
 d6_completion_audit_status=FAIL
-d6_audit_log=$fixture_d6_audit_log
+d6_audit_log=$d6_audit_sidecar
 STATUS
 exit 3
 EOF
@@ -226,7 +232,7 @@ assert_eq wrapper_ref fixture-wrapper-source-ref "$(summary_value wrapper_source
 assert_eq wrapper_ref_status env_override "$(summary_value wrapper_source_ref_status "$WRAPPER")"
 assert_eq sync_remote no "$(summary_value sync_remote "$WRAPPER")"
 assert_eq freshness_command "./scripts/check-p-mustang-018-wakeup-packet-current.sh --summary $WRAPPER" "$(summary_value local_freshness_check_command "$WRAPPER")"
-assert_eq local_d6_log missing "$(summary_value local_d6_audit_log "$WRAPPER")"
+assert_eq local_d6_log "$LOCAL_OUTPUT_ROOT/20990101T010101Z/status-d6-audit.txt" "$(summary_value local_d6_audit_log "$WRAPPER")"
 assert_eq local_d6_gap_file "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" "$(summary_value local_d6_audit_gap_file "$WRAPPER")"
 assert_eq local_d6_gap_summary_file "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gap-summary.txt" "$(summary_value local_d6_audit_gap_summary_file "$WRAPPER")"
 assert_eq remote_rc 3 "$(summary_value remote_exit_code "$WRAPPER")"
@@ -269,7 +275,7 @@ assert_eq d6_deliverables "$D6_DELIVERABLES" "$(summary_value remote_d6_required
 assert_eq d6_evidence_paths "$D6_EVIDENCE_PATHS" "$(summary_value remote_d6_required_evidence_paths "$WRAPPER")"
 assert_eq d6_missing manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_completion_missing_requirements "$WRAPPER")"
 assert_eq d6_completion FAIL "$(summary_value remote_d6_completion_audit_status "$WRAPPER")"
-assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value remote_d6_audit_log "$WRAPPER")"
+assert_eq d6_log "$REMOTE_OUTPUT_ROOT/20990101T010101Z/status-d6-audit.txt" "$(summary_value remote_d6_audit_log "$WRAPPER")"
 assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value remote_d6_gap_summary_result "$WRAPPER")"
 assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_gap_minimum_next_step "$WRAPPER")"
 assert_eq candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$WRAPPER")"
@@ -286,6 +292,7 @@ assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes "$(summa
 [ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/freshness-check.txt" ] || { echo "FAIL freshness check missing" >&2; exit 1; }
+[ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/status-d6-audit.txt" ] || { echo "FAIL local D6 audit sidecar missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gap-summary.txt" ] || { echo "FAIL D6 gap summary missing" >&2; exit 1; }
 [ "$(readlink "$LOCAL_OUTPUT_ROOT/latest")" = 20990101T010101Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
