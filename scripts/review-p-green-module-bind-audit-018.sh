@@ -36,7 +36,7 @@ EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-63180DLCQ000AN}"
 EXPECTED_PRODUCT="${EXPECTED_PRODUCT:-mustang}"
 EXPECTED_BUILD_FINGERPRINT="${EXPECTED_BUILD_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
-EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c}"
+EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4}"
 EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749}"
 EXPECTED_STOCK_INIT_BOOT_SHA256="${EXPECTED_STOCK_INIT_BOOT_SHA256:-65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7}"
 WRAPPER_SUMMARY=""
@@ -199,6 +199,28 @@ any_file_has() {
     return 1
 }
 
+file_meaningful_has() {
+    local name="$1"
+    local pattern="$2"
+    local path
+
+    path="$(path_for "$name")"
+    file_meaningful "$name" && grep -E -i -q "$pattern" "$path"
+}
+
+any_meaningful_file_has() {
+    local pattern="$1"
+    shift
+    local name
+
+    for name in "$@"; do
+        if file_meaningful_has "$name" "$pattern"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 file_meaningful() {
     local name="$1"
     local path
@@ -329,6 +351,14 @@ for required_name in \
     tcpm-debug-log-tcpc-t8 \
     tcpm-debug-log-plain-t8 \
     tcpm-debug-log-psy-t8 \
+    regmap-tcpc-spmi-name-t8 \
+    regmap-tcpc-spmi-range-t8 \
+    regmap-spmi-tcpc-name-t8 \
+    regmap-spmi-tcpc-range-t8 \
+    regmap-10-0025-name-t8 \
+    regmap-10-0025-range-t8 \
+    regmap-10-0022-name-t8 \
+    regmap-10-0022-range-t8 \
     proc-modules-t28 \
     power-supply-t28 \
     typec-class-t28 \
@@ -342,6 +372,14 @@ for required_name in \
     tcpm-debug-log-tcpc-t28 \
     tcpm-debug-log-plain-t28 \
     tcpm-debug-log-psy-t28 \
+    regmap-tcpc-spmi-name-t28 \
+    regmap-tcpc-spmi-range-t28 \
+    regmap-spmi-tcpc-name-t28 \
+    regmap-spmi-tcpc-range-t28 \
+    regmap-10-0025-name-t28 \
+    regmap-10-0025-range-t28 \
+    regmap-10-0022-name-t28 \
+    regmap-10-0022-range-t28 \
     kmsg-module \
     kmsg-probe \
     kmsg-tcpm \
@@ -368,6 +406,8 @@ tcpm_debug_pd_traffic="$(yes_no any_file_has 'PD (RX|TX)|Requesting (A?PDO)|stat
 tcpm_debug_usb_comm_false="$(yes_no any_file_has 'Setting usb_comm capable false|usb_comm.*false|comm.*capable.*false' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 tcpm_debug_usb_comm_true="$(yes_no any_file_has 'Setting usb_comm capable true|usb_comm.*true|comm.*capable.*true' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 usb_comm_true="$(yes_no any_file_has 'usb_comm.*(true|1)|comm.*capable.*(true|1)' kmsg-usb-comm kmsg-tcpm kmsg-max777 tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
+tcpc_regmap_present="$(yes_no any_meaningful_file_has 'tcpci|max77759|maxim|max777|(^|[[:space:]])0-95($|[[:space:]])|(^|[[:space:]])00-95($|[[:space:]])' regmap-tcpc-spmi-name-t8 regmap-tcpc-spmi-range-t8 regmap-spmi-tcpc-name-t8 regmap-spmi-tcpc-range-t8 regmap-10-0025-name-t8 regmap-10-0025-range-t8 regmap-10-0022-name-t8 regmap-10-0022-range-t8 regmap-tcpc-spmi-name-t28 regmap-tcpc-spmi-range-t28 regmap-spmi-tcpc-name-t28 regmap-spmi-tcpc-range-t28 regmap-10-0025-name-t28 regmap-10-0025-range-t28 regmap-10-0022-name-t28 regmap-10-0022-range-t28 debug-regmap-t8 debug-regmap-t28)"
+tcpc_regmap_range_0_95="$(yes_no any_meaningful_file_has '(^|[[:space:]])0-95($|[[:space:]])|(^|[[:space:]])00-95($|[[:space:]])' regmap-tcpc-spmi-range-t8 regmap-spmi-tcpc-range-t8 regmap-10-0025-range-t8 regmap-10-0022-range-t8 regmap-tcpc-spmi-range-t28 regmap-spmi-tcpc-range-t28 regmap-10-0025-range-t28 regmap-10-0022-range-t28)"
 verdict="$(classify)"
 
 echo
@@ -388,6 +428,8 @@ echo "tcpm_debug_pd_traffic=$tcpm_debug_pd_traffic"
 echo "tcpm_debug_usb_comm_false=$tcpm_debug_usb_comm_false"
 echo "tcpm_debug_usb_comm_true=$tcpm_debug_usb_comm_true"
 echo "usb_comm_true=$usb_comm_true"
+echo "tcpc_regmap_present=$tcpc_regmap_present"
+echo "tcpc_regmap_range_0_95=$tcpc_regmap_range_0_95"
 echo "verdict=$verdict"
 echo "pass_count=$PASS_COUNT"
 echo "gap_count=$GAP_COUNT"

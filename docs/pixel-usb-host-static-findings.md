@@ -1031,31 +1031,35 @@ state, and bounded kmsg greps for module/probe/defer/fail, `gcpm`,
 DWC3, xHCI, and HID terms. The 2026-05-04T09:03Z refresh also mounts debugfs
 and preserves bounded `/sys/kernel/debug/usb/tcpm-*/log` snapshots because
 Pixel `tcpm.c` records mux role/orientation and `Setting usb_comm capable`
-there rather than in kmsg. Its proof signal is a concrete missing supplier,
-deferred probe, absent driver bind, absent `gcpm`, or TCPM state-machine reason
-that explains why the MAX77759 force path did not produce `usb_comm=true`; its
-disproof signal is a fully present bind chain with the same no-downstream/no-HID
-split.
+there rather than in kmsg. The 2026-05-04T09:20Z refresh adds regmap debugfs
+directory, `name`, and `range` metadata for likely MAX77759 TCPC paths, but
+does not dump `registers`; the kernel regmap debugfs `registers` file would
+read live TCPC hardware, which is too intrusive for this audit. Its proof
+signal is a concrete missing supplier, deferred probe, absent driver bind,
+absent `gcpm`, absent TCPM log, missing TCPC regmap metadata, or TCPM
+state-machine reason that explains why the MAX77759 force path did not produce
+`usb_comm=true`; its disproof signal is a fully present bind chain with the
+same no-downstream/no-HID split.
 
 Host-only packaging for P-GREEN is staged at
 `/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img`
-with sha256 `bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c`.
+with sha256 `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`.
 The embedded payload hash is
-`96dea9619657f166af0d9af7b26b25a5d6677519e42fc5a6f90ce357f6c8915f`, the
+`adbf9aee168de9ab404e7f1375c597f2daf0cde62cffa3d77a362566f4584e11`, the
 embedded module list hash remains
 `e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66`, and the
 stock `init_boot` AVB footer properties were retained. No phone command has run
 for 018. The paired runner
 `scripts/run-p-green-module-bind-audit-018.sh` has a build-machine dry-run at
-`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T090357Z/summary.txt`
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T092029Z/summary.txt`
 with `gate_gap_count=0` and
 `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; its execute path requires
 current non-expired P-GREEN board claims and build-machine filesystem locks
-before any device command. The current execute preflight stopped as
-`BLOCKED_BOARD_CLAIM_NOT_P_GREEN` because `operator` is claimed by N-CLEAR.
+before any device command.
 `scripts/review-p-green-module-bind-audit-018.sh` is ready to classify the
 future retained evidence as a positive USB delta, missing power/TCPCI bind
 chain, missing TCPM debugfs review, complete bind chain with the same split, or
 incomplete review bundle. The debugfs review fields include log presence,
 mux-host requests, PD traffic, explicit `usb_comm capable false`, and positive
-`usb_comm capable true`.
+`usb_comm capable true`; the regmap review fields include
+`tcpc_regmap_present` and `tcpc_regmap_range_0_95`.
