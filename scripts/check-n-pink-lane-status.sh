@@ -41,7 +41,7 @@ N_PINK_SERIAL="003163628001520"
 EXPECTED_PRODUCT="FroggerPro"
 VOLATILE_LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010}"
 VOLATILE_SHA="${N_PINK_VOLATILE_SHA256:-4a2cecd4472487fa89370c01b7c8f3cd0f8429d70f860c679b4a7791ca0d31c8}"
-METADATA_SHA="e4c583c63865a15a9f2dc17dada1e7e84a697703f5aa7280883c98791ece29ba"
+METADATA_SHA="ba15ce3dd3ecce45663b8942a98f8f6b5e435f4d7f920758fbb24a807f03dbc1"
 WINDOWS_VOLATILE_PATH="${N_PINK_WINDOWS_VOLATILE_PATH:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010\\boot.img}"
 
 VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T111700Z-n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-run-capsule.md"

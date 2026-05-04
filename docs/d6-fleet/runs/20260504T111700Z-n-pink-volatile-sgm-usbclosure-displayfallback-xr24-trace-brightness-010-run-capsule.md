@@ -193,6 +193,6 @@ After the drill and stock restore:
 ## Next Gate
 
 Only after this run proves visible keyboard shell input should N-PINK promote a
-Pink metadata-rootfs candidate. The prepared `008` metadata image still
+Pink metadata-rootfs candidate. The prepared `011` metadata image still
 requires target sign-off, destructive-write claims, a pre-write metadata
 snapshot, and a refreshed destructive run capsule.
