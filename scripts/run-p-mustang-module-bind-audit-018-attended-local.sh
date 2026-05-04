@@ -127,6 +127,23 @@ remote_summary_value() {
     ssh "$BUILD_HOST" "awk -F= -v key=$(remote_quote "$key") '\$1 == key { print substr(\$0, length(key) + 2); exit }' $(remote_quote "$path") 2>/dev/null" 2>/dev/null | tr -d '\r' || true
 }
 
+append_remote_summary_values() {
+    local path="$1"
+    shift
+
+    local key
+    local value
+
+    if [ -z "$path" ]; then
+        return
+    fi
+
+    for key in "$@"; do
+        value="$(remote_summary_value "$key" "$path")"
+        printf 'remote_%s=%s\n' "$key" "${value:-missing}"
+    done | tee -a "$SUMMARY_FILE"
+}
+
 remote_board_operator_status() {
     local board_file="$REMOTE_REPO/docs/d6-fleet/board.md"
 
@@ -167,6 +184,26 @@ BOOT_SENTINEL="/tmp/p-mustang-module-bind-audit-018-fastboot-boot-done-$STAMP"
 REMOTE_BASE="cd $(remote_quote "$REMOTE_REPO") && EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT")"
 REMOTE_DRY_CMD="$REMOTE_BASE ./scripts/run-p-mustang-module-bind-audit-018.sh"
 REMOTE_EXECUTE_CMD="cd $(remote_quote "$REMOTE_REPO") && rm -f $(remote_quote "$BOOT_SENTINEL") && EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT") POST_FASTBOOT_BOOT_HOOK_COMMAND=$(remote_quote "touch $BOOT_SENTINEL") ./scripts/run-p-mustang-module-bind-audit-018.sh --execute --attended-hub-ack"
+REMOTE_STATUS_KEYS=(
+    result
+    gate_gap_count
+    board_operator_status
+    board_operator_lane
+    board_powered-hub-keyboard_lane
+    board_build-machine-adb-server_lane
+    board_build-machine-fastboot_lane
+    board_build-machine-usb-p-mustang_lane
+    board_pixel-destructive-write_lane
+    lock_build-machine-adb-server_lane
+    lock_build-machine-fastboot_lane
+    lock_build-machine-usb-p-mustang_lane
+    lock_pixel-destructive-write_lane
+    p_mustang_stock_oracle_status
+    probe_init_boot_status
+    probe_boot_status
+    stock_init_boot_status
+    artifact_sha256s_status
+)
 
 {
     echo "timestamp_utc=$STAMP"
@@ -197,6 +234,7 @@ if [ "$EXECUTE" != yes ]; then
         echo "remote_exit_code=$REMOTE_RC"
         echo "wrapper_summary=$RESOLVED_SUMMARY"
     } | tee -a "$SUMMARY_FILE"
+    append_remote_summary_values "$RESOLVED_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
     if [ "$REMOTE_RC" -eq 0 ]; then
         echo "result=DRY_RUN_COMPLETE" | tee -a "$SUMMARY_FILE"
     else
@@ -236,6 +274,7 @@ if ! wait_for_hook_sentinel; then
         echo "remote_exit_code=$REMOTE_RC"
         echo "remote_result=${REMOTE_RESULT:-missing}"
     } | tee -a "$SUMMARY_FILE"
+    append_remote_summary_values "$RESOLVED_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
     case "${REMOTE_RESULT:-missing}" in
         BLOCKED_OPERATOR_UNAVAILABLE)
             echo "result=BLOCKED_REMOTE_OPERATOR_UNAVAILABLE" | tee -a "$SUMMARY_FILE"
@@ -265,6 +304,7 @@ set -e
 RESOLVED_SUMMARY="$(remote_readlink "$REMOTE_LATEST_SUMMARY")"
 echo "wrapper_summary=$RESOLVED_SUMMARY" | tee -a "$SUMMARY_FILE"
 echo "remote_exit_code=$REMOTE_RC" | tee -a "$SUMMARY_FILE"
+append_remote_summary_values "$RESOLVED_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
 if [ "$REMOTE_RC" -eq 0 ]; then
     echo "result=REMOTE_RUN_COMPLETE" | tee -a "$SUMMARY_FILE"
 else
