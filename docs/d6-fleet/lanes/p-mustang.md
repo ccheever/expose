@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T13:11:27Z
+Updated: 2026-05-04T13:17:55Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -115,6 +115,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T12:39:13Z | watchers carry 018 boot policy | ready, no phone run | `docs/d6-fleet/runs/20260504T123913Z-p-mustang-watchers-018-boot-policy.md` | P-MUSTANG local SSH and build-machine-local watchers now carry `mustang_018_probe_boot_status`, `probe_boot_policy`, `probe_boot_policy_status`, and `probe_boot_force_usb_comm_capable` into progress files, final summaries, and status-change environments; one-iteration no-device checks timed out at baseline with neutral policy pass |
 | 2026-05-04T13:08:26Z | 018 attended preflight fixture | ready, no phone run | `docs/d6-fleet/runs/20260504T130826Z-p-mustang-018-preflight-fixture-test.md` | Added and locally verified `scripts/test-p-mustang-018-attended-preflight.sh`, covering ready, operator-unavailable, missing-lock, and expired-claim cases without `--check-device` |
 | 2026-05-04T13:10:32Z | build-machine preflight fixture verification | blocked, no phone run | `/tmp/p-mustang-build-machine-status-after-preflight-test/20260504T131032Z/p-mustang-build-machine-status-20260504T131032Z.txt` | Fast-forwarded build-machine checkout to `22ae9d4`, confirmed a clean tree, reran the 018 attended-preflight fixture there, and took a no-device status sample: `lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY`, `mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`, `mustang_018_gate_gap_count=0`, `mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING`, `mustang_018_attended_preflight_gap_count=17`, `d6_audit_result=FAIL_D6_INCOMPLETE`, `d6_audit_gap_count=29` |
+| 2026-05-04T13:17:55Z | 018 supplier reviewer gate | ready, no phone run | `docs/d6-fleet/runs/20260504T131755Z-p-mustang-018-supplier-reviewer-gate.md` | P-MUSTANG wrapper reviews now opt into required supplier/deferred-probe/device-link/DP-altmode retained files, missing retained files accumulate to a final `FAIL_REVIEW_GAPS`, and synthetic tests cover complete, missing-supplier, and shared-reviewer opt-in cases |
 
 ## Risks
 

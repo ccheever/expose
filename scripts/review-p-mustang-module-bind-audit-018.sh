@@ -9,6 +9,7 @@ EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-308cfe6072debbbed585b8dede0e3b1dbd2a95f8ac270d9d17a12ed4b5d6e231}"
 EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3}"
+REQUIRE_018_SUPPLIER_REFRESH_FILES="${REQUIRE_018_SUPPLIER_REFRESH_FILES:-yes}"
 
 usage() {
     cat >&2 <<'EOF'
@@ -26,6 +27,8 @@ Environment:
                     Defaults to the P-MUSTANG 018 supplier-refresh image SHA.
   EXPECTED_PROBE_BOOT_SHA256
                     Defaults to the neutral common/GKI boot probe image SHA.
+  REQUIRE_018_SUPPLIER_REFRESH_FILES
+                    Defaults to yes for P-MUSTANG supplier-refresh evidence.
 EOF
 }
 
@@ -49,6 +52,7 @@ review_run_summary_from_wrapper() {
     EXPECTED_SERIAL="$EXPECTED_SERIAL" \
     EXPECTED_PROBE_INIT_BOOT_SHA256="$EXPECTED_PROBE_INIT_BOOT_SHA256" \
     EXPECTED_PROBE_BOOT_SHA256="$EXPECTED_PROBE_BOOT_SHA256" \
+    REQUIRE_018_SUPPLIER_REFRESH_FILES="$REQUIRE_018_SUPPLIER_REFRESH_FILES" \
         "$SCRIPT_DIR/review-p-green-module-bind-audit-018.sh" --run-summary "$run_summary"
 }
 
@@ -73,6 +77,7 @@ case "$1" in
             EXPECTED_SERIAL="$EXPECTED_SERIAL" \
             EXPECTED_PROBE_INIT_BOOT_SHA256="$EXPECTED_PROBE_INIT_BOOT_SHA256" \
             EXPECTED_PROBE_BOOT_SHA256="$EXPECTED_PROBE_BOOT_SHA256" \
+            REQUIRE_018_SUPPLIER_REFRESH_FILES="$REQUIRE_018_SUPPLIER_REFRESH_FILES" \
                 "$SCRIPT_DIR/review-p-green-module-bind-audit-018.sh" "$@"
         fi
         ;;

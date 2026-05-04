@@ -28,6 +28,9 @@ Environment:
   EXPECTED_SERIAL              Defaults to 63180DLCQ000AN.
   EXPECTED_PRODUCT             Defaults to mustang.
   EXPECTED_BUILD_FINGERPRINT   Defaults to CP1A.260405.005 mustang stock.
+  REQUIRE_018_SUPPLIER_REFRESH_FILES
+                              When yes, require retained supplier/deferred,
+                              device-link, and DP-altmode discriminator files.
 EOF
 }
 
@@ -39,6 +42,7 @@ EXPECTED_BUILD_FINGERPRINT="${EXPECTED_BUILD_FINGERPRINT:-google/mustang/mustang
 EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4}"
 EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749}"
 EXPECTED_STOCK_INIT_BOOT_SHA256="${EXPECTED_STOCK_INIT_BOOT_SHA256:-65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7}"
+REQUIRE_018_SUPPLIER_REFRESH_FILES="${REQUIRE_018_SUPPLIER_REFRESH_FILES:-no}"
 WRAPPER_SUMMARY=""
 RUN_SUMMARY=""
 EVIDENCE_DIR=""
@@ -386,8 +390,41 @@ for required_name in \
     kmsg-max777 \
     kmsg-usb-comm
 do
-    require_file "$(path_for "$required_name")" "retained_$required_name"
+    require_file "$(path_for "$required_name")" "retained_$required_name" || true
 done
+
+if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
+    for required_name in \
+        devices-deferred-t8 \
+        mode1-active-t8 \
+        dp-enabled-t8 \
+        c450-waiting-supplier-t8 \
+        c400-nested-waiting-supplier-t8 \
+        c400-root-waiting-supplier-t8 \
+        xhci-waiting-supplier-t8 \
+        waiting-supplier-paths-t8 \
+        devlinks-supplier-t8 \
+        devlinks-consumer-t8 \
+        typec-mode-paths-t8 \
+        devices-deferred-t28 \
+        mode1-active-t28 \
+        c450-waiting-supplier-t28 \
+        c400-nested-waiting-supplier-t28 \
+        c400-root-waiting-supplier-t28 \
+        xhci-waiting-supplier-t28 \
+        waiting-supplier-paths-t28 \
+        devlinks-supplier-t28 \
+        devlinks-consumer-t28 \
+        typec-mode-paths-t28 \
+        kmsg-defer \
+        kmsg-supplier \
+        kmsg-devlink \
+        kmsg-altmode \
+        kmsg-displayport
+    do
+        require_file "$(path_for "$required_name")" "retained_$required_name" || true
+    done
+fi
 
 marker_done="$(yes_no file_has module-bind-audit-phase 'phase=done')"
 google_charger_module="$(yes_no any_file_has 'google[_-]charger|google,charger' proc-modules-t8 proc-modules-t28 sys-module-t8 sys-module-t28 kmsg-google-charger)"
