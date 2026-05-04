@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T11:18:17Z
+Updated: 2026-05-04T11:24:22Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -99,6 +99,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T11:03:09Z | no-device status audit | blocked, no phone run | `docs/d6-fleet/runs/20260504T110309Z-p-mustang-no-device-status-audit.md` | Build-machine read-only status without `--check-device` returned `lane_status=BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE`, `intake_gate_result=NO_READY_CANDIDATES`, and `d6_audit_result=FAIL_D6_INCOMPLETE` with `gap_count=29`; confirms the next useful Porcelain phone action remains 018 only when operator/board/locks are available |
 | 2026-05-04T11:10:54Z | 018 supplier refresh build | ready, no phone run | `docs/d6-fleet/runs/20260504T111054Z-p-mustang-018-supplier-refresh-build.md` | Added read-only supplier/deferred-probe/device-link/DisplayPort-altmode capture to the 018 payload and reviewer output, built P-MUSTANG-specific artifact `/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-supplier-refresh/init_boot.img` (`308cfe6072debbbed585b8dede0e3b1dbd2a95f8ac270d9d17a12ed4b5d6e231`), and verified dry-runs `20260504T111054Z` and checked-in default `20260504T111349Z` with `gate_gap_count=0`; P-GREEN's pinned artifact remains unchanged |
 | 2026-05-04T11:18:17Z | current D6 audit after supplier refresh | blocked, no phone run | `docs/d6-fleet/runs/20260504T111817Z-p-mustang-current-d6-audit-supplier-refresh.md` | Host-side audit over retained 017 evidence plus the pinned P-MUSTANG rootfs bundle still returns `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`; USB verdict remains `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW` with no downstream/HID/input, and all shell/display/persistence/recovery/reproduction manifest gates remain missing |
+| 2026-05-04T11:24:22Z | 018 operator-unavailable execute guard | ready, no phone run | `docs/d6-fleet/runs/20260504T112422Z-p-mustang-018-operator-unavailable-guard.md` | P-MUSTANG 018 `--execute` now records `board_operator_status` and blocks with `BLOCKED_OPERATOR_UNAVAILABLE` if the board says unavailable/asleep/no-attended-runs; fake board/lock test had `gate_gap_count=0` then exited before any ADB/fastboot path |
 
 ## Risks
 

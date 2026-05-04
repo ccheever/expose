@@ -166,6 +166,17 @@ board_claim_expires() {
     ' "$BOARD_FILE"
 }
 
+board_operator_status() {
+    awk -F: '
+        $1 == "Operator status" {
+            value = substr($0, index($0, ":") + 1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+            print value
+            exit
+        }
+    ' "$BOARD_FILE" 2>/dev/null
+}
+
 lock_claim_lane() {
     local resource="$1"
     local owner_file
@@ -232,6 +243,34 @@ record_lock_claim() {
     fi
     summary_set "lock_${resource}_lane" "${lane:-missing}"
     summary_set "lock_${resource}_owner_file" "$owner_file"
+}
+
+require_operator_available() {
+    local status
+
+    if [ ! -f "$BOARD_FILE" ]; then
+        summary_set result BLOCKED_BOARD_FILE_MISSING
+        summary_set blocked_board_file "$BOARD_FILE"
+        echo "ERROR: Board file not found: $BOARD_FILE" >&2
+        exit 2
+    fi
+
+    status="$(board_operator_status)"
+    summary_set board_operator_status "${status:-missing}"
+    if [ -z "$status" ] || [ "$status" = "-" ]; then
+        summary_set result BLOCKED_OPERATOR_STATUS_MISSING
+        echo "ERROR: --execute requires an explicit available operator status in $BOARD_FILE." >&2
+        exit 2
+    fi
+
+    case "$status" in
+        *unavailable*|*asleep*|*no-attended-runs*)
+            summary_set result BLOCKED_OPERATOR_UNAVAILABLE
+            summary_set blocked_operator_status "$status"
+            echo "ERROR: --execute is blocked because board Operator status is '$status'." >&2
+            exit 2
+            ;;
+    esac
 }
 
 require_board_claim() {
@@ -311,6 +350,8 @@ require_lock_claim() {
 
 require_execute_claims_and_locks() {
     local resource
+
+    require_operator_available
 
     for resource in operator powered-hub-keyboard build-machine-adb-server build-machine-fastboot build-machine-usb-p-mustang pixel-destructive-write; do
         require_board_claim "$resource"
@@ -453,6 +494,8 @@ ln -sfn "$RUN_ID" "$OUTPUT_ROOT/latest"
     echo "phone_write_policy=temporary_init_boot_flash_and_retained_metadata_aconfig_evidence"
 } >"$SUMMARY_FILE"
 
+summary_set board_operator_status "$(board_operator_status || true)"
+
 for resource in operator powered-hub-keyboard build-machine-adb-server build-machine-fastboot build-machine-usb-p-mustang pixel-destructive-write; do
     record_board_claim "$resource"
 done
@@ -503,10 +546,10 @@ if [ "$ATTENDED_HUB_ACK" != yes ]; then
     exit 2
 fi
 
+require_execute_claims_and_locks
 require_command adb
 require_command fastboot
 require_command tee
-require_execute_claims_and_locks
 setup_fastboot_boot_hook
 
 LABEL="p-mustang-module-bind-audit-018-readonly-run-$RUN_ID"

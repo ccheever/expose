@@ -58,6 +58,10 @@ Before that command, the board must assign these resources to `P-MUSTANG`:
 - `build-machine-usb-p-mustang`
 - `pixel-destructive-write`
 
+The board `Operator status` must also be explicit and available. The runner
+blocks `--execute` when the status contains unavailable/asleep/no-attended-runs,
+even if stale or mistaken P-MUSTANG claims and locks exist.
+
 The build-machine shared lock root must also contain `lane=P-MUSTANG` owner
 files for:
 
