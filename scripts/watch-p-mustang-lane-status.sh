@@ -19,6 +19,10 @@ Options:
   --check-device          Include serial-pinned read-only P-MUSTANG stock check.
   --baseline-status NAME  Status treated as unchanged.
                            Default: BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER.
+  --status-change-command COMMAND
+                          Run COMMAND with P_MUSTANG_* environment variables
+                          when lane status changes from the baseline. Disabled
+                          by default.
   -h, --help              Show this help.
 
 Exit status:
@@ -26,6 +30,10 @@ Exit status:
   3  Max iterations reached while still blocked at the baseline status.
   1  Status checker errored or wrote malformed output.
   2  Bad command-line usage.
+
+Example local audio alert:
+  scripts/watch-p-mustang-lane-status.sh --status-change-command \
+    'say "P Mustang gate changed. Check the status file."'
 EOF
 }
 
@@ -37,6 +45,7 @@ INTERVAL_SECONDS=300
 MAX_ITERATIONS=12
 CHECK_DEVICE=no
 BASELINE_STATUS=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+STATUS_CHANGE_COMMAND=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -62,6 +71,11 @@ while [ "$#" -gt 0 ]; do
         --baseline-status)
             [ "$#" -ge 2 ] || { echo "ERROR: --baseline-status requires a value." >&2; exit 2; }
             BASELINE_STATUS="$2"
+            shift 2
+            ;;
+        --status-change-command)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-change-command requires a value." >&2; exit 2; }
+            STATUS_CHANGE_COMMAND="$2"
             shift 2
             ;;
         -h|--help)
@@ -111,6 +125,34 @@ summary_set() {
     printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
 }
 
+run_status_change_command() {
+    local command_rc
+
+    if [ -z "$STATUS_CHANGE_COMMAND" ]; then
+        summary_set final_status_change_command_rc not_configured
+        return
+    fi
+
+    set +e
+    P_MUSTANG_WATCH_RESULT=STATUS_CHANGED \
+        P_MUSTANG_LANE_STATUS="$last_status" \
+        P_MUSTANG_GREEN_LANE_STATUS="$last_green_lane_status" \
+        P_MUSTANG_GREEN_RECAPTURE_RESULT="$last_green_recapture_result" \
+        P_MUSTANG_GREEN_QUALIFICATION_RESULT="$last_green_qualification_result" \
+        P_MUSTANG_GREEN_MAX77759_RESULT="$last_green_max77759_result" \
+        P_MUSTANG_INTAKE_RESULT="$last_intake_result" \
+        P_MUSTANG_D6_AUDIT_RESULT="$last_d6_audit_result" \
+        P_MUSTANG_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
+        P_MUSTANG_STATUS_FILE="$last_status_file" \
+        P_MUSTANG_SUMMARY_FILE="$SUMMARY_FILE" \
+        sh -c "$STATUS_CHANGE_COMMAND"
+    command_rc=$?
+    set -e
+
+    summary_set final_status_change_command_rc "$command_rc"
+    printf 'status_change_command_rc=%s\n' "$command_rc"
+}
+
 {
     echo "timestamp_utc=$STAMP"
     echo "status_root=$STATUS_ROOT"
@@ -119,6 +161,7 @@ summary_set() {
     echo "max_iterations=$MAX_ITERATIONS"
     echo "check_device=$CHECK_DEVICE"
     echo "baseline_status=$BASELINE_STATUS"
+    echo "status_change_command=${STATUS_CHANGE_COMMAND:-none}"
 } >"$SUMMARY_FILE"
 
 last_status=missing
@@ -205,6 +248,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
         summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_status_file "$last_status_file"
+        run_status_change_command
         summary_set exit_status 0
         exit 0
     fi
