@@ -78,7 +78,7 @@ write_lock() {
     {
         echo "lane=P-MUSTANG"
         echo "source_ref=$source_ref"
-        echo "expires=$expires"
+        echo "expires_utc=$expires"
         echo "resource=$resource"
     } >"$lock_dir/owner"
 }
