@@ -132,9 +132,30 @@ lock_text() {
     return 1
 }
 
+lock_field() {
+    local key="$1"
+    local text="$2"
+
+    printf '%s\n' "$text" |
+        awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' |
+        tr -d '\r'
+}
+
+require_unexpired_claim() {
+    local resource="$1"
+    local claim_kind="$2"
+    local expires="$3"
+    local now
+
+    [ -n "$expires" ] || die "$resource $claim_kind claim has no expiry"
+    [ "$expires" != "-" ] || die "$resource $claim_kind claim has no concrete expiry"
+    now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    [[ "$expires" > "$now" ]] || die "$resource $claim_kind claim expired at $expires"
+}
+
 require_n_pink_lock() {
     local resource="$1"
-    local text
+    local text expires
 
     text="$(lock_text "$resource" 2>/dev/null || true)"
     [ -n "$text" ] || die "missing filesystem lock for $resource under $LOCK_ROOT"
@@ -142,6 +163,8 @@ require_n_pink_lock() {
         die "$resource lock is not held by Codex N-PINK"
     printf '%s\n' "$text" | grep -Eq '(^lane=N-PINK$|^lane: N-PINK$|N-PINK)' ||
         die "$resource lock is not for lane N-PINK"
+    expires="$(lock_field expires "$text")"
+    require_unexpired_claim "$resource" filesystem-lock "$expires"
 }
 
 board_claim_row() {
@@ -153,7 +176,7 @@ board_claim_row() {
             return s
         }
         trim($2) == resource {
-            print trim($3) "\t" trim($4) "\t" trim($0)
+            print trim($3) "\t" trim($4) "\t" trim($5) "\t" trim($0)
             exit
         }
     ' "$BOARD_FILE"
@@ -161,15 +184,17 @@ board_claim_row() {
 
 require_n_pink_board_claim() {
     local resource="$1"
-    local row holder lane
+    local row holder lane expires
 
     [ -f "$BOARD_FILE" ] || die "missing board file: $BOARD_FILE"
     row="$(board_claim_row "$resource")"
     [ -n "$row" ] || die "missing board claim row for $resource"
     holder="$(printf '%s\n' "$row" | awk -F'\t' '{ print $1 }')"
     lane="$(printf '%s\n' "$row" | awk -F'\t' '{ print $2 }')"
+    expires="$(printf '%s\n' "$row" | awk -F'\t' '{ print $3 }')"
     [ "$holder" = "Codex N-PINK" ] || die "$resource board claim holder is $holder, not Codex N-PINK"
     [ "$lane" = "N-PINK" ] || die "$resource board claim lane is $lane, not N-PINK"
+    require_unexpired_claim "$resource" board "$expires"
 }
 
 windows_test_path() {
