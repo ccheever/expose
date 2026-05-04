@@ -102,6 +102,27 @@ mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
 mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
 mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
+green_module_bind_audit_018_summary=/fixture/p-green-selected-summary.txt
+green_module_bind_audit_018_summary_source=latest
+green_module_bind_audit_018_latest_summary=/fixture/p-green-latest-summary.txt
+green_module_bind_audit_018_latest_result=MODULE_BIND_AUDIT_018_RUNNING
+green_module_bind_audit_018_latest_gate_gap_count=0
+green_module_bind_audit_018_latest_age_seconds=42
+green_module_bind_audit_018_latest_stale=no
+green_module_bind_audit_018_latest_stale_threshold_seconds=900
+green_module_bind_audit_018_latest_review_present=yes
+green_module_bind_audit_018_latest_probe_init_boot_expected_sha256=fixture-green-expected-sha
+green_module_bind_audit_018_latest_probe_init_boot_actual_sha256=fixture-green-actual-sha
+green_module_bind_audit_018_latest_artifact_sha256s_expected_sha256=fixture-green-artifacts-expected-sha
+green_module_bind_audit_018_latest_artifact_sha256s_actual_sha256=fixture-green-artifacts-actual-sha
+green_module_bind_audit_018_review_current=no
+green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
+green_module_bind_audit_018_review_result=REVIEW_REQUIRED
+green_module_bind_audit_018_review_verdict=STALE
+green_module_bind_audit_018_review_gap_count=1
+green_module_bind_audit_018_review_next_result=WAIT_FOR_GREEN_REVIEW
+green_module_bind_audit_018_review_next_candidate=p-green-module-bind-audit-018
+green_module_bind_audit_018_review_phone_run_authorized=no
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
@@ -174,6 +195,27 @@ assert_eq summary_source_ref fixture-summary-source-ref "$(summary_value mustang
 assert_eq preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value mustang_018_attended_preflight_status "$SUMMARY")"
 assert_eq wakeup_packet_command "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value mustang_018_wakeup_packet_command "$SUMMARY")"
 assert_eq build_machine_wakeup_packet_command "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$SUMMARY")"
+assert_eq green_018_summary /fixture/p-green-selected-summary.txt "$(summary_value green_module_bind_audit_018_summary "$SUMMARY")"
+assert_eq green_018_summary_source latest "$(summary_value green_module_bind_audit_018_summary_source "$SUMMARY")"
+assert_eq green_018_latest_summary /fixture/p-green-latest-summary.txt "$(summary_value green_module_bind_audit_018_latest_summary "$SUMMARY")"
+assert_eq green_018_latest_result MODULE_BIND_AUDIT_018_RUNNING "$(summary_value green_module_bind_audit_018_latest_result "$SUMMARY")"
+assert_eq green_018_latest_gate_gaps 0 "$(summary_value green_module_bind_audit_018_latest_gate_gap_count "$SUMMARY")"
+assert_eq green_018_latest_age 42 "$(summary_value green_module_bind_audit_018_latest_age_seconds "$SUMMARY")"
+assert_eq green_018_latest_stale no "$(summary_value green_module_bind_audit_018_latest_stale "$SUMMARY")"
+assert_eq green_018_latest_stale_threshold 900 "$(summary_value green_module_bind_audit_018_latest_stale_threshold_seconds "$SUMMARY")"
+assert_eq green_018_latest_review_present yes "$(summary_value green_module_bind_audit_018_latest_review_present "$SUMMARY")"
+assert_eq green_018_latest_probe_expected fixture-green-expected-sha "$(summary_value green_module_bind_audit_018_latest_probe_init_boot_expected_sha256 "$SUMMARY")"
+assert_eq green_018_latest_probe_actual fixture-green-actual-sha "$(summary_value green_module_bind_audit_018_latest_probe_init_boot_actual_sha256 "$SUMMARY")"
+assert_eq green_018_latest_artifacts_expected fixture-green-artifacts-expected-sha "$(summary_value green_module_bind_audit_018_latest_artifact_sha256s_expected_sha256 "$SUMMARY")"
+assert_eq green_018_latest_artifacts_actual fixture-green-artifacts-actual-sha "$(summary_value green_module_bind_audit_018_latest_artifact_sha256s_actual_sha256 "$SUMMARY")"
+assert_eq green_018_review_current no "$(summary_value green_module_bind_audit_018_review_current "$SUMMARY")"
+assert_eq green_018_review_freshness STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value green_module_bind_audit_018_review_freshness_result "$SUMMARY")"
+assert_eq green_018_review_result REVIEW_REQUIRED "$(summary_value green_module_bind_audit_018_review_result "$SUMMARY")"
+assert_eq green_018_review_verdict STALE "$(summary_value green_module_bind_audit_018_review_verdict "$SUMMARY")"
+assert_eq green_018_review_gap_count 1 "$(summary_value green_module_bind_audit_018_review_gap_count "$SUMMARY")"
+assert_eq green_018_review_next_result WAIT_FOR_GREEN_REVIEW "$(summary_value green_module_bind_audit_018_review_next_result "$SUMMARY")"
+assert_eq green_018_review_next_candidate p-green-module-bind-audit-018 "$(summary_value green_module_bind_audit_018_review_next_candidate "$SUMMARY")"
+assert_eq green_018_review_phone_authorized no "$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$SUMMARY")"
 assert_eq operator_blocker yes "$(summary_value operator_blocker "$SUMMARY")"
 assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
 assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
@@ -218,6 +260,8 @@ assert_eq candidate_scan_file "$CANDIDATE_SCAN_FILE" "$(summary_value candidate_
 assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
 assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
+assert_file_contains handoff_green_latest "Green 018 latest: \`MODULE_BIND_AUDIT_018_RUNNING\`; age \`42\` seconds, stale \`no\` at threshold \`900\`" "$HANDOFF"
+assert_file_contains handoff_green_review "Green 018 review freshness: \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`; next result \`WAIT_FOR_GREEN_REVIEW\`" "$HANDOFF"
 assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_input,rootfs_write_readback\`" "$HANDOFF"
 assert_file_contains handoff_d6_audit_next "D6 auditor next step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_d6_completion "D6 completion status: \`FAIL\`" "$HANDOFF"
