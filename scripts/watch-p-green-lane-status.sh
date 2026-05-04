@@ -9,8 +9,8 @@ usage() {
 Usage: scripts/watch-p-green-lane-status.sh [options]
 
 Polls scripts/check-p-green-lane-status.sh and writes per-iteration status
-files plus a final summary. This script does not run adb shell, reboot, flash,
-or start a phone probe.
+files, a live progress file, and a final summary. This script does not run adb
+shell, reboot, flash, or start a phone probe.
 
 Options:
   --status-root DIR       Directory for watch output.
@@ -95,8 +95,10 @@ fi
 
 RUN_DIR="$STATUS_ROOT/$STAMP"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
+PROGRESS_FILE="$RUN_DIR/progress.txt"
 mkdir -p "$RUN_DIR"
 ln -sfn "$STAMP" "$STATUS_ROOT/latest"
+ln -sfn "$STAMP/progress.txt" "$STATUS_ROOT/latest-progress.txt"
 
 summary_value() {
     local key="$1"
@@ -109,10 +111,31 @@ summary_set() {
     printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
 }
 
+write_progress() {
+    local progress_tmp="$PROGRESS_FILE.tmp"
+
+    {
+        echo "timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+        echo "watcher_started_utc=$STAMP"
+        echo "status_root=$STATUS_ROOT"
+        echo "run_dir=$RUN_DIR"
+        echo "iteration=$iteration"
+        echo "checker_rc=$checker_rc"
+        echo "lane_status=${last_status:-missing}"
+        echo "recapture_result=${last_recapture_result:-missing}"
+        echo "qualification_result=${last_qualification_result:-missing}"
+        echo "max77759_result=${last_max77759_result:-missing}"
+        echo "status_file=$last_status_file"
+        echo "log_file=$log_file"
+    } >"$progress_tmp"
+    mv "$progress_tmp" "$PROGRESS_FILE"
+}
+
 {
     echo "timestamp_utc=$STAMP"
     echo "status_root=$STATUS_ROOT"
     echo "run_dir=$RUN_DIR"
+    echo "progress_file=$PROGRESS_FILE"
     echo "interval_seconds=$INTERVAL_SECONDS"
     echo "max_iterations=$MAX_ITERATIONS"
     echo "baseline_status=$BASELINE_STATUS"
@@ -155,6 +178,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s qualification_result=%s max77759_result=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_recapture_result:-missing}" \
         "${last_qualification_result:-missing}" "${last_max77759_result:-missing}" "$status_file"
+    write_progress
 
     if [ "$checker_rc" -ne 0 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
         summary_set final_result ERROR_STATUS_CHECK
