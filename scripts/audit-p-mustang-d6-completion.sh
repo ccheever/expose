@@ -182,6 +182,66 @@ trap 'rm -rf "$tmp_dir"' EXIT
 
 pass_count=0
 gap_count=0
+d6_audit_gap_keys=""
+
+append_csv_unique() {
+    local current="$1"
+    local value="$2"
+
+    case ",$current," in
+        *",$value,"*) printf '%s\n' "$current" ;;
+        ,,) printf '%s\n' "$value" ;;
+        *) printf '%s,%s\n' "$current" "$value" ;;
+    esac
+}
+
+d6_minimum_next_step_from_gap_keys() {
+    local gap_keys="$1"
+    local old_ifs="$IFS"
+    local key
+    local builtin_shell_display=no
+    local usb_keyboard_input=no
+    local rootfs_persistence=no
+    local recovery_reproduction=no
+
+    case "$gap_keys" in
+        ''|missing|none|skipped)
+            printf 'none\n'
+            return
+            ;;
+    esac
+
+    IFS=,
+    for key in $gap_keys; do
+        IFS="$old_ifs"
+        case "$key" in
+            manifest:expose_kernel_active|manifest:expose_pid1|manifest:no_stock_init|manifest:host_repeatable_boot|manifest:built_in_display_text|manifest:expose_kernel_evidence|manifest:expose_pid1_evidence|manifest:no_stock_init_evidence|manifest:host_repeatable_boot_evidence|manifest:display_text_evidence|expose_kernel_active|expose_pid1|no_stock_init|host_repeatable_boot|built_in_display_text|expose_kernel_evidence|expose_pid1_evidence|no_stock_init_evidence|host_repeatable_boot_evidence|display_text_evidence)
+                builtin_shell_display=yes
+                ;;
+            usb_keyboard_candidate|manifest:keyboard_shell_input|manifest:keyboard_shell_input_*|keyboard_shell_input|keyboard_shell_input_*)
+                usb_keyboard_input=yes
+                ;;
+            manifest:rootfs_write_readback*|manifest:reboot_persistence*|manifest:power_cycle_persistence*|rootfs_write_readback*|reboot_persistence*|power_cycle_persistence*)
+                rootfs_persistence=yes
+                ;;
+            manifest:image_source_partition_recovery_doc*|manifest:image_source_partition_recovery_evidence*|manifest:non_operator_reproduction*|manifest:evidence_control_transition*|image_source_partition_recovery_doc*|image_source_partition_recovery_evidence*|non_operator_reproduction*|evidence_control_transition*)
+                recovery_reproduction=yes
+                ;;
+        esac
+        IFS=,
+    done
+    IFS="$old_ifs"
+
+    if [ "$builtin_shell_display" = yes ] || [ "$usb_keyboard_input" = yes ]; then
+        printf 'attended_018_module_bind_audit_before_rootfs_persistence\n'
+    elif [ "$rootfs_persistence" = yes ]; then
+        printf 'rootfs_readback_and_persistence_after_keyboard_positive\n'
+    elif [ "$recovery_reproduction" = yes ]; then
+        printf 'recovery_reproduction_and_evidence_control_after_d6_run\n'
+    else
+        printf 'review_remaining_d6_gaps\n'
+    fi
+}
 
 status_line() {
     local status="$1"
@@ -193,6 +253,7 @@ status_line() {
         pass_count=$((pass_count + 1))
     else
         gap_count=$((gap_count + 1))
+        d6_audit_gap_keys="$(append_csv_unique "$d6_audit_gap_keys" "$gate")"
     fi
 }
 
@@ -405,6 +466,8 @@ echo "usb_candidate_hid=$candidate_hid"
 echo "usb_candidate_input=$candidate_input"
 echo "pass_count=$pass_count"
 echo "gap_count=$gap_count"
+echo "d6_audit_gap_keys=${d6_audit_gap_keys:-none}"
+echo "d6_audit_minimum_next_step=$(d6_minimum_next_step_from_gap_keys "${d6_audit_gap_keys:-none}")"
 
 if [ "$gap_count" -eq 0 ]; then
     echo "audit_result=PASS_D6_COMPLETE"

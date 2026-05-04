@@ -79,6 +79,7 @@ assert_value d6_manifest "$MANIFEST" "$status_file"
 assert_value d6_audit_result FAIL_D6_INCOMPLETE "$status_file"
 assert_value d6_audit_pass_count 5 "$status_file"
 assert_value d6_audit_gap_count 26 "$status_file"
+assert_value d6_audit_minimum_next_step attended_018_module_bind_audit_before_rootfs_persistence "$status_file"
 case "$(summary_value d6_audit_gap_keys "$status_file")" in
     *manifest:keyboard_shell_input*|*rootfs_bundle_review*) ;;
     *)

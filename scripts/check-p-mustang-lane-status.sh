@@ -953,6 +953,7 @@ write_status green_max77759_review_passed "$(summary_value green_max77759_review
 write_status d6_audit_result "$(summary_value d6_audit_result "$INTAKE_STATUS_FILE")"
 write_status d6_audit_gap_count "$(summary_value d6_audit_gap_count "$INTAKE_STATUS_FILE")"
 write_status d6_audit_gap_keys "$(summary_value_or_missing d6_audit_gap_keys "$INTAKE_STATUS_FILE")"
+write_status d6_audit_minimum_next_step "$(summary_value_or_missing d6_audit_minimum_next_step "$INTAKE_STATUS_FILE")"
 write_status d6_audit_log "$(summary_value_or_missing d6_audit_log "$INTAKE_STATUS_FILE")"
 write_status d6_audit_pass_count "$(summary_value d6_audit_pass_count "$INTAKE_STATUS_FILE")"
 write_status d6_audit_exit_status "$(summary_value d6_audit_exit_status "$INTAKE_STATUS_FILE")"
@@ -962,7 +963,10 @@ D6_EFFECTIVE_RESULT="$(summary_value d6_audit_result "$STATUS_FILE")"
 D6_EFFECTIVE_GAP_COUNT="$(summary_value d6_audit_gap_count "$STATUS_FILE")"
 D6_EFFECTIVE_GAP_KEYS="$(summary_value d6_audit_gap_keys "$STATUS_FILE")"
 D6_EFFECTIVE_LOG="$(summary_value d6_audit_log "$STATUS_FILE")"
-D6_EFFECTIVE_MINIMUM_NEXT_STEP=missing
+D6_EFFECTIVE_MINIMUM_NEXT_STEP="$(summary_value d6_audit_minimum_next_step "$STATUS_FILE")"
+if [ -z "$D6_EFFECTIVE_MINIMUM_NEXT_STEP" ]; then
+    D6_EFFECTIVE_MINIMUM_NEXT_STEP=missing
+fi
 if [ -z "$D6_EFFECTIVE_RESULT" ] || [ "$D6_EFFECTIVE_RESULT" = missing ]; then
     D6_EFFECTIVE_AUTHORITY=missing
 fi
@@ -979,11 +983,12 @@ case "${D6_EFFECTIVE_RESULT:-missing}:$WAKEUP_FRESHNESS_RESULT:$WAKEUP_REMOTE_D6
         D6_EFFECTIVE_GAP_COUNT="$WAKEUP_REMOTE_D6_GAP_COUNT"
         D6_EFFECTIVE_GAP_KEYS="$WAKEUP_REMOTE_D6_GAP_KEYS"
         D6_EFFECTIVE_LOG="$WAKEUP_REMOTE_D6_LOG"
+        D6_EFFECTIVE_MINIMUM_NEXT_STEP=missing
         ;;
 esac
 if [ "$WAKEUP_FRESHNESS_RESULT" = CURRENT ] && [ -n "$WAKEUP_REMOTE_D6_NEXT_STEP" ] && [ "$WAKEUP_REMOTE_D6_NEXT_STEP" != missing ]; then
     D6_EFFECTIVE_MINIMUM_NEXT_STEP="$WAKEUP_REMOTE_D6_NEXT_STEP"
-else
+elif [ -z "$D6_EFFECTIVE_MINIMUM_NEXT_STEP" ] || [ "$D6_EFFECTIVE_MINIMUM_NEXT_STEP" = missing ]; then
     D6_EFFECTIVE_MINIMUM_NEXT_STEP="$(d6_minimum_next_step_from_gap_keys "$D6_EFFECTIVE_GAP_KEYS")"
 fi
 write_status d6_audit_effective_authority "$D6_EFFECTIVE_AUTHORITY"

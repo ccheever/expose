@@ -380,6 +380,7 @@ run_direct_d6_next_step_case() {
 
     assert_eq "$name wakeup freshness" NOT_CHECKED_NO_LOCAL_MIRROR "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
     assert_eq "$name wakeup remote next" missing "$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
+    assert_eq "$name direct next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_minimum_next_step "$status_file")"
     assert_eq "$name effective authority" p_mustang_intake "$(summary_value d6_audit_effective_authority "$status_file")"
     assert_eq "$name effective next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
 
@@ -427,6 +428,7 @@ run_stale_wakeup_wrapper_next_step_case() {
 
     assert_eq "$name wakeup freshness" STALE_OR_INCOMPLETE "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
     assert_eq "$name wakeup remote next" review_remaining_d6_gaps "$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
+    assert_eq "$name direct next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_minimum_next_step "$status_file")"
     assert_eq "$name effective authority" p_mustang_intake "$(summary_value d6_audit_effective_authority "$status_file")"
     assert_eq "$name effective next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
 
