@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:33:54Z
+Updated: 2026-05-04T01:35:24Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -58,6 +58,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:22:11Z | Green MAX77759 artifact intake | ready gate prep, still blocked | `docs/d6-fleet/runs/20260504T012211Z-p-mustang-green-max77759-artifact-intake.md` | Filled the blocked Porcelain replication capsule with exact P-GREEN host-only MAX77759 artifact paths/hashes and source refs; build-machine scanner still returned `NO_READY_CANDIDATES`, so P-MUSTANG remains parked until a reviewed Green phone result passes the gate and the board assigns replication |
 | 2026-05-04T01:28:16Z | MAX77759 intake checker | ready, current gate blocked | `docs/d6-fleet/runs/20260504T012816Z-p-mustang-max77759-intake-checker.md` | Added `scripts/check-p-mustang-max77759-intake.sh`, a read-only build-machine checker that validates the Green MAX77759 artifact hashes, reviews the P-MUSTANG rootfs bundle, runs the replication scanner, and reports `BLOCKED_NO_READY_GREEN_CANDIDATE` until a real candidate appears; synthetic downstream+HID/input fixture returned `READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL` |
 | 2026-05-04T01:33:54Z | Green MTP-only monitor | blocked, no phone run | `docs/d6-fleet/runs/20260504T013354Z-p-mustang-green-mtp-monitor.md` | Consumed P-GREEN's passive USB inventory showing Green is present as MTP-only but absent from ADB/fastboot; P-MUSTANG intake checker still returns `BLOCKED_NO_READY_GREEN_CANDIDATE`, so Porcelain remains parked |
+| 2026-05-04T01:35:24Z | intake checker status file | ready, no phone run | `docs/d6-fleet/runs/20260504T013524Z-p-mustang-intake-status-file.md` | Extended `scripts/check-p-mustang-max77759-intake.sh` with `--status-file` so unattended polling can read the current gate result without parsing full logs; build-machine run still reports `BLOCKED_NO_READY_GREEN_CANDIDATE` |
 
 ## Risks
 

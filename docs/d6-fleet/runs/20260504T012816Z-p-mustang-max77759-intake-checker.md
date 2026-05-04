@@ -26,6 +26,11 @@ Default behavior is host-side only. The optional `--check-device` flag performs
 serial-pinned read-only ADB/fastboot stock checks, but it is not part of the
 unattended default path.
 
+The optional `--status-file <path>` flag writes a compact key/value summary
+for unattended dashboards or run notes. It records the final gate result,
+counts, artifact-gap count, and exit status without requiring a human to parse
+the full console output.
+
 ## Gates Covered
 
 - Green MAX77759 `init_boot.img` sha256:

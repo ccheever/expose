@@ -33,6 +33,7 @@ Options:
   --skip-artifacts          Do not check host-side Green artifact hashes
   --skip-d6-audit           Do not run the D6 completion audit
   --check-device            Also run serial-pinned read-only ADB/fastboot stock check
+  --status-file FILE        Write final key/value status to FILE
   -h, --help                Show this help
 
 Exit status:
@@ -55,6 +56,7 @@ rootfs_bundle="$DEFAULT_ROOTFS_BUNDLE"
 skip_artifacts=no
 skip_d6_audit=no
 check_device=no
+status_file=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -99,6 +101,11 @@ while [ "$#" -gt 0 ]; do
         --check-device)
             check_device=yes
             shift
+            ;;
+        --status-file)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-file needs a value" >&2; exit 2; }
+            status_file="$2"
+            shift 2
             ;;
         -h|--help)
             usage
@@ -201,6 +208,9 @@ echo "baseline_dir=$baseline_dir"
 echo "baseline_prefix=$baseline_prefix"
 echo "candidate_dir=${candidate_dir:-scan}"
 echo "rootfs_bundle=$rootfs_bundle"
+if [ -n "$status_file" ]; then
+    echo "status_file=$status_file"
+fi
 echo
 
 artifact_gaps_before="$gap_count"
@@ -357,20 +367,47 @@ echo "info_count=$info_count"
 echo "artifact_gaps=$artifact_gaps"
 echo "gate_result=$gate_result"
 
+finish() {
+    local result="$1"
+    local rc="$2"
+
+    echo "intake_result=$result"
+
+    if [ -n "$status_file" ]; then
+        mkdir -p "$(dirname "$status_file")"
+        {
+            echo "created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "repo_root=$REPO_ROOT"
+            echo "evidence_root=$evidence_root"
+            echo "baseline_dir=$baseline_dir"
+            echo "baseline_prefix=$baseline_prefix"
+            echo "candidate_dir=${candidate_dir:-scan}"
+            echo "candidate_prefix=${candidate_prefix:-}"
+            echo "rootfs_bundle=$rootfs_bundle"
+            echo "pass_count=$pass_count"
+            echo "gap_count=$gap_count"
+            echo "info_count=$info_count"
+            echo "artifact_gaps=$artifact_gaps"
+            echo "gate_result=$gate_result"
+            echo "intake_result=$result"
+            echo "exit_status=$rc"
+        } >"$status_file"
+        echo "status_file_written=$status_file"
+    fi
+
+    exit "$rc"
+}
+
 if [ "$artifact_gaps" -gt 0 ]; then
-    echo "intake_result=ERROR_ARTIFACT_GAPS"
-    exit 1
+    finish ERROR_ARTIFACT_GAPS 1
 fi
 
 if [ "$gate_malformed" -gt 0 ]; then
-    echo "intake_result=ERROR_MALFORMED_CANDIDATE"
-    exit 1
+    finish ERROR_MALFORMED_CANDIDATE 1
 fi
 
 if [ "$gate_ready" -gt 0 ]; then
-    echo "intake_result=READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL"
-    exit 0
+    finish READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL 0
 fi
 
-echo "intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE"
-exit 3
+finish BLOCKED_NO_READY_GREEN_CANDIDATE 3
