@@ -112,6 +112,8 @@ metadata evidence and temporarily flashes/restores `init_boot`.
 Proof that this diagnostic reopens a Porcelain D4 path:
 
 - retained `expose-pixel-d4-018-*.txt` evidence reaches `phase=done`;
+- the P-MUSTANG reviewer sees the supplier/deferred-probe/device-link and
+  DisplayPort-altmode retained files from the supplier-refresh artifact;
 - reviewer returns `PASS_018_BIND_AUDIT_CLASSIFIED` or
   `PASS_018_POSITIVE_USB_DELTA_REVIEW_REQUIRED`; and
 - the reviewed evidence shows a new actionable delta against P-MUSTANG 017,
@@ -168,10 +170,13 @@ d6_audit_gap_count=29
 ```
 
 The P-MUSTANG reviewer wrapper now pins the Porcelain supplier-refresh artifact
-SHA, and the P-MUSTANG watchers default to this operator-unavailable 018-ready
-baseline without `--check-device`. The latest watcher updates also surface the
-018 board/lock claim lanes, neutral boot policy, and attended-preflight status
-in progress and final summaries; see
+SHA and requires the supplier/deferred-probe/device-link/DP-altmode retained
+files before a Porcelain 018 review can pass; see
+`docs/d6-fleet/runs/20260504T131755Z-p-mustang-018-supplier-reviewer-gate.md`.
+The P-MUSTANG watchers default to this operator-unavailable 018-ready baseline
+without `--check-device`. The latest watcher updates also surface the 018
+board/lock claim lanes, neutral boot policy, and attended-preflight status in
+progress and final summaries; see
 `docs/d6-fleet/runs/20260504T120245Z-p-mustang-watchers-018-claim-fields.md`,
 `docs/d6-fleet/runs/20260504T123913Z-p-mustang-watchers-018-boot-policy.md`,
 and `docs/d6-fleet/runs/20260504T130117Z-p-mustang-018-attended-preflight-status.md`.
