@@ -52,6 +52,7 @@ GAP   manifest:expose_kernel_evidence - expected existing path, got
 GAP   usb_keyboard_candidate - verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW downstream=no hid=no input=no
 GAP   manifest:rootfs_write_readback - expected yes, got no
 GAP   manifest:non_operator_reproduction - expected yes, got no
+GAP   manifest:image_source_partition_recovery_evidence - expected existing path, got
 EOF
 
 cat >"$STATUS_CHECKER" <<'EOF'
@@ -154,11 +155,12 @@ assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value d6_audit_log "$SUMMARY
 assert_eq d6_gap_file "$D6_GAPS" "$(summary_value d6_audit_gap_file "$SUMMARY")"
 assert_eq d6_gap_summary_file "$D6_GAP_SUMMARY" "$(summary_value d6_audit_gap_summary_file "$SUMMARY")"
 assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value d6_gap_summary_result "$SUMMARY")"
-assert_eq d6_gap_line_count 5 "$(summary_value d6_gap_line_count "$SUMMARY")"
+assert_eq d6_gap_line_count 6 "$(summary_value d6_gap_line_count "$SUMMARY")"
 assert_eq d6_gap_builtin yes "$(summary_value d6_gap_bucket_builtin_shell_display "$SUMMARY")"
 assert_eq d6_gap_usb yes "$(summary_value d6_gap_bucket_usb_keyboard_input "$SUMMARY")"
 assert_eq d6_gap_rootfs yes "$(summary_value d6_gap_bucket_rootfs_persistence "$SUMMARY")"
 assert_eq d6_gap_recovery yes "$(summary_value d6_gap_bucket_recovery_reproduction "$SUMMARY")"
+assert_eq d6_gap_unknown none "$(summary_value d6_gap_unknown_keys "$SUMMARY")"
 assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_gap_minimum_next_step "$SUMMARY")"
 assert_eq claim_source fixture-current-source-ref "$(summary_value claim_plan_source_ref "$SUMMARY")"
 assert_eq claim_since 2099-01-01T00:00:00Z "$(summary_value claim_plan_since_utc "$SUMMARY")"

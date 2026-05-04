@@ -121,7 +121,7 @@ write_d6_gap_summary() {
                 rootfs_persistence = 1
                 classified = 1
             }
-            if (key ~ /^manifest:(image_source_partition_recovery_doc|non_operator_reproduction|evidence_control_transition)/) {
+            if (key ~ /^manifest:(image_source_partition_recovery_doc|image_source_partition_recovery_evidence|non_operator_reproduction|evidence_control_transition)/) {
                 recovery_reproduction = 1
                 classified = 1
             }
@@ -345,6 +345,7 @@ d6_gap_bucket_usb_keyboard_input="$(value_or_missing d6_gap_bucket_usb_keyboard_
 d6_gap_bucket_rootfs_persistence="$(value_or_missing d6_gap_bucket_rootfs_persistence "$D6_GAP_SUMMARY_FILE")"
 d6_gap_bucket_recovery_reproduction="$(value_or_missing d6_gap_bucket_recovery_reproduction "$D6_GAP_SUMMARY_FILE")"
 d6_gap_bucket_evidence_paths="$(value_or_missing d6_gap_bucket_evidence_paths "$D6_GAP_SUMMARY_FILE")"
+d6_gap_unknown_keys="$(value_or_missing d6_gap_unknown_keys "$D6_GAP_SUMMARY_FILE")"
 d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_SUMMARY_FILE")"
 
 {
@@ -392,6 +393,7 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "d6_gap_bucket_rootfs_persistence=$d6_gap_bucket_rootfs_persistence"
     echo "d6_gap_bucket_recovery_reproduction=$d6_gap_bucket_recovery_reproduction"
     echo "d6_gap_bucket_evidence_paths=$d6_gap_bucket_evidence_paths"
+    echo "d6_gap_unknown_keys=$d6_gap_unknown_keys"
     echo "d6_gap_minimum_next_step=$d6_gap_minimum_next_step"
     echo "claim_plan_source_ref=$claim_source_ref"
     echo "claim_plan_source_ref_status=$claim_source_ref_status"

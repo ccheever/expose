@@ -54,6 +54,7 @@ GAP   manifest:expose_kernel_evidence - expected existing path, got
 GAP   usb_keyboard_candidate - verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW downstream=no hid=no input=no
 GAP   manifest:rootfs_write_readback - expected yes, got no
 GAP   manifest:non_operator_reproduction - expected yes, got no
+GAP   manifest:image_source_partition_recovery_evidence - expected existing path, got
 EOF
 
 cat >"$FAKE_SSH" <<'EOF'
@@ -191,6 +192,7 @@ assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "
 assert_file_contains stdout_wrapper "local_wrapper_summary=$WRAPPER" "$STDOUT"
 assert_file_contains packet_status "packet_result=BLOCKED_OPERATOR_OR_CLAIMS" "$PACKET"
 assert_file_contains packet_d6_gap_summary "d6_gap_summary_result=BLOCKED_D6_INCOMPLETE" "$PACKET"
+assert_file_contains packet_d6_gap_unknown "d6_gap_unknown_keys=none" "$PACKET"
 assert_file_contains handoff_command "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 
 echo "PASS p-mustang-018-build-machine-wakeup-packet"
