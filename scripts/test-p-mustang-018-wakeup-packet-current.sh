@@ -30,16 +30,48 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 
 RUN_DIR="$TMP_ROOT/packet"
 WRAPPER="$RUN_DIR/local-wrapper-summary.txt"
+PACKET="$RUN_DIR/summary.txt"
 OUT_CURRENT="$TMP_ROOT/current.txt"
+OUT_PACKET_CURRENT="$TMP_ROOT/packet-current.txt"
 OUT_STALE="$TMP_ROOT/stale.txt"
+OUT_PACKET_STALE="$TMP_ROOT/packet-stale.txt"
 OUT_MISSING="$TMP_ROOT/missing.txt"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
 mkdir -p "$RUN_DIR"
 
-touch "$RUN_DIR/summary.txt"
 touch "$RUN_DIR/d6-audit-gaps.txt"
 touch "$RUN_DIR/d6-audit-gap-summary.txt"
+
+cat >"$PACKET" <<EOF
+packet_result=BLOCKED_OPERATOR_OR_CLAIMS
+phone_run_authorized=no
+touches_phone=no
+mutates_board=no
+mutates_locks=no
+run_dir=$RUN_DIR
+mustang_018_source_ref=fixture-current-source-ref
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
+d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
+d6_objective=porcelain_single_device_d6
+d6_required_deliverables=$D6_DELIVERABLES
+d6_required_evidence_paths=$D6_EVIDENCE_PATHS
+d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
+d6_completion_audit_status=FAIL
+d6_audit_log=/tmp/fixture-d6-audit.txt
+d6_audit_gap_file=$RUN_DIR/d6-audit-gaps.txt
+d6_audit_gap_summary_file=$RUN_DIR/d6-audit-gap-summary.txt
+d6_gap_summary_result=BLOCKED_D6_INCOMPLETE
+d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
+candidate_scan_result=NO_READY_CANDIDATES
+candidate_scan_scanned=2
+candidate_scan_ready=0
+candidate_scan_malformed=0
+candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt
+summary_file=$PACKET
+EOF
 
 cat >"$WRAPPER" <<EOF
 wrapper_result=REMOTE_PACKET_BLOCKED
@@ -77,10 +109,20 @@ set +e
     >"$OUT_CURRENT"
 rc_current=$?
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$PACKET" \
+    --expected-source-ref fixture-current-source-ref \
+    >"$OUT_PACKET_CURRENT"
+rc_packet_current=$?
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$WRAPPER" \
     --expected-source-ref fixture-newer-source-ref \
     >"$OUT_STALE"
 rc_stale=$?
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$PACKET" \
+    --expected-source-ref fixture-newer-source-ref \
+    >"$OUT_PACKET_STALE"
+rc_packet_stale=$?
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$TMP_ROOT/missing-summary.txt" \
     --expected-source-ref fixture-current-source-ref \
@@ -90,6 +132,7 @@ set -e
 
 assert_eq current_rc 0 "$rc_current"
 assert_eq current_result CURRENT "$(summary_value packet_freshness_result "$OUT_CURRENT")"
+assert_eq current_kind wrapper "$(summary_value summary_kind "$OUT_CURRENT")"
 assert_eq current_phone no "$(summary_value phone_run_authorized "$OUT_CURRENT")"
 assert_eq current_wrapper_match yes "$(summary_value wrapper_source_ref_matches "$OUT_CURRENT")"
 assert_eq current_remote_match yes "$(summary_value remote_source_ref_matches "$OUT_CURRENT")"
@@ -104,11 +147,30 @@ assert_eq current_candidate_ready 0 "$(summary_value remote_candidate_scan_ready
 assert_eq current_gap_summary yes "$(summary_value local_d6_audit_gap_summary_file_exists "$OUT_CURRENT")"
 assert_eq current_gaps none "$(summary_value freshness_gaps "$OUT_CURRENT")"
 
+assert_eq packet_current_rc 0 "$rc_packet_current"
+assert_eq packet_current_result CURRENT "$(summary_value packet_freshness_result "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_kind authoritative_packet "$(summary_value summary_kind "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_wrapper_match not_applicable "$(summary_value wrapper_source_ref_matches "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_remote_match yes "$(summary_value remote_source_ref_matches "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_sync yes "$(summary_value sync_remote_ok "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_wrapper_result REMOTE_PACKET_BLOCKED "$(summary_value wrapper_result "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_remote_packet BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_remote_d6 FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_run_dir "$RUN_DIR" "$(summary_value local_run_dir "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_summary "$PACKET" "$(summary_value local_packet_summary "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_gaps none "$(summary_value freshness_gaps "$OUT_PACKET_CURRENT")"
+
 assert_eq stale_rc 3 "$rc_stale"
 assert_eq stale_result STALE_OR_INCOMPLETE "$(summary_value packet_freshness_result "$OUT_STALE")"
 assert_eq stale_wrapper_match no "$(summary_value wrapper_source_ref_matches "$OUT_STALE")"
 assert_eq stale_remote_match no "$(summary_value remote_source_ref_matches "$OUT_STALE")"
 assert_eq stale_gaps wrapper_source_ref_mismatch,remote_source_ref_mismatch "$(summary_value freshness_gaps "$OUT_STALE")"
+
+assert_eq packet_stale_rc 3 "$rc_packet_stale"
+assert_eq packet_stale_result STALE_OR_INCOMPLETE "$(summary_value packet_freshness_result "$OUT_PACKET_STALE")"
+assert_eq packet_stale_wrapper_match not_applicable "$(summary_value wrapper_source_ref_matches "$OUT_PACKET_STALE")"
+assert_eq packet_stale_remote_match no "$(summary_value remote_source_ref_matches "$OUT_PACKET_STALE")"
+assert_eq packet_stale_gaps remote_source_ref_mismatch "$(summary_value freshness_gaps "$OUT_PACKET_STALE")"
 
 assert_eq missing_rc 3 "$rc_missing"
 assert_eq missing_result MISSING_SUMMARY "$(summary_value packet_freshness_result "$OUT_MISSING")"

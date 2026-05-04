@@ -1,5 +1,5 @@
 #!/bin/bash
-# Expose OS - verify the mirrored P-MUSTANG wake-up packet matches the current checkout.
+# Expose OS - verify the P-MUSTANG wake-up packet matches the current checkout.
 # @ref LLP 0134#p-mustang - Porcelain packet freshness is host-side bookkeeping; phone work remains attended and claim-gated.
 
 set -euo pipefail
@@ -8,10 +8,10 @@ usage() {
     cat >&2 <<'EOF'
 Usage: scripts/check-p-mustang-018-wakeup-packet-current.sh [options]
 
-Checks a local P-MUSTANG build-machine wake-up packet wrapper summary for
-source-ref freshness and required no-device handoff artifacts. This script only
-reads local files and git metadata; it does not run adb, fastboot, SSH, board
-edits, lock creation, say, or phone commands.
+Checks either a local P-MUSTANG build-machine wake-up packet wrapper summary or
+an authoritative packet summary for source-ref freshness and required no-device
+handoff artifacts. This script only reads local files and git metadata; it does
+not run adb, fastboot, SSH, board edits, lock creation, say, or phone commands.
 
 Options:
   --summary FILE              Local wrapper summary to check.
@@ -120,36 +120,81 @@ EOF
     exit 3
 fi
 
-wrapper_result="$(value_or_missing wrapper_result "$SUMMARY_FILE")"
-wrapper_source_ref="$(value_or_missing wrapper_source_ref "$SUMMARY_FILE")"
-remote_source_ref="$(value_or_missing remote_mustang_018_source_ref "$SUMMARY_FILE")"
-sync_remote="$(value_or_missing sync_remote "$SUMMARY_FILE")"
-remote_packet_result="$(value_or_missing remote_packet_result "$SUMMARY_FILE")"
-remote_d6_result="$(value_or_missing remote_d6_audit_result "$SUMMARY_FILE")"
-remote_d6_gap_count="$(value_or_missing remote_d6_audit_gap_count "$SUMMARY_FILE")"
-remote_d6_gap_keys="$(value_or_missing remote_d6_audit_gap_keys "$SUMMARY_FILE")"
-remote_d6_audit_minimum_next_step="$(value_or_missing remote_d6_audit_minimum_next_step "$SUMMARY_FILE")"
-remote_d6_objective="$(value_or_missing remote_d6_objective "$SUMMARY_FILE")"
-remote_d6_required_deliverables="$(value_or_missing remote_d6_required_deliverables "$SUMMARY_FILE")"
-remote_d6_required_evidence_paths="$(value_or_missing remote_d6_required_evidence_paths "$SUMMARY_FILE")"
-remote_d6_completion_missing_requirements="$(value_or_missing remote_d6_completion_missing_requirements "$SUMMARY_FILE")"
-remote_d6_completion_audit_status="$(value_or_missing remote_d6_completion_audit_status "$SUMMARY_FILE")"
-remote_d6_log="$(value_or_missing remote_d6_audit_log "$SUMMARY_FILE")"
-remote_d6_gap_summary_result="$(value_or_missing remote_d6_gap_summary_result "$SUMMARY_FILE")"
-remote_d6_gap_minimum_next_step="$(value_or_missing remote_d6_gap_minimum_next_step "$SUMMARY_FILE")"
-remote_candidate_scan_result="$(value_or_missing remote_candidate_scan_result "$SUMMARY_FILE")"
-remote_candidate_scan_scanned="$(value_or_missing remote_candidate_scan_scanned "$SUMMARY_FILE")"
-remote_candidate_scan_ready="$(value_or_missing remote_candidate_scan_ready "$SUMMARY_FILE")"
-remote_candidate_scan_malformed="$(value_or_missing remote_candidate_scan_malformed "$SUMMARY_FILE")"
-remote_candidate_scan_file="$(value_or_missing remote_candidate_scan_file "$SUMMARY_FILE")"
-local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
-local_packet_summary="$(value_or_missing local_packet_summary "$SUMMARY_FILE")"
-local_d6_gap_file="$(value_or_missing local_d6_audit_gap_file "$SUMMARY_FILE")"
-local_d6_gap_summary_file="$(value_or_missing local_d6_audit_gap_summary_file "$SUMMARY_FILE")"
+summary_kind=unknown
+if [ "$(value_or_missing wrapper_result "$SUMMARY_FILE")" != missing ]; then
+    summary_kind=wrapper
+elif [ "$(value_or_missing packet_result "$SUMMARY_FILE")" != missing ]; then
+    summary_kind=authoritative_packet
+fi
 
-wrapper_source_ref_matches="$(yn "$wrapper_source_ref" "$EXPECTED_SOURCE_REF")"
+if [ "$summary_kind" = wrapper ]; then
+    wrapper_result="$(value_or_missing wrapper_result "$SUMMARY_FILE")"
+    wrapper_source_ref="$(value_or_missing wrapper_source_ref "$SUMMARY_FILE")"
+    remote_source_ref="$(value_or_missing remote_mustang_018_source_ref "$SUMMARY_FILE")"
+    sync_remote="$(value_or_missing sync_remote "$SUMMARY_FILE")"
+    remote_packet_result="$(value_or_missing remote_packet_result "$SUMMARY_FILE")"
+    remote_d6_result="$(value_or_missing remote_d6_audit_result "$SUMMARY_FILE")"
+    remote_d6_gap_count="$(value_or_missing remote_d6_audit_gap_count "$SUMMARY_FILE")"
+    remote_d6_gap_keys="$(value_or_missing remote_d6_audit_gap_keys "$SUMMARY_FILE")"
+    remote_d6_audit_minimum_next_step="$(value_or_missing remote_d6_audit_minimum_next_step "$SUMMARY_FILE")"
+    remote_d6_objective="$(value_or_missing remote_d6_objective "$SUMMARY_FILE")"
+    remote_d6_required_deliverables="$(value_or_missing remote_d6_required_deliverables "$SUMMARY_FILE")"
+    remote_d6_required_evidence_paths="$(value_or_missing remote_d6_required_evidence_paths "$SUMMARY_FILE")"
+    remote_d6_completion_missing_requirements="$(value_or_missing remote_d6_completion_missing_requirements "$SUMMARY_FILE")"
+    remote_d6_completion_audit_status="$(value_or_missing remote_d6_completion_audit_status "$SUMMARY_FILE")"
+    remote_d6_log="$(value_or_missing remote_d6_audit_log "$SUMMARY_FILE")"
+    remote_d6_gap_summary_result="$(value_or_missing remote_d6_gap_summary_result "$SUMMARY_FILE")"
+    remote_d6_gap_minimum_next_step="$(value_or_missing remote_d6_gap_minimum_next_step "$SUMMARY_FILE")"
+    remote_candidate_scan_result="$(value_or_missing remote_candidate_scan_result "$SUMMARY_FILE")"
+    remote_candidate_scan_scanned="$(value_or_missing remote_candidate_scan_scanned "$SUMMARY_FILE")"
+    remote_candidate_scan_ready="$(value_or_missing remote_candidate_scan_ready "$SUMMARY_FILE")"
+    remote_candidate_scan_malformed="$(value_or_missing remote_candidate_scan_malformed "$SUMMARY_FILE")"
+    remote_candidate_scan_file="$(value_or_missing remote_candidate_scan_file "$SUMMARY_FILE")"
+    local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
+    local_packet_summary="$(value_or_missing local_packet_summary "$SUMMARY_FILE")"
+    local_d6_gap_file="$(value_or_missing local_d6_audit_gap_file "$SUMMARY_FILE")"
+    local_d6_gap_summary_file="$(value_or_missing local_d6_audit_gap_summary_file "$SUMMARY_FILE")"
+else
+    remote_packet_result="$(value_or_missing packet_result "$SUMMARY_FILE")"
+    case "$remote_packet_result" in
+        READY_FOR_OPERATOR_CONFIRMATION_AND_ATTENDED_LAUNCHER) wrapper_result=REMOTE_PACKET_READY ;;
+        BLOCKED_OPERATOR_OR_CLAIMS) wrapper_result=REMOTE_PACKET_BLOCKED ;;
+        *) wrapper_result=ERROR_PACKET_SUMMARY ;;
+    esac
+    wrapper_source_ref=not_applicable_authoritative_packet
+    remote_source_ref="$(value_or_missing mustang_018_source_ref "$SUMMARY_FILE")"
+    sync_remote=not_applicable_authoritative_packet
+    remote_d6_result="$(value_or_missing d6_audit_result "$SUMMARY_FILE")"
+    remote_d6_gap_count="$(value_or_missing d6_audit_gap_count "$SUMMARY_FILE")"
+    remote_d6_gap_keys="$(value_or_missing d6_audit_gap_keys "$SUMMARY_FILE")"
+    remote_d6_audit_minimum_next_step="$(value_or_missing d6_audit_minimum_next_step "$SUMMARY_FILE")"
+    remote_d6_objective="$(value_or_missing d6_objective "$SUMMARY_FILE")"
+    remote_d6_required_deliverables="$(value_or_missing d6_required_deliverables "$SUMMARY_FILE")"
+    remote_d6_required_evidence_paths="$(value_or_missing d6_required_evidence_paths "$SUMMARY_FILE")"
+    remote_d6_completion_missing_requirements="$(value_or_missing d6_completion_missing_requirements "$SUMMARY_FILE")"
+    remote_d6_completion_audit_status="$(value_or_missing d6_completion_audit_status "$SUMMARY_FILE")"
+    remote_d6_log="$(value_or_missing d6_audit_log "$SUMMARY_FILE")"
+    remote_d6_gap_summary_result="$(value_or_missing d6_gap_summary_result "$SUMMARY_FILE")"
+    remote_d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$SUMMARY_FILE")"
+    remote_candidate_scan_result="$(value_or_missing candidate_scan_result "$SUMMARY_FILE")"
+    remote_candidate_scan_scanned="$(value_or_missing candidate_scan_scanned "$SUMMARY_FILE")"
+    remote_candidate_scan_ready="$(value_or_missing candidate_scan_ready "$SUMMARY_FILE")"
+    remote_candidate_scan_malformed="$(value_or_missing candidate_scan_malformed "$SUMMARY_FILE")"
+    remote_candidate_scan_file="$(value_or_missing candidate_scan_file "$SUMMARY_FILE")"
+    local_run_dir="$(value_or_missing run_dir "$SUMMARY_FILE")"
+    local_packet_summary="$(value_or_missing summary_file "$SUMMARY_FILE")"
+    [ "$local_packet_summary" != missing ] || local_packet_summary="$SUMMARY_FILE"
+    local_d6_gap_file="$(value_or_missing d6_audit_gap_file "$SUMMARY_FILE")"
+    local_d6_gap_summary_file="$(value_or_missing d6_audit_gap_summary_file "$SUMMARY_FILE")"
+fi
+
+if [ "$summary_kind" = wrapper ]; then
+    wrapper_source_ref_matches="$(yn "$wrapper_source_ref" "$EXPECTED_SOURCE_REF")"
+else
+    wrapper_source_ref_matches=not_applicable
+fi
 remote_source_ref_matches="$(yn "$remote_source_ref" "$EXPECTED_SOURCE_REF")"
-if [ "$REQUIRE_SYNC_REMOTE" = no ] || [ "$sync_remote" = yes ]; then
+if [ "$summary_kind" = authoritative_packet ] || [ "$REQUIRE_SYNC_REMOTE" = no ] || [ "$sync_remote" = yes ]; then
     sync_remote_ok=yes
 else
     sync_remote_ok=no
@@ -180,7 +225,13 @@ fi
 
 freshness_gaps=""
 [ "$EXPECTED_SOURCE_REF" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" expected_source_ref_missing)"
-[ "$wrapper_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" wrapper_source_ref_mismatch)"
+if [ "$summary_kind" = wrapper ]; then
+    [ "$wrapper_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" wrapper_source_ref_mismatch)"
+elif [ "$summary_kind" = authoritative_packet ]; then
+    :
+else
+    freshness_gaps="$(append_csv "$freshness_gaps" summary_kind_unknown)"
+fi
 [ "$remote_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_source_ref_mismatch)"
 [ "$sync_remote_ok" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" sync_remote_not_yes)"
 [ "$wrapper_result_ok" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" wrapper_result_not_ready_or_blocked)"
@@ -208,6 +259,7 @@ touches_phone=no
 mutates_board=no
 mutates_locks=no
 summary_file=$SUMMARY_FILE
+summary_kind=$summary_kind
 expected_source_ref=$EXPECTED_SOURCE_REF
 wrapper_source_ref=$wrapper_source_ref
 remote_mustang_018_source_ref=$remote_source_ref
