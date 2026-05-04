@@ -13,6 +13,7 @@ DEFAULT_BASELINE_DIR="$DEFAULT_EVIDENCE_ROOT/20260504T000514Z"
 DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
 DEFAULT_ROOTFS_BUNDLE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit"
 DEFAULT_GREEN_CHAIN_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt"
+DEFAULT_GREEN_STATUS_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status/latest.txt"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 EXPECTED_FINGERPRINT="${EXPECTED_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
 
@@ -33,7 +34,10 @@ Options:
                             default: $DEFAULT_ROOTFS_BUNDLE
   --green-chain-summary FILE Read P-GREEN qualification-chain status
                             default: $DEFAULT_GREEN_CHAIN_SUMMARY
+  --green-status-file FILE  Read P-GREEN lane status checker output
+                            default: $DEFAULT_GREEN_STATUS_FILE
   --skip-green-chain        Do not report P-GREEN qualification-chain status
+  --skip-green-status       Do not report P-GREEN lane status checker output
   --skip-artifacts          Do not check host-side Green artifact hashes
   --skip-d6-audit           Do not run the D6 completion audit
   --check-device            Also run serial-pinned read-only ADB/fastboot stock check
@@ -58,7 +62,9 @@ candidate_dir=""
 candidate_prefix=""
 rootfs_bundle="$DEFAULT_ROOTFS_BUNDLE"
 green_chain_summary="$DEFAULT_GREEN_CHAIN_SUMMARY"
+green_status_file="$DEFAULT_GREEN_STATUS_FILE"
 skip_green_chain=no
+skip_green_status=no
 skip_artifacts=no
 skip_d6_audit=no
 check_device=no
@@ -101,8 +107,17 @@ while [ "$#" -gt 0 ]; do
             green_chain_summary="$2"
             shift 2
             ;;
+        --green-status-file)
+            [ "$#" -ge 2 ] || { echo "ERROR: --green-status-file needs a value" >&2; exit 2; }
+            green_status_file="$2"
+            shift 2
+            ;;
         --skip-green-chain)
             skip_green_chain=yes
+            shift
+            ;;
+        --skip-green-status)
+            skip_green_status=yes
             shift
             ;;
         --skip-artifacts)
@@ -229,6 +244,9 @@ fi
 if [ "$skip_green_chain" != yes ]; then
     echo "green_chain_summary=$green_chain_summary"
 fi
+if [ "$skip_green_status" != yes ]; then
+    echo "green_status_file=$green_status_file"
+fi
 echo
 
 artifact_gaps_before="$gap_count"
@@ -299,6 +317,31 @@ else
     green_recapture_usb_sysfs_first_line="$(parse_field "$green_chain_summary" recapture_usb_sysfs_first_line)"
     status_line INFO green_qualification_chain \
         "result=$green_chain_result recapture=$green_recapture_result adb=$green_recapture_adb_state fastboot=$green_recapture_fastboot_present usb=$green_recapture_usb_present"
+fi
+
+green_status_lane=skipped
+green_status_recapture_result=skipped
+green_status_qualification_result=skipped
+green_status_max77759_result=skipped
+green_status_max77759_gate_gap_count=skipped
+
+if [ "$skip_green_status" = yes ]; then
+    status_line INFO green_lane_status "skipped"
+elif [ ! -f "$green_status_file" ]; then
+    green_status_lane=missing
+    green_status_recapture_result=missing
+    green_status_qualification_result=missing
+    green_status_max77759_result=missing
+    green_status_max77759_gate_gap_count=missing
+    status_line INFO green_lane_status "missing $green_status_file"
+else
+    green_status_lane="$(parse_field "$green_status_file" lane_status)"
+    green_status_recapture_result="$(parse_field "$green_status_file" recapture_result)"
+    green_status_qualification_result="$(parse_field "$green_status_file" qualification_result)"
+    green_status_max77759_result="$(parse_field "$green_status_file" max77759_result)"
+    green_status_max77759_gate_gap_count="$(parse_field "$green_status_file" max77759_gate_gap_count)"
+    status_line INFO green_lane_status \
+        "lane_status=$green_status_lane recapture=$green_status_recapture_result qualification=$green_status_qualification_result max77759=$green_status_max77759_result gaps=$green_status_max77759_gate_gap_count"
 fi
 
 gate_ready=0
@@ -437,6 +480,12 @@ finish() {
             echo "green_recapture_fastboot_present=$green_recapture_fastboot_present"
             echo "green_recapture_usb_present=$green_recapture_usb_present"
             echo "green_recapture_usb_sysfs_first_line=$green_recapture_usb_sysfs_first_line"
+            echo "green_status_file=$green_status_file"
+            echo "green_status_lane=$green_status_lane"
+            echo "green_status_recapture_result=$green_status_recapture_result"
+            echo "green_status_qualification_result=$green_status_qualification_result"
+            echo "green_status_max77759_result=$green_status_max77759_result"
+            echo "green_status_max77759_gate_gap_count=$green_status_max77759_gate_gap_count"
             echo "pass_count=$pass_count"
             echo "gap_count=$gap_count"
             echo "info_count=$info_count"
