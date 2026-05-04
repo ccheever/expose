@@ -63,9 +63,12 @@ command by hand:
 ./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
 ```
 
-The local launcher checks the remote board `Operator status` before it starts
-the remote runner, and blocks as `BLOCKED_REMOTE_OPERATOR_UNAVAILABLE` while
-the board says unavailable/asleep/no-attended-runs.
+The local launcher checks local and remote git state before `--execute`. It
+blocks on stale remote HEAD (`BLOCKED_REMOTE_REF_MISMATCH`) or a dirty remote
+checkout (`BLOCKED_REMOTE_DIRTY_CHECKOUT`) before starting the remote runner.
+It then checks the remote board `Operator status` before it starts the remote
+runner, and blocks as `BLOCKED_REMOTE_OPERATOR_UNAVAILABLE` while the board
+says unavailable/asleep/no-attended-runs.
 
 Before that command, the board must assign these resources to `P-MUSTANG`:
 
@@ -132,7 +135,7 @@ instead of the reviewed-negative P-GREEN MAX77759 force-path boot image. The
 current no-device dry-run gate passed at:
 
 ```text
-/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T123132Z/summary.txt
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T130047Z/summary.txt
 result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 gate_gap_count=0
 probe_boot_status=pass
@@ -158,15 +161,22 @@ mustang_018_lock_build-machine-adb-server_lane=missing
 mustang_018_lock_build-machine-fastboot_lane=missing
 mustang_018_lock_build-machine-usb-p-mustang_lane=missing
 mustang_018_lock_pixel-destructive-write_lane=missing
+mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+mustang_018_attended_preflight_gap_count=17
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=29
 ```
 
 The P-MUSTANG reviewer wrapper now pins the Porcelain supplier-refresh artifact
 SHA, and the P-MUSTANG watchers default to this operator-unavailable 018-ready
-baseline without `--check-device`. The latest watcher update also surfaces the
-018 board/lock claim lanes in progress and final summaries; see
-`docs/d6-fleet/runs/20260504T120245Z-p-mustang-watchers-018-claim-fields.md`.
+baseline without `--check-device`. The latest watcher updates also surface the
+018 board/lock claim lanes, neutral boot policy, and attended-preflight status
+in progress and final summaries; see
+`docs/d6-fleet/runs/20260504T120245Z-p-mustang-watchers-018-claim-fields.md`,
+`docs/d6-fleet/runs/20260504T123913Z-p-mustang-watchers-018-boot-policy.md`,
+and `docs/d6-fleet/runs/20260504T130117Z-p-mustang-018-attended-preflight-status.md`.
 
 Next P-MUSTANG action: wait until the operator is present, then request/claim
-the attended resources if the board queue permits Porcelain.
+the attended resources if the board queue permits Porcelain. Before running the
+launcher, verify `mustang_018_attended_preflight_status` changes to
+`READY_FOR_018_ATTENDED_EXECUTE`.
