@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-04T02:11:38Z
+Updated: 2026-05-04T02:17:02Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -14,7 +14,7 @@ Agent: Codex N-SILVER lane
 - Risk role: controlled-evidence
 - Restore path: prefer transient `fastboot boot` probes with bounded auto-return; if left in fastboot, serial-pinned `fastboot -s 00339362A000940 reboot`; persistent writes require a separate board decision and reviewed stock restore set
 - Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance and the lane needs transport confirmation or physical recovery before another phone run
-- Latest unattended artifacts: `149` plane metadata built from `62c1165b9d62b08af53abcea031b709835be5657`, `150` Silver dim-layer clear built from `12e24089b6e1804e3fe998edcd6e61613da4f43a`, and `151` Silver `sv_bl_scale=65535` built from `cdbcb4f3afb247d503974efd970d511df54678cc`; all are build-only and have not run on Silver. Static follow-up now maps stock `HWPeripheralDRM::SetBLScale()` to `sv_bl_scale`, so `151` is source-backed but still unrun.
+- Latest unattended artifacts: `149` plane metadata built from `62c1165b9d62b08af53abcea031b709835be5657`, `150` Silver dim-layer clear built from `12e24089b6e1804e3fe998edcd6e61613da4f43a`, and `151` Silver `sv_bl_scale=65535` built from `cdbcb4f3afb247d503974efd970d511df54678cc`; all are build-only and have not run on Silver. Static follow-up now maps stock `HWPeripheralDRM::SetBLScale()` to `sv_bl_scale`, so `151` is source-backed but still unrun. The run capsule for `151` is `docs/d6-fleet/runs/20260504T021702Z-n-silver-svblscale-run-capsule.md` and remains blocked pending Silver transport recovery.
 
 ## Current Blocker
 
@@ -24,9 +24,9 @@ Static video post-kickoff decode maps the remaining indirect calls to timing ena
 
 ## Next Work
 
-- Next unattended: keep source-reviewing RM69260 panel/video latch and stock SDM/MSM post-switch side effects before spending Silver transport on `149`, `150`, or `151`; if transport recovers and a capsule is written, prefer `151` over the older `149`/`150` branch because it is now the source-backed stock `SetBLScale()` / `sv_bl_scale` candidate. Treat AI-scaler and DSI connector postkickoff/DFPS-error instrumentation as closed for the first-frame 120 path unless live evidence contradicts the static parse, and do not build QSync/eSync/tearcheck, panel-status/ESD trigger, plain DFPS switch-command, generic brightness, unqualified demura/SPR/ABC, unqualified `SetPanelFeatureConfig()`, broad DPPS/self-refresh/partial-update/idle-PC, broad display-state/mode/refresh-rate/frame-trigger/display-power-reset/refresh-before-off, broad counter/readout toggles, broad ULPS/MDP-idle/LP2/PHY-idle toggles, another `bl_scale`-only variant, or broad pre/post-kickoff traces without a named downstream side effect.
+- Next unattended: source review only; the `151` capsule is ready, but the phone run remains blocked until a board claim and serial-pinned transport recovery/confirmation. Treat AI-scaler and DSI connector postkickoff/DFPS-error instrumentation as closed for the first-frame 120 path unless live evidence contradicts the static parse, and do not build QSync/eSync/tearcheck, panel-status/ESD trigger, plain DFPS switch-command, generic brightness, unqualified demura/SPR/ABC, unqualified `SetPanelFeatureConfig()`, broad DPPS/self-refresh/partial-update/idle-PC, broad display-state/mode/refresh-rate/frame-trigger/display-power-reset/refresh-before-off, broad counter/readout toggles, broad ULPS/MDP-idle/LP2/PHY-idle toggles, another `bl_scale`-only variant, or broad pre/post-kickoff traces without a named downstream side effect.
 - Next semi-attended: after board claim and atomic locks, run only a serial-pinned passive transport inventory if needed to confirm whether Silver recovered from the packet-DCS instability.
-- Next attended: one-variable Silver display probe only after a capsule names the exact stock side effect, proof/disproof signals, stop conditions, and restore route.
+- Next attended: run `docs/d6-fleet/runs/20260504T021702Z-n-silver-svblscale-run-capsule.md` only after board claim, operator presence, and transport recovery/confirmation.
 - Next aggressive/sacrificial: none; Silver is not assigned destructive or installed-mode work.
 - Work explicitly not worth repeating: generic KMS mode/format/ROI/brightness/rail/SGM-force/Cesta/fence/reset/idle-PC/bpp/sibling-`bl_scale`/event-registration/vblank-wait/frame-trigger variants, QSync/eSync/tearcheck, panel-status/ESD trigger, plain DFPS switch-command variants, broad display-state/mode/refresh-rate/display-power-reset/refresh-before-off probes, `num_bl_frames`/`cmd_dma_stats`/FPS/vsync/retire readout toggles, ULPS/MDP-idle/LP2/PHY-idle toggles, plus separate `mdss-dsi-on-command` replay for the selected RM node, already closed in LLP 0120 and the Silver run log; unqualified `adb` or `fastboot`; destructive rootfs work.
 
@@ -60,6 +60,7 @@ Static video post-kickoff decode maps the remaining indirect calls to timing ena
 | 2026-05-04T01:56:26Z | static AIQE selected-DT closure | source/static only, no phone run | `docs/d6-fleet/runs/20260504T015626Z-n-silver-aiqe-selected-dt-static.md` | Selected boot selectors are consistently `dtb_idx=2` / `dtbo_idx=49`; vendor_boot DTB `2` and DTBO entry `49` have zero AIQE properties, while AIQE catalog fragments are in non-selected DTBO entries `70..114`. |
 | 2026-05-04T02:07:24Z | static SV BL scale correction | source/static only, no phone run | `docs/d6-fleet/runs/20260504T020724Z-n-silver-svblscale-static.md` | Stock `HWPeripheralDRM::SetBLScale()` calls DRM op `0x4b` with DPPS feature `0xb`; DPPS init maps feature `0xb` to connector property `sv_bl_scale`, while feature `0xc` maps to sibling `bl_scale`. Clear `147` closes only `bl_scale=1024`; Silver `151` is the unrun source-backed `sv_bl_scale=65535` candidate. |
 | 2026-05-04T02:11:38Z | static DSI connector postkickoff closure | source/static only, no phone run | `docs/d6-fleet/runs/20260504T021138Z-n-silver-dsi-conn-postkickoff-static.md` | `dsi_conn_post_kickoff()` maps prior `failed to dfps update rc=-22` to the 144-to-120 dynamic-refresh/timing-DB path, then clears DFPS state bits; first-frame 120 evidence has no `dsi_conn_post_kickoff` or `sde_kms_complete_commit` error hits, so this is not the current missing frame-accounting side effect. |
+| 2026-05-04T02:17:02Z | `151` SV BL scale run capsule | proposed, blocked pending transport recovery | `docs/d6-fleet/runs/20260504T021702Z-n-silver-svblscale-run-capsule.md` | Capsule names only connector `sv_bl_scale=65535` on the first-frame 120 tuple, with serial-pinned preflight, proof/disproof signals, and restore route. Do not run while Silver transport remains unconfirmed after packet-DCS instability. |
 
 ## Risks
 
