@@ -136,8 +136,8 @@ field_from_file() {
 
 local_poller_count() {
     ps -axo pid=,ppid=,pgid=,command= |
-        awk '
-            /003163628001520|fastboot devices|adb.*get-state|run-nothing-phone-persistent/ &&
+        awk -v serial="$N_PINK_SERIAL" -v label="$VOLATILE_LABEL" '
+            (index($0, serial) || index($0, label) || /n-pink-current-keyboard-shell/) &&
             $0 !~ /check-n-pink-lane-status/ &&
             $0 !~ /watch-n-pink-lane-status/ &&
             $0 !~ /awk/ {
