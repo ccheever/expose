@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T00:11:07Z
+Updated: 2026-05-04T00:14:17Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -52,7 +52,8 @@ only after admission and a short qualification phase.
 | 2026-05-04T00:05:20Z | operator action queue | ready | `docs/d6-fleet/operator-action-log.md` | Split the Green operator queue into concrete baseline, unlock/restore, qualification-smoke, and powered-hub handoff actions with explicit preconditions and observation/button requirements |
 | 2026-05-04T00:07:25Z | build-machine clean snapshot | staged | `/home/ccheever/projects/expose-p-green-main` | Staged committed `HEAD` on `build-machine` as `expose-p-green-main-20260504T000702Z` and updated the Green capsules to use the stable link; key reviewer/capture/restore scripts passed `bash -n`; no phone, ADB, or fastboot commands |
 | 2026-05-04T00:09:41Z | P-MUSTANG 017 consumed | split classified | `docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md` | P-MUSTANG 017 is `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`; Green MAX77759 handoff is no longer conditional on 017, but remains blocked on Green baseline/unlock/restore/qualification and a source-backed implementation |
-| 2026-05-04T00:11:07Z | MAX77759 source plan | ready | `docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md` | Primary Android source confirms TCPM calls the Maxim TCPCI callback that writes vendor USB-switch register `0x93=0x9`; first Green implementation must use the driver/regmap path, not raw userspace SPMI/register writes; source tree currently dirty in shared `expose-tool.c`, so no implementation was edited |
+| 2026-05-04T00:11:07Z | MAX77759 source plan | ready | `docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md` | Primary Android source confirms TCPM calls the Maxim TCPCI callback that writes vendor USB-switch register `0x93=0x9`; first Green implementation must use the driver/regmap path, not raw userspace SPMI/register writes |
+| 2026-05-04T00:14:17Z | MAX77759 diagnostic patch | applies | `scripts/kernel-patches/pixel-max77759-force-usb-comm-diagnostic.patch` | Added an unapplied source patch for the exact `android15-6.6-2025-10_r22` `tcpci_maxim_core.c`; `git apply --check` passed against the upstream file; no module, boot image, phone command, or approval to run yet |
 
 ## Risks
 

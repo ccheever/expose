@@ -51,6 +51,22 @@ a blind SPMI/register write. The acceptable implementation shapes are:
    `0x93`, broad SPMI pokes, or another sequence that only rewrites
    `/sys/class/typec` and `/sys/class/usb_role` files.
 
+Prepared patch artifact:
+
+- `scripts/kernel-patches/pixel-max77759-force-usb-comm-diagnostic.patch`
+- Target source:
+  `drivers/usb/typec/tcpm/tcpci_maxim_core.c` from
+  `android15-6.6-2025-10_r22`
+- Shape: adds a diagnostic module parameter,
+  `force_usb_comm_capable`, that keeps the existing Maxim TCPCI callback on
+  the driver/regmap path while forcing false requests to write the USB switch
+  enabled state.
+- Status: source artifact only; not built, not loaded, and not approved for a
+  phone run until P-GREEN admission gates pass.
+- Verification: `git apply --check` passed against the exact
+  `android15-6.6-2025-10_r22` `tcpci_maxim_core.c` fetched from
+  android.googlesource.com.
+
 ## Evidence Shape
 
 The future Green artifact should preserve the 017 evidence shape and add only
@@ -65,9 +81,10 @@ the data-switch variable:
 
 ## Current Blocker
 
-No implementation is committed yet. The shared stage0 source file
+The source patch is committed as an unapplied artifact, but no boot image or
+vendor module has been built from it. The shared stage0 source file
 `src/phase0/nothing-builtin-init/payload/expose-tool.c` is currently dirty from
 other lane work, so P-GREEN should not edit it in this turn. The next
-unattended implementation step is to choose a disjoint patch surface or wait
-for the source worktree to settle, then build the source-backed hook as a
-separate Green-owned artifact.
+unattended implementation step is to apply/build the patch in a clean Pixel
+kernel/module workspace and turn it into a Green-owned artifact after the
+source worktree settles or a disjoint build path is selected.

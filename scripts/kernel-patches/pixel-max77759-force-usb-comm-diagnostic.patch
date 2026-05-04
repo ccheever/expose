@@ -1,0 +1,28 @@
+diff --git a/drivers/usb/typec/tcpm/tcpci_maxim_core.c b/drivers/usb/typec/tcpm/tcpci_maxim_core.c
+index d4a0a181b06e..000000000000 100644
+--- a/drivers/usb/typec/tcpm/tcpci_maxim_core.c
++++ b/drivers/usb/typec/tcpm/tcpci_maxim_core.c
+@@ -41,6 +41,10 @@
+ #define MAX_BUCK_BOOST_SOURCE				0xa
+ #define MAX_BUCK_BOOST_SINK				0x5
+ 
++static bool force_usb_comm_capable;
++module_param_named(force_usb_comm_capable, force_usb_comm_capable, bool, 0644);
++MODULE_PARM_DESC(force_usb_comm_capable, "Expose diagnostic: force MAX77759 USB data switch capable state");
++
+ static const struct regmap_range max_tcpci_tcpci_range[] = {
+ 	regmap_reg_range(0x00, 0x95)
+ };
+@@ -257,6 +261,12 @@ static void max_tcpci_set_partner_usb_comm_capable(struct tcpci *tcpci, struct t
+ 	struct max_tcpci_chip *chip = tdata_to_max_tcpci(data);
+ 	int ret;
+ 
++	if (force_usb_comm_capable && !capable) {
++		dev_info(chip->dev,
++			 "Expose diagnostic forcing usb_comm capable true\n");
++		capable = true;
++	}
++
+ 	ret = max_tcpci_write8(chip, TCPC_VENDOR_USBSW_CTRL, capable ?
+ 			       TCPC_VENDOR_USBSW_CTRL_ENABLE_USB_DATA :
+ 			       TCPC_VENDOR_USBSW_CTRL_DISABLE_USB_DATA);
