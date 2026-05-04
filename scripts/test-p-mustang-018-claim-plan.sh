@@ -1,0 +1,73 @@
+#!/bin/bash
+# Expose OS - fixture tests for the P-MUSTANG 018 claim plan printer.
+# @ref LLP 0134#atomic-locks - The wake-up plan must name the shared lock root and owner metadata without creating locks.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+
+assert_contains() {
+    local label="$1"
+    local needle="$2"
+    local haystack="$3"
+
+    case "$haystack" in
+        *"$needle"*) ;;
+        *)
+            echo "FAIL $label: missing '$needle'" >&2
+            exit 1
+            ;;
+    esac
+}
+
+assert_not_exists() {
+    local label="$1"
+    local path="$2"
+
+    if [ -e "$path" ]; then
+        echo "FAIL $label: unexpected path exists: $path" >&2
+        exit 1
+    fi
+}
+
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-claim-plan-test.XXXXXX")"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+OUTPUT="$TMP_ROOT/plan.txt"
+LOCK_ROOT="$TMP_ROOT/locks"
+
+"$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \
+    --since 2026-05-04T14:00:00Z \
+    --minutes 45 \
+    --holder "Codex P-MUSTANG" \
+    --lock-root "$LOCK_ROOT" \
+    >"$OUTPUT"
+
+PLAN="$(cat "$OUTPUT")"
+
+assert_contains result "plan_result=DRY_RUN_PRINT_ONLY" "$PLAN"
+assert_contains phone "phone_run_authorized=no" "$PLAN"
+assert_contains board_resources "required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$PLAN"
+assert_contains lock_resources "required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$PLAN"
+assert_contains since "since_utc=2026-05-04T14:00:00Z" "$PLAN"
+assert_contains expires "expires_utc=2026-05-04T14:45:00Z" "$PLAN"
+assert_contains operator_status "board_header_operator_status_line=Operator status: available-attended-window" "$PLAN"
+assert_contains operator_row "| operator | Codex P-MUSTANG | P-MUSTANG | 2026-05-04T14:00:00Z | 2026-05-04T14:45:00Z | p-mustang-module-bind-audit-018 | \`docs/d6-fleet/runs/20260504T092627Z-p-mustang-module-bind-audit-018-capsule.md\` |" "$PLAN"
+assert_contains usb_row "| build-machine-usb-p-mustang | Codex P-MUSTANG | P-MUSTANG | 2026-05-04T14:00:00Z | 2026-05-04T14:45:00Z | p-mustang-module-bind-audit-018 | \`docs/d6-fleet/runs/20260504T092627Z-p-mustang-module-bind-audit-018-capsule.md\` |" "$PLAN"
+assert_contains owner_lane "lock_owner_build-machine-fastboot_begin
+lane=P-MUSTANG" "$PLAN"
+assert_contains owner_resource "resource=build-machine-usb-p-mustang" "$PLAN"
+assert_contains owner_evidence "evidence=docs/d6-fleet/runs/20260504T092627Z-p-mustang-module-bind-audit-018-capsule.md" "$PLAN"
+assert_contains lock_root "mkdir -p '$LOCK_ROOT'" "$PLAN"
+assert_contains preflight "preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE" "$PLAN"
+assert_contains execute "execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$PLAN"
+
+assert_not_exists dry_run_did_not_create_lock_root "$LOCK_ROOT"
+
+P_MUSTANG_CLAIM_PLAN_NOW_UTC=2026-05-04T15:00:00Z \
+    "$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" --expires 2026-05-04T15:30:00Z >"$TMP_ROOT/env-now.txt"
+ENV_PLAN="$(cat "$TMP_ROOT/env-now.txt")"
+assert_contains env_since "since_utc=2026-05-04T15:00:00Z" "$ENV_PLAN"
+assert_contains env_expires "expires_utc=2026-05-04T15:30:00Z" "$ENV_PLAN"
+
+echo "PASS p-mustang-018-claim-plan"
