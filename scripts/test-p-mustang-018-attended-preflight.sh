@@ -92,7 +92,9 @@ write_green_fixtures() {
     local status="$root/green-status.txt"
     local progress="$root/green-progress.txt"
     local summary="$root/green-summary.txt"
-    local green_018_dir="$root/build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/latest"
+    local green_018_root="$root/build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs"
+    local green_018_dir="$green_018_root/20990101T010101Z"
+    local green_018_latest_dry_run_dir="$green_018_root/20990101T020202Z"
 
     {
         echo "lane_status=READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN"
@@ -117,7 +119,7 @@ write_green_fixtures() {
         echo "action=qualification_chain_execute"
         echo "action_result=PASS_QUALIFICATION_SMOKE"
     } >"$summary"
-    mkdir -p "$green_018_dir"
+    mkdir -p "$green_018_dir" "$green_018_latest_dry_run_dir"
     {
         echo "result=MODULE_BIND_AUDIT_018_RUN_COMPLETE_REVIEW_REQUIRED"
         echo "gate_gap_count=0"
@@ -152,6 +154,16 @@ write_green_fixtures() {
         echo "usb_voltage_current_present=no"
         echo "tcpm_voltage_current_present=no"
     } >"$green_018_dir/review.txt"
+    {
+        echo "result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE"
+        echo "gate_gap_count=0"
+        echo "qualification_result=PASS_QUALIFICATION_SMOKE"
+        echo "probe_init_boot_status=pass"
+        echo "probe_boot_status=pass"
+        echo "stock_init_boot_status=pass"
+        echo "artifact_sha256s_status=pass"
+    } >"$green_018_latest_dry_run_dir/summary.txt"
+    ln -sfn "$(basename "$green_018_latest_dry_run_dir")" "$green_018_root/latest"
 }
 
 write_split_fixture() {
@@ -359,6 +371,7 @@ run_case() {
     local actual_review_packet_power_refresh_fields_present
     local actual_review_packet_regulator_class_present
     local actual_review_packet_tcpm_power_uevent_present
+    local actual_green_018_summary_source
     local actual_green_018_review_next_result
     local actual_green_018_review_next_candidate
     local actual_green_018_review_phone_run_authorized
@@ -418,6 +431,7 @@ run_case() {
     actual_review_packet_power_refresh_fields_present="$(summary_value mustang_018_review_packet_power_refresh_fields_present "$status_file")"
     actual_review_packet_regulator_class_present="$(summary_value mustang_018_review_packet_regulator_class_present "$status_file")"
     actual_review_packet_tcpm_power_uevent_present="$(summary_value mustang_018_review_packet_tcpm_power_uevent_present "$status_file")"
+    actual_green_018_summary_source="$(summary_value green_module_bind_audit_018_summary_source "$status_file")"
     actual_green_018_review_next_result="$(summary_value green_module_bind_audit_018_review_next_result "$status_file")"
     actual_green_018_review_next_candidate="$(summary_value green_module_bind_audit_018_review_next_candidate "$status_file")"
     actual_green_018_review_phone_run_authorized="$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$status_file")"
@@ -449,6 +463,7 @@ run_case() {
     assert_eq "$name review packet power fields" yes "$actual_review_packet_power_refresh_fields_present"
     assert_eq "$name review packet regulator class" no "$actual_review_packet_regulator_class_present"
     assert_eq "$name review packet tcpm uevent" no "$actual_review_packet_tcpm_power_uevent_present"
+    assert_eq "$name green 018 summary source" reviewed_summary_fallback "$actual_green_018_summary_source"
     assert_eq "$name green 018 review next result" READY_POWER_TCPCI_CHAIN_FIX "$actual_green_018_review_next_result"
     assert_eq "$name green 018 review next candidate" pixel_power_supply_regulator_bind_followup "$actual_green_018_review_next_candidate"
     assert_eq "$name green 018 review phone authorization" no "$actual_green_018_review_phone_run_authorized"

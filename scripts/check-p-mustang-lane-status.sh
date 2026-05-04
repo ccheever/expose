@@ -32,7 +32,9 @@ Environment:
                        unset, the intake checker may use its committed
                        P-MUSTANG review-gate fallback.
   P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY
-                       Optional P-GREEN 018 dry-run summary to read passively.
+                       Optional P-GREEN 018 summary to read passively. When
+                       unset, the checker uses latest only if it has a review,
+                       otherwise it falls back to the newest reviewed 018 run.
   P_GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG
                        Optional P-GREEN 018 review log to classify passively.
                        Defaults to review.txt next to the selected Green 018
@@ -86,7 +88,13 @@ if [ "${P_GREEN_MAX77759_REVIEW_LOG+x}" = x ]; then
     GREEN_MAX77759_REVIEW_LOG_EXPLICIT=yes
 fi
 GREEN_MAX77759_REVIEW_LOG="${P_GREEN_MAX77759_REVIEW_LOG:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt}"
-GREEN_MODULE_BIND_AUDIT_018_SUMMARY="${P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/latest/summary.txt}"
+GREEN_MODULE_BIND_AUDIT_018_SUMMARY_EXPLICIT=no
+if [ "${P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY+x}" = x ]; then
+    GREEN_MODULE_BIND_AUDIT_018_SUMMARY_EXPLICIT=yes
+fi
+GREEN_MODULE_BIND_AUDIT_018_RUN_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs"
+GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY="$GREEN_MODULE_BIND_AUDIT_018_RUN_ROOT/latest/summary.txt"
+GREEN_MODULE_BIND_AUDIT_018_SUMMARY="${P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY:-$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY}"
 GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG="${P_GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG:-}"
 MUSTANG_018_SUMMARY_EXPLICIT=no
 if [ "${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY+x}" = x ]; then
@@ -323,6 +331,36 @@ current_lock_source_ref() {
 
 resolved_file() {
     readlink -f "$1" 2>/dev/null || printf '%s\n' "$1"
+}
+
+select_green_module_bind_audit_018_summary() {
+    local requested="$1"
+    local requested_resolved
+    local candidate
+    local candidate_dir
+
+    requested_resolved="$(resolved_file "$requested")"
+    if [ "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_EXPLICIT" = yes ]; then
+        printf 'explicit\t%s\n' "$requested_resolved"
+        return
+    fi
+
+    if [ -f "$requested_resolved" ] && [ -f "$(dirname "$requested_resolved")/review.txt" ]; then
+        printf 'latest_reviewed\t%s\n' "$requested_resolved"
+        return
+    fi
+
+    if [ -d "$GREEN_MODULE_BIND_AUDIT_018_RUN_ROOT" ]; then
+        while IFS= read -r candidate; do
+            candidate_dir="$(dirname "$candidate")"
+            if [ -f "$candidate_dir/review.txt" ]; then
+                printf 'reviewed_summary_fallback\t%s\n' "$(resolved_file "$candidate")"
+                return
+            fi
+        done < <(find "$GREEN_MODULE_BIND_AUDIT_018_RUN_ROOT" -mindepth 2 -maxdepth 2 -type f -name summary.txt 2>/dev/null | sort -r)
+    fi
+
+    printf 'latest_unreviewed_or_missing\t%s\n' "$requested_resolved"
 }
 
 summary_mtime_epoch() {
@@ -797,8 +835,12 @@ write_status mustang_018_review_packet_tcpm_power_uevent_present "$(summary_valu
 write_status mustang_018_review_packet_usb_voltage_current_present "$(summary_value_or_missing post_run_review_packet_usb_voltage_current_present "$MUSTANG_018_SUMMARY_RESOLVED")"
 write_status mustang_018_review_packet_tcpm_voltage_current_present "$(summary_value_or_missing post_run_review_packet_tcpm_voltage_current_present "$MUSTANG_018_SUMMARY_RESOLVED")"
 
-GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED="$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY")"
+GREEN_MODULE_BIND_AUDIT_018_SELECTION="$(select_green_module_bind_audit_018_summary "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY")"
+GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE="${GREEN_MODULE_BIND_AUDIT_018_SELECTION%%	*}"
+GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED="${GREEN_MODULE_BIND_AUDIT_018_SELECTION#*	}"
 write_status green_module_bind_audit_018_summary "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED"
+write_status green_module_bind_audit_018_summary_source "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE"
+write_status green_module_bind_audit_018_default_summary "$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY")"
 if [ -f "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED" ]; then
     write_status green_module_bind_audit_018_result "$(summary_value_or_missing result "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED")"
     write_status green_module_bind_audit_018_gate_gap_count "$(summary_value_or_missing gate_gap_count "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED")"

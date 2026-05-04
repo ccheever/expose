@@ -30,6 +30,14 @@ win before DisplayPort-altmode follow-up. `dp_altmode_active=yes` still maps to
 `READY_DP_ALTMODE_FOLLOWUP` when the review is otherwise inconclusive, but it
 does not override `BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN`.
 
+`scripts/check-p-mustang-lane-status.sh` also no longer loses the reviewed
+Green 018 signal when `p-green-module-bind-audit-018-runs/latest` points at a
+fresh dry-run with no `review.txt`. Unless
+`P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY` is explicitly set, it uses `latest` only
+when that run has a review, otherwise it falls back to the newest reviewed Green
+018 summary. The status file records the choice in
+`green_module_bind_audit_018_summary_source`.
+
 For the current Green 018 review shape, the P-MUSTANG status next action is now:
 
 ```text
@@ -53,3 +61,5 @@ for t in $(rg --files scripts | rg '^scripts/test-p-mustang-.*\.sh$' | sort); do
 
 The new fixture `power_chain_with_dp_altmode` proves that a power-chain verdict
 with `dp_altmode_active=yes` remains `READY_POWER_TCPCI_CHAIN_FIX`.
+The preflight fixture also covers the `latest` dry-run/no-review fallback and
+expects `green_module_bind_audit_018_summary_source=reviewed_summary_fallback`.
