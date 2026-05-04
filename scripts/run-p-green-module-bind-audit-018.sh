@@ -233,7 +233,14 @@ lock_owner_file() {
     local resource="$1"
     local owner_file
 
-    for owner_file in "$LOCK_ROOT/$resource.lock/owner" "$LOCK_ROOT/$resource/owner"; do
+    for owner_file in \
+        "$LOCK_ROOT/$resource.lock/owner" \
+        "$LOCK_ROOT/$resource.lock/claim.txt" \
+        "$LOCK_ROOT/$resource/owner" \
+        "$LOCK_ROOT/$resource/claim.txt" \
+        "$LOCK_ROOT/$resource.lock" \
+        "$LOCK_ROOT/$resource"
+    do
         if [ -f "$owner_file" ]; then
             echo "$owner_file"
             return
@@ -248,6 +255,12 @@ lock_owner_lane() {
     local lane
 
     lane="$(awk -F= '$1 == "lane" { print $2; exit }' "$owner_file" | trim)"
+    if [ -n "$lane" ]; then
+        echo "$lane"
+        return
+    fi
+
+    lane="$(awk -F: 'tolower($1) == "lane" { print $2; exit }' "$owner_file" | trim)"
     if [ -n "$lane" ]; then
         echo "$lane"
         return

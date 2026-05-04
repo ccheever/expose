@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T10:55:36Z
+Updated: 2026-05-04T10:57:59Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -95,6 +95,7 @@ stack report `usb_comm=true`, before the next phone run.
 | 2026-05-04T09:35:52Z | module/bind audit 018 execute-gate safety refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T092029Z-p-green-module-bind-audit-018-regmap-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T093552Z/summary.txt` | Tightened `scripts/run-p-green-module-bind-audit-018.sh` so execution requires current P-GREEN board claims and shared locks for build-machine ADB/fastboot/USB plus `pixel-destructive-write`; build-machine dry-run recorded `board_pixel-destructive-write_lane=-`, `lock_pixel-destructive-write_lane=missing`, `gate_gap_count=0`, and `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; no phone command run |
 | 2026-05-04T09:40:23Z | passive Green transport check | pass, stock Android ADB | `docs/d6-fleet/runs/20260504T093845Z-p-green-passive-transport-check.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-passive-transport-checks/20260504T093845Z/summary.txt` | Under short P-GREEN build-machine ADB/fastboot/USB claims, Green was visible as ADB `device`, stock `mustang`, CP1A.260405.005, slot `_b`, boot completed, unlocked/orange, USB path `4-1`, and not fastboot; no reboot, flash, or write |
 | 2026-05-04T10:55:36Z | operator-unavailable 018 host review | blocked, host-only | `docs/d6-fleet/runs/20260504T105536Z-p-green-operator-unavailable-018-host-review.md` | Operator is asleep and unavailable for screen observation, cable swaps, buttons, or hub actions, so P-GREEN 018 must not run unattended. Host review confirms 018 already embeds the stock-order GCPM/charger/TCPCI module closure and should answer bind/regmap/TCPM debugfs state before any destructive rootfs or new role-switch variable. No phone command, `adb`, `fastboot`, or `say` ran. |
+| 2026-05-04T10:57:59Z | 018 lock format guard | ready, host-only | `docs/d6-fleet/runs/20260504T105759Z-p-green-018-lock-format-guard.md` | Hardened `scripts/run-p-green-module-bind-audit-018.sh` so its future execute gate accepts the fleet's observed lock file shapes: `owner`, `claim.txt`, flat `.lock` files, and pipe-delimited owner files. `bash -n` passed and a fake-artifact dry-run fixture classified all four required lock resources as P-GREEN. No phone command, `adb`, or `fastboot` ran. |
 
 ## Risks
 
