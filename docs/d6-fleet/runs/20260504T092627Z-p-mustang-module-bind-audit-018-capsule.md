@@ -33,6 +33,13 @@ enumeration.
   `/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-supplier-refresh/init_boot.img`
 - Expected `init_boot` sha256:
   `308cfe6072debbbed585b8dede0e3b1dbd2a95f8ac270d9d17a12ed4b5d6e231`
+- Source boot probe image:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img`
+- Expected source boot probe sha256:
+  `38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3`
+- Source boot probe policy:
+  `neutral_common_gki_no_force_usb_comm`; cmdline has no
+  `tcpci_maxim.force_usb_comm_capable=1`.
 - Expected artifact `SHA256SUMS` sha256:
   `744c337b716583d66f4ed8bc67349e36bb51d7e292ad28832c4d2324bfe4bc01`
 - Stock restore `init_boot` sha256:
@@ -120,12 +127,18 @@ Disproof:
 ## Current Status
 
 Prepared only. The P-MUSTANG-specific supplier refresh artifact was built on
-build-machine. The current no-device dry-run gate passed at:
+build-machine. The runner now pairs it with the neutral common/GKI boot probe
+instead of the reviewed-negative P-GREEN MAX77759 force-path boot image. The
+current no-device dry-run gate passed at:
 
 ```text
-/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T114638Z/summary.txt
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T122749Z/summary.txt
 result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 gate_gap_count=0
+probe_boot_status=pass
+probe_boot_actual_sha256=38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3
+probe_boot_policy=neutral_common_gki_no_force_usb_comm
+probe_boot_force_usb_comm_capable=no
 ```
 
 The current no-device status is:
