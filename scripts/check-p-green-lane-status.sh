@@ -1,6 +1,6 @@
 #!/bin/bash
 # Expose OS - read-only P-GREEN lane status checker
-# @ref LLP 0134#p-green - Green's admission/qualification/MAX77759 gates must stay explicit and serial-pinned.
+# @ref LLP 0134#p-green - Green's admission/qualification/MAX77759/018 gates must stay explicit and serial-pinned.
 
 set -euo pipefail
 
@@ -36,6 +36,9 @@ D6_ROOTFS_BUNDLE="${D6_ROOTFS_BUNDLE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-x
 DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T031100Z-p-green-metadata-rootfs-destructive-capsule.md"
 PIXEL_D6_PAYLOAD_RC="src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-keyboard-shell-d6-metadata-rootfs-target.rc"
 ROOTFS_REVIEWER="scripts/review-pixel-d6-metadata-rootfs-bundle.sh"
+MODULE_BIND_AUDIT_018_RUNNER="scripts/run-p-green-module-bind-audit-018.sh"
+MODULE_BIND_AUDIT_018_REVIEWER="scripts/review-p-green-module-bind-audit-018.sh"
+MAX77759_REVIEW_DOC="docs/d6-fleet/runs/20260504T081329Z-p-green-max77759-review-result.md"
 ROOTFS_DECISION="docs/pixel-rootfs-target-decision.md"
 DECISIONS_FILE="docs/d6-fleet/decisions.md"
 
@@ -126,6 +129,12 @@ write_status later_destructive_capsule_present "$(path_present "$DESTRUCTIVE_CAP
 write_status pixel_d6_payload_rc "$PIXEL_D6_PAYLOAD_RC"
 write_status pixel_d6_payload_rc_present "$(path_present "$PIXEL_D6_PAYLOAD_RC")"
 write_status rootfs_reviewer_present "$(path_present "$ROOTFS_REVIEWER")"
+write_status module_bind_audit_018_runner "$MODULE_BIND_AUDIT_018_RUNNER"
+write_status module_bind_audit_018_runner_present "$(path_present "$MODULE_BIND_AUDIT_018_RUNNER")"
+write_status module_bind_audit_018_reviewer "$MODULE_BIND_AUDIT_018_REVIEWER"
+write_status module_bind_audit_018_reviewer_present "$(path_present "$MODULE_BIND_AUDIT_018_REVIEWER")"
+write_status max77759_review_doc "$MAX77759_REVIEW_DOC"
+write_status max77759_review_doc_present "$(path_present "$MAX77759_REVIEW_DOC")"
 write_status rootfs_decision "$ROOTFS_DECISION"
 write_status rootfs_decision_present "$(path_present "$ROOTFS_DECISION")"
 write_status decisions_file "$DECISIONS_FILE"
@@ -213,6 +222,32 @@ write_status max77759_probe_init_boot_status "$(summary_value probe_init_boot_st
 write_status max77759_probe_boot_status "$(summary_value probe_boot_status "$MAX_SUMMARY")"
 write_status max77759_stock_init_boot_status "$(summary_value stock_init_boot_status "$MAX_SUMMARY")"
 
+MAX77759_REVIEWED_NEGATIVE=no
+if grep -F -q 'result=FAIL_MATCHES_BASELINE_SPLIT' "$REPO_ROOT/$MAX77759_REVIEW_DOC" 2>/dev/null; then
+    MAX77759_REVIEWED_NEGATIVE=yes
+fi
+write_status max77759_reviewed_negative "$MAX77759_REVIEWED_NEGATIVE"
+
+if [ -x "$REPO_ROOT/$MODULE_BIND_AUDIT_018_RUNNER" ]; then
+    run_capture module_bind_audit_018_dry_run env \
+        ANDROID_SERIAL="$ADB_SERIAL" \
+        FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
+        EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+        EXPECTED_FASTBOOT_PRODUCT="$EXPECTED_FASTBOOT_PRODUCT" \
+        QUALIFICATION_CHAIN_SUMMARY="$QUALIFICATION_FOR_MAX" \
+        "$REPO_ROOT/$MODULE_BIND_AUDIT_018_RUNNER"
+    MODULE_BIND_SUMMARY="$(latest_summary "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs")"
+else
+    write_status module_bind_audit_018_dry_run_exit_code missing_runner
+    MODULE_BIND_SUMMARY=""
+fi
+write_status module_bind_audit_018_summary "${MODULE_BIND_SUMMARY:-missing}"
+write_status module_bind_audit_018_result "$(summary_value result "$MODULE_BIND_SUMMARY")"
+write_status module_bind_audit_018_gate_gap_count "$(summary_value gate_gap_count "$MODULE_BIND_SUMMARY")"
+write_status module_bind_audit_018_probe_init_boot_status "$(summary_value probe_init_boot_status "$MODULE_BIND_SUMMARY")"
+write_status module_bind_audit_018_probe_boot_status "$(summary_value probe_boot_status "$MODULE_BIND_SUMMARY")"
+write_status module_bind_audit_018_stock_init_boot_status "$(summary_value stock_init_boot_status "$MODULE_BIND_SUMMARY")"
+
 run_capture d6_audit env \
     EXPECTED_LANE=P-GREEN \
     EXPECTED_SERIAL="$P_GREEN_SERIAL" \
@@ -230,8 +265,14 @@ NEXT_OPERATOR_ACTION="none"
 case "$RECAPTURE_RESULT" in
     DRY_RUN_ADB_READY)
         if [ "$QUALIFICATION_RESULT" = "PASS_QUALIFICATION_SMOKE" ]; then
-            LANE_STATUS="READY_FOR_MAX77759_ATTENDED_GATE"
-            NEXT_OPERATOR_ACTION="move_green_to_powered_hub_keyboard_for_attended_max77759"
+            if [ "$MAX77759_REVIEWED_NEGATIVE" = yes ] &&
+                [ "$(summary_value result "$MODULE_BIND_SUMMARY")" = "DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE" ]; then
+                LANE_STATUS="READY_FOR_MODULE_BIND_AUDIT_018_ATTENDED_GATE"
+                NEXT_OPERATOR_ACTION="claim_green_build_machine_operator_hub_locks_then_run_module_bind_audit_018"
+            else
+                LANE_STATUS="READY_FOR_MAX77759_ATTENDED_GATE"
+                NEXT_OPERATOR_ACTION="move_green_to_powered_hub_keyboard_for_attended_max77759"
+            fi
         else
             LANE_STATUS="READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN"
         fi

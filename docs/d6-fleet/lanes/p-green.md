@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T08:51:13Z
+Updated: 2026-05-04T09:03:57Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -28,7 +28,7 @@ stack report `usb_comm=true`, before the next phone run.
 
 ## Next Work
 
-- Next unattended: review only if new cross-lane evidence lands. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`, the guarded runner dry-run passed artifact/qualification gates, and the 018 reviewer is ready to classify the retained bind evidence immediately after a future run.
+- Next unattended: review only if new cross-lane evidence lands. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c`, the guarded runner dry-run passed artifact/qualification gates, and the 018 reviewer is ready to classify the retained bind plus TCPM debugfs evidence immediately after a future run.
 - Next semi-attended: `p-green-pixel-usb-module-bind-audit-018-readonly` is prepared but not queued while another lane owns the operator/powered hub. `scripts/run-p-green-module-bind-audit-018.sh` blocks execution unless current board rows and filesystem locks name P-GREEN, and the current execute preflight stops at the N-CLEAR `operator` claim before any device command.
 - Next attended: no Green phone run queued. The next attended Green run must use a different source-backed USB variable or instrumentation target, not a repeat of the MAX77759 force-path handoff.
 - Next aggressive/sacrificial: the D6 metadata-rootfs shell wrapper is staged but remains blocked on keyboard proof, Pixel rootfs target sign-off, destructive-write board claims, a fresh pre-write snapshot, and explicit approval.
@@ -89,6 +89,8 @@ stack report `usb_comm=true`, before the next phone run.
 | 2026-05-04T08:25:06Z | module/bind audit 018 artifact | host-only packaged | `docs/d6-fleet/runs/20260504T082506Z-p-green-module-bind-audit-018-prep.md` / `/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img` | Added and built a read-only retained-evidence payload for the next Green Pixel USB probe: `init_boot.img` sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`; no role writes, no storage/rootfs mutation, and durable module/probe/bind, `gcpm`, TCPCI/MAX77759, Type-C, DWC3/xHCI, HID/input, and kmsg state at t+8/t+28; no phone command run |
 | 2026-05-04T08:44:48Z | module/bind audit 018 runner | dry-run ready, execution guarded | `docs/d6-fleet/runs/20260504T082506Z-p-green-module-bind-audit-018-prep.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T084448Z/summary.txt` | Added `scripts/run-p-green-module-bind-audit-018.sh`; build-machine dry-run returned `gate_gap_count=0` and `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; a guarded execute preflight wrote `BLOCKED_BOARD_CLAIM_NOT_P_GREEN` and stopped before device commands because `operator` is claimed by N-CLEAR |
 | 2026-05-04T08:51:13Z | module/bind audit 018 reviewer | ready, host-only | `docs/d6-fleet/runs/20260504T085113Z-p-green-module-bind-audit-018-reviewer.md` / `scripts/review-p-green-module-bind-audit-018.sh` | Added a read-only reviewer for the future 018 run. It fails cleanly against the dry-run-only wrapper as `FAIL_REVIEW_GAPS`, and a synthetic complete retained-evidence fixture returns `PASS_018_BIND_AUDIT_CLASSIFIED`; no phone command run |
+| 2026-05-04T08:54:24Z | status checker 018 gate | ready, host-only | `docs/d6-fleet/runs/20260504T085424Z-p-green-status-018-gate.md` / `scripts/check-p-green-lane-status.sh` | Updated the P-GREEN status checker to report 018 runner/reviewer readiness and promote the next controllable-ADB state to `READY_FOR_MODULE_BIND_AUDIT_018_ATTENDED_GATE` instead of the closed MAX77759 gate; syntax passed locally and on build-machine; no status poll or device command run |
+| 2026-05-04T09:03:57Z | module/bind audit 018 TCPM debugfs refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T090357Z-p-green-module-bind-audit-018-debugfs-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T090357Z/summary.txt` | Source review showed TCPM debugfs carries mux and `usb_comm capable` transitions, so the 018 payload now preserves bounded `/sys/kernel/debug/usb/tcpm-*/log` snapshots; refreshed `init_boot.img` sha256 `bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c`, `SHA256SUMS` sha256 `af1d23f2eb1622671dd044c10bab41e6c35c31417b7572c480a5850216ec561b`, dry-run `gate_gap_count=0`; no phone command run |
 
 ## Risks
 

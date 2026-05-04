@@ -2,6 +2,7 @@
 # Interpreted by /expose-tool, not by a shell.
 # @ref docs/pixel-usb-host-static-findings.md#post-017-candidate-max77759-usb-data-switch-enable-2026-05-03 - Green matched 017 after the MAX77759 force path, so the next probe preserves module and bind state before any new role writes.
 log begin pixel module bind audit 018 readonly payload
+mount-debugfs debugfs /sys/kernel/debug
 stat-optional metadata_block /dev/block/by-name/metadata
 umount-path-optional metadata_parent_ro /expose-control-metadata
 mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
@@ -57,6 +58,13 @@ list-dir-durable-optional usb_role_class_t8 /sys/class/usb_role 256 /expose-meta
 list-dir-durable-optional usb_devices_t8 /sys/bus/usb/devices 256 /expose-metadata/aconfig/expose-pixel-d4-018-usb-devices-t8.txt
 list-dir-durable-optional hidraw_t8 /sys/class/hidraw 128 /expose-metadata/aconfig/expose-pixel-d4-018-hidraw-t8.txt
 list-dir-durable-optional input_t8 /sys/class/input 256 /expose-metadata/aconfig/expose-pixel-d4-018-input-t8.txt
+list-dir-durable-optional debug_usb_t8 /sys/kernel/debug/usb 256 /expose-metadata/aconfig/expose-pixel-d4-018-debug-usb-t8.txt
+list-dir-durable-optional debug_tcpm_spmi_t8 /sys/kernel/debug/usb/tcpm-spmi-max77759tcpc 128 /expose-metadata/aconfig/expose-pixel-d4-018-debug-tcpm-spmi-t8.txt
+copy-file-to-durable-optional debug_usb_devices_t8 /sys/kernel/debug/usb/devices /expose-metadata/aconfig/expose-pixel-d4-018-debug-usb-devices-t8.txt 8192
+copy-file-to-durable-optional tcpm_debug_log_spmi_t8 /sys/kernel/debug/usb/tcpm-spmi-max77759tcpc/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-spmi-t8.txt 32768
+copy-file-to-durable-optional tcpm_debug_log_tcpc_t8 /sys/kernel/debug/usb/tcpm-max77759tcpc-spmi@4/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-tcpc-t8.txt 32768
+copy-file-to-durable-optional tcpm_debug_log_plain_t8 /sys/kernel/debug/usb/tcpm-max77759tcpc/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-plain-t8.txt 32768
+copy-file-to-durable-optional tcpm_debug_log_psy_t8 /sys/kernel/debug/usb/tcpm-tcpm-source-psy-spmi-max77759tcpc/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-psy-t8.txt 32768
 list-dir-durable-optional c450_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3 256 /expose-metadata/aconfig/expose-pixel-d4-018-c450-t8.txt
 list-dir-durable-optional c400_nested_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 256 /expose-metadata/aconfig/expose-pixel-d4-018-c400-nested-t8.txt
 list-dir-durable-optional c400_root_t8 /sys/devices/platform/c400000.dwc3 256 /expose-metadata/aconfig/expose-pixel-d4-018-c400-root-t8.txt
@@ -109,6 +117,13 @@ list-dir-durable-optional usb_role_class_t28 /sys/class/usb_role 256 /expose-met
 list-dir-durable-optional usb_devices_t28 /sys/bus/usb/devices 256 /expose-metadata/aconfig/expose-pixel-d4-018-usb-devices-t28.txt
 list-dir-durable-optional hidraw_t28 /sys/class/hidraw 128 /expose-metadata/aconfig/expose-pixel-d4-018-hidraw-t28.txt
 list-dir-durable-optional input_t28 /sys/class/input 256 /expose-metadata/aconfig/expose-pixel-d4-018-input-t28.txt
+list-dir-durable-optional debug_usb_t28 /sys/kernel/debug/usb 256 /expose-metadata/aconfig/expose-pixel-d4-018-debug-usb-t28.txt
+list-dir-durable-optional debug_tcpm_spmi_t28 /sys/kernel/debug/usb/tcpm-spmi-max77759tcpc 128 /expose-metadata/aconfig/expose-pixel-d4-018-debug-tcpm-spmi-t28.txt
+copy-file-to-durable-optional debug_usb_devices_t28 /sys/kernel/debug/usb/devices /expose-metadata/aconfig/expose-pixel-d4-018-debug-usb-devices-t28.txt 8192
+copy-file-to-durable-optional tcpm_debug_log_spmi_t28 /sys/kernel/debug/usb/tcpm-spmi-max77759tcpc/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-spmi-t28.txt 32768
+copy-file-to-durable-optional tcpm_debug_log_tcpc_t28 /sys/kernel/debug/usb/tcpm-max77759tcpc-spmi@4/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-tcpc-t28.txt 32768
+copy-file-to-durable-optional tcpm_debug_log_plain_t28 /sys/kernel/debug/usb/tcpm-max77759tcpc/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-plain-t28.txt 32768
+copy-file-to-durable-optional tcpm_debug_log_psy_t28 /sys/kernel/debug/usb/tcpm-tcpm-source-psy-spmi-max77759tcpc/log /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-debug-log-psy-t28.txt 32768
 dump-sysfs-to-durable-optional gcpm_online_t28 /sys/class/power_supply/gcpm/online /expose-metadata/aconfig/expose-pixel-d4-018-gcpm-online-t28.txt 64
 dump-sysfs-to-durable-optional usb_online_t28 /sys/class/power_supply/usb/online /expose-metadata/aconfig/expose-pixel-d4-018-usb-online-t28.txt 64
 dump-sysfs-to-durable-optional tcpm_online_t28 /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-online-t28.txt 64

@@ -1,6 +1,7 @@
 # P-GREEN Module/Bind Audit 018 Prep
 
 Time: 2026-05-04T08:25:06Z
+Revised: 2026-05-04T09:03:57Z
 Lane: P-GREEN
 Attention: host-only build
 Classification: packaged read-only `init_boot` artifact, no phone command
@@ -19,7 +20,7 @@ This prep adds a read-only payload RC for that audit:
 - payload:
   `src/phase0/nothing-builtin-init/payload/expose-pixel-module-bind-audit-018-readonly.rc`
 - payload sha256:
-  `c0a96c6ee9d12e1a388a53096890d2f438b3cb97102686f9345f3d1e7ac773bd`
+  `96dea9619657f166af0d9af7b26b25a5d6677519e42fc5a6f90ce357f6c8915f`
 - module list to pair with it:
   `scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load`
 - module-list sha256:
@@ -57,19 +58,19 @@ EXPOSE_INIT_PAYLOAD_RC_SOURCE=src/phase0/nothing-builtin-init/payload/expose-pix
 Artifact hashes:
 
 ```text
-68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894  init_boot.img
-bd50c447de2bdc87ada6cc8401967a9387608cbd128e159b42337fb260718e1a  build.log
-878b8694f526e881fd542b0465fc49f5d4891fd29f1921fcfe7c375dff433064  work/root/init
+bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c  init_boot.img
+0b41fd13ce35399c0df4ed26f53948e778bd44ac080ec6948cd3e5456553b35b  build.log
+c96a543dda289057233101b96932a4a263568fa5b11865a2e2f5bec8b00dcbf3  work/root/init
 01ad8c850f97b12d44b9a47d5b570631398a130a5725b5f95e7c7e502d9716eb  work/root/init.expose-stock
 cbf2d4cb0819eaae93f571d78179e31103635e37cca2e856e3ca50434c5d5fa3  work/root/expose-tool
-c0a96c6ee9d12e1a388a53096890d2f438b3cb97102686f9345f3d1e7ac773bd  work/root/expose-rc
+96dea9619657f166af0d9af7b26b25a5d6677519e42fc5a6f90ce357f6c8915f  work/root/expose-rc
 e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66  work/root/expose-modules.load
-a5e9314912cd2f5c301d394cb7a0dd25ddc76061d1742ad965758d7b8418176e  work/verify-info.txt
+a57b7125f34716f87ec207634d27d40fbee195d1ffb6c8801f97bb88aead8913  work/verify-info.txt
 c837c6e07bc4c587f1f7e70ce8296623cfed2bdbed06f278d929910c372b6bf7  work/stock-init-boot-avb-info.txt
 ```
 
 `SHA256SUMS` sha256:
-`2185b5eba828be9db060a4ea89fe96deb12e4a0e13dab673582dc60714d70cac`
+`af1d23f2eb1622671dd044c10bab41e6c35c31417b7572c480a5850216ec561b`
 
 Paired future run inputs:
 
@@ -85,7 +86,7 @@ Verification:
 ```text
 boot magic: ANDROID!
 kernel_size: 0
-ramdisk size: 4687733
+ramdisk size: 4239789
 os version: 16.0.0
 os patch level: 2026-04
 boot image header version: 4
@@ -115,6 +116,9 @@ It captures:
 - charger/PMIC/TCPCI/role-switch/DWC3/xHCI driver bind directories;
 - `gcpm`, `usb`, TCPM, Type-C, partner, USB-role, DWC3, xHCI, HID, and input
   state at t+8 and t+28;
+- TCPM debugfs logs from `/sys/kernel/debug/usb/tcpm-*/log` at t+8 and t+28,
+  including mux role/orientation and `usb_comm capable` transitions when the
+  MAX77759 TCPM path exposes them;
 - driver symlink targets for `c450`, `c400`, xHCI, TCPM, and power supplies;
 - bounded kmsg greps for module/probe/defer/fail, `gcpm`, `google_charger`,
   `usb_psy`, `power_supply`, Type-C/TCPM/TCPCI/MAX77759, `usb_comm`, role,
@@ -128,8 +132,8 @@ P-GREEN resource claim and lock alignment first.
 Runner:
 `scripts/run-p-green-module-bind-audit-018.sh`
 
-Build-machine dry-run:
-`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T084448Z/summary.txt`
+Current build-machine dry-run:
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T090357Z/summary.txt`
 
 Dry-run result:
 

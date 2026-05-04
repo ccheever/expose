@@ -36,7 +36,7 @@ EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-63180DLCQ000AN}"
 EXPECTED_PRODUCT="${EXPECTED_PRODUCT:-mustang}"
 EXPECTED_BUILD_FINGERPRINT="${EXPECTED_BUILD_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
-EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894}"
+EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c}"
 EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749}"
 EXPECTED_STOCK_INIT_BOOT_SHA256="${EXPECTED_STOCK_INIT_BOOT_SHA256:-65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7}"
 WRAPPER_SUMMARY=""
@@ -236,6 +236,8 @@ classify() {
         echo "PROOF_D4_KEYBOARD_CANDIDATE_REVIEW"
     elif [ "$usb_comm_true" = yes ]; then
         echo "USB_COMM_TRUE_NO_DOWNSTREAM_REVIEW"
+    elif [ "$tcpm_debug_log_present" = no ]; then
+        echo "BIND_AUDIT_MISSING_TCPM_DEBUGFS_REVIEW"
     elif [ "$gcpm_present" = no ] || [ "$tcpm_present" = no ] || [ "$max77759_bind_present" = no ]; then
         echo "BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN"
     elif [ "$xhci_present" = yes ] && [ "$downstream" = no ] && [ "$hid" = no ] && [ "$input" = no ]; then
@@ -321,6 +323,12 @@ for required_name in \
     usb-devices-t8 \
     input-t8 \
     hidraw-t8 \
+    debug-usb-t8 \
+    debug-usb-devices-t8 \
+    tcpm-debug-log-spmi-t8 \
+    tcpm-debug-log-tcpc-t8 \
+    tcpm-debug-log-plain-t8 \
+    tcpm-debug-log-psy-t8 \
     proc-modules-t28 \
     power-supply-t28 \
     typec-class-t28 \
@@ -328,6 +336,12 @@ for required_name in \
     usb-devices-t28 \
     input-t28 \
     hidraw-t28 \
+    debug-usb-t28 \
+    debug-usb-devices-t28 \
+    tcpm-debug-log-spmi-t28 \
+    tcpm-debug-log-tcpc-t28 \
+    tcpm-debug-log-plain-t28 \
+    tcpm-debug-log-psy-t28 \
     kmsg-module \
     kmsg-probe \
     kmsg-tcpm \
@@ -348,7 +362,9 @@ xhci_present="$(yes_no any_file_has 'xhci-hcd|usb1|usb2|1-0:1\\.0|2-0:1\\.0' usb
 downstream="$(yes_no any_file_has '(^|[[:space:]])[12]-[1-9]' usb-devices-t8 usb-devices-t28)"
 hid="$(yes_no any_file_has 'hidraw[0-9]|hid-generic|usbhid|hid' hidraw-t8 hidraw-t28 kmsg-hid)"
 input="$(yes_no any_file_has 'event[0-9]|input[0-9]' input-t8 input-t28)"
-usb_comm_true="$(yes_no any_file_has 'usb_comm.*(true|1)|comm.*capable.*(true|1)' kmsg-usb-comm kmsg-tcpm kmsg-max777)"
+tcpm_debug_log_present="$(yes_no any_file_has 'Requesting mux state|Setting usb_comm capable|PD TX|Requesting PDO|cc=.*vbus|SRC_|SNK_' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
+tcpm_debug_usb_comm_true="$(yes_no any_file_has 'Setting usb_comm capable true|usb_comm.*true|comm.*capable.*true' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
+usb_comm_true="$(yes_no any_file_has 'usb_comm.*(true|1)|comm.*capable.*(true|1)' kmsg-usb-comm kmsg-tcpm kmsg-max777 tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 verdict="$(classify)"
 
 echo
@@ -363,6 +379,8 @@ echo "xhci_present=$xhci_present"
 echo "downstream=$downstream"
 echo "hid=$hid"
 echo "input=$input"
+echo "tcpm_debug_log_present=$tcpm_debug_log_present"
+echo "tcpm_debug_usb_comm_true=$tcpm_debug_usb_comm_true"
 echo "usb_comm_true=$usb_comm_true"
 echo "verdict=$verdict"
 echo "pass_count=$PASS_COUNT"
@@ -377,7 +395,7 @@ case "$verdict" in
     PROOF_D4_KEYBOARD_CANDIDATE_REVIEW|USB_COMM_TRUE_NO_DOWNSTREAM_REVIEW)
         echo "result=PASS_018_POSITIVE_USB_DELTA_REVIEW_REQUIRED"
         ;;
-    BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN|BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM|BIND_AUDIT_INCONCLUSIVE_REVIEW)
+    BIND_AUDIT_MISSING_TCPM_DEBUGFS_REVIEW|BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN|BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM|BIND_AUDIT_INCONCLUSIVE_REVIEW)
         echo "result=PASS_018_BIND_AUDIT_CLASSIFIED"
         ;;
     *)
