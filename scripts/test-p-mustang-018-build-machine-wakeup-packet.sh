@@ -122,6 +122,7 @@ chmod +x "$STATUS_CHECKER"
 
 set +e
 P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T010101Z \
+P_MUSTANG_WRAPPER_SOURCE_REF=fixture-wrapper-source-ref \
 P_MUSTANG_PACKET_SSH_COMMAND="$FAKE_SSH" \
 P_MUSTANG_PACKET_SCP_COMMAND="$FAKE_SCP" \
 P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
@@ -148,6 +149,9 @@ assert_eq phone no "$(summary_value phone_run_authorized "$WRAPPER")"
 assert_eq touches no "$(summary_value touches_phone "$WRAPPER")"
 assert_eq board no "$(summary_value mutates_board "$WRAPPER")"
 assert_eq locks no "$(summary_value mutates_locks "$WRAPPER")"
+assert_eq wrapper_ref fixture-wrapper-source-ref "$(summary_value wrapper_source_ref "$WRAPPER")"
+assert_eq wrapper_ref_status env_override "$(summary_value wrapper_source_ref_status "$WRAPPER")"
+assert_eq sync_remote no "$(summary_value sync_remote "$WRAPPER")"
 assert_eq remote_rc 3 "$(summary_value remote_exit_code "$WRAPPER")"
 assert_eq download_rc 0 "$(summary_value download_exit_code "$WRAPPER")"
 assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$WRAPPER")"

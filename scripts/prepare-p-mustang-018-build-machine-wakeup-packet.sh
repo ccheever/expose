@@ -34,12 +34,14 @@ Options:
 
 Environment:
   P_MUSTANG_WAKEUP_PACKET_STAMP  Override packet timestamp for tests.
+  P_MUSTANG_WRAPPER_SOURCE_REF   Override local wrapper source ref for tests.
   P_MUSTANG_PACKET_SSH_COMMAND   Override ssh command for tests.
   P_MUSTANG_PACKET_SCP_COMMAND   Override scp command for tests.
 EOF
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 STAMP="${P_MUSTANG_WAKEUP_PACKET_STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"
 BUILD_HOST="${BUILD_HOST:-build-machine}"
@@ -55,6 +57,14 @@ SINCE=""
 EXPIRES=""
 SSH_COMMAND="${P_MUSTANG_PACKET_SSH_COMMAND:-ssh}"
 SCP_COMMAND="${P_MUSTANG_PACKET_SCP_COMMAND:-scp}"
+WRAPPER_SOURCE_REF="${P_MUSTANG_WRAPPER_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
+WRAPPER_SOURCE_REF_STATUS=local_git_head
+if [ -n "${P_MUSTANG_WRAPPER_SOURCE_REF:-}" ]; then
+    WRAPPER_SOURCE_REF_STATUS=env_override
+elif [ -z "$WRAPPER_SOURCE_REF" ]; then
+    WRAPPER_SOURCE_REF=missing
+    WRAPPER_SOURCE_REF_STATUS=missing
+fi
 
 summary_value() {
     local key="$1"
@@ -223,7 +233,11 @@ fi
     echo "mutates_board=no"
     echo "mutates_locks=no"
     echo "timestamp_utc=$STAMP"
+    echo "wrapper_repo_root=$REPO_ROOT"
+    echo "wrapper_source_ref=$WRAPPER_SOURCE_REF"
+    echo "wrapper_source_ref_status=$WRAPPER_SOURCE_REF_STATUS"
     echo "build_host=$BUILD_HOST"
+    echo "sync_remote=$SYNC_REMOTE"
     echo "remote_repo=$REMOTE_REPO"
     echo "remote_build_root=$REMOTE_BUILD_ROOT"
     echo "remote_output_root=$REMOTE_OUTPUT_ROOT"
