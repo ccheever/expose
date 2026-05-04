@@ -15,6 +15,8 @@ Optional environment:
   EXPECTED_PRODUCT       Defaults to mustang.
   EXPECTED_TARGET_DIR    Defaults to /expose-metadata/d6.
   MAX_PAYLOAD_BYTES      Defaults to 16777216.
+  EXPECTED_SOURCE_REF     Optional source_ref expected in manifest/marker.
+  EXPECTED_ROOTFS_DOC_PATH Optional docs/rootfs_doc_path expected in manifest/marker.
 EOF
 }
 
@@ -209,6 +211,8 @@ MANIFEST_PAYLOAD_BYTES="$(manifest_value payload_bytes)"
 MANIFEST_BUDGET_BYTES="$(manifest_value metadata_budget_bytes)"
 BUSYBOX_SHA256="$(manifest_value busybox_sha256)"
 BUSYBOX_SIZE="$(manifest_value busybox_size)"
+SOURCE_REF="$(manifest_value source_ref)"
+ROOTFS_DOC_PATH="$(manifest_value rootfs_doc_path)"
 TARBALL_PATH="$BUNDLE_DIR/$LABEL.tar"
 
 value_nonempty label "$LABEL"
@@ -218,6 +222,16 @@ value_equals target_product "$TARGET_PRODUCT" "$EXPECTED_PRODUCT"
 value_equals target_dir "$TARGET_DIR" "$EXPECTED_TARGET_DIR"
 value_nonempty busybox_sha256 "$BUSYBOX_SHA256"
 value_nonempty busybox_size "$BUSYBOX_SIZE"
+if [ -n "${EXPECTED_SOURCE_REF:-}" ]; then
+    value_equals source_ref "$SOURCE_REF" "$EXPECTED_SOURCE_REF"
+elif [ -n "$SOURCE_REF" ]; then
+    status_line PASS source_ref "$SOURCE_REF"
+fi
+if [ -n "${EXPECTED_ROOTFS_DOC_PATH:-}" ]; then
+    value_equals rootfs_doc_path "$ROOTFS_DOC_PATH" "$EXPECTED_ROOTFS_DOC_PATH"
+elif [ -n "$ROOTFS_DOC_PATH" ]; then
+    status_line PASS rootfs_doc_path "$ROOTFS_DOC_PATH"
+fi
 
 if is_uint "$MANIFEST_PAYLOAD_BYTES"; then
     status_line PASS manifest_payload_bytes "$MANIFEST_PAYLOAD_BYTES"
@@ -277,6 +291,12 @@ if [ -f "$PAYLOAD_DIR/d6/marker.txt" ]; then
     value_equals marker_target_serial "$(file_value "$PAYLOAD_DIR/d6/marker.txt" target_serial)" "$EXPECTED_SERIAL"
     value_equals marker_target_product "$(file_value "$PAYLOAD_DIR/d6/marker.txt" target_product)" "$EXPECTED_PRODUCT"
     value_equals marker_target "$(file_value "$PAYLOAD_DIR/d6/marker.txt" target)" "$EXPECTED_TARGET_DIR"
+    if [ -n "${EXPECTED_SOURCE_REF:-}" ]; then
+        value_equals marker_source_ref "$(file_value "$PAYLOAD_DIR/d6/marker.txt" source_ref)" "$EXPECTED_SOURCE_REF"
+    fi
+    if [ -n "${EXPECTED_ROOTFS_DOC_PATH:-}" ]; then
+        value_equals marker_docs "$(file_value "$PAYLOAD_DIR/d6/marker.txt" docs)" "$EXPECTED_ROOTFS_DOC_PATH"
+    fi
 fi
 
 if [ -d "$PAYLOAD_DIR" ]; then

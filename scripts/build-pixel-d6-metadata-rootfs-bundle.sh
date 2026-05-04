@@ -25,6 +25,10 @@ Optional environment:
   TARGET_LANE             Defaults to P-GREEN.
   TARGET_SERIAL           Defaults to 63180DLCQ000AN.
   TARGET_PRODUCT          Defaults to mustang.
+  SOURCE_REF              Source revision recorded in marker/manifest.
+                          Defaults to working-tree.
+  ROOTFS_DOC_PATH         Decision doc recorded in marker/manifest.
+                          Defaults to docs/pixel-rootfs-target-decision.md.
 EOF
 }
 
@@ -47,6 +51,8 @@ METADATA_BUDGET_BYTES="${METADATA_BUDGET_BYTES:-16777216}"
 TARGET_LANE="${TARGET_LANE:-P-GREEN}"
 TARGET_SERIAL="${TARGET_SERIAL:-63180DLCQ000AN}"
 TARGET_PRODUCT="${TARGET_PRODUCT:-mustang}"
+SOURCE_REF="${SOURCE_REF:-working-tree}"
+ROOTFS_DOC_PATH="${ROOTFS_DOC_PATH:-docs/pixel-rootfs-target-decision.md}"
 
 DEFAULT_BUSYBOX="$EXPOSE_BUILD_ROOT/ramdisk-probes/bootimg-m6-ramdisk-marker-001/root/bin/busybox"
 if [ -z "${BUSYBOX_BIN:-}" ]; then
@@ -133,8 +139,8 @@ target_product=$TARGET_PRODUCT
 target=/expose-metadata/d6
 busybox_sha256=$BUSYBOX_SHA256
 busybox_size=$BUSYBOX_SIZE
-source_ref=working-tree
-docs=docs/pixel-rootfs-target-decision.md
+source_ref=$SOURCE_REF
+docs=$ROOTFS_DOC_PATH
 EOF
 
 cat >"$D6_DIR/evidence/README.txt" <<'EOF'
@@ -165,6 +171,8 @@ fi
     echo "busybox_bin=$BUSYBOX_BIN"
     echo "busybox_sha256=$BUSYBOX_SHA256"
     echo "busybox_size=$BUSYBOX_SIZE"
+    echo "source_ref=$SOURCE_REF"
+    echo "rootfs_doc_path=$ROOTFS_DOC_PATH"
 } >"$OUTPUT_DIR/manifest.txt"
 
 (
