@@ -70,6 +70,38 @@ final_d6_audit_gap_count=29
 exit_status=3
 ```
 
+Build-machine verification after syncing `/home/ccheever/projects/expose-p-mustang-main`
+to commit `01fbe55`:
+
+```sh
+cd /home/ccheever/projects/expose-p-mustang-main
+./scripts/watch-p-mustang-lane-status.sh \
+  --check-device \
+  --interval-seconds 0 \
+  --max-iterations 1
+```
+
+Result:
+
+```text
+iteration=1 checker_rc=3 lane_status=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER green_lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER green_recapture_result=DRY_RUN_USB_ONLY green_qualification_result=DRY_RUN_BLOCKED_USB_ONLY green_max77759_result=BLOCKED_GATES_INCOMPLETE intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE d6_audit_result=FAIL_D6_INCOMPLETE d6_audit_gap_count=29 status_file=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-status-watch/20260504T021352Z/p-mustang-status-20260504T021352Z.txt
+```
+
+Summary:
+
+```text
+final_result=TIMEOUT_BASELINE_STATUS
+final_lane_status=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+final_green_lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+final_green_recapture_result=DRY_RUN_USB_ONLY
+final_green_qualification_result=DRY_RUN_BLOCKED_USB_ONLY
+final_green_max77759_result=BLOCKED_GATES_INCOMPLETE
+final_intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE
+final_d6_audit_result=FAIL_D6_INCOMPLETE
+final_d6_audit_gap_count=29
+exit_status=3
+```
+
 ## Result
 
 Ready. This does not change P-MUSTANG's blocked state and does not authorize a
