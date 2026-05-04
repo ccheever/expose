@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T02:42:04Z
+Updated: 2026-05-04T02:46:04Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -33,7 +33,7 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 
 ## Next Work
 
-- Next unattended: no phone work while P-LAVENDER is MTP-only; use `scripts/watch-p-lavender-lane-status.sh` for read-only polling, optionally with `--status-change-command` on an audio-capable host, and keep the D6 manifest template/audit path current.
+- Next unattended: no phone work while P-LAVENDER is MTP-only; use `scripts/watch-p-lavender-lane-status.sh` for read-only polling, optionally with `--status-change-command` on an audio-capable host, and keep the D6 manifest template/audit path plus `docs/pixel-10a-rootfs-target-decision.md` current.
 - Next semi-attended: enable/authorize USB debugging on the restored phone, or enter bootloader with Power + Volume Down, then use `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/recapture-p-lavender-post-restore-state.sh --execute`.
 - Next attended: capture post-restore stock Android and post-restore bootloader state; only after those pass, consider the guarded `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/run-p-lavender-postrestore-qualification-chain.sh --execute` smoke chain.
 - Next post-restore qualification: `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`, blocked until post-restore Android/bootloader captures exist and the active slot is captured immediately before the run.
@@ -65,6 +65,7 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T02:30:32Z | D6 manifest template | ready, expected audit failure | `docs/d6-fleet/runs/20260504T023032Z-p-lavender-d6-manifest-template.md` / `docs/d6-fleet/templates/p-lavender-d6-claimed-run.manifest.template` | Added a P-LAVENDER claimed-run manifest template. Build-machine audit with the reviewed rootfs bundle returns `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`: lane/serial/product identity, USB comparator execution, and rootfs bundle review pass, but Lavender still lacks every on-phone D6 proof gate. |
 | 2026-05-04T02:34:18Z | D6 audit in lane status | ready, current gate blocked | `docs/d6-fleet/runs/20260504T023418Z-p-lavender-d6-audit-status.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T023418Z` | Extended `scripts/check-p-lavender-lane-status.sh` and `scripts/watch-p-lavender-lane-status.sh` so status output includes the D6 audit result. Build-machine verification still reports `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `qualification_result=DRY_RUN_BLOCKED_USB_ONLY`, `d6_audit_result=FAIL_D6_INCOMPLETE`, and `d6_audit_gap_count=25`. |
 | 2026-05-04T02:42:04Z | operator unblock queue | ready, operator-needed | `docs/d6-fleet/runs/20260504T023718Z-p-lavender-operator-unblock-queue.md` / `docs/d6-fleet/operator-action-log.md` | Replaced the stale P-LAVENDER operator action with the current post-restore unblock. After the operator reported pressing the bootloader-unlock button, a build-machine poll still saw Lavender as USB-only/MTP with ADB and fastboot absent; next action remains enable/authorize USB debugging or manually enter bootloader, then run the serial-pinned post-restore recapture helper before any qualification smoke. |
+| 2026-05-04T02:46:04Z | rootfs target decision | draft, no write approval | `docs/d6-fleet/runs/20260504T024604Z-p-lavender-rootfs-target-decision.md` / `docs/pixel-10a-rootfs-target-decision.md` | Recorded a Pixel 10a-specific D6 rootfs target decision. `metadata` is the planning target, but all P-LAVENDER writes remain blocked until post-restore recaptures, qualification smoke, board claims/locks, a write capsule, and operator approval. Fresh status check `20260504T024552Z` still reports USB-only/MTP and D6 audit `FAIL_D6_INCOMPLETE`. |
 
 ## Risks
 
@@ -74,4 +75,4 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 - Boot artifacts: staged Pixel 10a boot artifact is public common/GKI source only; no Pixel 10a Tensor G4 device-kernel source tree has been proven.
 - Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; no `mustang` display path should be assumed.
 - Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized before restore proof.
-- Storage: retained pre-restore/pre-unlock facts show non-slotted `metadata` at `0x4000000` bytes and stock `/dev/block/by-name` mapping, and a host-side P-LAVENDER metadata-rootfs bundle is staged/reviewed. No Pixel 10a storage write target is approved and no metadata/userdata write is authorized.
+- Storage: retained pre-restore/pre-unlock facts show non-slotted `metadata` at `0x4000000` bytes and stock `/dev/block/by-name` mapping, and a host-side P-LAVENDER metadata-rootfs bundle is staged/reviewed. `docs/pixel-10a-rootfs-target-decision.md` records `metadata` as a planning target only; no Pixel 10a metadata/userdata write is approved.
