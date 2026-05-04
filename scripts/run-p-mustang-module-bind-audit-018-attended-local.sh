@@ -26,9 +26,9 @@ Options:
   -h, --help                   Show this help.
 
 Dry-run mode runs the remote P-MUSTANG artifact gate only; it does not speak,
-create board claims, create locks, or touch the phone. Execute mode still relies
-on the remote runner to enforce current P-MUSTANG board rows and build-machine
-locks before any phone command.
+create board claims, create locks, or touch the phone. Execute mode first checks
+the remote board operator status, then relies on the remote runner to enforce
+current P-MUSTANG board rows and build-machine locks before any phone command.
 EOF
 }
 
@@ -116,6 +116,23 @@ remote_readlink() {
     ssh "$BUILD_HOST" "readlink -f $(remote_quote "$path") 2>/dev/null" 2>/dev/null | tr -d '\r' || true
 }
 
+remote_summary_value() {
+    local key="$1"
+    local path="$2"
+
+    if [ -z "$path" ]; then
+        return
+    fi
+
+    ssh "$BUILD_HOST" "awk -F= -v key=$(remote_quote "$key") '\$1 == key { print substr(\$0, length(key) + 2); exit }' $(remote_quote "$path") 2>/dev/null" 2>/dev/null | tr -d '\r' || true
+}
+
+remote_board_operator_status() {
+    local board_file="$REMOTE_REPO/docs/d6-fleet/board.md"
+
+    ssh "$BUILD_HOST" "awk -F: '\$1 == \"Operator status\" { value = substr(\$0, index(\$0, \":\") + 1); gsub(/^[[:space:]]+|[[:space:]]+$/, \"\", value); print value; exit }' $(remote_quote "$board_file") 2>/dev/null" 2>/dev/null | tr -d '\r' || true
+}
+
 wait_for_hook_sentinel() {
     local deadline=$((SECONDS + HOOK_TIMEOUT_SECONDS))
 
@@ -188,6 +205,19 @@ if [ "$EXECUTE" != yes ]; then
     exit "$REMOTE_RC"
 fi
 
+REMOTE_OPERATOR_STATUS="$(remote_board_operator_status)"
+echo "remote_board_operator_status=${REMOTE_OPERATOR_STATUS:-missing}" | tee -a "$SUMMARY_FILE"
+case "${REMOTE_OPERATOR_STATUS:-missing}" in
+    missing|-)
+        echo "result=BLOCKED_REMOTE_OPERATOR_STATUS_MISSING" | tee -a "$SUMMARY_FILE"
+        exit 2
+        ;;
+    *unavailable*|*asleep*|*no-attended-runs*)
+        echo "result=BLOCKED_REMOTE_OPERATOR_UNAVAILABLE" | tee -a "$SUMMARY_FILE"
+        exit 2
+        ;;
+esac
+
 echo "remote_execute_command=$REMOTE_EXECUTE_CMD" >>"$SUMMARY_FILE"
 ssh "$BUILD_HOST" "$REMOTE_EXECUTE_CMD" >"$SSH_LOG" 2>&1 &
 REMOTE_PID="$!"
@@ -195,9 +225,29 @@ echo "remote_ssh_pid=$REMOTE_PID" | tee -a "$SUMMARY_FILE"
 echo "remote_ssh_log=$SSH_LOG" | tee -a "$SUMMARY_FILE"
 
 if ! wait_for_hook_sentinel; then
-    echo "result=FAIL_NO_FASTBOOT_BOOT_HOOK_SENTINEL" | tee -a "$SUMMARY_FILE"
+    set +e
     wait "$REMOTE_PID"
-    exit 1
+    REMOTE_RC=$?
+    set -e
+    RESOLVED_SUMMARY="$(remote_readlink "$REMOTE_LATEST_SUMMARY")"
+    REMOTE_RESULT="$(remote_summary_value result "$RESOLVED_SUMMARY")"
+    {
+        echo "wrapper_summary=$RESOLVED_SUMMARY"
+        echo "remote_exit_code=$REMOTE_RC"
+        echo "remote_result=${REMOTE_RESULT:-missing}"
+    } | tee -a "$SUMMARY_FILE"
+    case "${REMOTE_RESULT:-missing}" in
+        BLOCKED_OPERATOR_UNAVAILABLE)
+            echo "result=BLOCKED_REMOTE_OPERATOR_UNAVAILABLE" | tee -a "$SUMMARY_FILE"
+            ;;
+        BLOCKED_*)
+            echo "result=BLOCKED_REMOTE_RUN_EXITED_BEFORE_HOOK" | tee -a "$SUMMARY_FILE"
+            ;;
+        *)
+            echo "result=FAIL_NO_FASTBOOT_BOOT_HOOK_SENTINEL" | tee -a "$SUMMARY_FILE"
+            ;;
+    esac
+    exit "$REMOTE_RC"
 fi
 
 echo "fastboot_boot_hook_seen=1" | tee -a "$SUMMARY_FILE"
