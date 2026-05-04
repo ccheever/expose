@@ -195,6 +195,7 @@ mustang_018_gate_gap_count="$(value_or_missing mustang_018_gate_gap_count "$STAT
 preflight_status="$(value_or_missing mustang_018_attended_preflight_status "$STATUS_FILE")"
 preflight_gap_count="$(value_or_missing mustang_018_attended_preflight_gap_count "$STATUS_FILE")"
 preflight_gaps="$(value_or_missing mustang_018_attended_preflight_gaps "$STATUS_FILE")"
+wakeup_packet_command="$(value_or_missing mustang_018_wakeup_packet_command "$STATUS_FILE")"
 source_ref="$(value_or_missing mustang_018_source_ref "$STATUS_FILE")"
 source_ref_status="$(value_or_missing mustang_018_source_ref_status "$STATUS_FILE")"
 summary_source_ref="$(value_or_missing mustang_018_summary_source_ref "$STATUS_FILE")"
@@ -245,6 +246,7 @@ fi
     echo "mustang_018_attended_preflight_status=$preflight_status"
     echo "mustang_018_attended_preflight_gap_count=$preflight_gap_count"
     echo "mustang_018_attended_preflight_gaps=$preflight_gaps"
+    echo "mustang_018_wakeup_packet_command=$wakeup_packet_command"
     echo "blocker_summary_result=$blocker_result"
     echo "operator_blocker=$operator_blocker"
     echo "gate_blocker=$gate_blocker"
@@ -289,6 +291,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - 018 gate gaps: \`$mustang_018_gate_gap_count\`
 - Attended preflight: \`$preflight_status\`
 - Attended preflight gaps: \`$preflight_gap_count\`
+- Wake-up packet command: \`$wakeup_packet_command\`
 - Source ref: \`$source_ref\`
 - Source-ref blocker: \`$source_ref_blocker\` (\`$source_ref_blockers\`)
 - D6 audit: \`$d6_audit_result\` / gaps \`$d6_audit_gap_count\`

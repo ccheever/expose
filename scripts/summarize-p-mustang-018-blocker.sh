@@ -76,6 +76,7 @@ preflight_status="$(field_value mustang_018_attended_preflight_status final_must
 preflight_gap_count="$(field_value mustang_018_attended_preflight_gap_count final_mustang_018_attended_preflight_gap_count)"
 preflight_gaps="$(field_value mustang_018_attended_preflight_gaps final_mustang_018_attended_preflight_gaps)"
 claim_plan_command="$(field_value mustang_018_claim_plan_command final_mustang_018_claim_plan_command)"
+wakeup_packet_command="$(field_value mustang_018_wakeup_packet_command final_mustang_018_wakeup_packet_command)"
 execute_command="$(field_value mustang_018_attended_execute_command final_mustang_018_attended_execute_command)"
 ready_check="$(field_value mustang_018_preflight_ready_check final_mustang_018_preflight_ready_check)"
 required_board_resources="$(field_value mustang_018_required_board_resources final_mustang_018_required_board_resources)"
@@ -186,6 +187,7 @@ mustang_018_review_packet_next_action=$review_packet_next_action
 mustang_018_review_packet_phone_run_authorized=$review_packet_phone_run_authorized
 mustang_018_review_packet_remote_summary=$review_packet_remote_summary
 claim_plan_command=$claim_plan_command
+wakeup_packet_command=$wakeup_packet_command
 preflight_ready_check=$ready_check
 execute_command=$execute_command
 EOF
