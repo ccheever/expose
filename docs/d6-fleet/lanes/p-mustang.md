@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T14:34:01Z
+Updated: 2026-05-04T14:38:44Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -129,7 +129,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T14:15:58Z | wake-up contract fixture | ready, no phone run | `docs/d6-fleet/runs/20260504T141558Z-p-mustang-018-wakeup-contract-test.md` | The attended-preflight fixture now compares status fields against the generated 018 claim plan so resource lists and wake-up commands cannot drift silently |
 | 2026-05-04T14:21:40Z | attended launcher preflight summary | blocked, no phone run | `docs/d6-fleet/runs/20260504T142140Z-p-mustang-attended-launcher-preflight-summary.md` | The Mac attended launcher now runs the remote no-device preflight, writes a local blocker summary, and exits before remote runner or `say` if 018 is not ready |
 | 2026-05-04T14:26:38Z | watcher blocker environment | blocked, no phone run | `docs/d6-fleet/runs/20260504T142638Z-p-mustang-watch-blocker-env.md` | Status-change command environments now include `P_MUSTANG_BLOCKER_SUMMARY_FILE`, and watcher stdout prints `blocker_summary_file=...` |
-| 2026-05-04T14:34:01Z | 018 review packet | ready, no phone run | `docs/d6-fleet/runs/20260504T143225Z-p-mustang-018-review-packet.md` | Added `scripts/review-p-mustang-018-and-plan-next.sh`, which runs the Porcelain 018 reviewer and next-action classifier into a single packet; synthetic tests cover supplier follow-up, review gaps, and inconclusive source-review results |
+| 2026-05-04T14:34:01Z | 018 review packet | ready, no phone run | `docs/d6-fleet/runs/20260504T143225Z-p-mustang-018-review-packet.md` | Added `scripts/review-p-mustang-018-and-plan-next.sh`, which runs the Porcelain 018 reviewer and next-action classifier into a single packet; local and build-machine synthetic tests cover supplier follow-up, review gaps, inconclusive source-review, and default `latest` packet output |
 
 ## Risks
 

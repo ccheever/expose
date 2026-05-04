@@ -59,6 +59,27 @@ PASS inconclusive_source_review packet_result=BLOCKED_INCONCLUSIVE_SOURCE_REVIEW
 PASS default_output latest_packet=READY_SUPPLIER_DEFER_FOLLOWUP
 ```
 
+Build-machine verification after pushing commit `0531c38`:
+
+```text
+git pull --ff-only origin main
+bash -n scripts/review-p-mustang-018-and-plan-next.sh scripts/test-p-mustang-018-review-packet.sh
+./scripts/test-p-mustang-018-review-packet.sh
+PASS supplier_followup packet_result=READY_SUPPLIER_DEFER_FOLLOWUP
+PASS review_gaps packet_result=BLOCKED_REVIEW_GAPS
+PASS inconclusive_source_review packet_result=BLOCKED_INCONCLUSIVE_SOURCE_REVIEW
+PASS default_output latest_packet=READY_SUPPLIER_DEFER_FOLLOWUP
+```
+
+The post-sync no-device status sample
+`/tmp/p-mustang-post-review-packet-status-20260504T143825Z.txt` still exits
+`3` with `lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY`,
+`mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`,
+`mustang_018_gate_gap_count=0`,
+`mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING`,
+`mustang_018_attended_preflight_gap_count=17`, and
+`d6_audit_result=FAIL_D6_INCOMPLETE` / `d6_audit_gap_count=29`.
+
 ## Result
 
 Ready. P-MUSTANG remains blocked on operator availability and fresh P-MUSTANG

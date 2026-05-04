@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-04T14:34:01Z
+Updated: 2026-05-04T14:38:44Z
 Operator status: unavailable-asleep-no-attended-runs
 
 ## Resource Claims
