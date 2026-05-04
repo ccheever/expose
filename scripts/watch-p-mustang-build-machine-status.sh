@@ -167,6 +167,10 @@ write_progress() {
         echo "next_p_mustang_action=${last_next_p_mustang_action:-missing}"
         echo "mustang_018_result=${last_mustang_018_result:-missing}"
         echo "mustang_018_gate_gap_count=${last_mustang_018_gate_gap_count:-missing}"
+        echo "mustang_018_probe_boot_status=${last_mustang_018_probe_boot_status:-missing}"
+        echo "mustang_018_probe_boot_policy=${last_mustang_018_probe_boot_policy:-missing}"
+        echo "mustang_018_probe_boot_policy_status=${last_mustang_018_probe_boot_policy_status:-missing}"
+        echo "mustang_018_probe_boot_force_usb_comm_capable=${last_mustang_018_probe_boot_force_usb_comm_capable:-missing}"
         echo "mustang_018_board_operator_status=${last_mustang_018_board_operator_status:-missing}"
         echo "mustang_018_board_operator_lane=${last_mustang_018_board_operator_lane:-missing}"
         echo "mustang_018_board_powered-hub-keyboard_lane=${last_mustang_018_board_powered_hub_keyboard_lane:-missing}"
@@ -226,6 +230,10 @@ summary_set_final_mustang_fields() {
     summary_set final_next_p_mustang_action "${last_next_p_mustang_action:-missing}"
     summary_set final_mustang_018_result "${last_mustang_018_result:-missing}"
     summary_set final_mustang_018_gate_gap_count "${last_mustang_018_gate_gap_count:-missing}"
+    summary_set final_mustang_018_probe_boot_status "${last_mustang_018_probe_boot_status:-missing}"
+    summary_set final_mustang_018_probe_boot_policy "${last_mustang_018_probe_boot_policy:-missing}"
+    summary_set final_mustang_018_probe_boot_policy_status "${last_mustang_018_probe_boot_policy_status:-missing}"
+    summary_set final_mustang_018_probe_boot_force_usb_comm_capable "${last_mustang_018_probe_boot_force_usb_comm_capable:-missing}"
     summary_set final_mustang_018_board_operator_status "${last_mustang_018_board_operator_status:-missing}"
     summary_set final_mustang_018_board_operator_lane "${last_mustang_018_board_operator_lane:-missing}"
     summary_set final_mustang_018_board_powered-hub-keyboard_lane "${last_mustang_018_board_powered_hub_keyboard_lane:-missing}"
@@ -276,6 +284,10 @@ run_status_change_command() {
         P_MUSTANG_NEXT_ACTION="$last_next_p_mustang_action" \
         P_MUSTANG_018_RESULT="$last_mustang_018_result" \
         P_MUSTANG_018_GATE_GAP_COUNT="$last_mustang_018_gate_gap_count" \
+        P_MUSTANG_018_PROBE_BOOT_STATUS="$last_mustang_018_probe_boot_status" \
+        P_MUSTANG_018_PROBE_BOOT_POLICY="$last_mustang_018_probe_boot_policy" \
+        P_MUSTANG_018_PROBE_BOOT_POLICY_STATUS="$last_mustang_018_probe_boot_policy_status" \
+        P_MUSTANG_018_PROBE_BOOT_FORCE_USB_COMM_CAPABLE="$last_mustang_018_probe_boot_force_usb_comm_capable" \
         P_MUSTANG_018_BOARD_OPERATOR_STATUS="$last_mustang_018_board_operator_status" \
         P_MUSTANG_018_BOARD_OPERATOR_LANE="$last_mustang_018_board_operator_lane" \
         P_MUSTANG_018_BOARD_POWERED_HUB_KEYBOARD_LANE="$last_mustang_018_board_powered_hub_keyboard_lane" \
@@ -375,6 +387,10 @@ last_exit_code=missing
 last_next_p_mustang_action=missing
 last_mustang_018_result=missing
 last_mustang_018_gate_gap_count=missing
+last_mustang_018_probe_boot_status=missing
+last_mustang_018_probe_boot_policy=missing
+last_mustang_018_probe_boot_policy_status=missing
+last_mustang_018_probe_boot_force_usb_comm_capable=missing
 last_mustang_018_board_operator_status=missing
 last_mustang_018_board_operator_lane=missing
 last_mustang_018_board_powered_hub_keyboard_lane=missing
@@ -444,6 +460,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_next_p_mustang_action="$(summary_value next_p_mustang_action "$status_file")"
         last_mustang_018_result="$(summary_value mustang_018_result "$status_file")"
         last_mustang_018_gate_gap_count="$(summary_value mustang_018_gate_gap_count "$status_file")"
+        last_mustang_018_probe_boot_status="$(summary_value mustang_018_probe_boot_status "$status_file")"
+        last_mustang_018_probe_boot_policy="$(summary_value mustang_018_probe_boot_policy "$status_file")"
+        last_mustang_018_probe_boot_policy_status="$(summary_value mustang_018_probe_boot_policy_status "$status_file")"
+        last_mustang_018_probe_boot_force_usb_comm_capable="$(summary_value mustang_018_probe_boot_force_usb_comm_capable "$status_file")"
         last_mustang_018_board_operator_status="$(summary_value mustang_018_board_operator_status "$status_file")"
         last_mustang_018_board_operator_lane="$(summary_value mustang_018_board_operator_lane "$status_file")"
         last_mustang_018_board_powered_hub_keyboard_lane="$(summary_value mustang_018_board_powered-hub-keyboard_lane "$status_file")"
@@ -498,6 +518,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_next_p_mustang_action=missing
         last_mustang_018_result=missing
         last_mustang_018_gate_gap_count=missing
+        last_mustang_018_probe_boot_status=missing
+        last_mustang_018_probe_boot_policy=missing
+        last_mustang_018_probe_boot_policy_status=missing
+        last_mustang_018_probe_boot_force_usb_comm_capable=missing
         last_mustang_018_board_operator_status=missing
         last_mustang_018_board_operator_lane=missing
         last_mustang_018_board_powered_hub_keyboard_lane=missing
