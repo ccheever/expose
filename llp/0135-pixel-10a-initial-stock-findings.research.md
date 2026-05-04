@@ -458,6 +458,21 @@ the early bind/order/dependency point rather than simple absence from the
 factory image. Stock `init_boot_b` restore returned Android with
 `sys.boot_completed=1`, build `CP1A.260405.005`, and slot `_b`.
 
+After the H005 run, a host-only module-order review found that the stock
+`vendor_boot_16k` module load list includes `i2c-exynos5.ko` and
+`i2c-acpm.ko`, while H003/H005's evidence-retaining 73-entry list omitted both.
+The reviewed H006 artifact is recorded in
+`docs/d6-fleet/runs/20260504T110146Z-p-lavender-exynos-d1d4-handoff-006-artifact-review.md`.
+Artifact `handoff-006` uses `init_boot.img` SHA
+`dfd8ed1a672284be62749972480ed88a923c903d146abeaa932e8611b31b4451` and keeps
+the same H005 source/marker set while adding exactly `i2c-exynos5.ko` and
+`i2c-acpm.ko` after `max77779_contaminant.ko`. Its 75-entry module-list SHA is
+`c3719cdf652f9f4a852a7ba23a0d398e80dda16acb7a250e6e97779d8edacd95`.
+Supplier-bind diagnostics, USB role forcing, payloads, and metadata/rootfs
+writes remain disabled. No H006 phone run was started because the operator was
+unavailable/asleep; future execution requires fresh board claims and the same
+reversible restore gate as H005.
+
 ## Stock Init Boot Component Analysis
 
 Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
@@ -506,13 +521,12 @@ copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
 
 ## Next Updates
 
-1. Make the next P-LAVENDER step host-only: inspect H005's missing panel,
-   decon, PHY, TCPC, DWC3, and USB bind points and design one narrower
-   discriminator before any further phone run.
-2. Use the H005 `stal*` markers to target the `108d0000.hsi2c` / `6-0025` /
-   `11100000.phy` I2C supplier question and the Exynos DRM chain one read-only
-   diagnostic at a time; do not repeat H005 unchanged and do not repeat H004's
-   broad module expansion.
+1. Keep H006 host-reviewed only while the operator is unavailable. Do not run
+   phone writes, boot cycles, or recovery-sensitive commands unattended.
+2. When the operator is available and fresh board claims exist, use the H006
+   `stal*` markers to test whether the stock `i2c-exynos5.ko` /
+   `i2c-acpm.ko` addition advances the `108d0000.hsi2c` / `6-0025` /
+   `11100000.phy` chain without H004's broad module expansion.
 3. Keep metadata-rootfs writes blocked until visible shell/input proof,
    destructive-write claims, and explicit approval exist.
 4. Promote this LLP to Active only after the Pixel 10a stock, restore,

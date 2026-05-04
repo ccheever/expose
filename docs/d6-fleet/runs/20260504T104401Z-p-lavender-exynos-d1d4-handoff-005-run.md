@@ -45,6 +45,8 @@ step, keyboard input, or display-only proof was attempted.
   `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T104401Z/manual-stock-restore-20260504T104655Z.txt`
 - Post-restore stock verification:
   `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T104401Z/post-restore-stock-verify-20260504T104802Z.txt`
+- Post-restore retained logcat attempt:
+  `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T104401Z/post-restore-logcat-L-20260504T105342Z.txt`
 
 Capture hashes:
 
@@ -56,6 +58,9 @@ f36f5a897c7fe963e6fdb158bcd6fa3986681341cf2223bb62dc08c32396661d  getprop.txt
 aeae5e777c8d6cc441f9037353f3658ce0cdc62f689ad36232f61390e0cf2ebb  ps.txt
 48304aa5fccc5dbc55dd7887af7cafbc3a5539c695a9cdf2e1a8ec2aceca343b  stallion-supplier-nodes.txt
 ```
+
+The later `logcat -b all -d -L` attempt produced no retained `stage0`,
+`stallion`, or `expose` lines; the filtered file is empty.
 
 ## Run Summary
 
