@@ -1,0 +1,85 @@
+#!/bin/bash
+# Expose OS - regression test for manifest-backed P-MUSTANG D6 status
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+INTAKE="$SCRIPT_DIR/check-p-mustang-max77759-intake.sh"
+MANIFEST="$REPO_ROOT/docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template"
+
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-status-d6-manifest-test.XXXXXX")"
+trap 'rm -rf "$tmp_dir"' EXIT
+
+write_split_fixture() {
+    local dir="$1"
+    local prefix="$2"
+
+    mkdir -p "$dir"
+    : >"$dir/$prefix-marker-done.txt"
+    printf 'usb1\nusb2\n1-0:1.0\n2-0:1.0\n' >"$dir/$prefix-usb-devices-t60.txt"
+    printf 'xhci-hcd.3.auto\n' >"$dir/$prefix-c400-children-t60.txt"
+    printf 'normal\n' >"$dir/$prefix-typec-orientation-t60.txt"
+    printf 'host\n' >"$dir/$prefix-c450-role-t60.txt"
+    printf 'host\n' >"$dir/$prefix-desired-role-t60.txt"
+    printf '[device] host\n' >"$dir/$prefix-typec-data-t60.txt"
+    printf '[sink] source\n' >"$dir/$prefix-typec-power-t60.txt"
+    : >"$dir/$prefix-kmsg-usb-t60.txt"
+}
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file"
+}
+
+assert_value() {
+    local key="$1"
+    local expected="$2"
+    local file="$3"
+    local actual
+
+    actual="$(summary_value "$key" "$file")"
+    if [ "$actual" != "$expected" ]; then
+        echo "FAIL $key expected $expected got ${actual:-missing}" >&2
+        echo "status_file=$file" >&2
+        exit 1
+    fi
+}
+
+baseline_dir="$tmp_dir/baseline"
+candidate_dir="$tmp_dir/candidate"
+status_file="$tmp_dir/intake-status.txt"
+
+write_split_fixture "$baseline_dir" baseline
+write_split_fixture "$candidate_dir" candidate
+
+set +e
+"$INTAKE" \
+    --baseline-dir "$baseline_dir" \
+    --baseline-prefix baseline \
+    --candidate-dir "$candidate_dir" \
+    --candidate-prefix candidate \
+    --skip-artifacts \
+    --skip-green-chain \
+    --skip-green-status \
+    --skip-green-max77759-review \
+    --rootfs-bundle "$tmp_dir/missing-rootfs-bundle" \
+    --status-file "$status_file" >/dev/null 2>&1
+rc=$?
+set -e
+
+if [ "$rc" -ne 3 ]; then
+    echo "FAIL expected intake exit 3 for blocked synthetic split, got $rc" >&2
+    exit 1
+fi
+
+assert_value d6_manifest "$MANIFEST" "$status_file"
+assert_value d6_audit_result FAIL_D6_INCOMPLETE "$status_file"
+assert_value d6_audit_pass_count 5 "$status_file"
+assert_value d6_audit_gap_count 26 "$status_file"
+assert_value d6_audit_exit_status 3 "$status_file"
+assert_value intake_result BLOCKED_NO_READY_GREEN_CANDIDATE "$status_file"
+
+echo "PASS p-mustang-status-d6-manifest"
