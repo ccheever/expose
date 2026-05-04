@@ -10,12 +10,20 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/images"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+PIXEL_PROBE_SUBDIR="${PIXEL_PROBE_SUBDIR:-pixel-10-pro-xl}"
+PIXEL_FACTORY_SUBDIR="${PIXEL_FACTORY_SUBDIR:-$PIXEL_PROBE_SUBDIR}"
+PIXEL_FACTORY_BUNDLE_GLOB="${PIXEL_FACTORY_BUNDLE_GLOB:-mustang-*}"
+PIXEL_STOCK_FACTORY_BUNDLE="${PIXEL_STOCK_FACTORY_BUNDLE:-mustang-cp1a.260405.005-factory-7d9d8273}"
+PIXEL_IMAGE_LABEL="${PIXEL_IMAGE_LABEL:-$PIXEL_PROBE_SUBDIR}"
+PIXEL_PROBE_TAG_PREFIX="${PIXEL_PROBE_TAG_PREFIX:-pixel10xl}"
+PIXEL_SUMMARY_LABEL="${PIXEL_SUMMARY_LABEL:-pixel-common-gki-init-boot-wrapper-probe}"
+STAGED_BUNDLE_DIR="${STAGED_BUNDLE_DIR:-}"
 
 DEFAULT_PROBE_BOOT_IMAGE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img"
 PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-$DEFAULT_PROBE_BOOT_IMAGE}"
-STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img}"
-PROBE_INIT_BOOT_IMAGE="${PROBE_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/images/pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.img}"
-SUMMARY_PATH="${SUMMARY_PATH:-$OUTPUT_ROOT/pixel-common-gki-init-boot-wrapper-probe-$STAMP.summary.txt}"
+STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/$PIXEL_FACTORY_SUBDIR/factory-images/$PIXEL_STOCK_FACTORY_BUNDLE/unpacked/image/init_boot.img}"
+PROBE_INIT_BOOT_IMAGE="${PROBE_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/images/$PIXEL_IMAGE_LABEL-common-gki-init-boot-wrapper-probe.img}"
+SUMMARY_PATH="${SUMMARY_PATH:-$OUTPUT_ROOT/$PIXEL_SUMMARY_LABEL-$STAMP.summary.txt}"
 AVBTOOL_CACHE_DIR="${AVBTOOL_CACHE_DIR:-$EXPOSE_BUILD_ROOT/tools}"
 SKIP_INIT_BOOT_BUILD="${SKIP_INIT_BOOT_BUILD:-0}"
 
@@ -298,12 +306,13 @@ capture_probe_evidence() {
         TARGET_PROCESS_PREFIX="$TARGET_PROCESS_PREFIX" \
         PROBE_LABEL="common-gki-init-boot-wrapper-$WRAPPER_MODE" \
         PROBE_BOOT_IMAGE="$PROBE_BOOT_IMAGE" \
+        PIXEL_PROBE_SUBDIR="$PIXEL_PROBE_SUBDIR" \
         WAIT_FOR_ADB_SECONDS="$WAIT_FOR_ADB_SECONDS" \
         WAIT_FOR_BOOT_COMPLETED_SECONDS="$wait_boot_completed" \
         "$SCRIPT_DIR/collect-pixel-10-pro-xl-probe-evidence.sh"
     } >>"$SUMMARY_PATH" 2>&1
 
-    readlink -f "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence/latest"
+    readlink -f "$EXPOSE_BUILD_ROOT/firmware/$PIXEL_PROBE_SUBDIR/probe-evidence/latest"
 }
 
 require_command adb
@@ -370,6 +379,12 @@ trap restore_stock_if_needed EXIT
 {
     echo "timestamp_utc=$STAMP"
     echo "summary_path=$SUMMARY_PATH"
+    echo "pixel_probe_subdir=$PIXEL_PROBE_SUBDIR"
+    echo "pixel_factory_subdir=$PIXEL_FACTORY_SUBDIR"
+    echo "pixel_factory_bundle_glob=$PIXEL_FACTORY_BUNDLE_GLOB"
+    echo "pixel_stock_factory_bundle=$PIXEL_STOCK_FACTORY_BUNDLE"
+    echo "pixel_image_label=$PIXEL_IMAGE_LABEL"
+    echo "pixel_probe_tag_prefix=$PIXEL_PROBE_TAG_PREFIX"
     echo "probe_boot_image=$PROBE_BOOT_IMAGE"
     echo "probe_boot_image_sha256=$(sha256_file "$PROBE_BOOT_IMAGE")"
     echo "stock_init_boot_image=$STOCK_INIT_BOOT_IMAGE"
@@ -427,6 +442,12 @@ trap restore_stock_if_needed EXIT
 assert_adb_product
 
 if [ "$SKIP_INIT_BOOT_BUILD" != "1" ]; then
+    PIXEL_FACTORY_SUBDIR="$PIXEL_FACTORY_SUBDIR" \
+    PIXEL_FACTORY_BUNDLE_GLOB="$PIXEL_FACTORY_BUNDLE_GLOB" \
+    PIXEL_IMAGE_LABEL="$PIXEL_IMAGE_LABEL" \
+    PIXEL_PROBE_TAG_PREFIX="$PIXEL_PROBE_TAG_PREFIX" \
+    STAGED_BUNDLE_DIR="$STAGED_BUNDLE_DIR" \
+    STOCK_INIT_BOOT_IMAGE="$STOCK_INIT_BOOT_IMAGE" \
     WRAPPER_MODE="$WRAPPER_MODE" \
     RAMDISK_PROP_KEY="$CONTROL_PROP_KEY" \
     RAMDISK_PROP_VALUE="$CONTROL_PROP_VALUE" \

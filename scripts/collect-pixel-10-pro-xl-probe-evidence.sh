@@ -6,7 +6,8 @@
 set -euo pipefail
 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
-OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence"
+PIXEL_PROBE_SUBDIR="${PIXEL_PROBE_SUBDIR:-pixel-10-pro-xl}"
+OUTPUT_ROOT="${PROBE_EVIDENCE_ROOT:-$EXPOSE_BUILD_ROOT/firmware/$PIXEL_PROBE_SUBDIR/probe-evidence}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTPUT_DIR="$OUTPUT_ROOT/$STAMP"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-120}"
@@ -243,7 +244,7 @@ wait_for_adb_shell() {
 
         if fastboot_has_device; then
             echo "ERROR: Probe did not return to Android; device is visible in fastboot mode." >&2
-            echo "Use ./scripts/capture-pixel-10-pro-xl-bootloader-state.sh to capture the fastboot-visible state." >&2
+            echo "Use ./scripts/capture-pixel-10-pro-xl-bootloader-state.sh with the matching PIXEL_BOOTLOADER_SUBDIR and expected-product overrides to capture the fastboot-visible state." >&2
             exit 1
         fi
 
@@ -296,6 +297,7 @@ ln -sfn "$STAMP" "$OUTPUT_ROOT/latest"
 
 {
     echo "timestamp_utc=$STAMP"
+    echo "pixel_probe_subdir=$PIXEL_PROBE_SUBDIR"
     echo "serial=$(adb get-serialno)"
     echo "adb_state=$(adb get-state 2>/dev/null | trim_cr || true)"
     echo "boot_completed=$(adb shell getprop sys.boot_completed | trim_cr)"
