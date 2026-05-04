@@ -1,0 +1,199 @@
+#!/bin/bash
+# Expose OS - fixture tests for P-MUSTANG 018 attended preflight status.
+# @ref LLP 0134#p-mustang - Porcelain phone work must fail closed until operator, board claims, and locks align.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+
+future_utc() {
+    date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null && return
+    date -u -v+1H +%Y-%m-%dT%H:%M:%SZ
+}
+
+past_utc() {
+    date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null && return
+    date -u -v-1H +%Y-%m-%dT%H:%M:%SZ
+}
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+assert_eq() {
+    local label="$1"
+    local expected="$2"
+    local actual="$3"
+
+    if [ "$actual" != "$expected" ]; then
+        echo "FAIL $label: expected '$expected', got '$actual'" >&2
+        exit 1
+    fi
+}
+
+assert_contains() {
+    local label="$1"
+    local needle="$2"
+    local haystack="$3"
+
+    case "$haystack" in
+        *"$needle"*) ;;
+        *)
+            echo "FAIL $label: expected '$haystack' to contain '$needle'" >&2
+            exit 1
+            ;;
+    esac
+}
+
+write_board() {
+    local path="$1"
+    local operator_status="$2"
+
+    {
+        echo "# Synthetic P-MUSTANG Board"
+        echo
+        echo "Updated: 2099-01-01T00:00:00Z"
+        echo "Operator status: $operator_status"
+    } >"$path"
+}
+
+write_green_fixtures() {
+    local root="$1"
+    local status="$root/green-status.txt"
+    local progress="$root/green-progress.txt"
+    local summary="$root/green-summary.txt"
+
+    {
+        echo "lane_status=READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN"
+        echo "recapture_result=DRY_RUN_ADB_READY"
+        echo "qualification_result=DRY_RUN_READY_FOR_EXECUTE"
+        echo "max77759_result=BLOCKED_GATES_INCOMPLETE"
+        echo "max77759_gate_gap_count=1"
+        echo "d6_audit_result=FAIL_D6_INCOMPLETE"
+        echo "d6_audit_gap_count=25"
+        echo "d6_audit_pass_count=6"
+    } >"$status"
+    {
+        echo "checker_rc=0"
+        echo "status_file=$status"
+        echo "lane_status=READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN"
+        echo "last_action=none"
+        echo "last_action_result=none"
+    } >"$progress"
+    {
+        echo "final_result=PASS_QUALIFICATION_SMOKE"
+        echo "exit_status=0"
+        echo "action=qualification_chain_execute"
+        echo "action_result=PASS_QUALIFICATION_SMOKE"
+    } >"$summary"
+}
+
+write_mustang_summary() {
+    local path="$1"
+    local expires="$2"
+    local lock_pixel_lane="$3"
+
+    {
+        echo "result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE"
+        echo "gate_gap_count=0"
+        echo "probe_init_boot_status=pass"
+        echo "probe_boot_status=pass"
+        echo "probe_boot_expected_sha256=38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3"
+        echo "probe_boot_actual_sha256=38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3"
+        echo "probe_boot_policy=neutral_common_gki_no_force_usb_comm"
+        echo "probe_boot_policy_status=pass"
+        echo "probe_boot_force_usb_comm_capable=no"
+        echo "probe_boot_cmdline_append=rdinit=/expose-init init=/expose-init expose.probe=pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002 panic=30"
+        echo "artifact_sha256s_status=pass"
+        echo "board_operator_status=available-attended-window"
+        echo "board_operator_lane=P-MUSTANG"
+        echo "board_operator_expires=$expires"
+        echo "board_powered-hub-keyboard_lane=P-MUSTANG"
+        echo "board_powered-hub-keyboard_expires=$expires"
+        echo "board_build-machine-adb-server_lane=P-MUSTANG"
+        echo "board_build-machine-adb-server_expires=$expires"
+        echo "board_build-machine-fastboot_lane=P-MUSTANG"
+        echo "board_build-machine-fastboot_expires=$expires"
+        echo "board_build-machine-usb-p-mustang_lane=P-MUSTANG"
+        echo "board_build-machine-usb-p-mustang_expires=$expires"
+        echo "board_pixel-destructive-write_lane=P-MUSTANG"
+        echo "board_pixel-destructive-write_expires=$expires"
+        echo "lock_build-machine-adb-server_lane=P-MUSTANG"
+        echo "lock_build-machine-adb-server_owner_file=/tmp/synthetic/build-machine-adb-server/owner"
+        echo "lock_build-machine-fastboot_lane=P-MUSTANG"
+        echo "lock_build-machine-fastboot_owner_file=/tmp/synthetic/build-machine-fastboot/owner"
+        echo "lock_build-machine-usb-p-mustang_lane=P-MUSTANG"
+        echo "lock_build-machine-usb-p-mustang_owner_file=/tmp/synthetic/build-machine-usb-p-mustang/owner"
+        echo "lock_pixel-destructive-write_lane=$lock_pixel_lane"
+        echo "lock_pixel-destructive-write_owner_file=/tmp/synthetic/pixel-destructive-write/owner"
+    } >"$path"
+}
+
+run_case() {
+    local name="$1"
+    local operator_status="$2"
+    local expires="$3"
+    local lock_pixel_lane="$4"
+    local expected_status="$5"
+    local expected_gap_count="$6"
+    local expected_gap="${7:-}"
+    local case_dir="$TMP_ROOT/$name"
+    local board="$case_dir/board.md"
+    local mustang_summary="$case_dir/mustang-summary.txt"
+    local status_file="$case_dir/status.txt"
+    local log_file="$case_dir/stdout.log"
+    local rc=0
+    local actual_status
+    local actual_gap_count
+    local actual_gaps
+
+    mkdir -p "$case_dir"
+    write_board "$board" "$operator_status"
+    write_mustang_summary "$mustang_summary" "$expires" "$lock_pixel_lane"
+
+    set +e
+    BOARD_FILE="$board" \
+        EXPOSE_BUILD_ROOT="$TMP_ROOT/build" \
+        P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
+        P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
+        P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
+        P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
+        "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; then
+        echo "FAIL $name: unexpected checker rc $rc" >&2
+        cat "$log_file" >&2
+        exit 1
+    fi
+
+    actual_status="$(summary_value mustang_018_attended_preflight_status "$status_file")"
+    actual_gap_count="$(summary_value mustang_018_attended_preflight_gap_count "$status_file")"
+    actual_gaps="$(summary_value mustang_018_attended_preflight_gaps "$status_file")"
+
+    assert_eq "$name status" "$expected_status" "$actual_status"
+    assert_eq "$name gap count" "$expected_gap_count" "$actual_gap_count"
+    if [ -n "$expected_gap" ]; then
+        assert_contains "$name gaps" "$expected_gap" "$actual_gaps"
+    fi
+
+    echo "PASS $name status=$actual_status gaps=$actual_gap_count"
+}
+
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-preflight-test.XXXXXX")"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+mkdir -p "$TMP_ROOT/build" "$TMP_ROOT/logs"
+write_green_fixtures "$TMP_ROOT"
+
+FUTURE="$(future_utc)"
+PAST="$(past_utc)"
+
+run_case ready available-attended-window "$FUTURE" P-MUSTANG READY_FOR_018_ATTENDED_EXECUTE 0
+run_case operator_unavailable unavailable-asleep-no-attended-runs "$FUTURE" P-MUSTANG BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING 1 operator_unavailable
+run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_missing
+run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired
