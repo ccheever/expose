@@ -5,6 +5,7 @@
 **Systems:** Hardware, Tooling, Operations, Device Support, Recovery
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-05-01
+**Revised:** 2026-05-04
 **Related:** LLP 0107, LLP 0114, LLP 0116, LLP 0120, LLP 0123, LLP 0126, LLP 0129, LLP 0130, LLP 0132, docs/run-capsule.template.yaml, docs/nothing-phone-4a-pro-pink-windows-bench.md, docs/pixel-display-path-decision.md
 
 ## Summary
@@ -18,6 +19,7 @@ Two additional capabilities make the rig actually useful for our workflow:
 
 3. **USB switching where safe** so the agent can force USB2 re-enumeration or, with a CC-aware interposer, simulate cable detach/attach on the phone's primary USB-C port.
 4. **Deterministic, agent-friendly control protocol** over a single USB serial port from the host that owns the phone.
+5. **Optional D6 USB handoff instrumentation** so a rig can repeatedly move the phone between the build/control host and the powered hub/keyboard topology, timestamp that transition, and observe whether the phone actually becomes a USB host/source and enumerates HID input.
 
 The rig is per-phone-shaped but mechanically generic. The same design covers Nothing Phone (4a) Pro (Pink, Silver, Clear) and Pixel 10 Pro XL with only a 3D-printed cradle swap. It is complementary to LLP 0129 (Cynthion) and LLP 0132 (USB daemon trace oracle): Cynthion observes the *bus*; the trace oracle observes stock software ordering; this rig observes and drives the *human surfaces*. Together they collapse the "phone did nothing" failure space and give LLP 0130 a concrete path for promoting some attended runs to semi-attended.
 
@@ -50,6 +52,8 @@ capture again without a human standing at the bench.
 - Screen capture by external camera (USB UVC webcam pointed at the phone display).
 - Button actuation for power, volume-up, volume-down, both single-press and chord-hold.
 - Switched-USB control on the phone's primary USB-C port, limited to either legacy USB2 data switching or a validated CC-aware USB-C interposer.
+- A D6 handoff module, if built, that routes the phone's USB-C connection between the build/control host and a powered hub/keyboard path with CC/VBUS/backpower behavior documented.
+- Mounting, strain relief, and timestamp hooks for optional USB analyzers such as Cynthion, a USB-C power/PD meter, and a programmable HID keyboard.
 - A single agent-facing serial control protocol covering all of the above.
 - Physical mounts that keep the phone in fixed alignment relative to the camera, with replaceable cradles per device shape.
 - Per-host integration: the rig lives on the host that owns the phone (LLP 0126), and is addressed through a stable serial-port name on that host.
@@ -57,8 +61,8 @@ capture again without a human standing at the bench.
 ### Out of scope
 
 - Touch input on the screen. We are not building a robot finger that taps coordinates. This is safe for the current Pixel/Nothing recovery flows because the documented bootloader/recovery paths are power plus volume buttons; booted Android can still use `adb shell input`. If a future target requires touch for recovery, that is a separate workstream.
-- USB-C Power Delivery analysis. That belongs to a dedicated PD analyzer or to the existing Type-C and power-supply sysfs evidence.
-- Bus-level USB observation. That is LLP 0129 (Cynthion).
+- Full USB-C Power Delivery protocol analysis in the base rig. That belongs to a dedicated PD analyzer. A D6 handoff module should still expose a safe place to insert one and should at least log VBUS voltage/current if practical.
+- Bus-level USB observation in the base rig. That is LLP 0129 (Cynthion). The rig should, however, make Cynthion insertion mechanically and electrically practical in the keyboard leg.
 - Screen capture via DP Alt Mode / USB-C video out. Pixel may support it; Nothing (4a) Pro almost certainly does not. Camera capture is uniformly available across both, in every device state, so we standardize on it.
 - A production "lab" with N rigs and orchestration. We are building one rig that proves the design, then a second one if the first earns its keep.
 - Replacing the human for actually unbricking a phone. The rig drives the human-surface controls; QFIL/EDL/`NothingFlashTool` workflows still need a human host for the recovery itself.
@@ -118,16 +122,74 @@ capsule accordingly. Do not use it for D4 Type-C/PD conclusions. If D4 needs
 true detach/attach or source/sink role evidence, build design 2 and validate it
 against a sacrificial USB-C device before putting a phone in the loop.
 
+For D6, there is a third design target. It can be implemented in the first
+hardware batch or left as a mechanically provisioned add-on, but the base plate
+should reserve space and strain relief for it:
+
+3. **D6 keyboard handoff module.** The rig routes the phone-side USB-C cable
+   between two known paths: `control-host` and `powered-hub-keyboard`. The
+   `control-host` path is the ordinary build host used for `adb`, `fastboot`,
+   or `fastboot boot`. The `powered-hub-keyboard` path is a powered hub with a
+   fixed keyboard and, optionally, a programmable HID device or Cynthion
+   analyzer in-line. This design must be CC-aware or use an approved commercial
+   USB-C switch/KVM/dock topology whose CC, orientation, VBUS, and backpower
+   behavior are documented. It must fail open, avoid host-to-hub backfeed, and
+   allow hub power cycling independent of phone button actuation.
+
+The D6 handoff module is not allowed to claim "keyboard failed" unless it can
+also say which layer was observed: phone stayed sink/device, VBUS/source was
+absent, root hub never appeared, downstream hub never enumerated, HID interface
+never appeared, or HID reports appeared but the payload did not consume them.
+That distinction can come from a mix of phone-side sysfs, host-side logs,
+screen text, Cynthion/Packetry traces, and a simple USB-C power/PD logger.
+
 Useful commands after the design is chosen:
 
 - `usb data off; usb data on` - re-enumerate USB2 data without changing CC or
   power, only in the legacy design.
 - `usb detach 3000; usb attach` - full CC-aware detach/attach, only in the
   CC-aware design.
+- `usb route control-host` - connect the phone to the build/control host.
+- `usb route powered-hub-keyboard` - connect the phone to the powered hub and
+  keyboard path.
+- `hub power cycle 1000` - power-cycle only the downstream powered hub, if the
+  D6 handoff module supports it.
+- `usb observe` - report whatever the rig can directly observe: selected route,
+  hub power state, VBUS voltage/current, analyzer presence, and timestamp of the
+  last route change.
 
 The phone's "real" host USB cable plugs into the rig's host-side connector; the
 rig's phone-side USB-C plugs into the phone. The run capsule must state whether
-the USB path is absent, legacy USB2-only, or CC-aware.
+the USB path is absent, legacy USB2-only, CC-aware detach/attach, or D6
+keyboard handoff.
+
+### Subsystem 3b: USB observation and programmable input
+
+Cynthion is valuable, but it is not the switching element. Treat it as an
+optional analyzer or fake-HID endpoint that sits on the `powered-hub-keyboard`
+leg after the phone has actually become host/source.
+
+Recommended rig provisions:
+
+- A short, strain-relieved analyzer insertion point between the phone/handoff
+  module and the downstream keyboard path.
+- Room and power for Cynthion or another USB 2.0 high-speed analyzer, with the
+  analyzer control port connected to the same host that records rig evidence.
+- A very simple programmable HID keyboard option. This can be Cynthion via
+  FaceDancer, a Pico/Teensy HID board, or another known-good HID device. The
+  point is to type deterministic strings without relying on a human keyboard
+  after enumeration is proven.
+- A real physical keyboard remains in the topology. The fake keyboard removes
+  variability; it does not replace the final D6 proof that a normal USB-C
+  keyboard path can produce characters.
+- All USB observations should be timestamped against screenshot captures and
+  payload logs. "Switch happened at T+60.2 s, VBUS rose at T+60.5 s, root hub
+  appeared at T+61.1 s, HID descriptor at T+61.8 s, screen counter changed at
+  T+62.0 s" is the target evidence shape.
+
+If the first contractor cannot build the handoff module safely, still require
+the base rig to leave physical room, mounting holes, cable exits, and a wiring
+diagram so the module can be added without replacing the camera/button fixture.
 
 ### Subsystem 4: Microcontroller and protocol
 
@@ -262,6 +324,9 @@ Approximate, USD, sourced consumer-grade:
 | 3 x SG90 micro-servos | One per button | $10 |
 | Servo cams + silicone tips | Printed + cut | $5 |
 | USB2 data switch or CC-aware USB-C interposer | R2 design choice; naive relay is not acceptable for USB-C detach | $20-80 |
+| Optional D6 handoff module | CC-aware route to control host or powered hub/keyboard; analyzer-ready | TBD |
+| Optional USB analyzer / fake HID | Cynthion or simple programmable HID; not required for base R0/R1 | TBD |
+| Optional USB-C power/PD logger | Inline voltage/current/role evidence for handoff runs | TBD |
 | USB-C cables, short, known-good | One host-side, one phone-side | $15 |
 | Aluminum or printed base + cradle | Per-device cradle inserts printed | $20 |
 | Misc wiring, screws, perfboard | | $10 |
@@ -295,6 +360,22 @@ Two rigs (one for `build-machine`, one for the Windows bench) covers the entire 
 - Validate only the claims the chosen design actually supports: USB2 re-enumeration for the legacy design; detach/attach and role-sensitive behavior only for the CC-aware design.
 - Confirm the host daemon can wait for device-gone, device-present, `adb`, and `fastboot` events after switch actions. R2 is not complete if follow-up commands rely on fixed sleeps.
 
+### Phase R2b: D6 keyboard handoff module
+
+- Add or validate the `control-host` / `powered-hub-keyboard` route switch.
+- Validate against sacrificial USB-C devices first: a laptop/host as device,
+  a phone that is not part of the D6 fleet if available, then the sacrificial
+  lane phone named in the board.
+- Add a powered hub, fixed keyboard, hub power-cycle control, and optional
+  programmable HID.
+- Add Cynthion or another analyzer insertion point if available. The rig can
+  pass R2b without Cynthion only if it logs enough phone-side and power-side
+  state to distinguish "never became host/source" from "host/source but no HID."
+- Acceptance: a known USB host routed to the hub enumerates the keyboard; the
+  same host routed through the analyzer/fake-HID path sees deterministic HID
+  reports; switching back to `control-host` reacquires the expected host-side
+  USB device; all route changes are timestamped with screenshots.
+
 ### Phase R3: Pixel cradle
 
 - Print the Pixel 10 Pro XL cradle.
@@ -319,15 +400,28 @@ Each phase is independently useful. R0 alone gives us hands-off screen evidence 
 - **Force-press damage.** Servo throw is mechanically limited by the cradle geometry; the actuator cannot reach the screen. Tip material is silicone, not metal.
 - **Accidental factory reset.** Some chord holds (notably `power + vol-up + vol-down`) can trigger destructive flows. The protocol allows arbitrary chord syntax but the firmware refuses any chord that includes all three buttons simultaneously unless an explicit `unsafe` flag is set in the same command. The agent never sets it without an explicit reason recorded in the run log.
 - **USB switching during writes.** Cutting data mid-`fastboot flash` or mid-EDL transfer corrupts state. The agent protocol does not block this — that is the host's responsibility — but the rig records every USB-state change with a timestamp in its own log so post-hoc evidence shows whether a relay actuation overlapped a write.
+- **USB backpower / role conflict.** The D6 handoff path must not connect a
+  powered hub, build host, and phone in a way that lets one source backfeed
+  another. The safe states are explicit route selections, not passive Y-cables.
+  Any design that cannot explain CC, VBUS, shield/ground, ESD, and fail-open
+  behavior is rejected before a phone is connected.
+- **False keyboard conclusions.** A failed D6 handoff run must say what failed.
+  "Keyboard did not work" is not enough. The evidence must distinguish route
+  selection, power/source role, root-hub creation, downstream hub enumeration,
+  HID enumeration, and payload event consumption as separate layers.
 - **Camera blocking or drifting off the screen.** The camera arm is on a gooseneck and can be moved; its position is not mechanically enforced. Each session starts with a reference screenshot of the empty cradle or known bootloader screen and compares framing against a stored reference. If screenshots are blank, blurred, or shifted outside tolerance, the agent reports the drift rather than retrying blindly.
 - **Cradle mismatch.** A Pixel placed in a Nothing cradle would put the actuators on the wrong buttons. The agent's pre-run check should always: (a) confirm the rig's reported `id` matches the device-cradle pairing the run expects, and (b) take one screenshot before any actuation and confirm the visible UI matches the expected device.
 
 ## Open Questions
 
 1. **Which R2 switch design is actually needed?** If current work only needs host re-enumeration, legacy USB2 data switching is enough and safer. If the work needs attach/role/PD claims, build the CC-aware interposer and validate it separately.
-2. **Should the rig integrate with Cynthion?** Both are USB devices on the same host. They are independent today and probably should stay that way, but LLP 0132 may need synchronized "screenshot at scenario boundary" or "screenshot at bus reset" triggers.
-3. **One rig per device or one rig with swappable cradles?** Default plan above is one rig with swappable cradles, because it is cheaper and the cradle swap is fast. R0 includes a paper check before the mechanical base freezes; later contention can still justify a second rig.
-4. **Touch input later?** If we ever need to script taps in the bootloader UI on a phone whose volume rocker is dead, a single solenoid-driven stylus could be added. Defer until that need is real.
+2. **Should the first contractor build R2b or only provision for it?** D6 would
+   benefit from the handoff module now, but a bad USB-C switch is worse than no
+   switch. If the contractor is strong mechanically but weak on USB-C, require
+   the base rig to reserve space and contract the handoff module separately.
+3. **Should the rig integrate with Cynthion?** Both are USB devices on the same host. They are independent today and probably should stay that way, but LLP 0132 may need synchronized "screenshot at scenario boundary" or "screenshot at bus reset" triggers.
+4. **One rig per device or one rig with swappable cradles?** Default plan above is one rig with swappable cradles, because it is cheaper and the cradle swap is fast. R0 includes a paper check before the mechanical base freezes; later contention can still justify a second rig.
+5. **Touch input later?** If we ever need to script taps in the bootloader UI on a phone whose volume rocker is dead, a single solenoid-driven stylus could be added. Defer until that need is real.
 
 ## Relationship To Other LLPs
 

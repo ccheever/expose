@@ -8,7 +8,8 @@ through **How to apply**; do not include the internal context section.
 
 LLP 0131 started as a one- or two-rig plan. This job description is the
 current hiring scope: eight rigs, using the same core technical design,
-with a separately priced optional touchscreen-actuation proposal.
+with separately priced optional USB-C handoff/instrumentation and
+touchscreen-actuation proposals.
 
 ---
 
@@ -20,6 +21,15 @@ low-level operating system bring-up. This is a small-batch build of a
 specified design: camera capture, physical button actuation, and
 host-controlled USB re-enumeration. Repeatability, tidy wiring, and clear
 handoff docs matter more than inventing a novel mechanism.
+
+The base build includes only safe legacy USB re-enumeration. I also want
+serious applicants to price, or at least design for, an optional **USB-C
+keyboard handoff / instrumentation module**. That module is important for
+future work because some tests need the phone to move repeatably between a
+build/control host and a powered hub with a USB keyboard. If you are not
+comfortable designing safe USB-C switching, still leave mechanical space,
+mounting holes, strain relief, and a documented cable path so the module
+can be added later without rebuilding the camera/button fixture.
 
 The split is **4 Nothing-default rigs** and **4 Pixel-default rigs**.
 "Default" means the installed cradle at handoff, the label, and the final
@@ -59,6 +69,11 @@ cradle, with:
   that proves USB-C attach, role, CC, or PD behavior. The exact power/data
   topology must be documented and explicitly approved before phones are
   connected. No custom USB-C cable hacks or exposed backpower paths.
+- A **USB expansion area** on the base plate: leave room, mounting holes,
+  cable exits, and strain relief for an optional USB-C handoff module,
+  powered hub/keyboard path, inline USB-C power/PD meter, and/or USB
+  analyzer such as Cynthion. This provision is part of the base build even
+  if you do not bid the optional USB-C module.
 - A **3D-printed cradle insert per phone shape**: one for Nothing Phone
   (4a) Pro, one for Pixel 10 Pro XL. Inserts are interchangeable; the
   actuator and camera geometry stays fixed. Cradle swap should take ~30
@@ -123,8 +138,9 @@ phones as needed; you do not need to already own the target phones.
    procedure, cradle-swap verification procedure with a concrete tolerance
    (for example, calibration photo of screen + actuator-tip alignment),
    USB topology diagram, power-rail diagram (servo power, Pico power, and
-   how phone charging behaves during USB cycling), BOM with vendor links,
-   camera focus-lock procedure, build/flash instructions, serial-number
+   how phone charging behaves during USB cycling), base-plate USB expansion
+   area dimensions and mounting pattern, BOM with vendor links, camera
+   focus-lock procedure, build/flash instructions, serial-number
    provisioning steps, and photos of the finished rigs.
 6. **Source code in a repo I can clone** (GitHub fine; private invite
    acceptable) for firmware and helper scripts. Deliver under MIT or a
@@ -250,13 +266,86 @@ The base build does **not** depend on touch. If touch is not your
 specialty, just bid the base scope. Skipping touch does not hurt your
 base-build bid.
 
+### Optional bonus deliverable: USB-C keyboard handoff / instrumentation
+
+Also outside the base scope, but likely more important than touch for
+low-level phone bring-up: **a USB-C handoff module** that can route the
+phone between:
+
+- a build/control host path used for `adb`, `fastboot`, and probe booting;
+  and
+- a powered hub/keyboard path used when the phone is supposed to act as a
+  USB host and receive physical keyboard input.
+
+This is not the same as the base YKUSH-style USB re-enumeration path. The
+handoff module must be safe for USB-C power/role behavior. A naive relay or
+Y-cable that can backfeed a host, hub, or phone is not acceptable.
+
+Useful bid shapes:
+
+- **Design-for-later only:** included in the base build. Reserve physical
+  space and cable exits, document the intended route, and make sure the
+  camera/buttons/cradle will not need redesign when the USB-C module is
+  added.
+- **One-rig prototype:** a working handoff module on one rig, priced
+  separately. It can use an approved commercial USB-C switch/KVM/dock,
+  purpose-built interposer, or other safe topology if the CC, VBUS,
+  orientation, ESD, and backpower behavior are documented.
+- **Fleet rollout:** incremental price to add the proven handoff module to
+  the other 7 rigs.
+
+If you bid this, include:
+
+- The switching topology and exact parts. State whether the design is
+  true USB-C/CC-aware route switching, a commercial USB-C switch/KVM/dock
+  integration, or something else.
+- How the phone, build host, powered hub, keyboard, and optional analyzer
+  are connected in each state. Include an ASCII diagram if possible.
+- What protects against backpower and unsafe source/source connections.
+- Whether cable orientation is fixed, selectable, or irrelevant to your
+  design, and how the orientation is documented for repeatable runs.
+- Whether the downstream hub can be power-cycled independently.
+- What the host can command: for example `usb route control-host`,
+  `usb route powered-hub-keyboard`, `hub power cycle`, and `usb observe`.
+- What the rig can observe directly: selected route, hub power state,
+  VBUS voltage/current, attached analyzer presence, timestamps, etc.
+- Where an inline USB-C power/PD meter or analyzer can be inserted without
+  recabling the fixture.
+- Whether you can include or mount a simple programmable HID keyboard
+  device. A Pico/Teensy HID board is fine; Cynthion/FaceDancer support is
+  a bonus, not a base requirement.
+
+Cynthion is useful as an analyzer or fake keyboard once the phone has
+become USB host. It is not, by itself, the safe USB-C switching element.
+If you know Cynthion, include how you would mechanically mount it and
+route its control port; if you do not, just leave an analyzer insertion
+point.
+
+Acceptance for a USB-C handoff prototype would include:
+
+- A known host routed through the powered hub enumerates a real keyboard.
+- The same path can include the analyzer/fake-HID insertion point without
+  changing the phone cradle or camera position.
+- Switching back to the control-host path reacquires the expected USB
+  device on the host.
+- Hub power cycle is observable and does not backfeed the control host.
+- All route changes are timestamped and can be correlated with a camera
+  screenshot.
+- The documentation clearly says what claims the design supports and does
+  not support: USB2 re-enumeration, full USB-C detach/attach, power/role
+  observation, downstream HID enumeration, etc.
+
 ### Out of scope
 
 - USB-C Power Delivery analysis, CC-line interposing, or claims about true
-  USB-C cable detach/attach. Legacy USB re-enumeration is the target for
-  this build.
+  USB-C cable detach/attach in the **base** build. Legacy USB
+  re-enumeration is the base target. A separately quoted USB-C handoff
+  module may include CC-aware switching or a commercial USB-C switch/KVM
+  topology if it is documented and explicitly approved.
 - Bus-level USB capture, Cynthion integration, `adb` / `fastboot`
-  automation, OS bring-up scripts, or the final lab daemon.
+  automation, OS bring-up scripts, or the final lab daemon in the base
+  build. Analyzer mounting/insertion points are requested; full analyzer
+  integration is optional.
 - Screen capture over USB-C video out. Use the camera for every phone
   state.
 - Touchscreen actuation, unless separately awarded as the optional bonus
@@ -311,6 +400,10 @@ Reply with:
 6. Optional: your proposal for the touchscreen actuation subsystem if you
    want to bid on it. Skip if not interested; it does not affect the base
    bid.
+7. Optional: your proposal for the USB-C keyboard handoff /
+   instrumentation subsystem, or a note saying you will only reserve
+   space for it in the base build. Skip the implementation bid if USB-C
+   switching is not your specialty.
 
 ---
 
@@ -325,9 +418,12 @@ Reply with:
 - Phasing: applicants are being asked to deliver R0 + R1 + R3 of the LLP
   (camera, buttons, both cradles) across eight copies. R2 is narrowed to
   legacy USB re-enumeration using an approved host-controlled hub/switch
-  and a small helper script. The LLP's full CC-aware interposer design,
+  and a small helper script for the base build. R2b USB-C handoff is now
+  an optional add-on request: prefer a serious one-rig prototype bid if
+  the applicant has real USB-C/power experience; otherwise require
+  design-for-later mechanical provisions on every base rig. The LLP's
   host daemon, `adb`/`fastboot` automation, and evidence pipeline
-  integration are explicitly out of scope.
+  integration remain explicitly out of scope.
 - **Volume bump from 2 → 8 rigs is intentional.** It supports up to four
   concurrent default rigs per phone shape and gives flexibility to
   reassign any unit as a loaner/spare because every rig ships with both
@@ -358,3 +454,8 @@ Reply with:
   roll it onto the remaining 7 once it works. The applicant-facing math
   should stay as prototype plus fleet-rollout budget, not a confusing
   per-rig bounty.
+- **USB-C handoff bonus:** higher priority than touch for D6. The minimum
+  base requirement is physical provision for later add-on. A strong bid
+  should explain CC/VBUS/backpower behavior in plain terms and should not
+  rely on custom USB-C cable hacks. Prefer commercial, documented
+  switching/analyzer components over clever bare relays.
