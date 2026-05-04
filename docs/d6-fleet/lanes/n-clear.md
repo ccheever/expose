@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T02:27:57Z
+Updated: 2026-05-04T02:38:42Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -44,13 +44,23 @@ DRM/RM state released. The automatic runner timed out waiting for Android or
 fastboot, but serial-pinned recovery found Clear in bootloader fastboot and
 returned it to stock Android on slot `_a`.
 
+Static SDM refresh/framebuffer review after run `155` closed another broad
+branch. `DisplayBase::ScreenRefresh()`, `DisplayBase::Refresh()`, and
+`CompManager::TriggerRefresh()` are SDM event dispatch around already-crossed
+commit machinery; `SetFrameBufferConfig()` is a mode/mixer reconfigure wrapper;
+and `CacheFrameBuffer()` / `UpdateFrameBuffer()` are internal framebuffer-cache
+and fd-lifetime paths. The post-close RM/DRM drop is expected harness cleanup
+after the foreground fd removes its framebuffer; the decisive display negative
+is that run `155` still had no `num_bl_frames`, userspace `VSYNC`, command-DMA
+frame fields, or visible text while the fd was alive.
+
 ## Next Work
 
-- Next unattended: source-map a different stock SDM/DAL side effect to a live DSPP/panel-feature property, or explain why frame accounting drops after the foreground fd closes; do not spend another Clear phone run on repaint, expected-present, or early-wakeup without a new source-backed variable and capsule.
+- Next unattended: source/static only: map an exact stock ColorManager/AIQE/ABC/DPPS/LTM/histogram payload or enabled state to a live property/blob, or prove the selected boot-chain/catalog keeps that surface absent; no Clear phone work on SDM refresh, framebuffer-config/cache, foreground-fd lifetime, repaint, expected-present, or early-wakeup.
 - Next semi-attended: no-hub ACM display-classification run only after a live property/blob candidate is named and a capsule is written.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write requires the rootfs sign-off checkbox.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
-- Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, `bpp_mode=1`, `bl_scale=1024`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
+- Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, SDM `ScreenRefresh`/`Refresh`/`TriggerRefresh`, `SetFrameBufferConfig`, framebuffer cache/update, generic fd-lifetime/post-close, `bpp_mode=1`, `bl_scale=1024`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
 
 ## Evidence
 
@@ -70,6 +80,7 @@ returned it to stock Android on slot `_a`.
 | 2026-05-04T01:41:34Z | RM-closure AIQE inventory run `154` | full inventory recovered | `docs/d6-fleet/runs/20260504T014134Z-n-clear-aiqe-inventory-rmclosure-run-154.md` | ACM `status` succeeded, `/dev/dri/card0` was found immediately, a 51 KB `panel-feature-drm` report and atomic test-only target summary were recovered, literal `AIQE` scan returned `hits=0`, and Clear returned to stock Android on slot `_a`. |
 | 2026-05-04T01:59:26Z | RM-closure report analysis | live AIQE absent | `docs/d6-fleet/runs/20260504T015926Z-n-clear-aiqe-rmclosure-report-analysis.md` | Parsed the run `154` live report; no `AIQE`/`SDE_DSPP_AIQE_AI_SCALER_V1` property was exported, only `dest_scaler` matched `scaler`, and present blobs were limited to `hdr_properties`, `DEMURA_PANEL_ID`, and `dspp_caps`. |
 | 2026-05-04T02:13:43Z | Expected-present/early-wakeup atomic repaint run `155` | frame-count improvement, stock recovered, D6 negative | `docs/d6-fleet/runs/20260504T021343Z-n-clear-expected-early-repaint-run-155.md` | Target commit returned `result=ok`; atomic repaint completed `ok=160 failed=0`; measured FPS briefly reached `fps: 1.9 ... frame_count:2`; no built-in text or sustained `num_bl_frames`; runner wait timed out, then serial-pinned fastboot capture/reboot returned Clear to stock Android. |
+| 2026-05-04T02:38:42Z | SDM refresh/framebuffer static closure | no phone run; broad branch closed | `docs/d6-fleet/runs/20260504T023842Z-n-clear-sdm-refresh-buffer-static.md` | `ScreenRefresh`/`Refresh`/`TriggerRefresh` are SDM dispatch, `SetFrameBufferConfig` is reconfigure, and framebuffer cache/update are fd-lifetime paths; post-close drop is expected cleanup, so no repaint/fd-lifetime rerun without a new source-backed variable. |
 
 ## Risks
 
