@@ -26,7 +26,9 @@ Environment:
   P_GREEN_SUPERVISOR_MAX_AGE_SECONDS
                        Defaults to 900. Stale progress changes lane status.
   P_GREEN_MAX77759_REVIEW_LOG
-                       Optional P-GREEN MAX77759 handoff review output.
+                       Optional P-GREEN MAX77759 handoff review output. When
+                       unset, the intake checker may use its committed
+                       P-MUSTANG review-gate fallback.
 EOF
 }
 
@@ -40,6 +42,10 @@ EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 GREEN_SUPERVISOR_PROGRESS="${P_GREEN_SUPERVISOR_PROGRESS:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest-progress.txt}"
 GREEN_SUPERVISOR_SUMMARY="${P_GREEN_SUPERVISOR_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest/summary.txt}"
 GREEN_SUPERVISOR_MAX_AGE_SECONDS="${P_GREEN_SUPERVISOR_MAX_AGE_SECONDS:-900}"
+GREEN_MAX77759_REVIEW_LOG_EXPLICIT=no
+if [ "${P_GREEN_MAX77759_REVIEW_LOG+x}" = x ]; then
+    GREEN_MAX77759_REVIEW_LOG_EXPLICIT=yes
+fi
 GREEN_MAX77759_REVIEW_LOG="${P_GREEN_MAX77759_REVIEW_LOG:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt}"
 
 while [ "$#" -gt 0 ]; do
@@ -261,8 +267,10 @@ write_status green_next_operator_action "$GREEN_NEXT_OPERATOR_ACTION"
 intake_args=(
     --status-file "$INTAKE_STATUS_FILE"
     --green-status-file "$GREEN_STATUS_FILE"
-    --green-max77759-review-log "$GREEN_MAX77759_REVIEW_LOG"
 )
+if [ "$GREEN_MAX77759_REVIEW_LOG_EXPLICIT" = yes ]; then
+    intake_args+=(--green-max77759-review-log "$GREEN_MAX77759_REVIEW_LOG")
+fi
 if [ "$CHECK_DEVICE" = yes ]; then
     intake_args+=(--check-device)
 fi
@@ -278,7 +286,8 @@ write_status intake_artifact_gaps "$(summary_value artifact_gaps "$INTAKE_STATUS
 write_status intake_gap_count "$(summary_value gap_count "$INTAKE_STATUS_FILE")"
 write_status intake_pass_count "$(summary_value pass_count "$INTAKE_STATUS_FILE")"
 write_status intake_exit_status "$(summary_value exit_status "$INTAKE_STATUS_FILE")"
-write_status green_max77759_review_log "$GREEN_MAX77759_REVIEW_LOG"
+write_status green_max77759_review_log "$(summary_value green_max77759_review_log "$INTAKE_STATUS_FILE")"
+write_status green_max77759_review_requested_log "$(summary_value_or_missing green_max77759_review_requested_log "$INTAKE_STATUS_FILE")"
 write_status green_max77759_review_result "$(summary_value green_max77759_review_result "$INTAKE_STATUS_FILE")"
 write_status green_max77759_review_pass_count "$(summary_value green_max77759_review_pass_count "$INTAKE_STATUS_FILE")"
 write_status green_max77759_review_gap_count "$(summary_value green_max77759_review_gap_count "$INTAKE_STATUS_FILE")"

@@ -22,6 +22,9 @@ review log has a passing review result.
 
 - `scripts/check-p-mustang-max77759-intake.sh` now reads
   `--green-max77759-review-log` and records the review verdict/signals.
+- When the default build-machine `review.txt` is absent, the checker can use
+  this committed P-MUSTANG review-gate note as a read-only fallback so the
+  lane status remains aligned with the reviewed negative result.
 - Ready-looking raw candidate evidence without a passing Green review now
   returns `BLOCKED_GREEN_MAX77759_REVIEW_REQUIRED`.
 - A reviewed Green MAX77759 result that matches the 017 split now reports
@@ -31,6 +34,20 @@ review log has a passing review result.
 - P-MUSTANG watchers include `green_max77759_review_result` and
   `green_max77759_review_passed` in progress output and status-change
   environments.
+
+## Consumed Review Output
+
+```text
+pass_count=34
+gap_count=0
+baseline_verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW
+candidate_verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW
+candidate_downstream=no
+candidate_hid=no
+candidate_input=no
+candidate_usb_comm_true=no
+result=FAIL_MATCHES_BASELINE_SPLIT
+```
 
 ## Verification
 

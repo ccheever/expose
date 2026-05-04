@@ -17,6 +17,8 @@ DEFAULT_ROOTFS_DOC_PATH="docs/pixel-rootfs-target-decision.md"
 DEFAULT_GREEN_CHAIN_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt"
 DEFAULT_GREEN_STATUS_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status/latest.txt"
 DEFAULT_GREEN_MAX77759_REVIEW_LOG="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt"
+DEFAULT_GREEN_MAX77759_REVIEW_FALLBACK_DIR="$REPO_ROOT/docs/d6-fleet/runs"
+DEFAULT_GREEN_MAX77759_REVIEW_FALLBACK_PATTERN="*-p-mustang-green-max77759-review-gate.md"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 EXPECTED_FINGERPRINT="${EXPECTED_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
 EXPECTED_ROOTFS_SOURCE_REF="${EXPECTED_ROOTFS_SOURCE_REF:-}"
@@ -47,6 +49,8 @@ Options:
   --green-max77759-review-log FILE
                             Read P-GREEN MAX77759 handoff review output
                             default: $DEFAULT_GREEN_MAX77759_REVIEW_LOG
+                            if the default file is absent, the newest
+                            committed P-MUSTANG review-gate note is used
   --skip-green-chain        Do not report P-GREEN qualification-chain status
   --skip-green-status       Do not report P-GREEN lane status checker output
   --skip-green-max77759-review
@@ -79,6 +83,7 @@ rootfs_expected_doc_path="$EXPECTED_ROOTFS_DOC_PATH"
 green_chain_summary="$DEFAULT_GREEN_CHAIN_SUMMARY"
 green_status_file="$DEFAULT_GREEN_STATUS_FILE"
 green_max77759_review_log="$DEFAULT_GREEN_MAX77759_REVIEW_LOG"
+green_max77759_review_log_explicit=no
 skip_green_chain=no
 skip_green_status=no
 skip_green_max77759_review=no
@@ -132,6 +137,7 @@ while [ "$#" -gt 0 ]; do
         --green-max77759-review-log)
             [ "$#" -ge 2 ] || { echo "ERROR: --green-max77759-review-log needs a value" >&2; exit 2; }
             green_max77759_review_log="$2"
+            green_max77759_review_log_explicit=yes
             shift 2
             ;;
         --skip-green-chain)
@@ -235,6 +241,28 @@ parse_field() {
     ' "$file"
 }
 
+resolve_green_max77759_review_log() {
+    local requested="$1"
+    local fallback
+
+    if [ -f "$requested" ]; then
+        printf '%s\n' "$requested"
+        return
+    fi
+
+    fallback="$(find "$DEFAULT_GREEN_MAX77759_REVIEW_FALLBACK_DIR" \
+        -maxdepth 1 \
+        -type f \
+        -name "$DEFAULT_GREEN_MAX77759_REVIEW_FALLBACK_PATTERN" \
+        -print 2>/dev/null | sort | tail -n 1)"
+    if [ -n "$fallback" ]; then
+        printf '%s\n' "$fallback"
+        return
+    fi
+
+    printf '%s\n' "$requested"
+}
+
 sha256_file() {
     if command -v sha256sum >/dev/null 2>&1; then
         sha256sum "$1" | awk '{ print $1 }'
@@ -262,6 +290,11 @@ check_hash() {
     fi
 }
 
+green_max77759_review_requested_log="$green_max77759_review_log"
+if [ "$skip_green_max77759_review" != yes ] && [ "$green_max77759_review_log_explicit" != yes ]; then
+    green_max77759_review_log="$(resolve_green_max77759_review_log "$green_max77759_review_requested_log")"
+fi
+
 echo "P-MUSTANG MAX77759 intake check"
 echo "repo_root=$REPO_ROOT"
 echo "evidence_root=$evidence_root"
@@ -279,6 +312,7 @@ if [ "$skip_green_status" != yes ]; then
     echo "green_status_file=$green_status_file"
 fi
 if [ "$skip_green_max77759_review" != yes ]; then
+    echo "green_max77759_review_requested_log=$green_max77759_review_requested_log"
     echo "green_max77759_review_log=$green_max77759_review_log"
 fi
 echo
@@ -579,6 +613,8 @@ finish() {
             echo "green_status_qualification_result=$green_status_qualification_result"
             echo "green_status_max77759_result=$green_status_max77759_result"
             echo "green_status_max77759_gate_gap_count=$green_status_max77759_gate_gap_count"
+            echo "green_max77759_review_requested_log=$green_max77759_review_requested_log"
+            echo "green_max77759_review_log_explicit=$green_max77759_review_log_explicit"
             echo "green_max77759_review_log=$green_max77759_review_log"
             echo "green_max77759_review_result=$green_max77759_review_result"
             echo "green_max77759_review_pass_count=$green_max77759_review_pass_count"

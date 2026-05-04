@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T08:14:57Z
+Updated: 2026-05-04T08:25:28Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -21,7 +21,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 
 ## Next Work
 
-- Next unattended: no more Porcelain phone payloads; use `scripts/watch-p-mustang-build-machine-status.sh --sync-remote --status-change-command 'say "P Mustang gate changed. Check latest progress."'` from an audio-capable Mac when a local voice alert is needed for the build-machine gate, or use `scripts/watch-p-mustang-lane-status.sh --check-device` directly on build-machine to monitor P-GREEN transport, next operator action, recapture, qualification, reviewed MAX77759 output, P-MUSTANG intake, and D6 audit status while keeping the 017 evidence/analysis and D6 manifest template available for the handoff. When the P-GREEN supervisor is running, P-MUSTANG status should consume that supervisor's `latest-progress.txt` instead of launching a second Green checker.
+- Next unattended: no more Porcelain phone payloads; use `scripts/watch-p-mustang-build-machine-status.sh --sync-remote --status-change-command 'say "P Mustang gate changed. Check latest progress."'` from an audio-capable Mac when a local voice alert is needed for the build-machine gate, or use `scripts/watch-p-mustang-lane-status.sh --check-device` directly on build-machine to monitor P-GREEN transport, next operator action, recapture, qualification, reviewed MAX77759 output, P-MUSTANG intake, and D6 audit status while keeping the 017 evidence/analysis and D6 manifest template available for the handoff. When the P-GREEN supervisor is running, P-MUSTANG status should consume that supervisor's `latest-progress.txt` instead of launching a second Green checker. If the build-machine Green `review.txt` is absent, the P-MUSTANG checker should use the committed review-gate note fallback and report the reviewed negative status rather than reopening the MAX77759 wait.
 - Next semi-attended: none on P-MUSTANG until a new source-backed variable is named that does not repeat the closed direct-role ladder.
 - Next attended: none on P-MUSTANG; the next risky Pixel USB variable belongs on P-GREEN after unlock/restore proof and qualification.
 - Conditional successor after 017: condition satisfied and first Green successor closed negative. 017 shows xHCI/root hubs plus non-none orientation but no downstream `1-1`/`2-1` and no positive `usb_comm capable true`; Green's reviewed MAX77759 USB data-switch handoff matched that split instead of producing downstream/HID/input/`usb_comm=true`. Do not reopen P-MUSTANG until a different reviewed non-role-ladder Pixel USB result produces an actionable delta and the board assigns replication.
@@ -87,6 +87,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T04:29:19Z | Green progress-only/terminal source | ready, current gate blocked | `docs/d6-fleet/runs/20260504T042459Z-p-mustang-green-progress-only-source.md` | P-MUSTANG now consumes P-GREEN supervisor progress even if the referenced Green status file is missing after a bounded timeout and reads the terminal supervisor summary; after attended Green action, P-GREEN reports `PASS_QUALIFICATION_SMOKE`, while P-MUSTANG remains blocked with no ready Porcelain candidate |
 | 2026-05-04T04:33:34Z | Green-qualified audio watch active | active, current gate blocked | `docs/d6-fleet/runs/20260504T043334Z-p-mustang-green-qualified-watch-active.md` | Restarted detached local `screen` session `63196.p-mustang-watch` after commit `5e88a38` with baseline `BLOCKED_GREEN_QUALIFIED_WAIT_MAX77759`; first poll reports Green terminal `PASS_QUALIFICATION_SMOKE`, P-MUSTANG `d6_audit_gap_count=29`, and no ready Green candidate for Porcelain replication |
 | 2026-05-04T08:14:57Z | Green MAX77759 review gate | ready, current gate blocked | `docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md` | Consumed P-GREEN's reviewed negative MAX77759 result (`FAIL_MATCHES_BASELINE_SPLIT`) and hardened P-MUSTANG intake so raw ready-looking candidates require a passing Green handoff review before board review; synthetic ready evidence without review now blocks as `BLOCKED_GREEN_MAX77759_REVIEW_REQUIRED`, while the same fixture with `PASS_MAX77759_USB_DELTA_NOT_D6` returns ready-for-board-review |
+| 2026-05-04T08:25:28Z | review fallback status | ready, current gate blocked | `docs/d6-fleet/runs/20260504T082528Z-p-mustang-review-fallback-status.md` | P-MUSTANG intake now uses the committed review-gate note as a fallback when the build-machine Green `review.txt` is missing, so live status can report `BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE` instead of the stale MAX77759-wait baseline |
 
 ## Risks
 
