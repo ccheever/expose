@@ -32,6 +32,11 @@ Environment:
                        P-MUSTANG review-gate fallback.
   P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY
                        Optional P-GREEN 018 dry-run summary to read passively.
+  P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY
+                       Optional P-MUSTANG 018 summary to read. When unset, a
+                       newer local attended-wrapper summary is preferred over
+                       the local raw summary because Mac-side 018 dry-runs run
+                       the raw checker on build-machine.
 EOF
 }
 
@@ -53,7 +58,14 @@ if [ "${P_GREEN_MAX77759_REVIEW_LOG+x}" = x ]; then
 fi
 GREEN_MAX77759_REVIEW_LOG="${P_GREEN_MAX77759_REVIEW_LOG:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt}"
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY="${P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/latest/summary.txt}"
-MUSTANG_018_SUMMARY="${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest/summary.txt}"
+MUSTANG_018_SUMMARY_EXPLICIT=no
+if [ "${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY+x}" = x ]; then
+    MUSTANG_018_SUMMARY_EXPLICIT=yes
+fi
+MUSTANG_018_RAW_SUMMARY="${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest/summary.txt}"
+MUSTANG_018_LOCAL_ATTENDED_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/latest/summary.txt"
+MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
+MUSTANG_018_SUMMARY_SOURCE=raw
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -137,6 +149,67 @@ resolved_file() {
     readlink -f "$1" 2>/dev/null || printf '%s\n' "$1"
 }
 
+summary_mtime_epoch() {
+    local file="$1"
+    local mtime
+
+    if [ ! -f "$file" ]; then
+        printf 'missing\n'
+        return
+    fi
+
+    mtime="$(file_mtime_epoch "$file")"
+    if is_uint "$mtime"; then
+        printf '%s\n' "$mtime"
+    else
+        printf 'missing\n'
+    fi
+}
+
+select_mustang_018_summary() {
+    local raw_resolved
+    local wrapper_resolved
+    local raw_mtime
+    local wrapper_mtime
+
+    if [ "$MUSTANG_018_SUMMARY_EXPLICIT" = yes ]; then
+        MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
+        MUSTANG_018_SUMMARY_SOURCE=explicit
+        return
+    fi
+
+    raw_resolved="$(resolved_file "$MUSTANG_018_RAW_SUMMARY")"
+    wrapper_resolved="$(resolved_file "$MUSTANG_018_LOCAL_ATTENDED_SUMMARY")"
+    if [ ! -f "$wrapper_resolved" ] || [ -z "$(summary_value remote_result "$wrapper_resolved")" ]; then
+        MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
+        MUSTANG_018_SUMMARY_SOURCE=raw
+        return
+    fi
+
+    raw_mtime="$(summary_mtime_epoch "$raw_resolved")"
+    wrapper_mtime="$(summary_mtime_epoch "$wrapper_resolved")"
+    if ! is_uint "$raw_mtime" || { is_uint "$wrapper_mtime" && [ "$wrapper_mtime" -ge "$raw_mtime" ]; }; then
+        MUSTANG_018_SUMMARY="$MUSTANG_018_LOCAL_ATTENDED_SUMMARY"
+        MUSTANG_018_SUMMARY_SOURCE=local_attended_remote_wrapper
+    else
+        MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
+        MUSTANG_018_SUMMARY_SOURCE=raw
+    fi
+}
+
+mustang_018_summary_value_or_missing() {
+    local key="$1"
+    local value
+
+    value="$(summary_value "remote_$key" "$MUSTANG_018_SUMMARY_RESOLVED")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+        return
+    fi
+
+    summary_value_or_missing "$key" "$MUSTANG_018_SUMMARY_RESOLVED"
+}
+
 write_status() {
     printf '%s=%s\n' "$1" "$2" >>"$STATUS_FILE"
 }
@@ -165,31 +238,35 @@ write_status board_file "$BOARD_FILE"
 BOARD_OPERATOR_STATUS="$(board_operator_status)"
 write_status board_operator_status "${BOARD_OPERATOR_STATUS:-missing}"
 
+select_mustang_018_summary
 MUSTANG_018_SUMMARY_RESOLVED="$(resolved_file "$MUSTANG_018_SUMMARY")"
 write_status mustang_018_summary "$MUSTANG_018_SUMMARY_RESOLVED"
+write_status mustang_018_summary_source "$MUSTANG_018_SUMMARY_SOURCE"
+write_status mustang_018_raw_summary "$(resolved_file "$MUSTANG_018_RAW_SUMMARY")"
+write_status mustang_018_local_attended_summary "$(resolved_file "$MUSTANG_018_LOCAL_ATTENDED_SUMMARY")"
 if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
-    write_status mustang_018_result "$(summary_value_or_missing result "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_gate_gap_count "$(summary_value_or_missing gate_gap_count "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_init_boot_status "$(summary_value_or_missing probe_init_boot_status "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_boot_status "$(summary_value_or_missing probe_boot_status "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_boot_expected_sha256 "$(summary_value_or_missing probe_boot_expected_sha256 "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_boot_actual_sha256 "$(summary_value_or_missing probe_boot_actual_sha256 "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_boot_policy "$(summary_value_or_missing probe_boot_policy "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_boot_policy_status "$(summary_value_or_missing probe_boot_policy_status "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_boot_force_usb_comm_capable "$(summary_value_or_missing probe_boot_force_usb_comm_capable "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_probe_boot_cmdline_append "$(summary_value_or_missing probe_boot_cmdline_append "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_artifact_sha256s_status "$(summary_value_or_missing artifact_sha256s_status "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_board_operator_status "$(summary_value_or_missing board_operator_status "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_board_operator_lane "$(summary_value_or_missing board_operator_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_board_powered-hub-keyboard_lane "$(summary_value_or_missing board_powered-hub-keyboard_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_board_build-machine-adb-server_lane "$(summary_value_or_missing board_build-machine-adb-server_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_board_build-machine-fastboot_lane "$(summary_value_or_missing board_build-machine-fastboot_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_board_build-machine-usb-p-mustang_lane "$(summary_value_or_missing board_build-machine-usb-p-mustang_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_board_pixel-destructive-write_lane "$(summary_value_or_missing board_pixel-destructive-write_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_lock_build-machine-adb-server_lane "$(summary_value_or_missing lock_build-machine-adb-server_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_lock_build-machine-fastboot_lane "$(summary_value_or_missing lock_build-machine-fastboot_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(summary_value_or_missing lock_build-machine-usb-p-mustang_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
-    write_status mustang_018_lock_pixel-destructive-write_lane "$(summary_value_or_missing lock_pixel-destructive-write_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_result "$(mustang_018_summary_value_or_missing result)"
+    write_status mustang_018_gate_gap_count "$(mustang_018_summary_value_or_missing gate_gap_count)"
+    write_status mustang_018_probe_init_boot_status "$(mustang_018_summary_value_or_missing probe_init_boot_status)"
+    write_status mustang_018_probe_boot_status "$(mustang_018_summary_value_or_missing probe_boot_status)"
+    write_status mustang_018_probe_boot_expected_sha256 "$(mustang_018_summary_value_or_missing probe_boot_expected_sha256)"
+    write_status mustang_018_probe_boot_actual_sha256 "$(mustang_018_summary_value_or_missing probe_boot_actual_sha256)"
+    write_status mustang_018_probe_boot_policy "$(mustang_018_summary_value_or_missing probe_boot_policy)"
+    write_status mustang_018_probe_boot_policy_status "$(mustang_018_summary_value_or_missing probe_boot_policy_status)"
+    write_status mustang_018_probe_boot_force_usb_comm_capable "$(mustang_018_summary_value_or_missing probe_boot_force_usb_comm_capable)"
+    write_status mustang_018_probe_boot_cmdline_append "$(mustang_018_summary_value_or_missing probe_boot_cmdline_append)"
+    write_status mustang_018_artifact_sha256s_status "$(mustang_018_summary_value_or_missing artifact_sha256s_status)"
+    write_status mustang_018_board_operator_status "$(mustang_018_summary_value_or_missing board_operator_status)"
+    write_status mustang_018_board_operator_lane "$(mustang_018_summary_value_or_missing board_operator_lane)"
+    write_status mustang_018_board_powered-hub-keyboard_lane "$(mustang_018_summary_value_or_missing board_powered-hub-keyboard_lane)"
+    write_status mustang_018_board_build-machine-adb-server_lane "$(mustang_018_summary_value_or_missing board_build-machine-adb-server_lane)"
+    write_status mustang_018_board_build-machine-fastboot_lane "$(mustang_018_summary_value_or_missing board_build-machine-fastboot_lane)"
+    write_status mustang_018_board_build-machine-usb-p-mustang_lane "$(mustang_018_summary_value_or_missing board_build-machine-usb-p-mustang_lane)"
+    write_status mustang_018_board_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing board_pixel-destructive-write_lane)"
+    write_status mustang_018_lock_build-machine-adb-server_lane "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_lane)"
+    write_status mustang_018_lock_build-machine-fastboot_lane "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_lane)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_lane)"
+    write_status mustang_018_lock_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_lane)"
 else
     write_status mustang_018_result missing
     write_status mustang_018_gate_gap_count missing
