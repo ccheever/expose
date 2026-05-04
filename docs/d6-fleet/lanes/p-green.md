@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T03:58:22Z
+Updated: 2026-05-04T04:10:52Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex P-GREEN
 - D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot, MAX77759 `init_boot`, and Pixel D6 metadata-rootfs shell artifacts packaged; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
-- Last known transport state: build-machine pinned status check at 2026-05-04T03:50:11Z still reports `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`; Green is MTP-only with serial `63180DLCQ000AN` and absent from ADB and fastboot
+- Last known transport state: build-machine pinned status check at 2026-05-04T04:10:52Z still reports `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`; Green is MTP-only with serial `63180DLCQ000AN` and absent from ADB and fastboot
 
 ## Current Blocker
 
@@ -24,11 +24,12 @@ restore transcript are reviewed as passing, but the phone is currently MTP-only
 after the restore wipe. The operator must enable/authorize USB debugging or
 manually place Green in bootloader before the restore capsule can advance. An
 unattended supervisor is staged to start the allowed recapture/qualification
-step as soon as that transport appears.
+step as soon as that transport appears, and now requires the P-GREEN board
+claim plus matching filesystem locks before `--execute` can run.
 
 ## Next Work
 
-- Next unattended: keep extended build-machine supervisor PID `1308917` running from `/home/ccheever/projects/expose-p-green-rootfs-capsule-work`. It stays read-only while Green is MTP-only, starts the full post-restore recapture/qualification chain after authorized ADB appears, captures bootloader-only evidence if fastboot appears first, and stops at the attended MAX77759 gate.
+- Next unattended: keep claim-guarded extended build-machine supervisor PID `1334131` running from `/home/ccheever/projects/expose-p-green-rootfs-capsule-work`. It stays read-only while Green is MTP-only, starts the full post-restore recapture/qualification chain after authorized ADB appears, captures bootloader-only evidence if fastboot appears first, and stops at the attended MAX77759 gate.
 - Next semi-attended: enable/authorize USB debugging on Green after setup, or place it in bootloader manually; the unattended supervisor will start the matching serial-pinned action when the transport appears.
 - Next attended: after post-restore recaptures pass, run the qualification smoke; be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take. The D6 metadata-rootfs shell wrapper is staged but remains blocked on transport, recaptures, qualification, MAX77759 keyboard proof, destructive-write board claims, and sign-off.
@@ -83,6 +84,7 @@ step as soon as that transport appears.
 | 2026-05-04T03:50:10Z | supervisor rootfs progress fields | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T035010Z-p-green-supervisor-rootfs-progress-fields.md` | Refreshed the live supervisor script in the build-machine rootfs worktree and restarted it as PID `1308917`; first progress now includes `later_destructive_capsule_present=yes`, `pixel_d6_payload_rc_present=yes`, `rootfs_target_signed_off=no`, and `first_destructive_recovery_recorded=no` alongside the unchanged MTP-only transport block |
 | 2026-05-04T03:54:00Z | qualification smoke hash refresh | ready, blocked MTP-only | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` / `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` | Refreshed the manual fallback docs to use `/home/ccheever/projects/expose-p-green-rootfs-capsule-work` and current script hashes matching build-machine; no phone command ran and the supervisor remains blocked on USB-only Green |
 | 2026-05-04T03:58:22Z | transport-blocked completion audit | fail, D6 incomplete | `docs/d6-fleet/runs/20260504T035822Z-p-green-transport-blocked-completion-audit.md` | Ran the P-GREEN D6 completion audit against current retained evidence and the reviewed rootfs bundle; result `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`; the only passes are USB comparator execution and rootfs bundle review, while every on-phone D6 gate remains missing |
+| 2026-05-04T04:10:52Z | supervisor execute claim guard | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T041052Z-p-green-supervisor-claim-guard.md` | Added a P-GREEN board/lock guard before supervisor `--execute`, synced script sha256 `f3f908f4819a1390c47016b85ed38dd64e9b4962927bcb8c71eb40417ad24a43` to build-machine, and restarted the live supervisor as PID `1334131`; first progress remains `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with no phone action |
 
 ## Risks
 
