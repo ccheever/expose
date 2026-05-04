@@ -36,5 +36,9 @@ PASS inconclusive next_result=BLOCKED_INCONCLUSIVE_SOURCE_REVIEW
 PASS review_gaps next_result=BLOCKED_REVIEW_GAPS
 ```
 
+Build-machine verification after syncing
+`/home/ccheever/projects/expose-p-mustang-main` to `7caa01e` produced the same
+fixture results.
+
 No `adb`, `fastboot`, flash, boot, reboot, USB probe, board claim, lock, or
 `say` command was run.
