@@ -17,6 +17,9 @@ post-restore action as soon as Green becomes reachable:
 Default behavior is a single dry-run status/action decision. This script does
 not run MAX77759, powered-hub, keyboard, or destructive rootfs actions.
 
+Before --execute, the board must claim:
+  build-machine-adb-server, build-machine-fastboot, build-machine-usb-p-green.
+
 Options:
   --execute              Permit the supervisor to run the allowed next action.
   --status-root DIR      Directory for supervisor output.
@@ -29,11 +32,16 @@ Environment:
   EXPECTED_ADB_PRODUCT               Defaults to mustang.
   EXPECTED_FASTBOOT_PRODUCT          Defaults to mustang.
   EXPOSE_BUILD_ROOT                  Defaults to $HOME/expose-build.
+  BOARD_FILE                         Defaults to docs/d6-fleet/board.md.
+  LOCK_ROOT                          Defaults to $HOME/.expose/d6-fleet/locks.
 EOF
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+BOARD_FILE="${BOARD_FILE:-$REPO_ROOT/docs/d6-fleet/board.md}"
+LOCK_ROOT="${LOCK_ROOT:-$HOME/.expose/d6-fleet/locks}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor"
 INTERVAL_SECONDS=60
@@ -118,6 +126,67 @@ summary_set() {
 
 latest_summary() {
     readlink -f "$1/latest/summary.txt" 2>/dev/null || true
+}
+
+trim() {
+    awk '{$1=$1; print}'
+}
+
+board_claim_lane() {
+    local resource="$1"
+
+    awk -F'|' -v resource="$resource" '
+        function trim_value(value) {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+            return value
+        }
+        trim_value($2) == resource {
+            print trim_value($4)
+            exit
+        }
+    ' "$BOARD_FILE"
+}
+
+require_board_claim() {
+    local resource="$1"
+    local lane
+
+    if [ ! -f "$BOARD_FILE" ]; then
+        echo "ERROR: Board file not found: $BOARD_FILE" >&2
+        exit 2
+    fi
+
+    lane="$(board_claim_lane "$resource")"
+    if [ "$lane" != "P-GREEN" ]; then
+        echo "ERROR: --execute requires board claim $resource -> P-GREEN; got '${lane:-missing}'." >&2
+        exit 2
+    fi
+}
+
+require_lock_claim() {
+    local resource="$1"
+    local owner_file="$LOCK_ROOT/$resource.lock/owner"
+    local lane
+
+    if [ ! -f "$owner_file" ]; then
+        echo "ERROR: --execute requires lock owner file: $owner_file" >&2
+        exit 2
+    fi
+
+    lane="$(awk -F= '$1 == "lane" { print $2; exit }' "$owner_file" | trim)"
+    if [ "$lane" != "P-GREEN" ]; then
+        echo "ERROR: --execute requires lock $resource -> P-GREEN; got '${lane:-missing}'." >&2
+        exit 2
+    fi
+}
+
+require_execute_claims_and_locks() {
+    local resource
+
+    for resource in build-machine-adb-server build-machine-fastboot build-machine-usb-p-green; do
+        require_board_claim "$resource"
+        require_lock_claim "$resource"
+    done
 }
 
 write_progress() {
@@ -272,6 +341,10 @@ require_command fastboot
 require_command awk
 require_command readlink
 
+if [ "$EXECUTE" = "yes" ]; then
+    require_execute_claims_and_locks
+fi
+
 RUN_DIR="$STATUS_ROOT/$STAMP"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
 PROGRESS_FILE="$RUN_DIR/progress.txt"
@@ -291,6 +364,8 @@ ln -sfn "$STAMP/progress.txt" "$STATUS_ROOT/latest-progress.txt"
     echo "fastboot_serial=$FASTBOOT_SERIAL"
     echo "expected_adb_product=$EXPECTED_ADB_PRODUCT"
     echo "expected_fastboot_product=$EXPECTED_FASTBOOT_PRODUCT"
+    echo "board_file=$BOARD_FILE"
+    echo "lock_root=$LOCK_ROOT"
 } >"$SUMMARY_FILE"
 
 last_action=none
