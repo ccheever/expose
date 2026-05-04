@@ -112,4 +112,5 @@ max77729-pmic.ko
 max77759-charger.ko
 google-bms.ko
 google-charger.ko
+google-cpm.ko
 aoc_usb_driver.ko

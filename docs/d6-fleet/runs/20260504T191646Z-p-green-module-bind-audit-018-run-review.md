@@ -97,6 +97,7 @@ tcpm_debug_usb_comm_true=no
 usb_comm_true=no
 tcpc_regmap_present=yes
 tcpc_regmap_range_0_95=no
+deferred_probe_listed=yes
 dp_altmode_active=yes
 verdict=BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN
 pass_count=75

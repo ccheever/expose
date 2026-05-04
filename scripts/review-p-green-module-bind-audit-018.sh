@@ -242,7 +242,7 @@ file_meaningful() {
     local path
 
     path="$(path_for "$name")"
-    [ -s "$path" ] && ! grep -E -i -q 'open_errno=|missing|not found|^none$' "$path"
+    [ -s "$path" ] && ! grep -E -i -q '^(open_errno=|missing$|not found$|none$)' "$path"
 }
 
 yes_no() {

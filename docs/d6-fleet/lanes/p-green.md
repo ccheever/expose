@@ -10,29 +10,33 @@ Agent: Codex P-GREEN
 - Host: `build-machine`
 - Active slot: `_b` after locked bootloader baseline; fastboot slot `b`
 - Stock baseline: `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`
-- D-level reached: admission, locked bootloader baseline, reviewed official restore transcript, post-restore recaptures, qualification smoke, one attended MAX77759 handoff, and one attended read-only module/bind audit. Both phone runs restored stock Android. The MAX77759 handoff matched the P-MUSTANG 017 no-downstream/no-HID split, and 018 classified the bind chain as missing `gcpm`/power-chain state with no downstream, HID, input, or real `usb_comm=true`; neither is D4/D6 progress. Pixel D6 metadata-rootfs shell artifacts remain host-only/staged.
+- D-level reached: admission, locked bootloader baseline, reviewed official restore transcript, post-restore recaptures, qualification smoke, one attended MAX77759 handoff, and one attended read-only module/bind audit. Both phone runs restored stock Android. The MAX77759 handoff matched the P-MUSTANG 017 no-downstream/no-HID split. The first 018 audit classified missing `gcpm`/power-chain state, and follow-up source review found that its module list omitted `google-cpm.ko`; a corrected host-only 018 artifact is now built but not run. Pixel D6 metadata-rootfs shell artifacts remain host-only/staged.
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; the MAX77759 handoff restored stock `init_boot_b` and postrestore evidence shows stock Android boot completed on build `CP1A.260405.005`
 - Last known transport state: post-018 restore evidence `20260504T192124Z` captured Green as ADB `device`, product `mustang`, stock CP1A.260405.005, boot completed, slot `_b`, verified boot `orange`, flash locked `0`, and stock common/GKI after stock `init_boot_b` restore.
 
 ## Current Blocker
 
-P-GREEN has now run both source-backed Pixel USB discriminator runs. The
-MAX77759 USB data-switch handoff reproduced the P-MUSTANG 017 split with host
-role, normal orientation, xHCI/root hubs, and no downstream hub, HID/input, or
-positive `usb_comm=true`. The read-only 018 module/bind audit then classified
-the retained state as `BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN`:
-`main-charger` and `tcpm-source-psy-spmi-max77759tcpc` exist, the MAX77759 TCPC
-bind/regmap name exists, but `gcpm` is absent, TCPM debug logs are empty, and
-there is still no downstream, HID, external input, or real `usb_comm=true`.
-That closes this exact Pixel USB path as a reason to proceed to a D6/rootfs
-shell attempt.
+P-GREEN's first source-backed Pixel USB discriminator runs did not produce D4
+or D6 progress. The MAX77759 USB data-switch handoff reproduced the P-MUSTANG
+017 split with host role, normal orientation, xHCI/root hubs, and no downstream
+hub, HID/input, or positive `usb_comm=true`. The first 018 module/bind audit
+then classified a missing `gcpm`/power-chain state, but host/source review
+found that the "google-charger-gcpm" module list omitted `google-cpm.ko`.
+Stock Android and DTB evidence tie `gcpm` to `platform/google,cpm`, so the
+missing module invalidates the first 018 image as closure on GCPM.
+
+The corrected 018 artifact is built and dry-run gated with `google-cpm.ko`
+included. It is the next useful P-GREEN phone diagnostic once fresh board and
+filesystem claims are available. Destructive Pixel metadata/rootfs shell work
+remains blocked until keyboard proof, target sign-off, destructive-write
+claims, pre-write snapshots, and recovery evidence exist.
 
 ## Next Work
 
-- Next unattended: host/source review only. The useful open question is why the stock-order Pixel closure registers `main-charger` and `tcpm-source-psy-spmi-max77759tcpc` but no `gcpm`, no TCPM debug log content, and no downstream/HID path. Board monitoring is allowed; no new Green phone command is queued.
-- Next semi-attended: no Green 018 rerun queued. A future Green phone run must name a different source-backed Pixel USB variable or instrumentation target and fresh board/filesystem claims.
-- Next attended: no Green phone run queued. Do not repeat the MAX77759 force-path handoff or the 018 read-only audit unchanged.
+- Next unattended: board/source monitoring only. The corrected 018 artifact is built; no unattended Green phone commands are allowed.
+- Next semi-attended: corrected `p-green-pixel-usb-module-bind-audit-018-readonly` with `google-cpm.ko`, after fresh P-GREEN board claims and matching build-machine filesystem locks. Do not run the old 018 image or the MAX77759 force-path handoff unchanged.
+- Next attended: same corrected 018 run if the operator and powered hub are available and unclaimed.
 - Next aggressive/sacrificial: the D6 metadata-rootfs shell wrapper is staged but remains blocked on keyboard proof, Pixel rootfs target sign-off, destructive-write board claims, a fresh pre-write snapshot, and explicit approval.
 - Candidate sacrificial handoff from P-MUSTANG: consumed. Green reproduced the 017 split rather than breaking it.
 - Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, repeating this exact MAX77759 force-path run, running more broad role ladders, or performing Pixel destructive rootfs work before keyboard proof and rootfs target sign-off.
@@ -98,7 +102,8 @@ shell attempt.
 | 2026-05-04T09:40:23Z | passive Green transport check | pass, stock Android ADB | `docs/d6-fleet/runs/20260504T093845Z-p-green-passive-transport-check.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-passive-transport-checks/20260504T093845Z/summary.txt` | Under short P-GREEN build-machine ADB/fastboot/USB claims, Green was visible as ADB `device`, stock `mustang`, CP1A.260405.005, slot `_b`, boot completed, unlocked/orange, USB path `4-1`, and not fastboot; no reboot, flash, or write |
 | 2026-05-04T10:55:36Z | operator-unavailable 018 host review | blocked, host-only | `docs/d6-fleet/runs/20260504T105536Z-p-green-operator-unavailable-018-host-review.md` | Operator is asleep and unavailable for screen observation, cable swaps, buttons, or hub actions, so P-GREEN 018 must not run unattended. Host review confirms 018 already embeds the stock-order GCPM/charger/TCPCI module closure and should answer bind/regmap/TCPM debugfs state before any destructive rootfs or new role-switch variable. No phone command, `adb`, `fastboot`, or `say` ran. |
 | 2026-05-04T10:57:59Z | 018 lock format guard | ready, host-only | `docs/d6-fleet/runs/20260504T105759Z-p-green-018-lock-format-guard.md` | Hardened `scripts/run-p-green-module-bind-audit-018.sh` so its future execute gate accepts the fleet's observed lock file shapes: `owner`, `claim.txt`, flat `.lock` files, and pipe-delimited owner files. `bash -n` passed and a fake-artifact dry-run fixture classified all four required lock resources as P-GREEN. No phone command, `adb`, or `fastboot` ran. |
-| 2026-05-04T19:28:30Z | module/bind audit 018 run reviewed | negative, stock-restored | `docs/d6-fleet/runs/20260504T191646Z-p-green-module-bind-audit-018-run-review.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260504T192124Z` | Attended 018 ran with `init_boot` SHA `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`; operator saw only the colored `G` logo, no Expose text, and no keyboard LED change. Manual Power+Volume Down returned fastboot at poll second 233, stock `init_boot_b` was restored, and postrestore Android passed. Reviewer returned `PASS_018_BIND_AUDIT_CLASSIFIED`, `verdict=BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN`, `gcpm_present=no`, `tcpm_present=yes`, `max77759_bind_present=yes`, `downstream=no`, `hid=no`, `input=no`, and `usb_comm_true=no`. |
+| 2026-05-04T19:28:30Z | module/bind audit 018 run reviewed | negative, stock-restored | `docs/d6-fleet/runs/20260504T191646Z-p-green-module-bind-audit-018-run-review.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260504T192124Z` | Attended 018 ran with `init_boot` SHA `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`; operator saw only the colored `G` logo, no Expose text, and no keyboard LED change. Manual Power+Volume Down returned fastboot at poll second 233, stock `init_boot_b` was restored, and postrestore Android passed. Reviewer returned `PASS_018_BIND_AUDIT_CLASSIFIED`, `verdict=BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN`, `gcpm_present=no`, `tcpm_present=yes`, `max77759_bind_present=yes`, `downstream=no`, `hid=no`, `input=no`, and `usb_comm_true=no`. Source review later found this image omitted `google-cpm.ko`, so it does not close the GCPM path. |
+| 2026-05-04T19:41:21Z | module/bind audit 018 Google CPM refresh | host-only build, dry-run ready | `docs/d6-fleet/runs/20260504T194121Z-p-green-module-bind-audit-018-google-cpm-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T194229Z/summary.txt` | Added `google-cpm.ko` to `scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load`, rebuilt the 018 `init_boot.img` as SHA `45fb85ce18312f71698f6ed270f80d42f49da08575038f0cd05a530366ee10a4`, regenerated `SHA256SUMS` as SHA `f26d2c6ad96bcc7ee7ec0c2195e2395ab17b7b2b7c69dc370ac0b29be02c2b42`, and updated the runner gate. Dry-run returned `gate_gap_count=0`, `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; no phone command ran. |
 
 ## Risks
 
