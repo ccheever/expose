@@ -36,6 +36,9 @@ Environment:
   ANDROID_SERIAL                 Defaults to 58160DLCQ001ZL.
   FASTBOOT_SERIAL                Defaults to ANDROID_SERIAL.
   EXPOSE_BUILD_ROOT              Defaults to $HOME/expose-build.
+  P_MUSTANG_MODULE_BIND_AUDIT_018_OUTPUT_ROOT
+                                Optional output root override for isolated
+                                dry-run gate tests.
   BOARD_FILE                     Defaults to docs/d6-fleet/board.md.
   LOCK_ROOT                      Defaults to $HOME/.expose/d6-fleet/locks.
   POST_FASTBOOT_BOOT_HOOK_COMMAND
@@ -49,7 +52,7 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 BOARD_FILE="${BOARD_FILE:-$REPO_ROOT/docs/d6-fleet/board.md}"
 LOCK_ROOT="${LOCK_ROOT:-$HOME/.expose/d6-fleet/locks}"
-OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs"
+OUTPUT_ROOT="${P_MUSTANG_MODULE_BIND_AUDIT_018_OUTPUT_ROOT:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_ID="$STAMP"
 OUTPUT_DIR="$OUTPUT_ROOT/$RUN_ID"
