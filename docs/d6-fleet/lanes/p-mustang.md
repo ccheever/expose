@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T08:25:28Z
+Updated: 2026-05-04T08:31:56Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -88,6 +88,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T04:33:34Z | Green-qualified audio watch active | active, current gate blocked | `docs/d6-fleet/runs/20260504T043334Z-p-mustang-green-qualified-watch-active.md` | Restarted detached local `screen` session `63196.p-mustang-watch` after commit `5e88a38` with baseline `BLOCKED_GREEN_QUALIFIED_WAIT_MAX77759`; first poll reports Green terminal `PASS_QUALIFICATION_SMOKE`, P-MUSTANG `d6_audit_gap_count=29`, and no ready Green candidate for Porcelain replication |
 | 2026-05-04T08:14:57Z | Green MAX77759 review gate | ready, current gate blocked | `docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md` | Consumed P-GREEN's reviewed negative MAX77759 result (`FAIL_MATCHES_BASELINE_SPLIT`) and hardened P-MUSTANG intake so raw ready-looking candidates require a passing Green handoff review before board review; synthetic ready evidence without review now blocks as `BLOCKED_GREEN_MAX77759_REVIEW_REQUIRED`, while the same fixture with `PASS_MAX77759_USB_DELTA_NOT_D6` returns ready-for-board-review |
 | 2026-05-04T08:25:28Z | review fallback status | ready, current gate blocked | `docs/d6-fleet/runs/20260504T082528Z-p-mustang-review-fallback-status.md` | P-MUSTANG intake now uses the committed review-gate note as a fallback when the build-machine Green `review.txt` is missing, so live status can report `BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE` instead of the stale MAX77759-wait baseline |
+| 2026-05-04T08:31:56Z | completion audit | blocked, true external blocker | `docs/d6-fleet/runs/20260504T083156Z-p-mustang-completion-audit-blocked.md` | Build-machine audit returned `FAIL_D6_INCOMPLETE`, `gap_count=29`; replication gate still returns `BLOCKED_MATCHES_P_MUSTANG_017`; lane status is `BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE`, so no Porcelain work remains until a different reviewed Pixel USB result and board assignment exist |
 
 ## Risks
 
