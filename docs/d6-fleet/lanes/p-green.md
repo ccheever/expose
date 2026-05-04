@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:38:20Z
+Updated: 2026-05-04T01:41:00Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -69,6 +69,7 @@ closed.
 | 2026-05-04T01:32:19Z | post-restore passive USB inventory | blocked, MTP-only | `docs/d6-fleet/runs/20260504T013219Z-p-green-mtp-only-passive-usb.md` | build-machine sysfs sees Green on USB path `4-1` as `18d1:4ee1` MTP-only, serial `63180DLCQ000AN`, product name `Pixel 10 Pro XL`; ADB does not list Green and fastboot is empty, so the next required operator action is USB-debugging authorization or manual bootloader entry |
 | 2026-05-04T01:34:20Z | recapture helper USB-only classifier | ready, dry-run and execute guard verified | `docs/d6-fleet/runs/20260504T013420Z-p-green-recapture-helper-usb-only-detection.md` | Updated `scripts/recapture-p-green-post-restore-state.sh` so dry-runs distinguish Green MTP/sysfs presence from true cable absence using the pinned serial; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T013514Z`, verified `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/post-restore-recapture-runs/20260504T013538Z` returns `result=DRY_RUN_USB_ONLY`, and verified early `--execute` blocks as `BLOCKED_USB_ONLY` in `20260504T013615Z` |
 | 2026-05-04T01:38:20Z | qualification chain wrapper | ready, dry-run blocked | `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` | Added `scripts/run-p-green-postrestore-qualification-chain.sh` to run recapture, require stock+bootloader recapture PASS, then run/review the common/GKI `init_boot` qualification smoke; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T013922Z` and verified dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/20260504T013937Z` reports `DRY_RUN_BLOCKED_USB_ONLY` while Green remains MTP-only |
+| 2026-05-04T01:41:00Z | MAX77759 handoff wrapper | ready, dry-run gate-blocked | `docs/d6-fleet/runs/20260504T014100Z-p-green-max77759-handoff-wrapper.md` | Added `scripts/run-p-green-max77759-handoff.sh`, a guarded wrapper that verifies qualification PASS, MAX77759/stock image hashes, and an explicit `--attended-hub-ack` before invoking the risky powered-hub handoff; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T014200Z` and verified dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/20260504T014237Z` blocks only on missing `PASS_QUALIFICATION_SMOKE` while all three image hashes pass |
 
 ## Risks
 
