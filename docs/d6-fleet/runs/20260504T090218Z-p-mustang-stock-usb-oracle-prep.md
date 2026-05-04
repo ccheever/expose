@@ -1,8 +1,8 @@
 # 20260504T090218Z P-MUSTANG Stock USB Oracle Prep
 
 Lane: `P-MUSTANG`
-Attention: unattended prep / read-only execution when claimed
-Status: prepared; execution blocked until claims and locks align
+Attention: unattended read-only phone capture
+Status: complete
 Classification: stock Android USB/Type-C bind oracle
 
 ## Purpose
@@ -39,12 +39,33 @@ The script defaults to dry-run. `--execute` requires both:
 
 It checks those gates before requiring or running `adb`.
 
-## Current Coordination State
+## Coordination
 
-The live board had no P-MUSTANG build-machine claim, and the latest
-build-machine lock read showed active P-LAVENDER owners for shared
-build-machine resources during the Lavender Exynos D1/D4 run. Therefore the
-prepared oracle must not execute yet.
+The initial prep happened while the live board had no P-MUSTANG build-machine
+claim. After the build-machine lock directory cleared, P-MUSTANG briefly
+claimed:
+
+- `build-machine-adb-server`
+- `build-machine-usb-p-mustang`
+
+The same claims were mirrored into the P-MUSTANG build-machine checkout before
+execution. The local detached P-MUSTANG watcher was stopped first because its
+remote sync would otherwise overwrite the uncommitted live board claim with the
+committed stale board.
+
+The first guarded execute attempt stopped before ADB because that stale
+build-machine checkout board still showed old P-GREEN claims:
+
+```text
+result=BLOCKED_CLAIMS_OR_LOCKS_NOT_P_MUSTANG
+board_build-machine-adb-server_lane=P-GREEN
+board_build-machine-usb-p-mustang_lane=-
+```
+
+After the live board was copied into the resolved build-machine checkout path,
+the second execute passed the claim gate and captured Porcelain stock state.
+The P-MUSTANG locks were removed afterward, and the board rows were returned to
+`none` locally and in the build-machine checkout.
 
 Local dry-run verification stopped before ADB:
 
@@ -82,11 +103,57 @@ The dry-run summary was written locally at:
 /Users/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260504T090405Z-p-mustang-stock-usb-oracle/summary.txt
 ```
 
-No Porcelain phone command was run during this prep.
+## Execution Evidence
+
+- Host: `build-machine`
+- Evidence directory:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260504T091104Z-p-mustang-stock-usb-oracle`
+- Stable symlink:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/latest-p-mustang-stock-usb-oracle`
+- `SHA256SUMS` sha256:
+  `4d94967dd8cabae0d71d9957c0ec9b5b5ee757bae299e2e18049ea7af7b6f473`
+
+Core summary:
+
+```text
+result=STOCK_USB_ORACLE_CAPTURE_COMPLETE
+gate_gap_count=0
+validation_gap_count=0
+adb_state=device
+ro_product_device=mustang
+ro_build_fingerprint=google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys
+sys_boot_completed=1
+ro_boot_slot_suffix=_b
+```
+
+Captured files include `getprop.txt`, `adb-devices-l.txt`,
+`sysfs-typec-usb-role-power.txt`, `sysfs-usb-devices.txt`,
+`sysfs-driver-bind-summary.txt`, `sysfs-hid-input.txt`, `proc-modules.txt`,
+`proc-modules-usb-power.txt`, `dmesg-usb.txt`, `kernel-usb-logcat.txt`, and
+the two framework-command attempts.
+
+Useful stock signals:
+
+```text
+/sys/class/typec/port0: data_role=host [device]
+/sys/class/typec/port0: power_role=source [sink]
+/sys/class/typec/port0: orientation=normal
+/sys/class/typec/port0-partner: type=host
+/sys/class/power_supply includes gcpm, usb, and tcpm-source-psy-spmi-max77759tcpc
+/sys/bus/usb/devices has no child USB devices in this stock cable state
+```
+
+Nonfatal capture warnings:
+
+```text
+capture_cmd_usb_txt_rc=20        # `cmd usb` has no default service command
+capture_dumpsys_usb_txt_rc=124   # timed out after writing 17 MB of dumpsys output
+capture_kernel_usb_logcat_txt_rc=124
+```
 
 ## Result
 
-Prepared, not executed. This does not change the D4/D6 blocker. It gives the
-P-MUSTANG lane a useful controlled-evidence task for the next free build-machine
-ADB window, and keeps Porcelain out of the closed role-ladder/MAX77759 repeat
-loop.
+Complete. This does not change the D4/D6 blocker. It gives P-MUSTANG a current
+controlled stock Android USB/Type-C bind baseline for future comparison against
+Green 018-style module/bind evidence, while keeping Porcelain out of the closed
+role-ladder/MAX77759 repeat loop.
