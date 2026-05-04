@@ -35,6 +35,12 @@ Important optional environment:
                      Stage0 handoff dwell/poll duration. Defaults to 10 for poll handoff, 3 for dwell handoff.
   BUILD_NUMBER       Defaults to 14739656, the CP1A stock kernel ab build number.
   BAZEL_TARGET       Defaults to //common:kernel_aarch64_dist.
+  KLEAF_EXTRA_DEFCONFIG_FRAGMENT
+                     Optional absolute or checkout-relative defconfig fragment
+                     to append to the generated built-in-initramfs fragment.
+  KLEAF_EXTRA_GIT_PROJECTS
+                     Optional whitespace-separated projects passed as
+                     repeated --extra_git_project args to stamped Kleaf.
   BOOT_CMDLINE_APPEND
                      Defaults to rdinit/init selection for /expose-init plus expose.probe.
   RUN_KLEAF_BUILD    Defaults to 1. Set to 0 only to package an existing KLEAF_DIST_DIR.
@@ -262,6 +268,8 @@ if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
 fi
 BUILD_NUMBER="${BUILD_NUMBER:-14739656}"
 BAZEL_TARGET="${BAZEL_TARGET:-//common:kernel_aarch64_dist}"
+KLEAF_EXTRA_DEFCONFIG_FRAGMENT="${KLEAF_EXTRA_DEFCONFIG_FRAGMENT:-}"
+KLEAF_EXTRA_GIT_PROJECTS="${KLEAF_EXTRA_GIT_PROJECTS:-}"
 RUN_KLEAF_BUILD="${RUN_KLEAF_BUILD:-1}"
 KLEAF_DIST_DIR="${KLEAF_DIST_DIR:-$OUTPUT_DIR/kleaf-dist}"
 KLEAF_LOG="$OUTPUT_DIR/kleaf-build.log"
@@ -295,6 +303,13 @@ require_dir "$CHECKOUT_DIR"
 require_file "$CHECKOUT_DIR/tools/bazel"
 require_file "$NATIVE_INIT_SOURCE"
 require_file "$STOCK_BOOT_IMAGE"
+if [ -n "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT" ]; then
+    case "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT" in
+        /*) ;;
+        *) KLEAF_EXTRA_DEFCONFIG_FRAGMENT="$CHECKOUT_DIR/$KLEAF_EXTRA_DEFCONFIG_FRAGMENT" ;;
+    esac
+    require_file "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT"
+fi
 
 if [ "$(realpath -m "$OUTPUT_BOOT_IMAGE")" = "$(realpath "$STOCK_BOOT_IMAGE")" ]; then
     echo "ERROR: Output boot.img would overwrite stock input." >&2
@@ -304,6 +319,9 @@ fi
 EXPOSE_BUILD_ROOT="$(realpath "$EXPOSE_BUILD_ROOT")"
 CHECKOUT_DIR="$(realpath "$CHECKOUT_DIR")"
 STOCK_BOOT_IMAGE="$(realpath "$STOCK_BOOT_IMAGE")"
+if [ -n "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT" ]; then
+    KLEAF_EXTRA_DEFCONFIG_FRAGMENT="$(realpath "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT")"
+fi
 OUTPUT_DIR="$(realpath -m "$OUTPUT_DIR")"
 INITRAMFS_ROOT="$(realpath -m "$INITRAMFS_ROOT")"
 KLEAF_DIST_DIR="$(realpath -m "$KLEAF_DIST_DIR")"
@@ -464,17 +482,34 @@ CONFIG_INITRAMFS_SOURCE="$INITRAMFS_ROOT_ESCAPED"
 CONFIG_INITRAMFS_ROOT_UID=0
 CONFIG_INITRAMFS_ROOT_GID=0
 EOF
+if [ -n "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT" ]; then
+    {
+        echo
+        echo "# Appended from $KLEAF_EXTRA_DEFCONFIG_FRAGMENT"
+        cat "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT"
+    } >>"$KLEAF_FRAGMENT_FILE"
+fi
 
 if [ "$RUN_KLEAF_BUILD" = "1" ]; then
     echo "Running stamped Kleaf common/GKI build with built-in initramfs"
     echo "  target:              $BAZEL_TARGET"
     echo "  defconfig_fragment:  $KLEAF_FRAGMENT_LABEL"
+    if [ -n "$KLEAF_EXTRA_DEFCONFIG_FRAGMENT" ]; then
+        echo "  extra_fragment:      $KLEAF_EXTRA_DEFCONFIG_FRAGMENT"
+    fi
+    if [ -n "$KLEAF_EXTRA_GIT_PROJECTS" ]; then
+        echo "  extra_git_projects:  $KLEAF_EXTRA_GIT_PROJECTS"
+    fi
     echo "  dist:                $KLEAF_DIST_DIR"
     mkdir -p "$KLEAF_DIST_DIR"
     (
+        declare -a bazel_args=(run --config=stamp)
+        for extra_git_project in $KLEAF_EXTRA_GIT_PROJECTS; do
+            bazel_args+=(--extra_git_project "$extra_git_project")
+        done
+        bazel_args+=(--defconfig_fragment="$KLEAF_FRAGMENT_LABEL" "$BAZEL_TARGET" -- --destdir="$KLEAF_DIST_DIR")
         cd "$CHECKOUT_DIR"
-        BUILD_NUMBER="$BUILD_NUMBER" \
-            tools/bazel run --config=stamp --defconfig_fragment="$KLEAF_FRAGMENT_LABEL" "$BAZEL_TARGET" -- --destdir="$KLEAF_DIST_DIR"
+        BUILD_NUMBER="$BUILD_NUMBER" tools/bazel "${bazel_args[@]}"
     ) 2>&1 | tee "$KLEAF_LOG"
 fi
 
@@ -609,6 +644,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kleaf_fragment_file=$KLEAF_FRAGMENT_FILE"
     echo "build_number=$BUILD_NUMBER"
     echo "bazel_target=$BAZEL_TARGET"
+    echo "kleaf_extra_defconfig_fragment=$KLEAF_EXTRA_DEFCONFIG_FRAGMENT"
+    echo "kleaf_extra_git_projects=$KLEAF_EXTRA_GIT_PROJECTS"
     echo "run_kleaf_build=$RUN_KLEAF_BUILD"
     echo "kleaf_dist_dir=$KLEAF_DIST_DIR"
     echo "kleaf_log=$KLEAF_LOG"
@@ -671,6 +708,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
     echo "kleaf_defconfig_fragment=$KLEAF_FRAGMENT_FILE"
     echo "kleaf_defconfig_fragment_label=$KLEAF_FRAGMENT_LABEL"
+    echo "kleaf_extra_defconfig_fragment=$KLEAF_EXTRA_DEFCONFIG_FRAGMENT"
+    echo "kleaf_extra_git_projects=$KLEAF_EXTRA_GIT_PROJECTS"
     echo "boot_cmdline_append=$BOOT_CMDLINE_APPEND"
     echo "output_boot_image_path=$OUTPUT_BOOT_IMAGE"
     echo "output_boot_image_sha256=$OUTPUT_SHA256"
