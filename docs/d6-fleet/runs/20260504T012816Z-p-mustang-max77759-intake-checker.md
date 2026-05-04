@@ -94,3 +94,29 @@ checker_rc=3
 
 No ADB, fastboot, flash, boot, restore, or phone payload command was run by
 this verification.
+
+## Synthetic Ready-Path Verification
+
+A temporary build-machine fixture was also used to verify that the checker
+returns ready when a candidate differs from the 017 split by adding downstream
+USB plus HID/input evidence. The fixture was deleted after the run.
+
+Result:
+
+```text
+INFO  artifacts - skipped
+PASS  rootfs_bundle_review - result=PASS
+PASS  candidate_gate - READY_FOR_BOARD_REVIEW: candidate has downstream USB plus HID/input; display, shell, persistence, recovery, and reproduction still require separate proof
+INFO  d6_audit - skipped
+INFO  device_stock - skipped
+
+pass_count=2
+gap_count=0
+artifact_gaps=0
+gate_result=READY_FOR_BOARD_REVIEW
+intake_result=READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL
+synthetic_rc=0
+```
+
+This proves the checker distinguishes a board-review candidate from the current
+blocked scan result. It still labels the ready path as not phone approval.
