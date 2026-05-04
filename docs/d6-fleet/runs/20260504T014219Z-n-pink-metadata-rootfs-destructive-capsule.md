@@ -157,7 +157,16 @@ After stock Android returns:
 
 1. Export the Windows evidence zip.
 2. Review it locally with `scripts/review-nothing-phone-pink-windows-bench.sh`.
-3. Capture any readable `/metadata/d6` files with serial-pinned ADB commands.
+3. Capture any readable `/metadata/d6` files with the read-only collector:
+
+   ```sh
+   EXPOSE_BUILD_ROOT=/Users/ccheever/expose-build \
+     scripts/collect-nothing-d6-metadata-rootfs-evidence.sh \
+       --serial 003163628001520 \
+       --label n-pink-current-metadata-rootfs-shell-001 \
+       --adb /path/to/adb
+   ```
+
 4. Write a result note with the drill directory, exported zip, SHA-256s, review
    result, and whether rootfs readback was proven.
 5. Run `scripts/audit-n-pink-d6-completion.sh` with a claimed-run manifest that
