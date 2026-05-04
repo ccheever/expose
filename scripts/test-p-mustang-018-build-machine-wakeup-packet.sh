@@ -127,6 +127,7 @@ mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FO
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
+d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
 d6_audit_log=$fixture_d6_audit_log
 STATUS
 exit 3
@@ -180,6 +181,7 @@ assert_eq build_machine_wakeup_cmd "./scripts/prepare-p-mustang-018-build-machin
 assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
 assert_eq d6_gaps 25 "$(summary_value remote_d6_audit_gap_count "$WRAPPER")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$WRAPPER")"
+assert_eq d6_audit_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$WRAPPER")"
 assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value remote_d6_audit_log "$WRAPPER")"
 assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value remote_d6_gap_summary_result "$WRAPPER")"
 assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_gap_minimum_next_step "$WRAPPER")"

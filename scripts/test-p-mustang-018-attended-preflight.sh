@@ -213,6 +213,7 @@ write_current_wakeup_wrapper() {
         echo "remote_d6_audit_result=FAIL_D6_INCOMPLETE"
         echo "remote_d6_audit_gap_count=25"
         echo "remote_d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+        echo "remote_d6_audit_minimum_next_step=$remote_d6_next_step"
         echo "remote_d6_audit_log=/tmp/fixture-d6-audit.txt"
         echo "remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE"
         echo "remote_d6_gap_minimum_next_step=$remote_d6_next_step"
@@ -249,6 +250,7 @@ run_case() {
     local actual_build_machine_wakeup_freshness_gaps
     local actual_build_machine_wakeup_remote_d6_result
     local actual_build_machine_wakeup_remote_d6_gap_count
+    local actual_build_machine_wakeup_remote_d6_audit_next_step
     local actual_build_machine_wakeup_remote_d6_next_step
     local actual_d6_effective_next_step
     local actual_preflight_ready_check
@@ -300,6 +302,7 @@ run_case() {
     actual_build_machine_wakeup_freshness_gaps="$(summary_value mustang_018_build_machine_wakeup_freshness_gaps "$status_file")"
     actual_build_machine_wakeup_remote_d6_result="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$status_file")"
     actual_build_machine_wakeup_remote_d6_gap_count="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$status_file")"
+    actual_build_machine_wakeup_remote_d6_audit_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$status_file")"
     actual_build_machine_wakeup_remote_d6_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
     actual_d6_effective_next_step="$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
@@ -323,6 +326,7 @@ run_case() {
     assert_eq "$name build-machine wakeup freshness gaps" none "$actual_build_machine_wakeup_freshness_gaps"
     assert_eq "$name build-machine wakeup remote d6 result" FAIL_D6_INCOMPLETE "$actual_build_machine_wakeup_remote_d6_result"
     assert_eq "$name build-machine wakeup remote d6 gap count" 25 "$actual_build_machine_wakeup_remote_d6_gap_count"
+    assert_eq "$name build-machine wakeup remote d6 audit next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_audit_next_step"
     assert_eq "$name build-machine wakeup remote d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_next_step"
     assert_eq "$name effective d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_d6_effective_next_step"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"

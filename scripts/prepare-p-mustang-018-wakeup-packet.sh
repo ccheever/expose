@@ -302,6 +302,7 @@ summary_source_ref="$(value_or_missing mustang_018_summary_source_ref "$STATUS_F
 d6_audit_result="$(value_or_missing d6_audit_result "$STATUS_FILE")"
 d6_audit_gap_count="$(value_or_missing d6_audit_gap_count "$STATUS_FILE")"
 d6_audit_gap_keys="$(value_or_missing d6_audit_gap_keys "$STATUS_FILE")"
+d6_audit_minimum_next_step="$(value_or_missing d6_audit_minimum_next_step "$STATUS_FILE")"
 d6_audit_log="$(value_or_missing d6_audit_log "$STATUS_FILE")"
 d6_audit_gap_file="$D6_GAPS_FILE"
 d6_audit_gap_summary_file="$D6_GAP_SUMMARY_FILE"
@@ -383,6 +384,7 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "d6_audit_result=$d6_audit_result"
     echo "d6_audit_gap_count=$d6_audit_gap_count"
     echo "d6_audit_gap_keys=$d6_audit_gap_keys"
+    echo "d6_audit_minimum_next_step=$d6_audit_minimum_next_step"
     echo "d6_audit_log=$d6_audit_log"
     echo "d6_audit_gap_file=$d6_audit_gap_file"
     echo "d6_audit_gap_summary_file=$d6_audit_gap_summary_file"
@@ -435,6 +437,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Source-ref blocker: \`$source_ref_blocker\` (\`$source_ref_blockers\`)
 - D6 audit: \`$d6_audit_result\` / gaps \`$d6_audit_gap_count\`
 - D6 gap keys: \`$d6_audit_gap_keys\`
+- D6 auditor next step: \`$d6_audit_minimum_next_step\`
 - D6 audit log: \`$d6_audit_log\`
 - D6 gap file: \`$d6_audit_gap_file\`
 - D6 gap summary: \`$d6_gap_summary_result\`; built-in shell/display \`$d6_gap_bucket_builtin_shell_display\`, USB keyboard \`$d6_gap_bucket_usb_keyboard_input\`, rootfs/persistence \`$d6_gap_bucket_rootfs_persistence\`, recovery/reproduction \`$d6_gap_bucket_recovery_reproduction\`

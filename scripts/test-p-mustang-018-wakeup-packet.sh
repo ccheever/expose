@@ -102,6 +102,7 @@ mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FO
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
+d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
 d6_audit_log=$fixture_d6_audit_log
 STATUS
 exit 3
@@ -151,6 +152,7 @@ assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
 assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
 assert_eq d6_gaps 25 "$(summary_value d6_audit_gap_count "$SUMMARY")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$SUMMARY")"
+assert_eq d6_audit_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_minimum_next_step "$SUMMARY")"
 assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value d6_audit_log "$SUMMARY")"
 assert_eq d6_gap_file "$D6_GAPS" "$(summary_value d6_audit_gap_file "$SUMMARY")"
 assert_eq d6_gap_summary_file "$D6_GAP_SUMMARY" "$(summary_value d6_audit_gap_summary_file "$SUMMARY")"
@@ -178,6 +180,7 @@ assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$H
 assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_input,rootfs_write_readback\`" "$HANDOFF"
+assert_file_contains handoff_d6_audit_next "D6 auditor next step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_d6_summary "D6 gap summary: \`BLOCKED_D6_INCOMPLETE\`" "$HANDOFF"
 assert_file_contains handoff_d6_next "D6 next minimum step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains d6_gap_line "GAP   usb_keyboard_candidate" "$D6_GAPS"

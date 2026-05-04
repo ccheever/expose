@@ -52,6 +52,7 @@ remote_mustang_018_source_ref=fixture-current-source-ref
 remote_d6_audit_result=FAIL_D6_INCOMPLETE
 remote_d6_audit_gap_count=25
 remote_d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
+remote_d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
 remote_d6_audit_log=/tmp/fixture-d6-audit.txt
 remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE
 remote_d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
@@ -82,6 +83,7 @@ assert_eq current_wrapper_match yes "$(summary_value wrapper_source_ref_matches 
 assert_eq current_remote_match yes "$(summary_value remote_source_ref_matches "$OUT_CURRENT")"
 assert_eq current_sync yes "$(summary_value sync_remote_ok "$OUT_CURRENT")"
 assert_eq current_remote_d6_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$OUT_CURRENT")"
+assert_eq current_remote_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$OUT_CURRENT")"
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
 assert_eq current_gap_summary yes "$(summary_value local_d6_audit_gap_summary_file_exists "$OUT_CURRENT")"
 assert_eq current_gaps none "$(summary_value freshness_gaps "$OUT_CURRENT")"

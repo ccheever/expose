@@ -128,6 +128,7 @@ remote_packet_result="$(value_or_missing remote_packet_result "$SUMMARY_FILE")"
 remote_d6_result="$(value_or_missing remote_d6_audit_result "$SUMMARY_FILE")"
 remote_d6_gap_count="$(value_or_missing remote_d6_audit_gap_count "$SUMMARY_FILE")"
 remote_d6_gap_keys="$(value_or_missing remote_d6_audit_gap_keys "$SUMMARY_FILE")"
+remote_d6_audit_minimum_next_step="$(value_or_missing remote_d6_audit_minimum_next_step "$SUMMARY_FILE")"
 remote_d6_log="$(value_or_missing remote_d6_audit_log "$SUMMARY_FILE")"
 remote_d6_gap_summary_result="$(value_or_missing remote_d6_gap_summary_result "$SUMMARY_FILE")"
 remote_d6_gap_minimum_next_step="$(value_or_missing remote_d6_gap_minimum_next_step "$SUMMARY_FILE")"
@@ -176,6 +177,7 @@ freshness_gaps=""
 [ "$local_packet_summary_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_packet_summary_missing)"
 [ "$local_d6_gap_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_file_missing)"
 [ "$local_d6_gap_summary_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_summary_file_missing)"
+[ "$remote_d6_audit_minimum_next_step" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_minimum_next_step_missing)"
 [ "$remote_d6_gap_summary_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_gap_summary_missing)"
 
 if [ -z "$freshness_gaps" ]; then
@@ -208,6 +210,7 @@ remote_packet_result=$remote_packet_result
 remote_d6_audit_result=$remote_d6_result
 remote_d6_audit_gap_count=$remote_d6_gap_count
 remote_d6_audit_gap_keys=$remote_d6_gap_keys
+remote_d6_audit_minimum_next_step=$remote_d6_audit_minimum_next_step
 remote_d6_audit_log=$remote_d6_log
 remote_d6_gap_summary_result=$remote_d6_gap_summary_result
 remote_d6_gap_minimum_next_step=$remote_d6_gap_minimum_next_step

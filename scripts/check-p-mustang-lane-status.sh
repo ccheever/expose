@@ -736,6 +736,7 @@ write_status mustang_018_build_machine_wakeup_local_run_dir "$(summary_value_or_
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_result "$(summary_value_or_missing remote_d6_audit_result "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$(summary_value_or_missing remote_d6_audit_gap_count "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_gap_keys "$(summary_value_or_missing remote_d6_audit_gap_keys "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$(summary_value_or_missing remote_d6_audit_minimum_next_step "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_log "$(summary_value_or_missing remote_d6_audit_log "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_gap_summary_result "$(summary_value_or_missing remote_d6_gap_summary_result "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$(summary_value_or_missing remote_d6_gap_minimum_next_step "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
@@ -975,6 +976,7 @@ WAKEUP_REMOTE_D6_RESULT="$(summary_value mustang_018_build_machine_wakeup_remote
 WAKEUP_REMOTE_D6_GAP_COUNT="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_GAP_KEYS="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_keys "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_LOG="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_log "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_AUDIT_NEXT_STEP="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_NEXT_STEP="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$STATUS_FILE")"
 case "${D6_EFFECTIVE_RESULT:-missing}:$WAKEUP_FRESHNESS_RESULT:$WAKEUP_REMOTE_D6_RESULT" in
     missing:CURRENT:FAIL_*|missing:CURRENT:PASS_*|:CURRENT:FAIL_*|:CURRENT:PASS_*)
@@ -986,7 +988,9 @@ case "${D6_EFFECTIVE_RESULT:-missing}:$WAKEUP_FRESHNESS_RESULT:$WAKEUP_REMOTE_D6
         D6_EFFECTIVE_MINIMUM_NEXT_STEP=missing
         ;;
 esac
-if [ "$WAKEUP_FRESHNESS_RESULT" = CURRENT ] && [ -n "$WAKEUP_REMOTE_D6_NEXT_STEP" ] && [ "$WAKEUP_REMOTE_D6_NEXT_STEP" != missing ]; then
+if [ "$WAKEUP_FRESHNESS_RESULT" = CURRENT ] && [ -n "$WAKEUP_REMOTE_D6_AUDIT_NEXT_STEP" ] && [ "$WAKEUP_REMOTE_D6_AUDIT_NEXT_STEP" != missing ]; then
+    D6_EFFECTIVE_MINIMUM_NEXT_STEP="$WAKEUP_REMOTE_D6_AUDIT_NEXT_STEP"
+elif [ "$WAKEUP_FRESHNESS_RESULT" = CURRENT ] && [ -n "$WAKEUP_REMOTE_D6_NEXT_STEP" ] && [ "$WAKEUP_REMOTE_D6_NEXT_STEP" != missing ]; then
     D6_EFFECTIVE_MINIMUM_NEXT_STEP="$WAKEUP_REMOTE_D6_NEXT_STEP"
 elif [ -z "$D6_EFFECTIVE_MINIMUM_NEXT_STEP" ] || [ "$D6_EFFECTIVE_MINIMUM_NEXT_STEP" = missing ]; then
     D6_EFFECTIVE_MINIMUM_NEXT_STEP="$(d6_minimum_next_step_from_gap_keys "$D6_EFFECTIVE_GAP_KEYS")"
