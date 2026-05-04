@@ -126,6 +126,25 @@ d6_audit_gap_count=29
 lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD
 ```
 
+## Helper Defaults
+
+After staging, the N-PINK host helpers were advanced to this label/hash so the
+next watcher, collector, intake, and status-checker invocation track `006`
+without ad hoc environment overrides:
+
+```text
+scripts/check-n-pink-lane-status.sh
+scripts/launch-n-pink-volatile-evidence-watch.sh
+scripts/collect-n-pink-volatile-keyboard-evidence.sh
+scripts/intake-n-pink-volatile-keyboard-result.sh
+default_label=n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006
+default_sha256=5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074
+default_windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\boot.img
+syntax_check=passed
+dry_run_watch_launch=passed
+status_check=passed_host_readiness
+```
+
 ## Gate
 
 This image is eligible only as the next distinct volatile Pink shell attempt.

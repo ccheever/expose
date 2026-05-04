@@ -39,10 +39,10 @@ WINDOWS_SSH="${WINDOWS_SSH:-cchee@100.85.26.90}"
 
 N_PINK_SERIAL="003163628001520"
 EXPECTED_PRODUCT="FroggerPro"
-VOLATILE_LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-003}"
-VOLATILE_SHA="${N_PINK_VOLATILE_SHA256:-5ac7c539ab1c1bb5f147db00531d20a5a6430a1adf89f18d53e4f61ceccd1de8}"
+VOLATILE_LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006}"
+VOLATILE_SHA="${N_PINK_VOLATILE_SHA256:-5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074}"
 METADATA_SHA="49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61"
-WINDOWS_VOLATILE_PATH="${N_PINK_WINDOWS_VOLATILE_PATH:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-003\\boot.img}"
+WINDOWS_VOLATILE_PATH="${N_PINK_WINDOWS_VOLATILE_PATH:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\\boot.img}"
 
 VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md"
 DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md"
