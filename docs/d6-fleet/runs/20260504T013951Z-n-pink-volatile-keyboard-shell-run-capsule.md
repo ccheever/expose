@@ -1,0 +1,127 @@
+# 20260504T013951Z N-PINK Volatile Keyboard Shell Run Capsule
+
+Lane: `N-PINK`
+Attention: attended
+Status: ready / waiting for operator
+Classification: installed `boot_a` visible-keyboard convergence run; no metadata write
+
+## Purpose
+
+Run the staged volatile Pink keyboard shell image as the next N-PINK phone step.
+This is the fastest safe proof still missing before the metadata-rootfs gate:
+the same installed `boot_a` route must show Expose text on the built-in panel
+and accept physical USB keyboard shell commands.
+
+This capsule does not authorize a D6 claim. A positive result advances N-PINK
+from photo-proven display text to visible keyboard-shell input. It still will
+not prove persistent rootfs readback, reboot/power-cycle persistence, or
+non-operator reproduction.
+
+## Artifact
+
+```text
+label=bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001
+boot_img_sha256=f164df10c587d9b99fe024bd5ab138c58bac704dd3b40448ec9133368b2eeaf8
+windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001\boot.img
+build_note=docs/d6-fleet/runs/20260504T010550Z-n-pink-current-keyboard-shell-volatile-build-001.md
+phone_payload_writes=volatile /tmp/expose-control only; no /metadata mount
+stock_boot_a_sha256=ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87
+```
+
+## Required Claims
+
+Before touching the phone, reread the board and claim:
+
+```text
+operator
+windows-bench-usb
+sacrificial-installed-boot
+powered-hub-keyboard
+```
+
+Do not claim `metadata-destructive-write`; this image must not write metadata.
+
+## Preflight
+
+1. Confirm Pink is the physical device on the Windows bench and serial-pin every
+   tool invocation to `003163628001520`.
+2. Stop or prove absent any stale Pink polling loop on the Windows bench before
+   flashing. The prior stale pattern was repeated `fastboot devices` / `adb -s
+   003163628001520 get-state` polling from an old local shell.
+3. Put N-PINK on the powered hub with the physical USB keyboard attached from
+   the start of the run.
+4. Start camera/video capture before the flash. The camera must see the built-in
+   screen and the typed keyboard sequence.
+5. Verify the staged probe image hash on Windows before running the drill.
+
+## Windows Drill
+
+Run from the Windows bench:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expose\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 `
+  -Serial 003163628001520 `
+  -Label n-pink-current-keyboard-shell-volatile-001 `
+  -ProbeImage C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001\boot.img `
+  -ExpectedProbeSha256 f164df10c587d9b99fe024bd5ab138c58bac704dd3b40448ec9133368b2eeaf8 `
+  -ExpectedProbeResult Fastboot `
+  -FastbootWaitSeconds 300 `
+  -AdbWaitSeconds 240
+```
+
+When the built-in screen shows the Expose shell, type these exact commands on
+the physical keyboard:
+
+```text
+STATUS
+MARK PINKD6
+READMARK
+DONE
+```
+
+## Proof
+
+Positive proof requires all of:
+
+- Camera evidence of the built-in panel showing the shell session.
+- Typed `STATUS`, `MARK PINKD6`, `READMARK`, and `DONE` visible on-screen.
+- `MARK PINKD6` and `READMARK` visibly succeed before `DONE`.
+- The wrapper observes the expected fastboot return.
+- Stock `boot_a` restore returns Android on serial `003163628001520`.
+- Local Windows evidence review passes with `probe_fastboot_ok=True` and
+  `restore_boot_ok=True`.
+
+## Disproof
+
+Treat any of these as a negative or blocked result:
+
+- No built-in Expose shell text.
+- Built-in text appears but physical keyboard input is absent.
+- Wrong serial or more than one Windows fastboot/ADB target.
+- Probe image hash mismatch.
+- Restore does not return stock Android.
+- The run needs recovery beyond stock `boot_a` restore.
+
+## Post-Run Evidence
+
+After the drill and stock restore:
+
+1. Export the Windows evidence zip with the existing Pink export script.
+2. Review the zip locally with `scripts/review-nothing-phone-pink-windows-bench.sh`.
+3. Record the drill directory, zip path, zip SHA-256, review directory, review
+   `status`, `gap_count`, `probe_fastboot_ok`, and `restore_boot_ok` in a new
+   result note.
+4. Update `docs/d6-fleet/lanes/n-pink.md`, the board, and the operator action
+   log whether the run passes, fails, or blocks.
+5. If keyboard input passes, prepare a claimed-run manifest for
+   `scripts/audit-n-pink-d6-completion.sh` that marks only the genuinely proven
+   gates as `yes`. Do not mark rootfs/persistence gates yes from this volatile
+   run.
+
+## Next Gate
+
+Only after this run proves visible keyboard shell input should N-PINK move to
+the blocked metadata-rootfs shell candidate in
+`docs/d6-fleet/runs/20260504T012325Z-n-pink-d6-metadata-rootfs-shell-build-001.md`.
+That later run still requires target sign-off, `metadata-destructive-write`,
+a pre-write metadata snapshot, and a fresh destructive-write capsule.
