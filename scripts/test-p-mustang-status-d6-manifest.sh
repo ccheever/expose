@@ -52,6 +52,7 @@ assert_value() {
 baseline_dir="$tmp_dir/baseline"
 candidate_dir="$tmp_dir/candidate"
 status_file="$tmp_dir/intake-status.txt"
+expected_source_ref="$(git -C "$REPO_ROOT" rev-parse HEAD | tr -d '\r')"
 
 write_split_fixture "$baseline_dir" baseline
 write_split_fixture "$candidate_dir" candidate
@@ -78,6 +79,8 @@ fi
 
 assert_value d6_manifest "$MANIFEST" "$status_file"
 assert_value d6_audit_result FAIL_D6_INCOMPLETE "$status_file"
+assert_value d6_audit_source_ref "$expected_source_ref" "$status_file"
+assert_value d6_audit_source_ref_status local_git_head "$status_file"
 assert_value d6_audit_pass_count 5 "$status_file"
 assert_value d6_audit_gap_count 26 "$status_file"
 assert_value d6_audit_minimum_next_step attended_018_module_bind_audit_before_rootfs_persistence "$status_file"

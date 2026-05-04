@@ -52,6 +52,8 @@ mutates_locks=no
 run_dir=$RUN_DIR
 mustang_018_source_ref=fixture-current-source-ref
 d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_source_ref=fixture-current-source-ref
+d6_audit_source_ref_status=fixture
 d6_audit_pass_count=6
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
@@ -112,6 +114,8 @@ local_d6_audit_gap_summary_file=$RUN_DIR/d6-audit-gap-summary.txt
 remote_packet_result=BLOCKED_OPERATOR_OR_CLAIMS
 remote_mustang_018_source_ref=fixture-current-source-ref
 remote_d6_audit_result=FAIL_D6_INCOMPLETE
+remote_d6_audit_source_ref=fixture-current-source-ref
+remote_d6_audit_source_ref_status=fixture
 remote_d6_audit_pass_count=6
 remote_d6_audit_gap_count=25
 remote_d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
@@ -194,6 +198,8 @@ assert_eq current_wrapper_match yes "$(summary_value wrapper_source_ref_matches 
 assert_eq current_remote_match yes "$(summary_value remote_source_ref_matches "$OUT_CURRENT")"
 assert_eq current_sync yes "$(summary_value sync_remote_ok "$OUT_CURRENT")"
 assert_eq current_remote_d6_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$OUT_CURRENT")"
+assert_eq current_remote_d6_source_ref fixture-current-source-ref "$(summary_value remote_d6_audit_source_ref "$OUT_CURRENT")"
+assert_eq current_remote_d6_source_ref_status fixture "$(summary_value remote_d6_audit_source_ref_status "$OUT_CURRENT")"
 assert_eq current_remote_d6_passes 6 "$(summary_value remote_d6_audit_pass_count "$OUT_CURRENT")"
 assert_eq current_remote_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$OUT_CURRENT")"
 assert_eq current_d6_completion FAIL "$(summary_value remote_d6_completion_audit_status "$OUT_CURRENT")"
@@ -220,6 +226,8 @@ assert_eq packet_current_sync yes "$(summary_value sync_remote_ok "$OUT_PACKET_C
 assert_eq packet_current_wrapper_result REMOTE_PACKET_BLOCKED "$(summary_value wrapper_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_packet BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6 FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_remote_d6_source_ref fixture-current-source-ref "$(summary_value remote_d6_audit_source_ref "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_remote_d6_source_ref_status fixture "$(summary_value remote_d6_audit_source_ref_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6_passes 6 "$(summary_value remote_d6_audit_pass_count "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_lane BLOCKED_TARGET_ABSENT "$(summary_value remote_green_lane_status "$OUT_PACKET_CURRENT")"

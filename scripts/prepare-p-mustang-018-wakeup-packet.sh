@@ -347,6 +347,8 @@ green_018_review_next_result="$(value_or_missing green_module_bind_audit_018_rev
 green_018_review_next_candidate="$(value_or_missing green_module_bind_audit_018_review_next_candidate "$STATUS_FILE")"
 green_018_review_phone_run_authorized="$(value_or_missing green_module_bind_audit_018_review_phone_run_authorized "$STATUS_FILE")"
 d6_audit_result="$(value_or_missing d6_audit_result "$STATUS_FILE")"
+d6_audit_source_ref="$(value_or_missing d6_audit_source_ref "$STATUS_FILE")"
+d6_audit_source_ref_status="$(value_or_missing d6_audit_source_ref_status "$STATUS_FILE")"
 d6_audit_pass_count="$(value_or_missing d6_audit_pass_count "$STATUS_FILE")"
 d6_audit_gap_count="$(value_or_missing d6_audit_gap_count "$STATUS_FILE")"
 d6_audit_gap_keys="$(value_or_missing d6_audit_gap_keys "$STATUS_FILE")"
@@ -481,6 +483,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "remote_green_module_bind_audit_018_latest_stale=$remote_green_018_latest_stale"
     echo "remote_green_module_bind_audit_018_review_freshness_result=$remote_green_018_review_freshness_result"
     echo "d6_audit_result=$d6_audit_result"
+    echo "d6_audit_source_ref=$d6_audit_source_ref"
+    echo "d6_audit_source_ref_status=$d6_audit_source_ref_status"
     echo "d6_audit_pass_count=$d6_audit_pass_count"
     echo "d6_audit_gap_count=$d6_audit_gap_count"
     echo "d6_audit_gap_keys=$d6_audit_gap_keys"
@@ -549,7 +553,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Source-ref blocker: \`$source_ref_blocker\` (\`$source_ref_blockers\`)
 - Green 018 latest: \`$green_018_latest_result\`; age \`$green_018_latest_age_seconds\` seconds, stale \`$green_018_latest_stale\` at threshold \`$green_018_latest_stale_threshold_seconds\`, review present \`$green_018_latest_review_present\`, review current \`$green_018_review_current\`
 - Green 018 review freshness: \`$green_018_review_freshness_result\`; next result \`$green_018_review_next_result\`, next candidate \`$green_018_review_next_candidate\`, phone authorized \`$green_018_review_phone_run_authorized\`
-- D6 audit: \`$d6_audit_result\` / passes \`$d6_audit_pass_count\` / gaps \`$d6_audit_gap_count\`
+- D6 audit: \`$d6_audit_result\` / source \`$d6_audit_source_ref\` (\`$d6_audit_source_ref_status\`) / passes \`$d6_audit_pass_count\` / gaps \`$d6_audit_gap_count\`
 - D6 gap keys: \`$d6_audit_gap_keys\`
 - D6 auditor next step: \`$d6_audit_minimum_next_step\`
 - D6 completion status: \`$d6_completion_audit_status\`

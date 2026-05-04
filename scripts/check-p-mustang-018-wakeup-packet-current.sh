@@ -134,6 +134,8 @@ if [ "$summary_kind" = wrapper ]; then
     sync_remote="$(value_or_missing sync_remote "$SUMMARY_FILE")"
     remote_packet_result="$(value_or_missing remote_packet_result "$SUMMARY_FILE")"
     remote_d6_result="$(value_or_missing remote_d6_audit_result "$SUMMARY_FILE")"
+    remote_d6_source_ref="$(value_or_missing remote_d6_audit_source_ref "$SUMMARY_FILE")"
+    remote_d6_source_ref_status="$(value_or_missing remote_d6_audit_source_ref_status "$SUMMARY_FILE")"
     remote_d6_pass_count="$(value_or_missing remote_d6_audit_pass_count "$SUMMARY_FILE")"
     remote_d6_gap_count="$(value_or_missing remote_d6_audit_gap_count "$SUMMARY_FILE")"
     remote_d6_gap_keys="$(value_or_missing remote_d6_audit_gap_keys "$SUMMARY_FILE")"
@@ -193,6 +195,8 @@ else
     remote_source_ref="$(value_or_missing mustang_018_source_ref "$SUMMARY_FILE")"
     sync_remote=not_applicable_authoritative_packet
     remote_d6_result="$(value_or_missing d6_audit_result "$SUMMARY_FILE")"
+    remote_d6_source_ref="$(value_or_missing d6_audit_source_ref "$SUMMARY_FILE")"
+    remote_d6_source_ref_status="$(value_or_missing d6_audit_source_ref_status "$SUMMARY_FILE")"
     remote_d6_pass_count="$(value_or_missing d6_audit_pass_count "$SUMMARY_FILE")"
     remote_d6_gap_count="$(value_or_missing d6_audit_gap_count "$SUMMARY_FILE")"
     remote_d6_gap_keys="$(value_or_missing d6_audit_gap_keys "$SUMMARY_FILE")"
@@ -294,6 +298,8 @@ fi
 [ "$local_packet_summary_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_packet_summary_missing)"
 [ "$local_d6_gap_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_file_missing)"
 [ "$local_d6_gap_summary_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_summary_file_missing)"
+[ "$remote_d6_source_ref" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_source_ref_missing)"
+[ "$remote_d6_source_ref_status" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_source_ref_status_missing)"
 [ "$remote_d6_pass_count" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_pass_count_missing)"
 [ "$remote_d6_audit_minimum_next_step" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_minimum_next_step_missing)"
 [ "$remote_d6_completion_audit_status" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_completion_audit_status_missing)"
@@ -331,6 +337,8 @@ wrapper_result=$wrapper_result
 wrapper_result_ok=$wrapper_result_ok
 remote_packet_result=$remote_packet_result
 remote_d6_audit_result=$remote_d6_result
+remote_d6_audit_source_ref=$remote_d6_source_ref
+remote_d6_audit_source_ref_status=$remote_d6_source_ref_status
 remote_d6_audit_pass_count=$remote_d6_pass_count
 remote_d6_audit_gap_count=$remote_d6_gap_count
 remote_d6_audit_gap_keys=$remote_d6_gap_keys

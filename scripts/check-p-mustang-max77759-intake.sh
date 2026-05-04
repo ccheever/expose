@@ -549,6 +549,8 @@ else
 fi
 
 d6_audit_result=skipped
+d6_audit_source_ref=skipped
+d6_audit_source_ref_status=skipped
 d6_audit_gap_count=skipped
 d6_audit_pass_count=skipped
 d6_audit_exit_status=skipped
@@ -587,6 +589,8 @@ else
     set -e
     d6_audit_exit_status="$audit_rc"
     d6_audit_result="$(parse_field "$audit_out" audit_result)"
+    d6_audit_source_ref="$(parse_field "$audit_out" source_ref)"
+    d6_audit_source_ref_status="$(parse_field "$audit_out" source_ref_status)"
     d6_audit_gap_count="$(parse_field "$audit_out" gap_count)"
     d6_audit_pass_count="$(parse_field "$audit_out" pass_count)"
     d6_audit_gap_keys="$(parse_field "$audit_out" d6_audit_gap_keys)"
@@ -631,6 +635,8 @@ echo "gap_count=$gap_count"
 echo "info_count=$info_count"
 echo "artifact_gaps=$artifact_gaps"
 echo "gate_result=$gate_result"
+echo "d6_audit_source_ref=$d6_audit_source_ref"
+echo "d6_audit_source_ref_status=$d6_audit_source_ref_status"
 echo "d6_audit_gap_keys=$d6_audit_gap_keys"
 echo "d6_audit_minimum_next_step=$d6_audit_minimum_next_step"
 echo "d6_objective=$d6_objective"
@@ -694,6 +700,8 @@ finish() {
             echo "artifact_gaps=$artifact_gaps"
             echo "gate_result=$gate_result"
             echo "d6_audit_result=$d6_audit_result"
+            echo "d6_audit_source_ref=$d6_audit_source_ref"
+            echo "d6_audit_source_ref_status=$d6_audit_source_ref_status"
             echo "d6_audit_pass_count=$d6_audit_pass_count"
             echo "d6_audit_gap_count=$d6_audit_gap_count"
             echo "d6_audit_gap_keys=$d6_audit_gap_keys"

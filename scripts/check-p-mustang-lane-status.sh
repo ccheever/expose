@@ -864,6 +864,8 @@ write_status mustang_018_build_machine_wakeup_wrapper_source_ref "$(summary_valu
 write_status mustang_018_build_machine_wakeup_remote_source_ref "$(summary_value_or_missing remote_mustang_018_source_ref "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_local_run_dir "$(summary_value_or_missing local_run_dir "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_result "$(summary_value_or_missing remote_d6_audit_result "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_remote_d6_audit_source_ref "$(summary_value_or_missing remote_d6_audit_source_ref "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_remote_d6_audit_source_ref_status "$(summary_value_or_missing remote_d6_audit_source_ref_status "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_pass_count "$(summary_value_or_missing remote_d6_audit_pass_count "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$(summary_value_or_missing remote_d6_audit_gap_count "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_gap_keys "$(summary_value_or_missing remote_d6_audit_gap_keys "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
@@ -1211,6 +1213,8 @@ write_status green_max77759_review_candidate_input "$(summary_value green_max777
 write_status green_max77759_review_candidate_usb_comm_true "$(summary_value green_max77759_review_candidate_usb_comm_true "$INTAKE_STATUS_FILE")"
 write_status green_max77759_review_passed "$(summary_value green_max77759_review_passed "$INTAKE_STATUS_FILE")"
 write_status d6_audit_result "$(summary_value d6_audit_result "$INTAKE_STATUS_FILE")"
+write_status d6_audit_source_ref "$(summary_value_or_missing d6_audit_source_ref "$INTAKE_STATUS_FILE")"
+write_status d6_audit_source_ref_status "$(summary_value_or_missing d6_audit_source_ref_status "$INTAKE_STATUS_FILE")"
 write_status d6_audit_gap_count "$(summary_value d6_audit_gap_count "$INTAKE_STATUS_FILE")"
 write_status d6_audit_gap_keys "$(summary_value_or_missing d6_audit_gap_keys "$INTAKE_STATUS_FILE")"
 write_status d6_audit_minimum_next_step "$(summary_value_or_missing d6_audit_minimum_next_step "$INTAKE_STATUS_FILE")"
@@ -1225,6 +1229,8 @@ write_status d6_audit_exit_status "$(summary_value d6_audit_exit_status "$INTAKE
 
 D6_EFFECTIVE_AUTHORITY=p_mustang_intake
 D6_EFFECTIVE_RESULT="$(summary_value d6_audit_result "$STATUS_FILE")"
+D6_EFFECTIVE_SOURCE_REF="$(summary_value d6_audit_source_ref "$STATUS_FILE")"
+D6_EFFECTIVE_SOURCE_REF_STATUS="$(summary_value d6_audit_source_ref_status "$STATUS_FILE")"
 D6_EFFECTIVE_PASS_COUNT="$(summary_value d6_audit_pass_count "$STATUS_FILE")"
 D6_EFFECTIVE_GAP_COUNT="$(summary_value d6_audit_gap_count "$STATUS_FILE")"
 D6_EFFECTIVE_GAP_KEYS="$(summary_value d6_audit_gap_keys "$STATUS_FILE")"
@@ -1243,6 +1249,8 @@ if [ -z "$D6_EFFECTIVE_RESULT" ] || [ "$D6_EFFECTIVE_RESULT" = missing ]; then
 fi
 WAKEUP_FRESHNESS_RESULT="$(summary_value mustang_018_build_machine_wakeup_freshness_result "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_RESULT="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_SOURCE_REF="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_source_ref "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_SOURCE_REF_STATUS="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_source_ref_status "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_PASS_COUNT="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_pass_count "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_GAP_COUNT="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_GAP_KEYS="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_keys "$STATUS_FILE")"
@@ -1258,6 +1266,8 @@ case "${D6_EFFECTIVE_RESULT:-missing}:$WAKEUP_FRESHNESS_RESULT:$WAKEUP_REMOTE_D6
     missing:CURRENT:FAIL_*|missing:CURRENT:PASS_*|:CURRENT:FAIL_*|:CURRENT:PASS_*)
         D6_EFFECTIVE_AUTHORITY=build_machine_wakeup_wrapper
         D6_EFFECTIVE_RESULT="$WAKEUP_REMOTE_D6_RESULT"
+        D6_EFFECTIVE_SOURCE_REF="$WAKEUP_REMOTE_D6_SOURCE_REF"
+        D6_EFFECTIVE_SOURCE_REF_STATUS="$WAKEUP_REMOTE_D6_SOURCE_REF_STATUS"
         D6_EFFECTIVE_PASS_COUNT="$WAKEUP_REMOTE_D6_PASS_COUNT"
         D6_EFFECTIVE_GAP_COUNT="$WAKEUP_REMOTE_D6_GAP_COUNT"
         D6_EFFECTIVE_GAP_KEYS="$WAKEUP_REMOTE_D6_GAP_KEYS"
@@ -1279,6 +1289,8 @@ elif [ -z "$D6_EFFECTIVE_MINIMUM_NEXT_STEP" ] || [ "$D6_EFFECTIVE_MINIMUM_NEXT_S
 fi
 write_status d6_audit_effective_authority "$D6_EFFECTIVE_AUTHORITY"
 write_status d6_audit_effective_result "${D6_EFFECTIVE_RESULT:-missing}"
+write_status d6_audit_effective_source_ref "${D6_EFFECTIVE_SOURCE_REF:-missing}"
+write_status d6_audit_effective_source_ref_status "${D6_EFFECTIVE_SOURCE_REF_STATUS:-missing}"
 write_status d6_audit_effective_pass_count "${D6_EFFECTIVE_PASS_COUNT:-missing}"
 write_status d6_audit_effective_gap_count "${D6_EFFECTIVE_GAP_COUNT:-missing}"
 write_status d6_audit_effective_gap_keys "${D6_EFFECTIVE_GAP_KEYS:-missing}"
