@@ -101,7 +101,16 @@ say 'N PINK restore window. If you are not actively typing in the D6 shell, move
 
 ## Windows Drill
 
-Run from the Windows bench:
+Preferred local wrapper after claims are in place:
+
+```bash
+scripts/run-n-pink-volatile-006-attended.sh --execute
+```
+
+The wrapper is dry-run by default. In execute mode it verifies the staged hash,
+checks for stale pollers, requires the four N-PINK filesystem locks, starts the
+Windows drill, waits for `fastboot-reboot-after-probe.txt`, then speaks the
+move prompt. The underlying Windows command remains:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expose\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 `
