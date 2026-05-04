@@ -1,8 +1,8 @@
-# 20260504T193440Z N-PINK Volatile XR24 Trace Brightness 010 Host-Passed Visual-Pending Result
+# 20260504T193440Z N-PINK Volatile XR24 Trace Brightness 010 Host-Passed Visual-Negative Result
 
 Lane: `N-PINK`
 Attention: attended
-Status: host review passed; operator visual result pending
+Status: host review passed; operator visual result negative
 Classification: installed `boot_a` volatile keyboard-shell attempt; no metadata write
 
 ## Summary
@@ -12,10 +12,10 @@ handoff wrapper. The host side passed: the wrapper flashed the expected probe
 to `boot_a`, observed the expected fastboot return, restored stock `boot_a`,
 and confirmed stock Android returned on serial `003163628001520`.
 
-This does not prove the N-PINK keyboard-shell gate yet. The retained host
-evidence is complete, but the operator visual classification is still pending:
-I still need whether Pink showed `EXPOSE D6 SHELL` and accepted
-`STATUS`, `MARK PINKD6`, `READMARK`, and `DONE`.
+This does not prove the N-PINK keyboard-shell gate. The retained host evidence
+is complete, but the operator later reported they did not see
+`EXPOSE D6 SHELL`; they typed some input, but there was no visible shell prompt
+or usable keyboard proof to classify as a pass.
 
 ## Artifact
 
@@ -55,36 +55,32 @@ review_dir=/Users/ccheever/expose-build/firmware/nothing-4a-pro/pink-windows-ben
 review_summary=/Users/ccheever/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260504T193440Z/summary.txt
 review_status=passed
 review_gap_count=0
-intake_dir=/Users/ccheever/expose-build/firmware/nothing-4a-pro/n-pink-volatile-intake/20260504T193446Z
-operator_result=unknown
-intake_result=HOST_REVIEW_PASSED_OPERATOR_VISUAL_REQUIRED
+initial_intake_dir=/Users/ccheever/expose-build/firmware/nothing-4a-pro/n-pink-volatile-intake/20260504T193446Z
+initial_operator_result=unknown
+initial_intake_result=HOST_REVIEW_PASSED_OPERATOR_VISUAL_REQUIRED
+final_intake_dir=/Users/ccheever/expose-build/firmware/nothing-4a-pro/n-pink-volatile-intake/20260504T195327Z
+operator_result=no-expose
+intake_result=NO_EXPOSE_TEXT_VISIBLE
+next_action=do_not_run_metadata_candidate_prepare_display_regression_note
 d6_claim_allowed=no
 ```
 
-## Operator Result Needed
+## Operator Result
 
-The run remains visually unclassified until the operator reports one of:
+The operator reported after the run that they did not see `EXPOSE D6 SHELL`.
+They had typed some input but may have made typos; because the shell prompt was
+not visible and no retained keyboard transcript proves `STATUS`, `MARK PINKD6`,
+`READMARK`, and `DONE`, this is negative for the visible keyboard-shell gate.
 
-```text
-d6-shell-keyboard-pass
-d6-shell-no-keyboard
-d3-drm
-no-expose
-restore-failure
-```
-
-If the operator result is `d6-shell-keyboard-pass`, rerun intake with:
-
-```bash
-scripts/intake-n-pink-volatile-keyboard-result.sh --operator-result d6-shell-keyboard-pass
-```
-
-If the operator result is negative, rerun intake with the matching negative
-classification and keep the metadata-rootfs `011` path blocked.
+The result was recorded through
+`scripts/intake-n-pink-volatile-keyboard-result.sh --operator-result no-expose`,
+which returned `NO_EXPOSE_TEXT_VISIBLE` and kept `d6_claim_allowed=no`.
 
 ## Current Gate
 
 Do not promote `011` to a destructive metadata/rootfs run from this host result
-alone. The volatile visual keyboard gate is still pending operator
-classification, and D6 would still require rootfs readback, reboot/power-cycle
-persistence, and non-operator reproduction.
+alone. The volatile visual keyboard gate failed on this attempt, so the next
+N-PINK work is a display-regression note or a successor candidate, not rerunning
+`010` unchanged. D6 would still require rootfs readback, reboot/power-cycle
+persistence, and non-operator reproduction after a visible keyboard shell
+exists.
