@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T19:10:37Z
+Updated: 2026-05-04T19:14:11Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -168,6 +168,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T19:03:31Z | authoritative packet freshness | ready, no phone run | `docs/d6-fleet/runs/20260504T190331Z-p-mustang-authoritative-packet-freshness.md` | `scripts/check-p-mustang-018-wakeup-packet-current.sh` now validates both Mac mirrored wrapper summaries and authoritative build-machine packet summaries; streamed the updated checker to build-machine and verified the current authoritative packet returns `summary_kind=authoritative_packet`, `packet_freshness_result=CURRENT`, and the same `attended_018_module_bind_audit_before_rootfs_persistence` next step |
 | 2026-05-04T19:07:22Z | 018 power next-action classifier | ready, no phone run | `docs/d6-fleet/runs/20260504T190722Z-p-mustang-018-power-next-action.md` | `scripts/classify-p-mustang-018-review-next-action.sh` now carries the retained 018 power-supply/regulator fields into the post-run plan and splits the broad power/TCPCI branch into regulator-bind vs. VBUS/current follow-up candidates |
 | 2026-05-04T19:10:37Z | review packet power fields | ready, no phone run | `docs/d6-fleet/runs/20260504T191037Z-p-mustang-review-packet-power-fields.md` | `scripts/review-p-mustang-018-and-plan-next.sh` now keeps the classifier's retained regulator, USB/TCPM power `uevent`, and voltage/current fields in the post-018 packet summary so watcher/board review can see why a power branch was chosen |
+| 2026-05-04T19:14:11Z | status review power surface | ready, no phone run | `docs/d6-fleet/runs/20260504T191411Z-p-mustang-status-review-power-surface.md` | The attended launcher, lane status, and blocker summary now carry the review packet's retained power/regulator fields through the ordinary P-MUSTANG status surface after a future 018 run |
 
 ## Risks
 

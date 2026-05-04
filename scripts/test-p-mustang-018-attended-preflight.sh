@@ -185,6 +185,14 @@ write_mustang_summary() {
         echo "post_run_review_packet_next_candidate=pixel_role_switch_supplier_bind_followup"
         echo "post_run_review_packet_next_action=board_review_then_prepare_supplier_or_devlink_one_delta_payload"
         echo "post_run_review_packet_phone_run_authorized=no"
+        echo "post_run_review_packet_power_refresh_fields_present=yes"
+        echo "post_run_review_packet_regulator_class_present=no"
+        echo "post_run_review_packet_regulator_2_present=no"
+        echo "post_run_review_packet_fixed_usb_vreg_paths=no"
+        echo "post_run_review_packet_usb_power_uevent_present=yes"
+        echo "post_run_review_packet_tcpm_power_uevent_present=no"
+        echo "post_run_review_packet_usb_voltage_current_present=yes"
+        echo "post_run_review_packet_tcpm_voltage_current_present=yes"
         echo "post_run_review_packet_summary=/tmp/synthetic/post-run-review-packet-summary.txt"
         echo "post_run_review_packet_output_dir=/tmp/synthetic/review-packets/20990101T000000Z"
         echo "post_run_review_packet_summary_file=/tmp/synthetic/review-packets/20990101T000000Z/summary.txt"
@@ -274,6 +282,9 @@ run_case() {
     local actual_review_packet_result
     local actual_review_packet_next_candidate
     local actual_review_packet_phone_run_authorized
+    local actual_review_packet_power_refresh_fields_present
+    local actual_review_packet_regulator_class_present
+    local actual_review_packet_tcpm_power_uevent_present
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status" "$expires"
@@ -327,6 +338,9 @@ run_case() {
     actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
     actual_review_packet_next_candidate="$(summary_value mustang_018_review_packet_next_candidate "$status_file")"
     actual_review_packet_phone_run_authorized="$(summary_value mustang_018_review_packet_phone_run_authorized "$status_file")"
+    actual_review_packet_power_refresh_fields_present="$(summary_value mustang_018_review_packet_power_refresh_fields_present "$status_file")"
+    actual_review_packet_regulator_class_present="$(summary_value mustang_018_review_packet_regulator_class_present "$status_file")"
+    actual_review_packet_tcpm_power_uevent_present="$(summary_value mustang_018_review_packet_tcpm_power_uevent_present "$status_file")"
 
     assert_eq "$name status" "$expected_status" "$actual_status"
     assert_eq "$name gap count" "$expected_gap_count" "$actual_gap_count"
@@ -352,6 +366,9 @@ run_case() {
     assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
     assert_eq "$name review packet next candidate" pixel_role_switch_supplier_bind_followup "$actual_review_packet_next_candidate"
     assert_eq "$name review packet phone authorization" no "$actual_review_packet_phone_run_authorized"
+    assert_eq "$name review packet power fields" yes "$actual_review_packet_power_refresh_fields_present"
+    assert_eq "$name review packet regulator class" no "$actual_review_packet_regulator_class_present"
+    assert_eq "$name review packet tcpm uevent" no "$actual_review_packet_tcpm_power_uevent_present"
     if [ -n "$expected_gap" ]; then
         assert_contains "$name gaps" "$expected_gap" "$actual_gaps"
     fi

@@ -310,6 +310,14 @@ run_remote_review_packet() {
         next_action \
         board_review_required \
         phone_run_authorized \
+        power_refresh_fields_present \
+        regulator_class_present \
+        regulator_2_present \
+        fixed_usb_vreg_paths \
+        usb_power_uevent_present \
+        tcpm_power_uevent_present \
+        usb_voltage_current_present \
+        tcpm_voltage_current_present \
         output_dir \
         summary_file
     do
