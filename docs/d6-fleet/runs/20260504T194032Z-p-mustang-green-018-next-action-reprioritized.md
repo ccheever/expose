@@ -38,12 +38,24 @@ when that run has a review, otherwise it falls back to the newest reviewed Green
 018 summary. The status file records the choice in
 `green_module_bind_audit_018_summary_source`.
 
-For the current Green 018 review shape, the P-MUSTANG status next action is now:
+For a power-chain review with no supplier/defer evidence, the P-MUSTANG status
+next action is now:
 
 ```text
 next_result=READY_POWER_TCPCI_CHAIN_FIX
 next_candidate=pixel_power_supply_regulator_bind_followup
 phone_run_authorized=no
+```
+
+After the P-GREEN Google CPM refresh, the live reviewed `20260504T191646Z`
+packet also exposes deferred/supplier evidence, which is stronger than the
+power/regulator branch. The build-machine P-MUSTANG status now reports:
+
+```text
+green_module_bind_audit_018_summary_source=reviewed_summary_fallback
+green_module_bind_audit_018_review_next_result=READY_SUPPLIER_DEFER_FOLLOWUP
+green_module_bind_audit_018_review_next_candidate=pixel_role_switch_supplier_bind_followup
+green_module_bind_audit_018_review_phone_run_authorized=no
 ```
 
 This remains no-device, no-phone-run authorization. It only makes the unattended
