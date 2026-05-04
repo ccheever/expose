@@ -46,6 +46,29 @@ writes.
 - USB role forcing, USB driver bind, USB gadget control, payload, durable
   evidence, and metadata/rootfs writes disabled
 
+## Module Delta
+
+`handoff-002` was a strict subset of `handoff-001`: it kept 27 modules and
+removed 46. There are no modules in `handoff-002` that were absent from
+`handoff-001`.
+
+The removed set includes several likely early-platform support pieces, not just
+display leaves: `gs_acpm.ko`, `cmupmucal.ko`, `exynos-pd*.ko`,
+`pinctrl-exynos-gs.ko`, `pl330.ko`, `samsung-dma.ko`, `aoc_core.ko`,
+`gsa.ko`, `gcma.ko`, `trusty-core.ko`, `trusty-ipc.ko`, `max77729-pmic.ko`,
+`max1720x-battery.ko`, `gvotable.ko`, `exynos_tty.ko`, and
+`google_modemctl.ko`. This makes the `handoff-003` proof/disproof sharper:
+if ADB evidence returns, the no-USB failure in `handoff-002` most likely came
+from trimming foundational dependencies rather than from supplier-bind
+diagnostics. If USB disappears again, the broader closure is not sufficient.
+
+Delta artifacts:
+
+```text
+b2cf23b793e641f28333728bbb612ca65bcd1da109661f408dc5d6806d223d36  handoff-001-minus-002.modules
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  handoff-002-minus-001.modules
+```
+
 ## Static Review
 
 Checks:
