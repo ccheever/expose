@@ -2,16 +2,17 @@
 
 Lane: `P-LAVENDER`
 Attention: semi-attended
-Status: blocked-prepared
+Status: blocked after restore proof; post-restore captures and artifact review pending
 Classification: future post-restore qualification capsule
 
 ## Purpose
 
 Prepare the first Pixel 10a qualification smoke that may run only after
 P-LAVENDER has bootloader baseline, unlock transition, physical restore proof,
-and post-restore stock capture. This capsule exists to define the gate and
-restore requirements. It is not authorization to build, flash, or run a Pixel
-10a stage0 image while restore proof is still missing.
+post-restore stock capture, post-restore bootloader capture, and a reviewed
+Pixel 10a artifact. This capsule exists to define the gate and restore
+requirements. It is not authorization to build, flash, or run a Pixel 10a
+stage0 image while post-restore captures and artifact review are still missing.
 
 ## Capsule
 
@@ -31,10 +32,11 @@ preconditions:
   - P-LAVENDER bootloader-side baseline is recorded
   - P-LAVENDER bootloader unlock transition is recorded
   - P-LAVENDER physical restore proof is recorded
-  - post-restore stock Android capture still reports product stallion and build BD6A.251031.001.A4 unless an operator intentionally updates first
+  - post-restore stock Android capture reports product stallion and build CP1A.260405.005 unless an operator intentionally updates first
+  - post-restore bootloader capture reports product stallion and unlocked yes
   - active slot is captured from fastboot immediately before the run
   - a Pixel 10a-specific qualification artifact is built and reviewed after restore proof
-  - stock init_boot restore image hash matches 09bc564f9f01937a41debbfff0c960b6c899af2b547fce86d82b5e30934f2b26
+  - stock init_boot restore image hash matches 2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea
 stop_conditions:
   - any precondition is missing
   - product is not stallion
@@ -84,8 +86,8 @@ timeout:
   max_runtime_seconds: 420
   recovery_watch: leave phone in bootloader and wait for operator if automatic restore fails
 restore:
-  image_path: /home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-bd6a.251031.001.a4-factory-7420a527/unpacked/image/init_boot.img
-  image_sha256: 09bc564f9f01937a41debbfff0c960b6c899af2b547fce86d82b5e30934f2b26
+  image_path: /home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-cp1a.260405.005-factory-3ad1a9c1/unpacked/image/init_boot.img
+  image_sha256: 2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea
   slot: active slot captured immediately before run
   command: serial-pinned fastboot flash init_boot_<slot>, then reboot to stock Android
   manual_buttons_expected: false
@@ -100,16 +102,19 @@ forbidden_post_steps:
   - no no-handoff display payload
   - no USB role writes
   - no metadata/userdata writes
-classification_notes: Prepared only. Do not run, flash, or build the Pixel 10a artifact until bootloader baseline, unlock transition, and physical restore proof are complete and reviewed.
+classification_notes: Prepared only. Do not run, flash, or build the Pixel 10a artifact until post-restore stock Android capture, post-restore bootloader capture, and Pixel 10a artifact review are complete.
 ```
 
 ## Command
 
-No command is authorized yet. Fill this section only after the attended
-unlock/restore proof passes and a Pixel 10a-specific qualification artifact is
-built and reviewed against `stallion` stock restore facts.
+No command is authorized yet. Fill this section only after post-restore stock
+Android and bootloader captures are recorded and a Pixel 10a-specific
+qualification artifact is built and reviewed against `stallion`
+`CP1A.260405.005` stock restore facts.
 
 ## Result
 
-Blocked. This capsule is a prepared future qualification gate, not permission
+Blocked. Official restore proof has passed, but post-restore Android capture,
+post-restore bootloader capture, and Pixel 10a artifact review are still
+missing. This capsule is a prepared future qualification gate, not permission
 to touch the phone while the operator is away.
