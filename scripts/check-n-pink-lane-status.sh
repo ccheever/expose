@@ -10,9 +10,10 @@ Usage: scripts/check-n-pink-lane-status.sh [options]
 
 Options:
   --status-file PATH       Write key=value status to PATH.
-  --check-windows          Also check the Windows staged volatile image hash
-                           and Windows process list. This runs no adb/fastboot
-                           command, flash, reboot, or probe.
+  --check-windows          Also check the Windows staged volatile image hash,
+                           Windows process list, and matching run evidence.
+                           This runs no adb/fastboot command, flash, reboot,
+                           or probe.
   --windows-ssh TARGET     SSH target for the Windows bench.
                            Default: cchee@100.85.26.90.
   -h, --help               Show this help.
@@ -152,6 +153,7 @@ windows_probe_check() {
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $path = "C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001\boot.img"
+$label = "n-pink-current-keyboard-shell-volatile-001"
 
 if (Test-Path -LiteralPath $path) {
     $item = Get-Item -LiteralPath $path
@@ -170,6 +172,36 @@ $procs = @(Get-CimInstance Win32_Process | Where-Object {
 "windows_poller_count=$($procs.Count)"
 $procs | ForEach-Object {
     "windows_poller=$($_.ProcessId):$($_.CommandLine)"
+}
+
+$drillRoot = "C:\Users\cchee\projects\expose\roms-etc\nothing-persistent-boot-drills"
+$drills = @()
+if (Test-Path -LiteralPath $drillRoot) {
+    $drills = @(Get-ChildItem -LiteralPath $drillRoot -Directory |
+        Where-Object { $_.Name -like "*$label*" } |
+        Sort-Object LastWriteTimeUtc -Descending)
+}
+"windows_volatile_drill_count=$($drills.Count)"
+if ($drills.Count -gt 0) {
+    $latestDrill = $drills[0]
+    "windows_volatile_latest_drill=$($latestDrill.FullName)"
+    "windows_volatile_latest_drill_utc=$($latestDrill.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+}
+
+$zipRoot = "C:\Users\cchee\projects\expose\roms-etc\nothing-windows-evidence-zips"
+$zips = @()
+if (Test-Path -LiteralPath $zipRoot) {
+    $zips = @(Get-ChildItem -LiteralPath $zipRoot -File |
+        Where-Object { $_.Name -like "*$label*" } |
+        Sort-Object LastWriteTimeUtc -Descending)
+}
+"windows_volatile_zip_count=$($zips.Count)"
+if ($zips.Count -gt 0) {
+    $latestZip = $zips[0]
+    $latestZipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $latestZip.FullName).Hash.ToLowerInvariant()
+    "windows_volatile_latest_zip=$($latestZip.FullName)"
+    "windows_volatile_latest_zip_utc=$($latestZip.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+    "windows_volatile_latest_zip_sha256=$latestZipHash"
 }
 PS
 )"
@@ -238,6 +270,8 @@ WINDOWS_VOLATILE_EXISTS=unchecked
 WINDOWS_VOLATILE_SHA=unchecked
 WINDOWS_POLLER_COUNT=unchecked
 WINDOWS_PROBE_RC=unchecked
+WINDOWS_VOLATILE_DRILL_COUNT=unchecked
+WINDOWS_VOLATILE_ZIP_COUNT=unchecked
 if [ "$CHECK_WINDOWS" = yes ]; then
     run_capture windows_probe_check windows_probe_check
     WINDOWS_PROBE_RC="$(field_from_file windows_probe_check_exit_code "$STATUS_FILE")"
@@ -245,13 +279,29 @@ if [ "$CHECK_WINDOWS" = yes ]; then
     WINDOWS_VOLATILE_EXISTS="$(field_from_file windows_volatile_exists "$WINDOWS_LOG")"
     WINDOWS_VOLATILE_SHA="$(field_from_file windows_volatile_sha256 "$WINDOWS_LOG")"
     WINDOWS_POLLER_COUNT="$(field_from_file windows_poller_count "$WINDOWS_LOG")"
+    WINDOWS_VOLATILE_DRILL_COUNT="$(field_from_file windows_volatile_drill_count "$WINDOWS_LOG")"
+    WINDOWS_VOLATILE_ZIP_COUNT="$(field_from_file windows_volatile_zip_count "$WINDOWS_LOG")"
     write_status windows_volatile_exists "${WINDOWS_VOLATILE_EXISTS:-missing}"
     write_status windows_volatile_sha256 "${WINDOWS_VOLATILE_SHA:-missing}"
     write_status windows_poller_count "${WINDOWS_POLLER_COUNT:-missing}"
+    write_status windows_volatile_drill_count "${WINDOWS_VOLATILE_DRILL_COUNT:-missing}"
+    write_status windows_volatile_latest_drill "$(field_from_file windows_volatile_latest_drill "$WINDOWS_LOG")"
+    write_status windows_volatile_latest_drill_utc "$(field_from_file windows_volatile_latest_drill_utc "$WINDOWS_LOG")"
+    write_status windows_volatile_zip_count "${WINDOWS_VOLATILE_ZIP_COUNT:-missing}"
+    write_status windows_volatile_latest_zip "$(field_from_file windows_volatile_latest_zip "$WINDOWS_LOG")"
+    write_status windows_volatile_latest_zip_utc "$(field_from_file windows_volatile_latest_zip_utc "$WINDOWS_LOG")"
+    write_status windows_volatile_latest_zip_sha256 "$(field_from_file windows_volatile_latest_zip_sha256 "$WINDOWS_LOG")"
 else
     write_status windows_volatile_exists unchecked
     write_status windows_volatile_sha256 unchecked
     write_status windows_poller_count unchecked
+    write_status windows_volatile_drill_count unchecked
+    write_status windows_volatile_latest_drill unchecked
+    write_status windows_volatile_latest_drill_utc unchecked
+    write_status windows_volatile_zip_count unchecked
+    write_status windows_volatile_latest_zip unchecked
+    write_status windows_volatile_latest_zip_utc unchecked
+    write_status windows_volatile_latest_zip_sha256 unchecked
 fi
 
 LANE_STATUS=BLOCKED_OPERATOR_ATTENDED_KEYBOARD

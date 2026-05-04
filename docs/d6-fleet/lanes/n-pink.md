@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T02:01:56Z
+Updated: 2026-05-04T02:09:48Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -52,6 +52,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T01:45:07Z | `n-pink-d6-metadata-evidence-collector` | ready, not run on phone | `docs/d6-fleet/runs/20260504T014507Z-n-pink-d6-metadata-evidence-collector.md` | Added a read-only serial-pinned collector for `/metadata/d6` after the future destructive run; syntax and help checks passed, no phone command was run. |
 | 2026-05-04T01:47:10Z | `n-pink-stale-poller-cleanup` | cleaned host hygiene | `docs/d6-fleet/runs/20260504T014710Z-n-pink-stale-poller-cleanup.md` | Stopped stale local process group `96835`, which was repeatedly polling Windows `fastboot devices` and Pink `adb get-state`; follow-up local scan found no matching poller. |
 | 2026-05-04T02:01:56Z | `n-pink-lane-status-checker` | ready, D6 incomplete | `docs/d6-fleet/runs/20260504T020156Z-n-pink-lane-status-checker.md` | Added read-only lane status checker; final run reported staged Windows volatile image SHA matched, `local_poller_count=0`, `windows_poller_count=0`, `rootfs_target_signed_off=no`, `first_destructive_recovery_recorded=no`, and `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`. |
+| 2026-05-04T02:09:48Z | `n-pink-status-evidence-discovery` | ready, no run evidence yet | `docs/d6-fleet/runs/20260504T020948Z-n-pink-status-evidence-discovery.md` | Extended the status checker to report matching volatile-run drill and zip evidence; latest read-only Windows check found `windows_volatile_drill_count=0`, `windows_volatile_zip_count=0`, `windows_poller_count=0`, and the staged image SHA still matched. |
 
 ## Risks
 
