@@ -5,7 +5,8 @@
 set -euo pipefail
 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
-OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/bootloader-state"
+PIXEL_BOOTLOADER_SUBDIR="${PIXEL_BOOTLOADER_SUBDIR:-pixel-10-pro-xl}"
+OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/$PIXEL_BOOTLOADER_SUBDIR/bootloader-state"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 REBOOT_AFTER_CAPTURE="${REBOOT_AFTER_CAPTURE:-yes}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"

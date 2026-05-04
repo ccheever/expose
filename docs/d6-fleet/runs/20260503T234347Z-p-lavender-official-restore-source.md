@@ -2,7 +2,7 @@
 
 Lane: `P-LAVENDER`
 Attention: unattended
-Status: positive official source discovery and checksum staging
+Status: positive official source discovery, checksum staging, and factory unpack
 
 ## Capsule
 
@@ -97,9 +97,40 @@ stallion-bd6a.251031.001.a4-factory-7420a527.zip 4090324832 bytes
 stallion-ota-bd6a.251031.001.a4-babc6d73.zip 3228665701 bytes
 ```
 
+The verified factory zip was then staged into the standard Pixel factory-image
+layout:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-bd6a.251031.001.a4-factory-7420a527/
+```
+
+Staging metadata:
+
+```text
+checksum_status=verified
+checksum_source=full-sha256
+found_image_count=18
+flash_all_count=2
+```
+
+Factory `android-info.txt` requirements:
+
+```text
+require version-baseband=g5400i-250922-251029-B-14352203
+require board=stallion
+require version-bootloader=stallion-16.4-14387552
+```
+
+Boot image checksums from the staged factory layout:
+
+```text
+09bc564f9f01937a41debbfff0c960b6c899af2b547fce86d82b5e30934f2b26  images/init_boot.img
+8a85344a093154b74f68b4a5e587c87fe023c65403745c2e3e77e2cdc8b0c973  images/boot.img
+```
+
 ## Result
 
-Official restore-source discovery and current-build checksum staging are
-complete for Pixel 10a `stallion`. P-LAVENDER remains blocked from D6 probes
-and flashing because there is still no bootloader-side baseline, no unlock
-transition record, and no physical-unit restore proof.
+Official restore-source discovery, current-build checksum staging, and factory
+unpack are complete for Pixel 10a `stallion`. P-LAVENDER remains blocked from
+D6 probes and flashing because there is still no bootloader-side baseline, no
+unlock transition record, and no physical-unit restore proof.
