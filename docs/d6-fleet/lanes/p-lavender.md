@@ -10,7 +10,7 @@ Agent: Codex P-LAVENDER lane
 - Host: `build-machine`
 - Active slot: `_a` from Android property; fastboot current-slot `b` in pre-unlock bootloader capture
 - Stock baseline: `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`
-- D-level reached: stock Android admission, official restore proof, host-only Pixel 10a smoke artifacts, and guarded qualification wrappers staged; no D6 probes authorized
+- D-level reached: stock Android admission, official restore proof, host-only Pixel 10a smoke artifacts, guarded qualification wrappers, and a reviewed host-side D6 rootfs bundle staged; no D6 probes authorized
 - Risk role: hardware-diversity-after-admission
 - Restore path: official `CP1A.260405.005` factory image restore wrapper passed review; post-restore stock/bootloader captures still pending
 - Last known state: restored stock `CP1A.260405.005` booted far enough to expose Pixel MTP; ADB is not enabled/authorized after wipe
@@ -21,14 +21,15 @@ P-LAVENDER has passed stock Android identity capture, bootloader-side locked
 baseline, unlock confirmation, and matching official Pixel 10a factory-image
 restore proof. Host-only build work has staged a Pixel 10a source-built
 common/GKI `boot.img` candidate, a `stallion` `init_boot` wrapper candidate,
-and a guarded post-restore qualification chain. Those artifacts have not run on
-hardware. The latest lane status check passed artifact hash checks and stopped at
-`DRY_RUN_BLOCKED_USB_ONLY`: Lavender is visible as Pixel MTP but absent from
-ADB and fastboot. P-LAVENDER still cannot run D6 probes or custom images
-because post-restore stock Android and bootloader recaptures are incomplete and
-ADB is not enabled/authorized after the wipe. It also must not inherit
-`mustang` assumptions from the Pixel 10 Pro XL lanes because Pixel 10a is
-`stallion` with Tensor G4 / `zumapro` on current evidence.
+and a guarded post-restore qualification chain. Host-only work has also staged
+and reviewed a P-LAVENDER D6 metadata-rootfs bundle. Those artifacts have not
+run on hardware. The latest lane status check passed artifact hash checks and
+stopped at `DRY_RUN_BLOCKED_USB_ONLY`: Lavender is visible as Pixel MTP but
+absent from ADB and fastboot. P-LAVENDER still cannot run D6 probes or custom
+images because post-restore stock Android and bootloader recaptures are
+incomplete and ADB is not enabled/authorized after the wipe. It also must not
+inherit `mustang` assumptions from the Pixel 10 Pro XL lanes because Pixel 10a
+is `stallion` with Tensor G4 / `zumapro` on current evidence.
 
 ## Next Work
 
@@ -58,6 +59,7 @@ ADB is not enabled/authorized after the wipe. It also must not inherit
 | 2026-05-04T02:04:54Z | `p-lavender-qualification-chain-dry-run` | blocked-usb-only; hashes pass | `docs/d6-fleet/runs/20260504T020454Z-p-lavender-qualification-chain-dry-run.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-qualification-chain-runs/20260504T020454Z` | Dry run from a clean build-machine worktree verified `boot.img`, probe `init_boot.img`, and stock `init_boot.img` hashes, then stopped with `DRY_RUN_BLOCKED_USB_ONLY`; USB sysfs sees `path=4-2 vendor=18d1 product_id=4ee1 serial=5B281JEA315841 manufacturer=Google product_name=Pixel 10a`, while ADB and fastboot do not see Lavender. |
 | 2026-05-04T02:05:40Z | guarded post-restore recapture/qualification helpers | positive guardrail update; no phone run | `scripts/recapture-p-lavender-post-restore-state.sh` / `scripts/run-p-lavender-postrestore-qualification-chain.sh` / `scripts/review-p-lavender-qualification-smoke.sh` | The recapture helper serial-pins `5B281JEA315841` and can capture authorized-ADB stock state plus unlocked bootloader state, or bootloader-only state if the operator enters fastboot. The chain helper remains dry-run by default and gates the staged smoke on passing post-restore recapture evidence. |
 | 2026-05-04T02:10:32Z | `p-lavender-lane-status-checker` | blocked-usb-only; hashes pass | `docs/d6-fleet/runs/20260504T021032Z-p-lavender-lane-status-checker.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status/p-lavender-status-20260504T021032Z.txt` | Added and ran a read-only lane status checker. It reported `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader`, no ADB/fastboot target, USB sysfs MTP-only target on path `4-2`, and passing hashes for the staged source `boot.img`, probe `init_boot.img`, and stock restore `init_boot.img`. |
+| 2026-05-04T02:12:28Z | `p-lavender-rootfs-bundle-audit` | host rootfs review pass; D6 audit fail | `docs/d6-fleet/runs/20260504T021228Z-p-lavender-rootfs-bundle-audit.md` / `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T021228Z-p-lavender-d6-metadata-rootfs-audit` | Built and reviewed a non-destructive P-LAVENDER metadata-rootfs bundle for `/expose-metadata/d6`: review `pass_count=38`, `gap_count=0`, `result=PASS`. The P-LAVENDER D6 audit with that bundle still fails as expected with `pass_count=2`, `gap_count=29`, `audit_result=FAIL_D6_INCOMPLETE`; no phone storage write is approved. |
 
 ## Risks
 
@@ -67,4 +69,4 @@ ADB is not enabled/authorized after the wipe. It also must not inherit
 - Boot artifacts: staged Pixel 10a boot artifact is public common/GKI source only; no Pixel 10a Tensor G4 device-kernel source tree has been proven.
 - Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; no `mustang` display path should be assumed.
 - Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized before restore proof.
-- Storage: no storage layout or rootfs target decision exists for Pixel 10a.
+- Storage: a host-side P-LAVENDER metadata-rootfs bundle is staged and reviewed, but no Pixel 10a storage layout/write target is approved and no metadata/userdata write is authorized.

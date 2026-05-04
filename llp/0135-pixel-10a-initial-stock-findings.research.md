@@ -252,6 +252,30 @@ verified the three staged image hashes, then stopped before phone action with
 post-restore Android and bootloader recaptures, active-slot capture, board/lock
 claims, and a stock `init_boot` restore in the same wrapper run.
 
+## Host-Side D6 Rootfs Bundle
+
+On 2026-05-04, a non-destructive P-LAVENDER metadata-rootfs bundle was built
+and reviewed on `build-machine`:
+
+- Bundle:
+  `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T021228Z-p-lavender-d6-metadata-rootfs-audit`
+- Target lane/serial/product:
+  `P-LAVENDER` / `5B281JEA315841` / `stallion`
+- Target directory:
+  `/expose-metadata/d6`
+- Payload bytes:
+  `2369102`
+- Tarball SHA-256:
+  `d8ee1af823337251dee7425b02acbe7080802886f3fa051046d5ddd083db87a7`
+- Review:
+  `pass_count=38`, `gap_count=0`, `result=PASS`
+
+This closes only the host-side P-LAVENDER rootfs bundle prep. It does not
+approve a Pixel 10a metadata or userdata write. The P-LAVENDER D6 audit with
+this bundle still reports `FAIL_D6_INCOMPLETE` with `gap_count=29` because no
+P-LAVENDER D6 run, display proof, keyboard input, rootfs write/readback,
+reboot/power-cycle persistence, or non-operator reproduction exists.
+
 ## Stock Init Boot Component Analysis
 
 Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
