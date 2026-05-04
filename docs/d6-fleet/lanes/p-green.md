@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T20:53:54Z
+Updated: 2026-05-04T21:04:03Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -108,6 +108,7 @@ direct build-machine cable.
 | 2026-05-04T19:41:21Z | module/bind audit 018 Google CPM refresh | host-only build, dry-run ready | `docs/d6-fleet/runs/20260504T194121Z-p-green-module-bind-audit-018-google-cpm-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T194229Z/summary.txt` | Added `google-cpm.ko` to `scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load`, rebuilt the 018 `init_boot.img` as SHA `45fb85ce18312f71698f6ed270f80d42f49da08575038f0cd05a530366ee10a4`, regenerated `SHA256SUMS` as SHA `f26d2c6ad96bcc7ee7ec0c2195e2395ab17b7b2b7c69dc370ac0b29be02c2b42`, and updated the runner gate. Dry-run returned `gate_gap_count=0`, `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; no phone command ran. |
 | 2026-05-04T19:56:15Z | corrected 018 direct-cable review | classified, stock-restored | `docs/d6-fleet/runs/20260504T195615Z-p-green-corrected-018-direct-cable-review.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260504T195615Z` | Corrected 018 ran on the build-machine direct cable, not the powered hub. Stock `init_boot_b` restore and Android postrestore evidence passed. Reviewer returned `PASS_018_BIND_AUDIT_CLASSIFIED`, `gcpm_present=yes`, `tcpm_present=yes`, `max77759_bind_present=yes`, `deferred_probe_listed=yes`, `dp_altmode_active=yes`, `downstream=no`, `hid=no`, `input=no`, and `usb_comm_true=no`. |
 | 2026-05-04T19:57:52Z | corrected 018 powered-hub restore watch | recovery blocked | `docs/d6-fleet/runs/20260504T195752Z-p-green-corrected-018-hub-restore-watch.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T195752Z` | Intended powered-hub attempt flashed corrected 018 `init_boot_b` and `fastboot boot` succeeded, but Green did not return to build-machine ADB/fastboot. Runner recorded `trap_restore_warning=no_adb_or_fastboot_target`; detached `pgreen_restore_195752` watcher is active and waiting for serial `63180DLCQ000AN` to restore stock. |
+| 2026-05-04T21:04:03Z | corrected 018 stock-hub delta | host-only analysis | `docs/d6-fleet/runs/20260504T210403Z-p-green-corrected-018-stock-hub-delta.md` | Compared corrected 018 direct-cable retained roles against stock powered-hub Pixel evidence. Corrected direct-cable selected `device`/`sink`; stock powered hub selects `host`/`source` and has external USB keyboard devices. This keeps the next useful post-recovery P-GREEN phone step as a true powered-hub corrected 018 observation, not a direct-cable repeat. |
 
 ## Risks
 
