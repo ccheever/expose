@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T14:12:45Z
+Updated: 2026-05-04T14:15:58Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -126,6 +126,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T14:03:25Z | 018 claim-plan status field | ready, no phone run | `docs/d6-fleet/runs/20260504T140325Z-p-mustang-018-claim-plan-status-field.md` | No-device status and watcher outputs now carry `mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh` alongside the existing preflight and execute commands |
 | 2026-05-04T14:08:10Z | 018 blocker summarizer | blocked, no phone run | `docs/d6-fleet/runs/20260504T140810Z-p-mustang-018-blocker-summary.md` | Added a read-only summarizer that turns any P-MUSTANG status/watch file into the current operator, gate, board-claim, lock, and D6 blockers plus the claim-plan/preflight/execute commands |
 | 2026-05-04T14:12:45Z | watcher blocker artifact | blocked, no phone run | `docs/d6-fleet/runs/20260504T141245Z-p-mustang-watch-blocker-artifact.md` | P-MUSTANG build-machine watcher now writes a per-poll blocker summary artifact and latest symlink in the run directory, and records the path in progress/final summary files |
+| 2026-05-04T14:15:58Z | wake-up contract fixture | ready, no phone run | `docs/d6-fleet/runs/20260504T141558Z-p-mustang-018-wakeup-contract-test.md` | The attended-preflight fixture now compares status fields against the generated 018 claim plan so resource lists and wake-up commands cannot drift silently |
 
 ## Risks
 

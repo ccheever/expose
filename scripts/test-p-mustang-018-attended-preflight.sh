@@ -150,7 +150,11 @@ run_case() {
     local actual_status
     local actual_gap_count
     local actual_gaps
+    local actual_required_board_resources
+    local actual_required_lock_resources
+    local actual_attended_execute_command
     local actual_claim_plan_command
+    local actual_preflight_ready_check
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status"
@@ -176,11 +180,19 @@ run_case() {
     actual_status="$(summary_value mustang_018_attended_preflight_status "$status_file")"
     actual_gap_count="$(summary_value mustang_018_attended_preflight_gap_count "$status_file")"
     actual_gaps="$(summary_value mustang_018_attended_preflight_gaps "$status_file")"
+    actual_required_board_resources="$(summary_value mustang_018_required_board_resources "$status_file")"
+    actual_required_lock_resources="$(summary_value mustang_018_required_lock_resources "$status_file")"
+    actual_attended_execute_command="$(summary_value mustang_018_attended_execute_command "$status_file")"
     actual_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
+    actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
 
     assert_eq "$name status" "$expected_status" "$actual_status"
     assert_eq "$name gap count" "$expected_gap_count" "$actual_gap_count"
+    assert_eq "$name required board resources" "$EXPECTED_BOARD_RESOURCES" "$actual_required_board_resources"
+    assert_eq "$name required lock resources" "$EXPECTED_LOCK_RESOURCES" "$actual_required_lock_resources"
+    assert_eq "$name attended execute command" "$EXPECTED_EXECUTE_COMMAND" "$actual_attended_execute_command"
     assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
+    assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     if [ -n "$expected_gap" ]; then
         assert_contains "$name gaps" "$expected_gap" "$actual_gaps"
     fi
@@ -192,6 +204,16 @@ TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-preflight-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 mkdir -p "$TMP_ROOT/build" "$TMP_ROOT/logs"
 write_green_fixtures "$TMP_ROOT"
+CLAIM_PLAN="$TMP_ROOT/claim-plan.txt"
+"$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \
+    --since 2026-05-04T14:00:00Z \
+    --minutes 45 \
+    --lock-root "$TMP_ROOT/locks" \
+    >"$CLAIM_PLAN"
+EXPECTED_BOARD_RESOURCES="$(summary_value required_board_resources "$CLAIM_PLAN")"
+EXPECTED_LOCK_RESOURCES="$(summary_value required_lock_resources "$CLAIM_PLAN")"
+EXPECTED_EXECUTE_COMMAND="$(summary_value execute_command "$CLAIM_PLAN")"
+EXPECTED_PREFLIGHT_READY_CHECK="$(summary_value preflight_ready_check "$CLAIM_PLAN")"
 
 FUTURE="$(future_utc)"
 PAST="$(past_utc)"
