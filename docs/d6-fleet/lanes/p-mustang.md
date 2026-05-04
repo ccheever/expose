@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T00:33:09Z
+Updated: 2026-05-04T00:42:01Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -46,6 +46,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T00:30:10Z | P-GREEN monitor update | still blocked | `docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md` | Green now has a passing locked bootloader baseline and a build-only MAX77759 common/GKI artifact, but still lacks unlock/restore proof, qualification smoke, and a phone-run MAX77759 result; no P-MUSTANG reopen condition is met |
 | 2026-05-04T00:30:11Z | post-017 stock read-only capture | stock baseline, no phone mutation | `docs/d6-fleet/runs/20260504T003011Z-p-mustang-post017-stock-readonly.md` | Serial-pinned read-only `adb shell` capture saved current Porcelain stock Android USB/Type-C/input state at `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260504T003011Z-p-mustang-post017-stock-readonly`; `SHA256SUMS` sha256 `f416b29ff918f88cf91b47a1221c3564edc91ead5176937061f6699ee566198d` |
 | 2026-05-04T00:33:09Z | replication gate checker | ready, no phone run | `docs/d6-fleet/runs/20260504T003309Z-p-mustang-replication-gate-checker.md` | Added `scripts/check-p-mustang-replication-gate.sh`, a read-only wrapper over the USB evidence comparator that blocks candidate evidence matching the 017 split and returns ready-for-board-review only for actionable downstream/HID/input/`usb_comm_true` deltas |
+| 2026-05-04T00:42:01Z | build-machine gate refresh | blocked, no phone run | `docs/d6-fleet/runs/20260504T004201Z-p-mustang-gate-refresh.md` | Refreshed `/home/ccheever/projects/expose-p-mustang-main` to source ref `848311dc41c12cd018a5ee67212e8bd2a9b83fea`; `bash -n` passed for the gate/comparator scripts; retained 017 evidence still returns `gate_result=BLOCKED_MATCHES_P_MUSTANG_017`, exit `3`, output sha256 `be270cf3f71bc918ab0e0d87ca4999cbd5b9c4a203d47d90a36a2836b6883b7f` |
 
 ## Risks
 
