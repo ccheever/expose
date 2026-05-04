@@ -1,0 +1,44 @@
+# P-LAVENDER D6 claimed-run manifest template.
+# Fill evidence paths with repo-relative or absolute paths visible to the audit host.
+# Leave unproven gates as no; scripts/audit-p-lavender-d6-completion.sh should
+# fail until every D6 gate is proven on Lavender serial 5B281JEA315841.
+
+lane=P-LAVENDER
+serial=5B281JEA315841
+product=stallion
+
+# Boot identity for the exact claimed route.
+expose_kernel_active=no
+expose_kernel_evidence=
+expose_pid1=no
+expose_pid1_evidence=
+no_stock_init=no
+no_stock_init_evidence=
+host_repeatable_boot=no
+host_repeatable_boot_evidence=
+
+# Visible shell/input for the exact claimed route.
+# Do not set keyboard_shell_input=yes from Pixel 10 Pro XL evidence or from a
+# Pixel 10a storage-only smoke. The auditor also requires a
+# PROOF_D4_KEYBOARD_CANDIDATE USB verdict on the candidate evidence.
+built_in_display_text=no
+display_text_evidence=
+keyboard_shell_input=no
+keyboard_shell_input_evidence=
+evidence_control_transition=no
+evidence_control_transition_evidence=
+
+# Persistent rootfs gates. P-LAVENDER has a reviewed host-side rootfs bundle,
+# but no phone write/readback, reboot persistence, or power-cycle persistence.
+rootfs_write_readback=no
+rootfs_write_readback_evidence=
+reboot_persistence=no
+reboot_persistence_evidence=
+power_cycle_persistence=no
+power_cycle_persistence_evidence=
+
+# Recovery/source and reproduction gates.
+image_source_partition_recovery_doc=no
+image_source_partition_recovery_evidence=
+non_operator_reproduction=no
+non_operator_reproduction_evidence=
