@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T00:38:24Z
+Updated: 2026-05-04T00:47:34Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -21,7 +21,7 @@ N-CLEAR is the fastest Nothing integration lane because temporary boot, same-boo
 
 ## Next Work
 
-- Next unattended: use the upgraded `drm-panel-feature-inventory` diagnostic to confirm whether `SDE_DSPP_AIQE_AI_SCALER_V1` is exposed on Clear and, if it carries a nonzero DRM blob, recover the full blob from retained kmsg/ACM/PMSG chunks. Only build an AI-scaler display-write candidate after that live property and stock-shaped 1968-byte payload are proven.
+- Next unattended: if Clear is physically attached and `this-mac-usb` is unclaimed, run staged artifact `bootimg-d6-clear-drm-rm69260-aiqe-inventory-acm-151` as a passive panel-feature inventory to confirm whether the AIQE scaler property/blob is live. Only build an AI-scaler display-write candidate after that live property and stock-shaped 1968-byte payload are proven.
 - Next semi-attended: a serial-pinned no-hub ACM display-classification run only after the candidate, capsule, board claim, and shared lock are written, with automatic stock/fastboot recovery and retained evidence.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write requires the rootfs sign-off checkbox.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
@@ -37,7 +37,7 @@ N-CLEAR is the fastest Nothing integration lane because temporary boot, same-boo
 | 2026-05-03T11:16:36Z | Nothing D6 metadata rootfs bundle | positive, build-only | `docs/nothing-rootfs-target-decision.md` | 2,368,975-byte non-destructive bundle staged; write not approved. |
 | 2026-05-03T22:24:56Z | Clear ACM BL-scale `147` | negative, recovered | `docs/d6-unattended-completion-audit-2026-05-03.md` | `bl_scale=1024` accepted and live RM/Cesta state held, but no visible scanout evidence. |
 | 2026-05-03T23:51:36Z | Clear ACM dim-layer-clear `148` | negative, recovered | `docs/d6-fleet/runs/20260503T235010Z-n-clear-dimlayer-clear-acm-148.md` | `dim_layer_v1=0` accepted on CRTC `164` and live RM/Cesta state held, but `num_bl_frames`, VSYNC, FPS/frame count, command-DMA frame fields, and visible text stayed absent. |
-| 2026-05-04T00:38:24Z | AIQE panel-feature inventory retention | positive, build-only | `src/phase0/nothing-builtin-init/payload/expose-tool.c` | `drm-panel-feature-inventory` now writes a self-contained DRM property report and emits full panel-feature blob chunks for retained AIQE/property evidence; AArch64 payload compiles with and without PMSG evidence. |
+| 2026-05-04T00:47:34Z | AIQE panel-feature inventory artifact `151` | positive, build-only | `docs/d6-fleet/runs/20260504T004734Z-n-clear-aiqe-inventory-artifact.md` | Passive inventory artifact staged on builder and Mac from commit `848311d`; `boot.img` sha256 `27f7b09bee95c4d83fb0007a4f90a7832e4ba4edcf14094d31a2ae871bfda9df`. |
 
 ## Risks
 
