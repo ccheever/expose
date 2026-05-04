@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-04T00:30:07Z
+Updated: 2026-05-04T00:37:25Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -18,11 +18,11 @@ Agent: Codex N-SILVER lane
 
 ## Current Blocker
 
-Silver has narrowed the Nothing display problem below generic KMS tuple selection, module load order, SGM/AW rail binding, Cesta votes, brightness properties, bpp mode, BL scale, DT on/vid-on command replay, and broad stock-like PowerOn/null-commit variants. Static decode of stock `msm_drm.ko` now shows the prior retained `sde_crtc_frame_event_work` value `0x19|0x4444` is a video-vblank-sourced CRTC frame-event carrying DONE plus release/retire-fence semantics, not an absence of frame-done-class events. The RM69260 first-frame path accepts and latches connector `62`, CRTC `164`, plane `86`, and the full `1260x2800` framebuffer with RM engines, Cesta votes, DSI kickoff/wait paths, and CRTC frame-event work, but it still does not produce sustained `VSYNC`, measured FPS/frame count, `num_bl_frames`, command-DMA frame accounting, panel brightness, or repeatable visible text.
+Silver has narrowed the Nothing display problem below generic KMS tuple selection, module load order, SGM/AW rail binding, Cesta votes, brightness properties, bpp mode, BL scale, DT on/vid-on command replay, and broad stock-like PowerOn/null-commit variants. Static decode of stock `msm_drm.ko` now shows the prior retained `sde_crtc_frame_event_work` value `0x19|0x4444` is a video-vblank-sourced CRTC frame-event carrying DONE plus release/retire-fence semantics, not an absence of frame-done-class events. The selected DTBO vid-on sequence already exactly matches the current foreground replay, and the tempting stock AI-scaler panel-feature branch is guarded by a static name mismatch: user-space DRM maps feature `15` to `SDE_DSPP_AIQE_AI_SCALER_V1`, while stock `msm_drm.ko` contains only `SDE_DSPP_AIQE_AI_SCALER_V`. The RM69260 first-frame path accepts and latches connector `62`, CRTC `164`, plane `86`, and the full `1260x2800` framebuffer with RM engines, Cesta votes, DSI kickoff/wait paths, and CRTC frame-event work, but it still does not produce sustained `VSYNC`, measured FPS/frame count, `num_bl_frames`, command-DMA frame accounting, panel brightness, or repeatable visible text.
 
 ## Next Work
 
-- Next unattended: keep source-reviewing RM69260 panel/video latch and stock SDM/MSM mode/power/post-switch side effects before spending Silver transport on `149`, `150`, or `151`; `151` should remain queued until transport is confirmed and a one-variable run capsule names proof/disproof signals and stop conditions.
+- Next unattended: keep source-reviewing RM69260 panel/video latch and stock SDM/MSM mode/power/post-switch side effects before spending Silver transport on `149`, `150`, or `151`; do not build AI-scaler from the static `SetPanelFeature(id=14)` clue until a current inventory confirms the exact live AIQE property name and blob surface.
 - Next semi-attended: after board claim and atomic locks, run only a serial-pinned passive transport inventory if needed to confirm whether Silver recovered from the packet-DCS instability.
 - Next attended: one-variable Silver display probe only after a capsule names the exact stock side effect, proof/disproof signals, stop conditions, and restore route.
 - Next aggressive/sacrificial: none; Silver is not assigned destructive or installed-mode work.
@@ -45,6 +45,7 @@ Silver has narrowed the Nothing display problem below generic KMS tuple selectio
 | 2026-05-04T00:07:48Z | `bootimg-d6-silver-drm-rm69260-mode120-svblscale-acm-151` | build-only artifact ready, not run on phone | `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-silver-drm-rm69260-mode120-svblscale-acm-151/manifest.txt` | Clean builder checkout at `cdbcb4f3afb247d503974efd970d511df54678cc`, `repo_dirty=no`, boot SHA-256 `9fa128c2dd3de3759761a49e232c4385b63e683101d7bd8e5f9fe2fee143d4e8`; source hashes: `expose-tool.c` `62a34482ff6d6139129f554e08ec3d4417c9f9f6259b60b530d02c73da8876c0`, Silver RC `e5b294c404e76ac64278d8382663d20a527da07c015e15fbb8ef87c92d33c053`. Prior Silver evidence proves connector `62` exposes `sv_bl_scale=65535`; this target writes only that missing atomic property and leaves dimming writes out until a safe value/blob shape is source-backed. |
 | 2026-05-04T00:21:28Z | static frame-event decode | source/static only, no phone run | `docs/d6-fleet/runs/20260504T002128Z-n-silver-frame-event-static.md` | Stock `msm_drm.ko` disassembly maps prior `sde_crtc_frame_event_work` `0x19|0x4444` to a video-vblank CRTC frame event with DONE plus release/retire-fence semantics. The remaining blocker moves past event registration/vblank and into panel/video accounting or stock SDM/MSM mode/power/post-switch side effects. |
 | 2026-05-04T00:30:07Z | static DTBO vid-on check | source/static only, no phone run | `docs/d6-fleet/runs/20260504T003007Z-n-silver-dtbo-vidon-static.md` | Selected `dtbo_idx=49` RM69260 video node has no separate `qcom,mdss-dsi-on-command` payload; its `qcom,vid-on-commands` are 48 packets / 430 bytes / SHA-256 `d70d3a3229ca916a5012c90ae3b95f759839f378d8a5070a999ee9e31cc8370c`, exactly matching the current foreground vid-on replay. |
+| 2026-05-04T00:37:25Z | static AI-scaler guard | source/static only, no phone run | `docs/d6-fleet/runs/20260504T003725Z-n-silver-ai-scaler-static.md` | Stock user space maps panel feature `15` to `SDE_DSPP_AIQE_AI_SCALER_V1`, but stock `msm_drm.ko` contains only `SDE_DSPP_AIQE_AI_SCALER_V`; do not spend Silver transport on an AI-scaler blob probe until live inventory confirms the exact property name/blob surface. |
 
 ## Risks
 
