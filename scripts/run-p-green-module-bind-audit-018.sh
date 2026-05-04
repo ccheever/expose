@@ -18,7 +18,8 @@ fastboot return fails. This script does not replace D6 board claims.
 
 Before execution, the board must claim:
   operator, build-machine-adb-server, build-machine-fastboot,
-  build-machine-usb-p-green, powered-hub-keyboard.
+  build-machine-usb-p-green, powered-hub-keyboard,
+  pixel-destructive-write.
 
 Before execution, local filesystem locks must claim:
   build-machine-adb-server, build-machine-fastboot, build-machine-usb-p-green.
@@ -252,7 +253,7 @@ require_lock_claim() {
 require_execute_claims_and_locks() {
     local resource
 
-    for resource in operator build-machine-adb-server build-machine-fastboot build-machine-usb-p-green powered-hub-keyboard; do
+    for resource in operator build-machine-adb-server build-machine-fastboot build-machine-usb-p-green powered-hub-keyboard pixel-destructive-write; do
         require_board_claim "$resource"
     done
 
@@ -313,7 +314,7 @@ ln -sfn "$RUN_ID" "$OUTPUT_ROOT/latest"
     echo "lock_root=$LOCK_ROOT"
 } >"$SUMMARY_FILE"
 
-for resource in operator build-machine-adb-server build-machine-fastboot build-machine-usb-p-green powered-hub-keyboard; do
+for resource in operator build-machine-adb-server build-machine-fastboot build-machine-usb-p-green powered-hub-keyboard pixel-destructive-write; do
     record_board_claim "$resource"
 done
 for resource in build-machine-adb-server build-machine-fastboot build-machine-usb-p-green; do

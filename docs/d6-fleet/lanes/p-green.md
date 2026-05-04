@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T09:22:22Z
+Updated: 2026-05-04T09:32:44Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -29,7 +29,7 @@ stack report `usb_comm=true`, before the next phone run.
 ## Next Work
 
 - Next unattended: review only if new cross-lane evidence lands. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`, the guarded runner dry-run passed artifact/qualification gates, and the 018 reviewer is ready to classify retained bind, TCPM debugfs, and TCPC regmap-metadata evidence immediately after a future run.
-- Next semi-attended: `p-green-pixel-usb-module-bind-audit-018-readonly` is prepared but not queued while other lanes own the operator/powered hub or build-machine resources. `scripts/run-p-green-module-bind-audit-018.sh` blocks execution unless current board rows and filesystem locks name P-GREEN.
+- Next semi-attended: `p-green-pixel-usb-module-bind-audit-018-readonly` is prepared but not queued while other lanes own the operator/powered hub, build-machine resources, or Pixel temporary-write claim. `scripts/run-p-green-module-bind-audit-018.sh` blocks execution unless current board rows and filesystem locks name P-GREEN.
 - Next attended: no Green phone run queued. The next attended Green run must use a different source-backed USB variable or instrumentation target, not a repeat of the MAX77759 force-path handoff.
 - Next aggressive/sacrificial: the D6 metadata-rootfs shell wrapper is staged but remains blocked on keyboard proof, Pixel rootfs target sign-off, destructive-write board claims, a fresh pre-write snapshot, and explicit approval.
 - Candidate sacrificial handoff from P-MUSTANG: consumed. Green reproduced the 017 split rather than breaking it.
@@ -92,6 +92,7 @@ stack report `usb_comm=true`, before the next phone run.
 | 2026-05-04T08:54:24Z | status checker 018 gate | ready, host-only | `docs/d6-fleet/runs/20260504T085424Z-p-green-status-018-gate.md` / `scripts/check-p-green-lane-status.sh` | Updated the P-GREEN status checker to report 018 runner/reviewer readiness and promote the next controllable-ADB state to `READY_FOR_MODULE_BIND_AUDIT_018_ATTENDED_GATE` instead of the closed MAX77759 gate; syntax passed locally and on build-machine; no status poll or device command run |
 | 2026-05-04T09:03:57Z | module/bind audit 018 TCPM debugfs refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T090357Z-p-green-module-bind-audit-018-debugfs-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T090357Z/summary.txt` | Source review showed TCPM debugfs carries mux and `usb_comm capable` transitions, so the 018 payload now preserves bounded `/sys/kernel/debug/usb/tcpm-*/log` snapshots; refreshed `init_boot.img` sha256 `bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c`, `SHA256SUMS` sha256 `af1d23f2eb1622671dd044c10bab41e6c35c31417b7572c480a5850216ec561b`, dry-run `gate_gap_count=0`; no phone command run |
 | 2026-05-04T09:20:29Z | module/bind audit 018 TCPC regmap refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T092029Z-p-green-module-bind-audit-018-regmap-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T092029Z/summary.txt` | Source review confirmed the MAX77759 TCPCI regmap spans `0x00..0x95`, so the 018 payload now preserves non-register regmap debugfs metadata for likely TCPC path names while avoiding live `registers` dumps; refreshed `init_boot.img` sha256 `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`, `SHA256SUMS` sha256 `10c4c2ad4520f77a3fc2a0b417bb4dd89ce35b2ce9cb2b9d117d160323d04a09`, dry-run `gate_gap_count=0`, synthetic reviewer fixture `PASS_018_BIND_AUDIT_CLASSIFIED`; no phone command run |
+| 2026-05-04T09:32:44Z | module/bind audit 018 execute-gate safety refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T092029Z-p-green-module-bind-audit-018-regmap-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T093244Z/summary.txt` | Tightened `scripts/run-p-green-module-bind-audit-018.sh` so execution requires a current P-GREEN `pixel-destructive-write` board claim in addition to operator, hub, and build-machine claims; build-machine dry-run recorded `board_pixel-destructive-write_lane=-`, `gate_gap_count=0`, and `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; no phone command run |
 
 ## Risks
 

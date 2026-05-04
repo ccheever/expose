@@ -67,12 +67,13 @@ Prop: com.android.build.init_boot.fingerprint -> 'google/mustang/mustang:16/CP1A
 Prop: com.android.build.init_boot.security_patch -> '2026-04-05'
 ```
 
-Build-machine dry-run:
-`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T092029Z/summary.txt`
+Build-machine dry-run after the execute-gate safety refresh:
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T093244Z/summary.txt`
 
 Dry-run result:
 
 ```text
+board_pixel-destructive-write_lane=-
 qualification_result=PASS_QUALIFICATION_SMOKE
 probe_init_boot_status=pass
 probe_boot_status=pass
@@ -93,8 +94,9 @@ Reviewer checks:
 ## Gate
 
 No phone execution is approved from this host-only refresh. The future run still
-requires current P-GREEN board claims and filesystem locks for build-machine
-ADB/fastboot/USB plus `operator` and `powered-hub-keyboard`, then:
+requires current P-GREEN board claims for build-machine ADB/fastboot/USB,
+`operator`, `powered-hub-keyboard`, and `pixel-destructive-write`, plus the
+matching build-machine filesystem locks, then:
 
 ```text
 EXPOSE_BUILD_ROOT=/home/ccheever/expose-build ./scripts/run-p-green-module-bind-audit-018.sh --execute --attended-hub-ack
