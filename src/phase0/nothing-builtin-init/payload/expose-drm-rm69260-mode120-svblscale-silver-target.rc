@@ -1,0 +1,63 @@
+# Expose stage0 D3 RM69260 first-frame 120 Hz sv_bl_scale payload for Silver.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - RM69260 exposes sv_bl_scale as the sibling scale state logged by the stock backlight path.
+log begin d3 drm rm69260 mode120 silver svblscale payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-silver-d3-svblscale-phase.txt version=1,label=d3-silver-svblscale,phase=start
+wait-path-durable-optional wait_card0 /dev/dri/card0 60 /expose-metadata/aconfig/expose-silver-d3-svblscale-card0-wait.txt
+stat-optional drm_card0 /dev/dri/card0
+stat-optional sys_crtc0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event
+stat-optional sys_crtc0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional modes /sys/class/drm/card0-DSI-1/modes 320 64 /tmp/expose-control/dsi1-modes.txt
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+read-file-chunks-optional pre_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-pre.txt
+read-file-chunks-timeout-optional pre_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 500 /tmp/expose-control/pre-c0-vsync.txt
+read-file-chunks-timeout-optional pre_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 500 /tmp/expose-control/pre-c0-retire.txt
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+write-file-durable-text marker_precommit /expose-metadata/aconfig/expose-silver-d3-svblscale-phase.txt version=1,label=d3-silver-svblscale,phase=precommit
+
+drm-core-state mode120-silver-svblscale-pre /dev/dri/card0 20 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke d3-drm-rm69260-mode120-silver-svblscale /dev/dri/card0 60 75 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 stock-mode120-firstframe-sv-bl-scale-real-compact
+dump-sysfs-to-durable-optional durable_target /tmp/expose-control/drm-target.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-drm-target.txt 4095
+dump-sysfs-to-durable-optional durable_hold_blf /tmp/expose-control/target-foreground-posthold-blf.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-hold-num-bl-frames.txt 512
+dump-sysfs-to-durable-optional durable_hold_rm /tmp/expose-control/target-foreground-posthold-rm-state.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-hold-rm-state.txt 4095
+dump-sysfs-to-durable-optional durable_hold_dma /tmp/expose-control/target-foreground-posthold-cmd-dma.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-hold-cmd-dma.txt 4095
+dump-sysfs-to-durable-optional durable_hold_cesta /tmp/expose-control/target-foreground-posthold-cesta-status.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-hold-cesta.txt 4095
+dump-sysfs-to-durable-optional durable_hold_vsync /tmp/expose-control/target-foreground-posthold-c0-vsync.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-hold-c0-vsync.txt 4095
+dump-sysfs-to-durable-optional durable_hold_retire /tmp/expose-control/target-foreground-posthold-c0-retire.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-hold-c0-retire.txt 4095
+dump-sysfs-to-durable-optional durable_hold_fps /tmp/expose-control/target-foreground-posthold-c0-fps.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-hold-c0-fps.txt 4095
+write-file-durable-text marker_after_target /expose-metadata/aconfig/expose-silver-d3-svblscale-phase.txt version=1,label=d3-silver-svblscale,phase=after_target
+
+drm-core-state mode120-silver-svblscale-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+read-file-chunks-optional post_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-post.txt
+read-file-chunks-optional post_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 64 /tmp/expose-control/cmd-dma-post.txt
+read-file-chunks-optional post_cesta /sys/kernel/debug/sde_cesta_0/status 512 96 /tmp/expose-control/sde-cesta-status-post.txt
+read-file-chunks-timeout-optional post_c0_vsync /sys/class/drm/card0-sde-crtc-0/vsync_event 256 64 500 /tmp/expose-control/post-c0-vsync.txt
+read-file-chunks-timeout-optional post_c0_retire /sys/class/drm/card0-sde-crtc-0/retire_frame_event 256 64 500 /tmp/expose-control/post-c0-retire.txt
+read-file-chunks-timeout-optional post_c0_fps /sys/class/drm/card0-sde-crtc-0/measured_fps 256 64 500 /tmp/expose-control/post-c0-fps.txt
+kmsg-grep-optional ksvblscale payload_drm_atomic_sv_bl_scale 8192 48 /tmp/expose-control/kmsg-sv-bl-scale.txt
+kmsg-grep-optional ktarget payload_drm_target 16384 96 /tmp/expose-control/kmsg-drm-target.txt
+dump-sysfs-to-durable-optional durable_blf_post /tmp/expose-control/num-bl-frames-post.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-num-bl-frames-post.txt 512
+dump-sysfs-to-durable-optional durable_rm_post /tmp/expose-control/rm-state-post.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-rm-state-post.txt 4095
+dump-sysfs-to-durable-optional durable_dma_post /tmp/expose-control/cmd-dma-post.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-cmd-dma-post.txt 4095
+dump-sysfs-to-durable-optional durable_cesta_post /tmp/expose-control/sde-cesta-status-post.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-cesta-post.txt 4095
+dump-sysfs-to-durable-optional durable_vsync_post /tmp/expose-control/post-c0-vsync.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-c0-vsync-post.txt 4095
+dump-sysfs-to-durable-optional durable_retire_post /tmp/expose-control/post-c0-retire.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-c0-retire-post.txt 4095
+dump-sysfs-to-durable-optional durable_fps_post /tmp/expose-control/post-c0-fps.txt /expose-metadata/aconfig/expose-silver-d3-svblscale-c0-fps-post.txt 4095
+kmsg-grep-durable-quiet-optional ksvblscale_durable payload_drm_atomic_sv_bl_scale 8192 48 /expose-metadata/aconfig/expose-silver-d3-svblscale-kmsg-sv-bl-scale.txt
+kmsg-grep-durable-quiet-optional ktarget_durable payload_drm_target 16384 96 /expose-metadata/aconfig/expose-silver-d3-svblscale-kmsg-drm-target.txt
+kmsg-grep-durable-quiet-optional kdone_durable payload_done 8192 16 /expose-metadata/aconfig/expose-silver-d3-svblscale-kmsg-payload-done.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-silver-d3-svblscale-phase.txt version=1,label=d3-silver-svblscale,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 mode120 silver svblscale payload

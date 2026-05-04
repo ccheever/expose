@@ -9950,6 +9950,8 @@ struct drm_atomic_target_options {
     uint64_t bpp_mode;
     int set_bl_scale;
     uint64_t bl_scale;
+    int set_sv_bl_scale;
+    uint64_t sv_bl_scale;
     int set_msm_early_ept_hint;
     uint64_t msm_early_ept_offset_ms;
     int set_msm_expected_present_hint;
@@ -11653,6 +11655,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
     uint32_t conn_dyn_transfer_time = 0;
     uint32_t conn_bpp_mode = 0;
     uint32_t conn_bl_scale = 0;
+    uint32_t conn_sv_bl_scale = 0;
     uint32_t conn_roi_v1 = 0;
     uint32_t conn_brightness = 0;
     uint32_t conn_demura_panel_id = 0;
@@ -11957,6 +11960,23 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             connector_id, saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
         pmsg_markerf("event=payload_drm_atomic_bl_scale_prop_failed conn=%u errno=%d",
+            connector_id, saved_errno);
+#endif
+        errno = saved_errno;
+        return -1;
+    }
+    if (target_options != 0 && target_options->set_sv_bl_scale &&
+            drm_find_property(fd, connector_id, DRM_MODE_OBJECT_CONNECTOR,
+                "sv_bl_scale", &conn_sv_bl_scale, 0) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_atomic_sv_bl_scale_prop_failed connector=%u errno=%d",
+            connector_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_atomic_sv_bl_scale_prop_failed conn=%u errno=%d",
+            connector_id, saved_errno);
+        payload_hid_markerf("atomic_sv_bl_scale_prop_fail conn=%u errno=%d",
+            connector_id, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_sv_bl_scale_prop_failed conn=%u errno=%d",
             connector_id, saved_errno);
 #endif
         errno = saved_errno;
@@ -12419,6 +12439,22 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             conn_bl_scale, (unsigned long long)target_options->bl_scale);
 #endif
     }
+    if (target_options != 0 && target_options->set_sv_bl_scale) {
+        kmsgf("event=payload_drm_atomic_sv_bl_scale_prop id=%u value=%llu",
+            conn_sv_bl_scale,
+            (unsigned long long)target_options->sv_bl_scale);
+        payload_acm_markerf("event=payload_drm_atomic_sv_bl_scale_prop id=%u value=%llu",
+            conn_sv_bl_scale,
+            (unsigned long long)target_options->sv_bl_scale);
+        payload_hid_markerf("atomic_sv_bl_scale prop=%u val=%llu",
+            conn_sv_bl_scale,
+            (unsigned long long)target_options->sv_bl_scale);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_atomic_sv_bl_scale_prop id=%u value=%llu",
+            conn_sv_bl_scale,
+            (unsigned long long)target_options->sv_bl_scale);
+#endif
+    }
     if (target_options != 0 && target_options->set_plane_src_config) {
         kmsgf("event=payload_drm_atomic_plane_src_config_prop id=%u value=%llu",
             plane_src_config,
@@ -12661,6 +12697,11 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         values[counts[0]] = target_options->bl_scale;
         counts[0]++;
     }
+    if (target_options != 0 && target_options->set_sv_bl_scale) {
+        props[counts[0]] = conn_sv_bl_scale;
+        values[counts[0]] = target_options->sv_bl_scale;
+        counts[0]++;
+    }
     if (target_options != 0 && target_options->set_connector_roi_full) {
         props[counts[0]] = conn_roi_v1;
         values[counts[0]] = conn_roi_value;
@@ -12765,7 +12806,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         counts[2]++;
     }
 
-    kmsgf("event=payload_drm_atomic_request obj0=%u count0=%u prop0=%u value0=%llu frame_trigger_prop=%u frame_trigger_value=%llu dsc_prop=%u dsc_value=%llu topology_prop=%u topology_value=%llu power_prop=%u power_value=%llu dpms_prop=%u dpms_value=%llu lp_prop=%u lp_value=%llu autorefresh_prop=%u autorefresh_value=%llu avr_step_state_prop=%u avr_step_state_value=%llu brightness_prop=%u brightness_value=%llu dim_layer_prop=%u dim_layer_value=%llu idle_pc_state_prop=%u idle_pc_state_value=%llu vm_request_state_prop=%u vm_request_state_value=%llu plane_src_config_prop=%u plane_src_config_value=%llu plane_input_fence_prop=%u plane_input_fence_value=%llu obj1=%u count1=%u prop1=%u value1=%llu prop2=%u value2=%llu",
+    kmsgf("event=payload_drm_atomic_request obj0=%u count0=%u prop0=%u value0=%llu frame_trigger_prop=%u frame_trigger_value=%llu dsc_prop=%u dsc_value=%llu topology_prop=%u topology_value=%llu power_prop=%u power_value=%llu dpms_prop=%u dpms_value=%llu lp_prop=%u lp_value=%llu autorefresh_prop=%u autorefresh_value=%llu avr_step_state_prop=%u avr_step_state_value=%llu bl_scale_prop=%u bl_scale_value=%llu sv_bl_scale_prop=%u sv_bl_scale_value=%llu brightness_prop=%u brightness_value=%llu dim_layer_prop=%u dim_layer_value=%llu idle_pc_state_prop=%u idle_pc_state_value=%llu vm_request_state_prop=%u vm_request_state_value=%llu plane_src_config_prop=%u plane_src_config_value=%llu plane_input_fence_prop=%u plane_input_fence_value=%llu obj1=%u count1=%u prop1=%u value1=%llu prop2=%u value2=%llu",
         objs[0], counts[0], props[0], (unsigned long long)values[0],
         target_options != 0 && target_options->set_frame_trigger_mode ?
             conn_frame_trigger_mode : 0,
@@ -12799,6 +12840,14 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             conn_avr_step_state : 0,
         target_options != 0 && target_options->set_avr_step_state ?
             (unsigned long long)target_options->avr_step_state : 0ULL,
+        target_options != 0 && target_options->set_bl_scale ?
+            conn_bl_scale : 0,
+        target_options != 0 && target_options->set_bl_scale ?
+            (unsigned long long)target_options->bl_scale : 0ULL,
+        target_options != 0 && target_options->set_sv_bl_scale ?
+            conn_sv_bl_scale : 0,
+        target_options != 0 && target_options->set_sv_bl_scale ?
+            (unsigned long long)target_options->sv_bl_scale : 0ULL,
         target_options != 0 && target_options->set_brightness ?
             conn_brightness : 0,
         target_options != 0 && target_options->set_brightness ?
@@ -12829,7 +12878,7 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
         (unsigned long long)values[crtc_prop_offset],
         props[crtc_prop_offset + 1],
         (unsigned long long)values[crtc_prop_offset + 1]);
-    payload_acm_markerf("event=payload_drm_atomic_request conn=%u/%llu ft=%u/%llu dsc=%u/%llu top=%u/%llu power=%u/%llu dpms=%u/%llu lp=%u/%llu ar=%u/%llu avr=%u/%llu bright=%u/%llu idle_pc=%u/%llu vmreq=%u/%llu crtc=%u mode=%u/%llu active=%u/%llu",
+    payload_acm_markerf("event=payload_drm_atomic_request conn=%u/%llu ft=%u/%llu dsc=%u/%llu top=%u/%llu power=%u/%llu dpms=%u/%llu lp=%u/%llu ar=%u/%llu avr=%u/%llu bl=%u/%llu sv_bl=%u/%llu bright=%u/%llu idle_pc=%u/%llu vmreq=%u/%llu crtc=%u mode=%u/%llu active=%u/%llu",
         objs[0], (unsigned long long)values[0],
         target_options != 0 && target_options->set_frame_trigger_mode ?
             conn_frame_trigger_mode : 0,
@@ -12863,6 +12912,14 @@ static int drm_atomic_smoke_apply(int fd, uint32_t connector_id, uint32_t crtc_i
             conn_avr_step_state : 0,
         target_options != 0 && target_options->set_avr_step_state ?
             (unsigned long long)target_options->avr_step_state : 0ULL,
+        target_options != 0 && target_options->set_bl_scale ?
+            conn_bl_scale : 0,
+        target_options != 0 && target_options->set_bl_scale ?
+            (unsigned long long)target_options->bl_scale : 0ULL,
+        target_options != 0 && target_options->set_sv_bl_scale ?
+            conn_sv_bl_scale : 0,
+        target_options != 0 && target_options->set_sv_bl_scale ?
+            (unsigned long long)target_options->sv_bl_scale : 0ULL,
         target_options != 0 && target_options->set_brightness ?
             conn_brightness : 0,
         target_options != 0 && target_options->set_brightness ?
@@ -16266,6 +16323,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-blscale-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-sv-bl-scale-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-dimlayer-clear-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-plane-meta-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-vidon-real-compact") == 0 ||
@@ -16323,6 +16381,11 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 // @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::SetBLScale writes connector bl_scale through DRM op 0x4b.
                 target_options.set_bl_scale = 1;
                 target_options.bl_scale = 1024;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-sv-bl-scale-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - RM69260 exposes sv_bl_scale as the sibling scale state logged by the stock backlight path.
+                target_options.set_sv_bl_scale = 1;
+                target_options.sv_bl_scale = 65535;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-dimlayer-clear-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - stock HWDeviceDRM::AddDimLayerIfNeeded clears CRTC dim_layer_v1 when no dim stage is active.
@@ -16869,7 +16932,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     }
     drm_format_name(fb_format, fb_format_name);
 
-    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d keyboard_early=%d keyboard_host_force_delay=%u keyboard_host_action=%d keyboard_durable_markers=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu dim_layer_clear=%d idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu display_early_wakeup=%d frame_data_set=%d brightness_set=%d brightness=%llu",
+    kmsgf("event=payload_drm_target_begin line=%d label=%s card=%s wait=%zu hold=%zu conn=%u crtc=%u plane=%u mode=%ux%u mode_refresh_set=%d mode_refresh=%u pre_null_mode_refresh_set=%d pre_null_mode_refresh=%u fmt=%s option=%s post_diag=%d post_min=%d post_debugfs=%d post_debugfs_mini=%d post_debugfs_cmd_dma=%d keyboard_observe=%d keyboard_early=%d keyboard_host_force_delay=%u keyboard_host_action=%d keyboard_durable_markers=%d real_nonblock=%d foreground_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg_detail=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d frame_trigger_set=%d frame_trigger_mode=%llu dsc_set=%d dsc_mode=%llu topology_set=%d topology_control=%llu power_set=%d power_mode=%llu dpms_set=%d dpms=%llu lp_set=%d lp=%llu autorefresh_set=%d autorefresh=%llu avr_step_state_set=%d avr_step_state=%llu bl_scale_set=%d bl_scale=%llu sv_bl_scale_set=%d sv_bl_scale=%llu dim_layer_clear=%d idle_pc_state_set=%d idle_pc_state=%llu vm_request_state_set=%d vm_request_state=%llu display_early_wakeup=%d frame_data_set=%d brightness_set=%d brightness=%llu",
         line_number, label, card_path, wait_seconds, hold_seconds,
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
@@ -16905,6 +16968,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         (unsigned long long)target_options.autorefresh,
         target_options.set_avr_step_state,
         (unsigned long long)target_options.avr_step_state,
+        target_options.set_bl_scale,
+        (unsigned long long)target_options.bl_scale,
+        target_options.set_sv_bl_scale,
+        (unsigned long long)target_options.sv_bl_scale,
         target_options.set_crtc_dim_layer_clear,
         target_options.set_crtc_idle_pc_state,
         (unsigned long long)target_options.crtc_idle_pc_state,
@@ -16937,7 +17004,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
 #endif
     }
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu dim_layer_clear=%d idle_pc=%d/%llu vmreq=%d/%llu early_wakeup=%d frame_data=%d bright=%d/%llu",
+        pmsg_markerf("event=payload_drm_target_begin conn=%u crtc=%u plane=%u mode=%ux%u refresh=%d/%u pre_refresh=%d/%u hold=%zu post_diag=%d post_min=%d post_debugfs=%d mini=%d cmd_dma=%d kbd=%d kbd_early=%d kbd_delay=%u kbd_durable=%d real_nb=%d fg_dcs=%d frame_pump=%d atomic_repaint=%d keep_pmsg=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu bl=%d/%llu sv_bl=%d/%llu dim_layer_clear=%d idle_pc=%d/%llu vmreq=%d/%llu early_wakeup=%d frame_data=%d bright=%d/%llu",
         connector_id, crtc_id, plane_id, width, height,
         target_options.set_mode_vrefresh, target_options.mode_vrefresh,
         target_options.set_pre_null_mode_vrefresh,
@@ -16971,6 +17038,10 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
         (unsigned long long)target_options.autorefresh,
         target_options.set_avr_step_state,
         (unsigned long long)target_options.avr_step_state,
+        target_options.set_bl_scale,
+        (unsigned long long)target_options.bl_scale,
+        target_options.set_sv_bl_scale,
+        (unsigned long long)target_options.sv_bl_scale,
         target_options.set_crtc_dim_layer_clear,
         target_options.set_crtc_idle_pc_state,
         (unsigned long long)target_options.crtc_idle_pc_state,
@@ -17893,7 +17964,7 @@ out:
     }
     snprintf(summary, sizeof(summary),
         "compact=r=%s,st=%s,m=%s,t=%u:%u:%u:%ux%u:%s:%u:e%d\n"
-        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nbpp_mode_set=%d\nbpp_mode=%llu\nbl_scale_set=%d\nbl_scale=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_dim_layer_clear_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nexpected_present_set=%d\nexpected_present_offset_ms=%llu\nexpected_present_frame_interval_ns=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
+        "label=%s\nresult=%s\nstep=%s\nmethod=%s\ncard=%s\nerrno=%d\nchild_pending=%d\npost_diag=%d\npost_min=%d\npost_debugfs=%d\npost_debugfs_mini=%d\npost_debugfs_cmd_dma=%d\nkeyboard_observe=%d\nkeyboard_observe_early=%d\nkeyboard_observe_precommit=%d\nkeyboard_observe_repaint=%d\nkeyboard_host_force_delay_seconds=%u\nkeyboard_host_action=%d\nkeyboard_durable_markers=%d\nreal_nonblock=%d\nframe_pump=%d\natomic_repaint=%d\nkeep_pmsg_detail=%d\npre_disable=%d\npre_null_commit=%d\npre_null_test_only=%d\npre_null_event_read=%d\nmain_test_only=%d\nstock_poweron_fences=%d\nstock_poweron_fence_offsets=%d\nstock_hw_events=%d\nsdm_display_events=%d\nwait_vblank_events=%d\ntarget_option=%s\nframe_trigger_set=%d\nframe_trigger_mode=%llu\ndsc_set=%d\ndsc_mode=%llu\ntopology_set=%d\ntopology_control=%llu\npower_set=%d\npower_mode=%llu\ndpms_set=%d\ndpms=%llu\nlp_set=%d\nlp=%llu\nautorefresh_set=%d\nautorefresh=%llu\navr_step_state_set=%d\navr_step_state=%llu\ndyn_transfer_time_set=%d\ndyn_transfer_time=%llu\nbpp_mode_set=%d\nbpp_mode=%llu\nbl_scale_set=%d\nbl_scale=%llu\nsv_bl_scale_set=%d\nsv_bl_scale=%llu\nconnector_roi_full_set=%d\ncrtc_roi_full_set=%d\ncrtc_dim_layer_clear_set=%d\ncrtc_idle_pc_state_set=%d\ncrtc_idle_pc_state=%llu\ncrtc_vm_request_state_set=%d\ncrtc_vm_request_state=%llu\ndisplay_early_wakeup=%d\nexpected_present_set=%d\nexpected_present_offset_ms=%llu\nexpected_present_frame_interval_ns=%llu\nframe_data_fb_set=%d\ndemura_panel_id_clone_set=%d\nbrightness_set=%d\nbrightness=%llu\nwaited=%zu\nconnectors=%u\nencoders=%u\ncrtcs=%u\nconnector=%u\nencoder=%u\ncrtc=%u\nplane=%u\nfb=%u\nrepaint_fb=%u\nfb_format=%s\nfb_method=%s\nrepaint_fb_method=%s\nmode_index=%u\nmode=%ux%u\nmode_name=%s\npitch=%u\nsize=%llu\nhold=%zu\n",
         result == 0 ? "ok" : "failed", step, method, connector_id,
         crtc_id, plane_id, mode.hdisplay, mode.vdisplay, fb_format_name,
         fb_id, saved_errno,
@@ -17937,6 +18008,8 @@ out:
         (unsigned long long)target_options.bpp_mode,
         target_options.set_bl_scale,
         (unsigned long long)target_options.bl_scale,
+        target_options.set_sv_bl_scale,
+        (unsigned long long)target_options.sv_bl_scale,
         target_options.set_connector_roi_full,
         target_options.set_crtc_roi_full,
         target_options.set_crtc_dim_layer_clear,
@@ -17986,7 +18059,7 @@ out:
         line_number, label, result == 0 ? "ok" : "failed", step, method,
         child_pending, saved_errno, out_path);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d atomic_repaint=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu early_wakeup=%d frame_data=%d bright=%d/%llu mode=%ux%u",
+        pmsg_markerf("event=payload_drm_target_done result=%s step=%s method=%s pending=%d errno=%d mini=%d cmd_dma=%d kbd=%d frame_pump=%d atomic_repaint=%d pre_disable=%d pre_null=%d pre_null_test_only=%d main_test_only=%d stock_fences=%d stock_fence_offsets=%d ft=%d/%llu dsc=%d/%llu top=%d/%llu power=%d/%llu dpms=%d/%llu lp=%d/%llu ar=%d/%llu avr=%d/%llu bl=%d/%llu sv_bl=%d/%llu idle_pc=%d/%llu vmreq=%d/%llu early_wakeup=%d frame_data=%d bright=%d/%llu mode=%ux%u",
         result == 0 ? "ok" : "failed", step, method, child_pending,
         saved_errno, post_debugfs_mini, post_debugfs_cmd_dma, keyboard_observe,
         animate_framebuffer,
@@ -18011,6 +18084,10 @@ out:
         (unsigned long long)target_options.autorefresh,
         target_options.set_avr_step_state,
         (unsigned long long)target_options.avr_step_state,
+        target_options.set_bl_scale,
+        (unsigned long long)target_options.bl_scale,
+        target_options.set_sv_bl_scale,
+        (unsigned long long)target_options.sv_bl_scale,
         target_options.set_crtc_idle_pc_state,
         (unsigned long long)target_options.crtc_idle_pc_state,
         target_options.set_crtc_vm_request_state,
