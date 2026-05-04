@@ -7,7 +7,7 @@ Status: ready
 ## Purpose
 
 Define the immediate branch table for the attended
-`n-pink-current-keyboard-shell-volatile-001` run. This keeps N-PINK moving after
+`n-pink-current-keyboard-shell-volatile-002` run. This keeps N-PINK moving after
 the operator run without conflating a volatile keyboard success with D6.
 
 ## Inputs

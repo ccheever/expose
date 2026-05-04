@@ -39,9 +39,10 @@ WINDOWS_SSH="${WINDOWS_SSH:-cchee@100.85.26.90}"
 
 N_PINK_SERIAL="003163628001520"
 EXPECTED_PRODUCT="FroggerPro"
-VOLATILE_SHA="f164df10c587d9b99fe024bd5ab138c58bac704dd3b40448ec9133368b2eeaf8"
+VOLATILE_LABEL="n-pink-current-keyboard-shell-volatile-002"
+VOLATILE_SHA="6fd0b26d103a532f19b0439a6b3420c055e4866bde4f1545d1a22b8cafccb18f"
 METADATA_SHA="49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61"
-WINDOWS_VOLATILE_PATH='C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001\boot.img'
+WINDOWS_VOLATILE_PATH='C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img'
 
 VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md"
 DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md"
@@ -136,7 +137,7 @@ field_from_file() {
 local_poller_count() {
     ps -axo pid=,ppid=,pgid=,command= |
         awk '
-            /003163628001520|100[.]85[.]26[.]90|fastboot devices|adb.*get-state|run-nothing-phone-persistent/ &&
+            /003163628001520|fastboot devices|adb.*get-state|run-nothing-phone-persistent/ &&
             $0 !~ /check-n-pink-lane-status/ &&
             $0 !~ /watch-n-pink-lane-status/ &&
             $0 !~ /awk/ {
@@ -153,8 +154,8 @@ windows_probe_check() {
     ps_script="$(cat <<'PS'
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
-$path = "C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001\boot.img"
-$label = "n-pink-current-keyboard-shell-volatile-001"
+$path = "C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img"
+$label = "n-pink-current-keyboard-shell-volatile-002"
 
 if (Test-Path -LiteralPath $path) {
     $item = Get-Item -LiteralPath $path
@@ -323,7 +324,7 @@ elif [ "$CHECK_WINDOWS" = yes ] && [ "${WINDOWS_VOLATILE_SHA:-missing}" != "$VOL
 fi
 
 write_status next_attended_capsule "$VOLATILE_CAPSULE"
-write_status next_attended_label n-pink-current-keyboard-shell-volatile-001
+write_status next_attended_label "$VOLATILE_LABEL"
 write_status next_attended_commands 'STATUS;MARK PINKD6;READMARK;DONE'
 write_status later_destructive_capsule "$DESTRUCTIVE_CAPSULE"
 write_status lane_status "$LANE_STATUS"

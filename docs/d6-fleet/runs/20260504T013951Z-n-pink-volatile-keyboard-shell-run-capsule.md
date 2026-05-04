@@ -20,10 +20,10 @@ non-operator reproduction.
 ## Artifact
 
 ```text
-label=bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001
-boot_img_sha256=f164df10c587d9b99fe024bd5ab138c58bac704dd3b40448ec9133368b2eeaf8
-windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001\boot.img
-build_note=docs/d6-fleet/runs/20260504T010550Z-n-pink-current-keyboard-shell-volatile-build-001.md
+label=bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002
+boot_img_sha256=6fd0b26d103a532f19b0439a6b3420c055e4866bde4f1545d1a22b8cafccb18f
+windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img
+build_note=docs/d6-fleet/runs/20260504T024632Z-n-pink-current-keyboard-shell-volatile-002-build.md
 phone_payload_writes=volatile /tmp/expose-control only; no /metadata mount
 stock_boot_a_sha256=ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87
 ```
@@ -64,15 +64,20 @@ Run from the Windows bench:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expose\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 `
   -Serial 003163628001520 `
-  -Label n-pink-current-keyboard-shell-volatile-001 `
-  -ProbeImage C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001\boot.img `
-  -ExpectedProbeSha256 f164df10c587d9b99fe024bd5ab138c58bac704dd3b40448ec9133368b2eeaf8 `
+  -Label n-pink-current-keyboard-shell-volatile-002 `
+  -ProbeImage C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img `
+  -ExpectedProbeSha256 6fd0b26d103a532f19b0439a6b3420c055e4866bde4f1545d1a22b8cafccb18f `
   -ExpectedProbeResult Fastboot `
   -FastbootWaitSeconds 300 `
   -AdbWaitSeconds 240
 ```
 
-When the built-in screen shows the Expose shell, type these exact commands on
+The expected visible banner for this `-002` image is `EXPOSE D6 SHELL` and not
+the older `EXPOSE D3 DRM` KMS smoke banner. If `EXPOSE D3 DRM` appears, capture
+it as display evidence, stop treating that attempt as this capsule's positive
+path, and preserve the Windows drill artifacts for review.
+
+When the built-in screen shows the D6 Expose shell, type these exact commands on
 the physical keyboard:
 
 ```text
@@ -86,7 +91,7 @@ DONE
 
 Positive proof requires all of:
 
-- Camera evidence of the built-in panel showing the shell session.
+- Camera evidence of the built-in panel showing `EXPOSE D6 SHELL`.
 - Typed `STATUS`, `MARK PINKD6`, `READMARK`, and `DONE` visible on-screen.
 - `MARK PINKD6` and `READMARK` visibly succeed before `DONE`.
 - The wrapper observes the expected fastboot return.
@@ -99,6 +104,7 @@ Positive proof requires all of:
 Treat any of these as a negative or blocked result:
 
 - No built-in Expose shell text.
+- The older `EXPOSE D3 DRM` banner appears instead of `EXPOSE D6 SHELL`.
 - Built-in text appears but physical keyboard input is absent.
 - Wrong serial or more than one Windows fastboot/ADB target.
 - Probe image hash mismatch.

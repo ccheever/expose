@@ -9,7 +9,7 @@ usage() {
 Usage: scripts/collect-n-pink-volatile-keyboard-evidence.sh [options]
 
 Finds the latest Windows drill directory for
-n-pink-current-keyboard-shell-volatile-001. If a matching evidence zip does not
+n-pink-current-keyboard-shell-volatile-002. If a matching evidence zip does not
 exist, it runs the existing Windows export script against that drill directory.
 It can optionally copy the zip back and review it locally. This script does not
 run adb, fastboot, flash, reboot, or probe the phone.
@@ -19,6 +19,8 @@ Options:
                          Default: $EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/n-pink-volatile-evidence
   --windows-ssh TARGET   SSH target for the Windows bench.
                          Default: cchee@100.85.26.90.
+  --label LABEL          Windows drill/export label to collect.
+                         Default: n-pink-current-keyboard-shell-volatile-002.
   --no-export            Do not run the Windows export script if only a drill
                          directory exists.
   --copy-back            Copy the Windows zip back to --output-dir using scp.
@@ -44,7 +46,7 @@ EXPORT_IF_NEEDED=yes
 COPY_BACK=no
 REVIEW=no
 
-LABEL="n-pink-current-keyboard-shell-volatile-001"
+LABEL="n-pink-current-keyboard-shell-volatile-002"
 WINDOWS_REPO='C:\Users\cchee\projects\expose'
 
 while [ "$#" -gt 0 ]; do
@@ -57,6 +59,11 @@ while [ "$#" -gt 0 ]; do
         --windows-ssh)
             [ "$#" -ge 2 ] || { echo "ERROR: --windows-ssh requires a value." >&2; exit 2; }
             WINDOWS_SSH="$2"
+            shift 2
+            ;;
+        --label)
+            [ "$#" -ge 2 ] || { echo "ERROR: --label requires a value." >&2; exit 2; }
+            LABEL="$2"
             shift 2
             ;;
         --no-export)
