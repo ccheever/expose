@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T04:30:59Z
+Updated: 2026-05-04T11:07:11Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -10,21 +10,36 @@ Agent: Codex N-CLEAR lane
 - Host: this Mac when attached
 - Active slot: `_a` in latest recorded stock returns
 - Stock baseline: `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
-- D-level reached: attended D4 keyboard/shell semantics are proven in the manual hub topology; built-in-display text is not proven
+- D-level reached: attended D4 keyboard/shell semantics are proven in the manual hub topology; D6 metadata-rootfs write/readback is proven on Clear; transient primer-era built-in display output (`EXPOSE D3`) is reported on Clear; foreground and shell-only D6 line-editor entry are proven; D6 physical keyboard/HID input and `MARK CLEARD6` command execution are proven in the metadata-rootfs shell; completed visible D6 shell display is not proven
 - Risk role: integration
-- Restore path: temporary `fastboot boot` lane normally returns to bootloader or stock Android; use serial-pinned `fastboot -s 00339362A001843 reboot` for normal return and `fastboot -s 00339362A001843 erase metadata` for the approved metadata-target recovery path if a future D6 metadata write is performed
-- Last known state: run `157` temporarily booted the `dimming_dyn_ctrl=1` artifact, ACM opened and accepted `status`, retained serial evidence proved the atomic property write and foreground latch, the runner returned `result=fastboot`, and serial-pinned recovery returned Clear to stock Android on slot `_a`.
+- Restore path: temporary `fastboot boot` lane normally returns to bootloader or stock Android; use serial-pinned `fastboot -s 00339362A001843 reboot` for normal return and `fastboot -s 00339362A001843 erase metadata` only if the approved metadata-rootfs contents must be wiped for recovery
+- Last known phone state: corrected XR24 D6 shell run `013` wrote/read back metadata-rootfs evidence, returned through fastboot/readback, and recovered to stock Android on slot `_a`. Readback found `fb_format=XR24` and `fb_method=addfb2-XR24`, but display still failed at `setplane_commit errno=13`; the line editor and keyboard path worked with Type-C `host`/`source`, xHCI, 6 downstream USB devices, 5 HID nodes, 43 key events, and `DONE` exit. The operator later reported `013` never visually passed the Nothing logo. Prior run `011` is the positive `MARK CLEARD6` proof: it captured 67 key events, 5 HID nodes, 6 downstream USB devices, all four requested commands, and checkpoint marker `CLEARD6`. Post-readback Android evidence shows stock fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`, `sys.boot_completed=1`, and slot `_a`.
 
 ## Current Blocker
 
 N-CLEAR is the fastest Nothing integration lane because temporary boot,
 same-boot ACM/HID control, manual powered-hub keyboard input, metadata staging,
-and stock recovery are all strong on this unit. D6 is still blocked because the
-RM69260 display path has not produced visible on-device text, and the successful
-keyboard path requires a manual cable move to the powered hub and physical
-typing. The D6 metadata rootfs target is now explicitly approved, but the
-destructive write itself still requires a named run capsule, current board
-claims, and recovery readiness.
+and stock recovery are all strong on this unit. The first destructive D6
+metadata-rootfs write has now been run and read back successfully: `/metadata/d6`
+contains the BusyBox seed, init, marker, manifest, and pre-shell diagnostics
+after stock reboot. Echo retry `003` proved the RC reaches the shell command
+boundary (`phase=enter_shell`), but the generic line-editor loop did not start.
+Checkpoint `004` localized that failure to the foreground DRM wrapper before
+the line editor. Shell-only `005` proved the generic line editor can enter and
+write post-shell evidence. Modefix hosttrace `007` then fixed the foreground
+wrapper's mode-selection stop and also reached `phase=after_shell`.
+
+D6 is now blocked on visible D6 shell display only. The D4-derived USB closure
+fixed the live Mac-to-powered-hub handoff: runs `011` and `013` both enumerate
+the keyboard through Type-C host/source, xHCI, downstream USB, HID, input
+devices, and real key events. The foreground shell display path draws one
+framebuffer but full connector atomic, active-CRTC plane-only atomic, and
+legacy `SETPLANE` fallback still fail with `errno=13`; `013` proves this is
+not AB24-specific because the corrected shell wrapper used XR24 and still
+failed at `setplane_commit errno=13`. The SGM primer in the same boot still
+produces transient visible `EXPOSE D3`, so the next display variable should
+bridge from that successful primer/atomic-child path rather than repeat
+format/fallback changes.
 
 Durable AIQE inventory runs `152` and `153` improved the evidence path but did
 not expose usable panel-feature data: run `152` proved ACM status and durable
@@ -77,10 +92,10 @@ before Clear returned to stock Android.
 
 ## Next Work
 
-- Next unattended: source review only; do not repeat `dimming_dyn_ctrl=1`; keep `dimming_min_bl` separate until a concrete stock value, callsite, or combined-payload reason exists.
-- Next semi-attended: no-hub ACM display-classification rerun only if a different live property/blob candidate improves retained display telemetry.
-- Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write has target sign-off but still requires a fresh destructive run capsule and board claims.
-- Next host-only rootfs work: if display text becomes repeatable, build a boot image from the Clear-specific metadata-rootfs payload and the reviewed Clear bundle in `docs/d6-fleet/runs/20260504T043059Z-n-clear-metadata-rootfs-host-staging.md`.
+- Next unattended: review/stage `014` only; no Clear phone command while the operator is asleep and no active N-CLEAR phone claims are held.
+- Next semi-attended: none; the next useful Clear phone run still needs attended hub movement and keyboard typing.
+- Next attended: after the operator returns, reacquire fresh `operator`, `this-mac-usb`, `powered-hub-keyboard`, `metadata-destructive-write`, and `nothing-destructive-write` claims, then run staged brightness-shell `014` if it builds cleanly. This reuses the primer's `brightness=16383` atomic target request in the D6 shell wrapper; do not rerun `011`, `012`, or `013` unchanged.
+- Next host-only rootfs work: treat the Clear metadata rootfs seed as already written and readable; build follow-up images only if they preserve `/metadata/d6` and add evidence value.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
 - Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, SDM `ScreenRefresh`/`Refresh`/`TriggerRefresh`, `SetFrameBufferConfig`, framebuffer cache/update, generic fd-lifetime/post-close, `bpp_mode=1`, `bl_scale=1024`, `sv_bl_scale=65535`, `dimming_dyn_ctrl=1`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
 
@@ -94,6 +109,20 @@ before Clear returned to stock Android.
 | 2026-05-03T11:16:36Z | Nothing D6 metadata rootfs bundle | positive, build-only | `docs/nothing-rootfs-target-decision.md` | 2,368,975-byte non-destructive bundle staged; target approval was still pending at bundle time. |
 | 2026-05-04T04:26:07Z | Clear metadata target approval | approved, attended decision | `docs/nothing-rootfs-target-decision.md` | Charlie approved `metadata` as the Clear D6 destructive rootfs target; no write has been run or scheduled by this approval alone. |
 | 2026-05-04T04:30:59Z | Clear metadata rootfs host staging | positive, build-only | `docs/d6-fleet/runs/20260504T043059Z-n-clear-metadata-rootfs-host-staging.md` | Clear-specific payload RC staged and host-side rootfs bundle reviewed `PASS` (`37/0`); no boot image or phone write was run. |
+| 2026-05-04T06:10:49Z | Clear SGM metadata-rootfs keyboard shell `002` | partial, rootfs write/readback passed, D6 still blocked | `docs/d6-fleet/runs/20260504T053845Z-n-clear-sgm-metadata-rootfs-keyboard-shell-aggressive-run.md` | Builder 2 artifact `a8e33e6d...` wrote `/metadata/d6`; durable readback artifact `93da6813...` copied summaries to `/metadata/aconfig`; stock Android returned on slot `_a`; readback proved `bin/busybox`, `init`, manifest, marker, and primer evidence persisted; operator follow-up reported transient rainbow `EXPOSE D3`, but phase stayed `pre_shell`, marker stayed seed, and no `EXPOSE D6 SHELL` transcript/result was present. |
+| 2026-05-04T07:00:20Z | Clear SGM metadata-rootfs keyboard shell echo `003` | partial, command boundary reached, no line-editor loop | `docs/d6-fleet/runs/20260504T064558Z-n-clear-sgm-metadata-rootfs-keyboard-shell-echo-003.md` | Builder 2 artifact `8a7077fa...` wrote `/metadata/d6`, reached `phase=enter_shell`, returned to fastboot, and recovered stock Android on slot `_a`; durable readback proved rootfs seed and primer evidence persisted but `shell-transcript`, `shell-summary`, `shell-result`, `shell-display`, marker update, and post-shell diagnostics were absent, so the generic echoed line editor never started. |
+| 2026-05-04T07:34:00Z | Clear SGM metadata-rootfs keyboard shell checkpoint `004` | partial, DRM wrapper localized before mode lookup | `docs/d6-fleet/runs/20260504T070911Z-n-clear-sgm-metadata-rootfs-keyboard-shell-checkpoint-004.md` | Builder 2 artifact `8b0c6074...` wrote `/metadata/d6`; targeted readback artifact `8875e8e2...` recovered `shell-display.txt` with `checkpoint=before_mode`, `phase=enter_shell`, and no shell transcript/result, proving the foreground DRM keyboard-shell wrapper stopped before the generic line editor. |
+| 2026-05-04T07:52:15Z | Clear SGM metadata-rootfs shell-only `005` | partial, line editor entered, no keyboard events | `docs/d6-fleet/runs/20260504T073506Z-n-clear-sgm-metadata-rootfs-keyboard-shellonly-005.md` | Builder 2 artifact `3eb691f0...` bypassed the DRM wrapper and started `keyboard-shell-session-nothing-ssusb-loop`; operator observed multicolor `EXPOSE D3` then black screen; primary runner timed out with no adb/fastboot until direct-Mac USB plus power-button recovery; targeted readback found `phase=after_shell`, `shell-transcript` and `shell-summary`, but `key_events=0`, `command_count=0`, `usb_counts=0/0/0`, `hidraw_entries=0`, marker unchanged, and stock Android recovered on slot `_a`. |
+| 2026-05-04T08:24:16Z | Clear SGM metadata-rootfs hosttrace `006` | staged, blocked by active N-PINK attended claim | `docs/d6-fleet/runs/20260504T081847Z-n-clear-sgm-metadata-rootfs-hosttrace-006.md` | Builder 2 artifact `c5fa0ca...` keeps the shell-only rootfs route and adds durable per-second `shell-host-current.txt` plus `shell-host-trace.txt`; updated readback artifact `fa2fbb71...` copies those files to stock-readable metadata/aconfig; no phone run yet because `N-PINK` holds `operator` and `powered-hub-keyboard` until `2026-05-04T09:30:00Z`. |
+| 2026-05-04T09:01:56Z | Clear SGM metadata-rootfs modefix hosttrace `007` | partial, foreground shell reached line editor, no display/input proof | `docs/d6-fleet/runs/20260504T083407Z-n-clear-sgm-metadata-rootfs-modefix-hosttrace-007.md` | Builder 2 artifact `45816444...` fixed the `drm_find_target_mode()` null-output stop and used active-CRTC mode selection; targeted readback found `phase=after_shell`, `shell-display result=display_failed step=atomic_test errno=13`, `shell-summary result=ok`, `key_events=0`, `usb_counts=0/0/0`, `hidraw_entries=0`, marker unchanged, and a 65,535-byte truncated host trace with `xhci=1` but no downstream USB/HID/key events. Clear returned to stock Android on slot `_a`. |
+| 2026-05-04T09:14:55Z | Clear SGM metadata-rootfs display fallback `008` | staged, build passed, not run | `docs/d6-fleet/runs/20260504T091455Z-n-clear-sgm-metadata-rootfs-displayfallback-008.md` | Builder 2 artifact `935ce368...` keeps the `007` foreground/rootfs/hosttrace route and adds display fallback after full connector atomic-test `EACCES`: active-CRTC plane-only atomic test/commit, then legacy `SETPLANE`, before shell-only fallback. It is blocked by active N-PINK operator/hub claims and still does not address the `007` no-downstream-USB/HID trace. |
+| 2026-05-04T09:21:15Z | Clear SGM metadata-rootfs USB closure display fallback `009` | staged, build passed, not run | `docs/d6-fleet/runs/20260504T092115Z-n-clear-sgm-metadata-rootfs-usbclosure-displayfallback-009.md` | Builder 2 artifact `4efe4472...` keeps the `008` display fallbacks and adds the D4 `195` USB closure: stage0 USB control/bind/gadget HID, 13 second dispatch delay, four module-load passes, 186 expanded module entries, and the missing USB/PMIC/PHY/repeater/xHCI sideband modules. It is the next Clear attended candidate after N-PINK operator/hub claims release. |
+| 2026-05-04T09:30:16Z | Clear SGM metadata-rootfs USB closure display fallback trace `010` | partial, USB host/root-hub progress, no D6 input, stock recovered | `docs/d6-fleet/runs/20260504T093016Z-n-clear-sgm-metadata-rootfs-usbclosure-displayfallback-trace-010.md` | Operator saw `EXPOSE D3` then black and typed the four D6 commands; readback found `fb_format=AB24` and `setplane_commit errno=13`, Type-C `host`/`source`, xHCI and root hubs, but `usb_counts=4/2/0`, no HID/key events, no commands, marker unchanged, and stock Android recovered on slot `_a`. |
+| 2026-05-04T10:00:45Z | Clear SGM metadata-rootfs USB closure display fallback XR24 `011` | staged, build passed, claimed for attended run | `docs/d6-fleet/runs/20260504T100045Z-n-clear-sgm-metadata-rootfs-usbclosure-displayfallback-xr24-011.md` | Builder artifact `55ec4ff...` keeps the `010` USB/display route but defaults the shell framebuffer to XR24, with AB24 fallback only if XR24 is unsupported; readback `003` artifact `209c0fca...` copies up to 256 KiB of `shell-host-trace.txt`. |
+| 2026-05-04T10:00:45Z | Clear SGM metadata-rootfs USB closure display fallback XR24 `011` | partial, D6 keyboard and `MARK CLEARD6` proven, display negative, stock recovered | `docs/d6-fleet/runs/20260504T100045Z-n-clear-sgm-metadata-rootfs-usbclosure-displayfallback-xr24-011.md` | Operator saw `EXPOSE D3` then black and keyboard LEDs flashed; readback found 67 key events, 5 HID nodes, 6 downstream USB devices, commands `STATUS`/`MARK CLEARD6`/`READMARK`/`DONE`, checkpoint marker `CLEARD6`, but shell display still used AB24 and failed at `setplane_commit errno=13`; Clear returned to stock Android on slot `_a`. |
+| 2026-05-04T10:15:50Z | Clear SGM metadata-rootfs USB closure display fallback XR24 fix `012` | invalid, misbuilt default RC, stock recovered | `docs/d6-fleet/runs/20260504T101550Z-n-clear-sgm-metadata-rootfs-usbclosure-displayfallback-xr24-fix-012.md` | Artifact used the default smoke-test `expose-rc`, not the D6 shell RC; runner returned stock Android and readback only repeated stale `011` metadata. |
+| 2026-05-04T10:26:29Z | Clear SGM metadata-rootfs USB closure display fallback XR24 fix `013` | partial, corrected XR24 display negative, keyboard positive, stock recovered | `docs/d6-fleet/runs/20260504T102629Z-n-clear-sgm-metadata-rootfs-usbclosure-displayfallback-xr24-fix-013.md` | Correct D6 shell RC and XR24 shell wrapper ran; readback found `fb_format=XR24`, `addfb2-XR24`, and `setplane_commit errno=13`; keyboard path stayed positive with 43 key events, 5 HID nodes, 6 downstream USB devices, and `DONE` exit; operator later reported it never visually passed the Nothing logo; Clear returned to stock Android on slot `_a`. |
+| 2026-05-04T11:03:40Z | Clear SGM metadata-rootfs brightness shell `014` | build passed; not run; no active phone run | `docs/d6-fleet/runs/20260504T104950Z-n-clear-sgm-metadata-rootfs-brightness-shell-014.md` | Boot SHA `781c7054b2fc9bef6e79ee420827cc9814417f64fcb98492db579d3939ab49b8`; payload tool SHA `631b3fa4c7df32f2d66992480b2073a7229bc370345a198f17270d1b59b8bb60`; source tool SHA `761ddce78d2aada1939e67e888f43ab40317e41cc6f75931bb540eba60439e40`. Reuses the primer's `brightness=16383` atomic target request in the D6 shell wrapper before plane-only/legacy fallback; user is asleep, so no attended run may proceed until fresh claims are made. |
 | 2026-05-03T22:24:56Z | Clear ACM BL-scale `147` | negative, recovered | `docs/d6-unattended-completion-audit-2026-05-03.md` | `bl_scale=1024` accepted and live RM/Cesta state held, but no visible scanout evidence. |
 | 2026-05-03T23:51:36Z | Clear ACM dim-layer-clear `148` | negative, recovered | `docs/d6-fleet/runs/20260503T235010Z-n-clear-dimlayer-clear-acm-148.md` | `dim_layer_v1=0` accepted on CRTC `164` and live RM/Cesta state held, but `num_bl_frames`, VSYNC, FPS/frame count, command-DMA frame fields, and visible text stayed absent. |
 | 2026-05-04T00:47:34Z | AIQE panel-feature inventory artifact `151` | positive, build-only | `docs/d6-fleet/runs/20260504T004734Z-n-clear-aiqe-inventory-artifact.md` | Passive inventory artifact staged on builder and Mac from commit `848311d`; `boot.img` sha256 `27f7b09bee95c4d83fb0007a4f90a7832e4ba4edcf14094d31a2ae871bfda9df`. |
@@ -113,7 +142,7 @@ before Clear returned to stock Android.
 ## Risks
 
 - Serial/host: Clear must use serial `00339362A001843`; verify it is physically attached to this Mac before any `adb` or `fastboot`.
-- Recovery: temporary boots are well exercised, but metadata writes change Android FBE state; the Clear metadata target sign-off is recorded, and each destructive run still requires a recovery bundle and current board claims.
-- Display: the active blocker is below accepted KMS, live video-engine enablement, expected-present, early-wakeup, real FB_ID repaint, bridge/post-enable, bpp, BL-scale, dim-layer, and panel-feature inventory side effects.
+- Recovery: temporary boots are well exercised; Clear now contains an approved D6 rootfs seed under metadata. Do not erase metadata unless recovery requires it or the board explicitly schedules cleanup.
+- Display: the active blocker is no sustained D6 shell display despite transient D3 primer visibility, and remains below accepted KMS, live video-engine enablement, expected-present, early-wakeup, real FB_ID repaint, bridge/post-enable, bpp, BL-scale, dim-layer, and panel-feature inventory side effects.
 - Input: proven keyboard path requires physical Mac-to-powered-hub movement; it is attended until a validated switch rig exists.
-- Storage: metadata is the selected and approved D6 target, but the first destructive S1b write has not been run and still needs a current capsule/claim.
+- Storage: metadata is the selected and approved D6 target; the first destructive S1b write/readback passed on Clear, but keyboard-shell and visible-display proof are still missing.

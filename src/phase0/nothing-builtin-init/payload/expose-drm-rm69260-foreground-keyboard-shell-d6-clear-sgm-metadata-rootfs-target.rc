@@ -1,6 +1,6 @@
 # Expose stage0 D6 RM69260 SGM-primed foreground keyboard shell with Clear metadata rootfs staging.
 # Interpreted by /expose-tool, not by a shell.
-# @ref LLP 0120#required - D6 requires visible shell input plus a file written to persistent on-device rootfs.
+# @ref LLP 0120#interactive-text-input-contract - D6 requires visible echoed shell input plus a file written to persistent on-device rootfs.
 # @ref LLP 0120#d4-usb-keyboard-input - the visible shell must survive the USB-host keyboard phase.
 # Metadata target decision: D6 owns /expose-metadata/d6, not /expose-metadata/aconfig.
 log begin d6 drm rm69260 clear sgm keyboard shell metadata rootfs payload
@@ -57,6 +57,7 @@ kmsg-grep-durable-quiet-optional kforce_primer expose_sgm_force 8192 40 /expose-
 kmsg-grep-durable-quiet-optional katomic_primer payload_drm_atomic_result 16384 128 /expose-metadata/d6/kmsg-atomic-primer.txt
 write-file-durable-text d6_phase_pre_shell /expose-metadata/d6/phase.txt version=1,label=d6-clear-sgm-metadata-rootfs,phase=pre_shell
 write-file-line-optional trace_marker_pre_shell /sys/kernel/tracing/trace_marker expose_d6_clear_sgm_metadata_rootfs_pre_shell
+write-file-durable-text d6_phase_enter_shell /expose-metadata/d6/phase.txt version=1,label=d6-clear-sgm-metadata-rootfs,phase=enter_shell
 drm-keyboard-shell-session-nothing-ssusb-loop d6-clear-sgm-metadata-rootfs-shell /dev/dri/card0 20 360 10 1 /expose-metadata/d6/shell-summary.txt /expose-metadata/d6/shell-line.txt /expose-metadata/d6/shell-result.txt /expose-metadata/d6/shell-transcript.txt /expose-metadata/d6/marker.txt /expose-metadata/d6/shell-display.txt 62 164 86 1260 2800
 read-file-chunks d6_marker_post /expose-metadata/d6/marker.txt 2048 120 /expose-metadata/d6/marker-post-shell.txt
 read-file-chunks-optional typec_data_post /sys/class/typec/port0/data_role 64 64 /expose-metadata/d6/typec-data-post.txt

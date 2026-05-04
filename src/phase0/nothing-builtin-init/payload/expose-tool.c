@@ -6354,7 +6354,7 @@ static void drm_draw_keyboard_shell_screen(uint32_t *pixels, uint32_t pitch,
         unsigned int last_code, int last_value, const char *last_name,
         const char *current_line, const char *last_line,
         unsigned int command_count, unsigned int command_successes,
-        int done_requested) {
+        int done_requested, const char *last_result) {
     unsigned int title_scale = width >= 1000 ? 9 : 5;
     unsigned int scale = title_scale / 2 + 1;
     uint32_t margin = width / 20;
@@ -6384,41 +6384,45 @@ static void drm_draw_keyboard_shell_screen(uint32_t *pixels, uint32_t pitch,
     }
     drm_draw_text(pixels, pitch, width, height, margin,
         line_y + title_scale * 10, scale, line, 0xffffffff);
-    snprintf(line, sizeof(line), "LINE %s",
+    snprintf(line, sizeof(line), "expose:/ # %s",
         current_line != 0 && current_line[0] != '\0' ? current_line : "-");
     drm_draw_text(pixels, pitch, width, height, margin,
         line_y + title_scale * 10 + step, scale, line, 0xfff5f5f5);
-    snprintf(line, sizeof(line), "LAST %s",
+    snprintf(line, sizeof(line), "LAST CMD %s",
         last_line != 0 && last_line[0] != '\0' ? last_line : "-");
     drm_draw_text(pixels, pitch, width, height, margin,
         line_y + title_scale * 10 + step * 2, scale, line, 0xfff5f5f5);
+    snprintf(line, sizeof(line), "RESULT %s",
+        last_result != 0 && last_result[0] != '\0' ? last_result : "-");
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 3, scale, line, 0xffffffff);
     snprintf(line, sizeof(line), "CMD %u OK %u TIME %zu/%zu",
         command_count, command_successes, elapsed, hold_seconds);
     drm_draw_text(pixels, pitch, width, height, margin,
-        line_y + title_scale * 10 + step * 3, scale, line, 0xffffffff);
+        line_y + title_scale * 10 + step * 4, scale, line, 0xffffffff);
     snprintf(line, sizeof(line), "USB %u/%u/%u HID %u",
         snapshot->usb_entries, snapshot->usb_devices,
         snapshot->usb_nonroot_devices, snapshot->hidraw_entries);
     drm_draw_text(pixels, pitch, width, height, margin,
-        line_y + title_scale * 10 + step * 4, scale, line, 0xffffffff);
+        line_y + title_scale * 10 + step * 5, scale, line, 0xffffffff);
     snprintf(line, sizeof(line), "INPUT %u/%u OPEN %zu EV %zu",
         sys_events, snapshot->input_dev_entries, device_count, key_events);
     drm_draw_text(pixels, pitch, width, height, margin,
-        line_y + title_scale * 10 + step * 5, scale, line, 0xffffffff);
+        line_y + title_scale * 10 + step * 6, scale, line, 0xffffffff);
     snprintf(line, sizeof(line), "ROLE %s/%s MODE %s",
         snapshot->ssusb_role, snapshot->dwc3_role, snapshot->mode);
     drm_draw_text(pixels, pitch, width, height, margin,
-        line_y + title_scale * 10 + step * 6, scale, line, 0xfff5f5f5);
+        line_y + title_scale * 10 + step * 7, scale, line, 0xfff5f5f5);
     snprintf(line, sizeof(line), "TYPEC %s %s",
         snapshot->typec_data_role, snapshot->typec_power_role);
     drm_draw_text(pixels, pitch, width, height, margin,
-        line_y + title_scale * 10 + step * 7, scale, line, 0xfff5f5f5);
+        line_y + title_scale * 10 + step * 8, scale, line, 0xfff5f5f5);
     snprintf(line, sizeof(line), "KEY %u %d %s",
         last_code, last_value, last_name);
     drm_draw_text(pixels, pitch, width, height, margin,
-        line_y + title_scale * 10 + step * 8, scale, line, 0xffffffff);
+        line_y + title_scale * 10 + step * 9, scale, line, 0xffffffff);
     drm_draw_text(pixels, pitch, width, height, margin,
-        line_y + title_scale * 10 + step * 9, scale, label, 0xfff5f5f5);
+        line_y + title_scale * 10 + step * 10, scale, label, 0xfff5f5f5);
 }
 
 static void keyboard_shell_display_update(const char *label,
@@ -6429,7 +6433,7 @@ static void keyboard_shell_display_update(const char *label,
         unsigned int last_code, int last_value, const char *last_name,
         const char *current_line, const char *last_line,
         unsigned int command_count, unsigned int command_successes,
-        int done_requested, int force_log) {
+        int done_requested, const char *last_result, int force_log) {
     struct keyboard_command_display_context *ctx = g_keyboard_command_display;
 
     if (ctx == 0 || ctx->pixels == 0 || ctx->map_size == 0 ||
@@ -6440,7 +6444,7 @@ static void keyboard_shell_display_update(const char *label,
         ctx->height, label, elapsed, hold_seconds, host_delay_remaining,
         snapshot, sys_events, device_count, key_events, last_code, last_value,
         last_name, current_line, last_line, command_count, command_successes,
-        done_requested);
+        done_requested, last_result);
     if (msync(ctx->pixels, ctx->map_size, MS_SYNC) != 0) {
         ctx->draw_failed = 1;
         ctx->last_errno = errno;
@@ -6765,6 +6769,7 @@ static int cmd_keyboard_command_nothing_ssusb_loop(int line_number,
 
 #define EXPOSE_KEYBOARD_SHELL_LINE_MAX 96
 #define EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS 8
+#define EXPOSE_KEYBOARD_SHELL_HOST_TRACE_CAPACITY 262144U
 
 static const char *keyboard_shell_trim_line(const char *line,
         char *trimmed, size_t trimmed_size) {
@@ -6998,7 +7003,8 @@ static int keyboard_shell_execute_line(const char *label, const char *line,
         const char *line_path, const char *result_path,
         const char *marker_path, unsigned int command_index, size_t elapsed,
         size_t key_events, unsigned int sys_events, size_t device_count,
-        const struct expose_usb_host_snapshot *snapshot, int *done_requested) {
+        const struct expose_usb_host_snapshot *snapshot, int *done_requested,
+        char *display_result, size_t display_result_size) {
     char trimmed[EXPOSE_KEYBOARD_SHELL_LINE_MAX + 1];
     char indexed_line_path[256];
     char indexed_result_path[256];
@@ -7109,6 +7115,16 @@ static int keyboard_shell_execute_line(const char *label, const char *line,
                 label, indexed_result_path, errno);
         }
     }
+    if (display_result != 0 && display_result_size > 0) {
+        if (marker_value[0] != '\0') {
+            snprintf(display_result, display_result_size, "%.16s %.32s %.64s",
+                result_command, result, marker_value);
+        } else {
+            snprintf(display_result, display_result_size, "%.16s %.64s",
+                result_command, result);
+        }
+        display_result[display_result_size - 1] = '\0';
+    }
     kmsgf("event=payload_keyboard_shell_execute label=%s idx=%u line=%s command=%s result=%s marker=%s elapsed=%zu events=%zu open=%zu usb=%u/%u/%u",
         label, command_index, line, result_command, result, marker_result,
         elapsed, key_events, device_count, snapshot->usb_entries,
@@ -7185,6 +7201,145 @@ static int keyboard_shell_write_summary_file(const char *path,
     return write_payload_output_file(path, output, strlen(output));
 }
 
+static int keyboard_shell_peer_path(const char *summary_path,
+        const char *peer_name, char *out, size_t out_size) {
+    const char *slash;
+    size_t dir_len;
+
+    if (summary_path == 0 || summary_path[0] == '\0' ||
+            peer_name == 0 || peer_name[0] == '\0' ||
+            out == 0 || out_size == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    slash = strrchr(summary_path, '/');
+    dir_len = slash != 0 ? (size_t)(slash - summary_path + 1) : 0;
+    if (dir_len + strlen(peer_name) + 1 > out_size) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (dir_len > 0) {
+        memcpy(out, summary_path, dir_len);
+    }
+    snprintf(out + dir_len, out_size - dir_len, "%s", peer_name);
+    return 0;
+}
+
+static void keyboard_shell_append_host_trace_line(char *trace,
+        size_t trace_size, size_t *trace_offset, int *trace_truncated,
+        const char *label, size_t elapsed, size_t hold_seconds,
+        unsigned int host_delay_remaining,
+        const struct expose_usb_host_snapshot *snapshot,
+        unsigned int sys_events, size_t device_count, size_t key_events,
+        unsigned int last_code, int last_value, const char *last_name,
+        unsigned int led_ok, unsigned int command_count,
+        unsigned int command_successes, int done_requested) {
+    size_t before;
+
+    if (trace == 0 || trace_size == 0 || trace_offset == 0 ||
+            *trace_offset >= trace_size) {
+        if (trace_truncated != 0) {
+            *trace_truncated = 1;
+        }
+        return;
+    }
+    before = *trace_offset;
+    append_summaryf(trace, trace_size, trace_offset,
+        "t=%zu hold=%zu wait=%u label=%s role_writes=%u host_write=%u/%u/%u err=%s roles=%s/%s/%s/%s typec=%s/%s/%s/%s native=%d/%d/%d/%d/%d xhci=%d usb=%u/%u/%u hid=%u input=%u/%u open=%zu keys=%zu last=%u/%d/%s led=%u cmd=%u ok=%u done=%d\n",
+        elapsed, hold_seconds, host_delay_remaining, label,
+        snapshot->role_writes, snapshot->host_write_sequence,
+        snapshot->host_write_attempts, snapshot->host_write_successes,
+        snapshot->host_write_errno, snapshot->ssusb_role,
+        snapshot->dwc3_role, snapshot->repeater_role, snapshot->mode,
+        snapshot->typec_data_role, snapshot->typec_power_role,
+        snapshot->typec_port_type, snapshot->typec_preferred_role,
+        snapshot->ssusb_exists, snapshot->ssusb_driver,
+        snapshot->dwc3_exists, snapshot->dwc3_driver,
+        snapshot->xhci_driver, snapshot->xhci_driver,
+        snapshot->usb_entries, snapshot->usb_devices,
+        snapshot->usb_nonroot_devices, snapshot->hidraw_entries,
+        sys_events, snapshot->input_dev_entries, device_count, key_events,
+        last_code, last_value, last_name, led_ok, command_count,
+        command_successes, done_requested);
+    if (*trace_offset >= trace_size || *trace_offset == before) {
+        if (trace_truncated != 0) {
+            *trace_truncated = 1;
+        }
+        if (trace_size > 0) {
+            trace[trace_size - 1] = '\0';
+        }
+    }
+}
+
+static int keyboard_shell_write_host_current_file(const char *path,
+        const char *label, size_t elapsed, size_t hold_seconds,
+        unsigned int host_delay_remaining,
+        const struct expose_usb_host_snapshot *snapshot,
+        unsigned int sys_events, size_t device_count, size_t key_events,
+        unsigned int last_code, int last_value, const char *last_name,
+        unsigned int led_ok, unsigned int command_count,
+        unsigned int command_successes, int done_requested,
+        const char *current_line, const char *last_line,
+        const char *last_result, int trace_truncated) {
+    char output[4096];
+    size_t offset = 0;
+
+    if (path == 0 || path[0] == '\0') {
+        return 0;
+    }
+    append_summaryf(output, sizeof(output), &offset,
+        "version=1\n"
+        "label=%s\n"
+        "action=stage0-keyboard-shell-host-current\n"
+        "elapsed=%zu\n"
+        "hold=%zu\n"
+        "host_delay_remaining=%u\n"
+        "role_writes=%u\n"
+        "host_write_seq=%u\n"
+        "host_write_counts=%u/%u\n"
+        "host_write_errno=%s\n"
+        "native_roles=%s/%s/%s/%s\n"
+        "native_drivers=%d/%d/%d/%d/%d\n"
+        "typec=%s/%s/%s/%s\n"
+        "typec_entries=%u\n"
+        "xhci=%d\n"
+        "usb_counts=%u/%u/%u\n"
+        "hidraw_entries=%u\n"
+        "sys_events=%u\n"
+        "input_sys_entries=%u\n"
+        "input_dev_entries=%u\n"
+        "open_devices=%zu\n"
+        "key_events=%zu\n"
+        "last_code=%u\n"
+        "last_value=%d\n"
+        "last_name=%s\n"
+        "led_ok=%u\n"
+        "command_count=%u\n"
+        "command_successes=%u\n"
+        "done_requested=%d\n"
+        "current_line=%s\n"
+        "last_line=%s\n"
+        "last_result=%s\n"
+        "trace_truncated=%d\n",
+        label, elapsed, hold_seconds, host_delay_remaining,
+        snapshot->role_writes, snapshot->host_write_sequence,
+        snapshot->host_write_attempts, snapshot->host_write_successes,
+        snapshot->host_write_errno, snapshot->ssusb_role,
+        snapshot->dwc3_role, snapshot->repeater_role, snapshot->mode,
+        snapshot->ssusb_exists, snapshot->ssusb_driver,
+        snapshot->dwc3_exists, snapshot->dwc3_driver,
+        snapshot->xhci_driver, snapshot->typec_data_role,
+        snapshot->typec_power_role, snapshot->typec_port_type,
+        snapshot->typec_preferred_role, snapshot->typec_entries,
+        snapshot->xhci_driver, snapshot->usb_entries,
+        snapshot->usb_devices, snapshot->usb_nonroot_devices,
+        snapshot->hidraw_entries, sys_events, snapshot->input_sys_entries,
+        snapshot->input_dev_entries, device_count, key_events, last_code,
+        last_value, last_name, led_ok, command_count, command_successes,
+        done_requested, current_line, last_line, last_result, trace_truncated);
+    return write_payload_output_file(path, output, strlen(output));
+}
+
 // @ref LLP 0128#progress-note-2026-05-02t1025z-clear-run-197-keeps-keyboard-control-but-card0-is-still-absent - build on the proven keyboard path by accepting a typed command line instead of a fixed key chord.
 static int cmd_keyboard_shell_host_action_loop(int line_number,
         int argc, char **argv, int session_mode, int host_action,
@@ -7199,8 +7354,14 @@ static int cmd_keyboard_shell_host_action_loop(int line_number,
     struct expose_usb_host_snapshot usb_snapshot;
     char current_line[EXPOSE_KEYBOARD_SHELL_LINE_MAX + 1];
     char last_line[EXPOSE_KEYBOARD_SHELL_LINE_MAX + 1];
+    char last_result[128];
+    char trace_path[256];
+    char current_path[256];
     char transcript[4096];
+    char *host_trace = 0;
+    size_t host_trace_capacity = EXPOSE_KEYBOARD_SHELL_HOST_TRACE_CAPACITY;
     size_t transcript_offset = 0;
+    size_t host_trace_offset = 0;
     size_t line_len = 0;
     size_t hold_seconds;
     size_t delay_seconds;
@@ -7218,6 +7379,9 @@ static int cmd_keyboard_shell_host_action_loop(int line_number,
     unsigned int unknown_commands = 0;
     int last_value = 0;
     int usb_diag;
+    int host_trace_truncated = 0;
+    int host_trace_write_failed = 0;
+    int current_write_failed = 0;
     int command_executed = 0;
     int command_attempted = 0;
     int done_requested = 0;
@@ -7235,10 +7399,29 @@ static int cmd_keyboard_shell_host_action_loop(int line_number,
     usb_diag = (int)usb_diag_size;
     current_line[0] = '\0';
     last_line[0] = '\0';
+    last_result[0] = '\0';
+    trace_path[0] = '\0';
+    current_path[0] = '\0';
     transcript[0] = '\0';
+    if (keyboard_shell_peer_path(summary_path, "shell-host-trace.txt",
+                trace_path, sizeof(trace_path)) != 0) {
+        trace_path[0] = '\0';
+    }
+    if (keyboard_shell_peer_path(summary_path, "shell-host-current.txt",
+                current_path, sizeof(current_path)) != 0) {
+        current_path[0] = '\0';
+    }
+    host_trace = (char *)calloc(1, host_trace_capacity);
+    if (host_trace != 0) {
+        append_summaryf(host_trace, host_trace_capacity, &host_trace_offset,
+            "version=1\nlabel=%s\naction=stage0-keyboard-shell-host-trace\ncolumns=t hold wait label role_writes host_write err roles typec native xhci usb hid input open keys last led cmd ok done\n",
+            label);
+    }
     append_summaryf(transcript, sizeof(transcript), &transcript_offset,
-        "version=1\nlabel=%s\naction=stage0-keyboard-shell-transcript\nsession_mode=%d\nmax_commands=%u\n",
+        "version=1\nlabel=%s\naction=stage0-keyboard-shell-transcript\nphase=entered_loop\nsession_mode=%d\nmax_commands=%u\n",
         label, session_mode, EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS);
+    (void)write_payload_output_file(transcript_path, transcript,
+        strlen(transcript));
     memset(&usb_snapshot, 0, sizeof(usb_snapshot));
     for (i = 0; i < EXPOSE_INPUT_MAX_DEVICES; i++) {
         devices[i].fd = -1;
@@ -7302,8 +7485,33 @@ static int cmd_keyboard_shell_host_action_loop(int line_number,
             host_delay_remaining, &usb_snapshot, sys_events, device_count,
             key_events, last_code, last_value,
             input_key_name((unsigned short)last_code), current_line, last_line,
-            command_count, command_successes, done_requested,
+            command_count, command_successes, done_requested, last_result,
             elapsed < 5 || (elapsed % 10) == 0);
+        keyboard_shell_append_host_trace_line(host_trace, host_trace_capacity,
+            &host_trace_offset, &host_trace_truncated, label, elapsed,
+            hold_seconds, host_delay_remaining, &usb_snapshot, sys_events,
+            device_count, key_events, last_code, last_value,
+            input_key_name((unsigned short)last_code), led_ok,
+            command_count, command_successes, done_requested);
+        if (host_trace != 0 && trace_path[0] != '\0' &&
+                (elapsed < 5 || (elapsed % 5) == 0) &&
+                write_payload_output_file(trace_path, host_trace,
+                    strlen(host_trace)) != 0 && !host_trace_write_failed) {
+            host_trace_write_failed = 1;
+            kmsgf("event=payload_keyboard_shell_trace_write_failed label=%s path=%s errno=%d",
+                label, trace_path, errno);
+        }
+        if (keyboard_shell_write_host_current_file(current_path, label, elapsed,
+                    hold_seconds, host_delay_remaining, &usb_snapshot,
+                    sys_events, device_count, key_events, last_code,
+                    last_value, input_key_name((unsigned short)last_code),
+                    led_ok, command_count, command_successes, done_requested,
+                    current_line, last_line, last_result,
+                    host_trace_truncated) != 0 && !current_write_failed) {
+            current_write_failed = 1;
+            kmsgf("event=payload_keyboard_shell_current_write_failed label=%s path=%s errno=%d",
+                label, current_path, errno);
+        }
         if (usb_diag && (elapsed < 5 || (elapsed % 10) == 0)) {
             kmsgf("event=payload_keyboard_shell_usb_diag elapsed=%zu host_action=%d step=%u step_name=%s role_writes=%u role=%s/%s/%s mode=%s typec=%s/%s/%s/%s usb=%u/%u/%u hidraw=%u input=%u/%u open=%zu events=%zu line=%s executed=%d commands=%u done=%d",
                 elapsed, host_action, host_action_step,
@@ -7393,7 +7601,8 @@ static int cmd_keyboard_shell_host_action_loop(int line_number,
                                                 command_count, elapsed,
                                                 key_events, sys_events,
                                                 device_count, &usb_snapshot,
-                                                &done_requested) == 0) {
+                                                &done_requested, last_result,
+                                                sizeof(last_result)) == 0) {
                                         command_successes++;
                                         command_executed = 1;
                                     } else {
@@ -7421,13 +7630,15 @@ static int cmd_keyboard_shell_host_action_loop(int line_number,
                                     key_events, last_code, last_value,
                                     last_name, current_line, last_line,
                                     command_count, command_successes,
-                                    done_requested, 1);
+                                    done_requested, last_result, 1);
                             }
                             append_summaryf(transcript, sizeof(transcript),
                                 &transcript_offset,
                                 "key%zu_elapsed=%zu code=%u value=%d name=%s line=%s\n",
                                 key_events, elapsed, last_code, last_value,
                                 last_name, current_line);
+                            (void)write_payload_output_file(transcript_path,
+                                transcript, strlen(transcript));
                             kmsgf("event=payload_keyboard_shell_key idx=%zu code=%u value=%d name=%s count=%zu line=%s executed=%d",
                                 i, last_code, last_value, last_name,
                                 key_events, current_line, command_executed);
@@ -7457,8 +7668,25 @@ static int cmd_keyboard_shell_host_action_loop(int line_number,
         &usb_snapshot, sys_events, device_count, key_events, last_code,
         last_value, input_key_name((unsigned short)last_code),
         current_line, last_line, command_count, command_successes,
-        done_requested, 1);
+        done_requested, last_result, 1);
     input_close_devices(devices, device_count);
+    if (host_trace != 0 && trace_path[0] != '\0' &&
+            write_payload_output_file(trace_path, host_trace,
+                strlen(host_trace)) != 0 && !host_trace_write_failed) {
+        kmsgf("event=payload_keyboard_shell_trace_write_failed label=%s path=%s errno=%d",
+            label, trace_path, errno);
+    }
+    if (keyboard_shell_write_host_current_file(current_path, label,
+                command_elapsed, hold_seconds, 0, &usb_snapshot, sys_events,
+                device_count, key_events, last_code, last_value,
+                input_key_name((unsigned short)last_code), led_ok,
+                command_count, command_successes, done_requested,
+                current_line, last_line, last_result,
+                host_trace_truncated) != 0 && !current_write_failed) {
+        kmsgf("event=payload_keyboard_shell_current_write_failed label=%s path=%s errno=%d",
+            label, current_path, errno);
+    }
+    free(host_trace);
     if (keyboard_shell_write_summary_file(summary_path, label, hold_seconds,
                 delay_seconds, usb_diag, session_mode, command_executed,
                 command_attempted, command_count, command_successes,
@@ -14935,6 +15163,8 @@ static int drm_find_target_mode(int fd, uint32_t connector_id,
     struct drm_mode_get_connector conn;
     struct drm_mode_modeinfo *modes = 0;
     uint32_t *encoders = 0;
+    uint32_t selected_index;
+    uint32_t selected_encoder;
     int selected = -1;
     uint32_t i;
 
@@ -14975,28 +15205,74 @@ static int drm_find_target_mode(int fd, uint32_t connector_id,
         return -1;
     }
 
+    selected_index = (uint32_t)selected;
+    selected_encoder = conn.encoder_id;
+    if (selected_encoder == 0 && conn.count_encoders > 0) {
+        selected_encoder = encoders[0];
+    }
     *mode_out = modes[selected];
-    *mode_index_out = (uint32_t)selected;
-    *encoder_id_out = conn.encoder_id;
-    if (*encoder_id_out == 0 && conn.count_encoders > 0) {
-        *encoder_id_out = encoders[0];
+    if (mode_index_out != 0) {
+        *mode_index_out = selected_index;
+    }
+    if (encoder_id_out != 0) {
+        *encoder_id_out = selected_encoder;
     }
     kmsgf("event=payload_drm_target_mode_selected conn=%u index=%u encoder=%u mode=%ux%u name=%s flags=0x%x type=0x%x refresh=%u target_refresh=%u",
-        connector_id, *mode_index_out, *encoder_id_out, mode_out->hdisplay,
+        connector_id, selected_index, selected_encoder, mode_out->hdisplay,
         mode_out->vdisplay, mode_out->name, mode_out->flags, mode_out->type,
         mode_out->vrefresh, target_vrefresh);
     payload_acm_markerf("event=payload_drm_target_mode_selected conn=%u idx=%u enc=%u mode=%ux%u refresh=%u target_refresh=%u name=%s",
-        connector_id, *mode_index_out, *encoder_id_out, mode_out->hdisplay,
+        connector_id, selected_index, selected_encoder, mode_out->hdisplay,
         mode_out->vdisplay, mode_out->vrefresh, target_vrefresh,
         mode_out->name);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_drm_target_mode_selected conn=%u idx=%u enc=%u mode=%ux%u refresh=%u name=%s",
-        connector_id, *mode_index_out, *encoder_id_out, mode_out->hdisplay,
+        connector_id, selected_index, selected_encoder, mode_out->hdisplay,
         mode_out->vdisplay, mode_out->vrefresh, mode_out->name);
 #endif
 
     free(modes);
     free(encoders);
+    return 0;
+}
+
+// @ref LLP 0120#interactive-text-input-contract - the D6 shell only needs the live display mode; avoid connector mode lookup when the kernel already exposes an active CRTC.
+static int drm_get_active_crtc_mode_for_target(int fd, uint32_t crtc_id,
+        uint32_t width, uint32_t height,
+        struct drm_mode_modeinfo *mode_out) {
+    struct drm_mode_crtc crtc;
+
+    memset(&crtc, 0, sizeof(crtc));
+    crtc.crtc_id = crtc_id;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETCRTC, &crtc) != 0) {
+        kmsgf("event=payload_drm_active_mode_failed crtc=%u errno=%d",
+            crtc_id, errno);
+        return -1;
+    }
+
+    kmsgf("event=payload_drm_active_mode crtc=%u fb=%u valid=%u mode=%ux%u target=%ux%u name=%s",
+        crtc.crtc_id, crtc.fb_id, crtc.mode_valid, crtc.mode.hdisplay,
+        crtc.mode.vdisplay, width, height, crtc.mode.name);
+    payload_acm_markerf("event=payload_drm_active_mode crtc=%u valid=%u mode=%ux%u target=%ux%u name=%s",
+        crtc.crtc_id, crtc.mode_valid, crtc.mode.hdisplay,
+        crtc.mode.vdisplay, width, height, crtc.mode.name);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_active_mode crtc=%u valid=%u mode=%ux%u target=%ux%u",
+        crtc.crtc_id, crtc.mode_valid, crtc.mode.hdisplay,
+        crtc.mode.vdisplay, width, height);
+#endif
+
+    if (!crtc.mode_valid || crtc.mode.hdisplay == 0 ||
+            crtc.mode.vdisplay == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (crtc.mode.hdisplay != width || crtc.mode.vdisplay != height) {
+        kmsgf("event=payload_drm_active_mode_target_mismatch crtc=%u mode=%ux%u target=%ux%u",
+            crtc.crtc_id, crtc.mode.hdisplay, crtc.mode.vdisplay,
+            width, height);
+    }
+    *mode_out = crtc.mode;
     return 0;
 }
 
@@ -19029,6 +19305,60 @@ static int drm_keyboard_command_write_display_summary(const char *path,
     return write_payload_output_file(path, summary, strlen(summary));
 }
 
+static void drm_keyboard_shell_write_checkpoint(const char *path,
+        const char *label, const char *card_path, const char *checkpoint,
+        const char *step, int saved_errno, size_t waited,
+        uint32_t connector_id, uint32_t crtc_id, uint32_t plane_id,
+        uint32_t width, uint32_t height, uint32_t fb_id,
+        const char *fb_format_name, const char *fb_method,
+        const struct keyboard_command_display_context *display_ctx) {
+    char summary[1536];
+    int written;
+
+    if (path == 0 || path[0] == '\0') {
+        return;
+    }
+    written = snprintf(summary, sizeof(summary),
+        "version=1\n"
+        "label=%s\n"
+        "result=checkpoint\n"
+        "checkpoint=%s\n"
+        "card=%s\n"
+        "step=%s\n"
+        "errno=%d\n"
+        "waited=%zu\n"
+        "connector=%u\n"
+        "crtc=%u\n"
+        "plane=%u\n"
+        "target_mode=%ux%u\n"
+        "fb=%u\n"
+        "fb_format=%s\n"
+        "fb_method=%s\n"
+        "draw_count=%u\n"
+        "draw_failed=%d\n"
+        "draw_errno=%d\n",
+        label, checkpoint, card_path, step, saved_errno, waited,
+        connector_id, crtc_id, plane_id, width, height, fb_id,
+        fb_format_name != 0 ? fb_format_name : "-",
+        fb_method != 0 && fb_method[0] != '\0' ? fb_method : "-",
+        display_ctx != 0 ? display_ctx->draw_count : 0,
+        display_ctx != 0 ? display_ctx->draw_failed : 0,
+        display_ctx != 0 ? display_ctx->last_errno : 0);
+    if (written < 0 || written >= (int)sizeof(summary)) {
+        kmsgf("event=payload_drm_keyboard_shell_checkpoint_format_failed label=%s checkpoint=%s",
+            label, checkpoint);
+        return;
+    }
+    if (write_payload_output_file(path, summary, strlen(summary)) != 0) {
+        kmsgf("event=payload_drm_keyboard_shell_checkpoint_write_failed label=%s checkpoint=%s path=%s errno=%d",
+            label, checkpoint, path, errno);
+        return;
+    }
+    kmsgf("event=payload_drm_keyboard_shell_checkpoint label=%s checkpoint=%s step=%s fb=%u draw=%u",
+        label, checkpoint, step, fb_id,
+        display_ctx != 0 ? display_ctx->draw_count : 0);
+}
+
 // @ref LLP 0128#progress-note-2026-05-02t1025z-clear-run-197-keeps-keyboard-control-but-card0-is-still-absent - pre-open the DRM node before entering the proven keyboard-command loop.
 static int cmd_drm_keyboard_command_nothing_ssusb_loop(int line_number,
         char **argv) {
@@ -19048,7 +19378,7 @@ static int cmd_drm_keyboard_command_nothing_ssusb_loop(int line_number,
     uint32_t plane_id;
     uint32_t width;
     uint32_t height;
-    uint32_t fb_format = DRM_FORMAT_ABGR8888;
+    uint32_t fb_format = DRM_FORMAT_XRGB8888;
     uint32_t fb_id = 0;
     uint32_t *connectors = 0;
     uint32_t *crtcs = 0;
@@ -19278,7 +19608,7 @@ command_only:
     return command_ret;
 }
 
-// @ref LLP 0120#required - combine visible built-in display text with the stage0 keyboard shell loop so a D6-facing run can prove typed commands on-screen.
+// @ref LLP 0120#interactive-text-input-contract - combine visible built-in display text with the stage0 keyboard shell loop so a D6-facing run can prove typed commands on-screen.
 static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
         char **argv, int host_action, const char *command_name) {
     const char *label = argv[0];
@@ -19300,7 +19630,7 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
     uint32_t plane_id;
     uint32_t width;
     uint32_t height;
-    uint32_t fb_format = DRM_FORMAT_ABGR8888;
+    uint32_t fb_format = DRM_FORMAT_XRGB8888;
     uint32_t fb_id = 0;
     uint32_t *connectors = 0;
     uint32_t *crtcs = 0;
@@ -19312,6 +19642,7 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
     struct drm_mode_card_res res;
     struct drm_mode_modeinfo mode;
     struct drm_mode_create_dumb dumb;
+    struct drm_atomic_target_options target_options;
     void *map = MAP_FAILED;
     char fb_method[16];
     char fb_format_name[5];
@@ -19322,7 +19653,11 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
     memset(&res, 0, sizeof(res));
     memset(&mode, 0, sizeof(mode));
     memset(&dumb, 0, sizeof(dumb));
+    memset(&target_options, 0, sizeof(target_options));
     memset(&display_ctx, 0, sizeof(display_ctx));
+    // @ref LLP 0120#interactive-text-input-contract - the SGM primer's visible D3 path commits XR24 with RM connector brightness; reuse that target request for the D6 shell before falling back.
+    target_options.set_brightness = 1;
+    target_options.brightness = 16383;
     fb_method[0] = '\0';
     drm_format_name(fb_format, fb_format_name);
 
@@ -19339,6 +19674,9 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
             line_number, command_name, label);
         return -1;
     }
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "parsed", step, saved_errno, waited, connector_id, crtc_id, plane_id,
+        width, height, fb_id, fb_format_name, fb_method, &display_ctx);
 
     kmsgf("event=payload_drm_keyboard_shell_begin line=%d label=%s card=%s wait=%zu hold=%s delay=%s usb=%s host_action=%d conn=%u crtc=%u plane=%u mode=%ux%u",
         line_number, label, card_path, wait_seconds, argv[3], argv[4],
@@ -19353,6 +19691,10 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
 #endif
 
     step = "open";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_open", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     for (waited = 0; waited <= wait_seconds; waited++) {
         (void)drm_try_create_card_node(card_path);
         fd = open(card_path, O_RDWR | O_CLOEXEC);
@@ -19365,34 +19707,100 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
         }
     }
     if (fd < 0) {
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "open_failed_shell_fallback", step, saved_errno, waited,
+            connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
         goto shell_only;
     }
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_open", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
 
     step = "resources";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_resources", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     if (drm_get_resources(fd, &res, &connectors, &crtcs) != 0) {
         saved_errno = errno;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "resources_failed_shell_fallback", step, saved_errno,
+            waited, connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
         goto shell_only;
     }
     free(connectors);
     free(crtcs);
     connectors = 0;
     crtcs = 0;
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_resources", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
 
     step = "atomic_cap";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_atomic_cap", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     if (drm_set_client_cap(fd, DRM_CLIENT_CAP_ATOMIC, 1) != 0 ||
             drm_set_client_cap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) != 0) {
         saved_errno = errno;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "atomic_cap_failed_shell_fallback", step, saved_errno,
+            waited, connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
         goto shell_only;
     }
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_atomic_cap", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
 
-    step = "mode";
-    if (drm_find_target_mode(fd, connector_id, width, height, 0,
-                &mode, 0, 0) != 0) {
+    step = "active_mode";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_active_mode", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
+    if (drm_get_active_crtc_mode_for_target(fd, crtc_id, width, height,
+                &mode) != 0) {
         saved_errno = errno;
-        goto shell_only;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "active_mode_failed_connector_lookup", step,
+            saved_errno, waited, connector_id, crtc_id, plane_id, width,
+            height, fb_id, fb_format_name, fb_method, &display_ctx);
+        step = "mode";
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "before_mode", step, saved_errno, waited, connector_id,
+            crtc_id, plane_id, width, height, fb_id, fb_format_name,
+            fb_method, &display_ctx);
+        if (drm_find_target_mode(fd, connector_id, width, height, 0,
+                    &mode, 0, 0) != 0) {
+            saved_errno = errno;
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "mode_failed_shell_fallback", step, saved_errno,
+                waited, connector_id, crtc_id, plane_id, width, height,
+                fb_id, fb_format_name, fb_method, &display_ctx);
+            goto shell_only;
+        }
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "after_mode", step, saved_errno, waited, connector_id,
+            crtc_id, plane_id, width, height, fb_id, fb_format_name,
+            fb_method, &display_ctx);
+    } else {
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "after_active_mode", step, saved_errno, waited,
+            connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
     }
 
     step = "plane_format";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_plane_format", step, saved_errno, waited, connector_id,
+        crtc_id, plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     {
         struct drm_mode_get_plane selected_plane;
         uint32_t *plane_formats = 0;
@@ -19402,6 +19810,10 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
         if (drm_load_plane(fd, plane_id, &selected_plane,
                     &plane_formats) != 0) {
             saved_errno = errno;
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "plane_format_failed_shell_fallback", step,
+                saved_errno, waited, connector_id, crtc_id, plane_id, width,
+                height, fb_id, fb_format_name, fb_method, &display_ctx);
             goto shell_only;
         }
         supports_ab24 = drm_plane_supports_format(plane_formats,
@@ -19409,19 +19821,36 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
         supports_xr24 = drm_plane_supports_format(plane_formats,
             selected_plane.count_format_types, DRM_FORMAT_XRGB8888);
         free(plane_formats);
-        if (!supports_ab24 && supports_xr24) {
-            fb_format = DRM_FORMAT_XRGB8888;
+        // @ref LLP 0120#interactive-text-input-contract - the RM69260 primer path that produces visible D3 text uses XR24 on this plane; prefer it for the D6 shell and fall back only if the plane lacks XR24.
+        if (!supports_xr24 && supports_ab24) {
+            fb_format = DRM_FORMAT_ABGR8888;
             drm_format_name(fb_format, fb_format_name);
-        } else if (!supports_ab24) {
+        } else if (!supports_xr24) {
             saved_errno = EINVAL;
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "plane_format_unsupported_shell_fallback", step,
+                saved_errno, waited, connector_id, crtc_id, plane_id, width,
+                height, fb_id, fb_format_name, fb_method, &display_ctx);
             goto shell_only;
         }
     }
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_plane_format", step, saved_errno, waited, connector_id,
+        crtc_id, plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
 
     step = "buffer";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_buffer", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     if (drm_create_smoke_buffer(fd, &mode, fb_format, label, &dumb, &map,
                 &fb_id, fb_method) != 0) {
         saved_errno = errno;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "buffer_failed_shell_fallback", step, saved_errno,
+            waited, connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
         goto shell_only;
     }
 
@@ -19436,32 +19865,129 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
     display_ctx.height = dumb.height;
     display_ctx.map_size = (size_t)dumb.size;
     display_ctx.repaint = 0;
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_buffer", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     {
         struct expose_usb_host_snapshot initial_snapshot;
 
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "before_initial_draw", step, saved_errno, waited,
+            connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
         usb_host_snapshot_capture(&initial_snapshot, 0);
         previous_display_ctx = g_keyboard_command_display;
         g_keyboard_command_display = &display_ctx;
         keyboard_shell_display_update(label, 0, hold_seconds,
             (unsigned int)delay_seconds, &initial_snapshot, 0, 0, 0, 0, 0,
-            "KEY", "", "", 0, 0, 0, 1);
+            "KEY", "", "", 0, 0, 0, "-", 1);
         g_keyboard_command_display = previous_display_ctx;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "after_initial_draw", step, saved_errno, waited,
+            connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
     }
 
     step = "atomic_test";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_atomic_test", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     if (drm_atomic_smoke_apply(fd, connector_id, crtc_id, plane_id, fb_id,
-                &mode, 1, 0, 199001, 0) != 0) {
+                &mode, 1, 0, 199001, &target_options) != 0) {
         saved_errno = errno;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "atomic_test_failed_plane_only_try", step, saved_errno,
+            waited, connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
+        step = "plane_only_test";
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "before_plane_only_test", step, saved_errno, waited,
+            connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
+        if (drm_atomic_plane_only_apply(fd, crtc_id, plane_id, fb_id, &mode,
+                    1, 199101) == 0) {
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "after_plane_only_test", step, 0, waited,
+                connector_id, crtc_id, plane_id, width, height, fb_id,
+                fb_format_name, fb_method, &display_ctx);
+            step = "plane_only_commit";
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "before_plane_only_commit", step, 0, waited,
+                connector_id, crtc_id, plane_id, width, height, fb_id,
+                fb_format_name, fb_method, &display_ctx);
+            if (drm_atomic_plane_only_apply(fd, crtc_id, plane_id, fb_id,
+                        &mode, 0, 199102) == 0) {
+                saved_errno = 0;
+                display_ctx.repaint = 1;
+                result_name = "display_open_plane_only";
+                drm_keyboard_shell_write_checkpoint(display_summary_path,
+                    label, card_path, "after_plane_only_commit", step,
+                    saved_errno, waited, connector_id, crtc_id, plane_id,
+                    width, height, fb_id, fb_format_name, fb_method,
+                    &display_ctx);
+                goto shell_only;
+            }
+            saved_errno = errno;
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "plane_only_commit_failed_setplane_try", step,
+                saved_errno, waited, connector_id, crtc_id, plane_id, width,
+                height, fb_id, fb_format_name, fb_method, &display_ctx);
+        } else {
+            saved_errno = errno;
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "plane_only_test_failed_setplane_try", step,
+                saved_errno, waited, connector_id, crtc_id, plane_id, width,
+                height, fb_id, fb_format_name, fb_method, &display_ctx);
+        }
+        step = "setplane_commit";
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "before_setplane_commit", step, saved_errno, waited,
+            connector_id, crtc_id, plane_id, width, height, fb_id,
+            fb_format_name, fb_method, &display_ctx);
+        if (drm_setplane_smoke_apply(fd, crtc_id, plane_id, fb_id, &mode,
+                    199103) == 0) {
+            saved_errno = 0;
+            display_ctx.repaint = 1;
+            result_name = "display_open_setplane";
+            drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+                card_path, "after_setplane_commit", step, saved_errno, waited,
+                connector_id, crtc_id, plane_id, width, height, fb_id,
+                fb_format_name, fb_method, &display_ctx);
+            goto shell_only;
+        }
+        saved_errno = errno;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "setplane_commit_failed_shell_fallback", step,
+            saved_errno, waited, connector_id, crtc_id, plane_id, width,
+            height, fb_id, fb_format_name, fb_method, &display_ctx);
         goto shell_only;
     }
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_atomic_test", step, saved_errno, waited, connector_id, crtc_id,
+        plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     step = "atomic_commit";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_atomic_commit", step, saved_errno, waited, connector_id,
+        crtc_id, plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     if (drm_atomic_smoke_apply(fd, connector_id, crtc_id, plane_id, fb_id,
-                &mode, 0, 1, 199002, 0) != 0) {
+                &mode, 0, 1, 199002, &target_options) != 0) {
         saved_errno = errno;
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path, "atomic_commit_failed_shell_fallback", step,
+            saved_errno, waited, connector_id, crtc_id, plane_id, width,
+            height, fb_id, fb_format_name, fb_method, &display_ctx);
         goto shell_only;
     }
     display_ctx.repaint = 1;
     result_name = "display_open";
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_atomic_commit", step, saved_errno, waited, connector_id,
+        crtc_id, plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
 
 shell_only:
     if (connectors != 0) {
@@ -19480,14 +20006,22 @@ shell_only:
     shell_argv[7] = (char *)transcript_path;
     shell_argv[8] = (char *)marker_path;
     previous_display_ctx = g_keyboard_command_display;
-    if (strcmp(result_name, "display_open") == 0) {
+    if (strncmp(result_name, "display_open", 12) == 0) {
         g_keyboard_command_display = &display_ctx;
     }
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "before_line_editor_loop", step, saved_errno, waited, connector_id,
+        crtc_id, plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
     errno = 0;
     shell_ret = cmd_keyboard_shell_host_action_loop(line_number, 9,
         shell_argv, 1, host_action, command_name);
     shell_errno = shell_ret == 0 ? 0 : errno;
     g_keyboard_command_display = previous_display_ctx;
+    drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
+        "after_line_editor_loop", step, saved_errno, waited, connector_id,
+        crtc_id, plane_id, width, height, fb_id, fb_format_name, fb_method,
+        &display_ctx);
 
     if (fd >= 0) {
         struct drm_mode_card_res post_res;

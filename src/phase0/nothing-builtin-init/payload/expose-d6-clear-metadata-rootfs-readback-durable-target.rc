@@ -1,0 +1,44 @@
+# Expose stage0 D6 metadata-rootfs durable readback for Clear.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#required - D6 requires persistent rootfs readback after reboot.
+# @ref LLP 0120#evidence-transition - write readback summaries into the
+# stock-readable metadata/aconfig evidence area after the D6 shell attempt.
+log begin d6 clear metadata rootfs durable readback payload
+sleep 3
+read-file proc_version /proc/version 240 /tmp/expose-control/readback-proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/readback-uptime-before.txt
+stat metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+umount-path-optional metadata_rw /expose-metadata
+mount-block-rw metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text readback_phase_start /expose-metadata/aconfig/expose-clear-d6-readback-phase.txt version=1,label=d6-clear-metadata-rootfs-readback-durable,phase=start
+stat-optional d6_dir /expose-metadata/d6
+list-dir-durable d6_top /expose-metadata/d6 256 /expose-metadata/aconfig/expose-clear-d6-readback-top-list.txt 0
+list-dir-durable d6_bin /expose-metadata/d6/bin 64 /expose-metadata/aconfig/expose-clear-d6-readback-bin-list.txt 0
+list-dir-durable d6_evidence /expose-metadata/d6/evidence 64 /expose-metadata/aconfig/expose-clear-d6-readback-evidence-list.txt 0
+read-file-chunks-optional d6_phase /expose-metadata/d6/phase.txt 1024 96 /expose-metadata/aconfig/expose-clear-d6-readback-d6-phase.txt
+read-file-chunks-optional d6_manifest /expose-metadata/d6/rootfs-manifest.txt 2048 96 /expose-metadata/aconfig/expose-clear-d6-readback-rootfs-manifest.txt
+read-file-chunks-optional d6_marker /expose-metadata/d6/marker.txt 2048 96 /expose-metadata/aconfig/expose-clear-d6-readback-marker.txt
+read-file-chunks-optional d6_marker_post_shell /expose-metadata/d6/marker-post-shell.txt 2048 96 /expose-metadata/aconfig/expose-clear-d6-readback-marker-post-shell.txt
+read-file-chunks-optional d6_init_readback /expose-metadata/d6/init-readback.txt 2048 96 /expose-metadata/aconfig/expose-clear-d6-readback-init-readback.txt
+read-file-chunks-optional d6_rootfs_pre /expose-metadata/d6/rootfs-list-pre.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-rootfs-list-pre.txt
+read-file-chunks-optional d6_rootfs_post /expose-metadata/d6/rootfs-list-post.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-rootfs-list-post.txt
+read-file-chunks-optional d6_busybox_head /expose-metadata/d6/bin/busybox 64 64 /expose-metadata/aconfig/expose-clear-d6-readback-busybox-head.bin
+read-file-chunks-optional d6_init_head /expose-metadata/d6/init 2048 96 /expose-metadata/aconfig/expose-clear-d6-readback-init-head.txt
+read-file-chunks-optional d6_shell_summary /expose-metadata/d6/shell-summary.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-shell-summary.txt
+read-file-chunks-optional d6_shell_result /expose-metadata/d6/shell-result.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-shell-result.txt
+read-file-chunks-optional d6_shell_line /expose-metadata/d6/shell-line.txt 1024 96 /expose-metadata/aconfig/expose-clear-d6-readback-shell-line.txt
+read-file-chunks-optional d6_shell_display /expose-metadata/d6/shell-display.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-shell-display.txt
+read-file-chunks-optional d6_shell_transcript /expose-metadata/d6/shell-transcript.txt 8192 96 /expose-metadata/aconfig/expose-clear-d6-readback-shell-transcript.txt
+read-file-chunks-optional d6_shell_host_current /expose-metadata/d6/shell-host-current.txt 8192 128 /expose-metadata/aconfig/expose-clear-d6-readback-shell-host-current.txt
+read-file-chunks-optional d6_shell_host_trace /expose-metadata/d6/shell-host-trace.txt 262144 512 /expose-metadata/aconfig/expose-clear-d6-readback-shell-host-trace.txt
+read-file-chunks-optional d6_kmsg_copy /expose-metadata/d6/kmsg-rootfs-copy.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-kmsg-rootfs-copy.txt
+read-file-chunks-optional d6_kmsg_shell_key /expose-metadata/d6/kmsg-shell-key.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-kmsg-shell-key.txt
+read-file-chunks-optional d6_kmsg_shell_done /expose-metadata/d6/kmsg-shell-done.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-kmsg-shell-done.txt
+read-file-chunks-optional d6_kmsg_force /expose-metadata/d6/kmsg-force.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-kmsg-force.txt
+read-file-chunks-optional d6_primer_target /expose-metadata/d6/sgm-primer-target.txt 4096 96 /expose-metadata/aconfig/expose-clear-d6-readback-primer-target.txt
+read-file-chunks-optional d6_primer_dma /expose-metadata/d6/primer-cmd-dma.txt 2048 96 /expose-metadata/aconfig/expose-clear-d6-readback-primer-cmd-dma.txt
+write-file-durable-text readback_phase_done /expose-metadata/aconfig/expose-clear-d6-readback-phase.txt version=1,label=d6-clear-metadata-rootfs-readback-durable,phase=done
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/readback-uptime-after.txt
+umount-path metadata_rw_done /expose-metadata
+log done d6 clear metadata rootfs durable readback payload

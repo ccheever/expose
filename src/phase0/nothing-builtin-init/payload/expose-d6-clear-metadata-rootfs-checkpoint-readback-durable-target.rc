@@ -1,0 +1,30 @@
+# Expose stage0 targeted D6 metadata-rootfs checkpoint readback for Clear.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#evidence-transition - write focused D6 wrapper checkpoints into
+# the stock-readable metadata/aconfig evidence area after a shell attempt.
+log begin d6 clear metadata rootfs checkpoint readback payload
+sleep 3
+read-file proc_version /proc/version 240 /tmp/expose-control/checkpoint-readback-proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/checkpoint-readback-uptime-before.txt
+stat metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+umount-path-optional metadata_rw /expose-metadata
+mount-block-rw metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text checkpoint_readback_phase_start /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-phase.txt version=1,label=d6-clear-metadata-rootfs-checkpoint-readback-durable,phase=start
+stat-optional d6_dir /expose-metadata/d6
+list-dir-durable checkpoint_d6_top /expose-metadata/d6 256 /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-top-list.txt 0
+copy-file-to-durable-optional checkpoint_d6_phase /expose-metadata/d6/phase.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-d6-phase.txt 2048
+copy-file-to-durable-optional checkpoint_marker /expose-metadata/d6/marker.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-marker.txt 2048
+copy-file-to-durable-optional checkpoint_shell_display /expose-metadata/d6/shell-display.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-shell-display.txt 8192
+copy-file-to-durable-optional checkpoint_shell_line /expose-metadata/d6/shell-line.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-shell-line.txt 2048
+copy-file-to-durable-optional checkpoint_shell_result /expose-metadata/d6/shell-result.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-shell-result.txt 4096
+copy-file-to-durable-optional checkpoint_shell_summary /expose-metadata/d6/shell-summary.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-shell-summary.txt 4096
+copy-file-to-durable-optional checkpoint_shell_transcript /expose-metadata/d6/shell-transcript.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-shell-transcript.txt 8192
+copy-file-to-durable-optional checkpoint_shell_host_current /expose-metadata/d6/shell-host-current.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-shell-host-current.txt 8192
+copy-file-to-durable-optional checkpoint_shell_host_trace /expose-metadata/d6/shell-host-trace.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-shell-host-trace.txt 262144
+copy-file-to-durable-optional checkpoint_primer_target /expose-metadata/d6/sgm-primer-target.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-primer-target.txt 4096
+copy-file-to-durable-optional checkpoint_primer_dma /expose-metadata/d6/primer-cmd-dma.txt /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-primer-cmd-dma.txt 2048
+write-file-durable-text checkpoint_readback_phase_done /expose-metadata/aconfig/expose-clear-d6-checkpoint-readback-phase.txt version=1,label=d6-clear-metadata-rootfs-checkpoint-readback-durable,phase=done
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/checkpoint-readback-uptime-after.txt
+umount-path metadata_rw_done /expose-metadata
+log done d6 clear metadata rootfs checkpoint readback payload
