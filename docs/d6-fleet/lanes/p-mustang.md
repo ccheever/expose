@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T02:34:35Z
+Updated: 2026-05-04T02:39:36Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -21,7 +21,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 
 ## Next Work
 
-- Next unattended: no more Porcelain phone payloads; use `scripts/watch-p-mustang-lane-status.sh --check-device` to monitor P-GREEN transport, recapture, qualification, MAX77759, P-MUSTANG intake, and D6 audit status while keeping the 017 evidence/analysis and D6 manifest template available for the handoff. Add `--status-change-command 'say "P Mustang gate changed. Check the status file."'` only when running on a host with audio.
+- Next unattended: no more Porcelain phone payloads; use `scripts/watch-p-mustang-lane-status.sh --check-device` to monitor P-GREEN transport, next operator action, recapture, qualification, MAX77759, P-MUSTANG intake, and D6 audit status while keeping the 017 evidence/analysis and D6 manifest template available for the handoff. Add `--status-change-command 'say "P Mustang gate changed. Check the status file."'` only when running on a host with audio.
 - Next semi-attended: none on P-MUSTANG until a new source-backed variable is named that does not repeat the closed direct-role ladder.
 - Next attended: none on P-MUSTANG; the next risky Pixel USB variable belongs on P-GREEN after unlock/restore proof and qualification.
 - Conditional successor after 017: condition satisfied. 017 shows xHCI/root hubs plus non-none orientation but no downstream `1-1`/`2-1` and no positive `usb_comm capable true`; move the next variable to P-GREEN after its remaining restore/qualification gates: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path, not another userspace role ladder.
@@ -72,6 +72,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T02:26:48Z | replication manifest closure | ready, current gate blocked | `docs/d6-fleet/runs/20260504T022648Z-p-mustang-controlled-replication-manifest-closure.md` | Updated the blocked controlled-replication capsule so any future Porcelain replication must copy the committed manifest template into retained evidence and pass `audit-p-mustang-d6-completion.sh` with the reviewed rootfs bundle before any D6 claim |
 | 2026-05-04T02:30:02Z | watcher live progress | ready, current gate blocked | `docs/d6-fleet/runs/20260504T023002Z-p-mustang-watcher-live-progress.md` | Added `progress.txt` and `latest-progress.txt` to the read-only P-MUSTANG watcher so long unattended polling exposes the current Green/P-MUSTANG gate state without opening each iteration file |
 | 2026-05-04T02:34:35Z | live progress build-machine check | blocked, no phone run | `docs/d6-fleet/runs/20260504T023435Z-p-mustang-live-progress-build-machine-check.md` | Synced the build-machine checkout to commit `439a300` and ran one read-only watcher iteration; `latest-progress.txt` reports Green still USB-only, P-MUSTANG intake blocked, and `d6_audit_result=FAIL_D6_INCOMPLETE` |
+| 2026-05-04T02:39:36Z | Green next-action status | blocked, no phone run | `docs/d6-fleet/runs/20260504T023936Z-p-mustang-green-next-action-status.md` | Added `green_next_operator_action` to P-MUSTANG status/progress output; live build-machine watcher reports `enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader` while D6 audit remains incomplete |
 
 ## Risks
 
