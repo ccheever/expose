@@ -63,6 +63,21 @@ usb_comm_true="$(value_or_missing usb_comm_true)"
 deferred_probe_listed="$(value_or_missing deferred_probe_listed)"
 waiting_supplier_active="$(value_or_missing waiting_supplier_active)"
 dp_altmode_active="$(value_or_missing dp_altmode_active)"
+regulator_class_present="$(value_or_missing regulator_class_present)"
+regulator_2_present="$(value_or_missing regulator_2_present)"
+fixed_usb_vreg_paths="$(value_or_missing fixed_usb_vreg_paths)"
+usb_power_uevent_present="$(value_or_missing usb_power_uevent_present)"
+tcpm_power_uevent_present="$(value_or_missing tcpm_power_uevent_present)"
+usb_voltage_current_present="$(value_or_missing usb_voltage_current_present)"
+tcpm_voltage_current_present="$(value_or_missing tcpm_voltage_current_present)"
+
+power_refresh_fields_present=no
+if [ "$regulator_class_present" != missing ] ||
+    [ "$regulator_2_present" != missing ] ||
+    [ "$usb_power_uevent_present" != missing ] ||
+    [ "$tcpm_power_uevent_present" != missing ]; then
+    power_refresh_fields_present=yes
+fi
 
 next_result=BLOCKED_REVIEW_NOT_USABLE
 next_candidate=none
@@ -122,6 +137,18 @@ if [ "$review_result" = PASS_018_BIND_AUDIT_CLASSIFIED ] && [ "$gap_count" = 0 ]
         next_result=READY_DP_ALTMODE_FOLLOWUP
         next_candidate=pixel_displayport_altmode_clear_followup
         next_action=board_review_then_prepare_dp_altmode_clear_or_capture_payload
+    elif [ "$power_refresh_fields_present" = yes ] &&
+        { [ "$regulator_class_present" = no ] ||
+            [ "$regulator_2_present" = no ] ||
+            [ "$usb_power_uevent_present" = no ] ||
+            [ "$tcpm_power_uevent_present" = no ]; }; then
+        next_candidate=pixel_power_supply_regulator_bind_followup
+        next_action=board_review_then_prepare_one_delta_power_supply_regulator_bind_payload
+    elif [ "$power_refresh_fields_present" = yes ] &&
+        { [ "$usb_voltage_current_present" = no ] ||
+            [ "$tcpm_voltage_current_present" = no ]; }; then
+        next_candidate=pixel_vbus_current_negotiation_followup
+        next_action=board_review_then_prepare_one_delta_vbus_current_or_tcpm_negotiation_payload
     elif [ "$gcpm_present" = no ] || [ "$tcpm_present" = no ] || [ "$max77759_bind_present" = no ]; then
         next_candidate=pixel_google_charger_gcpm_or_max77759_bind_successor
         next_action=board_review_then_prepare_one_delta_power_tcpi_bind_payload
@@ -159,6 +186,14 @@ usb_comm_true=$usb_comm_true
 deferred_probe_listed=$deferred_probe_listed
 waiting_supplier_active=$waiting_supplier_active
 dp_altmode_active=$dp_altmode_active
+regulator_class_present=$regulator_class_present
+regulator_2_present=$regulator_2_present
+fixed_usb_vreg_paths=$fixed_usb_vreg_paths
+usb_power_uevent_present=$usb_power_uevent_present
+tcpm_power_uevent_present=$tcpm_power_uevent_present
+usb_voltage_current_present=$usb_voltage_current_present
+tcpm_voltage_current_present=$tcpm_voltage_current_present
+power_refresh_fields_present=$power_refresh_fields_present
 next_result=$next_result
 next_candidate=$next_candidate
 next_action=$next_action

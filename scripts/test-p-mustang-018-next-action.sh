@@ -78,3 +78,81 @@ expect_case inconclusive 3 BLOCKED_INCONCLUSIVE_SOURCE_REVIEW \
 
 expect_case review_gaps 1 BLOCKED_REVIEW_GAPS \
     FAIL_REVIEW_GAPS 2 BIND_AUDIT_INCONCLUSIVE_REVIEW yes yes yes yes no no no no yes no no no no
+
+expect_power_branch() {
+    local name="$1"
+    local expected_candidate="$2"
+    local expected_action="$3"
+    shift 3
+    local log="$TMP_ROOT/$name.review.txt"
+    local out="$TMP_ROOT/$name.out"
+    local rc
+
+    cat >"$log" <<EOF
+result=PASS_018_BIND_AUDIT_CLASSIFIED
+gap_count=0
+verdict=BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN
+marker_done=yes
+gcpm_present=yes
+tcpm_present=yes
+max77759_bind_present=yes
+xhci_present=no
+downstream=no
+hid=no
+input=no
+tcpm_debug_log_present=yes
+usb_comm_true=no
+deferred_probe_listed=no
+waiting_supplier_active=no
+dp_altmode_active=no
+regulator_class_present=$1
+regulator_2_present=$2
+fixed_usb_vreg_paths=$3
+usb_power_uevent_present=$4
+tcpm_power_uevent_present=$5
+usb_voltage_current_present=$6
+tcpm_voltage_current_present=$7
+EOF
+
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" "$log" >"$out"
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL $name rc expected=0 actual=$rc" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_result=READY_POWER_TCPCI_CHAIN_FIX" "$out"; then
+        echo "FAIL $name next_result expected=READY_POWER_TCPCI_CHAIN_FIX" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_candidate=$expected_candidate" "$out"; then
+        echo "FAIL $name next_candidate expected=$expected_candidate" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_action=$expected_action" "$out"; then
+        echo "FAIL $name next_action expected=$expected_action" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "power_refresh_fields_present=yes" "$out"; then
+        echo "FAIL $name missing power_refresh_fields_present=yes" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    echo "PASS $name next_candidate=$expected_candidate"
+}
+
+expect_power_branch power_regulator_branch \
+    pixel_power_supply_regulator_bind_followup \
+    board_review_then_prepare_one_delta_power_supply_regulator_bind_payload \
+    no no no yes no yes yes
+
+expect_power_branch vbus_current_branch \
+    pixel_vbus_current_negotiation_followup \
+    board_review_then_prepare_one_delta_vbus_current_or_tcpm_negotiation_payload \
+    yes yes yes yes yes no no

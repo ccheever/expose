@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T19:03:31Z
+Updated: 2026-05-04T19:07:22Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -166,6 +166,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T18:13:59Z | watcher direct D6 next step | ready, no phone run | `docs/d6-fleet/runs/20260504T181359Z-p-mustang-watchers-direct-d6-next-step.md` | Local and build-machine P-MUSTANG watchers now carry direct `d6_audit_minimum_next_step` in progress, final summaries, stdout, and status-change environments alongside the existing effective D6 next-step field |
 | 2026-05-04T18:53:07Z | 018 power/regulator refresh | ready, no phone run | `docs/d6-fleet/runs/20260504T185307Z-p-mustang-018-power-regulator-refresh-build.md` | Added retained power-supply `uevent`, voltage/current, regulator-class, `regulator.2`, `fixed_usb_vreg`, `regulator`, and `vbus` evidence to the read-only 018 payload/reviewer; built Porcelain artifact `/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-power-regulator-refresh/init_boot.img` (`1f610b03c1b065e43fc46590f04909b1d8ed995769704d791b5befaaf23f778b`) from clean source ref `3f4fa48`, then verified the checked-in default runner at source ref `c4fee4f` with `gate_gap_count=0` |
 | 2026-05-04T19:03:31Z | authoritative packet freshness | ready, no phone run | `docs/d6-fleet/runs/20260504T190331Z-p-mustang-authoritative-packet-freshness.md` | `scripts/check-p-mustang-018-wakeup-packet-current.sh` now validates both Mac mirrored wrapper summaries and authoritative build-machine packet summaries; streamed the updated checker to build-machine and verified the current authoritative packet returns `summary_kind=authoritative_packet`, `packet_freshness_result=CURRENT`, and the same `attended_018_module_bind_audit_before_rootfs_persistence` next step |
+| 2026-05-04T19:07:22Z | 018 power next-action classifier | ready, no phone run | `docs/d6-fleet/runs/20260504T190722Z-p-mustang-018-power-next-action.md` | `scripts/classify-p-mustang-018-review-next-action.sh` now carries the retained 018 power-supply/regulator fields into the post-run plan and splits the broad power/TCPCI branch into regulator-bind vs. VBUS/current follow-up candidates |
 
 ## Risks
 
