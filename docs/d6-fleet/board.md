@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-04T03:40:50Z
+Updated: 2026-05-04T03:42:42Z
 Operator status: away
 
 ## Resource Claims
@@ -8,7 +8,7 @@ Operator status: away
 | Resource | Holder | Lane | Since | Expires | Operation | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | operator | none | - | - | - | - | - |
-| this-mac-usb | none | - | - | - | - | - |
+| this-mac-usb | Codex N-CLEAR | N-CLEAR | 2026-05-04T03:42:42Z | 2026-05-04T04:42:42Z | unattended Clear dimming-enable run `157` temporary boot and stock recovery | `docs/d6-fleet/runs/20260504T033716Z-n-clear-dimming-enable-artifact-capsule.md` |
 | build-machine-adb-server | Codex P-GREEN | P-GREEN | 2026-05-04T02:44:09Z | 2026-05-04T06:44:09Z | unattended post-restore recapture/qualification supervisor, idle until Green transport appears; live progress includes D6 audit | `docs/d6-fleet/runs/20260504T025901Z-p-green-d6-audit-status-progress.md` |
 | build-machine-fastboot | Codex P-GREEN | P-GREEN | 2026-05-04T02:44:09Z | 2026-05-04T06:44:09Z | unattended post-restore recapture/qualification supervisor, idle until Green transport appears; live progress includes D6 audit | `docs/d6-fleet/runs/20260504T025901Z-p-green-d6-audit-status-progress.md` |
 | build-machine-usb-silver | none | - | - | - | - | - |
