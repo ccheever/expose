@@ -326,7 +326,7 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 | Nothing Phone (4a) Pro Silver | `00339362A000940` | Linux build machine | Linux-side reversible probes and display/storage work |
 | Nothing Phone (4a) Pro Clear | `00339362A001843` | this Mac when attached | Clear/macOS temporary no-handoff control route |
 | Pixel 10 Pro XL Porcelain | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
-| Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | stock Android admission capture complete; bootloader capture / unlock / restore proof pending |
+| Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | admission, locked bootloader baseline, unlock, and official restore transcript complete; post-restore stock/unlocked recaptures pending |
 | Pixel 10a Lavender | `5B281JEA315841` | Linux build machine | stock Android admission capture complete; bootloader capture / unlock / restore proof pending |
 
 ## Nothing Phone Fleet
@@ -440,7 +440,7 @@ Full identity from the retail box (captured 2026-05-03):
 - EAN/UPC: `840353927537`
 - Storage: TBD (not visible on the captured side of the box label; record after bootloader or settings capture)
 - Host: Linux build machine (plugged in 2026-05-03 alongside Porcelain and the silver Nothing; serial pinning is mandatory)
-- Status: in hand and physically connected on 2026-05-03. ADB handshake and stock Android capture are complete. The 2026-05-03T23:29Z capture reports serial `63180DLCQ000AN`, model Pixel 10 Pro XL, product `mustang`, platform `laguna`, Tensor G5, build fingerprint `google/mustang/mustang:16/CP1A.260305.018/14887507:user/release-keys`, slot property `_a`, locked bootloader properties, verified boot green, `flash_locked=1`, bootloader `deepspace-16.4-14791471`, and baseband `g5400i-251201-260127-B-14784805,g5400i-251201-260127-B-14784805`. Locked-bootloader capture, unlock transition, and Phase 0 restore proof per LLP 0105 are still pending.
+- Status: in hand and physically connected on 2026-05-03. ADB handshake, stock Android admission capture, locked bootloader baseline, bootloader unlock, and official CP1A.260405.005 restore transcript review are complete. The 2026-05-03T23:29Z admission capture reports serial `63180DLCQ000AN`, model Pixel 10 Pro XL, product `mustang`, platform `laguna`, Tensor G5, build fingerprint `google/mustang/mustang:16/CP1A.260305.018/14887507:user/release-keys`, slot property `_a`, locked bootloader properties, verified boot green, `flash_locked=1`, bootloader `deepspace-16.4-14791471`, and baseband `g5400i-251201-260127-B-14784805,g5400i-251201-260127-B-14784805`. The 2026-05-04T00:23Z locked bootloader baseline reviewed PASS with slot `b`, `unlocked=no`, `secure=yes`, and matching bootloader/baseband. The operator confirmed `fastboot flashing unlock`; fastboot then reported `unlocked=yes`. The serial-pinned official CP1A.260405.005 restore run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/restore-runs/20260504T004535Z` reviewed PASS with `pass_count=16`, `gap_count=0`, `result=PASS`. Post-restore stock Android capture and post-restore unlocked bootloader capture remain pending because Green disappeared from both ADB and fastboot after restore.
 
 Linux command template:
 
