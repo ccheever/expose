@@ -138,6 +138,7 @@ local_poller_count() {
         awk '
             /003163628001520|100[.]85[.]26[.]90|fastboot devices|adb.*get-state|run-nothing-phone-persistent/ &&
             $0 !~ /check-n-pink-lane-status/ &&
+            $0 !~ /watch-n-pink-lane-status/ &&
             $0 !~ /awk/ {
                 count += 1
             }
