@@ -87,6 +87,10 @@ MUSTANG_018_RAW_SUMMARY="${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUIL
 MUSTANG_018_LOCAL_ATTENDED_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/latest/summary.txt"
 MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
 MUSTANG_018_SUMMARY_SOURCE=raw
+MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT=no
+if [ "${P_MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY+x}" = x ]; then
+    MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT=yes
+fi
 MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY="${P_MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt}"
 
 while [ "$#" -gt 0 ]; do
@@ -644,10 +648,20 @@ write_status mustang_018_build_machine_wakeup_packet_command "$MUSTANG_018_BUILD
 MUSTANG_018_WAKEUP_FRESHNESS_FILE="$LOG_DIR/p-mustang-018-wakeup-packet-freshness.txt"
 MUSTANG_018_WAKEUP_FRESHNESS_STDERR="$LOG_DIR/p-mustang-018-wakeup-packet-freshness-stderr.txt"
 MUSTANG_018_WAKEUP_FRESHNESS_RC=missing
-if [ -x "$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh" ]; then
+MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED="$(resolved_file "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY")"
+if [ ! -f "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED" ] &&
+    [ "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT" = no ]; then
+    {
+        echo "packet_freshness_result=NOT_CHECKED_NO_LOCAL_MIRROR"
+        echo "freshness_gap_count=0"
+        echo "freshness_gaps=none"
+    } >"$MUSTANG_018_WAKEUP_FRESHNESS_FILE"
+    : >"$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
+    MUSTANG_018_WAKEUP_FRESHNESS_RC=not_run
+elif [ -x "$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh" ]; then
     set +e
     "$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh" \
-        --summary "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY" \
+        --summary "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED" \
         --expected-source-ref "$MUSTANG_018_STATUS_SOURCE_REF" \
         >"$MUSTANG_018_WAKEUP_FRESHNESS_FILE" 2>"$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
     MUSTANG_018_WAKEUP_FRESHNESS_RC=$?
@@ -660,7 +674,8 @@ else
     } >"$MUSTANG_018_WAKEUP_FRESHNESS_FILE"
     echo "ERROR: freshness checker missing" >"$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
 fi
-write_status mustang_018_build_machine_wakeup_wrapper_summary "$(resolved_file "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY")"
+write_status mustang_018_build_machine_wakeup_wrapper_summary "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED"
+write_status mustang_018_build_machine_wakeup_wrapper_summary_explicit "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT"
 write_status mustang_018_build_machine_wakeup_freshness_exit_code "$MUSTANG_018_WAKEUP_FRESHNESS_RC"
 write_status mustang_018_build_machine_wakeup_freshness_file "$MUSTANG_018_WAKEUP_FRESHNESS_FILE"
 write_status mustang_018_build_machine_wakeup_freshness_stderr "$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
