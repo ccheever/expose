@@ -115,6 +115,36 @@ fastboot_has_target() {
     fastboot devices 2>/dev/null | awk '{ print $1 }' | grep -Fx -q "$FASTBOOT_SERIAL"
 }
 
+read_sysfs_file() {
+    local path="$1"
+    if [ -r "$path" ]; then
+        tr -d '\r' <"$path"
+    fi
+}
+
+usb_sysfs_entries_for_target() {
+    local devices_root="/sys/bus/usb/devices"
+    local d serial vendor product_id manufacturer product_name
+
+    if [ ! -d "$devices_root" ]; then
+        return 0
+    fi
+
+    for d in "$devices_root"/*; do
+        [ -e "$d/serial" ] || continue
+        serial="$(read_sysfs_file "$d/serial" || true)"
+        if [ "$serial" != "$ADB_SERIAL" ] && [ "$serial" != "$FASTBOOT_SERIAL" ]; then
+            continue
+        fi
+        vendor="$(read_sysfs_file "$d/idVendor" || true)"
+        product_id="$(read_sysfs_file "$d/idProduct" || true)"
+        manufacturer="$(read_sysfs_file "$d/manufacturer" || true)"
+        product_name="$(read_sysfs_file "$d/product" || true)"
+        printf 'path=%s vendor=%s product_id=%s serial=%s manufacturer=%s product_name=%s\n' \
+            "${d##*/}" "$vendor" "$product_id" "$serial" "$manufacturer" "$product_name"
+    done
+}
+
 fastboot_var() {
     local var_name="$1"
 
@@ -268,11 +298,19 @@ ln -sfn "$(basename "$OUTPUT_DIR")" "$OUTPUT_ROOT/latest"
 
 adb devices -l >"$OUTPUT_DIR/adb-devices-l.txt" 2>&1 || true
 fastboot devices -l >"$OUTPUT_DIR/fastboot-devices-l.txt" 2>&1 || true
+USB_SYSFS_FILE="$OUTPUT_DIR/usb-sysfs-target.txt"
+usb_sysfs_entries_for_target >"$USB_SYSFS_FILE" || true
 
 ADB_STATE="$(adb_state_for_target || true)"
 FASTBOOT_PRESENT="no"
 if fastboot_has_target; then
     FASTBOOT_PRESENT="yes"
+fi
+USB_PRESENT="no"
+USB_SYSFS_FIRST_LINE=""
+if [ -s "$USB_SYSFS_FILE" ]; then
+    USB_PRESENT="yes"
+    USB_SYSFS_FIRST_LINE="$(head -n 1 "$USB_SYSFS_FILE")"
 fi
 
 {
@@ -286,6 +324,9 @@ fi
     echo "expected_build_fingerprint=$EXPECTED_BUILD_FINGERPRINT"
     echo "adb_state=${ADB_STATE:-absent}"
     echo "fastboot_present=$FASTBOOT_PRESENT"
+    echo "usb_present=$USB_PRESENT"
+    echo "usb_sysfs_target=$USB_SYSFS_FILE"
+    echo "usb_sysfs_first_line=$USB_SYSFS_FIRST_LINE"
     echo "adb_devices_l=$OUTPUT_DIR/adb-devices-l.txt"
     echo "fastboot_devices_l=$OUTPUT_DIR/fastboot-devices-l.txt"
 } >"$SUMMARY_FILE"
@@ -305,6 +346,11 @@ if [ "$EXECUTE" != "yes" ]; then
     if [ -n "${ADB_STATE:-}" ]; then
         echo "P-GREEN is visible over ADB as '${ADB_STATE}', not an authorized shell target."
         summary_set result "DRY_RUN_ADB_${ADB_STATE}"
+        exit 2
+    fi
+    if [ "$USB_PRESENT" = "yes" ]; then
+        echo "P-GREEN is present on USB but absent from ADB and fastboot: $USB_SYSFS_FIRST_LINE"
+        summary_set result DRY_RUN_USB_ONLY
         exit 2
     fi
     echo "P-GREEN is absent from ADB and fastboot."
@@ -329,6 +375,10 @@ case "$MODE" in
         elif [ -n "${ADB_STATE:-}" ]; then
             echo "ERROR: P-GREEN is visible over ADB as '${ADB_STATE}', not authorized as device." >&2
             summary_set result "BLOCKED_ADB_${ADB_STATE}"
+            exit 2
+        elif [ "$USB_PRESENT" = "yes" ]; then
+            echo "ERROR: P-GREEN is present on USB but absent from ADB and fastboot: $USB_SYSFS_FIRST_LINE" >&2
+            summary_set result BLOCKED_USB_ONLY
             exit 2
         else
             echo "ERROR: P-GREEN is absent from ADB and fastboot." >&2

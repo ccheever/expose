@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:32:19Z
+Updated: 2026-05-04T01:34:20Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -67,6 +67,7 @@ closed.
 | 2026-05-04T01:22:50Z | D6 completion auditor | ready, current evidence fails | `docs/d6-fleet/runs/20260504T012250Z-p-green-d6-completion-auditor.md` | Added `scripts/audit-p-green-d6-completion.sh` and made the shared Pixel D6 auditor lane/serial-aware; build-machine check against the retained 017 split returned `audit_result=FAIL_D6_INCOMPLETE` with no downstream/HID/input and 30 gaps, as expected |
 | 2026-05-04T01:24:41Z | build-machine D6 metadata-rootfs bundle | pass, host-side | `docs/d6-fleet/runs/20260504T012441Z-p-green-rootfs-bundle-build-machine-review.md` | Built and reviewed `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T012419Z-p-green-d6-metadata-rootfs-audit`; payload `2369095` bytes, tar sha256 `07e4a7636e1c9859a8b9309386b010efe669e6e35870985d35c52e42ba5ec695`, `SHA256SUMS` sha256 `1dcb7fadf3f21e408deca5860e1ad438897a3841b023c132f3f4f91f42f21970`; reviewer returned `pass_count=38`, `gap_count=0`, `result=PASS`; no phone write |
 | 2026-05-04T01:32:19Z | post-restore passive USB inventory | blocked, MTP-only | `docs/d6-fleet/runs/20260504T013219Z-p-green-mtp-only-passive-usb.md` | build-machine sysfs sees Green on USB path `4-1` as `18d1:4ee1` MTP-only, serial `63180DLCQ000AN`, product name `Pixel 10 Pro XL`; ADB does not list Green and fastboot is empty, so the next required operator action is USB-debugging authorization or manual bootloader entry |
+| 2026-05-04T01:34:20Z | recapture helper USB-only classifier | ready | `docs/d6-fleet/runs/20260504T013420Z-p-green-recapture-helper-usb-only-detection.md` | Updated `scripts/recapture-p-green-post-restore-state.sh` so dry-runs distinguish Green MTP/sysfs presence from true cable absence using the pinned serial; expected build-machine result while Green remains MTP-only is `DRY_RUN_USB_ONLY` |
 
 ## Risks
 
