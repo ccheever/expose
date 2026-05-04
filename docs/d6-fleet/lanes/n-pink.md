@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T02:55:15Z
+Updated: 2026-05-04T03:05:08Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -23,7 +23,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 
 ## Next Work
 
-- Next unattended: run or refine `scripts/check-n-pink-lane-status.sh --check-windows` before an attended drill, or continue static metadata/rootfs target preparation only; do not touch the phone unattended.
+- Next unattended: keep the host-only `screen` watcher `28179.npink-volatile-002-watch-20260504T030446Z` running; it polls `scripts/check-n-pink-lane-status.sh --check-windows` every 300 seconds and auto-runs `scripts/collect-n-pink-volatile-keyboard-evidence.sh --review` if matching `-002` Windows evidence appears. Continue static metadata/rootfs target preparation only; do not touch the phone unattended.
 - Next semi-attended: none for the keyboard shell path; screen/keyboard typing is attended.
 - Next attended: run `bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002` using `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md` after the board claims `operator`, `windows-bench-usb`, `sacrificial-installed-boot`, and `powered-hub-keyboard`; capture whether the visible Expose shell accepts physical USB keyboard commands on the same installed `boot_a` route.
 - Next aggressive/sacrificial: first Pink metadata/rootfs validation only after target sign-off, board destructive-write claim, recovery preflight, and `docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md`.
@@ -62,6 +62,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T02:49:24Z | `n-pink-volatile-002-status-check` | ready, attended blocked | `docs/d6-fleet/runs/20260504T024924Z-n-pink-volatile-002-status-check.md` | Read-only checker verified the staged Windows `-002` image SHA, no local/Windows pollers, no matching drill/zip evidence yet, and `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`; D6 audit still fails with `gap_count=29`. |
 | 2026-05-04T02:53:16Z | `n-pink-operator-photo-d3-drm-screen` | positive display, not D6 shell | `docs/d6-fleet/runs/20260504T025316Z-n-pink-operator-photo-d3-drm-screen.md` | Operator supplied a chat photo of the Pink built-in panel showing `EXPOSE D3 DRM`, `CARD0 KMS SMOKE`, and apparent `69260` text, then reported the screen returned to black; this is useful display/KMS evidence but not proof of the staged `-002` D6 keyboard shell. |
 | 2026-05-04T02:55:15Z | `n-pink-volatile-002-status-after-photo` | ready, attended blocked | `docs/d6-fleet/runs/20260504T025515Z-n-pink-volatile-002-status-after-photo.md` | Follow-up host-only checker after the operator photo verified the staged Windows `-002` image SHA, no local/Windows pollers, no matching `-002` drill/zip evidence, and `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`; the checker now avoids treating benign Windows SSH evidence collection as a stale local poller. |
+| 2026-05-04T03:05:08Z | `n-pink-volatile-002-evidence-watch-active` | watcher running, no phone | `docs/d6-fleet/runs/20260504T030508Z-n-pink-volatile-002-evidence-watch-active.md` | Started detached host-only watcher `28179.npink-volatile-002-watch-20260504T030446Z`; first poll found `windows_poller_count=0`, `windows_volatile_drill_count=0`, `windows_volatile_zip_count=0`, and `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`; on future `-002` evidence it will auto-export/copy/review the Windows zip. |
 
 ## Risks
 
