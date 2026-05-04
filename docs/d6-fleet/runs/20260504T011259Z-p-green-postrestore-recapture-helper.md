@@ -70,6 +70,24 @@ P-GREEN is absent from ADB and fastboot.
 The dry-run writes only transport snapshots and a summary. It does not run
 `adb shell`, reboot, fastboot getvars, stock capture, or bootloader capture.
 
+After commit, the build-machine P-GREEN snapshot was refreshed:
+
+```text
+snapshot=/home/ccheever/projects/expose-p-green-main-20260504T011542Z
+commit=a190bc378be587e91a0d07f3db2ff5412847c650
+link=/home/ccheever/projects/expose-p-green-main
+```
+
+The helper was then dry-run from that snapshot on `build-machine` and returned
+exit `2`, confirming the target remained absent without running target shell or
+fastboot getvar commands:
+
+```text
+Dry-run only. Transport snapshot saved to: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/post-restore-recapture-runs/20260504T011454Z
+P-GREEN is absent from ADB and fastboot.
+result=DRY_RUN_TARGET_ABSENT
+```
+
 ## Operator Command
 
 When Green is reconnected and authorized in Android, or manually placed in
@@ -99,8 +117,9 @@ EXPECTED_FASTBOOT_PRODUCT=mustang \
 
 ## Result
 
-Ready. No P-GREEN target was visible during the dry-run test, so the actual
-post-restore stock and unlocked bootloader recaptures remain pending.
+Ready. No P-GREEN target was visible during the local or build-machine dry-run
+tests, so the actual post-restore stock and unlocked bootloader recaptures
+remain pending.
 
 Until the helper produces passing capture paths and the bootloader reviewer
 returns `result=PASS` with `EXPECTED_UNLOCKED=yes`, the P-GREEN qualification
