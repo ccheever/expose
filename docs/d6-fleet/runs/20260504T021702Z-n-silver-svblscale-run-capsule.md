@@ -2,14 +2,26 @@
 
 Lane: `N-SILVER`
 Attention: attended
-Status: proposed / blocked pending Silver transport recovery
+Status: superseded by Clear `156` / not a proposed phone run
 Classification: one-variable display probe; no boot/rootfs partition write
+
+## Supersession
+
+Do not run this capsule from the current fleet board. Clear `156` ran the
+equivalent stock `HWPeripheralDRM::SetBLScale()` / `sv_bl_scale=65535`
+one-property side effect on the same RM69260 first-frame 120 tuple and retained
+metadata proving the intended atomic write succeeded, but `fps`, `VSYNC`, and
+`num_bl_frames` stayed zero. Evidence:
+`docs/d6-fleet/runs/20260504T030732Z-n-clear-svblscale-run-156-outcome.md` and
+`docs/d6-fleet/runs/20260504T031929Z-n-silver-svblscale-crosslane-closure.md`.
+
+Reopen this capsule only if the fleet board records a Silver-specific reason
+why Clear `156` is not equivalent.
 
 ## Purpose
 
-Run the staged Silver `151` image only if the operator recovers or confirms
-serial-pinned Silver transport. The sole display variable is the stock
-`HWPeripheralDRM::SetBLScale()` side effect now mapped to connector
+This is the historical staged Silver `151` image. The sole display variable is
+the stock `HWPeripheralDRM::SetBLScale()` side effect now mapped to connector
 `sv_bl_scale=65535`.
 
 This capsule does not authorize unattended phone work. It also does not
@@ -65,8 +77,8 @@ running the phone commands. Every phone command must be serial-pinned to
    `9fa128c2dd3de3759761a49e232c4385b63e683101d7bd8e5f9fe2fee143d4e8`.
 4. Start camera/video capture before the run. The camera must see the built-in
    panel for the full probe and any fastboot/Android recovery.
-5. Reconfirm that the board still prefers `151` and has not assigned a newer
-   Silver display variable.
+5. Reconfirm that the board has explicitly reopened `151` with a
+   Silver-specific reason and has not assigned a newer Silver display variable.
 
 ## Exact Variable
 
