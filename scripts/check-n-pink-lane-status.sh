@@ -140,6 +140,10 @@ local_poller_count() {
             (index($0, serial) || index($0, label) || /n-pink-current-keyboard-shell/) &&
             $0 !~ /check-n-pink-lane-status/ &&
             $0 !~ /watch-n-pink-lane-status/ &&
+            $0 !~ /launch-n-pink-volatile-evidence-watch/ &&
+            $0 !~ /collect-n-pink-volatile-keyboard-evidence/ &&
+            $0 !~ /intake-n-pink-volatile-keyboard-result/ &&
+            $0 !~ /n-pink-status-watch/ &&
             $0 !~ /awk/ {
                 count += 1
             }
