@@ -1,7 +1,7 @@
 # D6 Fleet Board
 
 Updated: 2026-05-04T04:20:56Z
-Operator status: away
+Operator status: available
 
 ## Resource Claims
 
