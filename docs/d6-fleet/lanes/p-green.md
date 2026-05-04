@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:41:00Z
+Updated: 2026-05-04T01:45:02Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -70,6 +70,7 @@ closed.
 | 2026-05-04T01:34:20Z | recapture helper USB-only classifier | ready, dry-run and execute guard verified | `docs/d6-fleet/runs/20260504T013420Z-p-green-recapture-helper-usb-only-detection.md` | Updated `scripts/recapture-p-green-post-restore-state.sh` so dry-runs distinguish Green MTP/sysfs presence from true cable absence using the pinned serial; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T013514Z`, verified `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/post-restore-recapture-runs/20260504T013538Z` returns `result=DRY_RUN_USB_ONLY`, and verified early `--execute` blocks as `BLOCKED_USB_ONLY` in `20260504T013615Z` |
 | 2026-05-04T01:38:20Z | qualification chain wrapper | ready, dry-run blocked | `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` | Added `scripts/run-p-green-postrestore-qualification-chain.sh` to run recapture, require stock+bootloader recapture PASS, then run/review the common/GKI `init_boot` qualification smoke; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T013922Z` and verified dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/20260504T013937Z` reports `DRY_RUN_BLOCKED_USB_ONLY` while Green remains MTP-only |
 | 2026-05-04T01:41:00Z | MAX77759 handoff wrapper | ready, dry-run gate-blocked | `docs/d6-fleet/runs/20260504T014100Z-p-green-max77759-handoff-wrapper.md` | Added `scripts/run-p-green-max77759-handoff.sh`, a guarded wrapper that verifies qualification PASS, MAX77759/stock image hashes, and an explicit `--attended-hub-ack` before invoking the risky powered-hub handoff; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T014200Z` and verified dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/20260504T014237Z` blocks only on missing `PASS_QUALIFICATION_SMOKE` while all three image hashes pass |
+| 2026-05-04T01:45:02Z | lane status checker | ready, build-machine verified | `docs/d6-fleet/runs/20260504T014502Z-p-green-lane-status-checker.md` | Added `scripts/check-p-green-lane-status.sh`, a read-only status checker that collates recapture, qualification-chain, and MAX77759 dry-run gates into a status file; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T014551Z` and verified status file `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-status/p-green-status-20260504T014613Z.txt` reports `BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` |
 
 ## Risks
 
