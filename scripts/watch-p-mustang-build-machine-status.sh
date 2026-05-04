@@ -1,0 +1,344 @@
+#!/bin/bash
+# Expose OS - poll P-MUSTANG build-machine status from a local/audio host.
+# @ref LLP 0134#p-mustang - Porcelain stays parked while Green gates are monitored read-only.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/watch-p-mustang-build-machine-status.sh [options]
+
+Polls the P-MUSTANG status checker on build-machine over SSH, writes local
+per-iteration status/progress files, and can run a local status-change command
+such as macOS `say`. This script does not flash, reboot, or start a phone
+probe.
+
+Options:
+  --remote-host HOST       SSH host. Default: build-machine.
+  --remote-repo DIR        Remote expose checkout.
+                           Default: /home/ccheever/projects/expose-p-mustang-main.
+  --remote-status-root DIR Remote status output directory.
+                           Default: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-status-remote-watch.
+  --status-root DIR        Local watch output directory.
+  --interval-seconds N     Seconds between polls. Default: 300.
+  --max-iterations N       Number of polls before timeout. Default: 12.
+  --baseline-status NAME   Status treated as unchanged.
+                           Default: BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER.
+  --sync-remote            Fetch/reset the remote checkout to origin/main before each poll.
+  --status-change-command COMMAND
+                           Run COMMAND locally with P_MUSTANG_* environment
+                           variables when lane status changes from baseline.
+  -h, --help               Show this help.
+
+Example local audio alert:
+  scripts/watch-p-mustang-build-machine-status.sh --sync-remote \
+    --status-change-command 'say "P Mustang gate changed. Check latest progress."'
+EOF
+}
+
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+REMOTE_HOST=build-machine
+REMOTE_REPO=/home/ccheever/projects/expose-p-mustang-main
+REMOTE_STATUS_ROOT=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-status-remote-watch
+STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-build-machine-status-watch"
+INTERVAL_SECONDS=300
+MAX_ITERATIONS=12
+BASELINE_STATUS=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+SYNC_REMOTE=no
+STATUS_CHANGE_COMMAND=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --remote-host)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-host requires a value." >&2; exit 2; }
+            REMOTE_HOST="$2"
+            shift 2
+            ;;
+        --remote-repo)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-repo requires a value." >&2; exit 2; }
+            REMOTE_REPO="$2"
+            shift 2
+            ;;
+        --remote-status-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-status-root requires a value." >&2; exit 2; }
+            REMOTE_STATUS_ROOT="$2"
+            shift 2
+            ;;
+        --status-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-root requires a value." >&2; exit 2; }
+            STATUS_ROOT="$2"
+            shift 2
+            ;;
+        --interval-seconds)
+            [ "$#" -ge 2 ] || { echo "ERROR: --interval-seconds requires a value." >&2; exit 2; }
+            INTERVAL_SECONDS="$2"
+            shift 2
+            ;;
+        --max-iterations)
+            [ "$#" -ge 2 ] || { echo "ERROR: --max-iterations requires a value." >&2; exit 2; }
+            MAX_ITERATIONS="$2"
+            shift 2
+            ;;
+        --baseline-status)
+            [ "$#" -ge 2 ] || { echo "ERROR: --baseline-status requires a value." >&2; exit 2; }
+            BASELINE_STATUS="$2"
+            shift 2
+            ;;
+        --sync-remote)
+            SYNC_REMOTE=yes
+            shift
+            ;;
+        --status-change-command)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-change-command requires a value." >&2; exit 2; }
+            STATUS_CHANGE_COMMAND="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+case "$INTERVAL_SECONDS" in
+    ''|*[!0-9]*)
+        echo "ERROR: --interval-seconds must be a non-negative integer." >&2
+        exit 2
+        ;;
+esac
+
+case "$MAX_ITERATIONS" in
+    ''|*[!0-9]*)
+        echo "ERROR: --max-iterations must be a positive integer." >&2
+        exit 2
+        ;;
+esac
+
+if [ "$MAX_ITERATIONS" -le 0 ]; then
+    echo "ERROR: --max-iterations must be greater than zero." >&2
+    exit 2
+fi
+
+RUN_DIR="$STATUS_ROOT/$STAMP"
+SUMMARY_FILE="$RUN_DIR/summary.txt"
+PROGRESS_FILE="$RUN_DIR/progress.txt"
+mkdir -p "$RUN_DIR"
+ln -sfn "$STAMP" "$STATUS_ROOT/latest"
+ln -sfn "$STAMP/progress.txt" "$STATUS_ROOT/latest-progress.txt"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+summary_set() {
+    printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
+}
+
+write_progress() {
+    local progress_tmp="$PROGRESS_FILE.tmp"
+
+    {
+        echo "timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+        echo "watcher_started_utc=$STAMP"
+        echo "remote_host=$REMOTE_HOST"
+        echo "remote_repo=$REMOTE_REPO"
+        echo "remote_status_root=$REMOTE_STATUS_ROOT"
+        echo "status_root=$STATUS_ROOT"
+        echo "run_dir=$RUN_DIR"
+        echo "iteration=$iteration"
+        echo "checker_rc=$checker_rc"
+        echo "lane_status=${last_status:-missing}"
+        echo "green_lane_status=${last_green_lane_status:-missing}"
+        echo "green_next_operator_action=${last_green_next_operator_action:-missing}"
+        echo "green_recapture_result=${last_green_recapture_result:-missing}"
+        echo "green_qualification_result=${last_green_qualification_result:-missing}"
+        echo "green_max77759_result=${last_green_max77759_result:-missing}"
+        echo "intake_result=${last_intake_result:-missing}"
+        echo "d6_audit_result=${last_d6_audit_result:-missing}"
+        echo "d6_audit_gap_count=${last_d6_audit_gap_count:-missing}"
+        echo "status_file=$last_status_file"
+        echo "log_file=$log_file"
+    } >"$progress_tmp"
+    mv "$progress_tmp" "$PROGRESS_FILE"
+}
+
+run_status_change_command() {
+    local command_rc
+
+    if [ -z "$STATUS_CHANGE_COMMAND" ]; then
+        summary_set final_status_change_command_rc not_configured
+        return
+    fi
+
+    set +e
+    P_MUSTANG_REMOTE_WATCH_RESULT=STATUS_CHANGED \
+        P_MUSTANG_REMOTE_HOST="$REMOTE_HOST" \
+        P_MUSTANG_REMOTE_REPO="$REMOTE_REPO" \
+        P_MUSTANG_LANE_STATUS="$last_status" \
+        P_MUSTANG_GREEN_LANE_STATUS="$last_green_lane_status" \
+        P_MUSTANG_GREEN_NEXT_OPERATOR_ACTION="$last_green_next_operator_action" \
+        P_MUSTANG_GREEN_RECAPTURE_RESULT="$last_green_recapture_result" \
+        P_MUSTANG_GREEN_QUALIFICATION_RESULT="$last_green_qualification_result" \
+        P_MUSTANG_GREEN_MAX77759_RESULT="$last_green_max77759_result" \
+        P_MUSTANG_INTAKE_RESULT="$last_intake_result" \
+        P_MUSTANG_D6_AUDIT_RESULT="$last_d6_audit_result" \
+        P_MUSTANG_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
+        P_MUSTANG_STATUS_FILE="$last_status_file" \
+        P_MUSTANG_SUMMARY_FILE="$SUMMARY_FILE" \
+        P_MUSTANG_PROGRESS_FILE="$PROGRESS_FILE" \
+        sh -c "$STATUS_CHANGE_COMMAND"
+    command_rc=$?
+    set -e
+
+    summary_set final_status_change_command_rc "$command_rc"
+    printf 'status_change_command_rc=%s\n' "$command_rc"
+}
+
+run_remote_checker() {
+    local remote_status_file="$1"
+    local remote_repo_q
+    local remote_status_file_q
+    local remote_cmd
+
+    printf -v remote_repo_q '%q' "$REMOTE_REPO"
+    printf -v remote_status_file_q '%q' "$remote_status_file"
+
+    remote_cmd="cd $remote_repo_q && "
+    if [ "$SYNC_REMOTE" = yes ]; then
+        remote_cmd+="git fetch --quiet origin main && git reset --hard --quiet origin/main && "
+    fi
+    remote_cmd+="./scripts/check-p-mustang-lane-status.sh --check-device --status-file $remote_status_file_q"
+
+    ssh "$REMOTE_HOST" "$remote_cmd"
+}
+
+{
+    echo "timestamp_utc=$STAMP"
+    echo "remote_host=$REMOTE_HOST"
+    echo "remote_repo=$REMOTE_REPO"
+    echo "remote_status_root=$REMOTE_STATUS_ROOT"
+    echo "status_root=$STATUS_ROOT"
+    echo "run_dir=$RUN_DIR"
+    echo "progress_file=$PROGRESS_FILE"
+    echo "interval_seconds=$INTERVAL_SECONDS"
+    echo "max_iterations=$MAX_ITERATIONS"
+    echo "baseline_status=$BASELINE_STATUS"
+    echo "sync_remote=$SYNC_REMOTE"
+    echo "status_change_command=${STATUS_CHANGE_COMMAND:-none}"
+} >"$SUMMARY_FILE"
+
+last_status=missing
+last_status_file=missing
+last_exit_code=missing
+last_green_lane_status=missing
+last_green_next_operator_action=missing
+last_green_recapture_result=missing
+last_green_qualification_result=missing
+last_green_max77759_result=missing
+last_intake_result=missing
+last_d6_audit_result=missing
+last_d6_audit_gap_count=missing
+
+iteration=1
+while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
+    iter_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    status_file="$RUN_DIR/p-mustang-build-machine-status-$iter_stamp.txt"
+    log_file="$RUN_DIR/p-mustang-build-machine-status-$iter_stamp.log"
+    remote_status_file="$REMOTE_STATUS_ROOT/$STAMP/p-mustang-status-$iter_stamp.txt"
+
+    set +e
+    run_remote_checker "$remote_status_file" >"$status_file" 2>"$log_file"
+    checker_rc=$?
+    set -e
+
+    last_status_file="$status_file"
+    last_exit_code="$checker_rc"
+    if [ -f "$status_file" ]; then
+        last_status="$(summary_value lane_status "$status_file")"
+        last_green_lane_status="$(summary_value green_lane_status "$status_file")"
+        last_green_next_operator_action="$(summary_value green_next_operator_action "$status_file")"
+        last_green_recapture_result="$(summary_value green_recapture_result "$status_file")"
+        last_green_qualification_result="$(summary_value green_qualification_result "$status_file")"
+        last_green_max77759_result="$(summary_value green_max77759_result "$status_file")"
+        last_intake_result="$(summary_value intake_result "$status_file")"
+        last_d6_audit_result="$(summary_value d6_audit_result "$status_file")"
+        last_d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
+    else
+        last_status=missing
+        last_green_lane_status=missing
+        last_green_next_operator_action=missing
+        last_green_recapture_result=missing
+        last_green_qualification_result=missing
+        last_green_max77759_result=missing
+        last_intake_result=missing
+        last_d6_audit_result=missing
+        last_d6_audit_gap_count=missing
+    fi
+
+    printf 'iteration=%s checker_rc=%s lane_status=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
+        "$iteration" "$checker_rc" "${last_status:-missing}" "${last_green_lane_status:-missing}" \
+        "${last_green_next_operator_action:-missing}" "${last_green_recapture_result:-missing}" \
+        "${last_green_qualification_result:-missing}" "${last_green_max77759_result:-missing}" \
+        "${last_intake_result:-missing}" "${last_d6_audit_result:-missing}" \
+        "${last_d6_audit_gap_count:-missing}" "$status_file"
+    write_progress
+
+    if [ "$checker_rc" -eq 1 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
+        summary_set final_result ERROR_STATUS_CHECK
+        summary_set final_iteration "$iteration"
+        summary_set final_checker_rc "$checker_rc"
+        summary_set final_lane_status "${last_status:-missing}"
+        summary_set final_status_file "$last_status_file"
+        summary_set exit_status 1
+        exit 1
+    fi
+
+    if [ "$last_status" != "$BASELINE_STATUS" ]; then
+        summary_set final_result STATUS_CHANGED
+        summary_set final_iteration "$iteration"
+        summary_set final_checker_rc "$checker_rc"
+        summary_set final_lane_status "$last_status"
+        summary_set final_green_lane_status "${last_green_lane_status:-missing}"
+        summary_set final_green_next_operator_action "${last_green_next_operator_action:-missing}"
+        summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
+        summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
+        summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+        summary_set final_intake_result "${last_intake_result:-missing}"
+        summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+        summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
+        summary_set final_status_file "$last_status_file"
+        run_status_change_command
+        summary_set exit_status 0
+        exit 0
+    fi
+
+    if [ "$iteration" -lt "$MAX_ITERATIONS" ]; then
+        sleep "$INTERVAL_SECONDS"
+    fi
+    iteration=$((iteration + 1))
+done
+
+summary_set final_result TIMEOUT_BASELINE_STATUS
+summary_set final_iteration "$MAX_ITERATIONS"
+summary_set final_checker_rc "$last_exit_code"
+summary_set final_lane_status "$last_status"
+summary_set final_green_lane_status "${last_green_lane_status:-missing}"
+summary_set final_green_next_operator_action "${last_green_next_operator_action:-missing}"
+summary_set final_green_recapture_result "${last_green_recapture_result:-missing}"
+summary_set final_green_qualification_result "${last_green_qualification_result:-missing}"
+summary_set final_green_max77759_result "${last_green_max77759_result:-missing}"
+summary_set final_intake_result "${last_intake_result:-missing}"
+summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
+summary_set final_status_file "$last_status_file"
+summary_set exit_status 3
+exit 3

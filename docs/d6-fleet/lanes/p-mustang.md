@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T02:39:36Z
+Updated: 2026-05-04T02:44:21Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -21,7 +21,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 
 ## Next Work
 
-- Next unattended: no more Porcelain phone payloads; use `scripts/watch-p-mustang-lane-status.sh --check-device` to monitor P-GREEN transport, next operator action, recapture, qualification, MAX77759, P-MUSTANG intake, and D6 audit status while keeping the 017 evidence/analysis and D6 manifest template available for the handoff. Add `--status-change-command 'say "P Mustang gate changed. Check the status file."'` only when running on a host with audio.
+- Next unattended: no more Porcelain phone payloads; use `scripts/watch-p-mustang-build-machine-status.sh --sync-remote --status-change-command 'say "P Mustang gate changed. Check latest progress."'` from an audio-capable Mac when a local voice alert is needed for the build-machine gate, or use `scripts/watch-p-mustang-lane-status.sh --check-device` directly on build-machine to monitor P-GREEN transport, next operator action, recapture, qualification, MAX77759, P-MUSTANG intake, and D6 audit status while keeping the 017 evidence/analysis and D6 manifest template available for the handoff.
 - Next semi-attended: none on P-MUSTANG until a new source-backed variable is named that does not repeat the closed direct-role ladder.
 - Next attended: none on P-MUSTANG; the next risky Pixel USB variable belongs on P-GREEN after unlock/restore proof and qualification.
 - Conditional successor after 017: condition satisfied. 017 shows xHCI/root hubs plus non-none orientation but no downstream `1-1`/`2-1` and no positive `usb_comm capable true`; move the next variable to P-GREEN after its remaining restore/qualification gates: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path, not another userspace role ladder.
@@ -73,6 +73,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T02:30:02Z | watcher live progress | ready, current gate blocked | `docs/d6-fleet/runs/20260504T023002Z-p-mustang-watcher-live-progress.md` | Added `progress.txt` and `latest-progress.txt` to the read-only P-MUSTANG watcher so long unattended polling exposes the current Green/P-MUSTANG gate state without opening each iteration file |
 | 2026-05-04T02:34:35Z | live progress build-machine check | blocked, no phone run | `docs/d6-fleet/runs/20260504T023435Z-p-mustang-live-progress-build-machine-check.md` | Synced the build-machine checkout to commit `439a300` and ran one read-only watcher iteration; `latest-progress.txt` reports Green still USB-only, P-MUSTANG intake blocked, and `d6_audit_result=FAIL_D6_INCOMPLETE` |
 | 2026-05-04T02:39:36Z | Green next-action status | blocked, no phone run | `docs/d6-fleet/runs/20260504T023936Z-p-mustang-green-next-action-status.md` | Added `green_next_operator_action` to P-MUSTANG status/progress output; live build-machine watcher reports `enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader` while D6 audit remains incomplete |
+| 2026-05-04T02:44:21Z | build-machine audio-capable watcher | ready, current gate blocked | `docs/d6-fleet/runs/20260504T024421Z-p-mustang-build-machine-audio-watch.md` | Added a Mac-side SSH watcher that polls the build-machine P-MUSTANG checker, writes local `latest-progress.txt`, and can run local `say` when the remote lane status changes; live baseline and forced-hook tests passed |
 
 ## Risks
 
