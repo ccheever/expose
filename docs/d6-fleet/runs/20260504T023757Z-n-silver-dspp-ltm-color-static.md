@@ -130,5 +130,6 @@ This does not close a future named stock payload. If stock Android logs, assets,
 or deeper source work identify a concrete nonzero LTM/PP/panel-feature payload
 with proof signals below the already-crossed KMS/DSI/vblank/CRTC-frame-event
 path, it can become a candidate. Until then, keep Silver unattended work on
-source review and keep the staged `151` `sv_bl_scale=65535` capsule as the next
-attended Silver display slot after board claim and transport recovery.
+source review. The later Clear `156` result superseded the staged Silver `151`
+`sv_bl_scale=65535` capsule, so this older note no longer names an attended
+Silver display slot.
