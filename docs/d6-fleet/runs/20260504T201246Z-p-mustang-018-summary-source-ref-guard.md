@@ -26,6 +26,14 @@ the final lane classifier now preserves that as
 claims. The blocker summarizer also labels this as a source-ref blocker under
 `source_ref_blockers=018_summary_source_ref`.
 
+Follow-up: the final lane classifier also distinguishes claims/locks that are
+held by another lane from merely missing P-MUSTANG claims. If the preflight gaps
+name another `N-*` or `P-*` holder, Porcelain reports
+`lane_status=BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS` and
+`next_p_mustang_action=wait_for_other_lane_claims_release_then_claim_p_mustang_018`.
+This avoids telling the Porcelain lane to claim over an active Green/Lavender/
+Nothing lane.
+
 ## Live No-Device Check
 
 Command:

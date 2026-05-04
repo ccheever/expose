@@ -738,6 +738,7 @@ PAST="$(past_utc)"
 run_case ready available-attended-window "$FUTURE" P-MUSTANG READY_FOR_018_ATTENDED_EXECUTE 0
 run_case operator_unavailable unavailable-asleep-no-attended-runs "$FUTURE" P-MUSTANG BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING 1 operator_unavailable
 run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_missing
+run_case other_lane_lock available-attended-window "$FUTURE" P-GREEN BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_P-GREEN fixture-source-ref fixture-source-ref BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS
 run_case source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_source_ref_mismatch old-source-ref
 run_case summary_source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_GATES 1 018_summary_source_ref_mismatch fixture-source-ref old-summary-source-ref BLOCKED_P_MUSTANG_018_GATES
 run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired

@@ -1203,6 +1203,7 @@ INTAKE_EXIT_STATUS="$(summary_value intake_exit_status "$STATUS_FILE")"
 MUSTANG_018_RESULT="$(summary_value mustang_018_result "$STATUS_FILE")"
 MUSTANG_018_GATE_GAP_COUNT="$(summary_value mustang_018_gate_gap_count "$STATUS_FILE")"
 MUSTANG_018_ATTENDED_PREFLIGHT_STATUS="$(summary_value mustang_018_attended_preflight_status "$STATUS_FILE")"
+MUSTANG_018_ATTENDED_PREFLIGHT_GAPS="$(summary_value mustang_018_attended_preflight_gaps "$STATUS_FILE")"
 GREEN_MAX77759_REVIEW_RESULT="$(summary_value green_max77759_review_result "$STATUS_FILE")"
 
 LANE_STATUS=UNKNOWN
@@ -1318,9 +1319,17 @@ case "$LANE_STATUS:$MUSTANG_018_RESULT:$MUSTANG_018_GATE_GAP_COUNT" in
                 NEXT_P_MUSTANG_ACTION=refresh_p_mustang_018_dry_run_or_status_source_ref
                 ;;
             BLOCKED_018_CLAIMS_OR_LOCKS)
-                LANE_STATUS=BLOCKED_P_MUSTANG_018_CLAIMS_OR_LOCKS
+                case ",$MUSTANG_018_ATTENDED_PREFLIGHT_GAPS," in
+                    *,board_*_lane_[NP]-*,*|*,lock_*_lane_[NP]-*,*)
+                        LANE_STATUS=BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS
+                        NEXT_P_MUSTANG_ACTION=wait_for_other_lane_claims_release_then_claim_p_mustang_018
+                        ;;
+                    *)
+                        LANE_STATUS=BLOCKED_P_MUSTANG_018_CLAIMS_OR_LOCKS
+                        NEXT_P_MUSTANG_ACTION=claim_operator_hub_build_machine_pixel_write_and_write_matching_locks
+                        ;;
+                esac
                 EXIT_STATUS=3
-                NEXT_P_MUSTANG_ACTION=claim_operator_hub_build_machine_pixel_write_and_write_matching_locks
                 ;;
             *)
                 LANE_STATUS=BLOCKED_P_MUSTANG_018_PREFLIGHT_UNKNOWN
