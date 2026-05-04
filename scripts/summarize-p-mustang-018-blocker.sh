@@ -84,6 +84,8 @@ d6_audit_result="$(field_value d6_audit_result final_d6_audit_result)"
 d6_audit_gap_count="$(field_value d6_audit_gap_count final_d6_audit_gap_count)"
 mustang_018_result="$(field_value mustang_018_result final_mustang_018_result)"
 mustang_018_gate_gap_count="$(field_value mustang_018_gate_gap_count final_mustang_018_gate_gap_count)"
+mustang_018_source_ref="$(field_value mustang_018_source_ref final_mustang_018_source_ref)"
+mustang_018_source_ref_status="$(field_value mustang_018_source_ref_status final_mustang_018_source_ref_status)"
 review_packet_status="$(field_value mustang_018_review_packet_status final_mustang_018_review_packet_status)"
 review_packet_result="$(field_value mustang_018_review_packet_result final_mustang_018_review_packet_result)"
 review_packet_next_candidate="$(field_value mustang_018_review_packet_next_candidate final_mustang_018_review_packet_next_candidate)"
@@ -95,6 +97,8 @@ operator_blocker=no
 gate_blocker=no
 board_claim_blockers=""
 lock_blockers=""
+source_ref_blocker=no
+source_ref_blockers=""
 
 case ",$preflight_gaps," in
     *,operator_unavailable,*|*,operator_status_missing,*) operator_blocker=yes ;;
@@ -103,6 +107,13 @@ esac
 case "$mustang_018_result/$mustang_018_gate_gap_count" in
     DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE/0) ;;
     *) gate_blocker=yes ;;
+esac
+
+case ",$preflight_gaps," in
+    *,018_source_ref_missing,*)
+        source_ref_blocker=yes
+        source_ref_blockers="$(append_csv_unique "$source_ref_blockers" 018_source_ref_missing)"
+        ;;
 esac
 
 IFS=, read -r -a board_resources <<<"$required_board_resources"
@@ -119,6 +130,12 @@ for resource in "${lock_resources[@]}"; do
     case ",$preflight_gaps," in
         *",lock_${resource}_"*) lock_blockers="$(append_csv_unique "$lock_blockers" "$resource")" ;;
     esac
+    case ",$preflight_gaps," in
+        *",lock_${resource}_source_ref_"*)
+            source_ref_blocker=yes
+            source_ref_blockers="$(append_csv_unique "$source_ref_blockers" "$resource")"
+            ;;
+    esac
 done
 
 if [ "$preflight_status" = READY_FOR_018_ATTENDED_EXECUTE ]; then
@@ -132,6 +149,9 @@ blocker_count=0
 [ "$gate_blocker" = no ] || blocker_count=$((blocker_count + 1))
 [ -z "$board_claim_blockers" ] || blocker_count=$((blocker_count + 1))
 [ -z "$lock_blockers" ] || blocker_count=$((blocker_count + 1))
+if [ "$source_ref_blocker" = yes ] && [ -z "$lock_blockers" ]; then
+    blocker_count=$((blocker_count + 1))
+fi
 
 cat <<EOF
 summary_result=$summary_result
@@ -141,6 +161,8 @@ lane_status=$lane_status
 next_p_mustang_action=$next_action
 mustang_018_result=$mustang_018_result
 mustang_018_gate_gap_count=$mustang_018_gate_gap_count
+mustang_018_source_ref=$mustang_018_source_ref
+mustang_018_source_ref_status=$mustang_018_source_ref_status
 mustang_018_attended_preflight_status=$preflight_status
 mustang_018_attended_preflight_gap_count=$preflight_gap_count
 mustang_018_attended_preflight_gaps=$preflight_gaps
@@ -148,6 +170,8 @@ operator_blocker=$operator_blocker
 gate_blocker=$gate_blocker
 board_claim_blockers=${board_claim_blockers:-none}
 lock_blockers=${lock_blockers:-none}
+source_ref_blocker=$source_ref_blocker
+source_ref_blockers=${source_ref_blockers:-none}
 blocker_count=$blocker_count
 d6_audit_result=$d6_audit_result
 d6_audit_gap_count=$d6_audit_gap_count
