@@ -2870,6 +2870,128 @@ static int cmd_dump_sysfs_to_durable(int line_number, char **argv,
     return 0;
 }
 
+// @ref LLP 0120#evidence-channel - large diagnostic reports must survive Clear ACM/PMSG loss as shell-readable metadata files.
+static int cmd_copy_file_to_durable(int line_number, char **argv,
+        int optional) {
+    const char *label = argv[0];
+    const char *src = argv[1];
+    const char *dst = argv[2];
+    size_t max_bytes;
+    char *buffer = 0;
+    char failure_marker[256];
+    size_t used = 0;
+    int fd = -1;
+    int saved_errno = 0;
+    int result = optional ? 0 : -1;
+
+    if (parse_size(argv[3], &max_bytes, EXPOSE_DRM_PANEL_REPORT_MAX_BYTES) != 0 ||
+            max_bytes == 0) {
+        kmsgf("event=payload_arg_failed line=%d command=copy-file-to-durable label=%s",
+            line_number, label);
+        return optional ? 0 : -1;
+    }
+
+    if (dump_sysfs_mkdir_parents(dst) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_copy_file_to_durable_mkdir_failed line=%d label=%s dst=%s errno=%d",
+            line_number, label, dst, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_to_durable_mkdir_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+    }
+
+    buffer = (char *)malloc(max_bytes + 1);
+    if (buffer == 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_copy_file_to_durable_alloc_failed line=%d label=%s bytes=%zu errno=%d",
+            line_number, label, max_bytes, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_to_durable_alloc_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    fd = open(src, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        saved_errno = errno;
+        size_t mlen = (size_t)snprintf(failure_marker, sizeof(failure_marker),
+            "label=%s\nsrc=%s\nopen_errno=%d\n", label, src, saved_errno);
+        if (mlen >= sizeof(failure_marker)) {
+            mlen = sizeof(failure_marker) - 1;
+        }
+        (void)write_regular_file_atomic(dst, failure_marker, mlen, 0644,
+            1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT);
+        kmsgf("event=payload_copy_file_to_durable_open_failed line=%d label=%s src=%s errno=%d",
+            line_number, label, src, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_to_durable_open_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        goto out;
+    }
+
+    while (used < max_bytes) {
+        ssize_t read_len = read(fd, buffer + used, max_bytes - used);
+
+        if (read_len < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            saved_errno = errno;
+            size_t mlen = (size_t)snprintf(failure_marker, sizeof(failure_marker),
+                "label=%s\nsrc=%s\nread_errno=%d\nbytes_before_error=%zu\n",
+                label, src, saved_errno, used);
+            if (mlen >= sizeof(failure_marker)) {
+                mlen = sizeof(failure_marker) - 1;
+            }
+            (void)write_regular_file_atomic(dst, failure_marker, mlen, 0644,
+                1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT);
+            kmsgf("event=payload_copy_file_to_durable_read_failed line=%d label=%s src=%s errno=%d bytes=%zu",
+                line_number, label, src, saved_errno, used);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_copy_file_to_durable_read_failed label=%s errno=%d bytes=%zu",
+                label, saved_errno, used);
+#endif
+            goto out;
+        }
+        if (read_len == 0) {
+            break;
+        }
+        used += (size_t)read_len;
+    }
+
+    buffer[used] = '\0';
+    sanitize_text(buffer, (ssize_t)used);
+    if (write_regular_file_atomic(dst, buffer, used, 0644, 1000, 1000,
+            EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_copy_file_to_durable_write_failed line=%d label=%s dst=%s errno=%d bytes=%zu",
+            line_number, label, dst, saved_errno, used);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_to_durable_write_failed label=%s errno=%d bytes=%zu",
+            label, saved_errno, used);
+#endif
+        goto out;
+    }
+
+    result = 0;
+    kmsgf("event=payload_copy_file_to_durable line=%d label=%s src=%s dst=%s bytes=%zu truncated=%d",
+        line_number, label, src, dst, used, used == max_bytes ? 1 : 0);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_copy_file_to_durable label=%s bytes=%zu truncated=%d",
+        label, used, used == max_bytes ? 1 : 0);
+#endif
+
+out:
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+    free(buffer);
+    return result;
+}
+
 // @ref LLP 0120#evidence-channel - pink/Windows pmsg/pstore retention is the documented weak spot; mount /metadata r/w from stage0 so the probe can leave a shell-readable evidence file behind.
 static int cmd_mount_block_rw(int line_number, char **argv, int optional) {
     const char *label = argv[0];
@@ -19312,6 +19434,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "dump-sysfs-to-durable-optional") == 0 && argc == 4) {
         return cmd_dump_sysfs_to_durable(line_number, argv, 1);
+    }
+    if (strcmp(command, "copy-file-to-durable") == 0 && argc == 4) {
+        return cmd_copy_file_to_durable(line_number, argv, 0);
+    }
+    if (strcmp(command, "copy-file-to-durable-optional") == 0 && argc == 4) {
+        return cmd_copy_file_to_durable(line_number, argv, 1);
     }
     if (strcmp(command, "write-block") == 0 && argc == 4) {
         return cmd_write_block(line_number, argv, 0);

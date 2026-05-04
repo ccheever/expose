@@ -6,12 +6,20 @@ sleep 4
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
 read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
 mount-debugfs debugfs /sys/kernel/debug
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-phase.txt version=1,label=d3-clear-aiqe-inventory,phase=start
+wait-path-durable-optional wait_card0 /dev/dri/card0 60 /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-card0-wait.txt
 stat drm_card0 /dev/dri/card0
 read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
 read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
 read-file-chunks-optional pre_rm /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
 drm-panel-feature-inventory d3-drm-rm69260-panel-feature-inv /dev/dri/card0 8 /tmp/expose-control/panel-feature-drm.txt 62 164
 file-grep-optional panel_feature_aiqe /tmp/expose-control/panel-feature-drm.txt AIQE 65536 48 /tmp/expose-control/panel-feature-aiqe.txt
+copy-file-to-durable-optional durable_panel_feature /tmp/expose-control/panel-feature-drm.txt /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-panel-feature-drm.txt 262144
+copy-file-to-durable-optional durable_panel_aiqe /tmp/expose-control/panel-feature-aiqe.txt /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-panel-feature-aiqe.txt 8192
+write-file-durable-text marker_after_inventory /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-phase.txt version=1,label=d3-clear-aiqe-inventory,phase=after_inventory
 write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
 drm-core-state panel-feature-fg-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
 drm-plane-props-diag panel-feature-plane /dev/dri/card0 1 /tmp/expose-control/plane-props.txt 86
@@ -23,5 +31,13 @@ kmsg-grep-optional kpanel feature 4096 8 /tmp/expose-control/kmsg-panel-feature.
 kmsg-grep-optional kaiqe AIQE 16384 48 /tmp/expose-control/kmsg-aiqe.txt
 kmsg-grep-optional katomic atomic 4096 8 /tmp/expose-control/kmsg-atomic.txt
 kmsg-grep-optional kframe framedone 4096 8 /tmp/expose-control/kmsg-framedone.txt
+copy-file-to-durable-optional durable_plane_props /tmp/expose-control/plane-props.txt /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-plane-props.txt 8192
+copy-file-to-durable-optional durable_drm_target /tmp/expose-control/drm-target.txt /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-drm-target.txt 8192
+copy-file-to-durable-optional durable_kmsg_panel_feature /tmp/expose-control/kmsg-panel-feature.txt /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-kmsg-panel-feature.txt 8192
+copy-file-to-durable-optional durable_kmsg_aiqe /tmp/expose-control/kmsg-aiqe.txt /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-kmsg-aiqe.txt 16384
+copy-file-to-durable-optional durable_kmsg_atomic /tmp/expose-control/kmsg-atomic.txt /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-kmsg-atomic.txt 8192
+kmsg-grep-durable-quiet-optional kdone_durable payload_done 8192 16 /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-kmsg-payload-done.txt
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-clear-d3-aiqe-inventory-phase.txt version=1,label=d3-clear-aiqe-inventory,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
 read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
 log done d3 drm rm69260 panel feature inventory payload
