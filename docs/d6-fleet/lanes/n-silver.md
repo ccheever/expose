@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-04T00:21:28Z
+Updated: 2026-05-04T00:30:07Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -18,7 +18,7 @@ Agent: Codex N-SILVER lane
 
 ## Current Blocker
 
-Silver has narrowed the Nothing display problem below generic KMS tuple selection, module load order, SGM/AW rail binding, Cesta votes, brightness properties, bpp mode, BL scale, and broad stock-like PowerOn/null-commit variants. Static decode of stock `msm_drm.ko` now shows the prior retained `sde_crtc_frame_event_work` value `0x19|0x4444` is a video-vblank-sourced CRTC frame-event carrying DONE plus release/retire-fence semantics, not an absence of frame-done-class events. The RM69260 first-frame path accepts and latches connector `62`, CRTC `164`, plane `86`, and the full `1260x2800` framebuffer with RM engines, Cesta votes, DSI kickoff/wait paths, and CRTC frame-event work, but it still does not produce sustained `VSYNC`, measured FPS/frame count, `num_bl_frames`, command-DMA frame accounting, panel brightness, or repeatable visible text.
+Silver has narrowed the Nothing display problem below generic KMS tuple selection, module load order, SGM/AW rail binding, Cesta votes, brightness properties, bpp mode, BL scale, DT on/vid-on command replay, and broad stock-like PowerOn/null-commit variants. Static decode of stock `msm_drm.ko` now shows the prior retained `sde_crtc_frame_event_work` value `0x19|0x4444` is a video-vblank-sourced CRTC frame-event carrying DONE plus release/retire-fence semantics, not an absence of frame-done-class events. The RM69260 first-frame path accepts and latches connector `62`, CRTC `164`, plane `86`, and the full `1260x2800` framebuffer with RM engines, Cesta votes, DSI kickoff/wait paths, and CRTC frame-event work, but it still does not produce sustained `VSYNC`, measured FPS/frame count, `num_bl_frames`, command-DMA frame accounting, panel brightness, or repeatable visible text.
 
 ## Next Work
 
@@ -26,7 +26,7 @@ Silver has narrowed the Nothing display problem below generic KMS tuple selectio
 - Next semi-attended: after board claim and atomic locks, run only a serial-pinned passive transport inventory if needed to confirm whether Silver recovered from the packet-DCS instability.
 - Next attended: one-variable Silver display probe only after a capsule names the exact stock side effect, proof/disproof signals, stop conditions, and restore route.
 - Next aggressive/sacrificial: none; Silver is not assigned destructive or installed-mode work.
-- Work explicitly not worth repeating: generic KMS mode/format/ROI/brightness/rail/SGM-force/Cesta/fence/reset/idle-PC/bpp/BL-scale/event-registration/vblank-wait/frame-trigger variants already closed in LLP 0120 and the Silver run log; unqualified `adb` or `fastboot`; destructive rootfs work.
+- Work explicitly not worth repeating: generic KMS mode/format/ROI/brightness/rail/SGM-force/Cesta/fence/reset/idle-PC/bpp/BL-scale/event-registration/vblank-wait/frame-trigger variants, plus separate `mdss-dsi-on-command` replay for the selected RM node, already closed in LLP 0120 and the Silver run log; unqualified `adb` or `fastboot`; destructive rootfs work.
 
 ## Evidence
 
@@ -44,6 +44,7 @@ Silver has narrowed the Nothing display problem below generic KMS tuple selectio
 | 2026-05-03T23:46:26Z | `bootimg-d6-silver-drm-rm69260-mode120-dimlayer-clear-acm-150` | build-only artifact ready, not run on phone | `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-silver-drm-rm69260-mode120-dimlayer-clear-acm-150/manifest.txt` | Clean builder checkout at `12e24089b6e1804e3fe998edcd6e61613da4f43a`, `repo_dirty=no`, boot SHA-256 `4f7ac6b5b5e41864bbc246ebc23c8a4142faf61a7ca97adf796e3886a18d621c`; source hashes: `expose-tool.c` `6bde8bf7...`, Silver RC `9bb3bdb5...` |
 | 2026-05-04T00:07:48Z | `bootimg-d6-silver-drm-rm69260-mode120-svblscale-acm-151` | build-only artifact ready, not run on phone | `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-silver-drm-rm69260-mode120-svblscale-acm-151/manifest.txt` | Clean builder checkout at `cdbcb4f3afb247d503974efd970d511df54678cc`, `repo_dirty=no`, boot SHA-256 `9fa128c2dd3de3759761a49e232c4385b63e683101d7bd8e5f9fe2fee143d4e8`; source hashes: `expose-tool.c` `62a34482ff6d6139129f554e08ec3d4417c9f9f6259b60b530d02c73da8876c0`, Silver RC `e5b294c404e76ac64278d8382663d20a527da07c015e15fbb8ef87c92d33c053`. Prior Silver evidence proves connector `62` exposes `sv_bl_scale=65535`; this target writes only that missing atomic property and leaves dimming writes out until a safe value/blob shape is source-backed. |
 | 2026-05-04T00:21:28Z | static frame-event decode | source/static only, no phone run | `docs/d6-fleet/runs/20260504T002128Z-n-silver-frame-event-static.md` | Stock `msm_drm.ko` disassembly maps prior `sde_crtc_frame_event_work` `0x19|0x4444` to a video-vblank CRTC frame event with DONE plus release/retire-fence semantics. The remaining blocker moves past event registration/vblank and into panel/video accounting or stock SDM/MSM mode/power/post-switch side effects. |
+| 2026-05-04T00:30:07Z | static DTBO vid-on check | source/static only, no phone run | `docs/d6-fleet/runs/20260504T003007Z-n-silver-dtbo-vidon-static.md` | Selected `dtbo_idx=49` RM69260 video node has no separate `qcom,mdss-dsi-on-command` payload; its `qcom,vid-on-commands` are 48 packets / 430 bytes / SHA-256 `d70d3a3229ca916a5012c90ae3b95f759839f378d8a5070a999ee9e31cc8370c`, exactly matching the current foreground vid-on replay. |
 
 ## Risks
 
