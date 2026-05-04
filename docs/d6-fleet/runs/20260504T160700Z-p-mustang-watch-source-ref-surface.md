@@ -97,6 +97,42 @@ d6_audit_gap_count=25
 final_result=TIMEOUT_BASELINE_STATUS
 ```
 
+Post-push build-machine sync and verification:
+
+```sh
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && git fetch --quiet origin main && git merge --ff-only origin/main'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && bash -n scripts/watch-p-mustang-build-machine-status.sh scripts/watch-p-mustang-lane-status.sh'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && ./scripts/test-p-mustang-018-attended-preflight.sh'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && ./scripts/test-p-mustang-018-blocker-summary.sh'
+```
+
+Build-machine one-iteration no-device watcher:
+
+```sh
+./scripts/watch-p-mustang-lane-status.sh \
+  --status-root /tmp/p-mustang-watch-src-build.J8bMzX \
+  --interval-seconds 1 \
+  --max-iterations 1
+```
+
+Result: expected `rc=3` baseline timeout.
+
+Key post-push build-machine fields:
+
+```text
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+mustang_018_summary_source_ref=953fcaa9a49db514c65f2daace57758e3a0a3e27
+mustang_018_source_ref=faed9fc18ac7680791b028f21e9fa3f70a91be20
+mustang_018_source_ref_status=local_git_head
+source_ref_blocker=no
+source_ref_blockers=none
+mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+mustang_018_attended_preflight_gap_count=17
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+final_result=TIMEOUT_BASELINE_STATUS
+```
+
 ## Outcome
 
 Ready, still blocked. Porcelain remains parked at
