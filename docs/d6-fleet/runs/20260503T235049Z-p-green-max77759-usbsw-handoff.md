@@ -132,6 +132,16 @@ That artifact has boot image sha256
 cmdline `tcpci_maxim.force_usb_comm_capable=1`, but it does not authorize a
 phone run before the Green unlock/restore and qualification gates pass.
 
+The host-only `init_boot` wrapper packaging is recorded in
+`docs/d6-fleet/runs/20260504T010126Z-p-green-max77759-init-boot-wrapper-build.md`.
+That artifact has `init_boot.img` sha256
+`e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0`, uses the
+P-MUSTANG 017 no-handoff direct-role/VBUS root-port payload shape, loads the
+115-entry stock vendor_kernel_boot module list, and embeds the 18 supplemental
+display/keyboard modules. It also remains blocked from any phone run until
+Green post-restore recaptures, qualification smoke, and the attended powered
+hub/keyboard claim pass.
+
 ## 017 Condition Status
 
 Satisfied by
@@ -146,6 +156,8 @@ Satisfied by
 
 ## Result
 
-Blocked. The P-MUSTANG 017 condition is satisfied, but P-GREEN still needs
-bootloader baseline, unlock/restore proof, qualification smoke, and a reviewed
-source-backed MAX77759/TCPCI data-switch implementation before this can run.
+Blocked. The P-MUSTANG 017 condition is satisfied, and the source-backed
+MAX77759 boot image plus matching `init_boot` wrapper now exist as host-only
+artifacts. P-GREEN still needs post-restore stock and unlocked bootloader
+recaptures, qualification smoke, and an attended powered hub/keyboard claim
+before this can run.

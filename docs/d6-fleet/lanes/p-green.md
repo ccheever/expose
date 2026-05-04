@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T00:58:09Z
+Updated: 2026-05-04T01:08:23Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -10,10 +10,10 @@ Agent: Codex P-GREEN
 - Host: `build-machine`
 - Active slot: `_b` after locked bootloader baseline; fastboot slot `b`
 - Stock baseline: `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`
-- D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot artifact packaged; no D6 probe authorized on this physical unit
+- D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot and `init_boot` artifacts packaged; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
-- Last known transport state: after restore, Green briefly appeared in ADB as `device` but never accepted shell; by 2026-05-04T00:58:09Z it was absent from ADB and fastboot on `build-machine`
+- Last known transport state: after restore, Green briefly appeared in ADB as `device` but never accepted shell; by 2026-05-04T01:08:23Z it was absent from ADB and fastboot on `build-machine`
 
 ## Current Blocker
 
@@ -58,6 +58,7 @@ or manually placed in bootloader before the restore capsule can be fully closed.
 | 2026-05-04T00:32:18Z | MAX77759 common/GKI build | build-only | `docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md` | Thin disjoint Kleaf workspace built the patched common/GKI dist with `CONFIG_TYPEC_TCPCI_MAXIM=y` and `--extra_git_project common`; kernel release `6.6.102-android15-8-g6eb5b2a8c46b-dirty-ab14739656-4k`; `Image.lz4` sha256 `387519b273290945500068655a24ec4bacac4f5921d27d1f09abe07c15d6cd96`; string check found the diagnostic `force_usb_comm_capable` path; not phone-approved because Green still lacks unlock/restore proof and wrapper packaging |
 | 2026-05-04T00:37:55Z | MAX77759 boot image packaging | build-only | `docs/d6-fleet/runs/20260504T003755Z-p-green-max77759-boot-image-packaging.md` | Combined the patched MAX77759 common/GKI config with the Pixel built-in-initramfs boot-image builder and `tcpci_maxim.force_usb_comm_capable=1`; `boot.img` sha256 `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`, `Image.lz4` sha256 `a00d95ea19f3392262ca561695cc74ef1f0e2bb31ae26f45798ae92964ca6d35`; config check found `CONFIG_INITRAMFS_SOURCE` and `CONFIG_TYPEC_TCPCI_MAXIM=y`; not phone-approved |
 | 2026-05-04T00:45:35Z | unlock and official restore proof | restore-reviewed, recapture pending | `docs/d6-fleet/runs/20260504T004443Z-p-green-unlock-restore-proof-run.md` | Operator confirmed `fastboot flashing unlock`; fastboot then reported `unlocked=yes`; serial-pinned CP1A.260405.005 factory restore run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/restore-runs/20260504T004535Z` reviewed `pass_count=16`, `gap_count=0`, `result=PASS`; Green was absent from ADB/fastboot by 2026-05-04T00:58:09Z, so post-restore stock and unlocked bootloader recaptures are still pending |
+| 2026-05-04T01:01:26Z | MAX77759 init_boot wrapper packaging | build-only | `docs/d6-fleet/runs/20260504T010126Z-p-green-max77759-init-boot-wrapper-build.md` | Built future attended no-handoff wrapper `init_boot.img` sha256 `e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0`, paired with MAX77759 `boot.img` sha256 `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`; load list has 115 stock vendor_kernel_boot modules and the wrapper embeds 18 supplemental display/keyboard modules; not phone-approved until Green post-restore recaptures, qualification smoke, and attended hub claim pass |
 
 ## Risks
 
