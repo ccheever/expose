@@ -4,6 +4,7 @@
 **Required by:** LLP 0120 S1 storage/rootfs planning for a Pixel D6 hedge
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-05-03
+**Revised:** 2026-05-04
 **Related:** LLP 0108, LLP 0116, LLP 0120, LLP 0126, LLP 0130, LLP 0134,
 `docs/pixel-s0p-platform-device-diagnostic.md`,
 `docs/d6-fleet/lanes/p-green.md`
@@ -11,8 +12,8 @@
 ## Proposed Decision
 
 **Leading D6 rootfs target: `metadata`, with destructive use explicitly
-blocked until P-GREEN closes post-restore recaptures, qualification, and
-operator sign-off.**
+blocked until P-GREEN proves keyboard input on the winning Pixel route,
+captures a fresh pre-write baseline, and gets operator sign-off.**
 
 This is a planning decision, not a write approval. The Pixel D6 rootfs need is
 small: busybox, a tiny init/shell loop, marker files, and evidence written by
@@ -34,9 +35,10 @@ Pixel D6 rootfs write:
 2. P-GREEN has completed the unlock transition and the official
    CP1A.260405.005 restore transcript reviewed PASS on the same physical
    serial, `63180DLCQ000AN`.
-3. P-GREEN must still close the post-restore stock Android capture and
-   post-restore unlocked bootloader capture in
-   `docs/d6-fleet/runs/20260504T011259Z-p-green-postrestore-recapture-helper.md`.
+3. P-GREEN post-restore stock Android and unlocked-bootloader recaptures are
+   closed on physical serial `63180DLCQ000AN`: qualification-chain run
+   `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/20260504T042157Z/summary.txt`
+   records `recapture_result=PASS_STOCK_AND_BOOTLOADER_RECAPTURED`.
 4. Pre-write capture must record `fastboot getvar all`,
    `partition-size:metadata`, `partition-size:userdata`,
    `partition-size:super`, `current-slot`, `/dev/block/by-name`,
@@ -76,8 +78,14 @@ or read-only capture only.
   `fastboot-info.txt` entries `if-wipe erase userdata` and
   `if-wipe erase metadata`. P-GREEN's serial-pinned official restore run
   `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/restore-runs/20260504T004535Z`
-  reviewed PASS with `pass_count=16`, `gap_count=0`, but post-restore stock
-  Android and unlocked-bootloader recaptures are still pending.
+  reviewed PASS with `pass_count=16`, `gap_count=0`. The later Green
+  qualification-chain run
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/20260504T042157Z/summary.txt`
+  recorded stock recapture
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260504T042158Z-p-green-post-restore-stock`,
+  bootloader recapture
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/20260504T042201Z-p-green-post-restore-unlocked`,
+  `final_adb_boot_completed=yes`, and `result=PASS_QUALIFICATION_SMOKE`.
 - LLP 0116 and `docs/pixel-s0p-platform-device-diagnostic.md` clear early
   Tensor storage visibility in the proven Pixel `init_boot` wrapper lane:
   `google-ufshcd` binds, real block devices appear, `/dev/block/by-name` is
@@ -93,7 +101,7 @@ or read-only capture only.
 
 | Candidate | Evidence | Decision |
 | --- | --- | --- |
-| `metadata` | Non-slotted; 64 MiB on same-model baseline; P-GREEN maps it to `sdb10`; stage0 has mounted it read-only and later read-write for tiny D4 markers; factory wipe flow can erase it. | Leading target, still gated. Use only after P-GREEN post-restore recaptures, qualification, run capsule, and sign-off. |
+| `metadata` | Non-slotted; 64 MiB on same-model baseline; P-GREEN maps it to `sdb10`; stage0 has mounted it read-only and later read-write for tiny D4 markers; factory wipe flow can erase it. | Leading target, still gated. Use only after P-GREEN keyboard proof, fresh pre-write capture, destructive-write board claims, and sign-off. |
 | `userdata` | Large non-slotted storage; P-GREEN maps it to `sdb35`; factory wipe flow can erase it. | Fallback only. It is FBE-coupled, wipes user state, and is not needed for D6's tiny rootfs. |
 | `userdata_exp.ai` | P-GREEN maps it to `sdb34`; purpose is device/vendor-specific and not yet characterized. | Reject for D6. Treat as device/vendor data until an LLP says otherwise. |
 | `super` | Large non-slotted dynamic-partition container; Pixel S0.P reads its logical-partition geometry magic. | Reject. It is the logical partition container for Android system/vendor/product state. |
@@ -205,8 +213,8 @@ The first P-GREEN destructive D6 shell capsule now has a host-only Pixel
 
 This artifact remains blocked from phone use. It only closes the host-side
 "exact image and capsule" preparation gate; it does not satisfy the missing
-post-restore recaptures, qualification smoke, MAX77759 keyboard proof,
-destructive-write board claim, or Charlie sign-off gates.
+keyboard proof, fresh pre-write capture, destructive-write board claim, first
+destructive-write policy, or Charlie sign-off gates.
 
 ## FBE And Recovery Consequences
 
@@ -267,9 +275,9 @@ Pixel metadata is approved for a first destructive S1b write only after:
 - [x] P-GREEN bootloader baseline has captured fastboot slot, lock state, and
       `partition-size:metadata`.
 - [x] P-GREEN unlock transition is recorded.
-- [ ] P-GREEN post-restore stock Android and unlocked bootloader recaptures
+- [x] P-GREEN post-restore stock Android and unlocked bootloader recaptures
       are reviewed on physical serial `63180DLCQ000AN`.
-- [ ] P-GREEN qualification smoke passes after those recaptures.
+- [x] P-GREEN qualification smoke passes after those recaptures.
 - [x] A run capsule names the exact boot image, rootfs bundle, metadata target,
       board claim, pre/post evidence, and rollback path.
 - [ ] Charlie has reviewed this doc and recorded approval here.
@@ -282,9 +290,9 @@ modification, and identity/private state partitions remain out of scope.
 
 ## Open Questions
 
-- P-GREEN post-restore stock Android and unlocked bootloader recaptures are
-  still missing, so rollback remains weaker than required for destructive
-  Pixel storage work.
+- P-GREEN still needs a fresh destructive pre-write capture immediately before
+  any metadata-rootfs phone run; the earlier post-restore recapture and
+  qualification are necessary but not sufficient.
 - The exact stock Android behavior after `/metadata/d6` files exist is not yet
   recorded.
 - Pixel D6 still lacks D4 keyboard input, an on-screen shell loop, and a final

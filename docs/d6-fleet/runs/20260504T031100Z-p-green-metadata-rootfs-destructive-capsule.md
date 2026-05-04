@@ -17,10 +17,13 @@ write recovery.
 
 ## Blockers
 
-- Green is still MTP-only on build-machine and absent from ADB/fastboot.
-- P-GREEN post-restore stock Android and unlocked bootloader recaptures are
-  still missing.
-- P-GREEN qualification smoke has not passed after those recaptures.
+- Green is currently ADB-ready on the build-machine direct cable as of
+  `docs/d6-fleet/runs/20260504T093845Z-p-green-passive-transport-check.md`.
+- P-GREEN post-restore stock Android and unlocked bootloader recaptures passed
+  in qualification-chain run
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/20260504T042157Z/summary.txt`.
+- P-GREEN qualification smoke passed after those recaptures with
+  `result=PASS_QUALIFICATION_SMOKE`.
 - The attended MAX77759/direct-role handoff has not yet proven downstream
   keyboard/HID/input on Green.
 - `docs/pixel-rootfs-target-decision.md` still lacks Charlie's sign-off.
@@ -198,4 +201,6 @@ is the serial-pinned official CP1A.260405.005 factory restore flow with wipe.
 
 Blocked but materially staged. The Pixel direct-role visible shell command and
 the P-GREEN D6 metadata-rootfs shell `init_boot` wrapper now exist as host-only
-artifacts. Green remains MTP-only, so no phone-side gate has advanced.
+artifacts. Green is no longer transport-blocked, but the destructive rootfs
+route remains blocked on Pixel keyboard proof, rootfs-target sign-off, first
+destructive-write policy, fresh pre-write capture, and board claims.
