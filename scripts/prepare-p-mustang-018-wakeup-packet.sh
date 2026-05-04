@@ -370,6 +370,8 @@ other_lane_claim_holders="$(value_or_missing other_lane_claim_holders "$BLOCKER_
 source_ref_blocker="$(value_or_missing source_ref_blocker "$BLOCKER_FILE")"
 source_ref_blockers="$(value_or_missing source_ref_blockers "$BLOCKER_FILE")"
 blocker_count="$(value_or_missing blocker_count "$BLOCKER_FILE")"
+blocker_reason="$(value_or_missing blocker_reason "$BLOCKER_FILE")"
+safe_unattended_action="$(value_or_missing safe_unattended_action "$BLOCKER_FILE")"
 green_lane_status="$(value_or_missing green_lane_status "$BLOCKER_FILE")"
 green_next_operator_action="$(value_or_missing green_next_operator_action "$BLOCKER_FILE")"
 green_supervisor_final_result="$(value_or_missing green_supervisor_final_result "$BLOCKER_FILE")"
@@ -474,6 +476,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "source_ref_blocker=$source_ref_blocker"
     echo "source_ref_blockers=$source_ref_blockers"
     echo "blocker_count=$blocker_count"
+    echo "blocker_reason=$blocker_reason"
+    echo "safe_unattended_action=$safe_unattended_action"
     echo "green_lane_status=$green_lane_status"
     echo "green_next_operator_action=$green_next_operator_action"
     echo "green_supervisor_final_result=$green_supervisor_final_result"
@@ -551,6 +555,8 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Build-machine wake-up packet command: \`$build_machine_wakeup_packet_command\`
 - Source ref: \`$source_ref\`
 - Source-ref blocker: \`$source_ref_blocker\` (\`$source_ref_blockers\`)
+- Blocker reason: \`$blocker_reason\`
+- Safe unattended action: \`$safe_unattended_action\`
 - Green 018 latest: \`$green_018_latest_result\`; age \`$green_018_latest_age_seconds\` seconds, stale \`$green_018_latest_stale\` at threshold \`$green_018_latest_stale_threshold_seconds\`, review present \`$green_018_latest_review_present\`, review current \`$green_018_review_current\`
 - Green 018 review freshness: \`$green_018_review_freshness_result\`; next result \`$green_018_review_next_result\`, next candidate \`$green_018_review_next_candidate\`, phone authorized \`$green_018_review_phone_run_authorized\`
 - D6 audit: \`$d6_audit_result\` / source \`$d6_audit_source_ref\` (\`$d6_audit_source_ref_status\`) / passes \`$d6_audit_pass_count\` / gaps \`$d6_audit_gap_count\`

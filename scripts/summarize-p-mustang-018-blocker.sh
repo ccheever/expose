@@ -228,6 +228,29 @@ else
     summary_result=BLOCKED
 fi
 
+if [ "$summary_result" = READY_FOR_ATTENDED_EXECUTE ]; then
+    blocker_reason=ready_for_attended_execute_after_claim_preflight
+    safe_unattended_action=keep_porcelain_stock_wait_for_operator_confirmation
+elif [ -n "$other_lane_claim_holders" ]; then
+    blocker_reason=blocked_by_other_lane_claims_or_locks
+    safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet
+elif [ "$operator_blocker" = yes ]; then
+    blocker_reason=blocked_by_operator_unavailable_or_missing
+    safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet
+elif [ "$gate_blocker" = yes ]; then
+    blocker_reason=blocked_by_018_artifact_gate
+    safe_unattended_action=refresh_018_dry_run_artifacts_before_claiming
+elif [ "$source_ref_blocker" = yes ]; then
+    blocker_reason=blocked_by_source_ref_guard
+    safe_unattended_action=regenerate_wakeup_packet_claim_plan_and_lock_source_refs
+elif [ -n "$board_claim_blockers" ] || [ -n "$lock_blockers" ]; then
+    blocker_reason=blocked_by_missing_p_mustang_claims_or_locks
+    safe_unattended_action=prepare_claim_plan_only_do_not_touch_phone
+else
+    blocker_reason=blocked_unknown_review_status_file
+    safe_unattended_action=inspect_status_file_board_and_locks
+fi
+
 blocker_count=0
 [ "$operator_blocker" = no ] || blocker_count=$((blocker_count + 1))
 [ "$gate_blocker" = no ] || blocker_count=$((blocker_count + 1))
@@ -261,6 +284,8 @@ other_lane_claim_holders=${other_lane_claim_holders:-none}
 source_ref_blocker=$source_ref_blocker
 source_ref_blockers=${source_ref_blockers:-none}
 blocker_count=$blocker_count
+blocker_reason=$blocker_reason
+safe_unattended_action=$safe_unattended_action
 green_lane_status=$green_lane_status
 green_next_operator_action=$green_next_operator_action
 green_supervisor_final_result=$green_supervisor_final_result

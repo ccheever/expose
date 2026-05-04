@@ -97,6 +97,8 @@ assert_eq blocked_source_ref_blocker no "$(summary_value source_ref_blocker "$BL
 assert_eq blocked_board "operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$(summary_value board_claim_blockers "$BLOCKED_SUMMARY")"
 assert_eq blocked_locks "build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$(summary_value lock_blockers "$BLOCKED_SUMMARY")"
 assert_eq blocked_count 3 "$(summary_value blocker_count "$BLOCKED_SUMMARY")"
+assert_eq blocked_reason blocked_by_operator_unavailable_or_missing "$(summary_value blocker_reason "$BLOCKED_SUMMARY")"
+assert_eq blocked_safe_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value safe_unattended_action "$BLOCKED_SUMMARY")"
 assert_eq blocked_claim "./scripts/print-p-mustang-018-claim-plan.sh" "$(summary_value claim_plan_command "$BLOCKED_SUMMARY")"
 assert_eq blocked_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value wakeup_packet_command "$BLOCKED_SUMMARY")"
 assert_eq blocked_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value build_machine_wakeup_packet_command "$BLOCKED_SUMMARY")"
@@ -193,6 +195,8 @@ assert_eq ready_source_ref_blocker no "$(summary_value source_ref_blocker "$READ
 assert_eq ready_board none "$(summary_value board_claim_blockers "$READY_SUMMARY")"
 assert_eq ready_locks none "$(summary_value lock_blockers "$READY_SUMMARY")"
 assert_eq ready_count 0 "$(summary_value blocker_count "$READY_SUMMARY")"
+assert_eq ready_reason ready_for_attended_execute_after_claim_preflight "$(summary_value blocker_reason "$READY_SUMMARY")"
+assert_eq ready_safe_action keep_porcelain_stock_wait_for_operator_confirmation "$(summary_value safe_unattended_action "$READY_SUMMARY")"
 assert_eq ready_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value build_machine_wakeup_packet_command "$READY_SUMMARY")"
 assert_eq ready_local_d6_log /tmp/final-local-wrapper-d6-audit.txt "$(summary_value build_machine_wakeup_local_d6_audit_log "$READY_SUMMARY")"
 assert_eq ready_local_d6_gap_file /tmp/final-local-wrapper-d6-audit-gaps.txt "$(summary_value build_machine_wakeup_local_d6_audit_gap_file "$READY_SUMMARY")"
@@ -261,6 +265,8 @@ assert_eq source_ref_locks pixel-destructive-write "$(summary_value lock_blocker
 assert_eq source_ref_blocker yes "$(summary_value source_ref_blocker "$SOURCE_REF_SUMMARY")"
 assert_eq source_ref_blockers pixel-destructive-write "$(summary_value source_ref_blockers "$SOURCE_REF_SUMMARY")"
 assert_eq source_ref_count 1 "$(summary_value blocker_count "$SOURCE_REF_SUMMARY")"
+assert_eq source_ref_reason blocked_by_source_ref_guard "$(summary_value blocker_reason "$SOURCE_REF_SUMMARY")"
+assert_eq source_ref_safe_action regenerate_wakeup_packet_claim_plan_and_lock_source_refs "$(summary_value safe_unattended_action "$SOURCE_REF_SUMMARY")"
 
 {
     echo "lane_status=BLOCKED_018_GATES"
@@ -306,6 +312,8 @@ assert_eq summary_source_ref_locks none "$(summary_value lock_blockers "$SUMMARY
 assert_eq summary_source_ref_blocker yes "$(summary_value source_ref_blocker "$SUMMARY_SOURCE_REF_SUMMARY")"
 assert_eq summary_source_ref_blockers 018_summary_source_ref "$(summary_value source_ref_blockers "$SUMMARY_SOURCE_REF_SUMMARY")"
 assert_eq summary_source_ref_count 1 "$(summary_value blocker_count "$SUMMARY_SOURCE_REF_SUMMARY")"
+assert_eq summary_source_ref_reason blocked_by_source_ref_guard "$(summary_value blocker_reason "$SUMMARY_SOURCE_REF_SUMMARY")"
+assert_eq summary_source_ref_safe_action regenerate_wakeup_packet_claim_plan_and_lock_source_refs "$(summary_value safe_unattended_action "$SUMMARY_SOURCE_REF_SUMMARY")"
 
 {
     echo "lane_status=BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS"
@@ -370,6 +378,8 @@ assert_eq summary_source_ref_count 1 "$(summary_value blocker_count "$SUMMARY_SO
 
 assert_eq other_lane_result BLOCKED "$(summary_value summary_result "$OTHER_LANE_SUMMARY")"
 assert_eq other_lane_holders P-GREEN "$(summary_value other_lane_claim_holders "$OTHER_LANE_SUMMARY")"
+assert_eq other_lane_reason blocked_by_other_lane_claims_or_locks "$(summary_value blocker_reason "$OTHER_LANE_SUMMARY")"
+assert_eq other_lane_safe_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value safe_unattended_action "$OTHER_LANE_SUMMARY")"
 assert_eq other_lane_board "operator,pixel-destructive-write" "$(summary_value board_claim_blockers "$OTHER_LANE_SUMMARY")"
 assert_eq other_lane_locks "build-machine-adb-server,build-machine-usb-p-mustang,pixel-destructive-write" "$(summary_value lock_blockers "$OTHER_LANE_SUMMARY")"
 assert_eq other_lane_green_status BLOCKED_TARGET_ABSENT "$(summary_value green_lane_status "$OTHER_LANE_SUMMARY")"

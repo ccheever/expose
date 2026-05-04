@@ -76,6 +76,8 @@ candidate_scan_ready=0
 candidate_scan_malformed=0
 candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt
 other_lane_claim_holders=P-GREEN
+blocker_reason=blocked_by_other_lane_claims_or_locks
+safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet
 green_lane_status=BLOCKED_TARGET_ABSENT
 green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
 green_supervisor_final_result=missing
@@ -138,6 +140,8 @@ remote_candidate_scan_ready=0
 remote_candidate_scan_malformed=0
 remote_candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt
 remote_other_lane_claim_holders=P-GREEN
+remote_blocker_reason=blocked_by_other_lane_claims_or_locks
+remote_safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet
 remote_green_lane_status=BLOCKED_TARGET_ABSENT
 remote_green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
 remote_green_supervisor_final_result=missing
@@ -216,6 +220,8 @@ assert_eq current_local_candidate_scan_exists yes "$(summary_value local_candida
 assert_eq current_candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$OUT_CURRENT")"
 assert_eq current_candidate_ready 0 "$(summary_value remote_candidate_scan_ready "$OUT_CURRENT")"
 assert_eq current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_CURRENT")"
+assert_eq current_blocker_reason blocked_by_other_lane_claims_or_locks "$(summary_value remote_blocker_reason "$OUT_CURRENT")"
+assert_eq current_safe_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value remote_safe_unattended_action "$OUT_CURRENT")"
 assert_eq current_green_lane BLOCKED_TARGET_ABSENT "$(summary_value remote_green_lane_status "$OUT_CURRENT")"
 assert_eq current_green_next connect_green_to_build_machine_or_enter_bootloader "$(summary_value remote_green_next_operator_action "$OUT_CURRENT")"
 assert_eq current_green_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value remote_green_module_bind_audit_018_latest_result "$OUT_CURRENT")"
@@ -238,6 +244,8 @@ assert_eq packet_current_remote_d6_source_ref fixture-current-source-ref "$(summ
 assert_eq packet_current_remote_d6_source_ref_status fixture "$(summary_value remote_d6_audit_source_ref_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6_passes 6 "$(summary_value remote_d6_audit_pass_count "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_blocker_reason blocked_by_other_lane_claims_or_locks "$(summary_value remote_blocker_reason "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_safe_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value remote_safe_unattended_action "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_lane BLOCKED_TARGET_ABSENT "$(summary_value remote_green_lane_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value remote_green_module_bind_audit_018_latest_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_stale yes "$(summary_value remote_green_module_bind_audit_018_latest_stale "$OUT_PACKET_CURRENT")"
