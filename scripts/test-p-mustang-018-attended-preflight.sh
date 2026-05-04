@@ -173,6 +173,34 @@ write_mustang_summary() {
     } >"$path"
 }
 
+write_current_wakeup_wrapper() {
+    local build_root="$1"
+    local source_ref="$2"
+    local packet_root="$build_root/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets"
+    local run_dir="$packet_root/20990101T020202Z"
+
+    mkdir -p "$run_dir"
+    : >"$run_dir/summary.txt"
+    : >"$run_dir/d6-audit-gaps.txt"
+    : >"$run_dir/d6-audit-gap-summary.txt"
+    {
+        echo "wrapper_result=REMOTE_PACKET_BLOCKED"
+        echo "wrapper_source_ref=$source_ref"
+        echo "sync_remote=yes"
+        echo "local_run_dir=$run_dir"
+        echo "local_packet_summary=$run_dir/summary.txt"
+        echo "local_d6_audit_gap_file=$run_dir/d6-audit-gaps.txt"
+        echo "local_d6_audit_gap_summary_file=$run_dir/d6-audit-gap-summary.txt"
+        echo "remote_packet_result=BLOCKED_OPERATOR_OR_CLAIMS"
+        echo "remote_mustang_018_source_ref=$source_ref"
+        echo "remote_d6_audit_result=FAIL_D6_INCOMPLETE"
+        echo "remote_d6_audit_gap_count=25"
+        echo "remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE"
+        echo "remote_d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence"
+    } >"$run_dir/local-wrapper-summary.txt"
+    ln -sfn "$(basename "$run_dir")" "$packet_root/latest"
+}
+
 run_case() {
     local name="$1"
     local operator_status="$2"
@@ -198,6 +226,8 @@ run_case() {
     local actual_claim_plan_command
     local actual_wakeup_packet_command
     local actual_build_machine_wakeup_packet_command
+    local actual_build_machine_wakeup_freshness_result
+    local actual_build_machine_wakeup_freshness_gaps
     local actual_preflight_ready_check
     local actual_source_ref
     local actual_summary_source_ref
@@ -243,6 +273,8 @@ run_case() {
     actual_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
     actual_wakeup_packet_command="$(summary_value mustang_018_wakeup_packet_command "$status_file")"
     actual_build_machine_wakeup_packet_command="$(summary_value mustang_018_build_machine_wakeup_packet_command "$status_file")"
+    actual_build_machine_wakeup_freshness_result="$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
+    actual_build_machine_wakeup_freshness_gaps="$(summary_value mustang_018_build_machine_wakeup_freshness_gaps "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
     actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
     actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
@@ -260,6 +292,8 @@ run_case() {
     assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
     assert_eq "$name wakeup packet command" "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$actual_wakeup_packet_command"
     assert_eq "$name build-machine wakeup packet command" "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$actual_build_machine_wakeup_packet_command"
+    assert_eq "$name build-machine wakeup freshness" CURRENT "$actual_build_machine_wakeup_freshness_result"
+    assert_eq "$name build-machine wakeup freshness gaps" none "$actual_build_machine_wakeup_freshness_gaps"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
     assert_eq "$name summary source ref" fixture-source-ref "$actual_summary_source_ref"
@@ -290,6 +324,7 @@ run_wrapper_selection_case() {
     local rc=0
 
     mkdir -p "$raw_dir" "$wrapper_dir"
+    write_current_wakeup_wrapper "$case_dir/build" fixture-source-ref
     write_board "$board" available-attended-window "$FUTURE"
     write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref
     write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
@@ -330,6 +365,7 @@ run_wrapper_selection_case() {
     assert_eq "$name gate count" 0 "$(summary_value mustang_018_gate_gap_count "$status_file")"
     assert_eq "$name preflight" READY_FOR_018_ATTENDED_EXECUTE "$(summary_value mustang_018_attended_preflight_status "$status_file")"
     assert_eq "$name lock" P-MUSTANG "$(summary_value mustang_018_lock_pixel-destructive-write_lane "$status_file")"
+    assert_eq "$name wakeup freshness" CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
     assert_eq "$name lane status" READY_FOR_P_MUSTANG_018_ATTENDED_CLAIMS "$(summary_value lane_status "$status_file")"
 
     echo "PASS $name source=local_attended_remote_wrapper"
@@ -339,6 +375,7 @@ TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-preflight-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 mkdir -p "$TMP_ROOT/build" "$TMP_ROOT/logs"
 write_green_fixtures "$TMP_ROOT"
+write_current_wakeup_wrapper "$TMP_ROOT/build" fixture-source-ref
 CLAIM_PLAN="$TMP_ROOT/claim-plan.txt"
 "$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \
     --since 2026-05-04T14:00:00Z \

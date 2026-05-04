@@ -38,6 +38,10 @@ Environment:
                        newer local attended-wrapper summary is preferred over
                        the local raw summary because Mac-side 018 dry-runs run
                        the raw checker on build-machine.
+  P_MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY
+                       Optional local build-machine wake-up packet wrapper
+                       summary to freshness-check. Defaults to the latest Mac
+                       mirror.
 EOF
 }
 
@@ -83,6 +87,7 @@ MUSTANG_018_RAW_SUMMARY="${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUIL
 MUSTANG_018_LOCAL_ATTENDED_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/latest/summary.txt"
 MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
 MUSTANG_018_SUMMARY_SOURCE=raw
+MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY="${P_MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -636,6 +641,35 @@ write_status mustang_018_attended_execute_command "$MUSTANG_018_ATTENDED_EXECUTE
 write_status mustang_018_claim_plan_command "$MUSTANG_018_CLAIM_PLAN_COMMAND"
 write_status mustang_018_wakeup_packet_command "$MUSTANG_018_WAKEUP_PACKET_COMMAND"
 write_status mustang_018_build_machine_wakeup_packet_command "$MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND"
+MUSTANG_018_WAKEUP_FRESHNESS_FILE="$LOG_DIR/p-mustang-018-wakeup-packet-freshness.txt"
+MUSTANG_018_WAKEUP_FRESHNESS_STDERR="$LOG_DIR/p-mustang-018-wakeup-packet-freshness-stderr.txt"
+MUSTANG_018_WAKEUP_FRESHNESS_RC=missing
+if [ -x "$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh" ]; then
+    set +e
+    "$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh" \
+        --summary "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY" \
+        --expected-source-ref "$MUSTANG_018_STATUS_SOURCE_REF" \
+        >"$MUSTANG_018_WAKEUP_FRESHNESS_FILE" 2>"$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
+    MUSTANG_018_WAKEUP_FRESHNESS_RC=$?
+    set -e
+else
+    {
+        echo "packet_freshness_result=CHECKER_MISSING"
+        echo "freshness_gap_count=1"
+        echo "freshness_gaps=freshness_checker_missing"
+    } >"$MUSTANG_018_WAKEUP_FRESHNESS_FILE"
+    echo "ERROR: freshness checker missing" >"$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
+fi
+write_status mustang_018_build_machine_wakeup_wrapper_summary "$(resolved_file "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY")"
+write_status mustang_018_build_machine_wakeup_freshness_exit_code "$MUSTANG_018_WAKEUP_FRESHNESS_RC"
+write_status mustang_018_build_machine_wakeup_freshness_file "$MUSTANG_018_WAKEUP_FRESHNESS_FILE"
+write_status mustang_018_build_machine_wakeup_freshness_stderr "$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
+write_status mustang_018_build_machine_wakeup_freshness_result "$(summary_value_or_missing packet_freshness_result "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_freshness_gap_count "$(summary_value_or_missing freshness_gap_count "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_freshness_gaps "$(summary_value_or_missing freshness_gaps "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_wrapper_source_ref "$(summary_value_or_missing wrapper_source_ref "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_remote_source_ref "$(summary_value_or_missing remote_mustang_018_source_ref "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_local_run_dir "$(summary_value_or_missing local_run_dir "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_preflight_ready_check "$MUSTANG_018_PREFLIGHT_READY_CHECK"
 write_status mustang_018_review_packet_status "$(summary_value_or_missing post_run_review_packet_status "$MUSTANG_018_SUMMARY_RESOLVED")"
 write_status mustang_018_review_packet_exit_code "$(summary_value_or_missing post_run_review_packet_exit_code "$MUSTANG_018_SUMMARY_RESOLVED")"
