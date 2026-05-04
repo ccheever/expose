@@ -58,6 +58,12 @@ SOURCE_REF_SUMMARY="$TMP_ROOT/source-ref-summary.txt"
     echo "d6_audit_gap_count=29"
     echo "d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
     echo "d6_audit_log=/tmp/fixture-d6-audit.txt"
+    echo "d6_audit_effective_authority=p_mustang_intake"
+    echo "d6_audit_effective_result=FAIL_D6_INCOMPLETE"
+    echo "d6_audit_effective_gap_count=29"
+    echo "d6_audit_effective_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+    echo "d6_audit_effective_log=/tmp/fixture-d6-audit.txt"
+    echo "d6_audit_effective_minimum_next_step=missing"
 } >"$BLOCKED_STATUS"
 
 "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" "$BLOCKED_STATUS" >"$BLOCKED_SUMMARY"
@@ -78,6 +84,9 @@ assert_eq blocked_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-b
 assert_eq blocked_d6 29 "$(summary_value d6_audit_gap_count "$BLOCKED_SUMMARY")"
 assert_eq blocked_d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$BLOCKED_SUMMARY")"
 assert_eq blocked_d6_log /tmp/fixture-d6-audit.txt "$(summary_value d6_audit_log "$BLOCKED_SUMMARY")"
+assert_eq blocked_effective_d6_authority p_mustang_intake "$(summary_value d6_audit_effective_authority "$BLOCKED_SUMMARY")"
+assert_eq blocked_effective_d6_result FAIL_D6_INCOMPLETE "$(summary_value d6_audit_effective_result "$BLOCKED_SUMMARY")"
+assert_eq blocked_effective_d6_next missing "$(summary_value d6_audit_effective_minimum_next_step "$BLOCKED_SUMMARY")"
 
 {
     echo "final_lane_status=READY_FOR_018_ATTENDED_EXECUTE"
@@ -108,6 +117,12 @@ assert_eq blocked_d6_log /tmp/fixture-d6-audit.txt "$(summary_value d6_audit_log
     echo "final_d6_audit_gap_count=29"
     echo "final_d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
     echo "final_d6_audit_log=/tmp/fixture-d6-audit.txt"
+    echo "final_d6_audit_effective_authority=build_machine_wakeup_wrapper"
+    echo "final_d6_audit_effective_result=FAIL_D6_INCOMPLETE"
+    echo "final_d6_audit_effective_gap_count=25"
+    echo "final_d6_audit_effective_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+    echo "final_d6_audit_effective_log=/tmp/wrapper-d6-audit.txt"
+    echo "final_d6_audit_effective_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence"
 } >"$READY_STATUS"
 
 "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" "$READY_STATUS" >"$READY_SUMMARY"
@@ -125,6 +140,9 @@ assert_eq ready_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-bui
 assert_eq ready_review_packet ready "$(summary_value mustang_018_review_packet_status "$READY_SUMMARY")"
 assert_eq ready_review_result READY_SUPPLIER_DEFER_FOLLOWUP "$(summary_value mustang_018_review_packet_result "$READY_SUMMARY")"
 assert_eq ready_review_auth no "$(summary_value mustang_018_review_packet_phone_run_authorized "$READY_SUMMARY")"
+assert_eq ready_effective_d6_authority build_machine_wakeup_wrapper "$(summary_value d6_audit_effective_authority "$READY_SUMMARY")"
+assert_eq ready_effective_d6_gap_count 25 "$(summary_value d6_audit_effective_gap_count "$READY_SUMMARY")"
+assert_eq ready_effective_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_effective_minimum_next_step "$READY_SUMMARY")"
 
 {
     echo "lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY"
@@ -149,6 +167,12 @@ assert_eq ready_review_auth no "$(summary_value mustang_018_review_packet_phone_
     echo "d6_audit_gap_count=25"
     echo "d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
     echo "d6_audit_log=/tmp/fixture-d6-audit.txt"
+    echo "d6_audit_effective_authority=p_mustang_intake"
+    echo "d6_audit_effective_result=FAIL_D6_INCOMPLETE"
+    echo "d6_audit_effective_gap_count=25"
+    echo "d6_audit_effective_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+    echo "d6_audit_effective_log=/tmp/fixture-d6-audit.txt"
+    echo "d6_audit_effective_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence"
 } >"$SOURCE_REF_STATUS"
 
 "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" "$SOURCE_REF_STATUS" >"$SOURCE_REF_SUMMARY"

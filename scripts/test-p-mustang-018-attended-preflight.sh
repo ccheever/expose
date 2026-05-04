@@ -195,6 +195,8 @@ write_current_wakeup_wrapper() {
         echo "remote_mustang_018_source_ref=$source_ref"
         echo "remote_d6_audit_result=FAIL_D6_INCOMPLETE"
         echo "remote_d6_audit_gap_count=25"
+        echo "remote_d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+        echo "remote_d6_audit_log=/tmp/fixture-d6-audit.txt"
         echo "remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE"
         echo "remote_d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence"
     } >"$run_dir/local-wrapper-summary.txt"
@@ -228,6 +230,9 @@ run_case() {
     local actual_build_machine_wakeup_packet_command
     local actual_build_machine_wakeup_freshness_result
     local actual_build_machine_wakeup_freshness_gaps
+    local actual_build_machine_wakeup_remote_d6_result
+    local actual_build_machine_wakeup_remote_d6_gap_count
+    local actual_build_machine_wakeup_remote_d6_next_step
     local actual_preflight_ready_check
     local actual_source_ref
     local actual_summary_source_ref
@@ -275,6 +280,9 @@ run_case() {
     actual_build_machine_wakeup_packet_command="$(summary_value mustang_018_build_machine_wakeup_packet_command "$status_file")"
     actual_build_machine_wakeup_freshness_result="$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
     actual_build_machine_wakeup_freshness_gaps="$(summary_value mustang_018_build_machine_wakeup_freshness_gaps "$status_file")"
+    actual_build_machine_wakeup_remote_d6_result="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$status_file")"
+    actual_build_machine_wakeup_remote_d6_gap_count="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$status_file")"
+    actual_build_machine_wakeup_remote_d6_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
     actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
     actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
@@ -294,6 +302,9 @@ run_case() {
     assert_eq "$name build-machine wakeup packet command" "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$actual_build_machine_wakeup_packet_command"
     assert_eq "$name build-machine wakeup freshness" CURRENT "$actual_build_machine_wakeup_freshness_result"
     assert_eq "$name build-machine wakeup freshness gaps" none "$actual_build_machine_wakeup_freshness_gaps"
+    assert_eq "$name build-machine wakeup remote d6 result" FAIL_D6_INCOMPLETE "$actual_build_machine_wakeup_remote_d6_result"
+    assert_eq "$name build-machine wakeup remote d6 gap count" 25 "$actual_build_machine_wakeup_remote_d6_gap_count"
+    assert_eq "$name build-machine wakeup remote d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_next_step"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
     assert_eq "$name summary source ref" fixture-source-ref "$actual_summary_source_ref"
