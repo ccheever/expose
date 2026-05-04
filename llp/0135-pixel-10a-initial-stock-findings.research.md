@@ -11,18 +11,21 @@
 
 This document is the admission notebook for the Pixel 10a Lavender lane
 (`P-LAVENDER`) in LLP 0134. It is intentionally not yet an Active stock finding:
-the attached physical unit has reported its stock Android identity, but it has
-not yet passed bootloader-side capture, unlock transition, or restore proof.
+the attached physical unit has reported its stock Android identity and a
+locked bootloader baseline, but it has not yet passed unlock transition or
+restore proof.
 
 The immediate job is to turn Pixel 10a from "stock Android ADB-visible on
 `build-machine`" into a documented, recoverable D6 experiment lane. Official
 Google factory and OTA source URLs are now recorded, and the current-build
 factory and OTA images are checksum-staged on `build-machine`; the matching
 factory zip is also unpacked into the standard factory-image layout. A
-host-side stock `init_boot` component analysis exists for the staged bundle.
-Until the remaining bootloader and restore facts are real evidence, P-LAVENDER
-must not run D6 probes, Pixel 10 Pro XL artifacts, flashing, or destructive
-storage work.
+host-side stock `init_boot` component analysis exists for the first staged
+bundle. A later bootloader-side capture showed newer fastboot-side
+bootloader/baseband versions, so the matching official `CP1A.260405.005`
+factory image is now staged too. Until unlock transition and restore proof are
+real evidence, P-LAVENDER must not run D6 probes, Pixel 10 Pro XL artifacts,
+flashing, or destructive storage work.
 
 ## Public Preflight
 
@@ -83,19 +86,19 @@ These are empty until captured from P-LAVENDER:
 | --- | --- | --- |
 | Transport serial | `5B281JEA315841` | stock admission capture |
 | ADB product/codename | `stallion` | `getprop ro.product.device` |
-| Fastboot product | unknown | pending already-visible fastboot or later bootloader capture |
+| Fastboot product | `stallion` | `20260504T002511Z-p-lavender-pre-unlock-locked` |
 | Retail model | Pixel 10a | `getprop ro.product.model` |
 | Stock build ID | `BD6A.251031.001.A4` | `getprop ro.build.id` |
 | Stock fingerprint | `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys` | `getprop ro.build.fingerprint` |
-| Active slot | `_a` from Android | `getprop ro.boot.slot_suffix`; fastboot current-slot pending |
-| Bootloader state | locked from Android | `getprop ro.boot.vbmeta.device_state`; bootloader capture pending |
+| Active slot | `_a` from Android; `b` from pre-unlock fastboot | Android stock capture; `fastboot getvar current-slot` |
+| Bootloader state | locked from Android; `unlocked=no` from pre-unlock fastboot | Android stock capture; `fastboot getvar unlocked` |
 | Verified boot state | green from Android | `getprop ro.boot.verifiedbootstate`; bootloader capture pending |
 | Flash lock state | `1` from Android | `getprop ro.boot.flash.locked`; bootloader capture pending |
-| Baseband | `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203` | Android stock capture; fastboot capture pending |
+| Baseband | Android capture: `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203`; pre-unlock fastboot: `g5400i-251201-260127-B-14784805` | Android stock capture; pre-unlock bootloader capture |
 | Display size/density | `1080x2424`, density `420` | `wm size`, `wm density`, `dumpsys display` |
 | Storage layout | Android by-name capture present | `/dev/block/by-name`; factory-image metadata pending |
-| Restore image | current-build factory/OTA images checksum-staged; factory bundle unpacked | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md`; build-machine restore-images and factory-images paths |
-| Restore proof | not proven | blocked until a Pixel 10a restore path is selected and tested |
+| Restore image | `CP1A.260405.005` factory image checksum-staged and unpacked; requirements match fastboot-side bootloader/baseband | `docs/d6-fleet/runs/20260504T002511Z-p-lavender-unlock-restore-attempt.md`; build-machine restore-images and factory-images paths |
+| Restore proof | not proven | blocked until physical recovery returns P-LAVENDER to ADB or fastboot |
 
 Additional stock properties:
 
@@ -153,6 +156,41 @@ No P-LAVENDER custom boot or persistent write is authorized until this document
 records bootloader-side facts, unlock transition behavior, and a physical-unit
 restore proof.
 
+An attended unlock/restore attempt on 2026-05-04 captured a passing
+fastboot-side locked baseline:
+
+- Run note:
+  `docs/d6-fleet/runs/20260504T002511Z-p-lavender-unlock-restore-attempt.md`
+- Bootloader-state path:
+  `/home/ccheever/expose-build/firmware/pixel-10a/bootloader-state/20260504T002511Z-p-lavender-pre-unlock-locked`
+- Result: product `stallion`, serial `5B281JEA315841`, `unlocked=no`, secure
+  `yes`, current slot `b`, bootloader `stallion-16.4-14791556`, baseband
+  `g5400i-251201-260127-B-14784805`, bootloader review `result=PASS`.
+
+The unlock command `fastboot -s 5B281JEA315841 flashing unlock` returned OKAY,
+then P-LAVENDER disappeared from both ADB and fastboot. Unlock completion is
+not proven. The next attended action is physical inspection/recovery to
+bootloader, then a fresh bootloader capture before any restore.
+
+Because the fastboot-side bootloader/baseband did not match the previously
+staged `BD6A.251031.001.A4` bundle, that bundle was not flashed. The matching
+official `CP1A.260405.005` factory image is staged at:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-cp1a.260405.005-factory-3ad1a9c1
+```
+
+Its full factory zip SHA-256 is verified:
+
+```text
+3ad1a9c15f8aaaffa69c985b43858ebdf94198ed04caa8ec99d0047ea9c2bc07
+```
+
+The staged bundle requires board `stallion`, bootloader
+`stallion-16.4-14791556`, and baseband
+`g5400i-251201-260127-B-14784805`, matching the pre-unlock bootloader
+capture.
+
 A future post-restore qualification capsule is prepared at
 `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`,
 but it is blocked by the same facts and requires a Pixel 10a-specific artifact
@@ -206,12 +244,12 @@ copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
 
 ## Next Updates
 
-1. Run the attended unlock/restore proof capsule:
-   `docs/d6-fleet/runs/20260504T000857Z-p-lavender-unlock-restore-proof.md`.
-2. Capture bootloader-side product, serial, slot, lock, bootloader, baseband,
-   and partition facts.
-3. Record the first restore proof or the exact attended blocker preventing it.
-4. Build and review a Pixel 10a-specific qualification smoke artifact only
+1. Physically recover P-LAVENDER to bootloader fastboot or Android transport.
+2. Capture bootloader-side unlock state after the unlock command.
+3. If unlocked, run the `CP1A.260405.005` restore proof; if still locked,
+   repeat unlock with screen confirmation.
+4. Record the first restore proof or the exact attended blocker preventing it.
+5. Build and review a Pixel 10a-specific qualification smoke artifact only
    after restore proof passes.
-5. Promote this LLP to Active only after the stock capture and restore path are
+6. Promote this LLP to Active only after the stock capture and restore path are
    real evidence, not public-report hypotheses.
