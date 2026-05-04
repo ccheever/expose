@@ -1,0 +1,387 @@
+#!/bin/bash
+# Expose OS - review a P-GREEN module/bind audit 018 run
+# @ref LLP 0134#p-green - the 018 audit must classify missing Pixel USB bind state before another role or rootfs experiment.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  scripts/review-p-green-module-bind-audit-018.sh [--wrapper-summary FILE | --run-summary FILE | --evidence-dir DIR]
+
+Reviews the future P-GREEN 018 read-only module/bind audit. The review checks
+the guarded runner summary, the inner Pixel no-handoff run summary, stock
+restore evidence, and the retained /metadata/aconfig expose-pixel-d4-018 files.
+
+This script is read-only. A positive downstream/HID/input signal is only a D4
+candidate; D6 still needs display text, shell input, persistence, recovery, and
+reproduction proof.
+
+Options:
+  --wrapper-summary FILE       Summary from run-p-green-module-bind-audit-018.sh.
+  --run-summary FILE           Inner run-pixel-10-pro-xl-d1b-prekeyboard summary.
+  --evidence-dir DIR           Postrestore evidence directory containing 018 files.
+  -h, --help                   Show this help.
+
+Environment:
+  EXPOSE_BUILD_ROOT            Defaults to $HOME/expose-build.
+  EXPECTED_SERIAL              Defaults to 63180DLCQ000AN.
+  EXPECTED_PRODUCT             Defaults to mustang.
+  EXPECTED_BUILD_FINGERPRINT   Defaults to CP1A.260405.005 mustang stock.
+EOF
+}
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+EXPECTED_SERIAL="${EXPECTED_SERIAL:-63180DLCQ000AN}"
+EXPECTED_PRODUCT="${EXPECTED_PRODUCT:-mustang}"
+EXPECTED_BUILD_FINGERPRINT="${EXPECTED_BUILD_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
+EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894}"
+EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749}"
+EXPECTED_STOCK_INIT_BOOT_SHA256="${EXPECTED_STOCK_INIT_BOOT_SHA256:-65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7}"
+WRAPPER_SUMMARY=""
+RUN_SUMMARY=""
+EVIDENCE_DIR=""
+POSITIONAL=()
+GAP_COUNT=0
+PASS_COUNT=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --wrapper-summary)
+            [ "$#" -ge 2 ] || { echo "ERROR: --wrapper-summary requires a value." >&2; exit 2; }
+            WRAPPER_SUMMARY="$2"
+            shift 2
+            ;;
+        --run-summary)
+            [ "$#" -ge 2 ] || { echo "ERROR: --run-summary requires a value." >&2; exit 2; }
+            RUN_SUMMARY="$2"
+            shift 2
+            ;;
+        --evidence-dir)
+            [ "$#" -ge 2 ] || { echo "ERROR: --evidence-dir requires a value." >&2; exit 2; }
+            EVIDENCE_DIR="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            POSITIONAL+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [ "${#POSITIONAL[@]}" -gt 1 ]; then
+    usage
+    exit 2
+fi
+
+summary_value_from() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+if [ "${#POSITIONAL[@]}" -eq 1 ]; then
+    if [ -d "${POSITIONAL[0]}" ]; then
+        EVIDENCE_DIR="${POSITIONAL[0]}"
+    elif [ -n "$(summary_value_from run_summary "${POSITIONAL[0]}")" ]; then
+        WRAPPER_SUMMARY="${POSITIONAL[0]}"
+    else
+        RUN_SUMMARY="${POSITIONAL[0]}"
+    fi
+fi
+
+if [ -z "$WRAPPER_SUMMARY" ] && [ -z "$RUN_SUMMARY" ] && [ -z "$EVIDENCE_DIR" ]; then
+    WRAPPER_SUMMARY="$(readlink -f "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/latest/summary.txt" 2>/dev/null || true)"
+fi
+
+summary_value() {
+    summary_value_from "$1" "$RUN_SUMMARY"
+}
+
+pass() {
+    PASS_COUNT=$((PASS_COUNT + 1))
+    printf 'PASS  %s - %s\n' "$1" "$2"
+}
+
+gap() {
+    GAP_COUNT=$((GAP_COUNT + 1))
+    printf 'GAP   %s - %s\n' "$1" "$2"
+}
+
+require_file() {
+    local path="$1"
+    local label="$2"
+
+    if [ -f "$path" ]; then
+        pass "$label" "$path"
+        return 0
+    fi
+    gap "$label" "missing:$path"
+    return 1
+}
+
+require_dir() {
+    local path="$1"
+    local label="$2"
+
+    if [ -d "$path" ]; then
+        pass "$label" "$path"
+        return 0
+    fi
+    gap "$label" "missing:$path"
+    return 1
+}
+
+value_equals() {
+    local label="$1"
+    local actual="$2"
+    local expected="$3"
+
+    if [ "$actual" = "$expected" ]; then
+        pass "$label" "$actual"
+    else
+        gap "$label" "expected=$expected actual=${actual:-missing}"
+    fi
+}
+
+value_nonempty() {
+    local label="$1"
+    local actual="$2"
+
+    if [ -n "$actual" ]; then
+        pass "$label" "$actual"
+    else
+        gap "$label" missing
+    fi
+}
+
+normalize_evidence_dir() {
+    local dir="$1"
+
+    if [ -d "$dir/metadata-aconfig" ]; then
+        printf '%s\n' "$dir/metadata-aconfig"
+    elif [ -d "$dir/aconfig" ]; then
+        printf '%s\n' "$dir/aconfig"
+    else
+        printf '%s\n' "$dir"
+    fi
+}
+
+path_for() {
+    printf '%s/expose-pixel-d4-018-%s.txt\n' "$ACONFIG_DIR" "$1"
+}
+
+file_has() {
+    local name="$1"
+    local pattern="$2"
+    local path
+
+    path="$(path_for "$name")"
+    [ -f "$path" ] && grep -E -i -q "$pattern" "$path"
+}
+
+any_file_has() {
+    local pattern="$1"
+    shift
+    local name
+
+    for name in "$@"; do
+        if file_has "$name" "$pattern"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+file_meaningful() {
+    local name="$1"
+    local path
+
+    path="$(path_for "$name")"
+    [ -s "$path" ] && ! grep -E -i -q 'open_errno=|missing|not found|^none$' "$path"
+}
+
+yes_no() {
+    if "$@"; then
+        echo yes
+    else
+        echo no
+    fi
+}
+
+postrestore_value() {
+    local run_key="$1"
+    local evidence_key="$2"
+    local value=""
+
+    if [ -n "$RUN_SUMMARY" ] && [ -f "$RUN_SUMMARY" ]; then
+        value="$(summary_value "$run_key")"
+    fi
+    if [ -z "$value" ] && [ -n "${EVIDENCE_SUMMARY:-}" ] && [ -f "$EVIDENCE_SUMMARY" ]; then
+        value="$(summary_value_from "$evidence_key" "$EVIDENCE_SUMMARY")"
+    fi
+    printf '%s\n' "$value"
+}
+
+classify() {
+    if [ "$marker_done" != yes ]; then
+        echo "INCOMPLETE_MISSING_018_DONE_MARKER"
+    elif [ "$downstream" = yes ] && { [ "$hid" = yes ] || [ "$input" = yes ]; }; then
+        echo "PROOF_D4_KEYBOARD_CANDIDATE_REVIEW"
+    elif [ "$usb_comm_true" = yes ]; then
+        echo "USB_COMM_TRUE_NO_DOWNSTREAM_REVIEW"
+    elif [ "$gcpm_present" = no ] || [ "$tcpm_present" = no ] || [ "$max77759_bind_present" = no ]; then
+        echo "BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN"
+    elif [ "$xhci_present" = yes ] && [ "$downstream" = no ] && [ "$hid" = no ] && [ "$input" = no ]; then
+        echo "BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM"
+    else
+        echo "BIND_AUDIT_INCONCLUSIVE_REVIEW"
+    fi
+}
+
+echo "P-GREEN Module/Bind Audit 018 Review"
+echo "expected_serial=$EXPECTED_SERIAL"
+echo "expected_product=$EXPECTED_PRODUCT"
+
+if [ -n "$WRAPPER_SUMMARY" ]; then
+    echo "wrapper_summary=$WRAPPER_SUMMARY"
+    if require_file "$WRAPPER_SUMMARY" wrapper_summary; then
+        value_equals wrapper_result "$(summary_value_from result "$WRAPPER_SUMMARY")" MODULE_BIND_AUDIT_018_RUN_COMPLETE_REVIEW_REQUIRED
+        value_equals wrapper_qualification_result "$(summary_value_from qualification_result "$WRAPPER_SUMMARY")" PASS_QUALIFICATION_SMOKE
+        value_equals wrapper_probe_init_boot_status "$(summary_value_from probe_init_boot_status "$WRAPPER_SUMMARY")" pass
+        value_equals wrapper_probe_boot_status "$(summary_value_from probe_boot_status "$WRAPPER_SUMMARY")" pass
+        value_equals wrapper_stock_init_boot_status "$(summary_value_from stock_init_boot_status "$WRAPPER_SUMMARY")" pass
+        RUN_SUMMARY="$(summary_value_from run_summary "$WRAPPER_SUMMARY")"
+    fi
+fi
+
+if [ -n "$RUN_SUMMARY" ]; then
+    echo "run_summary=$RUN_SUMMARY"
+    if require_file "$RUN_SUMMARY" run_summary; then
+        value_equals run_result "$(summary_value result)" done
+        value_equals android_serial "$(summary_value android_serial)" "$EXPECTED_SERIAL"
+        value_equals fastboot_serial "$(summary_value fastboot_serial)" "$EXPECTED_SERIAL"
+        value_equals probe_init_boot_image_sha256 "$(summary_value probe_init_boot_image_sha256)" "$EXPECTED_PROBE_INIT_BOOT_SHA256"
+        value_equals probe_boot_image_sha256 "$(summary_value probe_boot_image_sha256)" "$EXPECTED_PROBE_BOOT_SHA256"
+        value_equals stock_init_boot_image_sha256 "$(summary_value stock_init_boot_image_sha256)" "$EXPECTED_STOCK_INIT_BOOT_SHA256"
+        value_equals preflight_product "$(summary_value preflight_product)" "$EXPECTED_PRODUCT"
+        value_equals no_handoff_fastboot_return "$(summary_value no_handoff_fastboot_return)" 1
+        value_equals restore_stock_init_boot_begin "$(summary_value restore_stock_init_boot_begin)" 1
+        value_equals fastboot_return_product "$(summary_value fastboot_return_product)" "$EXPECTED_PRODUCT"
+        EVIDENCE_DIR="$(summary_value postrestore_evidence_dir)"
+    fi
+fi
+
+if [ -z "$EVIDENCE_DIR" ]; then
+    gap postrestore_evidence_dir missing
+else
+    echo "evidence_dir=$EVIDENCE_DIR"
+    require_dir "$EVIDENCE_DIR" postrestore_evidence_dir
+fi
+
+EVIDENCE_SUMMARY="$EVIDENCE_DIR/summary.txt"
+if [ -n "$EVIDENCE_DIR" ] && [ -d "$EVIDENCE_DIR" ]; then
+    require_file "$EVIDENCE_SUMMARY" postrestore_evidence_summary
+    value_equals postrestore_adb_state "$(postrestore_value postrestore_adb_state adb_state)" device
+    value_equals postrestore_boot_completed "$(postrestore_value postrestore_boot_completed boot_completed)" 1
+    value_equals postrestore_build_fingerprint "$(postrestore_value postrestore_build_fingerprint build_fingerprint)" "$EXPECTED_BUILD_FINGERPRINT"
+    value_nonempty postrestore_proc_version "$(postrestore_value postrestore_proc_version proc_version)"
+    value_equals evidence_serial "$(summary_value_from serial "$EVIDENCE_SUMMARY")" "$EXPECTED_SERIAL"
+fi
+
+ACONFIG_DIR="$(normalize_evidence_dir "$EVIDENCE_DIR")"
+echo "aconfig_dir=$ACONFIG_DIR"
+if ! require_dir "$ACONFIG_DIR" retained_018_aconfig_dir; then
+    echo
+    echo "pass_count=$PASS_COUNT"
+    echo "gap_count=$GAP_COUNT"
+    echo "result=FAIL_REVIEW_GAPS"
+    exit 1
+fi
+
+for required_name in \
+    module-bind-audit-phase \
+    proc-modules-t8 \
+    sys-module-t8 \
+    sys-bus-t8 \
+    sys-class-t8 \
+    platform-drivers-t8 \
+    platform-devices-t8 \
+    spmi-drivers-t8 \
+    spmi-devices-t8 \
+    power-supply-t8 \
+    typec-class-t8 \
+    usb-role-class-t8 \
+    usb-devices-t8 \
+    input-t8 \
+    hidraw-t8 \
+    proc-modules-t28 \
+    power-supply-t28 \
+    typec-class-t28 \
+    usb-role-class-t28 \
+    usb-devices-t28 \
+    input-t28 \
+    hidraw-t28 \
+    kmsg-module \
+    kmsg-probe \
+    kmsg-tcpm \
+    kmsg-max777 \
+    kmsg-usb-comm
+do
+    require_file "$(path_for "$required_name")" "retained_$required_name"
+done
+
+marker_done="$(yes_no file_has module-bind-audit-phase 'phase=done')"
+google_charger_module="$(yes_no any_file_has 'google[_-]charger|google,charger' proc-modules-t8 proc-modules-t28 sys-module-t8 sys-module-t28 kmsg-google-charger)"
+max777_module="$(yes_no any_file_has 'max777|tcpci|maxim' proc-modules-t8 proc-modules-t28 sys-module-t8 sys-module-t28 kmsg-max777 kmsg-tcpci)"
+gcpm_present="$(yes_no any_file_has 'gcpm' power-supply-t8 power-supply-t28 gcpm-dir-t8 kmsg-gcpm)"
+tcpm_present="$(yes_no any_file_has 'tcpm-source-psy-spmi-max77759tcpc|tcpm' power-supply-t8 power-supply-t28 tcpm-psy-dir-t8 kmsg-tcpm)"
+max77759_bind_present="$(yes_no any_file_has 'max77759|spmi.*4|role-switch' drv-max77759tcpc-t8 role-tcpc-device-t8 usb-role-class-t8 usb-role-class-t28 kmsg-max777)"
+typec_present="$(yes_no any_file_has 'port0|typec' typec-class-t8 typec-class-t28 port0-dir-t8 kmsg-typec)"
+xhci_present="$(yes_no any_file_has 'xhci-hcd|usb1|usb2|1-0:1\\.0|2-0:1\\.0' usb-devices-t8 usb-devices-t28 xhci-nested-t8 drv-xhci-hcd-t8 kmsg-xhci)"
+downstream="$(yes_no any_file_has '(^|[[:space:]])[12]-[1-9]' usb-devices-t8 usb-devices-t28)"
+hid="$(yes_no any_file_has 'hidraw[0-9]|hid-generic|usbhid|hid' hidraw-t8 hidraw-t28 kmsg-hid)"
+input="$(yes_no any_file_has 'event[0-9]|input[0-9]' input-t8 input-t28)"
+usb_comm_true="$(yes_no any_file_has 'usb_comm.*(true|1)|comm.*capable.*(true|1)' kmsg-usb-comm kmsg-tcpm kmsg-max777)"
+verdict="$(classify)"
+
+echo
+echo "marker_done=$marker_done"
+echo "google_charger_module=$google_charger_module"
+echo "max777_module=$max777_module"
+echo "gcpm_present=$gcpm_present"
+echo "tcpm_present=$tcpm_present"
+echo "max77759_bind_present=$max77759_bind_present"
+echo "typec_present=$typec_present"
+echo "xhci_present=$xhci_present"
+echo "downstream=$downstream"
+echo "hid=$hid"
+echo "input=$input"
+echo "usb_comm_true=$usb_comm_true"
+echo "verdict=$verdict"
+echo "pass_count=$PASS_COUNT"
+echo "gap_count=$GAP_COUNT"
+
+if [ "$GAP_COUNT" -ne 0 ]; then
+    echo "result=FAIL_REVIEW_GAPS"
+    exit 1
+fi
+
+case "$verdict" in
+    PROOF_D4_KEYBOARD_CANDIDATE_REVIEW|USB_COMM_TRUE_NO_DOWNSTREAM_REVIEW)
+        echo "result=PASS_018_POSITIVE_USB_DELTA_REVIEW_REQUIRED"
+        ;;
+    BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN|BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM|BIND_AUDIT_INCONCLUSIVE_REVIEW)
+        echo "result=PASS_018_BIND_AUDIT_CLASSIFIED"
+        ;;
+    *)
+        echo "result=FAIL_018_INCOMPLETE"
+        exit 1
+        ;;
+esac

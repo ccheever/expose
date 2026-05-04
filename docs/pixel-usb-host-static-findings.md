@@ -1049,3 +1049,6 @@ with `gate_gap_count=0` and
 current non-expired P-GREEN board claims and build-machine filesystem locks
 before any device command. The current execute preflight stopped as
 `BLOCKED_BOARD_CLAIM_NOT_P_GREEN` because `operator` is claimed by N-CLEAR.
+`scripts/review-p-green-module-bind-audit-018.sh` is ready to classify the
+future retained evidence as a positive USB delta, missing power/TCPCI bind
+chain, complete bind chain with the same split, or incomplete review bundle.

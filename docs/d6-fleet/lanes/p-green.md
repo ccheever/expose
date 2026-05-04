@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T08:44:48Z
+Updated: 2026-05-04T08:51:13Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -28,7 +28,7 @@ stack report `usb_comm=true`, before the next phone run.
 
 ## Next Work
 
-- Next unattended: review only if new cross-lane evidence lands. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`, and the guarded runner dry-run passed artifact/qualification gates, so the next phone run can explain missing `gcpm`/TCPCI/MAX77759 `usb_comm=true` before any new role writes.
+- Next unattended: review only if new cross-lane evidence lands. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`, the guarded runner dry-run passed artifact/qualification gates, and the 018 reviewer is ready to classify the retained bind evidence immediately after a future run.
 - Next semi-attended: `p-green-pixel-usb-module-bind-audit-018-readonly` is prepared but not queued while another lane owns the operator/powered hub. `scripts/run-p-green-module-bind-audit-018.sh` blocks execution unless current board rows and filesystem locks name P-GREEN, and the current execute preflight stops at the N-CLEAR `operator` claim before any device command.
 - Next attended: no Green phone run queued. The next attended Green run must use a different source-backed USB variable or instrumentation target, not a repeat of the MAX77759 force-path handoff.
 - Next aggressive/sacrificial: the D6 metadata-rootfs shell wrapper is staged but remains blocked on keyboard proof, Pixel rootfs target sign-off, destructive-write board claims, a fresh pre-write snapshot, and explicit approval.
@@ -88,6 +88,7 @@ stack report `usb_comm=true`, before the next phone run.
 | 2026-05-04T08:13:29Z | MAX77759 handoff reviewed | negative, stock-restored | `docs/d6-fleet/runs/20260504T081329Z-p-green-max77759-review-result.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260504T043545Z` | Corrected the read-only reviewer/comparator to understand `metadata-aconfig/` bundles and postrestore evidence-summary fallback, then reviewed the attended Green handoff: `pass_count=34`, `gap_count=0`, `result=FAIL_MATCHES_BASELINE_SPLIT`; candidate verdict matches P-MUSTANG 017 with host role, normal orientation, xHCI/root hubs, no downstream, no HID/input, and no `usb_comm_true` |
 | 2026-05-04T08:25:06Z | module/bind audit 018 artifact | host-only packaged | `docs/d6-fleet/runs/20260504T082506Z-p-green-module-bind-audit-018-prep.md` / `/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img` | Added and built a read-only retained-evidence payload for the next Green Pixel USB probe: `init_boot.img` sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`; no role writes, no storage/rootfs mutation, and durable module/probe/bind, `gcpm`, TCPCI/MAX77759, Type-C, DWC3/xHCI, HID/input, and kmsg state at t+8/t+28; no phone command run |
 | 2026-05-04T08:44:48Z | module/bind audit 018 runner | dry-run ready, execution guarded | `docs/d6-fleet/runs/20260504T082506Z-p-green-module-bind-audit-018-prep.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T084448Z/summary.txt` | Added `scripts/run-p-green-module-bind-audit-018.sh`; build-machine dry-run returned `gate_gap_count=0` and `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; a guarded execute preflight wrote `BLOCKED_BOARD_CLAIM_NOT_P_GREEN` and stopped before device commands because `operator` is claimed by N-CLEAR |
+| 2026-05-04T08:51:13Z | module/bind audit 018 reviewer | ready, host-only | `docs/d6-fleet/runs/20260504T085113Z-p-green-module-bind-audit-018-reviewer.md` / `scripts/review-p-green-module-bind-audit-018.sh` | Added a read-only reviewer for the future 018 run. It fails cleanly against the dry-run-only wrapper as `FAIL_REVIEW_GAPS`, and a synthetic complete retained-evidence fixture returns `PASS_018_BIND_AUDIT_CLASSIFIED`; no phone command run |
 
 ## Risks
 
