@@ -182,6 +182,7 @@ if [ "$summary_kind" = wrapper ]; then
     remote_green_018_review_phone_run_authorized="$(value_or_missing remote_green_module_bind_audit_018_review_phone_run_authorized "$SUMMARY_FILE")"
     local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
     local_packet_summary="$(value_or_missing local_packet_summary "$SUMMARY_FILE")"
+    local_d6_log="$(value_or_missing local_d6_audit_log "$SUMMARY_FILE")"
     local_d6_gap_file="$(value_or_missing local_d6_audit_gap_file "$SUMMARY_FILE")"
     local_d6_gap_summary_file="$(value_or_missing local_d6_audit_gap_summary_file "$SUMMARY_FILE")"
 else
@@ -244,6 +245,7 @@ else
     local_run_dir="$(value_or_missing run_dir "$SUMMARY_FILE")"
     local_packet_summary="$(value_or_missing summary_file "$SUMMARY_FILE")"
     [ "$local_packet_summary" != missing ] || local_packet_summary="$SUMMARY_FILE"
+    local_d6_log="$(value_or_missing d6_audit_log "$SUMMARY_FILE")"
     local_d6_gap_file="$(value_or_missing d6_audit_gap_file "$SUMMARY_FILE")"
     local_d6_gap_summary_file="$(value_or_missing d6_audit_gap_summary_file "$SUMMARY_FILE")"
 fi
@@ -269,6 +271,12 @@ if [ -f "$local_packet_summary" ]; then
     local_packet_summary_exists=yes
 else
     local_packet_summary_exists=no
+fi
+
+if [ -f "$local_d6_log" ]; then
+    local_d6_log_exists=yes
+else
+    local_d6_log_exists=no
 fi
 
 if [ -f "$local_d6_gap_file" ]; then
@@ -386,6 +394,8 @@ remote_green_module_bind_audit_018_review_phone_run_authorized=$remote_green_018
 local_run_dir=$local_run_dir
 local_packet_summary=$local_packet_summary
 local_packet_summary_exists=$local_packet_summary_exists
+local_d6_audit_log=$local_d6_log
+local_d6_audit_log_exists=$local_d6_log_exists
 local_d6_audit_gap_file=$local_d6_gap_file
 local_d6_audit_gap_file_exists=$local_d6_gap_file_exists
 local_d6_audit_gap_summary_file=$local_d6_gap_summary_file

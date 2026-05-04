@@ -274,6 +274,7 @@ write_current_wakeup_wrapper() {
 
     mkdir -p "$run_dir"
     : >"$run_dir/summary.txt"
+    : >"$run_dir/status-d6-audit.txt"
     : >"$run_dir/d6-audit-gaps.txt"
     : >"$run_dir/d6-audit-gap-summary.txt"
     {
@@ -282,6 +283,7 @@ write_current_wakeup_wrapper() {
         echo "sync_remote=yes"
         echo "local_run_dir=$run_dir"
         echo "local_packet_summary=$run_dir/summary.txt"
+        echo "local_d6_audit_log=$run_dir/status-d6-audit.txt"
         echo "local_d6_audit_gap_file=$run_dir/d6-audit-gaps.txt"
         echo "local_d6_audit_gap_summary_file=$run_dir/d6-audit-gap-summary.txt"
         echo "remote_packet_result=BLOCKED_OPERATOR_OR_CLAIMS"
@@ -442,6 +444,7 @@ run_case() {
     local actual_build_machine_wakeup_remote_d6_gap_count
     local actual_build_machine_wakeup_remote_d6_audit_next_step
     local actual_build_machine_wakeup_remote_d6_next_step
+    local actual_build_machine_wakeup_local_d6_log
     local actual_build_machine_wakeup_remote_other_lane_holders
     local actual_build_machine_wakeup_remote_green_lane_status
     local actual_build_machine_wakeup_remote_green_next_operator_action
@@ -522,6 +525,7 @@ run_case() {
     actual_build_machine_wakeup_remote_d6_gap_count="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$status_file")"
     actual_build_machine_wakeup_remote_d6_audit_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$status_file")"
     actual_build_machine_wakeup_remote_d6_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
+    actual_build_machine_wakeup_local_d6_log="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$status_file")"
     actual_build_machine_wakeup_remote_other_lane_holders="$(summary_value mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$status_file")"
     actual_build_machine_wakeup_remote_green_lane_status="$(summary_value mustang_018_build_machine_wakeup_remote_green_lane_status "$status_file")"
     actual_build_machine_wakeup_remote_green_next_operator_action="$(summary_value mustang_018_build_machine_wakeup_remote_green_next_operator_action "$status_file")"
@@ -576,6 +580,7 @@ run_case() {
     assert_eq "$name build-machine wakeup remote d6 gap count" 25 "$actual_build_machine_wakeup_remote_d6_gap_count"
     assert_eq "$name build-machine wakeup remote d6 audit next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_audit_next_step"
     assert_eq "$name build-machine wakeup remote d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_next_step"
+    assert_eq "$name build-machine wakeup local d6 log" "$TMP_ROOT/build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20990101T020202Z/status-d6-audit.txt" "$actual_build_machine_wakeup_local_d6_log"
     assert_eq "$name build-machine wakeup remote other lane" P-GREEN "$actual_build_machine_wakeup_remote_other_lane_holders"
     assert_eq "$name build-machine wakeup remote green lane" BLOCKED_TARGET_ABSENT "$actual_build_machine_wakeup_remote_green_lane_status"
     assert_eq "$name build-machine wakeup remote green action" connect_green_to_build_machine_or_enter_bootloader "$actual_build_machine_wakeup_remote_green_next_operator_action"

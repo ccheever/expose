@@ -40,6 +40,7 @@ D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_b
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
 mkdir -p "$RUN_DIR"
 
+touch "$RUN_DIR/status-d6-audit.txt"
 touch "$RUN_DIR/d6-audit-gaps.txt"
 touch "$RUN_DIR/d6-audit-gap-summary.txt"
 
@@ -109,6 +110,7 @@ wrapper_source_ref=fixture-current-source-ref
 sync_remote=yes
 local_run_dir=$RUN_DIR
 local_packet_summary=$RUN_DIR/summary.txt
+local_d6_audit_log=$RUN_DIR/status-d6-audit.txt
 local_d6_audit_gap_file=$RUN_DIR/d6-audit-gaps.txt
 local_d6_audit_gap_summary_file=$RUN_DIR/d6-audit-gap-summary.txt
 remote_packet_result=BLOCKED_OPERATOR_OR_CLAIMS
@@ -205,6 +207,8 @@ assert_eq current_remote_d6_next attended_018_module_bind_audit_before_rootfs_pe
 assert_eq current_d6_completion FAIL "$(summary_value remote_d6_completion_audit_status "$OUT_CURRENT")"
 assert_eq current_d6_missing manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_completion_missing_requirements "$OUT_CURRENT")"
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
+assert_eq current_local_d6_log "$RUN_DIR/status-d6-audit.txt" "$(summary_value local_d6_audit_log "$OUT_CURRENT")"
+assert_eq current_local_d6_log_exists yes "$(summary_value local_d6_audit_log_exists "$OUT_CURRENT")"
 assert_eq current_candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$OUT_CURRENT")"
 assert_eq current_candidate_ready 0 "$(summary_value remote_candidate_scan_ready "$OUT_CURRENT")"
 assert_eq current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_CURRENT")"
