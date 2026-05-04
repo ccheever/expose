@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:31:52Z
+Updated: 2026-05-04T01:33:54Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -57,6 +57,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:16:33Z | P-MUSTANG rootfs bundle audit | host-side prep, D6 still blocked | `docs/d6-fleet/runs/20260504T011633Z-p-mustang-rootfs-bundle-audit.md` | Built and reviewed a Porcelain-targeted metadata-rootfs bundle; reviewer returned `PASS` with `pass_count=38`, but the D6 auditor over retained 017 still returned `FAIL_D6_INCOMPLETE` with `gap_count=29`; stock Android read-only check returned `adb_state=device`, `sys.boot_completed=1` |
 | 2026-05-04T01:22:11Z | Green MAX77759 artifact intake | ready gate prep, still blocked | `docs/d6-fleet/runs/20260504T012211Z-p-mustang-green-max77759-artifact-intake.md` | Filled the blocked Porcelain replication capsule with exact P-GREEN host-only MAX77759 artifact paths/hashes and source refs; build-machine scanner still returned `NO_READY_CANDIDATES`, so P-MUSTANG remains parked until a reviewed Green phone result passes the gate and the board assigns replication |
 | 2026-05-04T01:28:16Z | MAX77759 intake checker | ready, current gate blocked | `docs/d6-fleet/runs/20260504T012816Z-p-mustang-max77759-intake-checker.md` | Added `scripts/check-p-mustang-max77759-intake.sh`, a read-only build-machine checker that validates the Green MAX77759 artifact hashes, reviews the P-MUSTANG rootfs bundle, runs the replication scanner, and reports `BLOCKED_NO_READY_GREEN_CANDIDATE` until a real candidate appears; synthetic downstream+HID/input fixture returned `READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL` |
+| 2026-05-04T01:33:54Z | Green MTP-only monitor | blocked, no phone run | `docs/d6-fleet/runs/20260504T013354Z-p-mustang-green-mtp-monitor.md` | Consumed P-GREEN's passive USB inventory showing Green is present as MTP-only but absent from ADB/fastboot; P-MUSTANG intake checker still returns `BLOCKED_NO_READY_GREEN_CANDIDATE`, so Porcelain remains parked |
 
 ## Risks
 
