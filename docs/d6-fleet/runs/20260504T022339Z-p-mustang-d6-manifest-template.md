@@ -31,14 +31,14 @@ retained 017 baseline and the reviewed P-MUSTANG rootfs bundle must fail:
 ```sh
 cd /home/ccheever/projects/expose-p-mustang-main
 ./scripts/audit-p-mustang-d6-completion.sh \
-  --manifest /tmp/p-mustang-d6-claimed-run.manifest.template \
+  --manifest docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template \
   --rootfs-bundle /home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit
 ```
 
 Result:
 
 ```text
-PASS  manifest_present - /tmp/p-mustang-d6-claimed-run.manifest.template
+PASS  manifest_present - docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template
 PASS  manifest:lane - P-MUSTANG
 PASS  manifest:serial - 58160DLCQ001ZL
 PASS  manifest:product - mustang
