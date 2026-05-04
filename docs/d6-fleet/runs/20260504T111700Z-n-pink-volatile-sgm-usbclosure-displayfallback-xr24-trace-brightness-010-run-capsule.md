@@ -195,4 +195,5 @@ After the drill and stock restore:
 Only after this run proves visible keyboard shell input should N-PINK promote a
 Pink metadata-rootfs candidate. The prepared `011` metadata image still
 requires target sign-off, destructive-write claims, a pre-write metadata
-snapshot, and a refreshed destructive run capsule.
+snapshot, and a final reread of
+`docs/d6-fleet/runs/20260504T113357Z-n-pink-metadata-rootfs-brightness-011-destructive-capsule.md`.

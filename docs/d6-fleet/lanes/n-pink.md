@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T11:32:20Z
+Updated: 2026-05-04T11:35:49Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -33,7 +33,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 - Next unattended: keep the `usbclosure-displayfallback-xr24-trace-brightness-010` staged artifact and status evidence current; no unattended phone work while the operator is asleep.
 - Next semi-attended: none for the current keyboard shell path; screen/keyboard typing is attended.
 - Next attended: after the operator is available and Pink claims are fresh, run `n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010` using `docs/d6-fleet/runs/20260504T111700Z-n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-run-capsule.md`; use `-FastbootWaitSeconds 600` and do not repeat `-sgm-003`, `sgm-modefix-004`, `006`, `007`, or `009` unchanged.
-- Next aggressive/sacrificial: first Pink metadata/rootfs validation only after a distinct volatile shell path passes, target sign-off, board destructive-write claim, recovery preflight, and a refreshed destructive capsule naming `bootimg-d6-pink-current-rm69260-keyboard-shell-sgm-metadata-rootfs-brightness-011` or a successor artifact.
+- Next aggressive/sacrificial: first Pink metadata/rootfs validation only after a distinct volatile shell path passes, target sign-off, board destructive-write claim, recovery preflight, and the blocked destructive capsule `docs/d6-fleet/runs/20260504T113357Z-n-pink-metadata-rootfs-brightness-011-destructive-capsule.md` is reread and refreshed if stale.
 - Work explicitly not worth repeating: the current `-sgm-003` and `sgm-modefix-004` volatile keyboard-shell runs unchanged; Pink/Windows same-boot endpoint polish unless it directly enables an installed-mode D6 attempt; broad service-tool exploration unrelated to recovery; destructive writes without target sign-off, board claim, and recovery preflight.
 
 ## Evidence
@@ -94,6 +94,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T11:17:00Z | `n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-build` | positive build/stage, no phone | `docs/d6-fleet/runs/20260504T111700Z-n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-build-stage.md` | Built and staged the Pink volatile SGM USB/display closure with the XR24/trace shell plus primer-matched `brightness=16383` atomic request; Windows expanded `boot.img` SHA is `4a2cecd4472487fa89370c01b7c8f3cd0f8429d70f860c679b4a7791ca0d31c8`; read-only status check found no pollers and no matching drill/zip evidence yet. |
 | 2026-05-04T11:17:00Z | `n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-run-capsule` | ready, attended blocked | `docs/d6-fleet/runs/20260504T111700Z-n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-run-capsule.md` | Wrote the attended capsule and guarded runner wrapper for staged `010`; it must not run while the operator is asleep and requires fresh Pink board claims/locks. |
 | 2026-05-04T11:23:39Z | `n-pink-sgm-metadata-rootfs-brightness-011-build` | positive build-only, phone blocked | `docs/d6-fleet/runs/20260504T112339Z-n-pink-sgm-metadata-rootfs-brightness-011-build-stage.md` | Built a Pink metadata-rootfs successor to `008` with the same embedded rootfs manifest plus the brightness-capable payload tool from `010`; SHA is `ba15ce3dd3ecce45663b8942a98f8f6b5e435f4d7f920758fbb24a807f03dbc1`; it is not staged to Windows, and follow-up status `20260504T113220Z` still reports `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`, no pollers, and no matching volatile drill/zip evidence. |
+| 2026-05-04T11:33:57Z | `n-pink-metadata-rootfs-brightness-011-destructive-capsule` | blocked destructive capsule | `docs/d6-fleet/runs/20260504T113357Z-n-pink-metadata-rootfs-brightness-011-destructive-capsule.md` | Refreshed the later Pink metadata-rootfs destructive capsule to name candidate `011`, its SHA, Windows staging path, required claims, pre-write snapshot, proof, recovery, and post-run evidence. Follow-up status `20260504T113549Z` reports this capsule as `later_destructive_capsule`; it remains blocked and was not staged or run. |
 
 ## Risks
 

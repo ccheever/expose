@@ -45,7 +45,7 @@ METADATA_SHA="ba15ce3dd3ecce45663b8942a98f8f6b5e435f4d7f920758fbb24a807f03dbc1"
 WINDOWS_VOLATILE_PATH="${N_PINK_WINDOWS_VOLATILE_PATH:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010\\boot.img}"
 
 VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T111700Z-n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-run-capsule.md"
-DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md"
+DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T113357Z-n-pink-metadata-rootfs-brightness-011-destructive-capsule.md"
 AUDITOR_SCRIPT="scripts/audit-n-pink-d6-completion.sh"
 ROOTFS_REVIEWER="scripts/review-nothing-d6-metadata-rootfs-bundle.sh"
 METADATA_COLLECTOR="scripts/collect-nothing-d6-metadata-rootfs-evidence.sh"
