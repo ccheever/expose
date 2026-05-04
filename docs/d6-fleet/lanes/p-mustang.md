@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:09:13Z
+Updated: 2026-05-04T01:11:13Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -52,6 +52,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T00:58:34Z | scanner reason parser fix | ready, no phone run | `docs/d6-fleet/runs/20260504T005834Z-p-mustang-scanner-reason-parser-fix.md` | Fixed scanner field parsing so `gate_reason` values containing `=` remain intact; post-fix build-machine scan preserved `usb_comm=true` and still returned `NO_READY_CANDIDATES`, exit `3` |
 | 2026-05-04T01:02:21Z | D6 completion auditor | ready, no phone run | `docs/d6-fleet/runs/20260504T010221Z-p-mustang-d6-completion-auditor.md` | Added `scripts/audit-p-mustang-d6-completion.sh`, a read-only LLP 0120 completion audit for future Porcelain claims; current retained 017 evidence returns `FAIL_D6_INCOMPLETE`, with no downstream/HID/input and no P-MUSTANG rootfs/reproduction manifest |
 | 2026-05-04T01:09:13Z | controlled replication audit path | ready, no phone run | `docs/d6-fleet/runs/20260504T010913Z-p-mustang-replication-audit-path.md` | Updated the blocked controlled-replication capsule to require the replication gate and D6 completion auditor before any future Porcelain D6 claim; `bash -n`/`diff --check` passed and current build-machine retained 017 audit still returns `FAIL_D6_INCOMPLETE`, exit `3` |
+| 2026-05-04T01:11:13Z | Green MAX77759 wrapper monitor | still blocked | `docs/d6-fleet/runs/20260504T011113Z-p-mustang-green-wrapper-monitor.md` | Reviewed P-GREEN's build-only MAX77759 `init_boot` wrapper package from commit `2c6bdb2`; it adds a future attended Green artifact but is not phone-approved and provides no candidate evidence for Porcelain; current P-MUSTANG scanner still returns `NO_READY_CANDIDATES`, exit `3` |
 
 ## Risks
 
