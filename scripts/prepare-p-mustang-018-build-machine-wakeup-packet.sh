@@ -260,6 +260,7 @@ fi
     echo "local_run_dir=$LOCAL_RUN_DIR"
     echo "local_packet_summary=$REMOTE_PACKET_SUMMARY"
     echo "local_wrapper_summary=$LOCAL_WRAPPER_SUMMARY"
+    echo "local_freshness_check_command=./scripts/check-p-mustang-018-wakeup-packet-current.sh --summary $LOCAL_WRAPPER_SUMMARY"
     if [ -f "$LOCAL_D6_AUDIT_LOG" ]; then
         echo "local_d6_audit_log=$LOCAL_D6_AUDIT_LOG"
     else

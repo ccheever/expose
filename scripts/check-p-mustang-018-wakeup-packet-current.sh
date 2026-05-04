@@ -1,0 +1,225 @@
+#!/bin/bash
+# Expose OS - verify the mirrored P-MUSTANG wake-up packet matches the current checkout.
+# @ref LLP 0134#p-mustang - Porcelain packet freshness is host-side bookkeeping; phone work remains attended and claim-gated.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/check-p-mustang-018-wakeup-packet-current.sh [options]
+
+Checks a local P-MUSTANG build-machine wake-up packet wrapper summary for
+source-ref freshness and required no-device handoff artifacts. This script only
+reads local files and git metadata; it does not run adb, fastboot, SSH, board
+edits, lock creation, say, or phone commands.
+
+Options:
+  --summary FILE              Local wrapper summary to check.
+                              Default: $EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt
+  --expected-source-ref REF   Expected current source ref. Default: local git HEAD.
+  --allow-unsynced            Do not require sync_remote=yes.
+  -h, --help                  Show this help.
+
+Environment:
+  EXPOSE_BUILD_ROOT           Build artifact root. Default: $HOME/expose-build.
+  P_MUSTANG_EXPECTED_SOURCE_REF
+                              Source-ref override for tests.
+EOF
+}
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+SUMMARY_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt"
+EXPECTED_SOURCE_REF="${P_MUSTANG_EXPECTED_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
+REQUIRE_SYNC_REMOTE=yes
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+value_or_missing() {
+    local key="$1"
+    local file="$2"
+    local value
+
+    value="$(summary_value "$key" "$file")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+    else
+        printf 'missing\n'
+    fi
+}
+
+append_csv() {
+    local current="$1"
+    local value="$2"
+
+    if [ -z "$current" ]; then
+        printf '%s\n' "$value"
+    else
+        printf '%s,%s\n' "$current" "$value"
+    fi
+}
+
+yn() {
+    if [ "$1" = "$2" ]; then
+        printf 'yes\n'
+    else
+        printf 'no\n'
+    fi
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --summary)
+            [ "$#" -ge 2 ] || { echo "ERROR: --summary requires a value." >&2; exit 2; }
+            SUMMARY_FILE="$2"
+            shift 2
+            ;;
+        --expected-source-ref)
+            [ "$#" -ge 2 ] || { echo "ERROR: --expected-source-ref requires a value." >&2; exit 2; }
+            EXPECTED_SOURCE_REF="$2"
+            shift 2
+            ;;
+        --allow-unsynced)
+            REQUIRE_SYNC_REMOTE=no
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+if [ -z "$EXPECTED_SOURCE_REF" ]; then
+    EXPECTED_SOURCE_REF=missing
+fi
+
+if [ ! -f "$SUMMARY_FILE" ]; then
+    cat <<EOF
+packet_freshness_result=MISSING_SUMMARY
+phone_run_authorized=no
+touches_phone=no
+mutates_board=no
+mutates_locks=no
+summary_file=$SUMMARY_FILE
+expected_source_ref=$EXPECTED_SOURCE_REF
+freshness_gap_count=1
+freshness_gaps=summary_missing
+EOF
+    exit 3
+fi
+
+wrapper_result="$(value_or_missing wrapper_result "$SUMMARY_FILE")"
+wrapper_source_ref="$(value_or_missing wrapper_source_ref "$SUMMARY_FILE")"
+remote_source_ref="$(value_or_missing remote_mustang_018_source_ref "$SUMMARY_FILE")"
+sync_remote="$(value_or_missing sync_remote "$SUMMARY_FILE")"
+remote_packet_result="$(value_or_missing remote_packet_result "$SUMMARY_FILE")"
+remote_d6_result="$(value_or_missing remote_d6_audit_result "$SUMMARY_FILE")"
+remote_d6_gap_count="$(value_or_missing remote_d6_audit_gap_count "$SUMMARY_FILE")"
+remote_d6_gap_summary_result="$(value_or_missing remote_d6_gap_summary_result "$SUMMARY_FILE")"
+remote_d6_gap_minimum_next_step="$(value_or_missing remote_d6_gap_minimum_next_step "$SUMMARY_FILE")"
+local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
+local_packet_summary="$(value_or_missing local_packet_summary "$SUMMARY_FILE")"
+local_d6_gap_file="$(value_or_missing local_d6_audit_gap_file "$SUMMARY_FILE")"
+local_d6_gap_summary_file="$(value_or_missing local_d6_audit_gap_summary_file "$SUMMARY_FILE")"
+
+wrapper_source_ref_matches="$(yn "$wrapper_source_ref" "$EXPECTED_SOURCE_REF")"
+remote_source_ref_matches="$(yn "$remote_source_ref" "$EXPECTED_SOURCE_REF")"
+if [ "$REQUIRE_SYNC_REMOTE" = no ] || [ "$sync_remote" = yes ]; then
+    sync_remote_ok=yes
+else
+    sync_remote_ok=no
+fi
+
+case "$wrapper_result" in
+    REMOTE_PACKET_READY|REMOTE_PACKET_BLOCKED) wrapper_result_ok=yes ;;
+    *) wrapper_result_ok=no ;;
+esac
+
+if [ -f "$local_packet_summary" ]; then
+    local_packet_summary_exists=yes
+else
+    local_packet_summary_exists=no
+fi
+
+if [ -f "$local_d6_gap_file" ]; then
+    local_d6_gap_file_exists=yes
+else
+    local_d6_gap_file_exists=no
+fi
+
+if [ -f "$local_d6_gap_summary_file" ]; then
+    local_d6_gap_summary_file_exists=yes
+else
+    local_d6_gap_summary_file_exists=no
+fi
+
+freshness_gaps=""
+[ "$EXPECTED_SOURCE_REF" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" expected_source_ref_missing)"
+[ "$wrapper_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" wrapper_source_ref_mismatch)"
+[ "$remote_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_source_ref_mismatch)"
+[ "$sync_remote_ok" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" sync_remote_not_yes)"
+[ "$wrapper_result_ok" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" wrapper_result_not_ready_or_blocked)"
+[ "$local_packet_summary_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_packet_summary_missing)"
+[ "$local_d6_gap_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_file_missing)"
+[ "$local_d6_gap_summary_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_summary_file_missing)"
+[ "$remote_d6_gap_summary_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_gap_summary_missing)"
+
+if [ -z "$freshness_gaps" ]; then
+    freshness_result=CURRENT
+    freshness_gap_count=0
+    freshness_gaps=none
+else
+    freshness_result=STALE_OR_INCOMPLETE
+    freshness_gap_count="$(printf '%s\n' "$freshness_gaps" | awk -F, '{ print NF }')"
+fi
+
+cat <<EOF
+packet_freshness_result=$freshness_result
+phone_run_authorized=no
+touches_phone=no
+mutates_board=no
+mutates_locks=no
+summary_file=$SUMMARY_FILE
+expected_source_ref=$EXPECTED_SOURCE_REF
+wrapper_source_ref=$wrapper_source_ref
+remote_mustang_018_source_ref=$remote_source_ref
+wrapper_source_ref_matches=$wrapper_source_ref_matches
+remote_source_ref_matches=$remote_source_ref_matches
+sync_remote=$sync_remote
+sync_remote_required=$REQUIRE_SYNC_REMOTE
+sync_remote_ok=$sync_remote_ok
+wrapper_result=$wrapper_result
+wrapper_result_ok=$wrapper_result_ok
+remote_packet_result=$remote_packet_result
+remote_d6_audit_result=$remote_d6_result
+remote_d6_audit_gap_count=$remote_d6_gap_count
+remote_d6_gap_summary_result=$remote_d6_gap_summary_result
+remote_d6_gap_minimum_next_step=$remote_d6_gap_minimum_next_step
+local_run_dir=$local_run_dir
+local_packet_summary=$local_packet_summary
+local_packet_summary_exists=$local_packet_summary_exists
+local_d6_audit_gap_file=$local_d6_gap_file
+local_d6_audit_gap_file_exists=$local_d6_gap_file_exists
+local_d6_audit_gap_summary_file=$local_d6_gap_summary_file
+local_d6_audit_gap_summary_file_exists=$local_d6_gap_summary_file_exists
+freshness_gap_count=$freshness_gap_count
+freshness_gaps=$freshness_gaps
+EOF
+
+if [ "$freshness_result" = CURRENT ]; then
+    exit 0
+fi
+
+exit 3

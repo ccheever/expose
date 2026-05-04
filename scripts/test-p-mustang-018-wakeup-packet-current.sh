@@ -1,0 +1,95 @@
+#!/bin/bash
+# Expose OS - fixture tests for P-MUSTANG wake-up packet freshness checks.
+# @ref LLP 0134#p-mustang - wake-up freshness checks are no-device host-side guards.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+assert_eq() {
+    local label="$1"
+    local expected="$2"
+    local actual="$3"
+
+    if [ "$actual" != "$expected" ]; then
+        echo "FAIL $label: expected '$expected', got '$actual'" >&2
+        exit 1
+    fi
+}
+
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-wakeup-current-test.XXXXXX")"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+
+RUN_DIR="$TMP_ROOT/packet"
+WRAPPER="$RUN_DIR/local-wrapper-summary.txt"
+OUT_CURRENT="$TMP_ROOT/current.txt"
+OUT_STALE="$TMP_ROOT/stale.txt"
+OUT_MISSING="$TMP_ROOT/missing.txt"
+mkdir -p "$RUN_DIR"
+
+touch "$RUN_DIR/summary.txt"
+touch "$RUN_DIR/d6-audit-gaps.txt"
+touch "$RUN_DIR/d6-audit-gap-summary.txt"
+
+cat >"$WRAPPER" <<EOF
+wrapper_result=REMOTE_PACKET_BLOCKED
+wrapper_source_ref=fixture-current-source-ref
+sync_remote=yes
+local_run_dir=$RUN_DIR
+local_packet_summary=$RUN_DIR/summary.txt
+local_d6_audit_gap_file=$RUN_DIR/d6-audit-gaps.txt
+local_d6_audit_gap_summary_file=$RUN_DIR/d6-audit-gap-summary.txt
+remote_packet_result=BLOCKED_OPERATOR_OR_CLAIMS
+remote_mustang_018_source_ref=fixture-current-source-ref
+remote_d6_audit_result=FAIL_D6_INCOMPLETE
+remote_d6_audit_gap_count=25
+remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE
+remote_d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
+EOF
+
+set +e
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$WRAPPER" \
+    --expected-source-ref fixture-current-source-ref \
+    >"$OUT_CURRENT"
+rc_current=$?
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$WRAPPER" \
+    --expected-source-ref fixture-newer-source-ref \
+    >"$OUT_STALE"
+rc_stale=$?
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$TMP_ROOT/missing-summary.txt" \
+    --expected-source-ref fixture-current-source-ref \
+    >"$OUT_MISSING"
+rc_missing=$?
+set -e
+
+assert_eq current_rc 0 "$rc_current"
+assert_eq current_result CURRENT "$(summary_value packet_freshness_result "$OUT_CURRENT")"
+assert_eq current_phone no "$(summary_value phone_run_authorized "$OUT_CURRENT")"
+assert_eq current_wrapper_match yes "$(summary_value wrapper_source_ref_matches "$OUT_CURRENT")"
+assert_eq current_remote_match yes "$(summary_value remote_source_ref_matches "$OUT_CURRENT")"
+assert_eq current_sync yes "$(summary_value sync_remote_ok "$OUT_CURRENT")"
+assert_eq current_gap_summary yes "$(summary_value local_d6_audit_gap_summary_file_exists "$OUT_CURRENT")"
+assert_eq current_gaps none "$(summary_value freshness_gaps "$OUT_CURRENT")"
+
+assert_eq stale_rc 3 "$rc_stale"
+assert_eq stale_result STALE_OR_INCOMPLETE "$(summary_value packet_freshness_result "$OUT_STALE")"
+assert_eq stale_wrapper_match no "$(summary_value wrapper_source_ref_matches "$OUT_STALE")"
+assert_eq stale_remote_match no "$(summary_value remote_source_ref_matches "$OUT_STALE")"
+assert_eq stale_gaps wrapper_source_ref_mismatch,remote_source_ref_mismatch "$(summary_value freshness_gaps "$OUT_STALE")"
+
+assert_eq missing_rc 3 "$rc_missing"
+assert_eq missing_result MISSING_SUMMARY "$(summary_value packet_freshness_result "$OUT_MISSING")"
+assert_eq missing_gap summary_missing "$(summary_value freshness_gaps "$OUT_MISSING")"
+
+echo "PASS p-mustang-018-wakeup-packet-current"
