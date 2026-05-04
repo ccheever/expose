@@ -21,6 +21,8 @@ Environment:
   EXPOSE_BUILD_ROOT    Defaults to $HOME/expose-build.
   P_GREEN_SUPERVISOR_PROGRESS
                        Optional P-GREEN supervisor progress file.
+  P_GREEN_SUPERVISOR_SUMMARY
+                       Optional P-GREEN supervisor summary file.
   P_GREEN_SUPERVISOR_MAX_AGE_SECONDS
                        Defaults to 900. Stale progress changes lane status.
 EOF
@@ -34,6 +36,7 @@ STATUS_FILE=""
 CHECK_DEVICE=no
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 GREEN_SUPERVISOR_PROGRESS="${P_GREEN_SUPERVISOR_PROGRESS:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest-progress.txt}"
+GREEN_SUPERVISOR_SUMMARY="${P_GREEN_SUPERVISOR_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest/summary.txt}"
 GREEN_SUPERVISOR_MAX_AGE_SECONDS="${P_GREEN_SUPERVISOR_MAX_AGE_SECONDS:-900}"
 
 while [ "$#" -gt 0 ]; do
@@ -133,9 +136,24 @@ INTAKE_STATUS_FILE="$STATUS_DIR/p-mustang-intake-$STAMP.txt"
 
 GREEN_STATUS_SOURCE=direct_checker
 GREEN_SUPERVISOR_STATUS_FILE=""
+GREEN_SUPERVISOR_STATUS_CHECK_TIMEOUT_SECONDS=missing
+GREEN_SUPERVISOR_FINAL_RESULT=missing
+GREEN_SUPERVISOR_EXIT_STATUS=missing
+GREEN_SUPERVISOR_ACTION=missing
+GREEN_SUPERVISOR_ACTION_RESULT=missing
+GREEN_SUPERVISOR_TERMINAL=no
 GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH=missing
 GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS=missing
 GREEN_SUPERVISOR_PROGRESS_STALE=missing
+if [ -f "$GREEN_SUPERVISOR_SUMMARY" ]; then
+    GREEN_SUPERVISOR_FINAL_RESULT="$(summary_value_or_missing final_result "$GREEN_SUPERVISOR_SUMMARY")"
+    GREEN_SUPERVISOR_EXIT_STATUS="$(summary_value_or_missing exit_status "$GREEN_SUPERVISOR_SUMMARY")"
+    GREEN_SUPERVISOR_ACTION="$(summary_value_or_missing action "$GREEN_SUPERVISOR_SUMMARY")"
+    GREEN_SUPERVISOR_ACTION_RESULT="$(summary_value_or_missing action_result "$GREEN_SUPERVISOR_SUMMARY")"
+    if [ "$GREEN_SUPERVISOR_FINAL_RESULT" != missing ]; then
+        GREEN_SUPERVISOR_TERMINAL=yes
+    fi
+fi
 if [ -f "$GREEN_SUPERVISOR_PROGRESS" ]; then
     GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH="$(file_mtime_epoch "$GREEN_SUPERVISOR_PROGRESS")"
     if is_uint "$GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH"; then
@@ -152,12 +170,18 @@ if [ -f "$GREEN_SUPERVISOR_PROGRESS" ]; then
     else
         GREEN_SUPERVISOR_PROGRESS_STALE=unknown
     fi
+    GREEN_SUPERVISOR_STATUS_CHECK_TIMEOUT_SECONDS="$(summary_value_or_missing status_check_timeout_seconds "$GREEN_SUPERVISOR_PROGRESS")"
     GREEN_SUPERVISOR_STATUS_FILE="$(summary_value status_file "$GREEN_SUPERVISOR_PROGRESS")"
     if [ -n "$GREEN_SUPERVISOR_STATUS_FILE" ] &&
         [ "$GREEN_SUPERVISOR_STATUS_FILE" != missing ] &&
         [ -f "$GREEN_SUPERVISOR_STATUS_FILE" ]; then
         GREEN_STATUS_FILE="$GREEN_SUPERVISOR_STATUS_FILE"
         GREEN_STATUS_SOURCE=supervisor_latest_progress
+        write_status green_lane_status_exit_code "$(summary_value_or_missing checker_rc "$GREEN_SUPERVISOR_PROGRESS")"
+        write_status green_lane_status_log "$(summary_value_or_missing log_file "$GREEN_SUPERVISOR_PROGRESS")"
+    elif [ -n "$(summary_value lane_status "$GREEN_SUPERVISOR_PROGRESS")" ]; then
+        GREEN_STATUS_FILE="$GREEN_SUPERVISOR_PROGRESS"
+        GREEN_STATUS_SOURCE=supervisor_latest_progress_progress_only
         write_status green_lane_status_exit_code "$(summary_value_or_missing checker_rc "$GREEN_SUPERVISOR_PROGRESS")"
         write_status green_lane_status_log "$(summary_value_or_missing log_file "$GREEN_SUPERVISOR_PROGRESS")"
     fi
@@ -172,6 +196,14 @@ fi
 write_status green_status_file "$GREEN_STATUS_FILE"
 write_status green_status_source "$GREEN_STATUS_SOURCE"
 write_status green_supervisor_progress "$GREEN_SUPERVISOR_PROGRESS"
+write_status green_supervisor_summary "$GREEN_SUPERVISOR_SUMMARY"
+write_status green_supervisor_status_file "${GREEN_SUPERVISOR_STATUS_FILE:-missing}"
+write_status green_supervisor_status_check_timeout_seconds "$GREEN_SUPERVISOR_STATUS_CHECK_TIMEOUT_SECONDS"
+write_status green_supervisor_terminal "$GREEN_SUPERVISOR_TERMINAL"
+write_status green_supervisor_final_result "$GREEN_SUPERVISOR_FINAL_RESULT"
+write_status green_supervisor_exit_status "$GREEN_SUPERVISOR_EXIT_STATUS"
+write_status green_supervisor_action "$GREEN_SUPERVISOR_ACTION"
+write_status green_supervisor_action_result "$GREEN_SUPERVISOR_ACTION_RESULT"
 write_status green_supervisor_max_age_seconds "$GREEN_SUPERVISOR_MAX_AGE_SECONDS"
 write_status green_supervisor_progress_mtime_epoch "$GREEN_SUPERVISOR_PROGRESS_MTIME_EPOCH"
 write_status green_supervisor_progress_age_seconds "$GREEN_SUPERVISOR_PROGRESS_AGE_SECONDS"
@@ -209,10 +241,18 @@ if [ -z "$GREEN_NEXT_OPERATOR_ACTION" ]; then
             ;;
     esac
 fi
-if [ "$GREEN_STATUS_SOURCE" = supervisor_latest_progress ] &&
-    [ "$GREEN_SUPERVISOR_PROGRESS_STALE" = yes ]; then
-    GREEN_NEXT_OPERATOR_ACTION=check_or_restart_p_green_supervisor
-fi
+case "$GREEN_STATUS_SOURCE:$GREEN_SUPERVISOR_PROGRESS_STALE" in
+    supervisor_latest_progress*:yes)
+        if [ "$GREEN_SUPERVISOR_TERMINAL" != yes ]; then
+            GREEN_NEXT_OPERATOR_ACTION=check_or_restart_p_green_supervisor
+        fi
+        ;;
+esac
+case "$GREEN_SUPERVISOR_FINAL_RESULT:$GREEN_NEXT_OPERATOR_ACTION" in
+    PASS_QUALIFICATION_SMOKE:none|PASS_QUALIFICATION_SMOKE:review_green_status_file|PASS_QUALIFICATION_SMOKE:run_p_green_postrestore_qualification_chain_execute)
+        GREEN_NEXT_OPERATOR_ACTION=wait_for_p_green_max77759_attended_gate_or_board_review
+        ;;
+esac
 write_status green_next_operator_action "$GREEN_NEXT_OPERATOR_ACTION"
 
 intake_args=(
@@ -269,6 +309,9 @@ case "$INTAKE_RESULT" in
             READY_FOR_MAX77759_ATTENDED_GATE)
                 LANE_STATUS=BLOCKED_GREEN_READY_FOR_MAX77759_ATTENDED_RUN
                 ;;
+            STATUS_CHECK_TIMEOUT)
+                LANE_STATUS=BLOCKED_GREEN_STATUS_CHECK_TIMEOUT
+                ;;
             *)
                 LANE_STATUS=BLOCKED_NO_READY_GREEN_CANDIDATE
                 ;;
@@ -289,11 +332,23 @@ case "$INTAKE_RESULT" in
         ;;
 esac
 
-if [ "$GREEN_STATUS_SOURCE" = supervisor_latest_progress ] &&
-    [ "$GREEN_SUPERVISOR_PROGRESS_STALE" = yes ] &&
-    [ "$LANE_STATUS" = BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER ]; then
-    LANE_STATUS=BLOCKED_GREEN_SUPERVISOR_STALE
-fi
+case "$GREEN_SUPERVISOR_FINAL_RESULT" in
+    PASS_QUALIFICATION_SMOKE)
+        if [ "$LANE_STATUS" = BLOCKED_GREEN_READY_FOR_RECAPTURE_AND_QUALIFICATION ] ||
+            [ "$LANE_STATUS" = BLOCKED_NO_READY_GREEN_CANDIDATE ]; then
+            LANE_STATUS=BLOCKED_GREEN_QUALIFIED_WAIT_MAX77759
+        fi
+        ;;
+    FAIL_*|ERROR_*)
+        LANE_STATUS=BLOCKED_GREEN_SUPERVISOR_FINAL_ERROR
+        ;;
+esac
+
+case "$GREEN_STATUS_SOURCE:$GREEN_SUPERVISOR_PROGRESS_STALE:$GREEN_SUPERVISOR_TERMINAL" in
+    supervisor_latest_progress*:yes:no)
+        LANE_STATUS=BLOCKED_GREEN_SUPERVISOR_STALE
+        ;;
+esac
 
 write_status lane_status "$LANE_STATUS"
 write_status exit_status "$EXIT_STATUS"
