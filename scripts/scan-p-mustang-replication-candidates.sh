@@ -145,11 +145,12 @@ include_baseline=$include_baseline
 
 EOF
 
-printf '%-8s | %-42s | %-54s | %s\n' "status" "gate_result" "candidate_prefix" "candidate_dir"
-printf '%-8s-+-%-42s-+-%-54s-+-%s\n' \
+printf '%-8s | %-42s | %-54s | %-80s | %s\n' "status" "gate_result" "candidate_prefix" "gate_reason" "candidate_dir"
+printf '%-8s-+-%-42s-+-%-54s-+-%-80s-+-%s\n' \
     "--------" \
     "------------------------------------------" \
     "------------------------------------------------------" \
+    "--------------------------------------------------------------------------------" \
     "-------------"
 
 scanned=0
@@ -180,6 +181,7 @@ while IFS= read -r marker; do
     set -e
 
     gate_result="$(parse_field "$out" gate_result)"
+    gate_reason="$(parse_field "$out" gate_reason)"
 
     case "$rc:$gate_result" in
         0:READY_FOR_BOARD_REVIEW)
@@ -195,10 +197,11 @@ while IFS= read -r marker; do
             ;;
     esac
 
-    printf '%-8s | %-42s | %-54s | %s\n' \
+    printf '%-8s | %-42s | %-54s | %-80s | %s\n' \
         "$status" \
         "$gate_result" \
         "$candidate_prefix" \
+        "$gate_reason" \
         "$candidate_dir"
 done <"$markers"
 
