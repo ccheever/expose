@@ -33,6 +33,10 @@ Environment:
                        P-MUSTANG review-gate fallback.
   P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY
                        Optional P-GREEN 018 dry-run summary to read passively.
+  P_GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG
+                       Optional P-GREEN 018 review log to classify passively.
+                       Defaults to review.txt next to the selected Green 018
+                       summary.
   P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY
                        Optional P-MUSTANG 018 summary to read. When unset, a
                        newer local attended-wrapper summary is preferred over
@@ -83,6 +87,7 @@ if [ "${P_GREEN_MAX77759_REVIEW_LOG+x}" = x ]; then
 fi
 GREEN_MAX77759_REVIEW_LOG="${P_GREEN_MAX77759_REVIEW_LOG:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt}"
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY="${P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/latest/summary.txt}"
+GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG="${P_GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG:-}"
 MUSTANG_018_SUMMARY_EXPLICIT=no
 if [ "${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY+x}" = x ]; then
     MUSTANG_018_SUMMARY_EXPLICIT=yes
@@ -831,6 +836,42 @@ else
     write_status green_module_bind_audit_018_lock_build-machine-usb-p-green_lane missing
     write_status green_module_bind_audit_018_lock_pixel-destructive-write_lane missing
 fi
+if [ -z "$GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG" ]; then
+    GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG="$(dirname "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED")/review.txt"
+fi
+GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG_RESOLVED="$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG")"
+GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE="$LOG_DIR/p-green-018-review-next-action.txt"
+GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_STDERR="$LOG_DIR/p-green-018-review-next-action-stderr.txt"
+GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_RC=not_run
+if [ ! -f "$GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG_RESOLVED" ]; then
+    : >"$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE"
+    echo "P-GREEN 018 review log missing: $GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG_RESOLVED" >"$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_STDERR"
+elif [ -x "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" ]; then
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" \
+        "$GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG_RESOLVED" \
+        >"$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE" \
+        2>"$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_STDERR"
+    GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_RC=$?
+    set -e
+else
+    : >"$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE"
+    echo "P-MUSTANG 018 classifier missing" >"$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_STDERR"
+    GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_RC=missing_classifier
+fi
+write_status green_module_bind_audit_018_review_log "$GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG_RESOLVED"
+write_status green_module_bind_audit_018_review_next_action_file "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE"
+write_status green_module_bind_audit_018_review_next_action_stderr "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_STDERR"
+write_status green_module_bind_audit_018_review_next_action_exit_code "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_RC"
+write_status green_module_bind_audit_018_review_result "$(summary_value_or_missing review_result "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_verdict "$(summary_value_or_missing review_verdict "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_gap_count "$(summary_value_or_missing review_gap_count "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_dp_altmode_active "$(summary_value_or_missing dp_altmode_active "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_power_refresh_fields_present "$(summary_value_or_missing power_refresh_fields_present "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_next_result "$(summary_value_or_missing next_result "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_next_candidate "$(summary_value_or_missing next_candidate "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_next_action "$(summary_value_or_missing next_action "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
+write_status green_module_bind_audit_018_review_phone_run_authorized "$(summary_value_or_missing phone_run_authorized "$GREEN_MODULE_BIND_AUDIT_018_NEXT_ACTION_FILE")"
 
 GREEN_STATUS_FILE="$STATUS_DIR/p-green-status-for-p-mustang-$STAMP.txt"
 INTAKE_STATUS_FILE="$STATUS_DIR/p-mustang-intake-$STAMP.txt"

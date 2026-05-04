@@ -92,6 +92,7 @@ write_green_fixtures() {
     local status="$root/green-status.txt"
     local progress="$root/green-progress.txt"
     local summary="$root/green-summary.txt"
+    local green_018_dir="$root/build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/latest"
 
     {
         echo "lane_status=READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN"
@@ -116,6 +117,41 @@ write_green_fixtures() {
         echo "action=qualification_chain_execute"
         echo "action_result=PASS_QUALIFICATION_SMOKE"
     } >"$summary"
+    mkdir -p "$green_018_dir"
+    {
+        echo "result=MODULE_BIND_AUDIT_018_RUN_COMPLETE_REVIEW_REQUIRED"
+        echo "gate_gap_count=0"
+        echo "qualification_result=PASS_QUALIFICATION_SMOKE"
+        echo "probe_init_boot_status=pass"
+        echo "probe_boot_status=pass"
+        echo "stock_init_boot_status=pass"
+        echo "artifact_sha256s_status=pass"
+    } >"$green_018_dir/summary.txt"
+    {
+        echo "result=PASS_018_BIND_AUDIT_CLASSIFIED"
+        echo "verdict=BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN"
+        echo "gap_count=0"
+        echo "marker_done=yes"
+        echo "gcpm_present=no"
+        echo "tcpm_present=yes"
+        echo "max77759_bind_present=yes"
+        echo "xhci_present=yes"
+        echo "downstream=no"
+        echo "hid=no"
+        echo "input=no"
+        echo "tcpm_debug_log_present=no"
+        echo "usb_comm_true=no"
+        echo "deferred_probe_listed=no"
+        echo "waiting_supplier_active=no"
+        echo "dp_altmode_active=yes"
+        echo "regulator_class_present=no"
+        echo "regulator_2_present=no"
+        echo "fixed_usb_vreg_paths=no"
+        echo "usb_power_uevent_present=no"
+        echo "tcpm_power_uevent_present=no"
+        echo "usb_voltage_current_present=no"
+        echo "tcpm_voltage_current_present=no"
+    } >"$green_018_dir/review.txt"
 }
 
 write_split_fixture() {
@@ -323,6 +359,9 @@ run_case() {
     local actual_review_packet_power_refresh_fields_present
     local actual_review_packet_regulator_class_present
     local actual_review_packet_tcpm_power_uevent_present
+    local actual_green_018_review_next_result
+    local actual_green_018_review_next_candidate
+    local actual_green_018_review_phone_run_authorized
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status" "$expires"
@@ -379,6 +418,9 @@ run_case() {
     actual_review_packet_power_refresh_fields_present="$(summary_value mustang_018_review_packet_power_refresh_fields_present "$status_file")"
     actual_review_packet_regulator_class_present="$(summary_value mustang_018_review_packet_regulator_class_present "$status_file")"
     actual_review_packet_tcpm_power_uevent_present="$(summary_value mustang_018_review_packet_tcpm_power_uevent_present "$status_file")"
+    actual_green_018_review_next_result="$(summary_value green_module_bind_audit_018_review_next_result "$status_file")"
+    actual_green_018_review_next_candidate="$(summary_value green_module_bind_audit_018_review_next_candidate "$status_file")"
+    actual_green_018_review_phone_run_authorized="$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$status_file")"
 
     assert_eq "$name status" "$expected_status" "$actual_status"
     assert_eq "$name gap count" "$expected_gap_count" "$actual_gap_count"
@@ -407,6 +449,9 @@ run_case() {
     assert_eq "$name review packet power fields" yes "$actual_review_packet_power_refresh_fields_present"
     assert_eq "$name review packet regulator class" no "$actual_review_packet_regulator_class_present"
     assert_eq "$name review packet tcpm uevent" no "$actual_review_packet_tcpm_power_uevent_present"
+    assert_eq "$name green 018 review next result" READY_DP_ALTMODE_FOLLOWUP "$actual_green_018_review_next_result"
+    assert_eq "$name green 018 review next candidate" pixel_displayport_altmode_clear_followup "$actual_green_018_review_next_candidate"
+    assert_eq "$name green 018 review phone authorization" no "$actual_green_018_review_phone_run_authorized"
     if [ -n "$expected_gap" ]; then
         assert_contains "$name gaps" "$expected_gap" "$actual_gaps"
     fi
