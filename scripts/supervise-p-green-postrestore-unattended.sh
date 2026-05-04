@@ -135,6 +135,9 @@ write_progress() {
         echo "recapture_result=${recapture_result:-missing}"
         echo "qualification_result=${qualification_result:-missing}"
         echo "max77759_result=${max77759_result:-missing}"
+        echo "d6_audit_result=${d6_audit_result:-missing}"
+        echo "d6_audit_gap_count=${d6_audit_gap_count:-missing}"
+        echo "next_operator_action=${next_operator_action:-missing}"
         echo "last_action=${last_action:-none}"
         echo "last_action_result=${last_action_result:-none}"
         echo "status_file=${status_file:-missing}"
@@ -161,11 +164,17 @@ run_status_check() {
         recapture_result="$(summary_value recapture_result "$status_file")"
         qualification_result="$(summary_value qualification_result "$status_file")"
         max77759_result="$(summary_value max77759_result "$status_file")"
+        d6_audit_result="$(summary_value d6_audit_result "$status_file")"
+        d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
+        next_operator_action="$(summary_value next_operator_action "$status_file")"
     else
         lane_status=missing
         recapture_result=missing
         qualification_result=missing
         max77759_result=missing
+        d6_audit_result=missing
+        d6_audit_gap_count=missing
+        next_operator_action=missing
     fi
 }
 
@@ -279,6 +288,9 @@ lane_status=missing
 recapture_result=missing
 qualification_result=missing
 max77759_result=missing
+d6_audit_result=missing
+d6_audit_gap_count=missing
+next_operator_action=missing
 status_file=missing
 log_file=missing
 
@@ -288,15 +300,19 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     run_status_check
     write_progress
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s qualification_result=%s max77759_result=%s action=%s status_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s qualification_result=%s max77759_result=%s d6_audit_result=%s d6_audit_gap_count=%s next_operator_action=%s action=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${lane_status:-missing}" "${recapture_result:-missing}" \
-        "${qualification_result:-missing}" "${max77759_result:-missing}" "$last_action" "$status_file"
+        "${qualification_result:-missing}" "${max77759_result:-missing}" \
+        "${d6_audit_result:-missing}" "${d6_audit_gap_count:-missing}" \
+        "${next_operator_action:-missing}" "$last_action" "$status_file"
 
     if [ "$checker_rc" -ne 0 ] || [ -z "$lane_status" ] || [ "$lane_status" = missing ]; then
         summary_set final_result ERROR_STATUS_CHECK
         summary_set final_iteration "$iteration"
         summary_set final_checker_rc "$checker_rc"
         summary_set final_status_file "$status_file"
+        summary_set final_d6_audit_result "${d6_audit_result:-missing}"
+        summary_set final_d6_audit_gap_count "${d6_audit_gap_count:-missing}"
         summary_set exit_status 1
         exit 1
     fi
@@ -304,21 +320,25 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
     case "$lane_status" in
         READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN)
             if [ "$EXECUTE" != "yes" ]; then
-                summary_set final_result DRY_RUN_WOULD_RUN_QUALIFICATION_CHAIN
-                summary_set final_iteration "$iteration"
-                summary_set final_status_file "$status_file"
-                summary_set exit_status 0
-                exit 0
+            summary_set final_result DRY_RUN_WOULD_RUN_QUALIFICATION_CHAIN
+            summary_set final_iteration "$iteration"
+            summary_set final_status_file "$status_file"
+            summary_set final_d6_audit_result "$d6_audit_result"
+            summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
+            summary_set exit_status 0
+            exit 0
             fi
             run_qualification_chain
             ;;
         READY_FOR_BOOTLOADER_ONLY_RECAPTURE)
             if [ "$EXECUTE" != "yes" ]; then
-                summary_set final_result DRY_RUN_WOULD_RUN_BOOTLOADER_RECAPTURE
-                summary_set final_iteration "$iteration"
-                summary_set final_status_file "$status_file"
-                summary_set exit_status 0
-                exit 0
+            summary_set final_result DRY_RUN_WOULD_RUN_BOOTLOADER_RECAPTURE
+            summary_set final_iteration "$iteration"
+            summary_set final_status_file "$status_file"
+            summary_set final_d6_audit_result "$d6_audit_result"
+            summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
+            summary_set exit_status 0
+            exit 0
             fi
             run_bootloader_recapture
             write_progress
@@ -327,6 +347,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
             summary_set final_result READY_FOR_MAX77759_ATTENDED_GATE
             summary_set final_iteration "$iteration"
             summary_set final_status_file "$status_file"
+            summary_set final_d6_audit_result "$d6_audit_result"
+            summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
             summary_set exit_status 0
             exit 0
             ;;
@@ -344,6 +366,9 @@ summary_set final_lane_status "$lane_status"
 summary_set final_recapture_result "$recapture_result"
 summary_set final_qualification_result "$qualification_result"
 summary_set final_max77759_result "$max77759_result"
+summary_set final_d6_audit_result "$d6_audit_result"
+summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
+summary_set final_next_operator_action "$next_operator_action"
 summary_set final_status_file "$status_file"
 summary_set exit_status 3
 exit 3

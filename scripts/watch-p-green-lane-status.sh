@@ -139,6 +139,9 @@ write_progress() {
         echo "recapture_result=${last_recapture_result:-missing}"
         echo "qualification_result=${last_qualification_result:-missing}"
         echo "max77759_result=${last_max77759_result:-missing}"
+        echo "d6_audit_result=${last_d6_audit_result:-missing}"
+        echo "d6_audit_gap_count=${last_d6_audit_gap_count:-missing}"
+        echo "next_operator_action=${last_next_operator_action:-missing}"
         echo "status_file=$last_status_file"
         echo "log_file=$log_file"
     } >"$progress_tmp"
@@ -159,6 +162,9 @@ run_status_change_command() {
         P_GREEN_RECAPTURE_RESULT="$last_recapture_result" \
         P_GREEN_QUALIFICATION_RESULT="$last_qualification_result" \
         P_GREEN_MAX77759_RESULT="$last_max77759_result" \
+        P_GREEN_D6_AUDIT_RESULT="$last_d6_audit_result" \
+        P_GREEN_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
+        P_GREEN_NEXT_OPERATOR_ACTION="$last_next_operator_action" \
         P_GREEN_STATUS_FILE="$last_status_file" \
         P_GREEN_SUMMARY_FILE="$SUMMARY_FILE" \
         P_GREEN_PROGRESS_FILE="$PROGRESS_FILE" \
@@ -189,6 +195,9 @@ last_exit_code=missing
 last_recapture_result=missing
 last_qualification_result=missing
 last_max77759_result=missing
+last_d6_audit_result=missing
+last_d6_audit_gap_count=missing
+last_next_operator_action=missing
 
 iteration=1
 while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
@@ -208,16 +217,24 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_recapture_result="$(summary_value recapture_result "$status_file")"
         last_qualification_result="$(summary_value qualification_result "$status_file")"
         last_max77759_result="$(summary_value max77759_result "$status_file")"
+        last_d6_audit_result="$(summary_value d6_audit_result "$status_file")"
+        last_d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
+        last_next_operator_action="$(summary_value next_operator_action "$status_file")"
     else
         last_status=missing
         last_recapture_result=missing
         last_qualification_result=missing
         last_max77759_result=missing
+        last_d6_audit_result=missing
+        last_d6_audit_gap_count=missing
+        last_next_operator_action=missing
     fi
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s qualification_result=%s max77759_result=%s status_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s qualification_result=%s max77759_result=%s d6_audit_result=%s d6_audit_gap_count=%s next_operator_action=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_recapture_result:-missing}" \
-        "${last_qualification_result:-missing}" "${last_max77759_result:-missing}" "$status_file"
+        "${last_qualification_result:-missing}" "${last_max77759_result:-missing}" \
+        "${last_d6_audit_result:-missing}" "${last_d6_audit_gap_count:-missing}" \
+        "${last_next_operator_action:-missing}" "$status_file"
     write_progress
 
     if [ "$checker_rc" -ne 0 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
@@ -225,6 +242,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_iteration "$iteration"
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "${last_status:-missing}"
+        summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+        summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_status_file "$last_status_file"
         summary_set exit_status 1
         exit 1
@@ -238,6 +257,9 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_recapture_result "$last_recapture_result"
         summary_set final_qualification_result "$last_qualification_result"
         summary_set final_max77759_result "$last_max77759_result"
+        summary_set final_d6_audit_result "$last_d6_audit_result"
+        summary_set final_d6_audit_gap_count "$last_d6_audit_gap_count"
+        summary_set final_next_operator_action "$last_next_operator_action"
         summary_set final_status_file "$last_status_file"
         run_status_change_command
         summary_set exit_status 0
@@ -257,6 +279,9 @@ summary_set final_lane_status "$last_status"
 summary_set final_recapture_result "$last_recapture_result"
 summary_set final_qualification_result "$last_qualification_result"
 summary_set final_max77759_result "$last_max77759_result"
+summary_set final_d6_audit_result "$last_d6_audit_result"
+summary_set final_d6_audit_gap_count "$last_d6_audit_gap_count"
+summary_set final_next_operator_action "$last_next_operator_action"
 summary_set final_status_file "$last_status_file"
 summary_set exit_status 3
 exit 3

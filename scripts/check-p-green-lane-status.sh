@@ -13,11 +13,14 @@ This script does not run adb shell, reboot, flash, or start a phone probe.
 
 Environment:
   ANDROID_SERIAL / FASTBOOT_SERIAL   Defaults to P-GREEN serial 63180DLCQ000AN.
+  D6_MANIFEST_FILE                   Defaults to P-GREEN claimed-run template.
+  D6_ROOTFS_BUNDLE                   Defaults to reviewed P-GREEN rootfs bundle.
   EXPOSE_BUILD_ROOT                  Defaults to $HOME/expose-build.
 EOF
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status"
@@ -28,6 +31,8 @@ ADB_SERIAL="${ANDROID_SERIAL:-$P_GREEN_SERIAL}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-mustang}"
+D6_MANIFEST_FILE="${D6_MANIFEST_FILE:-$REPO_ROOT/docs/d6-fleet/templates/p-green-d6-claimed-run.manifest.template}"
+D6_ROOTFS_BUNDLE="${D6_ROOTFS_BUNDLE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T012419Z-p-green-d6-metadata-rootfs-audit}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -51,6 +56,12 @@ while [ "$#" -gt 0 ]; do
             ;;
     esac
 done
+
+if [ "$ADB_SERIAL" != "$P_GREEN_SERIAL" ] || [ "$FASTBOOT_SERIAL" != "$P_GREEN_SERIAL" ]; then
+    echo "ERROR: P-GREEN status checks must pin both transports to $P_GREEN_SERIAL." >&2
+    echo "ANDROID_SERIAL=$ADB_SERIAL FASTBOOT_SERIAL=$FASTBOOT_SERIAL" >&2
+    exit 1
+fi
 
 if [ -z "$STATUS_FILE" ]; then
     STATUS_FILE="$STATUS_ROOT/p-green-status-$STAMP.txt"
@@ -95,6 +106,8 @@ write_status android_serial "$ADB_SERIAL"
 write_status fastboot_serial "$FASTBOOT_SERIAL"
 write_status expected_adb_product "$EXPECTED_ADB_PRODUCT"
 write_status expected_fastboot_product "$EXPECTED_FASTBOOT_PRODUCT"
+write_status d6_manifest_file "$D6_MANIFEST_FILE"
+write_status d6_rootfs_bundle "$D6_ROOTFS_BUNDLE"
 write_status status_file "$STATUS_FILE"
 write_status log_dir "$LOG_DIR"
 
@@ -155,30 +168,49 @@ write_status max77759_probe_init_boot_status "$(summary_value probe_init_boot_st
 write_status max77759_probe_boot_status "$(summary_value probe_boot_status "$MAX_SUMMARY")"
 write_status max77759_stock_init_boot_status "$(summary_value stock_init_boot_status "$MAX_SUMMARY")"
 
+run_capture d6_audit env \
+    EXPECTED_LANE=P-GREEN \
+    EXPECTED_SERIAL="$P_GREEN_SERIAL" \
+    EXPECTED_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+    "$SCRIPT_DIR/audit-p-green-d6-completion.sh" \
+    --manifest "$D6_MANIFEST_FILE" \
+    --rootfs-bundle "$D6_ROOTFS_BUNDLE"
+D6_AUDIT_LOG="$(summary_value d6_audit_log "$STATUS_FILE")"
+write_status d6_audit_result "$(summary_value audit_result "$D6_AUDIT_LOG")"
+write_status d6_audit_pass_count "$(summary_value pass_count "$D6_AUDIT_LOG")"
+write_status d6_audit_gap_count "$(summary_value gap_count "$D6_AUDIT_LOG")"
+
 LANE_STATUS="UNKNOWN"
+NEXT_OPERATOR_ACTION="none"
 case "$RECAPTURE_RESULT" in
     DRY_RUN_ADB_READY)
         if [ "$QUALIFICATION_RESULT" = "PASS_QUALIFICATION_SMOKE" ]; then
             LANE_STATUS="READY_FOR_MAX77759_ATTENDED_GATE"
+            NEXT_OPERATOR_ACTION="move_green_to_powered_hub_keyboard_for_attended_max77759"
         else
             LANE_STATUS="READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN"
         fi
         ;;
     DRY_RUN_FASTBOOT_READY)
         LANE_STATUS="READY_FOR_BOOTLOADER_ONLY_RECAPTURE"
+        NEXT_OPERATOR_ACTION="after_bootloader_recapture_return_to_stock_android_and_authorize_adb"
         ;;
     DRY_RUN_USB_ONLY)
         LANE_STATUS="BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER"
+        NEXT_OPERATOR_ACTION="enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader"
         ;;
     DRY_RUN_TARGET_ABSENT)
         LANE_STATUS="BLOCKED_TARGET_ABSENT"
+        NEXT_OPERATOR_ACTION="connect_green_to_build_machine_or_enter_bootloader"
         ;;
     DRY_RUN_ADB_*)
         LANE_STATUS="BLOCKED_${RECAPTURE_RESULT}"
+        NEXT_OPERATOR_ACTION="authorize_usb_debugging_if_prompt_visible"
         ;;
 esac
 
 write_status lane_status "$LANE_STATUS"
+write_status next_operator_action "$NEXT_OPERATOR_ACTION"
 ln -sfn "$(basename "$STATUS_FILE")" "$STATUS_DIR/latest.txt"
 
 cat "$STATUS_FILE"
