@@ -1,0 +1,347 @@
+#!/bin/bash
+# Expose OS - audit whether P-MUSTANG evidence satisfies the D6 contract
+# @ref LLP 0120#what-d6-does-and-does-not-mean - D6 requires display, keyboard shell input, persistence, recovery, and reproduction on one device
+# @ref LLP 0134#fleet-lanes - P-MUSTANG is a controlled Pixel evidence lane, not the sacrificial Pixel storage lane
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+DEFAULT_BASELINE_DIR="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence/20260504T000514Z"
+DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
+EXPECTED_LANE="P-MUSTANG"
+EXPECTED_SERIAL="58160DLCQ001ZL"
+EXPECTED_PRODUCT="mustang"
+
+usage() {
+    cat >&2 <<EOF
+Usage: ./scripts/audit-p-mustang-d6-completion.sh [options]
+
+Options:
+  --manifest FILE          Key/value manifest for a claimed P-MUSTANG D6 run
+  --candidate-dir DIR      Pixel USB evidence bundle or aconfig directory
+                            default: $DEFAULT_BASELINE_DIR
+  --candidate-prefix NAME  Filename stem in the candidate directory
+                            default: $DEFAULT_BASELINE_PREFIX
+  --baseline-dir DIR       P-MUSTANG 017 USB baseline bundle or aconfig dir
+                            default: $DEFAULT_BASELINE_DIR
+  --baseline-prefix NAME   P-MUSTANG 017 baseline filename stem
+                            default: $DEFAULT_BASELINE_PREFIX
+  --rootfs-bundle DIR      Optional host-side Pixel D6 metadata-rootfs bundle
+  -h, --help               Show this help
+
+The manifest is intentionally explicit. A D6 claim should set these keys to
+yes only when the referenced evidence proves them on P-MUSTANG:
+
+  lane=P-MUSTANG
+  serial=58160DLCQ001ZL
+  product=mustang
+  expose_kernel_active=yes
+  expose_pid1=yes
+  no_stock_init=yes
+  host_repeatable_boot=yes
+  built_in_display_text=yes
+  keyboard_shell_input=yes
+  rootfs_write_readback=yes
+  reboot_persistence=yes
+  power_cycle_persistence=yes
+  image_source_partition_recovery_doc=yes
+  non_operator_reproduction=yes
+  evidence_control_transition=yes
+
+Exit status:
+  0  All D6 gates pass.
+  3  Evidence was inspected, but one or more D6 gates are missing.
+  1  Inputs are missing or malformed.
+  2  Bad command-line usage.
+EOF
+}
+
+manifest_file=""
+candidate_dir="$DEFAULT_BASELINE_DIR"
+candidate_prefix="$DEFAULT_BASELINE_PREFIX"
+baseline_dir="$DEFAULT_BASELINE_DIR"
+baseline_prefix="$DEFAULT_BASELINE_PREFIX"
+rootfs_bundle=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --manifest)
+            [ "$#" -ge 2 ] || {
+                echo "ERROR: --manifest needs a value" >&2
+                exit 2
+            }
+            manifest_file="$2"
+            shift 2
+            ;;
+        --candidate-dir)
+            [ "$#" -ge 2 ] || {
+                echo "ERROR: --candidate-dir needs a value" >&2
+                exit 2
+            }
+            candidate_dir="$2"
+            shift 2
+            ;;
+        --candidate-prefix)
+            [ "$#" -ge 2 ] || {
+                echo "ERROR: --candidate-prefix needs a value" >&2
+                exit 2
+            }
+            candidate_prefix="$2"
+            shift 2
+            ;;
+        --baseline-dir)
+            [ "$#" -ge 2 ] || {
+                echo "ERROR: --baseline-dir needs a value" >&2
+                exit 2
+            }
+            baseline_dir="$2"
+            shift 2
+            ;;
+        --baseline-prefix)
+            [ "$#" -ge 2 ] || {
+                echo "ERROR: --baseline-prefix needs a value" >&2
+                exit 2
+            }
+            baseline_prefix="$2"
+            shift 2
+            ;;
+        --rootfs-bundle)
+            [ "$#" -ge 2 ] || {
+                echo "ERROR: --rootfs-bundle needs a value" >&2
+                exit 2
+            }
+            rootfs_bundle="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+comparator="$SCRIPT_DIR/compare-pixel-usb-evidence-signals.sh"
+rootfs_reviewer="$SCRIPT_DIR/review-pixel-d6-metadata-rootfs-bundle.sh"
+
+if [ ! -x "$comparator" ]; then
+    echo "ERROR: comparator missing or not executable: $comparator" >&2
+    exit 1
+fi
+
+if [ ! -d "$baseline_dir" ]; then
+    echo "ERROR: baseline directory not found: $baseline_dir" >&2
+    exit 1
+fi
+
+if [ ! -d "$candidate_dir" ]; then
+    echo "ERROR: candidate directory not found: $candidate_dir" >&2
+    exit 1
+fi
+
+if [ -n "$manifest_file" ] && [ ! -f "$manifest_file" ]; then
+    echo "ERROR: manifest file not found: $manifest_file" >&2
+    exit 1
+fi
+
+if [ -n "$rootfs_bundle" ] && [ ! -d "$rootfs_bundle" ]; then
+    echo "ERROR: rootfs bundle directory not found: $rootfs_bundle" >&2
+    exit 1
+fi
+
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-d6-audit.XXXXXX")"
+trap 'rm -rf "$tmp_dir"' EXIT
+
+pass_count=0
+gap_count=0
+
+status_line() {
+    local status="$1"
+    local gate="$2"
+    local detail="$3"
+
+    printf '%-5s %s - %s\n' "$status" "$gate" "$detail"
+    if [ "$status" = PASS ]; then
+        pass_count=$((pass_count + 1))
+    else
+        gap_count=$((gap_count + 1))
+    fi
+}
+
+manifest_value() {
+    local key="$1"
+
+    if [ -z "$manifest_file" ]; then
+        echo "missing"
+        return
+    fi
+
+    awk -v key="$key" '
+        index($0, key "=") == 1 {
+            print substr($0, length(key) + 2)
+            found=1
+            exit
+        }
+        END {
+            if (!found) {
+                print "missing"
+            }
+        }
+    ' "$manifest_file"
+}
+
+expect_manifest_value() {
+    local key="$1"
+    local expected="$2"
+    local value
+
+    value="$(manifest_value "$key")"
+    if [ "$value" = "$expected" ]; then
+        status_line PASS "manifest:$key" "$value"
+    else
+        status_line GAP "manifest:$key" "expected $expected, got $value"
+    fi
+}
+
+expect_manifest_yes() {
+    local key="$1"
+
+    expect_manifest_value "$key" yes
+}
+
+candidate_value() {
+    local file="$1"
+    local key="$2"
+
+    awk -F '|' -v key="$key" '
+        {
+            left=$1
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", left)
+            if (left == key) {
+                value=$3
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+                print value
+                found=1
+                exit
+            }
+        }
+        END {
+            if (!found) {
+                print "missing"
+            }
+        }
+    ' "$file"
+}
+
+rootfs_review_result() {
+    local file="$1"
+
+    awk -F= '$1 == "result" { print $2; found=1; exit } END { if (!found) print "missing" }' "$file"
+}
+
+echo "P-MUSTANG D6 Completion Audit"
+echo "expected_lane=$EXPECTED_LANE"
+echo "expected_serial=$EXPECTED_SERIAL"
+echo "expected_product=$EXPECTED_PRODUCT"
+echo "manifest=${manifest_file:-none}"
+echo "baseline_dir=$baseline_dir"
+echo "baseline_prefix=$baseline_prefix"
+echo "candidate_dir=$candidate_dir"
+echo "candidate_prefix=$candidate_prefix"
+echo "rootfs_bundle=${rootfs_bundle:-none}"
+echo
+
+if [ -n "$manifest_file" ]; then
+    status_line PASS manifest_present "$manifest_file"
+else
+    status_line GAP manifest_present "missing claimed-run manifest"
+fi
+
+expect_manifest_value lane "$EXPECTED_LANE"
+expect_manifest_value serial "$EXPECTED_SERIAL"
+expect_manifest_value product "$EXPECTED_PRODUCT"
+expect_manifest_yes expose_kernel_active
+expect_manifest_yes expose_pid1
+expect_manifest_yes no_stock_init
+expect_manifest_yes host_repeatable_boot
+expect_manifest_yes built_in_display_text
+
+usb_compare="$tmp_dir/usb-compare.txt"
+set +e
+"$comparator" \
+    --baseline-prefix "$baseline_prefix" \
+    --candidate-prefix "$candidate_prefix" \
+    "$baseline_dir" "$candidate_dir" >"$usb_compare" 2>&1
+compare_rc=$?
+set -e
+
+if [ "$compare_rc" -ne 0 ]; then
+    status_line GAP usb_comparator "exit=$compare_rc"
+else
+    status_line PASS usb_comparator "exit=0"
+fi
+
+candidate_verdict="$(candidate_value "$usb_compare" verdict)"
+candidate_downstream="$(candidate_value "$usb_compare" downstream)"
+candidate_hid="$(candidate_value "$usb_compare" hid)"
+candidate_input="$(candidate_value "$usb_compare" input)"
+
+if [ "$candidate_verdict" = PROOF_D4_KEYBOARD_CANDIDATE ]; then
+    status_line PASS usb_keyboard_candidate "$candidate_verdict"
+else
+    status_line GAP usb_keyboard_candidate "verdict=$candidate_verdict downstream=$candidate_downstream hid=$candidate_hid input=$candidate_input"
+fi
+
+if [ "$(manifest_value keyboard_shell_input)" = yes ] &&
+    [ "$candidate_verdict" = PROOF_D4_KEYBOARD_CANDIDATE ]; then
+    status_line PASS manifest:keyboard_shell_input "yes with USB downstream/HID/input evidence"
+else
+    status_line GAP manifest:keyboard_shell_input "requires manifest yes plus PROOF_D4_KEYBOARD_CANDIDATE, got manifest=$(manifest_value keyboard_shell_input), verdict=$candidate_verdict"
+fi
+
+if [ -n "$rootfs_bundle" ]; then
+    rootfs_review="$tmp_dir/rootfs-review.txt"
+    set +e
+    EXPECTED_LANE="$EXPECTED_LANE" \
+        EXPECTED_SERIAL="$EXPECTED_SERIAL" \
+        EXPECTED_PRODUCT="$EXPECTED_PRODUCT" \
+        "$rootfs_reviewer" "$rootfs_bundle" >"$rootfs_review" 2>&1
+    rootfs_rc=$?
+    set -e
+    rootfs_result="$(rootfs_review_result "$rootfs_review")"
+    if [ "$rootfs_rc" -eq 0 ] && [ "$rootfs_result" = PASS ]; then
+        status_line PASS rootfs_bundle_review "result=PASS"
+    else
+        status_line GAP rootfs_bundle_review "exit=$rootfs_rc result=$rootfs_result"
+    fi
+else
+    status_line GAP rootfs_bundle_review "no P-MUSTANG Pixel rootfs bundle supplied"
+fi
+
+expect_manifest_yes rootfs_write_readback
+expect_manifest_yes reboot_persistence
+expect_manifest_yes power_cycle_persistence
+expect_manifest_yes image_source_partition_recovery_doc
+expect_manifest_yes non_operator_reproduction
+expect_manifest_yes evidence_control_transition
+
+echo
+echo "usb_candidate_verdict=$candidate_verdict"
+echo "usb_candidate_downstream=$candidate_downstream"
+echo "usb_candidate_hid=$candidate_hid"
+echo "usb_candidate_input=$candidate_input"
+echo "pass_count=$pass_count"
+echo "gap_count=$gap_count"
+
+if [ "$gap_count" -eq 0 ]; then
+    echo "audit_result=PASS_D6_COMPLETE"
+    exit 0
+fi
+
+echo "audit_result=FAIL_D6_INCOMPLETE"
+exit 3
