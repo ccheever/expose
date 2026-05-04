@@ -6462,6 +6462,62 @@ static void keyboard_shell_display_update(const char *label,
     }
 }
 
+static void drm_draw_keyboard_shell_static_screen(uint32_t *pixels,
+        uint32_t pitch, uint32_t width, uint32_t height, const char *label,
+        size_t elapsed, size_t hold_seconds) {
+    unsigned int title_scale = width >= 1000 ? 9 : 5;
+    unsigned int scale = title_scale / 2 + 1;
+    uint32_t margin = width / 20;
+    uint32_t line_y = height / 5;
+    uint32_t step = scale * 9;
+    char line[128];
+
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height,
+        0xff101418);
+    drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height / 8,
+        0xff0d47a1);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 8, width,
+        height / 8, 0xff4a148c);
+    drm_fill_rect(pixels, pitch, width, height, 0, height / 4, width,
+        height / 16, 0xffbf360c);
+    drm_draw_text(pixels, pitch, width, height, margin, line_y, title_scale,
+        "EXPOSE D6 SHELL", 0xffffffff);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10, scale + 1, "PINK DISPLAY", 0xffffffff);
+    snprintf(line, sizeof(line), "STATIC 012 TIME %zu/%zu",
+        elapsed, hold_seconds);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step, scale, line, 0xfff5f5f5);
+    drm_draw_text(pixels, pitch, width, height, margin,
+        line_y + title_scale * 10 + step * 2, scale, label, 0xfff5f5f5);
+}
+
+static void keyboard_shell_static_display_update(
+        struct keyboard_command_display_context *ctx, const char *label,
+        size_t elapsed, size_t hold_seconds, int force_log) {
+    if (ctx == 0 || ctx->pixels == 0 || ctx->map_size == 0 ||
+            ctx->width == 0 || ctx->height == 0) {
+        return;
+    }
+    drm_draw_keyboard_shell_static_screen(ctx->pixels, ctx->pitch, ctx->width,
+        ctx->height, label, elapsed, hold_seconds);
+    if (msync(ctx->pixels, ctx->map_size, MS_SYNC) != 0) {
+        ctx->draw_failed = 1;
+        ctx->last_errno = errno;
+    } else {
+        ctx->draw_count++;
+    }
+    if (ctx->repaint) {
+        if (drm_atomic_repaint_apply(ctx->fd, ctx->crtc_id, ctx->plane_id,
+                    ctx->fb_id, ctx->mode, 0, 1,
+                    990000U + ctx->draw_count, "keyboard-shell-static-display",
+                    force_log) != 0) {
+            ctx->draw_failed = 1;
+            ctx->last_errno = errno;
+        }
+    }
+}
+
 static int cmd_keyboard_command_nothing_ssusb_loop(int line_number,
         char **argv) {
     static const unsigned short sequence[] = { 30, 31, 32, 28 };
@@ -19610,7 +19666,8 @@ command_only:
 
 // @ref LLP 0120#interactive-text-input-contract - combine visible built-in display text with the stage0 keyboard shell loop so a D6-facing run can prove typed commands on-screen.
 static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
-        char **argv, int host_action, const char *command_name) {
+        char **argv, int host_action, const char *command_name,
+        int static_display_only) {
     const char *label = argv[0];
     const char *card_path = argv[1];
     const char *summary_path = argv[6];
@@ -19678,11 +19735,13 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
         "parsed", step, saved_errno, waited, connector_id, crtc_id, plane_id,
         width, height, fb_id, fb_format_name, fb_method, &display_ctx);
 
-    kmsgf("event=payload_drm_keyboard_shell_begin line=%d label=%s card=%s wait=%zu hold=%s delay=%s usb=%s host_action=%d conn=%u crtc=%u plane=%u mode=%ux%u",
+    kmsgf("event=payload_drm_keyboard_shell_begin line=%d label=%s card=%s wait=%zu hold=%s delay=%s usb=%s host_action=%d static_display_only=%d conn=%u crtc=%u plane=%u mode=%ux%u",
         line_number, label, card_path, wait_seconds, argv[3], argv[4],
-        argv[5], host_action, connector_id, crtc_id, plane_id, width, height);
-    payload_acm_markerf("event=payload_drm_keyboard_shell_begin label=%s wait=%zu hold=%s delay=%s usb=%s",
-        label, wait_seconds, argv[3], argv[4], argv[5]);
+        argv[5], host_action, static_display_only, connector_id, crtc_id,
+        plane_id, width, height);
+    payload_acm_markerf("event=payload_drm_keyboard_shell_begin label=%s wait=%zu hold=%s delay=%s usb=%s static=%d",
+        label, wait_seconds, argv[3], argv[4], argv[5],
+        static_display_only);
     payload_hid_markerf("drm_kbdshell_begin wait=%zu hold=%s delay=%s",
         wait_seconds, argv[3], argv[4]);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -19879,9 +19938,14 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
         usb_host_snapshot_capture(&initial_snapshot, 0);
         previous_display_ctx = g_keyboard_command_display;
         g_keyboard_command_display = &display_ctx;
-        keyboard_shell_display_update(label, 0, hold_seconds,
-            (unsigned int)delay_seconds, &initial_snapshot, 0, 0, 0, 0, 0,
-            "KEY", "", "", 0, 0, 0, "-", 1);
+        if (static_display_only) {
+            keyboard_shell_static_display_update(&display_ctx, label, 0,
+                hold_seconds, 1);
+        } else {
+            keyboard_shell_display_update(label, 0, hold_seconds,
+                (unsigned int)delay_seconds, &initial_snapshot, 0, 0, 0, 0, 0,
+                "KEY", "", "", 0, 0, 0, "-", 1);
+        }
         g_keyboard_command_display = previous_display_ctx;
         drm_keyboard_shell_write_checkpoint(display_summary_path, label,
             card_path, "after_initial_draw", step, saved_errno, waited,
@@ -19996,6 +20060,41 @@ shell_only:
     if (crtcs != 0) {
         free(crtcs);
     }
+    if (static_display_only) {
+        if (strncmp(result_name, "display_open", 12) == 0) {
+            size_t static_elapsed;
+
+            step = "static_hold";
+            for (static_elapsed = 0; static_elapsed <= hold_seconds;
+                    static_elapsed++) {
+                int force_log = static_elapsed == 0 ||
+                    static_elapsed == hold_seconds ||
+                    (static_elapsed % 10) == 0;
+
+                keyboard_shell_static_display_update(&display_ctx, label,
+                    static_elapsed, hold_seconds, force_log);
+                if (force_log) {
+                    kmsgf("event=payload_drm_keyboard_shell_static_hold label=%s elapsed=%zu hold=%zu draw_count=%u draw_failed=%d",
+                        label, static_elapsed, hold_seconds,
+                        display_ctx.draw_count, display_ctx.draw_failed);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                    pmsg_markerf("event=payload_drm_keyboard_shell_static_hold elapsed=%zu hold=%zu draw=%u failed=%d",
+                        static_elapsed, hold_seconds, display_ctx.draw_count,
+                        display_ctx.draw_failed);
+#endif
+                }
+                if (static_elapsed < hold_seconds) {
+                    sleep(1);
+                }
+            }
+            shell_ret = display_ctx.draw_failed ? -1 : 0;
+            shell_errno = display_ctx.draw_failed ? display_ctx.last_errno : 0;
+        } else {
+            shell_ret = -1;
+            shell_errno = saved_errno;
+        }
+        goto finish;
+    }
     shell_argv[0] = (char *)label;
     shell_argv[1] = argv[3];
     shell_argv[2] = argv[4];
@@ -20023,6 +20122,7 @@ shell_only:
         crtc_id, plane_id, width, height, fb_id, fb_format_name, fb_method,
         &display_ctx);
 
+finish:
     if (fd >= 0) {
         struct drm_mode_card_res post_res;
         uint32_t *post_connectors = 0;
@@ -20050,19 +20150,19 @@ shell_only:
         (void)close(fd);
     }
 
-    kmsgf("event=payload_drm_keyboard_shell_done line=%d label=%s result=%s step=%s errno=%d shell_ret=%d shell_errno=%d post_resources=%d draw_count=%u draw_failed=%d",
+    kmsgf("event=payload_drm_keyboard_shell_done line=%d label=%s result=%s step=%s errno=%d shell_ret=%d shell_errno=%d post_resources=%d draw_count=%u draw_failed=%d static_display_only=%d",
         line_number, label, result_name, step, saved_errno, shell_ret,
         shell_errno, post_resources_ok, display_ctx.draw_count,
-        display_ctx.draw_failed);
-    payload_acm_markerf("event=payload_drm_keyboard_shell_done label=%s result=%s shell_ret=%d draw=%u failed=%d",
+        display_ctx.draw_failed, static_display_only);
+    payload_acm_markerf("event=payload_drm_keyboard_shell_done label=%s result=%s shell_ret=%d draw=%u failed=%d static=%d",
         label, result_name, shell_ret, display_ctx.draw_count,
-        display_ctx.draw_failed);
-    payload_hid_markerf("drm_kbdshell_done r=%s shell=%d draw=%u",
-        result_name, shell_ret, display_ctx.draw_count);
+        display_ctx.draw_failed, static_display_only);
+    payload_hid_markerf("drm_kbdshell_done r=%s shell=%d draw=%u static=%d",
+        result_name, shell_ret, display_ctx.draw_count, static_display_only);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-    pmsg_markerf("event=payload_drm_keyboard_shell_done result=%s shell_ret=%d draw=%u failed=%d",
+    pmsg_markerf("event=payload_drm_keyboard_shell_done result=%s shell_ret=%d draw=%u failed=%d static=%d",
         result_name, shell_ret, display_ctx.draw_count,
-        display_ctx.draw_failed);
+        display_ctx.draw_failed, static_display_only);
 #endif
     return shell_ret;
 }
@@ -20071,14 +20171,41 @@ static int cmd_drm_keyboard_shell_nothing_ssusb_loop(int line_number,
         char **argv) {
     return cmd_drm_keyboard_shell_host_action_loop(line_number, argv,
         EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB,
-        "drm-keyboard-shell-session-nothing-ssusb-loop");
+        "drm-keyboard-shell-session-nothing-ssusb-loop", 0);
 }
 
 static int cmd_drm_keyboard_shell_pixel_direct_role_host_loop(int line_number,
         char **argv) {
     return cmd_drm_keyboard_shell_host_action_loop(line_number, argv,
         EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST,
-        "drm-keyboard-shell-session-pixel-direct-role-host-loop");
+        "drm-keyboard-shell-session-pixel-direct-role-host-loop", 0);
+}
+
+static int cmd_drm_keyboard_shell_static_display(int line_number,
+        char **argv) {
+    char *shell_argv[17];
+
+    shell_argv[0] = argv[0];
+    shell_argv[1] = argv[1];
+    shell_argv[2] = argv[2];
+    shell_argv[3] = argv[3];
+    shell_argv[4] = (char *)"0";
+    shell_argv[5] = (char *)"0";
+    shell_argv[6] = argv[4];
+    shell_argv[7] = (char *)"/tmp/expose-control/static-shell-line.txt";
+    shell_argv[8] = (char *)"/tmp/expose-control/static-shell-result.txt";
+    shell_argv[9] = (char *)"/tmp/expose-control/static-shell-transcript.txt";
+    shell_argv[10] = (char *)"/tmp/expose-control/static-shell-marker.txt";
+    shell_argv[11] = argv[4];
+    shell_argv[12] = argv[5];
+    shell_argv[13] = argv[6];
+    shell_argv[14] = argv[7];
+    shell_argv[15] = argv[8];
+    shell_argv[16] = argv[9];
+    // @ref LLP 0134#n-pink — Pink 012 isolates D6 banner rendering before reintroducing SSUSB host or line-editor behavior.
+    return cmd_drm_keyboard_shell_host_action_loop(line_number, shell_argv,
+        EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY,
+        "drm-keyboard-shell-static-display", 1);
 }
 
 static int run_command(int line_number, char *line) {
@@ -20382,6 +20509,10 @@ static int run_command(int line_number, char *line) {
             argc == 17) {
         return cmd_drm_keyboard_shell_pixel_direct_role_host_loop(line_number,
             argv);
+    }
+    if (strcmp(command, "drm-keyboard-shell-static-display") == 0 &&
+            argc == 10) {
+        return cmd_drm_keyboard_shell_static_display(line_number, argv);
     }
     if (strcmp(command, "reboot-auto") == 0 && argc == 0) {
         return cmd_reboot_auto(line_number);
