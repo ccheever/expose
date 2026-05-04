@@ -17,6 +17,11 @@ This capsule does not authorize a D6 claim. A positive result can prove only
 visible keyboard-shell input. It still will not prove persistent rootfs
 readback, reboot/power-cycle persistence, or non-operator reproduction.
 
+The payload intentionally runs a brief D3 DRM primer before the shell loop:
+`drm-target-smoke d6-pink-keyboard-shell-sgm-primer ... 8 6 ...`. Seeing
+`EXPOSE D3 DRM` briefly is therefore not by itself a failure. The gate is
+whether it advances to `EXPOSE D6 SHELL` and accepts keyboard commands.
+
 ## Artifact
 
 ```text
@@ -85,7 +90,7 @@ until `2026-05-04T10:35:00Z`, so this run must wait for a fresh board handoff.
 Use `say` only for the physical handoff:
 
 ```bash
-say 'N PINK move now. Move Pink from the Windows cable to the powered keyboard hub. Watch the screen. If you see E X P O S E D 6 SHELL, type STATUS enter, MARK PINKD6 enter, READMARK enter, DONE enter. After DONE, move Pink back to the Windows cable.'
+say 'N PINK move now. Move Pink from the Windows cable to the powered keyboard hub. Watch the screen. A brief E X P O S E D 3 D R M primer may appear; keep watching. If you see E X P O S E D 6 SHELL, type STATUS enter, MARK PINKD6 enter, READMARK enter, DONE enter. After DONE, move Pink back to the Windows cable.'
 ```
 
 If the restore window arrives and the operator has not reported a live D6 shell:
@@ -140,7 +145,8 @@ Positive proof requires all of:
 Treat any of these as a negative or blocked result:
 
 - No built-in Expose shell text.
-- The earlier `EXPOSE D3 DRM` banner appears instead of `EXPOSE D6 SHELL`.
+- The `EXPOSE D3 DRM` primer appears but the screen never advances to
+  `EXPOSE D6 SHELL`.
 - Built-in text appears but physical keyboard input is absent.
 - Wrong serial or more than one Windows fastboot/ADB target.
 - Probe image hash mismatch.

@@ -172,3 +172,8 @@ Positive evidence is visible `EXPOSE D6 SHELL` plus typed `STATUS`,
 `MARK PINKD6`, `READMARK`, and `DONE`. A successful volatile run still does not
 complete D6 by itself; rootfs write/readback, reboot/power-cycle persistence,
 and non-operator reproduction remain missing.
+
+The selected RC intentionally primes the display with a short D3 DRM smoke
+commit before entering the D6 shell loop. A brief `EXPOSE D3 DRM` frame during
+the 006 run is expected; the failure case is staying on D3/black and never
+advancing to `EXPOSE D6 SHELL`.
