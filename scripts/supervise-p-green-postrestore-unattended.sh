@@ -34,6 +34,7 @@ Environment:
   EXPOSE_BUILD_ROOT                  Defaults to $HOME/expose-build.
   BOARD_FILE                         Defaults to docs/d6-fleet/board.md.
   LOCK_ROOT                          Defaults to $HOME/.expose/d6-fleet/locks.
+  STATUS_CHECK_TIMEOUT_SECONDS       Defaults to 45. Set 0 to disable.
 EOF
 }
 
@@ -42,6 +43,7 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 BOARD_FILE="${BOARD_FILE:-$REPO_ROOT/docs/d6-fleet/board.md}"
 LOCK_ROOT="${LOCK_ROOT:-$HOME/.expose/d6-fleet/locks}"
+STATUS_CHECK_TIMEOUT_SECONDS="${STATUS_CHECK_TIMEOUT_SECONDS:-45}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor"
 INTERVAL_SECONDS=60
@@ -105,6 +107,13 @@ if [ "$MAX_ITERATIONS" -le 0 ]; then
     echo "ERROR: --max-iterations must be greater than zero." >&2
     exit 2
 fi
+
+case "$STATUS_CHECK_TIMEOUT_SECONDS" in
+    ''|*[!0-9]*)
+        echo "ERROR: STATUS_CHECK_TIMEOUT_SECONDS must be a non-negative integer." >&2
+        exit 2
+        ;;
+esac
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -199,6 +208,7 @@ write_progress() {
         echo "status_root=$STATUS_ROOT"
         echo "run_dir=$RUN_DIR"
         echo "iteration=$iteration"
+        echo "status_check_timeout_seconds=$STATUS_CHECK_TIMEOUT_SECONDS"
         echo "checker_rc=$checker_rc"
         echo "lane_status=${lane_status:-missing}"
         echo "recapture_result=${recapture_result:-missing}"
@@ -224,15 +234,37 @@ run_status_check() {
     log_file="$RUN_DIR/p-green-status-$iter_stamp.log"
 
     set +e
-    ANDROID_SERIAL="$ADB_SERIAL" \
-    FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
-    EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
-    EXPECTED_FASTBOOT_PRODUCT="$EXPECTED_FASTBOOT_PRODUCT" \
-    "$SCRIPT_DIR/check-p-green-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
-    checker_rc=$?
+    if [ "$STATUS_CHECK_TIMEOUT_SECONDS" -gt 0 ] && command -v timeout >/dev/null 2>&1; then
+        timeout "$STATUS_CHECK_TIMEOUT_SECONDS" env \
+            ANDROID_SERIAL="$ADB_SERIAL" \
+            FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
+            EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+            EXPECTED_FASTBOOT_PRODUCT="$EXPECTED_FASTBOOT_PRODUCT" \
+            "$SCRIPT_DIR/check-p-green-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+        checker_rc=$?
+    else
+        ANDROID_SERIAL="$ADB_SERIAL" \
+        FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
+        EXPECTED_ADB_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+        EXPECTED_FASTBOOT_PRODUCT="$EXPECTED_FASTBOOT_PRODUCT" \
+        "$SCRIPT_DIR/check-p-green-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+        checker_rc=$?
+    fi
     set -e
 
-    if [ -f "$status_file" ]; then
+    if [ "$checker_rc" -eq 124 ]; then
+        lane_status=STATUS_CHECK_TIMEOUT
+        recapture_result=STATUS_CHECK_TIMEOUT
+        qualification_result=STATUS_CHECK_TIMEOUT
+        max77759_result=STATUS_CHECK_TIMEOUT
+        d6_audit_result=STATUS_CHECK_TIMEOUT
+        d6_audit_gap_count=missing
+        later_destructive_capsule_present=missing
+        pixel_d6_payload_rc_present=missing
+        rootfs_target_signed_off=missing
+        first_destructive_recovery_recorded=missing
+        next_operator_action=wait_for_next_supervisor_poll
+    elif [ -f "$status_file" ]; then
         lane_status="$(summary_value lane_status "$status_file")"
         recapture_result="$(summary_value recapture_result "$status_file")"
         qualification_result="$(summary_value qualification_result "$status_file")"
@@ -366,6 +398,7 @@ ln -sfn "$STAMP/progress.txt" "$STATUS_ROOT/latest-progress.txt"
     echo "expected_fastboot_product=$EXPECTED_FASTBOOT_PRODUCT"
     echo "board_file=$BOARD_FILE"
     echo "lock_root=$LOCK_ROOT"
+    echo "status_check_timeout_seconds=$STATUS_CHECK_TIMEOUT_SECONDS"
 } >"$SUMMARY_FILE"
 
 last_action=none
@@ -397,7 +430,9 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${d6_audit_result:-missing}" "${d6_audit_gap_count:-missing}" \
         "${next_operator_action:-missing}" "$last_action" "$status_file"
 
-    if [ "$checker_rc" -ne 0 ] || [ -z "$lane_status" ] || [ "$lane_status" = missing ]; then
+    if { [ "$checker_rc" -ne 0 ] && [ "$checker_rc" -ne 124 ]; } ||
+        [ -z "$lane_status" ] ||
+        [ "$lane_status" = missing ]; then
         summary_set final_result ERROR_STATUS_CHECK
         summary_set final_iteration "$iteration"
         summary_set final_checker_rc "$checker_rc"
