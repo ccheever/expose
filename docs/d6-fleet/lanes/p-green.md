@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:34:20Z
+Updated: 2026-05-04T01:38:20Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -68,6 +68,7 @@ closed.
 | 2026-05-04T01:24:41Z | build-machine D6 metadata-rootfs bundle | pass, host-side | `docs/d6-fleet/runs/20260504T012441Z-p-green-rootfs-bundle-build-machine-review.md` | Built and reviewed `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T012419Z-p-green-d6-metadata-rootfs-audit`; payload `2369095` bytes, tar sha256 `07e4a7636e1c9859a8b9309386b010efe669e6e35870985d35c52e42ba5ec695`, `SHA256SUMS` sha256 `1dcb7fadf3f21e408deca5860e1ad438897a3841b023c132f3f4f91f42f21970`; reviewer returned `pass_count=38`, `gap_count=0`, `result=PASS`; no phone write |
 | 2026-05-04T01:32:19Z | post-restore passive USB inventory | blocked, MTP-only | `docs/d6-fleet/runs/20260504T013219Z-p-green-mtp-only-passive-usb.md` | build-machine sysfs sees Green on USB path `4-1` as `18d1:4ee1` MTP-only, serial `63180DLCQ000AN`, product name `Pixel 10 Pro XL`; ADB does not list Green and fastboot is empty, so the next required operator action is USB-debugging authorization or manual bootloader entry |
 | 2026-05-04T01:34:20Z | recapture helper USB-only classifier | ready, dry-run and execute guard verified | `docs/d6-fleet/runs/20260504T013420Z-p-green-recapture-helper-usb-only-detection.md` | Updated `scripts/recapture-p-green-post-restore-state.sh` so dry-runs distinguish Green MTP/sysfs presence from true cable absence using the pinned serial; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T013514Z`, verified `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/post-restore-recapture-runs/20260504T013538Z` returns `result=DRY_RUN_USB_ONLY`, and verified early `--execute` blocks as `BLOCKED_USB_ONLY` in `20260504T013615Z` |
+| 2026-05-04T01:38:20Z | qualification chain wrapper | ready, dry-run blocked | `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` | Added `scripts/run-p-green-postrestore-qualification-chain.sh` to run recapture, require stock+bootloader recapture PASS, then run/review the common/GKI `init_boot` qualification smoke; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T013922Z` and verified dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/20260504T013937Z` reports `DRY_RUN_BLOCKED_USB_ONLY` while Green remains MTP-only |
 
 ## Risks
 
