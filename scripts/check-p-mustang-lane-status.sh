@@ -1388,18 +1388,25 @@ case "$LANE_STATUS:$MUSTANG_018_RESULT:$MUSTANG_018_GATE_GAP_COUNT" in
                 NEXT_P_MUSTANG_ACTION=run_p_mustang_018_attended_execute
                 ;;
             BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING)
-                case "${BOARD_OPERATOR_STATUS:-missing}" in
-                    missing|-)
-                        LANE_STATUS=BLOCKED_OPERATOR_STATUS_MISSING_018_READY
-                        EXIT_STATUS=3
-                        NEXT_P_MUSTANG_ACTION=set_operator_status_then_claim_p_mustang_018
+                case ",$MUSTANG_018_ATTENDED_PREFLIGHT_GAPS," in
+                    *,board_*_lane_[NP]-*,*|*,lock_*_lane_[NP]-*,*)
+                        LANE_STATUS=BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS
+                        NEXT_P_MUSTANG_ACTION=wait_for_other_lane_claims_release_then_claim_p_mustang_018
                         ;;
                     *)
-                        LANE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
-                        EXIT_STATUS=3
-                        NEXT_P_MUSTANG_ACTION=wait_for_operator_then_claim_and_run_p_mustang_018
+                        case "${BOARD_OPERATOR_STATUS:-missing}" in
+                            missing|-)
+                                LANE_STATUS=BLOCKED_OPERATOR_STATUS_MISSING_018_READY
+                                NEXT_P_MUSTANG_ACTION=set_operator_status_then_claim_p_mustang_018
+                                ;;
+                            *)
+                                LANE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+                                NEXT_P_MUSTANG_ACTION=wait_for_operator_then_claim_and_run_p_mustang_018
+                                ;;
+                        esac
                         ;;
                 esac
+                EXIT_STATUS=3
                 ;;
             BLOCKED_018_GATES)
                 LANE_STATUS=BLOCKED_P_MUSTANG_018_GATES
