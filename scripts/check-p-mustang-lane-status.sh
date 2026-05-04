@@ -1,6 +1,6 @@
 #!/bin/bash
 # Expose OS - read-only P-MUSTANG lane status checker
-# @ref LLP 0134#p-mustang - Porcelain is parked until Green produces reviewed source-backed candidate evidence.
+# @ref LLP 0134#p-mustang - Porcelain's next phone action is the source-backed 018 diagnostic, gated by operator/claims.
 
 set -euo pipefail
 

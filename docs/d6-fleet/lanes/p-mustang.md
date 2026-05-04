@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T11:49:29Z
+Updated: 2026-05-04T11:52:00Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -105,6 +105,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T11:34:35Z | status reports 018 ready operator block | blocked, no phone run | `docs/d6-fleet/runs/20260504T113435Z-p-mustang-status-018-ready-operator-block.md` | No-device build-machine status now reports `lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY`, `mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`, `mustang_018_gate_gap_count=0`, and `next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018` |
 | 2026-05-04T11:37:40Z | watchers use 018-ready no-device baseline | ready, no phone run | `docs/d6-fleet/runs/20260504T113740Z-p-mustang-watchers-018-baseline-no-device.md` | P-MUSTANG watchers now default to baseline `BLOCKED_OPERATOR_UNAVAILABLE_018_READY`; SSH watcher default no longer passes `--check-device`; one-iteration verification timed out at baseline with `check_device=no` and no `say` |
 | 2026-05-04T11:49:29Z | local launcher copies remote blocker fields | ready, no phone run | `docs/d6-fleet/runs/20260504T114637Z-p-mustang-018-local-summary-blocker-fields.md` | Local dry-run summary now includes remote 018 result, gate count, board lanes, lock lanes, and artifact statuses; latest dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T114638Z/summary.txt` still reports `DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE` with `gate_gap_count=0`, while execute preflight blocks as `BLOCKED_REMOTE_OPERATOR_UNAVAILABLE` before any remote run or `say` and copies the previous wrapper blocker fields |
+| 2026-05-04T11:52:00Z | LLP 0134 P-MUSTANG guidance current | ready, no phone run | `docs/d6-fleet/runs/20260504T115200Z-p-mustang-llp0134-current-state.md` | Updated the P-MUSTANG section to say Green's reviewed MAX77759/TCPCI candidate is closed, 018 is the only prepared Porcelain phone action, and 018 remains blocked by operator availability plus P-MUSTANG board/lock claims |
 
 ## Risks
 

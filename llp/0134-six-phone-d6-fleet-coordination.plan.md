@@ -108,7 +108,7 @@ labels, capsules, evidence directories, and coordination-board entries.
 | `N-CLEAR` | Nothing Phone (4a) Pro Clear | `00339362A001843` | This Mac when attached | Lead Nothing integration lane: temporary boot, same-boot control, display+keyboard+rootfs convergence |
 | `N-SILVER` | Nothing Phone (4a) Pro Silver | `00339362A000940` | `build-machine` | Controlled Nothing display-telemetry lane: live ACM and one-variable RM69260/SDE experiments |
 | `N-PINK` | Nothing Phone (4a) Pro Pink | `003163628001520` | Windows bench | Sacrificial Nothing installed-mode lane: installed boot, hub-from-start, early writable-rootfs/recovery drills |
-| `P-MUSTANG` | Pixel 10 Pro XL Porcelain `mustang` | `58160DLCQ001ZL` | `build-machine` | Controlled Pixel evidence lane: preserve known D3 path, careful powered-hub D4 attempts |
+| `P-MUSTANG` | Pixel 10 Pro XL Porcelain `mustang` | `58160DLCQ001ZL` | `build-machine` | Controlled Pixel evidence lane: preserve known D3/017 evidence; 018 source-backed module/bind audit is ready but operator/claim-gated; no role-ladder repeats |
 | `P-GREEN` | Pixel 10 Pro XL Green | `63180DLCQ000AN` box SN; confirm via ADB/fastboot | `build-machine` | Sacrificial Pixel acceleration lane after admission: persistent `init_boot`, risky role/VBUS/xHCI, early Pixel storage |
 | `P-LAVENDER` | Pixel 10a Lavender | `5B281JEA315841` | `build-machine` | Hardware-diversity lane after admission: test whether Pixel 10a changes display/storage/USB odds |
 
@@ -600,21 +600,32 @@ Current useful state:
   authorized root hubs with normal Type-C orientation, but no downstream
   `1-1`/`2-1`, HID/input, or positive `usb_comm capable true` transition
   appears.
-- This makes further P-MUSTANG userspace role ladders a closed branch. The next
-  Pixel USB variable is source-backed MAX77759 USB data-switch enablement, and
-  it belongs on `P-GREEN` after Green admission/restore gates.
+- This makes further P-MUSTANG userspace role ladders a closed branch. Green's
+  reviewed source-backed MAX77759/TCPCI force-path result matched the 017 split,
+  so that exact candidate is also closed for Porcelain.
+- The current P-MUSTANG-specific source-backed variable is the 018 read-only
+  module/bind/supplier diagnostic. It dry-runs with `gate_gap_count=0` using the
+  Porcelain supplier-refresh `init_boot` artifact, but execution is
+  semi-attended and remains blocked while the operator is unavailable and the
+  P-MUSTANG board rows/filesystem locks are unclaimed.
 
 Best next work:
 
 1. Preserve Porcelain as the controlled Pixel evidence unit and keep the 017
    retained evidence/analyzer result available for cross-lane comparison.
-2. Monitor `P-GREEN` admission and source-backed MAX77759 implementation work;
-   consume Green results only as new evidence, not as proof that Porcelain has
-   D4.
-3. If a future source-backed variable is named specifically for P-MUSTANG,
+2. Keep the 018 artifact gates, reviewer wrapper, no-device status, and local
+   attended launcher current. When the operator is present, claim `operator`,
+   `powered-hub-keyboard`, `build-machine-adb-server`, `build-machine-fastboot`,
+   `build-machine-usb-p-mustang`, and `pixel-destructive-write` plus matching
+   filesystem locks, then run
+   `scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute`.
+3. Consume `P-GREEN` results only as cross-lane evidence, not as proof that
+   Porcelain has D4. Do not reopen P-MUSTANG for the reviewed-negative
+   MAX77759/TCPCI force path.
+4. If a future source-backed variable is named specifically for P-MUSTANG,
    require a new capsule with a proof/disproof signal that is not another
    role-write ladder.
-4. If keyboard input succeeds on any Pixel lane, add a shell loop and only then
+5. If keyboard input succeeds on any Pixel lane, add a shell loop and only then
    write a
    Pixel-specific rootfs target decision before persistence work.
 
@@ -622,6 +633,9 @@ Do not spend Pixel time on:
 
 - direct-cable keyboard claims;
 - arbitrary new role-write ladders promoted to unattended status;
+- unattended P-MUSTANG phone commands, ADB/fastboot probes, cable-dependent
+  checks, or `say` alerts while the operator is unavailable;
+- running 018 without fresh P-MUSTANG board rows and filesystem locks;
 - additional P-MUSTANG direct-role/VBUS repeats unless a source-backed
   non-role-ladder variable is named;
 - destructive metadata/userdata work before a Pixel rootfs target decision.
