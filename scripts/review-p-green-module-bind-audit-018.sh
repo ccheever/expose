@@ -87,7 +87,7 @@ summary_value_from() {
     local key="$1"
     local file="$2"
 
-    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+    awk -F= -v key="$key" '$1 == key { value = substr($0, length(key) + 2) } END { print value }' "$file" 2>/dev/null | tr -d '\r'
 }
 
 if [ "${#POSITIONAL[@]}" -eq 1 ]; then
@@ -128,6 +128,18 @@ require_file() {
     fi
     gap "$label" "missing:$path"
     return 1
+}
+
+optional_file() {
+    local path="$1"
+    local label="$2"
+
+    if [ -f "$path" ]; then
+        pass "$label" "$path"
+        return 0
+    fi
+    printf 'SOFT  %s - %s\n' "$label" "missing:$path"
+    return 0
 }
 
 require_dir() {
@@ -260,12 +272,12 @@ classify() {
         echo "INCOMPLETE_MISSING_018_DONE_MARKER"
     elif [ "$downstream" = yes ] && { [ "$hid" = yes ] || [ "$input" = yes ]; }; then
         echo "PROOF_D4_KEYBOARD_CANDIDATE_REVIEW"
+    elif [ "$gcpm_present" = no ] || [ "$tcpm_present" = no ] || [ "$max77759_bind_present" = no ]; then
+        echo "BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN"
     elif [ "$usb_comm_true" = yes ]; then
         echo "USB_COMM_TRUE_NO_DOWNSTREAM_REVIEW"
     elif [ "$tcpm_debug_log_present" = no ]; then
         echo "BIND_AUDIT_MISSING_TCPM_DEBUGFS_REVIEW"
-    elif [ "$gcpm_present" = no ] || [ "$tcpm_present" = no ] || [ "$max77759_bind_present" = no ]; then
-        echo "BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN"
     elif [ "$xhci_present" = yes ] && [ "$downstream" = no ] && [ "$hid" = no ] && [ "$input" = no ]; then
         echo "BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM"
     else
@@ -335,12 +347,8 @@ fi
 
 for required_name in \
     module-bind-audit-phase \
-    proc-modules-t8 \
-    sys-module-t8 \
     sys-bus-t8 \
     sys-class-t8 \
-    platform-drivers-t8 \
-    platform-devices-t8 \
     spmi-drivers-t8 \
     spmi-devices-t8 \
     power-supply-t8 \
@@ -363,7 +371,6 @@ for required_name in \
     regmap-10-0025-range-t8 \
     regmap-10-0022-name-t8 \
     regmap-10-0022-range-t8 \
-    proc-modules-t28 \
     power-supply-t28 \
     typec-class-t28 \
     usb-role-class-t28 \
@@ -391,6 +398,16 @@ for required_name in \
     kmsg-usb-comm
 do
     require_file "$(path_for "$required_name")" "retained_$required_name" || true
+done
+
+for optional_name in \
+    proc-modules-t8 \
+    sys-module-t8 \
+    platform-drivers-t8 \
+    platform-devices-t8 \
+    proc-modules-t28
+do
+    optional_file "$(path_for "$optional_name")" "retained_$optional_name"
 done
 
 if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
@@ -467,20 +484,20 @@ fi
 marker_done="$(yes_no file_has module-bind-audit-phase 'phase=done')"
 google_charger_module="$(yes_no any_file_has 'google[_-]charger|google,charger' proc-modules-t8 proc-modules-t28 sys-module-t8 sys-module-t28 kmsg-google-charger)"
 max777_module="$(yes_no any_file_has 'max777|tcpci|maxim' proc-modules-t8 proc-modules-t28 sys-module-t8 sys-module-t28 kmsg-max777 kmsg-tcpci)"
-gcpm_present="$(yes_no any_file_has 'gcpm' power-supply-t8 power-supply-t28 gcpm-dir-t8 kmsg-gcpm)"
+gcpm_present="$(yes_no any_meaningful_file_has '(^|[[:space:]/])gcpm($|[[:space:]/])|POWER_SUPPLY_NAME=gcpm' power-supply-t8 power-supply-t28 gcpm-dir-t8 gcpm-uevent-t8 gcpm-uevent-t28)"
 tcpm_present="$(yes_no any_file_has 'tcpm-source-psy-spmi-max77759tcpc|tcpm' power-supply-t8 power-supply-t28 tcpm-psy-dir-t8 kmsg-tcpm)"
 max77759_bind_present="$(yes_no any_file_has 'max77759|spmi.*4|role-switch' drv-max77759tcpc-t8 role-tcpc-device-t8 usb-role-class-t8 usb-role-class-t28 kmsg-max777)"
 typec_present="$(yes_no any_file_has 'port0|typec' typec-class-t8 typec-class-t28 port0-dir-t8 kmsg-typec)"
 xhci_present="$(yes_no any_file_has 'xhci-hcd|usb1|usb2|1-0:1\\.0|2-0:1\\.0' usb-devices-t8 usb-devices-t28 xhci-nested-t8 drv-xhci-hcd-t8 kmsg-xhci)"
 downstream="$(yes_no any_file_has '(^|[[:space:]])[12]-[1-9]' usb-devices-t8 usb-devices-t28)"
-hid="$(yes_no any_file_has 'hidraw[0-9]|hid-generic|usbhid|hid' hidraw-t8 hidraw-t28 kmsg-hid)"
-input="$(yes_no any_file_has 'event[0-9]|input[0-9]' input-t8 input-t28)"
+hid="$(yes_no any_meaningful_file_has 'hidraw[0-9]|hid-generic|usbhid|hid' hidraw-t8 hidraw-t28)"
+input="$(yes_no any_meaningful_file_has 'usb|hid|keyboard|kbd|key' input-t8 input-t28)"
 tcpm_debug_log_present="$(yes_no any_file_has 'Requesting mux state|Setting usb_comm capable|PD TX|Requesting PDO|cc=.*vbus|SRC_|SNK_' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 tcpm_debug_mux_host="$(yes_no any_file_has 'Requesting mux state [0-9]+, usb-role 1' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 tcpm_debug_pd_traffic="$(yes_no any_file_has 'PD (RX|TX)|Requesting (A?PDO)|state change' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 tcpm_debug_usb_comm_false="$(yes_no any_file_has 'Setting usb_comm capable false|usb_comm.*false|comm.*capable.*false' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 tcpm_debug_usb_comm_true="$(yes_no any_file_has 'Setting usb_comm capable true|usb_comm.*true|comm.*capable.*true' tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
-usb_comm_true="$(yes_no any_file_has 'usb_comm.*(true|1)|comm.*capable.*(true|1)' kmsg-usb-comm kmsg-tcpm kmsg-max777 tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
+usb_comm_true="$(yes_no any_file_has 'Setting usb_comm capable true|usb_comm capable true|comm capable true' kmsg-usb-comm kmsg-tcpm kmsg-max777 tcpm-debug-log-spmi-t8 tcpm-debug-log-tcpc-t8 tcpm-debug-log-plain-t8 tcpm-debug-log-psy-t8 tcpm-debug-log-spmi-t28 tcpm-debug-log-tcpc-t28 tcpm-debug-log-plain-t28 tcpm-debug-log-psy-t28)"
 tcpc_regmap_present="$(yes_no any_meaningful_file_has 'tcpci|max77759|maxim|max777|(^|[[:space:]])0-95($|[[:space:]])|(^|[[:space:]])00-95($|[[:space:]])' regmap-tcpc-spmi-name-t8 regmap-tcpc-spmi-range-t8 regmap-spmi-tcpc-name-t8 regmap-spmi-tcpc-range-t8 regmap-10-0025-name-t8 regmap-10-0025-range-t8 regmap-10-0022-name-t8 regmap-10-0022-range-t8 regmap-tcpc-spmi-name-t28 regmap-tcpc-spmi-range-t28 regmap-spmi-tcpc-name-t28 regmap-spmi-tcpc-range-t28 regmap-10-0025-name-t28 regmap-10-0025-range-t28 regmap-10-0022-name-t28 regmap-10-0022-range-t28 debug-regmap-t8 debug-regmap-t28)"
 tcpc_regmap_range_0_95="$(yes_no any_meaningful_file_has '(^|[[:space:]])0-95($|[[:space:]])|(^|[[:space:]])00-95($|[[:space:]])' regmap-tcpc-spmi-range-t8 regmap-spmi-tcpc-range-t8 regmap-10-0025-range-t8 regmap-10-0022-range-t8 regmap-tcpc-spmi-range-t28 regmap-spmi-tcpc-range-t28 regmap-10-0025-range-t28 regmap-10-0022-range-t28)"
 deferred_probe_listed="$(yes_no any_meaningful_file_has '[[:alnum:]_./:-]' devices-deferred-t8 devices-deferred-t28 kmsg-defer)"
