@@ -9,7 +9,7 @@ usage() {
 Usage: scripts/collect-n-pink-volatile-keyboard-evidence.sh [options]
 
 Finds the latest Windows drill directory for
-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-007. If a matching evidence zip does not
+n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-009. If a matching evidence zip does not
 exist, it runs the existing Windows export script against that drill directory.
 It can optionally copy the zip back and review it locally. This script does not
 run adb, fastboot, flash, reboot, or probe the phone.
@@ -20,7 +20,7 @@ Options:
   --windows-ssh TARGET   SSH target for the Windows bench.
                          Default: cchee@100.85.26.90.
   --label LABEL          Windows drill/export label to collect.
-                         Default: n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-007.
+                         Default: n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-009.
   --no-export            Do not run the Windows export script if only a drill
                          directory exists.
   --copy-back            Copy the Windows zip back to --output-dir using scp.
@@ -46,7 +46,7 @@ EXPORT_IF_NEEDED=yes
 COPY_BACK=no
 REVIEW=no
 
-LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-007}"
+LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-009}"
 WINDOWS_REPO='C:\Users\cchee\projects\expose'
 
 while [ "$#" -gt 0 ]; do

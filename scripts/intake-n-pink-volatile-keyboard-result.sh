@@ -10,7 +10,7 @@ usage() {
 Usage: scripts/intake-n-pink-volatile-keyboard-result.sh [options]
 
 Classifies the latest retained evidence collected for
-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-007. This script is host-only: it reads
+n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-009. This script is host-only: it reads
 collector/review summaries and optional operator visual classification. It does
 not run adb, fastboot, flash, reboot, service tooling, or any phone probe.
 
@@ -46,9 +46,9 @@ OUTPUT_DIR="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/n-pink-volatile-intake/$S
 COLLECTOR_SUMMARY=""
 OPERATOR_RESULT=unknown
 
-EXPECTED_LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-007}"
+EXPECTED_LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-009}"
 EXPECTED_SERIAL="003163628001520"
-EXPECTED_PROBE_SHA="${N_PINK_VOLATILE_SHA256:-f22a9e5d0c43fedec194888527892a53ce1545d7d5e6128a045fd61509f2e1cc}"
+EXPECTED_PROBE_SHA="${N_PINK_VOLATILE_SHA256:-a9851a748bae472ad160c5ef4c0598bd8bb4647efca919aa12cab46f3c33df6d}"
 EXPECTED_SCREEN="EXPOSE D6 SHELL"
 EXPECTED_COMMANDS="STATUS;MARK PINKD6;READMARK;DONE"
 
