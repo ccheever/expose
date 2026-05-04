@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T00:14:17Z
+Updated: 2026-05-04T00:16:57Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -54,6 +54,7 @@ only after admission and a short qualification phase.
 | 2026-05-04T00:09:41Z | P-MUSTANG 017 consumed | split classified | `docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md` | P-MUSTANG 017 is `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`; Green MAX77759 handoff is no longer conditional on 017, but remains blocked on Green baseline/unlock/restore/qualification and a source-backed implementation |
 | 2026-05-04T00:11:07Z | MAX77759 source plan | ready | `docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md` | Primary Android source confirms TCPM calls the Maxim TCPCI callback that writes vendor USB-switch register `0x93=0x9`; first Green implementation must use the driver/regmap path, not raw userspace SPMI/register writes |
 | 2026-05-04T00:14:17Z | MAX77759 diagnostic patch | applies | `scripts/kernel-patches/pixel-max77759-force-usb-comm-diagnostic.patch` | Added an unapplied source patch for the exact `android15-6.6-2025-10_r22` `tcpci_maxim_core.c`; `git apply --check` passed against the upstream file; no module, boot image, phone command, or approval to run yet |
+| 2026-05-04T00:16:57Z | MAX77759 patched worktree | staged | `/home/ccheever/expose-build/kernel/worktrees/pixel-green-max77759-usbsw-20260504T001614Z` | Created a separate build-machine common-kernel worktree at `6eb5b2a8c46b`, applied the Green diagnostic patch, and saved applied diff sha256 `28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50`; no build or phone command |
 
 ## Risks
 

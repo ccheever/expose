@@ -67,6 +67,20 @@ Prepared patch artifact:
   `android15-6.6-2025-10_r22` `tcpci_maxim_core.c` fetched from
   android.googlesource.com.
 
+Build-machine source staging:
+
+- Clean P-GREEN command snapshot refreshed to
+  `/home/ccheever/projects/expose-p-green-main-20260504T001614Z`
+  and linked from `/home/ccheever/projects/expose-p-green-main`.
+- Separate common-kernel worktree:
+  `/home/ccheever/expose-build/kernel/worktrees/pixel-green-max77759-usbsw-20260504T001614Z`
+- Base commit: `6eb5b2a8c46b6393ccde67a51f2e2f56277791c6`
+  (`android15-6.6-2025-10_r22`).
+- The diagnostic patch applies there and the applied diff is saved as:
+  `/home/ccheever/expose-build/kernel/worktrees/pixel-green-max77759-usbsw-20260504T001614Z/expose-p-green-max77759-usbsw-applied.diff`
+- Applied diff sha256:
+  `28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50`
+
 ## Evidence Shape
 
 The future Green artifact should preserve the 017 evidence shape and add only
@@ -85,6 +99,7 @@ The source patch is committed as an unapplied artifact, but no boot image or
 vendor module has been built from it. The shared stage0 source file
 `src/phase0/nothing-builtin-init/payload/expose-tool.c` is currently dirty from
 other lane work, so P-GREEN should not edit it in this turn. The next
-unattended implementation step is to apply/build the patch in a clean Pixel
-kernel/module workspace and turn it into a Green-owned artifact after the
-source worktree settles or a disjoint build path is selected.
+unattended implementation step is to build from a manifest-level checkout that
+has Kleaf tools plus this patched `common` worktree, then turn it into a
+Green-owned artifact after the source worktree settles or a disjoint build path
+is selected.
