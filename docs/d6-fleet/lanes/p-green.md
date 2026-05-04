@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T09:40:23Z
+Updated: 2026-05-04T10:55:36Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -28,7 +28,7 @@ stack report `usb_comm=true`, before the next phone run.
 
 ## Next Work
 
-- Next unattended: review only if new cross-lane evidence lands. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`, the guarded runner dry-run passed artifact/qualification gates, and the 018 reviewer is ready to classify retained bind, TCPM debugfs, and TCPC regmap-metadata evidence immediately after a future run.
+- Next unattended: host/source review and board monitoring only while the operator is asleep. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`, the guarded runner dry-run passed artifact/qualification gates, and the 018 reviewer is ready to classify retained bind, TCPM debugfs, and TCPC regmap-metadata evidence immediately after a future run.
 - Next semi-attended: `p-green-pixel-usb-module-bind-audit-018-readonly` is prepared but not queued while other lanes own the operator/powered hub, build-machine resources, or Pixel temporary-write claim. `scripts/run-p-green-module-bind-audit-018.sh` blocks execution unless current board rows and filesystem locks name P-GREEN.
 - Next attended: no Green phone run queued. The next attended Green run must use a different source-backed USB variable or instrumentation target, not a repeat of the MAX77759 force-path handoff.
 - Next aggressive/sacrificial: the D6 metadata-rootfs shell wrapper is staged but remains blocked on keyboard proof, Pixel rootfs target sign-off, destructive-write board claims, a fresh pre-write snapshot, and explicit approval.
@@ -94,6 +94,7 @@ stack report `usb_comm=true`, before the next phone run.
 | 2026-05-04T09:20:29Z | module/bind audit 018 TCPC regmap refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T092029Z-p-green-module-bind-audit-018-regmap-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T092029Z/summary.txt` | Source review confirmed the MAX77759 TCPCI regmap spans `0x00..0x95`, so the 018 payload now preserves non-register regmap debugfs metadata for likely TCPC path names while avoiding live `registers` dumps; refreshed `init_boot.img` sha256 `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`, `SHA256SUMS` sha256 `10c4c2ad4520f77a3fc2a0b417bb4dd89ce35b2ce9cb2b9d117d160323d04a09`, dry-run `gate_gap_count=0`, synthetic reviewer fixture `PASS_018_BIND_AUDIT_CLASSIFIED`; no phone command run |
 | 2026-05-04T09:35:52Z | module/bind audit 018 execute-gate safety refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T092029Z-p-green-module-bind-audit-018-regmap-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T093552Z/summary.txt` | Tightened `scripts/run-p-green-module-bind-audit-018.sh` so execution requires current P-GREEN board claims and shared locks for build-machine ADB/fastboot/USB plus `pixel-destructive-write`; build-machine dry-run recorded `board_pixel-destructive-write_lane=-`, `lock_pixel-destructive-write_lane=missing`, `gate_gap_count=0`, and `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; no phone command run |
 | 2026-05-04T09:40:23Z | passive Green transport check | pass, stock Android ADB | `docs/d6-fleet/runs/20260504T093845Z-p-green-passive-transport-check.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-passive-transport-checks/20260504T093845Z/summary.txt` | Under short P-GREEN build-machine ADB/fastboot/USB claims, Green was visible as ADB `device`, stock `mustang`, CP1A.260405.005, slot `_b`, boot completed, unlocked/orange, USB path `4-1`, and not fastboot; no reboot, flash, or write |
+| 2026-05-04T10:55:36Z | operator-unavailable 018 host review | blocked, host-only | `docs/d6-fleet/runs/20260504T105536Z-p-green-operator-unavailable-018-host-review.md` | Operator is asleep and unavailable for screen observation, cable swaps, buttons, or hub actions, so P-GREEN 018 must not run unattended. Host review confirms 018 already embeds the stock-order GCPM/charger/TCPCI module closure and should answer bind/regmap/TCPM debugfs state before any destructive rootfs or new role-switch variable. No phone command, `adb`, `fastboot`, or `say` ran. |
 
 ## Risks
 
