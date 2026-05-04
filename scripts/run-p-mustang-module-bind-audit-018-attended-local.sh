@@ -266,10 +266,15 @@ run_execute_preflight() {
     echo "execute_preflight_lane_status=$(local_summary_value lane_status "$PREFLIGHT_STATUS_FILE")" | tee -a "$SUMMARY_FILE"
     echo "execute_preflight_next_action=$(local_summary_value next_p_mustang_action "$PREFLIGHT_STATUS_FILE")" | tee -a "$SUMMARY_FILE"
     echo "execute_preflight_summary_result=$(local_summary_value summary_result "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_summary_source_ref=$(local_summary_value mustang_018_summary_source_ref "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_source_ref=$(local_summary_value mustang_018_source_ref "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_source_ref_status=$(local_summary_value mustang_018_source_ref_status "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
     echo "execute_preflight_operator_blocker=$(local_summary_value operator_blocker "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
     echo "execute_preflight_gate_blocker=$(local_summary_value gate_blocker "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
     echo "execute_preflight_board_claim_blockers=$(local_summary_value board_claim_blockers "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
     echo "execute_preflight_lock_blockers=$(local_summary_value lock_blockers "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_source_ref_blocker=$(local_summary_value source_ref_blocker "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_source_ref_blockers=$(local_summary_value source_ref_blockers "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
 }
 
 run_remote_review_packet() {
