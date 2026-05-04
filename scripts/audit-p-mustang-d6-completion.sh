@@ -6,6 +6,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 DEFAULT_BASELINE_DIR="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence/20260504T000514Z"
 DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
@@ -48,6 +49,21 @@ yes only when the referenced evidence proves them on P-MUSTANG:
   image_source_partition_recovery_doc=yes
   non_operator_reproduction=yes
   evidence_control_transition=yes
+
+Each yes gate also needs a matching evidence path visible to the audit host:
+
+  expose_kernel_evidence=/path/or/repo-relative/path
+  expose_pid1_evidence=/path/or/repo-relative/path
+  no_stock_init_evidence=/path/or/repo-relative/path
+  host_repeatable_boot_evidence=/path/or/repo-relative/path
+  display_text_evidence=/path/or/repo-relative/path
+  keyboard_shell_input_evidence=/path/or/repo-relative/path
+  rootfs_write_readback_evidence=/path/or/repo-relative/path
+  reboot_persistence_evidence=/path/or/repo-relative/path
+  power_cycle_persistence_evidence=/path/or/repo-relative/path
+  image_source_partition_recovery_evidence=/path/or/repo-relative/path
+  non_operator_reproduction_evidence=/path/or/repo-relative/path
+  evidence_control_transition_evidence=/path/or/repo-relative/path
 
 Exit status:
   0  All D6 gates pass.
@@ -214,6 +230,36 @@ expect_manifest_yes() {
     expect_manifest_value "$key" yes
 }
 
+resolve_manifest_path() {
+    local value="$1"
+
+    case "$value" in
+        /*)
+            printf '%s\n' "$value"
+            ;;
+        missing|'')
+            printf '%s\n' "$value"
+            ;;
+        *)
+            printf '%s/%s\n' "$REPO_ROOT" "$value"
+            ;;
+    esac
+}
+
+expect_manifest_path() {
+    local key="$1"
+    local value
+    local path
+
+    value="$(manifest_value "$key")"
+    path="$(resolve_manifest_path "$value")"
+    if [ "$value" != missing ] && [ -n "$value" ] && [ -e "$path" ]; then
+        status_line PASS "manifest:$key" "$value"
+    else
+        status_line GAP "manifest:$key" "expected existing path, got $value"
+    fi
+}
+
 candidate_value() {
     local file="$1"
     local key="$2"
@@ -254,6 +300,7 @@ echo "baseline_prefix=$baseline_prefix"
 echo "candidate_dir=$candidate_dir"
 echo "candidate_prefix=$candidate_prefix"
 echo "rootfs_bundle=${rootfs_bundle:-none}"
+echo "repo_root=$REPO_ROOT"
 echo
 
 if [ -n "$manifest_file" ]; then
@@ -270,6 +317,11 @@ expect_manifest_yes expose_pid1
 expect_manifest_yes no_stock_init
 expect_manifest_yes host_repeatable_boot
 expect_manifest_yes built_in_display_text
+expect_manifest_path expose_kernel_evidence
+expect_manifest_path expose_pid1_evidence
+expect_manifest_path no_stock_init_evidence
+expect_manifest_path host_repeatable_boot_evidence
+expect_manifest_path display_text_evidence
 
 usb_compare="$tmp_dir/usb-compare.txt"
 set +e
@@ -303,6 +355,7 @@ if [ "$(manifest_value keyboard_shell_input)" = yes ] &&
 else
     status_line GAP manifest:keyboard_shell_input "requires manifest yes plus PROOF_D4_KEYBOARD_CANDIDATE, got manifest=$(manifest_value keyboard_shell_input), verdict=$candidate_verdict"
 fi
+expect_manifest_path keyboard_shell_input_evidence
 
 if [ -n "$rootfs_bundle" ]; then
     rootfs_review="$tmp_dir/rootfs-review.txt"
@@ -329,6 +382,12 @@ expect_manifest_yes power_cycle_persistence
 expect_manifest_yes image_source_partition_recovery_doc
 expect_manifest_yes non_operator_reproduction
 expect_manifest_yes evidence_control_transition
+expect_manifest_path rootfs_write_readback_evidence
+expect_manifest_path reboot_persistence_evidence
+expect_manifest_path power_cycle_persistence_evidence
+expect_manifest_path image_source_partition_recovery_evidence
+expect_manifest_path non_operator_reproduction_evidence
+expect_manifest_path evidence_control_transition_evidence
 
 echo
 echo "usb_candidate_verdict=$candidate_verdict"
