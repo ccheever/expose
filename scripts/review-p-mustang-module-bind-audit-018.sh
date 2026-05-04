@@ -7,6 +7,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
+EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-308cfe6072debbbed585b8dede0e3b1dbd2a95f8ac270d9d17a12ed4b5d6e231}"
 
 usage() {
     cat >&2 <<'EOF'
@@ -20,6 +21,8 @@ the inner run summary directly.
 Environment:
   EXPOSE_BUILD_ROOT   Defaults to $HOME/expose-build.
   EXPECTED_SERIAL     Defaults to 58160DLCQ001ZL.
+  EXPECTED_PROBE_INIT_BOOT_SHA256
+                    Defaults to the P-MUSTANG 018 supplier-refresh image SHA.
 EOF
 }
 
@@ -41,6 +44,7 @@ review_run_summary_from_wrapper() {
     fi
 
     EXPECTED_SERIAL="$EXPECTED_SERIAL" \
+    EXPECTED_PROBE_INIT_BOOT_SHA256="$EXPECTED_PROBE_INIT_BOOT_SHA256" \
         "$SCRIPT_DIR/review-p-green-module-bind-audit-018.sh" --run-summary "$run_summary"
 }
 
@@ -63,6 +67,7 @@ case "$1" in
             review_run_summary_from_wrapper "$1"
         else
             EXPECTED_SERIAL="$EXPECTED_SERIAL" \
+            EXPECTED_PROBE_INIT_BOOT_SHA256="$EXPECTED_PROBE_INIT_BOOT_SHA256" \
                 "$SCRIPT_DIR/review-p-green-module-bind-audit-018.sh" "$@"
         fi
         ;;
