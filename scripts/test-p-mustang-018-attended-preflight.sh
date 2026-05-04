@@ -52,13 +52,37 @@ assert_contains() {
 write_board() {
     local path="$1"
     local operator_status="$2"
+    local expires="$3"
+    local resource
 
     {
         echo "# Synthetic P-MUSTANG Board"
         echo
         echo "Updated: 2099-01-01T00:00:00Z"
         echo "Operator status: $operator_status"
+        echo
+        echo "| Resource | Holder | Lane | Since | Expires | Purpose | Evidence |"
+        echo "| --- | --- | --- | --- | --- | --- | --- |"
+        for resource in operator powered-hub-keyboard build-machine-adb-server build-machine-fastboot build-machine-usb-p-mustang pixel-destructive-write; do
+            echo "| $resource | Codex P-MUSTANG | P-MUSTANG | 2099-01-01T00:00:00Z | $expires | p-mustang-module-bind-audit-018 | fixture |"
+        done
     } >"$path"
+}
+
+write_lock() {
+    local lock_root="$1"
+    local resource="$2"
+    local lane="$3"
+    local source_ref="$4"
+    local lock_dir="$lock_root/$resource.lock"
+
+    [ "$lane" != missing ] || return 0
+    mkdir -p "$lock_dir"
+    {
+        echo "lane=$lane"
+        echo "source_ref=$source_ref"
+        echo "resource=$resource"
+    } >"$lock_dir/owner"
 }
 
 write_green_fixtures() {
@@ -160,6 +184,7 @@ run_case() {
     local lock_pixel_source_ref="${8:-fixture-source-ref}"
     local case_dir="$TMP_ROOT/$name"
     local board="$case_dir/board.md"
+    local lock_root="$case_dir/locks"
     local mustang_summary="$case_dir/mustang-summary.txt"
     local status_file="$case_dir/status.txt"
     local log_file="$case_dir/stdout.log"
@@ -181,11 +206,16 @@ run_case() {
     local actual_review_packet_phone_run_authorized
 
     mkdir -p "$case_dir"
-    write_board "$board" "$operator_status"
+    write_board "$board" "$operator_status" "$expires"
+    write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" pixel-destructive-write "$lock_pixel_lane" "$lock_pixel_source_ref"
     write_mustang_summary "$mustang_summary" "$expires" "$lock_pixel_lane" "$lock_pixel_source_ref"
 
     set +e
     BOARD_FILE="$board" \
+        LOCK_ROOT="$lock_root" \
         EXPOSE_BUILD_ROOT="$TMP_ROOT/build" \
         P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
         P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
@@ -243,6 +273,7 @@ run_wrapper_selection_case() {
     local name=local_wrapper_previous
     local case_dir="$TMP_ROOT/$name"
     local board="$case_dir/board.md"
+    local lock_root="$case_dir/locks"
     local raw_dir="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20990101T000000Z"
     local wrapper_dir="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/20990101T000100Z"
     local raw_latest="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest"
@@ -253,7 +284,11 @@ run_wrapper_selection_case() {
     local rc=0
 
     mkdir -p "$raw_dir" "$wrapper_dir"
-    write_board "$board" available-attended-window
+    write_board "$board" available-attended-window "$FUTURE"
+    write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" pixel-destructive-write P-MUSTANG fixture-source-ref
     {
         echo "result=BLOCKED_GATES_INCOMPLETE"
         echo "gate_gap_count=5"
@@ -268,6 +303,7 @@ run_wrapper_selection_case() {
 
     set +e
     BOARD_FILE="$board" \
+        LOCK_ROOT="$lock_root" \
         EXPOSE_BUILD_ROOT="$case_dir/build" \
         P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
         P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \

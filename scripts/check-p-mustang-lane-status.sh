@@ -20,6 +20,7 @@ Environment:
   EXPECTED_SERIAL      Defaults to P-MUSTANG serial 58160DLCQ001ZL.
   EXPOSE_BUILD_ROOT    Defaults to $HOME/expose-build.
   BOARD_FILE           Defaults to docs/d6-fleet/board.md.
+  LOCK_ROOT            Defaults to $HOME/.expose/d6-fleet/locks.
   P_GREEN_SUPERVISOR_PROGRESS
                        Optional P-GREEN supervisor progress file.
   P_GREEN_SUPERVISOR_SUMMARY
@@ -44,6 +45,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 BOARD_FILE="${BOARD_FILE:-$REPO_ROOT/docs/d6-fleet/board.md}"
+LOCK_ROOT="${LOCK_ROOT:-$HOME/.expose/d6-fleet/locks}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-status"
 STATUS_FILE=""
@@ -164,6 +166,138 @@ board_operator_status() {
             exit
         }
     ' "$BOARD_FILE" 2>/dev/null
+}
+
+board_claim_lane() {
+    local resource="$1"
+
+    awk -F'|' -v resource="$resource" '
+        function trim_value(value) {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+            return value
+        }
+        trim_value($2) == resource {
+            print trim_value($4)
+            exit
+        }
+    ' "$BOARD_FILE" 2>/dev/null
+}
+
+board_claim_expires() {
+    local resource="$1"
+
+    awk -F'|' -v resource="$resource" '
+        function trim_value(value) {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+            return value
+        }
+        trim_value($2) == resource {
+            print trim_value($6)
+            exit
+        }
+    ' "$BOARD_FILE" 2>/dev/null
+}
+
+lock_owner_file() {
+    local resource="$1"
+    local owner_file
+
+    for owner_file in \
+        "$LOCK_ROOT/$resource.lock/owner" \
+        "$LOCK_ROOT/$resource.lock/claim.txt" \
+        "$LOCK_ROOT/$resource/owner" \
+        "$LOCK_ROOT/$resource/claim.txt" \
+        "$LOCK_ROOT/$resource.lock" \
+        "$LOCK_ROOT/$resource"
+    do
+        if [ -f "$owner_file" ]; then
+            printf '%s\n' "$owner_file"
+            return
+        fi
+    done
+
+    printf '%s\n' "$LOCK_ROOT/$resource/owner"
+}
+
+lock_claim_lane() {
+    local resource="$1"
+    local owner_file
+    local lane
+
+    owner_file="$(lock_owner_file "$resource")"
+    lane="$(awk -F= '$1 == "lane" { print $2; exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}')"
+    if [ -n "$lane" ]; then
+        printf '%s\n' "$lane"
+        return
+    fi
+
+    lane="$(awk -F: 'tolower($1) == "lane" { print $2; exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}')"
+    if [ -n "$lane" ]; then
+        printf '%s\n' "$lane"
+        return
+    fi
+
+    awk -F'|' 'NF >= 2 { print $2; exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}'
+}
+
+lock_claim_source_ref() {
+    local resource="$1"
+    local owner_file
+
+    owner_file="$(lock_owner_file "$resource")"
+    awk -F= '$1 == "source_ref" { print substr($0, length($1) + 2); exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}'
+}
+
+current_board_lane() {
+    local value
+
+    if [ ! -f "$BOARD_FILE" ]; then
+        printf 'missing\n'
+        return
+    fi
+
+    value="$(board_claim_lane "$1")"
+    printf '%s\n' "${value:-missing}"
+}
+
+current_board_expires() {
+    local value
+
+    if [ ! -f "$BOARD_FILE" ]; then
+        printf 'missing\n'
+        return
+    fi
+
+    value="$(board_claim_expires "$1")"
+    printf '%s\n' "${value:-missing}"
+}
+
+current_lock_lane() {
+    local owner_file
+    local value
+
+    owner_file="$(lock_owner_file "$1")"
+    if [ ! -f "$owner_file" ]; then
+        printf 'missing\n'
+        return
+    fi
+
+    value="$(lock_claim_lane "$1")"
+    printf '%s\n' "${value:-missing}"
+}
+
+current_lock_source_ref() {
+    local owner_file
+    local value
+
+    owner_file="$(lock_owner_file "$1")"
+    if [ ! -f "$owner_file" ]; then
+        printf 'missing\n'
+        return
+    fi
+
+    value="$(lock_claim_source_ref "$1")"
+    printf '%s\n' "${value:-missing}"
 }
 
 resolved_file() {
@@ -400,6 +534,7 @@ write_status check_device "$CHECK_DEVICE"
 write_status status_file "$STATUS_FILE"
 write_status log_dir "$LOG_DIR"
 write_status board_file "$BOARD_FILE"
+write_status lock_root "$LOCK_ROOT"
 BOARD_OPERATOR_STATUS="$(board_operator_status)"
 write_status board_operator_status "${BOARD_OPERATOR_STATUS:-missing}"
 
@@ -425,31 +560,31 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_summary_source_ref_status "$(mustang_018_summary_value_or_missing source_ref_status)"
     write_status mustang_018_source_ref "$MUSTANG_018_STATUS_SOURCE_REF"
     write_status mustang_018_source_ref_status "$MUSTANG_018_STATUS_SOURCE_REF_STATUS"
-    write_status mustang_018_board_operator_status "$(mustang_018_summary_value_or_missing board_operator_status)"
-    write_status mustang_018_board_operator_lane "$(mustang_018_summary_value_or_missing board_operator_lane)"
-    write_status mustang_018_board_operator_expires "$(mustang_018_summary_value_or_missing board_operator_expires)"
-    write_status mustang_018_board_powered-hub-keyboard_lane "$(mustang_018_summary_value_or_missing board_powered-hub-keyboard_lane)"
-    write_status mustang_018_board_powered-hub-keyboard_expires "$(mustang_018_summary_value_or_missing board_powered-hub-keyboard_expires)"
-    write_status mustang_018_board_build-machine-adb-server_lane "$(mustang_018_summary_value_or_missing board_build-machine-adb-server_lane)"
-    write_status mustang_018_board_build-machine-adb-server_expires "$(mustang_018_summary_value_or_missing board_build-machine-adb-server_expires)"
-    write_status mustang_018_board_build-machine-fastboot_lane "$(mustang_018_summary_value_or_missing board_build-machine-fastboot_lane)"
-    write_status mustang_018_board_build-machine-fastboot_expires "$(mustang_018_summary_value_or_missing board_build-machine-fastboot_expires)"
-    write_status mustang_018_board_build-machine-usb-p-mustang_lane "$(mustang_018_summary_value_or_missing board_build-machine-usb-p-mustang_lane)"
-    write_status mustang_018_board_build-machine-usb-p-mustang_expires "$(mustang_018_summary_value_or_missing board_build-machine-usb-p-mustang_expires)"
-    write_status mustang_018_board_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing board_pixel-destructive-write_lane)"
-    write_status mustang_018_board_pixel-destructive-write_expires "$(mustang_018_summary_value_or_missing board_pixel-destructive-write_expires)"
-    write_status mustang_018_lock_build-machine-adb-server_lane "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_lane)"
-    write_status mustang_018_lock_build-machine-adb-server_source_ref "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_source_ref)"
-    write_status mustang_018_lock_build-machine-adb-server_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_owner_file)"
-    write_status mustang_018_lock_build-machine-fastboot_lane "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_lane)"
-    write_status mustang_018_lock_build-machine-fastboot_source_ref "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_source_ref)"
-    write_status mustang_018_lock_build-machine-fastboot_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_owner_file)"
-    write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_lane)"
-    write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_source_ref)"
-    write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_owner_file)"
-    write_status mustang_018_lock_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_lane)"
-    write_status mustang_018_lock_pixel-destructive-write_source_ref "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_source_ref)"
-    write_status mustang_018_lock_pixel-destructive-write_owner_file "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_owner_file)"
+    write_status mustang_018_board_operator_status "${BOARD_OPERATOR_STATUS:-missing}"
+    write_status mustang_018_board_operator_lane "$(current_board_lane operator)"
+    write_status mustang_018_board_operator_expires "$(current_board_expires operator)"
+    write_status mustang_018_board_powered-hub-keyboard_lane "$(current_board_lane powered-hub-keyboard)"
+    write_status mustang_018_board_powered-hub-keyboard_expires "$(current_board_expires powered-hub-keyboard)"
+    write_status mustang_018_board_build-machine-adb-server_lane "$(current_board_lane build-machine-adb-server)"
+    write_status mustang_018_board_build-machine-adb-server_expires "$(current_board_expires build-machine-adb-server)"
+    write_status mustang_018_board_build-machine-fastboot_lane "$(current_board_lane build-machine-fastboot)"
+    write_status mustang_018_board_build-machine-fastboot_expires "$(current_board_expires build-machine-fastboot)"
+    write_status mustang_018_board_build-machine-usb-p-mustang_lane "$(current_board_lane build-machine-usb-p-mustang)"
+    write_status mustang_018_board_build-machine-usb-p-mustang_expires "$(current_board_expires build-machine-usb-p-mustang)"
+    write_status mustang_018_board_pixel-destructive-write_lane "$(current_board_lane pixel-destructive-write)"
+    write_status mustang_018_board_pixel-destructive-write_expires "$(current_board_expires pixel-destructive-write)"
+    write_status mustang_018_lock_build-machine-adb-server_lane "$(current_lock_lane build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-adb-server_source_ref "$(current_lock_source_ref build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-adb-server_owner_file "$(lock_owner_file build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-fastboot_lane "$(current_lock_lane build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-fastboot_source_ref "$(current_lock_source_ref build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-fastboot_owner_file "$(lock_owner_file build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(current_lock_lane build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref "$(current_lock_source_ref build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file "$(lock_owner_file build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_pixel-destructive-write_lane "$(current_lock_lane pixel-destructive-write)"
+    write_status mustang_018_lock_pixel-destructive-write_source_ref "$(current_lock_source_ref pixel-destructive-write)"
+    write_status mustang_018_lock_pixel-destructive-write_owner_file "$(lock_owner_file pixel-destructive-write)"
 else
     write_status mustang_018_result missing
     write_status mustang_018_gate_gap_count missing
@@ -466,31 +601,31 @@ else
     write_status mustang_018_summary_source_ref_status missing
     write_status mustang_018_source_ref "$MUSTANG_018_STATUS_SOURCE_REF"
     write_status mustang_018_source_ref_status "$MUSTANG_018_STATUS_SOURCE_REF_STATUS"
-    write_status mustang_018_board_operator_status missing
-    write_status mustang_018_board_operator_lane missing
-    write_status mustang_018_board_operator_expires missing
-    write_status mustang_018_board_powered-hub-keyboard_lane missing
-    write_status mustang_018_board_powered-hub-keyboard_expires missing
-    write_status mustang_018_board_build-machine-adb-server_lane missing
-    write_status mustang_018_board_build-machine-adb-server_expires missing
-    write_status mustang_018_board_build-machine-fastboot_lane missing
-    write_status mustang_018_board_build-machine-fastboot_expires missing
-    write_status mustang_018_board_build-machine-usb-p-mustang_lane missing
-    write_status mustang_018_board_build-machine-usb-p-mustang_expires missing
-    write_status mustang_018_board_pixel-destructive-write_lane missing
-    write_status mustang_018_board_pixel-destructive-write_expires missing
-    write_status mustang_018_lock_build-machine-adb-server_lane missing
-    write_status mustang_018_lock_build-machine-adb-server_source_ref missing
-    write_status mustang_018_lock_build-machine-adb-server_owner_file missing
-    write_status mustang_018_lock_build-machine-fastboot_lane missing
-    write_status mustang_018_lock_build-machine-fastboot_source_ref missing
-    write_status mustang_018_lock_build-machine-fastboot_owner_file missing
-    write_status mustang_018_lock_build-machine-usb-p-mustang_lane missing
-    write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref missing
-    write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file missing
-    write_status mustang_018_lock_pixel-destructive-write_lane missing
-    write_status mustang_018_lock_pixel-destructive-write_source_ref missing
-    write_status mustang_018_lock_pixel-destructive-write_owner_file missing
+    write_status mustang_018_board_operator_status "${BOARD_OPERATOR_STATUS:-missing}"
+    write_status mustang_018_board_operator_lane "$(current_board_lane operator)"
+    write_status mustang_018_board_operator_expires "$(current_board_expires operator)"
+    write_status mustang_018_board_powered-hub-keyboard_lane "$(current_board_lane powered-hub-keyboard)"
+    write_status mustang_018_board_powered-hub-keyboard_expires "$(current_board_expires powered-hub-keyboard)"
+    write_status mustang_018_board_build-machine-adb-server_lane "$(current_board_lane build-machine-adb-server)"
+    write_status mustang_018_board_build-machine-adb-server_expires "$(current_board_expires build-machine-adb-server)"
+    write_status mustang_018_board_build-machine-fastboot_lane "$(current_board_lane build-machine-fastboot)"
+    write_status mustang_018_board_build-machine-fastboot_expires "$(current_board_expires build-machine-fastboot)"
+    write_status mustang_018_board_build-machine-usb-p-mustang_lane "$(current_board_lane build-machine-usb-p-mustang)"
+    write_status mustang_018_board_build-machine-usb-p-mustang_expires "$(current_board_expires build-machine-usb-p-mustang)"
+    write_status mustang_018_board_pixel-destructive-write_lane "$(current_board_lane pixel-destructive-write)"
+    write_status mustang_018_board_pixel-destructive-write_expires "$(current_board_expires pixel-destructive-write)"
+    write_status mustang_018_lock_build-machine-adb-server_lane "$(current_lock_lane build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-adb-server_source_ref "$(current_lock_source_ref build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-adb-server_owner_file "$(lock_owner_file build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-fastboot_lane "$(current_lock_lane build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-fastboot_source_ref "$(current_lock_source_ref build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-fastboot_owner_file "$(lock_owner_file build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(current_lock_lane build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref "$(current_lock_source_ref build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file "$(lock_owner_file build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_pixel-destructive-write_lane "$(current_lock_lane pixel-destructive-write)"
+    write_status mustang_018_lock_pixel-destructive-write_source_ref "$(current_lock_source_ref pixel-destructive-write)"
+    write_status mustang_018_lock_pixel-destructive-write_owner_file "$(lock_owner_file pixel-destructive-write)"
 fi
 evaluate_mustang_018_attended_preflight
 write_status mustang_018_required_board_resources "$MUSTANG_018_REQUIRED_BOARD_RESOURCES"
