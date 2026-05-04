@@ -42,6 +42,10 @@ Environment:
                        Optional local build-machine wake-up packet wrapper
                        summary to freshness-check. Defaults to the latest Mac
                        mirror.
+  P_MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_SUMMARY
+                       Optional authoritative build-machine wake-up packet
+                       summary fallback. Defaults to the latest build-machine
+                       packet under EXPOSE_BUILD_ROOT.
 EOF
 }
 
@@ -92,6 +96,7 @@ if [ "${P_MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY+x}" = x ]; then
     MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT=yes
 fi
 MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY="${P_MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt}"
+MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_SUMMARY="${P_MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets/latest/summary.txt}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -697,7 +702,19 @@ MUSTANG_018_WAKEUP_FRESHNESS_FILE="$LOG_DIR/p-mustang-018-wakeup-packet-freshnes
 MUSTANG_018_WAKEUP_FRESHNESS_STDERR="$LOG_DIR/p-mustang-018-wakeup-packet-freshness-stderr.txt"
 MUSTANG_018_WAKEUP_FRESHNESS_RC=missing
 MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED="$(resolved_file "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY")"
-if [ ! -f "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED" ] &&
+MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_RESOLVED="$(resolved_file "$MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_SUMMARY")"
+MUSTANG_018_WAKEUP_SUMMARY_RESOLVED="$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED"
+MUSTANG_018_WAKEUP_SUMMARY_SOURCE=local_wrapper
+if [ "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT" = yes ]; then
+    MUSTANG_018_WAKEUP_SUMMARY_SOURCE=explicit_wrapper
+elif [ ! -f "$MUSTANG_018_WAKEUP_SUMMARY_RESOLVED" ] &&
+    [ -f "$MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_RESOLVED" ]; then
+    MUSTANG_018_WAKEUP_SUMMARY_RESOLVED="$MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_RESOLVED"
+    MUSTANG_018_WAKEUP_SUMMARY_SOURCE=authoritative_packet_fallback
+elif [ ! -f "$MUSTANG_018_WAKEUP_SUMMARY_RESOLVED" ]; then
+    MUSTANG_018_WAKEUP_SUMMARY_SOURCE=missing_default
+fi
+if [ ! -f "$MUSTANG_018_WAKEUP_SUMMARY_RESOLVED" ] &&
     [ "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT" = no ]; then
     {
         echo "packet_freshness_result=NOT_CHECKED_NO_LOCAL_MIRROR"
@@ -709,7 +726,7 @@ if [ ! -f "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED" ] &&
 elif [ -x "$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh" ]; then
     set +e
     "$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh" \
-        --summary "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED" \
+        --summary "$MUSTANG_018_WAKEUP_SUMMARY_RESOLVED" \
         --expected-source-ref "$MUSTANG_018_STATUS_SOURCE_REF" \
         >"$MUSTANG_018_WAKEUP_FRESHNESS_FILE" 2>"$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
     MUSTANG_018_WAKEUP_FRESHNESS_RC=$?
@@ -724,10 +741,14 @@ else
 fi
 write_status mustang_018_build_machine_wakeup_wrapper_summary "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_RESOLVED"
 write_status mustang_018_build_machine_wakeup_wrapper_summary_explicit "$MUSTANG_018_BUILD_MACHINE_WAKEUP_WRAPPER_SUMMARY_EXPLICIT"
+write_status mustang_018_build_machine_wakeup_authoritative_summary "$MUSTANG_018_AUTHORITATIVE_WAKEUP_PACKET_RESOLVED"
+write_status mustang_018_build_machine_wakeup_summary "$MUSTANG_018_WAKEUP_SUMMARY_RESOLVED"
+write_status mustang_018_build_machine_wakeup_summary_source "$MUSTANG_018_WAKEUP_SUMMARY_SOURCE"
 write_status mustang_018_build_machine_wakeup_freshness_exit_code "$MUSTANG_018_WAKEUP_FRESHNESS_RC"
 write_status mustang_018_build_machine_wakeup_freshness_file "$MUSTANG_018_WAKEUP_FRESHNESS_FILE"
 write_status mustang_018_build_machine_wakeup_freshness_stderr "$MUSTANG_018_WAKEUP_FRESHNESS_STDERR"
 write_status mustang_018_build_machine_wakeup_freshness_result "$(summary_value_or_missing packet_freshness_result "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_summary_kind "$(summary_value_or_missing summary_kind "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_freshness_gap_count "$(summary_value_or_missing freshness_gap_count "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_freshness_gaps "$(summary_value_or_missing freshness_gaps "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_wrapper_source_ref "$(summary_value_or_missing wrapper_source_ref "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"

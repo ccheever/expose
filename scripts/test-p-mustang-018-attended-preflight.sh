@@ -241,6 +241,44 @@ write_current_wakeup_wrapper() {
     ln -sfn "$(basename "$run_dir")" "$packet_root/latest"
 }
 
+write_current_authoritative_wakeup_packet() {
+    local build_root="$1"
+    local source_ref="$2"
+    local remote_d6_next_step="${3:-attended_018_module_bind_audit_before_rootfs_persistence}"
+    local packet_root="$build_root/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets"
+    local run_dir="$packet_root/20990101T030303Z"
+
+    mkdir -p "$run_dir"
+    : >"$run_dir/d6-audit-gaps.txt"
+    : >"$run_dir/d6-audit-gap-summary.txt"
+    {
+        echo "packet_result=BLOCKED_OPERATOR_OR_CLAIMS"
+        echo "run_dir=$run_dir"
+        echo "mustang_018_source_ref=$source_ref"
+        echo "d6_audit_result=FAIL_D6_INCOMPLETE"
+        echo "d6_audit_gap_count=25"
+        echo "d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+        echo "d6_audit_minimum_next_step=$remote_d6_next_step"
+        echo "d6_objective=porcelain_single_device_d6"
+        echo "d6_required_deliverables=$D6_DELIVERABLES"
+        echo "d6_required_evidence_paths=$D6_EVIDENCE_PATHS"
+        echo "d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback"
+        echo "d6_completion_audit_status=FAIL"
+        echo "d6_audit_log=/tmp/fixture-d6-audit.txt"
+        echo "d6_audit_gap_file=$run_dir/d6-audit-gaps.txt"
+        echo "d6_audit_gap_summary_file=$run_dir/d6-audit-gap-summary.txt"
+        echo "d6_gap_summary_result=BLOCKED_D6_INCOMPLETE"
+        echo "d6_gap_minimum_next_step=$remote_d6_next_step"
+        echo "candidate_scan_result=NO_READY_CANDIDATES"
+        echo "candidate_scan_scanned=2"
+        echo "candidate_scan_ready=0"
+        echo "candidate_scan_malformed=0"
+        echo "candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt"
+        echo "summary_file=$run_dir/summary.txt"
+    } >"$run_dir/summary.txt"
+    ln -sfn "$(basename "$run_dir")" "$packet_root/latest"
+}
+
 run_case() {
     local name="$1"
     local operator_status="$2"
@@ -423,6 +461,57 @@ run_direct_d6_next_step_case() {
     echo "PASS $name next=$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
 }
 
+run_authoritative_wakeup_fallback_case() {
+    local name=authoritative_wakeup_fallback
+    local case_dir="$TMP_ROOT/$name"
+    local board="$case_dir/board.md"
+    local lock_root="$case_dir/locks"
+    local mustang_summary="$case_dir/mustang-summary.txt"
+    local baseline_dir="$case_dir/build/firmware/pixel-10-pro-xl/probe-evidence/20260504T000514Z"
+    local status_file="$case_dir/status.txt"
+    local log_file="$case_dir/stdout.log"
+    local rc=0
+
+    write_split_fixture "$baseline_dir" expose-pixel-d4-017
+    write_current_authoritative_wakeup_packet "$case_dir/build" fixture-source-ref
+    write_board "$board" available-attended-window "$FUTURE"
+    write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" pixel-destructive-write P-MUSTANG fixture-source-ref
+    write_mustang_summary "$mustang_summary" "$FUTURE" P-MUSTANG
+
+    set +e
+    BOARD_FILE="$board" \
+        LOCK_ROOT="$lock_root" \
+        EXPOSE_BUILD_ROOT="$case_dir/build" \
+        P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
+        P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
+        P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
+        P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
+        P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; then
+        echo "FAIL $name: unexpected checker rc $rc" >&2
+        cat "$log_file" >&2
+        exit 1
+    fi
+
+    assert_eq "$name summary source" authoritative_packet_fallback "$(summary_value mustang_018_build_machine_wakeup_summary_source "$status_file")"
+    assert_eq "$name summary kind" authoritative_packet "$(summary_value mustang_018_build_machine_wakeup_summary_kind "$status_file")"
+    assert_eq "$name wakeup freshness" CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
+    assert_eq "$name wrapper source ref" not_applicable_authoritative_packet "$(summary_value mustang_018_build_machine_wakeup_wrapper_source_ref "$status_file")"
+    assert_eq "$name remote source ref" fixture-source-ref "$(summary_value mustang_018_build_machine_wakeup_remote_source_ref "$status_file")"
+    assert_eq "$name wakeup remote d6 result" FAIL_D6_INCOMPLETE "$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$status_file")"
+    assert_eq "$name wakeup remote next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$status_file")"
+    assert_eq "$name effective next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
+
+    echo "PASS $name source=authoritative_packet_fallback"
+}
+
 run_stale_wakeup_wrapper_next_step_case() {
     local name=stale_wakeup_wrapper_next_step
     local case_dir="$TMP_ROOT/$name"
@@ -558,5 +647,6 @@ run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CL
 run_case source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_source_ref_mismatch old-source-ref
 run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired
 run_direct_d6_next_step_case
+run_authoritative_wakeup_fallback_case
 run_stale_wakeup_wrapper_next_step_case
 run_wrapper_selection_case
