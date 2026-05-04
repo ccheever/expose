@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T20:23:20Z
+Updated: 2026-05-04T20:26:26Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -100,6 +100,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T20:01:11Z | `n-pink-010-display-regression-note` | successor prep, no phone | `docs/d6-fleet/runs/20260504T200111Z-n-pink-010-display-regression-note.md` | Retained 010 evidence cannot recover `/tmp/expose-control` display checkpoints after a fastboot-return probe, and pmsg/logcat did not retain payload markers. Next Pink work should isolate static visible D6 banner rendering before reintroducing SSUSB host and the line editor. |
 | 2026-05-04T20:12:52Z | `n-pink-static-d6-display-discriminator-012-build-stage` | positive build/stage, no phone | `docs/d6-fleet/runs/20260504T201252Z-n-pink-static-d6-display-discriminator-012-build-stage.md` | Built and staged the static D6 banner discriminator on Builder 2 and Windows; boot SHA `415983f222fb5c4da75a3266f914d336d2203bfdd2a2060be8ce6c5a9224e5b8`, payload tool SHA `69049285747633fabcf37b2232e12dc588a0078675a32716c187d80cbc2949ec`, payload RC SHA `5e54ccb9a579cd0ebb72babbe9e744b54a8b63203e9f0656519a1921e0da4ef7`. It has no SSUSB host forcing, no keyboard line editor, and no metadata write. |
 | 2026-05-04T20:12:52Z | `n-pink-static-d6-display-discriminator-012-run-capsule` | ready, attended gated | `docs/d6-fleet/runs/20260504T201252Z-n-pink-static-d6-display-discriminator-012-run-capsule.md` / `scripts/run-n-pink-static-d6-display-012-attended.sh` | Guarded runner and capsule are ready. Required locks are `operator`, `windows-bench-usb`, and `sacrificial-installed-boot`; `powered-hub-keyboard` is intentionally not claimed. Current blocker is operator claim availability. |
+| 2026-05-04T20:26:26Z | `n-pink-static-012-status-checker-refresh` | ready host-only, no phone | `docs/d6-fleet/runs/20260504T202626Z-n-pink-static-012-status-checker-refresh.md` | Status checker now resolves the static 012 capsule and display-only observation commands when `N_PINK_VOLATILE_LABEL=n-pink-static-d6-display-discriminator-012`; host-only Windows check verified staged SHA `415983f222fb5c4da75a3266f914d336d2203bfdd2a2060be8ce6c5a9224e5b8`, `local_poller_count=0`, `windows_poller_count=0`, and no matching drill/zip evidence yet. |
 
 ## Risks
 

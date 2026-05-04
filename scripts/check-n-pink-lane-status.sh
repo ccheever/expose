@@ -20,6 +20,14 @@ Options:
 
 Environment:
   EXPOSE_BUILD_ROOT        Defaults to $HOME/expose-build.
+  N_PINK_VOLATILE_LABEL    Override the staged attended label to check.
+  N_PINK_VOLATILE_SHA256   Override the expected staged image SHA-256.
+  N_PINK_WINDOWS_VOLATILE_PATH
+                           Override the Windows staged boot.img path.
+  N_PINK_VOLATILE_CAPSULE  Override the next attended capsule path.
+  N_PINK_NEXT_ATTENDED_COMMANDS
+                           Override the expected operator/keyboard commands.
+  N_PINK_READY_LANE_STATUS Override the no-blocker lane_status.
 
 Exit status:
   0  Status was written. The lane may still be blocked; inspect lane_status.
@@ -44,7 +52,18 @@ VOLATILE_SHA="${N_PINK_VOLATILE_SHA256:-4a2cecd4472487fa89370c01b7c8f3cd0f8429d7
 METADATA_SHA="ba15ce3dd3ecce45663b8942a98f8f6b5e435f4d7f920758fbb24a807f03dbc1"
 WINDOWS_VOLATILE_PATH="${N_PINK_WINDOWS_VOLATILE_PATH:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010\\boot.img}"
 
-VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T111700Z-n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-run-capsule.md"
+VOLATILE_CAPSULE_DEFAULT="docs/d6-fleet/runs/20260504T111700Z-n-pink-volatile-sgm-usbclosure-displayfallback-xr24-trace-brightness-010-run-capsule.md"
+NEXT_ATTENDED_COMMANDS_DEFAULT="STATUS;MARK PINKD6;READMARK;DONE"
+READY_LANE_STATUS_DEFAULT="BLOCKED_OPERATOR_ATTENDED_KEYBOARD"
+if [ "$VOLATILE_LABEL" = "n-pink-static-d6-display-discriminator-012" ]; then
+    VOLATILE_CAPSULE_DEFAULT="docs/d6-fleet/runs/20260504T201252Z-n-pink-static-d6-display-discriminator-012-run-capsule.md"
+    NEXT_ATTENDED_COMMANDS_DEFAULT="STATIC_DISPLAY_ONLY;WATCH_EXPOSE_D6_SHELL;WATCH_PINK_DISPLAY"
+    READY_LANE_STATUS_DEFAULT="BLOCKED_OPERATOR_ATTENDED_STATIC_DISPLAY"
+fi
+
+VOLATILE_CAPSULE="${N_PINK_VOLATILE_CAPSULE:-$VOLATILE_CAPSULE_DEFAULT}"
+NEXT_ATTENDED_COMMANDS="${N_PINK_NEXT_ATTENDED_COMMANDS:-$NEXT_ATTENDED_COMMANDS_DEFAULT}"
+READY_LANE_STATUS="${N_PINK_READY_LANE_STATUS:-$READY_LANE_STATUS_DEFAULT}"
 DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T113357Z-n-pink-metadata-rootfs-brightness-011-destructive-capsule.md"
 AUDITOR_SCRIPT="scripts/audit-n-pink-d6-completion.sh"
 ROOTFS_REVIEWER="scripts/review-nothing-d6-metadata-rootfs-bundle.sh"
@@ -312,7 +331,7 @@ else
     write_status windows_volatile_latest_zip_sha256 unchecked
 fi
 
-LANE_STATUS=BLOCKED_OPERATOR_ATTENDED_KEYBOARD
+LANE_STATUS="$READY_LANE_STATUS"
 if [ "$MISSING_REQUIRED" = yes ]; then
     LANE_STATUS=BLOCKED_MISSING_LOCAL_ARTIFACT
 elif [ "$LOCAL_POLLER_COUNT" != "0" ]; then
@@ -331,7 +350,7 @@ fi
 
 write_status next_attended_capsule "$VOLATILE_CAPSULE"
 write_status next_attended_label "$VOLATILE_LABEL"
-write_status next_attended_commands 'STATUS;MARK PINKD6;READMARK;DONE'
+write_status next_attended_commands "$NEXT_ATTENDED_COMMANDS"
 write_status later_destructive_capsule "$DESTRUCTIVE_CAPSULE"
 write_status lane_status "$LANE_STATUS"
 
