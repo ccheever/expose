@@ -1,5 +1,5 @@
 #!/bin/bash
-# Expose OS - guarded attended runner for N-PINK volatile 006.
+# Expose OS - guarded attended runner for N-PINK volatile installed-boot artifacts.
 # @ref LLP 0134#n-pink - Pink phone work is serial-pinned, attended, and claim-gated.
 
 set -euo pipefail
@@ -42,11 +42,12 @@ ADB_WAIT=300
 RESTORE_PROMPT_SECONDS=390
 
 SERIAL="003163628001520"
-LABEL="n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006"
-EXPECTED_SHA="5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074"
+LABEL="${N_PINK_ATTENDED_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006}"
+EXPECTED_SHA="${N_PINK_ATTENDED_SHA256:-5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074}"
 WINDOWS_SCRIPT="C:\\Users\\cchee\\projects\\expose\\scripts\\run-nothing-phone-persistent-boot-a-handoff-drill.ps1"
-WINDOWS_IMAGE="C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\\boot.img"
-CAPSULE="docs/d6-fleet/runs/20260504T095245Z-n-pink-volatile-sgm-usbclosure-displayfallback-006-run-capsule.md"
+WINDOWS_IMAGE="${N_PINK_ATTENDED_WINDOWS_IMAGE:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\\boot.img}"
+CAPSULE="${N_PINK_ATTENDED_CAPSULE:-docs/d6-fleet/runs/20260504T095245Z-n-pink-volatile-sgm-usbclosure-displayfallback-006-run-capsule.md}"
+RUN_ROOT_SLUG="${N_PINK_ATTENDED_RUN_ROOT_SLUG:-n-pink-volatile-006-attended}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -178,11 +179,14 @@ require_n_pink_lock sacrificial-installed-boot
 require_n_pink_lock powered-hub-keyboard
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-RUN_ROOT="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/n-pink-volatile-006-attended/$STAMP"
+RUN_ROOT="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/$RUN_ROOT_SLUG/$STAMP"
 mkdir -p "$RUN_ROOT"
 
 STATUS_FILE="$RUN_ROOT/preflight-status.txt"
-"$REPO_ROOT/scripts/check-n-pink-lane-status.sh" --check-windows --status-file "$STATUS_FILE" >"$RUN_ROOT/preflight-output.txt"
+N_PINK_VOLATILE_LABEL="$LABEL" \
+N_PINK_VOLATILE_SHA256="$EXPECTED_SHA" \
+N_PINK_WINDOWS_VOLATILE_PATH="$WINDOWS_IMAGE" \
+    "$REPO_ROOT/scripts/check-n-pink-lane-status.sh" --check-windows --status-file "$STATUS_FILE" >"$RUN_ROOT/preflight-output.txt"
 
 windows_sha="$(field_from_file windows_volatile_sha256 "$STATUS_FILE")"
 windows_pollers="$(field_from_file windows_poller_count "$STATUS_FILE")"
