@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T04:26:07Z
+Updated: 2026-05-04T04:30:59Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -80,6 +80,7 @@ before Clear returned to stock Android.
 - Next unattended: source review only; do not repeat `dimming_dyn_ctrl=1`; keep `dimming_min_bl` separate until a concrete stock value, callsite, or combined-payload reason exists.
 - Next semi-attended: no-hub ACM display-classification rerun only if a different live property/blob candidate improves retained display telemetry.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write has target sign-off but still requires a fresh destructive run capsule and board claims.
+- Next host-only rootfs work: if display text becomes repeatable, build a boot image from the Clear-specific metadata-rootfs payload and the reviewed Clear bundle in `docs/d6-fleet/runs/20260504T043059Z-n-clear-metadata-rootfs-host-staging.md`.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
 - Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, SDM `ScreenRefresh`/`Refresh`/`TriggerRefresh`, `SetFrameBufferConfig`, framebuffer cache/update, generic fd-lifetime/post-close, `bpp_mode=1`, `bl_scale=1024`, `sv_bl_scale=65535`, `dimming_dyn_ctrl=1`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
 
@@ -90,8 +91,9 @@ before Clear returned to stock Android.
 | 2026-05-02T09:31:06Z | Clear D4 keyboard evdev `195` | positive, attended | `docs/nothing-d4-clear-keyboard-ssusb-evdev-195-capsule.yaml` | Manual switch to powered hub captured real key events. |
 | 2026-05-02T10:25:25Z | Clear D4 display/keyboard command `197` | partial, attended | `docs/nothing-d4-clear-keyboard-ssusb-display-command-197-capsule.yaml` | Combined DRM pre-open with keyboard command path, but display text remained absent. |
 | 2026-05-03T10:41:47Z | Clear D6 prewrite baseline | positive, unattended capture | `docs/nothing-rootfs-target-decision.md` | Metadata is 64 MiB; stock fingerprint and fastboot baseline captured. |
-| 2026-05-03T11:16:36Z | Nothing D6 metadata rootfs bundle | positive, build-only | `docs/nothing-rootfs-target-decision.md` | 2,368,975-byte non-destructive bundle staged; write not approved. |
+| 2026-05-03T11:16:36Z | Nothing D6 metadata rootfs bundle | positive, build-only | `docs/nothing-rootfs-target-decision.md` | 2,368,975-byte non-destructive bundle staged; target approval was still pending at bundle time. |
 | 2026-05-04T04:26:07Z | Clear metadata target approval | approved, attended decision | `docs/nothing-rootfs-target-decision.md` | Charlie approved `metadata` as the Clear D6 destructive rootfs target; no write has been run or scheduled by this approval alone. |
+| 2026-05-04T04:30:59Z | Clear metadata rootfs host staging | positive, build-only | `docs/d6-fleet/runs/20260504T043059Z-n-clear-metadata-rootfs-host-staging.md` | Clear-specific payload RC staged and host-side rootfs bundle reviewed `PASS` (`37/0`); no boot image or phone write was run. |
 | 2026-05-03T22:24:56Z | Clear ACM BL-scale `147` | negative, recovered | `docs/d6-unattended-completion-audit-2026-05-03.md` | `bl_scale=1024` accepted and live RM/Cesta state held, but no visible scanout evidence. |
 | 2026-05-03T23:51:36Z | Clear ACM dim-layer-clear `148` | negative, recovered | `docs/d6-fleet/runs/20260503T235010Z-n-clear-dimlayer-clear-acm-148.md` | `dim_layer_v1=0` accepted on CRTC `164` and live RM/Cesta state held, but `num_bl_frames`, VSYNC, FPS/frame count, command-DMA frame fields, and visible text stayed absent. |
 | 2026-05-04T00:47:34Z | AIQE panel-feature inventory artifact `151` | positive, build-only | `docs/d6-fleet/runs/20260504T004734Z-n-clear-aiqe-inventory-artifact.md` | Passive inventory artifact staged on builder and Mac from commit `848311d`; `boot.img` sha256 `27f7b09bee95c4d83fb0007a4f90a7832e4ba4edcf14094d31a2ae871bfda9df`. |
