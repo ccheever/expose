@@ -19,7 +19,7 @@ Options:
                          start the watcher.
   --force                Allow launch even if a matching screen session exists.
   --session-name NAME    screen session name.
-                         Default: npink-volatile-002-watch-$STAMP.
+                         Default: npink-volatile-sgm-003-watch-$STAMP.
   --status-root DIR      Watch output root.
                          Default: $EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/n-pink-status-watch.
   --launch-root DIR      Launch log/root directory.
@@ -50,7 +50,7 @@ COLLECTOR_LOG="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/n-pink-volatile-eviden
 INTERVAL_SECONDS=300
 MAX_ITERATIONS=96
 WINDOWS_SSH="${WINDOWS_SSH:-cchee@100.85.26.90}"
-SESSION_NAME="npink-volatile-002-watch-$STAMP"
+SESSION_NAME="npink-volatile-sgm-003-watch-$STAMP"
 FOREGROUND=no
 DRY_RUN=no
 FORCE=no
@@ -152,7 +152,7 @@ matching_screen_sessions() {
     fi
 
     screen -ls 2>/dev/null |
-        awk '/npink-volatile-002-watch|n-pink-volatile-002-watch/ { print }'
+        awk '/npink-volatile-002-watch|n-pink-volatile-002-watch|npink-volatile-sgm-003-watch|n-pink-volatile-sgm-003-watch/ { print }'
 }
 
 require_command awk
@@ -189,10 +189,10 @@ fi
 
 mkdir -p "$STATUS_ROOT" "$LAUNCH_ROOT" "$(dirname "$COLLECTOR_LOG")"
 
-HOOK_SCRIPT="$LAUNCH_ROOT/$STAMP-n-pink-volatile-002-collector-hook.sh"
-COMMAND_FILE="$LAUNCH_ROOT/$STAMP-n-pink-volatile-002-watch-command.sh"
-LAUNCH_LOG="$LAUNCH_ROOT/$STAMP-n-pink-volatile-002-evidence-watch.log"
-SUMMARY_FILE="$LAUNCH_ROOT/$STAMP-n-pink-volatile-002-evidence-watch-summary.txt"
+HOOK_SCRIPT="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-collector-hook.sh"
+COMMAND_FILE="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-watch-command.sh"
+LAUNCH_LOG="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-evidence-watch.log"
+SUMMARY_FILE="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-evidence-watch-summary.txt"
 
 {
     echo "#!/bin/sh"

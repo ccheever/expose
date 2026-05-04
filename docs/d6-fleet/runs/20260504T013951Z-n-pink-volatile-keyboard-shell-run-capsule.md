@@ -20,10 +20,10 @@ non-operator reproduction.
 ## Artifact
 
 ```text
-label=bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002
-boot_img_sha256=6fd0b26d103a532f19b0439a6b3420c055e4866bde4f1545d1a22b8cafccb18f
-windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img
-build_note=docs/d6-fleet/runs/20260504T024632Z-n-pink-current-keyboard-shell-volatile-002-build.md
+label=bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-003
+boot_img_sha256=5ac7c539ab1c1bb5f147db00531d20a5a6430a1adf89f18d53e4f61ceccd1de8
+windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-003\boot.img
+build_note=docs/d6-fleet/runs/20260504T040318Z-n-pink-current-keyboard-shell-volatile-sgm-003-build.md
 phone_payload_writes=volatile /tmp/expose-control only; no /metadata mount
 stock_boot_a_sha256=ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87
 ```
@@ -64,18 +64,20 @@ Run from the Windows bench:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expose\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 `
   -Serial 003163628001520 `
-  -Label n-pink-current-keyboard-shell-volatile-002 `
-  -ProbeImage C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img `
-  -ExpectedProbeSha256 6fd0b26d103a532f19b0439a6b3420c055e4866bde4f1545d1a22b8cafccb18f `
+  -Label n-pink-current-keyboard-shell-volatile-sgm-003 `
+  -ProbeImage C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-003\boot.img `
+  -ExpectedProbeSha256 5ac7c539ab1c1bb5f147db00531d20a5a6430a1adf89f18d53e4f61ceccd1de8 `
   -ExpectedProbeResult Fastboot `
   -FastbootWaitSeconds 300 `
   -AdbWaitSeconds 240
 ```
 
-The expected visible banner for this `-002` image is `EXPOSE D6 SHELL` and not
-the older `EXPOSE D3 DRM` KMS smoke banner. If `EXPOSE D3 DRM` appears, capture
-it as display evidence, stop treating that attempt as this capsule's positive
-path, and preserve the Windows drill artifacts for review.
+The expected positive banner for this `-sgm-003` image is the later
+`EXPOSE D6 SHELL` screen, not the older `EXPOSE D3 DRM` KMS smoke banner. The
+payload runs a short SGM/brightness primer before the shell; if a primer or any
+other earlier screen shows only `EXPOSE D3 DRM`, capture it as display
+evidence, stop treating that attempt as this capsule's positive path, and
+preserve the Windows drill artifacts for review.
 
 When the built-in screen shows the D6 Expose shell, type these exact commands on
 the physical keyboard:

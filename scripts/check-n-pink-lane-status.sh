@@ -39,10 +39,10 @@ WINDOWS_SSH="${WINDOWS_SSH:-cchee@100.85.26.90}"
 
 N_PINK_SERIAL="003163628001520"
 EXPECTED_PRODUCT="FroggerPro"
-VOLATILE_LABEL="n-pink-current-keyboard-shell-volatile-002"
-VOLATILE_SHA="6fd0b26d103a532f19b0439a6b3420c055e4866bde4f1545d1a22b8cafccb18f"
+VOLATILE_LABEL="n-pink-current-keyboard-shell-volatile-sgm-003"
+VOLATILE_SHA="5ac7c539ab1c1bb5f147db00531d20a5a6430a1adf89f18d53e4f61ceccd1de8"
 METADATA_SHA="49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61"
-WINDOWS_VOLATILE_PATH='C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img'
+WINDOWS_VOLATILE_PATH='C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-003\boot.img'
 
 VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md"
 DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md"
@@ -154,8 +154,8 @@ windows_probe_check() {
     ps_script="$(cat <<'PS'
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
-$path = "C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-002\boot.img"
-$label = "n-pink-current-keyboard-shell-volatile-002"
+$path = "C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-003\boot.img"
+$label = "n-pink-current-keyboard-shell-volatile-sgm-003"
 
 if (Test-Path -LiteralPath $path) {
     $item = Get-Item -LiteralPath $path

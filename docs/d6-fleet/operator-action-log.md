@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T03:57:56Z
+Updated: 2026-05-04T04:20:26Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -14,7 +14,7 @@ when back at the bench.
 | N-CLEAR | Move Clear from the Mac fastboot/control cable to the powered hub and type the D6 shell-session commands when display text is repeatable. | This is the proven keyboard topology needed for D4/D6 input on the Nothing integration lane. | A named display candidate has produced repeatable visible text and a run capsule exists; verify `this-mac-usb` is free before moving cables. |
 | N-CLEAR | Approve or reject the first Nothing `metadata` rootfs write. | D6 persistence is blocked until the selected target is explicitly signed off and recoverable. | `docs/nothing-rootfs-target-decision.md` is current, stock baseline is fresh, and the board claims the destructive-write resource. |
 | N-SILVER | If Silver remains visible, run only a board-claimed serial-pinned passive inventory; otherwise physically recover or cable-check it. | Silver is the controlled display-telemetry lane, and the latest passive build-machine ADB listing saw serial `00339362A000940` as Android `device`, but no Silver inventory has run under a current claim. | Do not disturb P-GREEN's shared build-machine claims. A board handoff should precede any serial-pinned Silver inventory; no display probe is queued. |
-| N-PINK | Run the staged volatile Pink keyboard shell installed drill with operator camera capture and powered hub/keyboard handling. | Pink now has attended installed-mode built-in display text; the fastest remaining D6 gap on this lane is proving typed USB keyboard shell commands on the same visible path without spending the first metadata write gate. | Use `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md`; expected banner is `EXPOSE D6 SHELL`, not `EXPOSE D3 DRM`; type `STATUS`, `MARK PINKD6`, `READMARK`, and `DONE` when the shell screen appears. Host-only watcher `28179.npink-volatile-002-watch-20260504T030446Z` is already polling for Windows `-002` evidence and will auto-run the collector/reviewer if the drill artifacts appear; run `scripts/intake-n-pink-volatile-keyboard-result.sh --operator-result <result>` afterward to classify the retained host evidence plus the visual result. |
+| N-PINK | Run the staged volatile Pink keyboard shell installed drill with operator camera capture and powered hub/keyboard handling. | Pink now has attended installed-mode built-in display text; the fastest remaining D6 gap on this lane is proving typed USB keyboard shell commands on the same visible path without spending the first metadata write gate. | Use `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md`; staged candidate is `n-pink-current-keyboard-shell-volatile-sgm-003` with SHA `5ac7c539ab1c1bb5f147db00531d20a5a6430a1adf89f18d53e4f61ceccd1de8`; positive banner is the later `EXPOSE D6 SHELL`, not a primer/wrong-banner `EXPOSE D3 DRM`; type `STATUS`, `MARK PINKD6`, `READMARK`, and `DONE` when the shell screen appears. Host-only watcher `92269.npink-volatile-sgm-003-watch-20260504T040917Z` is polling for retained Windows evidence; run `scripts/intake-n-pink-volatile-keyboard-result.sh --operator-result <result>` afterward to classify the retained host evidence plus the visual result. |
 | N-PINK | Approve and run the blocked Pink metadata-rootfs destructive capsule only after the volatile keyboard shell passes. | This is the prepared path to prove `/expose-metadata/d6` rootfs write/readback on the sacrificial Nothing lane, but it spends the fleet-global destructive-write gate. | Use `docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md`; requires target sign-off, `metadata-destructive-write`, fresh Pink pre-write snapshot, staged image SHA `49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61`, and recovery readiness. |
 | P-GREEN | Enable/authorize USB debugging on Green after setup. If ADB setup is not possible, manually place Green in bootloader and leave it connected. | The operator confirmed unlock and the official restore transcript reviewed PASS; latest watcher output still reports Green as MTP-only on build-machine path `4-1`, so it is physically connected but unavailable to ADB/fastboot. | The extended unattended supervisor PID `1308917` is staged to run the full Green post-restore qualification chain when authorized ADB appears, or the bootloader-only recapture path when fastboot appears; after bootloader-only recapture, return to stock Android and authorize ADB before qualification can pass. Current locks expire at 2026-05-04T15:42:02Z. |
 | P-GREEN | During the qualification chain, be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android. | The chain reproduces the known Porcelain common/GKI plus `init_boot` wrapper path on Green before Green takes role/VBUS/xHCI or storage risk. | Use `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` for the smoke capsule and `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` for the guarded chain wrapper; do not run MAX77759 or storage writes until the chain reports `PASS_QUALIFICATION_SMOKE`. |
@@ -25,7 +25,7 @@ when back at the bench.
 
 ## Ideas To Revisit
 
-- If only one attended window is available, spend it on the N-PINK `volatile-002`
+- If only one attended window is available, spend it on the N-PINK `volatile-sgm-003`
   keyboard shell drill first. It is the shortest direct test of visible text
   plus physical keyboard input; P-GREEN and P-LAVENDER ADB/bootloader
   authorization should follow when Pink is not practical or after it closes.
@@ -41,7 +41,7 @@ when back at the bench.
 - Use the staged P-GREEN D6 metadata-rootfs shell wrapper only after Green
   proves the MAX77759/direct-role keyboard path and the destructive-write
   sign-off gates are recorded.
-- Use N-PINK next for the staged `volatile-002` keyboard shell convergence run
+- Use N-PINK next for the staged `volatile-sgm-003` keyboard shell convergence run
   based on the photo-proven `060c` display shape; the latest operator photo
   showed the older `EXPOSE D3 DRM` banner, so the positive target remains
   `EXPOSE D6 SHELL` plus visible keyboard input. Keep service-tool/EDL and
