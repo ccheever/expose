@@ -130,6 +130,15 @@ write_mustang_summary() {
         echo "lock_build-machine-usb-p-mustang_owner_file=/tmp/synthetic/build-machine-usb-p-mustang/owner"
         echo "lock_pixel-destructive-write_lane=$lock_pixel_lane"
         echo "lock_pixel-destructive-write_owner_file=/tmp/synthetic/pixel-destructive-write/owner"
+        echo "post_run_review_packet_status=ready"
+        echo "post_run_review_packet_exit_code=0"
+        echo "post_run_review_packet_packet_result=READY_SUPPLIER_DEFER_FOLLOWUP"
+        echo "post_run_review_packet_next_candidate=pixel_role_switch_supplier_bind_followup"
+        echo "post_run_review_packet_next_action=board_review_then_prepare_supplier_or_devlink_one_delta_payload"
+        echo "post_run_review_packet_phone_run_authorized=no"
+        echo "post_run_review_packet_summary=/tmp/synthetic/post-run-review-packet-summary.txt"
+        echo "post_run_review_packet_output_dir=/tmp/synthetic/review-packets/20990101T000000Z"
+        echo "post_run_review_packet_summary_file=/tmp/synthetic/review-packets/20990101T000000Z/summary.txt"
     } >"$path"
 }
 
@@ -155,6 +164,10 @@ run_case() {
     local actual_attended_execute_command
     local actual_claim_plan_command
     local actual_preflight_ready_check
+    local actual_review_packet_status
+    local actual_review_packet_result
+    local actual_review_packet_next_candidate
+    local actual_review_packet_phone_run_authorized
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status"
@@ -185,6 +198,10 @@ run_case() {
     actual_attended_execute_command="$(summary_value mustang_018_attended_execute_command "$status_file")"
     actual_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
+    actual_review_packet_status="$(summary_value mustang_018_review_packet_status "$status_file")"
+    actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
+    actual_review_packet_next_candidate="$(summary_value mustang_018_review_packet_next_candidate "$status_file")"
+    actual_review_packet_phone_run_authorized="$(summary_value mustang_018_review_packet_phone_run_authorized "$status_file")"
 
     assert_eq "$name status" "$expected_status" "$actual_status"
     assert_eq "$name gap count" "$expected_gap_count" "$actual_gap_count"
@@ -193,6 +210,10 @@ run_case() {
     assert_eq "$name attended execute command" "$EXPECTED_EXECUTE_COMMAND" "$actual_attended_execute_command"
     assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
+    assert_eq "$name review packet status" ready "$actual_review_packet_status"
+    assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
+    assert_eq "$name review packet next candidate" pixel_role_switch_supplier_bind_followup "$actual_review_packet_next_candidate"
+    assert_eq "$name review packet phone authorization" no "$actual_review_packet_phone_run_authorized"
     if [ -n "$expected_gap" ]; then
         assert_contains "$name gaps" "$expected_gap" "$actual_gaps"
     fi
