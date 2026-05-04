@@ -36,12 +36,16 @@ active slot `b`. A post-H004 stock supplier/devlink capture shows the H003
 `11100000.phy` supplier wait maps to stock I2C `6-0025` under
 `108d0000.hsi2c` / `max77759tcpc@25`, while stock DRM/card0 is the Exynos
 chain `exynos-drm` / `19440000.drmdsim` / `19470000.drmdecon` /
-`gs-drm-connector` / `panel-gs-staea`. The reviewed host-only `handoff-005`
-artifact preserves H003's 73-entry evidence-retaining module closure and adds
-read-only `stal*` markers for that I2C/devlink/Exynos DRM chain. P-LAVENDER
-still must not run destructive storage work or claim D6 until visible display
-text, keyboard input, shell loop, rootfs write/readback, reboot/power-cycle
-persistence, and non-operator reproduction exist.
+`gs-drm-connector` / `panel-gs-staea`. The `handoff-005` artifact preserved
+H003's 73-entry evidence-retaining module closure and added read-only `stal*`
+markers for that I2C/devlink/Exynos DRM chain. Its phone run retained ADB
+markers and restored stock, but it still did not boot-complete or create
+`card0`: early markers showed `exynos-drm`, DSI, and `gs-drm-connector` bind,
+while panel/card0 and the TCPC/PHY/DWC3/USB bind chain were absent at the
+stage0 marker point. P-LAVENDER still must not run destructive storage work or
+claim D6 until visible display text, keyboard input, shell loop, rootfs
+write/readback, reboot/power-cycle persistence, and non-operator reproduction
+exist.
 
 ## Public Preflight
 
@@ -438,6 +442,22 @@ runtime marker set includes `stal*` fields for `108d0000.hsi2c`, `i2c-6`,
 and `/dev/dri/card0`. A phone run remains pending fresh board claims and lock
 reconciliation.
 
+The H005 phone run is recorded in
+`docs/d6-fleet/runs/20260504T104401Z-p-lavender-exynos-d1d4-handoff-005-run.md`
+with run directory
+`/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T104401Z`.
+The runner flashed active `init_boot_b`, temp-booted the common/GKI probe, and
+first saw the target visible in fastboot, but ADB returned afterward with
+retained H005 markers. The marker set showed `stage0=1`, `modreq=73`,
+`modload=46`, `modfail=51`, `dispdrv=1`, `dispdrvsample=exynos-drm`,
+`dispsub=1/1`, `dispdsi=1/1`, `staldsimb=1`, `stalexdrmb=1`, `stalgscb=1`,
+and `stalhsi2c=1`, but `stalpanelb=0`, `stalcard0=0`, `staltcpcb=0`,
+`stalphb=0`, `staldwc3b=0`, and `stalusbb=0`. The later ADB sysfs capture saw
+the I2C/TCPC/role paths present by capture time, so the remaining blocker is
+the early bind/order/dependency point rather than simple absence from the
+factory image. Stock `init_boot_b` restore returned Android with
+`sys.boot_completed=1`, build `CP1A.260405.005`, and slot `_b`.
+
 ## Stock Init Boot Component Analysis
 
 Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
@@ -486,13 +506,13 @@ copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
 
 ## Next Updates
 
-1. Keep the next P-LAVENDER phone step gated until H005 has fresh board claims
-   and matching filesystem locks; the reviewed H005 artifact must be run only
-   through the reversible active-slot `init_boot` flash/common-GKI temp-boot
-   path with stock `init_boot_b` restore.
+1. Make the next P-LAVENDER step host-only: inspect H005's missing panel,
+   decon, PHY, TCPC, DWC3, and USB bind points and design one narrower
+   discriminator before any further phone run.
 2. Use the H005 `stal*` markers to target the `108d0000.hsi2c` / `6-0025` /
    `11100000.phy` I2C supplier question and the Exynos DRM chain one read-only
-   diagnostic at a time; do not repeat H004's broad module expansion.
+   diagnostic at a time; do not repeat H005 unchanged and do not repeat H004's
+   broad module expansion.
 3. Keep metadata-rootfs writes blocked until visible shell/input proof,
    destructive-write claims, and explicit approval exist.
 4. Promote this LLP to Active only after the Pixel 10a stock, restore,
