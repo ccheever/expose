@@ -111,6 +111,7 @@ mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastb
 mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
 mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
 mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
+mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
@@ -153,6 +154,7 @@ assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packe
 assert_eq remote_lane BLOCKED_OPERATOR_UNAVAILABLE_018_READY "$(summary_value remote_lane_status "$WRAPPER")"
 assert_eq source_ref fixture-current-source-ref "$(summary_value remote_mustang_018_source_ref "$WRAPPER")"
 assert_eq wakeup_cmd "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value remote_mustang_018_wakeup_packet_command "$WRAPPER")"
+assert_eq build_machine_wakeup_cmd "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value remote_mustang_018_build_machine_wakeup_packet_command "$WRAPPER")"
 assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
 assert_eq d6_gaps 25 "$(summary_value remote_d6_audit_gap_count "$WRAPPER")"
 

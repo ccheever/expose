@@ -197,6 +197,7 @@ remote_d6_result="missing"
 remote_d6_gaps="missing"
 remote_source_ref="missing"
 remote_wakeup_packet_command="missing"
+remote_build_machine_wakeup_packet_command="missing"
 if [ -f "$REMOTE_PACKET_SUMMARY" ]; then
     remote_packet_result="$(value_or_missing packet_result "$REMOTE_PACKET_SUMMARY")"
     remote_lane_status="$(value_or_missing lane_status "$REMOTE_PACKET_SUMMARY")"
@@ -204,6 +205,7 @@ if [ -f "$REMOTE_PACKET_SUMMARY" ]; then
     remote_d6_gaps="$(value_or_missing d6_audit_gap_count "$REMOTE_PACKET_SUMMARY")"
     remote_source_ref="$(value_or_missing mustang_018_source_ref "$REMOTE_PACKET_SUMMARY")"
     remote_wakeup_packet_command="$(value_or_missing mustang_018_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
+    remote_build_machine_wakeup_packet_command="$(value_or_missing mustang_018_build_machine_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
 fi
 
 if [ "$remote_rc" -eq 0 ]; then
@@ -237,6 +239,7 @@ fi
     echo "remote_lane_status=$remote_lane_status"
     echo "remote_mustang_018_source_ref=$remote_source_ref"
     echo "remote_mustang_018_wakeup_packet_command=$remote_wakeup_packet_command"
+    echo "remote_mustang_018_build_machine_wakeup_packet_command=$remote_build_machine_wakeup_packet_command"
     echo "remote_d6_audit_result=$remote_d6_result"
     echo "remote_d6_audit_gap_count=$remote_d6_gaps"
     echo "remote_stdout=$LOCAL_RUN_DIR/remote-stdout.txt"

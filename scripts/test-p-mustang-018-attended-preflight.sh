@@ -197,6 +197,7 @@ run_case() {
     local actual_attended_execute_command
     local actual_claim_plan_command
     local actual_wakeup_packet_command
+    local actual_build_machine_wakeup_packet_command
     local actual_preflight_ready_check
     local actual_source_ref
     local actual_summary_source_ref
@@ -241,6 +242,7 @@ run_case() {
     actual_attended_execute_command="$(summary_value mustang_018_attended_execute_command "$status_file")"
     actual_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
     actual_wakeup_packet_command="$(summary_value mustang_018_wakeup_packet_command "$status_file")"
+    actual_build_machine_wakeup_packet_command="$(summary_value mustang_018_build_machine_wakeup_packet_command "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
     actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
     actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
@@ -257,6 +259,7 @@ run_case() {
     assert_eq "$name attended execute command" "$EXPECTED_EXECUTE_COMMAND" "$actual_attended_execute_command"
     assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
     assert_eq "$name wakeup packet command" "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$actual_wakeup_packet_command"
+    assert_eq "$name build-machine wakeup packet command" "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$actual_build_machine_wakeup_packet_command"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
     assert_eq "$name summary source ref" fixture-source-ref "$actual_summary_source_ref"

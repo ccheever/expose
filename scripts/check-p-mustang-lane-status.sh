@@ -56,6 +56,7 @@ MUSTANG_018_REQUIRED_LOCK_RESOURCES="build-machine-adb-server,build-machine-fast
 MUSTANG_018_ATTENDED_EXECUTE_COMMAND="./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute"
 MUSTANG_018_CLAIM_PLAN_COMMAND="./scripts/print-p-mustang-018-claim-plan.sh"
 MUSTANG_018_WAKEUP_PACKET_COMMAND="./scripts/prepare-p-mustang-018-wakeup-packet.sh"
+MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND="./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh"
 MUSTANG_018_PREFLIGHT_READY_CHECK="mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE"
 MUSTANG_018_STATUS_SOURCE_REF="${P_MUSTANG_STATUS_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
 MUSTANG_018_STATUS_SOURCE_REF_STATUS=local_git_head
@@ -634,6 +635,7 @@ write_status mustang_018_required_lock_resources "$MUSTANG_018_REQUIRED_LOCK_RES
 write_status mustang_018_attended_execute_command "$MUSTANG_018_ATTENDED_EXECUTE_COMMAND"
 write_status mustang_018_claim_plan_command "$MUSTANG_018_CLAIM_PLAN_COMMAND"
 write_status mustang_018_wakeup_packet_command "$MUSTANG_018_WAKEUP_PACKET_COMMAND"
+write_status mustang_018_build_machine_wakeup_packet_command "$MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND"
 write_status mustang_018_preflight_ready_check "$MUSTANG_018_PREFLIGHT_READY_CHECK"
 write_status mustang_018_review_packet_status "$(summary_value_or_missing post_run_review_packet_status "$MUSTANG_018_SUMMARY_RESOLVED")"
 write_status mustang_018_review_packet_exit_code "$(summary_value_or_missing post_run_review_packet_exit_code "$MUSTANG_018_SUMMARY_RESOLVED")"
