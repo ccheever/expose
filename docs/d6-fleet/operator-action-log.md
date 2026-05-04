@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T02:01:56Z
+Updated: 2026-05-04T02:11:35Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -16,17 +16,20 @@ when back at the bench.
 | N-SILVER | Confirm whether Silver is physically recovered if it remains absent after the packet-DCS instability. | Silver is the controlled display-telemetry lane, but it may need physical recovery or cable attention before another probe. | A serial-pinned build-machine passive transport check shows it is absent from ADB/fastboot/ACM. |
 | N-PINK | Run the staged volatile Pink keyboard shell installed drill with operator camera capture and powered hub/keyboard handling. | Pink now has attended installed-mode built-in display text; the fastest remaining D6 gap on this lane is proving typed USB keyboard shell commands on the same visible path without spending the first metadata write gate. | Use `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md`; `scripts/check-n-pink-lane-status.sh --check-windows` last reported the staged image SHA matched and `windows_poller_count=0`; type `STATUS`, `MARK PINKD6`, `READMARK`, and `DONE` when the shell screen appears. |
 | N-PINK | Approve and run the blocked Pink metadata-rootfs destructive capsule only after the volatile keyboard shell passes. | This is the prepared path to prove `/expose-metadata/d6` rootfs write/readback on the sacrificial Nothing lane, but it spends the fleet-global destructive-write gate. | Use `docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md`; requires target sign-off, `metadata-destructive-write`, fresh Pink pre-write snapshot, staged image SHA `49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61`, and recovery readiness. |
-| P-GREEN | Enable/authorize USB debugging on Green after setup, or manually place it in bootloader, then run the post-restore recapture helper. | The operator confirmed unlock and the official restore transcript reviewed PASS; passive USB inventory now sees Green as MTP-only on build-machine path `4-1`, so it is physically connected but unavailable to ADB/fastboot. | Use `docs/d6-fleet/runs/20260504T011259Z-p-green-postrestore-recapture-helper.md`; ADB-authorized command is `ANDROID_SERIAL=63180DLCQ000AN FASTBOOT_SERIAL=63180DLCQ000AN ./scripts/recapture-p-green-post-restore-state.sh --execute`; bootloader-only command adds `--mode bootloader`. |
-| P-GREEN | Run the post-restore qualification smoke and be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android. | This reproduces the known Porcelain common/GKI plus `init_boot` wrapper path on Green before Green takes role/VBUS/xHCI or storage risk. | Post-restore stock and unlocked bootloader recaptures must pass first; then use `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md`. |
+| P-GREEN | Enable/authorize USB debugging on Green after setup, then run the Green post-restore qualification chain. If ADB setup is not possible, manually place Green in bootloader and run the bootloader-only recapture path. | The operator confirmed unlock and the official restore transcript reviewed PASS; latest watcher output still reports Green as MTP-only on build-machine path `4-1`, so it is physically connected but unavailable to ADB/fastboot. | Preferred ADB-authorized command: `cd /home/ccheever/projects/expose-p-green-main && ANDROID_SERIAL=63180DLCQ000AN FASTBOOT_SERIAL=63180DLCQ000AN ./scripts/run-p-green-postrestore-qualification-chain.sh --execute`. Bootloader-only fallback: same directory/env with `./scripts/recapture-p-green-post-restore-state.sh --execute --mode bootloader`; then return to stock Android and authorize ADB before qualification can pass. |
+| P-GREEN | During the qualification chain, be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android. | The chain reproduces the known Porcelain common/GKI plus `init_boot` wrapper path on Green before Green takes role/VBUS/xHCI or storage risk. | Use `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` for the smoke capsule and `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` for the guarded chain wrapper; do not run MAX77759 or storage writes until the chain reports `PASS_QUALIFICATION_SMOKE`. |
 | P-GREEN | If P-MUSTANG 017 justifies Green follow-up, move Green from the build-machine USB cable to the powered hub/keyboard during the switch window and observe screen text, keyboard LEDs, and input. | This is the physical action needed for the risky Pixel USB-input handoff after Green is admitted and qualified. | P-MUSTANG 017 classified; Green bootloader baseline, unlock/restore proof, and qualification smoke reviewed as PASS; use the Green 017 or MAX77759 handoff capsule selected by the board. |
 | P-LAVENDER | Approve a controlled bootloader-baseline capture, then unlock and prove Pixel 10a restore when an official bundle is staged. | Lavender has stock Android identity now; it still needs bootloader-side facts and restore proof before any D6 hardware-diversity probe. | All reads are serial-pinned to `5B281JEA315841`; no Pixel 10a factory/OTA restore bundle is checksum-verified yet. |
 | P-MUSTANG | No pending operator action. Keep Porcelain on stock Android as the controlled Pixel evidence unit. | 017 has already classified the root-hub/no-downstream split and restored stock `init_boot_b`; repeating the Porcelain role ladder is not useful. | A new source-backed P-MUSTANG variable must be named before any further Porcelain phone work. |
 
 ## Ideas To Revisit
 
-- Continue P-GREEN admission by closing post-restore stock/bootloader recaptures,
-  then the prepared common/GKI `init_boot` qualification smoke. The unlock and
-  official restore transcript passed at 2026-05-04T00:45Z.
+- Continue P-GREEN admission by authorizing ADB or entering bootloader, then
+  closing post-restore stock/bootloader recaptures and the prepared common/GKI
+  `init_boot` qualification smoke through
+  `scripts/run-p-green-postrestore-qualification-chain.sh --execute`. The
+  unlock and official restore transcript passed at 2026-05-04T00:45Z, but the
+  latest watcher still reports `BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`.
 - Keep P-MUSTANG as the controlled Pixel evidence lane and move risky
   persistent `init_boot` or role/VBUS/xHCI experiments to P-GREEN after its
   restore proof.
