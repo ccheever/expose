@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T02:23:49Z
+Updated: 2026-05-04T02:26:11Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -56,6 +56,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T02:16:00Z | `n-pink-d6-manifest-template` | ready, expected audit failure | `docs/d6-fleet/runs/20260504T021600Z-n-pink-d6-manifest-template.md` | Added a D6 claimed-run manifest template that defaults unproven gates to `no`, especially rootfs readback, reboot/power-cycle persistence, and non-operator reproduction after the volatile keyboard run. |
 | 2026-05-04T02:21:23Z | `n-pink-status-watcher` | ready, baseline timeout | `docs/d6-fleet/runs/20260504T022123Z-n-pink-status-watcher.md` | Added a read-only watcher for the status checker; one-iteration verification exited `3` with `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`, `windows_poller_count=0`, and no volatile-run drill or zip evidence. |
 | 2026-05-04T02:23:49Z | `n-pink-volatile-evidence-collector` | ready, no drill yet | `docs/d6-fleet/runs/20260504T022349Z-n-pink-volatile-evidence-collector.md` | Added a retained-evidence collector/reviewer for the future volatile keyboard run; no-evidence verification returned `collector_result=NO_VOLATILE_DRILL_YET`, and Windows `scp` copy-back syntax was smoke-tested against an existing Pink zip. |
+| 2026-05-04T02:26:11Z | `n-pink-status-alert-hook` | ready | `docs/d6-fleet/runs/20260504T022611Z-n-pink-status-alert-hook.md` | Added an optional `--status-change-command` hook to the read-only watcher; forced status-change verification ran a harmless shell assertion and returned `status_change_command_rc=0`. |
 
 ## Risks
 

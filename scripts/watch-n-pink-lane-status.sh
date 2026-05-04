@@ -20,6 +20,10 @@ Options:
                            Default: BLOCKED_OPERATOR_ATTENDED_KEYBOARD.
   --windows-ssh TARGET    SSH target for the Windows bench.
                            Default: cchee@100.85.26.90.
+  --status-change-command COMMAND
+                         Run COMMAND with N_PINK_* environment variables when
+                         lane status changes or volatile-run evidence appears.
+                         Disabled by default.
   -h, --help              Show this help.
 
 Exit status:
@@ -27,6 +31,10 @@ Exit status:
   3  Max iterations reached while still blocked at the baseline status.
   1  Status checker errored or wrote malformed output.
   2  Bad command-line usage.
+
+Example local audio alert:
+  scripts/watch-n-pink-lane-status.sh --status-change-command \
+    'say "N Pink evidence is ready. Check the status file."'
 EOF
 }
 
@@ -38,6 +46,7 @@ INTERVAL_SECONDS=300
 MAX_ITERATIONS=12
 BASELINE_STATUS=BLOCKED_OPERATOR_ATTENDED_KEYBOARD
 WINDOWS_SSH="${WINDOWS_SSH:-cchee@100.85.26.90}"
+STATUS_CHANGE_COMMAND=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -64,6 +73,11 @@ while [ "$#" -gt 0 ]; do
         --windows-ssh)
             [ "$#" -ge 2 ] || { echo "ERROR: --windows-ssh requires a value." >&2; exit 2; }
             WINDOWS_SSH="$2"
+            shift 2
+            ;;
+        --status-change-command)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-change-command requires a value." >&2; exit 2; }
+            STATUS_CHANGE_COMMAND="$2"
             shift 2
             ;;
         -h|--help)
@@ -121,6 +135,7 @@ summary_set() {
     echo "max_iterations=$MAX_ITERATIONS"
     echo "baseline_status=$BASELINE_STATUS"
     echo "windows_ssh=$WINDOWS_SSH"
+    echo "status_change_command=${STATUS_CHANGE_COMMAND:-none}"
 } >"$SUMMARY_FILE"
 
 last_status=missing
@@ -133,6 +148,35 @@ last_windows_volatile_drill_count=missing
 last_windows_volatile_zip_count=missing
 last_windows_volatile_latest_drill=missing
 last_windows_volatile_latest_zip=missing
+
+run_status_change_command() {
+    local result="$1"
+    local command_rc
+
+    if [ -z "$STATUS_CHANGE_COMMAND" ]; then
+        summary_set final_status_change_command_rc not_configured
+        return
+    fi
+
+    set +e
+    N_PINK_WATCH_RESULT="$result" \
+        N_PINK_LANE_STATUS="$last_status" \
+        N_PINK_D6_AUDIT_RESULT="$last_d6_audit_result" \
+        N_PINK_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
+        N_PINK_WINDOWS_POLLER_COUNT="$last_windows_poller_count" \
+        N_PINK_WINDOWS_VOLATILE_DRILL_COUNT="$last_windows_volatile_drill_count" \
+        N_PINK_WINDOWS_VOLATILE_ZIP_COUNT="$last_windows_volatile_zip_count" \
+        N_PINK_WINDOWS_VOLATILE_LATEST_DRILL="$last_windows_volatile_latest_drill" \
+        N_PINK_WINDOWS_VOLATILE_LATEST_ZIP="$last_windows_volatile_latest_zip" \
+        N_PINK_STATUS_FILE="$last_status_file" \
+        N_PINK_SUMMARY_FILE="$SUMMARY_FILE" \
+        sh -c "$STATUS_CHANGE_COMMAND"
+    command_rc=$?
+    set -e
+
+    summary_set final_status_change_command_rc "$command_rc"
+    printf 'status_change_command_rc=%s\n' "$command_rc"
+}
 
 finish_summary() {
     local result="$1"
@@ -203,11 +247,13 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
 
     if [ "$last_status" != "$BASELINE_STATUS" ]; then
         finish_summary STATUS_CHANGED "$iteration" 0
+        run_status_change_command STATUS_CHANGED
         exit 0
     fi
 
     if [ "${last_windows_volatile_drill_count:-0}" != 0 ] || [ "${last_windows_volatile_zip_count:-0}" != 0 ]; then
         finish_summary VOLATILE_EVIDENCE_AVAILABLE "$iteration" 0
+        run_status_change_command VOLATILE_EVIDENCE_AVAILABLE
         exit 0
     fi
 
