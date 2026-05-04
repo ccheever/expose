@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T00:05:42Z
+Updated: 2026-05-04T00:13:05Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -20,7 +20,7 @@ when back at the bench.
 | P-GREEN | Run the post-restore qualification smoke and be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android. | This reproduces the known Porcelain common/GKI plus `init_boot` wrapper path on Green before Green takes role/VBUS/xHCI or storage risk. | Unlock/restore proof reviewed as PASS; use `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md`. |
 | P-GREEN | If P-MUSTANG 017 justifies Green follow-up, move Green from the build-machine USB cable to the powered hub/keyboard during the switch window and observe screen text, keyboard LEDs, and input. | This is the physical action needed for the risky Pixel USB-input handoff after Green is admitted and qualified. | P-MUSTANG 017 classified; Green bootloader baseline, unlock/restore proof, and qualification smoke reviewed as PASS; use the Green 017 or MAX77759 handoff capsule selected by the board. |
 | P-LAVENDER | Approve a controlled bootloader-baseline capture, then unlock and prove Pixel 10a restore when an official bundle is staged. | Lavender has stock Android identity now; it still needs bootloader-side facts and restore proof before any D6 hardware-diversity probe. | All reads are serial-pinned to `5B281JEA315841`; no Pixel 10a factory/OTA restore bundle is checksum-verified yet. |
-| P-MUSTANG | Move Porcelain to the powered hub/keyboard during the 017 60-second switch window, observe display/keyboard LEDs/input, and be ready for Power+Volume Down recovery. | Porcelain already has Pixel D3 display; D6 is blocked on physical keyboard enumeration/input, and 017 targets the orientation/VBUS/root-port split. | Board claims, recovery plan, and the `expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc` artifact are ready. |
+| P-MUSTANG | No pending operator action. Keep Porcelain on stock Android as the controlled Pixel evidence unit. | 017 has already classified the root-hub/no-downstream split and restored stock `init_boot_b`; repeating the Porcelain role ladder is not useful. | A new source-backed P-MUSTANG variable must be named before any further Porcelain phone work. |
 
 ## Ideas To Revisit
 
