@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T02:04:08Z
+Updated: 2026-05-04T02:44:09Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex P-GREEN
 - D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot and `init_boot` artifacts packaged; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
-- Last known transport state: build-machine pinned status check at 2026-05-04T02:02:56Z sees Green on USB path `4-1` as `18d1:4ee1` MTP-only with serial `63180DLCQ000AN`; Green is absent from ADB and fastboot
+- Last known transport state: build-machine pinned status check at 2026-05-04T02:41:41Z sees Green on USB path `4-1` as `18d1:4ee1` MTP-only with serial `63180DLCQ000AN`; Green is absent from ADB and fastboot
 
 ## Current Blocker
 
@@ -22,13 +22,14 @@ capture, post-restore unlocked bootloader capture, and qualification smoke have
 not been completed for this physical unit. The unlock transition and official
 restore transcript are reviewed as passing, but the phone is currently MTP-only
 after the restore wipe. The operator must enable/authorize USB debugging or
-manually place Green in bootloader before the restore capsule can be fully
-closed.
+manually place Green in bootloader before the restore capsule can advance. An
+unattended supervisor is staged to start the allowed recapture/qualification
+step as soon as that transport appears.
 
 ## Next Work
 
-- Next unattended: no phone work while Green is MTP-only; use `scripts/watch-p-green-lane-status.sh` for read-only polling, and continue only host-side planning/review without touching the phone.
-- Next semi-attended: enable/authorize USB debugging on Green after setup, or place it in bootloader manually, then run `scripts/recapture-p-green-post-restore-state.sh --execute` (or `--execute --mode bootloader`) to capture post-restore stock and unlocked bootloader state.
+- Next unattended: run `scripts/supervise-p-green-postrestore-unattended.sh --execute` on the build-machine snapshot. It stays read-only while Green is MTP-only, starts the full post-restore recapture/qualification chain after authorized ADB appears, or captures bootloader-only evidence if fastboot appears first.
+- Next semi-attended: enable/authorize USB debugging on Green after setup, or place it in bootloader manually; the unattended supervisor will start the matching serial-pinned action when the transport appears.
 - Next attended: after post-restore recaptures pass, run the qualification smoke; be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
 - Candidate sacrificial handoff from P-MUSTANG: 017 classified the exact root-hubs/non-none-orientation/no-downstream split, so P-GREEN owns the next risky Pixel USB variable after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path.
@@ -73,6 +74,7 @@ closed.
 | 2026-05-04T01:45:02Z | lane status checker | ready, build-machine verified | `docs/d6-fleet/runs/20260504T014502Z-p-green-lane-status-checker.md` | Added `scripts/check-p-green-lane-status.sh`, a read-only status checker that collates recapture, qualification-chain, and MAX77759 dry-run gates into a status file; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T014551Z` and verified status file `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-status/p-green-status-20260504T014613Z.txt` reports `BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` |
 | 2026-05-04T02:04:08Z | lane status watcher | ready, baseline blocked | `docs/d6-fleet/runs/20260504T020408Z-p-green-lane-status-watcher.md` | Added `scripts/watch-p-green-lane-status.sh`, a read-only polling wrapper around the Green status checker; one-iteration build-machine verification kept the baseline `BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with `recapture_result=DRY_RUN_USB_ONLY`, `qualification_result=DRY_RUN_BLOCKED_USB_ONLY`, and `max77759_result=BLOCKED_GATES_INCOMPLETE`; no phone commands beyond existing dry-run/status checks |
 | 2026-05-04T02:08:32Z | current D6 audit | incomplete | `docs/d6-fleet/runs/20260504T020832Z-p-green-current-d6-audit.md` | Ran `scripts/audit-p-green-d6-completion.sh` with the staged P-GREEN rootfs bundle; result `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`; USB comparator and rootfs bundle review pass, but no D6 claimed-run manifest exists and keyboard/downstream/rootfs readback/reboot/power-cycle/reproduction evidence is missing |
+| 2026-05-04T02:44:09Z | unattended transport supervisor | ready, action-gated | `docs/d6-fleet/runs/20260504T024409Z-p-green-unattended-transport-supervisor.md` | Added `scripts/supervise-p-green-postrestore-unattended.sh`; it remains status-only while Green is MTP-only, then runs only the allowed next serial-pinned step: full recapture/qualification on authorized ADB, bootloader-only recapture on fastboot, or stop at the attended MAX77759 gate |
 
 ## Risks
 
