@@ -150,6 +150,11 @@ It intentionally lives under /expose-metadata/d6/evidence rather than
 Pixel D4 durable marker artifacts.
 EOF
 
+cat >"$OUTPUT_DIR/extra-firmware-list.txt" <<'EOF'
+bin/busybox
+init
+EOF
+
 PAYLOAD_BYTES="$(payload_size "$PAYLOAD_DIR")"
 if [ "$PAYLOAD_BYTES" -gt "$METADATA_BUDGET_BYTES" ]; then
     echo "ERROR: Payload size $PAYLOAD_BYTES exceeds budget $METADATA_BUDGET_BYTES." >&2
@@ -173,6 +178,7 @@ fi
     echo "busybox_size=$BUSYBOX_SIZE"
     echo "source_ref=$SOURCE_REF"
     echo "rootfs_doc_path=$ROOTFS_DOC_PATH"
+    echo "extra_firmware_list=$OUTPUT_DIR/extra-firmware-list.txt"
 } >"$OUTPUT_DIR/manifest.txt"
 
 (

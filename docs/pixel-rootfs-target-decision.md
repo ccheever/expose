@@ -188,6 +188,26 @@ The 2026-05-04 build-machine review passed with `pass_count=38`,
 
 This refresh also remains non-destructive and does not approve metadata writes.
 
+### D6 shell wrapper prep, 2026-05-04
+
+The first P-GREEN destructive D6 shell capsule now has a host-only Pixel
+`init_boot` wrapper artifact. It is documented in
+`docs/d6-fleet/runs/20260504T031100Z-p-green-metadata-rootfs-destructive-capsule.md`.
+
+- Wrapper:
+  `/home/ccheever/expose-build/images/p-green-d6-metadata-rootfs-shell-directrole-001/init_boot.img`
+- Wrapper sha256:
+  `d70a424c299e031d483a9ef021ffa81f6e45ee0795d402b02fcec20da8ef5c3b`
+- Paired MAX77759 boot image sha256:
+  `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`
+- Payload RC:
+  `src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-keyboard-shell-d6-metadata-rootfs-target.rc`
+
+This artifact remains blocked from phone use. It only closes the host-side
+"exact image and capsule" preparation gate; it does not satisfy the missing
+post-restore recaptures, qualification smoke, MAX77759 keyboard proof,
+destructive-write board claim, or Charlie sign-off gates.
+
 ## FBE And Recovery Consequences
 
 Metadata is not device identity, but it is not disposable scratch space either.
@@ -250,7 +270,7 @@ Pixel metadata is approved for a first destructive S1b write only after:
 - [ ] P-GREEN post-restore stock Android and unlocked bootloader recaptures
       are reviewed on physical serial `63180DLCQ000AN`.
 - [ ] P-GREEN qualification smoke passes after those recaptures.
-- [ ] A run capsule names the exact boot image, rootfs bundle, metadata target,
+- [x] A run capsule names the exact boot image, rootfs bundle, metadata target,
       board claim, pre/post evidence, and rollback path.
 - [ ] Charlie has reviewed this doc and recorded approval here.
 

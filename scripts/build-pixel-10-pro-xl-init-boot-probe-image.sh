@@ -43,6 +43,9 @@ EXPOSE_INIT_MODULE_LOAD_PASSES="${EXPOSE_INIT_MODULE_LOAD_PASSES:-4}"
 EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
 EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
 EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
+EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
 EXPOSE_INIT_ENABLE_STORAGE_PROBE="${EXPOSE_INIT_ENABLE_STORAGE_PROBE:-0}"
 EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG="${EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG:-0}"
 EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG="${EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG:-0}"
@@ -1309,6 +1312,32 @@ if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_MO
             pwd
     )"
 fi
+if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" ]; then
+    if [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] || [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" ]; then
+        echo "ERROR: EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE and EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR must be set together." >&2
+        exit 1
+    fi
+    require_file "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
+    require_dir "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR"
+    if [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR" ]; then
+        EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR=/lib/firmware
+    fi
+    case "$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR" in
+        /*) ;;
+        *)
+            echo "ERROR: EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR must be absolute." >&2
+            exit 1
+            ;;
+    esac
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="$(
+        cd "$(dirname "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE")" &&
+            printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE")"
+    )"
+    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="$(
+        cd "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" &&
+            pwd
+    )"
+fi
 if [ "$EXPOSE_INIT_ENABLE_PAYLOAD" = "1" ]; then
     require_file "$EXPOSE_INIT_PAYLOAD_TOOL_SOURCE"
     require_file "$EXPOSE_INIT_PAYLOAD_RC_SOURCE"
@@ -1857,6 +1886,27 @@ elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ] || [ "$WRA
             install -m 0644 "\$module_src" "\$module_dst"
         done <"$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
     fi
+    if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
+        extra_firmware_dest=".$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR"
+        mkdir -p "\$extra_firmware_dest"
+        while IFS= read -r firmware_entry || [ -n "\$firmware_entry" ]; do
+            case "\$firmware_entry" in
+                ""|\#*) continue ;;
+                /*|*..*)
+                    echo "ERROR: unsafe extra firmware entry: \$firmware_entry" >&2
+                    exit 1
+                    ;;
+            esac
+            firmware_src="$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR/\$firmware_entry"
+            firmware_dst="\$extra_firmware_dest/\$firmware_entry"
+            if [ ! -f "\$firmware_src" ]; then
+                echo "ERROR: extra firmware not found: \$firmware_src" >&2
+                exit 1
+            fi
+            mkdir -p "\$(dirname "\$firmware_dst")"
+            install -m 0644 "\$firmware_src" "\$firmware_dst"
+        done <"$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
+    fi
     if [ "$EXPOSE_INIT_ENABLE_PAYLOAD" = "1" ]; then
         install -m 0755 "$EXPOSE_PAYLOAD_BINARY" expose-tool
         install -m 0644 "$EXPOSE_INIT_PAYLOAD_RC_SOURCE" expose-rc
@@ -2127,6 +2177,9 @@ elif [ "$WRAPPER_MODE" = "expose-init-poll-handoff-with-build-prop" ] || [ "$WRA
     echo "  extra modules:  ${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-none}"
     echo "  extra source:   ${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-none}"
     echo "  extra base:     ${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-none}"
+    echo "  extra firmware: ${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-none}"
+    echo "  firmware source: ${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-none}"
+    echo "  firmware base:  ${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-none}"
     echo "  storage probe:  $EXPOSE_INIT_ENABLE_STORAGE_PROBE"
     echo "  UFS driver diag: $EXPOSE_INIT_ENABLE_UFS_DRIVER_DIAG"
     echo "  display driver diag: $EXPOSE_INIT_ENABLE_DISPLAY_DRIVER_DIAG"

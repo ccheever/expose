@@ -33,6 +33,11 @@ EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-mustang}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-mustang}"
 D6_MANIFEST_FILE="${D6_MANIFEST_FILE:-$REPO_ROOT/docs/d6-fleet/templates/p-green-d6-claimed-run.manifest.template}"
 D6_ROOTFS_BUNDLE="${D6_ROOTFS_BUNDLE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T012419Z-p-green-d6-metadata-rootfs-audit}"
+DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T031100Z-p-green-metadata-rootfs-destructive-capsule.md"
+PIXEL_D6_PAYLOAD_RC="src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-keyboard-shell-d6-metadata-rootfs-target.rc"
+ROOTFS_REVIEWER="scripts/review-pixel-d6-metadata-rootfs-bundle.sh"
+ROOTFS_DECISION="docs/pixel-rootfs-target-decision.md"
+DECISIONS_FILE="docs/d6-fleet/decisions.md"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -100,6 +105,14 @@ latest_summary() {
     readlink -f "$1/latest/summary.txt" 2>/dev/null || true
 }
 
+path_present() {
+    if [ -e "$REPO_ROOT/$1" ]; then
+        printf 'yes\n'
+    else
+        printf 'no\n'
+    fi
+}
+
 : >"$STATUS_FILE"
 write_status timestamp_utc "$STAMP"
 write_status android_serial "$ADB_SERIAL"
@@ -108,8 +121,40 @@ write_status expected_adb_product "$EXPECTED_ADB_PRODUCT"
 write_status expected_fastboot_product "$EXPECTED_FASTBOOT_PRODUCT"
 write_status d6_manifest_file "$D6_MANIFEST_FILE"
 write_status d6_rootfs_bundle "$D6_ROOTFS_BUNDLE"
+write_status later_destructive_capsule "$DESTRUCTIVE_CAPSULE"
+write_status later_destructive_capsule_present "$(path_present "$DESTRUCTIVE_CAPSULE")"
+write_status pixel_d6_payload_rc "$PIXEL_D6_PAYLOAD_RC"
+write_status pixel_d6_payload_rc_present "$(path_present "$PIXEL_D6_PAYLOAD_RC")"
+write_status rootfs_reviewer_present "$(path_present "$ROOTFS_REVIEWER")"
+write_status rootfs_decision "$ROOTFS_DECISION"
+write_status rootfs_decision_present "$(path_present "$ROOTFS_DECISION")"
+write_status decisions_file "$DECISIONS_FILE"
+write_status decisions_file_present "$(path_present "$DECISIONS_FILE")"
 write_status status_file "$STATUS_FILE"
 write_status log_dir "$LOG_DIR"
+
+ROOTFS_SIGNED_OFF=no
+if grep -F -q '[x] Charlie has reviewed this doc and recorded approval here.' "$REPO_ROOT/$ROOTFS_DECISION" 2>/dev/null; then
+    ROOTFS_SIGNED_OFF=yes
+fi
+write_status rootfs_target_signed_off "$ROOTFS_SIGNED_OFF"
+
+FIRST_DESTRUCTIVE_UNLOCK=no
+if awk -F'|' '
+    NR > 2 {
+        decision = tolower($3)
+        if (decision !~ /^[[:space:]]*no[[:space:]]/ &&
+            decision ~ /destructive-write/ &&
+            decision ~ /(unlock|recovery|recovered)/ &&
+            decision ~ /(approved|clean|recorded|unlocked)/) {
+            found = 1
+        }
+    }
+    END { exit found ? 0 : 1 }
+' "$REPO_ROOT/$DECISIONS_FILE" 2>/dev/null; then
+    FIRST_DESTRUCTIVE_UNLOCK=yes
+fi
+write_status first_destructive_recovery_recorded "$FIRST_DESTRUCTIVE_UNLOCK"
 
 PRIOR_QUAL_SUMMARY="$(latest_summary "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs")"
 PRIOR_QUAL_RESULT=""

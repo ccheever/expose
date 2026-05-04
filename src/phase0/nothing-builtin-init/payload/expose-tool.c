@@ -7186,8 +7186,9 @@ static int keyboard_shell_write_summary_file(const char *path,
 }
 
 // @ref LLP 0128#progress-note-2026-05-02t1025z-clear-run-197-keeps-keyboard-control-but-card0-is-still-absent - build on the proven keyboard path by accepting a typed command line instead of a fixed key chord.
-static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
-        int argc, char **argv, int session_mode) {
+static int cmd_keyboard_shell_host_action_loop(int line_number,
+        int argc, char **argv, int session_mode, int host_action,
+        const char *command_name) {
     const char *label = argv[0];
     const char *summary_path = argv[4];
     const char *line_path = argv[5];
@@ -7226,8 +7227,8 @@ static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
     if (parse_size(argv[1], &hold_seconds, 7200) != 0 ||
             parse_size(argv[2], &delay_seconds, 600) != 0 ||
             parse_size(argv[3], &usb_diag_size, 2) != 0) {
-        kmsgf("event=payload_arg_failed line=%d command=keyboard-shell-nothing-ssusb-loop label=%s",
-            line_number, label);
+        kmsgf("event=payload_arg_failed line=%d command=%s label=%s",
+            line_number, command_name, label);
         return -1;
     }
 
@@ -7244,9 +7245,9 @@ static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
         devices[i].path[0] = '\0';
     }
 
-    kmsgf("event=payload_keyboard_shell_begin line=%d label=%s hold=%zu delay=%zu usb_diag=%d session=%d marker=%s commands=STATUS,HELP,ECHO,MARK,READMARK,DONE",
+    kmsgf("event=payload_keyboard_shell_begin line=%d label=%s hold=%zu delay=%zu usb_diag=%d session=%d host_action=%d marker=%s commands=STATUS,HELP,ECHO,MARK,READMARK,DONE",
         line_number, label, hold_seconds, delay_seconds, usb_diag,
-        session_mode, marker_path);
+        session_mode, host_action, marker_path);
     payload_acm_markerf("event=payload_keyboard_shell_begin label=%s hold=%zu delay=%zu usb_diag=%d session=%d",
         label, hold_seconds, delay_seconds, usb_diag, session_mode);
     payload_hid_markerf("kbd_shell_begin hold=%zu delay=%zu usb=%d sess=%d",
@@ -7260,6 +7261,7 @@ static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
             (session_mode || !command_executed) &&
             command_count < EXPOSE_KEYBOARD_SHELL_MAX_COMMANDS; elapsed++) {
         unsigned int host_delay_remaining = 0;
+        unsigned int host_action_step = 0;
         struct pollfd pfds[EXPOSE_INPUT_MAX_DEVICES];
         int poll_count = 0;
         int idx;
@@ -7267,8 +7269,20 @@ static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
         if (elapsed < delay_seconds) {
             host_delay_remaining = (unsigned int)(delay_seconds - elapsed);
             role_writes = 0;
-        } else {
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_LADDER) {
+            host_action_step = pixel_typec_ladder_step(elapsed,
+                (unsigned int)delay_seconds);
+            role_writes = input_force_pixel_typec_ladder(host_action_step);
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_TYPEC_STOCK) {
+            role_writes = input_force_pixel_typec_stock_roles();
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST) {
+            role_writes = input_force_pixel_direct_role_host();
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_OBSERVE_ONLY) {
+            role_writes = 0;
+        } else if (host_action == EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB) {
             role_writes = input_force_nothing_ssusb_host();
+        } else {
+            role_writes = input_force_host_roles();
         }
         sys_events = (unsigned int)input_ensure_event_nodes();
         device_count = input_open_devices(devices, device_count,
@@ -7291,8 +7305,10 @@ static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
             command_count, command_successes, done_requested,
             elapsed < 5 || (elapsed % 10) == 0);
         if (usb_diag && (elapsed < 5 || (elapsed % 10) == 0)) {
-            kmsgf("event=payload_keyboard_shell_usb_diag elapsed=%zu role_writes=%u role=%s/%s/%s mode=%s typec=%s/%s/%s/%s usb=%u/%u/%u hidraw=%u input=%u/%u open=%zu events=%zu line=%s executed=%d commands=%u done=%d",
-                elapsed, usb_snapshot.role_writes, usb_snapshot.ssusb_role,
+            kmsgf("event=payload_keyboard_shell_usb_diag elapsed=%zu host_action=%d step=%u step_name=%s role_writes=%u role=%s/%s/%s mode=%s typec=%s/%s/%s/%s usb=%u/%u/%u hidraw=%u input=%u/%u open=%zu events=%zu line=%s executed=%d commands=%u done=%d",
+                elapsed, host_action, host_action_step,
+                pixel_typec_ladder_step_name(host_action_step),
+                usb_snapshot.role_writes, usb_snapshot.ssusb_role,
                 usb_snapshot.dwc3_role, usb_snapshot.repeater_role,
                 usb_snapshot.mode, usb_snapshot.typec_data_role,
                 usb_snapshot.typec_power_role, usb_snapshot.typec_port_type,
@@ -7478,6 +7494,20 @@ static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
         command_successes, key_events);
 #endif
     return 0;
+}
+
+static int cmd_keyboard_shell_nothing_ssusb_loop(int line_number,
+        int argc, char **argv, int session_mode) {
+    return cmd_keyboard_shell_host_action_loop(line_number, argc, argv,
+        session_mode, EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB,
+        "keyboard-shell-nothing-ssusb-loop");
+}
+
+static int cmd_keyboard_shell_pixel_direct_role_host_loop(int line_number,
+        int argc, char **argv, int session_mode) {
+    return cmd_keyboard_shell_host_action_loop(line_number, argc, argv,
+        session_mode, EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST,
+        "keyboard-shell-pixel-direct-role-host-loop");
 }
 
 static int cmd_keyboard_hostdiag_loop_with_action(int line_number, char **argv,
@@ -19187,8 +19217,8 @@ command_only:
 }
 
 // @ref LLP 0120#required - combine visible built-in display text with the stage0 keyboard shell loop so a D6-facing run can prove typed commands on-screen.
-static int cmd_drm_keyboard_shell_nothing_ssusb_loop(int line_number,
-        char **argv) {
+static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
+        char **argv, int host_action, const char *command_name) {
     const char *label = argv[0];
     const char *card_path = argv[1];
     const char *summary_path = argv[6];
@@ -19243,14 +19273,14 @@ static int cmd_drm_keyboard_shell_nothing_ssusb_loop(int line_number,
             parse_u32(argv[15], &width) != 0 ||
             parse_u32(argv[16], &height) != 0 ||
             width == 0 || height == 0) {
-        kmsgf("event=payload_arg_failed line=%d command=drm-keyboard-shell-nothing-ssusb-loop label=%s",
-            line_number, label);
+        kmsgf("event=payload_arg_failed line=%d command=%s label=%s",
+            line_number, command_name, label);
         return -1;
     }
 
-    kmsgf("event=payload_drm_keyboard_shell_begin line=%d label=%s card=%s wait=%zu hold=%s delay=%s usb=%s conn=%u crtc=%u plane=%u mode=%ux%u",
+    kmsgf("event=payload_drm_keyboard_shell_begin line=%d label=%s card=%s wait=%zu hold=%s delay=%s usb=%s host_action=%d conn=%u crtc=%u plane=%u mode=%ux%u",
         line_number, label, card_path, wait_seconds, argv[3], argv[4],
-        argv[5], connector_id, crtc_id, plane_id, width, height);
+        argv[5], host_action, connector_id, crtc_id, plane_id, width, height);
     payload_acm_markerf("event=payload_drm_keyboard_shell_begin label=%s wait=%zu hold=%s delay=%s usb=%s",
         label, wait_seconds, argv[3], argv[4], argv[5]);
     payload_hid_markerf("drm_kbdshell_begin wait=%zu hold=%s delay=%s",
@@ -19392,8 +19422,8 @@ shell_only:
         g_keyboard_command_display = &display_ctx;
     }
     errno = 0;
-    shell_ret = cmd_keyboard_shell_nothing_ssusb_loop(line_number, 9,
-        shell_argv, 1);
+    shell_ret = cmd_keyboard_shell_host_action_loop(line_number, 9,
+        shell_argv, 1, host_action, command_name);
     shell_errno = shell_ret == 0 ? 0 : errno;
     g_keyboard_command_display = previous_display_ctx;
 
@@ -19439,6 +19469,20 @@ shell_only:
         display_ctx.draw_failed);
 #endif
     return shell_ret;
+}
+
+static int cmd_drm_keyboard_shell_nothing_ssusb_loop(int line_number,
+        char **argv) {
+    return cmd_drm_keyboard_shell_host_action_loop(line_number, argv,
+        EXPOSE_KEYBOARD_HOST_ACTION_NOTHING_SSUSB,
+        "drm-keyboard-shell-session-nothing-ssusb-loop");
+}
+
+static int cmd_drm_keyboard_shell_pixel_direct_role_host_loop(int line_number,
+        char **argv) {
+    return cmd_drm_keyboard_shell_host_action_loop(line_number, argv,
+        EXPOSE_KEYBOARD_HOST_ACTION_PIXEL_DIRECT_ROLE_HOST,
+        "drm-keyboard-shell-session-pixel-direct-role-host-loop");
 }
 
 static int run_command(int line_number, char *line) {
@@ -19720,6 +19764,16 @@ static int run_command(int line_number, char *line) {
             argc == 9) {
         return cmd_keyboard_shell_nothing_ssusb_loop(line_number, argc, argv, 1);
     }
+    if (strcmp(command, "keyboard-shell-pixel-direct-role-host-loop") == 0 &&
+            argc == 8) {
+        return cmd_keyboard_shell_pixel_direct_role_host_loop(line_number,
+            argc, argv, 0);
+    }
+    if (strcmp(command, "keyboard-shell-session-pixel-direct-role-host-loop") == 0 &&
+            argc == 9) {
+        return cmd_keyboard_shell_pixel_direct_role_host_loop(line_number,
+            argc, argv, 1);
+    }
     if (strcmp(command, "drm-keyboard-command-nothing-ssusb-loop") == 0 &&
             argc == 14) {
         return cmd_drm_keyboard_command_nothing_ssusb_loop(line_number, argv);
@@ -19727,6 +19781,11 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "drm-keyboard-shell-session-nothing-ssusb-loop") == 0 &&
             argc == 17) {
         return cmd_drm_keyboard_shell_nothing_ssusb_loop(line_number, argv);
+    }
+    if (strcmp(command, "drm-keyboard-shell-session-pixel-direct-role-host-loop") == 0 &&
+            argc == 17) {
+        return cmd_drm_keyboard_shell_pixel_direct_role_host_loop(line_number,
+            argv);
     }
     if (strcmp(command, "reboot-auto") == 0 && argc == 0) {
         return cmd_reboot_auto(line_number);

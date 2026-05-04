@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T02:44:09Z
+Updated: 2026-05-04T03:11:00Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -10,7 +10,7 @@ Agent: Codex P-GREEN
 - Host: `build-machine`
 - Active slot: `_b` after locked bootloader baseline; fastboot slot `b`
 - Stock baseline: `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`
-- D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot and `init_boot` artifacts packaged; no D6 probe authorized on this physical unit
+- D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot, MAX77759 `init_boot`, and Pixel D6 metadata-rootfs shell artifacts packaged; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
 - Last known transport state: build-machine pinned status check at 2026-05-04T02:41:41Z sees Green on USB path `4-1` as `18d1:4ee1` MTP-only with serial `63180DLCQ000AN`; Green is absent from ADB and fastboot
@@ -31,7 +31,7 @@ step as soon as that transport appears.
 - Next unattended: run `scripts/supervise-p-green-postrestore-unattended.sh --execute` on the build-machine snapshot. It stays read-only while Green is MTP-only, starts the full post-restore recapture/qualification chain after authorized ADB appears, or captures bootloader-only evidence if fastboot appears first.
 - Next semi-attended: enable/authorize USB debugging on Green after setup, or place it in bootloader manually; the unattended supervisor will start the matching serial-pinned action when the transport appears.
 - Next attended: after post-restore recaptures pass, run the qualification smoke; be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android.
-- Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
+- Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take. The D6 metadata-rootfs shell wrapper is staged but remains blocked on transport, recaptures, qualification, MAX77759 keyboard proof, destructive-write board claims, and sign-off.
 - Candidate sacrificial handoff from P-MUSTANG: 017 classified the exact root-hubs/non-none-orientation/no-downstream split, so P-GREEN owns the next risky Pixel USB variable after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path.
 - Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, running D4 role probes before Green admission, or performing Pixel destructive rootfs work before the Pixel rootfs target decision is signed off and Green restore proof exists.
 
@@ -78,6 +78,7 @@ step as soon as that transport appears.
 | 2026-05-04T02:49:17Z | D6 manifest template | ready, expected audit failure | `docs/d6-fleet/runs/20260504T024917Z-p-green-d6-manifest-template.md` / `docs/d6-fleet/templates/p-green-d6-claimed-run.manifest.template` | Added a P-GREEN claimed-run manifest template so future audits can check a concrete Green run-specific manifest; build-machine audit with the reviewed rootfs bundle returns `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`, as expected until Green has on-phone D6 evidence for display, keyboard input, rootfs readback, reboot/power-cycle persistence, recovery recipe, and non-operator reproduction |
 | 2026-05-04T02:55:18Z | MAX77759 handoff reviewer | ready, expected negative fixture | `docs/d6-fleet/runs/20260504T025518Z-p-green-max77759-reviewer.md` | Added `scripts/review-p-green-max77759-handoff.sh` so a future attended Green MAX77759 run must pass wrapper/run-summary, stock-restore, postrestore-evidence, and USB-delta checks before the result can influence D6 routing or P-MUSTANG replication; fixture against retained 017 Porcelain evidence is expected to fail as `FAIL_REVIEW_GAPS` due serial mismatch |
 | 2026-05-04T02:59:49Z | D6 audit in status/progress | running, baseline blocked | `docs/d6-fleet/runs/20260504T025901Z-p-green-d6-audit-status-progress.md` | Extended the P-GREEN status checker, watcher, and unattended supervisor progress to include the D6 audit result and next operator action; restarted the live supervisor as PID `1215316`, with progress reporting `d6_audit_result=FAIL_D6_INCOMPLETE`, `d6_audit_gap_count=25`, and `next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader` |
+| 2026-05-04T03:11:00Z | Pixel D6 metadata-rootfs shell wrapper | host-only build, blocked destructive capsule | `docs/d6-fleet/runs/20260504T031100Z-p-green-metadata-rootfs-destructive-capsule.md` | Added a Pixel direct-role variant of the visible keyboard shell, a P-GREEN metadata-rootfs D6 payload RC, Pixel init_boot extra-firmware embedding, and built host-only wrapper `init_boot.img` sha256 `d70a424c299e031d483a9ef021ffa81f6e45ee0795d402b02fcec20da8ef5c3b`; no phone command or metadata write occurred |
 
 ## Risks
 
