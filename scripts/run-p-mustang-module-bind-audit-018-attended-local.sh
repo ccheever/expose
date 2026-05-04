@@ -38,7 +38,9 @@ Dry-run mode runs the remote P-MUSTANG artifact gate only; it does not speak,
 create board claims, create locks, or touch the phone. Execute mode first runs
 the no-device attended preflight and writes its blocker summary, then relies on
 the remote runner to re-enforce current P-MUSTANG board rows and build-machine
-locks before any phone command.
+locks before any phone command. If the remote runner completes, execute mode
+also runs the no-device remote 018 review packet and records its next-action
+summary in the local launcher summary.
 EOF
 }
 
@@ -270,6 +272,53 @@ run_execute_preflight() {
     echo "execute_preflight_lock_blockers=$(local_summary_value lock_blockers "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
 }
 
+run_remote_review_packet() {
+    local wrapper_summary="$1"
+    local remote_cmd
+    local packet_rc
+    local key
+    local value
+
+    if [ -z "$wrapper_summary" ]; then
+        echo "post_run_review_packet_status=skipped_missing_wrapper_summary" | tee -a "$SUMMARY_FILE"
+        return 0
+    fi
+
+    remote_cmd="$REMOTE_BASE ./scripts/review-p-mustang-018-and-plan-next.sh --wrapper-summary $(remote_quote "$wrapper_summary")"
+    echo "post_run_review_packet_command=$remote_cmd" >>"$SUMMARY_FILE"
+    echo "post_run_review_packet_summary=$REVIEW_PACKET_SUMMARY" | tee -a "$SUMMARY_FILE"
+    echo "post_run_review_packet_log=$REVIEW_PACKET_LOG" | tee -a "$SUMMARY_FILE"
+
+    set +e
+    ssh "$BUILD_HOST" "$remote_cmd" >"$REVIEW_PACKET_SUMMARY" 2>"$REVIEW_PACKET_LOG"
+    packet_rc=$?
+    set -e
+
+    echo "post_run_review_packet_exit_code=$packet_rc" | tee -a "$SUMMARY_FILE"
+    for key in \
+        packet_result \
+        review_result \
+        review_verdict \
+        review_gap_count \
+        next_result \
+        next_candidate \
+        next_action \
+        board_review_required \
+        phone_run_authorized \
+        output_dir \
+        summary_file
+    do
+        value="$(local_summary_value "$key" "$REVIEW_PACKET_SUMMARY")"
+        printf 'post_run_review_packet_%s=%s\n' "$key" "${value:-missing}"
+    done | tee -a "$SUMMARY_FILE"
+
+    if [ "$packet_rc" -eq 0 ]; then
+        echo "post_run_review_packet_status=ready" | tee -a "$SUMMARY_FILE"
+    else
+        echo "post_run_review_packet_status=blocked_or_review_needed" | tee -a "$SUMMARY_FILE"
+    fi
+}
+
 wait_for_hook_sentinel() {
     local deadline=$((SECONDS + HOOK_TIMEOUT_SECONDS))
 
@@ -303,6 +352,8 @@ PREFLIGHT_STATUS_FILE="$RUN_DIR/execute-preflight-status.txt"
 PREFLIGHT_LOG="$RUN_DIR/execute-preflight.log"
 PREFLIGHT_BLOCKER_SUMMARY="$RUN_DIR/execute-preflight-blocker-summary.txt"
 PREFLIGHT_BLOCKER_LOG="$RUN_DIR/execute-preflight-blocker-summary.log"
+REVIEW_PACKET_SUMMARY="$RUN_DIR/post-run-review-packet-summary.txt"
+REVIEW_PACKET_LOG="$RUN_DIR/post-run-review-packet.log"
 mkdir -p "$RUN_DIR"
 ln -sfn "$STAMP" "$LOCAL_ROOT/latest"
 
@@ -508,6 +559,7 @@ echo "remote_exit_code=$REMOTE_RC" | tee -a "$SUMMARY_FILE"
 append_remote_summary_values "$RESOLVED_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
 if [ "$REMOTE_RC" -eq 0 ]; then
     echo "result=REMOTE_RUN_COMPLETE" | tee -a "$SUMMARY_FILE"
+    run_remote_review_packet "$RESOLVED_SUMMARY"
 else
     echo "result=REMOTE_RUN_FAILED_CHECK_LOG" | tee -a "$SUMMARY_FILE"
 fi
