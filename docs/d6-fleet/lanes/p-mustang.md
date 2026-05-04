@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T13:46:06Z
+Updated: 2026-05-04T13:50:05Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -121,6 +121,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T13:33:21Z | post-58a8f54 no-device status | blocked, no phone run | `docs/d6-fleet/runs/20260504T133321Z-p-mustang-post-58a8f54-status.md` | Authoritative no-device watcher after `58a8f54` reports `BLOCKED_OPERATOR_UNAVAILABLE_018_READY`, 018 `gate_gap_count=0`, attended-preflight 17 gaps, Green MAX77759 reviewed negative, and P-MUSTANG D6 `gap_count=29` |
 | 2026-05-04T13:39:01Z | local launcher dirty guard | ready, no phone run | `docs/d6-fleet/runs/20260504T133901Z-p-mustang-local-launcher-dirty-guard.md` | Mac-side 018 attended launcher now blocks `--execute` if the launcher file itself is dirty, without blocking on unrelated local fleet edits |
 | 2026-05-04T13:46:06Z | 018 wakeup checklist fields | ready, no phone run | `docs/d6-fleet/runs/20260504T134606Z-p-mustang-018-wakeup-checklist-fields.md` | No-device status and watcher progress now expose the exact board resources, filesystem locks, preflight-ready check, and attended execute command needed when the operator returns |
+| 2026-05-04T13:50:05Z | 018 next-action classifier | ready, no phone run | `docs/d6-fleet/runs/20260504T135005Z-p-mustang-018-next-action-classifier.md` | Added a no-device classifier for reviewed 018 output so Porcelain can branch to keyboard, USB-comm/downstream, power/TCPC bind, supplier/devlink, DP-altmode, or inconclusive source-review follow-up without improvising after the attended run |
 
 ## Risks
 

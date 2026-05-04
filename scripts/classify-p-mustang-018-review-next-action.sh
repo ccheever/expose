@@ -1,0 +1,179 @@
+#!/bin/bash
+# Expose OS - classify reviewed P-MUSTANG 018 output into the next Porcelain action.
+# @ref LLP 0134#p-mustang - Porcelain 018 evidence must choose a source-backed successor before another phone run.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  scripts/classify-p-mustang-018-review-next-action.sh REVIEW_LOG
+
+Reads stdout from scripts/review-p-mustang-module-bind-audit-018.sh and emits
+key=value fields describing the next P-MUSTANG action. This script is read-only
+and does not inspect or touch a phone.
+EOF
+}
+
+if [ "$#" -ne 1 ]; then
+    usage
+    exit 2
+fi
+
+REVIEW_LOG="$1"
+if [ ! -f "$REVIEW_LOG" ]; then
+    echo "ERROR: review log not found: $REVIEW_LOG" >&2
+    exit 2
+fi
+
+value() {
+    local key="$1"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$REVIEW_LOG" 2>/dev/null | tr -d '\r'
+}
+
+value_or_missing() {
+    local value
+
+    value="$(value "$1")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+    else
+        printf 'missing\n'
+    fi
+}
+
+yes_value() {
+    [ "$(value_or_missing "$1")" = yes ]
+}
+
+review_result="$(value_or_missing result)"
+verdict="$(value_or_missing verdict)"
+gap_count="$(value_or_missing gap_count)"
+marker_done="$(value_or_missing marker_done)"
+gcpm_present="$(value_or_missing gcpm_present)"
+tcpm_present="$(value_or_missing tcpm_present)"
+max77759_bind_present="$(value_or_missing max77759_bind_present)"
+xhci_present="$(value_or_missing xhci_present)"
+downstream="$(value_or_missing downstream)"
+hid="$(value_or_missing hid)"
+input="$(value_or_missing input)"
+tcpm_debug_log_present="$(value_or_missing tcpm_debug_log_present)"
+usb_comm_true="$(value_or_missing usb_comm_true)"
+deferred_probe_listed="$(value_or_missing deferred_probe_listed)"
+waiting_supplier_active="$(value_or_missing waiting_supplier_active)"
+dp_altmode_active="$(value_or_missing dp_altmode_active)"
+
+next_result=BLOCKED_REVIEW_NOT_USABLE
+next_candidate=none
+next_action=do_not_run_porcelain_fix_review_or_evidence_first
+board_review_required=yes
+phone_run_authorized=no
+
+case "$review_result:$gap_count:$verdict" in
+    FAIL_REVIEW_GAPS:*|*:missing:*|*:[1-9]*:*)
+        next_result=BLOCKED_REVIEW_GAPS
+        next_candidate=fix_missing_retained_files_or_restore_evidence
+        next_action=fix_review_gaps_before_any_new_porcelain_phone_run
+        ;;
+    FAIL_018_INCOMPLETE:*|*:0:INCOMPLETE_MISSING_018_DONE_MARKER)
+        next_result=BLOCKED_018_INCOMPLETE
+        next_candidate=rerun_018_only_if_operator_board_locks_still_valid_and_failure_is_understood
+        next_action=review_marker_restore_failure_before_any_successor
+        ;;
+    PASS_018_POSITIVE_USB_DELTA_REVIEW_REQUIRED:0:PROOF_D4_KEYBOARD_CANDIDATE_REVIEW)
+        next_result=READY_D4_KEYBOARD_CANDIDATE_REVIEW
+        next_candidate=pixel_d4_keyboard_shell_successor
+        next_action=board_review_then_prepare_visible_keyboard_shell_payload_on_same_source_backed_path
+        ;;
+    PASS_018_POSITIVE_USB_DELTA_REVIEW_REQUIRED:0:USB_COMM_TRUE_NO_DOWNSTREAM_REVIEW)
+        next_result=READY_USB_COMM_DOWNSTREAM_FOLLOWUP
+        next_candidate=pixel_downstream_hub_or_dwc3_xhci_followup
+        next_action=board_review_then_prepare_one_delta_downstream_or_dwc3_xhci_payload
+        ;;
+    PASS_018_BIND_AUDIT_CLASSIFIED:0:BIND_AUDIT_MISSING_TCPM_DEBUGFS_REVIEW)
+        next_result=READY_TCPM_DEBUGFS_CAPTURE_FIX
+        next_candidate=pixel_018_tcpm_debugfs_capture_refresh
+        next_action=fix_debugfs_capture_or_mounting_before_interpreting_tcpm_state
+        ;;
+    PASS_018_BIND_AUDIT_CLASSIFIED:0:BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN)
+        next_result=READY_POWER_TCPCI_CHAIN_FIX
+        next_candidate=pixel_google_charger_gcpm_or_max77759_bind_successor
+        next_action=board_review_then_prepare_one_delta_power_tcpi_bind_payload
+        ;;
+    PASS_018_BIND_AUDIT_CLASSIFIED:0:BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM)
+        next_result=READY_BIND_CHAIN_PRESENT_DOWNSTREAM_FOLLOWUP
+        next_candidate=pixel_dwc3_xhci_downstream_followup
+        next_action=board_review_then_prepare_one_delta_dwc3_xhci_or_downstream_payload
+        ;;
+    PASS_018_BIND_AUDIT_CLASSIFIED:0:BIND_AUDIT_INCONCLUSIVE_REVIEW)
+        next_result=BLOCKED_INCONCLUSIVE_SOURCE_REVIEW
+        next_candidate=manual_source_review_required
+        next_action=do_not_repeat_018_until_a_new_source_backed_variable_is_named
+        ;;
+esac
+
+if [ "$review_result" = PASS_018_BIND_AUDIT_CLASSIFIED ] && [ "$gap_count" = 0 ]; then
+    if yes_value waiting_supplier_active || yes_value deferred_probe_listed; then
+        next_result=READY_SUPPLIER_DEFER_FOLLOWUP
+        next_candidate=pixel_role_switch_supplier_bind_followup
+        next_action=board_review_then_prepare_supplier_or_devlink_one_delta_payload
+    elif yes_value dp_altmode_active; then
+        next_result=READY_DP_ALTMODE_FOLLOWUP
+        next_candidate=pixel_displayport_altmode_clear_followup
+        next_action=board_review_then_prepare_dp_altmode_clear_or_capture_payload
+    elif [ "$gcpm_present" = no ] || [ "$tcpm_present" = no ] || [ "$max77759_bind_present" = no ]; then
+        next_candidate=pixel_google_charger_gcpm_or_max77759_bind_successor
+        next_action=board_review_then_prepare_one_delta_power_tcpi_bind_payload
+    elif [ "$xhci_present" = yes ] && [ "$downstream" = no ]; then
+        next_candidate=pixel_dwc3_xhci_downstream_followup
+        next_action=board_review_then_prepare_one_delta_dwc3_xhci_or_downstream_payload
+    fi
+fi
+
+if [ "$next_result" = READY_D4_KEYBOARD_CANDIDATE_REVIEW ] ||
+    [ "$next_result" = READY_USB_COMM_DOWNSTREAM_FOLLOWUP ] ||
+    [ "$next_result" = READY_BIND_CHAIN_PRESENT_DOWNSTREAM_FOLLOWUP ] ||
+    [ "$next_result" = READY_POWER_TCPCI_CHAIN_FIX ] ||
+    [ "$next_result" = READY_SUPPLIER_DEFER_FOLLOWUP ] ||
+    [ "$next_result" = READY_DP_ALTMODE_FOLLOWUP ] ||
+    [ "$next_result" = READY_TCPM_DEBUGFS_CAPTURE_FIX ]; then
+    phone_run_authorized=no
+fi
+
+cat <<EOF
+review_log=$REVIEW_LOG
+review_result=$review_result
+review_verdict=$verdict
+review_gap_count=$gap_count
+marker_done=$marker_done
+gcpm_present=$gcpm_present
+tcpm_present=$tcpm_present
+max77759_bind_present=$max77759_bind_present
+xhci_present=$xhci_present
+downstream=$downstream
+hid=$hid
+input=$input
+tcpm_debug_log_present=$tcpm_debug_log_present
+usb_comm_true=$usb_comm_true
+deferred_probe_listed=$deferred_probe_listed
+waiting_supplier_active=$waiting_supplier_active
+dp_altmode_active=$dp_altmode_active
+next_result=$next_result
+next_candidate=$next_candidate
+next_action=$next_action
+board_review_required=$board_review_required
+phone_run_authorized=$phone_run_authorized
+EOF
+
+case "$next_result" in
+    BLOCKED_REVIEW_GAPS|BLOCKED_018_INCOMPLETE|BLOCKED_REVIEW_NOT_USABLE)
+        exit 1
+        ;;
+    BLOCKED_INCONCLUSIVE_SOURCE_REVIEW)
+        exit 3
+        ;;
+    *)
+        exit 0
+        ;;
+esac
