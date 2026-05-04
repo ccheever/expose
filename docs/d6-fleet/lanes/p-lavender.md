@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T02:05:40Z
+Updated: 2026-05-04T02:10:32Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -22,7 +22,7 @@ baseline, unlock confirmation, and matching official Pixel 10a factory-image
 restore proof. Host-only build work has staged a Pixel 10a source-built
 common/GKI `boot.img` candidate, a `stallion` `init_boot` wrapper candidate,
 and a guarded post-restore qualification chain. Those artifacts have not run on
-hardware. The latest dry run passed artifact hash checks and then stopped at
+hardware. The latest lane status check passed artifact hash checks and stopped at
 `DRY_RUN_BLOCKED_USB_ONLY`: Lavender is visible as Pixel MTP but absent from
 ADB and fastboot. P-LAVENDER still cannot run D6 probes or custom images
 because post-restore stock Android and bootloader recaptures are incomplete and
@@ -32,7 +32,7 @@ ADB is not enabled/authorized after the wipe. It also must not inherit
 
 ## Next Work
 
-- Next unattended: no phone work while P-LAVENDER is MTP-only; run `scripts/run-p-lavender-postrestore-qualification-chain.sh` only as a dry-run readiness check and keep source/build review current.
+- Next unattended: no phone work while P-LAVENDER is MTP-only; run `scripts/check-p-lavender-lane-status.sh` only as a read-only/dry-run gate check and keep source/build review current.
 - Next semi-attended: enable/authorize USB debugging on the restored phone, or enter bootloader with Power + Volume Down, then use `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/recapture-p-lavender-post-restore-state.sh --execute`.
 - Next attended: capture post-restore stock Android and post-restore bootloader state; only after those pass, consider the guarded `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/run-p-lavender-postrestore-qualification-chain.sh --execute` smoke chain.
 - Next post-restore qualification: `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`, blocked until post-restore Android/bootloader captures exist and the active slot is captured immediately before the run.
@@ -57,6 +57,7 @@ ADB is not enabled/authorized after the wipe. It also must not inherit
 | 2026-05-04T01:19:00Z | `p-lavender-host-artifact-review` | positive host-only build/static review; phone still blocked | `docs/d6-fleet/runs/20260504T011900Z-p-lavender-host-artifact-review.md` / `/home/ccheever/expose-build/firmware/pixel-10a/probe-images/p-lavender-common-gki-builtin-initramfs-poll-handoff-001` / `/home/ccheever/expose-build/images/p-lavender-init-boot-wrapper-handoff-storage-smoke-001` | Built and staged a Pixel 10a source-built common/GKI boot candidate (`boot.img` sha256 `168b03e15c4dc1fdaa71c245a16a1345a38bd1a1dc219b24026f508edd3886d2`) and a `stallion` init_boot wrapper (`init_boot.img` sha256 `71def6cff76f862913aa66ca51843c72b1344dacf8e5b2feff14b9f606ef3b07`). No phone command was run; P-LAVENDER remained MTP-only. |
 | 2026-05-04T02:04:54Z | `p-lavender-qualification-chain-dry-run` | blocked-usb-only; hashes pass | `docs/d6-fleet/runs/20260504T020454Z-p-lavender-qualification-chain-dry-run.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-qualification-chain-runs/20260504T020454Z` | Dry run from a clean build-machine worktree verified `boot.img`, probe `init_boot.img`, and stock `init_boot.img` hashes, then stopped with `DRY_RUN_BLOCKED_USB_ONLY`; USB sysfs sees `path=4-2 vendor=18d1 product_id=4ee1 serial=5B281JEA315841 manufacturer=Google product_name=Pixel 10a`, while ADB and fastboot do not see Lavender. |
 | 2026-05-04T02:05:40Z | guarded post-restore recapture/qualification helpers | positive guardrail update; no phone run | `scripts/recapture-p-lavender-post-restore-state.sh` / `scripts/run-p-lavender-postrestore-qualification-chain.sh` / `scripts/review-p-lavender-qualification-smoke.sh` | The recapture helper serial-pins `5B281JEA315841` and can capture authorized-ADB stock state plus unlocked bootloader state, or bootloader-only state if the operator enters fastboot. The chain helper remains dry-run by default and gates the staged smoke on passing post-restore recapture evidence. |
+| 2026-05-04T02:10:32Z | `p-lavender-lane-status-checker` | blocked-usb-only; hashes pass | `docs/d6-fleet/runs/20260504T021032Z-p-lavender-lane-status-checker.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status/p-lavender-status-20260504T021032Z.txt` | Added and ran a read-only lane status checker. It reported `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader`, no ADB/fastboot target, USB sysfs MTP-only target on path `4-2`, and passing hashes for the staged source `boot.img`, probe `init_boot.img`, and stock restore `init_boot.img`. |
 
 ## Risks
 
