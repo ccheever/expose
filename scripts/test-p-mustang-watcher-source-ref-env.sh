@@ -86,6 +86,7 @@ mustang_018_required_board_resources=operator,powered-hub-keyboard,build-machine
 mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
 mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
 mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
+mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
@@ -116,9 +117,11 @@ set -e
 assert_eq watcher_rc 0 "$rc"
 assert_eq final_result STATUS_CHANGED "$(summary_value final_result "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_source_ref fixture-current-source-ref "$(summary_value final_mustang_018_source_ref "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value final_mustang_018_wakeup_packet_command "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_source_ref_blocker yes "$(summary_value final_source_ref_blocker "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_source_ref_blockers pixel-destructive-write "$(summary_value final_source_ref_blockers "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value mustang_018_wakeup_packet_command "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/progress.txt")"
 assert_eq blocker_summary_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
@@ -128,11 +131,13 @@ blocker_summary_file="$(summary_value final_blocker_summary_file "$STATUS_ROOT/l
 assert_file_contains env_summary_ref P_MUSTANG_018_SUMMARY_SOURCE_REF=fixture-summary-source-ref "$ENV_OUTPUT"
 assert_file_contains env_source_ref P_MUSTANG_018_SOURCE_REF=fixture-current-source-ref "$ENV_OUTPUT"
 assert_file_contains env_source_ref_status P_MUSTANG_018_SOURCE_REF_STATUS=fixture "$ENV_OUTPUT"
+assert_file_contains env_wakeup_packet P_MUSTANG_018_WAKEUP_PACKET_COMMAND=./scripts/prepare-p-mustang-018-wakeup-packet.sh "$ENV_OUTPUT"
 assert_file_contains env_source_ref_blocker P_MUSTANG_018_SOURCE_REF_BLOCKER=yes "$ENV_OUTPUT"
 assert_file_contains env_source_ref_blockers P_MUSTANG_018_SOURCE_REF_BLOCKERS=pixel-destructive-write "$ENV_OUTPUT"
 assert_file_contains env_blocker_file "P_MUSTANG_BLOCKER_SUMMARY_FILE=$blocker_summary_file" "$ENV_OUTPUT"
 
 grep -Fq "mustang_018_source_ref=fixture-current-source-ref" "$STDOUT"
+grep -Fq "mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$STDOUT"
 grep -Fq "source_ref_blocker=yes" "$STDOUT"
 
 echo "PASS p-mustang-watcher-source-ref-env"
