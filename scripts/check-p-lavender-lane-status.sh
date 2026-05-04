@@ -14,11 +14,14 @@ probe.
 
 Environment:
   ANDROID_SERIAL / FASTBOOT_SERIAL   Defaults to P-LAVENDER serial 5B281JEA315841.
+  D6_MANIFEST_FILE                   Defaults to P-LAVENDER claimed-run template.
+  D6_ROOTFS_BUNDLE                   Defaults to reviewed P-LAVENDER rootfs bundle.
   EXPOSE_BUILD_ROOT                  Defaults to $HOME/expose-build.
 EOF
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10a/p-lavender-status"
@@ -29,6 +32,8 @@ ADB_SERIAL="${ANDROID_SERIAL:-$P_LAVENDER_SERIAL}"
 FASTBOOT_SERIAL="${FASTBOOT_SERIAL:-$ADB_SERIAL}"
 EXPECTED_ADB_PRODUCT="${EXPECTED_ADB_PRODUCT:-stallion}"
 EXPECTED_FASTBOOT_PRODUCT="${EXPECTED_FASTBOOT_PRODUCT:-stallion}"
+D6_MANIFEST_FILE="${D6_MANIFEST_FILE:-$REPO_ROOT/docs/d6-fleet/templates/p-lavender-d6-claimed-run.manifest.template}"
+D6_ROOTFS_BUNDLE="${D6_ROOTFS_BUNDLE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10a/d6-rootfs-bundles/20260504T021228Z-p-lavender-d6-metadata-rootfs-audit}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -102,6 +107,8 @@ write_status android_serial "$ADB_SERIAL"
 write_status fastboot_serial "$FASTBOOT_SERIAL"
 write_status expected_adb_product "$EXPECTED_ADB_PRODUCT"
 write_status expected_fastboot_product "$EXPECTED_FASTBOOT_PRODUCT"
+write_status d6_manifest_file "$D6_MANIFEST_FILE"
+write_status d6_rootfs_bundle "$D6_ROOTFS_BUNDLE"
 write_status status_file "$STATUS_FILE"
 write_status log_dir "$LOG_DIR"
 
@@ -148,6 +155,18 @@ write_status qualification_result "${QUALIFICATION_RESULT:-missing}"
 write_status qualification_probe_boot_image_result "$(summary_value probe_boot_image_result "$QUALIFICATION_SUMMARY")"
 write_status qualification_probe_init_boot_image_result "$(summary_value probe_init_boot_image_result "$QUALIFICATION_SUMMARY")"
 write_status qualification_stock_init_boot_image_result "$(summary_value stock_init_boot_image_result "$QUALIFICATION_SUMMARY")"
+
+run_capture d6_audit env \
+    EXPECTED_LANE=P-LAVENDER \
+    EXPECTED_SERIAL="$P_LAVENDER_SERIAL" \
+    EXPECTED_PRODUCT="$EXPECTED_ADB_PRODUCT" \
+    "$SCRIPT_DIR/audit-p-lavender-d6-completion.sh" \
+    --manifest "$D6_MANIFEST_FILE" \
+    --rootfs-bundle "$D6_ROOTFS_BUNDLE"
+D6_AUDIT_LOG="$(summary_value d6_audit_log "$STATUS_FILE")"
+write_status d6_audit_result "$(summary_value audit_result "$D6_AUDIT_LOG")"
+write_status d6_audit_pass_count "$(summary_value pass_count "$D6_AUDIT_LOG")"
+write_status d6_audit_gap_count "$(summary_value gap_count "$D6_AUDIT_LOG")"
 
 LANE_STATUS="UNKNOWN"
 EXIT_STATUS=3

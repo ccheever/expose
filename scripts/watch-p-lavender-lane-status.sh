@@ -141,6 +141,8 @@ write_progress() {
         echo "recapture_fastboot_present=${last_recapture_fastboot_present:-missing}"
         echo "recapture_usb_present=${last_recapture_usb_present:-missing}"
         echo "qualification_result=${last_qualification_result:-missing}"
+        echo "d6_audit_result=${last_d6_audit_result:-missing}"
+        echo "d6_audit_gap_count=${last_d6_audit_gap_count:-missing}"
         echo "next_operator_action=${last_next_operator_action:-missing}"
         echo "status_file=$last_status_file"
         echo "log_file=$log_file"
@@ -164,6 +166,8 @@ run_status_change_command() {
         P_LAVENDER_RECAPTURE_FASTBOOT_PRESENT="$last_recapture_fastboot_present" \
         P_LAVENDER_RECAPTURE_USB_PRESENT="$last_recapture_usb_present" \
         P_LAVENDER_QUALIFICATION_RESULT="$last_qualification_result" \
+        P_LAVENDER_D6_AUDIT_RESULT="$last_d6_audit_result" \
+        P_LAVENDER_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
         P_LAVENDER_NEXT_OPERATOR_ACTION="$last_next_operator_action" \
         P_LAVENDER_STATUS_FILE="$last_status_file" \
         P_LAVENDER_SUMMARY_FILE="$SUMMARY_FILE" \
@@ -197,6 +201,8 @@ last_recapture_adb_state=missing
 last_recapture_fastboot_present=missing
 last_recapture_usb_present=missing
 last_qualification_result=missing
+last_d6_audit_result=missing
+last_d6_audit_gap_count=missing
 last_next_operator_action=missing
 
 iteration=1
@@ -219,6 +225,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_recapture_fastboot_present="$(summary_value recapture_fastboot_present "$status_file")"
         last_recapture_usb_present="$(summary_value recapture_usb_present "$status_file")"
         last_qualification_result="$(summary_value qualification_result "$status_file")"
+        last_d6_audit_result="$(summary_value d6_audit_result "$status_file")"
+        last_d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
         last_next_operator_action="$(summary_value next_operator_action "$status_file")"
     else
         last_status=missing
@@ -227,13 +235,16 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_recapture_fastboot_present=missing
         last_recapture_usb_present=missing
         last_qualification_result=missing
+        last_d6_audit_result=missing
+        last_d6_audit_gap_count=missing
         last_next_operator_action=missing
     fi
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s adb_state=%s fastboot_present=%s usb_present=%s qualification_result=%s next_operator_action=%s status_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s adb_state=%s fastboot_present=%s usb_present=%s qualification_result=%s d6_audit_result=%s d6_audit_gap_count=%s next_operator_action=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_recapture_result:-missing}" \
         "${last_recapture_adb_state:-missing}" "${last_recapture_fastboot_present:-missing}" \
         "${last_recapture_usb_present:-missing}" "${last_qualification_result:-missing}" \
+        "${last_d6_audit_result:-missing}" "${last_d6_audit_gap_count:-missing}" \
         "${last_next_operator_action:-missing}" "$status_file"
     write_progress
 
@@ -243,6 +254,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_iteration "$iteration"
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "${last_status:-missing}"
+        summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
+        summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_status_file "$last_status_file"
         summary_set exit_status 1
         exit 1
@@ -258,6 +271,8 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_recapture_fastboot_present "$last_recapture_fastboot_present"
         summary_set final_recapture_usb_present "$last_recapture_usb_present"
         summary_set final_qualification_result "$last_qualification_result"
+        summary_set final_d6_audit_result "$last_d6_audit_result"
+        summary_set final_d6_audit_gap_count "$last_d6_audit_gap_count"
         summary_set final_next_operator_action "$last_next_operator_action"
         summary_set final_status_file "$last_status_file"
         run_status_change_command
@@ -280,6 +295,8 @@ summary_set final_recapture_adb_state "$last_recapture_adb_state"
 summary_set final_recapture_fastboot_present "$last_recapture_fastboot_present"
 summary_set final_recapture_usb_present "$last_recapture_usb_present"
 summary_set final_qualification_result "$last_qualification_result"
+summary_set final_d6_audit_result "$last_d6_audit_result"
+summary_set final_d6_audit_gap_count "$last_d6_audit_gap_count"
 summary_set final_next_operator_action "$last_next_operator_action"
 summary_set final_status_file "$last_status_file"
 summary_set exit_status 3
