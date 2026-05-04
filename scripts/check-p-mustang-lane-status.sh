@@ -39,6 +39,9 @@ Environment:
                        Optional P-GREEN 018 review log to classify passively.
                        Defaults to review.txt next to the selected Green 018
                        summary.
+  P_GREEN_MODULE_BIND_AUDIT_018_STALE_SECONDS
+                       Age threshold for flagging the latest Green 018 summary
+                       as stale. Defaults to 900.
   P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY
                        Optional P-MUSTANG 018 summary to read. When unset, a
                        newer local attended-wrapper summary is preferred over
@@ -96,6 +99,7 @@ GREEN_MODULE_BIND_AUDIT_018_RUN_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-x
 GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY="$GREEN_MODULE_BIND_AUDIT_018_RUN_ROOT/latest/summary.txt"
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY="${P_GREEN_MODULE_BIND_AUDIT_018_SUMMARY:-$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY}"
 GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG="${P_GREEN_MODULE_BIND_AUDIT_018_REVIEW_LOG:-}"
+GREEN_MODULE_BIND_AUDIT_018_STALE_SECONDS="${P_GREEN_MODULE_BIND_AUDIT_018_STALE_SECONDS:-900}"
 MUSTANG_018_SUMMARY_EXPLICIT=no
 if [ "${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY+x}" = x ]; then
     MUSTANG_018_SUMMARY_EXPLICIT=yes
@@ -137,6 +141,12 @@ done
 case "$GREEN_SUPERVISOR_MAX_AGE_SECONDS" in
     ''|*[!0-9]*)
         echo "ERROR: P_GREEN_SUPERVISOR_MAX_AGE_SECONDS must be a non-negative integer." >&2
+        exit 2
+        ;;
+esac
+case "$GREEN_MODULE_BIND_AUDIT_018_STALE_SECONDS" in
+    ''|*[!0-9]*)
+        echo "ERROR: P_GREEN_MODULE_BIND_AUDIT_018_STALE_SECONDS must be a non-negative integer." >&2
         exit 2
         ;;
 esac
@@ -895,6 +905,19 @@ GREEN_MODULE_BIND_AUDIT_018_SELECTION="$(select_green_module_bind_audit_018_summ
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE="${GREEN_MODULE_BIND_AUDIT_018_SELECTION%%	*}"
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED="${GREEN_MODULE_BIND_AUDIT_018_SELECTION#*	}"
 GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED="$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY")"
+GREEN_MODULE_BIND_AUDIT_018_DEFAULT_MTIME_EPOCH="$(summary_mtime_epoch "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")"
+GREEN_MODULE_BIND_AUDIT_018_DEFAULT_AGE_SECONDS=missing
+GREEN_MODULE_BIND_AUDIT_018_DEFAULT_STALE=unknown
+if is_uint "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_MTIME_EPOCH"; then
+    GREEN_MODULE_BIND_AUDIT_018_DEFAULT_AGE_SECONDS=$(( $(date -u +%s) - GREEN_MODULE_BIND_AUDIT_018_DEFAULT_MTIME_EPOCH ))
+    if [ "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_AGE_SECONDS" -lt 0 ]; then
+        GREEN_MODULE_BIND_AUDIT_018_DEFAULT_STALE=clock_skew
+    elif [ "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_AGE_SECONDS" -gt "$GREEN_MODULE_BIND_AUDIT_018_STALE_SECONDS" ]; then
+        GREEN_MODULE_BIND_AUDIT_018_DEFAULT_STALE=yes
+    else
+        GREEN_MODULE_BIND_AUDIT_018_DEFAULT_STALE=no
+    fi
+fi
 GREEN_MODULE_BIND_AUDIT_018_REVIEW_CURRENT=yes
 GREEN_MODULE_BIND_AUDIT_018_REVIEW_FRESHNESS_RESULT=CURRENT
 if [ "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE" = reviewed_summary_fallback ] &&
@@ -909,6 +932,10 @@ write_status green_module_bind_audit_018_summary "$GREEN_MODULE_BIND_AUDIT_018_S
 write_status green_module_bind_audit_018_summary_source "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE"
 write_status green_module_bind_audit_018_default_summary "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED"
 write_status green_module_bind_audit_018_latest_summary "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED"
+write_status green_module_bind_audit_018_latest_mtime_epoch "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_MTIME_EPOCH"
+write_status green_module_bind_audit_018_latest_age_seconds "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_AGE_SECONDS"
+write_status green_module_bind_audit_018_latest_stale "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_STALE"
+write_status green_module_bind_audit_018_latest_stale_threshold_seconds "$GREEN_MODULE_BIND_AUDIT_018_STALE_SECONDS"
 write_status green_module_bind_audit_018_latest_review_log "$(dirname "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")/review.txt"
 if [ -f "$(dirname "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")/review.txt" ]; then
     write_status green_module_bind_audit_018_latest_review_present yes

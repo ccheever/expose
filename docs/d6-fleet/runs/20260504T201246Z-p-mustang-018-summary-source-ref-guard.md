@@ -47,6 +47,12 @@ from masking a current raw dry-run, while still failing closed when neither
 summary matches the current checkout. The fixture
 `raw_current_over_stale_wrapper` covers that fallback.
 
+Follow-up: P-MUSTANG status now reports the latest Green 018 summary's
+`mtime`, `age_seconds`, `stale`, and `stale_threshold_seconds`. This is passive
+read-only visibility for the Green 018 lane: it lets Porcelain distinguish
+"new unreviewed Green 018 signal" from "old running/stale Green 018 artifact"
+without touching Green, board rows, locks, or phones.
+
 ## Live No-Device Check
 
 Command:

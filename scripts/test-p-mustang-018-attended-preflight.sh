@@ -51,6 +51,18 @@ assert_contains() {
     esac
 }
 
+assert_uint() {
+    local label="$1"
+    local value="$2"
+
+    case "$value" in
+        ''|*[!0-9]*)
+            echo "FAIL $label: expected unsigned integer, got '$value'" >&2
+            exit 1
+            ;;
+    esac
+}
+
 write_board() {
     local path="$1"
     local operator_status="$2"
@@ -167,6 +179,7 @@ write_green_fixtures() {
         echo "stock_init_boot_status=pass"
         echo "artifact_sha256s_status=pass"
     } >"$green_018_latest_dry_run_dir/summary.txt"
+    touch -t 200001010000 "$green_018_latest_dry_run_dir/summary.txt"
     ln -sfn "$(basename "$green_018_latest_dry_run_dir")" "$green_018_root/latest"
 }
 
@@ -383,6 +396,9 @@ run_case() {
     local actual_green_018_summary_source
     local actual_green_018_latest_review_present
     local actual_green_018_latest_result
+    local actual_green_018_latest_age_seconds
+    local actual_green_018_latest_stale
+    local actual_green_018_latest_stale_threshold
     local actual_green_018_latest_probe_sha
     local actual_green_018_review_current
     local actual_green_018_review_freshness_result
@@ -450,6 +466,9 @@ run_case() {
     actual_green_018_summary_source="$(summary_value green_module_bind_audit_018_summary_source "$status_file")"
     actual_green_018_latest_review_present="$(summary_value green_module_bind_audit_018_latest_review_present "$status_file")"
     actual_green_018_latest_result="$(summary_value green_module_bind_audit_018_latest_result "$status_file")"
+    actual_green_018_latest_age_seconds="$(summary_value green_module_bind_audit_018_latest_age_seconds "$status_file")"
+    actual_green_018_latest_stale="$(summary_value green_module_bind_audit_018_latest_stale "$status_file")"
+    actual_green_018_latest_stale_threshold="$(summary_value green_module_bind_audit_018_latest_stale_threshold_seconds "$status_file")"
     actual_green_018_latest_probe_sha="$(summary_value green_module_bind_audit_018_latest_probe_init_boot_expected_sha256 "$status_file")"
     actual_green_018_review_current="$(summary_value green_module_bind_audit_018_review_current "$status_file")"
     actual_green_018_review_freshness_result="$(summary_value green_module_bind_audit_018_review_freshness_result "$status_file")"
@@ -495,6 +514,9 @@ run_case() {
     assert_eq "$name green 018 summary source" reviewed_summary_fallback "$actual_green_018_summary_source"
     assert_eq "$name green 018 latest review present" no "$actual_green_018_latest_review_present"
     assert_eq "$name green 018 latest result" DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE "$actual_green_018_latest_result"
+    assert_uint "$name green 018 latest age" "$actual_green_018_latest_age_seconds"
+    assert_eq "$name green 018 latest stale" yes "$actual_green_018_latest_stale"
+    assert_eq "$name green 018 latest stale threshold" 900 "$actual_green_018_latest_stale_threshold"
     assert_eq "$name green 018 latest probe sha" 45fb85ce18312f71698f6ed270f80d42f49da08575038f0cd05a530366ee10a4 "$actual_green_018_latest_probe_sha"
     assert_eq "$name green 018 review current" no "$actual_green_018_review_current"
     assert_eq "$name green 018 review freshness" STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$actual_green_018_review_freshness_result"
