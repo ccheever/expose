@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T04:13:38Z
+Updated: 2026-05-04T04:18:24Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -83,6 +83,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T03:14:00Z | current D6 audit with pinned rootfs | blocked, D6 incomplete | `docs/d6-fleet/runs/20260504T031400Z-p-mustang-current-d6-audit-pinned-rootfs.md` | Prompt-to-artifact audit over retained 017 evidence plus the pinned rootfs bundle returns `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`; only USB comparator and rootfs bundle review pass |
 | 2026-05-04T04:10:38Z | Green supervisor staleness | ready, current gate blocked | `docs/d6-fleet/runs/20260504T031929Z-p-mustang-green-supervisor-staleness.md` | P-MUSTANG status now records Green supervisor progress age/staleness and will report `BLOCKED_GREEN_SUPERVISOR_STALE` with `green_next_operator_action=check_or_restart_p_green_supervisor` if progress stops updating; live refresh after the reported bootloader/Android cycle still shows Green USB-only, ADB absent, and fastboot absent |
 | 2026-05-04T04:13:38Z | stale guard watch active | active, current gate blocked | `docs/d6-fleet/runs/20260504T041311Z-p-mustang-stale-guard-watch-active.md` | Restarted `screen` session `36985.p-mustang-watch` after commit `da790a0`; first poll reports `green_supervisor_progress_age_seconds=20`, `green_supervisor_progress_stale=no`, Green D6 `gap_count=25`, P-MUSTANG D6 `gap_count=29`, and no ready Green candidate |
+| 2026-05-04T04:18:24Z | controlled replication rootfs pin | ready, current gate blocked | `docs/d6-fleet/runs/20260504T041824Z-p-mustang-controlled-replication-rootfs-pin.md` | Updated the blocked Porcelain replication capsule and its manifest-closure note to require the source/doc-pinned rootfs bundle `20260504T030851Z-p-mustang-d6-metadata-rootfs-pinned`; current audit remains `FAIL_D6_INCOMPLETE`, `gap_count=29` |
 
 ## Risks
 

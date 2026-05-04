@@ -53,7 +53,7 @@ post_run_audit:
   d6_completion_audit: scripts/audit-p-mustang-d6-completion.sh
   required_d6_manifest_template: docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template
   required_d6_manifest: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/<timestamp>/p-mustang-d6-claimed-run.manifest
-  required_rootfs_bundle: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit
+  required_rootfs_bundle: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T030851Z-p-mustang-d6-metadata-rootfs-pinned
   audit_rule: >
     A successful controlled replication can reopen Porcelain review only. A D6
     claim additionally requires audit-p-mustang-d6-completion.sh to return

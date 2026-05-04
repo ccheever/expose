@@ -20,7 +20,7 @@ The blocked capsule now records:
 ```text
 required_d6_manifest_template=docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template
 required_d6_manifest=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/<timestamp>/p-mustang-d6-claimed-run.manifest
-required_rootfs_bundle=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit
+required_rootfs_bundle=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T030851Z-p-mustang-d6-metadata-rootfs-pinned
 ```
 
 The proof checklist also now requires copying the template into the retained
