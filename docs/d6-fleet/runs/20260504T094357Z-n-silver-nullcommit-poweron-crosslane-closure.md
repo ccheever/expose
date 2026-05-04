@@ -50,6 +50,18 @@ Android. The same lower display proof remained absent: `num_bl_frames=0`,
 `VSYNC=0`, measured FPS returned to zero, command-DMA frame fields stayed
 `0000`, and trace greps still lacked the exact frame-done/retire/vsync terms.
 
+Silver `084` closed the remaining obvious PowerOn op confusion. Static decode
+had shown that op `0x64` was connector `brightness`, not a hidden
+panel-feature. The run submitted connector `brightness=16383` during the
+pre-null modeset itself; the null `TEST_ONLY`, null real commit, target
+`TEST_ONLY`, and target real commit all accepted. DRM latched connector `62`,
+CRTC `164`, plane `86`, framebuffer `256`, brightness `16383`, and DSI-1
+enabled, with RM `CTRL_ENGINE=ON` / `VIDEO_ENGINE=ON`, vblank, encoder commit,
+CRTC frame-event work, DSI command wait, and DSI ISR trace activity. The lower
+negative still did not move: `num_bl_frames=0`, `VSYNC=0`, measured FPS and
+frame count stayed zero, command-DMA frame fields stayed `0000`, and exact
+frame-done/retire/vsync/error/underrun greps stayed zero.
+
 The later branches close the usual ways of interpreting the NullCommit as a
 missing generic state transition. Silver `075` found that cloning
 `DEMURA_PANEL_ID` into the null modeset is invalid because the property is
@@ -65,7 +77,8 @@ still ends without scanout, with RM engines `OFF` in that reset branch.
 
 Close standalone Silver phone runs whose only new variable is a base
 stock-like NullCommit, PowerOn pre-null modeset, stock fence wait, unused-plane
-null pruning, foreground fd lifetime, or same-fd child observation.
+null pruning, foreground fd lifetime, same-fd child observation, or connector
+brightness during the null-commit prelude.
 
 Keep the known-good first-frame 120 RM tuple and, where needed, the accepted
 pre-null path as a baseline only. Reopen NullCommit/PowerOn work only if stock
