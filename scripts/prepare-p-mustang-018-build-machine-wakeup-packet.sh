@@ -1,0 +1,253 @@
+#!/bin/bash
+# Expose OS - prepare a P-MUSTANG 018 wake-up packet on build-machine.
+# @ref LLP 0134#p-mustang - Porcelain wake-up prep can be remote/no-device, but phone work remains attended and claim-gated.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh [options]
+
+Runs the no-device P-MUSTANG 018 wake-up packet on build-machine, then copies
+the packet directory back to this host. This wrapper does not edit board rows,
+create locks, run adb/fastboot, use say, or touch a phone.
+
+Options:
+  --build-host HOST              SSH host. Default: build-machine.
+  --remote-repo DIR              Remote expose checkout.
+                                  Default: /home/ccheever/projects/expose-p-mustang-main.
+  --remote-build-root DIR        Remote EXPOSE_BUILD_ROOT.
+                                  Default: /home/ccheever/expose-build.
+  --remote-output-root DIR       Remote packet root.
+  --local-output-root DIR        Local packet mirror root.
+  --sync-remote                  Fetch and fast-forward the remote checkout
+                                  before preparing the packet.
+  --since UTC                    Claim-plan start timestamp.
+  --expires UTC                  Claim-plan expiration timestamp.
+  --minutes N                    Claim-plan duration when --expires is omitted.
+                                  Default: 45.
+  --holder TEXT                  Claim-plan holder. Default: Codex P-MUSTANG.
+  --remote-status-checker CMD    Remote status checker command to pass through
+                                  for fixture tests. Default:
+                                  ./scripts/check-p-mustang-lane-status.sh.
+  -h, --help                     Show this help.
+
+Environment:
+  P_MUSTANG_WAKEUP_PACKET_STAMP  Override packet timestamp for tests.
+  P_MUSTANG_PACKET_SSH_COMMAND   Override ssh command for tests.
+  P_MUSTANG_PACKET_SCP_COMMAND   Override scp command for tests.
+EOF
+}
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+STAMP="${P_MUSTANG_WAKEUP_PACKET_STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"
+BUILD_HOST="${BUILD_HOST:-build-machine}"
+REMOTE_REPO=/home/ccheever/projects/expose-p-mustang-main
+REMOTE_BUILD_ROOT=/home/ccheever/expose-build
+REMOTE_OUTPUT_ROOT=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets
+LOCAL_OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets"
+REMOTE_STATUS_CHECKER=./scripts/check-p-mustang-lane-status.sh
+SYNC_REMOTE=no
+MINUTES=45
+HOLDER="Codex P-MUSTANG"
+SINCE=""
+EXPIRES=""
+SSH_COMMAND="${P_MUSTANG_PACKET_SSH_COMMAND:-ssh}"
+SCP_COMMAND="${P_MUSTANG_PACKET_SCP_COMMAND:-scp}"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+value_or_missing() {
+    local key="$1"
+    local file="$2"
+    local value
+
+    value="$(summary_value "$key" "$file")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+    else
+        printf 'missing\n'
+    fi
+}
+
+remote_quote() {
+    printf '%q' "$1"
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --build-host)
+            [ "$#" -ge 2 ] || { echo "ERROR: --build-host requires a value." >&2; exit 2; }
+            BUILD_HOST="$2"
+            shift 2
+            ;;
+        --remote-repo)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-repo requires a value." >&2; exit 2; }
+            REMOTE_REPO="$2"
+            shift 2
+            ;;
+        --remote-build-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-build-root requires a value." >&2; exit 2; }
+            REMOTE_BUILD_ROOT="$2"
+            shift 2
+            ;;
+        --remote-output-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-output-root requires a value." >&2; exit 2; }
+            REMOTE_OUTPUT_ROOT="$2"
+            shift 2
+            ;;
+        --local-output-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --local-output-root requires a value." >&2; exit 2; }
+            LOCAL_OUTPUT_ROOT="$2"
+            shift 2
+            ;;
+        --sync-remote)
+            SYNC_REMOTE=yes
+            shift
+            ;;
+        --since)
+            [ "$#" -ge 2 ] || { echo "ERROR: --since requires a value." >&2; exit 2; }
+            SINCE="$2"
+            shift 2
+            ;;
+        --expires)
+            [ "$#" -ge 2 ] || { echo "ERROR: --expires requires a value." >&2; exit 2; }
+            EXPIRES="$2"
+            shift 2
+            ;;
+        --minutes)
+            [ "$#" -ge 2 ] || { echo "ERROR: --minutes requires a value." >&2; exit 2; }
+            MINUTES="$2"
+            shift 2
+            ;;
+        --holder)
+            [ "$#" -ge 2 ] || { echo "ERROR: --holder requires a value." >&2; exit 2; }
+            HOLDER="$2"
+            shift 2
+            ;;
+        --remote-status-checker)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-status-checker requires a value." >&2; exit 2; }
+            REMOTE_STATUS_CHECKER="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+REMOTE_RUN_DIR="$REMOTE_OUTPUT_ROOT/$STAMP"
+LOCAL_RUN_DIR="$LOCAL_OUTPUT_ROOT/$STAMP"
+TMP_LOG_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-build-machine-wakeup.XXXXXX")"
+REMOTE_STDOUT_TMP="$TMP_LOG_ROOT/remote-stdout.txt"
+REMOTE_STDERR_TMP="$TMP_LOG_ROOT/remote-stderr.txt"
+SCP_STDERR_TMP="$TMP_LOG_ROOT/scp-stderr.txt"
+trap 'rm -rf "$TMP_LOG_ROOT"' EXIT
+
+remote_cmd="cd $(remote_quote "$REMOTE_REPO") && "
+if [ "$SYNC_REMOTE" = yes ]; then
+    remote_cmd+="git fetch --quiet origin main && git merge --ff-only origin/main && "
+fi
+remote_cmd+="P_MUSTANG_WAKEUP_PACKET_STAMP=$(remote_quote "$STAMP") EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT") ./scripts/prepare-p-mustang-018-wakeup-packet.sh --output-root $(remote_quote "$REMOTE_OUTPUT_ROOT") --minutes $(remote_quote "$MINUTES") --holder $(remote_quote "$HOLDER") --status-checker $(remote_quote "$REMOTE_STATUS_CHECKER")"
+[ -z "$SINCE" ] || remote_cmd+=" --since $(remote_quote "$SINCE")"
+[ -z "$EXPIRES" ] || remote_cmd+=" --expires $(remote_quote "$EXPIRES")"
+
+remote_rc=0
+set +e
+"$SSH_COMMAND" "$BUILD_HOST" "$remote_cmd" >"$REMOTE_STDOUT_TMP" 2>"$REMOTE_STDERR_TMP"
+remote_rc=$?
+set -e
+
+mkdir -p "$LOCAL_OUTPUT_ROOT"
+download_rc=0
+if [ "$remote_rc" -eq 0 ] || [ "$remote_rc" -eq 3 ]; then
+    rm -rf "$LOCAL_RUN_DIR"
+    set +e
+    "$SCP_COMMAND" -r "$BUILD_HOST:$REMOTE_RUN_DIR" "$LOCAL_OUTPUT_ROOT/" 2>"$SCP_STDERR_TMP"
+    download_rc=$?
+    set -e
+fi
+
+if [ "$download_rc" -ne 0 ] || [ ! -d "$LOCAL_RUN_DIR" ]; then
+    mkdir -p "$LOCAL_RUN_DIR"
+fi
+
+cp "$REMOTE_STDOUT_TMP" "$LOCAL_RUN_DIR/remote-stdout.txt"
+cp "$REMOTE_STDERR_TMP" "$LOCAL_RUN_DIR/remote-stderr.txt"
+[ ! -f "$SCP_STDERR_TMP" ] || cp "$SCP_STDERR_TMP" "$LOCAL_RUN_DIR/scp-stderr.txt"
+ln -sfn "$STAMP" "$LOCAL_OUTPUT_ROOT/latest"
+
+REMOTE_PACKET_SUMMARY="$LOCAL_RUN_DIR/summary.txt"
+LOCAL_WRAPPER_SUMMARY="$LOCAL_RUN_DIR/local-wrapper-summary.txt"
+remote_packet_result="missing"
+remote_lane_status="missing"
+remote_d6_result="missing"
+remote_d6_gaps="missing"
+remote_source_ref="missing"
+remote_wakeup_packet_command="missing"
+if [ -f "$REMOTE_PACKET_SUMMARY" ]; then
+    remote_packet_result="$(value_or_missing packet_result "$REMOTE_PACKET_SUMMARY")"
+    remote_lane_status="$(value_or_missing lane_status "$REMOTE_PACKET_SUMMARY")"
+    remote_d6_result="$(value_or_missing d6_audit_result "$REMOTE_PACKET_SUMMARY")"
+    remote_d6_gaps="$(value_or_missing d6_audit_gap_count "$REMOTE_PACKET_SUMMARY")"
+    remote_source_ref="$(value_or_missing mustang_018_source_ref "$REMOTE_PACKET_SUMMARY")"
+    remote_wakeup_packet_command="$(value_or_missing mustang_018_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
+fi
+
+if [ "$remote_rc" -eq 0 ]; then
+    wrapper_result=REMOTE_PACKET_READY
+elif [ "$remote_rc" -eq 3 ]; then
+    wrapper_result=REMOTE_PACKET_BLOCKED
+else
+    wrapper_result=ERROR_REMOTE_PACKET
+fi
+
+{
+    echo "wrapper_result=$wrapper_result"
+    echo "phone_run_authorized=no"
+    echo "touches_phone=no"
+    echo "mutates_board=no"
+    echo "mutates_locks=no"
+    echo "timestamp_utc=$STAMP"
+    echo "build_host=$BUILD_HOST"
+    echo "remote_repo=$REMOTE_REPO"
+    echo "remote_build_root=$REMOTE_BUILD_ROOT"
+    echo "remote_output_root=$REMOTE_OUTPUT_ROOT"
+    echo "remote_run_dir=$REMOTE_RUN_DIR"
+    echo "remote_command=$remote_cmd"
+    echo "remote_exit_code=$remote_rc"
+    echo "download_exit_code=$download_rc"
+    echo "local_output_root=$LOCAL_OUTPUT_ROOT"
+    echo "local_run_dir=$LOCAL_RUN_DIR"
+    echo "local_packet_summary=$REMOTE_PACKET_SUMMARY"
+    echo "local_wrapper_summary=$LOCAL_WRAPPER_SUMMARY"
+    echo "remote_packet_result=$remote_packet_result"
+    echo "remote_lane_status=$remote_lane_status"
+    echo "remote_mustang_018_source_ref=$remote_source_ref"
+    echo "remote_mustang_018_wakeup_packet_command=$remote_wakeup_packet_command"
+    echo "remote_d6_audit_result=$remote_d6_result"
+    echo "remote_d6_audit_gap_count=$remote_d6_gaps"
+    echo "remote_stdout=$LOCAL_RUN_DIR/remote-stdout.txt"
+    echo "remote_stderr=$LOCAL_RUN_DIR/remote-stderr.txt"
+    echo "scp_stderr=$LOCAL_RUN_DIR/scp-stderr.txt"
+} >"$LOCAL_WRAPPER_SUMMARY"
+
+cat "$LOCAL_WRAPPER_SUMMARY"
+
+if [ "$remote_rc" -eq 0 ] || [ "$remote_rc" -eq 3 ]; then
+    exit "$remote_rc"
+fi
+
+exit 1

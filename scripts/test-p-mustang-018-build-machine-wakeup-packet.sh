@@ -1,0 +1,167 @@
+#!/bin/bash
+# Expose OS - fixture test for the P-MUSTANG build-machine wake-up packet wrapper.
+# @ref LLP 0134#p-mustang - the Mac-side packet mirror must remain no-device and claim-free.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+assert_eq() {
+    local label="$1"
+    local expected="$2"
+    local actual="$3"
+
+    if [ "$actual" != "$expected" ]; then
+        echo "FAIL $label: expected '$expected', got '$actual'" >&2
+        exit 1
+    fi
+}
+
+assert_file_contains() {
+    local label="$1"
+    local needle="$2"
+    local file="$3"
+
+    if ! grep -Fq "$needle" "$file"; then
+        echo "FAIL $label: missing '$needle' in $file" >&2
+        exit 1
+    fi
+}
+
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-build-machine-wakeup-test.XXXXXX")"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+
+FAKE_SSH="$TMP_ROOT/fake-ssh.sh"
+FAKE_SCP="$TMP_ROOT/fake-scp.sh"
+STATUS_CHECKER="$TMP_ROOT/status-checker.sh"
+REMOTE_OUTPUT_ROOT="$TMP_ROOT/remote-packets"
+LOCAL_OUTPUT_ROOT="$TMP_ROOT/local-packets"
+STDOUT="$TMP_ROOT/stdout.txt"
+STDERR="$TMP_ROOT/stderr.txt"
+
+cat >"$FAKE_SSH" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+[ "$#" -eq 2 ] || { echo "fake ssh expected host and command" >&2; exit 2; }
+host="$1"
+cmd="$2"
+[ "$host" = fake-build ] || { echo "unexpected host: $host" >&2; exit 2; }
+sh -c "$cmd"
+EOF
+chmod +x "$FAKE_SSH"
+
+cat >"$FAKE_SCP" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+[ "$#" -eq 3 ] || { echo "fake scp expected -r source dest" >&2; exit 2; }
+[ "$1" = -r ] || { echo "fake scp expected -r" >&2; exit 2; }
+source="${2#*:}"
+dest="$3"
+mkdir -p "$dest"
+cp -R "$source" "$dest/"
+EOF
+chmod +x "$FAKE_SCP"
+
+cat >"$STATUS_CHECKER" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+status_file=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --status-file)
+            status_file="$2"
+            shift 2
+            ;;
+        --check-device)
+            echo "ERROR: fixture status checker must not receive --check-device" >&2
+            exit 1
+            ;;
+        *)
+            echo "ERROR: unknown fixture argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+[ -n "$status_file" ] || { echo "ERROR: missing --status-file" >&2; exit 2; }
+mkdir -p "$(dirname "$status_file")"
+cat >"$status_file" <<'STATUS'
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
+mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+mustang_018_gate_gap_count=0
+mustang_018_summary_source_ref=fixture-summary-source-ref
+mustang_018_summary_source_ref_status=fixture
+mustang_018_source_ref=fixture-current-source-ref
+mustang_018_source_ref_status=fixture
+mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+mustang_018_attended_preflight_gap_count=17
+mustang_018_attended_preflight_gaps=operator_unavailable,board_operator_lane_-,board_operator_expires_missing,board_powered-hub-keyboard_lane_-,board_powered-hub-keyboard_expires_missing,board_build-machine-adb-server_lane_-,board_build-machine-adb-server_expires_missing,board_build-machine-fastboot_lane_-,board_build-machine-fastboot_expires_missing,board_build-machine-usb-p-mustang_lane_-,board_build-machine-usb-p-mustang_expires_missing,board_pixel-destructive-write_lane_-,board_pixel-destructive-write_expires_missing,lock_build-machine-adb-server_lane_missing,lock_build-machine-fastboot_lane_missing,lock_build-machine-usb-p-mustang_lane_missing,lock_pixel-destructive-write_lane_missing
+mustang_018_required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
+mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
+mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
+mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+STATUS
+exit 3
+EOF
+chmod +x "$STATUS_CHECKER"
+
+set +e
+P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T010101Z \
+P_MUSTANG_PACKET_SSH_COMMAND="$FAKE_SSH" \
+P_MUSTANG_PACKET_SCP_COMMAND="$FAKE_SCP" \
+P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
+    "$REPO_ROOT/scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" \
+    --build-host fake-build \
+    --remote-repo "$REPO_ROOT" \
+    --remote-build-root "$TMP_ROOT/remote-build" \
+    --remote-output-root "$REMOTE_OUTPUT_ROOT" \
+    --local-output-root "$LOCAL_OUTPUT_ROOT" \
+    --remote-status-checker "$STATUS_CHECKER" \
+    --since 2099-01-01T01:01:01Z \
+    --minutes 30 \
+    >"$STDOUT" 2>"$STDERR"
+rc=$?
+set -e
+
+WRAPPER="$LOCAL_OUTPUT_ROOT/20990101T010101Z/local-wrapper-summary.txt"
+PACKET="$LOCAL_OUTPUT_ROOT/20990101T010101Z/summary.txt"
+HANDOFF="$LOCAL_OUTPUT_ROOT/20990101T010101Z/operator-handoff.md"
+
+assert_eq wrapper_rc 3 "$rc"
+assert_eq wrapper_result REMOTE_PACKET_BLOCKED "$(summary_value wrapper_result "$WRAPPER")"
+assert_eq phone no "$(summary_value phone_run_authorized "$WRAPPER")"
+assert_eq touches no "$(summary_value touches_phone "$WRAPPER")"
+assert_eq board no "$(summary_value mutates_board "$WRAPPER")"
+assert_eq locks no "$(summary_value mutates_locks "$WRAPPER")"
+assert_eq remote_rc 3 "$(summary_value remote_exit_code "$WRAPPER")"
+assert_eq download_rc 0 "$(summary_value download_exit_code "$WRAPPER")"
+assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$WRAPPER")"
+assert_eq remote_lane BLOCKED_OPERATOR_UNAVAILABLE_018_READY "$(summary_value remote_lane_status "$WRAPPER")"
+assert_eq source_ref fixture-current-source-ref "$(summary_value remote_mustang_018_source_ref "$WRAPPER")"
+assert_eq wakeup_cmd "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value remote_mustang_018_wakeup_packet_command "$WRAPPER")"
+assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
+assert_eq d6_gaps 25 "$(summary_value remote_d6_audit_gap_count "$WRAPPER")"
+
+[ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
+[ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
+[ "$(readlink "$LOCAL_OUTPUT_ROOT/latest")" = 20990101T010101Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
+
+assert_file_contains stdout_wrapper "local_wrapper_summary=$WRAPPER" "$STDOUT"
+assert_file_contains packet_status "packet_result=BLOCKED_OPERATOR_OR_CLAIMS" "$PACKET"
+assert_file_contains handoff_command "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
+
+echo "PASS p-mustang-018-build-machine-wakeup-packet"
