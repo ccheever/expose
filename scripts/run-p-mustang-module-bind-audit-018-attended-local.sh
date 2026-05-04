@@ -288,6 +288,7 @@ REMOTE_STATUS_KEYS=(
 
 cat "$SUMMARY_FILE"
 
+# @ref LLP 0134#p-mustang — execute only from the reviewed/synced P-MUSTANG lane checkout.
 if [ "$EXECUTE" = yes ] && [ "$REMOTE_REF_STATUS" != match ] && [ "$ALLOW_REMOTE_REF_MISMATCH" != yes ]; then
     append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
     echo "result=BLOCKED_REMOTE_REF_MISMATCH" | tee -a "$SUMMARY_FILE"
