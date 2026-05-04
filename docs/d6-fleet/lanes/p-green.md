@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T00:07:25Z
+Updated: 2026-05-04T00:09:41Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -29,7 +29,7 @@ only after admission and a short qualification phase.
 - Next semi-attended: serial-pinned bootloader baseline capture with automatic return to stock Android.
 - Next attended: run the unlock and official restore-proof capsule after the bootloader baseline is captured and reviewed.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
-- Candidate sacrificial handoff from P-MUSTANG: if the 017 orientation/VBUS/root-port diagnostic needs a riskier repeat, P-GREEN should take the follow-up after admission instead of burning Porcelain's controlled evidence lane; a conditional MAX77759 USB data-switch capsule now exists for the specific root-hubs/non-none-orientation/no-downstream split.
+- Candidate sacrificial handoff from P-MUSTANG: 017 classified the exact root-hubs/non-none-orientation/no-downstream split, so P-GREEN owns the next risky Pixel USB variable after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path.
 - Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, running D4 role probes before Green admission, or performing Pixel destructive rootfs work before the Pixel rootfs target decision is signed off and Green restore proof exists.
 
 ## Evidence
@@ -51,6 +51,7 @@ only after admission and a short qualification phase.
 | 2026-05-03T23:59:41Z | bootloader-state reviewer | ready | `docs/d6-fleet/runs/20260503T235941Z-p-green-bootloader-state-reviewer.md` | Added `scripts/review-pixel-10-pro-xl-bootloader-state.sh` for Green locked/unlocked bootloader bundles; `bash -n` passed and synthetic locked-baseline fixture returned `pass_count=35`, `gap_count=0`, `result=PASS`; unlock capsule now leaves pre-unlock capture in bootloader before `fastboot flashing unlock` |
 | 2026-05-04T00:05:20Z | operator action queue | ready | `docs/d6-fleet/operator-action-log.md` | Split the Green operator queue into concrete baseline, unlock/restore, qualification-smoke, and powered-hub handoff actions with explicit preconditions and observation/button requirements |
 | 2026-05-04T00:07:25Z | build-machine clean snapshot | staged | `/home/ccheever/projects/expose-p-green-main` | Staged committed `HEAD` on `build-machine` as `expose-p-green-main-20260504T000702Z` and updated the Green capsules to use the stable link; key reviewer/capture/restore scripts passed `bash -n`; no phone, ADB, or fastboot commands |
+| 2026-05-04T00:09:41Z | P-MUSTANG 017 consumed | split classified | `docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md` | P-MUSTANG 017 is `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`; Green MAX77759 handoff is no longer conditional on 017, but remains blocked on Green baseline/unlock/restore/qualification and a source-backed implementation |
 
 ## Risks
 

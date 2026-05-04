@@ -1,4 +1,4 @@
-# P-GREEN Conditional MAX77759 USB Data-Switch Handoff
+# P-GREEN MAX77759 USB Data-Switch Handoff
 
 Time: 2026-05-03T23:50:49Z
 Lane: P-GREEN
@@ -7,16 +7,16 @@ Classification: blocked
 
 ## Purpose
 
-This is a conditional P-GREEN handoff capsule for the Pixel USB input blocker.
-It exists so the next risky Pixel variable is already scoped if P-MUSTANG 017
-proves the specific split documented in
+This is the P-GREEN handoff capsule for the next Pixel USB input variable.
+P-MUSTANG 017 proved the specific split documented in
 `docs/pixel-usb-host-static-findings.md`: xHCI/root hubs exist, Type-C
 orientation is non-none, but no downstream `1-1` or `2-1` hub/keyboard device
 appears and kmsg lacks a positive `usb_comm capable true` transition.
 
 Do not run or build this as a phone artifact yet. It is blocked until P-GREEN
-has admission, unlock, restore proof, and qualification smoke, and until
-P-MUSTANG 017 classifies the split.
+has admission, unlock, restore proof, qualification smoke, and a source-backed
+implementation that uses the TCPCI/MAX77759 driver path rather than an
+unreviewed raw register poke.
 
 ## Capsule
 
@@ -29,7 +29,7 @@ board_claims:
   - build-machine-fastboot
   - build-machine-usb-p-green
   - powered-hub-keyboard
-cross_lane_dependency: P-MUSTANG 017 must prove root hubs plus non-none orientation but no downstream device and no positive USB-communication-capable transition.
+cross_lane_dependency: P-MUSTANG 017 satisfied; retained bundle classified as `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`.
 serial_pinning:
   adb: adb -s 63180DLCQ000AN
   fastboot: fastboot -s 63180DLCQ000AN
@@ -37,7 +37,7 @@ stop_conditions:
   - P-GREEN bootloader baseline is missing
   - P-GREEN unlock/restore proof is missing
   - P-GREEN qualification smoke is missing
-  - P-MUSTANG 017 is missing, incomplete, or does not classify the MAX77759 USB-switch split
+  - P-MUSTANG 017 evidence or classification is later invalidated
   - implementation is a raw unreviewed SPMI/register poke instead of a source-backed TCPCI/MAX77759 driver-path helper or kernel change
   - operator cannot move Green to the powered hub/keyboard during the switch window
 post_run_board_update: Record whether the MAX77759 data-switch variable creates downstream USB devices, HID/input, or a sharper negative split; update P-GREEN and Pixel USB findings.
@@ -103,7 +103,7 @@ forbidden_post_steps:
   - no raw SPMI writes without a separate review
   - no metadata rootfs write in the same run
   - no second risky Pixel run until Green is restored or parked in a documented state
-classification_notes: Conditional only. This capsule scopes the next risky variable, but does not authorize implementation or phone execution before the 017 result and P-GREEN admission gates.
+classification_notes: The 017 condition is satisfied. This capsule scopes the next risky variable, but does not authorize implementation or phone execution before P-GREEN admission gates and source-backed implementation review.
 ```
 
 ## Implementation Notes
@@ -122,7 +122,20 @@ be one of:
 The run should retain the same evidence shape as 017 so the only new variable
 is the data-switch enablement.
 
+## 017 Condition Status
+
+Satisfied by
+`docs/d6-fleet/runs/20260503T235219Z-p-mustang-direct-role-vbus-rootdiag-017.md`:
+
+- c450/desired role reached `host`.
+- Type-C orientation was `normal`.
+- DWC3/xHCI host creation worked and root hubs appeared.
+- No downstream `1-1` or `2-1` device appeared.
+- No HID/input device appeared beyond baseline.
+- kmsg did not show a positive `usb_comm capable true` transition.
+
 ## Result
 
-Blocked. Prepared only so P-GREEN has a named follow-up if P-MUSTANG 017
-classifies the MAX77759 USB data-switch split.
+Blocked. The P-MUSTANG 017 condition is satisfied, but P-GREEN still needs
+bootloader baseline, unlock/restore proof, qualification smoke, and a reviewed
+source-backed MAX77759/TCPCI data-switch implementation before this can run.
