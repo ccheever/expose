@@ -1,0 +1,151 @@
+#!/bin/bash
+# Expose OS - summarize why P-MUSTANG 018 is blocked or ready.
+# @ref LLP 0134#p-mustang - Porcelain's attended 018 run must stay blocked until operator, board claims, and locks align.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/summarize-p-mustang-018-blocker.sh STATUS_FILE
+
+Summarizes a no-device P-MUSTANG status/watch file. This script only reads an
+existing file; it does not run adb, fastboot, SSH, board edits, lock creation,
+or phone commands.
+
+The usual input is one of:
+  /tmp/.../p-mustang-build-machine-status-*.txt
+  /tmp/.../progress.txt
+  /tmp/.../summary.txt
+EOF
+}
+
+[ "$#" -eq 1 ] || { usage; exit 2; }
+STATUS_FILE="$1"
+[ -f "$STATUS_FILE" ] || { echo "ERROR: status file not found: $STATUS_FILE" >&2; exit 2; }
+
+summary_value() {
+    local key="$1"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$STATUS_FILE" 2>/dev/null | tr -d '\r'
+}
+
+value_or_missing() {
+    local value
+
+    value="$(summary_value "$1")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+    else
+        printf 'missing\n'
+    fi
+}
+
+append_csv_unique() {
+    local current="$1"
+    local value="$2"
+
+    case ",$current," in
+        *",$value,"*) printf '%s\n' "$current" ;;
+        ,,) printf '%s\n' "$value" ;;
+        *) printf '%s,%s\n' "$current" "$value" ;;
+    esac
+}
+
+field_value() {
+    local primary="$1"
+    local final="$2"
+    local value
+
+    value="$(summary_value "$primary")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+        return
+    fi
+
+    value="$(summary_value "$final")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+    else
+        printf 'missing\n'
+    fi
+}
+
+lane_status="$(field_value lane_status final_lane_status)"
+next_action="$(field_value next_p_mustang_action final_next_p_mustang_action)"
+preflight_status="$(field_value mustang_018_attended_preflight_status final_mustang_018_attended_preflight_status)"
+preflight_gap_count="$(field_value mustang_018_attended_preflight_gap_count final_mustang_018_attended_preflight_gap_count)"
+preflight_gaps="$(field_value mustang_018_attended_preflight_gaps final_mustang_018_attended_preflight_gaps)"
+claim_plan_command="$(field_value mustang_018_claim_plan_command final_mustang_018_claim_plan_command)"
+execute_command="$(field_value mustang_018_attended_execute_command final_mustang_018_attended_execute_command)"
+ready_check="$(field_value mustang_018_preflight_ready_check final_mustang_018_preflight_ready_check)"
+required_board_resources="$(field_value mustang_018_required_board_resources final_mustang_018_required_board_resources)"
+required_lock_resources="$(field_value mustang_018_required_lock_resources final_mustang_018_required_lock_resources)"
+d6_audit_result="$(field_value d6_audit_result final_d6_audit_result)"
+d6_audit_gap_count="$(field_value d6_audit_gap_count final_d6_audit_gap_count)"
+mustang_018_result="$(field_value mustang_018_result final_mustang_018_result)"
+mustang_018_gate_gap_count="$(field_value mustang_018_gate_gap_count final_mustang_018_gate_gap_count)"
+
+operator_blocker=no
+gate_blocker=no
+board_claim_blockers=""
+lock_blockers=""
+
+case ",$preflight_gaps," in
+    *,operator_unavailable,*|*,operator_status_missing,*) operator_blocker=yes ;;
+esac
+
+case "$mustang_018_result/$mustang_018_gate_gap_count" in
+    DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE/0) ;;
+    *) gate_blocker=yes ;;
+esac
+
+IFS=, read -r -a board_resources <<<"$required_board_resources"
+for resource in "${board_resources[@]}"; do
+    [ -n "$resource" ] && [ "$resource" != missing ] || continue
+    case ",$preflight_gaps," in
+        *",board_${resource}_"*) board_claim_blockers="$(append_csv_unique "$board_claim_blockers" "$resource")" ;;
+    esac
+done
+
+IFS=, read -r -a lock_resources <<<"$required_lock_resources"
+for resource in "${lock_resources[@]}"; do
+    [ -n "$resource" ] && [ "$resource" != missing ] || continue
+    case ",$preflight_gaps," in
+        *",lock_${resource}_"*) lock_blockers="$(append_csv_unique "$lock_blockers" "$resource")" ;;
+    esac
+done
+
+if [ "$preflight_status" = READY_FOR_018_ATTENDED_EXECUTE ]; then
+    summary_result=READY_FOR_ATTENDED_EXECUTE
+else
+    summary_result=BLOCKED
+fi
+
+blocker_count=0
+[ "$operator_blocker" = no ] || blocker_count=$((blocker_count + 1))
+[ "$gate_blocker" = no ] || blocker_count=$((blocker_count + 1))
+[ -z "$board_claim_blockers" ] || blocker_count=$((blocker_count + 1))
+[ -z "$lock_blockers" ] || blocker_count=$((blocker_count + 1))
+
+cat <<EOF
+summary_result=$summary_result
+phone_run_authorized=no
+status_file=$STATUS_FILE
+lane_status=$lane_status
+next_p_mustang_action=$next_action
+mustang_018_result=$mustang_018_result
+mustang_018_gate_gap_count=$mustang_018_gate_gap_count
+mustang_018_attended_preflight_status=$preflight_status
+mustang_018_attended_preflight_gap_count=$preflight_gap_count
+mustang_018_attended_preflight_gaps=$preflight_gaps
+operator_blocker=$operator_blocker
+gate_blocker=$gate_blocker
+board_claim_blockers=${board_claim_blockers:-none}
+lock_blockers=${lock_blockers:-none}
+blocker_count=$blocker_count
+d6_audit_result=$d6_audit_result
+d6_audit_gap_count=$d6_audit_gap_count
+claim_plan_command=$claim_plan_command
+preflight_ready_check=$ready_check
+execute_command=$execute_command
+EOF
