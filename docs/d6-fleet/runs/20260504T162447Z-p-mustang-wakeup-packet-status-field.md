@@ -82,6 +82,37 @@ claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
 wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
 ```
 
+Post-push build-machine sync and verification:
+
+```sh
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && git fetch --quiet origin main && git merge --ff-only origin/main'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && bash -n scripts/check-p-mustang-lane-status.sh scripts/summarize-p-mustang-018-blocker.sh scripts/prepare-p-mustang-018-wakeup-packet.sh scripts/test-p-mustang-018-attended-preflight.sh scripts/test-p-mustang-018-blocker-summary.sh scripts/test-p-mustang-018-wakeup-packet.sh'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && ./scripts/test-p-mustang-018-attended-preflight.sh && ./scripts/test-p-mustang-018-blocker-summary.sh && ./scripts/test-p-mustang-018-wakeup-packet.sh'
+```
+
+Build-machine no-device packet:
+
+```sh
+./scripts/prepare-p-mustang-018-wakeup-packet.sh \
+  --output-root /tmp/p-mustang-wakeup-command-build.YvxAsF \
+  --minutes 45
+```
+
+Result: expected `rc=3`.
+
+Key build-machine fields:
+
+```text
+packet_result=BLOCKED_OPERATOR_OR_CLAIMS
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
+wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
+source_ref_blocker=no
+source_ref_blockers=none
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+```
+
 ## Outcome
 
 Ready, still blocked. The normal status path now advertises the wake-up packet
