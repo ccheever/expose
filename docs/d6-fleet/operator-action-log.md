@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T01:42:19Z
+Updated: 2026-05-04T01:55:57Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -11,7 +11,7 @@ when back at the bench.
 
 | Lane | Action | Why It Matters | Preconditions |
 | --- | --- | --- | --- |
-| N-CLEAR | Move Clear from the Mac fastboot/control cable to the powered hub and type the D6 shell-session commands when display text is repeatable. | This is the proven keyboard topology needed for D4/D6 input on the Nothing integration lane. | A named display candidate has produced repeatable visible text and a run capsule exists. |
+| N-CLEAR | Move Clear from the Mac fastboot/control cable to the powered hub and type the D6 shell-session commands when display text is repeatable. | This is the proven keyboard topology needed for D4/D6 input on the Nothing integration lane. | A named display candidate has produced repeatable visible text and a run capsule exists; verify `this-mac-usb` is free before moving cables. |
 | N-CLEAR | Approve or reject the first Nothing `metadata` rootfs write. | D6 persistence is blocked until the selected target is explicitly signed off and recoverable. | `docs/nothing-rootfs-target-decision.md` is current, stock baseline is fresh, and the board claims the destructive-write resource. |
 | N-SILVER | Confirm whether Silver is physically recovered if it remains absent after the packet-DCS instability. | Silver is the controlled display-telemetry lane, but it may need physical recovery or cable attention before another probe. | A serial-pinned build-machine passive transport check shows it is absent from ADB/fastboot/ACM. |
 | N-PINK | Run the staged volatile Pink keyboard shell installed drill with operator camera capture and powered hub/keyboard handling. | Pink now has attended installed-mode built-in display text; the fastest remaining D6 gap on this lane is proving typed USB keyboard shell commands on the same visible path without spending the first metadata write gate. | Use `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md`; staged image SHA is `f164df10c587d9b99fe024bd5ab138c58bac704dd3b40448ec9133368b2eeaf8`; type `STATUS`, `MARK PINKD6`, `READMARK`, and `DONE` when the shell screen appears. |
@@ -33,6 +33,17 @@ when back at the bench.
 - Use N-PINK next for the staged volatile keyboard shell convergence run based
   on the photo-proven `060c` display shape; keep service-tool/EDL and metadata
   writes as later separate gates.
+- Treat N-CLEAR AIQE run `152` as a timing/readiness clue: durable readback
+  worked, but the payload died while `/dev/dri/card0` was still absent, so it
+  is not a display-write input.
+- Treat N-CLEAR AIQE run `153` as proof that the long control window and
+  durable readback work; its DRM report failed because the build shape lacked
+  the corrected RM69260 module closure.
+- Use N-CLEAR AIQE run `154` as the first recovered full panel-feature report:
+  `/dev/dri/card0` was ready immediately and `panel-feature-drm` captured a
+  51 KB property report, but literal `AIQE` scans had `hits=0`, so the next
+  Clear work should analyze the actual live property/blob names before any
+  write candidate.
 - Treat P-LAVENDER `stallion` stock Android facts as real for serial/product
   routing, but still block boot images and D6 probes until the official restore
   bundle and bootloader-side facts are captured.
