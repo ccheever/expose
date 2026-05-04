@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T12:11:25Z
+Updated: 2026-05-04T12:18:13Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -109,6 +109,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T11:57:24Z | 018 status shows claim lanes | blocked, no phone run | `docs/d6-fleet/runs/20260504T115724Z-p-mustang-018-status-claim-lanes.md` | No-device status now copies 018 board/lock lanes: operator is unavailable, required board lanes are `-`, locks are `missing`, while 018 remains `DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE` with `gate_gap_count=0` |
 | 2026-05-04T12:02:45Z | watchers show 018 claim lanes | ready, no phone run | `docs/d6-fleet/runs/20260504T120245Z-p-mustang-watchers-018-claim-fields.md` | Local SSH watcher and build-machine watcher now surface `next_p_mustang_action` plus 018 board/lock lanes in progress and final summaries; one-iteration no-device checks timed out at baseline without `say` |
 | 2026-05-04T12:11:25Z | passive Green 018 status surface | ready, no phone run | `docs/d6-fleet/runs/20260504T121125Z-p-mustang-green-018-passive-status.md` | P-MUSTANG status now reads Green's latest module/bind audit 018 summary as a passive artifact and reports `green_module_bind_audit_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`, `gate_gap_count=0`, `qualification_result=PASS_QUALIFICATION_SMOKE`, all image/hash statuses pass, board lanes `-`, and locks `missing`; Porcelain remains `BLOCKED_OPERATOR_UNAVAILABLE_018_READY` |
+| 2026-05-04T12:18:13Z | watchers carry Green 018 fields | ready, no phone run | `docs/d6-fleet/runs/20260504T121813Z-p-mustang-watchers-green-018-fields.md` | P-MUSTANG local SSH and build-machine-local watchers now carry passive Green 018 result/gate/qualification/image/hash/board/lock fields into progress files, final summaries, and status-change command environments; one-iteration no-device checks timed out at the expected `BLOCKED_OPERATOR_UNAVAILABLE_018_READY` baseline |
 
 ## Risks
 
