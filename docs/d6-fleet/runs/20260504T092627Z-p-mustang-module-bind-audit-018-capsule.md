@@ -132,12 +132,13 @@ instead of the reviewed-negative P-GREEN MAX77759 force-path boot image. The
 current no-device dry-run gate passed at:
 
 ```text
-/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T122749Z/summary.txt
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T123132Z/summary.txt
 result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 gate_gap_count=0
 probe_boot_status=pass
 probe_boot_actual_sha256=38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3
 probe_boot_policy=neutral_common_gki_no_force_usb_comm
+probe_boot_policy_status=pass
 probe_boot_force_usb_comm_capable=no
 ```
 
