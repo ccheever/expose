@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T00:30:10Z
+Updated: 2026-05-04T00:30:11Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -44,6 +44,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T00:24:11Z | controlled replication gate | blocked, no phone run | `docs/d6-fleet/runs/20260504T002411Z-p-mustang-controlled-replication-gate.md` | Prepared an attended-only, board-gated capsule for a future Porcelain replication after P-GREEN produces a source-backed MAX77759/non-role-ladder result; explicitly forbids another standalone Porcelain role ladder |
 | 2026-05-04T00:27:14Z | USB evidence comparator | ready, no phone run | `docs/d6-fleet/runs/20260504T002714Z-p-mustang-usb-evidence-comparator.md` | Added `scripts/compare-pixel-usb-evidence-signals.sh` to compare future Pixel USB bundles against P-MUSTANG 017; verified with synthetic proof candidate and the real 017 retained bundle on `build-machine` |
 | 2026-05-04T00:30:10Z | P-GREEN monitor update | still blocked | `docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md` | Green now has a passing locked bootloader baseline and a build-only MAX77759 common/GKI artifact, but still lacks unlock/restore proof, qualification smoke, and a phone-run MAX77759 result; no P-MUSTANG reopen condition is met |
+| 2026-05-04T00:30:11Z | post-017 stock read-only capture | stock baseline, no phone mutation | `docs/d6-fleet/runs/20260504T003011Z-p-mustang-post017-stock-readonly.md` | Serial-pinned read-only `adb shell` capture saved current Porcelain stock Android USB/Type-C/input state at `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260504T003011Z-p-mustang-post017-stock-readonly`; `SHA256SUMS` sha256 `f416b29ff918f88cf91b47a1221c3564edc91ead5176937061f6699ee566198d` |
 
 ## Risks
 
