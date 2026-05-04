@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T03:27:21Z
+Updated: 2026-05-04T03:57:14Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -65,6 +65,13 @@ when back at the bench.
   write failed, the probe returned to fastboot, and serial-pinned reboot
   recovered stock Android. Do not spend operator time on Clear until a different
   display candidate is named.
+- Treat N-CLEAR run `157` as negative for stock `SetDimmingEnable(1)` /
+  `dimming_dyn_ctrl=1`: the atomic write and foreground latch succeeded, Clear
+  recovered to stock Android, and the lower display signals stayed dark
+  (`num_bl_frames=0`, userspace `VSYNC=0`, command-DMA frame fields `0000`,
+  `actual_brightness=0`). Do not spend operator time on a duplicate Clear or
+  Silver dimming-enable run; keep `dimming_min_bl` source-only until a concrete
+  stock value or callsite appears.
 - Treat P-LAVENDER `stallion` stock Android, official restore, rootfs bundle,
   and D6 manifest facts as real for serial/product routing, but still block
   boot images and D6 probes until post-restore stock Android and bootloader
