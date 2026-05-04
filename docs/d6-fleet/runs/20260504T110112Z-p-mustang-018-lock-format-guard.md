@@ -39,9 +39,18 @@ lock_build-machine-adb-server_lane=P-MUSTANG
 lock_build-machine-fastboot_lane=P-MUSTANG
 lock_build-machine-usb-p-mustang_lane=P-MUSTANG
 lock_pixel-destructive-write_lane=P-MUSTANG
+gate_gap_count=0
+result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 ```
 
-The dry-run fixture used temporary local lock files in all newly accepted
-shapes. Local artifact hashes were intentionally absent, so the run stopped at
-`BLOCKED_GATES_INCOMPLETE` after recording the parsed lock lanes; no phone
-transport was contacted.
+The first dry-run fixture used temporary local lock files in all newly accepted
+shapes. A second build-machine dry-run used the real artifact/oracle tree plus
+temporary lock files and wrote:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T110213Z/summary.txt
+```
+
+That build-machine summary recorded all four required Pixel locks as
+`P-MUSTANG`, `gate_gap_count=0`, and
+`DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`. No phone transport was contacted.
