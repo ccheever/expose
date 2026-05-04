@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T02:10:32Z
+Updated: 2026-05-04T02:28:03Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -33,7 +33,7 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 
 ## Next Work
 
-- Next unattended: no phone work while P-LAVENDER is MTP-only; run `scripts/check-p-lavender-lane-status.sh` only as a read-only/dry-run gate check and keep source/build review current.
+- Next unattended: no phone work while P-LAVENDER is MTP-only; use `scripts/watch-p-lavender-lane-status.sh` for read-only polling, optionally with `--status-change-command` on an audio-capable host, and keep source/build review current.
 - Next semi-attended: enable/authorize USB debugging on the restored phone, or enter bootloader with Power + Volume Down, then use `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/recapture-p-lavender-post-restore-state.sh --execute`.
 - Next attended: capture post-restore stock Android and post-restore bootloader state; only after those pass, consider the guarded `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/run-p-lavender-postrestore-qualification-chain.sh --execute` smoke chain.
 - Next post-restore qualification: `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`, blocked until post-restore Android/bootloader captures exist and the active slot is captured immediately before the run.
@@ -61,6 +61,7 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T02:10:32Z | `p-lavender-lane-status-checker` | blocked-usb-only; hashes pass | `docs/d6-fleet/runs/20260504T021032Z-p-lavender-lane-status-checker.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status/p-lavender-status-20260504T021032Z.txt` | Added and ran a read-only lane status checker. It reported `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader`, no ADB/fastboot target, USB sysfs MTP-only target on path `4-2`, and passing hashes for the staged source `boot.img`, probe `init_boot.img`, and stock restore `init_boot.img`. |
 | 2026-05-04T02:12:28Z | `p-lavender-rootfs-bundle-audit` | host rootfs review pass; D6 audit fail | `docs/d6-fleet/runs/20260504T021228Z-p-lavender-rootfs-bundle-audit.md` / `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T021228Z-p-lavender-d6-metadata-rootfs-audit` | Built and reviewed a non-destructive P-LAVENDER metadata-rootfs bundle for `/expose-metadata/d6`: review `pass_count=38`, `gap_count=0`, `result=PASS`. The P-LAVENDER D6 audit with that bundle still fails as expected with `pass_count=2`, `gap_count=29`, `audit_result=FAIL_D6_INCOMPLETE`; no phone storage write is approved. |
 | 2026-05-04T02:16:44Z | `p-lavender-storage-layout-static` | static facts recorded; no write approval | `docs/d6-fleet/runs/20260504T021644Z-p-lavender-storage-layout-static.md` | Retained admission and pre-unlock bootloader captures show `metadata -> /dev/block/sda10`, `userdata -> /dev/block/sda34`, `super -> /dev/block/sda33`, `partition-size:metadata=0x4000000`, and non-slotted `metadata`/`userdata`/`super`. The apparent `20260504T004635Z-p-lavender-post-restore-stock` directory is incomplete and does not close post-restore recapture. |
+| 2026-05-04T02:28:03Z | `p-lavender-lane-status-watcher` | ready, baseline blocked | `docs/d6-fleet/runs/20260504T022803Z-p-lavender-lane-status-watcher.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T022803Z` | Added `scripts/watch-p-lavender-lane-status.sh`, a read-only polling wrapper around the lane checker. Build-machine one-iteration verification exited `3` at the expected baseline with `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `recapture_result=DRY_RUN_USB_ONLY`, `qualification_result=DRY_RUN_BLOCKED_USB_ONLY`, and `next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader`; no phone commands beyond dry-run/status checks. |
 
 ## Risks
 
