@@ -51,12 +51,15 @@ post_run_audit:
   replication_gate: scripts/check-p-mustang-replication-gate.sh
   candidate_scanner: scripts/scan-p-mustang-replication-candidates.sh
   d6_completion_audit: scripts/audit-p-mustang-d6-completion.sh
-  required_d6_manifest: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/<timestamp>/p-mustang-d6-manifest.txt
+  required_d6_manifest_template: docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template
+  required_d6_manifest: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/<timestamp>/p-mustang-d6-claimed-run.manifest
+  required_rootfs_bundle: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit
   audit_rule: >
     A successful controlled replication can reopen Porcelain review only. A D6
     claim additionally requires audit-p-mustang-d6-completion.sh to return
-    PASS_D6_COMPLETE against the Porcelain evidence, manifest, and reviewed
-    P-MUSTANG rootfs bundle.
+    PASS_D6_COMPLETE against the Porcelain evidence, a run-specific manifest
+    copied from the committed template above, and the reviewed P-MUSTANG rootfs
+    bundle.
 attention_class: attended
 device:
   name: Pixel 10 Pro XL Porcelain
@@ -140,8 +143,9 @@ proof:
   expected_signal: downstream 1-1 or 2-1 descriptors plus HID/input under retained display/root-hub evidence
   secondary_attended_signal: operator reports keyboard LED or visible on-screen input response
   required_review:
+    - copy docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template to the retained evidence directory and fill only proven gates
     - scripts/check-p-mustang-replication-gate.sh returns READY_FOR_BOARD_REVIEW for the retained bundle
-    - scripts/audit-p-mustang-d6-completion.sh returns PASS_D6_COMPLETE before any D6 claim
+    - scripts/audit-p-mustang-d6-completion.sh returns PASS_D6_COMPLETE with the run-specific manifest and reviewed P-MUSTANG rootfs bundle before any D6 claim
 disproof:
   evidence_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/<timestamp>/durable-p-mustang-controlled-replication
   expected_signal: Porcelain reproduces root hubs with no downstream/HID, cannot reach the source-backed helper, diverges from Green in a named way, or cannot be restored automatically
@@ -165,7 +169,10 @@ not asked P-MUSTANG to replicate anything. Porcelain remains a stock controlled
 evidence unit. The post-run audit path now explicitly includes
 `scripts/audit-p-mustang-d6-completion.sh`, so downstream/HID evidence cannot
 be promoted to D6 without the shell, persistence, recovery, and reproduction
-manifest passing on Porcelain.
+manifest passing on Porcelain. The required manifest starts from the committed
+template `docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template`,
+whose current audit against retained 017 evidence intentionally fails with
+`FAIL_D6_INCOMPLETE`.
 
 ## Operator Actions
 

@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T02:23:39Z
+Updated: 2026-05-04T02:26:48Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -69,6 +69,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T02:11:20Z | watcher detail fields | ready, current gate blocked | `docs/d6-fleet/runs/20260504T021120Z-p-mustang-watcher-detail-fields.md` | Extended the read-only watcher to print and summarize Green transport/recapture/qualification/MAX77759, P-MUSTANG intake, and D6 audit fields; build-machine verification preserves the current blocked baseline with `exit_status=3` |
 | 2026-05-04T02:20:10Z | status change alert hook | ready, disabled by default | `docs/d6-fleet/runs/20260504T022010Z-p-mustang-status-change-alert-hook.md` | Added optional `--status-change-command` support to the read-only watcher so a local `say` alert can run only when the lane leaves the blocked baseline; synthetic changed/unchanged fixtures verified hook and non-hook paths |
 | 2026-05-04T02:23:39Z | D6 manifest template | ready, expected audit failure | `docs/d6-fleet/runs/20260504T022339Z-p-mustang-d6-manifest-template.md` | Added `docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template`; build-machine audit with retained 017 plus reviewed rootfs bundle returns `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`, preserving the known keyboard/persistence/reproduction gaps |
+| 2026-05-04T02:26:48Z | replication manifest closure | ready, current gate blocked | `docs/d6-fleet/runs/20260504T022648Z-p-mustang-controlled-replication-manifest-closure.md` | Updated the blocked controlled-replication capsule so any future Porcelain replication must copy the committed manifest template into retained evidence and pass `audit-p-mustang-d6-completion.sh` with the reviewed rootfs bundle before any D6 claim |
 
 ## Risks
 
