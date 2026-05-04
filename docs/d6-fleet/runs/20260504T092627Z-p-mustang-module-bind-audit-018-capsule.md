@@ -49,6 +49,17 @@ EXPOSE_BUILD_ROOT=/home/ccheever/expose-build \
   ./scripts/run-p-mustang-module-bind-audit-018.sh --execute --attended-hub-ack
 ```
 
+From the Mac, use the local attended launcher instead of running the remote
+command by hand:
+
+```sh
+./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
+```
+
+The local launcher checks the remote board `Operator status` before it starts
+the remote runner, and blocks as `BLOCKED_REMOTE_OPERATOR_UNAVAILABLE` while
+the board says unavailable/asleep/no-attended-runs.
+
 Before that command, the board must assign these resources to `P-MUSTANG`:
 
 - `operator`
@@ -91,7 +102,8 @@ metadata evidence and temporarily flashes/restores `init_boot`.
 Proof that this diagnostic reopens a Porcelain D4 path:
 
 - retained `expose-pixel-d4-018-*.txt` evidence reaches `phase=done`;
-- reviewer returns `PASS_018_BIND_AUDIT_CLASSIFIED`; and
+- reviewer returns `PASS_018_BIND_AUDIT_CLASSIFIED` or
+  `PASS_018_POSITIVE_USB_DELTA_REVIEW_REQUIRED`; and
 - the reviewed evidence shows a new actionable delta against P-MUSTANG 017,
   such as `gcpm`/TCPC bind present plus `usb_comm=true`, DWC3/xHCI state
   movement, downstream `1-1`/`2-1`, HID/input, or a specific missing supplier
@@ -108,11 +120,26 @@ Disproof:
 ## Current Status
 
 Prepared only. The P-MUSTANG-specific supplier refresh artifact was built on
-build-machine and the dry-run gate passed at:
+build-machine. The current checked-in dry-run gate passed at:
 
 ```text
-/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T111054Z/summary.txt
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T112831Z/summary.txt
+result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+gate_gap_count=0
 ```
+
+The current no-device status is:
+
+```text
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=29
+```
+
+The P-MUSTANG reviewer wrapper now pins the Porcelain supplier-refresh artifact
+SHA, and the P-MUSTANG watchers default to this operator-unavailable 018-ready
+baseline without `--check-device`.
 
 Next P-MUSTANG action: wait until the operator is present, then request/claim
 the attended resources if the board queue permits Porcelain.
