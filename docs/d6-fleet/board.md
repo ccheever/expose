@@ -1,7 +1,7 @@
 # D6 Fleet Board
 
-Updated: 2026-05-04T00:35:03Z
-Operator status: attended-window
+Updated: 2026-05-04T00:38:16Z
+Operator status: operator-away/unattended
 
 ## Resource Claims
 
