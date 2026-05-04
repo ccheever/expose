@@ -400,6 +400,11 @@ else
     gate_result="$scan_result"
 fi
 
+d6_audit_result=skipped
+d6_audit_gap_count=skipped
+d6_audit_pass_count=skipped
+d6_audit_exit_status=skipped
+
 if [ "$skip_d6_audit" = yes ]; then
     status_line INFO d6_audit "skipped"
 else
@@ -420,13 +425,14 @@ else
     "$auditor" "${audit_args[@]}" >"$audit_out" 2>&1
     audit_rc=$?
     set -e
-    audit_result="$(parse_field "$audit_out" audit_result)"
-    audit_gap_count="$(parse_field "$audit_out" gap_count)"
-    audit_pass_count="$(parse_field "$audit_out" pass_count)"
-    if [ "$audit_rc" -eq 0 ] && [ "$audit_result" = PASS_D6_COMPLETE ]; then
-        status_line PASS d6_audit "pass_count=$audit_pass_count gap_count=$audit_gap_count result=$audit_result"
+    d6_audit_exit_status="$audit_rc"
+    d6_audit_result="$(parse_field "$audit_out" audit_result)"
+    d6_audit_gap_count="$(parse_field "$audit_out" gap_count)"
+    d6_audit_pass_count="$(parse_field "$audit_out" pass_count)"
+    if [ "$audit_rc" -eq 0 ] && [ "$d6_audit_result" = PASS_D6_COMPLETE ]; then
+        status_line PASS d6_audit "pass_count=$d6_audit_pass_count gap_count=$d6_audit_gap_count result=$d6_audit_result"
     else
-        status_line INFO d6_audit "pass_count=$audit_pass_count gap_count=$audit_gap_count result=$audit_result"
+        status_line INFO d6_audit "pass_count=$d6_audit_pass_count gap_count=$d6_audit_gap_count result=$d6_audit_result"
     fi
 fi
 
@@ -491,6 +497,10 @@ finish() {
             echo "info_count=$info_count"
             echo "artifact_gaps=$artifact_gaps"
             echo "gate_result=$gate_result"
+            echo "d6_audit_result=$d6_audit_result"
+            echo "d6_audit_pass_count=$d6_audit_pass_count"
+            echo "d6_audit_gap_count=$d6_audit_gap_count"
+            echo "d6_audit_exit_status=$d6_audit_exit_status"
             echo "intake_result=$result"
             echo "exit_status=$rc"
         } >"$status_file"

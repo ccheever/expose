@@ -126,6 +126,10 @@ write_status intake_artifact_gaps "$(summary_value artifact_gaps "$INTAKE_STATUS
 write_status intake_gap_count "$(summary_value gap_count "$INTAKE_STATUS_FILE")"
 write_status intake_pass_count "$(summary_value pass_count "$INTAKE_STATUS_FILE")"
 write_status intake_exit_status "$(summary_value exit_status "$INTAKE_STATUS_FILE")"
+write_status d6_audit_result "$(summary_value d6_audit_result "$INTAKE_STATUS_FILE")"
+write_status d6_audit_gap_count "$(summary_value d6_audit_gap_count "$INTAKE_STATUS_FILE")"
+write_status d6_audit_pass_count "$(summary_value d6_audit_pass_count "$INTAKE_STATUS_FILE")"
+write_status d6_audit_exit_status "$(summary_value d6_audit_exit_status "$INTAKE_STATUS_FILE")"
 
 GREEN_LANE_STATUS="$(summary_value green_lane_status "$STATUS_FILE")"
 INTAKE_RESULT="$(summary_value intake_result "$STATUS_FILE")"
