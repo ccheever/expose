@@ -26,6 +26,9 @@ Options:
   --allow-remote-ref-mismatch  Allow --execute even if the remote checkout HEAD
                                differs from this local checkout HEAD. Default:
                                block before any remote runner starts.
+  --allow-remote-dirty         Allow --execute even if the remote checkout has
+                               uncommitted or untracked files. Default: block
+                               before any remote runner starts.
   -h, --help                   Show this help.
 
 Dry-run mode runs the remote P-MUSTANG artifact gate only; it does not speak,
@@ -42,6 +45,7 @@ HUB_DWELL_SECONDS="${HUB_DWELL_SECONDS:-60}"
 HOOK_TIMEOUT_SECONDS="${HOOK_TIMEOUT_SECONDS:-240}"
 EXECUTE=no
 ALLOW_REMOTE_REF_MISMATCH=no
+ALLOW_REMOTE_DIRTY=no
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -76,6 +80,10 @@ while [ "$#" -gt 0 ]; do
             ;;
         --allow-remote-ref-mismatch)
             ALLOW_REMOTE_REF_MISMATCH=yes
+            shift
+            ;;
+        --allow-remote-dirty)
+            ALLOW_REMOTE_DIRTY=yes
             shift
             ;;
         -h|--help)
@@ -276,6 +284,7 @@ REMOTE_STATUS_KEYS=(
     echo "remote_git_status_count=${REMOTE_GIT_STATUS_COUNT:-missing}"
     echo "remote_ref_status=$REMOTE_REF_STATUS"
     echo "allow_remote_ref_mismatch=$ALLOW_REMOTE_REF_MISMATCH"
+    echo "allow_remote_dirty=$ALLOW_REMOTE_DIRTY"
     echo "remote_build_root=$REMOTE_BUILD_ROOT"
     echo "remote_output_root=$REMOTE_OUTPUT_ROOT"
     echo "remote_latest_summary=$REMOTE_LATEST_SUMMARY"
@@ -293,6 +302,14 @@ if [ "$EXECUTE" = yes ] && [ "$REMOTE_REF_STATUS" != match ] && [ "$ALLOW_REMOTE
     append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
     echo "result=BLOCKED_REMOTE_REF_MISMATCH" | tee -a "$SUMMARY_FILE"
     echo "ERROR: remote checkout HEAD does not match local HEAD; sync $REMOTE_REPO on $BUILD_HOST before --execute." >&2
+    exit 2
+fi
+
+# @ref LLP 0134#p-mustang — the remote runner checkout is the source that will touch Porcelain.
+if [ "$EXECUTE" = yes ] && [ "${REMOTE_GIT_STATUS_COUNT:-missing}" != 0 ] && [ "$ALLOW_REMOTE_DIRTY" != yes ]; then
+    append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
+    echo "result=BLOCKED_REMOTE_DIRTY_CHECKOUT" | tee -a "$SUMMARY_FILE"
+    echo "ERROR: remote checkout has uncommitted or untracked files; clean $REMOTE_REPO on $BUILD_HOST before --execute." >&2
     exit 2
 fi
 
