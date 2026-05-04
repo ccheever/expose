@@ -980,6 +980,11 @@ D6_EFFECTIVE_GAP_COUNT="$(summary_value d6_audit_gap_count "$STATUS_FILE")"
 D6_EFFECTIVE_GAP_KEYS="$(summary_value d6_audit_gap_keys "$STATUS_FILE")"
 D6_EFFECTIVE_LOG="$(summary_value d6_audit_log "$STATUS_FILE")"
 D6_EFFECTIVE_MINIMUM_NEXT_STEP="$(summary_value d6_audit_minimum_next_step "$STATUS_FILE")"
+D6_EFFECTIVE_OBJECTIVE="$(summary_value d6_objective "$STATUS_FILE")"
+D6_EFFECTIVE_REQUIRED_DELIVERABLES="$(summary_value d6_required_deliverables "$STATUS_FILE")"
+D6_EFFECTIVE_REQUIRED_EVIDENCE_PATHS="$(summary_value d6_required_evidence_paths "$STATUS_FILE")"
+D6_EFFECTIVE_COMPLETION_MISSING_REQUIREMENTS="$(summary_value d6_completion_missing_requirements "$STATUS_FILE")"
+D6_EFFECTIVE_COMPLETION_AUDIT_STATUS="$(summary_value d6_completion_audit_status "$STATUS_FILE")"
 if [ -z "$D6_EFFECTIVE_MINIMUM_NEXT_STEP" ]; then
     D6_EFFECTIVE_MINIMUM_NEXT_STEP=missing
 fi
@@ -993,6 +998,11 @@ WAKEUP_REMOTE_D6_GAP_KEYS="$(summary_value mustang_018_build_machine_wakeup_remo
 WAKEUP_REMOTE_D6_LOG="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_log "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_AUDIT_NEXT_STEP="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$STATUS_FILE")"
 WAKEUP_REMOTE_D6_NEXT_STEP="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_OBJECTIVE="$(summary_value mustang_018_build_machine_wakeup_remote_d6_objective "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_REQUIRED_DELIVERABLES="$(summary_value mustang_018_build_machine_wakeup_remote_d6_required_deliverables "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_REQUIRED_EVIDENCE_PATHS="$(summary_value mustang_018_build_machine_wakeup_remote_d6_required_evidence_paths "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_COMPLETION_MISSING_REQUIREMENTS="$(summary_value mustang_018_build_machine_wakeup_remote_d6_completion_missing_requirements "$STATUS_FILE")"
+WAKEUP_REMOTE_D6_COMPLETION_AUDIT_STATUS="$(summary_value mustang_018_build_machine_wakeup_remote_d6_completion_audit_status "$STATUS_FILE")"
 case "${D6_EFFECTIVE_RESULT:-missing}:$WAKEUP_FRESHNESS_RESULT:$WAKEUP_REMOTE_D6_RESULT" in
     missing:CURRENT:FAIL_*|missing:CURRENT:PASS_*|:CURRENT:FAIL_*|:CURRENT:PASS_*)
         D6_EFFECTIVE_AUTHORITY=build_machine_wakeup_wrapper
@@ -1000,6 +1010,11 @@ case "${D6_EFFECTIVE_RESULT:-missing}:$WAKEUP_FRESHNESS_RESULT:$WAKEUP_REMOTE_D6
         D6_EFFECTIVE_GAP_COUNT="$WAKEUP_REMOTE_D6_GAP_COUNT"
         D6_EFFECTIVE_GAP_KEYS="$WAKEUP_REMOTE_D6_GAP_KEYS"
         D6_EFFECTIVE_LOG="$WAKEUP_REMOTE_D6_LOG"
+        D6_EFFECTIVE_OBJECTIVE="$WAKEUP_REMOTE_D6_OBJECTIVE"
+        D6_EFFECTIVE_REQUIRED_DELIVERABLES="$WAKEUP_REMOTE_D6_REQUIRED_DELIVERABLES"
+        D6_EFFECTIVE_REQUIRED_EVIDENCE_PATHS="$WAKEUP_REMOTE_D6_REQUIRED_EVIDENCE_PATHS"
+        D6_EFFECTIVE_COMPLETION_MISSING_REQUIREMENTS="$WAKEUP_REMOTE_D6_COMPLETION_MISSING_REQUIREMENTS"
+        D6_EFFECTIVE_COMPLETION_AUDIT_STATUS="$WAKEUP_REMOTE_D6_COMPLETION_AUDIT_STATUS"
         D6_EFFECTIVE_MINIMUM_NEXT_STEP=missing
         ;;
 esac
@@ -1016,6 +1031,11 @@ write_status d6_audit_effective_gap_count "${D6_EFFECTIVE_GAP_COUNT:-missing}"
 write_status d6_audit_effective_gap_keys "${D6_EFFECTIVE_GAP_KEYS:-missing}"
 write_status d6_audit_effective_log "${D6_EFFECTIVE_LOG:-missing}"
 write_status d6_audit_effective_minimum_next_step "$D6_EFFECTIVE_MINIMUM_NEXT_STEP"
+write_status d6_effective_objective "${D6_EFFECTIVE_OBJECTIVE:-missing}"
+write_status d6_effective_required_deliverables "${D6_EFFECTIVE_REQUIRED_DELIVERABLES:-missing}"
+write_status d6_effective_required_evidence_paths "${D6_EFFECTIVE_REQUIRED_EVIDENCE_PATHS:-missing}"
+write_status d6_effective_completion_missing_requirements "${D6_EFFECTIVE_COMPLETION_MISSING_REQUIREMENTS:-missing}"
+write_status d6_effective_completion_audit_status "${D6_EFFECTIVE_COMPLETION_AUDIT_STATUS:-missing}"
 
 GREEN_LANE_STATUS="$(summary_value green_lane_status "$STATUS_FILE")"
 INTAKE_RESULT="$(summary_value intake_result "$STATUS_FILE")"

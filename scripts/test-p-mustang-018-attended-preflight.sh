@@ -265,6 +265,7 @@ run_case() {
     local actual_build_machine_wakeup_remote_d6_audit_next_step
     local actual_build_machine_wakeup_remote_d6_next_step
     local actual_d6_effective_next_step
+    local actual_d6_effective_completion_status
     local actual_preflight_ready_check
     local actual_source_ref
     local actual_summary_source_ref
@@ -317,6 +318,7 @@ run_case() {
     actual_build_machine_wakeup_remote_d6_audit_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$status_file")"
     actual_build_machine_wakeup_remote_d6_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
     actual_d6_effective_next_step="$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
+    actual_d6_effective_completion_status="$(summary_value d6_effective_completion_audit_status "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
     actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
     actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
@@ -341,6 +343,7 @@ run_case() {
     assert_eq "$name build-machine wakeup remote d6 audit next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_audit_next_step"
     assert_eq "$name build-machine wakeup remote d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_next_step"
     assert_eq "$name effective d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_d6_effective_next_step"
+    assert_eq "$name effective d6 completion status" FAIL "$actual_d6_effective_completion_status"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
     assert_eq "$name summary source ref" fixture-source-ref "$actual_summary_source_ref"
