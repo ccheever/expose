@@ -12,16 +12,17 @@
 This document is the admission notebook for the Pixel 10a Lavender lane
 (`P-LAVENDER`) in LLP 0134. It is intentionally not yet an Active stock finding:
 the attached physical unit has reported its stock Android identity, but it has
-not yet passed bootloader-side capture, unlock transition, factory-image
-staging, or restore proof.
+not yet passed bootloader-side capture, unlock transition, or restore proof.
 
 The immediate job is to turn Pixel 10a from "stock Android ADB-visible on
 `build-machine`" into a documented, recoverable D6 experiment lane. Official
 Google factory and OTA source URLs are now recorded, and the current-build
 factory and OTA images are checksum-staged on `build-machine`; the matching
-factory zip is also unpacked into the standard factory-image layout. Until the
-remaining bootloader and restore facts are real evidence, P-LAVENDER must not
-run D6 probes, Pixel 10 Pro XL artifacts, flashing, or destructive storage work.
+factory zip is also unpacked into the standard factory-image layout. A
+host-side stock `init_boot` component analysis exists for the staged bundle.
+Until the remaining bootloader and restore facts are real evidence, P-LAVENDER
+must not run D6 probes, Pixel 10 Pro XL artifacts, flashing, or destructive
+storage work.
 
 ## Public Preflight
 
@@ -151,6 +152,52 @@ Official source discovery and current-build checksum staging completed on
 No P-LAVENDER custom boot or persistent write is authorized until this document
 records bootloader-side facts, unlock transition behavior, and a physical-unit
 restore proof.
+
+## Stock Init Boot Component Analysis
+
+Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
+verified `BD6A.251031.001.A4` factory layout. This used only staged factory
+image files on `build-machine`; it did not use ADB, fastboot, a bootloader
+cycle, flashing, or phone storage.
+
+- Run note:
+  `docs/d6-fleet/runs/20260504T001544Z-p-lavender-stock-initboot-component-analysis.md`
+- Analysis path:
+  `/home/ccheever/expose-build/images/pixel-init-boot-stock-component-analysis-20260504T001544Z`
+- Factory layout:
+  `/home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-bd6a.251031.001.a4-factory-7420a527`
+
+The stock ramdisk contains five regular files:
+
+```text
+/init
+/system/bin/snapuserd_ramdisk
+/system/bin/toolbox_ramdisk
+/system/etc/init/snapuserd.rc
+/system/etc/ramdisk/build.prop
+```
+
+It also contains seven symlinks. The toolbox ramdisk applets are
+`getevent,getprop,modprobe,setprop,start,stop`, and `/system/bin/snapuserd`
+points to `snapuserd_ramdisk`.
+
+Static component checksums:
+
+| Component | SHA-256 |
+| --- | --- |
+| Ramdisk `init` | `47e64fc61e210cccad93bf8058fc829539482ba05fd80cb98db77b72cffb5070` |
+| System `init` | `acb6e69e98f8b81f85bc4c14c9d2a2573605def64f3c68356360d89864a27ef3` |
+| Ramdisk `snapuserd_ramdisk` | `67f0602bafaa3ed641b6fc56e3fdfebd401a01a7bde58ddf7bd69dda00c6b6ff` |
+| System `snapuserd` | `f2d678c6e66087fb1c69d0e323beb4c28dfcc8ef3dfe9d5e53f11f4808ac2944` |
+
+Ramdisk `init` is not byte-identical to system `init`, and ramdisk
+`snapuserd_ramdisk` is not byte-identical to system `snapuserd`. Ramdisk
+`init` references `snapuserd_ramdisk`, `/system/bin/snapuserd`,
+`/system/etc/ramdisk/build.prop`, `/debug_ramdisk`, and
+`/second_stage_resources`, but not `toolbox_ramdisk`.
+
+The system image has `/etc/init/snapuserd.rc`, but does not have the ramdisk
+copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
 
 ## Next Updates
 
