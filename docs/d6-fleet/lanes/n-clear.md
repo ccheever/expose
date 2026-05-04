@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T00:01:49Z
+Updated: 2026-05-04T00:23:36Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -21,7 +21,7 @@ N-CLEAR is the fastest Nothing integration lane because temporary boot, same-boo
 
 ## Next Work
 
-- Next unattended: source/static analysis for the next named stock SDM/HWC/RM69260 side effect after `dim_layer_v1=0` closed as accepted-but-insufficient in Clear `148`; build-only artifact prep is allowed after a concrete proof/disproof signal is named.
+- Next unattended: validate the newly named source/static branch before building: stock `HWPeripheralDRM::PowerOn` calls `SetPanelFeature(id=14,size=1968)` for `kPanelFeatureAIScalerCfg`, which maps through DAL feature `14` to DRM panel-feature index `15`, `SDE_DSPP_AIQE_AI_SCALER_V1`, and blob value type `2`. Confirm whether that live CRTC/connector property is exposed on Clear and whether a stock-shaped 1968-byte blob can be recovered; only then prep a build artifact.
 - Next semi-attended: a serial-pinned no-hub ACM display-classification run only after the candidate, capsule, board claim, and shared lock are written, with automatic stock/fastboot recovery and retained evidence.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write requires the rootfs sign-off checkbox.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.

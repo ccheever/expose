@@ -16535,7 +16535,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             int compact_vm_request_state =
                 strcmp(argv[10], "vm-request-state-nullonly-stock-poweron-compact") == 0 ||
                 strcmp(argv[10], "vm-request-state-acquire-nullonly-stock-poweron-compact") == 0;
-            // @ref LLP 0120#d3-display-up-per-lane - static libsdedrm PowerOn decode shows CRTC op 0x3b writes vm_request_state=1 before the base PowerOn/null-commit path.
+            // @ref LLP 0120#d3-display-up-per-lane - VM-request probes set the named CRTC property; later static decode corrected op 0x3b to idle_pc_state and vm_request_state to op 0x3d.
             post_min = 1;
             post_debugfs_cmd_dma = compact_vm_request_state ? 0 : 1;
             keep_pmsg_detail = compact_vm_request_state ? 0 : 1;
