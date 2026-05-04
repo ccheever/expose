@@ -47,10 +47,12 @@ The remaining synthetic gap is intentional: the auditor does not allow a
 keyboard-capable USB fixture and manifest to stand in for a reviewed
 P-MUSTANG Pixel rootfs bundle.
 
-Build-machine retained 017 audit, run from the clean P-MUSTANG checkout's
-`scripts/` directory with the new audit script supplied over stdin:
+Build-machine retained 017 audit, rerun from the clean P-MUSTANG checkout
+after pushing the script:
 
 ```text
+repo_ref=61b906e
+repo_status=0
 candidate_dir=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260504T000514Z
 candidate_prefix=expose-pixel-d4-017
 rootfs_bundle=none
@@ -67,6 +69,7 @@ usb_candidate_input=no
 pass_count=1
 gap_count=18
 audit_result=FAIL_D6_INCOMPLETE
+audit_exit=3
 ```
 
 ## Interpretation
