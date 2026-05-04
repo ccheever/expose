@@ -75,6 +75,43 @@ remote_run_dir=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-01
 local_run_dir=/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20260504T163833Z
 ```
 
+Post-push build-machine sync and verification:
+
+```sh
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && git fetch --quiet origin main && git merge --ff-only origin/main'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && bash -n scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh scripts/test-p-mustang-018-build-machine-wakeup-packet.sh scripts/prepare-p-mustang-018-wakeup-packet.sh'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && ./scripts/test-p-mustang-018-build-machine-wakeup-packet.sh'
+```
+
+Result:
+
+```text
+2e628b74f31b7d8ddd224514f8e1d4d94ccdb123
+PASS p-mustang-018-build-machine-wakeup-packet
+```
+
+Post-sync persistent packet:
+
+```sh
+./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote --minutes 45
+```
+
+Result: expected `rc=3`.
+
+Key fields:
+
+```text
+wrapper_result=REMOTE_PACKET_BLOCKED
+remote_packet_result=BLOCKED_OPERATOR_OR_CLAIMS
+remote_lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+remote_mustang_018_source_ref=2e628b74f31b7d8ddd224514f8e1d4d94ccdb123
+remote_mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
+remote_d6_audit_result=FAIL_D6_INCOMPLETE
+remote_d6_audit_gap_count=25
+remote_run_dir=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets/20260504T164111Z
+local_run_dir=/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20260504T164111Z
+```
+
 ## Outcome
 
 Useful, still blocked. The Mac can now produce a build-machine-backed
