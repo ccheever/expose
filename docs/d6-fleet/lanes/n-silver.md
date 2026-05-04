@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-04T09:28:30Z
+Updated: 2026-05-04T09:34:20Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -8,12 +8,12 @@ Agent: Codex N-SILVER lane
 - Device: Nothing Phone (4a) Pro Silver
 - Serial: `00339362A000940`
 - Host: `build-machine`
-- Active slot: last recorded `_a`; current slot unverified without a new serial-pinned phone command
+- Active slot: `_a` verified by serial-pinned passive inventory at `2026-05-04T09:34:09Z`
 - Stock baseline: `FroggerPro_B4.1-260323-1635` stock artifact set; last known Android baseline returned on slot `_a`
 - D-level reached: D3-class DRM/KMS commit and live Linux ACM telemetry; stable physical text output not proven
 - Risk role: controlled-evidence
 - Restore path: prefer transient `fastboot boot` probes with bounded auto-return; if left in fastboot, serial-pinned `fastboot -s 00339362A000940 reboot`; persistent writes require a separate board decision and reviewed stock restore set
-- Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance, but a passive build-machine watcher check at `2026-05-04T03:57:56Z` saw Silver serial `00339362A000940` listed as ADB `device`. No serial-pinned Silver inventory has run under a current board claim.
+- Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance, but a passive build-machine watcher check at `2026-05-04T03:57:56Z` saw Silver serial `00339362A000940` listed as ADB `device`. A claimed serial-pinned passive inventory at `2026-05-04T09:34:09Z` confirmed ADB `device`, FroggerPro/A069P, slot `_a`, orange verified boot, and `sys.boot_completed=1`.
 - Latest unattended artifacts: `149` plane metadata built from `62c1165b9d62b08af53abcea031b709835be5657`, `150` Silver dim-layer clear built from `12e24089b6e1804e3fe998edcd6e61613da4f43a`, and `151` Silver `sv_bl_scale=65535` built from `cdbcb4f3afb247d503974efd970d511df54678cc`; all are build-only and have not run on Silver. Clear `148` ran the equivalent source-backed `dim_layer_v1=0` path with accepted atomic evidence and no display-start improvement, superseding Silver `150`. Static follow-up mapped stock `HWPeripheralDRM::SetBLScale()` to `sv_bl_scale`, but Clear `156` then ran the equivalent Clear-specific `sv_bl_scale=65535` path with retained metadata proving the atomic write and no display-start improvement. Clear `157` likewise ran the stock `SetDimmingEnable(1)` / `dimming_dyn_ctrl=1` side effect with accepted atomic evidence, no sustained display-start improvement, and stock recovery. Follow-up source review of sibling `dimming_min_bl` confirmed a separate API and live connector property, but found no concrete stock caller or nonzero stock value. Silver `150`, Silver `151`, a duplicate Silver `dimming_dyn_ctrl=1` run, and property-existence-only `dimming_min_bl` value guesses are therefore superseded unless a later board update records a Silver-specific reason to reopen them.
 
 ## Current Blocker
@@ -135,6 +135,7 @@ Refresh-command cross-lane review closes the exact selected-RM 120 Hz DCS comman
 | 2026-05-04T09:19:58Z | VM-request cross-lane closure | source/static plus retained Silver/Clear evidence, no Silver phone run | `docs/d6-fleet/runs/20260504T091958Z-n-silver-vm-request-crosslane-closure.md` | Clear `115b`/`116`/`117`/`118` and Silver `100`/`101` show `vm_request_state=1` poisons framebuffer validation and `vm_request_state=2` is rejected; do not retry VM ownership writes without a generated payload that avoids that failure mode. |
 | 2026-05-04T09:22:53Z | connector power cross-lane closure | source/static plus retained Silver/Clear evidence, no Silver phone run | `docs/d6-fleet/runs/20260504T092253Z-n-silver-connector-power-crosslane-closure.md` | Clear `065` plus Silver `056` prove connector `power_mode` absent, Clear `066` proves `DPMS=0` rejected, and Clear `067` proves `LP=0` accepted-but-insufficient; do not build broad display-power connector-property probes without a different selected-RM payload or ordering delta. |
 | 2026-05-04T09:28:30Z | 60 Hz mode cross-lane closure | source/static plus retained Silver/Clear evidence, no Silver phone run | `docs/d6-fleet/runs/20260504T092830Z-n-silver-mode60-crosslane-closure.md` | Silver `059` and Clear `068` forced `1260x2800x60vid`; both accepted/latching RM69260 DRM state but retained `num_bl_frames=0`, command-DMA frame fields `0000`, and no lower frame-start proof, closing Android-active 60 Hz / first-frame-60 mode-selection variants. |
+| 2026-05-04T09:34:09Z | serial-pinned passive inventory | transport current, no display probe | `docs/d6-fleet/runs/20260504T093331Z-n-silver-passive-inventory.md` | Board-claimed ADB-only inventory confirmed serial `00339362A000940` as `device`, FroggerPro/A069P, slot `_a`, orange verified boot, `sys.boot_completed=1`, and stock fingerprint `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`. |
 | 2026-05-04T03:57:56Z | passive Silver transport observation | passive only, no Silver command | `docs/d6-fleet/runs/20260504T035756Z-n-silver-passive-transport-observation.md` | Build-machine global `adb devices -l` listed Silver serial `00339362A000940` as Android `device`; no serial-pinned inventory or phone run was performed under the P-GREEN shared ADB claim. |
 
 ## Risks
