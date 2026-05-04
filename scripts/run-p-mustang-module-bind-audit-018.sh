@@ -169,8 +169,15 @@ board_claim_expires() {
 lock_claim_lane() {
     local resource="$1"
     local owner_file="$LOCK_ROOT/$resource.lock/owner"
+    local lane
 
-    awk -F= '$1 == "lane" { print $2; exit }' "$owner_file" 2>/dev/null | trim
+    lane="$(awk -F= '$1 == "lane" { print $2; exit }' "$owner_file" 2>/dev/null | trim)"
+    if [ -n "$lane" ]; then
+        printf '%s\n' "$lane"
+        return
+    fi
+
+    awk -F'|' 'NF >= 2 { print $2; exit }' "$owner_file" 2>/dev/null | trim
 }
 
 record_board_claim() {
