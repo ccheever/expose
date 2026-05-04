@@ -141,25 +141,31 @@ write_status green_recapture_result "$(summary_value recapture_result "$GREEN_ST
 write_status green_qualification_result "$(summary_value qualification_result "$GREEN_STATUS_FILE")"
 write_status green_max77759_result "$(summary_value max77759_result "$GREEN_STATUS_FILE")"
 write_status green_max77759_gate_gap_count "$(summary_value max77759_gate_gap_count "$GREEN_STATUS_FILE")"
+write_status green_d6_audit_result "$(summary_value_or_missing d6_audit_result "$GREEN_STATUS_FILE")"
+write_status green_d6_audit_gap_count "$(summary_value_or_missing d6_audit_gap_count "$GREEN_STATUS_FILE")"
+write_status green_d6_audit_pass_count "$(summary_value_or_missing d6_audit_pass_count "$GREEN_STATUS_FILE")"
 
-GREEN_NEXT_OPERATOR_ACTION=review_green_status_file
-case "$(summary_value lane_status "$GREEN_STATUS_FILE")" in
-    BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER)
-        GREEN_NEXT_OPERATOR_ACTION=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader
-        ;;
-    READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN)
-        GREEN_NEXT_OPERATOR_ACTION=run_p_green_postrestore_qualification_chain_execute
-        ;;
-    READY_FOR_BOOTLOADER_ONLY_RECAPTURE)
-        GREEN_NEXT_OPERATOR_ACTION=run_p_green_bootloader_recapture_then_authorize_adb
-        ;;
-    READY_FOR_MAX77759_ATTENDED_GATE)
-        GREEN_NEXT_OPERATOR_ACTION=operator_attended_p_green_max77759_handoff_then_board_review
-        ;;
-    BLOCKED_TARGET_ABSENT)
-        GREEN_NEXT_OPERATOR_ACTION=reconnect_green_to_build_machine_or_place_in_bootloader
-        ;;
-esac
+GREEN_NEXT_OPERATOR_ACTION="$(summary_value next_operator_action "$GREEN_STATUS_FILE")"
+if [ -z "$GREEN_NEXT_OPERATOR_ACTION" ]; then
+    GREEN_NEXT_OPERATOR_ACTION=review_green_status_file
+    case "$(summary_value lane_status "$GREEN_STATUS_FILE")" in
+        BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER)
+            GREEN_NEXT_OPERATOR_ACTION=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader
+            ;;
+        READY_FOR_RECAPTURE_AND_QUALIFICATION_CHAIN)
+            GREEN_NEXT_OPERATOR_ACTION=run_p_green_postrestore_qualification_chain_execute
+            ;;
+        READY_FOR_BOOTLOADER_ONLY_RECAPTURE)
+            GREEN_NEXT_OPERATOR_ACTION=run_p_green_bootloader_recapture_then_authorize_adb
+            ;;
+        READY_FOR_MAX77759_ATTENDED_GATE)
+            GREEN_NEXT_OPERATOR_ACTION=operator_attended_p_green_max77759_handoff_then_board_review
+            ;;
+        BLOCKED_TARGET_ABSENT)
+            GREEN_NEXT_OPERATOR_ACTION=reconnect_green_to_build_machine_or_place_in_bootloader
+            ;;
+    esac
+fi
 write_status green_next_operator_action "$GREEN_NEXT_OPERATOR_ACTION"
 
 intake_args=(
