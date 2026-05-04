@@ -13,6 +13,11 @@ used for H005. H007 keeps H006's narrow I2C-controller module addition and adds
 `ro.bootimage.expose.modkeys` so the run can explain key-module load status if
 the bind state remains negative.
 
+This capsule uses the confirmed-fastboot wait wrapper. H005 proved that the
+phone can remain briefly visible to fastboot immediately after `fastboot boot`
+and still return to ADB later with retained markers, so a transient fastboot
+listing is not by itself a stop condition.
+
 ## Required Claims
 
 Before execution, `docs/d6-fleet/board.md` and
@@ -94,6 +99,7 @@ EXPOSE_INIT_BOOT_PROP_MARKER_PATH=/system/etc/ramdisk/build.prop \
 EXPOSE_INIT_BOOT_PROP_MARKER_KEY=ro.bootimage.build.uuid \
 EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX=ro.bootimage.expose \
 WAIT_FOR_ADB_SECONDS=180 \
+FASTBOOT_RETURN_CONFIRM_SECONDS=5 \
 WAIT_FOR_BOOT_COMPLETED_SECONDS=120 \
 EARLY_CAPTURE_WINDOW_SECONDS=45 \
 scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh

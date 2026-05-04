@@ -68,6 +68,7 @@ EXPOSE_INIT_BOOT_PROP_MARKER_PATH="${EXPOSE_INIT_BOOT_PROP_MARKER_PATH:-/system/
 EXPOSE_INIT_BOOT_PROP_MARKER_KEY="${EXPOSE_INIT_BOOT_PROP_MARKER_KEY:-ro.bootimage.build.uuid}"
 EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX="${EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX:-ro.bootimage.expose}"
 WAIT_FOR_ADB_SECONDS="${WAIT_FOR_ADB_SECONDS:-180}"
+FASTBOOT_RETURN_CONFIRM_SECONDS="${FASTBOOT_RETURN_CONFIRM_SECONDS:-5}"
 WAIT_FOR_BOOT_COMPLETED_SECONDS="${WAIT_FOR_BOOT_COMPLETED_SECONDS:-120}"
 POST_BOOT_COMPLETED_SETTLE_SECONDS="${POST_BOOT_COMPLETED_SETTLE_SECONDS:-5}"
 EARLY_CAPTURE_WINDOW_SECONDS="${EARLY_CAPTURE_WINDOW_SECONDS:-45}"
@@ -229,6 +230,8 @@ record_adb_wait_failure() {
 wait_for_adb_shell() {
     local deadline=$((SECONDS + WAIT_FOR_ADB_SECONDS))
     local last_state=""
+    local fastboot_seen_since=-1
+    local fastboot_logged=0
 
     while [ "$SECONDS" -lt "$deadline" ]; do
         if adb_cmd shell true >/dev/null 2>&1; then
@@ -236,9 +239,25 @@ wait_for_adb_shell() {
         fi
 
         if fastboot_has_target; then
-            echo "ERROR: Probe did not return to Android; target is visible in fastboot mode." >&2
-            record_adb_wait_failure fastboot "$last_state"
-            exit 1
+            if [ "$fastboot_seen_since" -lt 0 ]; then
+                fastboot_seen_since=$SECONDS
+            fi
+            if [ "$fastboot_logged" -eq 0 ]; then
+                {
+                    echo "adb_wait_fastboot_seen=1"
+                    echo "adb_wait_fastboot_confirm_seconds=$FASTBOOT_RETURN_CONFIRM_SECONDS"
+                } >>"$SUMMARY_PATH" 2>/dev/null || true
+                fastboot_logged=1
+            fi
+            if [ $((SECONDS - fastboot_seen_since)) -ge "$FASTBOOT_RETURN_CONFIRM_SECONDS" ]; then
+                echo "ERROR: Probe did not return to Android; target remained visible in fastboot mode." >&2
+                record_adb_wait_failure fastboot "$last_state"
+                exit 1
+            fi
+            sleep 1
+            continue
+        else
+            fastboot_seen_since=-1
         fi
 
         last_state="$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
@@ -457,6 +476,7 @@ trap restore_stock_if_needed EXIT
     echo "expose_init_boot_prop_marker_path=$EXPOSE_INIT_BOOT_PROP_MARKER_PATH"
     echo "expose_init_boot_prop_marker_key=$EXPOSE_INIT_BOOT_PROP_MARKER_KEY"
     echo "expose_init_boot_prop_marker_prefix=$EXPOSE_INIT_BOOT_PROP_MARKER_PREFIX"
+    echo "fastboot_return_confirm_seconds=$FASTBOOT_RETURN_CONFIRM_SECONDS"
     echo "preflight_adb_state=$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
     echo "preflight_product=$(getprop_value ro.product.device || true)"
     echo "preflight_build_fingerprint=$(getprop_value ro.build.fingerprint || true)"
