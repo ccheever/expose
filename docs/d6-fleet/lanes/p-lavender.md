@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T03:08:51Z
+Updated: 2026-05-04T03:11:43Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -70,6 +70,7 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T02:57:53Z | completion audit | incomplete | `docs/d6-fleet/runs/20260504T025753Z-p-lavender-completion-audit.md` | Audited P-LAVENDER against LLP 0120 D6 and LLP 0134 lane gates. Result remains `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`; the only passing D6-adjacent items are identity/template checks, USB comparator execution, and rootfs bundle review. |
 | 2026-05-04T03:00:44Z | post-unlock operator-window poll | blocked-usb-only | `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T023538Z/p-lavender-status-20260504T030043Z.txt` | Watcher iteration 6 still saw Lavender as Pixel MTP on USB path `4-2`, serial `5B281JEA315841`, product name `Pixel 10a`, with ADB absent and fastboot absent. |
 | 2026-05-04T03:08:22Z | rootfs source/doc pin | host rootfs review pass; D6 audit fail | `docs/d6-fleet/runs/20260504T030822Z-p-lavender-rootfs-source-doc-pin.md` / `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T030822Z-p-lavender-d6-metadata-rootfs-source-doc-pin-001` | Rebuilt the P-LAVENDER metadata-rootfs bundle with `source_ref=601d934caedf0c7d55796c519715fc37c4cd5dc5` and `docs=pixel-10a-rootfs-target-decision.md`. Review passes with `pass_count=42`, `gap_count=0`; D6 audit remains `FAIL_D6_INCOMPLETE`, `gap_count=25`. |
+| 2026-05-04T03:11:43Z | rootfs write capsule | blocked-prepared | `docs/d6-fleet/runs/20260504T031143Z-p-lavender-d6-rootfs-write-capsule.md` | Prepared the future first P-LAVENDER metadata-rootfs write capsule with exact boot/init_boot/rootfs hashes, required board claims, stop conditions, evidence plan, and rollback. It does not approve a write; post-restore recaptures, qualification smoke, board locks, and Charlie approval remain missing. |
 
 ## Risks
 

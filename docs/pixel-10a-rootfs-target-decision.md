@@ -220,7 +220,7 @@ Pixel 10a metadata is approved for a first destructive S1b write only after:
 - [ ] P-LAVENDER post-restore stock Android recapture reviewed PASS.
 - [ ] P-LAVENDER post-restore unlocked bootloader recapture reviewed PASS.
 - [ ] P-LAVENDER qualification smoke reviewed PASS.
-- [ ] A run capsule names image hashes, bundle hashes, target, board claims,
+- [x] A run capsule names image hashes, bundle hashes, target, board claims,
       stop conditions, pre/post evidence, and rollback.
 - [ ] Charlie has reviewed this doc and recorded approval here.
 
