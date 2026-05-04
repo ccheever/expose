@@ -144,6 +144,23 @@ append_remote_summary_values() {
     done | tee -a "$SUMMARY_FILE"
 }
 
+append_previous_wrapper_summary_values() {
+    local path="$1"
+    shift
+
+    local key
+    local value
+
+    if [ -z "$path" ]; then
+        return
+    fi
+
+    for key in "$@"; do
+        value="$(remote_summary_value "$key" "$path")"
+        printf 'previous_wrapper_%s=%s\n' "$key" "${value:-missing}"
+    done | tee -a "$SUMMARY_FILE"
+}
+
 remote_board_operator_status() {
     local board_file="$REMOTE_REPO/docs/d6-fleet/board.md"
 
@@ -247,10 +264,12 @@ REMOTE_OPERATOR_STATUS="$(remote_board_operator_status)"
 echo "remote_board_operator_status=${REMOTE_OPERATOR_STATUS:-missing}" | tee -a "$SUMMARY_FILE"
 case "${REMOTE_OPERATOR_STATUS:-missing}" in
     missing|-)
+        append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
         echo "result=BLOCKED_REMOTE_OPERATOR_STATUS_MISSING" | tee -a "$SUMMARY_FILE"
         exit 2
         ;;
     *unavailable*|*asleep*|*no-attended-runs*)
+        append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
         echo "result=BLOCKED_REMOTE_OPERATOR_UNAVAILABLE" | tee -a "$SUMMARY_FILE"
         exit 2
         ;;

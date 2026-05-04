@@ -10,9 +10,9 @@ Phone commands: none
 
 The Mac-side attended launcher now copies the remote P-MUSTANG 018 summary's
 board, lock, result, and artifact gate fields into the local summary after a
-remote dry-run or remote early exit. This gives the operator one local artifact
-with the actual execution blockers instead of requiring a separate SSH summary
-lookup before the attended run.
+remote dry-run, remote early exit, or locally blocked execute preflight. This
+gives the operator one local artifact with the actual execution blockers instead
+of requiring a separate SSH summary lookup before the attended run.
 
 The copied fields include:
 
@@ -87,7 +87,26 @@ Also rechecked execute preflight while the operator is unavailable:
 Observed:
 
 ```text
+local_run_dir=/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/20260504T114929Z
 remote_board_operator_status=unavailable-asleep-no-attended-runs
+previous_wrapper_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+previous_wrapper_gate_gap_count=0
+previous_wrapper_board_operator_status=unavailable-asleep-no-attended-runs
+previous_wrapper_board_operator_lane=-
+previous_wrapper_board_powered-hub-keyboard_lane=-
+previous_wrapper_board_build-machine-adb-server_lane=-
+previous_wrapper_board_build-machine-fastboot_lane=-
+previous_wrapper_board_build-machine-usb-p-mustang_lane=-
+previous_wrapper_board_pixel-destructive-write_lane=-
+previous_wrapper_lock_build-machine-adb-server_lane=missing
+previous_wrapper_lock_build-machine-fastboot_lane=missing
+previous_wrapper_lock_build-machine-usb-p-mustang_lane=missing
+previous_wrapper_lock_pixel-destructive-write_lane=missing
+previous_wrapper_p_mustang_stock_oracle_status=pass
+previous_wrapper_probe_init_boot_status=pass
+previous_wrapper_probe_boot_status=pass
+previous_wrapper_stock_init_boot_status=pass
+previous_wrapper_artifact_sha256s_status=pass
 result=BLOCKED_REMOTE_OPERATOR_UNAVAILABLE
 ```
 
