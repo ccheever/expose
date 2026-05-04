@@ -100,14 +100,16 @@ Follow-up build note:
 
 A disjoint thin Kleaf workspace successfully built a Green common/GKI dist from
 the patched `common` worktree plus a defconfig fragment that enables
-`CONFIG_TYPEC_TCPCI_MAXIM=y`. The output kernel contains:
+`CONFIG_TYPEC_TCPCI_MAXIM=y`. A second dist build added
+`--extra_git_project common`, producing the expected dirty stamped kernel
+release `6.6.102-android15-8-g6eb5b2a8c46b-dirty-ab14739656-4k`. The output
+kernel contains:
 
 - `tcpci_maxim.force_usb_comm_capable`
 - `Expose diagnostic forcing usb_comm capable true`
 - `Setting usb_comm capable %s`
 
 The build is still a host-side diagnostic artifact, not a phone-run artifact.
-The thin workspace lacks the canonical checkout's `.repo` SCM metadata, so its
-kernel release string is not stock-like. Before phone use, rebuild or package
-through a route with reviewed stamping/provenance, and only after P-GREEN
-unlock/restore proof plus qualification smoke.
+Before phone use, package through the Pixel `init_boot` wrapper route with this
+stamped kernel provenance, and only after P-GREEN unlock/restore proof plus
+qualification smoke.

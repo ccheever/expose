@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T00:25:40Z
+Updated: 2026-05-04T00:32:18Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -56,7 +56,7 @@ only after restore proof and a short qualification phase.
 | 2026-05-04T00:11:07Z | MAX77759 source plan | ready | `docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md` | Primary Android source confirms TCPM calls the Maxim TCPCI callback that writes vendor USB-switch register `0x93=0x9`; first Green implementation must use the driver/regmap path, not raw userspace SPMI/register writes |
 | 2026-05-04T00:14:17Z | MAX77759 diagnostic patch | applies | `scripts/kernel-patches/pixel-max77759-force-usb-comm-diagnostic.patch` | Added an unapplied source patch for the exact `android15-6.6-2025-10_r22` `tcpci_maxim_core.c`; `git apply --check` passed against the upstream file; no module, boot image, phone command, or approval to run yet |
 | 2026-05-04T00:16:57Z | MAX77759 patched worktree | staged | `/home/ccheever/expose-build/kernel/worktrees/pixel-green-max77759-usbsw-20260504T001614Z` | Created a separate build-machine common-kernel worktree at `6eb5b2a8c46b`, applied the Green diagnostic patch, and saved applied diff sha256 `28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50`; no build or phone command |
-| 2026-05-04T00:25:40Z | MAX77759 common/GKI build | build-only | `docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md` | Thin disjoint Kleaf workspace built the patched common/GKI dist with `CONFIG_TYPEC_TCPCI_MAXIM=y`; `Image.lz4` sha256 `c75d1cd2ab91ffcba278f1e7d0389b4c38072d5b0fa4d179b7895782e90e5f61`; string check found the diagnostic `force_usb_comm_capable` path; not phone-approved because the thin workspace lacks canonical SCM stamping and Green still lacks unlock/restore proof |
+| 2026-05-04T00:32:18Z | MAX77759 common/GKI build | build-only | `docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md` | Thin disjoint Kleaf workspace built the patched common/GKI dist with `CONFIG_TYPEC_TCPCI_MAXIM=y` and `--extra_git_project common`; kernel release `6.6.102-android15-8-g6eb5b2a8c46b-dirty-ab14739656-4k`; `Image.lz4` sha256 `387519b273290945500068655a24ec4bacac4f5921d27d1f09abe07c15d6cd96`; string check found the diagnostic `force_usb_comm_capable` path; not phone-approved because Green still lacks unlock/restore proof and wrapper packaging |
 
 ## Risks
 

@@ -42,7 +42,7 @@ It symlinks the large shared `prebuilts`, `external`, `kernel`, and
 `common-modules` trees, copies only the small Kleaf `build` and `tools` trees,
 and points `common` at the patched Green worktree.
 
-Commands:
+Initial commands:
 
 ```sh
 BUILD_NUMBER=14739656 \
@@ -57,28 +57,46 @@ BUILD_NUMBER=14739656 \
   --destdir=/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/out/dist-p-green-max77759-usbsw-stamped-ab14739656
 ```
 
+That build proved the patch and config compile, but the thin workspace did not
+carry repo metadata, so Kleaf could not stamp SCM status. The final reviewed
+build command adds the Kleaf-supported symlinked-project stamp hint:
+
+```sh
+BUILD_NUMBER=14739656 \
+  tools/bazel run --config=stamp \
+  --extra_git_project common \
+  --defconfig_fragment=//expose/llp0134/p_green_max77759:p_green_max77759_defconfig \
+  //common:kernel_aarch64_dist -- \
+  --destdir=/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/out/dist-p-green-max77759-usbsw-stamped-extra-git-ab14739656
+```
+
 ## Result
 
-The config and full dist build completed successfully.
+The config build, initial dist build, and stamp-corrected dist build completed
+successfully.
 
 - Dist:
-  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/out/dist-p-green-max77759-usbsw-stamped-ab14739656`
+  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/out/dist-p-green-max77759-usbsw-stamped-extra-git-ab14739656`
 - Dist file count: `134`
 - Build log:
-  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/p-green-max77759-dist-build.log`
+  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/p-green-max77759-dist-extra-git-build.log`
 - Summary:
-  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/p-green-max77759-dist-summary.txt`
+  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/p-green-max77759-dist-extra-git-summary.txt`
 - Artifact hashes:
-  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/p-green-max77759-dist-artifacts.sha256`
+  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/p-green-max77759-dist-extra-git-artifacts.sha256`
+- Stable status:
+  `/home/ccheever/expose-build/kernel/workspaces/pixel-green-max77759-usbsw-config-20260504T0026Z/p-green-max77759-extra-git-stable-status.txt`
+- Kernel release:
+  `6.6.102-android15-8-g6eb5b2a8c46b-dirty-ab14739656-4k`
 
 Key output hashes:
 
 ```text
-Image_sha256=3bca71f094454631b6b44cb24d65a0ea850351cbb17c65e350969f3ebe8a4ce6
-Image.lz4_sha256=c75d1cd2ab91ffcba278f1e7d0389b4c38072d5b0fa4d179b7895782e90e5f61
-boot.img_sha256=c19b43649e55eecc7be121342babea84da858204a61bf7b52960c367798e7dd0
-vmlinux_sha256=6327e20af2434733a08cd819abf129b437668bf9a8814139bd0d9f42f98a8bee
-gki-info.txt_sha256=4072eec2a8d2e9598dd1c4b2d1968ee48377e3780744b8326591404df6d45886
+Image_sha256=57534603762b7c54ae5628e5e4e6bf4eb48b6f144228898da3ce64689fe49227
+Image.lz4_sha256=387519b273290945500068655a24ec4bacac4f5921d27d1f09abe07c15d6cd96
+boot.img_sha256=364a44ab4693aba7a34ae9c407b04063241dda4ba745515a6ce489628d9bd998
+vmlinux_sha256=fed0a92d06f26a6782317cc892162f679d9b785517537d345811332f0c0365a1
+gki-info.txt_sha256=3880a9429ce8a98aa80f7963bd9716753c770709e647c68e9fdeeabd6cc75120
 ```
 
 Generated config check:
@@ -97,21 +115,26 @@ Expose diagnostic forcing usb_comm capable true
 Setting usb_comm capable %s
 ```
 
+Stable status check:
+
+```text
+STABLE_SCMVERSIONS {"common": "-g6eb5b2a8c46b-dirty-ab14739656"}
+STABLE_SOURCE_DATE_EPOCHS {"common": "1768788369"}
+```
+
 ## Caveat
 
-The thin workspace does not carry the original `.repo` metadata, so Kleaf
-reported that it could not determine SCM status. The built `gki-info.txt`
-kernel release is `6.6.102-android15-8-4k`, not the stock-like stamped
-`6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k` string from the canonical
-unmodified build. Treat this artifact as proof that the Green diagnostic patch
-and config build cleanly, not as a final phone-run boot image.
+The stamp-corrected build now has an expected dirty SCM string for the patched
+common worktree. It is still not a final phone-run boot image: P-GREEN lacks
+unlock/restore proof, and the D6 route still needs packaging through the Pixel
+`init_boot` wrapper plus a run capsule with restore proof.
 
 ## Next
 
 Before this can become a Green run artifact:
 
 - preserve the source patch and config fragment in a repo script or capsule;
-- decide whether the final build must use the canonical workspace with intact
-  SCM metadata or an equivalent workspace-status override;
+- use `--extra_git_project common` or an equivalent reviewed workspace-status
+  path whenever building from the thin symlinked workspace;
 - package the approved kernel with the existing Pixel `init_boot` wrapper route;
 - wait for P-GREEN unlock/restore proof and qualification smoke.
