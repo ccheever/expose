@@ -5,6 +5,13 @@ Attention: unattended
 Status: source/static only
 Classification: display blocker refinement / no phone run
 
+Follow-up, 2026-05-04T01:56:26Z: the merged-DT/source proof requested by
+this note is recorded in
+`docs/d6-fleet/runs/20260504T015626Z-n-silver-aiqe-selected-dt-static.md`.
+That pass closes AI-scaler for the selected stock `dtb_idx=2` / `dtbo_idx=49`
+boot path unless a live `/proc/device-tree` capture contradicts the static
+parse.
+
 ## Purpose
 
 Re-check the earlier AI-scaler guard. The prior note treated the kernel's lack
