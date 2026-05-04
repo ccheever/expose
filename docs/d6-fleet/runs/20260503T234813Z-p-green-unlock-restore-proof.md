@@ -72,6 +72,7 @@ artifact:
   image_sha256: 7d9d82730ac54306622ca666cd97cc13991a33c05983a9aa75b6b8d4d61f1ab1
   payload_paths:
     - /home/ccheever/projects/expose/scripts/capture-pixel-10-pro-xl-bootloader-state.sh
+    - /home/ccheever/projects/expose/scripts/review-pixel-10-pro-xl-bootloader-state.sh
     - /home/ccheever/projects/expose/scripts/restore-pixel-10-pro-xl-stock.sh
     - /home/ccheever/projects/expose/scripts/review-pixel-10-pro-xl-restore-run.sh
     - /home/ccheever/projects/expose/scripts/collect-pixel-10-pro-xl-device-info.sh
@@ -123,8 +124,16 @@ ANDROID_SERIAL=63180DLCQ000AN \
 FASTBOOT_SERIAL=63180DLCQ000AN \
 EXPECTED_ADB_PRODUCT=mustang \
 EXPECTED_FASTBOOT_PRODUCT=mustang \
-REBOOT_AFTER_CAPTURE=yes \
+REBOOT_AFTER_CAPTURE=no \
 ./scripts/capture-pixel-10-pro-xl-bootloader-state.sh --label p-green-pre-unlock-locked
+
+PRE_UNLOCK_BOOTLOADER_RUN="$(readlink -f /home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/latest)"
+EXPECTED_SERIAL=63180DLCQ000AN \
+EXPECTED_PRODUCT=mustang \
+EXPECTED_UNLOCKED=no \
+EXPECTED_LABEL=p-green-pre-unlock-locked \
+EXPECT_REBOOT_AFTER=no \
+./scripts/review-pixel-10-pro-xl-bootloader-state.sh "$PRE_UNLOCK_BOOTLOADER_RUN"
 
 fastboot -s 63180DLCQ000AN flashing unlock
 # Confirm unlock on the phone. Expect userdata wipe.
@@ -151,6 +160,14 @@ EXPECTED_ADB_PRODUCT=mustang \
 EXPECTED_FASTBOOT_PRODUCT=mustang \
 REBOOT_AFTER_CAPTURE=yes \
 ./scripts/capture-pixel-10-pro-xl-bootloader-state.sh --label p-green-post-restore-unlocked
+
+POST_RESTORE_BOOTLOADER_RUN="$(readlink -f /home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/latest)"
+EXPECTED_SERIAL=63180DLCQ000AN \
+EXPECTED_PRODUCT=mustang \
+EXPECTED_UNLOCKED=yes \
+EXPECTED_LABEL=p-green-post-restore-unlocked \
+EXPECT_REBOOT_AFTER=yes \
+./scripts/review-pixel-10-pro-xl-bootloader-state.sh "$POST_RESTORE_BOOTLOADER_RUN"
 ```
 
 ## Result

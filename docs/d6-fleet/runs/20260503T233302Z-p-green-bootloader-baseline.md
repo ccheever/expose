@@ -50,8 +50,10 @@ artifact:
   label: p-green-locked-bootloader-baseline
   image_path: ""
   image_sha256: ""
-  payload_paths: []
-  payload_sha256: []
+  payload_paths:
+    - /home/ccheever/projects/expose/scripts/capture-pixel-10-pro-xl-bootloader-state.sh
+    - /home/ccheever/projects/expose/scripts/review-pixel-10-pro-xl-bootloader-state.sh
+  payload_sha256: capture immediately before run
   rc_files: []
   module_lists: []
   module_list_sha256: []
@@ -95,6 +97,14 @@ EXPECTED_ADB_PRODUCT=mustang \
 EXPECTED_FASTBOOT_PRODUCT=mustang \
 REBOOT_AFTER_CAPTURE=yes \
 ./scripts/capture-pixel-10-pro-xl-bootloader-state.sh --label p-green-locked
+
+BOOTLOADER_RUN="$(readlink -f /home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/latest)"
+EXPECTED_SERIAL=63180DLCQ000AN \
+EXPECTED_PRODUCT=mustang \
+EXPECTED_UNLOCKED=no \
+EXPECTED_LABEL=p-green-locked \
+EXPECT_REBOOT_AFTER=yes \
+./scripts/review-pixel-10-pro-xl-bootloader-state.sh "$BOOTLOADER_RUN"
 ```
 
 ## Result
