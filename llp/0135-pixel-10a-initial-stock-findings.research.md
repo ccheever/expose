@@ -26,12 +26,16 @@ marker and a `max77759tcpc` supplier wait. The refined `handoff-002` artifact
 reduced the module list to stock-selected Exynos display/USB modules and
 disabled non-`stallion` supplier-bind pokes, but its phone run lost USB before
 ADB evidence and required bootloader recovery before stock `init_boot_b`
-restore. The reviewed `handoff-003` artifact restores the broader first-run
-module closure while keeping supplier-bind pokes disabled, specifically to
-test whether `handoff-002` trimmed away modules needed for Android-side
-evidence. P-LAVENDER still must not run destructive storage work or claim D6
-until visible display text, keyboard input, shell loop, rootfs write/readback,
-reboot/power-cycle persistence, and non-operator reproduction exist.
+restore. `handoff-003` restored the broader first-run module closure while
+keeping supplier-bind pokes disabled; it brought back Android-side marker
+evidence but still stopped before boot completion and had no DRM device node.
+`handoff-004` expanded to a broad stock-order early-display list and is closed
+negative: the phone disappeared from USB before evidence, bootloader fell back
+to slot `a`, and stock recovery required restoring `init_boot_b` and setting
+active slot `b`. P-LAVENDER still must not run destructive storage work or
+claim D6 until visible display text, keyboard input, shell loop, rootfs
+write/readback, reboot/power-cycle persistence, and non-operator reproduction
+exist.
 
 ## Public Preflight
 
@@ -374,6 +378,28 @@ avoids USB role forcing, payloads, and metadata/rootfs writes. The shared
 runner now uses a bounded serial-pinned wait for ADB so a repeat no-USB failure
 does not hang indefinitely.
 
+The `handoff-003` phone run is recorded in
+`docs/d6-fleet/runs/20260504T094838Z-p-lavender-exynos-d1d4-handoff-003-run.md`
+with run directory
+`/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T094838Z`.
+It retained ADB markers with `stage0=1`, `modreq=73`, `modload=46`,
+`modfail=51`, `dispdiag=1`, `dispdefdrm=1`, `dispcard0=0`, `disppanel=0`, and
+`prekbddrm=1`, but `sys.boot_completed` stayed blank and `/dev/dri` was
+absent. Stock `init_boot_b` restore returned Android with `boot_completed=1`.
+
+The follow-up `handoff-004` artifact and phone run are recorded in
+`docs/d6-fleet/runs/20260504T095900Z-p-lavender-exynos-d1d4-handoff-004-artifact-review.md`
+and
+`docs/d6-fleet/runs/20260504T095926Z-p-lavender-exynos-d1d4-handoff-004-run.md`.
+Artifact `handoff-004` used `init_boot.img` SHA
+`779643dc91211fe6279212afda1c98b1e38df81300b192e7fedd2ff15a78e95a` and a
+205-entry stock-order early-display module list, but the phone run produced no
+ADB markers because Lavender disappeared from USB before evidence. Recovery
+confirmed fastboot `current-slot: a`; restoring stock `init_boot_a` did not
+return Android, then restoring stock `init_boot_b`, setting active slot `b`,
+and rebooting restored stock `CP1A.260405.005` Android on `_b`. H004 should not
+be repeated unchanged.
+
 ## Stock Init Boot Component Analysis
 
 Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
@@ -422,10 +448,11 @@ copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
 
 ## Next Updates
 
-1. Run the refined Exynos D1/D4 artifact only after the board assigns
-   build-machine claims and no other lane owns shared ADB/fastboot.
-2. Compare the retry against `handoff-001` for module failures, Android
-   boot-completion, and `card0`/panel/display-subsystem markers.
+1. Keep the next P-LAVENDER step host-only until a narrower H005 artifact is
+   reviewed; H005 must preserve H003's ADB evidence path and avoid H004's
+   broad stock-order no-USB failure.
+2. Use H003/H004 deltas to target one display/supplier question at a time,
+   rather than adding the full stock PMIC/panel/display sequence.
 3. Keep metadata-rootfs writes blocked until visible shell/input proof,
    destructive-write claims, and explicit approval exist.
 4. Promote this LLP to Active only after the Pixel 10a stock, restore,
