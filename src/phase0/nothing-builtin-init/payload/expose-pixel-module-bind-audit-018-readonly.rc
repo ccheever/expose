@@ -66,6 +66,7 @@ list-dir-durable-optional debug_regmap_i2c10_25_t8 /sys/kernel/debug/regmap/10-0
 list-dir-durable-optional debug_regmap_i2c10_22_t8 /sys/kernel/debug/regmap/10-0022 128 /expose-metadata/aconfig/expose-pixel-d4-018-debug-regmap-10-0022-t8.txt
 list-dir-durable-optional debug_tcpm_spmi_t8 /sys/kernel/debug/usb/tcpm-spmi-max77759tcpc 128 /expose-metadata/aconfig/expose-pixel-d4-018-debug-tcpm-spmi-t8.txt
 copy-file-to-durable-optional debug_usb_devices_t8 /sys/kernel/debug/usb/devices /expose-metadata/aconfig/expose-pixel-d4-018-debug-usb-devices-t8.txt 8192
+copy-file-to-durable-optional devices_deferred_t8 /sys/kernel/debug/devices_deferred /expose-metadata/aconfig/expose-pixel-d4-018-devices-deferred-t8.txt 8192
 copy-file-to-durable-optional regmap_tcpc_spmi_name_t8 /sys/kernel/debug/regmap/max77759tcpc-spmi@4/name /expose-metadata/aconfig/expose-pixel-d4-018-regmap-tcpc-spmi-name-t8.txt 256
 copy-file-to-durable-optional regmap_tcpc_spmi_range_t8 /sys/kernel/debug/regmap/max77759tcpc-spmi@4/range /expose-metadata/aconfig/expose-pixel-d4-018-regmap-tcpc-spmi-range-t8.txt 2048
 copy-file-to-durable-optional regmap_spmi_tcpc_name_t8 /sys/kernel/debug/regmap/spmi-max77759tcpc/name /expose-metadata/aconfig/expose-pixel-d4-018-regmap-spmi-tcpc-name-t8.txt 256
@@ -109,6 +110,10 @@ dump-sysfs-to-durable-optional mode1_active_t8 /sys/class/typec/port0/port0.0/mo
 dump-sysfs-to-durable-optional c450_uevent_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/uevent /expose-metadata/aconfig/expose-pixel-d4-018-c450-uevent-t8.txt 512
 dump-sysfs-to-durable-optional c400_nested_uevent_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/uevent /expose-metadata/aconfig/expose-pixel-d4-018-c400-nested-uevent-t8.txt 512
 dump-sysfs-to-durable-optional c400_root_uevent_t8 /sys/devices/platform/c400000.dwc3/uevent /expose-metadata/aconfig/expose-pixel-d4-018-c400-root-uevent-t8.txt 512
+dump-sysfs-to-durable-optional c450_waiting_supplier_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c450-waiting-supplier-t8.txt 64
+dump-sysfs-to-durable-optional c400_nested_waiting_supplier_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c400-nested-waiting-supplier-t8.txt 64
+dump-sysfs-to-durable-optional c400_root_waiting_supplier_t8 /sys/devices/platform/c400000.dwc3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c400-root-waiting-supplier-t8.txt 64
+dump-sysfs-to-durable-optional xhci_waiting_supplier_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-xhci-waiting-supplier-t8.txt 64
 readlink-optional c450_driver_t8 /sys/bus/platform/devices/c450000.usb3/driver /expose-metadata/aconfig/expose-pixel-d4-018-c450-driver-t8.txt 192
 readlink-optional c400_driver_t8 /sys/bus/platform/devices/c400000.dwc3/driver /expose-metadata/aconfig/expose-pixel-d4-018-c400-driver-t8.txt 192
 readlink-optional xhci_driver_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/driver /expose-metadata/aconfig/expose-pixel-d4-018-xhci-driver-t8.txt 192
@@ -116,6 +121,10 @@ readlink-optional role_tcpc_device_t8 /sys/class/usb_role/max77759tcpc-spmi@4-ro
 readlink-optional gcpm_device_t8 /sys/class/power_supply/gcpm/device /expose-metadata/aconfig/expose-pixel-d4-018-gcpm-device-t8.txt 256
 readlink-optional usb_device_t8 /sys/class/power_supply/usb/device /expose-metadata/aconfig/expose-pixel-d4-018-usb-device-t8.txt 256
 readlink-optional tcpm_device_t8 /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/device /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-device-t8.txt 256
+find-path-name-optional waiting_supplier_paths_t8 /sys/devices waiting_for_supplier 128 8 /expose-metadata/aconfig/expose-pixel-d4-018-waiting-supplier-paths-t8.txt
+find-path-name-optional devlinks_supplier_t8 /sys/devices supplier: 256 8 /expose-metadata/aconfig/expose-pixel-d4-018-devlinks-supplier-t8.txt
+find-path-name-optional devlinks_consumer_t8 /sys/devices consumer: 256 8 /expose-metadata/aconfig/expose-pixel-d4-018-devlinks-consumer-t8.txt
+find-path-name-optional typec_mode_paths_t8 /sys/class/typec mode 128 5 /expose-metadata/aconfig/expose-pixel-d4-018-typec-mode-paths-t8.txt
 
 sleep 20
 write-file-durable-text marker_after_wait /expose-metadata/aconfig/expose-pixel-d4-018-module-bind-audit-phase.txt version=1,label=pixel-d4-module-bind-audit-018,phase=after_wait
@@ -138,6 +147,7 @@ list-dir-durable-optional debug_regmap_i2c10_25_t28 /sys/kernel/debug/regmap/10-
 list-dir-durable-optional debug_regmap_i2c10_22_t28 /sys/kernel/debug/regmap/10-0022 128 /expose-metadata/aconfig/expose-pixel-d4-018-debug-regmap-10-0022-t28.txt
 list-dir-durable-optional debug_tcpm_spmi_t28 /sys/kernel/debug/usb/tcpm-spmi-max77759tcpc 128 /expose-metadata/aconfig/expose-pixel-d4-018-debug-tcpm-spmi-t28.txt
 copy-file-to-durable-optional debug_usb_devices_t28 /sys/kernel/debug/usb/devices /expose-metadata/aconfig/expose-pixel-d4-018-debug-usb-devices-t28.txt 8192
+copy-file-to-durable-optional devices_deferred_t28 /sys/kernel/debug/devices_deferred /expose-metadata/aconfig/expose-pixel-d4-018-devices-deferred-t28.txt 8192
 copy-file-to-durable-optional regmap_tcpc_spmi_name_t28 /sys/kernel/debug/regmap/max77759tcpc-spmi@4/name /expose-metadata/aconfig/expose-pixel-d4-018-regmap-tcpc-spmi-name-t28.txt 256
 copy-file-to-durable-optional regmap_tcpc_spmi_range_t28 /sys/kernel/debug/regmap/max77759tcpc-spmi@4/range /expose-metadata/aconfig/expose-pixel-d4-018-regmap-tcpc-spmi-range-t28.txt 2048
 copy-file-to-durable-optional regmap_spmi_tcpc_name_t28 /sys/kernel/debug/regmap/spmi-max77759tcpc/name /expose-metadata/aconfig/expose-pixel-d4-018-regmap-spmi-tcpc-name-t28.txt 256
@@ -160,6 +170,15 @@ dump-sysfs-to-durable-optional role_c450_t28 /sys/class/usb_role/c450000.usb3-ro
 dump-sysfs-to-durable-optional role_tcpc_t28 /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-tcpc-t28.txt 64
 dump-sysfs-to-durable-optional role_eusb_t28 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-eusb-t28.txt 64
 dump-sysfs-to-durable-optional desired_role_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-018-desired-role-t28.txt 64
+dump-sysfs-to-durable-optional mode1_active_t28 /sys/class/typec/port0/port0.0/mode1/active /expose-metadata/aconfig/expose-pixel-d4-018-mode1-active-t28.txt 64
+dump-sysfs-to-durable-optional c450_waiting_supplier_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c450-waiting-supplier-t28.txt 64
+dump-sysfs-to-durable-optional c400_nested_waiting_supplier_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c400-nested-waiting-supplier-t28.txt 64
+dump-sysfs-to-durable-optional c400_root_waiting_supplier_t28 /sys/devices/platform/c400000.dwc3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c400-root-waiting-supplier-t28.txt 64
+dump-sysfs-to-durable-optional xhci_waiting_supplier_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-xhci-waiting-supplier-t28.txt 64
+find-path-name-optional waiting_supplier_paths_t28 /sys/devices waiting_for_supplier 128 8 /expose-metadata/aconfig/expose-pixel-d4-018-waiting-supplier-paths-t28.txt
+find-path-name-optional devlinks_supplier_t28 /sys/devices supplier: 256 8 /expose-metadata/aconfig/expose-pixel-d4-018-devlinks-supplier-t28.txt
+find-path-name-optional devlinks_consumer_t28 /sys/devices consumer: 256 8 /expose-metadata/aconfig/expose-pixel-d4-018-devlinks-consumer-t28.txt
+find-path-name-optional typec_mode_paths_t28 /sys/class/typec mode 128 5 /expose-metadata/aconfig/expose-pixel-d4-018-typec-mode-paths-t28.txt
 
 # Kmsg filters for load/probe and USB policy state. Keep these bounded and
 # durable so a restored run can be reviewed without another boot.
@@ -181,6 +200,10 @@ kmsg-grep-durable-quiet-optional krole role 32768 256 /expose-metadata/aconfig/e
 kmsg-grep-durable-quiet-optional kdwc3 dwc3 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-dwc3.txt
 kmsg-grep-durable-quiet-optional kxhci xhci 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-xhci.txt
 kmsg-grep-durable-quiet-optional khid hid 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-hid.txt
+kmsg-grep-durable-quiet-optional ksupplier supplier 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-supplier.txt
+kmsg-grep-durable-quiet-optional kdevlink devlink 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-devlink.txt
+kmsg-grep-durable-quiet-optional kaltmode altmode 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-altmode.txt
+kmsg-grep-durable-quiet-optional kdisplayport displayport 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-displayport.txt
 
 write-file-durable-text marker_done /expose-metadata/aconfig/expose-pixel-d4-018-module-bind-audit-phase.txt version=1,label=pixel-d4-module-bind-audit-018,phase=done
 umount-path-optional metadata_rw_done /expose-metadata

@@ -16,10 +16,12 @@ then proved that stock Android has `gcpm`, `usb`, and
 This capsule runs the shared mustang 018 evidence payload on Porcelain itself.
 The payload makes no Type-C, USB-role, charger, userdata, or D6-rootfs changes.
 It captures module/probe/bind state, power supplies, TCPC/MAX77759, Type-C,
-USB-role, DWC3/xHCI, HID/input, bounded kmsg filters, TCPM debugfs logs, and
-MAX77759 regmap debugfs metadata. The result should tell the next Porcelain
-run whether the first missing D4 joint is module/probe bind state, TCPM
-`usb_comm`, DWC3/xHCI transition, or downstream hub enumeration.
+USB-role, DWC3/xHCI, HID/input, bounded kmsg filters, TCPM debugfs logs,
+MAX77759 regmap debugfs metadata, and supplier/deferred-probe/device-link
+signals. The result should tell the next Porcelain run whether the first
+missing D4 joint is module/probe bind state, TCPM `usb_comm`, DWC3/xHCI
+transition, supplier deferral, DisplayPort altmode, or downstream hub
+enumeration.
 
 ## Artifact
 
@@ -27,12 +29,12 @@ run whether the first missing D4 joint is module/probe bind state, TCPM
 - Reviewer wrapper: `scripts/review-p-mustang-module-bind-audit-018.sh`
 - Payload:
   `src/phase0/nothing-builtin-init/payload/expose-pixel-module-bind-audit-018-readonly.rc`
-- Shared mustang `init_boot` artifact:
-  `/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img`
+- P-MUSTANG `init_boot` artifact:
+  `/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-supplier-refresh/init_boot.img`
 - Expected `init_boot` sha256:
-  `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`
+  `308cfe6072debbbed585b8dede0e3b1dbd2a95f8ac270d9d17a12ed4b5d6e231`
 - Expected artifact `SHA256SUMS` sha256:
-  `10c4c2ad4520f77a3fc2a0b417bb4dd89ce35b2ce9cb2b9d117d160323d04a09`
+  `744c337b716583d66f4ed8bc67349e36bb51d7e292ad28832c4d2324bfe4bc01`
 - Stock restore `init_boot` sha256:
   `65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7`
 - P-MUSTANG stock oracle:
@@ -101,8 +103,12 @@ Disproof:
 
 ## Current Status
 
-Prepared only. A local Mac dry-run is expectedly gate-blocked because the
-build-machine image/oracle tree is not present under `/Users/ccheever`.
+Prepared only. The P-MUSTANG-specific supplier refresh artifact was built on
+build-machine and the dry-run gate passed at:
 
-Next P-MUSTANG action: run the dry-run gate on build-machine from a current
-checkout, then request/claim the attended resources if the artifact gates pass.
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T111054Z/summary.txt
+```
+
+Next P-MUSTANG action: wait until the operator is present, then request/claim
+the attended resources if the board queue permits Porcelain.
