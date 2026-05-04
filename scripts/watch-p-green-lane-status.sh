@@ -1,0 +1,197 @@
+#!/bin/bash
+# Expose OS - poll read-only P-GREEN lane status until it changes or times out.
+# @ref LLP 0134#p-green - Green remains blocked until ADB authorization or bootloader transport appears.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/watch-p-green-lane-status.sh [options]
+
+Polls scripts/check-p-green-lane-status.sh and writes per-iteration status
+files plus a final summary. This script does not run adb shell, reboot, flash,
+or start a phone probe.
+
+Options:
+  --status-root DIR       Directory for watch output.
+  --interval-seconds N    Seconds between polls. Default: 300.
+  --max-iterations N      Number of polls before timeout. Default: 12.
+  --baseline-status NAME  Status treated as unchanged.
+                           Default: BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER.
+  -h, --help              Show this help.
+
+Exit status:
+  0  Lane status changed from the baseline status.
+  3  Max iterations reached while still blocked at the baseline status.
+  1  Status checker errored or wrote malformed output.
+  2  Bad command-line usage.
+
+Environment:
+  ANDROID_SERIAL / FASTBOOT_SERIAL   Defaults to P-GREEN serial 63180DLCQ000AN.
+  EXPOSE_BUILD_ROOT                  Defaults to $HOME/expose-build.
+EOF
+}
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status-watch"
+INTERVAL_SECONDS=300
+MAX_ITERATIONS=12
+BASELINE_STATUS=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --status-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-root requires a value." >&2; exit 2; }
+            STATUS_ROOT="$2"
+            shift 2
+            ;;
+        --interval-seconds)
+            [ "$#" -ge 2 ] || { echo "ERROR: --interval-seconds requires a value." >&2; exit 2; }
+            INTERVAL_SECONDS="$2"
+            shift 2
+            ;;
+        --max-iterations)
+            [ "$#" -ge 2 ] || { echo "ERROR: --max-iterations requires a value." >&2; exit 2; }
+            MAX_ITERATIONS="$2"
+            shift 2
+            ;;
+        --baseline-status)
+            [ "$#" -ge 2 ] || { echo "ERROR: --baseline-status requires a value." >&2; exit 2; }
+            BASELINE_STATUS="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+case "$INTERVAL_SECONDS" in
+    ''|*[!0-9]*)
+        echo "ERROR: --interval-seconds must be a non-negative integer." >&2
+        exit 2
+        ;;
+esac
+
+case "$MAX_ITERATIONS" in
+    ''|*[!0-9]*)
+        echo "ERROR: --max-iterations must be a positive integer." >&2
+        exit 2
+        ;;
+esac
+
+if [ "$MAX_ITERATIONS" -le 0 ]; then
+    echo "ERROR: --max-iterations must be greater than zero." >&2
+    exit 2
+fi
+
+RUN_DIR="$STATUS_ROOT/$STAMP"
+SUMMARY_FILE="$RUN_DIR/summary.txt"
+mkdir -p "$RUN_DIR"
+ln -sfn "$STAMP" "$STATUS_ROOT/latest"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+summary_set() {
+    printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
+}
+
+{
+    echo "timestamp_utc=$STAMP"
+    echo "status_root=$STATUS_ROOT"
+    echo "run_dir=$RUN_DIR"
+    echo "interval_seconds=$INTERVAL_SECONDS"
+    echo "max_iterations=$MAX_ITERATIONS"
+    echo "baseline_status=$BASELINE_STATUS"
+    echo "android_serial=${ANDROID_SERIAL:-63180DLCQ000AN}"
+    echo "fastboot_serial=${FASTBOOT_SERIAL:-${ANDROID_SERIAL:-63180DLCQ000AN}}"
+} >"$SUMMARY_FILE"
+
+last_status=missing
+last_status_file=missing
+last_exit_code=missing
+last_recapture_result=missing
+last_qualification_result=missing
+last_max77759_result=missing
+
+iteration=1
+while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
+    iter_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    status_file="$RUN_DIR/p-green-status-$iter_stamp.txt"
+    log_file="$RUN_DIR/p-green-status-$iter_stamp.log"
+
+    set +e
+    "$SCRIPT_DIR/check-p-green-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+    checker_rc=$?
+    set -e
+
+    last_status_file="$status_file"
+    last_exit_code="$checker_rc"
+    if [ -f "$status_file" ]; then
+        last_status="$(summary_value lane_status "$status_file")"
+        last_recapture_result="$(summary_value recapture_result "$status_file")"
+        last_qualification_result="$(summary_value qualification_result "$status_file")"
+        last_max77759_result="$(summary_value max77759_result "$status_file")"
+    else
+        last_status=missing
+        last_recapture_result=missing
+        last_qualification_result=missing
+        last_max77759_result=missing
+    fi
+
+    printf 'iteration=%s checker_rc=%s lane_status=%s recapture_result=%s qualification_result=%s max77759_result=%s status_file=%s\n' \
+        "$iteration" "$checker_rc" "${last_status:-missing}" "${last_recapture_result:-missing}" \
+        "${last_qualification_result:-missing}" "${last_max77759_result:-missing}" "$status_file"
+
+    if [ "$checker_rc" -ne 0 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
+        summary_set final_result ERROR_STATUS_CHECK
+        summary_set final_iteration "$iteration"
+        summary_set final_checker_rc "$checker_rc"
+        summary_set final_lane_status "${last_status:-missing}"
+        summary_set final_status_file "$last_status_file"
+        summary_set exit_status 1
+        exit 1
+    fi
+
+    if [ "$last_status" != "$BASELINE_STATUS" ]; then
+        summary_set final_result STATUS_CHANGED
+        summary_set final_iteration "$iteration"
+        summary_set final_checker_rc "$checker_rc"
+        summary_set final_lane_status "$last_status"
+        summary_set final_recapture_result "$last_recapture_result"
+        summary_set final_qualification_result "$last_qualification_result"
+        summary_set final_max77759_result "$last_max77759_result"
+        summary_set final_status_file "$last_status_file"
+        summary_set exit_status 0
+        exit 0
+    fi
+
+    if [ "$iteration" -lt "$MAX_ITERATIONS" ]; then
+        sleep "$INTERVAL_SECONDS"
+    fi
+    iteration=$((iteration + 1))
+done
+
+summary_set final_result TIMEOUT_BASELINE_STATUS
+summary_set final_iteration "$MAX_ITERATIONS"
+summary_set final_checker_rc "$last_exit_code"
+summary_set final_lane_status "$last_status"
+summary_set final_recapture_result "$last_recapture_result"
+summary_set final_qualification_result "$last_qualification_result"
+summary_set final_max77759_result "$last_max77759_result"
+summary_set final_status_file "$last_status_file"
+summary_set exit_status 3
+exit 3

@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:45:02Z
+Updated: 2026-05-04T02:04:08Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex P-GREEN
 - D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot and `init_boot` artifacts packaged; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
-- Last known transport state: build-machine passive USB inventory at 2026-05-04T01:32:19Z sees Green on USB path `4-1` as `18d1:4ee1` MTP-only with serial `63180DLCQ000AN`; Green is absent from ADB and fastboot
+- Last known transport state: build-machine pinned status check at 2026-05-04T02:02:56Z sees Green on USB path `4-1` as `18d1:4ee1` MTP-only with serial `63180DLCQ000AN`; Green is absent from ADB and fastboot
 
 ## Current Blocker
 
@@ -27,7 +27,7 @@ closed.
 
 ## Next Work
 
-- Next unattended: no further phone work while Green is MTP-only; continue host-side Pixel rootfs planning, wrapper review, and Green MAX77759 run-capsule preparation without touching the phone.
+- Next unattended: no phone work while Green is MTP-only; use `scripts/watch-p-green-lane-status.sh` for read-only polling, and continue only host-side planning/review without touching the phone.
 - Next semi-attended: enable/authorize USB debugging on Green after setup, or place it in bootloader manually, then run `scripts/recapture-p-green-post-restore-state.sh --execute` (or `--execute --mode bootloader`) to capture post-restore stock and unlocked bootloader state.
 - Next attended: after post-restore recaptures pass, run the qualification smoke; be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
@@ -71,6 +71,7 @@ closed.
 | 2026-05-04T01:38:20Z | qualification chain wrapper | ready, dry-run blocked | `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` | Added `scripts/run-p-green-postrestore-qualification-chain.sh` to run recapture, require stock+bootloader recapture PASS, then run/review the common/GKI `init_boot` qualification smoke; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T013922Z` and verified dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/20260504T013937Z` reports `DRY_RUN_BLOCKED_USB_ONLY` while Green remains MTP-only |
 | 2026-05-04T01:41:00Z | MAX77759 handoff wrapper | ready, dry-run gate-blocked | `docs/d6-fleet/runs/20260504T014100Z-p-green-max77759-handoff-wrapper.md` | Added `scripts/run-p-green-max77759-handoff.sh`, a guarded wrapper that verifies qualification PASS, MAX77759/stock image hashes, and an explicit `--attended-hub-ack` before invoking the risky powered-hub handoff; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T014200Z` and verified dry-run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/20260504T014237Z` blocks only on missing `PASS_QUALIFICATION_SMOKE` while all three image hashes pass |
 | 2026-05-04T01:45:02Z | lane status checker | ready, build-machine verified | `docs/d6-fleet/runs/20260504T014502Z-p-green-lane-status-checker.md` | Added `scripts/check-p-green-lane-status.sh`, a read-only status checker that collates recapture, qualification-chain, and MAX77759 dry-run gates into a status file; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T014551Z` and verified status file `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-status/p-green-status-20260504T014613Z.txt` reports `BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` |
+| 2026-05-04T02:04:08Z | lane status watcher | ready, baseline blocked | `docs/d6-fleet/runs/20260504T020408Z-p-green-lane-status-watcher.md` | Added `scripts/watch-p-green-lane-status.sh`, a read-only polling wrapper around the Green status checker; one-iteration build-machine verification kept the baseline `BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with `recapture_result=DRY_RUN_USB_ONLY`, `qualification_result=DRY_RUN_BLOCKED_USB_ONLY`, and `max77759_result=BLOCKED_GATES_INCOMPLETE`; no phone commands beyond existing dry-run/status checks |
 
 ## Risks
 
