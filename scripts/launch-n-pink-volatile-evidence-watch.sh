@@ -19,7 +19,8 @@ Options:
                          start the watcher.
   --force                Allow launch even if a matching screen session exists.
   --session-name NAME    screen session name.
-                         Default: npink-volatile-sgm-003-watch-$STAMP.
+                         Default: npink-$N_PINK_VOLATILE_LABEL-watch-$STAMP,
+                         with unsafe characters replaced.
   --status-root DIR      Watch output root.
                          Default: $EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/n-pink-status-watch.
   --launch-root DIR      Launch log/root directory.
@@ -50,7 +51,11 @@ COLLECTOR_LOG="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/n-pink-volatile-eviden
 INTERVAL_SECONDS=300
 MAX_ITERATIONS=96
 WINDOWS_SSH="${WINDOWS_SSH:-cchee@100.85.26.90}"
-SESSION_NAME="npink-volatile-sgm-003-watch-$STAMP"
+VOLATILE_LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-003}"
+VOLATILE_SHA="${N_PINK_VOLATILE_SHA256:-5ac7c539ab1c1bb5f147db00531d20a5a6430a1adf89f18d53e4f61ceccd1de8}"
+WINDOWS_VOLATILE_PATH="${N_PINK_WINDOWS_VOLATILE_PATH:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-003\\boot.img}"
+VOLATILE_SESSION_SLUG="$(printf '%s' "$VOLATILE_LABEL" | tr -c 'A-Za-z0-9_-' '-' | cut -c1-80)"
+SESSION_NAME="npink-$VOLATILE_SESSION_SLUG-watch-$STAMP"
 FOREGROUND=no
 DRY_RUN=no
 FORCE=no
@@ -152,7 +157,10 @@ matching_screen_sessions() {
     fi
 
     screen -ls 2>/dev/null |
-        awk '/npink-volatile-002-watch|n-pink-volatile-002-watch|npink-volatile-sgm-003-watch|n-pink-volatile-sgm-003-watch/ { print }'
+        awk -v slug="$VOLATILE_SESSION_SLUG" '
+            /npink-volatile-002-watch|n-pink-volatile-002-watch|npink-volatile-sgm-003-watch|n-pink-volatile-sgm-003-watch/ { print; next }
+            index($0, slug) { print }
+        '
 }
 
 require_command awk
@@ -189,15 +197,18 @@ fi
 
 mkdir -p "$STATUS_ROOT" "$LAUNCH_ROOT" "$(dirname "$COLLECTOR_LOG")"
 
-HOOK_SCRIPT="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-collector-hook.sh"
-COMMAND_FILE="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-watch-command.sh"
-LAUNCH_LOG="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-evidence-watch.log"
-SUMMARY_FILE="$LAUNCH_ROOT/$STAMP-n-pink-volatile-sgm-003-evidence-watch-summary.txt"
+HOOK_SCRIPT="$LAUNCH_ROOT/$STAMP-$VOLATILE_SESSION_SLUG-collector-hook.sh"
+COMMAND_FILE="$LAUNCH_ROOT/$STAMP-$VOLATILE_SESSION_SLUG-watch-command.sh"
+LAUNCH_LOG="$LAUNCH_ROOT/$STAMP-$VOLATILE_SESSION_SLUG-evidence-watch.log"
+SUMMARY_FILE="$LAUNCH_ROOT/$STAMP-$VOLATILE_SESSION_SLUG-evidence-watch-summary.txt"
 
 {
     echo "#!/bin/sh"
     echo "set -u"
     printf 'cd %s\n' "$(shell_quote "$REPO_ROOT")"
+    printf 'export N_PINK_VOLATILE_LABEL=%s\n' "$(shell_quote "$VOLATILE_LABEL")"
+    printf 'export N_PINK_VOLATILE_SHA256=%s\n' "$(shell_quote "$VOLATILE_SHA")"
+    printf 'export N_PINK_WINDOWS_VOLATILE_PATH=%s\n' "$(shell_quote "$WINDOWS_VOLATILE_PATH")"
     printf 'collector_log=%s\n' "$(shell_quote "$COLLECTOR_LOG")"
     echo 'scripts/collect-n-pink-volatile-keyboard-evidence.sh --review >>"$collector_log" 2>&1'
     echo 'collector_rc=$?'
@@ -214,6 +225,9 @@ HOOK_COMMAND="sh $(shell_quote "$HOOK_SCRIPT")"
 {
     echo "#!/bin/sh"
     echo "set -eu"
+    printf 'export N_PINK_VOLATILE_LABEL=%s\n' "$(shell_quote "$VOLATILE_LABEL")"
+    printf 'export N_PINK_VOLATILE_SHA256=%s\n' "$(shell_quote "$VOLATILE_SHA")"
+    printf 'export N_PINK_WINDOWS_VOLATILE_PATH=%s\n' "$(shell_quote "$WINDOWS_VOLATILE_PATH")"
     printf 'exec %s \\\n' "$(shell_quote "$WATCH_SCRIPT")"
     printf '  --status-root \\\n'
     printf '  %s \\\n' "$(shell_quote "$STATUS_ROOT")"
@@ -234,6 +248,9 @@ chmod +x "$COMMAND_FILE"
     echo "hook_script=$HOOK_SCRIPT"
     echo "command_file=$COMMAND_FILE"
     echo "session_name=$SESSION_NAME"
+    echo "volatile_label=$VOLATILE_LABEL"
+    echo "volatile_sha256=$VOLATILE_SHA"
+    echo "windows_volatile_path=$WINDOWS_VOLATILE_PATH"
     echo "foreground=$FOREGROUND"
     echo "dry_run=$DRY_RUN"
     echo "force=$FORCE"

@@ -46,7 +46,7 @@ EXPORT_IF_NEEDED=yes
 COPY_BACK=no
 REVIEW=no
 
-LABEL="n-pink-current-keyboard-shell-volatile-sgm-003"
+LABEL="${N_PINK_VOLATILE_LABEL:-n-pink-current-keyboard-shell-volatile-sgm-003}"
 WINDOWS_REPO='C:\Users\cchee\projects\expose'
 
 while [ "$#" -gt 0 ]; do
@@ -177,16 +177,20 @@ fi
 
 drill_count="$(summary_value windows_volatile_drill_count "$WINDOWS_STATUS_FILE")"
 latest_drill="$(summary_value windows_volatile_latest_drill "$WINDOWS_STATUS_FILE")"
+latest_drill_utc="$(summary_value windows_volatile_latest_drill_utc "$WINDOWS_STATUS_FILE")"
 zip_count="$(summary_value windows_volatile_zip_count "$WINDOWS_STATUS_FILE")"
 latest_zip="$(summary_value windows_volatile_latest_zip "$WINDOWS_STATUS_FILE")"
+latest_zip_utc="$(summary_value windows_volatile_latest_zip_utc "$WINDOWS_STATUS_FILE")"
 latest_zip_sha256="$(summary_value windows_volatile_latest_zip_sha256 "$WINDOWS_STATUS_FILE")"
 
 {
     echo "windows_status_file=$WINDOWS_STATUS_FILE"
     echo "windows_volatile_drill_count=${drill_count:-missing}"
     echo "windows_volatile_latest_drill=$latest_drill"
+    echo "windows_volatile_latest_drill_utc=$latest_drill_utc"
     echo "windows_volatile_zip_count=${zip_count:-missing}"
     echo "windows_volatile_latest_zip=$latest_zip"
+    echo "windows_volatile_latest_zip_utc=$latest_zip_utc"
     echo "windows_volatile_latest_zip_sha256=$latest_zip_sha256"
 } >>"$SUMMARY_FILE"
 
@@ -196,9 +200,18 @@ if [ "${drill_count:-0}" = 0 ]; then
     exit 3
 fi
 
+EXPORT_REASON=""
 if [ "${zip_count:-0}" = 0 ]; then
+    EXPORT_REASON=missing_zip
+elif [ -n "$latest_drill_utc" ] && [ -n "$latest_zip_utc" ] &&
+        [ "$latest_zip_utc" \< "$latest_drill_utc" ]; then
+    EXPORT_REASON=zip_older_than_latest_drill
+fi
+
+if [ -n "$EXPORT_REASON" ]; then
     if [ "$EXPORT_IF_NEEDED" != yes ]; then
-        echo "collector_result=DRILL_PRESENT_ZIP_MISSING_EXPORT_DISABLED" >>"$SUMMARY_FILE"
+        echo "collector_result=DRILL_PRESENT_EXPORT_DISABLED" >>"$SUMMARY_FILE"
+        echo "export_reason=$EXPORT_REASON" >>"$SUMMARY_FILE"
         cat "$SUMMARY_FILE"
         exit 1
     fi
@@ -222,6 +235,7 @@ PS
     latest_zip="$(summary_value zip_path "$WINDOWS_EXPORT_FILE")"
     latest_zip_sha256="$(summary_value zip_sha256 "$WINDOWS_EXPORT_FILE")"
     {
+        echo "export_reason=$EXPORT_REASON"
         echo "windows_export_file=$WINDOWS_EXPORT_FILE"
         echo "windows_export_zip=$latest_zip"
         echo "windows_export_zip_sha256=$latest_zip_sha256"
