@@ -35,9 +35,10 @@ Options:
   -h, --help                   Show this help.
 
 Dry-run mode runs the remote P-MUSTANG artifact gate only; it does not speak,
-create board claims, create locks, or touch the phone. Execute mode first checks
-the remote board operator status, then relies on the remote runner to enforce
-current P-MUSTANG board rows and build-machine locks before any phone command.
+create board claims, create locks, or touch the phone. Execute mode first runs
+the no-device attended preflight and writes its blocker summary, then relies on
+the remote runner to re-enforce current P-MUSTANG board rows and build-machine
+locks before any phone command.
 EOF
 }
 
@@ -171,6 +172,17 @@ remote_summary_value() {
     ssh "$BUILD_HOST" "awk -F= -v key=$(remote_quote "$key") '\$1 == key { print substr(\$0, length(key) + 2); exit }' $(remote_quote "$path") 2>/dev/null" 2>/dev/null | tr -d '\r' || true
 }
 
+local_summary_value() {
+    local key="$1"
+    local path="$2"
+
+    if [ -z "$path" ] || [ ! -f "$path" ]; then
+        return
+    fi
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$path" 2>/dev/null | tr -d '\r' || true
+}
+
 append_remote_summary_values() {
     local path="$1"
     shift
@@ -211,6 +223,53 @@ remote_board_operator_status() {
     ssh "$BUILD_HOST" "awk -F: '\$1 == \"Operator status\" { value = substr(\$0, index(\$0, \":\") + 1); gsub(/^[[:space:]]+|[[:space:]]+$/, \"\", value); print value; exit }' $(remote_quote "$board_file") 2>/dev/null" 2>/dev/null | tr -d '\r' || true
 }
 
+run_execute_preflight() {
+    local remote_status_dir="$REMOTE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/$STAMP"
+    local remote_status_file="$remote_status_dir/preflight-status.txt"
+    local remote_cmd
+
+    remote_cmd="cd $(remote_quote "$REMOTE_REPO") && mkdir -p $(remote_quote "$remote_status_dir") && EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT") ./scripts/check-p-mustang-lane-status.sh --status-file $(remote_quote "$remote_status_file")"
+    echo "execute_preflight_remote_command=$remote_cmd" >>"$SUMMARY_FILE"
+    echo "execute_preflight_status_file=$PREFLIGHT_STATUS_FILE" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_log=$PREFLIGHT_LOG" | tee -a "$SUMMARY_FILE"
+
+    set +e
+    ssh "$BUILD_HOST" "$remote_cmd" >"$PREFLIGHT_STATUS_FILE" 2>"$PREFLIGHT_LOG"
+    PREFLIGHT_RC=$?
+    set -e
+
+    echo "execute_preflight_exit_code=$PREFLIGHT_RC" | tee -a "$SUMMARY_FILE"
+
+    if [ -x "$BLOCKER_SUMMARIZER" ]; then
+        "$BLOCKER_SUMMARIZER" "$PREFLIGHT_STATUS_FILE" >"$PREFLIGHT_BLOCKER_SUMMARY" 2>"$PREFLIGHT_BLOCKER_LOG" || {
+            {
+                echo "summary_result=ERROR_SUMMARIZER_FAILED"
+                echo "phone_run_authorized=no"
+                echo "status_file=$PREFLIGHT_STATUS_FILE"
+                echo "summarizer=$BLOCKER_SUMMARIZER"
+            } >"$PREFLIGHT_BLOCKER_SUMMARY"
+        }
+    else
+        {
+            echo "summary_result=ERROR_SUMMARIZER_MISSING"
+            echo "phone_run_authorized=no"
+            echo "status_file=$PREFLIGHT_STATUS_FILE"
+            echo "summarizer=$BLOCKER_SUMMARIZER"
+        } >"$PREFLIGHT_BLOCKER_SUMMARY"
+    fi
+
+    echo "execute_preflight_blocker_summary=$PREFLIGHT_BLOCKER_SUMMARY" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_attended_status=$(local_summary_value mustang_018_attended_preflight_status "$PREFLIGHT_STATUS_FILE")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_gap_count=$(local_summary_value mustang_018_attended_preflight_gap_count "$PREFLIGHT_STATUS_FILE")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_lane_status=$(local_summary_value lane_status "$PREFLIGHT_STATUS_FILE")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_next_action=$(local_summary_value next_p_mustang_action "$PREFLIGHT_STATUS_FILE")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_summary_result=$(local_summary_value summary_result "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_operator_blocker=$(local_summary_value operator_blocker "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_gate_blocker=$(local_summary_value gate_blocker "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_board_claim_blockers=$(local_summary_value board_claim_blockers "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+    echo "execute_preflight_lock_blockers=$(local_summary_value lock_blockers "$PREFLIGHT_BLOCKER_SUMMARY")" | tee -a "$SUMMARY_FILE"
+}
+
 wait_for_hook_sentinel() {
     local deadline=$((SECONDS + HOOK_TIMEOUT_SECONDS))
 
@@ -234,11 +293,16 @@ require_command git
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LOCAL_REPO="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 LOCAL_LAUNCHER_PATH="$SCRIPT_DIR/$(basename "$0")"
+BLOCKER_SUMMARIZER="$SCRIPT_DIR/summarize-p-mustang-018-blocker.sh"
 LOCAL_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_DIR="$LOCAL_ROOT/$STAMP"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
 SSH_LOG="$RUN_DIR/remote-run.log"
+PREFLIGHT_STATUS_FILE="$RUN_DIR/execute-preflight-status.txt"
+PREFLIGHT_LOG="$RUN_DIR/execute-preflight.log"
+PREFLIGHT_BLOCKER_SUMMARY="$RUN_DIR/execute-preflight-blocker-summary.txt"
+PREFLIGHT_BLOCKER_LOG="$RUN_DIR/execute-preflight-blocker-summary.log"
 mkdir -p "$RUN_DIR"
 ln -sfn "$STAMP" "$LOCAL_ROOT/latest"
 
@@ -316,6 +380,7 @@ REMOTE_STATUS_KEYS=(
     echo "remote_output_root=$REMOTE_OUTPUT_ROOT"
     echo "remote_latest_summary=$REMOTE_LATEST_SUMMARY"
     echo "previous_wrapper_summary=$PREVIOUS_WRAPPER_SUMMARY"
+    echo "blocker_summarizer=$BLOCKER_SUMMARIZER"
     echo "boot_sentinel=$BOOT_SENTINEL"
     echo "hub_dwell_seconds=$HUB_DWELL_SECONDS"
     echo "hook_timeout_seconds=$HOOK_TIMEOUT_SECONDS"
@@ -367,6 +432,14 @@ if [ "$EXECUTE" != yes ]; then
         echo "result=DRY_RUN_FAILED_CHECK_LOG" | tee -a "$SUMMARY_FILE"
     fi
     exit "$REMOTE_RC"
+fi
+
+run_execute_preflight
+if [ "$(local_summary_value mustang_018_attended_preflight_status "$PREFLIGHT_STATUS_FILE")" != READY_FOR_018_ATTENDED_EXECUTE ]; then
+    append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
+    echo "result=BLOCKED_REMOTE_ATTENDED_PREFLIGHT" | tee -a "$SUMMARY_FILE"
+    echo "ERROR: remote attended preflight is not ready; inspect $PREFLIGHT_BLOCKER_SUMMARY." >&2
+    exit 2
 fi
 
 REMOTE_OPERATOR_STATUS="$(remote_board_operator_status)"
