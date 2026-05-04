@@ -17100,6 +17100,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 strcmp(argv[10], "stock-mode120-firstframe-sdm-events-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-expected-present-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0 ||
+                strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-atomic-repaint-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-bpp24-reconfigure-real-compact") == 0 ||
                 strcmp(argv[10], "stock-mode120-firstframe-blscale-real-compact") == 0 ||
@@ -17129,14 +17130,22 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 target_options.set_msm_display_early_wakeup = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-real-compact") == 0 ||
-                    strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0) {
+                    strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0 ||
+                    strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-atomic-repaint-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - stock NotifyExpectedPresent uses display/CRTC id plus type 70, not the older connector-only early-EPT probe shape.
                 target_options.set_msm_expected_present_hint = 1;
                 target_options.msm_expected_present_offset_ms = 80;
                 target_options.msm_expected_present_frame_interval_ns = 8333333;
             }
-            if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0) {
+            if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-real-compact") == 0 ||
+                    strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-atomic-repaint-real-compact") == 0) {
                 target_options.set_msm_display_early_wakeup = 1;
+            }
+            if (strcmp(argv[10], "stock-mode120-firstframe-expected-present-early-wakeup-atomic-repaint-real-compact") == 0) {
+                // @ref LLP 0120#d3-display-up-per-lane - Clear 144 reached one transient frame_count under expected-present plus early wakeup; keep that tuple and add real FB_ID flips during the foreground hold.
+                animate_framebuffer = 1;
+                atomic_repaint_pump = 1;
+                post_debugfs_cmd_dma = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-bpp24-real-compact") == 0) {
                 // @ref LLP 0120#d3-display-up-per-lane - isolate stock bpp_mode=24bpp from the pre-disable/reconfigure approximation after Clear 145 left RM engines off.
