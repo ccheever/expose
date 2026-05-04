@@ -1,0 +1,108 @@
+# 20260504T092627Z P-MUSTANG Module/Bind Audit 018 Capsule
+
+Lane: `P-MUSTANG`
+Attention: attended / read-only USB-state payload / temporary init_boot flash
+Status: prepared; not executed
+Classification: Porcelain-only source-backed diagnostic before next D4 change
+
+## Purpose
+
+Get Porcelain closer to D6 without repeating the closed role ladder or the
+reviewed-negative MAX77759 force path. P-MUSTANG 017 reached host/root hubs but
+no downstream hub, HID/input, or `usb_comm=true`. The stock Porcelain USB oracle
+then proved that stock Android has `gcpm`, `usb`, and
+`tcpm-source-psy-spmi-max77759tcpc` present in the normal cable state.
+
+This capsule runs the shared mustang 018 evidence payload on Porcelain itself.
+The payload makes no Type-C, USB-role, charger, userdata, or D6-rootfs changes.
+It captures module/probe/bind state, power supplies, TCPC/MAX77759, Type-C,
+USB-role, DWC3/xHCI, HID/input, bounded kmsg filters, TCPM debugfs logs, and
+MAX77759 regmap debugfs metadata. The result should tell the next Porcelain
+run whether the first missing D4 joint is module/probe bind state, TCPM
+`usb_comm`, DWC3/xHCI transition, or downstream hub enumeration.
+
+## Artifact
+
+- Runner: `scripts/run-p-mustang-module-bind-audit-018.sh`
+- Reviewer wrapper: `scripts/review-p-mustang-module-bind-audit-018.sh`
+- Payload:
+  `src/phase0/nothing-builtin-init/payload/expose-pixel-module-bind-audit-018-readonly.rc`
+- Shared mustang `init_boot` artifact:
+  `/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img`
+- Expected `init_boot` sha256:
+  `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`
+- Expected artifact `SHA256SUMS` sha256:
+  `10c4c2ad4520f77a3fc2a0b417bb4dd89ce35b2ce9cb2b9d117d160323d04a09`
+- Stock restore `init_boot` sha256:
+  `65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7`
+- P-MUSTANG stock oracle:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260504T091104Z-p-mustang-stock-usb-oracle/summary.txt`
+
+## Execution Gate
+
+The default runner mode is a dry run. Phone execution requires:
+
+```sh
+EXPOSE_BUILD_ROOT=/home/ccheever/expose-build \
+  ./scripts/run-p-mustang-module-bind-audit-018.sh --execute --attended-hub-ack
+```
+
+Before that command, the board must assign these resources to `P-MUSTANG`:
+
+- `operator`
+- `powered-hub-keyboard`
+- `build-machine-adb-server`
+- `build-machine-fastboot`
+- `build-machine-usb-p-mustang`
+- `pixel-destructive-write`
+
+The build-machine shared lock root must also contain `lane=P-MUSTANG` owner
+files for:
+
+- `build-machine-adb-server`
+- `build-machine-fastboot`
+- `build-machine-usb-p-mustang`
+- `pixel-destructive-write`
+
+If the board policy treats `/metadata/aconfig` retained evidence as a global
+metadata destructive write, also claim `metadata-destructive-write` before
+execution. The runner itself always records that the payload writes retained
+metadata evidence and temporarily flashes/restores `init_boot`.
+
+## Operator Actions
+
+1. Keep Porcelain on the build-machine direct cable for the serial-pinned flash
+   and boot start.
+2. When the Pixel display reaches the audit/hub window, move Porcelain to the
+   powered hub with keyboard attached.
+3. Observe whether the display changes and whether keyboard LEDs react.
+4. Move Porcelain back to the build-machine cable for fastboot return or
+   recovery. If automatic return fails, use the documented Power+Volume Down
+   bootloader recovery used by 014/017.
+
+## Proof And Disproof
+
+Proof that this diagnostic reopens a Porcelain D4 path:
+
+- retained `expose-pixel-d4-018-*.txt` evidence reaches `phase=done`;
+- reviewer returns `PASS_018_BIND_AUDIT_CLASSIFIED`; and
+- the reviewed evidence shows a new actionable delta against P-MUSTANG 017,
+  such as `gcpm`/TCPC bind present plus `usb_comm=true`, DWC3/xHCI state
+  movement, downstream `1-1`/`2-1`, HID/input, or a specific missing supplier
+  that can be addressed by one source-backed payload change.
+
+Disproof:
+
+- marker missing or not `phase=done`;
+- wrong serial/product or failed stock restore;
+- reviewer reports the same no-downstream/no-HID/no-`usb_comm=true` split with
+  no new missing bind/debugfs signal; or
+- the evidence shows only the already-closed role intent/root-hub state.
+
+## Current Status
+
+Prepared only. A local Mac dry-run is expectedly gate-blocked because the
+build-machine image/oracle tree is not present under `/Users/ccheever`.
+
+Next P-MUSTANG action: run the dry-run gate on build-machine from a current
+checkout, then request/claim the attended resources if the artifact gates pass.
