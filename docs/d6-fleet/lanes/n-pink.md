@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T01:39:51Z
+Updated: 2026-05-04T01:42:19Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -26,7 +26,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 - Next unattended: static review or metadata/rootfs target preparation only; do not touch the phone unattended.
 - Next semi-attended: none for the keyboard shell path; screen/keyboard typing is attended.
 - Next attended: run `bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001` using `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md` after the board claims `operator`, `windows-bench-usb`, `sacrificial-installed-boot`, and `powered-hub-keyboard`; capture whether the visible Expose shell accepts physical USB keyboard commands on the same installed `boot_a` route.
-- Next aggressive/sacrificial: first Pink metadata/rootfs validation only after target sign-off, board destructive-write claim, recovery preflight, and a capsule that does not confuse metadata evidence with D6 shell persistence.
+- Next aggressive/sacrificial: first Pink metadata/rootfs validation only after target sign-off, board destructive-write claim, recovery preflight, and `docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md`.
 - Work explicitly not worth repeating: Pink/Windows same-boot endpoint polish unless it directly enables an installed-mode D6 attempt; broad service-tool exploration unrelated to recovery; destructive writes without target sign-off, board claim, and recovery preflight.
 
 ## Evidence
@@ -48,6 +48,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T01:23:25Z | `n-pink-d6-metadata-rootfs-shell-build-001` | positive build-only, phone blocked | `docs/d6-fleet/runs/20260504T012325Z-n-pink-d6-metadata-rootfs-shell-build-001.md` | Built current-Pink-stock D6 metadata-rootfs shell candidate on Builder 2; SHA `49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61`; not staged to Windows and not approved for phone because it would destructively write `/expose-metadata/d6`. |
 | 2026-05-04T01:35:22Z | `n-pink-d6-completion-auditor` | ready, current evidence fails | `docs/d6-fleet/runs/20260504T013522Z-n-pink-d6-completion-auditor.md` | Added Pink D6 completion auditor plus Nothing metadata-rootfs bundle reviewer; current rootfs-only audit returns `PASS rootfs_bundle_review`, `gap_count=28`, `audit_result=FAIL_D6_INCOMPLETE`, as expected. |
 | 2026-05-04T01:39:51Z | `n-pink-volatile-keyboard-shell-run-capsule` | ready, attended blocked | `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md` | Wrote the exact attended run capsule for the safe volatile keyboard shell: claims, stale-poller preflight, Windows command, physical keyboard sequence, proof/disproof, and post-run review steps. |
+| 2026-05-04T01:42:19Z | `n-pink-metadata-rootfs-destructive-capsule` | blocked destructive capsule | `docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md` | Prepared the later Pink metadata-rootfs destructive capsule with blockers, claims, pre-write snapshot, staging, Windows drill, proof, recovery, and post-run audit requirements; still blocked by volatile keyboard proof, target sign-off, and `metadata-destructive-write`. |
 
 ## Risks
 
