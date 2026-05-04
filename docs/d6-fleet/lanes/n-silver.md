@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-03T23:48:39Z
+Updated: 2026-05-04T00:10:37Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -14,7 +14,7 @@ Agent: Codex N-SILVER lane
 - Risk role: controlled-evidence
 - Restore path: prefer transient `fastboot boot` probes with bounded auto-return; if left in fastboot, serial-pinned `fastboot -s 00339362A000940 reboot`; persistent writes require a separate board decision and reviewed stock restore set
 - Last known good state: Android returned after the clean Silver display runs through the long foreground repaint series; later packet-DCS pulse `123` caused USB disappearance and the lane needs transport confirmation or physical recovery before another phone run
-- Latest unattended artifacts: `149` plane metadata built from `62c1165b9d62b08af53abcea031b709835be5657`, and `150` Silver dim-layer clear built from `12e24089b6e1804e3fe998edcd6e61613da4f43a`; both are build-only and have not run on Silver. The `sv_bl_scale` source hook and Silver target are staged locally as the next build-only candidate.
+- Latest unattended artifacts: `149` plane metadata built from `62c1165b9d62b08af53abcea031b709835be5657`, `150` Silver dim-layer clear built from `12e24089b6e1804e3fe998edcd6e61613da4f43a`, and `151` Silver `sv_bl_scale=65535` built from `cdbcb4f3afb247d503974efd970d511df54678cc`; all are build-only and have not run on Silver.
 
 ## Current Blocker
 
@@ -22,7 +22,7 @@ Silver has narrowed the Nothing display problem below generic KMS tuple selectio
 
 ## Next Work
 
-- Next unattended: build the staged `sv_bl_scale=65535` first-frame target from a clean commit, then keep source-reviewing RM69260 post-kickoff/frame-accounting before spending Silver transport on `149`, `150`, or the `sv_bl_scale` candidate.
+- Next unattended: keep source-reviewing RM69260 post-kickoff/frame-accounting before spending Silver transport on `149`, `150`, or `151`; `151` should remain queued until transport is confirmed and a one-variable run capsule names proof/disproof signals and stop conditions.
 - Next semi-attended: after board claim and atomic locks, run only a serial-pinned passive transport inventory if needed to confirm whether Silver recovered from the packet-DCS instability.
 - Next attended: one-variable Silver display probe only after a capsule names the exact stock side effect, proof/disproof signals, stop conditions, and restore route.
 - Next aggressive/sacrificial: none; Silver is not assigned destructive or installed-mode work.
@@ -42,7 +42,7 @@ Silver has narrowed the Nothing display problem below generic KMS tuple selectio
 | 2026-04-30Txx:xxZ | `123` packet-DCS pulse | useful instability, not clean display success | `docs/nothing-phone-4a-pro-silver-rm69260-acm-run-log.md` | Repeated packet DCS writes succeeded, then Silver disappeared from ACM/ADB/fastboot; raw-DCS `124` must wait for recovery |
 | 2026-05-03T23:36:27Z | `bootimg-d6-silver-drm-rm69260-mode120-plane-meta-acm-149` | build-only artifact ready, not run on phone | `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-silver-drm-rm69260-mode120-plane-meta-acm-149/manifest.txt` | Clean builder checkout at `62c1165b9d62b08af53abcea031b709835be5657`, `repo_dirty=no`, boot SHA-256 `22d3580b466f1e868ea3f558cfad6534a92ad33377a7eb19ae5a9013473a278f`; source hashes: `expose-tool.c` `6bde8bf7...`, Silver RC `ff3228e6...` |
 | 2026-05-03T23:46:26Z | `bootimg-d6-silver-drm-rm69260-mode120-dimlayer-clear-acm-150` | build-only artifact ready, not run on phone | `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-silver-drm-rm69260-mode120-dimlayer-clear-acm-150/manifest.txt` | Clean builder checkout at `12e24089b6e1804e3fe998edcd6e61613da4f43a`, `repo_dirty=no`, boot SHA-256 `4f7ac6b5b5e41864bbc246ebc23c8a4142faf61a7ca97adf796e3886a18d621c`; source hashes: `expose-tool.c` `6bde8bf7...`, Silver RC `9bb3bdb5...` |
-| 2026-05-04T00:01:48Z | `sv_bl_scale` static/source candidate | source hook staged, build pending | `src/phase0/nothing-builtin-init/payload/expose-tool.c`; `src/phase0/nothing-builtin-init/payload/expose-drm-rm69260-mode120-svblscale-silver-target.rc` | Prior Silver evidence proves connector `62` exposes `sv_bl_scale=65535` plus dimming props; stock `msm_drm.ko` strings/log formats name `bl_scale`, `bl_scale_sv`, `dimming_min_bl`, and `sde_dimming_bl_notify`. This stages only the missing `sv_bl_scale` atomic setter and leaves `dimming_bl_lut`/dimming scalar writes out until a safe value/blob shape is source-backed. |
+| 2026-05-04T00:07:48Z | `bootimg-d6-silver-drm-rm69260-mode120-svblscale-acm-151` | build-only artifact ready, not run on phone | `/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-d6-silver-drm-rm69260-mode120-svblscale-acm-151/manifest.txt` | Clean builder checkout at `cdbcb4f3afb247d503974efd970d511df54678cc`, `repo_dirty=no`, boot SHA-256 `9fa128c2dd3de3759761a49e232c4385b63e683101d7bd8e5f9fe2fee143d4e8`; source hashes: `expose-tool.c` `62a34482ff6d6139129f554e08ec3d4417c9f9f6259b60b530d02c73da8876c0`, Silver RC `e5b294c404e76ac64278d8382663d20a527da07c015e15fbb8ef87c92d33c053`. Prior Silver evidence proves connector `62` exposes `sv_bl_scale=65535`; this target writes only that missing atomic property and leaves dimming writes out until a safe value/blob shape is source-backed. |
 
 ## Risks
 

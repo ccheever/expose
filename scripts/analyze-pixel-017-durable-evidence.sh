@@ -1,6 +1,6 @@
 #!/bin/bash
 # Expose OS - Pixel 017 durable evidence analyzer
-# @ref docs/pixel-usb-host-static-findings.md#conditional-post-017-candidate-max77759-usb-data-switch-enable-2026-05-03 - classify the 017 split before choosing a risky successor
+# @ref docs/pixel-usb-host-static-findings.md#post-017-candidate-max77759-usb-data-switch-enable-2026-05-03 - classify the 017 split before choosing a risky successor
 
 set -euo pipefail
 
@@ -102,6 +102,14 @@ value_has() {
     first_value "$name" | grep -E -i -q "$pattern"
 }
 
+value_current_is() {
+    local name="$1"
+    local role="$2"
+
+    first_value "$name" |
+        grep -E -i -q "(^|[[:space:]])\\[$role\\]([[:space:]]|\$)|^$role\$"
+}
+
 count_matching_files() {
     local pattern="$1"
 
@@ -169,7 +177,7 @@ if file_has class-input-t15 'event[1-9]|input[1-9]' ||
     has_keyboard_input=yes
 fi
 
-if value_has typec-data-t60 'host' && value_has typec-power-t60 'source'; then
+if value_current_is typec-data-t60 'host' && value_current_is typec-power-t60 'source'; then
     has_typec_host_source=yes
 fi
 
