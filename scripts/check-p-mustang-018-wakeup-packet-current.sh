@@ -132,6 +132,11 @@ remote_d6_audit_minimum_next_step="$(value_or_missing remote_d6_audit_minimum_ne
 remote_d6_log="$(value_or_missing remote_d6_audit_log "$SUMMARY_FILE")"
 remote_d6_gap_summary_result="$(value_or_missing remote_d6_gap_summary_result "$SUMMARY_FILE")"
 remote_d6_gap_minimum_next_step="$(value_or_missing remote_d6_gap_minimum_next_step "$SUMMARY_FILE")"
+remote_candidate_scan_result="$(value_or_missing remote_candidate_scan_result "$SUMMARY_FILE")"
+remote_candidate_scan_scanned="$(value_or_missing remote_candidate_scan_scanned "$SUMMARY_FILE")"
+remote_candidate_scan_ready="$(value_or_missing remote_candidate_scan_ready "$SUMMARY_FILE")"
+remote_candidate_scan_malformed="$(value_or_missing remote_candidate_scan_malformed "$SUMMARY_FILE")"
+remote_candidate_scan_file="$(value_or_missing remote_candidate_scan_file "$SUMMARY_FILE")"
 local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
 local_packet_summary="$(value_or_missing local_packet_summary "$SUMMARY_FILE")"
 local_d6_gap_file="$(value_or_missing local_d6_audit_gap_file "$SUMMARY_FILE")"
@@ -179,6 +184,7 @@ freshness_gaps=""
 [ "$local_d6_gap_summary_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_summary_file_missing)"
 [ "$remote_d6_audit_minimum_next_step" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_minimum_next_step_missing)"
 [ "$remote_d6_gap_summary_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_gap_summary_missing)"
+[ "$remote_candidate_scan_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_candidate_scan_result_missing)"
 
 if [ -z "$freshness_gaps" ]; then
     freshness_result=CURRENT
@@ -214,6 +220,11 @@ remote_d6_audit_minimum_next_step=$remote_d6_audit_minimum_next_step
 remote_d6_audit_log=$remote_d6_log
 remote_d6_gap_summary_result=$remote_d6_gap_summary_result
 remote_d6_gap_minimum_next_step=$remote_d6_gap_minimum_next_step
+remote_candidate_scan_result=$remote_candidate_scan_result
+remote_candidate_scan_scanned=$remote_candidate_scan_scanned
+remote_candidate_scan_ready=$remote_candidate_scan_ready
+remote_candidate_scan_malformed=$remote_candidate_scan_malformed
+remote_candidate_scan_file=$remote_candidate_scan_file
 local_run_dir=$local_run_dir
 local_packet_summary=$local_packet_summary
 local_packet_summary_exists=$local_packet_summary_exists

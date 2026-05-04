@@ -27,6 +27,8 @@ Options:
                          scripts/print-p-mustang-018-claim-plan.sh
   --blocker-summary CMD Blocker summarizer command. Default:
                          scripts/summarize-p-mustang-018-blocker.sh
+  --candidate-scan CMD  Retained Pixel evidence scanner command. Default:
+                         scripts/scan-p-mustang-replication-candidates.sh
   -h, --help            Show this help.
 
 Environment:
@@ -43,6 +45,7 @@ OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-pa
 STATUS_CHECKER="$SCRIPT_DIR/check-p-mustang-lane-status.sh"
 CLAIM_PLAN="$SCRIPT_DIR/print-p-mustang-018-claim-plan.sh"
 BLOCKER_SUMMARY="$SCRIPT_DIR/summarize-p-mustang-018-blocker.sh"
+CANDIDATE_SCAN="$SCRIPT_DIR/scan-p-mustang-replication-candidates.sh"
 MINUTES=45
 HOLDER="Codex P-MUSTANG"
 SINCE=""
@@ -214,6 +217,11 @@ while [ "$#" -gt 0 ]; do
             BLOCKER_SUMMARY="$2"
             shift 2
             ;;
+        --candidate-scan)
+            [ "$#" -ge 2 ] || { echo "ERROR: --candidate-scan requires a value." >&2; exit 2; }
+            CANDIDATE_SCAN="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -243,6 +251,8 @@ BLOCKER_FILE="$RUN_DIR/blocker-summary.txt"
 BLOCKER_STDERR="$RUN_DIR/blocker-summary-stderr.txt"
 CLAIM_PLAN_FILE="$RUN_DIR/claim-plan.txt"
 CLAIM_PLAN_STDERR="$RUN_DIR/claim-plan-stderr.txt"
+CANDIDATE_SCAN_FILE="$RUN_DIR/retained-candidate-scan.txt"
+CANDIDATE_SCAN_STDERR="$RUN_DIR/retained-candidate-scan-stderr.txt"
 HANDOFF_FILE="$RUN_DIR/operator-handoff.md"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
 D6_GAPS_FILE="$RUN_DIR/d6-audit-gaps.txt"
@@ -287,6 +297,22 @@ set +e
 claim_rc=$?
 set -e
 
+candidate_scan_rc=missing
+if [ -x "$CANDIDATE_SCAN" ]; then
+    set +e
+    "$CANDIDATE_SCAN" >"$CANDIDATE_SCAN_FILE" 2>"$CANDIDATE_SCAN_STDERR"
+    candidate_scan_rc=$?
+    set -e
+else
+    {
+        echo "scan_result=CANDIDATE_SCAN_COMMAND_MISSING"
+        echo "scanned=0"
+        echo "ready=0"
+        echo "malformed=1"
+    } >"$CANDIDATE_SCAN_FILE"
+    echo "ERROR: candidate scanner missing or not executable: $CANDIDATE_SCAN" >"$CANDIDATE_SCAN_STDERR"
+fi
+
 lane_status="$(value_or_missing lane_status "$STATUS_FILE")"
 next_action="$(value_or_missing next_p_mustang_action "$STATUS_FILE")"
 mustang_018_result="$(value_or_missing mustang_018_result "$STATUS_FILE")"
@@ -322,6 +348,13 @@ claim_required_board="$(value_or_missing required_board_resources "$CLAIM_PLAN_F
 claim_required_locks="$(value_or_missing required_lock_resources "$CLAIM_PLAN_FILE")"
 claim_preflight_command="$(value_or_missing preflight_command "$CLAIM_PLAN_FILE")"
 claim_execute_command="$(value_or_missing execute_command "$CLAIM_PLAN_FILE")"
+candidate_scan_result="$(value_or_missing scan_result "$CANDIDATE_SCAN_FILE")"
+candidate_scan_scanned="$(value_or_missing scanned "$CANDIDATE_SCAN_FILE")"
+candidate_scan_ready="$(value_or_missing ready "$CANDIDATE_SCAN_FILE")"
+candidate_scan_malformed="$(value_or_missing malformed "$CANDIDATE_SCAN_FILE")"
+if [ "$candidate_scan_result" = missing ] && [ "$candidate_scan_rc" != missing ]; then
+    candidate_scan_result=ERROR_CANDIDATE_SCAN_FAILED
+fi
 
 if [ "$blocker_result" = READY_FOR_ATTENDED_EXECUTE ] && [ "$status_rc" -eq 0 ]; then
     packet_result=READY_FOR_OPERATOR_CONFIRMATION_AND_ATTENDED_LAUNCHER
@@ -405,6 +438,13 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "claim_plan_required_lock_resources=$claim_required_locks"
     echo "claim_plan_preflight_command=$claim_preflight_command"
     echo "claim_plan_execute_command=$claim_execute_command"
+    echo "candidate_scan_exit_code=$candidate_scan_rc"
+    echo "candidate_scan_result=$candidate_scan_result"
+    echo "candidate_scan_scanned=$candidate_scan_scanned"
+    echo "candidate_scan_ready=$candidate_scan_ready"
+    echo "candidate_scan_malformed=$candidate_scan_malformed"
+    echo "candidate_scan_file=$CANDIDATE_SCAN_FILE"
+    echo "candidate_scan_stderr=$CANDIDATE_SCAN_STDERR"
     echo "status_file=$STATUS_FILE"
     echo "status_stdout=$STATUS_STDOUT"
     echo "status_stderr=$STATUS_STDERR"
@@ -442,6 +482,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - D6 gap file: \`$d6_audit_gap_file\`
 - D6 gap summary: \`$d6_gap_summary_result\`; built-in shell/display \`$d6_gap_bucket_builtin_shell_display\`, USB keyboard \`$d6_gap_bucket_usb_keyboard_input\`, rootfs/persistence \`$d6_gap_bucket_rootfs_persistence\`, recovery/reproduction \`$d6_gap_bucket_recovery_reproduction\`
 - D6 next minimum step: \`$d6_gap_minimum_next_step\`
+- Retained Pixel candidate scan: \`$candidate_scan_result\`; scanned \`$candidate_scan_scanned\`, ready \`$candidate_scan_ready\`, malformed \`$candidate_scan_malformed\`
 
 ## Blockers
 
@@ -456,6 +497,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Blocker summary: \`$BLOCKER_FILE\`
 - D6 audit gaps: \`$D6_GAPS_FILE\`
 - D6 audit gap summary: \`$D6_GAP_SUMMARY_FILE\`
+- Retained candidate scan: \`$CANDIDATE_SCAN_FILE\`
 - Claim plan: \`$CLAIM_PLAN_FILE\`
 - Summary: \`$SUMMARY_FILE\`
 

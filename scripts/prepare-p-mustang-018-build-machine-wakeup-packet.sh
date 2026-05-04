@@ -30,6 +30,9 @@ Options:
   --remote-status-checker CMD    Remote status checker command to pass through
                                   for fixture tests. Default:
                                   ./scripts/check-p-mustang-lane-status.sh.
+  --remote-candidate-scan CMD    Remote retained-evidence scanner command to
+                                  pass through for fixture tests. Default:
+                                  ./scripts/scan-p-mustang-replication-candidates.sh.
   -h, --help                     Show this help.
 
 Environment:
@@ -50,6 +53,7 @@ REMOTE_BUILD_ROOT=/home/ccheever/expose-build
 REMOTE_OUTPUT_ROOT=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets
 LOCAL_OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets"
 REMOTE_STATUS_CHECKER=./scripts/check-p-mustang-lane-status.sh
+REMOTE_CANDIDATE_SCAN=./scripts/scan-p-mustang-replication-candidates.sh
 SYNC_REMOTE=no
 MINUTES=45
 HOLDER="Codex P-MUSTANG"
@@ -147,6 +151,11 @@ while [ "$#" -gt 0 ]; do
             REMOTE_STATUS_CHECKER="$2"
             shift 2
             ;;
+        --remote-candidate-scan)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-candidate-scan requires a value." >&2; exit 2; }
+            REMOTE_CANDIDATE_SCAN="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -173,7 +182,7 @@ remote_cmd="cd $(remote_quote "$REMOTE_REPO") && "
 if [ "$SYNC_REMOTE" = yes ]; then
     remote_cmd+="git fetch --quiet origin main && git merge --ff-only origin/main && "
 fi
-remote_cmd+="P_MUSTANG_WAKEUP_PACKET_STAMP=$(remote_quote "$STAMP") EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT") ./scripts/prepare-p-mustang-018-wakeup-packet.sh --output-root $(remote_quote "$REMOTE_OUTPUT_ROOT") --minutes $(remote_quote "$MINUTES") --holder $(remote_quote "$HOLDER") --status-checker $(remote_quote "$REMOTE_STATUS_CHECKER")"
+remote_cmd+="P_MUSTANG_WAKEUP_PACKET_STAMP=$(remote_quote "$STAMP") EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT") ./scripts/prepare-p-mustang-018-wakeup-packet.sh --output-root $(remote_quote "$REMOTE_OUTPUT_ROOT") --minutes $(remote_quote "$MINUTES") --holder $(remote_quote "$HOLDER") --status-checker $(remote_quote "$REMOTE_STATUS_CHECKER") --candidate-scan $(remote_quote "$REMOTE_CANDIDATE_SCAN")"
 [ -z "$SINCE" ] || remote_cmd+=" --since $(remote_quote "$SINCE")"
 [ -z "$EXPIRES" ] || remote_cmd+=" --expires $(remote_quote "$EXPIRES")"
 
@@ -216,6 +225,11 @@ remote_d6_audit_minimum_next_step="missing"
 remote_d6_log="missing"
 remote_d6_gap_summary_result="missing"
 remote_d6_gap_minimum_next_step="missing"
+remote_candidate_scan_result="missing"
+remote_candidate_scan_scanned="missing"
+remote_candidate_scan_ready="missing"
+remote_candidate_scan_malformed="missing"
+remote_candidate_scan_file="missing"
 remote_source_ref="missing"
 remote_wakeup_packet_command="missing"
 remote_build_machine_wakeup_packet_command="missing"
@@ -229,6 +243,11 @@ if [ -f "$REMOTE_PACKET_SUMMARY" ]; then
     remote_d6_log="$(value_or_missing d6_audit_log "$REMOTE_PACKET_SUMMARY")"
     remote_d6_gap_summary_result="$(value_or_missing d6_gap_summary_result "$REMOTE_PACKET_SUMMARY")"
     remote_d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$REMOTE_PACKET_SUMMARY")"
+    remote_candidate_scan_result="$(value_or_missing candidate_scan_result "$REMOTE_PACKET_SUMMARY")"
+    remote_candidate_scan_scanned="$(value_or_missing candidate_scan_scanned "$REMOTE_PACKET_SUMMARY")"
+    remote_candidate_scan_ready="$(value_or_missing candidate_scan_ready "$REMOTE_PACKET_SUMMARY")"
+    remote_candidate_scan_malformed="$(value_or_missing candidate_scan_malformed "$REMOTE_PACKET_SUMMARY")"
+    remote_candidate_scan_file="$(value_or_missing candidate_scan_file "$REMOTE_PACKET_SUMMARY")"
     remote_source_ref="$(value_or_missing mustang_018_source_ref "$REMOTE_PACKET_SUMMARY")"
     remote_wakeup_packet_command="$(value_or_missing mustang_018_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
     remote_build_machine_wakeup_packet_command="$(value_or_missing mustang_018_build_machine_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
@@ -293,6 +312,11 @@ fi
     echo "remote_d6_audit_log=$remote_d6_log"
     echo "remote_d6_gap_summary_result=$remote_d6_gap_summary_result"
     echo "remote_d6_gap_minimum_next_step=$remote_d6_gap_minimum_next_step"
+    echo "remote_candidate_scan_result=$remote_candidate_scan_result"
+    echo "remote_candidate_scan_scanned=$remote_candidate_scan_scanned"
+    echo "remote_candidate_scan_ready=$remote_candidate_scan_ready"
+    echo "remote_candidate_scan_malformed=$remote_candidate_scan_malformed"
+    echo "remote_candidate_scan_file=$remote_candidate_scan_file"
     echo "remote_stdout=$LOCAL_RUN_DIR/remote-stdout.txt"
     echo "remote_stderr=$LOCAL_RUN_DIR/remote-stderr.txt"
     echo "scp_stderr=$LOCAL_RUN_DIR/scp-stderr.txt"

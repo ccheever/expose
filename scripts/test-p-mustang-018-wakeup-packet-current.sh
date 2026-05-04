@@ -56,6 +56,11 @@ remote_d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_p
 remote_d6_audit_log=/tmp/fixture-d6-audit.txt
 remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE
 remote_d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
+remote_candidate_scan_result=NO_READY_CANDIDATES
+remote_candidate_scan_scanned=2
+remote_candidate_scan_ready=0
+remote_candidate_scan_malformed=0
+remote_candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt
 EOF
 
 set +e
@@ -85,6 +90,8 @@ assert_eq current_sync yes "$(summary_value sync_remote_ok "$OUT_CURRENT")"
 assert_eq current_remote_d6_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$OUT_CURRENT")"
 assert_eq current_remote_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$OUT_CURRENT")"
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
+assert_eq current_candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$OUT_CURRENT")"
+assert_eq current_candidate_ready 0 "$(summary_value remote_candidate_scan_ready "$OUT_CURRENT")"
 assert_eq current_gap_summary yes "$(summary_value local_d6_audit_gap_summary_file_exists "$OUT_CURRENT")"
 assert_eq current_gaps none "$(summary_value freshness_gaps "$OUT_CURRENT")"
 

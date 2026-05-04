@@ -217,6 +217,11 @@ write_current_wakeup_wrapper() {
         echo "remote_d6_audit_log=/tmp/fixture-d6-audit.txt"
         echo "remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE"
         echo "remote_d6_gap_minimum_next_step=$remote_d6_next_step"
+        echo "remote_candidate_scan_result=NO_READY_CANDIDATES"
+        echo "remote_candidate_scan_scanned=2"
+        echo "remote_candidate_scan_ready=0"
+        echo "remote_candidate_scan_malformed=0"
+        echo "remote_candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt"
     } >"$run_dir/local-wrapper-summary.txt"
     ln -sfn "$(basename "$run_dir")" "$packet_root/latest"
 }

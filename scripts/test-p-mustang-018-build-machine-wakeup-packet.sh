@@ -42,6 +42,7 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 FAKE_SSH="$TMP_ROOT/fake-ssh.sh"
 FAKE_SCP="$TMP_ROOT/fake-scp.sh"
 STATUS_CHECKER="$TMP_ROOT/status-checker.sh"
+CANDIDATE_SCAN="$TMP_ROOT/candidate-scan.sh"
 REMOTE_OUTPUT_ROOT="$TMP_ROOT/remote-packets"
 LOCAL_OUTPUT_ROOT="$TMP_ROOT/local-packets"
 STDOUT="$TMP_ROOT/stdout.txt"
@@ -134,6 +135,21 @@ exit 3
 EOF
 chmod +x "$STATUS_CHECKER"
 
+cat >"$CANDIDATE_SCAN" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+cat <<SCAN
+P-MUSTANG replication candidate scan
+scan_summary:
+scanned=2
+ready=0
+malformed=0
+scan_result=NO_READY_CANDIDATES
+SCAN
+exit 3
+EOF
+chmod +x "$CANDIDATE_SCAN"
+
 set +e
 P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T010101Z \
 P_MUSTANG_WRAPPER_SOURCE_REF=fixture-wrapper-source-ref \
@@ -148,6 +164,7 @@ P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
     --remote-output-root "$REMOTE_OUTPUT_ROOT" \
     --local-output-root "$LOCAL_OUTPUT_ROOT" \
     --remote-status-checker "$STATUS_CHECKER" \
+    --remote-candidate-scan "$CANDIDATE_SCAN" \
     --since 2099-01-01T01:01:01Z \
     --minutes 30 \
     >"$STDOUT" 2>"$STDERR"
@@ -185,6 +202,10 @@ assert_eq d6_audit_next attended_018_module_bind_audit_before_rootfs_persistence
 assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value remote_d6_audit_log "$WRAPPER")"
 assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value remote_d6_gap_summary_result "$WRAPPER")"
 assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_gap_minimum_next_step "$WRAPPER")"
+assert_eq candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$WRAPPER")"
+assert_eq candidate_scan_scanned 2 "$(summary_value remote_candidate_scan_scanned "$WRAPPER")"
+assert_eq candidate_scan_ready 0 "$(summary_value remote_candidate_scan_ready "$WRAPPER")"
+assert_eq candidate_scan_malformed 0 "$(summary_value remote_candidate_scan_malformed "$WRAPPER")"
 assert_eq freshness_rc 3 "$(summary_value local_freshness_check_exit_code "$WRAPPER")"
 assert_eq freshness_result STALE_OR_INCOMPLETE "$(summary_value local_packet_freshness_result "$WRAPPER")"
 assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes "$(summary_value local_packet_freshness_gaps "$WRAPPER")"

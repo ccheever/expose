@@ -40,6 +40,7 @@ TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-wakeup-packet-test.XXXXXX")
 trap 'rm -rf "$TMP_ROOT"' EXIT
 
 STATUS_CHECKER="$TMP_ROOT/status-checker.sh"
+CANDIDATE_SCAN="$TMP_ROOT/candidate-scan.sh"
 OUTPUT_ROOT="$TMP_ROOT/packets"
 STDOUT="$TMP_ROOT/stdout.txt"
 STDERR="$TMP_ROOT/stderr.txt"
@@ -109,6 +110,21 @@ exit 3
 EOF
 chmod +x "$STATUS_CHECKER"
 
+cat >"$CANDIDATE_SCAN" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+cat <<SCAN
+P-MUSTANG replication candidate scan
+scan_summary:
+scanned=2
+ready=0
+malformed=0
+scan_result=NO_READY_CANDIDATES
+SCAN
+exit 3
+EOF
+chmod +x "$CANDIDATE_SCAN"
+
 set +e
 P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T000000Z \
 P_MUSTANG_FIXTURE_D6_AUDIT_LOG="$FIXTURE_D6_AUDIT_LOG" \
@@ -118,6 +134,7 @@ P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
     --status-checker "$STATUS_CHECKER" \
     --claim-plan "$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \
     --blocker-summary "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" \
+    --candidate-scan "$CANDIDATE_SCAN" \
     --since 2099-01-01T00:00:00Z \
     --minutes 30 \
     --holder "Codex P-MUSTANG" \
@@ -132,6 +149,7 @@ BLOCKER="$OUTPUT_ROOT/20990101T000000Z/blocker-summary.txt"
 STATUS="$OUTPUT_ROOT/20990101T000000Z/status.txt"
 D6_GAPS="$OUTPUT_ROOT/20990101T000000Z/d6-audit-gaps.txt"
 D6_GAP_SUMMARY="$OUTPUT_ROOT/20990101T000000Z/d6-audit-gap-summary.txt"
+CANDIDATE_SCAN_FILE="$OUTPUT_ROOT/20990101T000000Z/retained-candidate-scan.txt"
 
 assert_eq packet_rc 3 "$rc"
 assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value packet_result "$SUMMARY")"
@@ -167,6 +185,12 @@ assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "
 assert_eq claim_source fixture-current-source-ref "$(summary_value claim_plan_source_ref "$SUMMARY")"
 assert_eq claim_since 2099-01-01T00:00:00Z "$(summary_value claim_plan_since_utc "$SUMMARY")"
 assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires_utc "$SUMMARY")"
+assert_eq candidate_scan_rc 3 "$(summary_value candidate_scan_exit_code "$SUMMARY")"
+assert_eq candidate_scan_result NO_READY_CANDIDATES "$(summary_value candidate_scan_result "$SUMMARY")"
+assert_eq candidate_scan_scanned 2 "$(summary_value candidate_scan_scanned "$SUMMARY")"
+assert_eq candidate_scan_ready 0 "$(summary_value candidate_scan_ready "$SUMMARY")"
+assert_eq candidate_scan_malformed 0 "$(summary_value candidate_scan_malformed "$SUMMARY")"
+assert_eq candidate_scan_file "$CANDIDATE_SCAN_FILE" "$(summary_value candidate_scan_file "$SUMMARY")"
 
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
 [ -f "$CLAIM_PLAN" ] || { echo "FAIL claim plan missing" >&2; exit 1; }
@@ -174,6 +198,7 @@ assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires
 [ -f "$STATUS" ] || { echo "FAIL status missing" >&2; exit 1; }
 [ -f "$D6_GAPS" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
 [ -f "$D6_GAP_SUMMARY" ] || { echo "FAIL D6 gap summary missing" >&2; exit 1; }
+[ -f "$CANDIDATE_SCAN_FILE" ] || { echo "FAIL candidate scan missing" >&2; exit 1; }
 [ "$(readlink "$OUTPUT_ROOT/latest")" = 20990101T000000Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
 
 assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
@@ -183,6 +208,7 @@ assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_inp
 assert_file_contains handoff_d6_audit_next "D6 auditor next step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_d6_summary "D6 gap summary: \`BLOCKED_D6_INCOMPLETE\`" "$HANDOFF"
 assert_file_contains handoff_d6_next "D6 next minimum step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
+assert_file_contains handoff_candidate_scan "Retained Pixel candidate scan: \`NO_READY_CANDIDATES\`" "$HANDOFF"
 assert_file_contains d6_gap_line "GAP   usb_keyboard_candidate" "$D6_GAPS"
 assert_file_contains d6_gap_summary_bucket "d6_gap_bucket_usb_keyboard_input=yes" "$D6_GAP_SUMMARY"
 assert_file_contains handoff_execute "./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$HANDOFF"
