@@ -57,6 +57,7 @@ SINCE=""
 EXPIRES=""
 SSH_COMMAND="${P_MUSTANG_PACKET_SSH_COMMAND:-ssh}"
 SCP_COMMAND="${P_MUSTANG_PACKET_SCP_COMMAND:-scp}"
+FRESHNESS_CHECKER="$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh"
 WRAPPER_SOURCE_REF="${P_MUSTANG_WRAPPER_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
 WRAPPER_SOURCE_REF_STATUS=local_git_head
 if [ -n "${P_MUSTANG_WRAPPER_SOURCE_REF:-}" ]; then
@@ -164,6 +165,8 @@ TMP_LOG_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-build-machine-wakeup.XXXXXX
 REMOTE_STDOUT_TMP="$TMP_LOG_ROOT/remote-stdout.txt"
 REMOTE_STDERR_TMP="$TMP_LOG_ROOT/remote-stderr.txt"
 SCP_STDERR_TMP="$TMP_LOG_ROOT/scp-stderr.txt"
+FRESHNESS_STDOUT_TMP="$TMP_LOG_ROOT/freshness-stdout.txt"
+FRESHNESS_STDERR_TMP="$TMP_LOG_ROOT/freshness-stderr.txt"
 trap 'rm -rf "$TMP_LOG_ROOT"' EXIT
 
 remote_cmd="cd $(remote_quote "$REMOTE_REPO") && "
@@ -291,6 +294,35 @@ fi
     echo "remote_stderr=$LOCAL_RUN_DIR/remote-stderr.txt"
     echo "scp_stderr=$LOCAL_RUN_DIR/scp-stderr.txt"
 } >"$LOCAL_WRAPPER_SUMMARY"
+
+freshness_rc=missing
+if [ -x "$FRESHNESS_CHECKER" ]; then
+    set +e
+    "$FRESHNESS_CHECKER" \
+        --summary "$LOCAL_WRAPPER_SUMMARY" \
+        --expected-source-ref "$WRAPPER_SOURCE_REF" \
+        >"$FRESHNESS_STDOUT_TMP" 2>"$FRESHNESS_STDERR_TMP"
+    freshness_rc=$?
+    set -e
+else
+    {
+        echo "packet_freshness_result=CHECKER_MISSING"
+        echo "freshness_gap_count=1"
+        echo "freshness_gaps=freshness_checker_missing"
+    } >"$FRESHNESS_STDOUT_TMP"
+    echo "ERROR: freshness checker missing or not executable: $FRESHNESS_CHECKER" >"$FRESHNESS_STDERR_TMP"
+fi
+
+cp "$FRESHNESS_STDOUT_TMP" "$LOCAL_RUN_DIR/freshness-check.txt"
+cp "$FRESHNESS_STDERR_TMP" "$LOCAL_RUN_DIR/freshness-check-stderr.txt"
+{
+    echo "local_freshness_check_exit_code=$freshness_rc"
+    echo "local_freshness_check_file=$LOCAL_RUN_DIR/freshness-check.txt"
+    echo "local_freshness_check_stderr=$LOCAL_RUN_DIR/freshness-check-stderr.txt"
+    echo "local_packet_freshness_result=$(value_or_missing packet_freshness_result "$FRESHNESS_STDOUT_TMP")"
+    echo "local_packet_freshness_gap_count=$(value_or_missing freshness_gap_count "$FRESHNESS_STDOUT_TMP")"
+    echo "local_packet_freshness_gaps=$(value_or_missing freshness_gaps "$FRESHNESS_STDOUT_TMP")"
+} >>"$LOCAL_WRAPPER_SUMMARY"
 
 cat "$LOCAL_WRAPPER_SUMMARY"
 

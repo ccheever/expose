@@ -183,14 +183,19 @@ assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(sum
 assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value remote_d6_audit_log "$WRAPPER")"
 assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value remote_d6_gap_summary_result "$WRAPPER")"
 assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_gap_minimum_next_step "$WRAPPER")"
+assert_eq freshness_rc 3 "$(summary_value local_freshness_check_exit_code "$WRAPPER")"
+assert_eq freshness_result STALE_OR_INCOMPLETE "$(summary_value local_packet_freshness_result "$WRAPPER")"
+assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes "$(summary_value local_packet_freshness_gaps "$WRAPPER")"
 
 [ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
+[ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/freshness-check.txt" ] || { echo "FAIL freshness check missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gap-summary.txt" ] || { echo "FAIL D6 gap summary missing" >&2; exit 1; }
 [ "$(readlink "$LOCAL_OUTPUT_ROOT/latest")" = 20990101T010101Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
 
 assert_file_contains stdout_wrapper "local_wrapper_summary=$WRAPPER" "$STDOUT"
+assert_file_contains stdout_freshness "local_packet_freshness_result=STALE_OR_INCOMPLETE" "$STDOUT"
 assert_file_contains packet_status "packet_result=BLOCKED_OPERATOR_OR_CLAIMS" "$PACKET"
 assert_file_contains packet_d6_gap_summary "d6_gap_summary_result=BLOCKED_D6_INCOMPLETE" "$PACKET"
 assert_file_contains packet_d6_gap_unknown "d6_gap_unknown_keys=none" "$PACKET"
