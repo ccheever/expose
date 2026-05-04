@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T09:43:43Z
+Updated: 2026-05-04T09:52:45Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -27,7 +27,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 
 - Next unattended: keep the `usbclosure-displayfallback-006` staged artifact and status evidence current; no unattended phone work.
 - Next semi-attended: none for the current keyboard shell path; screen/keyboard typing is attended.
-- Next attended: after N-CLEAR releases `operator`/`powered-hub-keyboard` and Pink claims are fresh, run `n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006` with `-FastbootWaitSeconds 600`; do not repeat `-sgm-003` or `sgm-modefix-004` unchanged.
+- Next attended: after N-CLEAR releases `operator`/`powered-hub-keyboard` and Pink claims are fresh, run `n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006` using `docs/d6-fleet/runs/20260504T095245Z-n-pink-volatile-sgm-usbclosure-displayfallback-006-run-capsule.md`; use `-FastbootWaitSeconds 600` and do not repeat `-sgm-003` or `sgm-modefix-004` unchanged.
 - Next aggressive/sacrificial: first Pink metadata/rootfs validation only after a distinct volatile shell path passes, target sign-off, board destructive-write claim, recovery preflight, and a refreshed destructive capsule naming `bootimg-d6-pink-current-rm69260-keyboard-shell-sgm-metadata-rootfs-modefix-005` or a successor artifact.
 - Work explicitly not worth repeating: the current `-sgm-003` and `sgm-modefix-004` volatile keyboard-shell runs unchanged; Pink/Windows same-boot endpoint polish unless it directly enables an installed-mode D6 attempt; broad service-tool exploration unrelated to recovery; destructive writes without target sign-off, board claim, and recovery preflight.
 
@@ -79,6 +79,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T09:23:11Z | `n-pink-current-keyboard-shell-volatile-sgm-modefix-004` | negative for D6 shell/input, manual stock restore passed | `docs/d6-fleet/runs/20260504T092311Z-n-pink-volatile-sgm-modefix-004-black-manual-restore.md` / review `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260504T092311Z` | No retained `EXPOSE D6 SHELL` or keyboard command proof; operator reported black screen after Pink returned to Windows. The Windows wrapper timed out (`probe_fastboot_ok=False`, `status=failed`), but PnP later showed serial-pinned bootloader and manual stock `boot_a` restore succeeded. |
 | 2026-05-04T09:26:54Z | `n-pink-post-modefix-004-manual-restore-android` | positive stock recovery check | review `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260504T092654Z` | Fresh passive Windows bench review passed with `gap_count=0`: Pink was Android/ADB on serial `003163628001520`, `sys.boot_completed=1`, slot `_a`, stock fingerprint/kernel, and stock boot image hashes present. |
 | 2026-05-04T09:43:43Z | `n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006-build` | positive build/stage, no phone | `docs/d6-fleet/runs/20260504T094343Z-n-pink-volatile-sgm-usbclosure-displayfallback-006-build-stage.md` | Built and staged a volatile-only Pink SGM shell candidate with the Clear `009` USB/display closure; Windows expanded `boot.img` SHA is `5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074`; read-only status check found no pollers and no matching drill/zip evidence yet. |
+| 2026-05-04T09:52:45Z | `n-pink-volatile-sgm-usbclosure-displayfallback-006-run-capsule` | ready, attended blocked | `docs/d6-fleet/runs/20260504T095245Z-n-pink-volatile-sgm-usbclosure-displayfallback-006-run-capsule.md` | Wrote the exact attended run capsule for the staged `006` volatile artifact: claims/locks, `say` prompts, Windows drill command, longer `FastbootWaitSeconds=600`, keyboard command sequence, proof/disproof, and post-run evidence steps. |
 
 ## Risks
 

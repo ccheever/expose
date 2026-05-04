@@ -1,0 +1,183 @@
+# 20260504T095245Z N-PINK Volatile SGM USB Closure Display Fallback 006 Run Capsule
+
+Lane: `N-PINK`
+Attention: attended
+Status: ready / blocked by active N-CLEAR operator and powered-hub claims
+Classification: installed `boot_a` visible-keyboard convergence run; no metadata write
+
+## Purpose
+
+Run the staged `006` volatile Pink keyboard shell image as the next N-PINK
+phone step. This is a distinct follow-up to the closed `-sgm-003` and
+`sgm-modefix-004` attempts: it keeps the volatile SGM shell payload but adds
+the Clear `009` USB/display closure, HID gadget setup, 13 second payload delay,
+four module-load passes, and expanded USB/PMIC/PHY/xHCI module coverage.
+
+This capsule does not authorize a D6 claim. A positive result can prove only
+visible keyboard-shell input. It still will not prove persistent rootfs
+readback, reboot/power-cycle persistence, or non-operator reproduction.
+
+## Artifact
+
+```text
+windows_label=n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006
+artifact_label=bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006
+boot_img_sha256=5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074
+windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\boot.img
+build_note=docs/d6-fleet/runs/20260504T094343Z-n-pink-volatile-sgm-usbclosure-displayfallback-006-build-stage.md
+phone_payload_writes=volatile /tmp/expose-control only; no /metadata mount
+stock_boot_a_sha256=ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87
+```
+
+## Required Claims
+
+Before touching the phone, reread `docs/d6-fleet/board.md` and claim:
+
+```text
+operator
+windows-bench-usb
+sacrificial-installed-boot
+powered-hub-keyboard
+```
+
+Create matching filesystem locks under `~/.expose/d6-fleet/locks/` with holder
+`Codex N-PINK`, lane `N-PINK`, this capsule as evidence, and a concrete
+expiry. Do not claim `metadata-destructive-write` or `nothing-destructive-write`;
+this image must not write metadata or any persistent partition other than the
+temporary installed `boot_a` flash that the Windows drill restores.
+
+At capsule creation time, N-CLEAR held `operator` and `powered-hub-keyboard`
+until `2026-05-04T10:35:00Z`, so this run must wait for a fresh board handoff.
+
+## Preflight
+
+1. Confirm Pink is physically on the Windows bench and visible as serial
+   `003163628001520`.
+2. Confirm the staged Windows image hash:
+
+   ```powershell
+   (Get-FileHash -Algorithm SHA256 -LiteralPath C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\boot.img).Hash.ToLowerInvariant()
+   ```
+
+3. Confirm no local or Windows stale pollers:
+
+   ```bash
+   scripts/check-n-pink-lane-status.sh --check-windows
+   ```
+
+   Expected pre-run facts:
+
+   ```text
+   windows_volatile_exists=yes
+   windows_volatile_sha256=5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074
+   local_poller_count=0
+   windows_poller_count=0
+   ```
+
+4. Keep Pink on the Windows cable until the Windows wrapper has flashed the
+   probe and rebooted into it. Then move Pink to the powered keyboard hub only
+   when prompted.
+5. Start camera/video capture before the flash. The camera must see the built-in
+   screen and the typed keyboard sequence.
+
+## Operator Prompt
+
+Use `say` only for the physical handoff:
+
+```bash
+say 'N PINK move now. Move Pink from the Windows cable to the powered keyboard hub. Watch the screen. If you see E X P O S E D 6 SHELL, type STATUS enter, MARK PINKD6 enter, READMARK enter, DONE enter. After DONE, move Pink back to the Windows cable.'
+```
+
+If the restore window arrives and the operator has not reported a live D6 shell:
+
+```bash
+say 'N PINK restore window. If you are not actively typing in the D6 shell, move Pink back from the powered hub to the Windows cable now, and tell me what the screen showed.'
+```
+
+## Windows Drill
+
+Run from the Windows bench:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expose\scripts\run-nothing-phone-persistent-boot-a-handoff-drill.ps1 `
+  -Serial 003163628001520 `
+  -Label n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006 `
+  -ProbeImage C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\boot.img `
+  -ExpectedProbeSha256 5209c3c7079bdff2c745e8c1530e3818211c1bbbfa0b18be882966cf717a6074 `
+  -ExpectedProbeResult Fastboot `
+  -FastbootWaitSeconds 600 `
+  -AdbWaitSeconds 300
+```
+
+Do not lower `-FastbootWaitSeconds`: `006` has a 320 second no-handoff dwell
+plus a 13 second payload dispatch delay, so the older 300 second timeout is
+known too short for this artifact.
+
+When the built-in screen shows the D6 shell, type these exact commands on the
+physical keyboard:
+
+```text
+STATUS
+MARK PINKD6
+READMARK
+DONE
+```
+
+## Proof
+
+Positive proof requires all of:
+
+- Camera evidence of the built-in panel showing `EXPOSE D6 SHELL`.
+- Typed `STATUS`, `MARK PINKD6`, `READMARK`, and `DONE` visible on-screen.
+- `MARK PINKD6` and `READMARK` visibly succeed before `DONE`.
+- The wrapper observes the expected fastboot return.
+- Stock `boot_a` restore returns Android on serial `003163628001520`.
+- Local Windows evidence review passes with `probe_fastboot_ok=True` and
+  `restore_boot_ok=True`.
+
+## Disproof
+
+Treat any of these as a negative or blocked result:
+
+- No built-in Expose shell text.
+- The earlier `EXPOSE D3 DRM` banner appears instead of `EXPOSE D6 SHELL`.
+- Built-in text appears but physical keyboard input is absent.
+- Wrong serial or more than one Windows fastboot/ADB target.
+- Probe image hash mismatch.
+- Restore does not return stock Android.
+- The run needs recovery beyond stock `boot_a` restore.
+
+## Post-Run Evidence
+
+The active watcher
+`npink-n-pink-current-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006-watch-20260504T095017Z`
+should auto-detect the matching drill/zip, but still verify manually.
+
+After the drill and stock restore:
+
+1. Run or confirm:
+
+   ```bash
+   scripts/collect-n-pink-volatile-keyboard-evidence.sh --review
+   scripts/intake-n-pink-volatile-keyboard-result.sh --operator-result <result>
+   ```
+
+2. Record the drill directory, zip path, zip SHA-256, review directory, review
+   `status`, `gap_count`, `probe_fastboot_ok`, and `restore_boot_ok` in a new
+   result note.
+3. Update `docs/d6-fleet/lanes/n-pink.md`, `docs/d6-fleet/board.md`, and
+   `docs/d6-fleet/operator-action-log.md` whether the run passes, fails, or
+   blocks.
+4. Release N-PINK filesystem locks and board claims after stock state or a
+   recovery blocker is documented.
+5. If keyboard input passes, prepare a claimed-run manifest for
+   `scripts/audit-n-pink-d6-completion.sh` that marks only the genuinely proven
+   gates as `yes`. Do not mark rootfs/persistence gates yes from this volatile
+   run.
+
+## Next Gate
+
+Only after this run proves visible keyboard shell input should N-PINK promote a
+Pink metadata-rootfs candidate. The prepared `modefix-005` metadata image still
+requires target sign-off, destructive-write claims, a pre-write metadata
+snapshot, and a refreshed destructive run capsule.
