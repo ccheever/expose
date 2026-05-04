@@ -1056,4 +1056,6 @@ before any device command. The current execute preflight stopped as
 `scripts/review-p-green-module-bind-audit-018.sh` is ready to classify the
 future retained evidence as a positive USB delta, missing power/TCPCI bind
 chain, missing TCPM debugfs review, complete bind chain with the same split, or
-incomplete review bundle.
+incomplete review bundle. The debugfs review fields include log presence,
+mux-host requests, PD traffic, explicit `usb_comm capable false`, and positive
+`usb_comm capable true`.

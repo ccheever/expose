@@ -80,7 +80,9 @@ result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 ```
 
 The reviewer now requires the retained debugfs files and reports:
-`tcpm_debug_log_present`, `tcpm_debug_usb_comm_true`, and `usb_comm_true`.
+`tcpm_debug_log_present`, `tcpm_debug_mux_host`,
+`tcpm_debug_pd_traffic`, `tcpm_debug_usb_comm_false`,
+`tcpm_debug_usb_comm_true`, and `usb_comm_true`.
 It still fails cleanly against dry-run-only wrappers and a synthetic complete
 evidence bundle returns `PASS_018_BIND_AUDIT_CLASSIFIED`.
 
