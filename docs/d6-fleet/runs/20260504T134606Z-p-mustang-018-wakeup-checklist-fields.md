@@ -29,4 +29,11 @@ No `adb`, `fastboot`, flash, boot, reboot, USB probe, board claim, lock, or
 bash -n scripts/check-p-mustang-lane-status.sh scripts/watch-p-mustang-build-machine-status.sh
 ./scripts/test-p-mustang-018-attended-preflight.sh
 ./scripts/watch-p-mustang-build-machine-status.sh --max-iterations 1 --interval-seconds 1 --status-root /tmp/p-mustang-wakeup-fields
+/tmp/p-mustang-wakeup-fields/20260504T134812Z/p-mustang-build-machine-status-20260504T134812Z.txt
+/tmp/p-mustang-wakeup-fields/20260504T134812Z/progress.txt
+/tmp/p-mustang-wakeup-fields/20260504T134812Z/summary.txt
 ```
+
+The one-iteration watcher remained at baseline
+`BLOCKED_OPERATOR_UNAVAILABLE_018_READY`; the new fields appeared in the remote
+status file, local progress file, and final summary.
