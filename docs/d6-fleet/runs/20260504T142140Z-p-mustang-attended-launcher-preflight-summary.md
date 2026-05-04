@@ -46,6 +46,30 @@ The remote 018 runner `latest` summary stayed at
 `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T134215Z/summary.txt`,
 the hook sentinel was absent, and no matching remote execute process existed.
 
+After commit and build-machine sync to `a291f60`, the clean launcher path
+without override flags produced the same no-device block:
+
+```text
+./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute --hook-timeout 1
+local_launcher_status_count=0
+remote_ref_status=match
+remote_git_status_count=0
+execute_preflight_attended_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+execute_preflight_gap_count=17
+execute_preflight_summary_result=BLOCKED
+execute_preflight_operator_blocker=yes
+execute_preflight_gate_blocker=no
+execute_preflight_board_claim_blockers=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+execute_preflight_lock_blockers=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+result=BLOCKED_REMOTE_ATTENDED_PREFLIGHT
+```
+
+Clean verification artifact:
+`/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/20260504T142346Z/execute-preflight-blocker-summary.txt`.
+The remote 018 runner `latest` summary remained unchanged at
+`20260504T134215Z`, the hook sentinel was absent, and no matching remote
+execute process existed.
+
 No `adb`, `fastboot`, flash, boot, reboot, USB probe, board claim, lock, or
 `say` command was run.
 
