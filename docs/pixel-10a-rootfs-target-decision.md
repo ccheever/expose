@@ -8,9 +8,10 @@
 
 ## Proposed Decision
 
-**Leading P-LAVENDER D6 rootfs target: `metadata`, with every phone-side write
-blocked until post-restore recaptures, qualification smoke, a write capsule,
-board claims, and explicit operator approval.**
+**Leading P-LAVENDER D6 rootfs target: `metadata`. Post-restore recapture and
+qualification are now closed, but every phone-side write remains blocked until
+board promotion, board claims, a current write capsule, explicit operator
+approval, and D6 display/input proof.**
 
 This is a planning record only. It does not authorize formatting, writing, or
 erasing any Pixel 10a partition.
@@ -29,11 +30,11 @@ Pixel storage lane, so this document deliberately keeps the write gate closed.
 No command in this document authorizes a phone-side write. Before the first
 P-LAVENDER D6 rootfs write:
 
-1. P-LAVENDER must close the post-restore stock Android recapture on serial
-   `5B281JEA315841`, product `stallion`.
-2. P-LAVENDER must close the post-restore unlocked bootloader recapture on the
-   same serial, including current slot and `partition-size:metadata`.
-3. The guarded P-LAVENDER qualification smoke must pass after those recaptures.
+1. The accepted post-restore stock Android recapture on serial
+   `5B281JEA315841`, product `stallion`, must remain current.
+2. The accepted post-restore unlocked bootloader recapture on the same serial,
+   including current slot and `partition-size:metadata`, must remain current.
+3. The accepted guarded P-LAVENDER qualification smoke must remain current.
 4. The board must explicitly keep or promote P-LAVENDER into a role where
    destructive Pixel 10a storage risk is allowed.
 5. A run capsule must name the exact boot image, rootfs bundle, metadata target,
@@ -45,8 +46,17 @@ P-LAVENDER D6 rootfs write:
    recovery-safe semi-attended by a newer board decision.
 8. Charlie must approve this draft or an updated successor.
 
-Until those gates pass, P-LAVENDER storage work remains host-side planning,
+Until the remaining gates pass, P-LAVENDER storage work remains host-side planning,
 artifact review, read-only capture, or dry-run status checking only.
+
+The reviewed Exynos D1/D4 handoff runs on 2026-05-04 did not change this
+gate. The first wrote stage0 diagnostic markers, timed out before Android
+boot-completed, found no `card0`/panel marker, and was restored to stock
+`init_boot_b`. The refined `handoff-002` run lost USB before marker evidence,
+required bootloader recovery, and was also restored to stock `init_boot_b`.
+The reviewed `handoff-003` artifact is still only a reversible `init_boot`
+diagnostic and does not change the storage gate. No metadata or userdata write
+was attempted or approved.
 
 ## Evidence Baseline
 
@@ -93,13 +103,33 @@ Restore evidence:
 - Factory `fastboot-info.txt` includes `if-wipe erase userdata` and
   `if-wipe erase metadata`.
 
-Current transport blocker:
+Post-restore recapture and qualification evidence:
 
-- Fresh status check `20260504T024552Z` still reports
-  `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`,
-  `recapture_result=DRY_RUN_USB_ONLY`, `recapture_adb_state=absent`,
-  `recapture_fastboot_present=no`, and USB sysfs line
-  `path=4-2 vendor=18d1 product_id=4ee1 serial=5B281JEA315841 manufacturer=Google product_name=Pixel 10a`.
+- Recapture run:
+  `/home/ccheever/expose-build/firmware/pixel-10a/post-restore-recapture-runs/20260504T043108Z`
+- Stock Android recapture:
+  `/home/ccheever/expose-build/firmware/pixel-10a/stock-state/20260504T043112Z-p-lavender-post-restore-stock`
+- Bootloader recapture:
+  `/home/ccheever/expose-build/firmware/pixel-10a/bootloader-state/20260504T043113Z-p-lavender-post-restore-unlocked`
+- Recapture result:
+  `PASS_STOCK_AND_BOOTLOADER_RECAPTURED`, bootloader review `pass_count=35`,
+  `gap_count=0`.
+- Qualification run:
+  `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-qualification-chain-runs/20260504T043107Z`
+- Qualification result:
+  `PASS_QUALIFICATION_SMOKE`, smoke review `pass_count=46`, `gap_count=0`.
+- Current restored fingerprint:
+  `google/stallion/stallion:16/CP1A.260405.005/15001963:user/release-keys`
+- Post-restore slot evidence:
+  Android slot `_b`; fastboot current slot `b`.
+
+Current state:
+
+- P-LAVENDER is no longer transport-blocked for post-restore recapture.
+- Stock Android ADB is authorized on serial `5B281JEA315841`.
+- D6 remains incomplete: no no-handoff display text, physical keyboard input,
+  shell loop, rootfs write/readback, reboot/power-cycle persistence, or
+  non-operator reproduction exists.
 
 ## Host-Side Bundle
 
@@ -131,7 +161,7 @@ persistence.
 
 | Candidate | Evidence | Decision |
 | --- | --- | --- |
-| `metadata` | Non-slotted; 64 MiB; maps to `sda10`; factory wipe flow can erase it; reviewed P-LAVENDER rootfs bundle fits under `/expose-metadata/d6`. | Leading target, still blocked. Use only after post-restore recaptures, qualification, capsule, board claims, and approval. |
+| `metadata` | Non-slotted; 64 MiB; maps to `sda10`; factory wipe flow can erase it; reviewed P-LAVENDER rootfs bundle fits under `/expose-metadata/d6`. | Leading target, still blocked. Use only after board promotion, current write capsule, board claims, visible shell/input proof, and explicit approval. |
 | `userdata` | Large non-slotted partition at `sda34`; factory wipe flow can erase it. | Fallback only. It is FBE-coupled, wipes user state, and is not needed for the tiny D6 rootfs. |
 | `super` | Non-slotted dynamic-partition container at `sda33`. | Reject. It owns Android system/vendor/product logical partitions. |
 | Boot chain: `boot`, `init_boot`, `vendor_boot`, `vendor_kernel_boot`, `dtbo`, `vbmeta*`, `pvmfw` | Slotted boot and AVB-sensitive surfaces used for boot experiments and restore. | Reject as rootfs storage. D6 persistence must not live in boot-chain partitions. |
@@ -217,9 +247,9 @@ Pixel 10a metadata is approved for a first destructive S1b write only after:
 - [x] P-LAVENDER stock admission captured by-name storage facts.
 - [x] P-LAVENDER pre-unlock bootloader captured fastboot partition sizes.
 - [x] P-LAVENDER official `CP1A.260405.005` factory restore proof reviewed PASS.
-- [ ] P-LAVENDER post-restore stock Android recapture reviewed PASS.
-- [ ] P-LAVENDER post-restore unlocked bootloader recapture reviewed PASS.
-- [ ] P-LAVENDER qualification smoke reviewed PASS.
+- [x] P-LAVENDER post-restore stock Android recapture reviewed PASS.
+- [x] P-LAVENDER post-restore unlocked bootloader recapture reviewed PASS.
+- [x] P-LAVENDER qualification smoke reviewed PASS.
 - [x] A run capsule names image hashes, bundle hashes, target, board claims,
       stop conditions, pre/post evidence, and rollback.
 - [ ] Charlie has reviewed this doc and recorded approval here.

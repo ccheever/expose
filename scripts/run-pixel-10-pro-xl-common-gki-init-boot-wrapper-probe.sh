@@ -211,18 +211,48 @@ wait_for_fastboot() {
     return 1
 }
 
+record_adb_wait_failure() {
+    local reason="$1"
+    local last_state="$2"
+
+    if [ -z "${SUMMARY_PATH:-}" ]; then
+        return
+    fi
+
+    {
+        echo "adb_wait_result=$reason"
+        echo "adb_wait_last_state=$last_state"
+        echo "adb_wait_fastboot_visible=$(if fastboot_has_target; then echo yes; else echo no; fi)"
+    } >>"$SUMMARY_PATH" 2>/dev/null || true
+}
+
 wait_for_adb_shell() {
     local deadline=$((SECONDS + WAIT_FOR_ADB_SECONDS))
+    local last_state=""
 
-    adb_cmd wait-for-device
     while [ "$SECONDS" -lt "$deadline" ]; do
         if adb_cmd shell true >/dev/null 2>&1; then
             return 0
+        fi
+
+        if fastboot_has_target; then
+            echo "ERROR: Probe did not return to Android; target is visible in fastboot mode." >&2
+            record_adb_wait_failure fastboot "$last_state"
+            exit 1
+        fi
+
+        last_state="$(adb_cmd get-state 2>/dev/null | trim_cr || true)"
+        if [ "$last_state" = "unauthorized" ]; then
+            echo "Waiting for adb authorization prompt to be accepted on the phone..." >&2
         fi
         sleep 1
     done
 
     echo "ERROR: Timed out waiting for adb shell (${WAIT_FOR_ADB_SECONDS}s)." >&2
+    if [ -n "$last_state" ]; then
+        echo "Last adb state observed: $last_state" >&2
+    fi
+    record_adb_wait_failure timeout "$last_state"
     exit 1
 }
 

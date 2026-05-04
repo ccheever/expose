@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T03:11:43Z
+Updated: 2026-05-04T09:36:01Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -8,37 +8,41 @@ Agent: Codex P-LAVENDER lane
 - Device: Pixel 10a Lavender
 - Serial: `5B281JEA315841`
 - Host: `build-machine`
-- Active slot: `_a` from Android property; fastboot current-slot `b` in pre-unlock bootloader capture
-- Stock baseline: `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`
-- D-level reached: stock Android admission, official restore proof, host-only Pixel 10a smoke artifacts, guarded qualification wrappers, and a reviewed host-side D6 rootfs bundle staged; no D6 probes authorized
+- Active slot: post-restore Android slot suffix `_b`; post-restore fastboot current-slot `b`
+- Stock baseline: original admission build `BD6A.251031.001.A4`; current restored build `google/stallion/stallion:16/CP1A.260405.005/15001963:user/release-keys`
+- D-level reached: stock Android admission, official restore proof, post-restore Android/bootloader recapture, guarded Pixel 10a qualification smoke PASS, stock Exynos display/USB inventory, reviewed and run Exynos D1/D4 handoff artifact with stage0 markers, refined Exynos D1/D4 handoff artifact run negative with no USB enumeration before ADB evidence, evidence-retaining `handoff-003` artifact reviewed, and a reviewed host-side D6 rootfs bundle staged; no D6 display/input/rootfs phone probe has passed
 - Risk role: hardware-diversity-after-admission
-- Restore path: official `CP1A.260405.005` factory image restore wrapper passed review; post-restore stock/bootloader captures still pending
-- Last known state: restored stock `CP1A.260405.005` booted far enough to expose Pixel MTP; ADB is not enabled/authorized after wipe
+- Restore path: official `CP1A.260405.005` factory image restore wrapper passed review; qualification smoke restored stock `init_boot_b` and returned to stock Android with ADB `device`
+- Last known state: restored stock `CP1A.260405.005`, ADB-authorized as serial `5B281JEA315841`
 
 ## Current Blocker
 
-P-LAVENDER has passed stock Android identity capture, bootloader-side locked
-baseline, unlock confirmation, and matching official Pixel 10a factory-image
-restore proof. Host-only build work has staged a Pixel 10a source-built
-common/GKI `boot.img` candidate, a `stallion` `init_boot` wrapper candidate,
-and a guarded post-restore qualification chain. Host-only work has also staged
-and reviewed a P-LAVENDER D6 metadata-rootfs bundle. Those artifacts have not
-run on hardware. The latest lane status check passed artifact hash checks and
-stopped at `DRY_RUN_BLOCKED_USB_ONLY`: Lavender is visible as Pixel MTP but
-absent from ADB and fastboot. P-LAVENDER still cannot run D6 probes or custom
-images because post-restore stock Android and bootloader recaptures are
-incomplete and ADB is not enabled/authorized after the wipe. It also must not
-inherit `mustang` assumptions from the Pixel 10 Pro XL lanes because Pixel 10a
-is `stallion` with Tensor G4 / `zumapro` on current evidence.
+P-LAVENDER has closed the admission and qualification blocker: the restored
+phone is ADB-authorized, post-restore stock Android and unlocked bootloader
+recaptures passed, and the guarded common/GKI plus `stallion` `init_boot`
+qualification smoke reviewed PASS. The lane is now blocked on the next real D6
+gates, not transport: it still has no Pixel 10a no-handoff display text, no
+physical keyboard input, no on-screen shell loop, no shell-written metadata
+rootfs marker, no reboot/power-cycle persistence proof, and no non-operator
+recipe. Stock inventory also shows Pixel 10a uses Exynos/Mali display and USB
+surfaces (`exynos_drm`, `panel_gs_staea`, `xhci_exynos`,
+`dwc3_exynos_usb`), so P-LAVENDER must not inherit `mustang` D4/MAX77759
+assumptions. The `handoff-002` refinement changed the failure mode in the wrong
+direction: the phone dropped out of USB before ADB evidence could be captured,
+required manual bootloader recovery, and was then restored to stock
+`init_boot_b`. Do not repeat `handoff-002` unchanged. The next reviewed
+artifact is `handoff-003`, which restores the broader `handoff-001` module
+closure that preserved ADB marker evidence while keeping the stale
+supplier-bind poke disabled.
 
 ## Next Work
 
-- Next unattended: no phone work while P-LAVENDER is MTP-only; use `scripts/watch-p-lavender-lane-status.sh` for read-only polling, keep the D6 manifest template/audit path plus `docs/pixel-10a-rootfs-target-decision.md` current, and keep `scripts/supervise-p-lavender-postrestore-unattended.sh` ready for launch only after shared build-machine ADB/fastboot claims are free or handed off.
-- Next semi-attended: enable/authorize USB debugging on the restored phone, or enter bootloader with Power + Volume Down, then use `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/recapture-p-lavender-post-restore-state.sh --execute`.
-- Next attended: capture post-restore stock Android and post-restore bootloader state; only after those pass, consider the guarded `ANDROID_SERIAL=5B281JEA315841 FASTBOOT_SERIAL=5B281JEA315841 ./scripts/run-p-lavender-postrestore-qualification-chain.sh --execute` smoke chain.
-- Next post-restore qualification: `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`, blocked until post-restore Android/bootloader captures exist and the active slot is captured immediately before the run.
-- Next aggressive/sacrificial: none until admission, restore proof, and qualification smoke pass.
-- Work explicitly not worth repeating: Pixel 10 Pro XL `mustang` D4 probes, `mustang` restore assumptions, destructive writes, or any stage0 boot image before Pixel 10a stock and restore facts exist.
+- Next unattended: wait for board/lock alignment, then run only the reviewed `handoff-003` evidence-retaining discriminator; keep the bounded runner wait, restore stock `init_boot_b`, and stop if USB disappears before evidence again.
+- Next semi-attended: none; no operator action is pending while Lavender is back on stock Android.
+- Next attended: only if the next capsule includes a powered-hub/keyboard or visual observation phase; otherwise operator attention should stay on higher-priority live D6 lanes.
+- Next post-restore qualification: complete; latest result is `PASS_QUALIFICATION_SMOKE`.
+- Next aggressive/sacrificial: none until a reversible Pixel 10a D1/D4 run proves something D6-relevant and the board explicitly promotes Lavender for risk.
+- Work explicitly not worth repeating: Pixel 10 Pro XL `mustang` D4 probes, Green MAX77759 assumptions, destructive writes, or any metadata rootfs write before visible shell/input and explicit approval.
 
 ## Evidence
 
@@ -71,13 +75,22 @@ is `stallion` with Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T03:00:44Z | post-unlock operator-window poll | blocked-usb-only | `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-status-watch/20260504T023538Z/p-lavender-status-20260504T030043Z.txt` | Watcher iteration 6 still saw Lavender as Pixel MTP on USB path `4-2`, serial `5B281JEA315841`, product name `Pixel 10a`, with ADB absent and fastboot absent. |
 | 2026-05-04T03:08:22Z | rootfs source/doc pin | host rootfs review pass; D6 audit fail | `docs/d6-fleet/runs/20260504T030822Z-p-lavender-rootfs-source-doc-pin.md` / `/home/ccheever/expose-build/firmware/pixel-10a/d6-rootfs-bundles/20260504T030822Z-p-lavender-d6-metadata-rootfs-source-doc-pin-001` | Rebuilt the P-LAVENDER metadata-rootfs bundle with `source_ref=601d934caedf0c7d55796c519715fc37c4cd5dc5` and `docs=pixel-10a-rootfs-target-decision.md`. Review passes with `pass_count=42`, `gap_count=0`; D6 audit remains `FAIL_D6_INCOMPLETE`, `gap_count=25`. |
 | 2026-05-04T03:11:43Z | rootfs write capsule | blocked-prepared | `docs/d6-fleet/runs/20260504T031143Z-p-lavender-d6-rootfs-write-capsule.md` | Prepared the future first P-LAVENDER metadata-rootfs write capsule with exact boot/init_boot/rootfs hashes, required board claims, stop conditions, evidence plan, and rollback. It does not approve a write; post-restore recaptures, qualification smoke, board locks, and Charlie approval remain missing. |
+| 2026-05-04T04:31:07Z | qualification smoke | PASS | `docs/d6-fleet/runs/20260504T043107Z-p-lavender-qualification-smoke-pass.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-qualification-chain-runs/20260504T043107Z` | Post-restore recapture passed, the guarded `stallion` qualification smoke reviewed PASS with `pass_count=46`, `gap_count=0`, stock `init_boot_b` was restored, and stock Android returned with ADB `device`. |
+| 2026-05-04T08:15:52Z | stock Exynos display/USB inventory | read-only facts captured | `docs/d6-fleet/runs/20260504T081552Z-p-lavender-stock-exynos-display-usb-inventory.md` / `/home/ccheever/expose-build/firmware/pixel-10a/stock-readonly-inventory/20260504T081552Z-p-lavender-stock-modules-display-usb` | Serial-pinned stock ADB inventory captured `exynos_drm`, `panel_gs_staea`, `panel_boe_nt37290`, `gs_panel`, `xhci_exynos`, `dwc3_exynos_usb`, `tcpci_max77759`, `google_cpm`, 1080x2424 display facts, and USB device-mode role state. |
+| 2026-05-04T08:21:34Z | Exynos D1/D4 capsule | blocked-prepared | `docs/d6-fleet/runs/20260504T082134Z-p-lavender-exynos-d1d4-capsule.md` / `/home/ccheever/expose-build/firmware/pixel-10a/stallion-cp1a-module-inventory/20260504T082134Z-p-lavender-exynos-display-usb-module-inventory` | Host-only factory-image inventory extracted `vendor_kernel_boot`, `vendor_boot` 16K, `vendor_dlkm`, and `system_dlkm` module lists and 52 selected Exynos display/USB module hashes. No phone command was run. |
+| 2026-05-04T08:33:15Z | post-capsule D6 audit | incomplete | `docs/d6-fleet/runs/20260504T083315Z-p-lavender-postcapsule-d6-audit.md` | Host-only audit still reports `FAIL_D6_INCOMPLETE`, `pass_count=6`, `gap_count=25`; the Exynos capsule is prep only and closes no on-phone D6 gate. |
+| 2026-05-04T08:45:18Z | Exynos D1/D4 handoff artifact | reviewed host artifact | `docs/d6-fleet/runs/20260504T084518Z-p-lavender-exynos-d1d4-artifact-review.md` / `/home/ccheever/expose-build/images/p-lavender-exynos-d1d4-handoff-001` | Built and reviewed reversible handoff `init_boot.img` SHA `4604f3513d268c4e45872f0a096693975d872aa396b65aa32bdc2af82545343d`; static review confirms stock `/init` preserved, embedded 73-entry Exynos module dependency-closure list, extra `panel-boe-nt37290.ko`, display/pre-keyboard/status diagnostics, no USB role forcing, no payload, and no metadata/rootfs writes. |
+| 2026-05-04T08:55:36Z | Exynos D1/D4 handoff run | partial diagnostic; stock restored | `docs/d6-fleet/runs/20260504T085536Z-p-lavender-exynos-d1d4-handoff-run.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T084959Z` | Probe wrapper ran and wrote markers (`stage0=1`, `modreq=73`, `modload=48`, `modfail=52`, `dispdiag=1`, `prekbddrm=1`), but `sys.boot_completed` stayed blank, `card0/panel/subsystem` markers were `0`, and the display deferred sample named `11100000.phy_platform:_wait_for_supplier_max77759tcpc_25`; manual stock `init_boot_b` restore returned stock Android with `boot_completed=1` and build id `CP1A.260405.005`. D6 audit remains `FAIL_D6_INCOMPLETE`, `gap_count=25`. |
+| 2026-05-04T09:10:55Z | Exynos D1/D4 refined artifact | reviewed host artifact | `docs/d6-fleet/runs/20260504T091055Z-p-lavender-exynos-d1d4-refined-artifact-review.md` / `/home/ccheever/expose-build/images/p-lavender-exynos-d1d4-handoff-002` | Built and reviewed reversible handoff `init_boot.img` SHA `0a5e0dad1f04b48b518282feb852c5770cde059f97170b900faa2d0e089d7506`; module list reduced to 27 stock-selected Exynos display/USB entries including extra `panel-boe-nt37290.ko`, supplier-bind diagnostics disabled, stock `/init` preserved, and no USB role forcing, payload, or metadata/rootfs write enabled. |
+| 2026-05-04T09:24:06Z | Exynos D1/D4 refined handoff run | negative; no USB enumeration; stock restored | `docs/d6-fleet/runs/20260504T092406Z-p-lavender-exynos-d1d4-handoff-002-run.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T091550Z` | `handoff-002` flashed active `init_boot_b` and temp-booted the common/GKI probe, but Lavender disappeared from ADB, fastboot, and USB sysfs before any marker evidence was captured. The runner was stopped, the operator recovered bootloader manually, and stock `init_boot_b` was flashed back; post-restore Android returned with `sys.boot_completed=1`, build `CP1A.260405.005`, fingerprint `google/stallion/stallion:16/CP1A.260405.005/15001963:user/release-keys`, and slot `_b`. D6 audit remains `FAIL_D6_INCOMPLETE`, `gap_count=25`. |
+| 2026-05-04T09:36:01Z | Exynos D1/D4 handoff 003 artifact | reviewed host artifact | `docs/d6-fleet/runs/20260504T093601Z-p-lavender-exynos-d1d4-handoff-003-artifact-review.md` / `/home/ccheever/expose-build/images/p-lavender-exynos-d1d4-handoff-003` | Built and reviewed reversible handoff `init_boot.img` SHA `9ab0b0d4dbf5940f665bc5eb15c036927c3ce912e6b6f55a758132959fe81a52`; module list restores the 73-entry `handoff-001` closure that preserved ADB marker evidence, supplier-bind diagnostics remain disabled, stock `/init` is preserved, and USB role forcing, payload, metadata/rootfs writes remain disabled. The shared runner now uses a bounded serial-pinned ADB wait. |
 
 ## Risks
 
 - Serial/host: `build-machine` has multiple attached phones; all target commands must pin `5B281JEA315841`.
-- Recovery: official `CP1A.260405.005` factory restore proof passed; post-restore capture proof still needs ADB authorization or bootloader entry.
-- Transport: restored phone is MTP-only from the host perspective; USB debugging must be enabled/authorized before Android captures.
+- Recovery: official `CP1A.260405.005` factory restore proof passed; post-restore recapture and qualification stock restore passed.
+- Transport: current stock Android ADB is authorized, but `build-machine` remains shared; all commands still need serial pinning and board claims.
 - Boot artifacts: staged Pixel 10a boot artifact is public common/GKI source only; no Pixel 10a Tensor G4 device-kernel source tree has been proven.
-- Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; no `mustang` display path should be assumed.
-- Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized before restore proof.
+- Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; stock uses Exynos DRM and `panel_gs_staea` rather than the `mustang`/BMEA path, so no `mustang` display path should be assumed.
+- Input: stock USB is device-mode UFP/sink on port0 and stock modules include Exynos DWC3/xHCI plus TCPM/MAX77759 pieces; no powered-hub or keyboard probe is authorized until the first reviewed Pixel 10a handoff artifact run produces a reason to promote Lavender beyond reversible diagnostics.
 - Storage: retained pre-restore/pre-unlock facts show non-slotted `metadata` at `0x4000000` bytes and stock `/dev/block/by-name` mapping, and a source/doc-pinned host-side P-LAVENDER metadata-rootfs bundle is staged/reviewed. `docs/pixel-10a-rootfs-target-decision.md` records `metadata` as a planning target only; no Pixel 10a metadata/userdata write is approved.
