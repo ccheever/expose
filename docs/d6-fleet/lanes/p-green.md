@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T09:35:52Z
+Updated: 2026-05-04T09:40:23Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex P-GREEN
 - D-level reached: admission, locked bootloader baseline, reviewed official restore transcript, post-restore recaptures, qualification smoke, and one attended MAX77759 handoff. The MAX77759 handoff restored stock Android but matched the P-MUSTANG 017 no-downstream/no-HID split, so it is not D4/D6 progress. Pixel D6 metadata-rootfs shell artifacts and the read-only 018 module/bind audit payload/runner remain host-only/staged.
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; the MAX77759 handoff restored stock `init_boot_b` and postrestore evidence shows stock Android boot completed on build `CP1A.260405.005`
-- Last known transport state: postrestore evidence bundle `20260504T043545Z` captured ADB `device`, boot completed, slot `_b`, verified boot `orange`, flash locked `0`; later ad hoc pinned ADB check at 2026-05-04T08:11Z did not find the serial even though build-machine USB still saw Google `18d1:4ee7` devices, so do a fresh board-claimed transport check before any future Green phone command
+- Last known transport state: passive board-claimed build-machine check `20260504T093845Z` captured Green as ADB `device` on USB path `4-1`, product `mustang`, stock CP1A.260405.005, boot completed, slot `_b`, verified boot `orange`, flash locked `0`, and not in fastboot; Green is ready for the later 018 stock-Android ADB preflight once operator/hub/write claims align
 
 ## Current Blocker
 
@@ -93,6 +93,7 @@ stack report `usb_comm=true`, before the next phone run.
 | 2026-05-04T09:03:57Z | module/bind audit 018 TCPM debugfs refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T090357Z-p-green-module-bind-audit-018-debugfs-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T090357Z/summary.txt` | Source review showed TCPM debugfs carries mux and `usb_comm capable` transitions, so the 018 payload now preserves bounded `/sys/kernel/debug/usb/tcpm-*/log` snapshots; refreshed `init_boot.img` sha256 `bf1cd79a2fcc3a911540b00bd13a89223284811d9aa7bb1bb55fd2b69965495c`, `SHA256SUMS` sha256 `af1d23f2eb1622671dd044c10bab41e6c35c31417b7572c480a5850216ec561b`, dry-run `gate_gap_count=0`; no phone command run |
 | 2026-05-04T09:20:29Z | module/bind audit 018 TCPC regmap refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T092029Z-p-green-module-bind-audit-018-regmap-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T092029Z/summary.txt` | Source review confirmed the MAX77759 TCPCI regmap spans `0x00..0x95`, so the 018 payload now preserves non-register regmap debugfs metadata for likely TCPC path names while avoiding live `registers` dumps; refreshed `init_boot.img` sha256 `2cbc3573bb05594d8c0fc1dd4b1ad52c10478d5271830d0c919f470800a010a4`, `SHA256SUMS` sha256 `10c4c2ad4520f77a3fc2a0b417bb4dd89ce35b2ce9cb2b9d117d160323d04a09`, dry-run `gate_gap_count=0`, synthetic reviewer fixture `PASS_018_BIND_AUDIT_CLASSIFIED`; no phone command run |
 | 2026-05-04T09:35:52Z | module/bind audit 018 execute-gate safety refresh | dry-run ready, host-only | `docs/d6-fleet/runs/20260504T092029Z-p-green-module-bind-audit-018-regmap-refresh.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T093552Z/summary.txt` | Tightened `scripts/run-p-green-module-bind-audit-018.sh` so execution requires current P-GREEN board claims and shared locks for build-machine ADB/fastboot/USB plus `pixel-destructive-write`; build-machine dry-run recorded `board_pixel-destructive-write_lane=-`, `lock_pixel-destructive-write_lane=missing`, `gate_gap_count=0`, and `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; no phone command run |
+| 2026-05-04T09:40:23Z | passive Green transport check | pass, stock Android ADB | `docs/d6-fleet/runs/20260504T093845Z-p-green-passive-transport-check.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-passive-transport-checks/20260504T093845Z/summary.txt` | Under short P-GREEN build-machine ADB/fastboot/USB claims, Green was visible as ADB `device`, stock `mustang`, CP1A.260405.005, slot `_b`, boot completed, unlocked/orange, USB path `4-1`, and not fastboot; no reboot, flash, or write |
 
 ## Risks
 
