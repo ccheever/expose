@@ -2,7 +2,7 @@
 
 Lane: `P-GREEN`
 Attention: unattended
-Status: ready, baseline blocked
+Status: running, baseline blocked
 Classification: read-only status/progress observability; no phone payload
 
 ## Purpose
@@ -66,6 +66,28 @@ next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_fo
 
 ## Result
 
-Ready. This does not change Green's blocked state and does not run a phone
-payload. Green remains MTP-only until ADB authorization or bootloader transport
-appears.
+The live P-GREEN supervisor was restarted onto the updated progress format:
+
+```text
+old_pid=1192482
+new_pid=1215316
+boot_log=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/nohup-20260504T025949Z.log
+```
+
+Initial restarted progress:
+
+```text
+supervisor_started_utc=20260504T025949Z
+iteration=1
+lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+recapture_result=DRY_RUN_USB_ONLY
+qualification_result=DRY_RUN_BLOCKED_USB_ONLY
+max77759_result=BLOCKED_GATES_INCOMPLETE
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader
+last_action=none
+```
+
+This does not change Green's blocked state and does not run a phone payload.
+Green remains MTP-only until ADB authorization or bootloader transport appears.
