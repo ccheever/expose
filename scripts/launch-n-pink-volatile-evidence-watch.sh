@@ -162,12 +162,17 @@ require_command sh
 
 WATCH_SCRIPT="$REPO_ROOT/scripts/watch-n-pink-lane-status.sh"
 COLLECT_SCRIPT="$REPO_ROOT/scripts/collect-n-pink-volatile-keyboard-evidence.sh"
+INTAKE_SCRIPT="$REPO_ROOT/scripts/intake-n-pink-volatile-keyboard-result.sh"
 if [ ! -x "$WATCH_SCRIPT" ]; then
     echo "ERROR: Missing executable watcher: $WATCH_SCRIPT" >&2
     exit 1
 fi
 if [ ! -x "$COLLECT_SCRIPT" ]; then
     echo "ERROR: Missing executable collector: $COLLECT_SCRIPT" >&2
+    exit 1
+fi
+if [ ! -x "$INTAKE_SCRIPT" ]; then
+    echo "ERROR: Missing executable intake script: $INTAKE_SCRIPT" >&2
     exit 1
 fi
 
@@ -191,9 +196,16 @@ SUMMARY_FILE="$LAUNCH_ROOT/$STAMP-n-pink-volatile-002-evidence-watch-summary.txt
 
 {
     echo "#!/bin/sh"
-    echo "set -eu"
+    echo "set -u"
     printf 'cd %s\n' "$(shell_quote "$REPO_ROOT")"
-    printf 'exec scripts/collect-n-pink-volatile-keyboard-evidence.sh --review >>%s 2>&1\n' "$(shell_quote "$COLLECTOR_LOG")"
+    printf 'collector_log=%s\n' "$(shell_quote "$COLLECTOR_LOG")"
+    echo 'scripts/collect-n-pink-volatile-keyboard-evidence.sh --review >>"$collector_log" 2>&1'
+    echo 'collector_rc=$?'
+    echo 'latest_summary="$(find "${EXPOSE_BUILD_ROOT:-$HOME/expose-build}/firmware/nothing-4a-pro/n-pink-volatile-evidence" -mindepth 2 -maxdepth 2 -type f -name summary.txt 2>/dev/null | sort | tail -1)"'
+    echo 'if [ -n "$latest_summary" ]; then'
+    echo '    scripts/intake-n-pink-volatile-keyboard-result.sh --collector-summary "$latest_summary" >>"$collector_log" 2>&1'
+    echo 'fi'
+    echo 'exit "$collector_rc"'
 } >"$HOOK_SCRIPT"
 chmod +x "$HOOK_SCRIPT"
 
