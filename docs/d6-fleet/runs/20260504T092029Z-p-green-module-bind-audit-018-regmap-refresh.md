@@ -113,7 +113,7 @@ after a 20 second wait. To make those snapshots meaningful:
    preflight, bootloader entry, the temporary active-slot `init_boot` flash,
    and `fastboot boot`.
 2. The P-GREEN agent should watch the run summary for
-   `fastboot_boot_probe_begin=1` and use `say` when the move is needed. On that
+   `fastboot_boot_probe_done=1` and use `say` when the move is needed. On that
    prompt, move Green promptly from the build-machine cable to the powered
    keyboard hub and leave it there for the payload window.
 3. No keyboard typing is required for 018. Observe only whether the display,

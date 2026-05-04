@@ -446,6 +446,7 @@ PROBE_FLASHED=1
 
 echo "fastboot_boot_probe_begin=1" >>"$SUMMARY_PATH"
 fastboot_cmd boot "$PROBE_BOOT_IMAGE" >>"$SUMMARY_PATH" 2>&1
+echo "fastboot_boot_probe_done=1" >>"$SUMMARY_PATH"
 start_acm_monitor
 
 if wait_for_fastboot_return_with_poll "$WAIT_FOR_FASTBOOT_RETURN_SECONDS"; then
