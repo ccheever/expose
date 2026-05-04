@@ -9,8 +9,8 @@ usage() {
 Usage: scripts/watch-p-mustang-lane-status.sh [options]
 
 Polls scripts/check-p-mustang-lane-status.sh and writes per-iteration status
-files plus a final summary. This script does not flash, reboot, or start a
-phone probe.
+files, a live progress file, and a final summary. This script does not flash,
+reboot, or start a phone probe.
 
 Options:
   --status-root DIR       Directory for watch output.
@@ -111,8 +111,10 @@ fi
 
 RUN_DIR="$STATUS_ROOT/$STAMP"
 SUMMARY_FILE="$RUN_DIR/summary.txt"
+PROGRESS_FILE="$RUN_DIR/progress.txt"
 mkdir -p "$RUN_DIR"
 ln -sfn "$STAMP" "$STATUS_ROOT/latest"
+ln -sfn "$STAMP/progress.txt" "$STATUS_ROOT/latest-progress.txt"
 
 summary_value() {
     local key="$1"
@@ -123,6 +125,30 @@ summary_value() {
 
 summary_set() {
     printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
+}
+
+write_progress() {
+    local progress_tmp="$PROGRESS_FILE.tmp"
+
+    {
+        echo "timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+        echo "watcher_started_utc=$STAMP"
+        echo "status_root=$STATUS_ROOT"
+        echo "run_dir=$RUN_DIR"
+        echo "iteration=$iteration"
+        echo "checker_rc=$checker_rc"
+        echo "lane_status=${last_status:-missing}"
+        echo "green_lane_status=${last_green_lane_status:-missing}"
+        echo "green_recapture_result=${last_green_recapture_result:-missing}"
+        echo "green_qualification_result=${last_green_qualification_result:-missing}"
+        echo "green_max77759_result=${last_green_max77759_result:-missing}"
+        echo "intake_result=${last_intake_result:-missing}"
+        echo "d6_audit_result=${last_d6_audit_result:-missing}"
+        echo "d6_audit_gap_count=${last_d6_audit_gap_count:-missing}"
+        echo "status_file=$last_status_file"
+        echo "log_file=$log_file"
+    } >"$progress_tmp"
+    mv "$progress_tmp" "$PROGRESS_FILE"
 }
 
 run_status_change_command() {
@@ -145,6 +171,7 @@ run_status_change_command() {
         P_MUSTANG_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
         P_MUSTANG_STATUS_FILE="$last_status_file" \
         P_MUSTANG_SUMMARY_FILE="$SUMMARY_FILE" \
+        P_MUSTANG_PROGRESS_FILE="$PROGRESS_FILE" \
         sh -c "$STATUS_CHANGE_COMMAND"
     command_rc=$?
     set -e
@@ -157,6 +184,7 @@ run_status_change_command() {
     echo "timestamp_utc=$STAMP"
     echo "status_root=$STATUS_ROOT"
     echo "run_dir=$RUN_DIR"
+    echo "progress_file=$PROGRESS_FILE"
     echo "interval_seconds=$INTERVAL_SECONDS"
     echo "max_iterations=$MAX_ITERATIONS"
     echo "check_device=$CHECK_DEVICE"
@@ -217,6 +245,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_green_recapture_result:-missing}" "${last_green_qualification_result:-missing}" \
         "${last_green_max77759_result:-missing}" "${last_intake_result:-missing}" \
         "${last_d6_audit_result:-missing}" "${last_d6_audit_gap_count:-missing}" "$status_file"
+    write_progress
 
     if [ "$checker_rc" -eq 1 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
         summary_set final_result ERROR_STATUS_CHECK
