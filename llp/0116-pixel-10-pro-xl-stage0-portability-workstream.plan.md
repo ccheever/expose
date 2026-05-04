@@ -74,6 +74,14 @@ The first M2 artifact is recorded in `docs/pixel-10-pro-xl-stage0-portability-m2
 
 The build-machine artifact lives at `$HOME/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-001/boot.img` and has SHA256 `38ee142ef6b41f0451727d3748b4a517a65bec25333f12d577d3270f1a536218`. Inspection confirms the stock-matching kernel release `6.6.102-android15-8-g6eb5b2a8c46b-ab14739656-4k` and embedded `CONFIG_INITRAMFS_SOURCE="/home/ccheever/expose-build/initramfs/pixel-10-pro-xl-pixel10xl-common-gki-builtin-initramfs-001/root"`.
 
+As of 2026-05-04 the builder also supports `KLEAF_EXTRA_DEFCONFIG_FRAGMENT`
+and `KLEAF_EXTRA_GIT_PROJECTS`, so Pixel comparison artifacts can combine the
+generated built-in-initramfs fragment with a reviewed experiment-specific
+fragment while keeping stamped symlinked-project provenance. The P-GREEN
+MAX77759 package in
+`docs/d6-fleet/runs/20260504T003755Z-p-green-max77759-boot-image-packaging.md`
+uses that path.
+
 This is deliberately labeled a common/GKI comparison artifact, not a proven Pixel 10 Pro XL / Tensor G5 production-device kernel. The next phone-side decision is whether to run it as a transient `fastboot boot` probe to answer the narrow question "does built-in `/expose-init` run and hand off on mustang under this common/GKI kernel?", while continuing to treat missing Tensor device source as the main source-coverage gap.
 
 ### Progress note: P1 common/GKI boot runs, 2026-04-28

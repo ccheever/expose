@@ -138,3 +138,10 @@ Before this can become a Green run artifact:
   path whenever building from the thin symlinked workspace;
 - package the approved kernel with the existing Pixel `init_boot` wrapper route;
 - wait for P-GREEN unlock/restore proof and qualification smoke.
+
+Packaging follow-up:
+
+- `docs/d6-fleet/runs/20260504T003755Z-p-green-max77759-boot-image-packaging.md`
+  records the host-only boot-image artifact that combines this MAX77759 config
+  with the generated built-in initramfs and
+  `tcpci_maxim.force_usb_comm_capable=1`.

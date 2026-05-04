@@ -125,6 +125,13 @@ is the data-switch enablement.
 The source-backed implementation plan is recorded in
 `docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md`.
 
+The host-only boot image packaging is recorded in
+`docs/d6-fleet/runs/20260504T003755Z-p-green-max77759-boot-image-packaging.md`.
+That artifact has boot image sha256
+`2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749` and kernel
+cmdline `tcpci_maxim.force_usb_comm_capable=1`, but it does not authorize a
+phone run before the Green unlock/restore and qualification gates pass.
+
 ## 017 Condition Status
 
 Satisfied by
