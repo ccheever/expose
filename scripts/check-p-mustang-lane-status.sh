@@ -395,6 +395,54 @@ append_gap() {
     fi
 }
 
+d6_minimum_next_step_from_gap_keys() {
+    local gap_keys="$1"
+    local old_ifs="$IFS"
+    local key
+    local builtin_shell_display=no
+    local usb_keyboard_input=no
+    local rootfs_persistence=no
+    local recovery_reproduction=no
+
+    case "$gap_keys" in
+        ''|missing|none|skipped)
+            printf 'missing\n'
+            return
+            ;;
+    esac
+
+    IFS=,
+    for key in $gap_keys; do
+        IFS="$old_ifs"
+        case "$key" in
+            manifest:expose_kernel_active|manifest:expose_pid1|manifest:no_stock_init|manifest:host_repeatable_boot|manifest:built_in_display_text|manifest:expose_kernel_evidence|manifest:expose_pid1_evidence|manifest:no_stock_init_evidence|manifest:host_repeatable_boot_evidence|manifest:display_text_evidence|expose_kernel_active|expose_pid1|no_stock_init|host_repeatable_boot|built_in_display_text|expose_kernel_evidence|expose_pid1_evidence|no_stock_init_evidence|host_repeatable_boot_evidence|display_text_evidence)
+                builtin_shell_display=yes
+                ;;
+            usb_keyboard_candidate|manifest:keyboard_shell_input|manifest:keyboard_shell_input_*|keyboard_shell_input|keyboard_shell_input_*)
+                usb_keyboard_input=yes
+                ;;
+            manifest:rootfs_write_readback*|manifest:reboot_persistence*|manifest:power_cycle_persistence*|rootfs_write_readback*|reboot_persistence*|power_cycle_persistence*)
+                rootfs_persistence=yes
+                ;;
+            manifest:image_source_partition_recovery_doc*|manifest:image_source_partition_recovery_evidence*|manifest:non_operator_reproduction*|manifest:evidence_control_transition*|image_source_partition_recovery_doc*|image_source_partition_recovery_evidence*|non_operator_reproduction*|evidence_control_transition*)
+                recovery_reproduction=yes
+                ;;
+        esac
+        IFS=,
+    done
+    IFS="$old_ifs"
+
+    if [ "$builtin_shell_display" = yes ] || [ "$usb_keyboard_input" = yes ]; then
+        printf 'attended_018_module_bind_audit_before_rootfs_persistence\n'
+    elif [ "$rootfs_persistence" = yes ]; then
+        printf 'rootfs_readback_and_persistence_after_keyboard_positive\n'
+    elif [ "$recovery_reproduction" = yes ]; then
+        printf 'recovery_reproduction_and_evidence_control_after_d6_run\n'
+    else
+        printf 'review_remaining_d6_gaps\n'
+    fi
+}
+
 write_status() {
     printf '%s=%s\n' "$1" "$2" >>"$STATUS_FILE"
 }
@@ -935,6 +983,8 @@ case "${D6_EFFECTIVE_RESULT:-missing}:$WAKEUP_FRESHNESS_RESULT:$WAKEUP_REMOTE_D6
 esac
 if [ -n "$WAKEUP_REMOTE_D6_NEXT_STEP" ] && [ "$WAKEUP_REMOTE_D6_NEXT_STEP" != missing ]; then
     D6_EFFECTIVE_MINIMUM_NEXT_STEP="$WAKEUP_REMOTE_D6_NEXT_STEP"
+else
+    D6_EFFECTIVE_MINIMUM_NEXT_STEP="$(d6_minimum_next_step_from_gap_keys "$D6_EFFECTIVE_GAP_KEYS")"
 fi
 write_status d6_audit_effective_authority "$D6_EFFECTIVE_AUTHORITY"
 write_status d6_audit_effective_result "${D6_EFFECTIVE_RESULT:-missing}"

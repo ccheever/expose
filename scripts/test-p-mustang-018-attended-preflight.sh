@@ -116,6 +116,22 @@ write_green_fixtures() {
     } >"$summary"
 }
 
+write_split_fixture() {
+    local dir="$1"
+    local prefix="$2"
+
+    mkdir -p "$dir"
+    : >"$dir/$prefix-marker-done.txt"
+    printf 'usb1\nusb2\n1-0:1.0\n2-0:1.0\n' >"$dir/$prefix-usb-devices-t60.txt"
+    printf 'xhci-hcd.3.auto\n' >"$dir/$prefix-c400-children-t60.txt"
+    printf 'normal\n' >"$dir/$prefix-typec-orientation-t60.txt"
+    printf 'host\n' >"$dir/$prefix-c450-role-t60.txt"
+    printf 'host\n' >"$dir/$prefix-desired-role-t60.txt"
+    printf '[device] host\n' >"$dir/$prefix-typec-data-t60.txt"
+    printf '[sink] source\n' >"$dir/$prefix-typec-power-t60.txt"
+    : >"$dir/$prefix-kmsg-usb-t60.txt"
+}
+
 write_mustang_summary() {
     local path="$1"
     local expires="$2"
@@ -233,6 +249,7 @@ run_case() {
     local actual_build_machine_wakeup_remote_d6_result
     local actual_build_machine_wakeup_remote_d6_gap_count
     local actual_build_machine_wakeup_remote_d6_next_step
+    local actual_d6_effective_next_step
     local actual_preflight_ready_check
     local actual_source_ref
     local actual_summary_source_ref
@@ -283,6 +300,7 @@ run_case() {
     actual_build_machine_wakeup_remote_d6_result="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$status_file")"
     actual_build_machine_wakeup_remote_d6_gap_count="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_gap_count "$status_file")"
     actual_build_machine_wakeup_remote_d6_next_step="$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
+    actual_d6_effective_next_step="$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
     actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
     actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
@@ -305,6 +323,7 @@ run_case() {
     assert_eq "$name build-machine wakeup remote d6 result" FAIL_D6_INCOMPLETE "$actual_build_machine_wakeup_remote_d6_result"
     assert_eq "$name build-machine wakeup remote d6 gap count" 25 "$actual_build_machine_wakeup_remote_d6_gap_count"
     assert_eq "$name build-machine wakeup remote d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_build_machine_wakeup_remote_d6_next_step"
+    assert_eq "$name effective d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_d6_effective_next_step"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
     assert_eq "$name summary source ref" fixture-source-ref "$actual_summary_source_ref"
@@ -318,6 +337,52 @@ run_case() {
     fi
 
     echo "PASS $name status=$actual_status gaps=$actual_gap_count"
+}
+
+run_direct_d6_next_step_case() {
+    local name=direct_d6_next_step
+    local case_dir="$TMP_ROOT/$name"
+    local board="$case_dir/board.md"
+    local lock_root="$case_dir/locks"
+    local mustang_summary="$case_dir/mustang-summary.txt"
+    local baseline_dir="$case_dir/build/firmware/pixel-10-pro-xl/probe-evidence/20260504T000514Z"
+    local status_file="$case_dir/status.txt"
+    local log_file="$case_dir/stdout.log"
+    local rc=0
+
+    write_split_fixture "$baseline_dir" expose-pixel-d4-017
+    write_board "$board" available-attended-window "$FUTURE"
+    write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref
+    write_lock "$lock_root" pixel-destructive-write P-MUSTANG fixture-source-ref
+    write_mustang_summary "$mustang_summary" "$FUTURE" P-MUSTANG
+
+    set +e
+    BOARD_FILE="$board" \
+        LOCK_ROOT="$lock_root" \
+        EXPOSE_BUILD_ROOT="$case_dir/build" \
+        P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
+        P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
+        P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
+        P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
+        P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; then
+        echo "FAIL $name: unexpected checker rc $rc" >&2
+        cat "$log_file" >&2
+        exit 1
+    fi
+
+    assert_eq "$name wakeup freshness" NOT_CHECKED_NO_LOCAL_MIRROR "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
+    assert_eq "$name wakeup remote next" missing "$(summary_value mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$status_file")"
+    assert_eq "$name effective authority" p_mustang_intake "$(summary_value d6_audit_effective_authority "$status_file")"
+    assert_eq "$name effective next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
+
+    echo "PASS $name next=$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
 }
 
 run_wrapper_selection_case() {
@@ -406,4 +471,5 @@ run_case operator_unavailable unavailable-asleep-no-attended-runs "$FUTURE" P-MU
 run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_missing
 run_case source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_source_ref_mismatch old-source-ref
 run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired
+run_direct_d6_next_step_case
 run_wrapper_selection_case
