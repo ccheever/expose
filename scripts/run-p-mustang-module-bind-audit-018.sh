@@ -168,9 +168,10 @@ board_claim_expires() {
 
 lock_claim_lane() {
     local resource="$1"
-    local owner_file="$LOCK_ROOT/$resource.lock/owner"
+    local owner_file
     local lane
 
+    owner_file="$(lock_owner_file "$resource")"
     lane="$(awk -F= '$1 == "lane" { print $2; exit }' "$owner_file" 2>/dev/null | trim)"
     if [ -n "$lane" ]; then
         printf '%s\n' "$lane"
@@ -178,6 +179,16 @@ lock_claim_lane() {
     fi
 
     awk -F'|' 'NF >= 2 { print $2; exit }' "$owner_file" 2>/dev/null | trim
+}
+
+lock_owner_file() {
+    local resource="$1"
+
+    if [ -f "$LOCK_ROOT/$resource.lock/owner" ]; then
+        printf '%s\n' "$LOCK_ROOT/$resource.lock/owner"
+    else
+        printf '%s\n' "$LOCK_ROOT/$resource/owner"
+    fi
 }
 
 record_board_claim() {
@@ -195,9 +206,10 @@ record_board_claim() {
 
 record_lock_claim() {
     local resource="$1"
-    local owner_file="$LOCK_ROOT/$resource.lock/owner"
+    local owner_file
     local lane=missing
 
+    owner_file="$(lock_owner_file "$resource")"
     if [ -f "$owner_file" ]; then
         lane="$(lock_claim_lane "$resource")"
     fi
@@ -257,9 +269,10 @@ require_board_claim() {
 
 require_lock_claim() {
     local resource="$1"
-    local owner_file="$LOCK_ROOT/$resource.lock/owner"
+    local owner_file
     local lane
 
+    owner_file="$(lock_owner_file "$resource")"
     if [ ! -f "$owner_file" ]; then
         summary_set result BLOCKED_LOCK_OWNER_MISSING
         summary_set blocked_resource "$resource"
