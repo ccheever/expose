@@ -137,6 +137,10 @@ write_progress() {
         echo "max77759_result=${max77759_result:-missing}"
         echo "d6_audit_result=${d6_audit_result:-missing}"
         echo "d6_audit_gap_count=${d6_audit_gap_count:-missing}"
+        echo "later_destructive_capsule_present=${later_destructive_capsule_present:-missing}"
+        echo "pixel_d6_payload_rc_present=${pixel_d6_payload_rc_present:-missing}"
+        echo "rootfs_target_signed_off=${rootfs_target_signed_off:-missing}"
+        echo "first_destructive_recovery_recorded=${first_destructive_recovery_recorded:-missing}"
         echo "next_operator_action=${next_operator_action:-missing}"
         echo "last_action=${last_action:-none}"
         echo "last_action_result=${last_action_result:-none}"
@@ -166,6 +170,10 @@ run_status_check() {
         max77759_result="$(summary_value max77759_result "$status_file")"
         d6_audit_result="$(summary_value d6_audit_result "$status_file")"
         d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
+        later_destructive_capsule_present="$(summary_value later_destructive_capsule_present "$status_file")"
+        pixel_d6_payload_rc_present="$(summary_value pixel_d6_payload_rc_present "$status_file")"
+        rootfs_target_signed_off="$(summary_value rootfs_target_signed_off "$status_file")"
+        first_destructive_recovery_recorded="$(summary_value first_destructive_recovery_recorded "$status_file")"
         next_operator_action="$(summary_value next_operator_action "$status_file")"
     else
         lane_status=missing
@@ -174,6 +182,10 @@ run_status_check() {
         max77759_result=missing
         d6_audit_result=missing
         d6_audit_gap_count=missing
+        later_destructive_capsule_present=missing
+        pixel_d6_payload_rc_present=missing
+        rootfs_target_signed_off=missing
+        first_destructive_recovery_recorded=missing
         next_operator_action=missing
     fi
 }
@@ -290,6 +302,10 @@ qualification_result=missing
 max77759_result=missing
 d6_audit_result=missing
 d6_audit_gap_count=missing
+later_destructive_capsule_present=missing
+pixel_d6_payload_rc_present=missing
+rootfs_target_signed_off=missing
+first_destructive_recovery_recorded=missing
 next_operator_action=missing
 status_file=missing
 log_file=missing
@@ -313,6 +329,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_status_file "$status_file"
         summary_set final_d6_audit_result "${d6_audit_result:-missing}"
         summary_set final_d6_audit_gap_count "${d6_audit_gap_count:-missing}"
+        summary_set final_later_destructive_capsule_present "${later_destructive_capsule_present:-missing}"
+        summary_set final_pixel_d6_payload_rc_present "${pixel_d6_payload_rc_present:-missing}"
+        summary_set final_rootfs_target_signed_off "${rootfs_target_signed_off:-missing}"
+        summary_set final_first_destructive_recovery_recorded "${first_destructive_recovery_recorded:-missing}"
         summary_set exit_status 1
         exit 1
     fi
@@ -325,6 +345,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
             summary_set final_status_file "$status_file"
             summary_set final_d6_audit_result "$d6_audit_result"
             summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
+            summary_set final_later_destructive_capsule_present "$later_destructive_capsule_present"
+            summary_set final_pixel_d6_payload_rc_present "$pixel_d6_payload_rc_present"
+            summary_set final_rootfs_target_signed_off "$rootfs_target_signed_off"
+            summary_set final_first_destructive_recovery_recorded "$first_destructive_recovery_recorded"
             summary_set exit_status 0
             exit 0
             fi
@@ -337,6 +361,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
             summary_set final_status_file "$status_file"
             summary_set final_d6_audit_result "$d6_audit_result"
             summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
+            summary_set final_later_destructive_capsule_present "$later_destructive_capsule_present"
+            summary_set final_pixel_d6_payload_rc_present "$pixel_d6_payload_rc_present"
+            summary_set final_rootfs_target_signed_off "$rootfs_target_signed_off"
+            summary_set final_first_destructive_recovery_recorded "$first_destructive_recovery_recorded"
             summary_set exit_status 0
             exit 0
             fi
@@ -349,6 +377,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
             summary_set final_status_file "$status_file"
             summary_set final_d6_audit_result "$d6_audit_result"
             summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
+            summary_set final_later_destructive_capsule_present "$later_destructive_capsule_present"
+            summary_set final_pixel_d6_payload_rc_present "$pixel_d6_payload_rc_present"
+            summary_set final_rootfs_target_signed_off "$rootfs_target_signed_off"
+            summary_set final_first_destructive_recovery_recorded "$first_destructive_recovery_recorded"
             summary_set exit_status 0
             exit 0
             ;;
@@ -368,6 +400,10 @@ summary_set final_qualification_result "$qualification_result"
 summary_set final_max77759_result "$max77759_result"
 summary_set final_d6_audit_result "$d6_audit_result"
 summary_set final_d6_audit_gap_count "$d6_audit_gap_count"
+summary_set final_later_destructive_capsule_present "$later_destructive_capsule_present"
+summary_set final_pixel_d6_payload_rc_present "$pixel_d6_payload_rc_present"
+summary_set final_rootfs_target_signed_off "$rootfs_target_signed_off"
+summary_set final_first_destructive_recovery_recorded "$first_destructive_recovery_recorded"
 summary_set final_next_operator_action "$next_operator_action"
 summary_set final_status_file "$status_file"
 summary_set exit_status 3
