@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T03:54:00Z
+Updated: 2026-05-04T03:58:22Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -82,6 +82,7 @@ step as soon as that transport appears.
 | 2026-05-04T03:42:26Z | extended unattended supervisor | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T034226Z-p-green-extended-unattended-supervisor.md` | Restarted the live supervisor from `/home/ccheever/projects/expose-p-green-rootfs-capsule-work` as PID `1299917`, with 720 one-minute iterations and filesystem locks for `build-machine-adb-server`, `build-machine-fastboot`, and `build-machine-usb-p-green` expiring at 2026-05-04T15:42:02Z; first progress remains `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `d6_audit_result=FAIL_D6_INCOMPLETE`, `d6_audit_gap_count=25` |
 | 2026-05-04T03:50:10Z | supervisor rootfs progress fields | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T035010Z-p-green-supervisor-rootfs-progress-fields.md` | Refreshed the live supervisor script in the build-machine rootfs worktree and restarted it as PID `1308917`; first progress now includes `later_destructive_capsule_present=yes`, `pixel_d6_payload_rc_present=yes`, `rootfs_target_signed_off=no`, and `first_destructive_recovery_recorded=no` alongside the unchanged MTP-only transport block |
 | 2026-05-04T03:54:00Z | qualification smoke hash refresh | ready, blocked MTP-only | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` / `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` | Refreshed the manual fallback docs to use `/home/ccheever/projects/expose-p-green-rootfs-capsule-work` and current script hashes matching build-machine; no phone command ran and the supervisor remains blocked on USB-only Green |
+| 2026-05-04T03:58:22Z | transport-blocked completion audit | fail, D6 incomplete | `docs/d6-fleet/runs/20260504T035822Z-p-green-transport-blocked-completion-audit.md` | Ran the P-GREEN D6 completion audit against current retained evidence and the reviewed rootfs bundle; result `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`; the only passes are USB comparator execution and rootfs bundle review, while every on-phone D6 gate remains missing |
 
 ## Risks
 
