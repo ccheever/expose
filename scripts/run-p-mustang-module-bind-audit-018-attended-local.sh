@@ -1,0 +1,224 @@
+#!/bin/bash
+# Expose OS - local attended launcher for P-MUSTANG module/bind audit 018.
+# @ref LLP 0134#p-mustang - Porcelain phone work is claim-gated and operator-attended for powered-hub moves.
+
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/run-p-mustang-module-bind-audit-018-attended-local.sh [--execute] [options]
+
+Options:
+  --execute                    Start the build-machine runner and speak the
+                               Porcelain hub/restore prompts. Dry-run by
+                               default.
+  --build-host HOST            SSH host for the Linux build machine.
+                               Default: build-machine.
+  --remote-repo PATH           Remote expose checkout.
+                               Default: /home/ccheever/projects/expose-p-mustang-main.
+  --remote-build-root PATH     Remote EXPOSE_BUILD_ROOT.
+                               Default: /home/ccheever/expose-build.
+  --hub-dwell-seconds SECONDS  Time to leave Porcelain on the powered hub after
+                               fastboot boot completes before restore prompt.
+                               Default: 60.
+  --hook-timeout SECONDS       Wait for the post-fastboot-boot hook sentinel.
+                               Default: 240.
+  -h, --help                   Show this help.
+
+Dry-run mode runs the remote P-MUSTANG artifact gate only; it does not speak,
+create board claims, create locks, or touch the phone. Execute mode still relies
+on the remote runner to enforce current P-MUSTANG board rows and build-machine
+locks before any phone command.
+EOF
+}
+
+BUILD_HOST="${BUILD_HOST:-build-machine}"
+REMOTE_REPO="${REMOTE_REPO:-/home/ccheever/projects/expose-p-mustang-main}"
+REMOTE_BUILD_ROOT="${REMOTE_BUILD_ROOT:-/home/ccheever/expose-build}"
+HUB_DWELL_SECONDS="${HUB_DWELL_SECONDS:-60}"
+HOOK_TIMEOUT_SECONDS="${HOOK_TIMEOUT_SECONDS:-240}"
+EXECUTE=no
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --execute)
+            EXECUTE=yes
+            shift
+            ;;
+        --build-host)
+            [ "$#" -ge 2 ] || { echo "ERROR: --build-host needs a value" >&2; exit 2; }
+            BUILD_HOST="$2"
+            shift 2
+            ;;
+        --remote-repo)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-repo needs a value" >&2; exit 2; }
+            REMOTE_REPO="$2"
+            shift 2
+            ;;
+        --remote-build-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --remote-build-root needs a value" >&2; exit 2; }
+            REMOTE_BUILD_ROOT="$2"
+            shift 2
+            ;;
+        --hub-dwell-seconds)
+            [ "$#" -ge 2 ] || { echo "ERROR: --hub-dwell-seconds needs a value" >&2; exit 2; }
+            HUB_DWELL_SECONDS="$2"
+            shift 2
+            ;;
+        --hook-timeout)
+            [ "$#" -ge 2 ] || { echo "ERROR: --hook-timeout needs a value" >&2; exit 2; }
+            HOOK_TIMEOUT_SECONDS="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+require_command() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "ERROR: Missing required command: $1" >&2
+        exit 1
+    fi
+}
+
+remote_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+speak() {
+    local message="$1"
+
+    printf 'say_text=%s\n' "$message" | tee -a "$SUMMARY_FILE"
+    if command -v say >/dev/null 2>&1; then
+        say "$message"
+    else
+        printf 'SAY: %s\n' "$message"
+    fi
+}
+
+remote_file_exists() {
+    local path="$1"
+
+    ssh "$BUILD_HOST" "test -f $(remote_quote "$path")" >/dev/null 2>&1
+}
+
+remote_readlink() {
+    local path="$1"
+
+    ssh "$BUILD_HOST" "readlink -f $(remote_quote "$path") 2>/dev/null" 2>/dev/null | tr -d '\r' || true
+}
+
+wait_for_hook_sentinel() {
+    local deadline=$((SECONDS + HOOK_TIMEOUT_SECONDS))
+
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        if remote_file_exists "$BOOT_SENTINEL"; then
+            return 0
+        fi
+        if ! kill -0 "$REMOTE_PID" 2>/dev/null; then
+            return 1
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+require_command ssh
+require_command sed
+require_command tee
+
+LOCAL_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+RUN_DIR="$LOCAL_ROOT/$STAMP"
+SUMMARY_FILE="$RUN_DIR/summary.txt"
+SSH_LOG="$RUN_DIR/remote-run.log"
+mkdir -p "$RUN_DIR"
+ln -sfn "$STAMP" "$LOCAL_ROOT/latest"
+
+REMOTE_OUTPUT_ROOT="$REMOTE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs"
+REMOTE_LATEST_SUMMARY="$REMOTE_OUTPUT_ROOT/latest/summary.txt"
+PREVIOUS_WRAPPER_SUMMARY="$(remote_readlink "$REMOTE_LATEST_SUMMARY")"
+BOOT_SENTINEL="/tmp/p-mustang-module-bind-audit-018-fastboot-boot-done-$STAMP"
+REMOTE_BASE="cd $(remote_quote "$REMOTE_REPO") && EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT")"
+REMOTE_DRY_CMD="$REMOTE_BASE ./scripts/run-p-mustang-module-bind-audit-018.sh"
+REMOTE_EXECUTE_CMD="cd $(remote_quote "$REMOTE_REPO") && rm -f $(remote_quote "$BOOT_SENTINEL") && EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT") POST_FASTBOOT_BOOT_HOOK_COMMAND=$(remote_quote "touch $BOOT_SENTINEL") ./scripts/run-p-mustang-module-bind-audit-018.sh --execute --attended-hub-ack"
+
+{
+    echo "timestamp_utc=$STAMP"
+    echo "execute=$EXECUTE"
+    echo "build_host=$BUILD_HOST"
+    echo "remote_repo=$REMOTE_REPO"
+    echo "remote_build_root=$REMOTE_BUILD_ROOT"
+    echo "remote_output_root=$REMOTE_OUTPUT_ROOT"
+    echo "remote_latest_summary=$REMOTE_LATEST_SUMMARY"
+    echo "previous_wrapper_summary=$PREVIOUS_WRAPPER_SUMMARY"
+    echo "boot_sentinel=$BOOT_SENTINEL"
+    echo "hub_dwell_seconds=$HUB_DWELL_SECONDS"
+    echo "hook_timeout_seconds=$HOOK_TIMEOUT_SECONDS"
+    echo "local_run_dir=$RUN_DIR"
+} >"$SUMMARY_FILE"
+
+cat "$SUMMARY_FILE"
+
+if [ "$EXECUTE" != yes ]; then
+    echo "remote_dry_command=$REMOTE_DRY_CMD" >>"$SUMMARY_FILE"
+    set +e
+    ssh "$BUILD_HOST" "$REMOTE_DRY_CMD" >"$SSH_LOG" 2>&1
+    REMOTE_RC=$?
+    set -e
+    RESOLVED_SUMMARY="$(remote_readlink "$REMOTE_LATEST_SUMMARY")"
+    {
+        echo "remote_ssh_log=$SSH_LOG"
+        echo "remote_exit_code=$REMOTE_RC"
+        echo "wrapper_summary=$RESOLVED_SUMMARY"
+    } | tee -a "$SUMMARY_FILE"
+    if [ "$REMOTE_RC" -eq 0 ]; then
+        echo "result=DRY_RUN_COMPLETE" | tee -a "$SUMMARY_FILE"
+    else
+        echo "result=DRY_RUN_FAILED_CHECK_LOG" | tee -a "$SUMMARY_FILE"
+    fi
+    exit "$REMOTE_RC"
+fi
+
+echo "remote_execute_command=$REMOTE_EXECUTE_CMD" >>"$SUMMARY_FILE"
+ssh "$BUILD_HOST" "$REMOTE_EXECUTE_CMD" >"$SSH_LOG" 2>&1 &
+REMOTE_PID="$!"
+echo "remote_ssh_pid=$REMOTE_PID" | tee -a "$SUMMARY_FILE"
+echo "remote_ssh_log=$SSH_LOG" | tee -a "$SUMMARY_FILE"
+
+if ! wait_for_hook_sentinel; then
+    echo "result=FAIL_NO_FASTBOOT_BOOT_HOOK_SENTINEL" | tee -a "$SUMMARY_FILE"
+    wait "$REMOTE_PID"
+    exit 1
+fi
+
+echo "fastboot_boot_hook_seen=1" | tee -a "$SUMMARY_FILE"
+speak 'P MUSTANG move now. Move Porcelain from the build-machine USB cable to the powered keyboard hub. Do not type. Watch the screen and keyboard LEDs. Leave it there until I say to move it back.'
+
+sleep "$HUB_DWELL_SECONDS"
+echo "hub_dwell_done=1" | tee -a "$SUMMARY_FILE"
+speak 'P MUSTANG return now. Move Porcelain from the powered hub back to the build-machine USB cable for stock restore. Tell me if the screen showed text or keyboard LEDs changed.'
+
+set +e
+wait "$REMOTE_PID"
+REMOTE_RC=$?
+set -e
+
+RESOLVED_SUMMARY="$(remote_readlink "$REMOTE_LATEST_SUMMARY")"
+echo "wrapper_summary=$RESOLVED_SUMMARY" | tee -a "$SUMMARY_FILE"
+echo "remote_exit_code=$REMOTE_RC" | tee -a "$SUMMARY_FILE"
+if [ "$REMOTE_RC" -eq 0 ]; then
+    echo "result=REMOTE_RUN_COMPLETE" | tee -a "$SUMMARY_FILE"
+else
+    echo "result=REMOTE_RUN_FAILED_CHECK_LOG" | tee -a "$SUMMARY_FILE"
+fi
+
+exit "$REMOTE_RC"

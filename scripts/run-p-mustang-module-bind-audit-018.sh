@@ -496,6 +496,10 @@ LABEL="p-mustang-module-bind-audit-018-readonly-run-$RUN_ID"
 RUN_SUMMARY="$EXPOSE_BUILD_ROOT/images/$LABEL.summary.txt"
 RUN_LOG="$OUTPUT_DIR/module-bind-audit-018.log"
 
+summary_set run_label "$LABEL"
+summary_set run_summary "$RUN_SUMMARY"
+summary_set run_log "$RUN_LOG"
+
 PATH="$RUN_PATH" \
 P_MUSTANG_REAL_FASTBOOT="$FASTBOOT_HOOK_REAL" \
 P_MUSTANG_POST_FASTBOOT_BOOT_HOOK_COMMAND="$POST_FASTBOOT_BOOT_HOOK_COMMAND" \
@@ -519,7 +523,4 @@ METADATA_ACONFIG_PATTERNS='expose-pixel-d4-018-*.txt' \
 DURABLE_STAGE0_MARKER_PATH=/metadata/aconfig/expose-pixel-d4-018-module-bind-audit-phase.txt \
 "$SCRIPT_DIR/run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh" | tee "$RUN_LOG"
 
-summary_set run_label "$LABEL"
-summary_set run_summary "$RUN_SUMMARY"
-summary_set run_log "$RUN_LOG"
 summary_set result MODULE_BIND_AUDIT_018_RUN_COMPLETE_REVIEW_REQUIRED
