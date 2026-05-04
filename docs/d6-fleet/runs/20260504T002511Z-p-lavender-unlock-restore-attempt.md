@@ -2,8 +2,8 @@
 
 Lane: `P-LAVENDER`
 Attention: attended partial
-Status: blocked on physical recovery / transport visibility
-Classification: destructive unlock transition attempted; restore not run
+Status: superseded by restore proof
+Classification: destructive unlock transition attempted; restore continued in follow-up
 
 ## Purpose
 
@@ -11,9 +11,12 @@ Use a short attended window to advance the queued P-LAVENDER unlock/restore
 proof. This run captured bootloader-side state, discovered the already staged
 `BD6A.251031.001.A4` factory bundle did not match the device's fastboot-side
 bootloader/baseband, sent the serial-pinned unlock command, and staged the
-matching official `CP1A.260405.005` factory bundle. The stock restore did not
-run because P-LAVENDER disappeared from both ADB and fastboot after the unlock
-command and did not return during the watch window.
+matching official `CP1A.260405.005` factory bundle. At the time this partial
+note was written, the stock restore had not run because P-LAVENDER disappeared
+from both ADB and fastboot after the unlock command. The operator then pressed
+the phone-side unlock confirmation, the device returned to fastboot as
+`unlocked=yes`, and the restore proof continued in
+`docs/d6-fleet/runs/20260504T004408Z-p-lavender-stock-restore-proof.md`.
 
 ## Inputs
 
@@ -83,10 +86,9 @@ Finished. Total time: 0.015s
 ```
 
 After this command, serial `5B281JEA315841` disappeared from both
-`adb devices -l` and `fastboot devices -l`. The watch loop did not observe the
-device returning on either transport. The unlock confirmation state is
-therefore not proven in repo evidence: the next attended action must inspect
-the phone, recover it to bootloader if needed, and capture `unlocked` again.
+`adb devices -l` and `fastboot devices -l`. The first watch loop did not
+observe the device returning on either transport. In the follow-up restore
+proof, the phone returned to bootloader fastboot and reported `unlocked=yes`.
 
 ## Matching Restore Bundle
 
@@ -125,15 +127,9 @@ Boot-critical image checksums from the staged layout:
 a9d1296f3079798ef91d2173b99e4d9bfe469a2cc596328b13e057107b407503  images/radio-stallion-g5400i-251201-260127-b-14784805.img
 ```
 
-## Next Attended Action
+## Follow-Up Restore Command
 
-1. Inspect P-LAVENDER physically.
-2. If it is off, at Android setup, or not visible to `build-machine`, hold
-   Power + Volume Down until bootloader fastboot appears.
-3. Capture/review bootloader state with expected product `stallion`.
-4. If `unlocked=no`, repeat `fastboot -s 5B281JEA315841 flashing unlock` and
-   confirm the screen prompt.
-5. If `unlocked=yes`, run the stock restore with:
+The follow-up restore proof used:
 
 ```sh
 ANDROID_SERIAL=5B281JEA315841 \
@@ -147,7 +143,6 @@ PIXEL_RESTORE_SUBDIR=pixel-10a \
 
 ## Result
 
-Partial. Bootloader baseline and matching restore staging are complete. Unlock
-transition, physical restore proof, post-restore stock capture, and
-post-restore bootloader review remain incomplete because P-LAVENDER is not
-currently visible to `build-machine` over ADB or fastboot.
+Partial note superseded. Bootloader baseline and matching restore staging are
+complete here; unlock and stock restore proof continued in
+`docs/d6-fleet/runs/20260504T004408Z-p-lavender-stock-restore-proof.md`.
