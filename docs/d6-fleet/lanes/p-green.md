@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:24:41Z
+Updated: 2026-05-04T01:32:19Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -13,20 +13,22 @@ Agent: Codex P-GREEN
 - D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot and `init_boot` artifacts packaged; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
-- Last known transport state: after restore, Green briefly appeared in ADB as `device` but never accepted shell; build-machine helper dry-run at 2026-05-04T01:14:54Z still reported `DRY_RUN_TARGET_ABSENT`
+- Last known transport state: build-machine passive USB inventory at 2026-05-04T01:32:19Z sees Green on USB path `4-1` as `18d1:4ee1` MTP-only with serial `63180DLCQ000AN`; Green is absent from ADB and fastboot
 
 ## Current Blocker
 
 P-GREEN is not yet an active D6 probe lane because the post-restore stock
 capture, post-restore unlocked bootloader capture, and qualification smoke have
 not been completed for this physical unit. The unlock transition and official
-restore transcript are reviewed as passing, but the phone must be reconnected
-or manually placed in bootloader before the restore capsule can be fully closed.
+restore transcript are reviewed as passing, but the phone is currently MTP-only
+after the restore wipe. The operator must enable/authorize USB debugging or
+manually place Green in bootloader before the restore capsule can be fully
+closed.
 
 ## Next Work
 
-- Next unattended: no further phone work while operator is away; continue host-side Pixel rootfs planning, wrapper review, and Green MAX77759 run-capsule preparation without touching the phone.
-- Next semi-attended: reconnect Green after setup/USB-debugging authorization, or place it in bootloader manually, then run `scripts/recapture-p-green-post-restore-state.sh --execute` to capture post-restore stock and unlocked bootloader state.
+- Next unattended: no further phone work while Green is MTP-only; continue host-side Pixel rootfs planning, wrapper review, and Green MAX77759 run-capsule preparation without touching the phone.
+- Next semi-attended: enable/authorize USB debugging on Green after setup, or place it in bootloader manually, then run `scripts/recapture-p-green-post-restore-state.sh --execute` (or `--execute --mode bootloader`) to capture post-restore stock and unlocked bootloader state.
 - Next attended: after post-restore recaptures pass, run the qualification smoke; be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
 - Candidate sacrificial handoff from P-MUSTANG: 017 classified the exact root-hubs/non-none-orientation/no-downstream split, so P-GREEN owns the next risky Pixel USB variable after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path.
@@ -64,6 +66,7 @@ or manually placed in bootloader before the restore capsule can be fully closed.
 | 2026-05-04T01:19:13Z | MAX77759 run command closure | ready, blocked | `docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md` | Filled the handoff capsule with exact Green `init_boot.img` sha256 `e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0`, paired MAX77759 `boot.img` sha256 `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`, and the serial-pinned `run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh` environment; still blocked until recaptures, qualification smoke, and operator hub move |
 | 2026-05-04T01:22:50Z | D6 completion auditor | ready, current evidence fails | `docs/d6-fleet/runs/20260504T012250Z-p-green-d6-completion-auditor.md` | Added `scripts/audit-p-green-d6-completion.sh` and made the shared Pixel D6 auditor lane/serial-aware; build-machine check against the retained 017 split returned `audit_result=FAIL_D6_INCOMPLETE` with no downstream/HID/input and 30 gaps, as expected |
 | 2026-05-04T01:24:41Z | build-machine D6 metadata-rootfs bundle | pass, host-side | `docs/d6-fleet/runs/20260504T012441Z-p-green-rootfs-bundle-build-machine-review.md` | Built and reviewed `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T012419Z-p-green-d6-metadata-rootfs-audit`; payload `2369095` bytes, tar sha256 `07e4a7636e1c9859a8b9309386b010efe669e6e35870985d35c52e42ba5ec695`, `SHA256SUMS` sha256 `1dcb7fadf3f21e408deca5860e1ad438897a3841b023c132f3f4f91f42f21970`; reviewer returned `pass_count=38`, `gap_count=0`, `result=PASS`; no phone write |
+| 2026-05-04T01:32:19Z | post-restore passive USB inventory | blocked, MTP-only | `docs/d6-fleet/runs/20260504T013219Z-p-green-mtp-only-passive-usb.md` | build-machine sysfs sees Green on USB path `4-1` as `18d1:4ee1` MTP-only, serial `63180DLCQ000AN`, product name `Pixel 10 Pro XL`; ADB does not list Green and fastboot is empty, so the next required operator action is USB-debugging authorization or manual bootloader entry |
 
 ## Risks
 
