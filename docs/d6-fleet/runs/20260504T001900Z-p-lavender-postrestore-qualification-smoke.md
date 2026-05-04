@@ -2,7 +2,7 @@
 
 Lane: `P-LAVENDER`
 Attention: semi-attended
-Status: blocked after restore proof; host artifacts staged; post-restore captures pending
+Status: blocked after restore proof; guarded wrappers and host artifacts staged; post-restore captures pending
 Classification: future post-restore qualification capsule
 
 ## Purpose
@@ -11,8 +11,8 @@ Prepare the first Pixel 10a qualification smoke that may run only after
 P-LAVENDER has bootloader baseline, unlock transition, physical restore proof,
 post-restore stock capture, post-restore bootloader capture, and reviewed
 Pixel 10a artifacts. This capsule exists to define the gate and restore
-requirements. Host-only artifacts are now staged, but this remains blocked from
-any phone command while post-restore captures are missing.
+requirements. Host-only artifacts and guarded wrappers are now staged, but this
+remains blocked from any phone command while post-restore captures are missing.
 
 ## Capsule
 
@@ -36,6 +36,7 @@ preconditions:
   - post-restore bootloader capture reports product stallion and unlocked yes
   - active slot is captured from fastboot immediately before the run
   - Pixel 10a-specific qualification artifacts from `docs/d6-fleet/runs/20260504T011900Z-p-lavender-host-artifact-review.md` are staged on `build-machine`
+  - guarded qualification wrappers from `docs/d6-fleet/runs/20260504T020454Z-p-lavender-qualification-chain-dry-run.md` are staged and hash-checked
   - stock init_boot restore image hash matches 2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea
 stop_conditions:
   - any precondition is missing
@@ -76,11 +77,13 @@ artifact:
   init_boot_image_sha256: 71def6cff76f862913aa66ca51843c72b1344dacf8e5b2feff14b9f606ef3b07
   stock_init_boot_restore_sha256: 2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea
   payload_paths:
-    - /home/ccheever/expose-build/tmp/20260504T011900Z-p-lavender-source-boot-build/scripts/fastboot-boot-pixel-10-pro-xl-probe.sh
-    - /home/ccheever/expose-build/tmp/20260504T011900Z-p-lavender-source-boot-build/scripts/collect-pixel-10-pro-xl-probe-evidence.sh
+    - scripts/recapture-p-lavender-post-restore-state.sh
+    - scripts/run-p-lavender-postrestore-qualification-chain.sh
+    - scripts/review-p-lavender-qualification-smoke.sh
   payload_sha256:
-    - 54a7f3d7eb733e5a2ce56f3a6177c77baaf2fec36dfd83c70bbb749206e22d53
-    - a68390464468954414e0c9ec9026198a15c2afccbc869c6c161237d4002553c0
+    - 24c70bcf0461682b56380901208c0fc608bc04308c9a68ff4479f6fbfed254da
+    - 479b25645d5b9dab8e04f534faa9f915b2985277bfbd55ba3f889584c1eb57ca
+    - d8452242b8bae16b216d3da75aa032f33cf65878ee6699c30ec9b6e1e8c822b7
   root_tree_manifest: /home/ccheever/expose-build/firmware/pixel-10a/probe-images/p-lavender-common-gki-builtin-initramfs-poll-handoff-001/builtin-initramfs.manifest
 writes:
   class: other
@@ -107,19 +110,37 @@ forbidden_post_steps:
   - no no-handoff display payload
   - no USB role writes
   - no metadata/userdata writes
-classification_notes: Prepared only. Host artifacts are staged, but do not run or flash them until post-restore stock Android capture and post-restore bootloader capture are complete and the exact active slot is captured immediately before the run.
+classification_notes: Prepared only. Host artifacts and guarded wrappers are staged, but do not run or flash them until post-restore stock Android capture and post-restore bootloader capture are complete and the exact active slot is captured immediately before the run.
 ```
 
 ## Command
 
-No command is authorized yet. Fill this section only after post-restore stock
-Android and bootloader captures are recorded, the active slot is captured, and
-the staged artifacts are rechecked against `stallion` `CP1A.260405.005` stock
-restore facts.
+Dry-run readiness checks are authorized because they verify hashes and list
+serial-pinned transport state only:
+
+```sh
+ANDROID_SERIAL=5B281JEA315841 \
+FASTBOOT_SERIAL=5B281JEA315841 \
+./scripts/run-p-lavender-postrestore-qualification-chain.sh
+```
+
+The execute form is not authorized yet. It becomes eligible only after
+post-restore stock Android and bootloader captures are recorded, the active
+slot is captured immediately before the run, and the staged artifacts are
+rechecked against `stallion` `CP1A.260405.005` stock restore facts:
+
+```sh
+ANDROID_SERIAL=5B281JEA315841 \
+FASTBOOT_SERIAL=5B281JEA315841 \
+./scripts/run-p-lavender-postrestore-qualification-chain.sh --execute
+```
 
 ## Result
 
-Blocked. Official restore proof has passed and host artifacts are staged, but
-post-restore Android capture and post-restore bootloader capture are still
-missing. This capsule is a prepared future qualification gate, not permission
-to touch the phone while the operator is away.
+Blocked. Official restore proof has passed and host artifacts plus guarded
+wrappers are staged, but post-restore Android capture and post-restore
+bootloader capture are still missing. The latest dry run passed artifact hash
+checks and then stopped at `DRY_RUN_BLOCKED_USB_ONLY` because Lavender is
+visible as Pixel MTP but absent from ADB and fastboot. This capsule remains a
+prepared future qualification gate, not permission to flash while the operator
+is away.

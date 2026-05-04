@@ -245,9 +245,12 @@ The init boot wrapper is built from the verified `CP1A.260405.005`
 
 These artifacts are staged-only. The source-built boot image is a public
 common/GKI comparison artifact; no Pixel 10a Tensor G4 device-kernel source
-tree has been proven. A phone run still requires post-restore Android and
-bootloader recaptures, active-slot capture, board/lock claims, and a stock
-`init_boot` restore in the same wrapper run.
+tree has been proven. A 2026-05-04T02:04Z guarded qualification-chain dry run
+verified the three staged image hashes, then stopped before phone action with
+`DRY_RUN_BLOCKED_USB_ONLY` because Lavender was present only as Pixel MTP
+(`18d1:4ee1`) and absent from ADB/fastboot. A phone run still requires
+post-restore Android and bootloader recaptures, active-slot capture, board/lock
+claims, and a stock `init_boot` restore in the same wrapper run.
 
 ## Stock Init Boot Component Analysis
 
