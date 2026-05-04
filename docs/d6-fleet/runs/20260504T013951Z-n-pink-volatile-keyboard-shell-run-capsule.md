@@ -47,7 +47,10 @@ Do not claim `metadata-destructive-write`; this image must not write metadata.
    tool invocation to `003163628001520`.
 2. Stop or prove absent any stale Pink polling loop on the Windows bench before
    flashing. The prior stale pattern was repeated `fastboot devices` / `adb -s
-   003163628001520 get-state` polling from an old local shell.
+   003163628001520 get-state` polling from an old local shell. The known stale
+   local poller `96835` was stopped in
+   `docs/d6-fleet/runs/20260504T014710Z-n-pink-stale-poller-cleanup.md`, but
+   this preflight still needs a fresh check before the attended run.
 3. Put N-PINK on the powered hub with the physical USB keyboard attached from
    the start of the run.
 4. Start camera/video capture before the flash. The camera must see the built-in
