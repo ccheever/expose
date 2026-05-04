@@ -1,5 +1,5 @@
 #!/bin/bash
-# Expose OS - audit whether P-MUSTANG evidence satisfies the D6 contract
+# Expose OS - audit whether Pixel lane evidence satisfies the D6 contract
 # @ref LLP 0120#what-d6-does-and-does-not-mean - D6 requires display, keyboard shell input, persistence, recovery, and reproduction on one device
 # @ref LLP 0134#fleet-lanes - P-MUSTANG is a controlled Pixel evidence lane, not the sacrificial Pixel storage lane
 
@@ -10,33 +10,34 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 DEFAULT_BASELINE_DIR="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence/20260504T000514Z"
 DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
-EXPECTED_LANE="P-MUSTANG"
-EXPECTED_SERIAL="58160DLCQ001ZL"
-EXPECTED_PRODUCT="mustang"
+EXPECTED_LANE="${EXPECTED_LANE:-P-MUSTANG}"
+EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
+EXPECTED_PRODUCT="${EXPECTED_PRODUCT:-mustang}"
+AUDIT_USAGE_NAME="${AUDIT_USAGE_NAME:-$(basename "$0")}"
 
 usage() {
     cat >&2 <<EOF
-Usage: ./scripts/audit-p-mustang-d6-completion.sh [options]
+Usage: ./scripts/$AUDIT_USAGE_NAME [options]
 
 Options:
-  --manifest FILE          Key/value manifest for a claimed P-MUSTANG D6 run
+  --manifest FILE          Key/value manifest for a claimed $EXPECTED_LANE D6 run
   --candidate-dir DIR      Pixel USB evidence bundle or aconfig directory
                             default: $DEFAULT_BASELINE_DIR
   --candidate-prefix NAME  Filename stem in the candidate directory
                             default: $DEFAULT_BASELINE_PREFIX
-  --baseline-dir DIR       P-MUSTANG 017 USB baseline bundle or aconfig dir
+  --baseline-dir DIR       Pixel 017 USB baseline bundle or aconfig dir
                             default: $DEFAULT_BASELINE_DIR
-  --baseline-prefix NAME   P-MUSTANG 017 baseline filename stem
+  --baseline-prefix NAME   Pixel 017 baseline filename stem
                             default: $DEFAULT_BASELINE_PREFIX
   --rootfs-bundle DIR      Optional host-side Pixel D6 metadata-rootfs bundle
   -h, --help               Show this help
 
 The manifest is intentionally explicit. A D6 claim should set these keys to
-yes only when the referenced evidence proves them on P-MUSTANG:
+yes only when the referenced evidence proves them on the expected lane:
 
-  lane=P-MUSTANG
-  serial=58160DLCQ001ZL
-  product=mustang
+  lane=$EXPECTED_LANE
+  serial=$EXPECTED_SERIAL
+  product=$EXPECTED_PRODUCT
   expose_kernel_active=yes
   expose_pid1=yes
   no_stock_init=yes
@@ -290,7 +291,7 @@ rootfs_review_result() {
     awk -F= '$1 == "result" { print $2; found=1; exit } END { if (!found) print "missing" }' "$file"
 }
 
-echo "P-MUSTANG D6 Completion Audit"
+echo "$EXPECTED_LANE D6 Completion Audit"
 echo "expected_lane=$EXPECTED_LANE"
 echo "expected_serial=$EXPECTED_SERIAL"
 echo "expected_product=$EXPECTED_PRODUCT"
@@ -373,7 +374,7 @@ if [ -n "$rootfs_bundle" ]; then
         status_line GAP rootfs_bundle_review "exit=$rootfs_rc result=$rootfs_result"
     fi
 else
-    status_line GAP rootfs_bundle_review "no P-MUSTANG Pixel rootfs bundle supplied"
+    status_line GAP rootfs_bundle_review "no $EXPECTED_LANE Pixel rootfs bundle supplied"
 fi
 
 expect_manifest_yes rootfs_write_readback

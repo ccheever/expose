@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:19:13Z
+Updated: 2026-05-04T01:22:50Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -62,6 +62,7 @@ or manually placed in bootloader before the restore capsule can be fully closed.
 | 2026-05-04T01:12:59Z | post-restore recapture helper | ready, dry-run absent | `docs/d6-fleet/runs/20260504T011259Z-p-green-postrestore-recapture-helper.md` | Added `scripts/recapture-p-green-post-restore-state.sh`; refreshed build-machine snapshot `/home/ccheever/projects/expose-p-green-main-20260504T011542Z` at commit `a190bc378be587e91a0d07f3db2ff5412847c650`; build-machine dry-run recorded `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/post-restore-recapture-runs/20260504T011454Z` with `result=DRY_RUN_TARGET_ABSENT`; `--execute` will serial-pin Green and run the pending recaptures when the phone is reconnected/authorized or manually placed in bootloader |
 | 2026-05-04T01:17:00Z | qualification smoke reviewer | ready | `docs/d6-fleet/runs/20260504T011700Z-p-green-qualification-smoke-reviewer.md` | Added `scripts/review-p-green-qualification-smoke.sh`; reviewer passed against a known-good Porcelain common/GKI smoke summary with Porcelain-specific expected serial/control prop (`pass_count=48`, `gap_count=0`, `result=PASS`); Green smoke remains blocked until post-restore recaptures pass |
 | 2026-05-04T01:19:13Z | MAX77759 run command closure | ready, blocked | `docs/d6-fleet/runs/20260503T235049Z-p-green-max77759-usbsw-handoff.md` | Filled the handoff capsule with exact Green `init_boot.img` sha256 `e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0`, paired MAX77759 `boot.img` sha256 `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`, and the serial-pinned `run-pixel-10-pro-xl-d1b-prekeyboard-probe.sh` environment; still blocked until recaptures, qualification smoke, and operator hub move |
+| 2026-05-04T01:22:50Z | D6 completion auditor | ready, current evidence fails | `docs/d6-fleet/runs/20260504T012250Z-p-green-d6-completion-auditor.md` | Added `scripts/audit-p-green-d6-completion.sh` and made the shared Pixel D6 auditor lane/serial-aware; build-machine check against the retained 017 split returned `audit_result=FAIL_D6_INCOMPLETE` with no downstream/HID/input and 30 gaps, as expected |
 
 ## Risks
 
