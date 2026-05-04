@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T00:07:29Z
+Updated: 2026-05-04T00:19:49Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -39,6 +39,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-03T23:44:24Z | post-017 MAX77759 USB-switch source review | conditional only | `docs/pixel-usb-host-static-findings.md` | Source shows TCPM enables MAX77759 vendor USB data switch register `0x93=0x9` only through partner USB-communication-capable negotiation; use only if 017 proves root hubs/non-none orientation but no downstream devices |
 | 2026-05-03T23:49:11Z | 017 durable evidence analyzer | ready | `scripts/analyze-pixel-017-durable-evidence.sh` | Read-only local classifier for retained `expose-pixel-d4-017-*` bundles; tested against synthetic proof, MAX77759-candidate split, and incomplete cases |
 | 2026-05-04T00:05:14Z | `pixel-d4-direct-role-vbus-rootdiag-017-attended-wait-run-20260503T235219Z` | split, recovered | `docs/d6-fleet/runs/20260503T235219Z-p-mustang-direct-role-vbus-rootdiag-017.md` | Retained aconfig bundle classifies as `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`: c450/desired host, normal orientation, xHCI/root hubs authorized, but Type-C current stayed device/sink, no downstream `1-1`/`2-1`, no HID/input, and no positive `usb_comm capable true`; stock restore succeeded |
+| 2026-05-04T00:19:49Z | D6 blocker audit | blocked, no phone run | `docs/d6-fleet/runs/20260504T001949Z-p-mustang-d6-blocker-audit.md` | Prompt-to-artifact audit confirms P-MUSTANG still lacks keyboard input, shell loop, persistence, D6 image/rootfs recipe, and non-operator reproduction; no further Porcelain phone work before a new source-backed variable is assigned |
 
 ## Risks
 
