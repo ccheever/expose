@@ -449,8 +449,8 @@ run_case() {
     assert_eq "$name review packet power fields" yes "$actual_review_packet_power_refresh_fields_present"
     assert_eq "$name review packet regulator class" no "$actual_review_packet_regulator_class_present"
     assert_eq "$name review packet tcpm uevent" no "$actual_review_packet_tcpm_power_uevent_present"
-    assert_eq "$name green 018 review next result" READY_DP_ALTMODE_FOLLOWUP "$actual_green_018_review_next_result"
-    assert_eq "$name green 018 review next candidate" pixel_displayport_altmode_clear_followup "$actual_green_018_review_next_candidate"
+    assert_eq "$name green 018 review next result" READY_POWER_TCPCI_CHAIN_FIX "$actual_green_018_review_next_result"
+    assert_eq "$name green 018 review next candidate" pixel_power_supply_regulator_bind_followup "$actual_green_018_review_next_candidate"
     assert_eq "$name green 018 review phone authorization" no "$actual_green_018_review_phone_run_authorized"
     if [ -n "$expected_gap" ]; then
         assert_contains "$name gaps" "$expected_gap" "$actual_gaps"

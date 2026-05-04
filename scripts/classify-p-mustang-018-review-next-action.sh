@@ -133,10 +133,6 @@ if [ "$review_result" = PASS_018_BIND_AUDIT_CLASSIFIED ] && [ "$gap_count" = 0 ]
         next_result=READY_SUPPLIER_DEFER_FOLLOWUP
         next_candidate=pixel_role_switch_supplier_bind_followup
         next_action=board_review_then_prepare_supplier_or_devlink_one_delta_payload
-    elif yes_value dp_altmode_active; then
-        next_result=READY_DP_ALTMODE_FOLLOWUP
-        next_candidate=pixel_displayport_altmode_clear_followup
-        next_action=board_review_then_prepare_dp_altmode_clear_or_capture_payload
     elif [ "$power_refresh_fields_present" = yes ] &&
         { [ "$regulator_class_present" = no ] ||
             [ "$regulator_2_present" = no ] ||
@@ -152,6 +148,10 @@ if [ "$review_result" = PASS_018_BIND_AUDIT_CLASSIFIED ] && [ "$gap_count" = 0 ]
     elif [ "$gcpm_present" = no ] || [ "$tcpm_present" = no ] || [ "$max77759_bind_present" = no ]; then
         next_candidate=pixel_google_charger_gcpm_or_max77759_bind_successor
         next_action=board_review_then_prepare_one_delta_power_tcpi_bind_payload
+    elif [ "$verdict" != BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN ] && yes_value dp_altmode_active; then
+        next_result=READY_DP_ALTMODE_FOLLOWUP
+        next_candidate=pixel_displayport_altmode_clear_followup
+        next_action=board_review_then_prepare_dp_altmode_clear_or_capture_payload
     elif [ "$xhci_present" = yes ] && [ "$downstream" = no ]; then
         next_candidate=pixel_dwc3_xhci_downstream_followup
         next_action=board_review_then_prepare_one_delta_dwc3_xhci_or_downstream_payload

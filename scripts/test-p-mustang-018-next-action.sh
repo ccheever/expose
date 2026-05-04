@@ -73,6 +73,63 @@ expect_case supplier_followup 0 READY_SUPPLIER_DEFER_FOLLOWUP \
 expect_case dp_altmode_followup 0 READY_DP_ALTMODE_FOLLOWUP \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_INCONCLUSIVE_REVIEW yes yes yes yes no no no no yes no no no yes
 
+expect_power_chain_with_dp_altmode() {
+    local name=power_chain_with_dp_altmode
+    local log="$TMP_ROOT/$name.review.txt"
+    local out="$TMP_ROOT/$name.out"
+    local rc
+
+    cat >"$log" <<EOF
+result=PASS_018_BIND_AUDIT_CLASSIFIED
+gap_count=0
+verdict=BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN
+marker_done=yes
+gcpm_present=no
+tcpm_present=yes
+max77759_bind_present=yes
+xhci_present=yes
+downstream=no
+hid=no
+input=no
+tcpm_debug_log_present=no
+usb_comm_true=no
+deferred_probe_listed=no
+waiting_supplier_active=no
+dp_altmode_active=yes
+regulator_class_present=no
+regulator_2_present=no
+fixed_usb_vreg_paths=no
+usb_power_uevent_present=no
+tcpm_power_uevent_present=no
+usb_voltage_current_present=no
+tcpm_voltage_current_present=no
+EOF
+
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" "$log" >"$out"
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL $name rc expected=0 actual=$rc" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_result=READY_POWER_TCPCI_CHAIN_FIX" "$out"; then
+        echo "FAIL $name next_result expected=READY_POWER_TCPCI_CHAIN_FIX" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_candidate=pixel_power_supply_regulator_bind_followup" "$out"; then
+        echo "FAIL $name next_candidate expected=pixel_power_supply_regulator_bind_followup" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    echo "PASS $name next_result=READY_POWER_TCPCI_CHAIN_FIX"
+}
+
+expect_power_chain_with_dp_altmode
+
 expect_case inconclusive 3 BLOCKED_INCONCLUSIVE_SOURCE_REVIEW \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_INCONCLUSIVE_REVIEW yes yes yes yes no no no no yes no no no no
 
