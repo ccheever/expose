@@ -358,6 +358,18 @@ static int stage0_marker_modules_existed = -1;
 static int stage0_marker_modules_failed = -1;
 static int stage0_marker_modules_skipped = -1;
 static char stage0_marker_modules_failed_sample[128] = "-";
+static char stage0_marker_key_module_sample[128] = "-";
+static int stage0_marker_keymod_i2c_exynos5 = -99;
+static int stage0_marker_keymod_i2c_acpm = -99;
+static int stage0_marker_keymod_tcpci_max77759 = -99;
+static int stage0_marker_keymod_usb_psy = -99;
+static int stage0_marker_keymod_phy_usb = -99;
+static int stage0_marker_keymod_dwc3 = -99;
+static int stage0_marker_keymod_exynos_drm = -99;
+static int stage0_marker_keymod_gs_connector = -99;
+static int stage0_marker_keymod_gs_panel = -99;
+static int stage0_marker_keymod_panel_staea = -99;
+static int stage0_marker_keymod_panel_boe = -99;
 static int stage0_marker_ufs_diag_ran = 0;
 static int stage0_marker_ufs_device_exists = -1;
 static int stage0_marker_ufs_driver_registered = -1;
@@ -1120,6 +1132,7 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         "%s.modfail=%d\n"
         "%s.modfailsample=%s\n"
         "%s.modskip=%d\n"
+        "%s.modkeys=%s\n"
         "%s.ufsdiag=%d\n"
         "%s.ufsdev=%d\n"
         "%s.ufsreg=%d\n"
@@ -1300,6 +1313,7 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_failed,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_failed_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_modules_skipped,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_key_module_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_diag_ran,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_device_exists,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_driver_registered,
@@ -1460,7 +1474,7 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
 }
 
 static void publish_stage0_boot_prop_marker(void) {
-    char marker[8192];
+    char marker[12288];
     char value[128];
 
     // @ref LLP 0116#progress-note-pixel-runtime-buildprop-evidence-channel-2026-04-29 - Pixel preserves ramdisk build properties after stock init handoff
@@ -1508,7 +1522,7 @@ static void publish_stage0_boot_prop_marker(void) {
     }
     if (EXPOSE_ENABLE_STAGE0_DISPLAY_DRIVER_DIAG) {
         (void)snprintf(value, sizeof(value),
-            "expose-v15-b%d-m%d-f%d-u%d-c%d-p%d-sx%d-st%d-sp%d-sc%d-db%d-nb%d",
+            "expose-v16-b%d-m%d-f%d-u%d-c%d-p%d-sx%d-st%d-sp%d-sc%d-db%d-nb%d-ie%d-ia%d",
             stage0_marker_last_by_name_count,
             stage0_marker_modules_loaded,
             stage0_marker_modules_failed,
@@ -1520,7 +1534,9 @@ static void publish_stage0_boot_prop_marker(void) {
             stage0_marker_stallion_panel_bound,
             stage0_marker_stallion_card0,
             stage0_marker_display_dptx_bound,
-            stage0_marker_display_nvmem_bound);
+            stage0_marker_display_nvmem_bound,
+            stage0_marker_keymod_i2c_exynos5,
+            stage0_marker_keymod_i2c_acpm);
     }
     value[sizeof(value) - 1] = '\0';
 
@@ -2457,6 +2473,64 @@ static void stage0_append_module_fail_sample(const char *entry, int err) {
         sizeof(stage0_marker_modules_failed_sample) -
             strlen(stage0_marker_modules_failed_sample) - 1);
 }
+
+static void stage0_refresh_key_module_sample(void) {
+    (void)snprintf(stage0_marker_key_module_sample,
+        sizeof(stage0_marker_key_module_sample),
+        "ie=%d,ia=%d,tc=%d,up=%d,ph=%d,dw=%d,xd=%d,gc=%d,gp=%d,ps=%d,pb=%d",
+        stage0_marker_keymod_i2c_exynos5,
+        stage0_marker_keymod_i2c_acpm,
+        stage0_marker_keymod_tcpci_max77759,
+        stage0_marker_keymod_usb_psy,
+        stage0_marker_keymod_phy_usb,
+        stage0_marker_keymod_dwc3,
+        stage0_marker_keymod_exynos_drm,
+        stage0_marker_keymod_gs_connector,
+        stage0_marker_keymod_gs_panel,
+        stage0_marker_keymod_panel_staea,
+        stage0_marker_keymod_panel_boe);
+    stage0_marker_key_module_sample[sizeof(stage0_marker_key_module_sample) - 1] = '\0';
+}
+
+static void stage0_set_key_module_status_if_match(
+    const char *module_name, const char *key_module_name, int *slot, int status) {
+    if (strcmp(module_name, key_module_name) != 0) {
+        return;
+    }
+
+    if (*slot == 1 && status == 2) {
+        return;
+    }
+
+    *slot = status;
+}
+
+// @ref LLP 0135#stock-exynos-display-and-usb-inventory - Lavender H007 needs exact key-module load status before interpreting missing I2C/DRM binds.
+static void stage0_record_key_module_status(const char *module_name, int status) {
+    stage0_set_key_module_status_if_match(
+        module_name, "i2c-exynos5.ko", &stage0_marker_keymod_i2c_exynos5, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "i2c-acpm.ko", &stage0_marker_keymod_i2c_acpm, status);
+    stage0_set_key_module_status_if_match(module_name, "tcpci_max77759.ko",
+        &stage0_marker_keymod_tcpci_max77759, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "usb_psy.ko", &stage0_marker_keymod_usb_psy, status);
+    stage0_set_key_module_status_if_match(module_name, "phy-exynos-usbdrd-eusb-super.ko",
+        &stage0_marker_keymod_phy_usb, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "dwc3-exynos-usb.ko", &stage0_marker_keymod_dwc3, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "exynos-drm.ko", &stage0_marker_keymod_exynos_drm, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "gs-drm-connector.ko", &stage0_marker_keymod_gs_connector, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "gs-panel.ko", &stage0_marker_keymod_gs_panel, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "panel-gs-staea.ko", &stage0_marker_keymod_panel_staea, status);
+    stage0_set_key_module_status_if_match(
+        module_name, "panel-boe-nt37290.ko", &stage0_marker_keymod_panel_boe, status);
+    stage0_refresh_key_module_sample();
+}
 #endif
 
 static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
@@ -2476,6 +2550,7 @@ static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
         kmsgf("event=stage0_module_skip index=%d entry=%s reason=unsafe", index, entry);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
         stage0_append_module_fail_sample(entry, EINVAL);
+        stage0_record_key_module_status(module_name, -EINVAL);
 #endif
         return -1;
     }
@@ -2484,6 +2559,7 @@ static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
         kmsgf("event=stage0_module_skip index=%d entry=%s reason=unsafe_options", index, module_name);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
         stage0_append_module_fail_sample(module_name, EINVAL);
+        stage0_record_key_module_status(module_name, -EINVAL);
 #endif
         return -1;
     }
@@ -2494,6 +2570,7 @@ static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
             module_name);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
         stage0_append_module_fail_sample(module_name, ENAMETOOLONG);
+        stage0_record_key_module_status(module_name, -ENAMETOOLONG);
 #endif
         return -1;
     }
@@ -2507,6 +2584,7 @@ static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
                 index, module_name);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
             stage0_append_module_fail_sample(module_name, ENAMETOOLONG);
+            stage0_record_key_module_status(module_name, -ENAMETOOLONG);
 #endif
             return -1;
         }
@@ -2518,6 +2596,7 @@ static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
             index, path, saved_errno);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
         stage0_append_module_fail_sample(module_name, saved_errno);
+        stage0_record_key_module_status(module_name, -saved_errno);
 #endif
         return -1;
     }
@@ -2529,6 +2608,9 @@ static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
     if (rc == 0) {
         kmsgf("event=stage0_module_loaded index=%d path=%s result=ok options=%d", index, path,
             module_options[0] != '\0');
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_record_key_module_status(module_name, 1);
+#endif
         return 0;
     }
 
@@ -2536,12 +2618,16 @@ static int load_one_stage0_module(char *entry, int index, int *already_loaded) {
         *already_loaded = 1;
         kmsgf("event=stage0_module_loaded index=%d path=%s result=exists options=%d", index,
             path, module_options[0] != '\0');
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+        stage0_record_key_module_status(module_name, 2);
+#endif
         return 0;
     }
 
     kmsgf("event=stage0_module_load_failed index=%d path=%s errno=%d", index, path, saved_errno);
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
     stage0_append_module_fail_sample(module_name, saved_errno);
+    stage0_record_key_module_status(module_name, -saved_errno);
 #endif
     return -1;
 }

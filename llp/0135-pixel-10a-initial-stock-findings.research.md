@@ -473,6 +473,21 @@ writes remain disabled. No H006 phone run was started because the operator was
 unavailable/asleep; future execution requires fresh board claims and the same
 reversible restore gate as H005.
 
+The follow-up H007 host artifact is recorded in
+`docs/d6-fleet/runs/20260504T195924Z-p-lavender-exynos-d1d4-handoff-007-artifact-review.md`.
+Artifact `handoff-007` uses `init_boot.img` SHA
+`a8c2b71051d267723d46d63b4c368e62140fb45d45997a739936990056c91a3c`, keeps
+H006's 75-entry module list unchanged, and adds a read-only
+`ro.bootimage.expose.modkeys` marker for the key `stallion` modules:
+`i2c-exynos5`, `i2c-acpm`, `tcpci_max77759`, `usb_psy`,
+`phy-exynos-usbdrd-eusb-super`, `dwc3-exynos-usb`, `exynos-drm`,
+`gs-drm-connector`, `gs-panel`, `panel-gs-staea`, and
+`panel-boe-nt37290`. The compact status marker is now `expose-v16`. H007 is
+the preferred next phone-run target because it can explain an unchanged H005
+bind state in terms of exact key-module load status. No H007 phone run was
+started while P-GREEN held the shared build-machine ADB/fastboot and
+`pixel-destructive-write` claims.
+
 ## Stock Init Boot Component Analysis
 
 Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
@@ -521,10 +536,11 @@ copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
 
 ## Next Updates
 
-1. Keep H006 host-reviewed only while the operator is unavailable. Do not run
-   phone writes, boot cycles, or recovery-sensitive commands unattended.
-2. When the operator is available and fresh board claims exist, use the H006
-   `stal*` markers to test whether the stock `i2c-exynos5.ko` /
+1. Keep H007 host-reviewed only while P-GREEN owns shared build-machine
+   ADB/fastboot and `pixel-destructive-write`. Do not run Lavender phone writes,
+   boot cycles, or recovery-sensitive commands under another lane's claim.
+2. When shared claims are free and fresh P-LAVENDER claims exist, use the H007
+   `stal*` and `modkeys` markers to test whether the stock `i2c-exynos5.ko` /
    `i2c-acpm.ko` addition advances the `108d0000.hsi2c` / `6-0025` /
    `11100000.phy` chain without H004's broad module expansion.
 3. Keep metadata-rootfs writes blocked until visible shell/input proof,
