@@ -170,12 +170,32 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_probe_init_boot_status "$(summary_value_or_missing probe_init_boot_status "$MUSTANG_018_SUMMARY_RESOLVED")"
     write_status mustang_018_artifact_sha256s_status "$(summary_value_or_missing artifact_sha256s_status "$MUSTANG_018_SUMMARY_RESOLVED")"
     write_status mustang_018_board_operator_status "$(summary_value_or_missing board_operator_status "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_board_operator_lane "$(summary_value_or_missing board_operator_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_board_powered-hub-keyboard_lane "$(summary_value_or_missing board_powered-hub-keyboard_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_board_build-machine-adb-server_lane "$(summary_value_or_missing board_build-machine-adb-server_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_board_build-machine-fastboot_lane "$(summary_value_or_missing board_build-machine-fastboot_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_board_build-machine-usb-p-mustang_lane "$(summary_value_or_missing board_build-machine-usb-p-mustang_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_board_pixel-destructive-write_lane "$(summary_value_or_missing board_pixel-destructive-write_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_lock_build-machine-adb-server_lane "$(summary_value_or_missing lock_build-machine-adb-server_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_lock_build-machine-fastboot_lane "$(summary_value_or_missing lock_build-machine-fastboot_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(summary_value_or_missing lock_build-machine-usb-p-mustang_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_lock_pixel-destructive-write_lane "$(summary_value_or_missing lock_pixel-destructive-write_lane "$MUSTANG_018_SUMMARY_RESOLVED")"
 else
     write_status mustang_018_result missing
     write_status mustang_018_gate_gap_count missing
     write_status mustang_018_probe_init_boot_status missing
     write_status mustang_018_artifact_sha256s_status missing
     write_status mustang_018_board_operator_status missing
+    write_status mustang_018_board_operator_lane missing
+    write_status mustang_018_board_powered-hub-keyboard_lane missing
+    write_status mustang_018_board_build-machine-adb-server_lane missing
+    write_status mustang_018_board_build-machine-fastboot_lane missing
+    write_status mustang_018_board_build-machine-usb-p-mustang_lane missing
+    write_status mustang_018_board_pixel-destructive-write_lane missing
+    write_status mustang_018_lock_build-machine-adb-server_lane missing
+    write_status mustang_018_lock_build-machine-fastboot_lane missing
+    write_status mustang_018_lock_build-machine-usb-p-mustang_lane missing
+    write_status mustang_018_lock_pixel-destructive-write_lane missing
 fi
 
 GREEN_STATUS_FILE="$STATUS_DIR/p-green-status-for-p-mustang-$STAMP.txt"
