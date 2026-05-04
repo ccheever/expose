@@ -1,0 +1,37 @@
+# Expose stage0 D6 RM69260 foreground keyboard shell with metadata rootfs staging.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#required - D6 requires visible shell input plus a file written to persistent on-device rootfs.
+# Metadata target decision: D6 owns /expose-metadata/d6, not /expose-metadata/aconfig.
+log begin d6 drm rm69260 keyboard shell metadata rootfs payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat metadata_block /dev/block/by-name/metadata
+stat drm_card0_pre /dev/dri/card0
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+copy-file-raw-to-durable d6_busybox /expose-d6-rootfs/bin/busybox /expose-metadata/d6/bin/busybox 16777216
+chmod-path d6_busybox_mode /expose-metadata/d6/bin/busybox 0755
+copy-file-raw-to-durable d6_init /expose-d6-rootfs/init /expose-metadata/d6/init 65536
+chmod-path d6_init_mode /expose-metadata/d6/init 0755
+write-file-durable-text d6_rootfs_manifest /expose-metadata/d6/rootfs-manifest.txt version=1,label=d6-pink-metadata-rootfs,target=/expose-metadata/d6,busybox=/expose-metadata/d6/bin/busybox,init=/expose-metadata/d6/init
+write-file-durable-text d6_marker_seed /expose-metadata/d6/marker.txt version=1,label=d6-pink-metadata-rootfs,phase=seed,operator_command=MARK_PINKD6_expected
+list-dir-durable d6_rootfs_list /expose-metadata/d6 128 /expose-metadata/d6/rootfs-list-pre.txt 0
+read-file-chunks d6_busybox_read /expose-metadata/d6/bin/busybox 64 64 /tmp/expose-control/d6-busybox-head.bin
+read-file-chunks d6_init_read /expose-metadata/d6/init 1024 80 /expose-metadata/d6/init-readback.txt
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_d6_pink_metadata_rootfs_pre_shell
+drm-keyboard-shell-session-nothing-ssusb-loop d6-pink-metadata-rootfs-shell /dev/dri/card0 20 360 10 1 /expose-metadata/d6/shell-summary.txt /expose-metadata/d6/shell-line.txt /expose-metadata/d6/shell-result.txt /expose-metadata/d6/shell-transcript.txt /expose-metadata/d6/marker.txt /expose-metadata/d6/shell-display.txt 62 164 86 1260 2800
+read-file-chunks d6_marker_post /expose-metadata/d6/marker.txt 2048 120 /expose-metadata/d6/marker-post-shell.txt
+list-dir-durable d6_rootfs_list_post /expose-metadata/d6 128 /expose-metadata/d6/rootfs-list-post.txt 0
+kmsg-grep-durable-quiet-optional kdrm_shell_begin payload_drm_keyboard_shell_begin 8192 64 /expose-metadata/d6/kmsg-drm-shell-begin.txt
+kmsg-grep-durable-quiet-optional kdrm_shell_done payload_drm_keyboard_shell_done 8192 64 /expose-metadata/d6/kmsg-drm-shell-done.txt
+kmsg-grep-durable-quiet-optional kshell_begin payload_keyboard_shell_begin 8192 64 /expose-metadata/d6/kmsg-shell-begin.txt
+kmsg-grep-durable-quiet-optional kshell_key payload_keyboard_shell_key 16384 128 /expose-metadata/d6/kmsg-shell-key.txt
+kmsg-grep-durable-quiet-optional kshell_exec payload_keyboard_shell_execute 8192 64 /expose-metadata/d6/kmsg-shell-exec.txt
+kmsg-grep-durable-quiet-optional kshell_done payload_keyboard_shell_done 8192 64 /expose-metadata/d6/kmsg-shell-done.txt
+kmsg-grep-durable-quiet-optional kcopy payload_copy_file_raw_to_durable 8192 64 /expose-metadata/d6/kmsg-rootfs-copy.txt
+write-file-durable-text d6_phase_done /expose-metadata/d6/phase.txt version=1,label=d6-pink-metadata-rootfs,phase=after_shell
+umount-path metadata_rw_done /expose-metadata
+log done d6 drm rm69260 keyboard shell metadata rootfs payload

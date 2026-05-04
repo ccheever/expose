@@ -35,6 +35,8 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+REPO_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf unknown)"
+REPO_DIRTY="$(git -C "$REPO_ROOT" diff --quiet --ignore-submodules HEAD -- 2>/dev/null && printf no || printf yes)"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BUNDLE_LABEL="${BUNDLE_LABEL:-nothing-d6-metadata-rootfs}"
@@ -124,6 +126,8 @@ target=/expose-metadata/d6
 busybox_sha256=$BUSYBOX_SHA256
 busybox_size=$BUSYBOX_SIZE
 source_ref=working-tree
+source_commit=$REPO_COMMIT
+source_dirty=$REPO_DIRTY
 docs=docs/nothing-rootfs-target-decision.md
 EOF
 
@@ -143,6 +147,8 @@ fi
     echo "label=$BUNDLE_LABEL"
     echo "created_utc=$STAMP"
     echo "repo_root=$REPO_ROOT"
+    echo "repo_commit=$REPO_COMMIT"
+    echo "repo_dirty=$REPO_DIRTY"
     echo "output_dir=$OUTPUT_DIR"
     echo "payload_dir=$PAYLOAD_DIR"
     echo "target_dir=/expose-metadata/d6"

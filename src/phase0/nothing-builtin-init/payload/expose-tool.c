@@ -57,6 +57,7 @@
 #define EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_DIR "/expose-metadata/aconfig"
 #define EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_PATH "/expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt"
 #define EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT "u:object_r:aconfig_storage_metadata_file:s0"
+#define EXPOSE_D6_ROOTFS_COPY_MAX_BYTES 16777216U
 #define EXPOSE_DRM_PANEL_REPORT_MAX_BYTES 262144
 #define EXPOSE_DRM_PANEL_REPORT_BLOB_MAX_BYTES 8192U
 #define EXPOSE_DRM_PANEL_REPORT_BLOB_CHUNK_BYTES 48U
@@ -573,10 +574,16 @@ static int path_is_metadata_aconfig(const char *path) {
     return strncmp(path, prefix, sizeof(prefix) - 1) == 0;
 }
 
-// @ref LLP 0128#candidate-payload-rule - readable post-gadget proof must survive stock Android restore.
+static int path_is_metadata_d6_rootfs(const char *path) {
+    static const char prefix[] = "/expose-metadata/d6/";
+
+    return strncmp(path, prefix, sizeof(prefix) - 1) == 0;
+}
+
+// @ref LLP 0120#required - D6 shell marker writes under /expose-metadata/d6 must be fsync-backed persistence evidence, not volatile /tmp-style output.
 static int write_payload_output_file(const char *path, const void *data,
         size_t length) {
-    if (path_is_metadata_aconfig(path)) {
+    if (path_is_metadata_aconfig(path) || path_is_metadata_d6_rootfs(path)) {
         return write_regular_file_atomic(path, (const char *)data, length,
             0644, 1000, 1000, EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT);
     }
@@ -2982,6 +2989,130 @@ static int cmd_copy_file_to_durable(int line_number, char **argv,
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_copy_file_to_durable label=%s bytes=%zu truncated=%d",
         label, used, used == max_bytes ? 1 : 0);
+#endif
+
+out:
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+    free(buffer);
+    return result;
+}
+
+// @ref LLP 0120#required - D6 metadata rootfs needs a binary-safe BusyBox copy; the text durable-copy helper intentionally sanitizes output for logs.
+static int cmd_copy_file_raw_to_durable(int line_number, char **argv,
+        int optional) {
+    const char *label = argv[0];
+    const char *src = argv[1];
+    const char *dst = argv[2];
+    size_t max_bytes;
+    char *buffer = 0;
+    size_t used = 0;
+    int fd = -1;
+    int saved_errno = 0;
+    int result = optional ? 0 : -1;
+
+    if (parse_size(argv[3], &max_bytes, EXPOSE_D6_ROOTFS_COPY_MAX_BYTES) != 0 ||
+            max_bytes == 0) {
+        kmsgf("event=payload_arg_failed line=%d command=copy-file-raw-to-durable label=%s",
+            line_number, label);
+        return optional ? 0 : -1;
+    }
+
+    if (dump_sysfs_mkdir_parents(dst) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_copy_file_raw_to_durable_mkdir_failed line=%d label=%s dst=%s errno=%d",
+            line_number, label, dst, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_raw_to_durable_mkdir_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    buffer = (char *)malloc(max_bytes);
+    if (buffer == 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_copy_file_raw_to_durable_alloc_failed line=%d label=%s bytes=%zu errno=%d",
+            line_number, label, max_bytes, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_raw_to_durable_alloc_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        return optional ? 0 : -1;
+    }
+
+    fd = open(src, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_copy_file_raw_to_durable_open_failed line=%d label=%s src=%s errno=%d",
+            line_number, label, src, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_raw_to_durable_open_failed label=%s errno=%d",
+            label, saved_errno);
+#endif
+        goto out;
+    }
+
+    while (used < max_bytes) {
+        ssize_t read_len = read(fd, buffer + used, max_bytes - used);
+
+        if (read_len < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            saved_errno = errno;
+            kmsgf("event=payload_copy_file_raw_to_durable_read_failed line=%d label=%s src=%s errno=%d bytes=%zu",
+                line_number, label, src, saved_errno, used);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_copy_file_raw_to_durable_read_failed label=%s errno=%d bytes=%zu",
+                label, saved_errno, used);
+#endif
+            goto out;
+        }
+        if (read_len == 0) {
+            break;
+        }
+        used += (size_t)read_len;
+    }
+
+    if (used == max_bytes) {
+        char extra;
+        ssize_t read_len;
+
+        do {
+            read_len = read(fd, &extra, 1);
+        } while (read_len < 0 && errno == EINTR);
+        if (read_len != 0) {
+            saved_errno = read_len < 0 ? errno : ENOSPC;
+            kmsgf("event=payload_copy_file_raw_to_durable_oversize line=%d label=%s src=%s errno=%d max=%zu",
+                line_number, label, src, saved_errno, max_bytes);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_copy_file_raw_to_durable_oversize label=%s errno=%d max=%zu",
+                label, saved_errno, max_bytes);
+#endif
+            goto out;
+        }
+    }
+
+    if (write_regular_file_atomic(dst, buffer, used, 0644, 1000, 1000,
+            EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_copy_file_raw_to_durable_write_failed line=%d label=%s dst=%s errno=%d bytes=%zu",
+            line_number, label, dst, saved_errno, used);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_copy_file_raw_to_durable_write_failed label=%s errno=%d bytes=%zu",
+            label, saved_errno, used);
+#endif
+        goto out;
+    }
+
+    result = 0;
+    kmsgf("event=payload_copy_file_raw_to_durable line=%d label=%s src=%s dst=%s bytes=%zu",
+        line_number, label, src, dst, used);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_copy_file_raw_to_durable label=%s bytes=%zu",
+        label, used);
 #endif
 
 out:
@@ -6230,6 +6361,10 @@ static void drm_draw_keyboard_shell_screen(uint32_t *pixels, uint32_t pitch,
     uint32_t line_y = height / 6;
     uint32_t step = scale * 8;
     char line[128];
+    const char *pending_title = label != 0 && strstr(label, "d6") != 0 ?
+        "EXPOSE D6 SHELL" : "EXPOSE D4 SHELL";
+    const char *done_title = label != 0 && strstr(label, "d6") != 0 ?
+        "EXPOSE D6 OK" : "EXPOSE SHELL OK";
 
     drm_fill_rect(pixels, pitch, width, height, 0, 0, width, height,
         done_requested ? 0xff1b5e20 : 0xff101418);
@@ -6240,8 +6375,7 @@ static void drm_draw_keyboard_shell_screen(uint32_t *pixels, uint32_t pitch,
     drm_fill_rect(pixels, pitch, width, height, 0, height / 4, width,
         height / 16, 0xffbf360c);
     drm_draw_text(pixels, pitch, width, height, margin, line_y, title_scale,
-        done_requested ? "EXPOSE SHELL OK" : "EXPOSE D4 SHELL",
-        0xffffffff);
+        done_requested ? done_title : pending_title, 0xffffffff);
     if (host_delay_remaining > 0) {
         snprintf(line, sizeof(line), "WAIT %u THEN TYPE COMMANDS",
             host_delay_remaining);
@@ -19440,6 +19574,13 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "copy-file-to-durable-optional") == 0 && argc == 4) {
         return cmd_copy_file_to_durable(line_number, argv, 1);
+    }
+    if (strcmp(command, "copy-file-raw-to-durable") == 0 && argc == 4) {
+        return cmd_copy_file_raw_to_durable(line_number, argv, 0);
+    }
+    if (strcmp(command, "copy-file-raw-to-durable-optional") == 0 &&
+            argc == 4) {
+        return cmd_copy_file_raw_to_durable(line_number, argv, 1);
     }
     if (strcmp(command, "write-block") == 0 && argc == 4) {
         return cmd_write_block(line_number, argv, 0);
