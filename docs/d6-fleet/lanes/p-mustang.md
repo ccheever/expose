@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T15:22:25Z
+Updated: 2026-05-04T15:25:42Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -139,6 +139,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T15:12:09Z | claim-plan operator status meaning | ready, no phone run | `docs/d6-fleet/runs/20260504T151209Z-p-mustang-claim-plan-operator-status-meaning.md` | Claim-plan dry-run output now marks the `Operator status: available-attended-window` header as a desired future board edit, not current authorization, while preserving the compatibility key |
 | 2026-05-04T15:17:51Z | status D6 manifest audit | blocked, no phone run | `docs/d6-fleet/runs/20260504T151751Z-p-mustang-status-d6-manifest-audit.md` | Intake/status now run the D6 auditor with the checked-in P-MUSTANG manifest template by default; build-machine no-device status, build-machine-local watcher, and local SSH watcher report `d6_audit_result=FAIL_D6_INCOMPLETE`, `d6_audit_gap_count=25`, while 018 remains ready with attended-preflight 17 gaps from operator/claim/lock absence |
 | 2026-05-04T15:22:25Z | status D6 manifest fixture | ready, no phone run | `docs/d6-fleet/runs/20260504T152225Z-p-mustang-status-d6-manifest-fixture.md` | Added `scripts/test-p-mustang-status-d6-manifest.sh`, a synthetic no-device fixture that guards the intake/status D6 audit contract: the status file must carry the P-MUSTANG manifest template path and manifest-backed D6 audit fields instead of falling back to manifest-less accounting |
+| 2026-05-04T15:25:42Z | claim-plan source ref | ready, no phone run | `docs/d6-fleet/runs/20260504T152542Z-p-mustang-claim-plan-source-ref.md` | The dry-run 018 claim plan and generated lock owner bodies now include the local P-MUSTANG source ref, so the next attended board/lock handoff can be tied to the exact revision that prepared the run |
 
 ## Risks
 

@@ -36,7 +36,8 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 OUTPUT="$TMP_ROOT/plan.txt"
 LOCK_ROOT="$TMP_ROOT/locks"
 
-"$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \
+P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-source-ref \
+    "$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \
     --since 2026-05-04T14:00:00Z \
     --minutes 45 \
     --holder "Codex P-MUSTANG" \
@@ -47,6 +48,8 @@ PLAN="$(cat "$OUTPUT")"
 
 assert_contains result "plan_result=DRY_RUN_PRINT_ONLY" "$PLAN"
 assert_contains phone "phone_run_authorized=no" "$PLAN"
+assert_contains source_ref "source_ref=fixture-source-ref" "$PLAN"
+assert_contains source_ref_status "source_ref_status=env_override" "$PLAN"
 assert_contains board_resources "required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$PLAN"
 assert_contains lock_resources "required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$PLAN"
 assert_contains since "since_utc=2026-05-04T14:00:00Z" "$PLAN"
@@ -58,6 +61,7 @@ assert_contains operator_row "| operator | Codex P-MUSTANG | P-MUSTANG | 2026-05
 assert_contains usb_row "| build-machine-usb-p-mustang | Codex P-MUSTANG | P-MUSTANG | 2026-05-04T14:00:00Z | 2026-05-04T14:45:00Z | p-mustang-module-bind-audit-018 | \`docs/d6-fleet/runs/20260504T092627Z-p-mustang-module-bind-audit-018-capsule.md\` |" "$PLAN"
 assert_contains owner_lane "lock_owner_build-machine-fastboot_begin
 lane=P-MUSTANG" "$PLAN"
+assert_contains owner_source_ref "source_ref=fixture-source-ref" "$PLAN"
 assert_contains owner_resource "resource=build-machine-usb-p-mustang" "$PLAN"
 assert_contains owner_evidence "evidence=docs/d6-fleet/runs/20260504T092627Z-p-mustang-module-bind-audit-018-capsule.md" "$PLAN"
 assert_contains lock_root "mkdir -p '$LOCK_ROOT'" "$PLAN"

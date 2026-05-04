@@ -31,9 +31,13 @@ Options:
 Environment:
   P_MUSTANG_CLAIM_PLAN_NOW_UTC
                      Overrides the default current UTC timestamp for tests.
+  P_MUSTANG_CLAIM_PLAN_SOURCE_REF
+                     Overrides the default local git HEAD source ref for tests.
 EOF
 }
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 BOARD_RESOURCES=(
     operator
     powered-hub-keyboard
@@ -58,6 +62,8 @@ WORKTREE="/home/ccheever/projects/expose-p-mustang-main"
 MINUTES=45
 SINCE=""
 EXPIRES=""
+SOURCE_REF=""
+SOURCE_REF_STATUS=missing
 
 join_csv() {
     local first=yes
@@ -114,12 +120,29 @@ print_owner_body() {
 
     printf 'lane=P-MUSTANG\n'
     printf 'agent=%s\n' "$HOLDER"
+    printf 'source_ref=%s\n' "$SOURCE_REF"
     printf 'created_utc=%s\n' "$SINCE"
     printf 'expires_utc=%s\n' "$EXPIRES"
     printf 'operation=%s\n' "$OPERATION"
     printf 'worktree=%s\n' "$WORKTREE"
     printf 'resource=%s\n' "$resource"
     printf 'evidence=%s\n' "$EVIDENCE"
+}
+
+resolve_source_ref() {
+    if [ -n "${P_MUSTANG_CLAIM_PLAN_SOURCE_REF:-}" ]; then
+        SOURCE_REF="$P_MUSTANG_CLAIM_PLAN_SOURCE_REF"
+        SOURCE_REF_STATUS=env_override
+        return
+    fi
+
+    SOURCE_REF="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)"
+    if [ -n "$SOURCE_REF" ]; then
+        SOURCE_REF_STATUS=local_git_head
+    else
+        SOURCE_REF=missing
+        SOURCE_REF_STATUS=missing
+    fi
 }
 
 while [ "$#" -gt 0 ]; do
@@ -207,6 +230,8 @@ if ! validate_utc "$EXPIRES"; then
     exit 2
 fi
 
+resolve_source_ref
+
 cat <<EOF
 plan_result=DRY_RUN_PRINT_ONLY
 phone_run_authorized=no
@@ -217,6 +242,9 @@ lane=P-MUSTANG
 holder=$HOLDER
 operation=$OPERATION
 evidence=$EVIDENCE
+local_repo=$REPO_ROOT
+source_ref=$SOURCE_REF
+source_ref_status=$SOURCE_REF_STATUS
 since_utc=$SINCE
 expires_utc=$EXPIRES
 claim_minutes=$MINUTES
