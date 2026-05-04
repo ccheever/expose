@@ -838,9 +838,35 @@ write_status mustang_018_review_packet_tcpm_voltage_current_present "$(summary_v
 GREEN_MODULE_BIND_AUDIT_018_SELECTION="$(select_green_module_bind_audit_018_summary "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY")"
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE="${GREEN_MODULE_BIND_AUDIT_018_SELECTION%%	*}"
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED="${GREEN_MODULE_BIND_AUDIT_018_SELECTION#*	}"
+GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED="$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY")"
+GREEN_MODULE_BIND_AUDIT_018_REVIEW_CURRENT=yes
+GREEN_MODULE_BIND_AUDIT_018_REVIEW_FRESHNESS_RESULT=CURRENT
+if [ "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE" = reviewed_summary_fallback ] &&
+    [ "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED" != "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED" ]; then
+    GREEN_MODULE_BIND_AUDIT_018_REVIEW_CURRENT=no
+    GREEN_MODULE_BIND_AUDIT_018_REVIEW_FRESHNESS_RESULT=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
+elif [ "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE" = latest_unreviewed_or_missing ]; then
+    GREEN_MODULE_BIND_AUDIT_018_REVIEW_CURRENT=no
+    GREEN_MODULE_BIND_AUDIT_018_REVIEW_FRESHNESS_RESULT=NO_REVIEW_FOR_LATEST_GREEN_018_SUMMARY
+fi
 write_status green_module_bind_audit_018_summary "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED"
 write_status green_module_bind_audit_018_summary_source "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_SOURCE"
-write_status green_module_bind_audit_018_default_summary "$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY")"
+write_status green_module_bind_audit_018_default_summary "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED"
+write_status green_module_bind_audit_018_latest_summary "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED"
+write_status green_module_bind_audit_018_latest_review_log "$(dirname "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")/review.txt"
+if [ -f "$(dirname "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")/review.txt" ]; then
+    write_status green_module_bind_audit_018_latest_review_present yes
+else
+    write_status green_module_bind_audit_018_latest_review_present no
+fi
+write_status green_module_bind_audit_018_latest_result "$(summary_value_or_missing result "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")"
+write_status green_module_bind_audit_018_latest_gate_gap_count "$(summary_value_or_missing gate_gap_count "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")"
+write_status green_module_bind_audit_018_latest_probe_init_boot_expected_sha256 "$(summary_value_or_missing probe_init_boot_expected_sha256 "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")"
+write_status green_module_bind_audit_018_latest_probe_init_boot_actual_sha256 "$(summary_value_or_missing probe_init_boot_actual_sha256 "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")"
+write_status green_module_bind_audit_018_latest_artifact_sha256s_expected_sha256 "$(summary_value_or_missing artifact_sha256s_expected_sha256 "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")"
+write_status green_module_bind_audit_018_latest_artifact_sha256s_actual_sha256 "$(summary_value_or_missing artifact_sha256s_actual_sha256 "$GREEN_MODULE_BIND_AUDIT_018_DEFAULT_SUMMARY_RESOLVED")"
+write_status green_module_bind_audit_018_review_current "$GREEN_MODULE_BIND_AUDIT_018_REVIEW_CURRENT"
+write_status green_module_bind_audit_018_review_freshness_result "$GREEN_MODULE_BIND_AUDIT_018_REVIEW_FRESHNESS_RESULT"
 if [ -f "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED" ]; then
     write_status green_module_bind_audit_018_result "$(summary_value_or_missing result "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED")"
     write_status green_module_bind_audit_018_gate_gap_count "$(summary_value_or_missing gate_gap_count "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED")"

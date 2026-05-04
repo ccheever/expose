@@ -158,6 +158,10 @@ write_green_fixtures() {
         echo "result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE"
         echo "gate_gap_count=0"
         echo "qualification_result=PASS_QUALIFICATION_SMOKE"
+        echo "probe_init_boot_expected_sha256=45fb85ce18312f71698f6ed270f80d42f49da08575038f0cd05a530366ee10a4"
+        echo "probe_init_boot_actual_sha256=45fb85ce18312f71698f6ed270f80d42f49da08575038f0cd05a530366ee10a4"
+        echo "artifact_sha256s_expected_sha256=f26d2c6ad96bcc7ee7ec0c2195e2395ab17b7b2b7c69dc370ac0b29be02c2b42"
+        echo "artifact_sha256s_actual_sha256=f26d2c6ad96bcc7ee7ec0c2195e2395ab17b7b2b7c69dc370ac0b29be02c2b42"
         echo "probe_init_boot_status=pass"
         echo "probe_boot_status=pass"
         echo "stock_init_boot_status=pass"
@@ -372,6 +376,11 @@ run_case() {
     local actual_review_packet_regulator_class_present
     local actual_review_packet_tcpm_power_uevent_present
     local actual_green_018_summary_source
+    local actual_green_018_latest_review_present
+    local actual_green_018_latest_result
+    local actual_green_018_latest_probe_sha
+    local actual_green_018_review_current
+    local actual_green_018_review_freshness_result
     local actual_green_018_review_next_result
     local actual_green_018_review_next_candidate
     local actual_green_018_review_phone_run_authorized
@@ -432,6 +441,11 @@ run_case() {
     actual_review_packet_regulator_class_present="$(summary_value mustang_018_review_packet_regulator_class_present "$status_file")"
     actual_review_packet_tcpm_power_uevent_present="$(summary_value mustang_018_review_packet_tcpm_power_uevent_present "$status_file")"
     actual_green_018_summary_source="$(summary_value green_module_bind_audit_018_summary_source "$status_file")"
+    actual_green_018_latest_review_present="$(summary_value green_module_bind_audit_018_latest_review_present "$status_file")"
+    actual_green_018_latest_result="$(summary_value green_module_bind_audit_018_latest_result "$status_file")"
+    actual_green_018_latest_probe_sha="$(summary_value green_module_bind_audit_018_latest_probe_init_boot_expected_sha256 "$status_file")"
+    actual_green_018_review_current="$(summary_value green_module_bind_audit_018_review_current "$status_file")"
+    actual_green_018_review_freshness_result="$(summary_value green_module_bind_audit_018_review_freshness_result "$status_file")"
     actual_green_018_review_next_result="$(summary_value green_module_bind_audit_018_review_next_result "$status_file")"
     actual_green_018_review_next_candidate="$(summary_value green_module_bind_audit_018_review_next_candidate "$status_file")"
     actual_green_018_review_phone_run_authorized="$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$status_file")"
@@ -464,6 +478,11 @@ run_case() {
     assert_eq "$name review packet regulator class" no "$actual_review_packet_regulator_class_present"
     assert_eq "$name review packet tcpm uevent" no "$actual_review_packet_tcpm_power_uevent_present"
     assert_eq "$name green 018 summary source" reviewed_summary_fallback "$actual_green_018_summary_source"
+    assert_eq "$name green 018 latest review present" no "$actual_green_018_latest_review_present"
+    assert_eq "$name green 018 latest result" DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE "$actual_green_018_latest_result"
+    assert_eq "$name green 018 latest probe sha" 45fb85ce18312f71698f6ed270f80d42f49da08575038f0cd05a530366ee10a4 "$actual_green_018_latest_probe_sha"
+    assert_eq "$name green 018 review current" no "$actual_green_018_review_current"
+    assert_eq "$name green 018 review freshness" STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$actual_green_018_review_freshness_result"
     assert_eq "$name green 018 review next result" READY_POWER_TCPCI_CHAIN_FIX "$actual_green_018_review_next_result"
     assert_eq "$name green 018 review next candidate" pixel_power_supply_regulator_bind_followup "$actual_green_018_review_next_candidate"
     assert_eq "$name green 018 review phone authorization" no "$actual_green_018_review_phone_run_authorized"
