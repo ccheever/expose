@@ -5,7 +5,7 @@
 **Systems:** Boot, Stage0, Display, Storage, Input, Build, Recovery, Operations
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-04-28
-**Revised:** 2026-05-03
+**Revised:** 2026-05-04
 **Related:** LLP 0059, LLP 0091, LLP 0104, LLP 0105, LLP 0107, LLP 0108, LLP 0109, LLP 0110, LLP 0111, LLP 0112, LLP 0113, LLP 0114, LLP 0116, LLP 0117, LLP 0118, LLP 0122, LLP 0123, LLP 0124, LLP 0128, LLP 0129, LLP 0132, LLP 0133
 
 ## Summary
@@ -728,7 +728,7 @@ Risks:
 - Linux build-host ACM/HID evidence remains weak on Pixel no-handoff; the latest ACM no-handoff attempt ended `result=no_device`
 - stock Android graphics do not imply Expose-native graphics
 
-Default routing: Pixel S0.P is no longer blocked, D1a.P has a Path B stock inventory, and D3 physical visibility is now proven with the `497:31:252:1344x2992:XR24` tuple. Treat Pixel as a D3-visible co-lead candidate, while keeping Nothing active because it still has stronger no-handoff host control. Do not start destructive Pixel rootfs work until a separate target/recovery decision exists. Display-first D4c reached the keyboard, USB diagnostic, and Type-C/power screens but produced no hub keyboard enumeration; blanket Pixel role-switch writes appear destabilizing, observe-only hub attach stays inert, stock `port0` host/source is insufficient, and the Type-C ladder produced no Caps Lock LED feedback. A durable stage0 counter sink for the ladder state is now implemented, and the current useful Pixel run is the lighter in-place marker artifact; use it to localize the ladder result, then move to a named-delta bring-up for TCPC/VBUS or xHCI registration. Future Pixel builds belong on the Hetzner builders; `build-machine` remains the attached-phone orchestration host.
+Default routing: Pixel S0.P is no longer blocked, D1a.P has a Path B stock inventory, and D3 physical visibility is now proven with the `497:31:252:1344x2992:XR24` tuple. Treat Pixel as a D3-visible co-lead candidate, while keeping Nothing active because it still has stronger no-handoff host control. Do not start destructive Pixel rootfs work until a separate target/recovery decision exists. Display-first D4c reached the keyboard, USB diagnostic, and Type-C/power screens but produced no hub keyboard enumeration; blanket Pixel role-switch writes appear destabilizing, observe-only hub attach stays inert, stock `port0` host/source is insufficient, and the Type-C ladder produced no Caps Lock LED feedback. The attended P-MUSTANG 017 run has now localized the useful Pixel USB split: direct role writes can create `xhci-hcd.3.auto` and authorized root hubs with normal Type-C orientation, but no downstream `1-1`/`2-1`, HID/input, or positive `usb_comm capable true` transition appears. Treat additional Porcelain role ladders as closed; the next Pixel USB variable is source-backed MAX77759 USB data-switch enablement, routed to P-GREEN after its admission/restore gates. Future Pixel builds belong on the Hetzner builders; `build-machine` remains the attached-phone orchestration host.
 
 ### Pixel 10a
 

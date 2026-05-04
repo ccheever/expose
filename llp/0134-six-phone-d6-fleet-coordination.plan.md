@@ -5,7 +5,7 @@
 **Systems:** D6, Operations, Device Support, Multi-Agent Coordination, Boot, Display, Input, Storage, Recovery
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-05-03
-**Revised:** 2026-05-03 (risk posture, diversity axes, atomic locks, sacrificial-write classes, lane-mission tightening)
+**Revised:** 2026-05-04 (P-MUSTANG 017 split classification)
 **Related:** LLP 0107, LLP 0108, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0124, LLP 0126, LLP 0130, LLP 0131, LLP 0132, docs/d6-on-device-shell-demo.md, docs/nothing-rootfs-target-decision.md
 
 ## Summary
@@ -593,30 +593,37 @@ Current useful state:
 
 - `P-MUSTANG` has source-built common/GKI boot, Expose PID 1 through the
   `init_boot` wrapper, early storage visibility, and D3 physical display.
-- Display-first D4 screens render, but powered-hub keyboard input has not yet
+- Display-first D4 screens render, but powered-hub keyboard input has not
   succeeded in the no-handoff Pixel lane.
-- Direct role-write can create xHCI/root hubs, but direct build-machine tether
-  topology does not provide a downstream keyboard or hub.
-- Further Pixel D4 keyboard proof is attended until a powered-hub movement or
-  USB switching rig is automated and validated.
+- The attended 017 run classified the latest useful split: direct role writes
+  can move `c450`/`desired_role` to host and create `xhci-hcd.3.auto` plus
+  authorized root hubs with normal Type-C orientation, but no downstream
+  `1-1`/`2-1`, HID/input, or positive `usb_comm capable true` transition
+  appears.
+- This makes further P-MUSTANG userspace role ladders a closed branch. The next
+  Pixel USB variable is source-backed MAX77759 USB data-switch enablement, and
+  it belongs on `P-GREEN` after Green admission/restore gates.
 
 Best next work:
 
-1. Build/static work that names the smallest TCPC/VBUS/xHCI delta likely to
-   make the powered-hub keyboard enumerate.
-2. Attended powered-hub run capsules that use the latest known-good role-write
-   or successor artifact, with durable evidence and a long enough recovery
-   watch.
-3. If keyboard input succeeds, add a shell loop and only then write a
+1. Preserve Porcelain as the controlled Pixel evidence unit and keep the 017
+   retained evidence/analyzer result available for cross-lane comparison.
+2. Monitor `P-GREEN` admission and source-backed MAX77759 implementation work;
+   consume Green results only as new evidence, not as proof that Porcelain has
+   D4.
+3. If a future source-backed variable is named specifically for P-MUSTANG,
+   require a new capsule with a proof/disproof signal that is not another
+   role-write ladder.
+4. If keyboard input succeeds on any Pixel lane, add a shell loop and only then
+   write a
    Pixel-specific rootfs target decision before persistence work.
-4. Feed a compact, known-good Pixel baseline to `P-GREEN` so Green can take the
-   riskier persistent/role-write variants without jeopardizing Porcelain's
-   controlled evidence lane.
 
 Do not spend Pixel time on:
 
 - direct-cable keyboard claims;
 - arbitrary new role-write ladders promoted to unattended status;
+- additional P-MUSTANG direct-role/VBUS repeats unless a source-backed
+  non-role-ladder variable is named;
 - destructive metadata/userdata work before a Pixel rootfs target decision.
 
 ### P-GREEN
