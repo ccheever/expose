@@ -14,6 +14,7 @@ DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
 DEFAULT_ROOTFS_BUNDLE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T030851Z-p-mustang-d6-metadata-rootfs-pinned"
 DEFAULT_ROOTFS_SOURCE_REF="601d934caedf0c7d55796c519715fc37c4cd5dc5"
 DEFAULT_ROOTFS_DOC_PATH="docs/pixel-rootfs-target-decision.md"
+DEFAULT_D6_MANIFEST="$REPO_ROOT/docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template"
 DEFAULT_GREEN_CHAIN_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt"
 DEFAULT_GREEN_STATUS_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status/latest.txt"
 DEFAULT_GREEN_MAX77759_REVIEW_LOG="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt"
@@ -42,6 +43,8 @@ Options:
   EXPECTED_ROOTFS_SOURCE_REF/EXPECTED_ROOTFS_DOC_PATH env vars pin
                             source/doc fields when reviewing the bundle;
                             defaults are used for the default bundle.
+  --d6-manifest FILE        P-MUSTANG D6 claimed-run manifest/template
+                            default: $DEFAULT_D6_MANIFEST
   --green-chain-summary FILE Read P-GREEN qualification-chain status
                             default: $DEFAULT_GREEN_CHAIN_SUMMARY
   --green-status-file FILE  Read P-GREEN lane status checker output
@@ -80,6 +83,7 @@ candidate_prefix=""
 rootfs_bundle="$DEFAULT_ROOTFS_BUNDLE"
 rootfs_expected_source_ref="$EXPECTED_ROOTFS_SOURCE_REF"
 rootfs_expected_doc_path="$EXPECTED_ROOTFS_DOC_PATH"
+d6_manifest="$DEFAULT_D6_MANIFEST"
 green_chain_summary="$DEFAULT_GREEN_CHAIN_SUMMARY"
 green_status_file="$DEFAULT_GREEN_STATUS_FILE"
 green_max77759_review_log="$DEFAULT_GREEN_MAX77759_REVIEW_LOG"
@@ -122,6 +126,11 @@ while [ "$#" -gt 0 ]; do
         --rootfs-bundle)
             [ "$#" -ge 2 ] || { echo "ERROR: --rootfs-bundle needs a value" >&2; exit 2; }
             rootfs_bundle="$2"
+            shift 2
+            ;;
+        --d6-manifest)
+            [ "$#" -ge 2 ] || { echo "ERROR: --d6-manifest needs a value" >&2; exit 2; }
+            d6_manifest="$2"
             shift 2
             ;;
         --green-chain-summary)
@@ -302,6 +311,7 @@ echo "baseline_dir=$baseline_dir"
 echo "baseline_prefix=$baseline_prefix"
 echo "candidate_dir=${candidate_dir:-scan}"
 echo "rootfs_bundle=$rootfs_bundle"
+echo "d6_manifest=$d6_manifest"
 if [ -n "$status_file" ]; then
     echo "status_file=$status_file"
 fi
@@ -527,6 +537,7 @@ if [ "$skip_d6_audit" = yes ]; then
 else
     audit_out="$tmp_dir/d6-audit.txt"
     audit_args=(
+        --manifest "$d6_manifest"
         --baseline-dir "$baseline_dir"
         --baseline-prefix "$baseline_prefix"
     )
@@ -600,6 +611,7 @@ finish() {
             echo "rootfs_bundle=$rootfs_bundle"
             echo "rootfs_expected_source_ref=$rootfs_expected_source_ref"
             echo "rootfs_expected_doc_path=$rootfs_expected_doc_path"
+            echo "d6_manifest=$d6_manifest"
             echo "green_chain_summary=$green_chain_summary"
             echo "green_chain_result=$green_chain_result"
             echo "green_recapture_result=$green_recapture_result"
