@@ -1,6 +1,6 @@
 # N-SILVER: Nothing Phone (4a) Pro Silver
 
-Updated: 2026-05-04T09:43:57Z
+Updated: 2026-05-04T09:52:28Z
 Agent: Codex N-SILVER lane
 
 ## Current State
@@ -71,6 +71,17 @@ BPP/reconfigure cross-lane review closes the duplicate `SetBppMode(24)` shortcut
 Dim-layer cross-lane review closes Silver artifact `150`. Static stock review mapped `HWDeviceDRM::AddDimLayerIfNeeded()` to a no-active-dim-layer clear through CRTC `dim_layer_v1=0`; Clear `148` accepted that exact write on the RM69260 first-frame 120 foreground tuple and kept RM `CTRL_ENGINE` / `VIDEO_ENGINE`, Cesta `dsi0 en:1`, and command-DMA nonzero line fields through the live hold. It still had `num_bl_frames=0`, userspace `VSYNC=0 AVR_STATUS=-61`, FPS `0.0 frame_count:0`, command-DMA frame fields `0000`, post-close RM/Cesta release, and no visible text proof. Do not repeat dim-layer-clear-only Silver runs without a generated dim-layer payload/value beyond the already-tested clear-to-zero branch.
 
 Refresh-command cross-lane review closes the exact selected-RM 120 Hz DCS command as a Silver shortcut. Clear `128` sent `15010040000002fe00150100000000023701` too late, after the foreground fd had closed and RM/Cesta had released; Clear `129` moved the same command into the live foreground window, where the write succeeded, DSI-1 was enabled, RM/Cesta/video-engine state stayed live, and command-DMA line positions were nonzero. The same lower proof stayed absent: `num_bl_frames=0`, userspace `VSYNC=0 AVR_STATUS=-61`, FPS returned to `0.0 frame_count:0`, command-DMA frame fields stayed `0000`, and no exact `frame_done`/`retire`/`vsync` trace hits appeared. Do not repeat exact 120 Hz refresh-command sends without a different selected-RM payload or named lower callback.
+
+Stock-log SDM surface audit closes another log-only reopen path. The dominant
+stock messages reduce to already-classified CWB teardown, `MarkForNullCommit`
+8/20, NullCommit, display-state off/on, dynamic-bitclk unsupported,
+mode-switch/mixer bookkeeping, and CPU/perf hints. The only apparent new family,
+`HWEventsDRM::HandlePanelDead` plus `ConcurrencyMgr::PerformDisplayPowerReset`,
+appears only in one retained 20260429 log pair after repeated VTD status/TE
+failures and then runs the already-closed display-state/null-commit recovery
+sequence. Do not queue a Silver run from SDM log strings alone unless a later
+trace/source decode names a generated selected-RM payload or lower
+frame-accounting/panel-backlight side effect.
 
 ## Next Work
 
@@ -145,6 +156,7 @@ Refresh-command cross-lane review closes the exact selected-RM 120 Hz DCS comman
 | 2026-05-04T09:36:30Z | KMS mode/format cross-lane closure | source/static plus retained Silver/Clear evidence, no Silver phone run | `docs/d6-fleet/runs/20260504T093630Z-n-silver-kms-mode-format-crosslane-closure.md` | Silver `055`/`061` and Clear `049f`/`050`/`053`/`102`/`104`/`105` close generic mode/format sweeps, framebuffer-format swaps, active-plane-only/no-modeset retries, all-plane cleanup, and foreground same-fd lifetime as insufficient without a generated lower side-effect payload. |
 | 2026-05-04T09:39:51Z | pre-disable/off-on cross-lane closure | source/static plus retained Silver/Clear evidence, no Silver phone run | `docs/d6-fleet/runs/20260504T093951Z-n-silver-predisable-offon-crosslane-closure.md` | Silver `054` and Clear `063`/`064` prove clean state-clearing/off-on sequences accept but leave RM engines `OFF`, `num_bl_frames=0`, command-DMA frame fields `0000`, and no framedone/timeout progress; do not repeat without a generated selected-RM display-state payload. |
 | 2026-05-04T09:43:57Z | NullCommit/PowerOn cross-lane closure | source/static plus retained Silver/Clear evidence, no Silver phone run | `docs/d6-fleet/runs/20260504T094357Z-n-silver-nullcommit-poweron-crosslane-closure.md` | Silver `072` accepted the base stock pre-null modeset plus target commit, `074` added signaled stock fences, and `084` added pre-null connector brightness, but lower display proof stayed dark; later Silver/Clear reset, idle, same-fd, all-plane, and foreground-fd branches close standalone NullCommit/PowerOn wrapper variants. |
+| 2026-05-04T09:52:28Z | stock-log SDM surface audit | source/log review only, no Silver phone run | `docs/d6-fleet/runs/20260504T095228Z-n-silver-stock-log-sdm-surface-audit.md` | Stock SDM logs reduce to already-closed CWB teardown, MarkForNullCommit 8/20, NullCommit, display-state off/on, dynamic-bitclk rejection, mode/mixer bookkeeping, CPU hints, and one retained `panel_dead`/display-power-reset loop after VTD status/TE failures; no generated selected-RM display-start payload was found. |
 | 2026-05-04T03:57:56Z | passive Silver transport observation | passive only, no Silver command | `docs/d6-fleet/runs/20260504T035756Z-n-silver-passive-transport-observation.md` | Build-machine global `adb devices -l` listed Silver serial `00339362A000940` as Android `device`; no serial-pinned inventory or phone run was performed under the P-GREEN shared ADB claim. |
 
 ## Risks
