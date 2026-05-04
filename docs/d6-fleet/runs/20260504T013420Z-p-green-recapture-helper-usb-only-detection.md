@@ -61,6 +61,18 @@ usb_sysfs_first_line=path=4-1 vendor=18d1 product_id=4ee1 serial=63180DLCQ000AN 
 result=DRY_RUN_USB_ONLY
 ```
 
+Verified execute-mode guard while Green remained MTP-only:
+
+```text
+run=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/post-restore-recapture-runs/20260504T013615Z
+ERROR: P-GREEN is present on USB but absent from ADB and fastboot: path=4-1 vendor=18d1 product_id=4ee1 serial=63180DLCQ000AN manufacturer=Google product_name=Pixel 10 Pro XL
+execute=yes
+adb_state=absent
+fastboot_present=no
+usb_present=yes
+result=BLOCKED_USB_ONLY
+```
+
 ## Result
 
 Ready. This does not unblock recapture by itself; it makes the blocked state
