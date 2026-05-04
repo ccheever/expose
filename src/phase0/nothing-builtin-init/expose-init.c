@@ -446,6 +446,25 @@ static int stage0_marker_display_s2dos_exists = -1;
 static int stage0_marker_display_s2dos_bound = -1;
 static int stage0_marker_display_s2dos_bind_result = -2;
 static int stage0_marker_display_s2dos_bind_errno = -1;
+static int stage0_marker_stallion_diag_ran = 0;
+static int stage0_marker_stallion_hsi2c_exists = -1;
+static int stage0_marker_stallion_i2c6_exists = -1;
+static int stage0_marker_stallion_tcpc_exists = -1;
+static int stage0_marker_stallion_tcpc_bound = -1;
+static int stage0_marker_stallion_tcpc_role_exists = -1;
+static int stage0_marker_stallion_tcpc_devlink_exists = -1;
+static int stage0_marker_stallion_phy_exists = -1;
+static int stage0_marker_stallion_phy_bound = -1;
+static int stage0_marker_stallion_phy_devlink_exists = -1;
+static int stage0_marker_stallion_dwc3_bound = -1;
+static int stage0_marker_stallion_usb_bound = -1;
+static int stage0_marker_stallion_exynos_drm_bound = -1;
+static int stage0_marker_stallion_drmdsim_bound = -1;
+static int stage0_marker_stallion_decon_bound_count = -1;
+static int stage0_marker_stallion_gs_connector_bound = -1;
+static int stage0_marker_stallion_panel_bound = -1;
+static int stage0_marker_stallion_card0 = -1;
+static int stage0_marker_stallion_card0_dev = -1;
 static int stage0_marker_pre_keyboard_captured = -1;
 static int stage0_marker_pre_keyboard_tick = -1;
 static int stage0_marker_pre_keyboard_drm_count = -1;
@@ -482,6 +501,8 @@ static char stage0_marker_display_slg_i2c_modalias_sample[96] = "-";
 static char stage0_marker_display_slg_i2c_compatible_sample[96] = "-";
 static char stage0_marker_display_slg_sample[96] = "-";
 static char stage0_marker_display_kmsg_sample[128] = "-";
+static char stage0_marker_stallion_usb_sample[96] = "-";
+static char stage0_marker_stallion_display_sample[96] = "-";
 static char stage0_marker_payload_drm_inventory_sample[96] = "-";
 static char stage0_marker_payload_drm_target_sample[96] = "-";
 static char stage0_marker_pre_keyboard_drm_sample[32] = "-";
@@ -1108,6 +1129,27 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         "%s.ufsdefufs=%d\n"
         "%s.ufsdefsample=%s\n"
         "%s.dispdiag=%d\n"
+        "%s.staldiag=%d\n"
+        "%s.stalhsi2c=%d\n"
+        "%s.stali2c6=%d\n"
+        "%s.staltcpc=%d\n"
+        "%s.staltcpcb=%d\n"
+        "%s.stalrole=%d\n"
+        "%s.staltcpcdl=%d\n"
+        "%s.stalph=%d\n"
+        "%s.stalphb=%d\n"
+        "%s.stalphdl=%d\n"
+        "%s.staldwc3b=%d\n"
+        "%s.stalusbb=%d\n"
+        "%s.stalexdrmb=%d\n"
+        "%s.staldsimb=%d\n"
+        "%s.staldeconb=%d\n"
+        "%s.stalgscb=%d\n"
+        "%s.stalpanelb=%d\n"
+        "%s.stalcard0=%d\n"
+        "%s.stalcard0dev=%d\n"
+        "%s.stalusbsample=%s\n"
+        "%s.staldispsample=%s\n"
         "%s.dispcard0=%d\n"
         "%s.dispcard0dev=%d\n"
         "%s.dispdrv=%d\n"
@@ -1267,6 +1309,27 @@ static void format_stage0_boot_prop_marker(char *buffer, size_t buffer_size) {
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_deferred_ufs,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_ufs_deferred_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_diag_ran,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_diag_ran,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_hsi2c_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_i2c6_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_tcpc_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_tcpc_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_tcpc_role_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_tcpc_devlink_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_phy_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_phy_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_phy_devlink_exists,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_dwc3_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_usb_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_exynos_drm_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_drmdsim_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_decon_bound_count,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_gs_connector_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_panel_bound,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_card0,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_card0_dev,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_usb_sample,
+        EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_stallion_display_sample,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_card0,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_card0_dev,
         EXPOSE_STAGE0_BOOT_PROP_MARKER_PREFIX, stage0_marker_display_driver_registered,
@@ -1445,23 +1508,19 @@ static void publish_stage0_boot_prop_marker(void) {
     }
     if (EXPOSE_ENABLE_STAGE0_DISPLAY_DRIVER_DIAG) {
         (void)snprintf(value, sizeof(value),
-            "expose-v14-b%d-m%d-f%d-u%d-c%d-p%d-v%d-r%d-e%d-dx%d-db%d-de%d-nb%d-ub%d-c0%d-pp%d",
+            "expose-v15-b%d-m%d-f%d-u%d-c%d-p%d-sx%d-st%d-sp%d-sc%d-db%d-nb%d",
             stage0_marker_last_by_name_count,
             stage0_marker_modules_loaded,
             stage0_marker_modules_failed,
             stage0_marker_ufs_driver_bound,
             stage0_marker_display_card0,
             stage0_marker_display_deferred_dp,
-            stage0_marker_display_vsdp_driver_exists,
-            stage0_marker_display_dp_bind_result,
-            stage0_marker_display_dp_bind_errno,
+            stage0_marker_stallion_exynos_drm_bound,
+            stage0_marker_stallion_tcpc_bound,
+            stage0_marker_stallion_panel_bound,
+            stage0_marker_stallion_card0,
             stage0_marker_display_dptx_bound,
-            stage0_marker_display_dptx_bind_result,
-            stage0_marker_display_dptx_bind_errno,
-            stage0_marker_display_nvmem_bound,
-            stage0_marker_display_usb_phy_bound,
-            stage0_marker_display_dsi0_connector_bound,
-            stage0_marker_display_primary_panel);
+            stage0_marker_display_nvmem_bound);
     }
     value[sizeof(value) - 1] = '\0';
 
@@ -3532,6 +3591,15 @@ static void stage0_read_display_deferred_sample(char *output, size_t output_size
         "panel",
         "ec00000",
         "ee00000",
+        "11100000.phy",
+        "max77759",
+        "108d0000.hsi2c",
+        "6-0025",
+        "exynos",
+        "drmdecon",
+        "drmdsim",
+        "gs-drm",
+        "staea",
         "mdss",
         "mdp",
         "msm_drm",
@@ -3593,6 +3661,16 @@ static void stage0_read_display_kmsg_sample(char *output, size_t output_size) {
         "dsi2host",
         "panel-gs",
         "panel_gs",
+        "panel-gs-staea",
+        "panel_gs_staea",
+        "staea",
+        "exynos",
+        "drmdecon",
+        "drmdsim",
+        "gs-drm",
+        "max77759",
+        "108d0000.hsi2c",
+        "6-0025",
         "s6e3hc4",
         "BMEA",
         "bmea",
@@ -3689,6 +3767,15 @@ static void log_known_display_driver_paths(const char *phase) {
         "vs_dp",
         "dw-mipi-dsi2h-vs",
         "dw-mipi-cdphy",
+        "exynos-drm",
+        "exynos-dsim",
+        "exynos-decon",
+        "exynos-dpp",
+        "exynos-mipi-phy",
+        "exynos-writeback",
+        "phy_exynos_usbdrd",
+        "max77759tcpc",
+        "tcpci_max77759",
         "google-icc",
         "vs_drm",
         "verisilicon-drm",
@@ -3697,6 +3784,10 @@ static void log_known_display_driver_paths(const char *phase) {
         "panel_gs_s6e3hc4",
         "panel-gs-bmea",
         "panel_gs_bmea",
+        "panel-gs-staea",
+        "panel_gs_staea",
+        "panel-boe-nt37290",
+        "panel_boe_nt37290",
         "da9188-gpio",
         "da9188_gpio",
         "mipi-dsi2h",
@@ -3733,6 +3824,8 @@ static void log_known_mipi_dsi_driver_paths(const char *phase) {
         "panel-gs-bmea",
         "panel-gs-simple",
         "panel-gs-s6e3hc4",
+        "panel-gs-staea",
+        "panel-boe-nt37290",
         "panel-gs-cm4",
         "panel-gs-flea",
         "panel-gs-fleb",
@@ -3764,6 +3857,12 @@ static int stage0_log_display_driver_matches(const char *phase) {
         "dsi",
         "mipi",
         "display",
+        "exynos",
+        "drmdecon",
+        "drmdsim",
+        "staea",
+        "max77759",
+        "hsi2c",
         "msm",
         "sde",
         "mdss",
@@ -3781,6 +3880,159 @@ static int stage0_log_display_driver_matches(const char *phase) {
     return total;
 }
 
+// @ref LLP 0135#stock-exynos-display-and-usb-inventory - Pixel 10a H005 needs read-only stallion I2C/devlink diagnostics
+static void run_stage0_stallion_supplier_diag(const char *phase, int tick) {
+    static const char *const decon_paths[] = {
+        "/sys/bus/platform/devices/19470000.drmdecon",
+        "/sys/bus/platform/devices/19471000.drmdecon",
+    };
+    const char *hsi2c_path = "/sys/bus/platform/devices/108d0000.hsi2c";
+    const char *i2c6_path = "/sys/bus/i2c/devices/i2c-6";
+    const char *tcpc_path = "/sys/bus/i2c/devices/6-0025";
+    const char *tcpc_role_path = "/sys/class/usb_role/max77759tcpc@25-role-switch";
+    const char *tcpc_devlink_path =
+        "/sys/class/devlink/i2c:i2c-max77759tcpc--usb_role:max77759tcpc@25-role-switch";
+    const char *phy_path = "/sys/bus/platform/devices/11100000.phy";
+    const char *phy_devlink_path = "/sys/class/devlink/i2c:6-0025--platform:11100000.phy";
+    const char *dwc3_path = "/sys/bus/platform/devices/11210000.dwc3";
+    const char *usb_path = "/sys/bus/platform/devices/11210000.usb";
+    const char *exynos_drm_path = "/sys/bus/platform/devices/exynos-drm";
+    const char *drmdsim_path = "/sys/bus/platform/devices/19440000.drmdsim";
+    const char *gs_connector_path = "/sys/bus/platform/devices/gs-drm-connector";
+    const char *panel_path = "/sys/bus/mipi-dsi/devices/19440000.drmdsim.0";
+    char hsi2c_driver_name[64] = "-";
+    char tcpc_driver_name[64] = "-";
+    char phy_driver_name[64] = "-";
+    char dwc3_driver_name[64] = "-";
+    char usb_driver_name[64] = "-";
+    char exynos_drm_driver_name[64] = "-";
+    char drmdsim_driver_name[64] = "-";
+    char gs_connector_driver_name[64] = "-";
+    char panel_driver_name[64] = "-";
+    char panel_name_sample[64] = "-";
+    char tcpc_name_sample[64] = "-";
+    char usb_sample[96] = "-";
+    char display_sample[96] = "-";
+    int hsi2c_exists;
+    int hsi2c_bound;
+    int i2c6_exists;
+    int tcpc_exists;
+    int tcpc_bound;
+    int tcpc_role_exists;
+    int tcpc_devlink_exists;
+    int phy_exists;
+    int phy_bound;
+    int phy_devlink_exists;
+    int dwc3_bound;
+    int usb_bound;
+    int exynos_drm_bound;
+    int drmdsim_bound;
+    int decon_bound_count;
+    int gs_connector_bound;
+    int panel_bound;
+    int card0;
+    int card0_dev;
+
+    log_display_exact_node(phase, "stallion_hsi2c_108d", hsi2c_path);
+    log_display_exact_node(phase, "stallion_i2c6", i2c6_path);
+    log_display_exact_node(phase, "stallion_tcpc_6_0025", tcpc_path);
+    log_display_exact_node(phase, "stallion_usb_role_tcpc", tcpc_role_path);
+    log_display_exact_node(phase, "stallion_tcpc_role_devlink", tcpc_devlink_path);
+    log_display_exact_node(phase, "stallion_phy111", phy_path);
+    log_display_exact_node(phase, "stallion_phy_devlink_i2c", phy_devlink_path);
+    log_display_exact_node(phase, "stallion_dwc3", dwc3_path);
+    log_display_exact_node(phase, "stallion_usb1121", usb_path);
+    log_display_exact_node(phase, "stallion_exynos_drm", exynos_drm_path);
+    log_display_exact_node(phase, "stallion_drmdsim", drmdsim_path);
+    log_display_exact_node(phase, "stallion_decon0", decon_paths[0]);
+    log_display_exact_node(phase, "stallion_decon1", decon_paths[1]);
+    log_display_exact_node(phase, "stallion_gs_connector", gs_connector_path);
+    log_display_exact_node(phase, "stallion_panel_staea", panel_path);
+
+    hsi2c_exists = stage0_path_exists(hsi2c_path) ? 1 : 0;
+    hsi2c_bound = stage0_driver_bound_at_path(hsi2c_path, hsi2c_driver_name,
+        sizeof(hsi2c_driver_name));
+    i2c6_exists = stage0_path_exists(i2c6_path) ? 1 : 0;
+    tcpc_exists = stage0_path_exists(tcpc_path) ? 1 : 0;
+    tcpc_bound = stage0_driver_bound_at_path(tcpc_path, tcpc_driver_name,
+        sizeof(tcpc_driver_name));
+    tcpc_role_exists = stage0_path_exists(tcpc_role_path) ? 1 : 0;
+    tcpc_devlink_exists = stage0_path_exists(tcpc_devlink_path) ? 1 : 0;
+    phy_exists = stage0_path_exists(phy_path) ? 1 : 0;
+    phy_bound = stage0_driver_bound_at_path(phy_path, phy_driver_name, sizeof(phy_driver_name));
+    phy_devlink_exists = stage0_path_exists(phy_devlink_path) ? 1 : 0;
+    dwc3_bound = stage0_driver_bound_at_path(dwc3_path, dwc3_driver_name,
+        sizeof(dwc3_driver_name));
+    usb_bound = stage0_driver_bound_at_path(usb_path, usb_driver_name, sizeof(usb_driver_name));
+    exynos_drm_bound = stage0_driver_bound_at_path(exynos_drm_path, exynos_drm_driver_name,
+        sizeof(exynos_drm_driver_name));
+    drmdsim_bound = stage0_driver_bound_at_path(drmdsim_path, drmdsim_driver_name,
+        sizeof(drmdsim_driver_name));
+    decon_bound_count = stage0_bound_path_count(decon_paths, ARRAY_LEN(decon_paths));
+    gs_connector_bound = stage0_driver_bound_at_path(gs_connector_path, gs_connector_driver_name,
+        sizeof(gs_connector_driver_name));
+    panel_bound = stage0_driver_bound_at_path(panel_path, panel_driver_name,
+        sizeof(panel_driver_name));
+    card0 = stage0_path_exists("/sys/class/drm/card0") ? 1 : 0;
+    card0_dev = stage0_path_exists("/dev/dri/card0") ? 1 : 0;
+
+    stage0_read_sysfs_prop_sample("/sys/bus/i2c/devices/6-0025/name",
+        tcpc_name_sample, sizeof(tcpc_name_sample));
+    stage0_read_sysfs_prop_sample("/sys/bus/mipi-dsi/devices/19440000.drmdsim.0/name",
+        panel_name_sample, sizeof(panel_name_sample));
+    (void)snprintf(usb_sample, sizeof(usb_sample),
+        "h=%s_t=%s_n=%s_r=%d_td=%d_p=%s_pd=%d_d=%s_u=%s",
+        hsi2c_driver_name, tcpc_driver_name, tcpc_name_sample, tcpc_role_exists,
+        tcpc_devlink_exists, phy_driver_name, phy_devlink_exists,
+        dwc3_driver_name, usb_driver_name);
+    stage0_sanitize_prop_sample(usb_sample);
+    (void)snprintf(display_sample, sizeof(display_sample),
+        "x=%s_s=%s_d=%d_g=%s_p=%s_n=%s_c=%d_v=%d",
+        exynos_drm_driver_name, drmdsim_driver_name, decon_bound_count,
+        gs_connector_driver_name, panel_driver_name, panel_name_sample,
+        card0, card0_dev);
+    stage0_sanitize_prop_sample(display_sample);
+
+#if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+    stage0_marker_stallion_diag_ran = 1;
+    stage0_marker_stallion_hsi2c_exists = hsi2c_exists;
+    stage0_marker_stallion_i2c6_exists = i2c6_exists;
+    stage0_marker_stallion_tcpc_exists = tcpc_exists;
+    stage0_marker_stallion_tcpc_bound = tcpc_bound;
+    stage0_marker_stallion_tcpc_role_exists = tcpc_role_exists;
+    stage0_marker_stallion_tcpc_devlink_exists = tcpc_devlink_exists;
+    stage0_marker_stallion_phy_exists = phy_exists;
+    stage0_marker_stallion_phy_bound = phy_bound;
+    stage0_marker_stallion_phy_devlink_exists = phy_devlink_exists;
+    stage0_marker_stallion_dwc3_bound = dwc3_bound;
+    stage0_marker_stallion_usb_bound = usb_bound;
+    stage0_marker_stallion_exynos_drm_bound = exynos_drm_bound;
+    stage0_marker_stallion_drmdsim_bound = drmdsim_bound;
+    stage0_marker_stallion_decon_bound_count = decon_bound_count;
+    stage0_marker_stallion_gs_connector_bound = gs_connector_bound;
+    stage0_marker_stallion_panel_bound = panel_bound;
+    stage0_marker_stallion_card0 = card0;
+    stage0_marker_stallion_card0_dev = card0_dev;
+    (void)snprintf(stage0_marker_stallion_usb_sample,
+        sizeof(stage0_marker_stallion_usb_sample), "%s", usb_sample);
+    (void)snprintf(stage0_marker_stallion_display_sample,
+        sizeof(stage0_marker_stallion_display_sample), "%s", display_sample);
+#endif
+
+    kmsgf("event=stage0_stallion_supplier_diag phase=%s tick=%d hsi2c=%d/%d i2c6=%d tcpc=%d/%d role=%d tcpc_devlink=%d phy=%d/%d phy_devlink=%d dwc3=%d usb=%d exynos_drm=%d drmdsim=%d deconb=%d gs=%d panel=%d card0=%d card0_dev=%d usb_sample=%s display_sample=%s",
+        phase, tick, hsi2c_exists, hsi2c_bound, i2c6_exists, tcpc_exists, tcpc_bound,
+        tcpc_role_exists, tcpc_devlink_exists, phy_exists, phy_bound, phy_devlink_exists,
+        dwc3_bound, usb_bound, exynos_drm_bound, drmdsim_bound, decon_bound_count,
+        gs_connector_bound, panel_bound, card0, card0_dev, usb_sample, display_sample);
+#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE && \
+        (EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER)
+    pmsg_markerf("event=stage0_stallion_supplier_diag tcpc=%d/%d role=%d phy=%d/%d exdrm=%d dsim=%d deconb=%d gs=%d panel=%d c0=%d sample=%s",
+        tcpc_exists, tcpc_bound, tcpc_role_exists, phy_exists, phy_bound,
+        exynos_drm_bound, drmdsim_bound, decon_bound_count, gs_connector_bound,
+        panel_bound, card0, display_sample);
+#endif
+}
+
 // @ref LLP 0120#d1-display-path-decision-all-active-lanes - Pixel/Nothing D1b need named display bind blockers
 static void run_stage0_display_driver_diag(const char *phase, int tick) {
     static const char *const display_subsystem_paths[] = {
@@ -3791,6 +4043,8 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
         "/sys/devices/platform/ec00000:display-subsystem",
         "/sys/devices/platform/sswrp_dpu@ec00000:display-subsystem",
         "/sys/devices/platform/soc/sswrp_dpu@ec00000:display-subsystem",
+        "/sys/bus/platform/devices/exynos-drm",
+        "/sys/devices/platform/exynos-drm",
     };
     static const char *const dsi_paths[] = {
         "/sys/bus/platform/devices/soc:qcom,dsi-display-primary",
@@ -3803,6 +4057,8 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
         "/sys/bus/platform/devices/efd8000.dsi2host",
         "/sys/bus/platform/devices/dw-mipi-dsi2h",
         "/sys/bus/platform/devices/mipi-dsi2h",
+        "/sys/bus/platform/devices/19440000.drmdsim",
+        "/sys/bus/platform/devices/dphy_m4s4_dsim0@19460000",
     };
     static const char *const panel_paths[] = {
         "/sys/bus/platform/devices/google-mtea",
@@ -3810,16 +4066,20 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
         "/sys/bus/platform/devices/google,gs-mtea",
         "/sys/bus/platform/devices/panel-gs-s6e3hc4",
         "/sys/bus/platform/devices/panel-gs-bmea",
+        "/sys/bus/mipi-dsi/devices/19440000.drmdsim.0",
     };
     static const char *const cdphy_paths[] = {
         "/sys/bus/platform/devices/efc0000.dw_mipi_cdphy",
         "/sys/bus/platform/devices/efe0000.dw_mipi_cdphy",
+        "/sys/bus/platform/devices/dphy_m4s4_dsim0@19460000",
     };
     static const char *const dpu_block_paths[] = {
         "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_fe0@0",
         "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_fe1@40000",
         "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_be@80000",
         "/sys/bus/platform/devices/sswrp_dpu@ec00000:dpu_wb@80000",
+        "/sys/bus/platform/devices/19470000.drmdecon",
+        "/sys/bus/platform/devices/19471000.drmdecon",
     };
     char dsub_driver_name[64] = "-";
     char dsi_driver_name[64] = "-";
@@ -3983,6 +4243,7 @@ static void run_stage0_display_driver_diag(const char *phase, int tick) {
         "/sys/bus/platform/devices/af20000.qcom,sde_cesta");
     log_display_exact_node(phase, "qcom_disp_cc",
         "/sys/bus/platform/devices/af00000.clock-controller");
+    run_stage0_stallion_supplier_diag(phase, tick);
 
 #if EXPOSE_ENABLE_STAGE0_DISPLAY_SUPPLIER_BIND_DIAG
     stage0_try_display_supplier_bind(phase, tick);

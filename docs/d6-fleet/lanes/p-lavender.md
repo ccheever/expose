@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T10:24:00Z
+Updated: 2026-05-04T10:38:35Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -10,7 +10,7 @@ Agent: Codex P-LAVENDER lane
 - Host: `build-machine`
 - Active slot: post-restore Android slot suffix `_b`; post-restore fastboot current-slot `b`
 - Stock baseline: original admission build `BD6A.251031.001.A4`; current restored build `google/stallion/stallion:16/CP1A.260405.005/15001963:user/release-keys`
-- D-level reached: stock Android admission, official restore proof, post-restore Android/bootloader recapture, guarded Pixel 10a qualification smoke PASS, stock Exynos display/USB inventory, post-H004 stock supplier/devlink capture, reviewed and run Exynos D1/D4 handoff artifacts through `handoff-004`; `handoff-003` restored ADB marker evidence but lacked boot completion/DRM, `handoff-004` disappeared from USB before evidence and required bootloader recovery; a reviewed host-side D6 rootfs bundle is staged; no D6 display/input/rootfs phone probe has passed
+- D-level reached: stock Android admission, official restore proof, post-restore Android/bootloader recapture, guarded Pixel 10a qualification smoke PASS, stock Exynos display/USB inventory, post-H004 stock supplier/devlink capture, reviewed and run Exynos D1/D4 handoff artifacts through `handoff-004`, plus reviewed host-only `handoff-005`; `handoff-003` restored ADB marker evidence but lacked boot completion/DRM, `handoff-004` disappeared from USB before evidence and required bootloader recovery, and `handoff-005` preserves H003's module closure while adding read-only `stallion` I2C/devlink/Exynos DRM diagnostics; a reviewed host-side D6 rootfs bundle is staged; no D6 display/input/rootfs phone probe has passed
 - Risk role: hardware-diversity-after-admission
 - Restore path: official `CP1A.260405.005` factory image restore wrapper passed review; qualification smoke restored stock `init_boot_b` and returned to stock Android with ADB `device`
 - Last known state: restored stock `CP1A.260405.005` on slot `_b`, ADB-authorized as serial `5B281JEA315841`, `sys.boot_completed=1`
@@ -42,13 +42,14 @@ unchanged. The follow-up stock supplier/devlink capture shows the H003
 `11100000.phy` supplier wait maps to stock I2C `6-0025` under
 `108d0000.hsi2c` / `max77759tcpc@25`, while stock DRM is present as
 `exynos-drm`, `19440000.drmdsim`, `19470000.drmdecon`,
-`gs-drm-connector`, and `panel-gs-staea`; H005 should instrument those
-specific `stallion` paths without another broad module expansion.
+`gs-drm-connector`, and `panel-gs-staea`. The reviewed H005 artifact now
+instruments those specific `stallion` paths without another broad module
+expansion; its phone run is still pending a fresh board claim and lock check.
 
 ## Next Work
 
-- Next unattended: host-only H005 artifact design/review; preserve H003's 73-entry evidence path and add read-only `stallion` I2C/devlink/Exynos DRM diagnostics for `108d0000.hsi2c`, `6-0025`, `11100000.phy`, `19440000.drmdsim`, `19470000.drmdecon`, `exynos-drm`, `gs-drm-connector`, and `panel-gs-staea`.
-- Next semi-attended: none; no operator action is pending while Lavender is back on stock Android.
+- Next unattended: keep H005 review current and audit whether its phone run can be promoted safely; no phone command is authorized without fresh `build-machine-adb-server`, `build-machine-fastboot`, `build-machine-usb-p-lavender`, and `pixel-destructive-write` claims plus matching filesystem locks.
+- Next semi-attended: H005 reversible phone run only after stale Pixel lock directories are reconciled; it should preserve H003's 73-entry evidence path and capture the new `stal*` markers.
 - Next attended: only if the next capsule includes a powered-hub/keyboard or visual observation phase; otherwise operator attention should stay on higher-priority live D6 lanes.
 - Next post-restore qualification: complete; latest result is `PASS_QUALIFICATION_SMOKE`.
 - Next aggressive/sacrificial: none until a reversible Pixel 10a D1/D4 run proves something D6-relevant and the board explicitly promotes Lavender for risk.
@@ -98,6 +99,7 @@ specific `stallion` paths without another broad module expansion.
 | 2026-05-04T09:59:00Z | Exynos D1/D4 handoff 004 artifact | reviewed host artifact | `docs/d6-fleet/runs/20260504T095900Z-p-lavender-exynos-d1d4-handoff-004-artifact-review.md` / `/home/ccheever/expose-build/images/p-lavender-exynos-d1d4-handoff-004` | Built and reviewed reversible handoff `init_boot.img` SHA `779643dc91211fe6279212afda1c98b1e38df81300b192e7fedd2ff15a78e95a`; module list expands to 205 stock-order early-display entries through `panel-gs-staea.ko` plus extra `panel-boe-nt37290.ko`, supplier-bind diagnostics remain disabled, stock `/init` is preserved, and USB role forcing, payload, metadata/rootfs writes remain disabled. |
 | 2026-05-04T09:59:26Z | Exynos D1/D4 handoff 004 run | negative; no USB enumeration; stock restored | `docs/d6-fleet/runs/20260504T095926Z-p-lavender-exynos-d1d4-handoff-004-run.md` / `/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/20260504T095926Z` | H004 flashed active `init_boot_b` and temp-booted the common/GKI probe, but Lavender disappeared from ADB, fastboot, and USB sysfs before any marker evidence was captured. Operator recovered bootloader; fastboot had fallen back to slot `a`. Restoring stock `init_boot_a` did not return Android, then restoring stock `init_boot_b`, setting active slot `b`, and rebooting returned Android with `sys.boot_completed=1`, build `CP1A.260405.005`, fingerprint `google/stallion/stallion:16/CP1A.260405.005/15001963:user/release-keys`, and slot `_b`. D6 audit remains `FAIL_D6_INCOMPLETE`, `gap_count=25`. |
 | 2026-05-04T10:16:31Z | stock supplier/devlink capture after H004 | read-only facts captured | `docs/d6-fleet/runs/20260504T101631Z-p-lavender-stock-supplier-devlink-after-h004.md` / `/home/ccheever/expose-build/firmware/pixel-10a/stock-readonly-inventory/20260504T101631Z-p-lavender-stock-supplier-devlink-after-h004` | Stock Android remained healthy on `_b`. Capture shows `11100000.phy` waits on `i2c:6-0025`, stock `max77759tcpc@25` is under `108d0000.hsi2c/i2c-6/6-0025`, USB role-switch is `max77759tcpc@25-role-switch`, SPMI is not the TCPC path, and stock DRM/card0 comes from `exynos-drm` with `19440000.drmdsim`, `19470000.drmdecon`, `gs-drm-connector`, and `panel-gs-staea`. |
+| 2026-05-04T10:36:00Z | Exynos D1/D4 handoff 005 artifact | reviewed host artifact | `docs/d6-fleet/runs/20260504T103600Z-p-lavender-exynos-d1d4-handoff-005-artifact-review.md` / `/home/ccheever/expose-build/images/p-lavender-exynos-d1d4-handoff-005` | Built and reviewed reversible handoff `init_boot.img` SHA `cd69ba88430a2d32cb2056b2143532d787217b8a1188e11569adb0cc3ef4b2e1`; module list preserves H003's 73-entry closure (`c7590f0b5955b23c08bcd672a2615b9b7be507091827d55bde20880d054d496f`), supplier-bind diagnostics remain disabled, stock `/init` is preserved, `expose-v15` boot-prop value and `stal*` markers are present, and USB role forcing, payload, metadata/rootfs writes remain disabled. |
 
 ## Risks
 
