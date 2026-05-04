@@ -19,6 +19,8 @@ Options:
 Environment:
   EXPECTED_SERIAL      Defaults to P-MUSTANG serial 58160DLCQ001ZL.
   EXPOSE_BUILD_ROOT    Defaults to $HOME/expose-build.
+  P_GREEN_SUPERVISOR_PROGRESS
+                       Optional P-GREEN supervisor progress file.
 EOF
 }
 
@@ -29,6 +31,7 @@ STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-status"
 STATUS_FILE=""
 CHECK_DEVICE=no
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
+GREEN_SUPERVISOR_PROGRESS="${P_GREEN_SUPERVISOR_PROGRESS:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest-progress.txt}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -68,6 +71,17 @@ summary_value() {
     awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
 }
 
+summary_value_or_missing() {
+    local value
+
+    value="$(summary_value "$1" "$2")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+    else
+        printf 'missing\n'
+    fi
+}
+
 write_status() {
     printf '%s=%s\n' "$1" "$2" >>"$STATUS_FILE"
 }
@@ -96,11 +110,32 @@ write_status log_dir "$LOG_DIR"
 GREEN_STATUS_FILE="$STATUS_DIR/p-green-status-for-p-mustang-$STAMP.txt"
 INTAKE_STATUS_FILE="$STATUS_DIR/p-mustang-intake-$STAMP.txt"
 
-run_capture green_lane_status \
-    "$SCRIPT_DIR/check-p-green-lane-status.sh" \
-    --status-file "$GREEN_STATUS_FILE"
+GREEN_STATUS_SOURCE=direct_checker
+GREEN_SUPERVISOR_STATUS_FILE=""
+if [ -f "$GREEN_SUPERVISOR_PROGRESS" ]; then
+    GREEN_SUPERVISOR_STATUS_FILE="$(summary_value status_file "$GREEN_SUPERVISOR_PROGRESS")"
+    if [ -n "$GREEN_SUPERVISOR_STATUS_FILE" ] &&
+        [ "$GREEN_SUPERVISOR_STATUS_FILE" != missing ] &&
+        [ -f "$GREEN_SUPERVISOR_STATUS_FILE" ]; then
+        GREEN_STATUS_FILE="$GREEN_SUPERVISOR_STATUS_FILE"
+        GREEN_STATUS_SOURCE=supervisor_latest_progress
+        write_status green_lane_status_exit_code "$(summary_value_or_missing checker_rc "$GREEN_SUPERVISOR_PROGRESS")"
+        write_status green_lane_status_log "$(summary_value_or_missing log_file "$GREEN_SUPERVISOR_PROGRESS")"
+    fi
+fi
+
+if [ "$GREEN_STATUS_SOURCE" = direct_checker ]; then
+    run_capture green_lane_status \
+        "$SCRIPT_DIR/check-p-green-lane-status.sh" \
+        --status-file "$GREEN_STATUS_FILE"
+fi
 
 write_status green_status_file "$GREEN_STATUS_FILE"
+write_status green_status_source "$GREEN_STATUS_SOURCE"
+write_status green_supervisor_progress "$GREEN_SUPERVISOR_PROGRESS"
+write_status green_supervisor_iteration "$(summary_value_or_missing iteration "$GREEN_SUPERVISOR_PROGRESS")"
+write_status green_supervisor_last_action "$(summary_value_or_missing last_action "$GREEN_SUPERVISOR_PROGRESS")"
+write_status green_supervisor_last_action_result "$(summary_value_or_missing last_action_result "$GREEN_SUPERVISOR_PROGRESS")"
 write_status green_lane_status "$(summary_value lane_status "$GREEN_STATUS_FILE")"
 write_status green_recapture_result "$(summary_value recapture_result "$GREEN_STATUS_FILE")"
 write_status green_qualification_result "$(summary_value qualification_result "$GREEN_STATUS_FILE")"
