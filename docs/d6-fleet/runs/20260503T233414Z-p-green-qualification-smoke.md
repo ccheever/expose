@@ -60,9 +60,11 @@ artifact:
   image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img
   image_sha256: 38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3
   payload_paths:
-    - /home/ccheever/projects/expose-p-green-main/scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
+    - /home/ccheever/projects/expose-p-green-rootfs-capsule-work/scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
+    - /home/ccheever/projects/expose-p-green-rootfs-capsule-work/scripts/review-p-green-qualification-smoke.sh
   payload_sha256:
-    - 9e63b2ac1d39178e24414c135f1088cff8daf7f67da6546965df971fd2f1ac31
+    - ca016a7ff2f6823ff73408f7dc91e7df58dab6f151ce26deefd5ae4cb3581723
+    - b138fd0785e573be9b9d2dd5726c33541e6f0b4e0fc6dfa0ea29b0c5665a5512
   rc_files: []
   module_lists: []
   module_list_sha256: []
@@ -100,7 +102,7 @@ classification_notes: Prepared only. Do not run until P-GREEN admission and rest
 
 ```sh
 ssh build-machine
-cd /home/ccheever/projects/expose-p-green-main
+cd /home/ccheever/projects/expose-p-green-rootfs-capsule-work
 
 SUMMARY_PATH=/home/ccheever/expose-build/images/p-green-common-gki-init-boot-wrapper-$(date -u +%Y%m%dT%H%M%SZ).summary.txt
 
@@ -129,3 +131,15 @@ Reviewer `scripts/review-p-green-qualification-smoke.sh` is available as of
 `docs/d6-fleet/runs/20260504T011700Z-p-green-qualification-smoke-reviewer.md`.
 The qualification smoke is not accepted unless that reviewer returns
 `result=PASS`.
+
+## Current Hash Refresh
+
+As of 2026-05-04T03:54Z, the live P-GREEN supervisor runs from
+`/home/ccheever/projects/expose-p-green-rootfs-capsule-work` rather than the
+older `/home/ccheever/projects/expose-p-green-main` symlink. The command above
+and payload hashes have been refreshed to match that live worktree:
+
+```text
+ca016a7ff2f6823ff73408f7dc91e7df58dab6f151ce26deefd5ae4cb3581723  scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
+b138fd0785e573be9b9d2dd5726c33541e6f0b4e0fc6dfa0ea29b0c5665a5512  scripts/review-p-green-qualification-smoke.sh
+```

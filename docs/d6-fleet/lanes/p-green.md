@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T03:50:10Z
+Updated: 2026-05-04T03:54:00Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -81,6 +81,7 @@ step as soon as that transport appears.
 | 2026-05-04T03:11:00Z | Pixel D6 metadata-rootfs shell wrapper | host-only build, blocked destructive capsule | `docs/d6-fleet/runs/20260504T031100Z-p-green-metadata-rootfs-destructive-capsule.md` | Added a Pixel direct-role variant of the visible keyboard shell, a P-GREEN metadata-rootfs D6 payload RC, Pixel init_boot extra-firmware embedding, and built host-only wrapper `init_boot.img` sha256 `d70a424c299e031d483a9ef021ffa81f6e45ee0795d402b02fcec20da8ef5c3b`; no phone command or metadata write occurred |
 | 2026-05-04T03:42:26Z | extended unattended supervisor | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T034226Z-p-green-extended-unattended-supervisor.md` | Restarted the live supervisor from `/home/ccheever/projects/expose-p-green-rootfs-capsule-work` as PID `1299917`, with 720 one-minute iterations and filesystem locks for `build-machine-adb-server`, `build-machine-fastboot`, and `build-machine-usb-p-green` expiring at 2026-05-04T15:42:02Z; first progress remains `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `d6_audit_result=FAIL_D6_INCOMPLETE`, `d6_audit_gap_count=25` |
 | 2026-05-04T03:50:10Z | supervisor rootfs progress fields | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T035010Z-p-green-supervisor-rootfs-progress-fields.md` | Refreshed the live supervisor script in the build-machine rootfs worktree and restarted it as PID `1308917`; first progress now includes `later_destructive_capsule_present=yes`, `pixel_d6_payload_rc_present=yes`, `rootfs_target_signed_off=no`, and `first_destructive_recovery_recorded=no` alongside the unchanged MTP-only transport block |
+| 2026-05-04T03:54:00Z | qualification smoke hash refresh | ready, blocked MTP-only | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` / `docs/d6-fleet/runs/20260504T013820Z-p-green-qualification-chain-wrapper.md` | Refreshed the manual fallback docs to use `/home/ccheever/projects/expose-p-green-rootfs-capsule-work` and current script hashes matching build-machine; no phone command ran and the supervisor remains blocked on USB-only Green |
 
 ## Risks
 

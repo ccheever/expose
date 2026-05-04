@@ -44,11 +44,20 @@ Syntax check:
 bash -n scripts/run-p-green-postrestore-qualification-chain.sh
 ```
 
-Build-machine snapshot refresh:
+Current build-machine execution root:
 
 ```text
-snapshot=/home/ccheever/projects/expose-p-green-main-20260504T013922Z
-link=/home/ccheever/projects/expose-p-green-main
+worktree=/home/ccheever/projects/expose-p-green-rootfs-capsule-work
+supervisor_pid=1308917
+```
+
+Current script hashes in that worktree:
+
+```text
+931598798013459a826780db0a1022627462ccb0782fe6e9de786e1bd98b8b5f  scripts/recapture-p-green-post-restore-state.sh
+aadfbc040665db314d9d4904ecc7cdcbd0325d19ed0b161ff4ad6865c96137b5  scripts/run-p-green-postrestore-qualification-chain.sh
+ca016a7ff2f6823ff73408f7dc91e7df58dab6f151ce26deefd5ae4cb3581723  scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
+b138fd0785e573be9b9d2dd5726c33541e6f0b4e0fc6dfa0ea29b0c5665a5512  scripts/review-p-green-qualification-smoke.sh
 ```
 
 Verified dry-run while Green remains MTP-only:
@@ -70,7 +79,7 @@ After Green is USB-debugging authorized and ready for the post-restore
 recapture plus qualification smoke:
 
 ```sh
-cd /home/ccheever/projects/expose-p-green-main
+cd /home/ccheever/projects/expose-p-green-rootfs-capsule-work
 
 ANDROID_SERIAL=63180DLCQ000AN \
 FASTBOOT_SERIAL=63180DLCQ000AN \
