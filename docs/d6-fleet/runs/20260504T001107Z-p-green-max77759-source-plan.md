@@ -93,13 +93,21 @@ the data-switch variable:
 - retained metadata/aconfig bundle copied after stock restore;
 - stock `init_boot` restore and Android boot-complete proof.
 
-## Current Blocker
+## Build Follow-Up
 
-The source patch is committed as an unapplied artifact, but no boot image or
-vendor module has been built from it. The shared stage0 source file
-`src/phase0/nothing-builtin-init/payload/expose-tool.c` is currently dirty from
-other lane work, so P-GREEN should not edit it in this turn. The next
-unattended implementation step is to build from a manifest-level checkout that
-has Kleaf tools plus this patched `common` worktree, then turn it into a
-Green-owned artifact after the source worktree settles or a disjoint build path
-is selected.
+Follow-up build note:
+`docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md`
+
+A disjoint thin Kleaf workspace successfully built a Green common/GKI dist from
+the patched `common` worktree plus a defconfig fragment that enables
+`CONFIG_TYPEC_TCPCI_MAXIM=y`. The output kernel contains:
+
+- `tcpci_maxim.force_usb_comm_capable`
+- `Expose diagnostic forcing usb_comm capable true`
+- `Setting usb_comm capable %s`
+
+The build is still a host-side diagnostic artifact, not a phone-run artifact.
+The thin workspace lacks the canonical checkout's `.repo` SCM metadata, so its
+kernel release string is not stock-like. Before phone use, rebuild or package
+through a route with reviewed stamping/provenance, and only after P-GREEN
+unlock/restore proof plus qualification smoke.

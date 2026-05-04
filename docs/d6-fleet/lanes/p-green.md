@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T00:16:57Z
+Updated: 2026-05-04T00:25:40Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -8,26 +8,27 @@ Agent: Codex P-GREEN
 - Device: Pixel 10 Pro XL Green
 - Serial: `63180DLCQ000AN` (box SN confirmed as ADB transport serial)
 - Host: `build-machine`
-- Active slot: `_a` from stock Android property; fastboot slot capture still pending
-- Stock baseline: `google/mustang/mustang:16/CP1A.260305.018/14887507:user/release-keys`
-- D-level reached: admission only; no D6 probe authorized on this physical unit
+- Active slot: `_b` after locked bootloader baseline; fastboot slot `b`
+- Stock baseline: `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`
+- D-level reached: admission plus locked bootloader baseline; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: not proven on this physical unit
-- Last known good state: stock Android ADB-visible on `build-machine`, locked bootloader properties, verified boot green, `flash_locked=1`
+- Last known good state: stock Android ADB-visible on `build-machine`, locked bootloader properties, fastboot slot `b`, verified boot green, `flash_locked=1`, `sys.boot_completed=1`
 
 ## Current Blocker
 
-P-GREEN is not yet an active D6 probe lane because the bootloader-side baseline,
-unlock transition, and restore path have not been proven for this physical unit.
-The stock Android capture confirms the serial, product, model, slot property,
-and fingerprint, but LLP 0134 allows P-GREEN to become the risky Pixel lane
-only after admission and a short qualification phase.
+P-GREEN is not yet an active D6 probe lane because the unlock transition,
+official restore path, and qualification smoke have not been proven for this
+physical unit. The stock Android and locked bootloader captures now confirm the
+serial, product, model, slot, lock state, bootloader/baseband versions, and
+partition sizes, but LLP 0134 allows P-GREEN to become the risky Pixel lane
+only after restore proof and a short qualification phase.
 
 ## Next Work
 
-- Next unattended: no further phone work while operator is away; Pixel rootfs planning and host-side bundle review can continue from `docs/pixel-rootfs-target-decision.md` without touching the phone.
-- Next semi-attended: serial-pinned bootloader baseline capture with automatic return to stock Android.
-- Next attended: run the unlock and official restore-proof capsule after the bootloader baseline is captured and reviewed.
+- Next unattended: no further phone work while operator is away; continue host-side Pixel rootfs planning and Green MAX77759 build preparation without touching the phone.
+- Next semi-attended: none before unlock; Green phone work is now attended until the physical-unit unlock and official restore proof pass.
+- Next attended: run the unlock and official restore-proof capsule, then re-enable and authorize USB debugging after the wipe.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
 - Candidate sacrificial handoff from P-MUSTANG: 017 classified the exact root-hubs/non-none-orientation/no-downstream split, so P-GREEN owns the next risky Pixel USB variable after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path.
 - Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, running D4 role probes before Green admission, or performing Pixel destructive rootfs work before the Pixel rootfs target decision is signed off and Green restore proof exists.
@@ -39,7 +40,7 @@ only after admission and a short qualification phase.
 | 2026-05-03T23:27:11Z | initial lane inventory | blocked | `docs/d6-fleet/lanes/p-green.md` | Lane file created from LLP 0134; transport serial, stock baseline, and restore proof are still missing |
 | 2026-05-03T23:29:23Z | stock admission capture | inventory | `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260503T232923Z-p-green-admission-stock` | Confirmed serial `63180DLCQ000AN`, product `mustang`, Pixel 10 Pro XL, build `CP1A.260305.018`, slot property `_a`, locked/green boot state; `SHA256SUMS` sha256 `1e65df4c0547df50f88580d41ec1c827fdcf167475dd50db326bbee01ce5fd81` |
 | 2026-05-03T23:31:00Z | staged factory compatibility check | inventory | `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273` | Staged bundle full-sha verified (`7d9d82730ac54306622ca666cd97cc13991a33c05983a9aa75b6b8d4d61f1ab1`); `android-info.txt` requires bootloader `deepspace-16.4-14791471` and baseband `g5400i-251201-260127-B-14784805`, matching Green stock Android properties |
-| 2026-05-03T23:33:02Z | bootloader baseline capsule | blocked | `docs/d6-fleet/runs/20260503T233302Z-p-green-bootloader-baseline.md` | Capsule is ready but not run unattended because it reboots the phone to bootloader and LLP 0130 does not allow that class while the operator is away |
+| 2026-05-04T00:23:58Z | locked bootloader baseline | pass, semi-attended | `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/20260504T002358Z-p-green-locked` | Reviewer returned `pass_count=35`, `gap_count=0`, `result=PASS`; fastboot product/serial `mustang` / `63180DLCQ000AN`, `unlocked=no`, `secure=yes`, slot `b`, expected bootloader/baseband, and partition sizes captured; returned to stock Android with `sys.boot_completed=1` at 2026-05-04T00:25:11Z |
 | 2026-05-03T23:34:14Z | qualification smoke capsule | blocked | `docs/d6-fleet/runs/20260503T233414Z-p-green-qualification-smoke.md` | Prepared the first post-restore-proof smoke using the known Porcelain common/GKI + `init_boot` wrapper lane; blocked until bootloader baseline, unlock, and restore proof |
 | 2026-05-03T23:37:56Z | P-MUSTANG 017 sacrificial handoff capsule | blocked | `docs/d6-fleet/runs/20260503T233756Z-p-green-vbus-rootdiag-handoff.md` | Prepared a P-GREEN-only future capsule for the Pixel 017 orientation/VBUS/root-port diagnostic if the board hands the risky follow-up from Porcelain to Green after admission and qualification |
 | 2026-05-03T23:42:03Z | Pixel rootfs target decision draft | planning | `docs/pixel-rootfs-target-decision.md` | Draft names `metadata` as the leading D6 Pixel rootfs target but keeps destructive writes blocked until P-GREEN bootloader baseline, unlock, restore proof, pre-write fastboot partition-size capture, board claim, and sign-off |
@@ -55,11 +56,12 @@ only after admission and a short qualification phase.
 | 2026-05-04T00:11:07Z | MAX77759 source plan | ready | `docs/d6-fleet/runs/20260504T001107Z-p-green-max77759-source-plan.md` | Primary Android source confirms TCPM calls the Maxim TCPCI callback that writes vendor USB-switch register `0x93=0x9`; first Green implementation must use the driver/regmap path, not raw userspace SPMI/register writes |
 | 2026-05-04T00:14:17Z | MAX77759 diagnostic patch | applies | `scripts/kernel-patches/pixel-max77759-force-usb-comm-diagnostic.patch` | Added an unapplied source patch for the exact `android15-6.6-2025-10_r22` `tcpci_maxim_core.c`; `git apply --check` passed against the upstream file; no module, boot image, phone command, or approval to run yet |
 | 2026-05-04T00:16:57Z | MAX77759 patched worktree | staged | `/home/ccheever/expose-build/kernel/worktrees/pixel-green-max77759-usbsw-20260504T001614Z` | Created a separate build-machine common-kernel worktree at `6eb5b2a8c46b`, applied the Green diagnostic patch, and saved applied diff sha256 `28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50`; no build or phone command |
+| 2026-05-04T00:25:40Z | MAX77759 common/GKI build | build-only | `docs/d6-fleet/runs/20260504T002540Z-p-green-max77759-common-gki-build.md` | Thin disjoint Kleaf workspace built the patched common/GKI dist with `CONFIG_TYPEC_TCPCI_MAXIM=y`; `Image.lz4` sha256 `c75d1cd2ab91ffcba278f1e7d0389b4c38072d5b0fa4d179b7895782e90e5f61`; string check found the diagnostic `force_usb_comm_capable` path; not phone-approved because the thin workspace lacks canonical SCM stamping and Green still lacks unlock/restore proof |
 
 ## Risks
 
 - Serial/host: `build-machine` hosts multiple phones; every command must pin `63180DLCQ000AN`.
-- Recovery: no physical-unit restore proof exists yet; custom probes, persistent writes, and bootloader unlock are blocked until the remaining admission captures are complete.
+- Recovery: no physical-unit restore proof exists yet; custom probes and persistent writes are blocked until attended unlock, official restore proof, and qualification smoke are complete.
 - Display: P-GREEN inherits no D3 proof from Porcelain until reproduced on this unit.
 - Input: P-GREEN should eventually take risky Pixel USB role/VBUS/xHCI work, but only after admission and qualification.
 - Storage: Pixel rootfs target decision draft and host-side bundle exist; destructive metadata/userdata work remains blocked pending sign-off, P-GREEN restore proof, and pre-write fastboot partition-size capture.

@@ -3,7 +3,7 @@
 Time: 2026-05-03T23:33:02Z
 Lane: P-GREEN
 Attention: semi-attended
-Classification: blocked
+Classification: pass
 
 ## Capsule
 
@@ -109,6 +109,25 @@ EXPECT_REBOOT_AFTER=yes \
 
 ## Result
 
-Blocked until a semi-attended window. The stock Android capture and factory
-image compatibility check are sufficient unattended progress for now; this
-capsule is ready for the next operator window.
+Completed in the 2026-05-04T00:23Z attended window.
+
+- Evidence:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/bootloader-state/20260504T002358Z-p-green-locked`
+- Reviewer: `scripts/review-pixel-10-pro-xl-bootloader-state.sh`
+- Reviewer result: `pass_count=35`, `gap_count=0`, `result=PASS`
+- Fastboot product/serial: `mustang` / `63180DLCQ000AN`
+- Lock state: `unlocked=no`, `secure=yes`
+- Fastboot slot: `b`
+- Bootloader/baseband: `deepspace-16.4-14791471` /
+  `g5400i-251201-260127-B-14784805`
+- Partition sizes captured for `metadata`, `userdata`, `super`, `boot_a/b`,
+  `init_boot_a/b`, `vendor_boot_a/b`, and `vendor_kernel_boot_a/b`.
+- Return proof: Green returned to stock Android ADB on serial
+  `63180DLCQ000AN`; `sys.boot_completed=1` at 2026-05-04T00:25:11Z.
+- Post-return stock state: fingerprint
+  `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`,
+  slot `_b`, verified boot `green`, `flash_locked=1`.
+
+This closes only the locked bootloader baseline gate. P-GREEN still needs the
+attended unlock and official restore-proof capsule before qualification smoke,
+custom `init_boot`, MAX77759, or destructive storage work.
