@@ -28,8 +28,15 @@ unattended default path.
 
 The optional `--status-file <path>` flag writes a compact key/value summary
 for unattended dashboards or run notes. It records the final gate result,
-counts, artifact-gap count, and exit status without requiring a human to parse
-the full console output.
+counts, artifact-gap count, the latest P-GREEN qualification-chain result, and
+exit status without requiring a human to parse the full console output.
+
+The optional `--green-chain-summary <path>` flag points the checker at a
+specific P-GREEN qualification-chain summary. By default it reads the latest
+build-machine summary under
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt`.
+Use `--skip-green-chain` for synthetic gate fixtures that deliberately isolate
+only the candidate comparator.
 
 ## Gates Covered
 
@@ -47,6 +54,8 @@ the full console output.
   `58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70`
 - P-MUSTANG metadata-rootfs bundle review via
   `scripts/review-pixel-d6-metadata-rootfs-bundle.sh`
+- Informational P-GREEN qualification-chain status via
+  `scripts/run-p-green-postrestore-qualification-chain.sh`
 - Replication candidate scan via
   `scripts/scan-p-mustang-replication-candidates.sh`
 - Informational D6 completion audit via
@@ -62,6 +71,16 @@ intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE
 ```
 
 That is the correct current P-MUSTANG state.
+
+The current status file also records the upstream blocker:
+
+```text
+green_chain_result=DRY_RUN_BLOCKED_USB_ONLY
+green_recapture_result=DRY_RUN_USB_ONLY
+green_recapture_adb_state=absent
+green_recapture_fastboot_present=no
+green_recapture_usb_present=yes
+```
 
 ## Build-Machine Verification
 

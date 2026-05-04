@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:41:13Z
+Updated: 2026-05-04T01:45:14Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -60,6 +60,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:33:54Z | Green MTP-only monitor | blocked, no phone run | `docs/d6-fleet/runs/20260504T013354Z-p-mustang-green-mtp-monitor.md` | Consumed P-GREEN's passive USB inventory showing Green is present as MTP-only but absent from ADB/fastboot; P-MUSTANG intake checker still returns `BLOCKED_NO_READY_GREEN_CANDIDATE`, so Porcelain remains parked |
 | 2026-05-04T01:35:24Z | intake checker status file | ready, no phone run | `docs/d6-fleet/runs/20260504T013524Z-p-mustang-intake-status-file.md` | Extended `scripts/check-p-mustang-max77759-intake.sh` with `--status-file`; build-machine wrote `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/p-mustang-max77759-intake-status.txt` with `intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE` |
 | 2026-05-04T01:41:13Z | Green qualification-chain monitor | blocked, no phone run | `docs/d6-fleet/runs/20260504T014113Z-p-mustang-green-qualification-chain-monitor.md` | Rechecked the build-machine cable state after Green was moved back to the Linux host: Green is still USB/sysfs-only as `18d1:4ee1`, absent from ADB/fastboot, the P-GREEN qualification chain dry-run returns `DRY_RUN_BLOCKED_USB_ONLY`, and the P-MUSTANG intake status remains `BLOCKED_NO_READY_GREEN_CANDIDATE` |
+| 2026-05-04T01:45:14Z | Green chain in intake status | ready, current gate blocked | `docs/d6-fleet/runs/20260504T014514Z-p-mustang-green-chain-status.md` | Extended `scripts/check-p-mustang-max77759-intake.sh` so unattended status files include the latest P-GREEN qualification-chain result; build-machine verification reports `green_chain_result=DRY_RUN_BLOCKED_USB_ONLY`, `green_recapture_usb_present=yes`, `device_stock` pass for Porcelain, and `intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE` |
 
 ## Risks
 
