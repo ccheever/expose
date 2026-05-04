@@ -48,6 +48,8 @@ LOCAL_OUTPUT_ROOT="$TMP_ROOT/local-packets"
 STDOUT="$TMP_ROOT/stdout.txt"
 STDERR="$TMP_ROOT/stderr.txt"
 FIXTURE_D6_AUDIT_LOG="$TMP_ROOT/fixture-d6-audit.txt"
+D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
+D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
 
 cat >"$FIXTURE_D6_AUDIT_LOG" <<'EOF'
 GAP   manifest:expose_kernel_active - expected yes, got no
@@ -129,6 +131,11 @@ d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
 d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
+d6_objective=porcelain_single_device_d6
+d6_required_deliverables=$D6_DELIVERABLES
+d6_required_evidence_paths=$D6_EVIDENCE_PATHS
+d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
+d6_completion_audit_status=FAIL
 d6_audit_log=$fixture_d6_audit_log
 STATUS
 exit 3
@@ -157,6 +164,8 @@ P_MUSTANG_PACKET_SSH_COMMAND="$FAKE_SSH" \
 P_MUSTANG_PACKET_SCP_COMMAND="$FAKE_SCP" \
 P_MUSTANG_FIXTURE_D6_AUDIT_LOG="$FIXTURE_D6_AUDIT_LOG" \
 P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
+D6_DELIVERABLES="$D6_DELIVERABLES" \
+D6_EVIDENCE_PATHS="$D6_EVIDENCE_PATHS" \
     "$REPO_ROOT/scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" \
     --build-host fake-build \
     --remote-repo "$REPO_ROOT" \
@@ -199,6 +208,11 @@ assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "
 assert_eq d6_gaps 25 "$(summary_value remote_d6_audit_gap_count "$WRAPPER")"
 assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$WRAPPER")"
 assert_eq d6_audit_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$WRAPPER")"
+assert_eq d6_objective porcelain_single_device_d6 "$(summary_value remote_d6_objective "$WRAPPER")"
+assert_eq d6_deliverables "$D6_DELIVERABLES" "$(summary_value remote_d6_required_deliverables "$WRAPPER")"
+assert_eq d6_evidence_paths "$D6_EVIDENCE_PATHS" "$(summary_value remote_d6_required_evidence_paths "$WRAPPER")"
+assert_eq d6_missing manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_completion_missing_requirements "$WRAPPER")"
+assert_eq d6_completion FAIL "$(summary_value remote_d6_completion_audit_status "$WRAPPER")"
 assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value remote_d6_audit_log "$WRAPPER")"
 assert_eq d6_gap_summary BLOCKED_D6_INCOMPLETE "$(summary_value remote_d6_gap_summary_result "$WRAPPER")"
 assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_gap_minimum_next_step "$WRAPPER")"

@@ -33,6 +33,8 @@ WRAPPER="$RUN_DIR/local-wrapper-summary.txt"
 OUT_CURRENT="$TMP_ROOT/current.txt"
 OUT_STALE="$TMP_ROOT/stale.txt"
 OUT_MISSING="$TMP_ROOT/missing.txt"
+D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
+D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
 mkdir -p "$RUN_DIR"
 
 touch "$RUN_DIR/summary.txt"
@@ -53,6 +55,11 @@ remote_d6_audit_result=FAIL_D6_INCOMPLETE
 remote_d6_audit_gap_count=25
 remote_d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
 remote_d6_audit_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
+remote_d6_objective=porcelain_single_device_d6
+remote_d6_required_deliverables=$D6_DELIVERABLES
+remote_d6_required_evidence_paths=$D6_EVIDENCE_PATHS
+remote_d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
+remote_d6_completion_audit_status=FAIL
 remote_d6_audit_log=/tmp/fixture-d6-audit.txt
 remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE
 remote_d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
@@ -89,6 +96,8 @@ assert_eq current_remote_match yes "$(summary_value remote_source_ref_matches "$
 assert_eq current_sync yes "$(summary_value sync_remote_ok "$OUT_CURRENT")"
 assert_eq current_remote_d6_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$OUT_CURRENT")"
 assert_eq current_remote_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$OUT_CURRENT")"
+assert_eq current_d6_completion FAIL "$(summary_value remote_d6_completion_audit_status "$OUT_CURRENT")"
+assert_eq current_d6_missing manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_completion_missing_requirements "$OUT_CURRENT")"
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
 assert_eq current_candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$OUT_CURRENT")"
 assert_eq current_candidate_ready 0 "$(summary_value remote_candidate_scan_ready "$OUT_CURRENT")"

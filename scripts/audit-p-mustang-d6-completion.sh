@@ -16,6 +16,9 @@ EXPECTED_PRODUCT="${EXPECTED_PRODUCT:-mustang}"
 EXPECTED_ROOTFS_SOURCE_REF="${EXPECTED_ROOTFS_SOURCE_REF:-}"
 EXPECTED_ROOTFS_DOC_PATH="${EXPECTED_ROOTFS_DOC_PATH:-}"
 AUDIT_USAGE_NAME="${AUDIT_USAGE_NAME:-$(basename "$0")}"
+D6_OBJECTIVE=porcelain_single_device_d6
+D6_REQUIRED_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
+D6_REQUIRED_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
 
 usage() {
     cat >&2 <<EOF
@@ -468,11 +471,17 @@ echo "pass_count=$pass_count"
 echo "gap_count=$gap_count"
 echo "d6_audit_gap_keys=${d6_audit_gap_keys:-none}"
 echo "d6_audit_minimum_next_step=$(d6_minimum_next_step_from_gap_keys "${d6_audit_gap_keys:-none}")"
+echo "d6_objective=$D6_OBJECTIVE"
+echo "d6_required_deliverables=$D6_REQUIRED_DELIVERABLES"
+echo "d6_required_evidence_paths=$D6_REQUIRED_EVIDENCE_PATHS"
+echo "d6_completion_missing_requirements=${d6_audit_gap_keys:-none}"
 
 if [ "$gap_count" -eq 0 ]; then
+    echo "d6_completion_audit_status=PASS"
     echo "audit_result=PASS_D6_COMPLETE"
     exit 0
 fi
 
+echo "d6_completion_audit_status=FAIL"
 echo "audit_result=FAIL_D6_INCOMPLETE"
 exit 3
