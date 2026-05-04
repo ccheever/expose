@@ -76,5 +76,21 @@ gate_gap_count=0
 result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 ```
 
+After commit `c4fee4f` was pushed and the clean P-MUSTANG build-machine checkout
+was fast-forwarded, the checked-in defaults were verified:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T185720Z/summary.txt
+source_ref=c4fee4f00e5829593a0e734972c02ade0fd6e92b
+probe_init_boot_path=/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-power-regulator-refresh/init_boot.img
+probe_init_boot_status=pass
+artifact_sha256s_path=/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-power-regulator-refresh/SHA256SUMS
+artifact_sha256s_status=pass
+probe_boot_policy=neutral_common_gki_no_force_usb_comm
+probe_boot_policy_status=pass
+gate_gap_count=0
+result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+```
+
 Execution remains blocked until the operator is present and P-MUSTANG owns the
 required board rows and build-machine lock files.
