@@ -1005,3 +1005,47 @@ the existing TCPCI/MAX77759 driver path, captures before/after evidence, and
 is run first on P-GREEN after admission/restore proof. P-MUSTANG should remain
 the controlled-evidence lane and should not take the first MAX77759 data-switch
 experiment.
+
+2026-05-04 P-GREEN result: the source-backed MAX77759 force-path diagnostic ran
+on Green and restored stock Android, but it did **not** change the split. Review
+`docs/d6-fleet/runs/20260504T081329Z-p-green-max77759-review-result.md`
+classified the candidate as `FAIL_MATCHES_BASELINE_SPLIT`: host role, normal
+orientation, xHCI/root hubs, no downstream `1-1`/`2-1`, no HID/input, and no
+positive `usb_comm_true`, matching P-MUSTANG 017. Do not repeat this exact
+force-path handoff or reopen P-MUSTANG on this evidence alone. The next Pixel
+USB candidate needs either a different source-backed variable or sharper
+instrumentation explaining why the force path did not make the TCPCI/MAX77759
+stack report `usb_comm=true`.
+
+018 follow-up instrumentation: stage
+`src/phase0/nothing-builtin-init/payload/expose-pixel-module-bind-audit-018-readonly.rc`
+with the same stock-order
+`scripts/pixel-10-pro-xl-stage0-google-charger-gcpm.modules.load` module list
+before another Pixel role or storage experiment. This read-only payload does
+not write Type-C, role-switch, charger, DWC3, xHCI, rootfs, or userdata state.
+It preserves `/proc/modules`, `/sys/module`, platform/SPMI/I2C driver and
+device inventories, charger/PMIC/TCPCI/role-switch/DWC3/xHCI bind directories,
+`gcpm`/USB/TCPM power-supply state, Type-C/partner/USB-role leaves, HID/input
+state, and bounded kmsg greps for module/probe/defer/fail, `gcpm`,
+`google_charger`, `usb_psy`, Type-C/TCPM/TCPCI/MAX77759, `usb_comm`, role,
+DWC3, xHCI, and HID terms. Its proof signal is a concrete missing supplier,
+deferred probe, absent driver bind, or absent `gcpm` reason that explains why
+the MAX77759 force path did not produce `usb_comm=true`; its disproof signal is
+a fully present bind chain with the same no-downstream/no-HID split.
+
+Host-only packaging for P-GREEN is staged at
+`/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img`
+with sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`.
+The embedded payload hash is
+`c0a96c6ee9d12e1a388a53096890d2f438b3cb97102686f9345f3d1e7ac773bd`, the
+embedded module list hash remains
+`e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66`, and the
+stock `init_boot` AVB footer properties were retained. No phone command has run
+for 018. The paired runner
+`scripts/run-p-green-module-bind-audit-018.sh` has a build-machine dry-run at
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T084448Z/summary.txt`
+with `gate_gap_count=0` and
+`result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; its execute path requires
+current non-expired P-GREEN board claims and build-machine filesystem locks
+before any device command. The current execute preflight stopped as
+`BLOCKED_BOARD_CLAIM_NOT_P_GREEN` because `operator` is claimed by N-CLEAR.

@@ -1,0 +1,146 @@
+# Pixel USB module/probe/bind audit 018.
+# Interpreted by /expose-tool, not by a shell.
+# @ref docs/pixel-usb-host-static-findings.md#post-017-candidate-max77759-usb-data-switch-enable-2026-05-03 - Green matched 017 after the MAX77759 force path, so the next probe preserves module and bind state before any new role writes.
+log begin pixel module bind audit 018 readonly payload
+stat-optional metadata_block /dev/block/by-name/metadata
+umount-path-optional metadata_parent_ro /expose-control-metadata
+mount-block-rw-optional metadata_rw /dev/block/by-name/metadata /expose-metadata f2fs -
+write-file-durable-text marker_start /expose-metadata/aconfig/expose-pixel-d4-018-module-bind-audit-phase.txt version=1,label=pixel-d4-module-bind-audit-018,phase=start
+
+# Let the built-in module loader and deferred probes settle before taking the
+# read-only snapshot.
+sleep 8
+
+write-file-durable-text marker_after_settle /expose-metadata/aconfig/expose-pixel-d4-018-module-bind-audit-phase.txt version=1,label=pixel-d4-module-bind-audit-018,phase=after_settle
+
+# Broad inventory for module/probe state. This is the retained detail missing
+# from the 017/MAX77759 comparison.
+dump-sysfs-to-durable-optional proc_modules_t8 /proc/modules /expose-metadata/aconfig/expose-pixel-d4-018-proc-modules-t8.txt 32768
+list-dir-durable-optional sys_module_t8 /sys/module 768 /expose-metadata/aconfig/expose-pixel-d4-018-sys-module-t8.txt
+list-dir-durable-optional sys_bus_t8 /sys/bus 256 /expose-metadata/aconfig/expose-pixel-d4-018-sys-bus-t8.txt
+list-dir-durable-optional sys_class_t8 /sys/class 256 /expose-metadata/aconfig/expose-pixel-d4-018-sys-class-t8.txt
+list-dir-durable-optional platform_drivers_t8 /sys/bus/platform/drivers 768 /expose-metadata/aconfig/expose-pixel-d4-018-platform-drivers-t8.txt
+list-dir-durable-optional platform_devices_t8 /sys/bus/platform/devices 1024 /expose-metadata/aconfig/expose-pixel-d4-018-platform-devices-t8.txt
+list-dir-durable-optional spmi_bus_t8 /sys/bus/spmi 128 /expose-metadata/aconfig/expose-pixel-d4-018-spmi-bus-t8.txt
+list-dir-durable-optional spmi_drivers_t8 /sys/bus/spmi/drivers 256 /expose-metadata/aconfig/expose-pixel-d4-018-spmi-drivers-t8.txt
+list-dir-durable-optional spmi_devices_t8 /sys/bus/spmi/devices 256 /expose-metadata/aconfig/expose-pixel-d4-018-spmi-devices-t8.txt
+list-dir-durable-optional i2c_drivers_t8 /sys/bus/i2c/drivers 256 /expose-metadata/aconfig/expose-pixel-d4-018-i2c-drivers-t8.txt
+list-dir-durable-optional i2c_devices_t8 /sys/bus/i2c/devices 256 /expose-metadata/aconfig/expose-pixel-d4-018-i2c-devices-t8.txt
+
+# Specific driver bind directories for the charger, TCPCI, role switch, PHY,
+# repeater, DWC3, and xHCI path. Optional duplicates cover naming variance.
+list-dir-durable-optional drv_dwc3_google_t8 /sys/bus/platform/drivers/dwc3-google 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-dwc3-google-t8.txt
+list-dir-durable-optional drv_dwc3_t8 /sys/bus/platform/drivers/dwc3 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-dwc3-t8.txt
+list-dir-durable-optional drv_xhci_hcd_t8 /sys/bus/platform/drivers/xhci-hcd 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-xhci-hcd-t8.txt
+list-dir-durable-optional drv_google_usb_role_sw_dash_t8 /sys/bus/platform/drivers/google-usb-role-sw 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-google-usb-role-sw-t8.txt
+list-dir-durable-optional drv_google_usb_role_sw_underscore_t8 /sys/bus/platform/drivers/google_usb_role_sw 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-google-usb-role-sw-underscore-t8.txt
+list-dir-durable-optional drv_google_usb_phy_t8 /sys/bus/platform/drivers/google_usb_phy 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-google-usb-phy-t8.txt
+list-dir-durable-optional drv_google_eusb2_repeater_t8 /sys/bus/i2c/drivers/google-eusb2-repeater 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-google-eusb2-repeater-t8.txt
+list-dir-durable-optional drv_google_charger_dash_t8 /sys/bus/platform/drivers/google-charger 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-google-charger-dash-t8.txt
+list-dir-durable-optional drv_google_charger_comma_t8 /sys/bus/platform/drivers/google,charger 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-google-charger-comma-t8.txt
+list-dir-durable-optional drv_google_bms_t8 /sys/bus/platform/drivers/google,bms 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-google-bms-t8.txt
+list-dir-durable-optional drv_max77759_charger_t8 /sys/bus/platform/drivers/max77759-charger 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-max77759-charger-t8.txt
+list-dir-durable-optional drv_max77779_charger_t8 /sys/bus/spmi/drivers/max77779-charger 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-max77779-charger-t8.txt
+list-dir-durable-optional drv_max77779_pmic_t8 /sys/bus/spmi/drivers/max77779-pmic 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-max77779-pmic-t8.txt
+list-dir-durable-optional drv_max77759_tcpc_t8 /sys/bus/spmi/drivers/max77759tcpc 128 /expose-metadata/aconfig/expose-pixel-d4-018-drv-max77759tcpc-t8.txt
+
+# Power, Type-C, USB role, DWC3, xHCI, HID, and input state.
+list-dir-durable-optional power_supply_t8 /sys/class/power_supply 256 /expose-metadata/aconfig/expose-pixel-d4-018-power-supply-t8.txt
+list-dir-durable-optional gcpm_dir_t8 /sys/class/power_supply/gcpm 256 /expose-metadata/aconfig/expose-pixel-d4-018-gcpm-dir-t8.txt
+list-dir-durable-optional usb_psy_dir_t8 /sys/class/power_supply/usb 256 /expose-metadata/aconfig/expose-pixel-d4-018-usb-psy-dir-t8.txt
+list-dir-durable-optional tcpm_psy_dir_t8 /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc 256 /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-psy-dir-t8.txt
+list-dir-durable-optional typec_class_t8 /sys/class/typec 256 /expose-metadata/aconfig/expose-pixel-d4-018-typec-class-t8.txt
+list-dir-durable-optional port0_dir_t8 /sys/class/typec/port0 256 /expose-metadata/aconfig/expose-pixel-d4-018-port0-dir-t8.txt
+list-dir-durable-optional port0_partner_class_t8 /sys/class/typec/port0-partner 128 /expose-metadata/aconfig/expose-pixel-d4-018-port0-partner-class-t8.txt
+list-dir-durable-optional port0_partner_nested_t8 /sys/class/typec/port0/port0-partner 128 /expose-metadata/aconfig/expose-pixel-d4-018-port0-partner-nested-t8.txt
+list-dir-durable-optional usb_role_class_t8 /sys/class/usb_role 256 /expose-metadata/aconfig/expose-pixel-d4-018-usb-role-class-t8.txt
+list-dir-durable-optional usb_devices_t8 /sys/bus/usb/devices 256 /expose-metadata/aconfig/expose-pixel-d4-018-usb-devices-t8.txt
+list-dir-durable-optional hidraw_t8 /sys/class/hidraw 128 /expose-metadata/aconfig/expose-pixel-d4-018-hidraw-t8.txt
+list-dir-durable-optional input_t8 /sys/class/input 256 /expose-metadata/aconfig/expose-pixel-d4-018-input-t8.txt
+list-dir-durable-optional c450_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3 256 /expose-metadata/aconfig/expose-pixel-d4-018-c450-t8.txt
+list-dir-durable-optional c400_nested_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3 256 /expose-metadata/aconfig/expose-pixel-d4-018-c400-nested-t8.txt
+list-dir-durable-optional c400_root_t8 /sys/devices/platform/c400000.dwc3 256 /expose-metadata/aconfig/expose-pixel-d4-018-c400-root-t8.txt
+list-dir-durable-optional xhci_nested_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto 256 /expose-metadata/aconfig/expose-pixel-d4-018-xhci-nested-t8.txt
+
+# Leaf values and symlink targets that distinguish a missing probe from a
+# present-but-wrong role/power state.
+dump-sysfs-to-durable-optional gcpm_online_t8 /sys/class/power_supply/gcpm/online /expose-metadata/aconfig/expose-pixel-d4-018-gcpm-online-t8.txt 64
+dump-sysfs-to-durable-optional usb_online_t8 /sys/class/power_supply/usb/online /expose-metadata/aconfig/expose-pixel-d4-018-usb-online-t8.txt 64
+dump-sysfs-to-durable-optional usb_present_t8 /sys/class/power_supply/usb/present /expose-metadata/aconfig/expose-pixel-d4-018-usb-present-t8.txt 64
+dump-sysfs-to-durable-optional usb_type_t8 /sys/class/power_supply/usb/usb_type /expose-metadata/aconfig/expose-pixel-d4-018-usb-type-t8.txt 128
+dump-sysfs-to-durable-optional tcpm_online_t8 /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-online-t8.txt 64
+dump-sysfs-to-durable-optional tcpm_type_t8 /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/usb_type /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-type-t8.txt 128
+dump-sysfs-to-durable-optional typec_data_t8 /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-018-typec-data-t8.txt 64
+dump-sysfs-to-durable-optional typec_power_t8 /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-018-typec-power-t8.txt 64
+dump-sysfs-to-durable-optional typec_port_type_t8 /sys/class/typec/port0/port_type /expose-metadata/aconfig/expose-pixel-d4-018-typec-port-type-t8.txt 64
+dump-sysfs-to-durable-optional typec_orientation_t8 /sys/class/typec/port0/orientation /expose-metadata/aconfig/expose-pixel-d4-018-typec-orientation-t8.txt 64
+dump-sysfs-to-durable-optional typec_pwr_op_mode_t8 /sys/class/typec/port0/power_operation_mode /expose-metadata/aconfig/expose-pixel-d4-018-typec-pwr-op-mode-t8.txt 128
+dump-sysfs-to-durable-optional partner_pd_class_t8 /sys/class/typec/port0-partner/supports_usb_power_delivery /expose-metadata/aconfig/expose-pixel-d4-018-partner-pd-class-t8.txt 64
+dump-sysfs-to-durable-optional partner_pd_nested_t8 /sys/class/typec/port0/port0-partner/supports_usb_power_delivery /expose-metadata/aconfig/expose-pixel-d4-018-partner-pd-nested-t8.txt 64
+dump-sysfs-to-durable-optional role_c450_t8 /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-c450-t8.txt 64
+dump-sysfs-to-durable-optional role_c400_t8 /sys/class/usb_role/c400000.dwc3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-c400-t8.txt 64
+dump-sysfs-to-durable-optional role_c410_t8 /sys/class/usb_role/c410000.usb_phy-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-c410-t8.txt 64
+dump-sysfs-to-durable-optional role_tcpc_t8 /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-tcpc-t8.txt 64
+dump-sysfs-to-durable-optional role_eusb_t8 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-eusb-t8.txt 64
+dump-sysfs-to-durable-optional desired_role_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-018-desired-role-t8.txt 64
+dump-sysfs-to-durable-optional dp_enabled_t8 /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-018-dp-enabled-t8.txt 64
+dump-sysfs-to-durable-optional mode1_active_t8 /sys/class/typec/port0/port0.0/mode1/active /expose-metadata/aconfig/expose-pixel-d4-018-mode1-active-t8.txt 64
+dump-sysfs-to-durable-optional c450_uevent_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/uevent /expose-metadata/aconfig/expose-pixel-d4-018-c450-uevent-t8.txt 512
+dump-sysfs-to-durable-optional c400_nested_uevent_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/uevent /expose-metadata/aconfig/expose-pixel-d4-018-c400-nested-uevent-t8.txt 512
+dump-sysfs-to-durable-optional c400_root_uevent_t8 /sys/devices/platform/c400000.dwc3/uevent /expose-metadata/aconfig/expose-pixel-d4-018-c400-root-uevent-t8.txt 512
+readlink-optional c450_driver_t8 /sys/bus/platform/devices/c450000.usb3/driver /expose-metadata/aconfig/expose-pixel-d4-018-c450-driver-t8.txt 192
+readlink-optional c400_driver_t8 /sys/bus/platform/devices/c400000.dwc3/driver /expose-metadata/aconfig/expose-pixel-d4-018-c400-driver-t8.txt 192
+readlink-optional xhci_driver_t8 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/xhci-hcd.6.auto/driver /expose-metadata/aconfig/expose-pixel-d4-018-xhci-driver-t8.txt 192
+readlink-optional role_tcpc_device_t8 /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/device /expose-metadata/aconfig/expose-pixel-d4-018-role-tcpc-device-t8.txt 256
+readlink-optional gcpm_device_t8 /sys/class/power_supply/gcpm/device /expose-metadata/aconfig/expose-pixel-d4-018-gcpm-device-t8.txt 256
+readlink-optional usb_device_t8 /sys/class/power_supply/usb/device /expose-metadata/aconfig/expose-pixel-d4-018-usb-device-t8.txt 256
+readlink-optional tcpm_device_t8 /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/device /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-device-t8.txt 256
+
+sleep 20
+write-file-durable-text marker_after_wait /expose-metadata/aconfig/expose-pixel-d4-018-module-bind-audit-phase.txt version=1,label=pixel-d4-module-bind-audit-018,phase=after_wait
+
+# Repeat the narrow state at t+28 to catch delayed probes without changing any
+# Type-C, role-switch, or power-supply state.
+dump-sysfs-to-durable-optional proc_modules_t28 /proc/modules /expose-metadata/aconfig/expose-pixel-d4-018-proc-modules-t28.txt 32768
+list-dir-durable-optional sys_module_t28 /sys/module 768 /expose-metadata/aconfig/expose-pixel-d4-018-sys-module-t28.txt
+list-dir-durable-optional power_supply_t28 /sys/class/power_supply 256 /expose-metadata/aconfig/expose-pixel-d4-018-power-supply-t28.txt
+list-dir-durable-optional typec_class_t28 /sys/class/typec 256 /expose-metadata/aconfig/expose-pixel-d4-018-typec-class-t28.txt
+list-dir-durable-optional usb_role_class_t28 /sys/class/usb_role 256 /expose-metadata/aconfig/expose-pixel-d4-018-usb-role-class-t28.txt
+list-dir-durable-optional usb_devices_t28 /sys/bus/usb/devices 256 /expose-metadata/aconfig/expose-pixel-d4-018-usb-devices-t28.txt
+list-dir-durable-optional hidraw_t28 /sys/class/hidraw 128 /expose-metadata/aconfig/expose-pixel-d4-018-hidraw-t28.txt
+list-dir-durable-optional input_t28 /sys/class/input 256 /expose-metadata/aconfig/expose-pixel-d4-018-input-t28.txt
+dump-sysfs-to-durable-optional gcpm_online_t28 /sys/class/power_supply/gcpm/online /expose-metadata/aconfig/expose-pixel-d4-018-gcpm-online-t28.txt 64
+dump-sysfs-to-durable-optional usb_online_t28 /sys/class/power_supply/usb/online /expose-metadata/aconfig/expose-pixel-d4-018-usb-online-t28.txt 64
+dump-sysfs-to-durable-optional tcpm_online_t28 /sys/class/power_supply/tcpm-source-psy-spmi-max77759tcpc/online /expose-metadata/aconfig/expose-pixel-d4-018-tcpm-online-t28.txt 64
+dump-sysfs-to-durable-optional typec_data_t28 /sys/class/typec/port0/data_role /expose-metadata/aconfig/expose-pixel-d4-018-typec-data-t28.txt 64
+dump-sysfs-to-durable-optional typec_power_t28 /sys/class/typec/port0/power_role /expose-metadata/aconfig/expose-pixel-d4-018-typec-power-t28.txt 64
+dump-sysfs-to-durable-optional typec_orientation_t28 /sys/class/typec/port0/orientation /expose-metadata/aconfig/expose-pixel-d4-018-typec-orientation-t28.txt 64
+dump-sysfs-to-durable-optional role_c450_t28 /sys/class/usb_role/c450000.usb3-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-c450-t28.txt 64
+dump-sysfs-to-durable-optional role_tcpc_t28 /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-tcpc-t28.txt 64
+dump-sysfs-to-durable-optional role_eusb_t28 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/role /expose-metadata/aconfig/expose-pixel-d4-018-role-eusb-t28.txt 64
+dump-sysfs-to-durable-optional desired_role_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-018-desired-role-t28.txt 64
+
+# Kmsg filters for load/probe and USB policy state. Keep these bounded and
+# durable so a restored run can be reviewed without another boot.
+kmsg-grep-durable-quiet-optional kstage0_module stage0_module 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-stage0-module.txt
+kmsg-grep-durable-quiet-optional kmodule module 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-module.txt
+kmsg-grep-durable-quiet-optional kprobe probe 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-probe.txt
+kmsg-grep-durable-quiet-optional kdefer defer 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-defer.txt
+kmsg-grep-durable-quiet-optional kfail fail 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-fail.txt
+kmsg-grep-durable-quiet-optional kgcpm gcpm 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-gcpm.txt
+kmsg-grep-durable-quiet-optional kgoogle_charger google_charger 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-google-charger.txt
+kmsg-grep-durable-quiet-optional kusb_psy usb_psy 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-usb-psy.txt
+kmsg-grep-durable-quiet-optional kpower_supply power_supply 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-power-supply.txt
+kmsg-grep-durable-quiet-optional ktypec typec 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-typec.txt
+kmsg-grep-durable-quiet-optional ktcpm tcpm 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-tcpm.txt
+kmsg-grep-durable-quiet-optional ktcpci tcpci 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-tcpci.txt
+kmsg-grep-durable-quiet-optional kmax777 max777 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-max777.txt
+kmsg-grep-durable-quiet-optional kusb_comm usb_comm 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-usb-comm.txt
+kmsg-grep-durable-quiet-optional krole role 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-role.txt
+kmsg-grep-durable-quiet-optional kdwc3 dwc3 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-dwc3.txt
+kmsg-grep-durable-quiet-optional kxhci xhci 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-xhci.txt
+kmsg-grep-durable-quiet-optional khid hid 32768 256 /expose-metadata/aconfig/expose-pixel-d4-018-kmsg-hid.txt
+
+write-file-durable-text marker_done /expose-metadata/aconfig/expose-pixel-d4-018-module-bind-audit-phase.txt version=1,label=pixel-d4-module-bind-audit-018,phase=done
+umount-path-optional metadata_rw_done /expose-metadata
+log done pixel module bind audit 018 readonly payload

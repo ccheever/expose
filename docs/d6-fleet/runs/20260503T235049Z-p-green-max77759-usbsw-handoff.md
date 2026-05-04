@@ -3,7 +3,7 @@
 Time: 2026-05-03T23:50:49Z
 Lane: P-GREEN
 Attention: attended
-Classification: blocked
+Classification: reviewed-negative
 
 ## Purpose
 
@@ -13,10 +13,11 @@ P-MUSTANG 017 proved the specific split documented in
 orientation is non-none, but no downstream `1-1` or `2-1` hub/keyboard device
 appears and kmsg lacks a positive `usb_comm capable true` transition.
 
-Do not run or build this as a phone artifact yet. It is blocked until P-GREEN
-has admission, unlock, restore proof, qualification smoke, and a source-backed
-implementation that uses the TCPCI/MAX77759 driver path rather than an
-unreviewed raw register poke.
+2026-05-04 update: those gates were later satisfied and the attended run was
+executed at `20260504T042931Z`. The review result is recorded in
+`docs/d6-fleet/runs/20260504T081329Z-p-green-max77759-review-result.md`; the
+candidate matched the P-MUSTANG 017 no-downstream/no-HID split and did not
+produce a positive D4 keyboard signal.
 
 ## Capsule
 
@@ -203,8 +204,11 @@ Satisfied by
 
 ## Result
 
-Blocked. The P-MUSTANG 017 condition is satisfied, and the source-backed
-MAX77759 boot image plus matching `init_boot` wrapper now exist as host-only
-artifacts. P-GREEN still needs post-restore stock and unlocked bootloader
-recaptures, qualification smoke, and an attended powered hub/keyboard claim
-before this can run.
+Executed and reviewed negative. The source-backed MAX77759 boot image plus
+matching `init_boot` wrapper restored stock Android, but the retained evidence
+matched the P-MUSTANG 017 split: host role, normal orientation, xHCI/root hubs,
+no downstream hub, no HID/input, and no `usb_comm_true`.
+
+Review result:
+`docs/d6-fleet/runs/20260504T081329Z-p-green-max77759-review-result.md`
+(`result=FAIL_MATCHES_BASELINE_SPLIT`).

@@ -13,10 +13,10 @@ Options:
   --candidate-prefix PREFIX  Filename stem in CANDIDATE_DIR
   -h, --help                 Show this help
 
-Each directory may be either a durable bundle root or its aconfig/ child. The
-script is read-only. It extracts the same USB role/root-hub/downstream/HID
-signals used by the Pixel 017 analyzer, then compares the baseline and
-candidate side by side.
+Each directory may be either a durable bundle root or its aconfig/
+metadata-aconfig child. The script is read-only. It extracts the same USB
+role/root-hub/downstream/HID signals used by the Pixel 017 analyzer, then
+compares the baseline and candidate side by side.
 EOF
 }
 
@@ -75,6 +75,8 @@ normalize_dir() {
 
     if [ -d "$input/aconfig" ]; then
         printf '%s\n' "$input/aconfig"
+    elif [ -d "$input/metadata-aconfig" ]; then
+        printf '%s\n' "$input/metadata-aconfig"
     else
         printf '%s\n' "$input"
     fi

@@ -266,15 +266,28 @@ value_equals init_boot_partition "$(summary_value init_boot_partition)" "init_bo
 value_equals no_handoff_fastboot_return "$(summary_value no_handoff_fastboot_return)" 1
 value_equals restore_stock_init_boot_begin "$(summary_value restore_stock_init_boot_begin)" 1
 value_equals fastboot_return_product "$(summary_value fastboot_return_product)" "$EXPECTED_PRODUCT"
-value_equals postrestore_adb_state "$(summary_value postrestore_adb_state)" device
-value_equals postrestore_boot_completed "$(summary_value postrestore_boot_completed)" 1
-value_equals postrestore_build_fingerprint "$(summary_value postrestore_build_fingerprint)" "$EXPECTED_BUILD_FINGERPRINT"
-value_nonempty postrestore_proc_version "$(summary_value postrestore_proc_version)"
 
 EVIDENCE_DIR="$(summary_value postrestore_evidence_dir)"
 EVIDENCE_SUMMARY="$EVIDENCE_DIR/summary.txt"
 require_dir "$EVIDENCE_DIR" postrestore_evidence_dir
 require_file "$EVIDENCE_SUMMARY" postrestore_evidence_summary
+
+postrestore_value() {
+    local run_key="$1"
+    local evidence_key="$2"
+    local value
+
+    value="$(summary_value "$run_key")"
+    if [ -z "$value" ] && [ -f "$EVIDENCE_SUMMARY" ]; then
+        value="$(summary_value_from "$evidence_key" "$EVIDENCE_SUMMARY")"
+    fi
+    printf '%s\n' "$value"
+}
+
+value_equals postrestore_adb_state "$(postrestore_value postrestore_adb_state adb_state)" device
+value_equals postrestore_boot_completed "$(postrestore_value postrestore_boot_completed boot_completed)" 1
+value_equals postrestore_build_fingerprint "$(postrestore_value postrestore_build_fingerprint build_fingerprint)" "$EXPECTED_BUILD_FINGERPRINT"
+value_nonempty postrestore_proc_version "$(postrestore_value postrestore_proc_version proc_version)"
 if [ -f "$EVIDENCE_SUMMARY" ]; then
     value_equals evidence_serial "$(summary_value_from serial "$EVIDENCE_SUMMARY")" "$EXPECTED_SERIAL"
     value_equals evidence_adb_state "$(summary_value_from adb_state "$EVIDENCE_SUMMARY")" device

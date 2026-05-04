@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T04:20:56Z
+Updated: 2026-05-04T08:44:48Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -10,31 +10,30 @@ Agent: Codex P-GREEN
 - Host: `build-machine`
 - Active slot: `_b` after locked bootloader baseline; fastboot slot `b`
 - Stock baseline: `google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys`
-- D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot, MAX77759 `init_boot`, and Pixel D6 metadata-rootfs shell artifacts packaged; no D6 probe authorized on this physical unit
+- D-level reached: admission, locked bootloader baseline, reviewed official restore transcript, post-restore recaptures, qualification smoke, and one attended MAX77759 handoff. The MAX77759 handoff restored stock Android but matched the P-MUSTANG 017 no-downstream/no-HID split, so it is not D4/D6 progress. Pixel D6 metadata-rootfs shell artifacts and the read-only 018 module/bind audit payload/runner remain host-only/staged.
 - Risk role: sacrificial-after-admission
-- Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
-- Last known transport state: build-machine pinned status check at 2026-05-04T04:20:56Z still reports `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`; Green is MTP-only with serial `63180DLCQ000AN` and absent from ADB and fastboot
+- Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; the MAX77759 handoff restored stock `init_boot_b` and postrestore evidence shows stock Android boot completed on build `CP1A.260405.005`
+- Last known transport state: postrestore evidence bundle `20260504T043545Z` captured ADB `device`, boot completed, slot `_b`, verified boot `orange`, flash locked `0`; later ad hoc pinned ADB check at 2026-05-04T08:11Z did not find the serial even though build-machine USB still saw Google `18d1:4ee7` devices, so do a fresh board-claimed transport check before any future Green phone command
 
 ## Current Blocker
 
-P-GREEN is not yet an active D6 probe lane because the post-restore stock
-capture, post-restore unlocked bootloader capture, and qualification smoke have
-not been completed for this physical unit. The unlock transition and official
-restore transcript are reviewed as passing, but the phone is currently MTP-only
-after the restore wipe. The operator must enable/authorize USB debugging or
-manually place Green in bootloader before the restore capsule can advance. An
-unattended supervisor is staged to start the allowed recapture/qualification
-step as soon as that transport appears, and now requires the P-GREEN board
-claim plus matching filesystem locks before `--execute` can run.
+P-GREEN has now run the source-backed MAX77759 USB data-switch handoff and the
+reviewed result is negative: it reproduced the P-MUSTANG 017 split with host
+role, normal orientation, xHCI/root hubs, and no downstream hub, HID/input, or
+positive `usb_comm=true`. That closes this exact MAX77759 force-path candidate
+as a reason to reopen P-MUSTANG or proceed to a D6/rootfs shell attempt. The
+lane needs a different source-backed Pixel USB variable, or sharper
+instrumentation proving why the force path did not make the TCPCI/MAX77759
+stack report `usb_comm=true`, before the next phone run.
 
 ## Next Work
 
-- Next unattended: keep claim-guarded extended build-machine supervisor PID `1350979` running from `/home/ccheever/projects/expose-p-green-rootfs-capsule-work`. It uses a 45-second status-check timeout, stays read-only while Green is MTP-only, starts the full post-restore recapture/qualification chain after authorized ADB appears, captures bootloader-only evidence if fastboot appears first, and stops at the attended MAX77759 gate.
-- Next semi-attended: enable/authorize USB debugging on Green after setup, or place it in bootloader manually; the unattended supervisor will start the matching serial-pinned action when the transport appears.
-- Next attended: after post-restore recaptures pass, run the qualification smoke; be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android.
-- Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take. The D6 metadata-rootfs shell wrapper is staged but remains blocked on transport, recaptures, qualification, MAX77759 keyboard proof, destructive-write board claims, and sign-off.
-- Candidate sacrificial handoff from P-MUSTANG: 017 classified the exact root-hubs/non-none-orientation/no-downstream split, so P-GREEN owns the next risky Pixel USB variable after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path.
-- Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, running D4 role probes before Green admission, or performing Pixel destructive rootfs work before the Pixel rootfs target decision is signed off and Green restore proof exists.
+- Next unattended: review only if new cross-lane evidence lands. The read-only 018 module/bind audit artifact is packaged with `init_boot.img` sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`, and the guarded runner dry-run passed artifact/qualification gates, so the next phone run can explain missing `gcpm`/TCPCI/MAX77759 `usb_comm=true` before any new role writes.
+- Next semi-attended: `p-green-pixel-usb-module-bind-audit-018-readonly` is prepared but not queued while another lane owns the operator/powered hub. `scripts/run-p-green-module-bind-audit-018.sh` blocks execution unless current board rows and filesystem locks name P-GREEN, and the current execute preflight stops at the N-CLEAR `operator` claim before any device command.
+- Next attended: no Green phone run queued. The next attended Green run must use a different source-backed USB variable or instrumentation target, not a repeat of the MAX77759 force-path handoff.
+- Next aggressive/sacrificial: the D6 metadata-rootfs shell wrapper is staged but remains blocked on keyboard proof, Pixel rootfs target sign-off, destructive-write board claims, a fresh pre-write snapshot, and explicit approval.
+- Candidate sacrificial handoff from P-MUSTANG: consumed. Green reproduced the 017 split rather than breaking it.
+- Work explicitly not worth repeating: copying P-MUSTANG evidence as proof, repeating this exact MAX77759 force-path run, running more broad role ladders, or performing Pixel destructive rootfs work before keyboard proof and rootfs target sign-off.
 
 ## Evidence
 
@@ -86,11 +85,14 @@ claim plus matching filesystem locks before `--execute` can run.
 | 2026-05-04T03:58:22Z | transport-blocked completion audit | fail, D6 incomplete | `docs/d6-fleet/runs/20260504T035822Z-p-green-transport-blocked-completion-audit.md` | Ran the P-GREEN D6 completion audit against current retained evidence and the reviewed rootfs bundle; result `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`; the only passes are USB comparator execution and rootfs bundle review, while every on-phone D6 gate remains missing |
 | 2026-05-04T04:10:52Z | supervisor execute claim guard | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T041052Z-p-green-supervisor-claim-guard.md` | Added a P-GREEN board/lock guard before supervisor `--execute`, synced script sha256 `f3f908f4819a1390c47016b85ed38dd64e9b4962927bcb8c71eb40417ad24a43` to build-machine, and restarted the live supervisor as PID `1334131`; first progress remains `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with no phone action |
 | 2026-05-04T04:20:56Z | supervisor status timeout | running, blocked MTP-only | `docs/d6-fleet/runs/20260504T042056Z-p-green-supervisor-status-timeout.md` | Added a 45-second timeout around each supervisor status poll, synced script sha256 `646c2ddd18a970329ca1b95103f4b186edea59a188e82cb0517adb451ff1f8e6` to build-machine, and restarted the live supervisor as PID `1350979`; first progress remains `lane_status=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with no phone action |
+| 2026-05-04T08:13:29Z | MAX77759 handoff reviewed | negative, stock-restored | `docs/d6-fleet/runs/20260504T081329Z-p-green-max77759-review-result.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/20260504T043545Z` | Corrected the read-only reviewer/comparator to understand `metadata-aconfig/` bundles and postrestore evidence-summary fallback, then reviewed the attended Green handoff: `pass_count=34`, `gap_count=0`, `result=FAIL_MATCHES_BASELINE_SPLIT`; candidate verdict matches P-MUSTANG 017 with host role, normal orientation, xHCI/root hubs, no downstream, no HID/input, and no `usb_comm_true` |
+| 2026-05-04T08:25:06Z | module/bind audit 018 artifact | host-only packaged | `docs/d6-fleet/runs/20260504T082506Z-p-green-module-bind-audit-018-prep.md` / `/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img` | Added and built a read-only retained-evidence payload for the next Green Pixel USB probe: `init_boot.img` sha256 `68876aa68996192ce4127839c0a7e8600682f64d7ffa62283e8788323b896894`; no role writes, no storage/rootfs mutation, and durable module/probe/bind, `gcpm`, TCPCI/MAX77759, Type-C, DWC3/xHCI, HID/input, and kmsg state at t+8/t+28; no phone command run |
+| 2026-05-04T08:44:48Z | module/bind audit 018 runner | dry-run ready, execution guarded | `docs/d6-fleet/runs/20260504T082506Z-p-green-module-bind-audit-018-prep.md` / `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T084448Z/summary.txt` | Added `scripts/run-p-green-module-bind-audit-018.sh`; build-machine dry-run returned `gate_gap_count=0` and `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; a guarded execute preflight wrote `BLOCKED_BOARD_CLAIM_NOT_P_GREEN` and stopped before device commands because `operator` is claimed by N-CLEAR |
 
 ## Risks
 
 - Serial/host: `build-machine` hosts multiple phones; every command must pin `63180DLCQ000AN`.
-- Recovery: official restore transcript passed, but post-restore stock/bootloader recaptures are still pending; custom probes and persistent writes are blocked until those recaptures and qualification smoke are complete.
+- Recovery: official restore transcript passed and the MAX77759 handoff restored stock `init_boot_b` with postrestore Android evidence, but future custom probes still need fresh board claims and a current transport/preflight snapshot.
 - Display: P-GREEN inherits no D3 proof from Porcelain until reproduced on this unit.
-- Input: P-GREEN should eventually take risky Pixel USB role/VBUS/xHCI work, but only after admission and qualification.
+- Input: the first source-backed MAX77759 force-path run matched the old no-downstream/no-HID split; the next input run needs a different source-backed variable or sharper instrumentation.
 - Storage: Pixel rootfs target decision draft and host-side bundle exist; destructive metadata/userdata work remains blocked pending sign-off, P-GREEN restore proof, and pre-write fastboot partition-size capture.
