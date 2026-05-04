@@ -1,6 +1,6 @@
 # Expose stage0 D3 RM69260 first-frame 120 Hz bl-scale payload.
 # Interpreted by /expose-tool, not by a shell.
-# @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::SetBLScale writes connector bl_scale through DRM op 0x4b.
+# @ref LLP 0120#d3-display-up-per-lane - historical sibling-property probe; stock SetBLScale op 0x4b / DPPS feature 0xb maps to sv_bl_scale, not bl_scale.
 log begin d3 drm rm69260 mode120 blscale payload
 sleep 4
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt

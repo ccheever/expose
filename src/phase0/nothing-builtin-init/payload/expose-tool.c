@@ -17158,12 +17158,12 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                 target_options.set_msm_display_early_wakeup = 1;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-blscale-real-compact") == 0) {
-                // @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::SetBLScale writes connector bl_scale through DRM op 0x4b.
+                // @ref LLP 0120#d3-display-up-per-lane - historical sibling-property probe; stock SetBLScale op 0x4b / DPPS feature 0xb maps to sv_bl_scale, not bl_scale.
                 target_options.set_bl_scale = 1;
                 target_options.bl_scale = 1024;
             }
             if (strcmp(argv[10], "stock-mode120-firstframe-sv-bl-scale-real-compact") == 0) {
-                // @ref LLP 0120#d3-display-up-per-lane - RM69260 exposes sv_bl_scale as the sibling scale state logged by the stock backlight path.
+                // @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::SetBLScale uses DRM op 0x4b / DPPS feature 0xb, which maps to connector sv_bl_scale.
                 target_options.set_sv_bl_scale = 1;
                 target_options.sv_bl_scale = 65535;
             }

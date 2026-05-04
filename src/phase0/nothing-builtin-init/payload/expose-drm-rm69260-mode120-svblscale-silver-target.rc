@@ -1,6 +1,6 @@
 # Expose stage0 D3 RM69260 first-frame 120 Hz sv_bl_scale payload for Silver.
 # Interpreted by /expose-tool, not by a shell.
-# @ref LLP 0120#d3-display-up-per-lane - RM69260 exposes sv_bl_scale as the sibling scale state logged by the stock backlight path.
+# @ref LLP 0120#d3-display-up-per-lane - stock HWPeripheralDRM::SetBLScale uses DRM op 0x4b / DPPS feature 0xb, which maps to connector sv_bl_scale.
 log begin d3 drm rm69260 mode120 silver svblscale payload
 sleep 4
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
