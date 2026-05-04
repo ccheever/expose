@@ -34,6 +34,13 @@ name another `N-*` or `P-*` holder, Porcelain reports
 This avoids telling the Porcelain lane to claim over an active Green/Lavender/
 Nothing lane.
 
+Follow-up: the local attended launcher dry-run wrapper now copies the remote
+018 `source_ref` and `source_ref_status` into its `remote_*` fields. Without
+those fields, a newer local wrapper could be selected over the raw dry-run
+summary and then fail the guard as `018_summary_source_ref_missing`, even
+though the remote dry-run itself was source-ref current. The fixture
+`local_wrapper_dryrun_remote` covers that selection path.
+
 ## Live No-Device Check
 
 Command:

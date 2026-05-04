@@ -388,6 +388,8 @@ else
     REMOTE_REF_STATUS=mismatch
 fi
 REMOTE_STATUS_KEYS=(
+    source_ref
+    source_ref_status
     result
     gate_gap_count
     board_operator_status
