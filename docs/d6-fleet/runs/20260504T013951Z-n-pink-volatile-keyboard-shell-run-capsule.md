@@ -128,3 +128,6 @@ the blocked metadata-rootfs shell candidate in
 `docs/d6-fleet/runs/20260504T012325Z-n-pink-d6-metadata-rootfs-shell-build-001.md`.
 That later run still requires target sign-off, `metadata-destructive-write`,
 a pre-write metadata snapshot, and a fresh destructive-write capsule.
+
+For the full post-run branch table, use
+`docs/d6-fleet/runs/20260504T022900Z-n-pink-volatile-keyboard-outcome-branches.md`.
