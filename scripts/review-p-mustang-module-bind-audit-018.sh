@@ -5,4 +5,65 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-exec "$SCRIPT_DIR/review-p-green-module-bind-audit-018.sh" "$@"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
+
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  scripts/review-p-mustang-module-bind-audit-018.sh [--wrapper-summary FILE | --run-summary FILE | --evidence-dir DIR]
+
+Reviews a P-MUSTANG 018 module/bind audit by reusing the shared mustang
+reviewer with Porcelain's serial and, when given a wrapper summary, reviewing
+the inner run summary directly.
+
+Environment:
+  EXPOSE_BUILD_ROOT   Defaults to $HOME/expose-build.
+  EXPECTED_SERIAL     Defaults to 58160DLCQ001ZL.
+EOF
+}
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+review_run_summary_from_wrapper() {
+    local wrapper_summary="$1"
+    local run_summary
+
+    run_summary="$(summary_value run_summary "$wrapper_summary")"
+    if [ -z "$run_summary" ]; then
+        echo "ERROR: P-MUSTANG wrapper summary does not contain run_summary: $wrapper_summary" >&2
+        exit 2
+    fi
+
+    EXPECTED_SERIAL="$EXPECTED_SERIAL" \
+        "$SCRIPT_DIR/review-p-green-module-bind-audit-018.sh" --run-summary "$run_summary"
+}
+
+if [ "$#" -eq 0 ]; then
+    review_run_summary_from_wrapper \
+        "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest/summary.txt"
+    exit 0
+fi
+
+case "$1" in
+    --wrapper-summary)
+        [ "$#" -ge 2 ] || { echo "ERROR: --wrapper-summary requires a value." >&2; exit 2; }
+        review_run_summary_from_wrapper "$2"
+        ;;
+    -h|--help)
+        usage
+        ;;
+    *)
+        if [ "$#" -eq 1 ] && [ -f "$1" ] && [ -n "$(summary_value run_summary "$1")" ]; then
+            review_run_summary_from_wrapper "$1"
+        else
+            EXPECTED_SERIAL="$EXPECTED_SERIAL" \
+                "$SCRIPT_DIR/review-p-green-module-bind-audit-018.sh" "$@"
+        fi
+        ;;
+esac
