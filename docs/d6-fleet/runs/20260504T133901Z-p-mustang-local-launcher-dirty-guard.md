@@ -46,3 +46,28 @@ result=BLOCKED_LOCAL_LAUNCHER_DIRTY
 ```
 
 That stopped locally before any remote runner, phone command, or `say` prompt.
+
+After committing and syncing build-machine to `4767a89`, the clean launcher path
+was verified:
+
+```text
+./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh
+local_git_status_count=6
+local_launcher_status_count=0
+remote_ref_status=match
+remote_git_status_count=0
+wrapper_summary=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T134215Z/summary.txt
+remote_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+remote_gate_gap_count=0
+result=DRY_RUN_COMPLETE
+
+./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute --hook-timeout 1
+local_launcher_status_count=0
+remote_ref_status=match
+remote_git_status_count=0
+remote_board_operator_status=unavailable-asleep-no-attended-runs
+result=BLOCKED_REMOTE_OPERATOR_UNAVAILABLE
+```
+
+The committed execute attempt stopped before starting the remote runner and did
+not run a phone command or `say`.
