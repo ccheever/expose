@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T03:13:44Z
+Updated: 2026-05-04T03:40:50Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex N-CLEAR lane
 - D-level reached: attended D4 keyboard/shell semantics are proven in the manual hub topology; built-in-display text is not proven
 - Risk role: integration
 - Restore path: temporary `fastboot boot` lane normally returns to bootloader or stock Android; use serial-pinned `fastboot -s 00339362A001843 reboot` for normal return and `fastboot -s 00339362A001843 erase metadata` for the approved metadata-target recovery path if a future D6 metadata write is performed
-- Last known state: run `156` temporarily booted the `sv_bl_scale=65535` artifact, ACM enumerated but produced zero serial bytes and a failed `status` write, the runner returned to fastboot, and serial-pinned recovery returned Clear to stock Android on slot `_a`; `this-mac-usb` is released
+- Last known state: run `156` temporarily booted the `sv_bl_scale=65535` artifact, ACM enumerated but produced zero serial bytes and a failed `status` write, the runner returned to fastboot, and serial-pinned recovery returned Clear to stock Android on slot `_a`; run `157` `dimming_dyn_ctrl=1` artifact is staged but not yet booted; `this-mac-usb` is released
 
 ## Current Blocker
 
@@ -62,13 +62,22 @@ connector `62`. Run `156` used that one-property artifact and retained metadata
 proving the property was set, but produced no ACM/control text and no
 display-start improvement before returning to fastboot and then stock Android.
 
+Static dimming decode produced a new one-variable candidate. Stock
+`DisplayBase::SetDimmingEnable(1)` builds a PP feature payload with feature id
+`0x15`, connector marker `0xC0C0C0C0`, and value `1`, then reaches
+`DRMAtomicReq::Perform` op `0x49`; `DRMPPManager::Init` maps that feature slot
+to connector property `dimming_dyn_ctrl`. Clear run `154` reported that
+property live on connector `62` with id `65`, current `0`, and a wide range, so
+run `157` is staged to write only `dimming_dyn_ctrl=1`. The sibling
+`dimming_min_bl` path is deliberately not included in the first run.
+
 ## Next Work
 
-- Next unattended: continue source/static search only; no named Clear phone run is queued after the negative `sv_bl_scale` result.
-- Next semi-attended: no-hub ACM display-classification rerun only after a different live property/blob candidate is named.
+- Next unattended: run staged Clear `dimming_dyn_ctrl=1` artifact `157` only after claiming `this-mac-usb`; capsule `docs/d6-fleet/runs/20260504T033716Z-n-clear-dimming-enable-artifact-capsule.md`, boot SHA `6eb8b95e14d68e4756758a736495c8d6950a65922cd407f321f5432116d4c87b`.
+- Next semi-attended: no-hub ACM display-classification rerun only if run `157` improves retained display telemetry or a different live property/blob candidate is named.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write requires the rootfs sign-off checkbox.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
-- Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, SDM `ScreenRefresh`/`Refresh`/`TriggerRefresh`, `SetFrameBufferConfig`, framebuffer cache/update, generic fd-lifetime/post-close, `bpp_mode=1`, `bl_scale=1024`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
+- Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, SDM `ScreenRefresh`/`Refresh`/`TriggerRefresh`, `SetFrameBufferConfig`, framebuffer cache/update, generic fd-lifetime/post-close, `bpp_mode=1`, `bl_scale=1024`, `sv_bl_scale=65535`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
 
 ## Evidence
 
@@ -91,6 +100,7 @@ display-start improvement before returning to fastboot and then stock Android.
 | 2026-05-04T02:38:42Z | SDM refresh/framebuffer static closure | no phone run; broad branch closed | `docs/d6-fleet/runs/20260504T023842Z-n-clear-sdm-refresh-buffer-static.md` | `ScreenRefresh`/`Refresh`/`TriggerRefresh` are SDM dispatch, `SetFrameBufferConfig` is reconfigure, and framebuffer cache/update are fd-lifetime paths; post-close drop is expected cleanup, so no repaint/fd-lifetime rerun without a new source-backed variable. |
 | 2026-05-04T02:50:11Z | Clear `sv_bl_scale` artifact/capsule `156` | positive, build-only | `docs/d6-fleet/runs/20260504T025011Z-n-clear-svblscale-artifact-capsule.md` | Clean builder artifact staged and copied to this Mac; boot SHA `9d91f442d25e359719385ec1b01c7fe2f74db07cb560c19061cd262c12b3f97c`; payload writes only stock-corrected `sv_bl_scale=65535` plus retained diagnostics under `expose-clear-d3-svblscale-*`. |
 | 2026-05-04T03:12:00Z | Clear `sv_bl_scale` run `156` | negative, stock recovered | `docs/d6-fleet/runs/20260504T030732Z-n-clear-svblscale-run-156-outcome.md` | Boot SHA matched and temporary boot returned to fastboot; ACM enumerated as `/dev/cu.usbmodem2101` but read `0` bytes and the `status` write failed with `Device not configured`; retained metadata shows atomic `sv_bl_scale=65535` with `fps=0`, `num_bl_frames=0`, and `VSYNC=0`; serial-pinned recovery returned Clear to stock Android on slot `_a`. |
+| 2026-05-04T03:37:16Z | Clear `dimming_dyn_ctrl=1` artifact/capsule `157` | positive, build-only | `docs/d6-fleet/runs/20260504T033716Z-n-clear-dimming-enable-artifact-capsule.md` | Clean builder artifact staged and copied to this Mac; boot SHA `6eb8b95e14d68e4756758a736495c8d6950a65922cd407f321f5432116d4c87b`; payload writes only stock `SetDimmingEnable(1)` connector `dimming_dyn_ctrl=1` plus retained diagnostics under `expose-clear-d3-dimming-enable-*`. |
 
 ## Risks
 
