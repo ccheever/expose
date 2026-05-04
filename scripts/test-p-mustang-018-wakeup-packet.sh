@@ -1,0 +1,152 @@
+#!/bin/bash
+# Expose OS - fixture tests for the P-MUSTANG 018 wake-up packet.
+# @ref LLP 0134#p-mustang - wake-up packets are no-device handoff artifacts, not phone approval.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+
+summary_value() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+assert_eq() {
+    local label="$1"
+    local expected="$2"
+    local actual="$3"
+
+    if [ "$actual" != "$expected" ]; then
+        echo "FAIL $label: expected '$expected', got '$actual'" >&2
+        exit 1
+    fi
+}
+
+assert_file_contains() {
+    local label="$1"
+    local needle="$2"
+    local file="$3"
+
+    if ! grep -Fq "$needle" "$file"; then
+        echo "FAIL $label: missing '$needle' in $file" >&2
+        exit 1
+    fi
+}
+
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-wakeup-packet-test.XXXXXX")"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+
+STATUS_CHECKER="$TMP_ROOT/status-checker.sh"
+OUTPUT_ROOT="$TMP_ROOT/packets"
+STDOUT="$TMP_ROOT/stdout.txt"
+STDERR="$TMP_ROOT/stderr.txt"
+LOCK_ROOT="$TMP_ROOT/no-locks-created"
+
+cat >"$STATUS_CHECKER" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+status_file=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --status-file)
+            status_file="$2"
+            shift 2
+            ;;
+        --check-device)
+            echo "ERROR: fixture status checker must not receive --check-device" >&2
+            exit 1
+            ;;
+        *)
+            echo "ERROR: unknown fixture argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+[ -n "$status_file" ] || { echo "ERROR: missing --status-file" >&2; exit 2; }
+mkdir -p "$(dirname "$status_file")"
+cat >"$status_file" <<'STATUS'
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
+mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+mustang_018_gate_gap_count=0
+mustang_018_summary_source_ref=fixture-summary-source-ref
+mustang_018_summary_source_ref_status=fixture
+mustang_018_source_ref=fixture-current-source-ref
+mustang_018_source_ref_status=fixture
+mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+mustang_018_attended_preflight_gap_count=17
+mustang_018_attended_preflight_gaps=operator_unavailable,board_operator_lane_-,board_operator_expires_missing,board_powered-hub-keyboard_lane_-,board_powered-hub-keyboard_expires_missing,board_build-machine-adb-server_lane_-,board_build-machine-adb-server_expires_missing,board_build-machine-fastboot_lane_-,board_build-machine-fastboot_expires_missing,board_build-machine-usb-p-mustang_lane_-,board_build-machine-usb-p-mustang_expires_missing,board_pixel-destructive-write_lane_-,board_pixel-destructive-write_expires_missing,lock_build-machine-adb-server_lane_missing,lock_build-machine-fastboot_lane_missing,lock_build-machine-usb-p-mustang_lane_missing,lock_pixel-destructive-write_lane_missing
+mustang_018_required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
+mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
+mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
+mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+STATUS
+exit 3
+EOF
+chmod +x "$STATUS_CHECKER"
+
+set +e
+P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T000000Z \
+P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
+    "$REPO_ROOT/scripts/prepare-p-mustang-018-wakeup-packet.sh" \
+    --output-root "$OUTPUT_ROOT" \
+    --status-checker "$STATUS_CHECKER" \
+    --claim-plan "$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \
+    --blocker-summary "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" \
+    --since 2099-01-01T00:00:00Z \
+    --minutes 30 \
+    --holder "Codex P-MUSTANG" \
+    >"$STDOUT" 2>"$STDERR"
+rc=$?
+set -e
+
+SUMMARY="$OUTPUT_ROOT/20990101T000000Z/summary.txt"
+HANDOFF="$OUTPUT_ROOT/20990101T000000Z/operator-handoff.md"
+CLAIM_PLAN="$OUTPUT_ROOT/20990101T000000Z/claim-plan.txt"
+BLOCKER="$OUTPUT_ROOT/20990101T000000Z/blocker-summary.txt"
+STATUS="$OUTPUT_ROOT/20990101T000000Z/status.txt"
+
+assert_eq packet_rc 3 "$rc"
+assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value packet_result "$SUMMARY")"
+assert_eq phone_auth no "$(summary_value phone_run_authorized "$SUMMARY")"
+assert_eq touches_phone no "$(summary_value touches_phone "$SUMMARY")"
+assert_eq mutates_board no "$(summary_value mutates_board "$SUMMARY")"
+assert_eq mutates_locks no "$(summary_value mutates_locks "$SUMMARY")"
+assert_eq status_rc 3 "$(summary_value status_exit_code "$SUMMARY")"
+assert_eq lane_status BLOCKED_OPERATOR_UNAVAILABLE_018_READY "$(summary_value lane_status "$SUMMARY")"
+assert_eq source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$SUMMARY")"
+assert_eq source_ref_status fixture "$(summary_value mustang_018_source_ref_status "$SUMMARY")"
+assert_eq summary_source_ref fixture-summary-source-ref "$(summary_value mustang_018_summary_source_ref "$SUMMARY")"
+assert_eq preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value mustang_018_attended_preflight_status "$SUMMARY")"
+assert_eq operator_blocker yes "$(summary_value operator_blocker "$SUMMARY")"
+assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
+assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
+assert_eq d6_gaps 25 "$(summary_value d6_audit_gap_count "$SUMMARY")"
+assert_eq claim_source fixture-current-source-ref "$(summary_value claim_plan_source_ref "$SUMMARY")"
+assert_eq claim_since 2099-01-01T00:00:00Z "$(summary_value claim_plan_since_utc "$SUMMARY")"
+assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires_utc "$SUMMARY")"
+
+[ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
+[ -f "$CLAIM_PLAN" ] || { echo "FAIL claim plan missing" >&2; exit 1; }
+[ -f "$BLOCKER" ] || { echo "FAIL blocker summary missing" >&2; exit 1; }
+[ -f "$STATUS" ] || { echo "FAIL status missing" >&2; exit 1; }
+[ "$(readlink "$OUTPUT_ROOT/latest")" = 20990101T000000Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
+
+assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
+assert_file_contains handoff_execute "./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$HANDOFF"
+assert_file_contains claim_source "source_ref=fixture-current-source-ref" "$CLAIM_PLAN"
+assert_file_contains claim_board "required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$CLAIM_PLAN"
+assert_file_contains blocker_operator "operator_blocker=yes" "$BLOCKER"
+assert_file_contains stdout_summary "summary_file=$SUMMARY" "$STDOUT"
+
+[ ! -e "$LOCK_ROOT" ] || { echo "FAIL wake-up packet created lock root" >&2; exit 1; }
+
+echo "PASS p-mustang-018-wakeup-packet"
