@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-04T00:07:29Z
+Updated: 2026-05-04T00:19:00Z
 Operator status: away
 
 ## Resource Claims
@@ -31,7 +31,7 @@ Operator status: away
 | N-PINK | Codex N-PINK | sacrificial | queued-attended | `docs/d6-fleet/runs/20260503T234030Z-n-pink-sgm-force-060c-repeat-camera.md` | none for the queued `060c` repeat; Windows artifact exists and SHA is verified | run `n-pink-sgm-force-060c-repeat-camera` with operator/camera capture; later gates cover hub, service-tool/EDL, and first metadata write | Attended repeat is queued, but no same-boot control or D6 display/input/rootfs proof exists yet |
 | P-MUSTANG | Codex P-MUSTANG | controlled-evidence | blocked/split-classified | `docs/d6-fleet/runs/20260503T235219Z-p-mustang-direct-role-vbus-rootdiag-017.md` / analyzer verdict `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW` | monitor P-GREEN admission and keep Porcelain stock; no further P-MUSTANG phone work before a new source-backed variable | none on Porcelain; next risky Pixel USB variable belongs on P-GREEN after admission | 017 reproduced c450/desired host plus xHCI/root hubs and normal orientation, but no downstream `1-1`/`2-1`, no HID/input, and no positive `usb_comm capable true` |
 | P-GREEN | Codex P-GREEN | sacrificial-after-admission | admission-blocked-semi-attended | `docs/d6-fleet/runs/20260503T233756Z-p-green-vbus-rootdiag-handoff.md` | P-MUSTANG 017 now points to source-backed MAX77759 USB data-switch follow-up; no phone work unattended | bootloader capture, unlock, restore proof, qualification smoke, then possible MAX77759 USB-switch handoff | bootloader-side baseline / restore proof |
-| P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | restore-capsule-ready | `docs/d6-fleet/runs/20260504T000857Z-p-lavender-unlock-restore-proof.md` | no phone work unattended; staged `stallion` factory/OTA images and restore capsule are ready | run attended bootloader baseline, unlock, and restore proof capsule | bootloader-side baseline / unlock transition / physical restore proof |
+| P-LAVENDER | Codex P-LAVENDER | hardware-diversity-after-admission | restore-proof-blocked/static-ready | `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md` / `docs/d6-fleet/runs/20260504T001544Z-p-lavender-stock-initboot-component-analysis.md` | no phone work unattended; staged `stallion` restore bundle, stock `init_boot` analysis, and blocked post-restore smoke gate are ready | run attended bootloader baseline, unlock, and restore proof capsule before any Pixel 10a artifact build/run | bootloader-side baseline / unlock transition / physical restore proof / Pixel 10a artifact review |
 
 ## Proposed Phone Runs
 
