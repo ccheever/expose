@@ -13,8 +13,8 @@ This document is the admission notebook for the Pixel 10a Lavender lane
 (`P-LAVENDER`) in LLP 0134. It is intentionally not yet an Active stock finding:
 the attached physical unit has reported its stock Android identity, a locked
 bootloader baseline, unlock confirmation, and stock restore proof. It has not
-yet passed post-restore Android/bootloader recapture or Pixel 10a-specific D6
-artifact review.
+yet passed post-restore Android/bootloader recapture or any phone-side Pixel
+10a-specific smoke run.
 
 The immediate job is to turn Pixel 10a from "stock Android ADB-visible on
 `build-machine`" into a documented, recoverable D6 experiment lane. Official
@@ -25,9 +25,10 @@ host-side stock `init_boot` component analysis exists for the first staged
 bundle. A later bootloader-side capture showed newer fastboot-side
 bootloader/baseband versions, so the matching official `CP1A.260405.005`
 factory image is now staged too and has passed the guarded restore wrapper.
-Until post-restore captures and artifact review are real evidence, P-LAVENDER
-must not run D6 probes, Pixel 10 Pro XL artifacts, flashing, or destructive
-storage work.
+Host-only Pixel 10a smoke artifacts are now built and staged on the phone host,
+but they are not hardware evidence. Until post-restore captures are real
+evidence, P-LAVENDER must not run D6 probes, flashing, or destructive storage
+work.
 
 ## Public Preflight
 
@@ -210,8 +211,43 @@ the phone is put into bootloader fastboot physically.
 
 A future post-restore qualification capsule is prepared at
 `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`,
-but it is blocked by the same facts and requires a Pixel 10a-specific artifact
-review before any command may be filled in or run.
+but it is blocked by the same post-restore capture gap before any command may
+be filled in or run.
+
+## Host Artifact Review
+
+Host-only Pixel 10a artifact preparation completed on 2026-05-04:
+
+- Run note:
+  `docs/d6-fleet/runs/20260504T011900Z-p-lavender-host-artifact-review.md`
+- Source-built boot candidate on `build-machine`:
+  `/home/ccheever/expose-build/firmware/pixel-10a/probe-images/p-lavender-common-gki-builtin-initramfs-poll-handoff-001/boot.img`
+- Source-built boot SHA-256:
+  `168b03e15c4dc1fdaa71c245a16a1345a38bd1a1dc219b24026f508edd3886d2`
+- Init boot wrapper candidate on `build-machine`:
+  `/home/ccheever/expose-build/images/p-lavender-init-boot-wrapper-handoff-storage-smoke-001/init_boot.img`
+- Init boot wrapper SHA-256:
+  `71def6cff76f862913aa66ca51843c72b1344dacf8e5b2feff14b9f606ef3b07`
+
+The restored `CP1A.260405.005` stock `boot.img` reports kernel release
+`6.1.145-android14-11-gfa1d6308d1fe-ab14691759`, which maps to Android common
+tag `android14-6.1-2025-09_r22` at commit
+`fa1d6308d1fe803c3fdebcd3ee6f7a1155fc3462`. Builder 1
+(`expose-builder-pixel-a`) produced a stamped common/GKI build with
+`BUILD_NUMBER=14691759`; the final boot candidate preserves the
+`google/stallion/stallion:16/CP1A.260405.005/15001963:user/release-keys`
+boot-image fingerprint and embeds a built-in `/expose-init` initramfs.
+
+The init boot wrapper is built from the verified `CP1A.260405.005`
+`stallion` stock `init_boot.img`, sets
+`ro.bootimage.build.id=CP1A.260405.LAV001`, preserves stock `/init` as
+`/init.expose-stock`, and enables only storage/UFS read-only diagnostics.
+
+These artifacts are staged-only. The source-built boot image is a public
+common/GKI comparison artifact; no Pixel 10a Tensor G4 device-kernel source
+tree has been proven. A phone run still requires post-restore Android and
+bootloader recaptures, active-slot capture, board/lock claims, and a stock
+`init_boot` restore in the same wrapper run.
 
 ## Stock Init Boot Component Analysis
 
@@ -265,7 +301,7 @@ copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
    bootloader fastboot.
 2. Capture post-restore stock Android state.
 3. Capture and review post-restore bootloader state.
-4. Build and review a Pixel 10a-specific qualification smoke artifact only
-   after restore proof passes.
+4. Recheck the staged Pixel 10a smoke artifacts against the captured active
+   slot before any phone run.
 5. Promote this LLP to Active only after the stock capture, restore path, and
    post-restore recaptures are real evidence.

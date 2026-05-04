@@ -2,17 +2,17 @@
 
 Lane: `P-LAVENDER`
 Attention: semi-attended
-Status: blocked after restore proof; post-restore captures and artifact review pending
+Status: blocked after restore proof; host artifacts staged; post-restore captures pending
 Classification: future post-restore qualification capsule
 
 ## Purpose
 
 Prepare the first Pixel 10a qualification smoke that may run only after
 P-LAVENDER has bootloader baseline, unlock transition, physical restore proof,
-post-restore stock capture, post-restore bootloader capture, and a reviewed
-Pixel 10a artifact. This capsule exists to define the gate and restore
-requirements. It is not authorization to build, flash, or run a Pixel 10a
-stage0 image while post-restore captures and artifact review are still missing.
+post-restore stock capture, post-restore bootloader capture, and reviewed
+Pixel 10a artifacts. This capsule exists to define the gate and restore
+requirements. Host-only artifacts are now staged, but this remains blocked from
+any phone command while post-restore captures are missing.
 
 ## Capsule
 
@@ -35,7 +35,7 @@ preconditions:
   - post-restore stock Android capture reports product stallion and build CP1A.260405.005 unless an operator intentionally updates first
   - post-restore bootloader capture reports product stallion and unlocked yes
   - active slot is captured from fastboot immediately before the run
-  - a Pixel 10a-specific qualification artifact is built and reviewed after restore proof
+  - Pixel 10a-specific qualification artifacts from `docs/d6-fleet/runs/20260504T011900Z-p-lavender-host-artifact-review.md` are staged on `build-machine`
   - stock init_boot restore image hash matches 2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea
 stop_conditions:
   - any precondition is missing
@@ -70,13 +70,18 @@ topology:
     - recover to bootloader with buttons only if automatic restore does not return Android
 artifact:
   label: p-lavender-common-gki-init-boot-wrapper-handoff-smoke
-  image_path: PENDING_PIXEL_10A_REVIEWED_ARTIFACT
-  image_sha256: PENDING_PIXEL_10A_REVIEWED_ARTIFACT
+  source_boot_image_path: /home/ccheever/expose-build/firmware/pixel-10a/probe-images/p-lavender-common-gki-builtin-initramfs-poll-handoff-001/boot.img
+  source_boot_image_sha256: 168b03e15c4dc1fdaa71c245a16a1345a38bd1a1dc219b24026f508edd3886d2
+  init_boot_image_path: /home/ccheever/expose-build/images/p-lavender-init-boot-wrapper-handoff-storage-smoke-001/init_boot.img
+  init_boot_image_sha256: 71def6cff76f862913aa66ca51843c72b1344dacf8e5b2feff14b9f606ef3b07
+  stock_init_boot_restore_sha256: 2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea
   payload_paths:
-    - PENDING_PIXEL_10A_RUNNER_REVIEW
+    - /home/ccheever/expose-build/tmp/20260504T011900Z-p-lavender-source-boot-build/scripts/fastboot-boot-pixel-10-pro-xl-probe.sh
+    - /home/ccheever/expose-build/tmp/20260504T011900Z-p-lavender-source-boot-build/scripts/collect-pixel-10-pro-xl-probe-evidence.sh
   payload_sha256:
-    - PENDING_PIXEL_10A_RUNNER_REVIEW
-  root_tree_manifest: PENDING_PIXEL_10A_REVIEWED_ARTIFACT
+    - 54a7f3d7eb733e5a2ce56f3a6177c77baaf2fec36dfd83c70bbb749206e22d53
+    - a68390464468954414e0c9ec9026198a15c2afccbc869c6c161237d4002553c0
+  root_tree_manifest: /home/ccheever/expose-build/firmware/pixel-10a/probe-images/p-lavender-common-gki-builtin-initramfs-poll-handoff-001/builtin-initramfs.manifest
 writes:
   class: other
   paths:
@@ -102,19 +107,19 @@ forbidden_post_steps:
   - no no-handoff display payload
   - no USB role writes
   - no metadata/userdata writes
-classification_notes: Prepared only. Do not run, flash, or build the Pixel 10a artifact until post-restore stock Android capture, post-restore bootloader capture, and Pixel 10a artifact review are complete.
+classification_notes: Prepared only. Host artifacts are staged, but do not run or flash them until post-restore stock Android capture and post-restore bootloader capture are complete and the exact active slot is captured immediately before the run.
 ```
 
 ## Command
 
 No command is authorized yet. Fill this section only after post-restore stock
-Android and bootloader captures are recorded and a Pixel 10a-specific
-qualification artifact is built and reviewed against `stallion`
-`CP1A.260405.005` stock restore facts.
+Android and bootloader captures are recorded, the active slot is captured, and
+the staged artifacts are rechecked against `stallion` `CP1A.260405.005` stock
+restore facts.
 
 ## Result
 
-Blocked. Official restore proof has passed, but post-restore Android capture,
-post-restore bootloader capture, and Pixel 10a artifact review are still
+Blocked. Official restore proof has passed and host artifacts are staged, but
+post-restore Android capture and post-restore bootloader capture are still
 missing. This capsule is a prepared future qualification gate, not permission
 to touch the phone while the operator is away.

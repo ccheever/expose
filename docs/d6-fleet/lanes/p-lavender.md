@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T00:50:45Z
+Updated: 2026-05-04T02:00:00Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -10,7 +10,7 @@ Agent: Codex P-LAVENDER lane
 - Host: `build-machine`
 - Active slot: `_a` from Android property; fastboot current-slot `b` in pre-unlock bootloader capture
 - Stock baseline: `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`
-- D-level reached: stock Android admission and official restore proof captured; no D6 probes authorized
+- D-level reached: stock Android admission, official restore proof, and host-only Pixel 10a smoke artifacts staged; no D6 probes authorized
 - Risk role: hardware-diversity-after-admission
 - Restore path: official `CP1A.260405.005` factory image restore wrapper passed review; post-restore stock/bootloader captures still pending
 - Last known state: restored stock `CP1A.260405.005` booted far enough to expose Pixel MTP; ADB is not enabled/authorized after wipe
@@ -19,19 +19,20 @@ Agent: Codex P-LAVENDER lane
 
 P-LAVENDER has passed stock Android identity capture, bootloader-side locked
 baseline, unlock confirmation, and matching official Pixel 10a factory-image
-restore proof. It still cannot run D6 probes or custom images because
-post-restore stock Android and bootloader recaptures are incomplete, ADB is not
-enabled/authorized after the wipe, and no Pixel 10a-specific artifact review
-exists. It also must not inherit `mustang` assumptions from the Pixel 10 Pro XL
-lanes because Pixel 10a is `stallion` with Tensor G4 / `zumapro` on current
-evidence.
+restore proof. Host-only build work has staged a Pixel 10a source-built
+common/GKI `boot.img` candidate and a `stallion` `init_boot` wrapper candidate,
+but those artifacts have not run on hardware. P-LAVENDER still cannot run D6
+probes or custom images because post-restore stock Android and bootloader
+recaptures are incomplete and ADB is not enabled/authorized after the wipe. It
+also must not inherit `mustang` assumptions from the Pixel 10 Pro XL lanes
+because Pixel 10a is `stallion` with Tensor G4 / `zumapro` on current evidence.
 
 ## Next Work
 
-- Next unattended: no phone work while P-LAVENDER is MTP-only; prepare Pixel 10a artifact review only after post-restore captures are available.
+- Next unattended: no phone work while P-LAVENDER is MTP-only; keep source/build review current and prepare the guarded smoke command only as documentation.
 - Next semi-attended: enable/authorize USB debugging on the restored phone, or enter bootloader with Power + Volume Down.
-- Next attended: capture post-restore stock Android and post-restore bootloader state; then review whether Pixel 10a qualification smoke may be built.
-- Next post-restore qualification: `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`, blocked until post-restore Android/bootloader captures and a Pixel 10a-specific artifact review exist.
+- Next attended: capture post-restore stock Android and post-restore bootloader state; then decide whether to run the staged qualification smoke.
+- Next post-restore qualification: `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`, blocked until post-restore Android/bootloader captures exist and the active slot is captured immediately before the run.
 - Next aggressive/sacrificial: none until admission, restore proof, and qualification smoke pass.
 - Work explicitly not worth repeating: Pixel 10 Pro XL `mustang` D4 probes, `mustang` restore assumptions, destructive writes, or any stage0 boot image before Pixel 10a stock and restore facts exist.
 
@@ -47,15 +48,17 @@ evidence.
 | 2026-05-04T00:07:24Z | `p-lavender-official-restore-source-001` | positive source and checksum staging | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md` / `/home/ccheever/expose-build/firmware/pixel-10a/restore-images/20260503T234154Z-official-stallion-bd6a.251031.001.a4` | Official Google factory/OTA URLs and SHA-256 values found for stock `BD6A.251031.001.A4`, day-one `CP1A.260305.018`, and latest listed `CP1A.260405.005`; current stock factory and full OTA images are fully downloaded and verified on `build-machine`. |
 | 2026-05-04T00:08:57Z | `p-lavender-unlock-restore-proof` capsule | queued attended | `docs/d6-fleet/runs/20260504T000857Z-p-lavender-unlock-restore-proof.md` / `/home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-bd6a.251031.001.a4-factory-7420a527` | Factory zip unpacked with full SHA verification; `android-info.txt` requires `stallion`, bootloader `stallion-16.4-14387552`, and baseband `g5400i-250922-251029-B-14352203`, matching stock Android properties. |
 | 2026-05-04T00:15:44Z | `p-lavender-stock-initboot-component-analysis` | positive host-side stock analysis | `docs/d6-fleet/runs/20260504T001544Z-p-lavender-stock-initboot-component-analysis.md` / `/home/ccheever/expose-build/images/pixel-init-boot-stock-component-analysis-20260504T001544Z` | Stock `init_boot.img` ramdisk has `/init`, `snapuserd_ramdisk`, `toolbox_ramdisk`, `snapuserd.rc`, and `build.prop`; ramdisk `init` and `snapuserd_ramdisk` differ from system binaries. No phone command or D6 probe was run. |
-| 2026-05-04T00:19:00Z | `p-lavender-postrestore-qualification-smoke` capsule | blocked-prepared | `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md` | Defined the future Pixel 10a qualification smoke gate with serial pinning and updated it after restore proof to require the `CP1A.260405.005` stock `init_boot` restore hash `2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea`; no command is authorized until post-restore captures and Pixel 10a artifact review exist. |
+| 2026-05-04T00:19:00Z | `p-lavender-postrestore-qualification-smoke` capsule | blocked-prepared | `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md` | Defined the future Pixel 10a qualification smoke gate with serial pinning and updated it after restore proof to require the `CP1A.260405.005` stock `init_boot` restore hash `2c1c639318b8c06436444f47fa01d2b51107ab2a7f230fc28963f628f3fcbcea`; no command is authorized until post-restore captures exist and the active slot is captured. |
 | 2026-05-04T00:25:11Z | `p-lavender-unlock-restore-attempt` | partial; blocked on physical recovery | `docs/d6-fleet/runs/20260504T002511Z-p-lavender-unlock-restore-attempt.md` / `/home/ccheever/expose-build/firmware/pixel-10a/bootloader-state/20260504T002511Z-p-lavender-pre-unlock-locked` / `/home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-cp1a.260405.005-factory-3ad1a9c1` | Pre-unlock bootloader review passed: `stallion`, serial `5B281JEA315841`, `unlocked=no`, slot `b`, bootloader `stallion-16.4-14791556`, baseband `g5400i-251201-260127-B-14784805`. `fastboot flashing unlock` returned OKAY, then the device disappeared from ADB/fastboot. Matching `CP1A.260405.005` factory bundle is verified and staged; restore was not run. |
 | 2026-05-04T00:44:08Z | `p-lavender-stock-restore-proof` | positive restore proof; post-restore ADB blocked | `docs/d6-fleet/runs/20260504T004408Z-p-lavender-stock-restore-proof.md` / `/home/ccheever/expose-build/firmware/pixel-10a/restore-runs/20260504T004408Z` | After operator unlock confirmation, fastboot reported `unlocked=yes`; the guarded restore wrapper flashed official `CP1A.260405.005` and review passed with `pass_count=16`, `gap_count=0`. Phone rebooted and is visible as Pixel MTP, but USB debugging is not enabled/authorized, so post-restore stock and bootloader captures remain pending. |
+| 2026-05-04T01:19:00Z | `p-lavender-host-artifact-review` | positive host-only build/static review; phone still blocked | `docs/d6-fleet/runs/20260504T011900Z-p-lavender-host-artifact-review.md` / `/home/ccheever/expose-build/firmware/pixel-10a/probe-images/p-lavender-common-gki-builtin-initramfs-poll-handoff-001` / `/home/ccheever/expose-build/images/p-lavender-init-boot-wrapper-handoff-storage-smoke-001` | Built and staged a Pixel 10a source-built common/GKI boot candidate (`boot.img` sha256 `168b03e15c4dc1fdaa71c245a16a1345a38bd1a1dc219b24026f508edd3886d2`) and a `stallion` init_boot wrapper (`init_boot.img` sha256 `71def6cff76f862913aa66ca51843c72b1344dacf8e5b2feff14b9f606ef3b07`). No phone command was run; P-LAVENDER remained MTP-only. |
 
 ## Risks
 
 - Serial/host: `build-machine` has multiple attached phones; all target commands must pin `5B281JEA315841`.
 - Recovery: official `CP1A.260405.005` factory restore proof passed; post-restore capture proof still needs ADB authorization or bootloader entry.
 - Transport: restored phone is MTP-only from the host perspective; USB debugging must be enabled/authorized before Android captures.
+- Boot artifacts: staged Pixel 10a boot artifact is public common/GKI source only; no Pixel 10a Tensor G4 device-kernel source tree has been proven.
 - Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; no `mustang` display path should be assumed.
 - Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized before restore proof.
 - Storage: no storage layout or rootfs target decision exists for Pixel 10a.

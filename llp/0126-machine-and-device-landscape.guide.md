@@ -192,8 +192,9 @@ the existing silver Nothing and Porcelain units. Green has a read-only stock
 Android admission capture at
 `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/stock-state/20260503T232923Z-p-green-admission-stock`;
 bootloader-side capture, unlock transition, and restore proof remain pending.
-Lavender still needs its own stock capture, bootloader capture, and restore
-proof before D6 probes. Per-unit identifiers and serial-pinning command
+Lavender has since completed stock capture, bootloader capture, unlock, and
+official restore proof; it still needs post-restore Android/bootloader
+recaptures before D6 probes. Per-unit identifiers and serial-pinning command
 templates are in `## Pixel Devices` below.
 
 Current Pixel lane note, 2026-04-29 (Porcelain-specific): Pixel 10 Pro XL
@@ -327,7 +328,7 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 | Nothing Phone (4a) Pro Clear | `00339362A001843` | this Mac when attached | Clear/macOS temporary no-handoff control route |
 | Pixel 10 Pro XL Porcelain | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
 | Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | admission, locked bootloader baseline, unlock, and official restore transcript complete; post-restore stock/unlocked recaptures pending |
-| Pixel 10a Lavender | `5B281JEA315841` | Linux build machine | stock Android admission capture complete; bootloader capture / unlock / restore proof pending |
+| Pixel 10a Lavender | `5B281JEA315841` | Linux build machine | stock admission + unlock + official restore proof complete; post-restore ADB/bootloader recapture pending |
 
 ## Nothing Phone Fleet
 
@@ -477,7 +478,7 @@ Full identity from the retail box (captured 2026-05-03):
 - Pre-install software: `BD6A.251031.001.A4`
 - Box label number: `251206`
 - Host: Linux build machine (plugged in 2026-05-03)
-- Status: in hand and physically connected on 2026-05-03. ADB transport serial and stock Android identity capture are complete. The 2026-05-03T23:33Z capture reports serial `5B281JEA315841`, model Pixel 10a, product `stallion`, platform `zumapro`, Tensor G4, Mali EGL/Vulkan properties, hardware SKU `GE1GQ`, build fingerprint `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`, slot property `_a`, locked bootloader properties, verified boot green, `flash_locked=1`, bootloader `stallion-16.4-14387552`, and baseband `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203`. Locked-bootloader capture, unlock transition, and Phase 0 restore proof are still pending.
+- Status: in hand and physically connected on 2026-05-03. ADB transport serial and stock Android identity capture are complete. The 2026-05-03T23:33Z capture reports serial `5B281JEA315841`, model Pixel 10a, product `stallion`, platform `zumapro`, Tensor G4, Mali EGL/Vulkan properties, hardware SKU `GE1GQ`, build fingerprint `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`, slot property `_a`, locked bootloader properties, verified boot green, `flash_locked=1`, bootloader `stallion-16.4-14387552`, and baseband `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203`. The 2026-05-04 pre-unlock fastboot capture reports product `stallion`, `unlocked=no`, current slot `b`, bootloader `stallion-16.4-14791556`, and baseband `g5400i-251201-260127-B-14784805`; the operator then confirmed bootloader unlock, and the guarded local restore wrapper flashed official `CP1A.260405.005` with review `PASS`. After restore the phone is visible only as Pixel MTP, so post-restore Android and bootloader recaptures are pending until USB debugging is enabled/authorized or the phone is physically placed in bootloader.
 
 Linux command template:
 

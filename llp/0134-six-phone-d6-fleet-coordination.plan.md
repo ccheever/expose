@@ -110,7 +110,7 @@ labels, capsules, evidence directories, and coordination-board entries.
 | `N-PINK` | Nothing Phone (4a) Pro Pink | `003163628001520` | Windows bench | Sacrificial Nothing installed-mode lane: installed boot, hub-from-start, early writable-rootfs/recovery drills |
 | `P-MUSTANG` | Pixel 10 Pro XL Porcelain `mustang` | `58160DLCQ001ZL` | `build-machine` | Controlled Pixel evidence lane: preserve known D3 path, careful powered-hub D4 attempts |
 | `P-GREEN` | Pixel 10 Pro XL Green | `63180DLCQ000AN` box SN; confirm via ADB/fastboot | `build-machine` | Sacrificial Pixel acceleration lane after admission: persistent `init_boot`, risky role/VBUS/xHCI, early Pixel storage |
-| `P-LAVENDER` | Pixel 10a Lavender | pending first ADB handshake | `build-machine` | Hardware-diversity lane after admission: test whether Pixel 10a changes display/storage/USB odds |
+| `P-LAVENDER` | Pixel 10a Lavender | `5B281JEA315841` | `build-machine` | Hardware-diversity lane after admission: test whether Pixel 10a changes display/storage/USB odds |
 
 `P-GREEN` and `P-LAVENDER` must not run D6 probes, flashing, or destructive
 storage commands until their physical-unit identity, serial, host, stock build,
@@ -715,10 +715,11 @@ Until admission passes, `P-LAVENDER` does not run D6 probes.
 As of 2026-05-04, P-LAVENDER has stock Android admission evidence for serial
 `5B281JEA315841`, product `stallion`, build `BD6A.251031.001.A4`, Tensor G4 /
 `zumapro`, locked/green verified boot from Android properties, official
-current-build factory/OTA restore images, a staged factory layout, and
-host-side stock `init_boot` component analysis. It still lacks bootloader-side
-baseline, unlock transition, physical restore proof, and a reviewed Pixel
-10a-specific stage0 smoke artifact, so it still must not run D6 probes.
+factory/OTA restore images, a pre-unlock bootloader baseline, unlock
+confirmation, a positive official `CP1A.260405.005` restore proof, host-side
+stock `init_boot` component analysis, and staged host-only Pixel 10a smoke
+artifacts. It still lacks post-restore Android and bootloader recaptures, so it
+still must not run D6 phone probes.
 
 ## Cross-Lane Promotion Rules
 
@@ -884,10 +885,10 @@ physical resource is safe to touch, and what the next D6-relevant run should be.
 ## Open Gaps
 
 1. `P-GREEN` needs serial confirmation and restore proof; `P-LAVENDER` has
-   serial, codename/product, stock baseline, official restore images, and
-   host-side stock `init_boot` analysis, but still needs bootloader-side
-   baseline, unlock transition, physical restore proof, and Pixel 10a artifact
-   review before D6 phone probes.
+   serial, codename/product, stock baseline, official restore images,
+   bootloader-side baseline, unlock/restore proof, and host-only Pixel 10a
+   smoke artifacts, but still needs post-restore Android and bootloader
+   recaptures before D6 phone probes.
 2. The shared coordination files under `docs/d6-fleet/` already exist in the
    earlier schema (`board.md` and `lanes/p-mustang.md` at minimum). They need
    to be migrated to the schema in this LLP before six-agent mode starts. See

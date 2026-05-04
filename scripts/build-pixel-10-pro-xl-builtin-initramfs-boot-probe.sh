@@ -21,6 +21,9 @@ Important optional environment:
   STOCK_BOOT_IMAGE   CP1A stock mustang boot.img container to repack.
   OUTPUT_DIR         Artifact directory. Defaults under firmware/pixel-10-pro-xl/probe-images.
   INITRAMFS_ROOT     Built-in initramfs root assembled for CONFIG_INITRAMFS_SOURCE.
+  INITRAMFS_ROOT_ALLOWED_PREFIXES
+                     Colon-separated safe path prefixes for INITRAMFS_ROOT.
+                     Defaults to $EXPOSE_BUILD_ROOT/initramfs/pixel-10-pro-xl-.
   AARCH64_CC         AArch64 static C compiler. Defaults to aarch64-linux-gnu-gcc.
   NATIVE_INIT_SOURCE Source file for /expose-init.
   NATIVE_INIT_STAGE0_DWELL_HANDOFF
@@ -45,6 +48,12 @@ Important optional environment:
                      Defaults to rdinit/init selection for /expose-init plus expose.probe.
   RUN_KLEAF_BUILD    Defaults to 1. Set to 0 only to package an existing KLEAF_DIST_DIR.
   KLEAF_DIST_DIR     Defaults to $OUTPUT_DIR/kleaf-dist.
+  PIXEL_EXPECTED_FASTBOOT_PRODUCT
+                     Product hint emitted in the suggested fastboot command.
+                     Defaults to mustang.
+  ARTIFACT_KIND      Manifest classification for this probe artifact.
+  ARTIFACT_LIMITATION
+                     Human-readable limitation emitted in manifests.
   KEEP_WORK          Set to 1 to keep temporary mkbootimg work.
 
 The output directory receives:
@@ -251,6 +260,7 @@ CHECKOUT_DIR="${CHECKOUT_DIR:-$EXPOSE_BUILD_ROOT/kernel/pixel-10-pro-xl/common-a
 STOCK_BOOT_IMAGE="${STOCK_BOOT_IMAGE:-$DEFAULT_STOCK_BOOT_IMAGE}"
 OUTPUT_DIR="${OUTPUT_DIR:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-images/$LABEL_SAFE}"
 INITRAMFS_ROOT="${INITRAMFS_ROOT:-$EXPOSE_BUILD_ROOT/initramfs/pixel-10-pro-xl-$LABEL_SAFE/root}"
+INITRAMFS_ROOT_ALLOWED_PREFIXES="${INITRAMFS_ROOT_ALLOWED_PREFIXES:-$EXPOSE_BUILD_ROOT/initramfs/pixel-10-pro-xl-}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 NATIVE_INIT_SOURCE="${NATIVE_INIT_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/expose-init.c}"
 NATIVE_INIT_STAGE0_DWELL_HANDOFF="${NATIVE_INIT_STAGE0_DWELL_HANDOFF:-0}"
@@ -274,6 +284,9 @@ RUN_KLEAF_BUILD="${RUN_KLEAF_BUILD:-1}"
 KLEAF_DIST_DIR="${KLEAF_DIST_DIR:-$OUTPUT_DIR/kleaf-dist}"
 KLEAF_LOG="$OUTPUT_DIR/kleaf-build.log"
 BOOT_CMDLINE_APPEND="${BOOT_CMDLINE_APPEND:-rdinit=/expose-init init=/expose-init expose.probe=$PROBE_TAG panic=30}"
+PIXEL_EXPECTED_FASTBOOT_PRODUCT="${PIXEL_EXPECTED_FASTBOOT_PRODUCT:-mustang}"
+ARTIFACT_KIND="${ARTIFACT_KIND:-common_gki_comparison_not_tensor_device_kernel}"
+ARTIFACT_LIMITATION="${ARTIFACT_LIMITATION:-This image uses the public Android common/GKI CP1A-matching kernel source, not a proven Pixel 10 Pro XL Tensor device-kernel source tree.}"
 KLEAF_FRAGMENT_DIR="$CHECKOUT_DIR/expose/llp0116/$LABEL_SAFE"
 KLEAF_FRAGMENT_FILE="$KLEAF_FRAGMENT_DIR/pixel_builtin_initramfs_defconfig"
 KLEAF_FRAGMENT_LABEL="//expose/llp0116/$LABEL_SAFE:pixel_builtin_initramfs_defconfig"
@@ -328,14 +341,25 @@ KLEAF_DIST_DIR="$(realpath -m "$KLEAF_DIST_DIR")"
 NATIVE_INIT_SOURCE="$(realpath "$NATIVE_INIT_SOURCE")"
 export PATH="$EXPOSE_BUILD_ROOT/tools/bin:$EXPOSE_BUILD_ROOT/tools:$PATH"
 
-case "$INITRAMFS_ROOT" in
-    "$EXPOSE_BUILD_ROOT"/initramfs/pixel-10-pro-xl-*/root)
-        ;;
-    *)
-        echo "ERROR: Refusing to recreate INITRAMFS_ROOT outside $EXPOSE_BUILD_ROOT/initramfs/pixel-10-pro-xl-*/root: $INITRAMFS_ROOT" >&2
-        exit 1
-        ;;
-esac
+initramfs_root_allowed=0
+IFS=: read -r -a initramfs_allowed_prefixes <<<"$INITRAMFS_ROOT_ALLOWED_PREFIXES"
+for initramfs_allowed_prefix in "${initramfs_allowed_prefixes[@]}"; do
+    if [ -z "$initramfs_allowed_prefix" ]; then
+        continue
+    fi
+    initramfs_allowed_prefix="$(realpath -m "$initramfs_allowed_prefix")"
+    case "$INITRAMFS_ROOT" in
+        "$initramfs_allowed_prefix"*/root)
+            initramfs_root_allowed=1
+            break
+            ;;
+    esac
+done
+if [ "$initramfs_root_allowed" -ne 1 ]; then
+    echo "ERROR: Refusing to recreate INITRAMFS_ROOT outside allowed prefixes: $INITRAMFS_ROOT" >&2
+    echo "Allowed prefixes: $INITRAMFS_ROOT_ALLOWED_PREFIXES" >&2
+    exit 1
+fi
 
 mkdir -p "$OUTPUT_DIR" "$NATIVE_INIT_BUILD_DIR"
 : >"$BUILD_LOG"
@@ -382,7 +406,7 @@ STOCK_SIZE="$(stat -c '%s' "$STOCK_BOOT_IMAGE")"
 
 echo "Pixel 10 Pro XL common/GKI built-in initramfs boot probe build"
 echo "  label:       $LABEL"
-echo "  artifact:    common/GKI comparison, not proven mustang device kernel"
+echo "  artifact:    $ARTIFACT_KIND"
 echo "  stock_boot:  $STOCK_BOOT_IMAGE"
 echo "  output_dir:  $OUTPUT_DIR"
 echo "  checkout:    $CHECKOUT_DIR"
@@ -457,7 +481,7 @@ sha256sum "$INITRAMFS_ROOT/expose-init" >"$OUTPUT_DIR/initramfs-expose-init.sha2
 {
     echo "builtin_initramfs_manifest_version=1"
     echo "builtin_initramfs_dir=<normalized>"
-    echo "artifact_kind=common_gki_comparison_not_tensor_device_kernel"
+    echo "artifact_kind=$ARTIFACT_KIND"
     find "$INITRAMFS_ROOT" -printf '%M\t%s\t%P -> %l\n' | sort
     while IFS= read -r -d '' rel_path; do
         file_path="$INITRAMFS_ROOT/$rel_path"
@@ -627,8 +651,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "script=$SCRIPT_DIR/build-pixel-10-pro-xl-builtin-initramfs-boot-probe.sh"
     echo "label=$LABEL"
     echo "probe_tag=$PROBE_TAG"
-    echo "artifact_kind=common_gki_comparison_not_tensor_device_kernel"
-    echo "artifact_limitation=public common/GKI source only; no public mustang or Tensor G5 device manifest identified"
+    echo "artifact_kind=$ARTIFACT_KIND"
+    echo "artifact_limitation=$ARTIFACT_LIMITATION"
     echo "repo_root=$REPO_ROOT"
     echo "repo_commit=$REPO_COMMIT"
     echo "repo_dirty=$REPO_DIRTY"
@@ -658,6 +682,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "native_init_binary=$NATIVE_INIT_BINARY"
     echo "native_init_sha256=$NATIVE_INIT_SHA256"
     echo "builtin_initramfs_root=$INITRAMFS_ROOT"
+    echo "builtin_initramfs_root_allowed_prefixes=$INITRAMFS_ROOT_ALLOWED_PREFIXES"
     echo "builtin_initramfs_manifest=$BUILTIN_INITRAMFS_MANIFEST"
     echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
     echo "boot_cmdline_append=$BOOT_CMDLINE_APPEND"
@@ -673,8 +698,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
 {
     echo "probe_label=$LABEL"
     echo "probe_tag=$PROBE_TAG"
-    echo "artifact_kind=common_gki_comparison_not_tensor_device_kernel"
-    echo "artifact_limitation=This image uses the public Android common/GKI CP1A-matching kernel source, not a proven Pixel 10 Pro XL Tensor device-kernel source tree."
+    echo "artifact_kind=$ARTIFACT_KIND"
+    echo "artifact_limitation=$ARTIFACT_LIMITATION"
     echo "build_timestamp_utc=$STAMP"
     echo "repo_commit=$REPO_COMMIT"
     echo "repo_dirty=$REPO_DIRTY"
@@ -726,7 +751,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "salt=$SALT"
     echo "expected_success_condition=fastboot boot OKAY; adb returns; sys.boot_completed=1; /proc/version shows replacement_kernel_release; logcat/logcat -L contains EXPOSE-BUILTIN-NATIVE-INIT or EXPOSE-STAGE0 entered and handoff markers"
     echo "risk_note=No persistent partitions are written by this artifact. Do not flash it. Treat a failed Android return as a boot-chain result to inspect from fastboot before retry."
-    echo "suggested_fastboot_command=EXPECTED_FASTBOOT_PRODUCT=mustang $SCRIPT_DIR/fastboot-boot-pixel-10-pro-xl-probe.sh $OUTPUT_BOOT_IMAGE"
+    echo "suggested_fastboot_command=EXPECTED_FASTBOOT_PRODUCT=$PIXEL_EXPECTED_FASTBOOT_PRODUCT $SCRIPT_DIR/fastboot-boot-pixel-10-pro-xl-probe.sh $OUTPUT_BOOT_IMAGE"
     echo "suggested_evidence_command=PROBE_LABEL=$LABEL PROBE_BOOT_IMAGE=$OUTPUT_BOOT_IMAGE $SCRIPT_DIR/collect-pixel-10-pro-xl-probe-evidence.sh"
     echo
     echo "[boot_header_fields]"
