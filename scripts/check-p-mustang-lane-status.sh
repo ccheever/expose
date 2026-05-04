@@ -175,6 +175,7 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_probe_boot_expected_sha256 "$(summary_value_or_missing probe_boot_expected_sha256 "$MUSTANG_018_SUMMARY_RESOLVED")"
     write_status mustang_018_probe_boot_actual_sha256 "$(summary_value_or_missing probe_boot_actual_sha256 "$MUSTANG_018_SUMMARY_RESOLVED")"
     write_status mustang_018_probe_boot_policy "$(summary_value_or_missing probe_boot_policy "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_probe_boot_policy_status "$(summary_value_or_missing probe_boot_policy_status "$MUSTANG_018_SUMMARY_RESOLVED")"
     write_status mustang_018_probe_boot_force_usb_comm_capable "$(summary_value_or_missing probe_boot_force_usb_comm_capable "$MUSTANG_018_SUMMARY_RESOLVED")"
     write_status mustang_018_probe_boot_cmdline_append "$(summary_value_or_missing probe_boot_cmdline_append "$MUSTANG_018_SUMMARY_RESOLVED")"
     write_status mustang_018_artifact_sha256s_status "$(summary_value_or_missing artifact_sha256s_status "$MUSTANG_018_SUMMARY_RESOLVED")"
@@ -197,6 +198,7 @@ else
     write_status mustang_018_probe_boot_expected_sha256 missing
     write_status mustang_018_probe_boot_actual_sha256 missing
     write_status mustang_018_probe_boot_policy missing
+    write_status mustang_018_probe_boot_policy_status missing
     write_status mustang_018_probe_boot_force_usb_comm_capable missing
     write_status mustang_018_probe_boot_cmdline_append missing
     write_status mustang_018_artifact_sha256s_status missing

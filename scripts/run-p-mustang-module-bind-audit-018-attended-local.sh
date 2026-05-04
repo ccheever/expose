@@ -221,6 +221,7 @@ REMOTE_STATUS_KEYS=(
     probe_boot_expected_sha256
     probe_boot_actual_sha256
     probe_boot_policy
+    probe_boot_policy_status
     probe_boot_force_usb_comm_capable
     probe_boot_cmdline_append
     stock_init_boot_status

@@ -28,6 +28,11 @@ Before execution, local filesystem locks must claim:
 
 Environment:
   P_MUSTANG_STOCK_ORACLE_SUMMARY Defaults to latest P-MUSTANG stock oracle.
+  PROBE_INIT_BOOT_IMAGE         Defaults to the P-MUSTANG 018 supplier-refresh init_boot.
+  EXPECTED_PROBE_INIT_BOOT_SHA256
+                                SHA-256 guard for PROBE_INIT_BOOT_IMAGE.
+  PROBE_BOOT_IMAGE              Defaults to the neutral common/GKI boot probe.
+  EXPECTED_PROBE_BOOT_SHA256    SHA-256 guard for PROBE_BOOT_IMAGE.
   ANDROID_SERIAL                 Defaults to 58160DLCQ001ZL.
   FASTBOOT_SERIAL                Defaults to ANDROID_SERIAL.
   EXPOSE_BUILD_ROOT              Defaults to $HOME/expose-build.
@@ -72,6 +77,8 @@ POST_FASTBOOT_BOOT_HOOK_COMMAND="${POST_FASTBOOT_BOOT_HOOK_COMMAND:-}"
 RUN_PATH="$PATH"
 FASTBOOT_HOOK_REAL=
 FASTBOOT_HOOK_LOG=
+PROBE_BOOT_RECORDED_FORCE_USB_COMM_CAPABLE=missing
+PROBE_BOOT_RECORDED_POLICY=missing
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -472,6 +479,25 @@ record_probe_boot_metadata() {
     summary_set probe_boot_cmdline_append "${cmdline:-missing}"
     summary_set probe_boot_force_usb_comm_capable "$force_usb_comm_capable"
     summary_set probe_boot_policy "$policy"
+    PROBE_BOOT_RECORDED_FORCE_USB_COMM_CAPABLE="$force_usb_comm_capable"
+    PROBE_BOOT_RECORDED_POLICY="$policy"
+}
+
+check_probe_boot_policy() {
+    case "$PROBE_BOOT_RECORDED_FORCE_USB_COMM_CAPABLE:$PROBE_BOOT_RECORDED_POLICY" in
+        no:neutral_common_gki_no_force_usb_comm)
+            summary_set probe_boot_policy_status pass
+            return 0
+            ;;
+        yes:*)
+            summary_set probe_boot_policy_status force_usb_comm_capable_blocked
+            return 1
+            ;;
+        *)
+            summary_set probe_boot_policy_status not_neutral
+            return 1
+            ;;
+    esac
 }
 
 check_stock_oracle() {
@@ -599,6 +625,9 @@ if ! check_stock_oracle; then
 fi
 
 record_probe_boot_metadata
+if ! check_probe_boot_policy; then
+    GAP_COUNT=$((GAP_COUNT + 1))
+fi
 
 for spec in \
     "probe_init_boot:$PROBE_INIT_BOOT_IMAGE:$EXPECTED_PROBE_INIT_BOOT_SHA256" \
