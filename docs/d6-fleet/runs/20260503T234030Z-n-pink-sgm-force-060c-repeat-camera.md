@@ -2,7 +2,7 @@
 
 Lane: `N-PINK`
 Attention: attended
-Status: queued
+Status: split, recovered
 
 ## Capsule
 
@@ -96,4 +96,56 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cchee\projects\expo
 
 ## Result
 
-Not run.
+Run at 2026-05-04T00:13:14Z as an attended Windows installed-boot drill.
+
+The display proof was positive: the operator captured a photo of the Pink built-in panel showing the Expose rainbow screen with legible text:
+
+```text
+EXPOSE D3 DRM
+CARD0 KMS SMOKE
+3-  -  69260-  -  -
+```
+
+The screen later returned to black. This is repeatable attended D3-class built-in display proof for Pink's installed `boot_a` path, not D6: the run had no USB keyboard input, no shell session, no rootfs persistence write/readback, and no Pink same-boot telemetry channel.
+
+The wrapper command used the installed-drill default `ExpectedProbeResult=Android`, but this no-handoff image exits to bootloader fastboot. As a result, the drill summary is marked failed after the probe did not boot Android:
+
+```text
+drill_dir=C:\Users\cchee\projects\expose\roms-etc\nothing-persistent-boot-drills\20260504T001324Z-n-pink-sgm-force-060c-repeat-camera-windows
+probe.sha256=51a2195a634871545c5926c1ebf50ced0da6fa4fa84187634667ed94fab74f83
+probe_boot_ok=False
+status=failed
+error=Android did not boot after persistent boot_a probe
+```
+
+Recovery was completed manually through the drill's own serial-pinned restore command:
+
+```text
+"C:\Users\cchee\Android\platform-tools\fastboot.exe" -s 003163628001520 flash boot_a "C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\ReadBackFiles-pink-20260428-0024-fresh-bootchain-readback\ReadBack_COM3_0x43cb8c00_boot_a_boot.img"
+"C:\Users\cchee\Android\platform-tools\fastboot.exe" -s 003163628001520 reboot
+```
+
+The post-restore capture passed:
+
+```text
+post_restore_capture=C:\Users\cchee\projects\expose\roms-etc\nothing-pink-windows-bench-state\20260504T001937Z-n-pink-sgm-force-060c-repeat-camera-post-manual-restore
+android_serialno=003163628001520
+android_boot_completed=1
+android_slot_suffix=_a
+android_system_fingerprint=Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2602042215:user/release-keys
+android_verifiedbootstate=orange
+readiness_gap_count=0
+status=passed
+```
+
+Evidence export and review:
+
+```text
+zip=C:\Users\cchee\projects\expose\roms-etc\nothing-windows-evidence-zips\20260504T002041Z-n-pink-sgm-force-060c-repeat-camera-manual-restore.zip
+zip_sha256=5a6029062fc111a83bd06fcef263c1785ac27d5e41e21be930e7a01e83f2a3a9
+local_review=/Users/ccheever/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260504T002112Z
+review_status=needs-attention
+review_gap=drill status expected passed got failed
+```
+
+The review gap is expected for this historical run because the wrapper expected Android instead of bootloader fastboot. The follow-up current-stock run used the direct drill with `-ExpectedProbeResult Fastboot` and passed cleanly; see `docs/d6-fleet/runs/20260504T002214Z-n-pink-current-sgm-force-060c-repeat-camera.md`.

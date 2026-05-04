@@ -157,6 +157,19 @@ The drill is allowed to write `boot_a` and restore stock `boot_a`. It is not a g
 - This proves the SGM force helper image is also survivable in Pink installed mode. It does not prove Pink/Windows same-boot HID telemetry or a visible panel state; use Clear/macOS evidence for payload results.
 - Attended physical observation: during this run, the operator saw the Expose rainbow screen on Pink for a moment. Record this as a transient human-observed visibility signal tied to the `060c` installed-mode run, not as repeatable D3 yet. The run had no Pink/Windows same-boot telemetry, no camera capture, and no durable no-handoff display counter.
 
+2026-05-04 UTC attended D3 `060c` repeat:
+
+- Historical artifact repeat: `bootimg-d6-clear-drm-rm69260-sgm-force-hid-060c`, probe SHA-256 `51a2195a634871545c5926c1ebf50ced0da6fa4fa84187634667ed94fab74f83`.
+- Run note: `docs/d6-fleet/runs/20260503T234030Z-n-pink-sgm-force-060c-repeat-camera.md`.
+- Operator photo captured the Pink built-in panel showing `EXPOSE D3 DRM` and `CARD0 KMS SMOKE` over the Expose rainbow screen. The screen later returned to black.
+- The wrapper used the installed-drill default `ExpectedProbeResult=Android`, so the drill summary marked `status=failed` after the no-handoff probe returned to bootloader fastboot instead of Android. The stock `boot_a` restore was then completed manually with serial-pinned fastboot, and post-restore readiness capture `20260504T001937Z-n-pink-sgm-force-060c-repeat-camera-post-manual-restore` passed with Android on serial `003163628001520`, slot `_a`, stock fingerprint, and `readiness_gap_count=0`.
+- Evidence zip: `roms-etc/nothing-windows-evidence-zips/20260504T002041Z-n-pink-sgm-force-060c-repeat-camera-manual-restore.zip`, SHA-256 `5a6029062fc111a83bd06fcef263c1785ac27d5e41e21be930e7a01e83f2a3a9`. Local review `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260504T002112Z` is `needs-attention` only because the original drill summary is marked failed.
+- Current-stock repeat: `bootimg-d6-pink-current-rm69260-sgm-force-hid-060c`, probe SHA-256 `bd334a2490a62f076d9f745bc4b39faff9a7544de5b739ab59ccff338cb9102e`, stock input SHA-256 `ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87`.
+- Current-stock run note: `docs/d6-fleet/runs/20260504T002214Z-n-pink-current-sgm-force-060c-repeat-camera.md`.
+- The current-stock repeat used `run-nothing-phone-persistent-boot-a-handoff-drill.ps1 -ExpectedProbeResult Fastboot`; it passed with `probe_fastboot_ok=True`, `restore_boot_ok=True`, and post-restore kernel `kleaf@build-host`.
+- Current-stock evidence zip: `roms-etc/nothing-windows-evidence-zips/20260504T002522Z-n-pink-current-sgm-force-060c-repeat-camera.zip`, SHA-256 `52a8fb3d9017ee054236248be07097cdb08595d778dace308255ba31cd123b92`. Local review `~/expose-build/firmware/nothing-4a-pro/pink-windows-bench-review/20260504T002542Z` passed with `gap_count=0`.
+- This upgrades Pink from a transient rainbow clue to attended D3-class built-in display proof for the installed `boot_a` path. It is still not D6: no USB keyboard input, no interactive shell, no rootfs persistence, no power-cycle proof, and no non-operator reproduction are proven.
+
 2026-04-29 UTC post-rainbow no-flash readiness capture:
 
 - Copied-back zip: `roms-etc/nothing-windows-evidence-zips/20260429T210542Z-pink-post-rainbow-observation-001.zip`
