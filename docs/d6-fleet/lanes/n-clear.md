@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-03T23:25:26Z
+Updated: 2026-05-04T00:01:49Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex N-CLEAR lane
 - D-level reached: attended D4 keyboard/shell semantics are proven in the manual hub topology; built-in-display text is not proven
 - Risk role: integration
 - Restore path: temporary `fastboot boot` lane normally returns to bootloader or stock Android; use serial-pinned `fastboot -s 00339362A001843 reboot` for normal return and `fastboot -s 00339362A001843 erase metadata` for the approved metadata-target recovery path if a future D6 metadata write is performed
-- Last known good state: stock Android on slot `_a` after Clear ACM display probe `147`
+- Last known good state: stock Android on slot `_a` after Clear ACM dim-layer-clear display probe `148`
 
 ## Current Blocker
 
@@ -21,11 +21,11 @@ N-CLEAR is the fastest Nothing integration lane because temporary boot, same-boo
 
 ## Next Work
 
-- Next unattended: source/static analysis for the next named stock SDM/HWC/RM69260 side effect after `bl_scale=1024` closed as accepted-but-insufficient in Clear `147`; build-only artifact prep is allowed after a concrete proof/disproof signal is named.
+- Next unattended: source/static analysis for the next named stock SDM/HWC/RM69260 side effect after `dim_layer_v1=0` closed as accepted-but-insufficient in Clear `148`; build-only artifact prep is allowed after a concrete proof/disproof signal is named.
 - Next semi-attended: a serial-pinned no-hub ACM display-classification run only after the candidate, capsule, board claim, and shared lock are written, with automatic stock/fastboot recovery and retained evidence.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write requires the rootfs sign-off checkbox.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
-- Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, `bpp_mode=1`, or `bl_scale=1024` unchanged; keyboard enumeration proofs without added display/rootfs value.
+- Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, `bpp_mode=1`, `bl_scale=1024`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
 
 ## Evidence
 
@@ -36,6 +36,7 @@ N-CLEAR is the fastest Nothing integration lane because temporary boot, same-boo
 | 2026-05-03T10:41:47Z | Clear D6 prewrite baseline | positive, unattended capture | `docs/nothing-rootfs-target-decision.md` | Metadata is 64 MiB; stock fingerprint and fastboot baseline captured. |
 | 2026-05-03T11:16:36Z | Nothing D6 metadata rootfs bundle | positive, build-only | `docs/nothing-rootfs-target-decision.md` | 2,368,975-byte non-destructive bundle staged; write not approved. |
 | 2026-05-03T22:24:56Z | Clear ACM BL-scale `147` | negative, recovered | `docs/d6-unattended-completion-audit-2026-05-03.md` | `bl_scale=1024` accepted and live RM/Cesta state held, but no visible scanout evidence. |
+| 2026-05-03T23:51:36Z | Clear ACM dim-layer-clear `148` | negative, recovered | `docs/d6-fleet/runs/20260503T235010Z-n-clear-dimlayer-clear-acm-148.md` | `dim_layer_v1=0` accepted on CRTC `164` and live RM/Cesta state held, but `num_bl_frames`, VSYNC, FPS/frame count, command-DMA frame fields, and visible text stayed absent. |
 
 ## Risks
 

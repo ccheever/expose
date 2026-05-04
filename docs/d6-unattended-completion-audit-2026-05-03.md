@@ -365,6 +365,28 @@ failed D6: `num_bl_frames=0`, `VSYNC=0 AVR_STATUS=-61`, FPS
 release, and no on-device text proof. Close `bl_scale=1024` as
 accepted-but-insufficient; the D6 result is unchanged.
 
+Post-audit continuation note 17: Clear ACM dim-layer-clear probe `148`
+completed and recovered to stock Android. Static `libsdmdal.so` decode of stock
+`HWDeviceDRM::NullCommit(bool,bool)` showed `AddDimLayerIfNeeded()` clears the
+CRTC dim-layer path through DRM op `0x36`; live Clear inventory maps that side
+effect to CRTC `164` property `dim_layer_v1`.
+`bootimg-d6-clear-drm-rm69260-mode120-dimlayer-clear-acm-148`
+(`boot.img sha256=65d0da2309b7c4d1590e2ee95673efa8c2be5660b38be78478c87905173cff55`)
+added `dim_layer_v1=0` to the known first-frame 120 foreground request.
+Evidence is
+`20260503T235136Z-d6-clear-drm-rm69260-mode120-dimlayer-clear-acm-148-nowrap-orchestrator`
+and durable pull
+`20260503T235923Z-post-d6-clear-drm-rm69260-mode120-dimlayer-clear-acm-148-nowrap`.
+The payload logged `payload_drm_atomic_dim_layer_clear_prop id=184 value=0`;
+the foreground atomic returned ok on connector `62`, CRTC `164`, plane `86`,
+AB24 `fb=71`, mode `1260x2800x120vid`, LP `0`, brightness `16383`, and
+`idle_pc_state=1`; and the live hold preserved RM `CTRL_ENGINE=ON` /
+`VIDEO_ENGINE=ON`, Cesta `dsi0 en:1`, and command-DMA nonzero line fields. It
+still failed D6: `num_bl_frames=0`, `VSYNC=0 AVR_STATUS=-61`, FPS
+`0.0 frame_count:0`, command-DMA frame fields `0000`, post-close RM/Cesta
+release, and no on-device text proof. Close CRTC `dim_layer_v1=0` as
+accepted-but-insufficient; the D6 result is unchanged.
+
 ## Pixel Topology Audit
 
 Corrected Pixel probe 013 is the strongest unattended Pixel evidence:
