@@ -178,6 +178,24 @@ write_progress() {
         echo "mustang_018_lock_build-machine-fastboot_lane=${last_mustang_018_lock_build_machine_fastboot_lane:-missing}"
         echo "mustang_018_lock_build-machine-usb-p-mustang_lane=${last_mustang_018_lock_build_machine_usb_p_mustang_lane:-missing}"
         echo "mustang_018_lock_pixel-destructive-write_lane=${last_mustang_018_lock_pixel_destructive_write_lane:-missing}"
+        echo "green_module_bind_audit_018_summary=${last_green_module_bind_audit_018_summary:-missing}"
+        echo "green_module_bind_audit_018_result=${last_green_module_bind_audit_018_result:-missing}"
+        echo "green_module_bind_audit_018_gate_gap_count=${last_green_module_bind_audit_018_gate_gap_count:-missing}"
+        echo "green_module_bind_audit_018_qualification_result=${last_green_module_bind_audit_018_qualification_result:-missing}"
+        echo "green_module_bind_audit_018_probe_init_boot_status=${last_green_module_bind_audit_018_probe_init_boot_status:-missing}"
+        echo "green_module_bind_audit_018_probe_boot_status=${last_green_module_bind_audit_018_probe_boot_status:-missing}"
+        echo "green_module_bind_audit_018_stock_init_boot_status=${last_green_module_bind_audit_018_stock_init_boot_status:-missing}"
+        echo "green_module_bind_audit_018_artifact_sha256s_status=${last_green_module_bind_audit_018_artifact_sha256s_status:-missing}"
+        echo "green_module_bind_audit_018_board_operator_lane=${last_green_module_bind_audit_018_board_operator_lane:-missing}"
+        echo "green_module_bind_audit_018_board_powered-hub-keyboard_lane=${last_green_module_bind_audit_018_board_powered_hub_keyboard_lane:-missing}"
+        echo "green_module_bind_audit_018_board_build-machine-adb-server_lane=${last_green_module_bind_audit_018_board_build_machine_adb_server_lane:-missing}"
+        echo "green_module_bind_audit_018_board_build-machine-fastboot_lane=${last_green_module_bind_audit_018_board_build_machine_fastboot_lane:-missing}"
+        echo "green_module_bind_audit_018_board_build-machine-usb-p-green_lane=${last_green_module_bind_audit_018_board_build_machine_usb_p_green_lane:-missing}"
+        echo "green_module_bind_audit_018_board_pixel-destructive-write_lane=${last_green_module_bind_audit_018_board_pixel_destructive_write_lane:-missing}"
+        echo "green_module_bind_audit_018_lock_build-machine-adb-server_lane=${last_green_module_bind_audit_018_lock_build_machine_adb_server_lane:-missing}"
+        echo "green_module_bind_audit_018_lock_build-machine-fastboot_lane=${last_green_module_bind_audit_018_lock_build_machine_fastboot_lane:-missing}"
+        echo "green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=${last_green_module_bind_audit_018_lock_build_machine_usb_p_green_lane:-missing}"
+        echo "green_module_bind_audit_018_lock_pixel-destructive-write_lane=${last_green_module_bind_audit_018_lock_pixel_destructive_write_lane:-missing}"
         echo "green_status_source=${last_green_status_source:-missing}"
         echo "green_supervisor_status_check_timeout_seconds=${last_green_supervisor_status_check_timeout_seconds:-missing}"
         echo "green_supervisor_final_result=${last_green_supervisor_final_result:-missing}"
@@ -221,6 +239,27 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_lock_pixel-destructive-write_lane "${last_mustang_018_lock_pixel_destructive_write_lane:-missing}"
 }
 
+summary_set_final_green_018_fields() {
+    summary_set final_green_module_bind_audit_018_summary "${last_green_module_bind_audit_018_summary:-missing}"
+    summary_set final_green_module_bind_audit_018_result "${last_green_module_bind_audit_018_result:-missing}"
+    summary_set final_green_module_bind_audit_018_gate_gap_count "${last_green_module_bind_audit_018_gate_gap_count:-missing}"
+    summary_set final_green_module_bind_audit_018_qualification_result "${last_green_module_bind_audit_018_qualification_result:-missing}"
+    summary_set final_green_module_bind_audit_018_probe_init_boot_status "${last_green_module_bind_audit_018_probe_init_boot_status:-missing}"
+    summary_set final_green_module_bind_audit_018_probe_boot_status "${last_green_module_bind_audit_018_probe_boot_status:-missing}"
+    summary_set final_green_module_bind_audit_018_stock_init_boot_status "${last_green_module_bind_audit_018_stock_init_boot_status:-missing}"
+    summary_set final_green_module_bind_audit_018_artifact_sha256s_status "${last_green_module_bind_audit_018_artifact_sha256s_status:-missing}"
+    summary_set final_green_module_bind_audit_018_board_operator_lane "${last_green_module_bind_audit_018_board_operator_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_board_powered-hub-keyboard_lane "${last_green_module_bind_audit_018_board_powered_hub_keyboard_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_board_build-machine-adb-server_lane "${last_green_module_bind_audit_018_board_build_machine_adb_server_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_board_build-machine-fastboot_lane "${last_green_module_bind_audit_018_board_build_machine_fastboot_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_board_build-machine-usb-p-green_lane "${last_green_module_bind_audit_018_board_build_machine_usb_p_green_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_board_pixel-destructive-write_lane "${last_green_module_bind_audit_018_board_pixel_destructive_write_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_lock_build-machine-adb-server_lane "${last_green_module_bind_audit_018_lock_build_machine_adb_server_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_lock_build-machine-fastboot_lane "${last_green_module_bind_audit_018_lock_build_machine_fastboot_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_lock_build-machine-usb-p-green_lane "${last_green_module_bind_audit_018_lock_build_machine_usb_p_green_lane:-missing}"
+    summary_set final_green_module_bind_audit_018_lock_pixel-destructive-write_lane "${last_green_module_bind_audit_018_lock_pixel_destructive_write_lane:-missing}"
+}
+
 run_status_change_command() {
     local command_rc
 
@@ -248,6 +287,20 @@ run_status_change_command() {
         P_MUSTANG_018_LOCK_BUILD_MACHINE_FASTBOOT_LANE="$last_mustang_018_lock_build_machine_fastboot_lane" \
         P_MUSTANG_018_LOCK_BUILD_MACHINE_USB_P_MUSTANG_LANE="$last_mustang_018_lock_build_machine_usb_p_mustang_lane" \
         P_MUSTANG_018_LOCK_PIXEL_DESTRUCTIVE_WRITE_LANE="$last_mustang_018_lock_pixel_destructive_write_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_SUMMARY="$last_green_module_bind_audit_018_summary" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_RESULT="$last_green_module_bind_audit_018_result" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_GATE_GAP_COUNT="$last_green_module_bind_audit_018_gate_gap_count" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_QUALIFICATION_RESULT="$last_green_module_bind_audit_018_qualification_result" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_BOARD_OPERATOR_LANE="$last_green_module_bind_audit_018_board_operator_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_BOARD_POWERED_HUB_KEYBOARD_LANE="$last_green_module_bind_audit_018_board_powered_hub_keyboard_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_BOARD_BUILD_MACHINE_ADB_SERVER_LANE="$last_green_module_bind_audit_018_board_build_machine_adb_server_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_BOARD_BUILD_MACHINE_FASTBOOT_LANE="$last_green_module_bind_audit_018_board_build_machine_fastboot_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_BOARD_BUILD_MACHINE_USB_P_GREEN_LANE="$last_green_module_bind_audit_018_board_build_machine_usb_p_green_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_BOARD_PIXEL_DESTRUCTIVE_WRITE_LANE="$last_green_module_bind_audit_018_board_pixel_destructive_write_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_LOCK_BUILD_MACHINE_ADB_SERVER_LANE="$last_green_module_bind_audit_018_lock_build_machine_adb_server_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_LOCK_BUILD_MACHINE_FASTBOOT_LANE="$last_green_module_bind_audit_018_lock_build_machine_fastboot_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_LOCK_BUILD_MACHINE_USB_P_GREEN_LANE="$last_green_module_bind_audit_018_lock_build_machine_usb_p_green_lane" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_LOCK_PIXEL_DESTRUCTIVE_WRITE_LANE="$last_green_module_bind_audit_018_lock_pixel_destructive_write_lane" \
         P_MUSTANG_GREEN_STATUS_SOURCE="$last_green_status_source" \
         P_MUSTANG_GREEN_SUPERVISOR_STATUS_CHECK_TIMEOUT_SECONDS="$last_green_supervisor_status_check_timeout_seconds" \
         P_MUSTANG_GREEN_SUPERVISOR_FINAL_RESULT="$last_green_supervisor_final_result" \
@@ -333,6 +386,24 @@ last_mustang_018_lock_build_machine_adb_server_lane=missing
 last_mustang_018_lock_build_machine_fastboot_lane=missing
 last_mustang_018_lock_build_machine_usb_p_mustang_lane=missing
 last_mustang_018_lock_pixel_destructive_write_lane=missing
+last_green_module_bind_audit_018_summary=missing
+last_green_module_bind_audit_018_result=missing
+last_green_module_bind_audit_018_gate_gap_count=missing
+last_green_module_bind_audit_018_qualification_result=missing
+last_green_module_bind_audit_018_probe_init_boot_status=missing
+last_green_module_bind_audit_018_probe_boot_status=missing
+last_green_module_bind_audit_018_stock_init_boot_status=missing
+last_green_module_bind_audit_018_artifact_sha256s_status=missing
+last_green_module_bind_audit_018_board_operator_lane=missing
+last_green_module_bind_audit_018_board_powered_hub_keyboard_lane=missing
+last_green_module_bind_audit_018_board_build_machine_adb_server_lane=missing
+last_green_module_bind_audit_018_board_build_machine_fastboot_lane=missing
+last_green_module_bind_audit_018_board_build_machine_usb_p_green_lane=missing
+last_green_module_bind_audit_018_board_pixel_destructive_write_lane=missing
+last_green_module_bind_audit_018_lock_build_machine_adb_server_lane=missing
+last_green_module_bind_audit_018_lock_build_machine_fastboot_lane=missing
+last_green_module_bind_audit_018_lock_build_machine_usb_p_green_lane=missing
+last_green_module_bind_audit_018_lock_pixel_destructive_write_lane=missing
 last_green_status_source=missing
 last_green_supervisor_status_check_timeout_seconds=missing
 last_green_supervisor_final_result=missing
@@ -384,6 +455,24 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_lock_build_machine_fastboot_lane="$(summary_value mustang_018_lock_build-machine-fastboot_lane "$status_file")"
         last_mustang_018_lock_build_machine_usb_p_mustang_lane="$(summary_value mustang_018_lock_build-machine-usb-p-mustang_lane "$status_file")"
         last_mustang_018_lock_pixel_destructive_write_lane="$(summary_value mustang_018_lock_pixel-destructive-write_lane "$status_file")"
+        last_green_module_bind_audit_018_summary="$(summary_value green_module_bind_audit_018_summary "$status_file")"
+        last_green_module_bind_audit_018_result="$(summary_value green_module_bind_audit_018_result "$status_file")"
+        last_green_module_bind_audit_018_gate_gap_count="$(summary_value green_module_bind_audit_018_gate_gap_count "$status_file")"
+        last_green_module_bind_audit_018_qualification_result="$(summary_value green_module_bind_audit_018_qualification_result "$status_file")"
+        last_green_module_bind_audit_018_probe_init_boot_status="$(summary_value green_module_bind_audit_018_probe_init_boot_status "$status_file")"
+        last_green_module_bind_audit_018_probe_boot_status="$(summary_value green_module_bind_audit_018_probe_boot_status "$status_file")"
+        last_green_module_bind_audit_018_stock_init_boot_status="$(summary_value green_module_bind_audit_018_stock_init_boot_status "$status_file")"
+        last_green_module_bind_audit_018_artifact_sha256s_status="$(summary_value green_module_bind_audit_018_artifact_sha256s_status "$status_file")"
+        last_green_module_bind_audit_018_board_operator_lane="$(summary_value green_module_bind_audit_018_board_operator_lane "$status_file")"
+        last_green_module_bind_audit_018_board_powered_hub_keyboard_lane="$(summary_value green_module_bind_audit_018_board_powered-hub-keyboard_lane "$status_file")"
+        last_green_module_bind_audit_018_board_build_machine_adb_server_lane="$(summary_value green_module_bind_audit_018_board_build-machine-adb-server_lane "$status_file")"
+        last_green_module_bind_audit_018_board_build_machine_fastboot_lane="$(summary_value green_module_bind_audit_018_board_build-machine-fastboot_lane "$status_file")"
+        last_green_module_bind_audit_018_board_build_machine_usb_p_green_lane="$(summary_value green_module_bind_audit_018_board_build-machine-usb-p-green_lane "$status_file")"
+        last_green_module_bind_audit_018_board_pixel_destructive_write_lane="$(summary_value green_module_bind_audit_018_board_pixel-destructive-write_lane "$status_file")"
+        last_green_module_bind_audit_018_lock_build_machine_adb_server_lane="$(summary_value green_module_bind_audit_018_lock_build-machine-adb-server_lane "$status_file")"
+        last_green_module_bind_audit_018_lock_build_machine_fastboot_lane="$(summary_value green_module_bind_audit_018_lock_build-machine-fastboot_lane "$status_file")"
+        last_green_module_bind_audit_018_lock_build_machine_usb_p_green_lane="$(summary_value green_module_bind_audit_018_lock_build-machine-usb-p-green_lane "$status_file")"
+        last_green_module_bind_audit_018_lock_pixel_destructive_write_lane="$(summary_value green_module_bind_audit_018_lock_pixel-destructive-write_lane "$status_file")"
         last_green_status_source="$(summary_value green_status_source "$status_file")"
         last_green_supervisor_status_check_timeout_seconds="$(summary_value green_supervisor_status_check_timeout_seconds "$status_file")"
         last_green_supervisor_final_result="$(summary_value green_supervisor_final_result "$status_file")"
@@ -420,6 +509,24 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_lock_build_machine_fastboot_lane=missing
         last_mustang_018_lock_build_machine_usb_p_mustang_lane=missing
         last_mustang_018_lock_pixel_destructive_write_lane=missing
+        last_green_module_bind_audit_018_summary=missing
+        last_green_module_bind_audit_018_result=missing
+        last_green_module_bind_audit_018_gate_gap_count=missing
+        last_green_module_bind_audit_018_qualification_result=missing
+        last_green_module_bind_audit_018_probe_init_boot_status=missing
+        last_green_module_bind_audit_018_probe_boot_status=missing
+        last_green_module_bind_audit_018_stock_init_boot_status=missing
+        last_green_module_bind_audit_018_artifact_sha256s_status=missing
+        last_green_module_bind_audit_018_board_operator_lane=missing
+        last_green_module_bind_audit_018_board_powered_hub_keyboard_lane=missing
+        last_green_module_bind_audit_018_board_build_machine_adb_server_lane=missing
+        last_green_module_bind_audit_018_board_build_machine_fastboot_lane=missing
+        last_green_module_bind_audit_018_board_build_machine_usb_p_green_lane=missing
+        last_green_module_bind_audit_018_board_pixel_destructive_write_lane=missing
+        last_green_module_bind_audit_018_lock_build_machine_adb_server_lane=missing
+        last_green_module_bind_audit_018_lock_build_machine_fastboot_lane=missing
+        last_green_module_bind_audit_018_lock_build_machine_usb_p_green_lane=missing
+        last_green_module_bind_audit_018_lock_pixel_destructive_write_lane=missing
         last_green_status_source=missing
         last_green_supervisor_status_check_timeout_seconds=missing
         last_green_supervisor_final_result=missing
@@ -442,7 +549,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_d6_audit_gap_count=missing
     fi
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_module_bind_audit_018_result=%s green_module_bind_audit_018_gate_gap_count=%s green_module_bind_audit_018_qualification_result=%s green_module_bind_audit_018_board_operator_lane=%s green_module_bind_audit_018_board_powered-hub-keyboard_lane=%s green_module_bind_audit_018_board_build-machine-adb-server_lane=%s green_module_bind_audit_018_board_build-machine-fastboot_lane=%s green_module_bind_audit_018_board_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_board_pixel-destructive-write_lane=%s green_module_bind_audit_018_lock_build-machine-adb-server_lane=%s green_module_bind_audit_018_lock_build-machine-fastboot_lane=%s green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_next_p_mustang_action:-missing}" \
         "${last_mustang_018_result:-missing}" "${last_mustang_018_gate_gap_count:-missing}" \
         "${last_mustang_018_board_operator_lane:-missing}" "${last_mustang_018_board_powered_hub_keyboard_lane:-missing}" \
@@ -450,6 +557,13 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_mustang_018_board_build_machine_usb_p_mustang_lane:-missing}" "${last_mustang_018_board_pixel_destructive_write_lane:-missing}" \
         "${last_mustang_018_lock_build_machine_adb_server_lane:-missing}" "${last_mustang_018_lock_build_machine_fastboot_lane:-missing}" \
         "${last_mustang_018_lock_build_machine_usb_p_mustang_lane:-missing}" "${last_mustang_018_lock_pixel_destructive_write_lane:-missing}" \
+        "${last_green_module_bind_audit_018_result:-missing}" "${last_green_module_bind_audit_018_gate_gap_count:-missing}" \
+        "${last_green_module_bind_audit_018_qualification_result:-missing}" \
+        "${last_green_module_bind_audit_018_board_operator_lane:-missing}" "${last_green_module_bind_audit_018_board_powered_hub_keyboard_lane:-missing}" \
+        "${last_green_module_bind_audit_018_board_build_machine_adb_server_lane:-missing}" "${last_green_module_bind_audit_018_board_build_machine_fastboot_lane:-missing}" \
+        "${last_green_module_bind_audit_018_board_build_machine_usb_p_green_lane:-missing}" "${last_green_module_bind_audit_018_board_pixel_destructive_write_lane:-missing}" \
+        "${last_green_module_bind_audit_018_lock_build_machine_adb_server_lane:-missing}" "${last_green_module_bind_audit_018_lock_build_machine_fastboot_lane:-missing}" \
+        "${last_green_module_bind_audit_018_lock_build_machine_usb_p_green_lane:-missing}" "${last_green_module_bind_audit_018_lock_pixel_destructive_write_lane:-missing}" \
         "${last_green_status_source:-missing}" \
         "${last_green_supervisor_status_check_timeout_seconds:-missing}" \
         "${last_green_supervisor_final_result:-missing}" "${last_green_supervisor_action_result:-missing}" \
@@ -470,6 +584,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "${last_status:-missing}"
         summary_set_final_mustang_fields
+        summary_set_final_green_018_fields
         summary_set final_green_status_source "${last_green_status_source:-missing}"
         summary_set final_green_supervisor_status_check_timeout_seconds "${last_green_supervisor_status_check_timeout_seconds:-missing}"
         summary_set final_green_supervisor_final_result "${last_green_supervisor_final_result:-missing}"
@@ -499,6 +614,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_checker_rc "$checker_rc"
         summary_set final_lane_status "$last_status"
         summary_set_final_mustang_fields
+        summary_set_final_green_018_fields
         summary_set final_green_status_source "${last_green_status_source:-missing}"
         summary_set final_green_supervisor_status_check_timeout_seconds "${last_green_supervisor_status_check_timeout_seconds:-missing}"
         summary_set final_green_supervisor_final_result "${last_green_supervisor_final_result:-missing}"
@@ -534,6 +650,7 @@ summary_set final_iteration "$MAX_ITERATIONS"
 summary_set final_checker_rc "$last_exit_code"
 summary_set final_lane_status "$last_status"
 summary_set_final_mustang_fields
+summary_set_final_green_018_fields
 summary_set final_green_status_source "${last_green_status_source:-missing}"
 summary_set final_green_supervisor_status_check_timeout_seconds "${last_green_supervisor_status_check_timeout_seconds:-missing}"
 summary_set final_green_supervisor_final_result "${last_green_supervisor_final_result:-missing}"
