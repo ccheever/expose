@@ -70,8 +70,10 @@ when back at the bench.
   recovered to stock Android, and the lower display signals stayed dark
   (`num_bl_frames=0`, userspace `VSYNC=0`, command-DMA frame fields `0000`,
   `actual_brightness=0`). Do not spend operator time on a duplicate Clear or
-  Silver dimming-enable run; keep `dimming_min_bl` source-only until a concrete
-  stock value or callsite appears.
+  Silver dimming-enable run. Follow-up source review confirmed `dimming_min_bl`
+  is a separate live stock API/property, but no concrete stock caller/value was
+  found, so do not spend operator time on `dimming_min_bl` value guesses unless
+  the board explicitly authorizes a non-stock experiment.
 - Treat P-LAVENDER `stallion` stock Android, official restore, rootfs bundle,
   and D6 manifest facts as real for serial/product routing, but still block
   boot images and D6 probes until post-restore stock Android and bootloader
