@@ -178,17 +178,34 @@ lock_claim_lane() {
         return
     fi
 
+    lane="$(awk -F: 'tolower($1) == "lane" { print $2; exit }' "$owner_file" 2>/dev/null | trim)"
+    if [ -n "$lane" ]; then
+        printf '%s\n' "$lane"
+        return
+    fi
+
     awk -F'|' 'NF >= 2 { print $2; exit }' "$owner_file" 2>/dev/null | trim
 }
 
 lock_owner_file() {
     local resource="$1"
+    local owner_file
 
-    if [ -f "$LOCK_ROOT/$resource.lock/owner" ]; then
-        printf '%s\n' "$LOCK_ROOT/$resource.lock/owner"
-    else
-        printf '%s\n' "$LOCK_ROOT/$resource/owner"
-    fi
+    for owner_file in \
+        "$LOCK_ROOT/$resource.lock/owner" \
+        "$LOCK_ROOT/$resource.lock/claim.txt" \
+        "$LOCK_ROOT/$resource/owner" \
+        "$LOCK_ROOT/$resource/claim.txt" \
+        "$LOCK_ROOT/$resource.lock" \
+        "$LOCK_ROOT/$resource"
+    do
+        if [ -f "$owner_file" ]; then
+            printf '%s\n' "$owner_file"
+            return
+        fi
+    done
+
+    printf '%s\n' "$LOCK_ROOT/$resource/owner"
 }
 
 record_board_claim() {

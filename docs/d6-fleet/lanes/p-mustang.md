@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T10:58:00Z
+Updated: 2026-05-04T11:01:00Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -95,6 +95,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T09:45:45Z | 018 execution readiness | blocked by operator/hub, no Porcelain phone run | `scripts/run-p-mustang-module-bind-audit-018.sh` / `scripts/review-p-mustang-module-bind-audit-018.sh` | Added a P-MUSTANG-only post-`fastboot boot` hook for precise attended `say`/handoff timing, fixed the reviewer wrapper to use Porcelain serial `58160DLCQ001ZL` and review the inner run summary, refreshed build-machine checkout to commit `9572b0f`, and stopped a stale local `p-mustang-watch` process so it cannot emit stray audio; current live blocker is N-CLEAR's `operator`/`powered-hub-keyboard` claim |
 | 2026-05-04T10:45:00Z | 018 execution monitor | blocked by P-LAVENDER Pixel rows and attended queue | `docs/d6-fleet/board.md` | P-MUSTANG 018 remains ready, but board rows show P-LAVENDER owns `build-machine-adb-server`, `build-machine-fastboot`, `build-machine-usb-p-lavender`, and `pixel-destructive-write` until `2026-05-04T11:12:00Z`; the expired N-CLEAR hub/operator claim is stale but N-PINK has an active watcher/queued XR24-007 attended run, so no Porcelain phone command was run |
 | 2026-05-04T10:58:03Z | 018 attended launcher dry-run | ready, no phone run | `docs/d6-fleet/runs/20260504T105803Z-p-mustang-018-attended-launcher-dry-run.md` | Fast-forwarded build-machine P-MUSTANG checkout to `d70f9a3`, added `scripts/run-p-mustang-module-bind-audit-018-attended-local.sh`, moved wrapper summary paths earlier for active-run monitoring, and verified the local launcher dry-run against remote wrapper summary `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T105804Z/summary.txt`; result `DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`, `gate_gap_count=0`; no `say`, board claim, lock, or phone command |
+| 2026-05-04T11:01:12Z | 018 lock format guard | ready, no phone run | `docs/d6-fleet/runs/20260504T110112Z-p-mustang-018-lock-format-guard.md` | Mirrored the P-GREEN live-lock parser hardening so P-MUSTANG accepts `owner`, `claim.txt`, direct `.lock`, direct resource-file, `lane=`, `Lane:`, and pipe-delimited lock shapes while still requiring parsed lane `P-MUSTANG`; host-only fixture parsed all four required Pixel lock lanes as P-MUSTANG before stopping on intentionally missing local artifact gates |
 
 ## Risks
 
