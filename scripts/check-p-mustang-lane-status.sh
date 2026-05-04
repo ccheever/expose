@@ -193,7 +193,9 @@ select_mustang_018_summary() {
 
     raw_resolved="$(resolved_file "$MUSTANG_018_RAW_SUMMARY")"
     wrapper_resolved="$(resolved_file "$MUSTANG_018_LOCAL_ATTENDED_SUMMARY")"
-    if [ ! -f "$wrapper_resolved" ] || [ -z "$(summary_value remote_result "$wrapper_resolved")" ]; then
+    if [ ! -f "$wrapper_resolved" ] \
+        || { [ -z "$(summary_value remote_result "$wrapper_resolved")" ] \
+            && [ -z "$(summary_value previous_wrapper_result "$wrapper_resolved")" ]; }; then
         MUSTANG_018_SUMMARY="$MUSTANG_018_RAW_SUMMARY"
         MUSTANG_018_SUMMARY_SOURCE=raw
         return
@@ -215,6 +217,12 @@ mustang_018_summary_value_or_missing() {
     local value
 
     value="$(summary_value "remote_$key" "$MUSTANG_018_SUMMARY_RESOLVED")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+        return
+    fi
+
+    value="$(summary_value "previous_wrapper_$key" "$MUSTANG_018_SUMMARY_RESOLVED")"
     if [ -n "$value" ]; then
         printf '%s\n' "$value"
         return
@@ -664,6 +672,7 @@ INTAKE_RESULT="$(summary_value intake_result "$STATUS_FILE")"
 INTAKE_EXIT_STATUS="$(summary_value intake_exit_status "$STATUS_FILE")"
 MUSTANG_018_RESULT="$(summary_value mustang_018_result "$STATUS_FILE")"
 MUSTANG_018_GATE_GAP_COUNT="$(summary_value mustang_018_gate_gap_count "$STATUS_FILE")"
+GREEN_MAX77759_REVIEW_RESULT="$(summary_value green_max77759_review_result "$STATUS_FILE")"
 
 LANE_STATUS=UNKNOWN
 EXIT_STATUS=3
@@ -719,6 +728,15 @@ case "$INTAKE_RESULT" in
             LANE_STATUS=BLOCKED_UNKNOWN
             EXIT_STATUS=3
         fi
+        ;;
+esac
+
+# The old Green/MAX77759 intake artifacts are not the current Porcelain phone
+# path once their reviewed result is the known negative split and 018 is ready.
+case "$INTAKE_RESULT:$GREEN_MAX77759_REVIEW_RESULT:$MUSTANG_018_RESULT:$MUSTANG_018_GATE_GAP_COUNT" in
+    ERROR_ARTIFACT_GAPS:FAIL_MATCHES_BASELINE_SPLIT:DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE:0)
+        LANE_STATUS=BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE
+        EXIT_STATUS=3
         ;;
 esac
 

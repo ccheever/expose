@@ -184,7 +184,7 @@ run_case() {
     rc=$?
     set -e
 
-    if [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; then
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; then
         echo "FAIL $name: unexpected checker rc $rc" >&2
         cat "$log_file" >&2
         exit 1
@@ -221,6 +221,59 @@ run_case() {
     echo "PASS $name status=$actual_status gaps=$actual_gap_count"
 }
 
+run_wrapper_selection_case() {
+    local name=local_wrapper_previous
+    local case_dir="$TMP_ROOT/$name"
+    local board="$case_dir/board.md"
+    local raw_dir="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20990101T000000Z"
+    local wrapper_dir="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/20990101T000100Z"
+    local raw_latest="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest"
+    local wrapper_latest="$case_dir/build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local/latest"
+    local base_summary="$case_dir/base-summary.txt"
+    local status_file="$case_dir/status.txt"
+    local log_file="$case_dir/stdout.log"
+    local rc=0
+
+    mkdir -p "$raw_dir" "$wrapper_dir"
+    write_board "$board" available-attended-window
+    {
+        echo "result=BLOCKED_GATES_INCOMPLETE"
+        echo "gate_gap_count=5"
+    } >"$raw_dir/summary.txt"
+    write_mustang_summary "$base_summary" "$FUTURE" P-MUSTANG
+    {
+        echo "result=BLOCKED_REMOTE_ATTENDED_PREFLIGHT"
+        sed 's/^/previous_wrapper_/' "$base_summary"
+    } >"$wrapper_dir/summary.txt"
+    ln -sfn "$(basename "$raw_dir")" "$raw_latest"
+    ln -sfn "$(basename "$wrapper_dir")" "$wrapper_latest"
+
+    set +e
+    BOARD_FILE="$board" \
+        EXPOSE_BUILD_ROOT="$case_dir/build" \
+        P_GREEN_SUPERVISOR_PROGRESS="$TMP_ROOT/green-progress.txt" \
+        P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
+        P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
+        "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; then
+        echo "FAIL $name: unexpected checker rc $rc" >&2
+        cat "$log_file" >&2
+        exit 1
+    fi
+
+    assert_eq "$name summary source" local_attended_remote_wrapper "$(summary_value mustang_018_summary_source "$status_file")"
+    assert_eq "$name result" DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE "$(summary_value mustang_018_result "$status_file")"
+    assert_eq "$name gate count" 0 "$(summary_value mustang_018_gate_gap_count "$status_file")"
+    assert_eq "$name preflight" READY_FOR_018_ATTENDED_EXECUTE "$(summary_value mustang_018_attended_preflight_status "$status_file")"
+    assert_eq "$name lock" P-MUSTANG "$(summary_value mustang_018_lock_pixel-destructive-write_lane "$status_file")"
+    assert_eq "$name lane status" READY_FOR_P_MUSTANG_018_ATTENDED_CLAIMS "$(summary_value lane_status "$status_file")"
+
+    echo "PASS $name source=local_attended_remote_wrapper"
+}
+
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-preflight-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 mkdir -p "$TMP_ROOT/build" "$TMP_ROOT/logs"
@@ -243,3 +296,4 @@ run_case ready available-attended-window "$FUTURE" P-MUSTANG READY_FOR_018_ATTEN
 run_case operator_unavailable unavailable-asleep-no-attended-runs "$FUTURE" P-MUSTANG BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING 1 operator_unavailable
 run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_missing
 run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired
+run_wrapper_selection_case
