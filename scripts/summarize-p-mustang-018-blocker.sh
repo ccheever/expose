@@ -51,6 +51,29 @@ append_csv_unique() {
     esac
 }
 
+is_utc_like() {
+    case "$1" in
+        ????-??-??T??:??:??Z) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+max_utc_value() {
+    local current="$1"
+    local value="$2"
+
+    if ! is_utc_like "$value"; then
+        printf '%s\n' "$current"
+        return
+    fi
+
+    if [ -z "$current" ] || [ "$current" = none ] || [[ "$value" > "$current" ]]; then
+        printf '%s\n' "$value"
+    else
+        printf '%s\n' "$current"
+    fi
+}
+
 field_value() {
     local primary="$1"
     local final="$2"
@@ -161,6 +184,9 @@ operator_blocker=no
 gate_blocker=no
 board_claim_blockers=""
 lock_blockers=""
+board_claim_blocker_expiries=""
+lock_blocker_expiries=""
+blocking_claims_release_after_utc=""
 source_ref_blocker=no
 source_ref_blockers=""
 other_lane_claim_holders=""
@@ -202,17 +228,33 @@ esac
 
 IFS=, read -r -a board_resources <<<"$required_board_resources"
 for resource in "${board_resources[@]}"; do
+    expires=""
     [ -n "$resource" ] && [ "$resource" != missing ] || continue
     case ",$preflight_gaps," in
-        *",board_${resource}_"*) board_claim_blockers="$(append_csv_unique "$board_claim_blockers" "$resource")" ;;
+        *",board_${resource}_"*)
+            board_claim_blockers="$(append_csv_unique "$board_claim_blockers" "$resource")"
+            expires="$(field_value "mustang_018_board_${resource}_expires" "final_mustang_018_board_${resource}_expires")"
+            if is_utc_like "$expires"; then
+                board_claim_blocker_expiries="$(append_csv_unique "$board_claim_blocker_expiries" "$resource:$expires")"
+                blocking_claims_release_after_utc="$(max_utc_value "$blocking_claims_release_after_utc" "$expires")"
+            fi
+            ;;
     esac
 done
 
 IFS=, read -r -a lock_resources <<<"$required_lock_resources"
 for resource in "${lock_resources[@]}"; do
+    expires=""
     [ -n "$resource" ] && [ "$resource" != missing ] || continue
     case ",$preflight_gaps," in
-        *",lock_${resource}_"*) lock_blockers="$(append_csv_unique "$lock_blockers" "$resource")" ;;
+        *",lock_${resource}_"*)
+            lock_blockers="$(append_csv_unique "$lock_blockers" "$resource")"
+            expires="$(field_value "mustang_018_lock_${resource}_expires" "final_mustang_018_lock_${resource}_expires")"
+            if is_utc_like "$expires"; then
+                lock_blocker_expiries="$(append_csv_unique "$lock_blocker_expiries" "$resource:$expires")"
+                blocking_claims_release_after_utc="$(max_utc_value "$blocking_claims_release_after_utc" "$expires")"
+            fi
+            ;;
     esac
     case ",$preflight_gaps," in
         *",lock_${resource}_source_ref_"*)
@@ -280,6 +322,9 @@ operator_blocker=$operator_blocker
 gate_blocker=$gate_blocker
 board_claim_blockers=${board_claim_blockers:-none}
 lock_blockers=${lock_blockers:-none}
+board_claim_blocker_expiries=${board_claim_blocker_expiries:-none}
+lock_blocker_expiries=${lock_blocker_expiries:-none}
+blocking_claims_release_after_utc=${blocking_claims_release_after_utc:-none}
 other_lane_claim_holders=${other_lane_claim_holders:-none}
 source_ref_blocker=$source_ref_blocker
 source_ref_blockers=${source_ref_blockers:-none}

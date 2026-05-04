@@ -287,6 +287,27 @@ lock_claim_source_ref() {
     awk -F= '$1 == "source_ref" { print substr($0, length($1) + 2); exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}'
 }
 
+lock_claim_expires() {
+    local resource="$1"
+    local owner_file
+    local expires
+
+    owner_file="$(lock_owner_file "$resource")"
+    expires="$(awk -F= '$1 == "expires" || $1 == "expires_utc" { print substr($0, length($1) + 2); exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}')"
+    if [ -n "$expires" ]; then
+        printf '%s\n' "$expires"
+        return
+    fi
+
+    expires="$(awk -F: 'tolower($1) == "expires" || tolower($1) == "expires_utc" { print $2; exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}')"
+    if [ -n "$expires" ]; then
+        printf '%s\n' "$expires"
+        return
+    fi
+
+    awk -F'|' 'NF >= 5 { print $5; exit }' "$owner_file" 2>/dev/null | awk '{$1=$1; print}'
+}
+
 current_board_lane() {
     local value
 
@@ -336,6 +357,20 @@ current_lock_source_ref() {
     fi
 
     value="$(lock_claim_source_ref "$1")"
+    printf '%s\n' "${value:-missing}"
+}
+
+current_lock_expires() {
+    local owner_file
+    local value
+
+    owner_file="$(lock_owner_file "$1")"
+    if [ ! -f "$owner_file" ]; then
+        printf 'missing\n'
+        return
+    fi
+
+    value="$(lock_claim_expires "$1")"
     printf '%s\n' "${value:-missing}"
 }
 
@@ -654,6 +689,21 @@ evaluate_mustang_018_attended_preflight() {
             continue
         fi
 
+        expires="$(summary_value "mustang_018_lock_${resource}_expires" "$STATUS_FILE")"
+        if [ -z "$expires" ] || [ "$expires" = missing ] || [ "$expires" = "-" ]; then
+            gaps="$(append_gap "$gaps" "lock_${resource}_expires_missing")"
+            gap_count=$((gap_count + 1))
+            locks_blocked=yes
+        elif ! expires_epoch="$(parse_utc_epoch "$expires")"; then
+            gaps="$(append_gap "$gaps" "lock_${resource}_expires_unparseable")"
+            gap_count=$((gap_count + 1))
+            locks_blocked=yes
+        elif [ "$expires_epoch" -le "$now_epoch" ]; then
+            gaps="$(append_gap "$gaps" "lock_${resource}_expired")"
+            gap_count=$((gap_count + 1))
+            locks_blocked=yes
+        fi
+
         source_ref="$(summary_value "mustang_018_lock_${resource}_source_ref" "$STATUS_FILE")"
         if [ "$expected_source_ref_available" != yes ]; then
             locks_blocked=yes
@@ -748,15 +798,19 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_board_pixel-destructive-write_expires "$(current_board_expires pixel-destructive-write)"
     write_status mustang_018_lock_build-machine-adb-server_lane "$(current_lock_lane build-machine-adb-server)"
     write_status mustang_018_lock_build-machine-adb-server_source_ref "$(current_lock_source_ref build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-adb-server_expires "$(current_lock_expires build-machine-adb-server)"
     write_status mustang_018_lock_build-machine-adb-server_owner_file "$(lock_owner_file build-machine-adb-server)"
     write_status mustang_018_lock_build-machine-fastboot_lane "$(current_lock_lane build-machine-fastboot)"
     write_status mustang_018_lock_build-machine-fastboot_source_ref "$(current_lock_source_ref build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-fastboot_expires "$(current_lock_expires build-machine-fastboot)"
     write_status mustang_018_lock_build-machine-fastboot_owner_file "$(lock_owner_file build-machine-fastboot)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(current_lock_lane build-machine-usb-p-mustang)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref "$(current_lock_source_ref build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_expires "$(current_lock_expires build-machine-usb-p-mustang)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file "$(lock_owner_file build-machine-usb-p-mustang)"
     write_status mustang_018_lock_pixel-destructive-write_lane "$(current_lock_lane pixel-destructive-write)"
     write_status mustang_018_lock_pixel-destructive-write_source_ref "$(current_lock_source_ref pixel-destructive-write)"
+    write_status mustang_018_lock_pixel-destructive-write_expires "$(current_lock_expires pixel-destructive-write)"
     write_status mustang_018_lock_pixel-destructive-write_owner_file "$(lock_owner_file pixel-destructive-write)"
 else
     write_status mustang_018_result missing
@@ -789,15 +843,19 @@ else
     write_status mustang_018_board_pixel-destructive-write_expires "$(current_board_expires pixel-destructive-write)"
     write_status mustang_018_lock_build-machine-adb-server_lane "$(current_lock_lane build-machine-adb-server)"
     write_status mustang_018_lock_build-machine-adb-server_source_ref "$(current_lock_source_ref build-machine-adb-server)"
+    write_status mustang_018_lock_build-machine-adb-server_expires "$(current_lock_expires build-machine-adb-server)"
     write_status mustang_018_lock_build-machine-adb-server_owner_file "$(lock_owner_file build-machine-adb-server)"
     write_status mustang_018_lock_build-machine-fastboot_lane "$(current_lock_lane build-machine-fastboot)"
     write_status mustang_018_lock_build-machine-fastboot_source_ref "$(current_lock_source_ref build-machine-fastboot)"
+    write_status mustang_018_lock_build-machine-fastboot_expires "$(current_lock_expires build-machine-fastboot)"
     write_status mustang_018_lock_build-machine-fastboot_owner_file "$(lock_owner_file build-machine-fastboot)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(current_lock_lane build-machine-usb-p-mustang)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_source_ref "$(current_lock_source_ref build-machine-usb-p-mustang)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_expires "$(current_lock_expires build-machine-usb-p-mustang)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file "$(lock_owner_file build-machine-usb-p-mustang)"
     write_status mustang_018_lock_pixel-destructive-write_lane "$(current_lock_lane pixel-destructive-write)"
     write_status mustang_018_lock_pixel-destructive-write_source_ref "$(current_lock_source_ref pixel-destructive-write)"
+    write_status mustang_018_lock_pixel-destructive-write_expires "$(current_lock_expires pixel-destructive-write)"
     write_status mustang_018_lock_pixel-destructive-write_owner_file "$(lock_owner_file pixel-destructive-write)"
 fi
 evaluate_mustang_018_attended_preflight

@@ -88,6 +88,7 @@ write_lock() {
     local resource="$2"
     local lane="$3"
     local source_ref="$4"
+    local expires="${5:-$(future_utc)}"
     local lock_dir="$lock_root/$resource.lock"
 
     [ "$lane" != missing ] || return 0
@@ -95,6 +96,7 @@ write_lock() {
     {
         echo "lane=$lane"
         echo "source_ref=$source_ref"
+        echo "expires=$expires"
         echo "resource=$resource"
     } >"$lock_dir/owner"
 }
@@ -235,15 +237,19 @@ write_mustang_summary() {
         echo "board_pixel-destructive-write_expires=$expires"
         echo "lock_build-machine-adb-server_lane=P-MUSTANG"
         echo "lock_build-machine-adb-server_source_ref=fixture-source-ref"
+        echo "lock_build-machine-adb-server_expires=$expires"
         echo "lock_build-machine-adb-server_owner_file=/tmp/synthetic/build-machine-adb-server/owner"
         echo "lock_build-machine-fastboot_lane=P-MUSTANG"
         echo "lock_build-machine-fastboot_source_ref=fixture-source-ref"
+        echo "lock_build-machine-fastboot_expires=$expires"
         echo "lock_build-machine-fastboot_owner_file=/tmp/synthetic/build-machine-fastboot/owner"
         echo "lock_build-machine-usb-p-mustang_lane=P-MUSTANG"
         echo "lock_build-machine-usb-p-mustang_source_ref=fixture-source-ref"
+        echo "lock_build-machine-usb-p-mustang_expires=$expires"
         echo "lock_build-machine-usb-p-mustang_owner_file=/tmp/synthetic/build-machine-usb-p-mustang/owner"
         echo "lock_pixel-destructive-write_lane=$lock_pixel_lane"
         echo "lock_pixel-destructive-write_source_ref=$lock_pixel_source_ref"
+        echo "lock_pixel-destructive-write_expires=$expires"
         echo "lock_pixel-destructive-write_owner_file=/tmp/synthetic/pixel-destructive-write/owner"
         echo "post_run_review_packet_status=ready"
         echo "post_run_review_packet_exit_code=0"
@@ -484,10 +490,10 @@ run_case() {
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status" "$expires"
-    write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref
-    write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
-    write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref
-    write_lock "$lock_root" pixel-destructive-write "$lock_pixel_lane" "$lock_pixel_source_ref"
+    write_lock "$lock_root" build-machine-adb-server P-MUSTANG fixture-source-ref "$expires"
+    write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref "$expires"
+    write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref "$expires"
+    write_lock "$lock_root" pixel-destructive-write "$lock_pixel_lane" "$lock_pixel_source_ref" "$expires"
     write_mustang_summary "$mustang_summary" "$expires" "$lock_pixel_lane" "$lock_pixel_source_ref" "$summary_source_ref"
 
     set +e
@@ -994,7 +1000,7 @@ run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CL
 run_case other_lane_lock available-attended-window "$FUTURE" P-GREEN BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_P-GREEN fixture-source-ref fixture-source-ref BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS
 run_case source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_source_ref_mismatch old-source-ref
 run_case summary_source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_GATES 1 018_summary_source_ref_mismatch fixture-source-ref old-summary-source-ref BLOCKED_P_MUSTANG_018_GATES
-run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired
+run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 10 lock_build-machine-adb-server_expired
 run_direct_d6_next_step_case
 run_authoritative_wakeup_fallback_case
 run_stale_wakeup_wrapper_next_step_case

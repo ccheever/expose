@@ -366,6 +366,9 @@ operator_blocker="$(value_or_missing operator_blocker "$BLOCKER_FILE")"
 gate_blocker="$(value_or_missing gate_blocker "$BLOCKER_FILE")"
 board_claim_blockers="$(value_or_missing board_claim_blockers "$BLOCKER_FILE")"
 lock_blockers="$(value_or_missing lock_blockers "$BLOCKER_FILE")"
+board_claim_blocker_expiries="$(value_or_missing board_claim_blocker_expiries "$BLOCKER_FILE")"
+lock_blocker_expiries="$(value_or_missing lock_blocker_expiries "$BLOCKER_FILE")"
+blocking_claims_release_after_utc="$(value_or_missing blocking_claims_release_after_utc "$BLOCKER_FILE")"
 other_lane_claim_holders="$(value_or_missing other_lane_claim_holders "$BLOCKER_FILE")"
 source_ref_blocker="$(value_or_missing source_ref_blocker "$BLOCKER_FILE")"
 source_ref_blockers="$(value_or_missing source_ref_blockers "$BLOCKER_FILE")"
@@ -472,6 +475,9 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "gate_blocker=$gate_blocker"
     echo "board_claim_blockers=$board_claim_blockers"
     echo "lock_blockers=$lock_blockers"
+    echo "board_claim_blocker_expiries=$board_claim_blocker_expiries"
+    echo "lock_blocker_expiries=$lock_blocker_expiries"
+    echo "blocking_claims_release_after_utc=$blocking_claims_release_after_utc"
     echo "other_lane_claim_holders=$other_lane_claim_holders"
     echo "source_ref_blocker=$source_ref_blocker"
     echo "source_ref_blockers=$source_ref_blockers"
@@ -576,6 +582,9 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Gate: \`$gate_blocker\`
 - Board claims: \`$board_claim_blockers\`
 - Locks: \`$lock_blockers\`
+- Board claim expiries: \`$board_claim_blocker_expiries\`
+- Lock expiries: \`$lock_blocker_expiries\`
+- Blocking claims release after: \`$blocking_claims_release_after_utc\`
 - Other lane holders: \`$other_lane_claim_holders\`
 - Green lane status: \`$green_lane_status\`
 - Green next operator action: \`$green_next_operator_action\`

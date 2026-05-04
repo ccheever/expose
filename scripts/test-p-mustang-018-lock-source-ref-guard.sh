@@ -71,12 +71,14 @@ write_lock() {
     local lock_root="$1"
     local resource="$2"
     local source_ref="$3"
+    local expires="${4:-$(future_utc)}"
     local lock_dir="$lock_root/$resource.lock"
 
     mkdir -p "$lock_dir"
     {
         echo "lane=P-MUSTANG"
         echo "source_ref=$source_ref"
+        echo "expires=$expires"
         echo "resource=$resource"
     } >"$lock_dir/owner"
 }
