@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T00:24:11Z
+Updated: 2026-05-04T00:27:14Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -42,6 +42,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T00:19:49Z | D6 blocker audit | blocked, no phone run | `docs/d6-fleet/runs/20260504T001949Z-p-mustang-d6-blocker-audit.md` | Prompt-to-artifact audit confirms P-MUSTANG still lacks keyboard input, shell loop, persistence, D6 image/rootfs recipe, and non-operator reproduction; no further Porcelain phone work before a new source-backed variable is assigned |
 | 2026-05-04T00:22:06Z | build-machine analyzer snapshot | ready, no phone run | `docs/d6-fleet/runs/20260504T002206Z-p-mustang-build-machine-analyzer-snapshot.md` | Created clean build-machine checkout `/home/ccheever/projects/expose-p-mustang-main-20260504T002206Z` and stable symlink `/home/ccheever/projects/expose-p-mustang-main`; analyzer reproduced 017 `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW` verdict against retained evidence |
 | 2026-05-04T00:24:11Z | controlled replication gate | blocked, no phone run | `docs/d6-fleet/runs/20260504T002411Z-p-mustang-controlled-replication-gate.md` | Prepared an attended-only, board-gated capsule for a future Porcelain replication after P-GREEN produces a source-backed MAX77759/non-role-ladder result; explicitly forbids another standalone Porcelain role ladder |
+| 2026-05-04T00:27:14Z | USB evidence comparator | ready, no phone run | `docs/d6-fleet/runs/20260504T002714Z-p-mustang-usb-evidence-comparator.md` | Added `scripts/compare-pixel-usb-evidence-signals.sh` to compare future Pixel USB bundles against P-MUSTANG 017; verified with synthetic proof candidate and the real 017 retained bundle on `build-machine` |
 
 ## Risks
 
