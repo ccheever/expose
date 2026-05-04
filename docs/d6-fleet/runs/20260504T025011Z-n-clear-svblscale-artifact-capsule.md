@@ -2,7 +2,7 @@
 
 Lane: `N-CLEAR`
 Attention: unattended if Clear is already attached to this Mac
-Status: artifact staged, phone run not yet started
+Status: run completed negative; stock recovered
 Classification: one-variable source-backed display probe; no boot/rootfs partition write
 
 ## Purpose
@@ -150,4 +150,19 @@ Treat any of these as negative or blocked:
 
 ## Result
 
-Pending. No D6 gates advanced by the build-only artifact.
+Run `156` completed at `2026-05-04T03:12:00Z` and did not advance D6. The
+temporary boot returned to fastboot, ACM enumerated as `/dev/cu.usbmodem2101`,
+but the serial monitor read `0` bytes and the first `status` write failed with
+`Device not configured`. Post-run fastboot capture matched Clear serial
+`00339362A001843`, product `FroggerPro`, slot `a`; serial-pinned
+`fastboot -s 00339362A001843 reboot` returned Clear to stock Android with
+`sys.boot_completed=1` and the baseline stock fingerprint.
+
+Post-Android metadata pull
+`/Users/ccheever/expose-build/firmware/nothing-4a-pro/probe-evidence/20260504T030819Z-d6-clear-drm-rm69260-mode120-svblscale-acm-156-post-android-metadata`
+confirmed the intended atomic property path executed (`sv_bl_scale_set=1`,
+`sv_bl_scale=65535`, kmsg property id `57`), but the display-start counters
+remained negative: `fps: 0.0 frame_count:0`, `num_bl_frames=0`, and `VSYNC=0`.
+
+Outcome details are in
+`docs/d6-fleet/runs/20260504T030732Z-n-clear-svblscale-run-156-outcome.md`.

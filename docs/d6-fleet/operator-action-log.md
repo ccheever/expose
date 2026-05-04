@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T03:05:08Z
+Updated: 2026-05-04T03:11:18Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -24,6 +24,10 @@ when back at the bench.
 
 ## Ideas To Revisit
 
+- If only one attended window is available, spend it on the N-PINK `volatile-002`
+  keyboard shell drill first. It is the shortest direct test of visible text
+  plus physical keyboard input; P-GREEN and P-LAVENDER ADB/bootloader
+  authorization should follow when Pink is not practical or after it closes.
 - Continue P-GREEN admission by authorizing ADB or entering bootloader, then
   closing post-restore stock/bootloader recaptures and the prepared common/GKI
   `init_boot` qualification smoke through
@@ -33,9 +37,11 @@ when back at the bench.
 - Keep P-MUSTANG as the controlled Pixel evidence lane and move risky
   persistent `init_boot` or role/VBUS/xHCI experiments to P-GREEN after its
   restore proof.
-- Use N-PINK next for the staged volatile keyboard shell convergence run based
-  on the photo-proven `060c` display shape; keep service-tool/EDL and metadata
-  writes as later separate gates.
+- Use N-PINK next for the staged `volatile-002` keyboard shell convergence run
+  based on the photo-proven `060c` display shape; the latest operator photo
+  showed the older `EXPOSE D3 DRM` banner, so the positive target remains
+  `EXPOSE D6 SHELL` plus visible keyboard input. Keep service-tool/EDL and
+  metadata writes as later separate gates.
 - Treat N-CLEAR AIQE run `152` as a timing/readiness clue: durable readback
   worked, but the payload died while `/dev/dri/card0` was still absent, so it
   is not a display-write input.
@@ -50,7 +56,13 @@ when back at the bench.
   a display proof: atomic repaint reached `ok=160 failed=0` and frame count `2`,
   Clear recovered to stock Android, but no built-in text or sustained
   `num_bl_frames` was proven.
+- Treat N-CLEAR run `156` as negative for the corrected `sv_bl_scale=65535`
+  branch: ACM enumerated, but the serial read was empty, the first `status`
+  write failed, the probe returned to fastboot, and serial-pinned reboot
+  recovered stock Android. Do not spend operator time on Clear until a different
+  display candidate is named.
 - Treat P-LAVENDER `stallion` stock Android, official restore, rootfs bundle,
   and D6 manifest facts as real for serial/product routing, but still block
   boot images and D6 probes until post-restore stock Android and bootloader
-  recaptures close.
+  recaptures close. The current watcher includes the D6 audit and still reports
+  `FAIL_D6_INCOMPLETE` with 25 gaps while Lavender is MTP-only.
