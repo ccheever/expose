@@ -216,6 +216,7 @@ LOCAL_WRAPPER_SUMMARY="$LOCAL_RUN_DIR/local-wrapper-summary.txt"
 LOCAL_D6_AUDIT_LOG="$LOCAL_RUN_DIR/d6-audit.txt"
 LOCAL_D6_AUDIT_GAP_FILE="$LOCAL_RUN_DIR/d6-audit-gaps.txt"
 LOCAL_D6_AUDIT_GAP_SUMMARY_FILE="$LOCAL_RUN_DIR/d6-audit-gap-summary.txt"
+LOCAL_CANDIDATE_SCAN_FILE="$LOCAL_RUN_DIR/retained-candidate-scan.txt"
 remote_packet_result="missing"
 remote_lane_status="missing"
 remote_d6_result="missing"
@@ -341,6 +342,24 @@ if [ ! -f "$LOCAL_D6_AUDIT_LOG" ]; then
     done < <(find "$LOCAL_RUN_DIR" -maxdepth 1 -type f -name '*-d6-audit.txt' -print 2>/dev/null | sort)
 fi
 
+if [ "$remote_candidate_scan_file" != missing ]; then
+    case "$remote_candidate_scan_file" in
+        "$REMOTE_RUN_DIR"/*)
+            local_candidate_scan_candidate="$LOCAL_RUN_DIR/${remote_candidate_scan_file#"$REMOTE_RUN_DIR"/}"
+            if [ -f "$local_candidate_scan_candidate" ]; then
+                LOCAL_CANDIDATE_SCAN_FILE="$local_candidate_scan_candidate"
+            fi
+            ;;
+    esac
+fi
+
+if [ ! -f "$LOCAL_CANDIDATE_SCAN_FILE" ]; then
+    while IFS= read -r local_candidate_scan_candidate; do
+        LOCAL_CANDIDATE_SCAN_FILE="$local_candidate_scan_candidate"
+        break
+    done < <(find "$LOCAL_RUN_DIR" -maxdepth 1 -type f -name '*-candidate-scan.txt' -print 2>/dev/null | sort)
+fi
+
 if [ "$remote_rc" -eq 0 ]; then
     wrapper_result=REMOTE_PACKET_READY
 elif [ "$remote_rc" -eq 3 ]; then
@@ -387,6 +406,11 @@ fi
         echo "local_d6_audit_gap_summary_file=$LOCAL_D6_AUDIT_GAP_SUMMARY_FILE"
     else
         echo "local_d6_audit_gap_summary_file=missing"
+    fi
+    if [ -f "$LOCAL_CANDIDATE_SCAN_FILE" ]; then
+        echo "local_candidate_scan_file=$LOCAL_CANDIDATE_SCAN_FILE"
+    else
+        echo "local_candidate_scan_file=missing"
     fi
     echo "remote_packet_result=$remote_packet_result"
     echo "remote_lane_status=$remote_lane_status"

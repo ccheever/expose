@@ -185,6 +185,7 @@ if [ "$summary_kind" = wrapper ]; then
     local_d6_log="$(value_or_missing local_d6_audit_log "$SUMMARY_FILE")"
     local_d6_gap_file="$(value_or_missing local_d6_audit_gap_file "$SUMMARY_FILE")"
     local_d6_gap_summary_file="$(value_or_missing local_d6_audit_gap_summary_file "$SUMMARY_FILE")"
+    local_candidate_scan_file="$(value_or_missing local_candidate_scan_file "$SUMMARY_FILE")"
 else
     remote_packet_result="$(value_or_missing packet_result "$SUMMARY_FILE")"
     case "$remote_packet_result" in
@@ -248,6 +249,7 @@ else
     local_d6_log="$(value_or_missing d6_audit_log "$SUMMARY_FILE")"
     local_d6_gap_file="$(value_or_missing d6_audit_gap_file "$SUMMARY_FILE")"
     local_d6_gap_summary_file="$(value_or_missing d6_audit_gap_summary_file "$SUMMARY_FILE")"
+    local_candidate_scan_file="$(value_or_missing candidate_scan_file "$SUMMARY_FILE")"
 fi
 
 if [ "$summary_kind" = wrapper ]; then
@@ -289,6 +291,12 @@ if [ -f "$local_d6_gap_summary_file" ]; then
     local_d6_gap_summary_file_exists=yes
 else
     local_d6_gap_summary_file_exists=no
+fi
+
+if [ -f "$local_candidate_scan_file" ]; then
+    local_candidate_scan_file_exists=yes
+else
+    local_candidate_scan_file_exists=no
 fi
 
 freshness_gaps=""
@@ -400,6 +408,8 @@ local_d6_audit_gap_file=$local_d6_gap_file
 local_d6_audit_gap_file_exists=$local_d6_gap_file_exists
 local_d6_audit_gap_summary_file=$local_d6_gap_summary_file
 local_d6_audit_gap_summary_file_exists=$local_d6_gap_summary_file_exists
+local_candidate_scan_file=$local_candidate_scan_file
+local_candidate_scan_file_exists=$local_candidate_scan_file_exists
 freshness_gap_count=$freshness_gap_count
 freshness_gaps=$freshness_gaps
 EOF

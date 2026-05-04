@@ -235,6 +235,7 @@ assert_eq freshness_command "./scripts/check-p-mustang-018-wakeup-packet-current
 assert_eq local_d6_log "$LOCAL_OUTPUT_ROOT/20990101T010101Z/status-d6-audit.txt" "$(summary_value local_d6_audit_log "$WRAPPER")"
 assert_eq local_d6_gap_file "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" "$(summary_value local_d6_audit_gap_file "$WRAPPER")"
 assert_eq local_d6_gap_summary_file "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gap-summary.txt" "$(summary_value local_d6_audit_gap_summary_file "$WRAPPER")"
+assert_eq local_candidate_scan "$LOCAL_OUTPUT_ROOT/20990101T010101Z/retained-candidate-scan.txt" "$(summary_value local_candidate_scan_file "$WRAPPER")"
 assert_eq remote_rc 3 "$(summary_value remote_exit_code "$WRAPPER")"
 assert_eq download_rc 0 "$(summary_value download_exit_code "$WRAPPER")"
 assert_eq packet_result BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$WRAPPER")"
@@ -295,6 +296,7 @@ assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes "$(summa
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/status-d6-audit.txt" ] || { echo "FAIL local D6 audit sidecar missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gaps.txt" ] || { echo "FAIL D6 gap file missing" >&2; exit 1; }
 [ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/d6-audit-gap-summary.txt" ] || { echo "FAIL D6 gap summary missing" >&2; exit 1; }
+[ -f "$LOCAL_OUTPUT_ROOT/20990101T010101Z/retained-candidate-scan.txt" ] || { echo "FAIL local retained candidate scan missing" >&2; exit 1; }
 [ "$(readlink "$LOCAL_OUTPUT_ROOT/latest")" = 20990101T010101Z ] || { echo "FAIL latest symlink" >&2; exit 1; }
 
 assert_file_contains stdout_wrapper "local_wrapper_summary=$WRAPPER" "$STDOUT"

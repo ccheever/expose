@@ -43,6 +43,7 @@ mkdir -p "$RUN_DIR"
 touch "$RUN_DIR/status-d6-audit.txt"
 touch "$RUN_DIR/d6-audit-gaps.txt"
 touch "$RUN_DIR/d6-audit-gap-summary.txt"
+touch "$RUN_DIR/retained-candidate-scan.txt"
 
 cat >"$PACKET" <<EOF
 packet_result=BLOCKED_OPERATOR_OR_CLAIMS
@@ -113,6 +114,7 @@ local_packet_summary=$RUN_DIR/summary.txt
 local_d6_audit_log=$RUN_DIR/status-d6-audit.txt
 local_d6_audit_gap_file=$RUN_DIR/d6-audit-gaps.txt
 local_d6_audit_gap_summary_file=$RUN_DIR/d6-audit-gap-summary.txt
+local_candidate_scan_file=$RUN_DIR/retained-candidate-scan.txt
 remote_packet_result=BLOCKED_OPERATOR_OR_CLAIMS
 remote_mustang_018_source_ref=fixture-current-source-ref
 remote_d6_audit_result=FAIL_D6_INCOMPLETE
@@ -209,6 +211,8 @@ assert_eq current_d6_missing manifest:keyboard_shell_input,rootfs_write_readback
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
 assert_eq current_local_d6_log "$RUN_DIR/status-d6-audit.txt" "$(summary_value local_d6_audit_log "$OUT_CURRENT")"
 assert_eq current_local_d6_log_exists yes "$(summary_value local_d6_audit_log_exists "$OUT_CURRENT")"
+assert_eq current_local_candidate_scan "$RUN_DIR/retained-candidate-scan.txt" "$(summary_value local_candidate_scan_file "$OUT_CURRENT")"
+assert_eq current_local_candidate_scan_exists yes "$(summary_value local_candidate_scan_file_exists "$OUT_CURRENT")"
 assert_eq current_candidate_scan NO_READY_CANDIDATES "$(summary_value remote_candidate_scan_result "$OUT_CURRENT")"
 assert_eq current_candidate_ready 0 "$(summary_value remote_candidate_scan_ready "$OUT_CURRENT")"
 assert_eq current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_CURRENT")"
