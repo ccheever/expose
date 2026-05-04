@@ -250,15 +250,25 @@ REMOTE_STATUS_KEYS=(
     gate_gap_count
     board_operator_status
     board_operator_lane
+    board_operator_expires
     board_powered-hub-keyboard_lane
+    board_powered-hub-keyboard_expires
     board_build-machine-adb-server_lane
+    board_build-machine-adb-server_expires
     board_build-machine-fastboot_lane
+    board_build-machine-fastboot_expires
     board_build-machine-usb-p-mustang_lane
+    board_build-machine-usb-p-mustang_expires
     board_pixel-destructive-write_lane
+    board_pixel-destructive-write_expires
     lock_build-machine-adb-server_lane
+    lock_build-machine-adb-server_owner_file
     lock_build-machine-fastboot_lane
+    lock_build-machine-fastboot_owner_file
     lock_build-machine-usb-p-mustang_lane
+    lock_build-machine-usb-p-mustang_owner_file
     lock_pixel-destructive-write_lane
+    lock_pixel-destructive-write_owner_file
     p_mustang_stock_oracle_status
     probe_init_boot_status
     probe_boot_status

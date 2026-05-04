@@ -167,6 +167,9 @@ write_progress() {
         echo "next_p_mustang_action=${last_next_p_mustang_action:-missing}"
         echo "mustang_018_result=${last_mustang_018_result:-missing}"
         echo "mustang_018_gate_gap_count=${last_mustang_018_gate_gap_count:-missing}"
+        echo "mustang_018_attended_preflight_status=${last_mustang_018_attended_preflight_status:-missing}"
+        echo "mustang_018_attended_preflight_gap_count=${last_mustang_018_attended_preflight_gap_count:-missing}"
+        echo "mustang_018_attended_preflight_gaps=${last_mustang_018_attended_preflight_gaps:-missing}"
         echo "mustang_018_probe_boot_status=${last_mustang_018_probe_boot_status:-missing}"
         echo "mustang_018_probe_boot_policy=${last_mustang_018_probe_boot_policy:-missing}"
         echo "mustang_018_probe_boot_policy_status=${last_mustang_018_probe_boot_policy_status:-missing}"
@@ -230,6 +233,9 @@ summary_set_final_mustang_fields() {
     summary_set final_next_p_mustang_action "${last_next_p_mustang_action:-missing}"
     summary_set final_mustang_018_result "${last_mustang_018_result:-missing}"
     summary_set final_mustang_018_gate_gap_count "${last_mustang_018_gate_gap_count:-missing}"
+    summary_set final_mustang_018_attended_preflight_status "${last_mustang_018_attended_preflight_status:-missing}"
+    summary_set final_mustang_018_attended_preflight_gap_count "${last_mustang_018_attended_preflight_gap_count:-missing}"
+    summary_set final_mustang_018_attended_preflight_gaps "${last_mustang_018_attended_preflight_gaps:-missing}"
     summary_set final_mustang_018_probe_boot_status "${last_mustang_018_probe_boot_status:-missing}"
     summary_set final_mustang_018_probe_boot_policy "${last_mustang_018_probe_boot_policy:-missing}"
     summary_set final_mustang_018_probe_boot_policy_status "${last_mustang_018_probe_boot_policy_status:-missing}"
@@ -284,6 +290,9 @@ run_status_change_command() {
         P_MUSTANG_NEXT_ACTION="$last_next_p_mustang_action" \
         P_MUSTANG_018_RESULT="$last_mustang_018_result" \
         P_MUSTANG_018_GATE_GAP_COUNT="$last_mustang_018_gate_gap_count" \
+        P_MUSTANG_018_ATTENDED_PREFLIGHT_STATUS="$last_mustang_018_attended_preflight_status" \
+        P_MUSTANG_018_ATTENDED_PREFLIGHT_GAP_COUNT="$last_mustang_018_attended_preflight_gap_count" \
+        P_MUSTANG_018_ATTENDED_PREFLIGHT_GAPS="$last_mustang_018_attended_preflight_gaps" \
         P_MUSTANG_018_PROBE_BOOT_STATUS="$last_mustang_018_probe_boot_status" \
         P_MUSTANG_018_PROBE_BOOT_POLICY="$last_mustang_018_probe_boot_policy" \
         P_MUSTANG_018_PROBE_BOOT_POLICY_STATUS="$last_mustang_018_probe_boot_policy_status" \
@@ -387,6 +396,9 @@ last_exit_code=missing
 last_next_p_mustang_action=missing
 last_mustang_018_result=missing
 last_mustang_018_gate_gap_count=missing
+last_mustang_018_attended_preflight_status=missing
+last_mustang_018_attended_preflight_gap_count=missing
+last_mustang_018_attended_preflight_gaps=missing
 last_mustang_018_probe_boot_status=missing
 last_mustang_018_probe_boot_policy=missing
 last_mustang_018_probe_boot_policy_status=missing
@@ -460,6 +472,9 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_next_p_mustang_action="$(summary_value next_p_mustang_action "$status_file")"
         last_mustang_018_result="$(summary_value mustang_018_result "$status_file")"
         last_mustang_018_gate_gap_count="$(summary_value mustang_018_gate_gap_count "$status_file")"
+        last_mustang_018_attended_preflight_status="$(summary_value mustang_018_attended_preflight_status "$status_file")"
+        last_mustang_018_attended_preflight_gap_count="$(summary_value mustang_018_attended_preflight_gap_count "$status_file")"
+        last_mustang_018_attended_preflight_gaps="$(summary_value mustang_018_attended_preflight_gaps "$status_file")"
         last_mustang_018_probe_boot_status="$(summary_value mustang_018_probe_boot_status "$status_file")"
         last_mustang_018_probe_boot_policy="$(summary_value mustang_018_probe_boot_policy "$status_file")"
         last_mustang_018_probe_boot_policy_status="$(summary_value mustang_018_probe_boot_policy_status "$status_file")"
@@ -518,6 +533,9 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_next_p_mustang_action=missing
         last_mustang_018_result=missing
         last_mustang_018_gate_gap_count=missing
+        last_mustang_018_attended_preflight_status=missing
+        last_mustang_018_attended_preflight_gap_count=missing
+        last_mustang_018_attended_preflight_gaps=missing
         last_mustang_018_probe_boot_status=missing
         last_mustang_018_probe_boot_policy=missing
         last_mustang_018_probe_boot_policy_status=missing
@@ -573,9 +591,11 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_d6_audit_gap_count=missing
     fi
 
-    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_module_bind_audit_018_result=%s green_module_bind_audit_018_gate_gap_count=%s green_module_bind_audit_018_qualification_result=%s green_module_bind_audit_018_board_operator_lane=%s green_module_bind_audit_018_board_powered-hub-keyboard_lane=%s green_module_bind_audit_018_board_build-machine-adb-server_lane=%s green_module_bind_audit_018_board_build-machine-fastboot_lane=%s green_module_bind_audit_018_board_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_board_pixel-destructive-write_lane=%s green_module_bind_audit_018_lock_build-machine-adb-server_lane=%s green_module_bind_audit_018_lock_build-machine-fastboot_lane=%s green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
+    printf 'iteration=%s checker_rc=%s lane_status=%s next_p_mustang_action=%s mustang_018_result=%s mustang_018_gate_gap_count=%s mustang_018_attended_preflight_status=%s mustang_018_attended_preflight_gap_count=%s mustang_018_attended_preflight_gaps=%s mustang_018_board_operator_lane=%s mustang_018_board_powered-hub-keyboard_lane=%s mustang_018_board_build-machine-adb-server_lane=%s mustang_018_board_build-machine-fastboot_lane=%s mustang_018_board_build-machine-usb-p-mustang_lane=%s mustang_018_board_pixel-destructive-write_lane=%s mustang_018_lock_build-machine-adb-server_lane=%s mustang_018_lock_build-machine-fastboot_lane=%s mustang_018_lock_build-machine-usb-p-mustang_lane=%s mustang_018_lock_pixel-destructive-write_lane=%s green_module_bind_audit_018_result=%s green_module_bind_audit_018_gate_gap_count=%s green_module_bind_audit_018_qualification_result=%s green_module_bind_audit_018_board_operator_lane=%s green_module_bind_audit_018_board_powered-hub-keyboard_lane=%s green_module_bind_audit_018_board_build-machine-adb-server_lane=%s green_module_bind_audit_018_board_build-machine-fastboot_lane=%s green_module_bind_audit_018_board_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_board_pixel-destructive-write_lane=%s green_module_bind_audit_018_lock_build-machine-adb-server_lane=%s green_module_bind_audit_018_lock_build-machine-fastboot_lane=%s green_module_bind_audit_018_lock_build-machine-usb-p-green_lane=%s green_module_bind_audit_018_lock_pixel-destructive-write_lane=%s green_status_source=%s green_supervisor_status_check_timeout_seconds=%s green_supervisor_final_result=%s green_supervisor_action_result=%s green_supervisor_progress_age_seconds=%s green_supervisor_progress_stale=%s green_supervisor_last_action=%s green_supervisor_last_action_result=%s green_lane_status=%s green_next_operator_action=%s green_recapture_result=%s green_qualification_result=%s green_max77759_result=%s green_max77759_review_result=%s green_max77759_review_passed=%s green_d6_audit_result=%s green_d6_audit_gap_count=%s intake_result=%s d6_audit_result=%s d6_audit_gap_count=%s status_file=%s\n' \
         "$iteration" "$checker_rc" "${last_status:-missing}" "${last_next_p_mustang_action:-missing}" \
         "${last_mustang_018_result:-missing}" "${last_mustang_018_gate_gap_count:-missing}" \
+        "${last_mustang_018_attended_preflight_status:-missing}" "${last_mustang_018_attended_preflight_gap_count:-missing}" \
+        "${last_mustang_018_attended_preflight_gaps:-missing}" \
         "${last_mustang_018_board_operator_lane:-missing}" "${last_mustang_018_board_powered_hub_keyboard_lane:-missing}" \
         "${last_mustang_018_board_build_machine_adb_server_lane:-missing}" "${last_mustang_018_board_build_machine_fastboot_lane:-missing}" \
         "${last_mustang_018_board_build_machine_usb_p_mustang_lane:-missing}" "${last_mustang_018_board_pixel_destructive_write_lane:-missing}" \

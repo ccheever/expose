@@ -134,6 +134,14 @@ file_mtime_epoch() {
     stat -Lc %Y "$1" 2>/dev/null || stat -L -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || printf 'missing\n'
 }
 
+parse_utc_epoch() {
+    local timestamp="$1"
+
+    date -u -d "$timestamp" +%s 2>/dev/null && return 0
+    date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$timestamp" +%s 2>/dev/null && return 0
+    return 1
+}
+
 board_operator_status() {
     awk -F: '
         $1 == "Operator status" {
@@ -210,8 +218,125 @@ mustang_018_summary_value_or_missing() {
     summary_value_or_missing "$key" "$MUSTANG_018_SUMMARY_RESOLVED"
 }
 
+append_gap() {
+    local gaps="$1"
+    local gap="$2"
+
+    if [ -n "$gaps" ]; then
+        printf '%s,%s\n' "$gaps" "$gap"
+    else
+        printf '%s\n' "$gap"
+    fi
+}
+
 write_status() {
     printf '%s=%s\n' "$1" "$2" >>"$STATUS_FILE"
+}
+
+evaluate_mustang_018_attended_preflight() {
+    local board_resources=(
+        operator
+        powered-hub-keyboard
+        build-machine-adb-server
+        build-machine-fastboot
+        build-machine-usb-p-mustang
+        pixel-destructive-write
+    )
+    local lock_resources=(
+        build-machine-adb-server
+        build-machine-fastboot
+        build-machine-usb-p-mustang
+        pixel-destructive-write
+    )
+    local gap_count=0
+    local gaps=""
+    local gates_blocked=no
+    local operator_blocked=no
+    local claims_blocked=no
+    local locks_blocked=no
+    local now_epoch
+    local result
+    local gate_gap_count
+    local resource
+    local lane
+    local expires
+    local expires_epoch
+    local status
+
+    result="$(summary_value mustang_018_result "$STATUS_FILE")"
+    gate_gap_count="$(summary_value mustang_018_gate_gap_count "$STATUS_FILE")"
+    if [ "$result" != DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE ]; then
+        gaps="$(append_gap "$gaps" "018_result_${result:-missing}")"
+        gap_count=$((gap_count + 1))
+        gates_blocked=yes
+    fi
+    if [ "$gate_gap_count" != 0 ]; then
+        gaps="$(append_gap "$gaps" "018_gate_gap_count_${gate_gap_count:-missing}")"
+        gap_count=$((gap_count + 1))
+        gates_blocked=yes
+    fi
+
+    case "${BOARD_OPERATOR_STATUS:-missing}" in
+        missing|-)
+            gaps="$(append_gap "$gaps" operator_status_missing)"
+            gap_count=$((gap_count + 1))
+            operator_blocked=yes
+            ;;
+        *unavailable*|*asleep*|*no-attended-runs*)
+            gaps="$(append_gap "$gaps" operator_unavailable)"
+            gap_count=$((gap_count + 1))
+            operator_blocked=yes
+            ;;
+    esac
+
+    now_epoch="$(date -u +%s)"
+    for resource in "${board_resources[@]}"; do
+        lane="$(summary_value "mustang_018_board_${resource}_lane" "$STATUS_FILE")"
+        expires="$(summary_value "mustang_018_board_${resource}_expires" "$STATUS_FILE")"
+        if [ "$lane" != P-MUSTANG ]; then
+            gaps="$(append_gap "$gaps" "board_${resource}_lane_${lane:-missing}")"
+            gap_count=$((gap_count + 1))
+            claims_blocked=yes
+        fi
+        if [ -z "$expires" ] || [ "$expires" = missing ] || [ "$expires" = "-" ]; then
+            gaps="$(append_gap "$gaps" "board_${resource}_expires_missing")"
+            gap_count=$((gap_count + 1))
+            claims_blocked=yes
+        elif ! expires_epoch="$(parse_utc_epoch "$expires")"; then
+            gaps="$(append_gap "$gaps" "board_${resource}_expires_unparseable")"
+            gap_count=$((gap_count + 1))
+            claims_blocked=yes
+        elif [ "$expires_epoch" -le "$now_epoch" ]; then
+            gaps="$(append_gap "$gaps" "board_${resource}_expired")"
+            gap_count=$((gap_count + 1))
+            claims_blocked=yes
+        fi
+    done
+
+    for resource in "${lock_resources[@]}"; do
+        lane="$(summary_value "mustang_018_lock_${resource}_lane" "$STATUS_FILE")"
+        if [ "$lane" != P-MUSTANG ]; then
+            gaps="$(append_gap "$gaps" "lock_${resource}_lane_${lane:-missing}")"
+            gap_count=$((gap_count + 1))
+            locks_blocked=yes
+        fi
+    done
+
+    if [ "$gap_count" -eq 0 ]; then
+        status=READY_FOR_018_ATTENDED_EXECUTE
+    elif [ "$operator_blocked" = yes ]; then
+        status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+    elif [ "$gates_blocked" = yes ]; then
+        status=BLOCKED_018_GATES
+    elif [ "$claims_blocked" = yes ] || [ "$locks_blocked" = yes ]; then
+        status=BLOCKED_018_CLAIMS_OR_LOCKS
+    else
+        status=BLOCKED_018_PREFLIGHT_UNKNOWN
+    fi
+
+    write_status mustang_018_attended_preflight_status "$status"
+    write_status mustang_018_attended_preflight_gap_count "$gap_count"
+    write_status mustang_018_attended_preflight_gaps "${gaps:-none}"
 }
 
 run_capture() {
@@ -258,15 +383,25 @@ if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
     write_status mustang_018_artifact_sha256s_status "$(mustang_018_summary_value_or_missing artifact_sha256s_status)"
     write_status mustang_018_board_operator_status "$(mustang_018_summary_value_or_missing board_operator_status)"
     write_status mustang_018_board_operator_lane "$(mustang_018_summary_value_or_missing board_operator_lane)"
+    write_status mustang_018_board_operator_expires "$(mustang_018_summary_value_or_missing board_operator_expires)"
     write_status mustang_018_board_powered-hub-keyboard_lane "$(mustang_018_summary_value_or_missing board_powered-hub-keyboard_lane)"
+    write_status mustang_018_board_powered-hub-keyboard_expires "$(mustang_018_summary_value_or_missing board_powered-hub-keyboard_expires)"
     write_status mustang_018_board_build-machine-adb-server_lane "$(mustang_018_summary_value_or_missing board_build-machine-adb-server_lane)"
+    write_status mustang_018_board_build-machine-adb-server_expires "$(mustang_018_summary_value_or_missing board_build-machine-adb-server_expires)"
     write_status mustang_018_board_build-machine-fastboot_lane "$(mustang_018_summary_value_or_missing board_build-machine-fastboot_lane)"
+    write_status mustang_018_board_build-machine-fastboot_expires "$(mustang_018_summary_value_or_missing board_build-machine-fastboot_expires)"
     write_status mustang_018_board_build-machine-usb-p-mustang_lane "$(mustang_018_summary_value_or_missing board_build-machine-usb-p-mustang_lane)"
+    write_status mustang_018_board_build-machine-usb-p-mustang_expires "$(mustang_018_summary_value_or_missing board_build-machine-usb-p-mustang_expires)"
     write_status mustang_018_board_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing board_pixel-destructive-write_lane)"
+    write_status mustang_018_board_pixel-destructive-write_expires "$(mustang_018_summary_value_or_missing board_pixel-destructive-write_expires)"
     write_status mustang_018_lock_build-machine-adb-server_lane "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_lane)"
+    write_status mustang_018_lock_build-machine-adb-server_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-adb-server_owner_file)"
     write_status mustang_018_lock_build-machine-fastboot_lane "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_lane)"
+    write_status mustang_018_lock_build-machine-fastboot_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-fastboot_owner_file)"
     write_status mustang_018_lock_build-machine-usb-p-mustang_lane "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_lane)"
+    write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file "$(mustang_018_summary_value_or_missing lock_build-machine-usb-p-mustang_owner_file)"
     write_status mustang_018_lock_pixel-destructive-write_lane "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_lane)"
+    write_status mustang_018_lock_pixel-destructive-write_owner_file "$(mustang_018_summary_value_or_missing lock_pixel-destructive-write_owner_file)"
 else
     write_status mustang_018_result missing
     write_status mustang_018_gate_gap_count missing
@@ -281,16 +416,27 @@ else
     write_status mustang_018_artifact_sha256s_status missing
     write_status mustang_018_board_operator_status missing
     write_status mustang_018_board_operator_lane missing
+    write_status mustang_018_board_operator_expires missing
     write_status mustang_018_board_powered-hub-keyboard_lane missing
+    write_status mustang_018_board_powered-hub-keyboard_expires missing
     write_status mustang_018_board_build-machine-adb-server_lane missing
+    write_status mustang_018_board_build-machine-adb-server_expires missing
     write_status mustang_018_board_build-machine-fastboot_lane missing
+    write_status mustang_018_board_build-machine-fastboot_expires missing
     write_status mustang_018_board_build-machine-usb-p-mustang_lane missing
+    write_status mustang_018_board_build-machine-usb-p-mustang_expires missing
     write_status mustang_018_board_pixel-destructive-write_lane missing
+    write_status mustang_018_board_pixel-destructive-write_expires missing
     write_status mustang_018_lock_build-machine-adb-server_lane missing
+    write_status mustang_018_lock_build-machine-adb-server_owner_file missing
     write_status mustang_018_lock_build-machine-fastboot_lane missing
+    write_status mustang_018_lock_build-machine-fastboot_owner_file missing
     write_status mustang_018_lock_build-machine-usb-p-mustang_lane missing
+    write_status mustang_018_lock_build-machine-usb-p-mustang_owner_file missing
     write_status mustang_018_lock_pixel-destructive-write_lane missing
+    write_status mustang_018_lock_pixel-destructive-write_owner_file missing
 fi
+evaluate_mustang_018_attended_preflight
 
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED="$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY")"
 write_status green_module_bind_audit_018_summary "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED"
