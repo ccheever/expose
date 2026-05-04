@@ -45,3 +45,41 @@ The direct runner fixture uses synthetic artifact hashes, board rows, and lock
 owner files, plus fake `adb`/`fastboot` sentinels. It exits with
 `BLOCKED_LOCK_SOURCE_REF_MISMATCH`, `gate_gap_count=0`, and no sentinel calls,
 so the guard is proven no-device and pre-phone.
+
+## Build-Machine Verification
+
+Post-push build-machine mirror:
+
+```text
+repo=/home/ccheever/projects/expose-p-mustang-main
+source_ref=c938bf353b12b37595b215793c613756b97472af
+./scripts/test-p-mustang-018-lock-source-ref-guard.sh
+PASS p-mustang-018-lock-source-ref-guard
+./scripts/test-p-mustang-018-attended-preflight.sh
+PASS source_ref_mismatch status=BLOCKED_018_CLAIMS_OR_LOCKS gaps=1
+./scripts/test-p-mustang-018-claim-plan.sh
+PASS p-mustang-018-claim-plan
+./scripts/test-p-mustang-status-d6-manifest.sh
+PASS p-mustang-status-d6-manifest
+```
+
+Fresh no-device 018 dry-run:
+
+```text
+summary=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T153751Z/summary.txt
+source_ref=c938bf353b12b37595b215793c613756b97472af
+source_ref_status=local_git_head
+gate_gap_count=0
+result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+```
+
+No-device lane status after that dry-run:
+
+```text
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+mustang_018_source_ref=c938bf353b12b37595b215793c613756b97472af
+mustang_018_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+mustang_018_attended_preflight_gap_count=17
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+```
