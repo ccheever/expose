@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T01:55:57Z
+Updated: 2026-05-04T02:27:57Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex N-CLEAR lane
 - D-level reached: attended D4 keyboard/shell semantics are proven in the manual hub topology; built-in-display text is not proven
 - Risk role: integration
 - Restore path: temporary `fastboot boot` lane normally returns to bootloader or stock Android; use serial-pinned `fastboot -s 00339362A001843 reboot` for normal return and `fastboot -s 00339362A001843 erase metadata` for the approved metadata-target recovery path if a future D6 metadata write is performed
-- Last known good state: stock Android on slot `_a` after RM-closure durable AIQE inventory run `154`; the run recovered `/metadata/aconfig` inventory files, the phone is currently visible to ADB, and the N-CLEAR `this-mac-usb` lock has been released
+- Last known state: run `155` completed its payload over ACM, timed out in the automatic runner wait, was captured in bootloader fastboot, and recovered to stock Android on slot `_a`; `this-mac-usb` is released
 
 ## Current Blocker
 
@@ -30,12 +30,23 @@ readback but ended while `/dev/dri/card0` was still absent, and run `153`
 proved the long control/readback window but omitted the corrected RM69260
 module closure and therefore captured only DRM-open failures. RM-closure run
 `154` fixed that readiness issue and recovered a complete 51 KB live DRM
-property report from `/dev/dri/card0`, but the literal AIQE scan returned
-`hits=0`, so there is no named `AIQE` property/blob to write directly.
+property report from `/dev/dri/card0`. Follow-up report analysis found many
+live DSPP, SPR, DEMURA, LTM, and histogram properties, but no
+`SDE_DSPP_AIQE_AI_SCALER_V1` and no property name containing `AIQE`, so there is
+no named AIQE property/blob to write directly.
+
+Expected-present/early-wakeup repaint run `155` improved the display telemetry:
+the atomic repaint pump completed with `ok=160 failed=0`, and live measured FPS
+briefly reached `fps: 1.9 duration:1000000 frame_count:2`. It still did not
+prove built-in text or sustained scanout: `num_bl_frames` stayed `0`, userspace
+`VSYNC` stayed `0`, command-DMA frame fields stayed `0000`, and post-close
+DRM/RM state released. The automatic runner timed out waiting for Android or
+fastboot, but serial-pinned recovery found Clear in bootloader fastboot and
+returned it to stock Android on slot `_a`.
 
 ## Next Work
 
-- Next unattended: parse the recovered run `154` `panel-feature-drm` report for actual live connector/CRTC property names, blob IDs, enum/range constraints, and candidate DSPP/panel-feature knobs. Do not derive a write candidate from the literal `AIQE` name unless source review maps one of the recovered live properties to that hardware path.
+- Next unattended: source-map a different stock SDM/DAL side effect to a live DSPP/panel-feature property, or explain why frame accounting drops after the foreground fd closes; do not spend another Clear phone run on repaint, expected-present, or early-wakeup without a new source-backed variable and capsule.
 - Next semi-attended: no-hub ACM display-classification run only after a live property/blob candidate is named and a capsule is written.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write requires the rootfs sign-off checkbox.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
@@ -57,11 +68,13 @@ property report from `/dev/dri/card0`, but the literal AIQE scan returned
 | 2026-05-04T01:15:42Z | Durable AIQE panel-feature inventory run `152` | negative, recovered | `docs/d6-fleet/runs/20260504T011542Z-n-clear-aiqe-inventory-durable-run-152.md` | ACM `status` succeeded and durable metadata readback worked, but only `phase=start` and `card0-wait exists=0` were recovered; no `panel-feature-drm`, AIQE, plane-props, or target report was captured; Clear returned to stock Android via serial-pinned fastboot reboot. |
 | 2026-05-04T01:28:44Z | Long-control AIQE inventory run `153` | negative, recovered | `docs/d6-fleet/runs/20260504T012844Z-n-clear-aiqe-inventory-longctl-run-153.md` | ACM `status` succeeded and retained `10586` bytes through tick `210`; durable readback completed, but `/dev/dri/card0` stayed absent and the recovered DRM reports were open failures because the build omitted the corrected RM69260 module closure. |
 | 2026-05-04T01:41:34Z | RM-closure AIQE inventory run `154` | full inventory recovered | `docs/d6-fleet/runs/20260504T014134Z-n-clear-aiqe-inventory-rmclosure-run-154.md` | ACM `status` succeeded, `/dev/dri/card0` was found immediately, a 51 KB `panel-feature-drm` report and atomic test-only target summary were recovered, literal `AIQE` scan returned `hits=0`, and Clear returned to stock Android on slot `_a`. |
+| 2026-05-04T01:59:26Z | RM-closure report analysis | live AIQE absent | `docs/d6-fleet/runs/20260504T015926Z-n-clear-aiqe-rmclosure-report-analysis.md` | Parsed the run `154` live report; no `AIQE`/`SDE_DSPP_AIQE_AI_SCALER_V1` property was exported, only `dest_scaler` matched `scaler`, and present blobs were limited to `hdr_properties`, `DEMURA_PANEL_ID`, and `dspp_caps`. |
+| 2026-05-04T02:13:43Z | Expected-present/early-wakeup atomic repaint run `155` | frame-count improvement, stock recovered, D6 negative | `docs/d6-fleet/runs/20260504T021343Z-n-clear-expected-early-repaint-run-155.md` | Target commit returned `result=ok`; atomic repaint completed `ok=160 failed=0`; measured FPS briefly reached `fps: 1.9 ... frame_count:2`; no built-in text or sustained `num_bl_frames`; runner wait timed out, then serial-pinned fastboot capture/reboot returned Clear to stock Android. |
 
 ## Risks
 
 - Serial/host: Clear must use serial `00339362A001843`; verify it is physically attached to this Mac before any `adb` or `fastboot`.
 - Recovery: temporary boots are well exercised, but metadata writes change Android FBE state and require explicit rootfs sign-off plus a recovery bundle.
-- Display: the active blocker is below accepted KMS, live video-engine enablement, expected-present, early-wakeup, bridge/post-enable, bpp, BL-scale, dim-layer, and panel-feature inventory side effects.
+- Display: the active blocker is below accepted KMS, live video-engine enablement, expected-present, early-wakeup, real FB_ID repaint, bridge/post-enable, bpp, BL-scale, dim-layer, and panel-feature inventory side effects.
 - Input: proven keyboard path requires physical Mac-to-powered-hub movement; it is attended until a validated switch rig exists.
 - Storage: metadata is the selected D6 target, but the first destructive S1b write is not authorized yet.

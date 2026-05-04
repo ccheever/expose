@@ -1,6 +1,6 @@
 # D6 Fleet Operator Action Log
 
-Updated: 2026-05-04T02:11:35Z
+Updated: 2026-05-04T02:27:57Z
 
 This log collects actions that need operator presence, physical access, or
 screen observation while the D6 fleet board is running with the operator away.
@@ -42,11 +42,14 @@ when back at the bench.
 - Treat N-CLEAR AIQE run `153` as proof that the long control window and
   durable readback work; its DRM report failed because the build shape lacked
   the corrected RM69260 module closure.
-- Use N-CLEAR AIQE run `154` as the first recovered full panel-feature report:
-  `/dev/dri/card0` was ready immediately and `panel-feature-drm` captured a
-  51 KB property report, but literal `AIQE` scans had `hits=0`, so the next
-  Clear work should analyze the actual live property/blob names before any
-  write candidate.
+- Treat N-CLEAR AIQE run `154` plus the report analysis as a live-negative
+  result for an AIQE-named property on Clear: the report has many DSPP surfaces,
+  but no `SDE_DSPP_AIQE_AI_SCALER_V1`, so future phone work needs a different
+  source-backed side effect or an explicit boot-chain selector change.
+- Treat N-CLEAR run `155` as a real repaint/frame-accounting improvement, not
+  a display proof: atomic repaint reached `ok=160 failed=0` and frame count `2`,
+  Clear recovered to stock Android, but no built-in text or sustained
+  `num_bl_frames` was proven.
 - Treat P-LAVENDER `stallion` stock Android facts as real for serial/product
   routing, but still block boot images and D6 probes until the official restore
   bundle and bootloader-side facts are captured.
