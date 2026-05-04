@@ -61,6 +61,19 @@ sha256=51a2195a634871545c5926c1ebf50ced0da6fa4fa84187634667ed94fab74f83
 path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-clear-drm-rm69260-sgm-force-hid-060c\boot.img
 ```
 
+Current-stock alternate, built and staged 2026-05-04T00:01:55Z:
+
+```text
+label=bootimg-d6-pink-current-rm69260-sgm-force-hid-060c
+stock_input_sha256=ff00a9bb6341ecfc4705e8a942e2b57d0b8077400262c174e6c8eb2e8e1adf87
+boot_img_sha256=bd334a2490a62f076d9f745bc4b39faff9a7544de5b739ab59ccff338cb9102e
+manifest_sha256=c3b51e2d5444538b44bfd8e95d0140e00d2594d529c809a560ca1a0a6b290f43
+windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\bootimg-d6-pink-current-rm69260-sgm-force-hid-060c\boot.img
+run_note=docs/d6-fleet/runs/20260504T000155Z-n-pink-current-stock-060c-build-001.md
+```
+
+Prefer the historical `060c` image for the first camera repeat because it is the image tied to the prior transient rainbow observation. Use the current-stock alternate only as a separate follow-up run after a clean historical repeat or a board decision to prioritize stock-input cleanliness over exact reproduction.
+
 ## Command
 
 Run only after the board claims and local lock are in place.

@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-03T23:41:59Z
+Updated: 2026-05-04T00:01:55Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -21,7 +21,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 
 ## Next Work
 
-- Next unattended: none for the queued `060c` repeat; the Windows artifact exists and its SHA is verified.
+- Next unattended: none for the queued historical `060c` repeat; both the historical and current-stock rebuilt `060c` boot images exist in the Windows probe inbox and their SHA-256 values are verified.
 - Next semi-attended: installed `boot_a` flash/restore drill for a prebuilt no-handoff or persistence candidate only after a capsule names the image hash, expected fastboot/Android result, restore image, and automatic rollback.
 - Next attended: run `n-pink-sgm-force-060c-repeat-camera` to repeat the only Pink transient-visible image with camera/operator capture; hub-from-start, service-tool/EDL recovery, and first Pink metadata destructive write remain separate later gates.
 - Next aggressive/sacrificial: installed `boot_a` no-handoff and early metadata/rootfs validation that de-risks the final Clear route, provided the run has a fresh readiness capture, recovery path, board claim, and operator/semi-attended approval.
@@ -39,6 +39,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-03T23:30:38Z | `n-pink-stock-usb-oracle-001` | positive stock oracle, no flash | `docs/d6-fleet/runs/20260503T232953Z-n-pink-stock-usb-oracle-001.md` | Stock Android capture passed; Pink stayed serial-pinned on Windows bench, slot `_a`, `ufp`/`sink`/`device`, with no same-boot host/control proof. |
 | 2026-05-03T23:37:42Z | `n-pink-static-candidate-audit-001` | positive static audit, no phone | `docs/d6-fleet/runs/20260503T233742Z-n-pink-static-candidate-audit-001.md` | Existing bare metadata-write and keyboard-host evidence images are not acceptable next-run inputs; current-stock rebuild/capsule is the next safe unattended step. |
 | 2026-05-03T23:40:30Z | `n-pink-sgm-force-060c-repeat-camera` | queued attended capsule, artifact staged | `docs/d6-fleet/runs/20260503T234030Z-n-pink-sgm-force-060c-repeat-camera.md` | Names the previously transient-visible `060c` image; Windows artifact exists and SHA `51a2195a634871545c5926c1ebf50ced0da6fa4fa84187634667ed94fab74f83` is verified, with operator/camera proof and stock restore gates still required. |
+| 2026-05-04T00:01:55Z | `n-pink-current-stock-060c-build-001` | positive build/stage, no phone | `docs/d6-fleet/runs/20260504T000155Z-n-pink-current-stock-060c-build-001.md` | Built clean current-Pink-stock `060c` alternate on Builder 2; staged on Windows with SHA `bd334a2490a62f076d9f745bc4b39faff9a7544de5b739ab59ccff338cb9102e`. |
 
 ## Risks
 
