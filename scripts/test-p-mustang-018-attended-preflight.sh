@@ -150,6 +150,7 @@ run_case() {
     local actual_status
     local actual_gap_count
     local actual_gaps
+    local actual_claim_plan_command
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status"
@@ -175,9 +176,11 @@ run_case() {
     actual_status="$(summary_value mustang_018_attended_preflight_status "$status_file")"
     actual_gap_count="$(summary_value mustang_018_attended_preflight_gap_count "$status_file")"
     actual_gaps="$(summary_value mustang_018_attended_preflight_gaps "$status_file")"
+    actual_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
 
     assert_eq "$name status" "$expected_status" "$actual_status"
     assert_eq "$name gap count" "$expected_gap_count" "$actual_gap_count"
+    assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
     if [ -n "$expected_gap" ]; then
         assert_contains "$name gaps" "$expected_gap" "$actual_gaps"
     fi
