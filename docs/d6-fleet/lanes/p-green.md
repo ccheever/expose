@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-03T23:59:41Z
+Updated: 2026-05-04T00:05:20Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -49,6 +49,7 @@ only after admission and a short qualification phase.
 | 2026-05-03T23:54:09Z | restore-run reviewer | ready | `scripts/review-pixel-10-pro-xl-restore-run.sh` | Added a serial/product/checksum/transcript reviewer for the P-GREEN official restore proof; `bash -n` passed and a synthetic restore-run fixture returned `result=PASS` |
 | 2026-05-03T23:57:19Z | Pixel D6 rootfs bundle reviewer | pass, host-side | `docs/d6-fleet/runs/20260503T235719Z-p-green-rootfs-bundle-review.md` | Added and ran `scripts/review-pixel-d6-metadata-rootfs-bundle.sh` against the staged bundle; reviewer returned `pass_count=38`, `gap_count=0`, `result=PASS`; no phone commands or destructive-write authorization |
 | 2026-05-03T23:59:41Z | bootloader-state reviewer | ready | `docs/d6-fleet/runs/20260503T235941Z-p-green-bootloader-state-reviewer.md` | Added `scripts/review-pixel-10-pro-xl-bootloader-state.sh` for Green locked/unlocked bootloader bundles; `bash -n` passed and synthetic locked-baseline fixture returned `pass_count=35`, `gap_count=0`, `result=PASS`; unlock capsule now leaves pre-unlock capture in bootloader before `fastboot flashing unlock` |
+| 2026-05-04T00:05:20Z | operator action queue | ready | `docs/d6-fleet/operator-action-log.md` | Split the Green operator queue into concrete baseline, unlock/restore, qualification-smoke, and powered-hub handoff actions with explicit preconditions and observation/button requirements |
 
 ## Risks
 
