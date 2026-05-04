@@ -181,6 +181,13 @@ write_progress() {
         echo "mustang_018_claim_plan_command=${last_mustang_018_claim_plan_command:-missing}"
         echo "mustang_018_wakeup_packet_command=${last_mustang_018_wakeup_packet_command:-missing}"
         echo "mustang_018_build_machine_wakeup_packet_command=${last_mustang_018_build_machine_wakeup_packet_command:-missing}"
+        echo "mustang_018_build_machine_wakeup_authoritative_summary=${last_mustang_018_build_machine_wakeup_authoritative_summary:-missing}"
+        echo "mustang_018_build_machine_wakeup_summary=${last_mustang_018_build_machine_wakeup_summary:-missing}"
+        echo "mustang_018_build_machine_wakeup_summary_source=${last_mustang_018_build_machine_wakeup_summary_source:-missing}"
+        echo "mustang_018_build_machine_wakeup_summary_kind=${last_mustang_018_build_machine_wakeup_summary_kind:-missing}"
+        echo "mustang_018_build_machine_wakeup_freshness_result=${last_mustang_018_build_machine_wakeup_freshness_result:-missing}"
+        echo "mustang_018_build_machine_wakeup_freshness_gap_count=${last_mustang_018_build_machine_wakeup_freshness_gap_count:-missing}"
+        echo "mustang_018_build_machine_wakeup_freshness_gaps=${last_mustang_018_build_machine_wakeup_freshness_gaps:-missing}"
         echo "mustang_018_preflight_ready_check=${last_mustang_018_preflight_ready_check:-missing}"
         echo "mustang_018_review_packet_status=${last_mustang_018_review_packet_status:-missing}"
         echo "mustang_018_review_packet_result=${last_mustang_018_review_packet_result:-missing}"
@@ -277,6 +284,13 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_claim_plan_command "${last_mustang_018_claim_plan_command:-missing}"
     summary_set final_mustang_018_wakeup_packet_command "${last_mustang_018_wakeup_packet_command:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_packet_command "${last_mustang_018_build_machine_wakeup_packet_command:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_authoritative_summary "${last_mustang_018_build_machine_wakeup_authoritative_summary:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_summary "${last_mustang_018_build_machine_wakeup_summary:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_summary_source "${last_mustang_018_build_machine_wakeup_summary_source:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_summary_kind "${last_mustang_018_build_machine_wakeup_summary_kind:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_freshness_result "${last_mustang_018_build_machine_wakeup_freshness_result:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_freshness_gap_count "${last_mustang_018_build_machine_wakeup_freshness_gap_count:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_freshness_gaps "${last_mustang_018_build_machine_wakeup_freshness_gaps:-missing}"
     summary_set final_mustang_018_preflight_ready_check "${last_mustang_018_preflight_ready_check:-missing}"
     summary_set final_mustang_018_review_packet_status "${last_mustang_018_review_packet_status:-missing}"
     summary_set final_mustang_018_review_packet_result "${last_mustang_018_review_packet_result:-missing}"
@@ -383,6 +397,13 @@ run_status_change_command() {
         P_MUSTANG_018_CLAIM_PLAN_COMMAND="$last_mustang_018_claim_plan_command" \
         P_MUSTANG_018_WAKEUP_PACKET_COMMAND="$last_mustang_018_wakeup_packet_command" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND="$last_mustang_018_build_machine_wakeup_packet_command" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_AUTHORITATIVE_SUMMARY="$last_mustang_018_build_machine_wakeup_authoritative_summary" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_SUMMARY="$last_mustang_018_build_machine_wakeup_summary" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_SUMMARY_SOURCE="$last_mustang_018_build_machine_wakeup_summary_source" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_SUMMARY_KIND="$last_mustang_018_build_machine_wakeup_summary_kind" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_RESULT="$last_mustang_018_build_machine_wakeup_freshness_result" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_GAP_COUNT="$last_mustang_018_build_machine_wakeup_freshness_gap_count" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_GAPS="$last_mustang_018_build_machine_wakeup_freshness_gaps" \
         P_MUSTANG_018_PREFLIGHT_READY_CHECK="$last_mustang_018_preflight_ready_check" \
         P_MUSTANG_018_REVIEW_PACKET_STATUS="$last_mustang_018_review_packet_status" \
         P_MUSTANG_018_REVIEW_PACKET_RESULT="$last_mustang_018_review_packet_result" \
@@ -517,6 +538,13 @@ last_mustang_018_attended_execute_command=missing
 last_mustang_018_claim_plan_command=missing
 last_mustang_018_wakeup_packet_command=missing
 last_mustang_018_build_machine_wakeup_packet_command=missing
+last_mustang_018_build_machine_wakeup_authoritative_summary=missing
+last_mustang_018_build_machine_wakeup_summary=missing
+last_mustang_018_build_machine_wakeup_summary_source=missing
+last_mustang_018_build_machine_wakeup_summary_kind=missing
+last_mustang_018_build_machine_wakeup_freshness_result=missing
+last_mustang_018_build_machine_wakeup_freshness_gap_count=missing
+last_mustang_018_build_machine_wakeup_freshness_gaps=missing
 last_mustang_018_preflight_ready_check=missing
 last_mustang_018_review_packet_status=missing
 last_mustang_018_review_packet_result=missing
@@ -620,6 +648,13 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_claim_plan_command="$(summary_value mustang_018_claim_plan_command "$status_file")"
         last_mustang_018_wakeup_packet_command="$(summary_value mustang_018_wakeup_packet_command "$status_file")"
         last_mustang_018_build_machine_wakeup_packet_command="$(summary_value mustang_018_build_machine_wakeup_packet_command "$status_file")"
+        last_mustang_018_build_machine_wakeup_authoritative_summary="$(summary_value mustang_018_build_machine_wakeup_authoritative_summary "$status_file")"
+        last_mustang_018_build_machine_wakeup_summary="$(summary_value mustang_018_build_machine_wakeup_summary "$status_file")"
+        last_mustang_018_build_machine_wakeup_summary_source="$(summary_value mustang_018_build_machine_wakeup_summary_source "$status_file")"
+        last_mustang_018_build_machine_wakeup_summary_kind="$(summary_value mustang_018_build_machine_wakeup_summary_kind "$status_file")"
+        last_mustang_018_build_machine_wakeup_freshness_result="$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
+        last_mustang_018_build_machine_wakeup_freshness_gap_count="$(summary_value mustang_018_build_machine_wakeup_freshness_gap_count "$status_file")"
+        last_mustang_018_build_machine_wakeup_freshness_gaps="$(summary_value mustang_018_build_machine_wakeup_freshness_gaps "$status_file")"
         last_mustang_018_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
         last_mustang_018_review_packet_status="$(summary_value mustang_018_review_packet_status "$status_file")"
         last_mustang_018_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
@@ -706,6 +741,13 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_claim_plan_command=missing
         last_mustang_018_wakeup_packet_command=missing
         last_mustang_018_build_machine_wakeup_packet_command=missing
+        last_mustang_018_build_machine_wakeup_authoritative_summary=missing
+        last_mustang_018_build_machine_wakeup_summary=missing
+        last_mustang_018_build_machine_wakeup_summary_source=missing
+        last_mustang_018_build_machine_wakeup_summary_kind=missing
+        last_mustang_018_build_machine_wakeup_freshness_result=missing
+        last_mustang_018_build_machine_wakeup_freshness_gap_count=missing
+        last_mustang_018_build_machine_wakeup_freshness_gaps=missing
         last_mustang_018_preflight_ready_check=missing
         last_mustang_018_review_packet_status=missing
         last_mustang_018_review_packet_result=missing
