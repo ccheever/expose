@@ -170,6 +170,10 @@ write_progress() {
         echo "mustang_018_attended_preflight_status=${last_mustang_018_attended_preflight_status:-missing}"
         echo "mustang_018_attended_preflight_gap_count=${last_mustang_018_attended_preflight_gap_count:-missing}"
         echo "mustang_018_attended_preflight_gaps=${last_mustang_018_attended_preflight_gaps:-missing}"
+        echo "mustang_018_required_board_resources=${last_mustang_018_required_board_resources:-missing}"
+        echo "mustang_018_required_lock_resources=${last_mustang_018_required_lock_resources:-missing}"
+        echo "mustang_018_attended_execute_command=${last_mustang_018_attended_execute_command:-missing}"
+        echo "mustang_018_preflight_ready_check=${last_mustang_018_preflight_ready_check:-missing}"
         echo "mustang_018_probe_boot_status=${last_mustang_018_probe_boot_status:-missing}"
         echo "mustang_018_probe_boot_policy=${last_mustang_018_probe_boot_policy:-missing}"
         echo "mustang_018_probe_boot_policy_status=${last_mustang_018_probe_boot_policy_status:-missing}"
@@ -236,6 +240,10 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_attended_preflight_status "${last_mustang_018_attended_preflight_status:-missing}"
     summary_set final_mustang_018_attended_preflight_gap_count "${last_mustang_018_attended_preflight_gap_count:-missing}"
     summary_set final_mustang_018_attended_preflight_gaps "${last_mustang_018_attended_preflight_gaps:-missing}"
+    summary_set final_mustang_018_required_board_resources "${last_mustang_018_required_board_resources:-missing}"
+    summary_set final_mustang_018_required_lock_resources "${last_mustang_018_required_lock_resources:-missing}"
+    summary_set final_mustang_018_attended_execute_command "${last_mustang_018_attended_execute_command:-missing}"
+    summary_set final_mustang_018_preflight_ready_check "${last_mustang_018_preflight_ready_check:-missing}"
     summary_set final_mustang_018_probe_boot_status "${last_mustang_018_probe_boot_status:-missing}"
     summary_set final_mustang_018_probe_boot_policy "${last_mustang_018_probe_boot_policy:-missing}"
     summary_set final_mustang_018_probe_boot_policy_status "${last_mustang_018_probe_boot_policy_status:-missing}"
@@ -293,6 +301,10 @@ run_status_change_command() {
         P_MUSTANG_018_ATTENDED_PREFLIGHT_STATUS="$last_mustang_018_attended_preflight_status" \
         P_MUSTANG_018_ATTENDED_PREFLIGHT_GAP_COUNT="$last_mustang_018_attended_preflight_gap_count" \
         P_MUSTANG_018_ATTENDED_PREFLIGHT_GAPS="$last_mustang_018_attended_preflight_gaps" \
+        P_MUSTANG_018_REQUIRED_BOARD_RESOURCES="$last_mustang_018_required_board_resources" \
+        P_MUSTANG_018_REQUIRED_LOCK_RESOURCES="$last_mustang_018_required_lock_resources" \
+        P_MUSTANG_018_ATTENDED_EXECUTE_COMMAND="$last_mustang_018_attended_execute_command" \
+        P_MUSTANG_018_PREFLIGHT_READY_CHECK="$last_mustang_018_preflight_ready_check" \
         P_MUSTANG_018_PROBE_BOOT_STATUS="$last_mustang_018_probe_boot_status" \
         P_MUSTANG_018_PROBE_BOOT_POLICY="$last_mustang_018_probe_boot_policy" \
         P_MUSTANG_018_PROBE_BOOT_POLICY_STATUS="$last_mustang_018_probe_boot_policy_status" \
@@ -399,6 +411,10 @@ last_mustang_018_gate_gap_count=missing
 last_mustang_018_attended_preflight_status=missing
 last_mustang_018_attended_preflight_gap_count=missing
 last_mustang_018_attended_preflight_gaps=missing
+last_mustang_018_required_board_resources=missing
+last_mustang_018_required_lock_resources=missing
+last_mustang_018_attended_execute_command=missing
+last_mustang_018_preflight_ready_check=missing
 last_mustang_018_probe_boot_status=missing
 last_mustang_018_probe_boot_policy=missing
 last_mustang_018_probe_boot_policy_status=missing
@@ -475,6 +491,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_attended_preflight_status="$(summary_value mustang_018_attended_preflight_status "$status_file")"
         last_mustang_018_attended_preflight_gap_count="$(summary_value mustang_018_attended_preflight_gap_count "$status_file")"
         last_mustang_018_attended_preflight_gaps="$(summary_value mustang_018_attended_preflight_gaps "$status_file")"
+        last_mustang_018_required_board_resources="$(summary_value mustang_018_required_board_resources "$status_file")"
+        last_mustang_018_required_lock_resources="$(summary_value mustang_018_required_lock_resources "$status_file")"
+        last_mustang_018_attended_execute_command="$(summary_value mustang_018_attended_execute_command "$status_file")"
+        last_mustang_018_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
         last_mustang_018_probe_boot_status="$(summary_value mustang_018_probe_boot_status "$status_file")"
         last_mustang_018_probe_boot_policy="$(summary_value mustang_018_probe_boot_policy "$status_file")"
         last_mustang_018_probe_boot_policy_status="$(summary_value mustang_018_probe_boot_policy_status "$status_file")"
@@ -536,6 +556,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_attended_preflight_status=missing
         last_mustang_018_attended_preflight_gap_count=missing
         last_mustang_018_attended_preflight_gaps=missing
+        last_mustang_018_required_board_resources=missing
+        last_mustang_018_required_lock_resources=missing
+        last_mustang_018_attended_execute_command=missing
+        last_mustang_018_preflight_ready_check=missing
         last_mustang_018_probe_boot_status=missing
         last_mustang_018_probe_boot_policy=missing
         last_mustang_018_probe_boot_policy_status=missing

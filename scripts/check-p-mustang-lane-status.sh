@@ -49,6 +49,10 @@ STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-status"
 STATUS_FILE=""
 CHECK_DEVICE=no
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
+MUSTANG_018_REQUIRED_BOARD_RESOURCES="operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write"
+MUSTANG_018_REQUIRED_LOCK_RESOURCES="build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write"
+MUSTANG_018_ATTENDED_EXECUTE_COMMAND="./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute"
+MUSTANG_018_PREFLIGHT_READY_CHECK="mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE"
 GREEN_SUPERVISOR_PROGRESS="${P_GREEN_SUPERVISOR_PROGRESS:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest-progress.txt}"
 GREEN_SUPERVISOR_SUMMARY="${P_GREEN_SUPERVISOR_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-postrestore-supervisor/latest/summary.txt}"
 GREEN_SUPERVISOR_MAX_AGE_SECONDS="${P_GREEN_SUPERVISOR_MAX_AGE_SECONDS:-900}"
@@ -437,6 +441,10 @@ else
     write_status mustang_018_lock_pixel-destructive-write_owner_file missing
 fi
 evaluate_mustang_018_attended_preflight
+write_status mustang_018_required_board_resources "$MUSTANG_018_REQUIRED_BOARD_RESOURCES"
+write_status mustang_018_required_lock_resources "$MUSTANG_018_REQUIRED_LOCK_RESOURCES"
+write_status mustang_018_attended_execute_command "$MUSTANG_018_ATTENDED_EXECUTE_COMMAND"
+write_status mustang_018_preflight_ready_check "$MUSTANG_018_PREFLIGHT_READY_CHECK"
 
 GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED="$(resolved_file "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY")"
 write_status green_module_bind_audit_018_summary "$GREEN_MODULE_BIND_AUDIT_018_SUMMARY_RESOLVED"
