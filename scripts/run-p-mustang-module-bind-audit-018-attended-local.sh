@@ -218,6 +218,11 @@ REMOTE_STATUS_KEYS=(
     p_mustang_stock_oracle_status
     probe_init_boot_status
     probe_boot_status
+    probe_boot_expected_sha256
+    probe_boot_actual_sha256
+    probe_boot_policy
+    probe_boot_force_usb_comm_capable
+    probe_boot_cmdline_append
     stock_init_boot_status
     artifact_sha256s_status
 )

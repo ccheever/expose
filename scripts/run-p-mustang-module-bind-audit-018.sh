@@ -62,8 +62,8 @@ ATTENDED_HUB_ACK=no
 P_MUSTANG_STOCK_ORACLE_SUMMARY="${P_MUSTANG_STOCK_ORACLE_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/stock-state/latest-p-mustang-stock-usb-oracle/summary.txt}"
 PROBE_INIT_BOOT_IMAGE="${PROBE_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/images/p-mustang-module-bind-audit-018-supplier-refresh/init_boot.img}"
 EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-308cfe6072debbbed585b8dede0e3b1dbd2a95f8ac270d9d17a12ed4b5d6e231}"
-PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-images/p-green-max77759-usbsw-builtin-initramfs-pmsg-poll-handoff-001/boot.img}"
-EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749}"
+PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img}"
+EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3}"
 STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img}"
 EXPECTED_STOCK_INIT_BOOT_SHA256="${EXPECTED_STOCK_INIT_BOOT_SHA256:-65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7}"
 SHA256SUMS_FILE="${SHA256SUMS_FILE:-$EXPOSE_BUILD_ROOT/images/p-mustang-module-bind-audit-018-supplier-refresh/SHA256SUMS}"
@@ -384,6 +384,96 @@ check_file_hash() {
     return 0
 }
 
+metadata_value_from_file() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$file" 2>/dev/null | tr -d '\r'
+}
+
+probe_boot_metadata_value() {
+    local key="$1"
+    local probe_boot_dir="${PROBE_BOOT_IMAGE%/*}"
+    local candidate
+    local value
+
+    for candidate in "$probe_boot_dir/manifest.txt" "$probe_boot_dir/inputs.txt"; do
+        [ -f "$candidate" ] || continue
+        value="$(metadata_value_from_file "$key" "$candidate")"
+        if [ -n "$value" ]; then
+            printf '%s\n' "$value"
+            return
+        fi
+    done
+}
+
+probe_boot_metadata_file() {
+    local probe_boot_dir="${PROBE_BOOT_IMAGE%/*}"
+    local candidate
+
+    for candidate in "$probe_boot_dir/manifest.txt" "$probe_boot_dir/inputs.txt"; do
+        if [ -f "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return
+        fi
+    done
+
+    printf 'missing\n'
+}
+
+record_probe_boot_metadata() {
+    local cmdline
+    local force_usb_comm_capable
+    local label
+    local policy
+
+    cmdline="$(probe_boot_metadata_value boot_cmdline_append)"
+    if [ -z "$cmdline" ]; then
+        cmdline="$(probe_boot_metadata_value output_cmdline)"
+    fi
+    label="$(probe_boot_metadata_value probe_label)"
+    if [ -z "$label" ]; then
+        label="$(probe_boot_metadata_value probe_tag)"
+    fi
+
+    if [ -z "$cmdline" ]; then
+        force_usb_comm_capable=unknown
+    else
+        case " $cmdline " in
+            *" tcpci_maxim.force_usb_comm_capable=1 "*)
+                force_usb_comm_capable=yes
+                ;;
+            *)
+                force_usb_comm_capable=no
+                ;;
+        esac
+    fi
+
+    case "$label:$force_usb_comm_capable" in
+        pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002:no)
+            policy=neutral_common_gki_no_force_usb_comm
+            ;;
+        p-green-max77759-usbsw-builtin-initramfs-pmsg-poll-handoff-001:yes)
+            policy=max77759_force_usb_comm_capable
+            ;;
+        *:yes)
+            policy=force_usb_comm_capable
+            ;;
+        *:no)
+            policy=no_force_usb_comm_capable
+            ;;
+        *)
+            policy=unknown_missing_probe_boot_cmdline
+            ;;
+    esac
+
+    summary_set probe_boot_metadata_file "$(probe_boot_metadata_file)"
+    summary_set probe_boot_label "${label:-missing}"
+    summary_set probe_boot_cmdline_append "${cmdline:-missing}"
+    summary_set probe_boot_force_usb_comm_capable "$force_usb_comm_capable"
+    summary_set probe_boot_policy "$policy"
+}
+
 check_stock_oracle() {
     local status=pass
     local value
@@ -507,6 +597,8 @@ GAP_COUNT=0
 if ! check_stock_oracle; then
     GAP_COUNT=$((GAP_COUNT + 1))
 fi
+
+record_probe_boot_metadata
 
 for spec in \
     "probe_init_boot:$PROBE_INIT_BOOT_IMAGE:$EXPECTED_PROBE_INIT_BOOT_SHA256" \
