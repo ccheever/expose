@@ -90,6 +90,8 @@ mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
+d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
+d6_audit_log=/tmp/fixture-d6-audit.txt
 STATUS
 exit 3
 EOF
@@ -134,6 +136,8 @@ assert_eq operator_blocker yes "$(summary_value operator_blocker "$SUMMARY")"
 assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
 assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
 assert_eq d6_gaps 25 "$(summary_value d6_audit_gap_count "$SUMMARY")"
+assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$SUMMARY")"
+assert_eq d6_log /tmp/fixture-d6-audit.txt "$(summary_value d6_audit_log "$SUMMARY")"
 assert_eq claim_source fixture-current-source-ref "$(summary_value claim_plan_source_ref "$SUMMARY")"
 assert_eq claim_since 2099-01-01T00:00:00Z "$(summary_value claim_plan_since_utc "$SUMMARY")"
 assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires_utc "$SUMMARY")"
@@ -147,6 +151,7 @@ assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires
 assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
 assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
+assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_input,rootfs_write_readback\`" "$HANDOFF"
 assert_file_contains handoff_execute "./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$HANDOFF"
 assert_file_contains claim_source "source_ref=fixture-current-source-ref" "$CLAIM_PLAN"
 assert_file_contains claim_board "required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$CLAIM_PLAN"

@@ -79,6 +79,17 @@ assert_value d6_manifest "$MANIFEST" "$status_file"
 assert_value d6_audit_result FAIL_D6_INCOMPLETE "$status_file"
 assert_value d6_audit_pass_count 5 "$status_file"
 assert_value d6_audit_gap_count 26 "$status_file"
+case "$(summary_value d6_audit_gap_keys "$status_file")" in
+    *manifest:keyboard_shell_input*|*rootfs_bundle_review*) ;;
+    *)
+        echo "FAIL d6_audit_gap_keys missing expected D6 gap names" >&2
+        exit 1
+        ;;
+esac
+[ -f "$(summary_value d6_audit_log "$status_file")" ] || {
+    echo "FAIL d6_audit_log missing" >&2
+    exit 1
+}
 assert_value d6_audit_exit_status 3 "$status_file"
 assert_value intake_result BLOCKED_NO_READY_GREEN_CANDIDATE "$status_file"
 

@@ -115,6 +115,8 @@ mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
+d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
+d6_audit_log=/tmp/fixture-d6-audit.txt
 STATUS
 exit 3
 EOF
@@ -161,6 +163,8 @@ assert_eq wakeup_cmd "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summa
 assert_eq build_machine_wakeup_cmd "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value remote_mustang_018_build_machine_wakeup_packet_command "$WRAPPER")"
 assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
 assert_eq d6_gaps 25 "$(summary_value remote_d6_audit_gap_count "$WRAPPER")"
+assert_eq d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$WRAPPER")"
+assert_eq d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$WRAPPER")"
 
 [ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }

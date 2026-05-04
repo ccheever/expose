@@ -250,6 +250,27 @@ parse_field() {
     ' "$file"
 }
 
+audit_gap_keys() {
+    local file="$1"
+
+    awk '
+        $1 == "GAP" {
+            if (out == "") {
+                out = $2
+            } else {
+                out = out "," $2
+            }
+        }
+        END {
+            if (out == "") {
+                print "none"
+            } else {
+                print out
+            }
+        }
+    ' "$file"
+}
+
 resolve_green_max77759_review_log() {
     local requested="$1"
     local fallback
@@ -531,6 +552,9 @@ d6_audit_result=skipped
 d6_audit_gap_count=skipped
 d6_audit_pass_count=skipped
 d6_audit_exit_status=skipped
+d6_audit_gap_keys=skipped
+d6_audit_log=skipped
+audit_out=""
 
 if [ "$skip_d6_audit" = yes ]; then
     status_line INFO d6_audit "skipped"
@@ -559,6 +583,7 @@ else
     d6_audit_result="$(parse_field "$audit_out" audit_result)"
     d6_audit_gap_count="$(parse_field "$audit_out" gap_count)"
     d6_audit_pass_count="$(parse_field "$audit_out" pass_count)"
+    d6_audit_gap_keys="$(audit_gap_keys "$audit_out")"
     if [ "$audit_rc" -eq 0 ] && [ "$d6_audit_result" = PASS_D6_COMPLETE ]; then
         status_line PASS d6_audit "pass_count=$d6_audit_pass_count gap_count=$d6_audit_gap_count result=$d6_audit_result"
     else
@@ -591,6 +616,7 @@ echo "gap_count=$gap_count"
 echo "info_count=$info_count"
 echo "artifact_gaps=$artifact_gaps"
 echo "gate_result=$gate_result"
+echo "d6_audit_gap_keys=$d6_audit_gap_keys"
 
 finish() {
     local result="$1"
@@ -600,6 +626,10 @@ finish() {
 
     if [ -n "$status_file" ]; then
         mkdir -p "$(dirname "$status_file")"
+        if [ -n "$audit_out" ] && [ -f "$audit_out" ]; then
+            d6_audit_log="$(dirname "$status_file")/d6-audit.txt"
+            cp "$audit_out" "$d6_audit_log"
+        fi
         {
             echo "created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "repo_root=$REPO_ROOT"
@@ -645,6 +675,8 @@ finish() {
             echo "d6_audit_result=$d6_audit_result"
             echo "d6_audit_pass_count=$d6_audit_pass_count"
             echo "d6_audit_gap_count=$d6_audit_gap_count"
+            echo "d6_audit_gap_keys=$d6_audit_gap_keys"
+            echo "d6_audit_log=$d6_audit_log"
             echo "d6_audit_exit_status=$d6_audit_exit_status"
             echo "intake_result=$result"
             echo "exit_status=$rc"

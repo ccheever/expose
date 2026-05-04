@@ -847,6 +847,8 @@ write_status green_max77759_review_candidate_usb_comm_true "$(summary_value gree
 write_status green_max77759_review_passed "$(summary_value green_max77759_review_passed "$INTAKE_STATUS_FILE")"
 write_status d6_audit_result "$(summary_value d6_audit_result "$INTAKE_STATUS_FILE")"
 write_status d6_audit_gap_count "$(summary_value d6_audit_gap_count "$INTAKE_STATUS_FILE")"
+write_status d6_audit_gap_keys "$(summary_value_or_missing d6_audit_gap_keys "$INTAKE_STATUS_FILE")"
+write_status d6_audit_log "$(summary_value_or_missing d6_audit_log "$INTAKE_STATUS_FILE")"
 write_status d6_audit_pass_count "$(summary_value d6_audit_pass_count "$INTAKE_STATUS_FILE")"
 write_status d6_audit_exit_status "$(summary_value d6_audit_exit_status "$INTAKE_STATUS_FILE")"
 

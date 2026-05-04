@@ -56,6 +56,8 @@ SOURCE_REF_SUMMARY="$TMP_ROOT/source-ref-summary.txt"
     echo "mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute"
     echo "d6_audit_result=FAIL_D6_INCOMPLETE"
     echo "d6_audit_gap_count=29"
+    echo "d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+    echo "d6_audit_log=/tmp/fixture-d6-audit.txt"
 } >"$BLOCKED_STATUS"
 
 "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" "$BLOCKED_STATUS" >"$BLOCKED_SUMMARY"
@@ -74,6 +76,8 @@ assert_eq blocked_claim "./scripts/print-p-mustang-018-claim-plan.sh" "$(summary
 assert_eq blocked_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value wakeup_packet_command "$BLOCKED_SUMMARY")"
 assert_eq blocked_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value build_machine_wakeup_packet_command "$BLOCKED_SUMMARY")"
 assert_eq blocked_d6 29 "$(summary_value d6_audit_gap_count "$BLOCKED_SUMMARY")"
+assert_eq blocked_d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$BLOCKED_SUMMARY")"
+assert_eq blocked_d6_log /tmp/fixture-d6-audit.txt "$(summary_value d6_audit_log "$BLOCKED_SUMMARY")"
 
 {
     echo "final_lane_status=READY_FOR_018_ATTENDED_EXECUTE"
@@ -102,6 +106,8 @@ assert_eq blocked_d6 29 "$(summary_value d6_audit_gap_count "$BLOCKED_SUMMARY")"
     echo "final_mustang_018_review_packet_remote_summary=/tmp/synthetic/review-packets/20990101T000000Z/summary.txt"
     echo "final_d6_audit_result=FAIL_D6_INCOMPLETE"
     echo "final_d6_audit_gap_count=29"
+    echo "final_d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+    echo "final_d6_audit_log=/tmp/fixture-d6-audit.txt"
 } >"$READY_STATUS"
 
 "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" "$READY_STATUS" >"$READY_SUMMARY"
@@ -141,6 +147,8 @@ assert_eq ready_review_auth no "$(summary_value mustang_018_review_packet_phone_
     echo "mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute"
     echo "d6_audit_result=FAIL_D6_INCOMPLETE"
     echo "d6_audit_gap_count=25"
+    echo "d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback"
+    echo "d6_audit_log=/tmp/fixture-d6-audit.txt"
 } >"$SOURCE_REF_STATUS"
 
 "$REPO_ROOT/scripts/summarize-p-mustang-018-blocker.sh" "$SOURCE_REF_STATUS" >"$SOURCE_REF_SUMMARY"

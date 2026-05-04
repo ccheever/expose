@@ -202,6 +202,8 @@ source_ref_status="$(value_or_missing mustang_018_source_ref_status "$STATUS_FIL
 summary_source_ref="$(value_or_missing mustang_018_summary_source_ref "$STATUS_FILE")"
 d6_audit_result="$(value_or_missing d6_audit_result "$STATUS_FILE")"
 d6_audit_gap_count="$(value_or_missing d6_audit_gap_count "$STATUS_FILE")"
+d6_audit_gap_keys="$(value_or_missing d6_audit_gap_keys "$STATUS_FILE")"
+d6_audit_log="$(value_or_missing d6_audit_log "$STATUS_FILE")"
 blocker_result="$(value_or_missing summary_result "$BLOCKER_FILE")"
 operator_blocker="$(value_or_missing operator_blocker "$BLOCKER_FILE")"
 gate_blocker="$(value_or_missing gate_blocker "$BLOCKER_FILE")"
@@ -259,6 +261,8 @@ fi
     echo "blocker_count=$blocker_count"
     echo "d6_audit_result=$d6_audit_result"
     echo "d6_audit_gap_count=$d6_audit_gap_count"
+    echo "d6_audit_gap_keys=$d6_audit_gap_keys"
+    echo "d6_audit_log=$d6_audit_log"
     echo "claim_plan_source_ref=$claim_source_ref"
     echo "claim_plan_source_ref_status=$claim_source_ref_status"
     echo "claim_plan_since_utc=$claim_since"
@@ -298,6 +302,8 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Source ref: \`$source_ref\`
 - Source-ref blocker: \`$source_ref_blocker\` (\`$source_ref_blockers\`)
 - D6 audit: \`$d6_audit_result\` / gaps \`$d6_audit_gap_count\`
+- D6 gap keys: \`$d6_audit_gap_keys\`
+- D6 audit log: \`$d6_audit_log\`
 
 ## Blockers
 
