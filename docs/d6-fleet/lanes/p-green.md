@@ -1,6 +1,6 @@
 # P-GREEN: Pixel 10 Pro XL Green
 
-Updated: 2026-05-04T01:08:23Z
+Updated: 2026-05-04T01:12:59Z
 Agent: Codex P-GREEN
 
 ## Current State
@@ -13,7 +13,7 @@ Agent: Codex P-GREEN
 - D-level reached: admission, locked bootloader baseline, and reviewed official restore transcript; host-only MAX77759 boot and `init_boot` artifacts packaged; no D6 probe authorized on this physical unit
 - Risk role: sacrificial-after-admission
 - Restore path: official CP1A.260405.005 restore transcript reviewed PASS on this physical unit; post-restore stock Android and unlocked bootloader recaptures still pending
-- Last known transport state: after restore, Green briefly appeared in ADB as `device` but never accepted shell; by 2026-05-04T01:08:23Z it was absent from ADB and fastboot on `build-machine`
+- Last known transport state: after restore, Green briefly appeared in ADB as `device` but never accepted shell; by 2026-05-04T01:12:59Z it was absent from ADB and fastboot on `build-machine`
 
 ## Current Blocker
 
@@ -26,7 +26,7 @@ or manually placed in bootloader before the restore capsule can be fully closed.
 ## Next Work
 
 - Next unattended: no further phone work while operator is away; continue host-side Pixel rootfs planning, wrapper review, and Green MAX77759 run-capsule preparation without touching the phone.
-- Next semi-attended: reconnect Green after setup/USB-debugging authorization, or place it in bootloader manually, then capture post-restore stock and unlocked bootloader state.
+- Next semi-attended: reconnect Green after setup/USB-debugging authorization, or place it in bootloader manually, then run `scripts/recapture-p-green-post-restore-state.sh --execute` to capture post-restore stock and unlocked bootloader state.
 - Next attended: after post-restore recaptures pass, run the qualification smoke; be ready for Power+Volume Down only if automatic stock `init_boot` restore does not return Android.
 - Next aggressive/sacrificial: after admission and qualification, persistent `init_boot`, direct role/VBUS/xHCI, and early Pixel storage/rootfs experiments that Porcelain should not take.
 - Candidate sacrificial handoff from P-MUSTANG: 017 classified the exact root-hubs/non-none-orientation/no-downstream split, so P-GREEN owns the next risky Pixel USB variable after admission: source-backed MAX77759 USB data-switch enablement through the TCPCI driver path.
@@ -59,6 +59,7 @@ or manually placed in bootloader before the restore capsule can be fully closed.
 | 2026-05-04T00:37:55Z | MAX77759 boot image packaging | build-only | `docs/d6-fleet/runs/20260504T003755Z-p-green-max77759-boot-image-packaging.md` | Combined the patched MAX77759 common/GKI config with the Pixel built-in-initramfs boot-image builder and `tcpci_maxim.force_usb_comm_capable=1`; `boot.img` sha256 `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`, `Image.lz4` sha256 `a00d95ea19f3392262ca561695cc74ef1f0e2bb31ae26f45798ae92964ca6d35`; config check found `CONFIG_INITRAMFS_SOURCE` and `CONFIG_TYPEC_TCPCI_MAXIM=y`; not phone-approved |
 | 2026-05-04T00:45:35Z | unlock and official restore proof | restore-reviewed, recapture pending | `docs/d6-fleet/runs/20260504T004443Z-p-green-unlock-restore-proof-run.md` | Operator confirmed `fastboot flashing unlock`; fastboot then reported `unlocked=yes`; serial-pinned CP1A.260405.005 factory restore run `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/restore-runs/20260504T004535Z` reviewed `pass_count=16`, `gap_count=0`, `result=PASS`; Green was absent from ADB/fastboot by 2026-05-04T00:58:09Z, so post-restore stock and unlocked bootloader recaptures are still pending |
 | 2026-05-04T01:01:26Z | MAX77759 init_boot wrapper packaging | build-only | `docs/d6-fleet/runs/20260504T010126Z-p-green-max77759-init-boot-wrapper-build.md` | Built future attended no-handoff wrapper `init_boot.img` sha256 `e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0`, paired with MAX77759 `boot.img` sha256 `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`; load list has 115 stock vendor_kernel_boot modules and the wrapper embeds 18 supplemental display/keyboard modules; not phone-approved until Green post-restore recaptures, qualification smoke, and attended hub claim pass |
+| 2026-05-04T01:12:59Z | post-restore recapture helper | ready, dry-run absent | `docs/d6-fleet/runs/20260504T011259Z-p-green-postrestore-recapture-helper.md` | Added `scripts/recapture-p-green-post-restore-state.sh`; default dry-run records transports only and reported Green absent, while `--execute` will serial-pin Green and run the pending stock Android plus unlocked bootloader recaptures when the phone is reconnected/authorized or manually placed in bootloader |
 
 ## Risks
 

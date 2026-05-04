@@ -85,3 +85,17 @@ enough for:
 
 Until those recaptures are complete, do not run the P-GREEN qualification smoke
 or any MAX77759, role/VBUS, or rootfs probe.
+
+The guarded recapture runner added in
+`docs/d6-fleet/runs/20260504T011259Z-p-green-postrestore-recapture-helper.md`
+is the preferred closeout path when Green returns:
+
+```sh
+cd /home/ccheever/projects/expose-p-green-main
+
+ANDROID_SERIAL=63180DLCQ000AN \
+FASTBOOT_SERIAL=63180DLCQ000AN \
+EXPECTED_ADB_PRODUCT=mustang \
+EXPECTED_FASTBOOT_PRODUCT=mustang \
+./scripts/recapture-p-green-post-restore-state.sh --execute
+```
