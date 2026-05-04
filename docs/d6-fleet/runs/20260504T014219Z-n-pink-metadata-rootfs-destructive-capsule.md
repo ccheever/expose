@@ -37,6 +37,7 @@ future_windows_path=C:\Users\cchee\projects\expose\roms-etc\nothing-probe-inbox\
 build_note=docs/d6-fleet/runs/20260504T012325Z-n-pink-d6-metadata-rootfs-shell-build-001.md
 rootfs_bundle=/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-rootfs-bundles/20260504T012450Z-n-pink-d6-metadata-rootfs-001
 rootfs_bundle_review=PASS pass_count=37 gap_count=0
+currentness_audit=docs/d6-fleet/runs/20260504T031111Z-n-pink-metadata-rootfs-currentness-audit.md
 target_partition=/dev/block/by-name/metadata
 target_mount=/expose-metadata
 target_dir=/expose-metadata/d6
