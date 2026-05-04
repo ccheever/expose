@@ -39,6 +39,13 @@ write_review() {
         echo "deferred_probe_listed=${5:-no}"
         echo "waiting_supplier_active=${6:-no}"
         echo "dp_altmode_active=${7:-no}"
+        echo "regulator_class_present=${8:-missing}"
+        echo "regulator_2_present=${9:-missing}"
+        echo "fixed_usb_vreg_paths=${10:-missing}"
+        echo "usb_power_uevent_present=${11:-missing}"
+        echo "tcpm_power_uevent_present=${12:-missing}"
+        echo "usb_voltage_current_present=${13:-missing}"
+        echo "tcpm_voltage_current_present=${14:-missing}"
     } >"$path"
 }
 
@@ -111,6 +118,31 @@ expect_packet review_gaps 1 BLOCKED_REVIEW_GAPS 1 \
 
 expect_packet inconclusive_source_review 3 BLOCKED_INCONCLUSIVE_SOURCE_REVIEW 0 \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_INCONCLUSIVE_REVIEW yes yes yes yes no no no no yes no no no no
+
+expect_packet power_regulator_summary 0 READY_POWER_TCPCI_CHAIN_FIX 0 \
+    PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no no no no no no no yes no yes yes
+
+POWER_PACKET="$TMP_ROOT/power_regulator_summary.packet/summary.txt"
+if [ "$(summary_value power_refresh_fields_present "$POWER_PACKET")" != yes ]; then
+    echo "FAIL power_regulator_summary power_refresh_fields_present should be yes" >&2
+    cat "$POWER_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value next_candidate "$POWER_PACKET")" != pixel_power_supply_regulator_bind_followup ]; then
+    echo "FAIL power_regulator_summary next_candidate mismatch" >&2
+    cat "$POWER_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value regulator_class_present "$POWER_PACKET")" != no ]; then
+    echo "FAIL power_regulator_summary regulator_class_present mismatch" >&2
+    cat "$POWER_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value tcpm_power_uevent_present "$POWER_PACKET")" != no ]; then
+    echo "FAIL power_regulator_summary tcpm_power_uevent_present mismatch" >&2
+    cat "$POWER_PACKET" >&2
+    exit 1
+fi
 
 DEFAULT_REVIEW="$TMP_ROOT/default.review.fixture"
 DEFAULT_STDOUT="$TMP_ROOT/default.stdout"
