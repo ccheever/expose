@@ -60,7 +60,7 @@ artifact:
   image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img
   image_sha256: 38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3
   payload_paths:
-    - /home/ccheever/projects/expose/scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
   payload_sha256:
     - 9e63b2ac1d39178e24414c135f1088cff8daf7f67da6546965df971fd2f1ac31
   rc_files: []
@@ -100,7 +100,7 @@ classification_notes: Prepared only. Do not run until P-GREEN admission and rest
 
 ```sh
 ssh build-machine
-cd /home/ccheever/projects/expose
+cd /home/ccheever/projects/expose-p-green-main
 ANDROID_SERIAL=63180DLCQ000AN \
 FASTBOOT_SERIAL=63180DLCQ000AN \
 EXPECTED_ADB_PRODUCT=mustang \

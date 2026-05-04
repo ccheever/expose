@@ -51,8 +51,8 @@ artifact:
   image_path: ""
   image_sha256: ""
   payload_paths:
-    - /home/ccheever/projects/expose/scripts/capture-pixel-10-pro-xl-bootloader-state.sh
-    - /home/ccheever/projects/expose/scripts/review-pixel-10-pro-xl-bootloader-state.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/capture-pixel-10-pro-xl-bootloader-state.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/review-pixel-10-pro-xl-bootloader-state.sh
   payload_sha256: capture immediately before run
   rc_files: []
   module_lists: []
@@ -90,7 +90,7 @@ classification_notes: Not run while operator is away because LLP 0130's unattend
 
 ```sh
 ssh build-machine
-cd /home/ccheever/projects/expose
+cd /home/ccheever/projects/expose-p-green-main
 ANDROID_SERIAL=63180DLCQ000AN \
 FASTBOOT_SERIAL=63180DLCQ000AN \
 EXPECTED_ADB_PRODUCT=mustang \

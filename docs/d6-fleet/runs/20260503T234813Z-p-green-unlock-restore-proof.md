@@ -71,11 +71,11 @@ artifact:
   image_path: /home/ccheever/expose-build/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273
   image_sha256: 7d9d82730ac54306622ca666cd97cc13991a33c05983a9aa75b6b8d4d61f1ab1
   payload_paths:
-    - /home/ccheever/projects/expose/scripts/capture-pixel-10-pro-xl-bootloader-state.sh
-    - /home/ccheever/projects/expose/scripts/review-pixel-10-pro-xl-bootloader-state.sh
-    - /home/ccheever/projects/expose/scripts/restore-pixel-10-pro-xl-stock.sh
-    - /home/ccheever/projects/expose/scripts/review-pixel-10-pro-xl-restore-run.sh
-    - /home/ccheever/projects/expose/scripts/collect-pixel-10-pro-xl-device-info.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/capture-pixel-10-pro-xl-bootloader-state.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/review-pixel-10-pro-xl-bootloader-state.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/restore-pixel-10-pro-xl-stock.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/review-pixel-10-pro-xl-restore-run.sh
+    - /home/ccheever/projects/expose-p-green-main/scripts/collect-pixel-10-pro-xl-device-info.sh
   payload_sha256: capture immediately before run
   rc_files: []
   module_lists: []
@@ -118,7 +118,7 @@ classification_notes: This is an attended destructive stock-restore proof. It in
 Run on `build-machine` after taking board claims and lock files:
 
 ```sh
-cd /home/ccheever/projects/expose
+cd /home/ccheever/projects/expose-p-green-main
 
 ANDROID_SERIAL=63180DLCQ000AN \
 FASTBOOT_SERIAL=63180DLCQ000AN \
