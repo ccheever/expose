@@ -13,6 +13,8 @@ DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
 EXPECTED_LANE="${EXPECTED_LANE:-P-MUSTANG}"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 EXPECTED_PRODUCT="${EXPECTED_PRODUCT:-mustang}"
+EXPECTED_ROOTFS_SOURCE_REF="${EXPECTED_ROOTFS_SOURCE_REF:-}"
+EXPECTED_ROOTFS_DOC_PATH="${EXPECTED_ROOTFS_DOC_PATH:-}"
 AUDIT_USAGE_NAME="${AUDIT_USAGE_NAME:-$(basename "$0")}"
 
 usage() {
@@ -31,6 +33,10 @@ Options:
                             default: $DEFAULT_BASELINE_PREFIX
   --rootfs-bundle DIR      Optional host-side Pixel D6 metadata-rootfs bundle
   -h, --help               Show this help
+
+Environment:
+  EXPECTED_ROOTFS_SOURCE_REF Optional source_ref expected in the rootfs bundle.
+  EXPECTED_ROOTFS_DOC_PATH   Optional docs/rootfs_doc_path expected in the bundle.
 
 The manifest is intentionally explicit. A D6 claim should set these keys to
 yes only when the referenced evidence proves them on the expected lane:
@@ -364,6 +370,8 @@ if [ -n "$rootfs_bundle" ]; then
     EXPECTED_LANE="$EXPECTED_LANE" \
         EXPECTED_SERIAL="$EXPECTED_SERIAL" \
         EXPECTED_PRODUCT="$EXPECTED_PRODUCT" \
+        EXPECTED_SOURCE_REF="$EXPECTED_ROOTFS_SOURCE_REF" \
+        EXPECTED_ROOTFS_DOC_PATH="$EXPECTED_ROOTFS_DOC_PATH" \
         "$rootfs_reviewer" "$rootfs_bundle" >"$rootfs_review" 2>&1
     rootfs_rc=$?
     set -e

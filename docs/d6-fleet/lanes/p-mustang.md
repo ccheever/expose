@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T03:07:25Z
+Updated: 2026-05-04T03:11:38Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -79,6 +79,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T02:59:50Z | detached audio watcher restarted | active, current gate blocked | `docs/d6-fleet/runs/20260504T025939Z-p-mustang-detached-audio-watch-restarted.md` | Restarted detached local `screen` session `p-mustang-watch` so the active long-running watcher reports `green_status_source=supervisor_latest_progress`; first poll still reports `green_next_operator_action=enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader` |
 | 2026-05-04T03:05:24Z | Green D6 status fields | ready, current gate blocked | `docs/d6-fleet/runs/20260504T030524Z-p-mustang-green-d6-status-fields.md` | P-MUSTANG status and watcher output now carry Green's own `green_d6_audit_result=FAIL_D6_INCOMPLETE` and `green_d6_audit_gap_count=25` from the active Green supervisor while P-MUSTANG's own D6 audit remains `FAIL_D6_INCOMPLETE` with `gap_count=29` |
 | 2026-05-04T03:07:25Z | Green D6 audio watch active | active, current gate blocked | `docs/d6-fleet/runs/20260504T030717Z-p-mustang-green-d6-watch-active.md` | Restarted detached local `screen` session `p-mustang-watch` after commit `b4b862e`; first poll reports `green_d6_audit_gap_count=25`, P-MUSTANG `d6_audit_gap_count=29`, and the same Green USB authorization/bootloader operator action |
+| 2026-05-04T03:11:38Z | pinned rootfs bundle | ready, current gate blocked | `docs/d6-fleet/runs/20260504T031138Z-p-mustang-pinned-rootfs-bundle.md` | Rebuilt the P-MUSTANG metadata-rootfs bundle with pinned `source_ref=601d934caedf0c7d55796c519715fc37c4cd5dc5` and `rootfs_doc_path=docs/pixel-rootfs-target-decision.md`; reviewer returned `PASS`, but lane status still blocks with no ready Green candidate and P-MUSTANG D6 `gap_count=29` |
 
 ## Risks
 

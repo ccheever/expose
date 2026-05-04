@@ -11,11 +11,15 @@ EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 DEFAULT_EVIDENCE_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence"
 DEFAULT_BASELINE_DIR="$DEFAULT_EVIDENCE_ROOT/20260504T000514Z"
 DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
-DEFAULT_ROOTFS_BUNDLE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit"
+DEFAULT_ROOTFS_BUNDLE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T030851Z-p-mustang-d6-metadata-rootfs-pinned"
+DEFAULT_ROOTFS_SOURCE_REF="601d934caedf0c7d55796c519715fc37c4cd5dc5"
+DEFAULT_ROOTFS_DOC_PATH="docs/pixel-rootfs-target-decision.md"
 DEFAULT_GREEN_CHAIN_SUMMARY="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt"
 DEFAULT_GREEN_STATUS_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status/latest.txt"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
 EXPECTED_FINGERPRINT="${EXPECTED_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
+EXPECTED_ROOTFS_SOURCE_REF="${EXPECTED_ROOTFS_SOURCE_REF:-}"
+EXPECTED_ROOTFS_DOC_PATH="${EXPECTED_ROOTFS_DOC_PATH:-}"
 
 usage() {
     cat >&2 <<EOF
@@ -32,6 +36,9 @@ Options:
   --candidate-prefix NAME   Candidate filename stem when --candidate-dir is set
   --rootfs-bundle DIR       P-MUSTANG rootfs bundle for the D6 audit
                             default: $DEFAULT_ROOTFS_BUNDLE
+  EXPECTED_ROOTFS_SOURCE_REF/EXPECTED_ROOTFS_DOC_PATH env vars pin
+                            source/doc fields when reviewing the bundle;
+                            defaults are used for the default bundle.
   --green-chain-summary FILE Read P-GREEN qualification-chain status
                             default: $DEFAULT_GREEN_CHAIN_SUMMARY
   --green-status-file FILE  Read P-GREEN lane status checker output
@@ -61,6 +68,8 @@ baseline_prefix="$DEFAULT_BASELINE_PREFIX"
 candidate_dir=""
 candidate_prefix=""
 rootfs_bundle="$DEFAULT_ROOTFS_BUNDLE"
+rootfs_expected_source_ref="$EXPECTED_ROOTFS_SOURCE_REF"
+rootfs_expected_doc_path="$EXPECTED_ROOTFS_DOC_PATH"
 green_chain_summary="$DEFAULT_GREEN_CHAIN_SUMMARY"
 green_status_file="$DEFAULT_GREEN_STATUS_FILE"
 skip_green_chain=no
@@ -186,6 +195,11 @@ status_line() {
     esac
 }
 
+if [ "$rootfs_bundle" = "$DEFAULT_ROOTFS_BUNDLE" ]; then
+    rootfs_expected_source_ref="${rootfs_expected_source_ref:-$DEFAULT_ROOTFS_SOURCE_REF}"
+    rootfs_expected_doc_path="${rootfs_expected_doc_path:-$DEFAULT_ROOTFS_DOC_PATH}"
+fi
+
 parse_field() {
     local file="$1"
     local key="$2"
@@ -277,7 +291,11 @@ artifact_gaps=$((gap_count - artifact_gaps_before))
 if [ -x "$reviewer" ] && [ -d "$rootfs_bundle" ]; then
     rootfs_out="$tmp_dir/rootfs-review.txt"
     set +e
-    EXPECTED_LANE=P-MUSTANG EXPECTED_SERIAL="$EXPECTED_SERIAL" EXPECTED_PRODUCT=mustang \
+    EXPECTED_LANE=P-MUSTANG \
+        EXPECTED_SERIAL="$EXPECTED_SERIAL" \
+        EXPECTED_PRODUCT=mustang \
+        EXPECTED_SOURCE_REF="$rootfs_expected_source_ref" \
+        EXPECTED_ROOTFS_DOC_PATH="$rootfs_expected_doc_path" \
         "$reviewer" "$rootfs_bundle" >"$rootfs_out" 2>&1
     rootfs_rc=$?
     set -e
@@ -422,7 +440,9 @@ else
         audit_args+=(--rootfs-bundle "$rootfs_bundle")
     fi
     set +e
-    "$auditor" "${audit_args[@]}" >"$audit_out" 2>&1
+    EXPECTED_ROOTFS_SOURCE_REF="$rootfs_expected_source_ref" \
+        EXPECTED_ROOTFS_DOC_PATH="$rootfs_expected_doc_path" \
+        "$auditor" "${audit_args[@]}" >"$audit_out" 2>&1
     audit_rc=$?
     set -e
     d6_audit_exit_status="$audit_rc"
@@ -479,6 +499,8 @@ finish() {
             echo "candidate_dir=${candidate_dir:-scan}"
             echo "candidate_prefix=${candidate_prefix:-}"
             echo "rootfs_bundle=$rootfs_bundle"
+            echo "rootfs_expected_source_ref=$rootfs_expected_source_ref"
+            echo "rootfs_expected_doc_path=$rootfs_expected_doc_path"
             echo "green_chain_summary=$green_chain_summary"
             echo "green_chain_result=$green_chain_result"
             echo "green_recapture_result=$green_recapture_result"
