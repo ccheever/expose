@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T14:47:18Z
+Updated: 2026-05-04T14:51:37Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -132,6 +132,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T14:34:01Z | 018 review packet | ready, no phone run | `docs/d6-fleet/runs/20260504T143225Z-p-mustang-018-review-packet.md` | Added `scripts/review-p-mustang-018-and-plan-next.sh`, which runs the Porcelain 018 reviewer and next-action classifier into a single packet; local and build-machine synthetic tests cover supplier follow-up, review gaps, inconclusive source-review, and default `latest` packet output |
 | 2026-05-04T14:43:12Z | attended launcher review packet | ready, no phone run | `docs/d6-fleet/runs/20260504T144057Z-p-mustang-attended-launcher-review-packet.md` | The attended launcher now runs the no-device review packet automatically after a successful 018 execute; dry-run still completes as `DRY_RUN_COMPLETE`, and execute preflight still blocks before remote runner or `say` while the operator/claims/locks are unavailable |
 | 2026-05-04T14:47:18Z | review packet status fields | ready, no phone run | `docs/d6-fleet/runs/20260504T144718Z-p-mustang-review-packet-status-fields.md` | `check-p-mustang-lane-status.sh` now surfaces `mustang_018_review_packet_*` fields from a future attended-launcher packet; attended-preflight fixtures check packet result, candidate, and `phone_run_authorized=no` |
+| 2026-05-04T14:51:37Z | review packet watch surface | ready, no phone run | `docs/d6-fleet/runs/20260504T145137Z-p-mustang-review-packet-watch-surface.md` | Blocker summaries and build-machine watcher progress/final/env output now carry future `mustang_018_review_packet_*` fields so post-018 review outcomes are visible from the normal operator status surface |
 
 ## Risks
 
