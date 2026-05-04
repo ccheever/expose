@@ -2,7 +2,7 @@
 
 Lane: `P-GREEN`
 Attention: unattended preparation
-Status: ready
+Status: ready, build-machine dry-run verified
 Classification: script improvement; no phone write
 
 ## Purpose
@@ -41,10 +41,23 @@ Syntax check:
 bash -n scripts/recapture-p-green-post-restore-state.sh
 ```
 
-Expected build-machine dry-run after snapshot refresh:
+Build-machine snapshot refresh:
 
 ```text
+snapshot=/home/ccheever/projects/expose-p-green-main-20260504T013514Z
+link=/home/ccheever/projects/expose-p-green-main
+script_sha256=931598798013459a826780db0a1022627462ccb0782fe6e9de786e1bd98b8b5f
+```
+
+Verified dry-run:
+
+```text
+run=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/post-restore-recapture-runs/20260504T013538Z
 P-GREEN is present on USB but absent from ADB and fastboot: path=4-1 vendor=18d1 product_id=4ee1 serial=63180DLCQ000AN manufacturer=Google product_name=Pixel 10 Pro XL
+adb_state=absent
+fastboot_present=no
+usb_present=yes
+usb_sysfs_first_line=path=4-1 vendor=18d1 product_id=4ee1 serial=63180DLCQ000AN manufacturer=Google product_name=Pixel 10 Pro XL
 result=DRY_RUN_USB_ONLY
 ```
 
