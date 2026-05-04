@@ -1,6 +1,6 @@
 #!/bin/bash
 # Expose OS - poll read-only P-MUSTANG lane status until it changes or times out.
-# @ref LLP 0134#p-mustang - Porcelain remains parked while the Green prerequisite is USB-only.
+# @ref LLP 0134#p-mustang - Porcelain remains parked while 018 waits for an attended operator window.
 
 set -euo pipefail
 
@@ -18,7 +18,7 @@ Options:
   --max-iterations N      Number of polls before timeout. Default: 12.
   --check-device          Include serial-pinned read-only P-MUSTANG stock check.
   --baseline-status NAME  Status treated as unchanged.
-                           Default: BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER.
+                           Default: BLOCKED_OPERATOR_UNAVAILABLE_018_READY.
   --status-change-command COMMAND
                           Run COMMAND with P_MUSTANG_* environment variables
                           when lane status changes from the baseline. Disabled
@@ -44,7 +44,7 @@ STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-status-watch"
 INTERVAL_SECONDS=300
 MAX_ITERATIONS=12
 CHECK_DEVICE=no
-BASELINE_STATUS=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+BASELINE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
 STATUS_CHANGE_COMMAND=""
 
 while [ "$#" -gt 0 ]; do

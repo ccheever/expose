@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T11:34:35Z
+Updated: 2026-05-04T11:37:40Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -103,6 +103,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T11:28:41Z | 018 local launcher unavailable preflight | ready, no phone run | `docs/d6-fleet/runs/20260504T112841Z-p-mustang-018-local-launcher-unavailable-preflight.md` | The Mac-side attended launcher now reads the remote board and blocks `--execute` as `BLOCKED_REMOTE_OPERATOR_UNAVAILABLE` before starting the remote runner when the operator is asleep; dry-run still returns remote `DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE` with `gate_gap_count=0` |
 | 2026-05-04T11:32:01Z | 018 reviewer Porcelain SHA | ready, no phone run | `docs/d6-fleet/runs/20260504T113201Z-p-mustang-018-reviewer-porcelain-sha.md` | P-MUSTANG reviewer now passes the Porcelain supplier-refresh `init_boot` SHA into the shared reviewer; synthetic retained-evidence fixture passed both run-summary and wrapper-summary paths with `PASS_018_POSITIVE_USB_DELTA_REVIEW_REQUIRED` and `gap_count=0` |
 | 2026-05-04T11:34:35Z | status reports 018 ready operator block | blocked, no phone run | `docs/d6-fleet/runs/20260504T113435Z-p-mustang-status-018-ready-operator-block.md` | No-device build-machine status now reports `lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY`, `mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`, `mustang_018_gate_gap_count=0`, and `next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018` |
+| 2026-05-04T11:37:40Z | watchers use 018-ready no-device baseline | ready, no phone run | `docs/d6-fleet/runs/20260504T113740Z-p-mustang-watchers-018-baseline-no-device.md` | P-MUSTANG watchers now default to baseline `BLOCKED_OPERATOR_UNAVAILABLE_018_READY`; SSH watcher default no longer passes `--check-device`; one-iteration verification timed out at baseline with `check_device=no` and no `say` |
 
 ## Risks
 

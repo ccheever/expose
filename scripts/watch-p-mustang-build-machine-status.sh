@@ -1,6 +1,6 @@
 #!/bin/bash
 # Expose OS - poll P-MUSTANG build-machine status from a local/audio host.
-# @ref LLP 0134#p-mustang - Porcelain stays parked while Green gates are monitored read-only.
+# @ref LLP 0134#p-mustang - Porcelain stays parked while 018 waits for an attended operator window.
 
 set -euo pipefail
 
@@ -23,7 +23,9 @@ Options:
   --interval-seconds N     Seconds between polls. Default: 300.
   --max-iterations N       Number of polls before timeout. Default: 12.
   --baseline-status NAME   Status treated as unchanged.
-                           Default: BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER.
+                           Default: BLOCKED_OPERATOR_UNAVAILABLE_018_READY.
+  --check-device           Include serial-pinned read-only P-MUSTANG stock check
+                           in the remote status checker. Disabled by default.
   --sync-remote            Fetch/reset the remote checkout to origin/main before each poll.
   --status-change-command COMMAND
                            Run COMMAND locally with P_MUSTANG_* environment
@@ -44,7 +46,8 @@ REMOTE_STATUS_ROOT=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustan
 STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-build-machine-status-watch"
 INTERVAL_SECONDS=300
 MAX_ITERATIONS=12
-BASELINE_STATUS=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+BASELINE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+CHECK_DEVICE=no
 SYNC_REMOTE=no
 STATUS_CHANGE_COMMAND=""
 
@@ -84,6 +87,10 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || { echo "ERROR: --baseline-status requires a value." >&2; exit 2; }
             BASELINE_STATUS="$2"
             shift 2
+            ;;
+        --check-device)
+            CHECK_DEVICE=yes
+            shift
             ;;
         --sync-remote)
             SYNC_REMOTE=yes
@@ -240,7 +247,10 @@ run_remote_checker() {
     if [ "$SYNC_REMOTE" = yes ]; then
         remote_cmd+="git fetch --quiet origin main && git reset --hard --quiet origin/main && "
     fi
-    remote_cmd+="./scripts/check-p-mustang-lane-status.sh --check-device --status-file $remote_status_file_q"
+    remote_cmd+="./scripts/check-p-mustang-lane-status.sh --status-file $remote_status_file_q"
+    if [ "$CHECK_DEVICE" = yes ]; then
+        remote_cmd+=" --check-device"
+    fi
 
     ssh "$REMOTE_HOST" "$remote_cmd"
 }
@@ -256,6 +266,7 @@ run_remote_checker() {
     echo "interval_seconds=$INTERVAL_SECONDS"
     echo "max_iterations=$MAX_ITERATIONS"
     echo "baseline_status=$BASELINE_STATUS"
+    echo "check_device=$CHECK_DEVICE"
     echo "sync_remote=$SYNC_REMOTE"
     echo "status_change_command=${STATUS_CHANGE_COMMAND:-none}"
 } >"$SUMMARY_FILE"
