@@ -101,6 +101,9 @@ classification_notes: Prepared only. Do not run until P-GREEN admission and rest
 ```sh
 ssh build-machine
 cd /home/ccheever/projects/expose-p-green-main
+
+SUMMARY_PATH=/home/ccheever/expose-build/images/p-green-common-gki-init-boot-wrapper-$(date -u +%Y%m%dT%H%M%SZ).summary.txt
+
 ANDROID_SERIAL=63180DLCQ000AN \
 FASTBOOT_SERIAL=63180DLCQ000AN \
 EXPECTED_ADB_PRODUCT=mustang \
@@ -108,8 +111,12 @@ EXPECTED_FASTBOOT_PRODUCT=mustang \
 WRAPPER_MODE=expose-init-poll-handoff-with-build-prop \
 CONTROL_PROP_VALUE=CP1A.260405.117 \
 EXPOSE_INIT_ENABLE_BOOT_PROP_MARKER=1 \
-SUMMARY_PATH=/home/ccheever/expose-build/images/p-green-common-gki-init-boot-wrapper-$(date -u +%Y%m%dT%H%M%SZ).summary.txt \
+SUMMARY_PATH="$SUMMARY_PATH" \
 ./scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
+
+EXPECTED_SERIAL=63180DLCQ000AN \
+EXPECTED_CONTROL_PROP_VALUE=CP1A.260405.117 \
+./scripts/review-p-green-qualification-smoke.sh "$SUMMARY_PATH"
 ```
 
 ## Result
@@ -117,3 +124,8 @@ SUMMARY_PATH=/home/ccheever/expose-build/images/p-green-common-gki-init-boot-wra
 Blocked until P-GREEN bootloader baseline, unlock, and restore proof are
 complete. This capsule is a prepared qualification run, not authorization to
 touch the phone while the operator is away.
+
+Reviewer `scripts/review-p-green-qualification-smoke.sh` is available as of
+`docs/d6-fleet/runs/20260504T011700Z-p-green-qualification-smoke-reviewer.md`.
+The qualification smoke is not accepted unless that reviewer returns
+`result=PASS`.
