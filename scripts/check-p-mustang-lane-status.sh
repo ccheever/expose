@@ -526,10 +526,14 @@ evaluate_mustang_018_attended_preflight() {
     local status
     local source_ref
     local expected_source_ref
+    local summary_source_ref
+    local summary_source_ref_matches
+    local expected_source_ref_available=yes
 
     result="$(summary_value mustang_018_result "$STATUS_FILE")"
     gate_gap_count="$(summary_value mustang_018_gate_gap_count "$STATUS_FILE")"
     expected_source_ref="$(summary_value mustang_018_source_ref "$STATUS_FILE")"
+    summary_source_ref="$(summary_value mustang_018_summary_source_ref "$STATUS_FILE")"
     if [ "$result" != DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE ]; then
         gaps="$(append_gap "$gaps" "018_result_${result:-missing}")"
         gap_count=$((gap_count + 1))
@@ -539,6 +543,25 @@ evaluate_mustang_018_attended_preflight() {
         gaps="$(append_gap "$gaps" "018_gate_gap_count_${gate_gap_count:-missing}")"
         gap_count=$((gap_count + 1))
         gates_blocked=yes
+    fi
+    if [ -z "$expected_source_ref" ] || [ "$expected_source_ref" = missing ]; then
+        gaps="$(append_gap "$gaps" "018_source_ref_missing")"
+        gap_count=$((gap_count + 1))
+        gates_blocked=yes
+        summary_source_ref_matches=missing
+        expected_source_ref_available=no
+    elif [ -z "$summary_source_ref" ] || [ "$summary_source_ref" = missing ]; then
+        gaps="$(append_gap "$gaps" "018_summary_source_ref_missing")"
+        gap_count=$((gap_count + 1))
+        gates_blocked=yes
+        summary_source_ref_matches=missing
+    elif [ "$summary_source_ref" != "$expected_source_ref" ]; then
+        gaps="$(append_gap "$gaps" "018_summary_source_ref_mismatch")"
+        gap_count=$((gap_count + 1))
+        gates_blocked=yes
+        summary_source_ref_matches=no
+    else
+        summary_source_ref_matches=yes
     fi
 
     case "${BOARD_OPERATOR_STATUS:-missing}" in
@@ -588,9 +611,7 @@ evaluate_mustang_018_attended_preflight() {
         fi
 
         source_ref="$(summary_value "mustang_018_lock_${resource}_source_ref" "$STATUS_FILE")"
-        if [ -z "$expected_source_ref" ] || [ "$expected_source_ref" = missing ]; then
-            gaps="$(append_gap "$gaps" "018_source_ref_missing")"
-            gap_count=$((gap_count + 1))
+        if [ "$expected_source_ref_available" != yes ]; then
             locks_blocked=yes
         elif [ -z "$source_ref" ] || [ "$source_ref" = missing ]; then
             gaps="$(append_gap "$gaps" "lock_${resource}_source_ref_missing")"
@@ -615,6 +636,7 @@ evaluate_mustang_018_attended_preflight() {
         status=BLOCKED_018_PREFLIGHT_UNKNOWN
     fi
 
+    write_status mustang_018_summary_source_ref_matches "$summary_source_ref_matches"
     write_status mustang_018_attended_preflight_status "$status"
     write_status mustang_018_attended_preflight_gap_count "$gap_count"
     write_status mustang_018_attended_preflight_gaps "${gaps:-none}"
@@ -1180,6 +1202,7 @@ INTAKE_RESULT="$(summary_value intake_result "$STATUS_FILE")"
 INTAKE_EXIT_STATUS="$(summary_value intake_exit_status "$STATUS_FILE")"
 MUSTANG_018_RESULT="$(summary_value mustang_018_result "$STATUS_FILE")"
 MUSTANG_018_GATE_GAP_COUNT="$(summary_value mustang_018_gate_gap_count "$STATUS_FILE")"
+MUSTANG_018_ATTENDED_PREFLIGHT_STATUS="$(summary_value mustang_018_attended_preflight_status "$STATUS_FILE")"
 GREEN_MAX77759_REVIEW_RESULT="$(summary_value green_max77759_review_result "$STATUS_FILE")"
 
 LANE_STATUS=UNKNOWN
@@ -1269,21 +1292,40 @@ esac
 NEXT_P_MUSTANG_ACTION=review_p_mustang_status
 case "$LANE_STATUS:$MUSTANG_018_RESULT:$MUSTANG_018_GATE_GAP_COUNT" in
     BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE:DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE:0)
-        case "${BOARD_OPERATOR_STATUS:-missing}" in
-            missing|-)
-                LANE_STATUS=BLOCKED_OPERATOR_STATUS_MISSING_018_READY
-                EXIT_STATUS=3
-                NEXT_P_MUSTANG_ACTION=set_operator_status_then_claim_p_mustang_018
+        case "$MUSTANG_018_ATTENDED_PREFLIGHT_STATUS" in
+            READY_FOR_018_ATTENDED_EXECUTE)
+                LANE_STATUS=READY_FOR_P_MUSTANG_018_ATTENDED_EXECUTE
+                EXIT_STATUS=0
+                NEXT_P_MUSTANG_ACTION=run_p_mustang_018_attended_execute
                 ;;
-            *unavailable*|*asleep*|*no-attended-runs*)
-                LANE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+            BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING)
+                case "${BOARD_OPERATOR_STATUS:-missing}" in
+                    missing|-)
+                        LANE_STATUS=BLOCKED_OPERATOR_STATUS_MISSING_018_READY
+                        EXIT_STATUS=3
+                        NEXT_P_MUSTANG_ACTION=set_operator_status_then_claim_p_mustang_018
+                        ;;
+                    *)
+                        LANE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+                        EXIT_STATUS=3
+                        NEXT_P_MUSTANG_ACTION=wait_for_operator_then_claim_and_run_p_mustang_018
+                        ;;
+                esac
+                ;;
+            BLOCKED_018_GATES)
+                LANE_STATUS=BLOCKED_P_MUSTANG_018_GATES
                 EXIT_STATUS=3
-                NEXT_P_MUSTANG_ACTION=wait_for_operator_then_claim_and_run_p_mustang_018
+                NEXT_P_MUSTANG_ACTION=refresh_p_mustang_018_dry_run_or_status_source_ref
+                ;;
+            BLOCKED_018_CLAIMS_OR_LOCKS)
+                LANE_STATUS=BLOCKED_P_MUSTANG_018_CLAIMS_OR_LOCKS
+                EXIT_STATUS=3
+                NEXT_P_MUSTANG_ACTION=claim_operator_hub_build_machine_pixel_write_and_write_matching_locks
                 ;;
             *)
-                LANE_STATUS=READY_FOR_P_MUSTANG_018_ATTENDED_CLAIMS
-                EXIT_STATUS=0
-                NEXT_P_MUSTANG_ACTION=claim_operator_hub_build_machine_pixel_write_then_run_p_mustang_018
+                LANE_STATUS=BLOCKED_P_MUSTANG_018_PREFLIGHT_UNKNOWN
+                EXIT_STATUS=3
+                NEXT_P_MUSTANG_ACTION=review_p_mustang_018_attended_preflight_status
                 ;;
         esac
         ;;

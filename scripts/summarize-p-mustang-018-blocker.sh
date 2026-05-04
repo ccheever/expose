@@ -97,6 +97,7 @@ mustang_018_result="$(field_value mustang_018_result final_mustang_018_result)"
 mustang_018_gate_gap_count="$(field_value mustang_018_gate_gap_count final_mustang_018_gate_gap_count)"
 mustang_018_summary_source_ref="$(field_value mustang_018_summary_source_ref final_mustang_018_summary_source_ref)"
 mustang_018_summary_source_ref_status="$(field_value mustang_018_summary_source_ref_status final_mustang_018_summary_source_ref_status)"
+mustang_018_summary_source_ref_matches="$(field_value mustang_018_summary_source_ref_matches final_mustang_018_summary_source_ref_matches)"
 mustang_018_source_ref="$(field_value mustang_018_source_ref final_mustang_018_source_ref)"
 mustang_018_source_ref_status="$(field_value mustang_018_source_ref_status final_mustang_018_source_ref_status)"
 review_packet_status="$(field_value mustang_018_review_packet_status final_mustang_018_review_packet_status)"
@@ -134,6 +135,12 @@ case ",$preflight_gaps," in
     *,018_source_ref_missing,*)
         source_ref_blocker=yes
         source_ref_blockers="$(append_csv_unique "$source_ref_blockers" 018_source_ref_missing)"
+        ;;
+esac
+case ",$preflight_gaps," in
+    *,018_summary_source_ref_missing,*|*,018_summary_source_ref_mismatch,*)
+        source_ref_blocker=yes
+        source_ref_blockers="$(append_csv_unique "$source_ref_blockers" 018_summary_source_ref)"
         ;;
 esac
 
@@ -184,6 +191,7 @@ mustang_018_result=$mustang_018_result
 mustang_018_gate_gap_count=$mustang_018_gate_gap_count
 mustang_018_summary_source_ref=$mustang_018_summary_source_ref
 mustang_018_summary_source_ref_status=$mustang_018_summary_source_ref_status
+mustang_018_summary_source_ref_matches=$mustang_018_summary_source_ref_matches
 mustang_018_source_ref=$mustang_018_source_ref
 mustang_018_source_ref_status=$mustang_018_source_ref_status
 mustang_018_attended_preflight_status=$preflight_status

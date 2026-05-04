@@ -191,9 +191,10 @@ write_mustang_summary() {
     local expires="$2"
     local lock_pixel_lane="$3"
     local lock_pixel_source_ref="${4:-fixture-source-ref}"
+    local summary_source_ref="${5:-fixture-source-ref}"
 
     {
-        echo "source_ref=fixture-source-ref"
+        echo "source_ref=$summary_source_ref"
         echo "source_ref_status=fixture"
         echo "result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE"
         echo "gate_gap_count=0"
@@ -340,6 +341,8 @@ run_case() {
     local expected_gap_count="$6"
     local expected_gap="${7:-}"
     local lock_pixel_source_ref="${8:-fixture-source-ref}"
+    local summary_source_ref="${9:-fixture-source-ref}"
+    local expected_lane_status="${10:-}"
     local case_dir="$TMP_ROOT/$name"
     local board="$case_dir/board.md"
     local lock_root="$case_dir/locks"
@@ -348,6 +351,7 @@ run_case() {
     local log_file="$case_dir/stdout.log"
     local rc=0
     local actual_status
+    local actual_lane_status
     local actual_gap_count
     local actual_gaps
     local actual_required_board_resources
@@ -367,6 +371,7 @@ run_case() {
     local actual_preflight_ready_check
     local actual_source_ref
     local actual_summary_source_ref
+    local actual_summary_source_ref_matches
     local actual_lock_source_ref
     local actual_review_packet_status
     local actual_review_packet_result
@@ -391,7 +396,7 @@ run_case() {
     write_lock "$lock_root" build-machine-fastboot P-MUSTANG fixture-source-ref
     write_lock "$lock_root" build-machine-usb-p-mustang P-MUSTANG fixture-source-ref
     write_lock "$lock_root" pixel-destructive-write "$lock_pixel_lane" "$lock_pixel_source_ref"
-    write_mustang_summary "$mustang_summary" "$expires" "$lock_pixel_lane" "$lock_pixel_source_ref"
+    write_mustang_summary "$mustang_summary" "$expires" "$lock_pixel_lane" "$lock_pixel_source_ref" "$summary_source_ref"
 
     set +e
     BOARD_FILE="$board" \
@@ -413,6 +418,7 @@ run_case() {
     fi
 
     actual_status="$(summary_value mustang_018_attended_preflight_status "$status_file")"
+    actual_lane_status="$(summary_value lane_status "$status_file")"
     actual_gap_count="$(summary_value mustang_018_attended_preflight_gap_count "$status_file")"
     actual_gaps="$(summary_value mustang_018_attended_preflight_gaps "$status_file")"
     actual_required_board_resources="$(summary_value mustang_018_required_board_resources "$status_file")"
@@ -432,6 +438,7 @@ run_case() {
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
     actual_source_ref="$(summary_value mustang_018_source_ref "$status_file")"
     actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
+    actual_summary_source_ref_matches="$(summary_value mustang_018_summary_source_ref_matches "$status_file")"
     actual_lock_source_ref="$(summary_value mustang_018_lock_build-machine-adb-server_source_ref "$status_file")"
     actual_review_packet_status="$(summary_value mustang_018_review_packet_status "$status_file")"
     actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
@@ -451,6 +458,9 @@ run_case() {
     actual_green_018_review_phone_run_authorized="$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$status_file")"
 
     assert_eq "$name status" "$expected_status" "$actual_status"
+    if [ -n "$expected_lane_status" ]; then
+        assert_eq "$name lane status" "$expected_lane_status" "$actual_lane_status"
+    fi
     assert_eq "$name gap count" "$expected_gap_count" "$actual_gap_count"
     assert_eq "$name required board resources" "$EXPECTED_BOARD_RESOURCES" "$actual_required_board_resources"
     assert_eq "$name required lock resources" "$EXPECTED_LOCK_RESOURCES" "$actual_required_lock_resources"
@@ -468,7 +478,12 @@ run_case() {
     assert_eq "$name effective d6 completion status" FAIL "$actual_d6_effective_completion_status"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
     assert_eq "$name source ref" fixture-source-ref "$actual_source_ref"
-    assert_eq "$name summary source ref" fixture-source-ref "$actual_summary_source_ref"
+    assert_eq "$name summary source ref" "$summary_source_ref" "$actual_summary_source_ref"
+    if [ "$summary_source_ref" = fixture-source-ref ]; then
+        assert_eq "$name summary source ref matches" yes "$actual_summary_source_ref_matches"
+    else
+        assert_eq "$name summary source ref matches" no "$actual_summary_source_ref_matches"
+    fi
     assert_eq "$name lock source ref" fixture-source-ref "$actual_lock_source_ref"
     assert_eq "$name review packet status" ready "$actual_review_packet_status"
     assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
@@ -696,7 +711,7 @@ run_wrapper_selection_case() {
     assert_eq "$name preflight" READY_FOR_018_ATTENDED_EXECUTE "$(summary_value mustang_018_attended_preflight_status "$status_file")"
     assert_eq "$name lock" P-MUSTANG "$(summary_value mustang_018_lock_pixel-destructive-write_lane "$status_file")"
     assert_eq "$name wakeup freshness" CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
-    assert_eq "$name lane status" READY_FOR_P_MUSTANG_018_ATTENDED_CLAIMS "$(summary_value lane_status "$status_file")"
+    assert_eq "$name lane status" READY_FOR_P_MUSTANG_018_ATTENDED_EXECUTE "$(summary_value lane_status "$status_file")"
 
     echo "PASS $name source=local_attended_remote_wrapper"
 }
@@ -724,6 +739,7 @@ run_case ready available-attended-window "$FUTURE" P-MUSTANG READY_FOR_018_ATTEN
 run_case operator_unavailable unavailable-asleep-no-attended-runs "$FUTURE" P-MUSTANG BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING 1 operator_unavailable
 run_case missing_lock available-attended-window "$FUTURE" missing BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_lane_missing
 run_case source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 1 lock_pixel-destructive-write_source_ref_mismatch old-source-ref
+run_case summary_source_ref_mismatch available-attended-window "$FUTURE" P-MUSTANG BLOCKED_018_GATES 1 018_summary_source_ref_mismatch fixture-source-ref old-summary-source-ref BLOCKED_P_MUSTANG_018_GATES
 run_case expired_claim available-attended-window "$PAST" P-MUSTANG BLOCKED_018_CLAIMS_OR_LOCKS 6 board_operator_expired
 run_direct_d6_next_step_case
 run_authoritative_wakeup_fallback_case
