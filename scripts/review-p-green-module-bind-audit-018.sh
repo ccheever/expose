@@ -396,6 +396,18 @@ done
 if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
     for required_name in \
         devices-deferred-t8 \
+        regulator-class-t8 \
+        gcpm-uevent-t8 \
+        usb-uevent-t8 \
+        usb-voltage-now-t8 \
+        usb-current-now-t8 \
+        usb-voltage-max-t8 \
+        usb-current-max-t8 \
+        tcpm-uevent-t8 \
+        tcpm-voltage-now-t8 \
+        tcpm-current-now-t8 \
+        tcpm-voltage-max-t8 \
+        tcpm-current-max-t8 \
         mode1-active-t8 \
         dp-enabled-t8 \
         c450-waiting-supplier-t8 \
@@ -406,7 +418,25 @@ if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
         devlinks-supplier-t8 \
         devlinks-consumer-t8 \
         typec-mode-paths-t8 \
+        regulator-2-name-t8 \
+        regulator-2-state-t8 \
+        regulator-2-microvolts-t8 \
+        regulator-2-num-users-t8 \
+        regulator-2-uevent-t8 \
+        fixed-usb-vreg-paths-t8 \
         devices-deferred-t28 \
+        regulator-class-t28 \
+        gcpm-uevent-t28 \
+        usb-uevent-t28 \
+        usb-voltage-now-t28 \
+        usb-current-now-t28 \
+        usb-voltage-max-t28 \
+        usb-current-max-t28 \
+        tcpm-uevent-t28 \
+        tcpm-voltage-now-t28 \
+        tcpm-current-now-t28 \
+        tcpm-voltage-max-t28 \
+        tcpm-current-max-t28 \
         mode1-active-t28 \
         c450-waiting-supplier-t28 \
         c400-nested-waiting-supplier-t28 \
@@ -416,11 +446,19 @@ if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
         devlinks-supplier-t28 \
         devlinks-consumer-t28 \
         typec-mode-paths-t28 \
+        regulator-2-name-t28 \
+        regulator-2-state-t28 \
+        regulator-2-microvolts-t28 \
+        regulator-2-num-users-t28 \
+        regulator-2-uevent-t28 \
+        fixed-usb-vreg-paths-t28 \
         kmsg-defer \
         kmsg-supplier \
         kmsg-devlink \
         kmsg-altmode \
-        kmsg-displayport
+        kmsg-displayport \
+        kmsg-regulator \
+        kmsg-vbus
     do
         require_file "$(path_for "$required_name")" "retained_$required_name" || true
     done
@@ -446,6 +484,13 @@ usb_comm_true="$(yes_no any_file_has 'usb_comm.*(true|1)|comm.*capable.*(true|1)
 tcpc_regmap_present="$(yes_no any_meaningful_file_has 'tcpci|max77759|maxim|max777|(^|[[:space:]])0-95($|[[:space:]])|(^|[[:space:]])00-95($|[[:space:]])' regmap-tcpc-spmi-name-t8 regmap-tcpc-spmi-range-t8 regmap-spmi-tcpc-name-t8 regmap-spmi-tcpc-range-t8 regmap-10-0025-name-t8 regmap-10-0025-range-t8 regmap-10-0022-name-t8 regmap-10-0022-range-t8 regmap-tcpc-spmi-name-t28 regmap-tcpc-spmi-range-t28 regmap-spmi-tcpc-name-t28 regmap-spmi-tcpc-range-t28 regmap-10-0025-name-t28 regmap-10-0025-range-t28 regmap-10-0022-name-t28 regmap-10-0022-range-t28 debug-regmap-t8 debug-regmap-t28)"
 tcpc_regmap_range_0_95="$(yes_no any_meaningful_file_has '(^|[[:space:]])0-95($|[[:space:]])|(^|[[:space:]])00-95($|[[:space:]])' regmap-tcpc-spmi-range-t8 regmap-spmi-tcpc-range-t8 regmap-10-0025-range-t8 regmap-10-0022-range-t8 regmap-tcpc-spmi-range-t28 regmap-spmi-tcpc-range-t28 regmap-10-0025-range-t28 regmap-10-0022-range-t28)"
 deferred_probe_listed="$(yes_no any_meaningful_file_has '[[:alnum:]_./:-]' devices-deferred-t8 devices-deferred-t28 kmsg-defer)"
+regulator_class_present="$(yes_no any_meaningful_file_has 'regulator' regulator-class-t8 regulator-class-t28 kmsg-regulator)"
+regulator_2_present="$(yes_no any_meaningful_file_has '[[:alnum:]_./:-]' regulator-2-name-t8 regulator-2-uevent-t8 regulator-2-name-t28 regulator-2-uevent-t28)"
+fixed_usb_vreg_paths="$(yes_no any_meaningful_file_has 'fixed_usb_vreg' fixed-usb-vreg-paths-t8 fixed-usb-vreg-paths-t28)"
+usb_power_uevent_present="$(yes_no any_meaningful_file_has 'POWER_SUPPLY_NAME=usb' usb-uevent-t8 usb-uevent-t28)"
+tcpm_power_uevent_present="$(yes_no any_meaningful_file_has 'POWER_SUPPLY_NAME=tcpm-source-psy-spmi-max77759tcpc|POWER_SUPPLY_USB_TYPE' tcpm-uevent-t8 tcpm-uevent-t28)"
+usb_voltage_current_present="$(yes_no any_meaningful_file_has '[1-9][0-9]{3,}' usb-voltage-now-t8 usb-current-now-t8 usb-voltage-max-t8 usb-current-max-t8 usb-voltage-now-t28 usb-current-now-t28 usb-voltage-max-t28 usb-current-max-t28)"
+tcpm_voltage_current_present="$(yes_no any_meaningful_file_has '[1-9][0-9]{3,}' tcpm-voltage-now-t8 tcpm-current-now-t8 tcpm-voltage-max-t8 tcpm-current-max-t8 tcpm-voltage-now-t28 tcpm-current-now-t28 tcpm-voltage-max-t28 tcpm-current-max-t28)"
 waiting_supplier_paths="$(yes_no any_meaningful_file_has 'waiting_for_supplier' waiting-supplier-paths-t8 waiting-supplier-paths-t28)"
 waiting_supplier_active="$(yes_no any_meaningful_file_has '(^|[^0-9])1([^0-9]|$)' c450-waiting-supplier-t8 c400-nested-waiting-supplier-t8 c400-root-waiting-supplier-t8 xhci-waiting-supplier-t8 c450-waiting-supplier-t28 c400-nested-waiting-supplier-t28 c400-root-waiting-supplier-t28 xhci-waiting-supplier-t28)"
 device_link_paths="$(yes_no any_meaningful_file_has 'supplier:|consumer:' devlinks-supplier-t8 devlinks-consumer-t8 devlinks-supplier-t28 devlinks-consumer-t28 kmsg-devlink)"
@@ -473,6 +518,13 @@ echo "usb_comm_true=$usb_comm_true"
 echo "tcpc_regmap_present=$tcpc_regmap_present"
 echo "tcpc_regmap_range_0_95=$tcpc_regmap_range_0_95"
 echo "deferred_probe_listed=$deferred_probe_listed"
+echo "regulator_class_present=$regulator_class_present"
+echo "regulator_2_present=$regulator_2_present"
+echo "fixed_usb_vreg_paths=$fixed_usb_vreg_paths"
+echo "usb_power_uevent_present=$usb_power_uevent_present"
+echo "tcpm_power_uevent_present=$tcpm_power_uevent_present"
+echo "usb_voltage_current_present=$usb_voltage_current_present"
+echo "tcpm_voltage_current_present=$tcpm_voltage_current_present"
 echo "waiting_supplier_paths=$waiting_supplier_paths"
 echo "waiting_supplier_active=$waiting_supplier_active"
 echo "device_link_paths=$device_link_paths"

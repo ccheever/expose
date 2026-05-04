@@ -1034,9 +1034,13 @@ Pixel `tcpm.c` records mux role/orientation and `Setting usb_comm capable`
 there rather than in kmsg. The 2026-05-04T09:20Z refresh adds regmap debugfs
 directory, `name`, and `range` metadata for likely MAX77759 TCPC paths, but
 does not dump `registers`; the kernel regmap debugfs `registers` file would
-read live TCPC hardware, which is too intrusive for this audit. Its proof
-signal is a concrete missing supplier, deferred probe, absent driver bind,
-absent `gcpm`, absent TCPM log, missing TCPC regmap metadata, or TCPM
+read live TCPC hardware, which is too intrusive for this audit. The
+2026-05-04T18:49Z refresh adds power-supply `uevent`, voltage/current, regulator
+class, `regulator.2`, `fixed_usb_vreg`, `regulator`, and `vbus` evidence for the
+`pixel-pmic-vbus-source-stack` and `pixel-usb-psy-chg-name-diagnostic`
+branches. Its proof signal is a concrete missing supplier, deferred probe,
+absent driver bind, absent `gcpm`, absent USB/TCPM power-supply state, missing
+regulator/VBUS path, absent TCPM log, missing TCPC regmap metadata, or TCPM
 state-machine reason that explains why the MAX77759 force path did not produce
 `usb_comm=true`; its disproof signal is a fully present bind chain with the
 same no-downstream/no-HID split.

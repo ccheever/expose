@@ -87,6 +87,18 @@ BASE_REQUIRED=(
 
 SUPPLIER_REQUIRED=(
     devices-deferred-t8
+    regulator-class-t8
+    gcpm-uevent-t8
+    usb-uevent-t8
+    usb-voltage-now-t8
+    usb-current-now-t8
+    usb-voltage-max-t8
+    usb-current-max-t8
+    tcpm-uevent-t8
+    tcpm-voltage-now-t8
+    tcpm-current-now-t8
+    tcpm-voltage-max-t8
+    tcpm-current-max-t8
     mode1-active-t8
     dp-enabled-t8
     c450-waiting-supplier-t8
@@ -97,7 +109,25 @@ SUPPLIER_REQUIRED=(
     devlinks-supplier-t8
     devlinks-consumer-t8
     typec-mode-paths-t8
+    regulator-2-name-t8
+    regulator-2-state-t8
+    regulator-2-microvolts-t8
+    regulator-2-num-users-t8
+    regulator-2-uevent-t8
+    fixed-usb-vreg-paths-t8
     devices-deferred-t28
+    regulator-class-t28
+    gcpm-uevent-t28
+    usb-uevent-t28
+    usb-voltage-now-t28
+    usb-current-now-t28
+    usb-voltage-max-t28
+    usb-current-max-t28
+    tcpm-uevent-t28
+    tcpm-voltage-now-t28
+    tcpm-current-now-t28
+    tcpm-voltage-max-t28
+    tcpm-current-max-t28
     mode1-active-t28
     c450-waiting-supplier-t28
     c400-nested-waiting-supplier-t28
@@ -107,11 +137,19 @@ SUPPLIER_REQUIRED=(
     devlinks-supplier-t28
     devlinks-consumer-t28
     typec-mode-paths-t28
+    regulator-2-name-t28
+    regulator-2-state-t28
+    regulator-2-microvolts-t28
+    regulator-2-num-users-t28
+    regulator-2-uevent-t28
+    fixed-usb-vreg-paths-t28
     kmsg-defer
     kmsg-supplier
     kmsg-devlink
     kmsg-altmode
     kmsg-displayport
+    kmsg-regulator
+    kmsg-vbus
 )
 
 for name in "${BASE_REQUIRED[@]}" "${SUPPLIER_REQUIRED[@]}"; do
@@ -136,13 +174,39 @@ write_evidence regmap-tcpc-spmi-name-t8 'max77759tcpc'
 write_evidence regmap-tcpc-spmi-range-t8 '0-95'
 write_evidence regmap-tcpc-spmi-name-t28 'max77759tcpc'
 write_evidence regmap-tcpc-spmi-range-t28 '0-95'
+write_evidence regulator-class-t8 $'regulator.0\nregulator.2'
+write_evidence regulator-class-t28 $'regulator.0\nregulator.2'
+write_evidence regulator-2-name-t8 'fixed_usb_vreg'
+write_evidence regulator-2-uevent-t8 'OF_NAME=fixed_usb_vreg'
+write_evidence regulator-2-name-t28 'fixed_usb_vreg'
+write_evidence regulator-2-uevent-t28 'OF_NAME=fixed_usb_vreg'
+write_evidence fixed-usb-vreg-paths-t8 '/sys/devices/platform/fixed_usb_vreg'
+write_evidence fixed-usb-vreg-paths-t28 '/sys/devices/platform/fixed_usb_vreg'
+write_evidence usb-uevent-t8 'POWER_SUPPLY_NAME=usb'
+write_evidence usb-uevent-t28 'POWER_SUPPLY_NAME=usb'
+write_evidence tcpm-uevent-t8 $'POWER_SUPPLY_NAME=tcpm-source-psy-spmi-max77759tcpc\nPOWER_SUPPLY_USB_TYPE=USB_PD'
+write_evidence tcpm-uevent-t28 $'POWER_SUPPLY_NAME=tcpm-source-psy-spmi-max77759tcpc\nPOWER_SUPPLY_USB_TYPE=USB_PD'
+write_evidence usb-voltage-now-t8 '5000000'
+write_evidence usb-current-now-t8 '3000000'
+write_evidence usb-voltage-now-t28 '5000000'
+write_evidence usb-current-now-t28 '3000000'
+write_evidence tcpm-voltage-now-t8 '5000000'
+write_evidence tcpm-current-now-t8 '3000000'
+write_evidence tcpm-voltage-now-t28 '5000000'
+write_evidence tcpm-current-now-t28 '3000000'
 write_evidence kmsg-tcpm 'tcpm Requesting mux state 2, usb-role 1'
 write_evidence kmsg-max777 'max77759 tcpc bound'
 write_evidence kmsg-usb-comm 'usb_comm capable false'
+write_evidence kmsg-regulator 'fixed_usb_vreg enabled'
+write_evidence kmsg-vbus 'vbus source policy'
 
 FULL_OUT="$TMP_ROOT/full.out"
 if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir "$EVIDENCE_ROOT" >"$FULL_OUT"; then
     grep -q '^result=PASS_018_BIND_AUDIT_CLASSIFIED$' "$FULL_OUT"
+    grep -q '^regulator_class_present=yes$' "$FULL_OUT"
+    grep -q '^fixed_usb_vreg_paths=yes$' "$FULL_OUT"
+    grep -q '^usb_power_uevent_present=yes$' "$FULL_OUT"
+    grep -q '^tcpm_voltage_current_present=yes$' "$FULL_OUT"
     echo "PASS supplier_refresh_complete"
 else
     cat "$FULL_OUT" >&2
