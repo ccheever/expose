@@ -19,6 +19,7 @@ Options:
 Environment:
   EXPECTED_SERIAL      Defaults to P-MUSTANG serial 58160DLCQ001ZL.
   EXPOSE_BUILD_ROOT    Defaults to $HOME/expose-build.
+  BOARD_FILE           Defaults to docs/d6-fleet/board.md.
   P_GREEN_SUPERVISOR_PROGRESS
                        Optional P-GREEN supervisor progress file.
   P_GREEN_SUPERVISOR_SUMMARY
@@ -33,7 +34,9 @@ EOF
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+BOARD_FILE="${BOARD_FILE:-$REPO_ROOT/docs/d6-fleet/board.md}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-status"
 STATUS_FILE=""
@@ -47,6 +50,7 @@ if [ "${P_GREEN_MAX77759_REVIEW_LOG+x}" = x ]; then
     GREEN_MAX77759_REVIEW_LOG_EXPLICIT=yes
 fi
 GREEN_MAX77759_REVIEW_LOG="${P_GREEN_MAX77759_REVIEW_LOG:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-max77759-handoff-runs/latest/review.txt}"
+MUSTANG_018_SUMMARY="${P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest/summary.txt}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -115,6 +119,21 @@ file_mtime_epoch() {
     stat -Lc %Y "$1" 2>/dev/null || stat -L -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || printf 'missing\n'
 }
 
+board_operator_status() {
+    awk -F: '
+        $1 == "Operator status" {
+            value = substr($0, index($0, ":") + 1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+            print value
+            exit
+        }
+    ' "$BOARD_FILE" 2>/dev/null
+}
+
+resolved_file() {
+    readlink -f "$1" 2>/dev/null || printf '%s\n' "$1"
+}
+
 write_status() {
     printf '%s=%s\n' "$1" "$2" >>"$STATUS_FILE"
 }
@@ -139,6 +158,25 @@ write_status expected_serial "$EXPECTED_SERIAL"
 write_status check_device "$CHECK_DEVICE"
 write_status status_file "$STATUS_FILE"
 write_status log_dir "$LOG_DIR"
+write_status board_file "$BOARD_FILE"
+BOARD_OPERATOR_STATUS="$(board_operator_status)"
+write_status board_operator_status "${BOARD_OPERATOR_STATUS:-missing}"
+
+MUSTANG_018_SUMMARY_RESOLVED="$(resolved_file "$MUSTANG_018_SUMMARY")"
+write_status mustang_018_summary "$MUSTANG_018_SUMMARY_RESOLVED"
+if [ -f "$MUSTANG_018_SUMMARY_RESOLVED" ]; then
+    write_status mustang_018_result "$(summary_value_or_missing result "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_gate_gap_count "$(summary_value_or_missing gate_gap_count "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_probe_init_boot_status "$(summary_value_or_missing probe_init_boot_status "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_artifact_sha256s_status "$(summary_value_or_missing artifact_sha256s_status "$MUSTANG_018_SUMMARY_RESOLVED")"
+    write_status mustang_018_board_operator_status "$(summary_value_or_missing board_operator_status "$MUSTANG_018_SUMMARY_RESOLVED")"
+else
+    write_status mustang_018_result missing
+    write_status mustang_018_gate_gap_count missing
+    write_status mustang_018_probe_init_boot_status missing
+    write_status mustang_018_artifact_sha256s_status missing
+    write_status mustang_018_board_operator_status missing
+fi
 
 GREEN_STATUS_FILE="$STATUS_DIR/p-green-status-for-p-mustang-$STAMP.txt"
 INTAKE_STATUS_FILE="$STATUS_DIR/p-mustang-intake-$STAMP.txt"
@@ -305,6 +343,8 @@ write_status d6_audit_exit_status "$(summary_value d6_audit_exit_status "$INTAKE
 GREEN_LANE_STATUS="$(summary_value green_lane_status "$STATUS_FILE")"
 INTAKE_RESULT="$(summary_value intake_result "$STATUS_FILE")"
 INTAKE_EXIT_STATUS="$(summary_value intake_exit_status "$STATUS_FILE")"
+MUSTANG_018_RESULT="$(summary_value mustang_018_result "$STATUS_FILE")"
+MUSTANG_018_GATE_GAP_COUNT="$(summary_value mustang_018_gate_gap_count "$STATUS_FILE")"
 
 LANE_STATUS=UNKNOWN
 EXIT_STATUS=3
@@ -381,6 +421,36 @@ case "$GREEN_STATUS_SOURCE:$GREEN_SUPERVISOR_PROGRESS_STALE:$GREEN_SUPERVISOR_TE
         ;;
 esac
 
+NEXT_P_MUSTANG_ACTION=review_p_mustang_status
+case "$LANE_STATUS:$MUSTANG_018_RESULT:$MUSTANG_018_GATE_GAP_COUNT" in
+    BLOCKED_GREEN_MAX77759_REVIEWED_NEGATIVE:DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE:0)
+        case "${BOARD_OPERATOR_STATUS:-missing}" in
+            missing|-)
+                LANE_STATUS=BLOCKED_OPERATOR_STATUS_MISSING_018_READY
+                EXIT_STATUS=3
+                NEXT_P_MUSTANG_ACTION=set_operator_status_then_claim_p_mustang_018
+                ;;
+            *unavailable*|*asleep*|*no-attended-runs*)
+                LANE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+                EXIT_STATUS=3
+                NEXT_P_MUSTANG_ACTION=wait_for_operator_then_claim_and_run_p_mustang_018
+                ;;
+            *)
+                LANE_STATUS=READY_FOR_P_MUSTANG_018_ATTENDED_CLAIMS
+                EXIT_STATUS=0
+                NEXT_P_MUSTANG_ACTION=claim_operator_hub_build_machine_pixel_write_then_run_p_mustang_018
+                ;;
+        esac
+        ;;
+    *:DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE:0)
+        NEXT_P_MUSTANG_ACTION=review_intake_status_then_claim_p_mustang_018_if_board_permits
+        ;;
+    *)
+        NEXT_P_MUSTANG_ACTION=keep_porcelain_stock_and_review_018_dry_run_gates
+        ;;
+esac
+
+write_status next_p_mustang_action "$NEXT_P_MUSTANG_ACTION"
 write_status lane_status "$LANE_STATUS"
 write_status exit_status "$EXIT_STATUS"
 ln -sfn "$(basename "$STATUS_FILE")" "$STATUS_DIR/latest.txt"
