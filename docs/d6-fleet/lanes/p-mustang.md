@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:35:24Z
+Updated: 2026-05-04T01:41:13Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -59,6 +59,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:28:16Z | MAX77759 intake checker | ready, current gate blocked | `docs/d6-fleet/runs/20260504T012816Z-p-mustang-max77759-intake-checker.md` | Added `scripts/check-p-mustang-max77759-intake.sh`, a read-only build-machine checker that validates the Green MAX77759 artifact hashes, reviews the P-MUSTANG rootfs bundle, runs the replication scanner, and reports `BLOCKED_NO_READY_GREEN_CANDIDATE` until a real candidate appears; synthetic downstream+HID/input fixture returned `READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL` |
 | 2026-05-04T01:33:54Z | Green MTP-only monitor | blocked, no phone run | `docs/d6-fleet/runs/20260504T013354Z-p-mustang-green-mtp-monitor.md` | Consumed P-GREEN's passive USB inventory showing Green is present as MTP-only but absent from ADB/fastboot; P-MUSTANG intake checker still returns `BLOCKED_NO_READY_GREEN_CANDIDATE`, so Porcelain remains parked |
 | 2026-05-04T01:35:24Z | intake checker status file | ready, no phone run | `docs/d6-fleet/runs/20260504T013524Z-p-mustang-intake-status-file.md` | Extended `scripts/check-p-mustang-max77759-intake.sh` with `--status-file`; build-machine wrote `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/probe-evidence/p-mustang-max77759-intake-status.txt` with `intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE` |
+| 2026-05-04T01:41:13Z | Green qualification-chain monitor | blocked, no phone run | `docs/d6-fleet/runs/20260504T014113Z-p-mustang-green-qualification-chain-monitor.md` | Rechecked the build-machine cable state after Green was moved back to the Linux host: Green is still USB/sysfs-only as `18d1:4ee1`, absent from ADB/fastboot, the P-GREEN qualification chain dry-run returns `DRY_RUN_BLOCKED_USB_ONLY`, and the P-MUSTANG intake status remains `BLOCKED_NO_READY_GREEN_CANDIDATE` |
 
 ## Risks
 
