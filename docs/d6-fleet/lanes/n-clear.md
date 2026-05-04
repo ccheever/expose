@@ -1,6 +1,6 @@
 # N-CLEAR: Nothing Phone (4a) Pro Clear
 
-Updated: 2026-05-04T02:38:42Z
+Updated: 2026-05-04T02:53:58Z
 Agent: Codex N-CLEAR lane
 
 ## Current State
@@ -54,10 +54,17 @@ after the foreground fd removes its framebuffer; the decisive display negative
 is that run `155` still had no `num_bl_frames`, userspace `VSYNC`, command-DMA
 frame fields, or visible text while the fd was alive.
 
+The corrected `sv_bl_scale` branch is now the only named Clear display
+candidate. Static decode maps stock `HWPeripheralDRM::SetBLScale()` to DPPS
+feature `0xb` / connector `sv_bl_scale`, not the failed sibling `bl_scale`
+write from run `147`; Clear's recovered run-154 live inventory exposed
+`sv_bl_scale=65535` on connector `62`. Artifact `156` is staged from a clean
+builder checkout and applies only that one property.
+
 ## Next Work
 
-- Next unattended: source/static only: map an exact stock ColorManager/AIQE/ABC/DPPS/LTM/histogram payload or enabled state to a live property/blob, or prove the selected boot-chain/catalog keeps that surface absent; no Clear phone work on SDM refresh, framebuffer-config/cache, foreground-fd lifetime, repaint, expected-present, or early-wakeup.
-- Next semi-attended: no-hub ACM display-classification run only after a live property/blob candidate is named and a capsule is written.
+- Next unattended: if Clear is attached to this Mac, claim `this-mac-usb` and run the source-backed `sv_bl_scale=65535` capsule `156`; if Clear is absent, stop after serial-pinned transport proof and continue source/static search.
+- Next semi-attended: no-hub ACM display-classification rerun only after `156` improves retained telemetry or a different live property/blob candidate is named.
 - Next attended: once display text is repeatable, combine the visible text loop with staged keyboard shell-session artifact `199` in the manual hub topology; first D6 metadata write requires the rootfs sign-off checkbox.
 - Next aggressive/sacrificial: none for Clear by default; move installed-boot/destructive experiments to `N-PINK` unless the board explicitly promotes Clear.
 - Work explicitly not worth repeating: generic KMS tuple/mode/format sweeps; plane-only/no-modeset commits; fbcon/VT attempts; idle-PC, reset-panel-feature, `vm_request_state`, CWB teardown, 144-to-120 DFPS, first-frame 120 refresh, vid-on/brightness replay, SyncPoints fence offsets, HWEvents/SDM events, DisplayEarlyWakeUp, NotifyExpectedPresent, bridge/post-enable, SDM `ScreenRefresh`/`Refresh`/`TriggerRefresh`, `SetFrameBufferConfig`, framebuffer cache/update, generic fd-lifetime/post-close, `bpp_mode=1`, `bl_scale=1024`, or `dim_layer_v1=0` unchanged; keyboard enumeration proofs without added display/rootfs value.
@@ -81,6 +88,7 @@ frame fields, or visible text while the fd was alive.
 | 2026-05-04T01:59:26Z | RM-closure report analysis | live AIQE absent | `docs/d6-fleet/runs/20260504T015926Z-n-clear-aiqe-rmclosure-report-analysis.md` | Parsed the run `154` live report; no `AIQE`/`SDE_DSPP_AIQE_AI_SCALER_V1` property was exported, only `dest_scaler` matched `scaler`, and present blobs were limited to `hdr_properties`, `DEMURA_PANEL_ID`, and `dspp_caps`. |
 | 2026-05-04T02:13:43Z | Expected-present/early-wakeup atomic repaint run `155` | frame-count improvement, stock recovered, D6 negative | `docs/d6-fleet/runs/20260504T021343Z-n-clear-expected-early-repaint-run-155.md` | Target commit returned `result=ok`; atomic repaint completed `ok=160 failed=0`; measured FPS briefly reached `fps: 1.9 ... frame_count:2`; no built-in text or sustained `num_bl_frames`; runner wait timed out, then serial-pinned fastboot capture/reboot returned Clear to stock Android. |
 | 2026-05-04T02:38:42Z | SDM refresh/framebuffer static closure | no phone run; broad branch closed | `docs/d6-fleet/runs/20260504T023842Z-n-clear-sdm-refresh-buffer-static.md` | `ScreenRefresh`/`Refresh`/`TriggerRefresh` are SDM dispatch, `SetFrameBufferConfig` is reconfigure, and framebuffer cache/update are fd-lifetime paths; post-close drop is expected cleanup, so no repaint/fd-lifetime rerun without a new source-backed variable. |
+| 2026-05-04T02:50:11Z | Clear `sv_bl_scale` artifact/capsule `156` | positive, build-only | `docs/d6-fleet/runs/20260504T025011Z-n-clear-svblscale-artifact-capsule.md` | Clean builder artifact staged and copied to this Mac; boot SHA `9d91f442d25e359719385ec1b01c7fe2f74db07cb560c19061cd262c12b3f97c`; payload writes only stock-corrected `sv_bl_scale=65535` plus retained diagnostics under `expose-clear-d3-svblscale-*`. |
 
 ## Risks
 
