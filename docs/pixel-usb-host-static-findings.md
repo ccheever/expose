@@ -1051,12 +1051,13 @@ embedded module list hash remains
 stock `init_boot` AVB footer properties were retained. No phone command has run
 for 018. The paired runner
 `scripts/run-p-green-module-bind-audit-018.sh` has a build-machine dry-run at
-`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T093244Z/summary.txt`
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-module-bind-audit-018-runs/20260504T093552Z/summary.txt`
 with `gate_gap_count=0` and
 `result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE`; its execute path requires
 current non-expired P-GREEN board claims, including `pixel-destructive-write`
-for the temporary active-slot `init_boot` flash, and build-machine filesystem
-locks before any device command.
+for the temporary active-slot `init_boot` flash, and build-machine shared locks
+for build-machine ADB/fastboot/USB plus `pixel-destructive-write` before any
+device command.
 `scripts/review-p-green-module-bind-audit-018.sh` is ready to classify the
 future retained evidence as a positive USB delta, missing power/TCPCI bind
 chain, missing TCPM debugfs review, complete bind chain with the same split, or

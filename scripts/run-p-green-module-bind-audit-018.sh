@@ -22,7 +22,8 @@ Before execution, the board must claim:
   pixel-destructive-write.
 
 Before execution, local filesystem locks must claim:
-  build-machine-adb-server, build-machine-fastboot, build-machine-usb-p-green.
+  build-machine-adb-server, build-machine-fastboot, build-machine-usb-p-green,
+  pixel-destructive-write.
 
 Environment:
   QUALIFICATION_CHAIN_SUMMARY   Defaults to latest P-GREEN qualification-chain summary.
@@ -257,7 +258,7 @@ require_execute_claims_and_locks() {
         require_board_claim "$resource"
     done
 
-    for resource in build-machine-adb-server build-machine-fastboot build-machine-usb-p-green; do
+    for resource in build-machine-adb-server build-machine-fastboot build-machine-usb-p-green pixel-destructive-write; do
         require_lock_claim "$resource"
     done
 }
@@ -317,7 +318,7 @@ ln -sfn "$RUN_ID" "$OUTPUT_ROOT/latest"
 for resource in operator build-machine-adb-server build-machine-fastboot build-machine-usb-p-green powered-hub-keyboard pixel-destructive-write; do
     record_board_claim "$resource"
 done
-for resource in build-machine-adb-server build-machine-fastboot build-machine-usb-p-green; do
+for resource in build-machine-adb-server build-machine-fastboot build-machine-usb-p-green pixel-destructive-write; do
     record_lock_claim "$resource"
 done
 
