@@ -118,6 +118,37 @@ scripts/run-pixel-10-pro-xl-common-gki-init-boot-wrapper-probe.sh
 If automatic restore fails and the phone is not visible to ADB/fastboot, use
 `say` once and ask the operator for the exact physical recovery action needed.
 
+## Fallback Capture And Restore
+
+If the runner exits before stock restore but the phone later returns to ADB,
+capture the retained marker channel before restoring:
+
+```sh
+RUN_DIR="${RUN_DIR:-/home/ccheever/expose-build/firmware/pixel-10a/p-lavender-exynos-d1d4-handoff-runs/$STAMP}"
+CAPTURE_DIR="$RUN_DIR/post-run-adb-capture-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$CAPTURE_DIR"
+adb -s 5B281JEA315841 get-state >"$CAPTURE_DIR/basic.txt"
+adb -s 5B281JEA315841 shell getprop >>"$CAPTURE_DIR/getprop.txt"
+grep -F '[ro.bootimage.expose.' "$CAPTURE_DIR/getprop.txt" >"$CAPTURE_DIR/props.filtered.txt" || true
+adb -s 5B281JEA315841 shell 'ls -l /sys/bus/platform/devices/108d0000.hsi2c /sys/bus/i2c/devices/i2c-6 /sys/bus/i2c/devices/6-0025 /sys/class/usb_role/max77759tcpc@25-role-switch /sys/class/devlink/i2c:6-0025--platform:11100000.phy /sys/bus/platform/devices/11100000.phy /sys/bus/platform/devices/11210000.dwc3 /sys/bus/platform/devices/11210000.usb 2>&1' >"$CAPTURE_DIR/stallion-supplier-nodes.txt" || true
+adb -s 5B281JEA315841 shell 'ls -l /sys/class/drm/card0 /dev/dri /dev/dri/card0 2>&1; ls /sys/bus/platform/devices | grep -E "exynos-drm|drmdsim|drmdecon|gs-drm-connector|panel" || true' >"$CAPTURE_DIR/display-nodes.txt" || true
+sha256sum "$CAPTURE_DIR"/* >"$CAPTURE_DIR/SHA256SUMS"
+```
+
+Then restore stock `init_boot_b` from serial-pinned bootloader fastboot:
+
+```sh
+adb -s 5B281JEA315841 reboot bootloader
+fastboot -s 5B281JEA315841 getvar product
+fastboot -s 5B281JEA315841 getvar current-slot
+fastboot -s 5B281JEA315841 flash init_boot_b /home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-cp1a.260405.005-factory-3ad1a9c1/unpacked/image/init_boot.img
+fastboot -s 5B281JEA315841 set_active b
+fastboot -s 5B281JEA315841 reboot
+adb -s 5B281JEA315841 wait-for-device
+adb -s 5B281JEA315841 shell getprop sys.boot_completed
+adb -s 5B281JEA315841 shell getprop ro.bootimage.build.id
+```
+
 ## Expected Evidence
 
 Positive discriminator evidence is retained `ro.bootimage.expose.*`, especially:
