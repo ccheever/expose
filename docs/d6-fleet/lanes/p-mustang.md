@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T00:55:25Z
+Updated: 2026-05-04T00:58:34Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -49,6 +49,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T00:42:01Z | build-machine gate refresh | blocked, no phone run | `docs/d6-fleet/runs/20260504T004201Z-p-mustang-gate-refresh.md` | Refreshed `/home/ccheever/projects/expose-p-mustang-main` to source ref `848311dc41c12cd018a5ee67212e8bd2a9b83fea`; `bash -n` passed for the gate/comparator scripts; retained 017 evidence still returns `gate_result=BLOCKED_MATCHES_P_MUSTANG_017`, exit `3`, output sha256 `be270cf3f71bc918ab0e0d87ca4999cbd5b9c4a203d47d90a36a2836b6883b7f` |
 | 2026-05-04T00:47:27Z | replication candidate scanner | ready, no phone run | `docs/d6-fleet/runs/20260504T004727Z-p-mustang-candidate-scanner.md` | Added `scripts/scan-p-mustang-replication-candidates.sh`, a read-only scanner that discovers Pixel marker-complete evidence and runs the existing gate; synthetic ready fixture returned exit `0`, synthetic blocked fixture returned exit `3`, and real build-machine retained evidence scan returned `NO_READY_CANDIDATES`, exit `3` |
 | 2026-05-04T00:55:25Z | scanner reason column | ready, no phone run | `docs/d6-fleet/runs/20260504T005525Z-p-mustang-scanner-reason-column.md` | Updated the read-only scanner to print each candidate's `gate_reason`; synthetic ready/blocked exits remained `0`/`3`, and real build-machine retained evidence scan still returned `NO_READY_CANDIDATES`, exit `3`, with the blocked `014` reason shown inline |
+| 2026-05-04T00:58:34Z | scanner reason parser fix | ready, no phone run | `docs/d6-fleet/runs/20260504T005834Z-p-mustang-scanner-reason-parser-fix.md` | Fixed scanner field parsing so `gate_reason` values containing `=` remain intact; post-fix build-machine scan preserved `usb_comm=true` and still returned `NO_READY_CANDIDATES`, exit `3` |
 
 ## Risks
 

@@ -114,9 +114,9 @@ parse_field() {
     local file="$1"
     local key="$2"
 
-    awk -F '=' -v key="$key" '
-        $1 == key {
-            print $2
+    awk -v key="$key" '
+        index($0, key "=") == 1 {
+            print substr($0, length(key) + 2)
             found=1
             exit
         }
