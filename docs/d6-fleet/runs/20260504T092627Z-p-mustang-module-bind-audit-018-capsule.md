@@ -120,10 +120,10 @@ Disproof:
 ## Current Status
 
 Prepared only. The P-MUSTANG-specific supplier refresh artifact was built on
-build-machine. The current checked-in dry-run gate passed at:
+build-machine. The current no-device dry-run gate passed at:
 
 ```text
-/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T112831Z/summary.txt
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260504T114638Z/summary.txt
 result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
 gate_gap_count=0
 ```
@@ -133,13 +133,26 @@ The current no-device status is:
 ```text
 lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
 next_p_mustang_action=wait_for_operator_then_claim_and_run_p_mustang_018
+mustang_018_board_operator_status=unavailable-asleep-no-attended-runs
+mustang_018_board_operator_lane=-
+mustang_018_board_powered-hub-keyboard_lane=-
+mustang_018_board_build-machine-adb-server_lane=-
+mustang_018_board_build-machine-fastboot_lane=-
+mustang_018_board_build-machine-usb-p-mustang_lane=-
+mustang_018_board_pixel-destructive-write_lane=-
+mustang_018_lock_build-machine-adb-server_lane=missing
+mustang_018_lock_build-machine-fastboot_lane=missing
+mustang_018_lock_build-machine-usb-p-mustang_lane=missing
+mustang_018_lock_pixel-destructive-write_lane=missing
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=29
 ```
 
 The P-MUSTANG reviewer wrapper now pins the Porcelain supplier-refresh artifact
 SHA, and the P-MUSTANG watchers default to this operator-unavailable 018-ready
-baseline without `--check-device`.
+baseline without `--check-device`. The latest watcher update also surfaces the
+018 board/lock claim lanes in progress and final summaries; see
+`docs/d6-fleet/runs/20260504T120245Z-p-mustang-watchers-018-claim-fields.md`.
 
 Next P-MUSTANG action: wait until the operator is present, then request/claim
 the attended resources if the board queue permits Porcelain.
