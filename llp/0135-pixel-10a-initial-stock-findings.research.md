@@ -17,9 +17,10 @@ staging, or restore proof.
 
 The immediate job is to turn Pixel 10a from "stock Android ADB-visible on
 `build-machine`" into a documented, recoverable D6 experiment lane. Official
-Google factory and OTA source URLs are now recorded, but until the remaining
-bootloader and restore facts are real evidence, P-LAVENDER must not run D6
-probes, Pixel 10 Pro XL artifacts, flashing, or destructive storage work.
+Google factory and OTA source URLs are now recorded, and the current-build
+factory and OTA images are checksum-staged on `build-machine`. Until the
+remaining bootloader and restore facts are real evidence, P-LAVENDER must not
+run D6 probes, Pixel 10 Pro XL artifacts, flashing, or destructive storage work.
 
 ## Public Preflight
 
@@ -91,7 +92,7 @@ These are empty until captured from P-LAVENDER:
 | Baseband | `g5400i-250922-251029-B-14352203,g5400i-250922-251029-B-14352203` | Android stock capture; fastboot capture pending |
 | Display size/density | `1080x2424`, density `420` | `wm size`, `wm density`, `dumpsys display` |
 | Storage layout | Android by-name capture present | `/dev/block/by-name`; factory-image metadata pending |
-| Restore image | official URLs/SHA captured; local staging incomplete | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md` |
+| Restore image | current-build factory/OTA images checksum-staged | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md`; build-machine restore-images path |
 | Restore proof | not proven | blocked until a Pixel 10a restore path is selected and tested |
 
 Additional stock properties:
@@ -132,24 +133,23 @@ the Pixel 10 Pro XL recovery ladder only as a starting point:
 - a local factory-image restore is not the active path until the exact official
   Pixel 10a bundle is staged and checksum-verified.
 
-Official source discovery completed on 2026-05-03:
+Official source discovery and current-build checksum staging completed on
+2026-05-04:
 
 - Run note: `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md`
 - Build-machine manifest path: `/home/ccheever/expose-build/firmware/pixel-10a/restore-images/20260503T234154Z-official-stallion-bd6a.251031.001.a4`
-- Status: official source URLs and SHA-256 values recorded; the build-machine
-  factory download was intentionally stopped after slow single-stream transfer
-  and renamed to `.partial`, so no local restore image is checksum-verified yet.
+- Status: official source URLs and SHA-256 values recorded; current stock
+  factory and full OTA zips fully downloaded and verified against
+  `SHA256SUMS.expected` on `build-machine`.
 
 No P-LAVENDER custom boot or persistent write is authorized until this document
-records a complete checksum-verified restore image and a physical-unit restore
-proof.
+records bootloader-side facts, unlock transition behavior, and a physical-unit
+restore proof.
 
 ## Next Updates
 
-1. Resume or restart restore-image staging until at least one official Pixel 10a
-   restore bundle is fully downloaded and matches its official SHA-256.
-2. Capture bootloader-side product, serial, slot, lock, bootloader, baseband,
+1. Capture bootloader-side product, serial, slot, lock, bootloader, baseband,
    and partition facts.
-3. Record the first restore proof or the exact attended blocker preventing it.
-4. Promote this LLP to Active only after the stock capture and restore path are
+2. Record the first restore proof or the exact attended blocker preventing it.
+3. Promote this LLP to Active only after the stock capture and restore path are
    real evidence, not public-report hypotheses.

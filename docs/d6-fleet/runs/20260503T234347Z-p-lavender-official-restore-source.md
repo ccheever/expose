@@ -2,7 +2,7 @@
 
 Lane: `P-LAVENDER`
 Attention: unattended
-Status: positive official source discovery; local checksum staging incomplete
+Status: positive official source discovery and checksum staging
 
 ## Capsule
 
@@ -11,7 +11,7 @@ Status: positive official source discovery; local checksum staging incomplete
 - `device`: Pixel 10a Lavender, serial `5B281JEA315841`, stock Android product `stallion`
 - `host`: `this-mac` for source discovery; `build-machine` for restore-image manifest and partial staging
 - `topology`: no phone transport used; no reboot, cable move, screen prompt, fastboot, ADB, flashing, or storage write
-- `artifact`: official Google Pixel 10a factory/OTA source URLs and SHA-256 values
+- `artifact`: official Google Pixel 10a factory/OTA source URLs, SHA-256 values, and current-build verified restore zips
 - `writes`: build-machine manifest files under `/home/ccheever/expose-build/firmware/pixel-10a/restore-images/`; no repo or phone binary payload write
 - `restore`: not exercised in this run
 - `board_claims`: none; this run does not use phone, ADB, fastboot, USB, operator, or destructive-write resources
@@ -72,17 +72,34 @@ Files present after this run:
 manifest.txt
 SHA256SUMS.expected
 SHA256SUMS.bundle
-stallion-bd6a.251031.001.a4-factory-7420a527.zip.partial
+SHA256SUMS.verify
+stallion-bd6a.251031.001.a4-factory-7420a527.zip
+stallion-ota-bd6a.251031.001.a4-babc6d73.zip
 ```
 
-The factory image transfer was stopped after about 128 MB because single-stream
+The first single-stream factory transfer was stopped after about 128 MB because
 `curl` from `build-machine` was estimating roughly 40 minutes for the first
-4.09 GB zip. The partial file was renamed with `.partial` so it is not mistaken
-for a complete verified restore image.
+4.09 GB zip. The partial file was renamed with `.partial` while incomplete,
+then superseded by ranged parallel downloads. After final verification, the
+partial file was removed.
+
+Final checksum evidence:
+
+```text
+stallion-bd6a.251031.001.a4-factory-7420a527.zip: OK
+stallion-ota-bd6a.251031.001.a4-babc6d73.zip: OK
+```
+
+Verified files:
+
+```text
+stallion-bd6a.251031.001.a4-factory-7420a527.zip 4090324832 bytes
+stallion-ota-bd6a.251031.001.a4-babc6d73.zip 3228665701 bytes
+```
 
 ## Result
 
-Official restore-source discovery is complete for Pixel 10a `stallion`.
-P-LAVENDER remains blocked from D6 probes and flashing because there is still no
-complete local checksum-verified restore image, no bootloader-side baseline, no
-unlock transition record, and no physical-unit restore proof.
+Official restore-source discovery and current-build checksum staging are
+complete for Pixel 10a `stallion`. P-LAVENDER remains blocked from D6 probes
+and flashing because there is still no bootloader-side baseline, no unlock
+transition record, and no physical-unit restore proof.

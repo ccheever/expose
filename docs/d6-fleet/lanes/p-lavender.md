@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-03T23:43:47Z
+Updated: 2026-05-04T00:07:24Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -12,22 +12,21 @@ Agent: Codex P-LAVENDER lane
 - Stock baseline: `google/stallion/stallion:16/BD6A.251031.001.A4/14430399:user/release-keys`
 - D-level reached: stock Android admission identity captured; no D6 probes authorized
 - Risk role: hardware-diversity-after-admission
-- Restore path: official factory/OTA sources found; no physical restore proof
+- Restore path: official current-build factory/OTA images checksum-staged; no physical restore proof
 - Last known good state: stock Android ADB-visible on `build-machine`, locked/green verified boot, `flash_locked=1`
 
 ## Current Blocker
 
 P-LAVENDER has passed stock Android identity capture and official Pixel 10a
-factory/OTA source discovery, but it still cannot run D6 probes, flashing, or
-destructive storage work until bootloader-side state, unlock transition, a
-fully downloaded checksum-verified Pixel 10a restore image, and a functional
-restore path are recorded. It also must not inherit `mustang` assumptions from
-the Pixel 10 Pro XL lanes because Pixel 10a is `stallion` with Tensor G4 /
-`zumapro` on current evidence.
+factory/OTA checksum staging, but it still cannot run D6 probes, flashing, or
+destructive storage work until bootloader-side state, unlock transition, and a
+functional restore path are recorded. It also must not inherit `mustang`
+assumptions from the Pixel 10 Pro XL lanes because Pixel 10a is `stallion` with
+Tensor G4 / `zumapro` on current evidence.
 
 ## Next Work
 
-- Next unattended: complete or resume checksum staging of the official `stallion` restore bundle; do not reboot the phone unattended.
+- Next unattended: prepare/review the restore-proof capsule around the staged `stallion` images; do not reboot the phone unattended.
 - Next semi-attended: `docs/d6-fleet/runs/20260503T233656Z-p-lavender-bootloader-baseline.md` only when the operator accepts a controlled bootloader cycle before restore proof.
 - Next attended: bootloader unlock and first restore proof.
 - Next aggressive/sacrificial: none until admission and restore proof pass.
@@ -42,12 +41,12 @@ the Pixel 10 Pro XL lanes because Pixel 10a is `stallion` with Tensor G4 /
 | 2026-05-03T23:29:51Z | Pixel 10a stock-findings LLP | draft | `llp/0135-pixel-10a-initial-stock-findings.research.md` | Public codename/build reports recorded as hypotheses; device-specific facts remain pending. |
 | 2026-05-03T23:33:42Z | `p-lavender-stock-admission-001` | positive | `/home/ccheever/expose-build/firmware/pixel-10a/stock-state/20260503T233342Z-p-lavender-admission-final` / `docs/d6-fleet/runs/20260503T232951Z-p-lavender-stock-admission.md` | Serial `5B281JEA315841`, product `stallion`, Tensor G4 / `zumapro`, stock `BD6A.251031.001.A4`, locked/green boot state captured. |
 | 2026-05-03T23:36:56Z | `p-lavender-bootloader-baseline-001` capsule | queued-semi-attended | `docs/d6-fleet/runs/20260503T233656Z-p-lavender-bootloader-baseline.md` | Prepared but not run while operator is away; requires an intentional bootloader cycle before restore proof. |
-| 2026-05-03T23:43:47Z | `p-lavender-official-restore-source-001` | positive official source; staging partial | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md` / `/home/ccheever/expose-build/firmware/pixel-10a/restore-images/20260503T234154Z-official-stallion-bd6a.251031.001.a4` | Official Google factory/OTA URLs and SHA-256 values found for stock `BD6A.251031.001.A4`, day-one `CP1A.260305.018`, and latest listed `CP1A.260405.005`; only a partial factory download exists and is renamed `.partial`, so local checksum staging is still pending. |
+| 2026-05-04T00:07:24Z | `p-lavender-official-restore-source-001` | positive source and checksum staging | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md` / `/home/ccheever/expose-build/firmware/pixel-10a/restore-images/20260503T234154Z-official-stallion-bd6a.251031.001.a4` | Official Google factory/OTA URLs and SHA-256 values found for stock `BD6A.251031.001.A4`, day-one `CP1A.260305.018`, and latest listed `CP1A.260405.005`; current stock factory and full OTA images are fully downloaded and verified on `build-machine`. |
 
 ## Risks
 
 - Serial/host: `build-machine` has multiple attached phones; all target commands must pin `5B281JEA315841`.
-- Recovery: official Pixel 10a factory/OTA URLs and SHA-256 values are recorded, but no complete local restore image or physical restore proof exists yet.
+- Recovery: official current-build factory/OTA images are checksum-staged on `build-machine`, but no physical restore proof exists yet.
 - Display: product is `stallion`, platform `zumapro`, GPU properties `mali`; no `mustang` display path should be assumed.
 - Input: USB role behavior may differ from `mustang`; no powered-hub or keyboard probe is authorized before restore proof.
 - Storage: no storage layout or rootfs target decision exists for Pixel 10a.
