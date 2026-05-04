@@ -153,6 +153,11 @@ No P-LAVENDER custom boot or persistent write is authorized until this document
 records bootloader-side facts, unlock transition behavior, and a physical-unit
 restore proof.
 
+A future post-restore qualification capsule is prepared at
+`docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`,
+but it is blocked by the same facts and requires a Pixel 10a-specific artifact
+review before any command may be filled in or run.
+
 ## Stock Init Boot Component Analysis
 
 Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
@@ -206,5 +211,7 @@ copies of `build.prop`, `snapuserd_ramdisk`, or `toolbox_ramdisk`.
 2. Capture bootloader-side product, serial, slot, lock, bootloader, baseband,
    and partition facts.
 3. Record the first restore proof or the exact attended blocker preventing it.
-4. Promote this LLP to Active only after the stock capture and restore path are
+4. Build and review a Pixel 10a-specific qualification smoke artifact only
+   after restore proof passes.
+5. Promote this LLP to Active only after the stock capture and restore path are
    real evidence, not public-report hypotheses.

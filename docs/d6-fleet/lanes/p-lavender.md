@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T00:15:44Z
+Updated: 2026-05-04T00:19:00Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -29,7 +29,8 @@ Tensor G4 / `zumapro` on current evidence.
 - Next unattended: no phone work; keep restore capsule and staged `stallion` bundle ready for the next attended window.
 - Next semi-attended: `docs/d6-fleet/runs/20260503T233656Z-p-lavender-bootloader-baseline.md` only when the operator accepts a controlled bootloader cycle before restore proof.
 - Next attended: `docs/d6-fleet/runs/20260504T000857Z-p-lavender-unlock-restore-proof.md` for bootloader baseline, unlock, and first restore proof.
-- Next aggressive/sacrificial: none until admission and restore proof pass.
+- Next post-restore qualification: `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md`, blocked until restore proof passes and a Pixel 10a-specific artifact is built/reviewed.
+- Next aggressive/sacrificial: none until admission, restore proof, and qualification smoke pass.
 - Work explicitly not worth repeating: Pixel 10 Pro XL `mustang` D4 probes, `mustang` restore assumptions, destructive writes, or any stage0 boot image before Pixel 10a stock and restore facts exist.
 
 ## Evidence
@@ -44,6 +45,7 @@ Tensor G4 / `zumapro` on current evidence.
 | 2026-05-04T00:07:24Z | `p-lavender-official-restore-source-001` | positive source and checksum staging | `docs/d6-fleet/runs/20260503T234347Z-p-lavender-official-restore-source.md` / `/home/ccheever/expose-build/firmware/pixel-10a/restore-images/20260503T234154Z-official-stallion-bd6a.251031.001.a4` | Official Google factory/OTA URLs and SHA-256 values found for stock `BD6A.251031.001.A4`, day-one `CP1A.260305.018`, and latest listed `CP1A.260405.005`; current stock factory and full OTA images are fully downloaded and verified on `build-machine`. |
 | 2026-05-04T00:08:57Z | `p-lavender-unlock-restore-proof` capsule | queued attended | `docs/d6-fleet/runs/20260504T000857Z-p-lavender-unlock-restore-proof.md` / `/home/ccheever/expose-build/firmware/pixel-10a/factory-images/stallion-bd6a.251031.001.a4-factory-7420a527` | Factory zip unpacked with full SHA verification; `android-info.txt` requires `stallion`, bootloader `stallion-16.4-14387552`, and baseband `g5400i-250922-251029-B-14352203`, matching stock Android properties. |
 | 2026-05-04T00:15:44Z | `p-lavender-stock-initboot-component-analysis` | positive host-side stock analysis | `docs/d6-fleet/runs/20260504T001544Z-p-lavender-stock-initboot-component-analysis.md` / `/home/ccheever/expose-build/images/pixel-init-boot-stock-component-analysis-20260504T001544Z` | Stock `init_boot.img` ramdisk has `/init`, `snapuserd_ramdisk`, `toolbox_ramdisk`, `snapuserd.rc`, and `build.prop`; ramdisk `init` and `snapuserd_ramdisk` differ from system binaries. No phone command or D6 probe was run. |
+| 2026-05-04T00:19:00Z | `p-lavender-postrestore-qualification-smoke` capsule | blocked-prepared | `docs/d6-fleet/runs/20260504T001900Z-p-lavender-postrestore-qualification-smoke.md` | Defined the future Pixel 10a qualification smoke gate with serial pinning, stock `init_boot` restore hash `09bc564f9f01937a41debbfff0c960b6c899af2b547fce86d82b5e30934f2b26`, and a hard block on any command until bootloader baseline, unlock, restore proof, and Pixel 10a artifact review exist. |
 
 ## Risks
 
