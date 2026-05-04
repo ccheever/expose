@@ -243,6 +243,12 @@ write_progress() {
         echo "d6_audit_gap_count=${last_d6_audit_gap_count:-missing}"
         echo "d6_audit_gap_keys=${last_d6_audit_gap_keys:-missing}"
         echo "d6_audit_log=${last_d6_audit_log:-missing}"
+        echo "d6_audit_effective_authority=${last_d6_audit_effective_authority:-missing}"
+        echo "d6_audit_effective_result=${last_d6_audit_effective_result:-missing}"
+        echo "d6_audit_effective_gap_count=${last_d6_audit_effective_gap_count:-missing}"
+        echo "d6_audit_effective_gap_keys=${last_d6_audit_effective_gap_keys:-missing}"
+        echo "d6_audit_effective_log=${last_d6_audit_effective_log:-missing}"
+        echo "d6_audit_effective_minimum_next_step=${last_d6_audit_effective_minimum_next_step:-missing}"
         echo "status_file=$last_status_file"
         echo "blocker_summary_file=${last_blocker_summary_file:-missing}"
         echo "source_ref_blocker=${last_source_ref_blocker:-missing}"
@@ -434,6 +440,12 @@ run_status_change_command() {
         P_MUSTANG_D6_AUDIT_GAP_COUNT="$last_d6_audit_gap_count" \
         P_MUSTANG_D6_AUDIT_GAP_KEYS="$last_d6_audit_gap_keys" \
         P_MUSTANG_D6_AUDIT_LOG="$last_d6_audit_log" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_AUTHORITY="$last_d6_audit_effective_authority" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_RESULT="$last_d6_audit_effective_result" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_GAP_COUNT="$last_d6_audit_effective_gap_count" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_GAP_KEYS="$last_d6_audit_effective_gap_keys" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_LOG="$last_d6_audit_effective_log" \
+        P_MUSTANG_D6_AUDIT_EFFECTIVE_MINIMUM_NEXT_STEP="$last_d6_audit_effective_minimum_next_step" \
         P_MUSTANG_STATUS_FILE="$last_status_file" \
         P_MUSTANG_BLOCKER_SUMMARY_FILE="$last_blocker_summary_file" \
         P_MUSTANG_SUMMARY_FILE="$SUMMARY_FILE" \
@@ -565,6 +577,12 @@ last_d6_audit_result=missing
 last_d6_audit_gap_count=missing
 last_d6_audit_gap_keys=missing
 last_d6_audit_log=missing
+last_d6_audit_effective_authority=missing
+last_d6_audit_effective_result=missing
+last_d6_audit_effective_gap_count=missing
+last_d6_audit_effective_gap_keys=missing
+last_d6_audit_effective_log=missing
+last_d6_audit_effective_minimum_next_step=missing
 last_blocker_summary_file=missing
 
 iteration=1
@@ -661,6 +679,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_d6_audit_gap_count="$(summary_value d6_audit_gap_count "$status_file")"
         last_d6_audit_gap_keys="$(summary_value d6_audit_gap_keys "$status_file")"
         last_d6_audit_log="$(summary_value d6_audit_log "$status_file")"
+        last_d6_audit_effective_authority="$(summary_value d6_audit_effective_authority "$status_file")"
+        last_d6_audit_effective_result="$(summary_value d6_audit_effective_result "$status_file")"
+        last_d6_audit_effective_gap_count="$(summary_value d6_audit_effective_gap_count "$status_file")"
+        last_d6_audit_effective_gap_keys="$(summary_value d6_audit_effective_gap_keys "$status_file")"
+        last_d6_audit_effective_log="$(summary_value d6_audit_effective_log "$status_file")"
+        last_d6_audit_effective_minimum_next_step="$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
     else
         last_status=missing
         last_next_p_mustang_action=missing
@@ -740,6 +764,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_d6_audit_gap_count=missing
         last_d6_audit_gap_keys=missing
         last_d6_audit_log=missing
+        last_d6_audit_effective_authority=missing
+        last_d6_audit_effective_result=missing
+        last_d6_audit_effective_gap_count=missing
+        last_d6_audit_effective_gap_keys=missing
+        last_d6_audit_effective_log=missing
+        last_d6_audit_effective_minimum_next_step=missing
     fi
 
     write_blocker_summary "$status_file" "$blocker_summary_file"
@@ -809,6 +839,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_d6_audit_gap_keys "${last_d6_audit_gap_keys:-missing}"
         summary_set final_d6_audit_log "${last_d6_audit_log:-missing}"
+        summary_set final_d6_audit_effective_authority "${last_d6_audit_effective_authority:-missing}"
+        summary_set final_d6_audit_effective_result "${last_d6_audit_effective_result:-missing}"
+        summary_set final_d6_audit_effective_gap_count "${last_d6_audit_effective_gap_count:-missing}"
+        summary_set final_d6_audit_effective_gap_keys "${last_d6_audit_effective_gap_keys:-missing}"
+        summary_set final_d6_audit_effective_log "${last_d6_audit_effective_log:-missing}"
+        summary_set final_d6_audit_effective_minimum_next_step "${last_d6_audit_effective_minimum_next_step:-missing}"
         summary_set final_status_file "$last_status_file"
         summary_set final_blocker_summary_file "${last_blocker_summary_file:-missing}"
         summary_set exit_status 1
@@ -842,6 +878,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_d6_audit_gap_keys "${last_d6_audit_gap_keys:-missing}"
         summary_set final_d6_audit_log "${last_d6_audit_log:-missing}"
+        summary_set final_d6_audit_effective_authority "${last_d6_audit_effective_authority:-missing}"
+        summary_set final_d6_audit_effective_result "${last_d6_audit_effective_result:-missing}"
+        summary_set final_d6_audit_effective_gap_count "${last_d6_audit_effective_gap_count:-missing}"
+        summary_set final_d6_audit_effective_gap_keys "${last_d6_audit_effective_gap_keys:-missing}"
+        summary_set final_d6_audit_effective_log "${last_d6_audit_effective_log:-missing}"
+        summary_set final_d6_audit_effective_minimum_next_step "${last_d6_audit_effective_minimum_next_step:-missing}"
         summary_set final_status_file "$last_status_file"
         summary_set final_blocker_summary_file "${last_blocker_summary_file:-missing}"
         run_status_change_command
@@ -881,6 +923,12 @@ summary_set final_d6_audit_result "${last_d6_audit_result:-missing}"
 summary_set final_d6_audit_gap_count "${last_d6_audit_gap_count:-missing}"
         summary_set final_d6_audit_gap_keys "${last_d6_audit_gap_keys:-missing}"
         summary_set final_d6_audit_log "${last_d6_audit_log:-missing}"
+summary_set final_d6_audit_effective_authority "${last_d6_audit_effective_authority:-missing}"
+summary_set final_d6_audit_effective_result "${last_d6_audit_effective_result:-missing}"
+summary_set final_d6_audit_effective_gap_count "${last_d6_audit_effective_gap_count:-missing}"
+summary_set final_d6_audit_effective_gap_keys "${last_d6_audit_effective_gap_keys:-missing}"
+summary_set final_d6_audit_effective_log "${last_d6_audit_effective_log:-missing}"
+summary_set final_d6_audit_effective_minimum_next_step "${last_d6_audit_effective_minimum_next_step:-missing}"
 summary_set final_status_file "$last_status_file"
 summary_set final_blocker_summary_file "${last_blocker_summary_file:-missing}"
 summary_set exit_status 3

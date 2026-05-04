@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T17:41:59Z
+Updated: 2026-05-04T17:47:15Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -159,6 +159,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T17:23:42Z | wake-up packet freshness check | ready, no phone run | `docs/d6-fleet/runs/20260504T172342Z-p-mustang-wakeup-packet-freshness-check.md` | Added `scripts/check-p-mustang-018-wakeup-packet-current.sh`; post-sync packet at source ref `f8d7600` returned `packet_freshness_result=CURRENT` with wrapper/remote source refs matching and all mirrored D6 gap artifacts present |
 | 2026-05-04T17:29:17Z | wrapper inline freshness | ready, no phone run | `docs/d6-fleet/runs/20260504T172917Z-p-mustang-wrapper-inline-freshness.md` | Build-machine wake-up wrapper summaries now append `local_packet_freshness_result`; post-sync packet at source ref `4586d66` returned `CURRENT`, gap count `0`, and D6 still blocked on attended 018 keyboard/USB evidence |
 | 2026-05-04T17:41:59Z | effective D6 status surface | ready, no phone run | `docs/d6-fleet/runs/20260504T174159Z-p-mustang-effective-d6-status.md` | Mac status and blocker summaries now promote a fresh mirrored build-machine D6 verdict into `d6_audit_effective_*`; current local sample has direct `d6_audit_result=missing` but effective `FAIL_D6_INCOMPLETE`, `gap_count=25`, and next minimum step `attended_018_module_bind_audit_before_rootfs_persistence` |
+| 2026-05-04T17:47:15Z | watcher effective D6 fields | ready, no phone run | `docs/d6-fleet/runs/20260504T174715Z-p-mustang-watcher-effective-d6-fields.md` | Local and build-machine P-MUSTANG watchers now carry `d6_audit_effective_*` in progress files, final summaries, and status-change command environments; one-iteration no-device watchers still time out at `BLOCKED_OPERATOR_UNAVAILABLE_018_READY` |
 
 ## Risks
 

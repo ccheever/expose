@@ -93,6 +93,12 @@ d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_gap_count=25
 d6_audit_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
 d6_audit_log=/tmp/fixture-d6-audit.txt
+d6_audit_effective_authority=build_machine_wakeup_wrapper
+d6_audit_effective_result=FAIL_D6_INCOMPLETE
+d6_audit_effective_gap_count=25
+d6_audit_effective_gap_keys=manifest:keyboard_shell_input,rootfs_write_readback
+d6_audit_effective_log=/tmp/wrapper-d6-audit.txt
+d6_audit_effective_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
 STATUS
 exit 3
 EOF
@@ -129,6 +135,8 @@ assert_eq progress_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.
 assert_eq progress_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_audit_gap_keys "$STATUS_ROOT/latest/progress.txt")"
 assert_eq final_d6_gap_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value final_d6_audit_gap_keys "$STATUS_ROOT/latest/summary.txt")"
+assert_eq progress_d6_effective_authority build_machine_wakeup_wrapper "$(summary_value d6_audit_effective_authority "$STATUS_ROOT/latest/progress.txt")"
+assert_eq final_d6_effective_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value final_d6_audit_effective_minimum_next_step "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/progress.txt")"
 assert_eq blocker_summary_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
@@ -142,6 +150,9 @@ assert_file_contains env_wakeup_packet P_MUSTANG_018_WAKEUP_PACKET_COMMAND=./scr
 assert_file_contains env_build_machine_wakeup_packet "P_MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$ENV_OUTPUT"
 assert_file_contains env_d6_gap_keys P_MUSTANG_D6_AUDIT_GAP_KEYS=manifest:keyboard_shell_input,rootfs_write_readback "$ENV_OUTPUT"
 assert_file_contains env_d6_log P_MUSTANG_D6_AUDIT_LOG=/tmp/fixture-d6-audit.txt "$ENV_OUTPUT"
+assert_file_contains env_d6_effective_authority P_MUSTANG_D6_AUDIT_EFFECTIVE_AUTHORITY=build_machine_wakeup_wrapper "$ENV_OUTPUT"
+assert_file_contains env_d6_effective_result P_MUSTANG_D6_AUDIT_EFFECTIVE_RESULT=FAIL_D6_INCOMPLETE "$ENV_OUTPUT"
+assert_file_contains env_d6_effective_next P_MUSTANG_D6_AUDIT_EFFECTIVE_MINIMUM_NEXT_STEP=attended_018_module_bind_audit_before_rootfs_persistence "$ENV_OUTPUT"
 assert_file_contains env_source_ref_blocker P_MUSTANG_018_SOURCE_REF_BLOCKER=yes "$ENV_OUTPUT"
 assert_file_contains env_source_ref_blockers P_MUSTANG_018_SOURCE_REF_BLOCKERS=pixel-destructive-write "$ENV_OUTPUT"
 assert_file_contains env_blocker_file "P_MUSTANG_BLOCKER_SUMMARY_FILE=$blocker_summary_file" "$ENV_OUTPUT"
