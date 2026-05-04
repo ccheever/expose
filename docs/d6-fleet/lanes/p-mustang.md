@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:52:34Z
+Updated: 2026-05-04T01:55:21Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -63,6 +63,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:45:14Z | Green chain in intake status | ready, current gate blocked | `docs/d6-fleet/runs/20260504T014514Z-p-mustang-green-chain-status.md` | Extended `scripts/check-p-mustang-max77759-intake.sh` so unattended status files include the latest P-GREEN qualification-chain result; build-machine verification reports `green_chain_result=DRY_RUN_BLOCKED_USB_ONLY`, `green_recapture_usb_present=yes`, `device_stock` pass for Porcelain, and `intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE` |
 | 2026-05-04T01:49:38Z | Green lane status in intake | ready, current gate blocked | `docs/d6-fleet/runs/20260504T014938Z-p-mustang-green-lane-status-intake.md` | Extended the P-MUSTANG intake status file to include P-GREEN's lane status checker output; build-machine verification reports `green_status_lane=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `green_status_max77759_result=BLOCKED_GATES_INCOMPLETE`, Porcelain `device_stock` pass, and `intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE` |
 | 2026-05-04T01:52:34Z | lane status checker | ready, current gate blocked | `docs/d6-fleet/runs/20260504T015234Z-p-mustang-lane-status-checker.md` | Added `scripts/check-p-mustang-lane-status.sh`, a read-only wrapper that refreshes P-GREEN lane status, runs the P-MUSTANG MAX77759 intake gate against it, and writes one status file; build-machine verification reports `lane_status=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with Porcelain stock check enabled |
+| 2026-05-04T01:55:21Z | lane status watcher | ready, baseline blocked | `docs/d6-fleet/runs/20260504T015521Z-p-mustang-lane-status-watcher.md` | Added `scripts/watch-p-mustang-lane-status.sh` for unattended polling of the combined P-MUSTANG lane status; build-machine one-iteration verification timed out at the expected baseline `BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` |
 
 ## Risks
 
