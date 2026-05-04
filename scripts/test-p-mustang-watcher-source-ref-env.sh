@@ -95,6 +95,10 @@ mustang_018_build_machine_wakeup_summary_kind=authoritative_packet
 mustang_018_build_machine_wakeup_freshness_result=CURRENT
 mustang_018_build_machine_wakeup_freshness_gap_count=0
 mustang_018_build_machine_wakeup_freshness_gaps=none
+mustang_018_build_machine_wakeup_local_d6_audit_log=/tmp/local-wrapper-d6-audit.txt
+mustang_018_build_machine_wakeup_local_d6_audit_gap_file=/tmp/local-wrapper-d6-audit-gaps.txt
+mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=/tmp/local-wrapper-d6-audit-gap-summary.txt
+mustang_018_build_machine_wakeup_local_candidate_scan_file=/tmp/local-retained-candidate-scan.txt
 mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=P-GREEN
 mustang_018_build_machine_wakeup_remote_green_lane_status=BLOCKED_TARGET_ABSENT
 mustang_018_build_machine_wakeup_remote_green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
@@ -170,6 +174,8 @@ assert_eq final_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-bui
 assert_eq final_wakeup_summary_source authoritative_packet_fallback "$(summary_value final_mustang_018_build_machine_wakeup_summary_source "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_summary_kind authoritative_packet "$(summary_value final_mustang_018_build_machine_wakeup_summary_kind "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_freshness CURRENT "$(summary_value final_mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_other_lane P-GREEN "$(summary_value final_mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_green_lane BLOCKED_TARGET_ABSENT "$(summary_value final_mustang_018_build_machine_wakeup_remote_green_lane_status "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_green_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value final_mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result "$STATUS_ROOT/latest/summary.txt")"
@@ -183,6 +189,8 @@ assert_eq progress_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-
 assert_eq progress_wakeup_summary_source authoritative_packet_fallback "$(summary_value mustang_018_build_machine_wakeup_summary_source "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_summary_kind authoritative_packet "$(summary_value mustang_018_build_machine_wakeup_summary_kind "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_freshness CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_other_lane P-GREEN "$(summary_value mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_green_lane BLOCKED_TARGET_ABSENT "$(summary_value mustang_018_build_machine_wakeup_remote_green_lane_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_green_age 3121 "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_age_seconds "$STATUS_ROOT/latest/progress.txt")"
@@ -228,6 +236,8 @@ assert_file_contains env_build_machine_wakeup_packet "P_MUSTANG_018_BUILD_MACHIN
 assert_file_contains env_build_machine_wakeup_summary_source P_MUSTANG_018_BUILD_MACHINE_WAKEUP_SUMMARY_SOURCE=authoritative_packet_fallback "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_summary_kind P_MUSTANG_018_BUILD_MACHINE_WAKEUP_SUMMARY_KIND=authoritative_packet "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_freshness P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_RESULT=CURRENT "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_local_d6_log P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_LOG=/tmp/local-wrapper-d6-audit.txt "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_local_candidate_scan P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_CANDIDATE_SCAN_FILE=/tmp/local-retained-candidate-scan.txt "$ENV_OUTPUT"
 assert_file_contains env_remote_other_lane P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_OTHER_LANE_CLAIM_HOLDERS=P-GREEN "$ENV_OUTPUT"
 assert_file_contains env_remote_green_lane P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_LANE_STATUS=BLOCKED_TARGET_ABSENT "$ENV_OUTPUT"
 assert_file_contains env_remote_green_latest P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_LATEST_RESULT=MODULE_BIND_AUDIT_018_RUNNING "$ENV_OUTPUT"
