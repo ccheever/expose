@@ -150,6 +150,27 @@ if [ "$summary_kind" = wrapper ]; then
     remote_candidate_scan_ready="$(value_or_missing remote_candidate_scan_ready "$SUMMARY_FILE")"
     remote_candidate_scan_malformed="$(value_or_missing remote_candidate_scan_malformed "$SUMMARY_FILE")"
     remote_candidate_scan_file="$(value_or_missing remote_candidate_scan_file "$SUMMARY_FILE")"
+    remote_green_018_summary="$(value_or_missing remote_green_module_bind_audit_018_summary "$SUMMARY_FILE")"
+    remote_green_018_summary_source="$(value_or_missing remote_green_module_bind_audit_018_summary_source "$SUMMARY_FILE")"
+    remote_green_018_latest_summary="$(value_or_missing remote_green_module_bind_audit_018_latest_summary "$SUMMARY_FILE")"
+    remote_green_018_latest_result="$(value_or_missing remote_green_module_bind_audit_018_latest_result "$SUMMARY_FILE")"
+    remote_green_018_latest_gate_gap_count="$(value_or_missing remote_green_module_bind_audit_018_latest_gate_gap_count "$SUMMARY_FILE")"
+    remote_green_018_latest_age_seconds="$(value_or_missing remote_green_module_bind_audit_018_latest_age_seconds "$SUMMARY_FILE")"
+    remote_green_018_latest_stale="$(value_or_missing remote_green_module_bind_audit_018_latest_stale "$SUMMARY_FILE")"
+    remote_green_018_latest_stale_threshold_seconds="$(value_or_missing remote_green_module_bind_audit_018_latest_stale_threshold_seconds "$SUMMARY_FILE")"
+    remote_green_018_latest_review_present="$(value_or_missing remote_green_module_bind_audit_018_latest_review_present "$SUMMARY_FILE")"
+    remote_green_018_latest_probe_init_boot_expected_sha256="$(value_or_missing remote_green_module_bind_audit_018_latest_probe_init_boot_expected_sha256 "$SUMMARY_FILE")"
+    remote_green_018_latest_probe_init_boot_actual_sha256="$(value_or_missing remote_green_module_bind_audit_018_latest_probe_init_boot_actual_sha256 "$SUMMARY_FILE")"
+    remote_green_018_latest_artifact_sha256s_expected_sha256="$(value_or_missing remote_green_module_bind_audit_018_latest_artifact_sha256s_expected_sha256 "$SUMMARY_FILE")"
+    remote_green_018_latest_artifact_sha256s_actual_sha256="$(value_or_missing remote_green_module_bind_audit_018_latest_artifact_sha256s_actual_sha256 "$SUMMARY_FILE")"
+    remote_green_018_review_current="$(value_or_missing remote_green_module_bind_audit_018_review_current "$SUMMARY_FILE")"
+    remote_green_018_review_freshness_result="$(value_or_missing remote_green_module_bind_audit_018_review_freshness_result "$SUMMARY_FILE")"
+    remote_green_018_review_result="$(value_or_missing remote_green_module_bind_audit_018_review_result "$SUMMARY_FILE")"
+    remote_green_018_review_verdict="$(value_or_missing remote_green_module_bind_audit_018_review_verdict "$SUMMARY_FILE")"
+    remote_green_018_review_gap_count="$(value_or_missing remote_green_module_bind_audit_018_review_gap_count "$SUMMARY_FILE")"
+    remote_green_018_review_next_result="$(value_or_missing remote_green_module_bind_audit_018_review_next_result "$SUMMARY_FILE")"
+    remote_green_018_review_next_candidate="$(value_or_missing remote_green_module_bind_audit_018_review_next_candidate "$SUMMARY_FILE")"
+    remote_green_018_review_phone_run_authorized="$(value_or_missing remote_green_module_bind_audit_018_review_phone_run_authorized "$SUMMARY_FILE")"
     local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
     local_packet_summary="$(value_or_missing local_packet_summary "$SUMMARY_FILE")"
     local_d6_gap_file="$(value_or_missing local_d6_audit_gap_file "$SUMMARY_FILE")"
@@ -181,6 +202,27 @@ else
     remote_candidate_scan_ready="$(value_or_missing candidate_scan_ready "$SUMMARY_FILE")"
     remote_candidate_scan_malformed="$(value_or_missing candidate_scan_malformed "$SUMMARY_FILE")"
     remote_candidate_scan_file="$(value_or_missing candidate_scan_file "$SUMMARY_FILE")"
+    remote_green_018_summary="$(value_or_missing green_module_bind_audit_018_summary "$SUMMARY_FILE")"
+    remote_green_018_summary_source="$(value_or_missing green_module_bind_audit_018_summary_source "$SUMMARY_FILE")"
+    remote_green_018_latest_summary="$(value_or_missing green_module_bind_audit_018_latest_summary "$SUMMARY_FILE")"
+    remote_green_018_latest_result="$(value_or_missing green_module_bind_audit_018_latest_result "$SUMMARY_FILE")"
+    remote_green_018_latest_gate_gap_count="$(value_or_missing green_module_bind_audit_018_latest_gate_gap_count "$SUMMARY_FILE")"
+    remote_green_018_latest_age_seconds="$(value_or_missing green_module_bind_audit_018_latest_age_seconds "$SUMMARY_FILE")"
+    remote_green_018_latest_stale="$(value_or_missing green_module_bind_audit_018_latest_stale "$SUMMARY_FILE")"
+    remote_green_018_latest_stale_threshold_seconds="$(value_or_missing green_module_bind_audit_018_latest_stale_threshold_seconds "$SUMMARY_FILE")"
+    remote_green_018_latest_review_present="$(value_or_missing green_module_bind_audit_018_latest_review_present "$SUMMARY_FILE")"
+    remote_green_018_latest_probe_init_boot_expected_sha256="$(value_or_missing green_module_bind_audit_018_latest_probe_init_boot_expected_sha256 "$SUMMARY_FILE")"
+    remote_green_018_latest_probe_init_boot_actual_sha256="$(value_or_missing green_module_bind_audit_018_latest_probe_init_boot_actual_sha256 "$SUMMARY_FILE")"
+    remote_green_018_latest_artifact_sha256s_expected_sha256="$(value_or_missing green_module_bind_audit_018_latest_artifact_sha256s_expected_sha256 "$SUMMARY_FILE")"
+    remote_green_018_latest_artifact_sha256s_actual_sha256="$(value_or_missing green_module_bind_audit_018_latest_artifact_sha256s_actual_sha256 "$SUMMARY_FILE")"
+    remote_green_018_review_current="$(value_or_missing green_module_bind_audit_018_review_current "$SUMMARY_FILE")"
+    remote_green_018_review_freshness_result="$(value_or_missing green_module_bind_audit_018_review_freshness_result "$SUMMARY_FILE")"
+    remote_green_018_review_result="$(value_or_missing green_module_bind_audit_018_review_result "$SUMMARY_FILE")"
+    remote_green_018_review_verdict="$(value_or_missing green_module_bind_audit_018_review_verdict "$SUMMARY_FILE")"
+    remote_green_018_review_gap_count="$(value_or_missing green_module_bind_audit_018_review_gap_count "$SUMMARY_FILE")"
+    remote_green_018_review_next_result="$(value_or_missing green_module_bind_audit_018_review_next_result "$SUMMARY_FILE")"
+    remote_green_018_review_next_candidate="$(value_or_missing green_module_bind_audit_018_review_next_candidate "$SUMMARY_FILE")"
+    remote_green_018_review_phone_run_authorized="$(value_or_missing green_module_bind_audit_018_review_phone_run_authorized "$SUMMARY_FILE")"
     local_run_dir="$(value_or_missing run_dir "$SUMMARY_FILE")"
     local_packet_summary="$(value_or_missing summary_file "$SUMMARY_FILE")"
     [ "$local_packet_summary" != missing ] || local_packet_summary="$SUMMARY_FILE"
@@ -242,6 +284,8 @@ fi
 [ "$remote_d6_completion_audit_status" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_completion_audit_status_missing)"
 [ "$remote_d6_gap_summary_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_gap_summary_missing)"
 [ "$remote_candidate_scan_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_candidate_scan_result_missing)"
+[ "$remote_green_018_latest_stale" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_latest_stale_missing)"
+[ "$remote_green_018_review_freshness_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_review_freshness_result_missing)"
 
 if [ -z "$freshness_gaps" ]; then
     freshness_result=CURRENT
@@ -288,6 +332,27 @@ remote_candidate_scan_scanned=$remote_candidate_scan_scanned
 remote_candidate_scan_ready=$remote_candidate_scan_ready
 remote_candidate_scan_malformed=$remote_candidate_scan_malformed
 remote_candidate_scan_file=$remote_candidate_scan_file
+remote_green_module_bind_audit_018_summary=$remote_green_018_summary
+remote_green_module_bind_audit_018_summary_source=$remote_green_018_summary_source
+remote_green_module_bind_audit_018_latest_summary=$remote_green_018_latest_summary
+remote_green_module_bind_audit_018_latest_result=$remote_green_018_latest_result
+remote_green_module_bind_audit_018_latest_gate_gap_count=$remote_green_018_latest_gate_gap_count
+remote_green_module_bind_audit_018_latest_age_seconds=$remote_green_018_latest_age_seconds
+remote_green_module_bind_audit_018_latest_stale=$remote_green_018_latest_stale
+remote_green_module_bind_audit_018_latest_stale_threshold_seconds=$remote_green_018_latest_stale_threshold_seconds
+remote_green_module_bind_audit_018_latest_review_present=$remote_green_018_latest_review_present
+remote_green_module_bind_audit_018_latest_probe_init_boot_expected_sha256=$remote_green_018_latest_probe_init_boot_expected_sha256
+remote_green_module_bind_audit_018_latest_probe_init_boot_actual_sha256=$remote_green_018_latest_probe_init_boot_actual_sha256
+remote_green_module_bind_audit_018_latest_artifact_sha256s_expected_sha256=$remote_green_018_latest_artifact_sha256s_expected_sha256
+remote_green_module_bind_audit_018_latest_artifact_sha256s_actual_sha256=$remote_green_018_latest_artifact_sha256s_actual_sha256
+remote_green_module_bind_audit_018_review_current=$remote_green_018_review_current
+remote_green_module_bind_audit_018_review_freshness_result=$remote_green_018_review_freshness_result
+remote_green_module_bind_audit_018_review_result=$remote_green_018_review_result
+remote_green_module_bind_audit_018_review_verdict=$remote_green_018_review_verdict
+remote_green_module_bind_audit_018_review_gap_count=$remote_green_018_review_gap_count
+remote_green_module_bind_audit_018_review_next_result=$remote_green_018_review_next_result
+remote_green_module_bind_audit_018_review_next_candidate=$remote_green_018_review_next_candidate
+remote_green_module_bind_audit_018_review_phone_run_authorized=$remote_green_018_review_phone_run_authorized
 local_run_dir=$local_run_dir
 local_packet_summary=$local_packet_summary
 local_packet_summary_exists=$local_packet_summary_exists

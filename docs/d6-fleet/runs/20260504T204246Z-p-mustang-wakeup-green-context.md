@@ -18,6 +18,13 @@ review presence, review freshness, selected probe/artifact hashes, and the next
 review recommendation. The build-machine wrapper mirrors the same values with a
 `remote_green_module_bind_audit_018_*` prefix.
 
+Follow-up: the wake-up freshness checker now normalizes those remote Green
+fields for both build-machine wrapper summaries and authoritative packet
+fallbacks, and `check-p-mustang-lane-status.sh` exposes them under
+`mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_*`. This
+lets local Porcelain status show the authoritative remote Green 018 stale/review
+signal alongside the local Green mirror fields.
+
 This is passive visibility only. It does not authorize a phone run, edit board
 rows, create locks, run `adb`/`fastboot`, or touch another lane's artifacts.
 
@@ -32,8 +39,11 @@ or awaiting review before Porcelain tries to reason about the shared D6 path.
 
 ```text
 bash -n scripts/prepare-p-mustang-018-wakeup-packet.sh scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh scripts/test-p-mustang-018-wakeup-packet.sh scripts/test-p-mustang-018-build-machine-wakeup-packet.sh
+bash -n scripts/check-p-mustang-018-wakeup-packet-current.sh scripts/check-p-mustang-lane-status.sh scripts/test-p-mustang-018-wakeup-packet-current.sh scripts/test-p-mustang-018-attended-preflight.sh
 scripts/test-p-mustang-018-wakeup-packet.sh
 scripts/test-p-mustang-018-build-machine-wakeup-packet.sh
+scripts/test-p-mustang-018-wakeup-packet-current.sh
+scripts/test-p-mustang-018-attended-preflight.sh
 for t in $(rg --files scripts | rg '^scripts/test-p-mustang-.*\.sh$' | sort); do "$t" || exit $?; done
 ```
 
