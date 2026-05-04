@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T02:44:21Z
+Updated: 2026-05-04T02:48:34Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -74,6 +74,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T02:34:35Z | live progress build-machine check | blocked, no phone run | `docs/d6-fleet/runs/20260504T023435Z-p-mustang-live-progress-build-machine-check.md` | Synced the build-machine checkout to commit `439a300` and ran one read-only watcher iteration; `latest-progress.txt` reports Green still USB-only, P-MUSTANG intake blocked, and `d6_audit_result=FAIL_D6_INCOMPLETE` |
 | 2026-05-04T02:39:36Z | Green next-action status | blocked, no phone run | `docs/d6-fleet/runs/20260504T023936Z-p-mustang-green-next-action-status.md` | Added `green_next_operator_action` to P-MUSTANG status/progress output; live build-machine watcher reports `enable_authorize_usb_debugging_or_hold_power_volume_down_for_bootloader` while D6 audit remains incomplete |
 | 2026-05-04T02:44:21Z | build-machine audio-capable watcher | ready, current gate blocked | `docs/d6-fleet/runs/20260504T024421Z-p-mustang-build-machine-audio-watch.md` | Added a Mac-side SSH watcher that polls the build-machine P-MUSTANG checker, writes local `latest-progress.txt`, and can run local `say` when the remote lane status changes; live baseline and forced-hook tests passed |
+| 2026-05-04T02:48:34Z | detached audio watcher active | active, current gate blocked | `docs/d6-fleet/runs/20260504T024834Z-p-mustang-detached-audio-watch-active.md` | Started detached local `screen` session `p-mustang-watch`; first poll wrote `latest-progress.txt` with the blocked baseline and will run local `say` if the build-machine gate changes |
 
 ## Risks
 
