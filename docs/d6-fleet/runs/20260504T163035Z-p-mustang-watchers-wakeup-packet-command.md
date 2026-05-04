@@ -95,6 +95,38 @@ d6_audit_gap_count=25
 final_result=TIMEOUT_BASELINE_STATUS
 ```
 
+Post-push build-machine sync and verification:
+
+```sh
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && git fetch --quiet origin main && git merge --ff-only origin/main'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && bash -n scripts/watch-p-mustang-lane-status.sh scripts/watch-p-mustang-build-machine-status.sh scripts/test-p-mustang-watcher-source-ref-env.sh'
+ssh build-machine 'cd /home/ccheever/projects/expose-p-mustang-main && ./scripts/test-p-mustang-watcher-source-ref-env.sh'
+```
+
+Build-machine no-device watcher:
+
+```sh
+./scripts/watch-p-mustang-lane-status.sh \
+  --status-root /tmp/p-mustang-watch-wakeup-build.0ceSjI \
+  --interval-seconds 1 \
+  --max-iterations 1
+```
+
+Result: expected `rc=3`.
+
+Key build-machine fields:
+
+```text
+lane_status=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
+mustang_018_source_ref=276a41a4484a321c5f013e2346882b077730878e
+mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
+source_ref_blocker=no
+source_ref_blockers=none
+d6_audit_result=FAIL_D6_INCOMPLETE
+d6_audit_gap_count=25
+final_result=TIMEOUT_BASELINE_STATUS
+```
+
 ## Outcome
 
 Ready, still blocked. Watcher users now see the packet command directly, but
