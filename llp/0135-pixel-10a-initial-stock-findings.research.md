@@ -276,6 +276,15 @@ this bundle still reports `FAIL_D6_INCOMPLETE` with `gap_count=29` because no
 P-LAVENDER D6 run, display proof, keyboard input, rootfs write/readback,
 reboot/power-cycle persistence, or non-operator reproduction exists.
 
+Static retained storage facts from the initial stock and pre-unlock captures
+show the Pixel 10a maps `metadata` to `/dev/block/sda10`, `userdata` to
+`/dev/block/sda34`, and `super` to `/dev/block/sda33`; fastboot reported
+`partition-size:metadata=0x4000000`, `partition-size:userdata=0x1b51a15000`,
+and `partition-size:super=0x1fc800000`, with all three non-slotted. Those facts
+support future planning but are not post-restore/pre-write evidence. The
+post-restore stock capture directory `20260504T004635Z-p-lavender-post-restore-stock`
+is incomplete and contains no stock summary, `getprop`, or by-name capture.
+
 ## Stock Init Boot Component Analysis
 
 Host-side stock `init_boot.img` analysis completed on 2026-05-04 against the
