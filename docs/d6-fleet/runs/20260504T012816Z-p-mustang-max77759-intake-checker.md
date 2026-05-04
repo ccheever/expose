@@ -28,8 +28,9 @@ unattended default path.
 
 The optional `--status-file <path>` flag writes a compact key/value summary
 for unattended dashboards or run notes. It records the final gate result,
-counts, artifact-gap count, the latest P-GREEN qualification-chain result, and
-exit status without requiring a human to parse the full console output.
+counts, artifact-gap count, the latest P-GREEN qualification-chain result, the
+latest P-GREEN lane-status checker output, and exit status without requiring a
+human to parse the full console output.
 
 The optional `--green-chain-summary <path>` flag points the checker at a
 specific P-GREEN qualification-chain summary. By default it reads the latest
@@ -37,6 +38,12 @@ build-machine summary under
 `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-qualification-chain-runs/latest/summary.txt`.
 Use `--skip-green-chain` for synthetic gate fixtures that deliberately isolate
 only the candidate comparator.
+
+The optional `--green-status-file <path>` flag points the checker at a
+specific P-GREEN lane-status file. By default it reads
+`/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-green-status/latest.txt`.
+Use `--skip-green-status` for synthetic gate fixtures that deliberately avoid
+cross-lane status reporting.
 
 ## Gates Covered
 
@@ -56,6 +63,8 @@ only the candidate comparator.
   `scripts/review-pixel-d6-metadata-rootfs-bundle.sh`
 - Informational P-GREEN qualification-chain status via
   `scripts/run-p-green-postrestore-qualification-chain.sh`
+- Informational P-GREEN lane status via
+  `scripts/check-p-green-lane-status.sh`
 - Replication candidate scan via
   `scripts/scan-p-mustang-replication-candidates.sh`
 - Informational D6 completion audit via
@@ -80,6 +89,8 @@ green_recapture_result=DRY_RUN_USB_ONLY
 green_recapture_adb_state=absent
 green_recapture_fastboot_present=no
 green_recapture_usb_present=yes
+green_status_lane=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+green_status_max77759_result=BLOCKED_GATES_INCOMPLETE
 ```
 
 ## Build-Machine Verification
