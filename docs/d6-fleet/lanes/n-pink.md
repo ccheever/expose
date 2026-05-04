@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T01:47:10Z
+Updated: 2026-05-04T02:01:56Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -19,11 +19,11 @@ Agent: Codex N-PINK lane
 
 ## Current Blocker
 
-Pink is the right Nothing unit for installed-mode and recovery-risk experiments, and the `060c` path now has attended built-in display text proof. It still cannot claim D6 because it lacks USB keyboard shell input, rootfs persistence/readback, power-cycle persistence proof, and non-operator reproduction. While the operator is away, the lane can do passive Windows readiness, stock Android oracle capture, static/build preparation, and artifact staging; service-tool actions, EDL, hub moves, first destructive metadata writes, installed `boot_a` drills, and screen/keyboard observations remain attended or explicitly semi-attended.
+Pink is the right Nothing unit for installed-mode and recovery-risk experiments, and the `060c` path now has attended built-in display text proof. It still cannot claim D6 because it lacks USB keyboard shell input, rootfs persistence/readback, power-cycle persistence proof, and non-operator reproduction. The latest read-only lane checker found the staged volatile keyboard image hash correct and no remaining Pink pollers on the local Mac or Windows bench. While the operator is away, the lane can do passive Windows readiness, stock Android oracle capture, static/build preparation, and artifact staging; service-tool actions, EDL, hub moves, first destructive metadata writes, installed `boot_a` drills, and screen/keyboard observations remain attended or explicitly semi-attended.
 
 ## Next Work
 
-- Next unattended: static review or metadata/rootfs target preparation only; do not touch the phone unattended.
+- Next unattended: run or refine `scripts/check-n-pink-lane-status.sh --check-windows` before an attended drill, or continue static metadata/rootfs target preparation only; do not touch the phone unattended.
 - Next semi-attended: none for the keyboard shell path; screen/keyboard typing is attended.
 - Next attended: run `bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-001` using `docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md` after the board claims `operator`, `windows-bench-usb`, `sacrificial-installed-boot`, and `powered-hub-keyboard`; capture whether the visible Expose shell accepts physical USB keyboard commands on the same installed `boot_a` route.
 - Next aggressive/sacrificial: first Pink metadata/rootfs validation only after target sign-off, board destructive-write claim, recovery preflight, and `docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md`.
@@ -51,6 +51,7 @@ Pink is the right Nothing unit for installed-mode and recovery-risk experiments,
 | 2026-05-04T01:42:19Z | `n-pink-metadata-rootfs-destructive-capsule` | blocked destructive capsule | `docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md` | Prepared the later Pink metadata-rootfs destructive capsule with blockers, claims, pre-write snapshot, staging, Windows drill, proof, recovery, and post-run audit requirements; still blocked by volatile keyboard proof, target sign-off, and `metadata-destructive-write`. |
 | 2026-05-04T01:45:07Z | `n-pink-d6-metadata-evidence-collector` | ready, not run on phone | `docs/d6-fleet/runs/20260504T014507Z-n-pink-d6-metadata-evidence-collector.md` | Added a read-only serial-pinned collector for `/metadata/d6` after the future destructive run; syntax and help checks passed, no phone command was run. |
 | 2026-05-04T01:47:10Z | `n-pink-stale-poller-cleanup` | cleaned host hygiene | `docs/d6-fleet/runs/20260504T014710Z-n-pink-stale-poller-cleanup.md` | Stopped stale local process group `96835`, which was repeatedly polling Windows `fastboot devices` and Pink `adb get-state`; follow-up local scan found no matching poller. |
+| 2026-05-04T02:01:56Z | `n-pink-lane-status-checker` | ready, D6 incomplete | `docs/d6-fleet/runs/20260504T020156Z-n-pink-lane-status-checker.md` | Added read-only lane status checker; final run reported staged Windows volatile image SHA matched, `local_poller_count=0`, `windows_poller_count=0`, `rootfs_target_signed_off=no`, `first_destructive_recovery_recorded=no`, and `lane_status=BLOCKED_OPERATOR_ATTENDED_KEYBOARD`. |
 
 ## Risks
 
