@@ -1,0 +1,376 @@
+#!/bin/bash
+# Expose OS - verify the P-MUSTANG MAX77759 intake gate without touching the phone.
+# @ref docs/d6-fleet/runs/20260504T002411Z-p-mustang-controlled-replication-gate.md#capsule - Porcelain can only reopen after a reviewed Green non-role-ladder result and board assignment.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
+
+DEFAULT_EVIDENCE_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-evidence"
+DEFAULT_BASELINE_DIR="$DEFAULT_EVIDENCE_ROOT/20260504T000514Z"
+DEFAULT_BASELINE_PREFIX="expose-pixel-d4-017"
+DEFAULT_ROOTFS_BUNDLE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T011633Z-p-mustang-d6-metadata-rootfs-audit"
+EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
+EXPECTED_FINGERPRINT="${EXPECTED_FINGERPRINT:-google/mustang/mustang:16/CP1A.260405.005/15001963:user/release-keys}"
+
+usage() {
+    cat >&2 <<EOF
+Usage: ./scripts/check-p-mustang-max77759-intake.sh [options]
+
+Options:
+  --evidence-root DIR       Pixel evidence root for scanner
+                            default: $DEFAULT_EVIDENCE_ROOT
+  --baseline-dir DIR        P-MUSTANG 017 baseline bundle or aconfig dir
+                            default: $DEFAULT_BASELINE_DIR
+  --baseline-prefix NAME    Baseline filename stem
+                            default: $DEFAULT_BASELINE_PREFIX
+  --candidate-dir DIR       Optional single candidate bundle or aconfig dir
+  --candidate-prefix NAME   Candidate filename stem when --candidate-dir is set
+  --rootfs-bundle DIR       P-MUSTANG rootfs bundle for the D6 audit
+                            default: $DEFAULT_ROOTFS_BUNDLE
+  --skip-artifacts          Do not check host-side Green artifact hashes
+  --skip-d6-audit           Do not run the D6 completion audit
+  --check-device            Also run serial-pinned read-only ADB/fastboot stock check
+  -h, --help                Show this help
+
+Exit status:
+  0  Intake artifacts pass and candidate evidence is ready for board review.
+  3  Inputs are valid, but P-MUSTANG remains blocked.
+  1  Required files are missing, malformed, or hash-mismatched.
+  2  Bad command-line usage.
+
+This script is read-only and never authorizes a phone run. A 0 result only
+means the board can review a Porcelain replication request.
+EOF
+}
+
+evidence_root="$DEFAULT_EVIDENCE_ROOT"
+baseline_dir="$DEFAULT_BASELINE_DIR"
+baseline_prefix="$DEFAULT_BASELINE_PREFIX"
+candidate_dir=""
+candidate_prefix=""
+rootfs_bundle="$DEFAULT_ROOTFS_BUNDLE"
+skip_artifacts=no
+skip_d6_audit=no
+check_device=no
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --evidence-root)
+            [ "$#" -ge 2 ] || { echo "ERROR: --evidence-root needs a value" >&2; exit 2; }
+            evidence_root="$2"
+            shift 2
+            ;;
+        --baseline-dir)
+            [ "$#" -ge 2 ] || { echo "ERROR: --baseline-dir needs a value" >&2; exit 2; }
+            baseline_dir="$2"
+            shift 2
+            ;;
+        --baseline-prefix)
+            [ "$#" -ge 2 ] || { echo "ERROR: --baseline-prefix needs a value" >&2; exit 2; }
+            baseline_prefix="$2"
+            shift 2
+            ;;
+        --candidate-dir)
+            [ "$#" -ge 2 ] || { echo "ERROR: --candidate-dir needs a value" >&2; exit 2; }
+            candidate_dir="$2"
+            shift 2
+            ;;
+        --candidate-prefix)
+            [ "$#" -ge 2 ] || { echo "ERROR: --candidate-prefix needs a value" >&2; exit 2; }
+            candidate_prefix="$2"
+            shift 2
+            ;;
+        --rootfs-bundle)
+            [ "$#" -ge 2 ] || { echo "ERROR: --rootfs-bundle needs a value" >&2; exit 2; }
+            rootfs_bundle="$2"
+            shift 2
+            ;;
+        --skip-artifacts)
+            skip_artifacts=yes
+            shift
+            ;;
+        --skip-d6-audit)
+            skip_d6_audit=yes
+            shift
+            ;;
+        --check-device)
+            check_device=yes
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown argument: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+if [ -n "$candidate_dir" ] && [ -z "$candidate_prefix" ]; then
+    echo "ERROR: --candidate-prefix is required with --candidate-dir" >&2
+    exit 2
+fi
+
+scanner="$SCRIPT_DIR/scan-p-mustang-replication-candidates.sh"
+gate="$SCRIPT_DIR/check-p-mustang-replication-gate.sh"
+reviewer="$SCRIPT_DIR/review-pixel-d6-metadata-rootfs-bundle.sh"
+auditor="$SCRIPT_DIR/audit-p-mustang-d6-completion.sh"
+
+for required in "$scanner" "$gate" "$auditor"; do
+    if [ ! -x "$required" ]; then
+        echo "ERROR: required script missing or not executable: $required" >&2
+        exit 1
+    fi
+done
+
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-max77759-intake.XXXXXX")"
+trap 'rm -rf "$tmp_dir"' EXIT
+
+pass_count=0
+gap_count=0
+info_count=0
+
+status_line() {
+    local status="$1"
+    local gate_name="$2"
+    local detail="$3"
+
+    printf '%-5s %s - %s\n' "$status" "$gate_name" "$detail"
+    case "$status" in
+        PASS) pass_count=$((pass_count + 1)) ;;
+        GAP) gap_count=$((gap_count + 1)) ;;
+        INFO) info_count=$((info_count + 1)) ;;
+    esac
+}
+
+parse_field() {
+    local file="$1"
+    local key="$2"
+
+    awk -v key="$key" '
+        index($0, key "=") == 1 {
+            print substr($0, length(key) + 2)
+            found=1
+            exit
+        }
+        END {
+            if (!found) {
+                print "missing"
+            }
+        }
+    ' "$file"
+}
+
+sha256_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{ print $1 }'
+    else
+        shasum -a 256 "$1" | awk '{ print $1 }'
+    fi
+}
+
+check_hash() {
+    local expected="$1"
+    local path="$2"
+    local label="$3"
+    local actual
+
+    if [ ! -f "$path" ]; then
+        status_line GAP "artifact:$label" "missing $path"
+        return
+    fi
+
+    actual="$(sha256_file "$path")"
+    if [ "$actual" = "$expected" ]; then
+        status_line PASS "artifact:$label" "$actual"
+    else
+        status_line GAP "artifact:$label" "expected $expected, got $actual"
+    fi
+}
+
+echo "P-MUSTANG MAX77759 intake check"
+echo "repo_root=$REPO_ROOT"
+echo "evidence_root=$evidence_root"
+echo "baseline_dir=$baseline_dir"
+echo "baseline_prefix=$baseline_prefix"
+echo "candidate_dir=${candidate_dir:-scan}"
+echo "rootfs_bundle=$rootfs_bundle"
+echo
+
+artifact_gaps_before="$gap_count"
+if [ "$skip_artifacts" = yes ]; then
+    status_line INFO artifacts "skipped"
+else
+    check_hash e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0 \
+        "$EXPOSE_BUILD_ROOT/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/init_boot.img" \
+        green_init_boot
+    check_hash 2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749 \
+        "$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-images/p-green-max77759-usbsw-builtin-initramfs-pmsg-poll-handoff-001/boot.img" \
+        green_boot
+    check_hash e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66 \
+        "$EXPOSE_BUILD_ROOT/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/pixel-google-charger-gcpm.modules.load" \
+        green_module_list
+    check_hash f84eeb04e750db784663a7522e2e490dd6c0e6662ccd8af94222a5921df5fff2 \
+        "$EXPOSE_BUILD_ROOT/images/p-green-max77759-usbsw-rootdiag-001-attended-wait/SHA256SUMS" \
+        green_wrapper_sha256sums
+    check_hash 28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50 \
+        "$EXPOSE_BUILD_ROOT/kernel/worktrees/pixel-green-max77759-usbsw-20260504T001614Z/expose-p-green-max77759-usbsw-applied.diff" \
+        green_patch_diff
+    check_hash 58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70 \
+        "$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-pixel-direct-role-vbus-rootdiag-017-attended-wait.rc" \
+        payload_rc
+fi
+artifact_gaps=$((gap_count - artifact_gaps_before))
+
+if [ -x "$reviewer" ] && [ -d "$rootfs_bundle" ]; then
+    rootfs_out="$tmp_dir/rootfs-review.txt"
+    set +e
+    EXPECTED_LANE=P-MUSTANG EXPECTED_SERIAL="$EXPECTED_SERIAL" EXPECTED_PRODUCT=mustang \
+        "$reviewer" "$rootfs_bundle" >"$rootfs_out" 2>&1
+    rootfs_rc=$?
+    set -e
+    rootfs_result="$(parse_field "$rootfs_out" result)"
+    if [ "$rootfs_rc" -eq 0 ] && [ "$rootfs_result" = PASS ]; then
+        status_line PASS rootfs_bundle_review "result=PASS"
+    else
+        status_line GAP rootfs_bundle_review "result=$rootfs_result rc=$rootfs_rc"
+    fi
+else
+    status_line INFO rootfs_bundle_review "skipped or missing $rootfs_bundle"
+fi
+
+gate_ready=0
+gate_malformed=0
+gate_result=missing
+if [ -n "$candidate_dir" ]; then
+    gate_out="$tmp_dir/candidate-gate.txt"
+    set +e
+    "$gate" \
+        --baseline-dir "$baseline_dir" \
+        --baseline-prefix "$baseline_prefix" \
+        --candidate-prefix "$candidate_prefix" \
+        "$candidate_dir" >"$gate_out" 2>&1
+    gate_rc=$?
+    set -e
+    gate_result="$(parse_field "$gate_out" gate_result)"
+    gate_reason="$(parse_field "$gate_out" gate_reason)"
+    case "$gate_rc:$gate_result" in
+        0:READY_FOR_BOARD_REVIEW)
+            gate_ready=1
+            status_line PASS candidate_gate "$gate_result: $gate_reason"
+            ;;
+        3:*)
+            status_line GAP candidate_gate "$gate_result: $gate_reason"
+            ;;
+        *)
+            gate_malformed=1
+            status_line GAP candidate_gate "malformed rc=$gate_rc result=$gate_result"
+            ;;
+    esac
+else
+    scan_out="$tmp_dir/candidate-scan.txt"
+    set +e
+    "$scanner" \
+        --evidence-root "$evidence_root" \
+        --baseline-dir "$baseline_dir" \
+        --baseline-prefix "$baseline_prefix" >"$scan_out" 2>&1
+    scan_rc=$?
+    set -e
+    scan_result="$(parse_field "$scan_out" scan_result)"
+    scan_ready="$(parse_field "$scan_out" ready)"
+    scan_malformed="$(parse_field "$scan_out" malformed)"
+    case "$scan_rc:$scan_result" in
+        0:READY_CANDIDATE_FOUND)
+            gate_ready=1
+            status_line PASS candidate_scan "ready=$scan_ready malformed=$scan_malformed"
+            ;;
+        3:NO_READY_CANDIDATES)
+            status_line GAP candidate_scan "ready=$scan_ready malformed=$scan_malformed"
+            ;;
+        *)
+            gate_malformed=1
+            status_line GAP candidate_scan "malformed rc=$scan_rc result=$scan_result"
+            ;;
+    esac
+    gate_result="$scan_result"
+fi
+
+if [ "$skip_d6_audit" = yes ]; then
+    status_line INFO d6_audit "skipped"
+else
+    audit_out="$tmp_dir/d6-audit.txt"
+    audit_args=(
+        --baseline-dir "$baseline_dir"
+        --baseline-prefix "$baseline_prefix"
+    )
+    if [ -n "$candidate_dir" ]; then
+        audit_args+=(--candidate-dir "$candidate_dir" --candidate-prefix "$candidate_prefix")
+    else
+        audit_args+=(--candidate-dir "$baseline_dir" --candidate-prefix "$baseline_prefix")
+    fi
+    if [ -d "$rootfs_bundle" ]; then
+        audit_args+=(--rootfs-bundle "$rootfs_bundle")
+    fi
+    set +e
+    "$auditor" "${audit_args[@]}" >"$audit_out" 2>&1
+    audit_rc=$?
+    set -e
+    audit_result="$(parse_field "$audit_out" audit_result)"
+    audit_gap_count="$(parse_field "$audit_out" gap_count)"
+    audit_pass_count="$(parse_field "$audit_out" pass_count)"
+    if [ "$audit_rc" -eq 0 ] && [ "$audit_result" = PASS_D6_COMPLETE ]; then
+        status_line PASS d6_audit "pass_count=$audit_pass_count gap_count=$audit_gap_count result=$audit_result"
+    else
+        status_line INFO d6_audit "pass_count=$audit_pass_count gap_count=$audit_gap_count result=$audit_result"
+    fi
+fi
+
+if [ "$check_device" = yes ]; then
+    adb_state="$(adb -s "$EXPECTED_SERIAL" get-state 2>/dev/null || true)"
+    boot_completed="$(adb -s "$EXPECTED_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    fingerprint="$(adb -s "$EXPECTED_SERIAL" shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' || true)"
+    fastboot_row="$(fastboot devices 2>/dev/null | awk -v serial="$EXPECTED_SERIAL" '$1 == serial { print $0; found=1 } END { if (!found) print "" }')"
+
+    if [ "$adb_state" = device ] &&
+        [ "$boot_completed" = 1 ] &&
+        [ "$fingerprint" = "$EXPECTED_FINGERPRINT" ] &&
+        [ -z "$fastboot_row" ]; then
+        status_line PASS device_stock "adb=device boot_completed=1 fastboot_rows=0"
+    else
+        status_line GAP device_stock "adb=$adb_state boot_completed=$boot_completed fastboot_row=${fastboot_row:-none}"
+    fi
+else
+    status_line INFO device_stock "skipped"
+fi
+
+echo
+echo "intake_summary:"
+echo "pass_count=$pass_count"
+echo "gap_count=$gap_count"
+echo "info_count=$info_count"
+echo "artifact_gaps=$artifact_gaps"
+echo "gate_result=$gate_result"
+
+if [ "$artifact_gaps" -gt 0 ]; then
+    echo "intake_result=ERROR_ARTIFACT_GAPS"
+    exit 1
+fi
+
+if [ "$gate_malformed" -gt 0 ]; then
+    echo "intake_result=ERROR_MALFORMED_CANDIDATE"
+    exit 1
+fi
+
+if [ "$gate_ready" -gt 0 ]; then
+    echo "intake_result=READY_FOR_BOARD_REVIEW_NOT_PHONE_APPROVAL"
+    exit 0
+fi
+
+echo "intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE"
+exit 3

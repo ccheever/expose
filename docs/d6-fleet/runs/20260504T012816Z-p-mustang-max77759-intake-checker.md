@@ -1,0 +1,59 @@
+# 20260504T012816Z P-MUSTANG MAX77759 Intake Checker
+
+Lane: `P-MUSTANG`
+Attention: unattended
+Status: ready
+Classification: host-side gate tooling / no phone run
+
+## Purpose
+
+Add a repeatable read-only checker for the blocked Porcelain MAX77759 intake
+path. The script verifies that the upstream P-GREEN host-only MAX77759 artifact
+set still exists with the expected hashes, reviews the P-MUSTANG rootfs bundle,
+runs the Porcelain replication scanner or a specific candidate gate, and prints
+a single blocked/ready result.
+
+The checker does not authorize a phone run. A ready result only means the board
+can review a controlled Porcelain replication request.
+
+## Script
+
+```text
+scripts/check-p-mustang-max77759-intake.sh
+```
+
+Default behavior is host-side only. The optional `--check-device` flag performs
+serial-pinned read-only ADB/fastboot stock checks, but it is not part of the
+unattended default path.
+
+## Gates Covered
+
+- Green MAX77759 `init_boot.img` sha256:
+  `e49ff8b201c199c0a8c1d3ec95ad343380a083c2b4bd71d95a33bf769badf8d0`
+- Green MAX77759 `boot.img` sha256:
+  `2ba1d2acdd8f6493ba442135bce033845bfc361d8e9d889c0f76326a1b946749`
+- Green module load list sha256:
+  `e2acc7277dd61b165829165d91737dfbe9326881511c9b4917bf7a553d8fde66`
+- Green wrapper `SHA256SUMS` sha256:
+  `f84eeb04e750db784663a7522e2e490dd6c0e6662ccd8af94222a5921df5fff2`
+- Green source patch diff sha256:
+  `28ad864004a2fdcf331c7be4927bea6f20e8c4d57e32a1b2ad0828004305ab50`
+- Payload RC sha256:
+  `58ff6dc43bfbb52574151318c7cfce1f02cfb20db099e453de123d7032c4ab70`
+- P-MUSTANG metadata-rootfs bundle review via
+  `scripts/review-pixel-d6-metadata-rootfs-bundle.sh`
+- Replication candidate scan via
+  `scripts/scan-p-mustang-replication-candidates.sh`
+- Informational D6 completion audit via
+  `scripts/audit-p-mustang-d6-completion.sh`
+
+## Expected Current Result
+
+Until P-GREEN produces reviewed phone-run evidence, the checker should pass the
+host artifact/rootfs checks and then block on the scanner:
+
+```text
+intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE
+```
+
+That is the correct current P-MUSTANG state.
