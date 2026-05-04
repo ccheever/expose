@@ -27,6 +27,9 @@ This script requires current N-PINK filesystem locks for:
   windows-bench-usb
   sacrificial-installed-boot
 
+The same resources must also be claimed by Codex N-PINK in
+docs/d6-fleet/board.md before --execute will proceed.
+
 It intentionally does not require powered-hub-keyboard. Pink should stay on the
 Windows cable for this static display discriminator.
 EOF
@@ -36,6 +39,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 LOCK_ROOT="${LOCK_ROOT:-$HOME/.expose/d6-fleet/locks}"
+BOARD_FILE="$REPO_ROOT/docs/d6-fleet/board.md"
 
 EXECUTE=no
 WINDOWS_SSH="${WINDOWS_SSH:-cchee@100.85.26.90}"
@@ -140,6 +144,34 @@ require_n_pink_lock() {
         die "$resource lock is not for lane N-PINK"
 }
 
+board_claim_row() {
+    local resource="$1"
+
+    awk -F'|' -v resource="$resource" '
+        function trim(s) {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
+            return s
+        }
+        trim($2) == resource {
+            print trim($3) "\t" trim($4) "\t" trim($0)
+            exit
+        }
+    ' "$BOARD_FILE"
+}
+
+require_n_pink_board_claim() {
+    local resource="$1"
+    local row holder lane
+
+    [ -f "$BOARD_FILE" ] || die "missing board file: $BOARD_FILE"
+    row="$(board_claim_row "$resource")"
+    [ -n "$row" ] || die "missing board claim row for $resource"
+    holder="$(printf '%s\n' "$row" | awk -F'\t' '{ print $1 }')"
+    lane="$(printf '%s\n' "$row" | awk -F'\t' '{ print $2 }')"
+    [ "$holder" = "Codex N-PINK" ] || die "$resource board claim holder is $holder, not Codex N-PINK"
+    [ "$lane" = "N-PINK" ] || die "$resource board claim lane is $lane, not N-PINK"
+}
+
 windows_test_path() {
     local path="$1"
     local script encoded
@@ -178,6 +210,9 @@ fi
 require_n_pink_lock operator
 require_n_pink_lock windows-bench-usb
 require_n_pink_lock sacrificial-installed-boot
+require_n_pink_board_claim operator
+require_n_pink_board_claim windows-bench-usb
+require_n_pink_board_claim sacrificial-installed-boot
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_ROOT="$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/$RUN_ROOT_SLUG/$STAMP"
