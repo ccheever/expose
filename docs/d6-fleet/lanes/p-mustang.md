@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-04T01:55:21Z
+Updated: 2026-05-04T01:57:12Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -64,6 +64,7 @@ Pixel has a physically observed D3 display path and can create root-hub-style xH
 | 2026-05-04T01:49:38Z | Green lane status in intake | ready, current gate blocked | `docs/d6-fleet/runs/20260504T014938Z-p-mustang-green-lane-status-intake.md` | Extended the P-MUSTANG intake status file to include P-GREEN's lane status checker output; build-machine verification reports `green_status_lane=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER`, `green_status_max77759_result=BLOCKED_GATES_INCOMPLETE`, Porcelain `device_stock` pass, and `intake_result=BLOCKED_NO_READY_GREEN_CANDIDATE` |
 | 2026-05-04T01:52:34Z | lane status checker | ready, current gate blocked | `docs/d6-fleet/runs/20260504T015234Z-p-mustang-lane-status-checker.md` | Added `scripts/check-p-mustang-lane-status.sh`, a read-only wrapper that refreshes P-GREEN lane status, runs the P-MUSTANG MAX77759 intake gate against it, and writes one status file; build-machine verification reports `lane_status=BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` with Porcelain stock check enabled |
 | 2026-05-04T01:55:21Z | lane status watcher | ready, baseline blocked | `docs/d6-fleet/runs/20260504T015521Z-p-mustang-lane-status-watcher.md` | Added `scripts/watch-p-mustang-lane-status.sh` for unattended polling of the combined P-MUSTANG lane status; build-machine one-iteration verification timed out at the expected baseline `BLOCKED_WAIT_GREEN_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER` |
+| 2026-05-04T01:57:12Z | current D6 completion audit | blocked, no phone run | `docs/d6-fleet/runs/20260504T015712Z-p-mustang-current-d6-audit.md` | Re-ran the LLP 0120/P-MUSTANG completion audit against retained 017 evidence plus the current P-MUSTANG rootfs bundle; result remains `FAIL_D6_INCOMPLETE`, `pass_count=2`, `gap_count=29`, with USB verdict `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW` and no manifest, keyboard shell, persistence, recovery recipe, or non-operator reproduction evidence |
 
 ## Risks
 
