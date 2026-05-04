@@ -172,5 +172,8 @@ EXPECT_REBOOT_AFTER=yes \
 
 ## Result
 
-Blocked until an attended operator window. The serial-pinned restore wrapper is
-prepared, but no unlock, restore, flash, or wipe has been run on P-GREEN.
+Superseded by the attended run recorded in
+`docs/d6-fleet/runs/20260504T004443Z-p-green-unlock-restore-proof-run.md`.
+The operator confirmed the unlock prompt and the official restore transcript
+reviewed PASS, but post-restore stock and unlocked bootloader recaptures remain
+pending because Green disappeared from ADB/fastboot after the restore reboot.
