@@ -12,9 +12,10 @@ P-GREEN MAX77759 handoff. This is not a phone run and not a build artifact.
 
 ## Primary Source Facts
 
-Public Android common kernel source shows the relevant path:
+Public Android common kernel source for the project Pixel common/GKI tag
+`android15-6.6-2025-10_r22` shows the relevant path:
 
-- `drivers/usb/typec/tcpm/tcpci_maxim.c` defines
+- `drivers/usb/typec/tcpm/tcpci_maxim_core.c` defines
   `TCPC_VENDOR_USBSW_CTRL = 0x93`,
   `TCPC_VENDOR_USBSW_CTRL_ENABLE_USB_DATA = 0x9`, and
   `TCPC_VENDOR_USBSW_CTRL_DISABLE_USB_DATA = 0`.
@@ -27,11 +28,13 @@ Public Android common kernel source shows the relevant path:
   `tcpm_set_partner_usb_comm_capable(...)`, logs
   `Setting usb_comm capable true/false`, and calls the TCPC callback when it
   exists.
+- `tcpm.c` calls that TCPM helper from both source-side and sink-side PD
+  negotiation paths when the peer advertises USB-communication capability.
 
 Source links:
 
-- https://android.googlesource.com/kernel/common/+/2ff414a09808fbe42a69974f69b534f6e0933ed1/drivers/usb/typec/tcpm/tcpci_maxim.c
-- https://android.googlesource.com/kernel/common/+/refs/heads/android-mainline/drivers/usb/typec/tcpm/tcpm.c
+- https://android.googlesource.com/kernel/common/+/refs/tags/android15-6.6-2025-10_r22/drivers/usb/typec/tcpm/tcpci_maxim_core.c
+- https://android.googlesource.com/kernel/common/+/refs/tags/android15-6.6-2025-10_r22/drivers/usb/typec/tcpm/tcpm.c
 
 ## Implementation Decision
 
