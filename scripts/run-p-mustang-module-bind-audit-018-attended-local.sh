@@ -23,6 +23,9 @@ Options:
                                Default: 60.
   --hook-timeout SECONDS       Wait for the post-fastboot-boot hook sentinel.
                                Default: 240.
+  --allow-remote-ref-mismatch  Allow --execute even if the remote checkout HEAD
+                               differs from this local checkout HEAD. Default:
+                               block before any remote runner starts.
   -h, --help                   Show this help.
 
 Dry-run mode runs the remote P-MUSTANG artifact gate only; it does not speak,
@@ -38,6 +41,7 @@ REMOTE_BUILD_ROOT="${REMOTE_BUILD_ROOT:-/home/ccheever/expose-build}"
 HUB_DWELL_SECONDS="${HUB_DWELL_SECONDS:-60}"
 HOOK_TIMEOUT_SECONDS="${HOOK_TIMEOUT_SECONDS:-240}"
 EXECUTE=no
+ALLOW_REMOTE_REF_MISMATCH=no
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -70,6 +74,10 @@ while [ "$#" -gt 0 ]; do
             HOOK_TIMEOUT_SECONDS="$2"
             shift 2
             ;;
+        --allow-remote-ref-mismatch)
+            ALLOW_REMOTE_REF_MISMATCH=yes
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -89,6 +97,14 @@ require_command() {
     fi
 }
 
+local_git_head() {
+    git -C "$LOCAL_REPO" rev-parse HEAD 2>/dev/null | tr -d '\r' || true
+}
+
+local_git_status_count() {
+    git -C "$LOCAL_REPO" status --short 2>/dev/null | wc -l | tr -d '[:space:]' || true
+}
+
 remote_quote() {
     printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
@@ -102,6 +118,14 @@ speak() {
     else
         printf 'SAY: %s\n' "$message"
     fi
+}
+
+remote_git_head() {
+    ssh "$BUILD_HOST" "git -C $(remote_quote "$REMOTE_REPO") rev-parse HEAD 2>/dev/null" 2>/dev/null | tr -d '\r' || true
+}
+
+remote_git_status_count() {
+    ssh "$BUILD_HOST" "git -C $(remote_quote "$REMOTE_REPO") status --short 2>/dev/null | wc -l | tr -d '[:space:]'" 2>/dev/null | tr -d '\r' || true
 }
 
 remote_file_exists() {
@@ -185,7 +209,10 @@ wait_for_hook_sentinel() {
 require_command ssh
 require_command sed
 require_command tee
+require_command git
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+LOCAL_REPO="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 LOCAL_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-attended-local"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_DIR="$LOCAL_ROOT/$STAMP"
@@ -201,6 +228,15 @@ BOOT_SENTINEL="/tmp/p-mustang-module-bind-audit-018-fastboot-boot-done-$STAMP"
 REMOTE_BASE="cd $(remote_quote "$REMOTE_REPO") && EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT")"
 REMOTE_DRY_CMD="$REMOTE_BASE ./scripts/run-p-mustang-module-bind-audit-018.sh"
 REMOTE_EXECUTE_CMD="cd $(remote_quote "$REMOTE_REPO") && rm -f $(remote_quote "$BOOT_SENTINEL") && EXPOSE_BUILD_ROOT=$(remote_quote "$REMOTE_BUILD_ROOT") POST_FASTBOOT_BOOT_HOOK_COMMAND=$(remote_quote "touch $BOOT_SENTINEL") ./scripts/run-p-mustang-module-bind-audit-018.sh --execute --attended-hub-ack"
+LOCAL_GIT_HEAD="$(local_git_head)"
+REMOTE_GIT_HEAD="$(remote_git_head)"
+LOCAL_GIT_STATUS_COUNT="$(local_git_status_count)"
+REMOTE_GIT_STATUS_COUNT="$(remote_git_status_count)"
+if [ -n "$LOCAL_GIT_HEAD" ] && [ "$LOCAL_GIT_HEAD" = "$REMOTE_GIT_HEAD" ]; then
+    REMOTE_REF_STATUS=match
+else
+    REMOTE_REF_STATUS=mismatch
+fi
 REMOTE_STATUS_KEYS=(
     result
     gate_gap_count
@@ -232,7 +268,14 @@ REMOTE_STATUS_KEYS=(
     echo "timestamp_utc=$STAMP"
     echo "execute=$EXECUTE"
     echo "build_host=$BUILD_HOST"
+    echo "local_repo=$LOCAL_REPO"
+    echo "local_git_head=${LOCAL_GIT_HEAD:-missing}"
+    echo "local_git_status_count=${LOCAL_GIT_STATUS_COUNT:-missing}"
     echo "remote_repo=$REMOTE_REPO"
+    echo "remote_git_head=${REMOTE_GIT_HEAD:-missing}"
+    echo "remote_git_status_count=${REMOTE_GIT_STATUS_COUNT:-missing}"
+    echo "remote_ref_status=$REMOTE_REF_STATUS"
+    echo "allow_remote_ref_mismatch=$ALLOW_REMOTE_REF_MISMATCH"
     echo "remote_build_root=$REMOTE_BUILD_ROOT"
     echo "remote_output_root=$REMOTE_OUTPUT_ROOT"
     echo "remote_latest_summary=$REMOTE_LATEST_SUMMARY"
@@ -244,6 +287,13 @@ REMOTE_STATUS_KEYS=(
 } >"$SUMMARY_FILE"
 
 cat "$SUMMARY_FILE"
+
+if [ "$EXECUTE" = yes ] && [ "$REMOTE_REF_STATUS" != match ] && [ "$ALLOW_REMOTE_REF_MISMATCH" != yes ]; then
+    append_previous_wrapper_summary_values "$PREVIOUS_WRAPPER_SUMMARY" "${REMOTE_STATUS_KEYS[@]}"
+    echo "result=BLOCKED_REMOTE_REF_MISMATCH" | tee -a "$SUMMARY_FILE"
+    echo "ERROR: remote checkout HEAD does not match local HEAD; sync $REMOTE_REPO on $BUILD_HOST before --execute." >&2
+    exit 2
+fi
 
 if [ "$EXECUTE" != yes ]; then
     echo "remote_dry_command=$REMOTE_DRY_CMD" >>"$SUMMARY_FILE"
