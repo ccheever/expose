@@ -34,6 +34,11 @@ With `--execute`, the script may run only these actions:
 It does not run display, powered-hub, keyboard, MAX77759, or destructive
 rootfs actions.
 
+`--execute` now also enforces the resource gate it documents: the board must
+claim `build-machine-adb-server`, `build-machine-fastboot`, and
+`build-machine-usb-p-lavender` for `P-LAVENDER`, and matching owner files must
+exist under `~/.expose/d6-fleet/locks/`.
+
 ## Why Not Launched Now
 
 The board currently has P-GREEN holding the shared build-machine ADB and
@@ -55,9 +60,12 @@ Static checks:
 ```sh
 bash -n scripts/supervise-p-lavender-postrestore-unattended.sh
 scripts/supervise-p-lavender-postrestore-unattended.sh --help
+scripts/supervise-p-lavender-postrestore-unattended.sh --execute --max-iterations 1
 ```
 
-Both checks passed locally from the clean P-LAVENDER worktree.
+The first two checks passed locally from the clean P-LAVENDER worktree. The
+guard check failed before any status poll, as intended, because P-GREEN still
+owns the shared build-machine ADB/fastboot claims.
 
 Expected current dry-run once the shared resources are free:
 
