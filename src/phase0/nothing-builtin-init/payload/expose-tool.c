@@ -57,6 +57,9 @@
 #define EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_DIR "/expose-metadata/aconfig"
 #define EXPOSE_KEYBOARD_HOSTDIAG_DURABLE_MARKER_PATH "/expose-metadata/aconfig/expose-clear-d4-keyboard-hostdiag-live.txt"
 #define EXPOSE_KEYBOARD_DURABLE_MARKER_SELINUX_CONTEXT "u:object_r:aconfig_storage_metadata_file:s0"
+#define EXPOSE_DRM_PANEL_REPORT_MAX_BYTES 262144
+#define EXPOSE_DRM_PANEL_REPORT_BLOB_MAX_BYTES 8192U
+#define EXPOSE_DRM_PANEL_REPORT_BLOB_CHUNK_BYTES 48U
 #define EXPOSE_EV_SYN 0x00
 #define EXPOSE_EV_KEY 0x01
 #define EXPOSE_EV_LED 0x11
@@ -157,6 +160,13 @@ struct expose_drm_format_modifier {
 struct expose_sde_drm_roi_v1 {
     uint32_t num_rects;
     struct drm_clip_rect roi[EXPOSE_SDE_MAX_ROI_V1];
+};
+
+struct text_buffer {
+    char *data;
+    size_t length;
+    size_t capacity;
+    int truncated;
 };
 
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -614,6 +624,51 @@ static void append_summaryf(char *buffer, size_t buffer_size, size_t *offset,
     } else {
         *offset += (size_t)written;
     }
+}
+
+static int text_buffer_init(struct text_buffer *buffer, size_t capacity) {
+    buffer->data = calloc(1, capacity);
+    buffer->length = 0;
+    buffer->capacity = capacity;
+    buffer->truncated = 0;
+    return buffer->data == 0 ? -1 : 0;
+}
+
+static void text_buffer_free(struct text_buffer *buffer) {
+    free(buffer->data);
+    buffer->data = 0;
+    buffer->length = 0;
+    buffer->capacity = 0;
+    buffer->truncated = 0;
+}
+
+static void text_buffer_appendf(struct text_buffer *buffer,
+        const char *format, ...) {
+    va_list args;
+    size_t available;
+    int written;
+
+    if (buffer->data == 0 || buffer->capacity == 0 ||
+            buffer->length >= buffer->capacity - 1) {
+        buffer->truncated = 1;
+        return;
+    }
+
+    available = buffer->capacity - buffer->length;
+    va_start(args, format);
+    written = vsnprintf(buffer->data + buffer->length, available, format,
+        args);
+    va_end(args);
+    if (written < 0) {
+        return;
+    }
+    if ((size_t)written >= available) {
+        buffer->length = buffer->capacity - 1;
+        buffer->data[buffer->length] = '\0';
+        buffer->truncated = 1;
+        return;
+    }
+    buffer->length += (size_t)written;
 }
 
 static int write_sysfs_value(const char *path, const char *value) {
@@ -7934,6 +7989,303 @@ static void drm_log_blob_hex(int fd, const char *phase, uint32_t obj_id,
     free(data);
 }
 
+static void drm_append_property_metadata_report(int fd,
+        struct text_buffer *report, const char *phase, uint32_t obj_id,
+        uint32_t obj_type, uint32_t prop_id, uint64_t current_value,
+        const struct drm_mode_get_property *seed) {
+    struct drm_mode_get_property prop;
+    uint64_t *meta_values = 0;
+    struct drm_mode_property_enum *enum_values = 0;
+    uint32_t i;
+    const char *obj_name = drm_object_type_name(obj_type);
+    const char *type_name = drm_property_type_name(seed->flags);
+    char prop_name[DRM_PROP_NAME_LEN];
+
+    snprintf(prop_name, sizeof(prop_name), "%s", seed->name);
+    sanitize_token(prop_name);
+    text_buffer_appendf(report,
+        "prop_meta phase=%s obj=%s id=%u prop=%u name=%s type=%s flags=0x%x current=%llu values=%u enums=%u\n",
+        phase, obj_name, obj_id, prop_id, prop_name, type_name, seed->flags,
+        (unsigned long long)current_value, seed->count_values,
+        seed->count_enum_blobs);
+
+    if (seed->count_values != 0) {
+        meta_values = calloc(seed->count_values, sizeof(*meta_values));
+        if (meta_values == 0) {
+            text_buffer_appendf(report,
+                "prop_meta_error phase=%s obj=%s id=%u prop=%u name=%s step=alloc_values errno=%d\n",
+                phase, obj_name, obj_id, prop_id, prop_name, ENOMEM);
+            return;
+        }
+    }
+    if (seed->count_enum_blobs != 0) {
+        enum_values = calloc(seed->count_enum_blobs, sizeof(*enum_values));
+        if (enum_values == 0) {
+            free(meta_values);
+            text_buffer_appendf(report,
+                "prop_meta_error phase=%s obj=%s id=%u prop=%u name=%s step=alloc_enums errno=%d\n",
+                phase, obj_name, obj_id, prop_id, prop_name, ENOMEM);
+            return;
+        }
+    }
+
+    memset(&prop, 0, sizeof(prop));
+    prop.prop_id = prop_id;
+    prop.count_values = seed->count_values;
+    prop.count_enum_blobs = seed->count_enum_blobs;
+    prop.values_ptr = (uint64_t)(uintptr_t)meta_values;
+    prop.enum_blob_ptr = (uint64_t)(uintptr_t)enum_values;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, &prop) != 0) {
+        text_buffer_appendf(report,
+            "prop_meta_error phase=%s obj=%s id=%u prop=%u name=%s step=get errno=%d\n",
+            phase, obj_name, obj_id, prop_id, prop_name, errno);
+        free(meta_values);
+        free(enum_values);
+        return;
+    }
+
+    for (i = 0; i < prop.count_values; i++) {
+        text_buffer_appendf(report,
+            "prop_meta_value phase=%s obj=%s id=%u prop=%u name=%s index=%u value=%llu\n",
+            phase, obj_name, obj_id, prop_id, prop_name, i,
+            (unsigned long long)meta_values[i]);
+    }
+    for (i = 0; i < prop.count_enum_blobs; i++) {
+        char enum_name[DRM_PROP_NAME_LEN];
+
+        snprintf(enum_name, sizeof(enum_name), "%s", enum_values[i].name);
+        sanitize_token(enum_name);
+        text_buffer_appendf(report,
+            "prop_meta_enum phase=%s obj=%s id=%u prop=%u name=%s index=%u value=%llu enum=%s\n",
+            phase, obj_name, obj_id, prop_id, prop_name, i,
+            (unsigned long long)enum_values[i].value, enum_name);
+    }
+
+    free(meta_values);
+    free(enum_values);
+}
+
+static void drm_append_blob_hex_report(int fd, struct text_buffer *report,
+        const char *phase, uint32_t obj_id, uint32_t obj_type,
+        const char *prop_name, uint64_t blob_value, uint32_t max_bytes,
+        uint32_t chunk_bytes) {
+    struct expose_drm_mode_get_blob blob;
+    unsigned char *data = 0;
+    uint32_t length;
+    uint32_t emitted;
+    uint32_t offset;
+    uint32_t chunk;
+    char safe_name[DRM_PROP_NAME_LEN];
+    const char *obj_name = drm_object_type_name(obj_type);
+
+    snprintf(safe_name, sizeof(safe_name), "%s", prop_name);
+    sanitize_token(safe_name);
+
+    if (blob_value == 0 || blob_value > UINT32_MAX) {
+        text_buffer_appendf(report,
+            "blob_missing phase=%s obj=%s id=%u name=%s blob=%llu\n",
+            phase, obj_name, obj_id, safe_name,
+            (unsigned long long)blob_value);
+        return;
+    }
+
+    memset(&blob, 0, sizeof(blob));
+    blob.blob_id = (uint32_t)blob_value;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0 ||
+            blob.length == 0 || blob.length > 65536) {
+        text_buffer_appendf(report,
+            "blob_error phase=%s obj=%s id=%u name=%s blob=%u step=get_len errno=%d len=%u\n",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            errno, blob.length);
+        return;
+    }
+
+    length = blob.length;
+    data = calloc(1, length);
+    if (data == 0) {
+        text_buffer_appendf(report,
+            "blob_error phase=%s obj=%s id=%u name=%s blob=%u step=alloc errno=%d len=%u\n",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            ENOMEM, length);
+        return;
+    }
+    blob.data = (uint64_t)(uintptr_t)data;
+    if (ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, &blob) != 0) {
+        text_buffer_appendf(report,
+            "blob_error phase=%s obj=%s id=%u name=%s blob=%u step=read errno=%d len=%u\n",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            errno, length);
+        free(data);
+        return;
+    }
+
+    emitted = length;
+    if (emitted > max_bytes) {
+        emitted = max_bytes;
+    }
+    if (chunk_bytes == 0 || chunk_bytes > 48) {
+        chunk_bytes = EXPOSE_DRM_PANEL_REPORT_BLOB_CHUNK_BYTES;
+    }
+    text_buffer_appendf(report,
+        "blob phase=%s obj=%s id=%u name=%s blob=%u len=%u emitted=%u max=%u\n",
+        phase, obj_name, obj_id, safe_name, (uint32_t)blob_value, length,
+        emitted, max_bytes);
+    kmsgf("event=payload_drm_blob_report phase=%s obj=%s id=%u name=%s blob=%u len=%u emitted=%u",
+        phase, obj_name, obj_id, safe_name, (uint32_t)blob_value, length,
+        emitted);
+    payload_acm_markerf("event=payload_drm_blob_report obj=%s id=%u name=%s blob=%u len=%u emitted=%u",
+        obj_name, obj_id, safe_name, (uint32_t)blob_value, length, emitted);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    if (g_drm_pmsg_property_markers_enabled) {
+        pmsg_markerf("event=payload_drm_blob_report obj=%s name=%s blob=%u len=%u emitted=%u",
+            obj_name, safe_name, (uint32_t)blob_value, length, emitted);
+    }
+#endif
+
+    offset = 0;
+    chunk = 0;
+    while (offset < emitted) {
+        uint32_t take = emitted - offset;
+        char hex[97];
+
+        if (take > chunk_bytes) {
+            take = chunk_bytes;
+        }
+        bytes_to_hex(data + offset, take, hex, sizeof(hex));
+        text_buffer_appendf(report,
+            "blob_chunk phase=%s obj=%s id=%u name=%s blob=%u idx=%u off=%u data=%s\n",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            chunk, offset, hex);
+        kmsgf("event=payload_drm_blob_report_chunk phase=%s obj=%s id=%u name=%s blob=%u idx=%u off=%u data=%s",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            chunk, offset, hex);
+        payload_acm_markerf("event=payload_drm_blob_report_chunk obj=%s id=%u name=%s idx=%u off=%u data=%s",
+            obj_name, obj_id, safe_name, chunk, offset, hex);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        if (g_drm_pmsg_property_markers_enabled) {
+            pmsg_markerf("event=payload_drm_blob_report_chunk obj=%s name=%s idx=%u off=%u data=%s",
+                obj_name, safe_name, chunk, offset, hex);
+        }
+#endif
+        offset += take;
+        chunk++;
+    }
+    if (emitted < length) {
+        text_buffer_appendf(report,
+            "blob_truncated phase=%s obj=%s id=%u name=%s blob=%u len=%u emitted=%u\n",
+            phase, obj_name, obj_id, safe_name, (uint32_t)blob_value,
+            length, emitted);
+    }
+
+    free(data);
+}
+
+static void drm_append_object_property_report(int fd,
+        struct text_buffer *report, const char *phase, uint32_t obj_id,
+        uint32_t obj_type, uint32_t max_props) {
+    struct drm_mode_obj_get_properties obj_props;
+    uint32_t *props = 0;
+    uint64_t *values = 0;
+    uint32_t i;
+    int saved_errno;
+    const char *obj_name = drm_object_type_name(obj_type);
+
+    memset(&obj_props, 0, sizeof(obj_props));
+    obj_props.obj_id = obj_id;
+    obj_props.obj_type = obj_type;
+    if (ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &obj_props) != 0) {
+        saved_errno = errno;
+        text_buffer_appendf(report,
+            "object_error phase=%s obj=%s id=%u step=count errno=%d\n",
+            phase, obj_name, obj_id, saved_errno);
+        return;
+    }
+
+    props = calloc(obj_props.count_props ? obj_props.count_props : 1,
+        sizeof(*props));
+    values = calloc(obj_props.count_props ? obj_props.count_props : 1,
+        sizeof(*values));
+    if (props == 0 || values == 0) {
+        text_buffer_appendf(report,
+            "object_error phase=%s obj=%s id=%u step=alloc errno=%d count=%u\n",
+            phase, obj_name, obj_id, ENOMEM, obj_props.count_props);
+        free(props);
+        free(values);
+        return;
+    }
+
+    obj_props.props_ptr = (uint64_t)(uintptr_t)props;
+    obj_props.prop_values_ptr = (uint64_t)(uintptr_t)values;
+    if (ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &obj_props) != 0) {
+        saved_errno = errno;
+        text_buffer_appendf(report,
+            "object_error phase=%s obj=%s id=%u step=get errno=%d\n",
+            phase, obj_name, obj_id, saved_errno);
+        free(props);
+        free(values);
+        return;
+    }
+
+    text_buffer_appendf(report,
+        "object phase=%s obj=%s id=%u count=%u max_props=%u\n",
+        phase, obj_name, obj_id, obj_props.count_props, max_props);
+    for (i = 0; i < obj_props.count_props && i < max_props; i++) {
+        struct drm_mode_get_property prop;
+        char safe_name[DRM_PROP_NAME_LEN];
+        int target_match;
+        int panel_blob;
+
+        memset(&prop, 0, sizeof(prop));
+        prop.prop_id = props[i];
+        if (ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, &prop) != 0) {
+            text_buffer_appendf(report,
+                "prop_error phase=%s obj=%s obj_id=%u prop=%u index=%u errno=%d\n",
+                phase, obj_name, obj_id, props[i], i, errno);
+            continue;
+        }
+        prop.name[sizeof(prop.name) - 1] = '\0';
+        snprintf(safe_name, sizeof(safe_name), "%s", prop.name);
+        sanitize_token(safe_name);
+        target_match = drm_is_target_scan_property(obj_type, prop.name);
+        panel_blob = (prop.flags & DRM_MODE_PROP_BLOB) != 0 &&
+            drm_is_panel_feature_blob_property(prop.name);
+        text_buffer_appendf(report,
+            "prop phase=%s obj=%s obj_id=%u prop=%u index=%u name=%s flags=0x%x value=%llu values=%u enums=%u target=%d panel_blob=%d\n",
+            phase, obj_name, obj_id, props[i], i, safe_name, prop.flags,
+            (unsigned long long)values[i], prop.count_values,
+            prop.count_enum_blobs, target_match, panel_blob);
+        if (target_match) {
+            kmsgf("event=payload_drm_prop_report phase=%s obj=%s id=%u prop=%u index=%u name=%s value=%llu flags=0x%x panel_blob=%d",
+                phase, obj_name, obj_id, props[i], i, safe_name,
+                (unsigned long long)values[i], prop.flags, panel_blob);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            if (g_drm_pmsg_property_markers_enabled) {
+                pmsg_markerf("event=payload_drm_prop_report obj=%s name=%s value=%llu flags=0x%x blob=%d",
+                    obj_name, safe_name, (unsigned long long)values[i],
+                    prop.flags, panel_blob);
+            }
+#endif
+        }
+        if (target_match || panel_blob) {
+            drm_append_property_metadata_report(fd, report, phase, obj_id,
+                obj_type, props[i], values[i], &prop);
+        }
+        if (panel_blob) {
+            drm_append_blob_hex_report(fd, report, phase, obj_id, obj_type,
+                prop.name, values[i], EXPOSE_DRM_PANEL_REPORT_BLOB_MAX_BYTES,
+                EXPOSE_DRM_PANEL_REPORT_BLOB_CHUNK_BYTES);
+        }
+    }
+    if (i < obj_props.count_props) {
+        text_buffer_appendf(report,
+            "object_truncated phase=%s obj=%s id=%u count=%u emitted=%u\n",
+            phase, obj_name, obj_id, obj_props.count_props, i);
+    }
+
+    free(props);
+    free(values);
+}
+
 static int drm_clone_current_blob_property(int fd, const char *phase,
         uint32_t obj_id, uint32_t obj_type, const char *prop_name,
         uint32_t *prop_id_out, uint32_t *source_blob_out,
@@ -14917,8 +15269,11 @@ static int cmd_drm_panel_feature_inventory(int line_number, char **argv) {
     int result = -1;
     int saved_errno = 0;
     int previous_pmsg_property_markers = g_drm_pmsg_property_markers_enabled;
+    int report_ready = 0;
+    struct text_buffer report;
     char summary[1024];
 
+    memset(&report, 0, sizeof(report));
     if (parse_size(argv[2], &wait_seconds, 120) != 0 ||
             parse_u32(argv[4], &connector_id) != 0 ||
             parse_u32(argv[5], &crtc_id) != 0) {
@@ -14937,6 +15292,12 @@ static int cmd_drm_panel_feature_inventory(int line_number, char **argv) {
         label, wait_seconds, connector_id, crtc_id);
 #endif
     g_drm_pmsg_property_markers_enabled = 1;
+    if (text_buffer_init(&report, EXPOSE_DRM_PANEL_REPORT_MAX_BYTES) == 0) {
+        report_ready = 1;
+        text_buffer_appendf(&report,
+            "format=drm_panel_feature_report_v1\nlabel=%s\ncard=%s\nwait=%zu\nconnector=%u\ncrtc=%u\n",
+            label, card_path, wait_seconds, connector_id, crtc_id);
+    }
 
     step = "open";
     for (waited = 0; waited <= wait_seconds; waited++) {
@@ -14989,6 +15350,11 @@ static int cmd_drm_panel_feature_inventory(int line_number, char **argv) {
         connector_id, DRM_MODE_OBJECT_CONNECTOR, 96);
     drm_log_object_properties(fd, "panel-feature-connector", connector_id,
         DRM_MODE_OBJECT_CONNECTOR, 256);
+    if (report_ready) {
+        drm_append_object_property_report(fd, &report,
+            "panel-feature-connector-report", connector_id,
+            DRM_MODE_OBJECT_CONNECTOR, 512);
+    }
 
     step = "crtc";
     {
@@ -15009,6 +15375,11 @@ static int cmd_drm_panel_feature_inventory(int line_number, char **argv) {
         DRM_MODE_OBJECT_CRTC, 96);
     drm_log_object_properties(fd, "panel-feature-crtc", crtc_id,
         DRM_MODE_OBJECT_CRTC, 256);
+    if (report_ready) {
+        drm_append_object_property_report(fd, &report,
+            "panel-feature-crtc-report", crtc_id, DRM_MODE_OBJECT_CRTC,
+            512);
+    }
 
     result = (connector_props != 0 || crtc_props != 0) ? 0 : -1;
     if (result == 0) {
@@ -15024,13 +15395,37 @@ out:
     }
     g_drm_pmsg_property_markers_enabled = previous_pmsg_property_markers;
     snprintf(summary, sizeof(summary),
-        "label=%s\nresult=%s\nstep=%s\ncard=%s\nerrno=%d\nwaited=%zu\nconnector=%u\nconnector_props=%u\ncrtc=%u\ncrtc_props=%u\n",
+        "label=%s\nresult=%s\nstep=%s\ncard=%s\nerrno=%d\nwaited=%zu\nconnector=%u\nconnector_props=%u\ncrtc=%u\ncrtc_props=%u\nreport_ready=%d\nreport_bytes=%zu\nreport_truncated=%d\n",
         label, result == 0 ? "ok" : "failed", step, card_path,
         saved_errno, waited, connector_id, connector_props, crtc_id,
-        crtc_props);
-    if (write_payload_output_file(out_path, summary, strlen(summary)) != 0) {
+        crtc_props, report_ready, report.length, report.truncated);
+    if (report_ready) {
+        size_t summary_len = strlen(summary);
+        size_t detail_len = report.length;
+        char *output = calloc(1, summary_len + detail_len + 2);
+
+        if (output != 0) {
+            memcpy(output, summary, summary_len);
+            output[summary_len] = '\n';
+            memcpy(output + summary_len + 1, report.data, detail_len);
+            if (write_payload_output_file(out_path, output,
+                        summary_len + 1 + detail_len) != 0) {
+                kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+                    line_number, label, out_path, errno);
+            }
+            free(output);
+        } else if (write_payload_output_file(out_path, summary,
+                    strlen(summary)) != 0) {
+            kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+                line_number, label, out_path, errno);
+        }
+    } else if (write_payload_output_file(out_path, summary,
+                strlen(summary)) != 0) {
         kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
             line_number, label, out_path, errno);
+    }
+    if (report_ready) {
+        text_buffer_free(&report);
     }
     if (fd >= 0) {
         (void)close(fd);
