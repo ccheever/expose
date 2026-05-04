@@ -44,7 +44,7 @@ VOLATILE_SHA="${N_PINK_VOLATILE_SHA256:-5209c3c7079bdff2c745e8c1530e3818211c1bbb
 METADATA_SHA="49a95459759487d551f9a657d0edc8804ac323f436700f83862e1b92165a4c61"
 WINDOWS_VOLATILE_PATH="${N_PINK_WINDOWS_VOLATILE_PATH:-C:\\Users\\cchee\\projects\\expose\\roms-etc\\nothing-probe-inbox\\bootimg-d6-pink-current-rm69260-keyboard-shell-volatile-sgm-usbclosure-displayfallback-006\\boot.img}"
 
-VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T013951Z-n-pink-volatile-keyboard-shell-run-capsule.md"
+VOLATILE_CAPSULE="docs/d6-fleet/runs/20260504T095245Z-n-pink-volatile-sgm-usbclosure-displayfallback-006-run-capsule.md"
 DESTRUCTIVE_CAPSULE="docs/d6-fleet/runs/20260504T014219Z-n-pink-metadata-rootfs-destructive-capsule.md"
 AUDITOR_SCRIPT="scripts/audit-n-pink-d6-completion.sh"
 ROOTFS_REVIEWER="scripts/review-nothing-d6-metadata-rootfs-bundle.sh"
