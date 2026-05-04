@@ -33,6 +33,9 @@ Environment:
   EXPOSE_BUILD_ROOT              Defaults to $HOME/expose-build.
   BOARD_FILE                     Defaults to docs/d6-fleet/board.md.
   LOCK_ROOT                      Defaults to $HOME/.expose/d6-fleet/locks.
+  POST_FASTBOOT_BOOT_HOOK_COMMAND
+                                Optional shell command run after fastboot boot
+                                returns, useful for an attended hub-move alert.
 EOF
 }
 
@@ -65,6 +68,10 @@ STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixe
 EXPECTED_STOCK_INIT_BOOT_SHA256="${EXPECTED_STOCK_INIT_BOOT_SHA256:-65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7}"
 SHA256SUMS_FILE="${SHA256SUMS_FILE:-$EXPOSE_BUILD_ROOT/images/p-green-module-bind-audit-018-readonly/SHA256SUMS}"
 EXPECTED_SHA256SUMS_SHA256="${EXPECTED_SHA256SUMS_SHA256:-10c4c2ad4520f77a3fc2a0b417bb4dd89ce35b2ce9cb2b9d117d160323d04a09}"
+POST_FASTBOOT_BOOT_HOOK_COMMAND="${POST_FASTBOOT_BOOT_HOOK_COMMAND:-}"
+RUN_PATH="$PATH"
+FASTBOOT_HOOK_REAL=
+FASTBOOT_HOOK_LOG=
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -337,6 +344,46 @@ check_stock_oracle() {
     [ "$status" = pass ]
 }
 
+setup_fastboot_boot_hook() {
+    local hook_dir
+
+    if [ -z "$POST_FASTBOOT_BOOT_HOOK_COMMAND" ]; then
+        return
+    fi
+
+    FASTBOOT_HOOK_REAL="$(command -v fastboot)"
+    FASTBOOT_HOOK_LOG="$OUTPUT_DIR/post-fastboot-boot-hook.log"
+    hook_dir="$OUTPUT_DIR/fastboot-hook-bin"
+    mkdir -p "$hook_dir"
+    cat >"$hook_dir/fastboot" <<'EOF_FASTBOOT_HOOK'
+#!/bin/bash
+
+"$P_MUSTANG_REAL_FASTBOOT" "$@"
+rc=$?
+
+if [ "$rc" -eq 0 ]; then
+    for arg in "$@"; do
+        if [ "$arg" = boot ]; then
+            {
+                echo "hook_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+                echo "args=$*"
+                /bin/sh -c "$P_MUSTANG_POST_FASTBOOT_BOOT_HOOK_COMMAND"
+                echo "hook_rc=$?"
+            } >>"$P_MUSTANG_POST_FASTBOOT_BOOT_HOOK_LOG" 2>&1
+            break
+        fi
+    done
+fi
+
+exit "$rc"
+EOF_FASTBOOT_HOOK
+    chmod +x "$hook_dir/fastboot"
+    RUN_PATH="$hook_dir:$PATH"
+    summary_set post_fastboot_boot_hook_command "$POST_FASTBOOT_BOOT_HOOK_COMMAND"
+    summary_set post_fastboot_boot_hook_log "$FASTBOOT_HOOK_LOG"
+    summary_set post_fastboot_boot_hook_real_fastboot "$FASTBOOT_HOOK_REAL"
+}
+
 require_command awk
 require_command date
 require_command mkdir
@@ -423,11 +470,16 @@ require_command adb
 require_command fastboot
 require_command tee
 require_execute_claims_and_locks
+setup_fastboot_boot_hook
 
 LABEL="p-mustang-module-bind-audit-018-readonly-run-$RUN_ID"
 RUN_SUMMARY="$EXPOSE_BUILD_ROOT/images/$LABEL.summary.txt"
 RUN_LOG="$OUTPUT_DIR/module-bind-audit-018.log"
 
+PATH="$RUN_PATH" \
+P_MUSTANG_REAL_FASTBOOT="$FASTBOOT_HOOK_REAL" \
+P_MUSTANG_POST_FASTBOOT_BOOT_HOOK_COMMAND="$POST_FASTBOOT_BOOT_HOOK_COMMAND" \
+P_MUSTANG_POST_FASTBOOT_BOOT_HOOK_LOG="$FASTBOOT_HOOK_LOG" \
 ANDROID_SERIAL="$ADB_SERIAL" \
 FASTBOOT_SERIAL="$FASTBOOT_SERIAL" \
 PIXEL_SERIAL="$ADB_SERIAL" \
