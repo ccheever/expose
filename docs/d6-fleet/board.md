@@ -1,13 +1,13 @@
 # D6 Fleet Board
 
-Updated: 2026-05-04T04:20:56Z
+Updated: 2026-05-04T04:24:47Z
 Operator status: available
 
 ## Resource Claims
 
 | Resource | Holder | Lane | Since | Expires | Operation | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| operator | none | - | - | - | - | - |
+| operator | Codex N-PINK | N-PINK | 2026-05-04T04:24:47Z | 2026-05-04T05:24:47Z | attended `-sgm-003` Pink display-only/no-hub observation; operator watching screen, no powered keyboard hub available | pending result note |
 | this-mac-usb | none | - | - | - | - | - |
 | build-machine-adb-server | Codex P-GREEN | P-GREEN | 2026-05-04T02:44:09Z | 2026-05-04T15:42:02Z | claim-guarded extended unattended post-restore recapture/qualification supervisor with 45-second status-poll timeout, idle until Green transport appears; live progress includes D6 audit and rootfs-shell staging fields | `docs/d6-fleet/runs/20260504T042056Z-p-green-supervisor-status-timeout.md` |
 | build-machine-fastboot | Codex P-GREEN | P-GREEN | 2026-05-04T02:44:09Z | 2026-05-04T15:42:02Z | claim-guarded extended unattended post-restore recapture/qualification supervisor with 45-second status-poll timeout, idle until Green transport appears; live progress includes D6 audit and rootfs-shell staging fields | `docs/d6-fleet/runs/20260504T042056Z-p-green-supervisor-status-timeout.md` |
@@ -15,9 +15,9 @@ Operator status: available
 | build-machine-usb-p-mustang | none | - | - | - | - | - |
 | build-machine-usb-p-green | Codex P-GREEN | P-GREEN | 2026-05-04T02:44:09Z | 2026-05-04T15:42:02Z | claim-guarded extended unattended post-restore recapture/qualification supervisor with 45-second status-poll timeout, idle while MTP-only; live progress includes D6 audit and rootfs-shell staging fields | `docs/d6-fleet/runs/20260504T042056Z-p-green-supervisor-status-timeout.md` |
 | build-machine-usb-p-lavender | none | - | - | - | - | - |
-| windows-bench-usb | none | - | - | - | - | - |
+| windows-bench-usb | Codex N-PINK | N-PINK | 2026-05-04T04:24:47Z | 2026-05-04T05:24:47Z | attended `-sgm-003` Pink display-only/no-hub observation on Windows bench serial `003163628001520` | pending result note |
 | powered-hub-keyboard | none | - | - | - | - | - |
-| sacrificial-installed-boot | none | - | - | - | - | - |
+| sacrificial-installed-boot | Codex N-PINK | N-PINK | 2026-05-04T04:24:47Z | 2026-05-04T05:24:47Z | persistent `boot_a` drill with stock restore; no metadata write; no keyboard proof possible without hub | pending result note |
 | metadata-destructive-write | none | - | - | - | - | - |
 | nothing-destructive-write | none | - | - | - | - | - |
 | pixel-destructive-write | none | - | - | - | - | - |
