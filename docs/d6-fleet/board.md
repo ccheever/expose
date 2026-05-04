@@ -1,6 +1,6 @@
 # D6 Fleet Board
 
-Updated: 2026-05-04T02:56:38Z
+Updated: 2026-05-04T02:57:35Z
 Operator status: away
 
 ## Resource Claims
@@ -8,7 +8,7 @@ Operator status: away
 | Resource | Holder | Lane | Since | Expires | Operation | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | operator | none | - | - | - | - | - |
-| this-mac-usb | none | - | - | - | - | - |
+| this-mac-usb | Codex N-CLEAR | N-CLEAR | 2026-05-04T02:57:35Z | 2026-05-04T03:45:00Z | serial-pinned Clear transport check and `sv_bl_scale=65535` capsule `156` if attached | `docs/d6-fleet/runs/20260504T025011Z-n-clear-svblscale-artifact-capsule.md` |
 | build-machine-adb-server | Codex P-GREEN | P-GREEN | 2026-05-04T02:44:09Z | 2026-05-04T06:44:09Z | unattended post-restore recapture/qualification supervisor, idle until Green transport appears | `docs/d6-fleet/runs/20260504T024409Z-p-green-unattended-transport-supervisor.md` |
 | build-machine-fastboot | Codex P-GREEN | P-GREEN | 2026-05-04T02:44:09Z | 2026-05-04T06:44:09Z | unattended post-restore recapture/qualification supervisor, idle until Green transport appears | `docs/d6-fleet/runs/20260504T024409Z-p-green-unattended-transport-supervisor.md` |
 | build-machine-usb-silver | none | - | - | - | - | - |
