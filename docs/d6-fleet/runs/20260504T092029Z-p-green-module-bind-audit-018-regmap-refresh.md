@@ -103,3 +103,21 @@ matching build-machine shared locks for build-machine ADB/fastboot/USB and
 ```text
 EXPOSE_BUILD_ROOT=/home/ccheever/expose-build ./scripts/run-p-green-module-bind-audit-018.sh --execute --attended-hub-ack
 ```
+
+## Operator Timing For Future Execute
+
+The 018 payload takes retained snapshots after an 8 second settle and again
+after a 20 second wait. To make those snapshots meaningful:
+
+1. Start with Green on the build-machine direct USB cable for stock ADB
+   preflight, bootloader entry, the temporary active-slot `init_boot` flash,
+   and `fastboot boot`.
+2. The P-GREEN agent should watch the run summary for
+   `fastboot_boot_probe_begin=1` and use `say` when the move is needed. On that
+   prompt, move Green promptly from the build-machine cable to the powered
+   keyboard hub and leave it there for the payload window.
+3. No keyboard typing is required for 018. Observe only whether the display,
+   hub, or keyboard LEDs change.
+4. Move Green back to the build-machine cable only when the P-GREEN agent asks
+   for restore/recovery. Use Power+Volume Down only if the agent explicitly
+   asks after the automatic fastboot-return/stock-restore path fails.
