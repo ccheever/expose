@@ -149,6 +149,36 @@ and tarball paths. Evidence:
 This removes the host-side rootfs artifact-prep piece from a future Pixel S1b
 run. It does not approve or perform a metadata write.
 
+### Build-machine refresh, 2026-05-04
+
+A fresh P-GREEN bundle is staged on `build-machine`, matching the host that is
+currently assigned to Green:
+
+- Bundle:
+  `/home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T012419Z-p-green-d6-metadata-rootfs-audit/`
+- Payload bytes: 2,369,095.
+- Tarball sha256:
+  `07e4a7636e1c9859a8b9309386b010efe669e6e35870985d35c52e42ba5ec695`
+- `SHA256SUMS` sha256:
+  `1dcb7fadf3f21e408deca5860e1ad438897a3841b023c132f3f4f91f42f21970`
+- Target lane/serial in manifest: P-GREEN / `63180DLCQ000AN`.
+
+Review command:
+
+```sh
+EXPECTED_LANE=P-GREEN \
+EXPECTED_SERIAL=63180DLCQ000AN \
+EXPECTED_PRODUCT=mustang \
+scripts/review-pixel-d6-metadata-rootfs-bundle.sh \
+  /home/ccheever/expose-build/firmware/pixel-10-pro-xl/d6-rootfs-bundles/20260504T012419Z-p-green-d6-metadata-rootfs-audit
+```
+
+The 2026-05-04 build-machine review passed with `pass_count=38`,
+`gap_count=0`, `result=PASS`. Evidence:
+`docs/d6-fleet/runs/20260504T012441Z-p-green-rootfs-bundle-build-machine-review.md`.
+
+This refresh also remains non-destructive and does not approve metadata writes.
+
 ## FBE And Recovery Consequences
 
 Metadata is not device identity, but it is not disposable scratch space either.
