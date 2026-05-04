@@ -712,6 +712,14 @@ different Pixel class for D6 purposes until proven otherwise.
 
 Until admission passes, `P-LAVENDER` does not run D6 probes.
 
+As of 2026-05-04, P-LAVENDER has stock Android admission evidence for serial
+`5B281JEA315841`, product `stallion`, build `BD6A.251031.001.A4`, Tensor G4 /
+`zumapro`, locked/green verified boot from Android properties, official
+current-build factory/OTA restore images, a staged factory layout, and
+host-side stock `init_boot` component analysis. It still lacks bootloader-side
+baseline, unlock transition, physical restore proof, and a reviewed Pixel
+10a-specific stage0 smoke artifact, so it still must not run D6 probes.
+
 ## Cross-Lane Promotion Rules
 
 The board may promote, demote, or park lanes. Use these rules:
@@ -875,9 +883,11 @@ physical resource is safe to touch, and what the next D6-relevant run should be.
 
 ## Open Gaps
 
-1. `P-GREEN` needs serial confirmation and restore proof; `P-LAVENDER` needs
-   serial, codename/product, stock baseline, and restore proof before D6 phone
-   probes.
+1. `P-GREEN` needs serial confirmation and restore proof; `P-LAVENDER` has
+   serial, codename/product, stock baseline, official restore images, and
+   host-side stock `init_boot` analysis, but still needs bootloader-side
+   baseline, unlock transition, physical restore proof, and Pixel 10a artifact
+   review before D6 phone probes.
 2. The shared coordination files under `docs/d6-fleet/` already exist in the
    earlier schema (`board.md` and `lanes/p-mustang.md` at minimum). They need
    to be migrated to the schema in this LLP before six-agent mode starts. See
