@@ -18,6 +18,10 @@ Options:
   --max-iterations N      Number of polls before timeout. Default: 12.
   --baseline-status NAME  Status treated as unchanged.
                            Default: BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER.
+  --status-change-command COMMAND
+                          Run COMMAND with P_GREEN_* environment variables
+                          when lane status changes from the baseline. Disabled
+                          by default.
   -h, --help              Show this help.
 
 Exit status:
@@ -25,6 +29,10 @@ Exit status:
   3  Max iterations reached while still blocked at the baseline status.
   1  Status checker errored or wrote malformed output.
   2  Bad command-line usage.
+
+Example local audio alert:
+  scripts/watch-p-green-lane-status.sh --status-change-command \
+    'say "P Green transport changed. Check the status file."'
 
 Environment:
   ANDROID_SERIAL / FASTBOOT_SERIAL   Defaults to P-GREEN serial 63180DLCQ000AN.
@@ -39,6 +47,7 @@ STATUS_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-green-status-watch"
 INTERVAL_SECONDS=300
 MAX_ITERATIONS=12
 BASELINE_STATUS=BLOCKED_USB_ONLY_ENABLE_ADB_OR_BOOTLOADER
+STATUS_CHANGE_COMMAND=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -60,6 +69,11 @@ while [ "$#" -gt 0 ]; do
         --baseline-status)
             [ "$#" -ge 2 ] || { echo "ERROR: --baseline-status requires a value." >&2; exit 2; }
             BASELINE_STATUS="$2"
+            shift 2
+            ;;
+        --status-change-command)
+            [ "$#" -ge 2 ] || { echo "ERROR: --status-change-command requires a value." >&2; exit 2; }
+            STATUS_CHANGE_COMMAND="$2"
             shift 2
             ;;
         -h|--help)
@@ -131,6 +145,31 @@ write_progress() {
     mv "$progress_tmp" "$PROGRESS_FILE"
 }
 
+run_status_change_command() {
+    local command_rc
+
+    if [ -z "$STATUS_CHANGE_COMMAND" ]; then
+        summary_set final_status_change_command_rc not_configured
+        return
+    fi
+
+    set +e
+    P_GREEN_WATCH_RESULT=STATUS_CHANGED \
+        P_GREEN_LANE_STATUS="$last_status" \
+        P_GREEN_RECAPTURE_RESULT="$last_recapture_result" \
+        P_GREEN_QUALIFICATION_RESULT="$last_qualification_result" \
+        P_GREEN_MAX77759_RESULT="$last_max77759_result" \
+        P_GREEN_STATUS_FILE="$last_status_file" \
+        P_GREEN_SUMMARY_FILE="$SUMMARY_FILE" \
+        P_GREEN_PROGRESS_FILE="$PROGRESS_FILE" \
+        sh -c "$STATUS_CHANGE_COMMAND"
+    command_rc=$?
+    set -e
+
+    summary_set final_status_change_command_rc "$command_rc"
+    printf 'status_change_command_rc=%s\n' "$command_rc"
+}
+
 {
     echo "timestamp_utc=$STAMP"
     echo "status_root=$STATUS_ROOT"
@@ -139,6 +178,7 @@ write_progress() {
     echo "interval_seconds=$INTERVAL_SECONDS"
     echo "max_iterations=$MAX_ITERATIONS"
     echo "baseline_status=$BASELINE_STATUS"
+    echo "status_change_command=${STATUS_CHANGE_COMMAND:-none}"
     echo "android_serial=${ANDROID_SERIAL:-63180DLCQ000AN}"
     echo "fastboot_serial=${FASTBOOT_SERIAL:-${ANDROID_SERIAL:-63180DLCQ000AN}}"
 } >"$SUMMARY_FILE"
@@ -199,6 +239,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         summary_set final_qualification_result "$last_qualification_result"
         summary_set final_max77759_result "$last_max77759_result"
         summary_set final_status_file "$last_status_file"
+        run_status_change_command
         summary_set exit_status 0
         exit 0
     fi
