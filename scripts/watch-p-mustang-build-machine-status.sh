@@ -192,6 +192,11 @@ write_progress() {
         echo "mustang_018_build_machine_wakeup_local_d6_audit_gap_file=${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file:-missing}"
         echo "mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file:-missing}"
         echo "mustang_018_build_machine_wakeup_local_candidate_scan_file=${last_mustang_018_build_machine_wakeup_local_candidate_scan_file:-missing}"
+        echo "mustang_018_build_machine_wakeup_remote_candidate_scan_result=${last_remote_candidate_scan_result:-missing}"
+        echo "mustang_018_build_machine_wakeup_remote_candidate_scan_scanned=${last_remote_candidate_scan_scanned:-missing}"
+        echo "mustang_018_build_machine_wakeup_remote_candidate_scan_ready=${last_remote_candidate_scan_ready:-missing}"
+        echo "mustang_018_build_machine_wakeup_remote_candidate_scan_malformed=${last_remote_candidate_scan_malformed:-missing}"
+        echo "mustang_018_build_machine_wakeup_remote_candidate_scan_file=${last_remote_candidate_scan_file:-missing}"
         echo "mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=${last_remote_other_lane_claim_holders:-missing}"
         echo "mustang_018_build_machine_wakeup_remote_green_lane_status=${last_remote_green_lane_status:-missing}"
         echo "mustang_018_build_machine_wakeup_remote_green_next_operator_action=${last_remote_green_next_operator_action:-missing}"
@@ -325,6 +330,11 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_gap_file "${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file "${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_local_candidate_scan_file "${last_mustang_018_build_machine_wakeup_local_candidate_scan_file:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_remote_candidate_scan_result "${last_remote_candidate_scan_result:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_remote_candidate_scan_scanned "${last_remote_candidate_scan_scanned:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_remote_candidate_scan_ready "${last_remote_candidate_scan_ready:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_remote_candidate_scan_malformed "${last_remote_candidate_scan_malformed:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_remote_candidate_scan_file "${last_remote_candidate_scan_file:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "${last_remote_other_lane_claim_holders:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_remote_green_lane_status "${last_remote_green_lane_status:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_remote_green_next_operator_action "${last_remote_green_next_operator_action:-missing}"
@@ -453,6 +463,11 @@ run_status_change_command() {
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_GAP_FILE="$last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_GAP_SUMMARY_FILE="$last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_CANDIDATE_SCAN_FILE="$last_mustang_018_build_machine_wakeup_local_candidate_scan_file" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_RESULT="$last_remote_candidate_scan_result" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_SCANNED="$last_remote_candidate_scan_scanned" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_READY="$last_remote_candidate_scan_ready" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_MALFORMED="$last_remote_candidate_scan_malformed" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_FILE="$last_remote_candidate_scan_file" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_OTHER_LANE_CLAIM_HOLDERS="$last_remote_other_lane_claim_holders" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_LANE_STATUS="$last_remote_green_lane_status" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_NEXT_OPERATOR_ACTION="$last_remote_green_next_operator_action" \
@@ -624,6 +639,11 @@ last_mustang_018_build_machine_wakeup_local_d6_audit_log=missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file=missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=missing
 last_mustang_018_build_machine_wakeup_local_candidate_scan_file=missing
+last_remote_candidate_scan_result=missing
+last_remote_candidate_scan_scanned=missing
+last_remote_candidate_scan_ready=missing
+last_remote_candidate_scan_malformed=missing
+last_remote_candidate_scan_file=missing
 last_remote_other_lane_claim_holders=missing
 last_remote_green_lane_status=missing
 last_remote_green_next_operator_action=missing
@@ -764,6 +784,11 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_gap_file "$status_file")"
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file "$status_file")"
         last_mustang_018_build_machine_wakeup_local_candidate_scan_file="$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$status_file")"
+        last_remote_candidate_scan_result="$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_result "$status_file")"
+        last_remote_candidate_scan_scanned="$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_scanned "$status_file")"
+        last_remote_candidate_scan_ready="$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_ready "$status_file")"
+        last_remote_candidate_scan_malformed="$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_malformed "$status_file")"
+        last_remote_candidate_scan_file="$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_file "$status_file")"
         last_remote_other_lane_claim_holders="$(summary_value mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$status_file")"
         last_remote_green_lane_status="$(summary_value mustang_018_build_machine_wakeup_remote_green_lane_status "$status_file")"
         last_remote_green_next_operator_action="$(summary_value mustang_018_build_machine_wakeup_remote_green_next_operator_action "$status_file")"
@@ -887,6 +912,11 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file=missing
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=missing
         last_mustang_018_build_machine_wakeup_local_candidate_scan_file=missing
+        last_remote_candidate_scan_result=missing
+        last_remote_candidate_scan_scanned=missing
+        last_remote_candidate_scan_ready=missing
+        last_remote_candidate_scan_malformed=missing
+        last_remote_candidate_scan_file=missing
         last_remote_other_lane_claim_holders=missing
         last_remote_green_lane_status=missing
         last_remote_green_next_operator_action=missing
