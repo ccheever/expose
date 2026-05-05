@@ -189,6 +189,27 @@ SUPPLIER_REQUIRED=(
     kmsg-vbus
 )
 
+assert_payload_retains_required_files() {
+    local payload="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-pixel-module-bind-audit-018-readonly.rc"
+    local missing=()
+    local name
+
+    for name in "${BASE_REQUIRED[@]}" "${SUPPLIER_REQUIRED[@]}"; do
+        if ! grep -Fq "/expose-metadata/aconfig/expose-pixel-d4-018-$name.txt" "$payload"; then
+            missing+=("$name")
+        fi
+    done
+
+    if [ "${#missing[@]}" -gt 0 ]; then
+        printf 'FAIL payload_retains_required_files missing=%s\n' "${missing[*]}" >&2
+        exit 1
+    fi
+
+    printf 'PASS payload_retains_required_files\n'
+}
+
+assert_payload_retains_required_files
+
 for name in "${BASE_REQUIRED[@]}" "${SUPPLIER_REQUIRED[@]}"; do
     write_evidence "$name"
 done
