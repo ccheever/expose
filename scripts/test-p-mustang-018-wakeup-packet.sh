@@ -48,6 +48,7 @@ LOCK_ROOT="$TMP_ROOT/no-locks-created"
 FIXTURE_D6_AUDIT_LOG="$TMP_ROOT/fixture-d6-audit.txt"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
+D6_CHECKLIST_ITEMS=lane_identity,expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_bundle_review,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 CLAIM_EVIDENCE=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md
 
 cat >"$FIXTURE_D6_AUDIT_LOG" <<'EOF'
@@ -189,6 +190,21 @@ d6_required_deliverables=$D6_DELIVERABLES
 d6_required_evidence_paths=$D6_EVIDENCE_PATHS
 d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
 d6_completion_audit_status=FAIL
+d6_prompt_to_artifact_checklist_items=$D6_CHECKLIST_ITEMS
+d6_checklist_lane_identity_status=PASS
+d6_checklist_expose_kernel_active_status=GAP
+d6_checklist_expose_pid1_status=GAP
+d6_checklist_no_stock_init_status=GAP
+d6_checklist_host_repeatable_boot_status=GAP
+d6_checklist_built_in_display_text_status=GAP
+d6_checklist_keyboard_shell_input_status=GAP
+d6_checklist_rootfs_bundle_review_status=PASS
+d6_checklist_rootfs_write_readback_status=GAP
+d6_checklist_reboot_persistence_status=GAP
+d6_checklist_power_cycle_persistence_status=GAP
+d6_checklist_image_source_partition_recovery_doc_status=GAP
+d6_checklist_non_operator_reproduction_status=GAP
+d6_checklist_evidence_control_transition_status=GAP
 d6_audit_log=$fixture_d6_audit_log
 STATUS
 exit 3
@@ -216,6 +232,7 @@ P_MUSTANG_FIXTURE_D6_AUDIT_LOG="$FIXTURE_D6_AUDIT_LOG" \
 P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-current-source-ref \
 D6_DELIVERABLES="$D6_DELIVERABLES" \
 D6_EVIDENCE_PATHS="$D6_EVIDENCE_PATHS" \
+D6_CHECKLIST_ITEMS="$D6_CHECKLIST_ITEMS" \
     "$REPO_ROOT/scripts/prepare-p-mustang-018-wakeup-packet.sh" \
     --output-root "$OUTPUT_ROOT" \
     --status-checker "$STATUS_CHECKER" \
@@ -336,6 +353,11 @@ assert_eq d6_deliverables "$D6_DELIVERABLES" "$(summary_value d6_required_delive
 assert_eq d6_evidence_paths "$D6_EVIDENCE_PATHS" "$(summary_value d6_required_evidence_paths "$SUMMARY")"
 assert_eq d6_missing manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value d6_completion_missing_requirements "$SUMMARY")"
 assert_eq d6_completion_status FAIL "$(summary_value d6_completion_audit_status "$SUMMARY")"
+assert_eq d6_checklist_items "$D6_CHECKLIST_ITEMS" "$(summary_value d6_prompt_to_artifact_checklist_items "$SUMMARY")"
+assert_eq d6_checklist_lane PASS "$(summary_value d6_checklist_lane_identity_status "$SUMMARY")"
+assert_eq d6_checklist_keyboard GAP "$(summary_value d6_checklist_keyboard_shell_input_status "$SUMMARY")"
+assert_eq d6_checklist_rootfs_bundle PASS "$(summary_value d6_checklist_rootfs_bundle_review_status "$SUMMARY")"
+assert_eq d6_checklist_reproduction GAP "$(summary_value d6_checklist_non_operator_reproduction_status "$SUMMARY")"
 assert_eq d6_log "$FIXTURE_D6_AUDIT_LOG" "$(summary_value d6_audit_log "$SUMMARY")"
 assert_eq d6_gap_file "$D6_GAPS" "$(summary_value d6_audit_gap_file "$SUMMARY")"
 assert_eq d6_gap_summary_file "$D6_GAP_SUMMARY" "$(summary_value d6_audit_gap_summary_file "$SUMMARY")"
@@ -387,6 +409,7 @@ assert_file_contains handoff_d6_keys "D6 gap keys: \`manifest:keyboard_shell_inp
 assert_file_contains handoff_d6_audit_next "D6 auditor next step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_d6_completion "D6 completion status: \`FAIL\`" "$HANDOFF"
 assert_file_contains handoff_d6_missing "D6 missing requirements: \`manifest:keyboard_shell_input,rootfs_write_readback\`" "$HANDOFF"
+assert_file_contains handoff_d6_checklist "D6 checklist statuses: lane identity \`PASS\`, rootfs bundle \`PASS\`, boot identity \`GAP/GAP/GAP/GAP\`, display \`GAP\`, keyboard \`GAP\`, rootfs readback \`GAP\`, reboot \`GAP\`, power cycle \`GAP\`, recovery doc \`GAP\`, reproduction \`GAP\`, evidence control \`GAP\`" "$HANDOFF"
 assert_file_contains handoff_d6_summary "D6 gap summary: \`BLOCKED_D6_INCOMPLETE\`" "$HANDOFF"
 assert_file_contains handoff_d6_next "D6 next minimum step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_candidate_scan "Retained Pixel candidate scan: \`NO_READY_CANDIDATES\`" "$HANDOFF"

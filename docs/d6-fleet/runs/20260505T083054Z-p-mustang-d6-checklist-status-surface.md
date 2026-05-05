@@ -29,8 +29,10 @@ can claim D6:
 - evidence-control transition.
 
 `scripts/check-p-mustang-max77759-intake.sh` preserves those checklist statuses
-in its status file, and `scripts/check-p-mustang-lane-status.sh` carries them
-into the ordinary P-MUSTANG no-device status surface.
+in its status file, `scripts/check-p-mustang-lane-status.sh` carries them into
+the ordinary P-MUSTANG no-device status surface, and
+`scripts/prepare-p-mustang-018-wakeup-packet.sh` now copies them into the
+authoritative wake-up packet summary and operator handoff.
 
 ## Current Porcelain Audit Result
 
@@ -65,6 +67,7 @@ bash -n scripts/audit-p-mustang-d6-completion.sh \
 ./scripts/test-p-mustang-018-build-machine-wakeup-packet.sh
 ./scripts/test-p-mustang-018-attended-preflight.sh
 ./scripts/test-p-mustang-watcher-source-ref-env.sh
+./scripts/test-p-mustang-018-wakeup-packet-current.sh
 ./scripts/check-p-mustang-lane-status.sh
 ```
 

@@ -383,6 +383,21 @@ d6_required_deliverables="$(value_or_missing d6_required_deliverables "$STATUS_F
 d6_required_evidence_paths="$(value_or_missing d6_required_evidence_paths "$STATUS_FILE")"
 d6_completion_missing_requirements="$(value_or_missing d6_completion_missing_requirements "$STATUS_FILE")"
 d6_completion_audit_status="$(value_or_missing d6_completion_audit_status "$STATUS_FILE")"
+d6_prompt_to_artifact_checklist_items="$(value_or_missing d6_prompt_to_artifact_checklist_items "$STATUS_FILE")"
+d6_checklist_lane_identity_status="$(value_or_missing d6_checklist_lane_identity_status "$STATUS_FILE")"
+d6_checklist_expose_kernel_active_status="$(value_or_missing d6_checklist_expose_kernel_active_status "$STATUS_FILE")"
+d6_checklist_expose_pid1_status="$(value_or_missing d6_checklist_expose_pid1_status "$STATUS_FILE")"
+d6_checklist_no_stock_init_status="$(value_or_missing d6_checklist_no_stock_init_status "$STATUS_FILE")"
+d6_checklist_host_repeatable_boot_status="$(value_or_missing d6_checklist_host_repeatable_boot_status "$STATUS_FILE")"
+d6_checklist_built_in_display_text_status="$(value_or_missing d6_checklist_built_in_display_text_status "$STATUS_FILE")"
+d6_checklist_keyboard_shell_input_status="$(value_or_missing d6_checklist_keyboard_shell_input_status "$STATUS_FILE")"
+d6_checklist_rootfs_bundle_review_status="$(value_or_missing d6_checklist_rootfs_bundle_review_status "$STATUS_FILE")"
+d6_checklist_rootfs_write_readback_status="$(value_or_missing d6_checklist_rootfs_write_readback_status "$STATUS_FILE")"
+d6_checklist_reboot_persistence_status="$(value_or_missing d6_checklist_reboot_persistence_status "$STATUS_FILE")"
+d6_checklist_power_cycle_persistence_status="$(value_or_missing d6_checklist_power_cycle_persistence_status "$STATUS_FILE")"
+d6_checklist_image_source_partition_recovery_doc_status="$(value_or_missing d6_checklist_image_source_partition_recovery_doc_status "$STATUS_FILE")"
+d6_checklist_non_operator_reproduction_status="$(value_or_missing d6_checklist_non_operator_reproduction_status "$STATUS_FILE")"
+d6_checklist_evidence_control_transition_status="$(value_or_missing d6_checklist_evidence_control_transition_status "$STATUS_FILE")"
 d6_audit_log="$(value_or_missing d6_audit_log "$STATUS_FILE")"
 d6_audit_gap_file="$D6_GAPS_FILE"
 d6_audit_gap_summary_file="$D6_GAP_SUMMARY_FILE"
@@ -679,6 +694,21 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "d6_required_evidence_paths=$d6_required_evidence_paths"
     echo "d6_completion_missing_requirements=$d6_completion_missing_requirements"
     echo "d6_completion_audit_status=$d6_completion_audit_status"
+    echo "d6_prompt_to_artifact_checklist_items=$d6_prompt_to_artifact_checklist_items"
+    echo "d6_checklist_lane_identity_status=$d6_checklist_lane_identity_status"
+    echo "d6_checklist_expose_kernel_active_status=$d6_checklist_expose_kernel_active_status"
+    echo "d6_checklist_expose_pid1_status=$d6_checklist_expose_pid1_status"
+    echo "d6_checklist_no_stock_init_status=$d6_checklist_no_stock_init_status"
+    echo "d6_checklist_host_repeatable_boot_status=$d6_checklist_host_repeatable_boot_status"
+    echo "d6_checklist_built_in_display_text_status=$d6_checklist_built_in_display_text_status"
+    echo "d6_checklist_keyboard_shell_input_status=$d6_checklist_keyboard_shell_input_status"
+    echo "d6_checklist_rootfs_bundle_review_status=$d6_checklist_rootfs_bundle_review_status"
+    echo "d6_checklist_rootfs_write_readback_status=$d6_checklist_rootfs_write_readback_status"
+    echo "d6_checklist_reboot_persistence_status=$d6_checklist_reboot_persistence_status"
+    echo "d6_checklist_power_cycle_persistence_status=$d6_checklist_power_cycle_persistence_status"
+    echo "d6_checklist_image_source_partition_recovery_doc_status=$d6_checklist_image_source_partition_recovery_doc_status"
+    echo "d6_checklist_non_operator_reproduction_status=$d6_checklist_non_operator_reproduction_status"
+    echo "d6_checklist_evidence_control_transition_status=$d6_checklist_evidence_control_transition_status"
     echo "d6_audit_log=$d6_audit_log"
     echo "d6_audit_gap_file=$d6_audit_gap_file"
     echo "d6_audit_gap_summary_file=$d6_audit_gap_summary_file"
@@ -755,6 +785,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - D6 auditor next step: \`$d6_audit_minimum_next_step\`
 - D6 completion status: \`$d6_completion_audit_status\`
 - D6 missing requirements: \`$d6_completion_missing_requirements\`
+- D6 checklist statuses: lane identity \`$d6_checklist_lane_identity_status\`, rootfs bundle \`$d6_checklist_rootfs_bundle_review_status\`, boot identity \`$d6_checklist_expose_kernel_active_status/$d6_checklist_expose_pid1_status/$d6_checklist_no_stock_init_status/$d6_checklist_host_repeatable_boot_status\`, display \`$d6_checklist_built_in_display_text_status\`, keyboard \`$d6_checklist_keyboard_shell_input_status\`, rootfs readback \`$d6_checklist_rootfs_write_readback_status\`, reboot \`$d6_checklist_reboot_persistence_status\`, power cycle \`$d6_checklist_power_cycle_persistence_status\`, recovery doc \`$d6_checklist_image_source_partition_recovery_doc_status\`, reproduction \`$d6_checklist_non_operator_reproduction_status\`, evidence control \`$d6_checklist_evidence_control_transition_status\`
 - D6 audit log: \`$d6_audit_log\`
 - D6 gap file: \`$d6_audit_gap_file\`
 - D6 gap summary: \`$d6_gap_summary_result\`; built-in shell/display \`$d6_gap_bucket_builtin_shell_display\`, USB keyboard \`$d6_gap_bucket_usb_keyboard_input\`, rootfs/persistence \`$d6_gap_bucket_rootfs_persistence\`, recovery/reproduction \`$d6_gap_bucket_recovery_reproduction\`
