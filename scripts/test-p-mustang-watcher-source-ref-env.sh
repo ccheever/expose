@@ -100,6 +100,9 @@ mustang_018_build_machine_wakeup_local_d6_audit_log=/tmp/local-wrapper-d6-audit.
 mustang_018_build_machine_wakeup_local_d6_audit_gap_file=/tmp/local-wrapper-d6-audit-gaps.txt
 mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=/tmp/local-wrapper-d6-audit-gap-summary.txt
 mustang_018_build_machine_wakeup_local_candidate_scan_file=/tmp/local-retained-candidate-scan.txt
+mustang_018_build_machine_wakeup_remote_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
+mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count=17
+mustang_018_build_machine_wakeup_remote_attended_preflight_gaps=operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN
 mustang_018_build_machine_wakeup_remote_candidate_scan_result=NO_READY_CANDIDATES
 mustang_018_build_machine_wakeup_remote_candidate_scan_scanned=2
 mustang_018_build_machine_wakeup_remote_candidate_scan_ready=0
@@ -191,6 +194,9 @@ assert_eq final_wakeup_summary_kind authoritative_packet "$(summary_value final_
 assert_eq final_wakeup_freshness CURRENT "$(summary_value final_mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_remote_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value final_mustang_018_build_machine_wakeup_remote_attended_preflight_status "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_remote_preflight_gap_count 17 "$(summary_value final_mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_remote_preflight_gaps operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN "$(summary_value final_mustang_018_build_machine_wakeup_remote_attended_preflight_gaps "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_candidate_scan_result NO_READY_CANDIDATES "$(summary_value final_mustang_018_build_machine_wakeup_remote_candidate_scan_result "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_candidate_scan_scanned 2 "$(summary_value final_mustang_018_build_machine_wakeup_remote_candidate_scan_scanned "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_candidate_scan_ready 0 "$(summary_value final_mustang_018_build_machine_wakeup_remote_candidate_scan_ready "$STATUS_ROOT/latest/summary.txt")"
@@ -216,6 +222,9 @@ assert_eq progress_wakeup_summary_kind authoritative_packet "$(summary_value mus
 assert_eq progress_wakeup_freshness CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_remote_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value mustang_018_build_machine_wakeup_remote_attended_preflight_status "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_remote_preflight_gap_count 17 "$(summary_value mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_remote_preflight_gaps operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN "$(summary_value mustang_018_build_machine_wakeup_remote_attended_preflight_gaps "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_candidate_scan_result NO_READY_CANDIDATES "$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_result "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_candidate_scan_scanned 2 "$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_scanned "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_candidate_scan_ready 0 "$(summary_value mustang_018_build_machine_wakeup_remote_candidate_scan_ready "$STATUS_ROOT/latest/progress.txt")"
@@ -281,6 +290,8 @@ assert_eq blocker_summary_safe_action regenerate_wakeup_packet_claim_plan_and_lo
 assert_eq blocker_summary_release_after 2099-01-01T01:45:00Z "$(summary_value blocking_claims_release_after_utc "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_d6_effective_ref fixture-d6-effective-source-ref "$(summary_value d6_audit_effective_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_d6_effective_pass_count 21 "$(summary_value d6_audit_effective_pass_count "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
+assert_eq blocker_summary_remote_preflight BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value build_machine_wakeup_remote_attended_preflight_status "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
+assert_eq blocker_summary_remote_preflight_gap_count 17 "$(summary_value build_machine_wakeup_remote_attended_preflight_gap_count "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_remote_candidate_scan NO_READY_CANDIDATES "$(summary_value build_machine_wakeup_remote_candidate_scan_result "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_remote_candidate_scan_file /home/build/retained-candidate-scan.txt "$(summary_value build_machine_wakeup_remote_candidate_scan_file "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq command_rc 0 "$(summary_value final_status_change_command_rc "$STATUS_ROOT/latest/summary.txt")"
@@ -296,6 +307,9 @@ assert_file_contains env_build_machine_wakeup_summary_kind P_MUSTANG_018_BUILD_M
 assert_file_contains env_build_machine_wakeup_freshness P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_RESULT=CURRENT "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_local_d6_log P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_LOG=/tmp/local-wrapper-d6-audit.txt "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_local_candidate_scan P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_CANDIDATE_SCAN_FILE=/tmp/local-retained-candidate-scan.txt "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_remote_preflight_status P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_ATTENDED_PREFLIGHT_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_remote_preflight_gap_count P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_ATTENDED_PREFLIGHT_GAP_COUNT=17 "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_remote_preflight_gaps P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_ATTENDED_PREFLIGHT_GAPS=operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_candidate_scan_result P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_RESULT=NO_READY_CANDIDATES "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_candidate_scan_scanned P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_SCANNED=2 "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_candidate_scan_file P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CANDIDATE_SCAN_FILE=/home/build/retained-candidate-scan.txt "$ENV_OUTPUT"
