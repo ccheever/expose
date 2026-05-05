@@ -257,6 +257,9 @@ write_mustang_summary() {
         echo "post_run_review_packet_next_candidate=pixel_role_switch_supplier_bind_followup"
         echo "post_run_review_packet_next_action=board_review_then_prepare_supplier_or_devlink_one_delta_payload"
         echo "post_run_review_packet_phone_run_authorized=no"
+        echo "post_run_review_packet_role_switch_waiting_supplier_values=yes"
+        echo "post_run_review_packet_role_switch_waiting_supplier_active=yes"
+        echo "post_run_review_packet_role_switch_device_links=yes"
         echo "post_run_review_packet_tcpm_debug_mux_host=yes"
         echo "post_run_review_packet_tcpm_debug_pd_traffic=yes"
         echo "post_run_review_packet_tcpm_debug_usb_comm_false=yes"
@@ -478,6 +481,9 @@ run_case() {
     local actual_review_packet_result
     local actual_review_packet_next_candidate
     local actual_review_packet_phone_run_authorized
+    local actual_review_packet_role_switch_waiting_supplier_values
+    local actual_review_packet_role_switch_waiting_supplier_active
+    local actual_review_packet_role_switch_device_links
     local actual_review_packet_tcpm_debug_mux_host
     local actual_review_packet_tcpm_debug_pd_traffic
     local actual_review_packet_tcpm_debug_usb_comm_false
@@ -566,6 +572,9 @@ run_case() {
     actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
     actual_review_packet_next_candidate="$(summary_value mustang_018_review_packet_next_candidate "$status_file")"
     actual_review_packet_phone_run_authorized="$(summary_value mustang_018_review_packet_phone_run_authorized "$status_file")"
+    actual_review_packet_role_switch_waiting_supplier_values="$(summary_value mustang_018_review_packet_role_switch_waiting_supplier_values "$status_file")"
+    actual_review_packet_role_switch_waiting_supplier_active="$(summary_value mustang_018_review_packet_role_switch_waiting_supplier_active "$status_file")"
+    actual_review_packet_role_switch_device_links="$(summary_value mustang_018_review_packet_role_switch_device_links "$status_file")"
     actual_review_packet_tcpm_debug_mux_host="$(summary_value mustang_018_review_packet_tcpm_debug_mux_host "$status_file")"
     actual_review_packet_tcpm_debug_pd_traffic="$(summary_value mustang_018_review_packet_tcpm_debug_pd_traffic "$status_file")"
     actual_review_packet_tcpm_debug_usb_comm_false="$(summary_value mustang_018_review_packet_tcpm_debug_usb_comm_false "$status_file")"
@@ -632,6 +641,9 @@ run_case() {
     assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
     assert_eq "$name review packet next candidate" pixel_role_switch_supplier_bind_followup "$actual_review_packet_next_candidate"
     assert_eq "$name review packet phone authorization" no "$actual_review_packet_phone_run_authorized"
+    assert_eq "$name review packet role switch supplier values" yes "$actual_review_packet_role_switch_waiting_supplier_values"
+    assert_eq "$name review packet role switch supplier active" yes "$actual_review_packet_role_switch_waiting_supplier_active"
+    assert_eq "$name review packet role switch device links" yes "$actual_review_packet_role_switch_device_links"
     assert_eq "$name review packet tcpm mux host" yes "$actual_review_packet_tcpm_debug_mux_host"
     assert_eq "$name review packet tcpm pd traffic" yes "$actual_review_packet_tcpm_debug_pd_traffic"
     assert_eq "$name review packet tcpm usb comm false" yes "$actual_review_packet_tcpm_debug_usb_comm_false"

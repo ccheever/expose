@@ -393,6 +393,9 @@ remote_green_018_review_freshness_result="$(value_or_missing remote_green_module
 remote_green_018_review_next_result="$(value_or_missing remote_green_module_bind_audit_018_review_next_result "$BLOCKER_FILE")"
 remote_green_018_review_next_candidate="$(value_or_missing remote_green_module_bind_audit_018_review_next_candidate "$BLOCKER_FILE")"
 remote_green_018_review_phone_run_authorized="$(value_or_missing remote_green_module_bind_audit_018_review_phone_run_authorized "$BLOCKER_FILE")"
+review_packet_role_switch_waiting_supplier_values="$(value_or_missing mustang_018_review_packet_role_switch_waiting_supplier_values "$BLOCKER_FILE")"
+review_packet_role_switch_waiting_supplier_active="$(value_or_missing mustang_018_review_packet_role_switch_waiting_supplier_active "$BLOCKER_FILE")"
+review_packet_role_switch_device_links="$(value_or_missing mustang_018_review_packet_role_switch_device_links "$BLOCKER_FILE")"
 claim_source_ref="$(value_or_missing source_ref "$CLAIM_PLAN_FILE")"
 claim_source_ref_status="$(value_or_missing source_ref_status "$CLAIM_PLAN_FILE")"
 claim_since="$(value_or_missing since_utc "$CLAIM_PLAN_FILE")"
@@ -509,6 +512,9 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "remote_green_module_bind_audit_018_review_next_result=$remote_green_018_review_next_result"
     echo "remote_green_module_bind_audit_018_review_next_candidate=$remote_green_018_review_next_candidate"
     echo "remote_green_module_bind_audit_018_review_phone_run_authorized=$remote_green_018_review_phone_run_authorized"
+    echo "mustang_018_review_packet_role_switch_waiting_supplier_values=$review_packet_role_switch_waiting_supplier_values"
+    echo "mustang_018_review_packet_role_switch_waiting_supplier_active=$review_packet_role_switch_waiting_supplier_active"
+    echo "mustang_018_review_packet_role_switch_device_links=$review_packet_role_switch_device_links"
     echo "d6_audit_result=$d6_audit_result"
     echo "d6_rootfs_bundle=$d6_rootfs_bundle"
     echo "d6_rootfs_expected_source_ref=$d6_rootfs_expected_source_ref"
@@ -586,6 +592,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Safe unattended action: \`$safe_unattended_action\`
 - Green 018 latest: \`$green_018_latest_result\`; age \`$green_018_latest_age_seconds\` seconds, stale \`$green_018_latest_stale\` at threshold \`$green_018_latest_stale_threshold_seconds\`, review present \`$green_018_latest_review_present\`, review current \`$green_018_review_current\`
 - Green 018 review freshness: \`$green_018_review_freshness_result\`; next result \`$green_018_review_next_result\`, next candidate \`$green_018_review_next_candidate\`, phone authorized \`$green_018_review_phone_run_authorized\`
+- P-MUSTANG 018 role-switch review: supplier values \`$review_packet_role_switch_waiting_supplier_values\`, active \`$review_packet_role_switch_waiting_supplier_active\`, device links \`$review_packet_role_switch_device_links\`
 - D6 audit: \`$d6_audit_result\` / source \`$d6_audit_source_ref\` (\`$d6_audit_source_ref_status\`) / passes \`$d6_audit_pass_count\` / gaps \`$d6_audit_gap_count\`
 - D6 rootfs bundle: \`$d6_rootfs_bundle\`; expected source \`$d6_rootfs_expected_source_ref\`, doc \`$d6_rootfs_expected_doc_path\`
 - D6 gap keys: \`$d6_audit_gap_keys\`

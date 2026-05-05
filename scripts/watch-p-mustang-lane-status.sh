@@ -197,6 +197,9 @@ write_progress() {
         echo "mustang_018_review_packet_next_action=${last_mustang_018_review_packet_next_action:-missing}"
         echo "mustang_018_review_packet_phone_run_authorized=${last_mustang_018_review_packet_phone_run_authorized:-missing}"
         echo "mustang_018_review_packet_remote_summary=${last_mustang_018_review_packet_remote_summary:-missing}"
+        echo "mustang_018_review_packet_role_switch_waiting_supplier_values=${last_mustang_018_review_packet_role_switch_waiting_supplier_values:-missing}"
+        echo "mustang_018_review_packet_role_switch_waiting_supplier_active=${last_mustang_018_review_packet_role_switch_waiting_supplier_active:-missing}"
+        echo "mustang_018_review_packet_role_switch_device_links=${last_mustang_018_review_packet_role_switch_device_links:-missing}"
         echo "mustang_018_review_packet_tcpm_debug_mux_host=${last_mustang_018_review_packet_tcpm_debug_mux_host:-missing}"
         echo "mustang_018_review_packet_tcpm_debug_pd_traffic=${last_mustang_018_review_packet_tcpm_debug_pd_traffic:-missing}"
         echo "mustang_018_review_packet_tcpm_debug_usb_comm_false=${last_mustang_018_review_packet_tcpm_debug_usb_comm_false:-missing}"
@@ -365,6 +368,9 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_review_packet_next_action "${last_mustang_018_review_packet_next_action:-missing}"
     summary_set final_mustang_018_review_packet_phone_run_authorized "${last_mustang_018_review_packet_phone_run_authorized:-missing}"
     summary_set final_mustang_018_review_packet_remote_summary "${last_mustang_018_review_packet_remote_summary:-missing}"
+    summary_set final_mustang_018_review_packet_role_switch_waiting_supplier_values "${last_mustang_018_review_packet_role_switch_waiting_supplier_values:-missing}"
+    summary_set final_mustang_018_review_packet_role_switch_waiting_supplier_active "${last_mustang_018_review_packet_role_switch_waiting_supplier_active:-missing}"
+    summary_set final_mustang_018_review_packet_role_switch_device_links "${last_mustang_018_review_packet_role_switch_device_links:-missing}"
     summary_set final_mustang_018_review_packet_tcpm_debug_mux_host "${last_mustang_018_review_packet_tcpm_debug_mux_host:-missing}"
     summary_set final_mustang_018_review_packet_tcpm_debug_pd_traffic "${last_mustang_018_review_packet_tcpm_debug_pd_traffic:-missing}"
     summary_set final_mustang_018_review_packet_tcpm_debug_usb_comm_false "${last_mustang_018_review_packet_tcpm_debug_usb_comm_false:-missing}"
@@ -514,6 +520,9 @@ run_status_change_command() {
         P_MUSTANG_018_REVIEW_PACKET_NEXT_ACTION="$last_mustang_018_review_packet_next_action" \
         P_MUSTANG_018_REVIEW_PACKET_PHONE_RUN_AUTHORIZED="$last_mustang_018_review_packet_phone_run_authorized" \
         P_MUSTANG_018_REVIEW_PACKET_REMOTE_SUMMARY="$last_mustang_018_review_packet_remote_summary" \
+        P_MUSTANG_018_REVIEW_PACKET_ROLE_SWITCH_WAITING_SUPPLIER_VALUES="$last_mustang_018_review_packet_role_switch_waiting_supplier_values" \
+        P_MUSTANG_018_REVIEW_PACKET_ROLE_SWITCH_WAITING_SUPPLIER_ACTIVE="$last_mustang_018_review_packet_role_switch_waiting_supplier_active" \
+        P_MUSTANG_018_REVIEW_PACKET_ROLE_SWITCH_DEVICE_LINKS="$last_mustang_018_review_packet_role_switch_device_links" \
         P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_MUX_HOST="$last_mustang_018_review_packet_tcpm_debug_mux_host" \
         P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_PD_TRAFFIC="$last_mustang_018_review_packet_tcpm_debug_pd_traffic" \
         P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_USB_COMM_FALSE="$last_mustang_018_review_packet_tcpm_debug_usb_comm_false" \
@@ -686,6 +695,9 @@ last_mustang_018_review_packet_next_candidate=missing
 last_mustang_018_review_packet_next_action=missing
 last_mustang_018_review_packet_phone_run_authorized=missing
 last_mustang_018_review_packet_remote_summary=missing
+last_mustang_018_review_packet_role_switch_waiting_supplier_values=missing
+last_mustang_018_review_packet_role_switch_waiting_supplier_active=missing
+last_mustang_018_review_packet_role_switch_device_links=missing
 last_mustang_018_review_packet_tcpm_debug_mux_host=missing
 last_mustang_018_review_packet_tcpm_debug_pd_traffic=missing
 last_mustang_018_review_packet_tcpm_debug_usb_comm_false=missing
@@ -846,6 +858,9 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_review_packet_next_action="$(summary_value mustang_018_review_packet_next_action "$status_file")"
         last_mustang_018_review_packet_phone_run_authorized="$(summary_value mustang_018_review_packet_phone_run_authorized "$status_file")"
         last_mustang_018_review_packet_remote_summary="$(summary_value mustang_018_review_packet_remote_summary "$status_file")"
+        last_mustang_018_review_packet_role_switch_waiting_supplier_values="$(summary_value mustang_018_review_packet_role_switch_waiting_supplier_values "$status_file")"
+        last_mustang_018_review_packet_role_switch_waiting_supplier_active="$(summary_value mustang_018_review_packet_role_switch_waiting_supplier_active "$status_file")"
+        last_mustang_018_review_packet_role_switch_device_links="$(summary_value mustang_018_review_packet_role_switch_device_links "$status_file")"
         last_mustang_018_review_packet_tcpm_debug_mux_host="$(summary_value mustang_018_review_packet_tcpm_debug_mux_host "$status_file")"
         last_mustang_018_review_packet_tcpm_debug_pd_traffic="$(summary_value mustang_018_review_packet_tcpm_debug_pd_traffic "$status_file")"
         last_mustang_018_review_packet_tcpm_debug_usb_comm_false="$(summary_value mustang_018_review_packet_tcpm_debug_usb_comm_false "$status_file")"
@@ -986,6 +1001,9 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_review_packet_next_action=missing
         last_mustang_018_review_packet_phone_run_authorized=missing
         last_mustang_018_review_packet_remote_summary=missing
+        last_mustang_018_review_packet_role_switch_waiting_supplier_values=missing
+        last_mustang_018_review_packet_role_switch_waiting_supplier_active=missing
+        last_mustang_018_review_packet_role_switch_device_links=missing
         last_mustang_018_review_packet_tcpm_debug_mux_host=missing
         last_mustang_018_review_packet_tcpm_debug_pd_traffic=missing
         last_mustang_018_review_packet_tcpm_debug_usb_comm_false=missing

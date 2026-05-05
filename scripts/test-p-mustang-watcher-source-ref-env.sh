@@ -126,6 +126,9 @@ mustang_018_review_packet_tcpm_debug_usb_comm_false=yes
 mustang_018_review_packet_tcpm_debug_usb_comm_true=no
 mustang_018_review_packet_tcpc_regmap_present=yes
 mustang_018_review_packet_tcpc_regmap_range_0_95=yes
+mustang_018_review_packet_role_switch_waiting_supplier_values=yes
+mustang_018_review_packet_role_switch_waiting_supplier_active=yes
+mustang_018_review_packet_role_switch_device_links=yes
 green_max77759_result=BLOCKED_GATES_INCOMPLETE
 green_max77759_gate_gap_count=4
 green_max77759_review_result=FAIL_MATCHES_BASELINE_SPLIT
@@ -244,6 +247,9 @@ assert_eq progress_review_packet_usb_comm_false yes "$(summary_value mustang_018
 assert_eq progress_review_packet_usb_comm_true no "$(summary_value mustang_018_review_packet_tcpm_debug_usb_comm_true "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_review_packet_tcpc_regmap yes "$(summary_value mustang_018_review_packet_tcpc_regmap_present "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_review_packet_tcpc_regmap_range yes "$(summary_value mustang_018_review_packet_tcpc_regmap_range_0_95 "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_review_packet_role_switch_values yes "$(summary_value mustang_018_review_packet_role_switch_waiting_supplier_values "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_review_packet_role_switch_active yes "$(summary_value mustang_018_review_packet_role_switch_waiting_supplier_active "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_review_packet_role_switch_device_links yes "$(summary_value mustang_018_review_packet_role_switch_device_links "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_green_max_result BLOCKED_GATES_INCOMPLETE "$(summary_value green_max77759_result "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_green_max_review_result FAIL_MATCHES_BASELINE_SPLIT "$(summary_value green_max77759_review_result "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_green_max_review_candidate SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW "$(summary_value green_max77759_review_candidate_verdict "$STATUS_ROOT/latest/progress.txt")"
@@ -256,6 +262,9 @@ assert_eq final_review_packet_usb_comm_false yes "$(summary_value final_mustang_
 assert_eq final_review_packet_usb_comm_true no "$(summary_value final_mustang_018_review_packet_tcpm_debug_usb_comm_true "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_review_packet_tcpc_regmap yes "$(summary_value final_mustang_018_review_packet_tcpc_regmap_present "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_review_packet_tcpc_regmap_range yes "$(summary_value final_mustang_018_review_packet_tcpc_regmap_range_0_95 "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_review_packet_role_switch_values yes "$(summary_value final_mustang_018_review_packet_role_switch_waiting_supplier_values "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_review_packet_role_switch_active yes "$(summary_value final_mustang_018_review_packet_role_switch_waiting_supplier_active "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_review_packet_role_switch_device_links yes "$(summary_value final_mustang_018_review_packet_role_switch_device_links "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_d6_rootfs_bundle /fixture/p-mustang-rootfs "$(summary_value d6_rootfs_bundle "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_rootfs_source fixture-rootfs-source-ref "$(summary_value d6_rootfs_expected_source_ref "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value d6_rootfs_expected_doc_path "$STATUS_ROOT/latest/progress.txt")"
@@ -332,6 +341,9 @@ assert_file_contains env_review_packet_usb_comm_false P_MUSTANG_018_REVIEW_PACKE
 assert_file_contains env_review_packet_usb_comm_true P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_USB_COMM_TRUE=no "$ENV_OUTPUT"
 assert_file_contains env_review_packet_tcpc_regmap P_MUSTANG_018_REVIEW_PACKET_TCPC_REGMAP_PRESENT=yes "$ENV_OUTPUT"
 assert_file_contains env_review_packet_tcpc_regmap_range P_MUSTANG_018_REVIEW_PACKET_TCPC_REGMAP_RANGE_0_95=yes "$ENV_OUTPUT"
+assert_file_contains env_review_packet_role_switch_values P_MUSTANG_018_REVIEW_PACKET_ROLE_SWITCH_WAITING_SUPPLIER_VALUES=yes "$ENV_OUTPUT"
+assert_file_contains env_review_packet_role_switch_active P_MUSTANG_018_REVIEW_PACKET_ROLE_SWITCH_WAITING_SUPPLIER_ACTIVE=yes "$ENV_OUTPUT"
+assert_file_contains env_review_packet_role_switch_device_links P_MUSTANG_018_REVIEW_PACKET_ROLE_SWITCH_DEVICE_LINKS=yes "$ENV_OUTPUT"
 assert_file_contains env_green_max_gate_gap P_MUSTANG_GREEN_MAX77759_GATE_GAP_COUNT=4 "$ENV_OUTPUT"
 assert_file_contains env_green_max_review_pass_count P_MUSTANG_GREEN_MAX77759_REVIEW_PASS_COUNT=34 "$ENV_OUTPUT"
 assert_file_contains env_green_max_review_candidate P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_VERDICT=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW "$ENV_OUTPUT"

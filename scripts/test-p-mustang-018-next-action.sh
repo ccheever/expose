@@ -30,6 +30,9 @@ write_log() {
         echo "deferred_probe_listed=${5:-no}"
         echo "waiting_supplier_active=${6:-no}"
         echo "dp_altmode_active=${7:-no}"
+        echo "role_switch_waiting_supplier_values=${8:-missing}"
+        echo "role_switch_waiting_supplier_active=${9:-missing}"
+        echo "role_switch_device_links=${10:-missing}"
     } >"$path"
 }
 
@@ -69,6 +72,41 @@ expect_case missing_power_chain 0 READY_POWER_TCPCI_CHAIN_FIX \
 
 expect_case supplier_followup 0 READY_SUPPLIER_DEFER_FOLLOWUP \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no yes yes no
+
+expect_role_switch_fields() {
+    local name=role_switch_supplier_fields
+    local log="$TMP_ROOT/$name.review.txt"
+    local out="$TMP_ROOT/$name.out"
+    local rc
+
+    write_log "$log" \
+        PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no no yes no yes yes yes
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" "$log" >"$out"
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL $name rc expected=0 actual=$rc" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    for expected in \
+        "next_result=READY_SUPPLIER_DEFER_FOLLOWUP" \
+        "role_switch_waiting_supplier_values=yes" \
+        "role_switch_waiting_supplier_active=yes" \
+        "role_switch_device_links=yes"
+    do
+        if ! grep -qx "$expected" "$out"; then
+            echo "FAIL $name missing $expected" >&2
+            cat "$out" >&2
+            exit 1
+        fi
+    done
+    echo "PASS $name role_switch_fields=yes"
+}
+
+expect_role_switch_fields
 
 expect_case dp_altmode_followup 0 READY_DP_ALTMODE_FOLLOWUP \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_INCONCLUSIVE_REVIEW yes yes yes yes no no no no yes no no no yes

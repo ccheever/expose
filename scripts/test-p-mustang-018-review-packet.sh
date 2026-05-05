@@ -46,6 +46,9 @@ write_review() {
         echo "tcpm_power_uevent_present=${12:-missing}"
         echo "usb_voltage_current_present=${13:-missing}"
         echo "tcpm_voltage_current_present=${14:-missing}"
+        echo "role_switch_waiting_supplier_values=${15:-missing}"
+        echo "role_switch_waiting_supplier_active=${16:-missing}"
+        echo "role_switch_device_links=${17:-missing}"
     } >"$path"
 }
 
@@ -112,6 +115,26 @@ expect_packet() {
 
 expect_packet supplier_followup 0 READY_SUPPLIER_DEFER_FOLLOWUP 0 \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no yes yes no
+
+expect_packet role_switch_summary 0 READY_SUPPLIER_DEFER_FOLLOWUP 0 \
+    PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no no yes no yes yes yes yes yes yes yes yes yes yes
+
+ROLE_SWITCH_PACKET="$TMP_ROOT/role_switch_summary.packet/summary.txt"
+if [ "$(summary_value role_switch_waiting_supplier_values "$ROLE_SWITCH_PACKET")" != yes ]; then
+    echo "FAIL role_switch_summary role_switch_waiting_supplier_values mismatch" >&2
+    cat "$ROLE_SWITCH_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value role_switch_waiting_supplier_active "$ROLE_SWITCH_PACKET")" != yes ]; then
+    echo "FAIL role_switch_summary role_switch_waiting_supplier_active mismatch" >&2
+    cat "$ROLE_SWITCH_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value role_switch_device_links "$ROLE_SWITCH_PACKET")" != yes ]; then
+    echo "FAIL role_switch_summary role_switch_device_links mismatch" >&2
+    cat "$ROLE_SWITCH_PACKET" >&2
+    exit 1
+fi
 
 expect_packet review_gaps 1 BLOCKED_REVIEW_GAPS 1 \
     FAIL_REVIEW_GAPS 2 BIND_AUDIT_INCONCLUSIVE_REVIEW yes yes yes yes no no no no yes no no no no
