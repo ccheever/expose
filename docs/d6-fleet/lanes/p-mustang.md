@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-05T01:48:56Z
+Updated: 2026-05-05T02:02:14Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -179,6 +179,7 @@ The current unattended blocker is now precise enough to be useful without waking
 | 2026-05-05T01:38:59Z | effective preflight blocker summary | blocked, no phone run | `/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20260505T013859Z/local-wrapper-summary.txt` | Blocker summaries now prefer a fresh build-machine wrapper preflight over stale local board rows and retain both raw and effective preflight fields; refreshed source ref `430b5bfd9193936ba410d555d5e45a3f2cb7cb56` reports `source_ref_blocker=no`, effective authority `build_machine_wakeup_wrapper`, blocker reason `blocked_by_other_lane_claims_or_locks`, and D6 still `FAIL_D6_INCOMPLETE`/25 gaps |
 | 2026-05-05T01:44:01Z | watcher effective preflight fields | ready, no phone run | `/tmp/p-mustang-build-machine-watch-facf9a0/latest/summary.txt` | Watchers now publish `final_attended_preflight_effective_*` and progress `attended_preflight_effective_*` fields; post-push source ref `facf9a043cc27c803e7e62d8c0693a491497c4c2` refreshed clean on build-machine, full P-MUSTANG no-device suite passed, and one-shot local/build-machine watchers report effective preflight `BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING`/17 with no Porcelain source-ref blocker |
 | 2026-05-05T01:48:56Z | current completion audit | blocked, D6 incomplete | `docs/d6-fleet/runs/20260505T014856Z-p-mustang-current-completion-audit.md` | Fresh prompt-to-artifact D6 audit at source ref `1cbaf44f9917b4aea59c7fadc9ef002a7f94d12d` still returns `FAIL_D6_INCOMPLETE`, `gap_count=25`, USB verdict `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`, and next minimum step `attended_018_module_bind_audit_before_rootfs_persistence` |
+| 2026-05-05T02:02:14Z | wake-up packet remote Green next surface | blocked, no phone run | `docs/d6-fleet/runs/20260505T020214Z-p-mustang-wakeup-remote-green-next.md` | Wake-up packet summaries and operator handoffs now carry the authoritative build-machine Green 018 next result, candidate, and phone authorization fields; pushed source ref `96d81d432aea361296c8753f458366f3b2a8915f`, refreshed 018 dry-run and packets, and current local/build-machine watchers still report no source-ref blocker, D6 `FAIL_D6_INCOMPLETE`/25, and next step `attended_018_module_bind_audit_before_rootfs_persistence` |
 
 ## Risks
 
