@@ -28,8 +28,9 @@ Before execution, local filesystem locks must claim:
 
 Environment:
   P_MUSTANG_STOCK_ORACLE_SUMMARY Defaults to latest P-MUSTANG stock oracle.
-  PROBE_INIT_BOOT_IMAGE         Defaults to the P-MUSTANG 018 power-regulator
-                                + google_cpm refresh init_boot.
+  PROBE_INIT_BOOT_IMAGE         Defaults to the P-MUSTANG 018 power-regulator,
+                                google_cpm, and role-switch supplier refresh
+                                init_boot.
   EXPECTED_PROBE_INIT_BOOT_SHA256
                                 SHA-256 guard for PROBE_INIT_BOOT_IMAGE.
   PROBE_BOOT_IMAGE              Defaults to the neutral common/GKI boot probe.
@@ -77,14 +78,14 @@ EXECUTE=no
 ATTENDED_HUB_ACK=no
 
 P_MUSTANG_STOCK_ORACLE_SUMMARY="${P_MUSTANG_STOCK_ORACLE_SUMMARY:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/stock-state/latest-p-mustang-stock-usb-oracle/summary.txt}"
-PROBE_INIT_BOOT_IMAGE="${PROBE_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/images/p-mustang-module-bind-audit-018-power-regulator-cpm-refresh/init_boot.img}"
-EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-18e9fe9e00e07e6c7a1b9184b23b8f590159ae820cc69025ba48c4b9c28104be}"
+PROBE_INIT_BOOT_IMAGE="${PROBE_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/images/p-mustang-module-bind-audit-018-role-switch-supplier-refresh/init_boot.img}"
+EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-412fc34686edb7d43d0f5794e100ea464a5d63d3aa3c3e6bc83e8d68f627a0b7}"
 PROBE_BOOT_IMAGE="${PROBE_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/probe-images/pixel10xl-common-gki-builtin-initramfs-pmsg-poll-handoff-002/boot.img}"
 EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3}"
 STOCK_INIT_BOOT_IMAGE="${STOCK_INIT_BOOT_IMAGE:-$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/factory-images/mustang-cp1a.260405.005-factory-7d9d8273/unpacked/image/init_boot.img}"
 EXPECTED_STOCK_INIT_BOOT_SHA256="${EXPECTED_STOCK_INIT_BOOT_SHA256:-65d428ae0f32fe69b43ef52263af5923c9d2dc651fa4b0defc6f878bde342ef7}"
-SHA256SUMS_FILE="${SHA256SUMS_FILE:-$EXPOSE_BUILD_ROOT/images/p-mustang-module-bind-audit-018-power-regulator-cpm-refresh/SHA256SUMS}"
-EXPECTED_SHA256SUMS_SHA256="${EXPECTED_SHA256SUMS_SHA256:-faf929a7080c0b7cda16633e7954972cd3beb36d7ae75dd1e131d9ee57b8d5bc}"
+SHA256SUMS_FILE="${SHA256SUMS_FILE:-$EXPOSE_BUILD_ROOT/images/p-mustang-module-bind-audit-018-role-switch-supplier-refresh/SHA256SUMS}"
+EXPECTED_SHA256SUMS_SHA256="${EXPECTED_SHA256SUMS_SHA256:-7d1b7ed2e10a012db0d89a806835a0de131e0c821b90ebf95c199dbd1cfdcc7c}"
 POST_FASTBOOT_BOOT_HOOK_COMMAND="${POST_FASTBOOT_BOOT_HOOK_COMMAND:-}"
 RUN_PATH="$PATH"
 FASTBOOT_HOOK_REAL=

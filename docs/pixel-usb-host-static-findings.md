@@ -1038,12 +1038,16 @@ read live TCPC hardware, which is too intrusive for this audit. The
 2026-05-04T18:49Z refresh adds power-supply `uevent`, voltage/current, regulator
 class, `regulator.2`, `fixed_usb_vreg`, `regulator`, and `vbus` evidence for the
 `pixel-pmic-vbus-source-stack` and `pixel-usb-psy-chg-name-diagnostic`
-branches. Its proof signal is a concrete missing supplier, deferred probe,
-absent driver bind, absent `gcpm`, absent USB/TCPM power-supply state, missing
-regulator/VBUS path, absent TCPM log, missing TCPC regmap metadata, or TCPM
-state-machine reason that explains why the MAX77759 force path did not produce
-`usb_comm=true`; its disproof signal is a fully present bind chain with the
-same no-downstream/no-HID split.
+branches. The P-MUSTANG 2026-05-05T02:15Z refresh adds the class-level
+`/sys/class/usb_role/*/waiting_for_supplier` values and `device` symlink targets
+for all five stock role switches, matching the `pixel-role-switch-supplier-bind`
+candidate rather than relying only on platform-device supplier files. Its proof
+signal is a concrete missing supplier, deferred probe, absent driver bind,
+absent `gcpm`, absent USB/TCPM power-supply state, missing regulator/VBUS path,
+absent role-switch supplier/device-link state, absent TCPM log, missing TCPC
+regmap metadata, or TCPM state-machine reason that explains why the MAX77759
+force path did not produce `usb_comm=true`; its disproof signal is a fully
+present bind chain with the same no-downstream/no-HID split.
 
 Host-only packaging for P-GREEN is staged at
 `/home/ccheever/expose-build/images/p-green-module-bind-audit-018-readonly/init_boot.img`

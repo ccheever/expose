@@ -111,6 +111,15 @@ SUPPLIER_REQUIRED=(
     tcpm-current-max-t8
     mode1-active-t8
     dp-enabled-t8
+    role-c450-waiting-supplier-t8
+    role-c400-waiting-supplier-t8
+    role-c410-waiting-supplier-t8
+    role-tcpc-waiting-supplier-t8
+    role-eusb-waiting-supplier-t8
+    role-c450-device-t8
+    role-c400-device-t8
+    role-c410-device-t8
+    role-eusb-device-t8
     c450-waiting-supplier-t8
     c400-nested-waiting-supplier-t8
     c400-root-waiting-supplier-t8
@@ -139,6 +148,18 @@ SUPPLIER_REQUIRED=(
     tcpm-voltage-max-t28
     tcpm-current-max-t28
     mode1-active-t28
+    role-c400-t28
+    role-c410-t28
+    role-c450-waiting-supplier-t28
+    role-c400-waiting-supplier-t28
+    role-c410-waiting-supplier-t28
+    role-tcpc-waiting-supplier-t28
+    role-eusb-waiting-supplier-t28
+    role-c450-device-t28
+    role-c400-device-t28
+    role-c410-device-t28
+    role-tcpc-device-t28
+    role-eusb-device-t28
     c450-waiting-supplier-t28
     c400-nested-waiting-supplier-t28
     c400-root-waiting-supplier-t28
@@ -179,8 +200,8 @@ write_evidence power-supply-t8 $'gcpm\ntcpm-source-psy-spmi-max77759tcpc'
 write_evidence power-supply-t28 $'gcpm\ntcpm-source-psy-spmi-max77759tcpc'
 write_evidence typec-class-t8 'port0'
 write_evidence typec-class-t28 'port0'
-write_evidence usb-role-class-t8 'max77759tcpc-spmi@4-role-switch'
-write_evidence usb-role-class-t28 'max77759tcpc-spmi@4-role-switch'
+write_evidence usb-role-class-t8 $'c400000.dwc3-role-switch\nc410000.usb_phy-role-switch\nc450000.usb3-role-switch\ni2c-10-003e-eusb2-repeater-role-switch\nmax77759tcpc-spmi@4-role-switch'
+write_evidence usb-role-class-t28 $'c400000.dwc3-role-switch\nc410000.usb_phy-role-switch\nc450000.usb3-role-switch\ni2c-10-003e-eusb2-repeater-role-switch\nmax77759tcpc-spmi@4-role-switch'
 write_evidence usb-devices-t8 $'1-0:1.0\n2-0:1.0'
 write_evidence usb-devices-t28 $'1-0:1.0\n2-0:1.0'
 write_evidence tcpm-debug-log-spmi-t8 $'Requesting mux state 2, usb-role 1\nSetting usb_comm capable false'
@@ -195,6 +216,12 @@ write_evidence regulator-2-name-t8 'fixed_usb_vreg'
 write_evidence regulator-2-uevent-t8 'OF_NAME=fixed_usb_vreg'
 write_evidence regulator-2-name-t28 'fixed_usb_vreg'
 write_evidence regulator-2-uevent-t28 'OF_NAME=fixed_usb_vreg'
+for role_name in c450 c400 c410 tcpc eusb; do
+    write_evidence "role-$role_name-waiting-supplier-t8" '0'
+    write_evidence "role-$role_name-waiting-supplier-t28" '0'
+    write_evidence "role-$role_name-device-t8" "../../../devices/platform/$role_name-role-switch-device"
+    write_evidence "role-$role_name-device-t28" "../../../devices/platform/$role_name-role-switch-device"
+done
 write_evidence fixed-usb-vreg-paths-t8 '/sys/devices/platform/fixed_usb_vreg'
 write_evidence fixed-usb-vreg-paths-t28 '/sys/devices/platform/fixed_usb_vreg'
 write_evidence usb-uevent-t8 'POWER_SUPPLY_NAME=usb'
@@ -227,6 +254,9 @@ if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir
     grep -q '^fixed_usb_vreg_paths=yes$' "$FULL_OUT"
     grep -q '^usb_power_uevent_present=yes$' "$FULL_OUT"
     grep -q '^tcpm_voltage_current_present=yes$' "$FULL_OUT"
+    grep -q '^role_switch_waiting_supplier_values=yes$' "$FULL_OUT"
+    grep -q '^role_switch_waiting_supplier_active=no$' "$FULL_OUT"
+    grep -q '^role_switch_device_links=yes$' "$FULL_OUT"
     echo "PASS supplier_refresh_complete"
 else
     cat "$FULL_OUT" >&2
@@ -264,6 +294,20 @@ if ! grep -q '^result=FAIL_REVIEW_GAPS$' "$MISSING_CLASSIFIER_OUT"; then
     exit 1
 fi
 echo "PASS supplier_refresh_classifier_source_file_blocks"
+
+ACTIVE_ROLE_ROOT="$TMP_ROOT/active-role-switch-supplier"
+cp -R "$EVIDENCE_ROOT" "$ACTIVE_ROLE_ROOT"
+printf '1\n' >"$ACTIVE_ROLE_ROOT/metadata-aconfig/expose-pixel-d4-018-role-c410-waiting-supplier-t28.txt"
+ACTIVE_ROLE_OUT="$TMP_ROOT/active-role.out"
+if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir "$ACTIVE_ROLE_ROOT" >"$ACTIVE_ROLE_OUT"; then
+    grep -q '^role_switch_waiting_supplier_active=yes$' "$ACTIVE_ROLE_OUT"
+    grep -q '^waiting_supplier_active=yes$' "$ACTIVE_ROLE_OUT"
+    grep -q '^result=PASS_018_BIND_AUDIT_CLASSIFIED$' "$ACTIVE_ROLE_OUT"
+    echo "PASS role_switch_waiting_supplier_active_surfaces"
+else
+    cat "$ACTIVE_ROLE_OUT" >&2
+    exit 1
+fi
 
 SHARED_OUT="$TMP_ROOT/shared.out"
 EXPECTED_SERIAL=58160DLCQ001ZL \

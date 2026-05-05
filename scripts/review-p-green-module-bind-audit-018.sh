@@ -439,6 +439,15 @@ if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
         tcpm-current-max-t8 \
         mode1-active-t8 \
         dp-enabled-t8 \
+        role-c450-waiting-supplier-t8 \
+        role-c400-waiting-supplier-t8 \
+        role-c410-waiting-supplier-t8 \
+        role-tcpc-waiting-supplier-t8 \
+        role-eusb-waiting-supplier-t8 \
+        role-c450-device-t8 \
+        role-c400-device-t8 \
+        role-c410-device-t8 \
+        role-eusb-device-t8 \
         c450-waiting-supplier-t8 \
         c400-nested-waiting-supplier-t8 \
         c400-root-waiting-supplier-t8 \
@@ -467,6 +476,18 @@ if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
         tcpm-voltage-max-t28 \
         tcpm-current-max-t28 \
         mode1-active-t28 \
+        role-c400-t28 \
+        role-c410-t28 \
+        role-c450-waiting-supplier-t28 \
+        role-c400-waiting-supplier-t28 \
+        role-c410-waiting-supplier-t28 \
+        role-tcpc-waiting-supplier-t28 \
+        role-eusb-waiting-supplier-t28 \
+        role-c450-device-t28 \
+        role-c400-device-t28 \
+        role-c410-device-t28 \
+        role-tcpc-device-t28 \
+        role-eusb-device-t28 \
         c450-waiting-supplier-t28 \
         c400-nested-waiting-supplier-t28 \
         c400-root-waiting-supplier-t28 \
@@ -503,7 +524,7 @@ google_charger_module="$(yes_no any_file_has 'google[_-]charger|google,charger' 
 max777_module="$(yes_no any_file_has 'max777|tcpci|maxim' proc-modules-t8 proc-modules-t28 sys-module-t8 sys-module-t28 kmsg-max777 kmsg-tcpci)"
 gcpm_present="$(yes_no any_meaningful_file_has '(^|[[:space:]/])gcpm($|[[:space:]/])|POWER_SUPPLY_NAME=gcpm' power-supply-t8 power-supply-t28 gcpm-dir-t8 gcpm-uevent-t8 gcpm-uevent-t28)"
 tcpm_present="$(yes_no any_file_has 'tcpm-source-psy-spmi-max77759tcpc|tcpm' power-supply-t8 power-supply-t28 tcpm-psy-dir-t8 kmsg-tcpm)"
-max77759_bind_present="$(yes_no any_file_has 'max77759|spmi.*4|role-switch' drv-max77759tcpc-t8 role-tcpc-device-t8 usb-role-class-t8 usb-role-class-t28 kmsg-max777)"
+max77759_bind_present="$(yes_no any_file_has 'max77759|spmi.*4|role-switch' drv-max77759tcpc-t8 role-tcpc-device-t8 role-tcpc-device-t28 usb-role-class-t8 usb-role-class-t28 kmsg-max777)"
 typec_present="$(yes_no any_file_has 'port0|typec' typec-class-t8 typec-class-t28 port0-dir-t8 kmsg-typec)"
 xhci_present="$(yes_no any_file_has 'xhci-hcd|usb1|usb2|1-0:1\\.0|2-0:1\\.0' usb-devices-t8 usb-devices-t28 xhci-nested-t8 drv-xhci-hcd-t8 kmsg-xhci)"
 downstream="$(yes_no any_file_has '(^|[[:space:]])[12]-[1-9]' usb-devices-t8 usb-devices-t28)"
@@ -526,7 +547,10 @@ tcpm_power_uevent_present="$(yes_no any_meaningful_file_has 'POWER_SUPPLY_NAME=t
 usb_voltage_current_present="$(yes_no any_meaningful_file_has '[1-9][0-9]{3,}' usb-voltage-now-t8 usb-current-now-t8 usb-voltage-max-t8 usb-current-max-t8 usb-voltage-now-t28 usb-current-now-t28 usb-voltage-max-t28 usb-current-max-t28)"
 tcpm_voltage_current_present="$(yes_no any_meaningful_file_has '[1-9][0-9]{3,}' tcpm-voltage-now-t8 tcpm-current-now-t8 tcpm-voltage-max-t8 tcpm-current-max-t8 tcpm-voltage-now-t28 tcpm-current-now-t28 tcpm-voltage-max-t28 tcpm-current-max-t28)"
 waiting_supplier_paths="$(yes_no any_meaningful_file_has 'waiting_for_supplier' waiting-supplier-paths-t8 waiting-supplier-paths-t28)"
-waiting_supplier_active="$(yes_no any_meaningful_file_has '(^|[^0-9])1([^0-9]|$)' c450-waiting-supplier-t8 c400-nested-waiting-supplier-t8 c400-root-waiting-supplier-t8 xhci-waiting-supplier-t8 c450-waiting-supplier-t28 c400-nested-waiting-supplier-t28 c400-root-waiting-supplier-t28 xhci-waiting-supplier-t28)"
+role_switch_waiting_supplier_values="$(yes_no any_meaningful_file_has '(^|[^0-9])[01]([^0-9]|$)' role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
+role_switch_waiting_supplier_active="$(yes_no any_meaningful_file_has '(^|[^0-9])1([^0-9]|$)' role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
+role_switch_device_links="$(yes_no any_meaningful_file_has '[[:alnum:]_./:@-]' role-c450-device-t8 role-c400-device-t8 role-c410-device-t8 role-tcpc-device-t8 role-eusb-device-t8 role-c450-device-t28 role-c400-device-t28 role-c410-device-t28 role-tcpc-device-t28 role-eusb-device-t28)"
+waiting_supplier_active="$(yes_no any_meaningful_file_has '(^|[^0-9])1([^0-9]|$)' c450-waiting-supplier-t8 c400-nested-waiting-supplier-t8 c400-root-waiting-supplier-t8 xhci-waiting-supplier-t8 role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 c450-waiting-supplier-t28 c400-nested-waiting-supplier-t28 c400-root-waiting-supplier-t28 xhci-waiting-supplier-t28 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
 device_link_paths="$(yes_no any_meaningful_file_has 'supplier:|consumer:' devlinks-supplier-t8 devlinks-consumer-t8 devlinks-supplier-t28 devlinks-consumer-t28 kmsg-devlink)"
 dp_altmode_active="$(yes_no any_file_has 'yes|1|active' mode1-active-t8 mode1-active-t28 typec-mode-paths-t8 typec-mode-paths-t28 kmsg-altmode kmsg-displayport)"
 verdict="$(classify)"
@@ -560,6 +584,9 @@ echo "tcpm_power_uevent_present=$tcpm_power_uevent_present"
 echo "usb_voltage_current_present=$usb_voltage_current_present"
 echo "tcpm_voltage_current_present=$tcpm_voltage_current_present"
 echo "waiting_supplier_paths=$waiting_supplier_paths"
+echo "role_switch_waiting_supplier_values=$role_switch_waiting_supplier_values"
+echo "role_switch_waiting_supplier_active=$role_switch_waiting_supplier_active"
+echo "role_switch_device_links=$role_switch_device_links"
 echo "waiting_supplier_active=$waiting_supplier_active"
 echo "device_link_paths=$device_link_paths"
 echo "dp_altmode_active=$dp_altmode_active"
