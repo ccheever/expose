@@ -40,7 +40,7 @@ OUT_PACKET_EXPIRED="$TMP_ROOT/packet-expired.txt"
 OUT_MISSING="$TMP_ROOT/missing.txt"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
-CLAIM_EVIDENCE=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md
+CLAIM_EVIDENCE=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md
 mkdir -p "$RUN_DIR"
 
 touch "$RUN_DIR/status-d6-audit.txt"

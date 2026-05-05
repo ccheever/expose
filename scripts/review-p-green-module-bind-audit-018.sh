@@ -554,6 +554,7 @@ if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
         tcpm-current-now-t28 \
         tcpm-voltage-max-t28 \
         tcpm-current-max-t28 \
+        dp-enabled-t28 \
         mode1-active-t28 \
         role-c400-t28 \
         role-c410-t28 \
@@ -631,14 +632,14 @@ role_switch_waiting_supplier_active="$(yes_no any_meaningful_file_has '(^|[^0-9]
 role_switch_device_links="$(yes_no any_meaningful_file_has '[[:alnum:]_./:@-]' role-c450-device-t8 role-c400-device-t8 role-c410-device-t8 role-tcpc-device-t8 role-eusb-device-t8 role-c450-device-t28 role-c400-device-t28 role-c410-device-t28 role-tcpc-device-t28 role-eusb-device-t28)"
 waiting_supplier_active="$(yes_no any_meaningful_file_has '(^|[^0-9])1([^0-9]|$)' c450-waiting-supplier-t8 c400-nested-waiting-supplier-t8 c400-root-waiting-supplier-t8 xhci-waiting-supplier-t8 role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 c450-waiting-supplier-t28 c400-nested-waiting-supplier-t28 c400-root-waiting-supplier-t28 xhci-waiting-supplier-t28 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
 device_link_paths="$(yes_no any_meaningful_file_has 'supplier:|consumer:' devlinks-supplier-t8 devlinks-consumer-t8 devlinks-supplier-t28 devlinks-consumer-t28 kmsg-devlink)"
-dp_altmode_active="$(yes_no any_file_has 'yes|1|active' mode1-active-t8 mode1-active-t28 typec-mode-paths-t8 typec-mode-paths-t28 kmsg-altmode kmsg-displayport)"
+dp_altmode_active="$(yes_no any_file_has 'yes|1|active' mode1-active-t8 dp-enabled-t8 mode1-active-t28 dp-enabled-t28 typec-mode-paths-t8 typec-mode-paths-t28 kmsg-altmode kmsg-displayport)"
 deferred_probe_detail="$(compact_meaningful_lines 6 devices-deferred-t8 devices-deferred-t28 kmsg-defer)"
 waiting_supplier_paths_detail="$(compact_meaningful_lines 8 waiting-supplier-paths-t8 waiting-supplier-paths-t28)"
 waiting_supplier_active_detail="$(compact_matching_lines 8 '(^|[^0-9])1([^0-9]|$)' c450-waiting-supplier-t8 c400-nested-waiting-supplier-t8 c400-root-waiting-supplier-t8 xhci-waiting-supplier-t8 role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 c450-waiting-supplier-t28 c400-nested-waiting-supplier-t28 c400-root-waiting-supplier-t28 xhci-waiting-supplier-t28 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
 role_switch_waiting_supplier_detail="$(compact_meaningful_lines 10 role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
 role_switch_device_link_detail="$(compact_meaningful_lines 8 role-c450-device-t8 role-c400-device-t8 role-c410-device-t8 role-tcpc-device-t8 role-eusb-device-t8 role-c450-device-t28 role-c400-device-t28 role-c410-device-t28 role-tcpc-device-t28 role-eusb-device-t28)"
 device_link_detail="$(compact_meaningful_lines 8 devlinks-supplier-t8 devlinks-consumer-t8 devlinks-supplier-t28 devlinks-consumer-t28 kmsg-devlink)"
-dp_altmode_detail="$(compact_meaningful_lines 6 mode1-active-t8 dp-enabled-t8 mode1-active-t28 typec-mode-paths-t8 typec-mode-paths-t28 kmsg-altmode kmsg-displayport)"
+dp_altmode_detail="$(compact_meaningful_lines 6 mode1-active-t8 dp-enabled-t8 mode1-active-t28 dp-enabled-t28 typec-mode-paths-t8 typec-mode-paths-t28 kmsg-altmode kmsg-displayport)"
 verdict="$(classify)"
 
 echo

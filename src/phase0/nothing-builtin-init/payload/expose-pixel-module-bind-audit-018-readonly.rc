@@ -217,6 +217,7 @@ dump-sysfs-to-durable-optional role_c410_waiting_supplier_t28 /sys/class/usb_rol
 dump-sysfs-to-durable-optional role_tcpc_waiting_supplier_t28 /sys/class/usb_role/max77759tcpc-spmi@4-role-switch/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-role-tcpc-waiting-supplier-t28.txt 64
 dump-sysfs-to-durable-optional role_eusb_waiting_supplier_t28 /sys/class/usb_role/i2c-10-003e-eusb2-repeater-role-switch/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-role-eusb-waiting-supplier-t28.txt 64
 dump-sysfs-to-durable-optional desired_role_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/desired_role /expose-metadata/aconfig/expose-pixel-d4-018-desired-role-t28.txt 64
+dump-sysfs-to-durable-optional dp_enabled_t28 /sys/module/dwc_dptx/parameters/dp_enabled /expose-metadata/aconfig/expose-pixel-d4-018-dp-enabled-t28.txt 64
 dump-sysfs-to-durable-optional mode1_active_t28 /sys/class/typec/port0/port0.0/mode1/active /expose-metadata/aconfig/expose-pixel-d4-018-mode1-active-t28.txt 64
 dump-sysfs-to-durable-optional c450_waiting_supplier_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c450-waiting-supplier-t28.txt 64
 dump-sysfs-to-durable-optional c400_nested_waiting_supplier_t28 /sys/devices/platform/simple_usb_bus/c450000.usb3/c400000.dwc3/waiting_for_supplier /expose-metadata/aconfig/expose-pixel-d4-018-c400-nested-waiting-supplier-t28.txt 64

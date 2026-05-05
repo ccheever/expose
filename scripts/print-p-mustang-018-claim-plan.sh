@@ -55,7 +55,7 @@ LOCK_RESOURCES=(
 
 HOLDER="Codex P-MUSTANG"
 OPERATION="p-mustang-module-bind-audit-018"
-EVIDENCE="docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md"
+EVIDENCE="docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md"
 LOCK_HOST=build-machine
 LOCK_ROOT="/home/ccheever/.expose/d6-fleet/locks"
 WORKTREE="/home/ccheever/projects/expose-p-mustang-main"

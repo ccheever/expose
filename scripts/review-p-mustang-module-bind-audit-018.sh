@@ -7,7 +7,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 EXPECTED_SERIAL="${EXPECTED_SERIAL:-58160DLCQ001ZL}"
-EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-412fc34686edb7d43d0f5794e100ea464a5d63d3aa3c3e6bc83e8d68f627a0b7}"
+EXPECTED_PROBE_INIT_BOOT_SHA256="${EXPECTED_PROBE_INIT_BOOT_SHA256:-fe44a4200c7800d11670dfdbd9ed7b65ecdc6a21559362e701a9d4053e15482b}"
 EXPECTED_PROBE_BOOT_SHA256="${EXPECTED_PROBE_BOOT_SHA256:-38fda9fed29394c47bd24fd14ab809686c9f0f0c31c697f77d53d5a1c0b935d3}"
 REQUIRE_018_SUPPLIER_REFRESH_FILES="${REQUIRE_018_SUPPLIER_REFRESH_FILES:-yes}"
 
@@ -25,7 +25,8 @@ Environment:
   EXPECTED_SERIAL     Defaults to 58160DLCQ001ZL.
   EXPECTED_PROBE_INIT_BOOT_SHA256
                     Defaults to the P-MUSTANG 018 power-regulator +
-                    google_cpm + role-switch supplier refresh image SHA.
+                    google_cpm + role-switch supplier + DP-altmode t+28
+                    refresh image SHA.
   EXPECTED_PROBE_BOOT_SHA256
                     Defaults to the neutral common/GKI boot probe image SHA.
   REQUIRE_018_SUPPLIER_REFRESH_FILES

@@ -147,6 +147,7 @@ SUPPLIER_REQUIRED=(
     tcpm-current-now-t28
     tcpm-voltage-max-t28
     tcpm-current-max-t28
+    dp-enabled-t28
     mode1-active-t28
     role-c400-t28
     role-c410-t28
@@ -216,6 +217,10 @@ write_evidence regulator-2-name-t8 'fixed_usb_vreg'
 write_evidence regulator-2-uevent-t8 'OF_NAME=fixed_usb_vreg'
 write_evidence regulator-2-name-t28 'fixed_usb_vreg'
 write_evidence regulator-2-uevent-t28 'OF_NAME=fixed_usb_vreg'
+write_evidence mode1-active-t8 'yes'
+write_evidence dp-enabled-t8 'N'
+write_evidence mode1-active-t28 'yes'
+write_evidence dp-enabled-t28 'N'
 for role_name in c450 c400 c410 tcpc eusb; do
     write_evidence "role-$role_name-waiting-supplier-t8" '0'
     write_evidence "role-$role_name-waiting-supplier-t28" '0'
@@ -260,6 +265,7 @@ if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir
     grep -q '^role_switch_waiting_supplier_values=yes$' "$FULL_OUT"
     grep -q '^role_switch_waiting_supplier_active=no$' "$FULL_OUT"
     grep -q '^role_switch_device_links=yes$' "$FULL_OUT"
+    grep -q '^dp_altmode_detail=.*dp-enabled-t28:N' "$FULL_OUT"
     grep -q '^deferred_probe_detail=.*devices-deferred-t28:c410000.usb_phy-role-switch' "$FULL_OUT"
     grep -q '^role_switch_device_link_detail=.*role-c410-device-t28:../../../devices/platform/c410-role-switch-device' "$FULL_OUT"
     grep -q '^device_link_detail=.*devlinks-supplier-t28:supplier:/sys/devices/platform/fixed_usb_vreg' "$FULL_OUT"

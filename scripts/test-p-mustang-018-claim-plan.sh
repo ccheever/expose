@@ -35,7 +35,7 @@ TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-claim-plan-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 OUTPUT="$TMP_ROOT/plan.txt"
 LOCK_ROOT="$TMP_ROOT/locks"
-CLAIM_EVIDENCE="docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md"
+CLAIM_EVIDENCE="docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md"
 
 P_MUSTANG_CLAIM_PLAN_SOURCE_REF=fixture-source-ref \
     "$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" \

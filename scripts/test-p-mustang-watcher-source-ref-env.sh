@@ -100,7 +100,7 @@ mustang_018_build_machine_wakeup_local_d6_audit_log=/tmp/local-wrapper-d6-audit.
 mustang_018_build_machine_wakeup_local_d6_audit_gap_file=/tmp/local-wrapper-d6-audit-gaps.txt
 mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=/tmp/local-wrapper-d6-audit-gap-summary.txt
 mustang_018_build_machine_wakeup_local_candidate_scan_file=/tmp/local-retained-candidate-scan.txt
-mustang_018_build_machine_wakeup_remote_claim_plan_evidence=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md
+mustang_018_build_machine_wakeup_remote_claim_plan_evidence=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md
 mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status=present
 mustang_018_build_machine_wakeup_remote_claim_plan_since_utc=2099-01-01T01:00:00Z
 mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc=2099-01-01T01:45:00Z
@@ -216,7 +216,7 @@ assert_eq final_wakeup_summary_kind authoritative_packet "$(summary_value final_
 assert_eq final_wakeup_freshness CURRENT "$(summary_value final_mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/summary.txt")"
-assert_eq final_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_claim_plan_evidence_status present "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_claim_plan_since 2099-01-01T01:00:00Z "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_since_utc "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_claim_plan_expires 2099-01-01T01:45:00Z "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc "$STATUS_ROOT/latest/summary.txt")"
@@ -261,7 +261,7 @@ assert_eq progress_wakeup_summary_kind authoritative_packet "$(summary_value mus
 assert_eq progress_wakeup_freshness CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/progress.txt")"
-assert_eq progress_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_claim_plan_evidence_status present "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_claim_plan_since 2099-01-01T01:00:00Z "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_since_utc "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_claim_plan_expires 2099-01-01T01:45:00Z "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc "$STATUS_ROOT/latest/progress.txt")"
@@ -370,7 +370,7 @@ assert_file_contains env_build_machine_wakeup_summary_kind P_MUSTANG_018_BUILD_M
 assert_file_contains env_build_machine_wakeup_freshness P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_RESULT=CURRENT "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_local_d6_log P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_LOG=/tmp/local-wrapper-d6-audit.txt "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_local_candidate_scan P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_CANDIDATE_SCAN_FILE=/tmp/local-retained-candidate-scan.txt "$ENV_OUTPUT"
-assert_file_contains env_build_machine_wakeup_remote_claim_plan_evidence P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_EVIDENCE=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_remote_claim_plan_evidence P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_EVIDENCE=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_claim_plan_evidence_status P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_EVIDENCE_STATUS=present "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_claim_plan_since P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_SINCE_UTC=2099-01-01T01:00:00Z "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_claim_plan_expires P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_EXPIRES_UTC=2099-01-01T01:45:00Z "$ENV_OUTPUT"
@@ -440,7 +440,7 @@ assert_file_contains env_blocker_file "P_MUSTANG_BLOCKER_SUMMARY_FILE=$blocker_s
 grep -Fq "mustang_018_source_ref=fixture-current-source-ref" "$STDOUT"
 grep -Fq "mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$STDOUT"
-grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_evidence=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_evidence=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status=present" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_since_utc=2099-01-01T01:00:00Z" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc=2099-01-01T01:45:00Z" "$STDOUT"
