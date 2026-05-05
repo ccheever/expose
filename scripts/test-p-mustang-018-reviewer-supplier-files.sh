@@ -86,6 +86,16 @@ BASE_REQUIRED=(
 )
 
 SUPPLIER_REQUIRED=(
+    sys-module-t28
+    drv-max77759tcpc-t8
+    drv-xhci-hcd-t8
+    gcpm-dir-t8
+    tcpm-psy-dir-t8
+    port0-dir-t8
+    xhci-nested-t8
+    role-tcpc-device-t8
+    debug-regmap-t8
+    debug-regmap-t28
     devices-deferred-t8
     regulator-class-t8
     gcpm-uevent-t8
@@ -144,6 +154,11 @@ SUPPLIER_REQUIRED=(
     regulator-2-uevent-t28
     fixed-usb-vreg-paths-t28
     kmsg-defer
+    kmsg-google-charger
+    kmsg-tcpci
+    kmsg-typec
+    kmsg-xhci
+    kmsg-hid
     kmsg-supplier
     kmsg-devlink
     kmsg-altmode
@@ -197,6 +212,11 @@ write_evidence tcpm-current-now-t28 '3000000'
 write_evidence kmsg-tcpm 'tcpm Requesting mux state 2, usb-role 1'
 write_evidence kmsg-max777 'max77759 tcpc bound'
 write_evidence kmsg-usb-comm 'usb_comm capable false'
+write_evidence kmsg-google-charger 'google_charger probe complete'
+write_evidence kmsg-tcpci 'tcpci max77759 probe complete'
+write_evidence kmsg-typec 'typec port0 host'
+write_evidence kmsg-xhci 'xhci-hcd root hub'
+write_evidence kmsg-hid 'none'
 write_evidence kmsg-regulator 'fixed_usb_vreg enabled'
 write_evidence kmsg-vbus 'vbus source policy'
 
@@ -228,6 +248,22 @@ if ! grep -q '^result=FAIL_REVIEW_GAPS$' "$MISSING_OUT"; then
     exit 1
 fi
 echo "PASS supplier_refresh_missing_file_blocks"
+
+MISSING_CLASSIFIER_ROOT="$TMP_ROOT/missing-classifier-source"
+cp -R "$EVIDENCE_ROOT" "$MISSING_CLASSIFIER_ROOT"
+rm "$MISSING_CLASSIFIER_ROOT/metadata-aconfig/expose-pixel-d4-018-role-tcpc-device-t8.txt"
+MISSING_CLASSIFIER_OUT="$TMP_ROOT/missing-classifier.out"
+if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir "$MISSING_CLASSIFIER_ROOT" >"$MISSING_CLASSIFIER_OUT"; then
+    cat "$MISSING_CLASSIFIER_OUT" >&2
+    echo "ERROR: P-MUSTANG review passed without a classifier source file." >&2
+    exit 1
+fi
+grep -q '^GAP   retained_role-tcpc-device-t8 - missing:' "$MISSING_CLASSIFIER_OUT"
+if ! grep -q '^result=FAIL_REVIEW_GAPS$' "$MISSING_CLASSIFIER_OUT"; then
+    cat "$MISSING_CLASSIFIER_OUT" >&2
+    exit 1
+fi
+echo "PASS supplier_refresh_classifier_source_file_blocks"
 
 SHARED_OUT="$TMP_ROOT/shared.out"
 EXPECTED_SERIAL=58160DLCQ001ZL \

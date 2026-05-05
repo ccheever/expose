@@ -414,6 +414,16 @@ done
 
 if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
     for required_name in \
+        sys-module-t28 \
+        drv-max77759tcpc-t8 \
+        drv-xhci-hcd-t8 \
+        gcpm-dir-t8 \
+        tcpm-psy-dir-t8 \
+        port0-dir-t8 \
+        xhci-nested-t8 \
+        role-tcpc-device-t8 \
+        debug-regmap-t8 \
+        debug-regmap-t28 \
         devices-deferred-t8 \
         regulator-class-t8 \
         gcpm-uevent-t8 \
@@ -472,6 +482,11 @@ if [ "$REQUIRE_018_SUPPLIER_REFRESH_FILES" = yes ]; then
         regulator-2-uevent-t28 \
         fixed-usb-vreg-paths-t28 \
         kmsg-defer \
+        kmsg-google-charger \
+        kmsg-tcpci \
+        kmsg-typec \
+        kmsg-xhci \
+        kmsg-hid \
         kmsg-supplier \
         kmsg-devlink \
         kmsg-altmode \
