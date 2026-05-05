@@ -213,3 +213,131 @@ expect_power_branch vbus_current_branch \
     pixel_vbus_current_negotiation_followup \
     board_review_then_prepare_one_delta_vbus_current_or_tcpm_negotiation_payload \
     yes yes yes yes yes no no
+
+expect_tcpm_contract_branch() {
+    local name=tcpm_usb_comm_contract_branch
+    local log="$TMP_ROOT/$name.review.txt"
+    local out="$TMP_ROOT/$name.out"
+    local rc
+
+    cat >"$log" <<'EOF'
+result=PASS_018_BIND_AUDIT_CLASSIFIED
+gap_count=0
+verdict=BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM
+marker_done=yes
+gcpm_present=yes
+tcpm_present=yes
+max77759_bind_present=yes
+xhci_present=yes
+downstream=no
+hid=no
+input=no
+tcpm_debug_log_present=yes
+tcpm_debug_mux_host=yes
+tcpm_debug_pd_traffic=yes
+tcpm_debug_usb_comm_false=yes
+tcpm_debug_usb_comm_true=no
+usb_comm_true=no
+tcpc_regmap_present=yes
+tcpc_regmap_range_0_95=yes
+deferred_probe_listed=no
+waiting_supplier_active=no
+dp_altmode_active=no
+regulator_class_present=yes
+regulator_2_present=yes
+fixed_usb_vreg_paths=yes
+usb_power_uevent_present=yes
+tcpm_power_uevent_present=yes
+usb_voltage_current_present=yes
+tcpm_voltage_current_present=yes
+EOF
+
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" "$log" >"$out"
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL $name rc expected=0 actual=$rc" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_result=READY_USB_COMM_CONTRACT_FOLLOWUP" "$out"; then
+        echo "FAIL $name next_result expected=READY_USB_COMM_CONTRACT_FOLLOWUP" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_candidate=pixel_usb_comm_pd_contract_or_data_switch_followup" "$out"; then
+        echo "FAIL $name next_candidate expected=pixel_usb_comm_pd_contract_or_data_switch_followup" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    grep -qx "tcpm_debug_pd_traffic=yes" "$out"
+    grep -qx "tcpm_debug_usb_comm_false=yes" "$out"
+    echo "PASS $name next_result=READY_USB_COMM_CONTRACT_FOLLOWUP"
+}
+
+expect_tcpm_contract_branch
+
+expect_tcpm_pd_capture_branch() {
+    local name=tcpm_pd_traffic_capture_branch
+    local log="$TMP_ROOT/$name.review.txt"
+    local out="$TMP_ROOT/$name.out"
+    local rc
+
+    cat >"$log" <<'EOF'
+result=PASS_018_BIND_AUDIT_CLASSIFIED
+gap_count=0
+verdict=BIND_CHAIN_PRESENT_STILL_NO_DOWNSTREAM
+marker_done=yes
+gcpm_present=yes
+tcpm_present=yes
+max77759_bind_present=yes
+xhci_present=yes
+downstream=no
+hid=no
+input=no
+tcpm_debug_log_present=yes
+tcpm_debug_mux_host=yes
+tcpm_debug_pd_traffic=no
+tcpm_debug_usb_comm_false=yes
+tcpm_debug_usb_comm_true=no
+usb_comm_true=no
+tcpc_regmap_present=yes
+tcpc_regmap_range_0_95=yes
+deferred_probe_listed=no
+waiting_supplier_active=no
+dp_altmode_active=no
+regulator_class_present=yes
+regulator_2_present=yes
+fixed_usb_vreg_paths=yes
+usb_power_uevent_present=yes
+tcpm_power_uevent_present=yes
+usb_voltage_current_present=yes
+tcpm_voltage_current_present=yes
+EOF
+
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" "$log" >"$out"
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL $name rc expected=0 actual=$rc" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_result=READY_TCPM_PD_TRAFFIC_CAPTURE_FIX" "$out"; then
+        echo "FAIL $name next_result expected=READY_TCPM_PD_TRAFFIC_CAPTURE_FIX" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -qx "next_candidate=pixel_tcpm_pd_traffic_capture_refresh" "$out"; then
+        echo "FAIL $name next_candidate expected=pixel_tcpm_pd_traffic_capture_refresh" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    echo "PASS $name next_result=READY_TCPM_PD_TRAFFIC_CAPTURE_FIX"
+}
+
+expect_tcpm_pd_capture_branch
