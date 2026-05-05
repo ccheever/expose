@@ -176,6 +176,61 @@ is_uint() {
     esac
 }
 
+stamp_to_utc() {
+    local stamp="$1"
+
+    case "$stamp" in
+        ????????T??????Z)
+            printf '%s-%s-%sT%s:%s:%sZ\n' \
+                "${stamp:0:4}" "${stamp:4:2}" "${stamp:6:2}" \
+                "${stamp:9:2}" "${stamp:11:2}" "${stamp:13:2}"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+utc_epoch() {
+    local timestamp="$1"
+    local epoch
+
+    if epoch="$(date -u -d "$timestamp" +%s 2>/dev/null)"; then
+        printf '%s\n' "$epoch"
+        return 0
+    fi
+    if epoch="$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$timestamp" +%s 2>/dev/null)"; then
+        printf '%s\n' "$epoch"
+        return 0
+    fi
+    return 1
+}
+
+claim_expiry_status() {
+    local now_utc="$1"
+    local expires_utc="$2"
+    local now_epoch
+    local expires_epoch
+
+    if [ -z "$expires_utc" ] || [ "$expires_utc" = missing ]; then
+        printf 'missing\n'
+        return
+    fi
+    if ! now_epoch="$(utc_epoch "$now_utc")"; then
+        printf 'now_unparseable\n'
+        return
+    fi
+    if ! expires_epoch="$(utc_epoch "$expires_utc")"; then
+        printf 'expires_unparseable\n'
+        return
+    fi
+    if [ "$now_epoch" -lt "$expires_epoch" ]; then
+        printf 'active\n'
+    else
+        printf 'expired\n'
+    fi
+}
+
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --output-root)
@@ -491,6 +546,8 @@ claim_evidence="$(value_or_missing evidence "$CLAIM_PLAN_FILE")"
 claim_evidence_status="$(value_or_missing evidence_status "$CLAIM_PLAN_FILE")"
 claim_since="$(value_or_missing since_utc "$CLAIM_PLAN_FILE")"
 claim_expires="$(value_or_missing expires_utc "$CLAIM_PLAN_FILE")"
+claim_now="$(stamp_to_utc "$STAMP" 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)"
+claim_expiry="$(claim_expiry_status "$claim_now" "$claim_expires")"
 claim_required_board="$(value_or_missing required_board_resources "$CLAIM_PLAN_FILE")"
 claim_required_locks="$(value_or_missing required_lock_resources "$CLAIM_PLAN_FILE")"
 claim_preflight_command="$(value_or_missing preflight_command "$CLAIM_PLAN_FILE")"
@@ -727,6 +784,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "claim_plan_evidence_status=$claim_evidence_status"
     echo "claim_plan_since_utc=$claim_since"
     echo "claim_plan_expires_utc=$claim_expires"
+    echo "claim_plan_now_utc=$claim_now"
+    echo "claim_plan_expiry_status=$claim_expiry"
     echo "claim_plan_apply_policy=$CLAIM_PLAN_APPLY_POLICY"
     echo "claim_plan_required_board_resources=$claim_required_board"
     echo "claim_plan_required_lock_resources=$claim_required_locks"
@@ -792,7 +851,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - D6 next minimum step: \`$d6_gap_minimum_next_step\`
 - Retained Pixel candidate scan: \`$candidate_scan_result\`; scanned \`$candidate_scan_scanned\`, ready \`$candidate_scan_ready\`, malformed \`$candidate_scan_malformed\`
 - Claim evidence: \`$claim_evidence\` (\`$claim_evidence_status\`)
-- Claim plan window: \`$claim_since\` to \`$claim_expires\`; policy \`$CLAIM_PLAN_APPLY_POLICY\`
+- Claim plan window: \`$claim_since\` to \`$claim_expires\`; now \`$claim_now\`; expiry \`$claim_expiry\`; policy \`$CLAIM_PLAN_APPLY_POLICY\`
 
 ## Blockers
 
