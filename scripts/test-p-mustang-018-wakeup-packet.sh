@@ -102,6 +102,12 @@ mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-0
 mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
 mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
 mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote
+mustang_018_build_machine_wakeup_freshness_result=CURRENT
+mustang_018_build_machine_wakeup_freshness_gaps=none
+mustang_018_build_machine_wakeup_expected_rootfs_source_ref=fixture-rootfs-source-ref
+mustang_018_build_machine_wakeup_expected_rootfs_doc_path=docs/pixel-rootfs-target-decision.md
+mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=yes
+mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=yes
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 green_module_bind_audit_018_summary=/fixture/p-green-selected-summary.txt
 green_module_bind_audit_018_summary_source=latest
@@ -246,6 +252,12 @@ assert_eq summary_source_ref fixture-summary-source-ref "$(summary_value mustang
 assert_eq preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value mustang_018_attended_preflight_status "$SUMMARY")"
 assert_eq wakeup_packet_command "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value mustang_018_wakeup_packet_command "$SUMMARY")"
 assert_eq build_machine_wakeup_packet_command "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$SUMMARY")"
+assert_eq build_machine_wakeup_freshness CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$SUMMARY")"
+assert_eq build_machine_wakeup_freshness_gaps none "$(summary_value mustang_018_build_machine_wakeup_freshness_gaps "$SUMMARY")"
+assert_eq build_machine_wakeup_rootfs_source fixture-rootfs-source-ref "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_source_ref "$SUMMARY")"
+assert_eq build_machine_wakeup_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$SUMMARY")"
+assert_eq build_machine_wakeup_rootfs_source_match yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$SUMMARY")"
+assert_eq build_machine_wakeup_rootfs_doc_match yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$SUMMARY")"
 assert_eq green_018_summary /fixture/p-green-selected-summary.txt "$(summary_value green_module_bind_audit_018_summary "$SUMMARY")"
 assert_eq green_018_summary_source latest "$(summary_value green_module_bind_audit_018_summary_source "$SUMMARY")"
 assert_eq green_018_latest_summary /fixture/p-green-latest-summary.txt "$(summary_value green_module_bind_audit_018_latest_summary "$SUMMARY")"
@@ -267,13 +279,13 @@ assert_eq green_018_review_gap_count 1 "$(summary_value green_module_bind_audit_
 assert_eq green_018_review_next_result WAIT_FOR_GREEN_REVIEW "$(summary_value green_module_bind_audit_018_review_next_result "$SUMMARY")"
 assert_eq green_018_review_next_candidate p-green-module-bind-audit-018 "$(summary_value green_module_bind_audit_018_review_next_candidate "$SUMMARY")"
 assert_eq green_018_review_phone_authorized no "$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$SUMMARY")"
-assert_eq green_018_effective_authority local_status_review "$(summary_value green_module_bind_audit_018_review_effective_authority "$SUMMARY")"
-assert_eq green_018_effective_next WAIT_FOR_GREEN_REVIEW "$(summary_value green_module_bind_audit_018_review_effective_next_result "$SUMMARY")"
-assert_eq green_018_effective_candidate p-green-module-bind-audit-018 "$(summary_value green_module_bind_audit_018_review_effective_next_candidate "$SUMMARY")"
-assert_eq green_018_effective_discriminator "tcpm_mux_host:missing,tcpm_pd_traffic:missing,tcpm_usb_comm_false:missing,tcpm_usb_comm_true:missing,tcpc_regmap:missing,tcpc_regmap_0_95:missing,deferred_probe:no,dp_altmode:missing,power_refresh:missing" "$(summary_value green_module_bind_audit_018_review_effective_discriminator_summary "$SUMMARY")"
-assert_eq green_018_effective_deferred_probe_detail none "$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_detail "$SUMMARY")"
-assert_eq green_018_effective_chain_hint none "$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_chain_hint "$SUMMARY")"
-assert_eq green_018_effective_chain_hint_status not_applicable "$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_chain_hint_status "$SUMMARY")"
+assert_eq green_018_effective_authority build_machine_wakeup_wrapper "$(summary_value green_module_bind_audit_018_review_effective_authority "$SUMMARY")"
+assert_eq green_018_effective_next READY_SUPPLIER_DEFER_FOLLOWUP "$(summary_value green_module_bind_audit_018_review_effective_next_result "$SUMMARY")"
+assert_eq green_018_effective_candidate pixel_role_switch_supplier_bind_followup "$(summary_value green_module_bind_audit_018_review_effective_next_candidate "$SUMMARY")"
+assert_eq green_018_effective_discriminator "tcpm_mux_host:no,tcpm_pd_traffic:no,tcpm_usb_comm_false:no,tcpm_usb_comm_true:no,tcpc_regmap:yes,tcpc_regmap_0_95:no,deferred_probe:yes,dp_altmode:yes,power_refresh:yes" "$(summary_value green_module_bind_audit_018_review_effective_discriminator_summary "$SUMMARY")"
+assert_eq green_018_effective_deferred_probe_detail devices-deferred-t28:c410000.usb_phy-role-switch "$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_detail "$SUMMARY")"
+assert_eq green_018_effective_chain_hint generic_deferred_probe "$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_chain_hint "$SUMMARY")"
+assert_eq green_018_effective_chain_hint_status generic "$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_chain_hint_status "$SUMMARY")"
 assert_eq operator_blocker yes "$(summary_value operator_blocker "$SUMMARY")"
 assert_eq other_lane_holders none "$(summary_value other_lane_claim_holders "$SUMMARY")"
 assert_eq blocker_reason blocked_by_operator_unavailable_or_missing "$(summary_value blocker_reason "$SUMMARY")"
@@ -360,8 +372,10 @@ assert_eq candidate_scan_file "$CANDIDATE_SCAN_FILE" "$(summary_value candidate_
 assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
 assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote\`" "$HANDOFF"
+assert_file_contains handoff_build_machine_wakeup_freshness "Build-machine wake-up freshness: \`CURRENT\`; gaps \`none\`; rootfs source \`fixture-rootfs-source-ref\`, doc \`docs/pixel-rootfs-target-decision.md\`; rootfs source match \`yes\`, doc match \`yes\`" "$HANDOFF"
 assert_file_contains handoff_green_latest "Green 018 latest: \`MODULE_BIND_AUDIT_018_RUNNING\`; age \`42\` seconds, stale \`no\` at threshold \`900\`" "$HANDOFF"
 assert_file_contains handoff_green_review "Green 018 review freshness: \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`; next result \`WAIT_FOR_GREEN_REVIEW\`, next candidate \`p-green-module-bind-audit-018\`, phone authorized \`no\`; discriminator \`tcpm_mux_host:missing,tcpm_pd_traffic:missing,tcpm_usb_comm_false:missing,tcpm_usb_comm_true:missing,tcpc_regmap:missing,tcpc_regmap_0_95:missing,deferred_probe:no,dp_altmode:missing,power_refresh:missing\`; role-switch supplier values \`missing\`, active \`missing\`, device links \`missing\`" "$HANDOFF"
+assert_file_contains handoff_effective_green "Effective Green 018 review: \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`; next result \`READY_SUPPLIER_DEFER_FOLLOWUP\`, next candidate \`pixel_role_switch_supplier_bind_followup\`, phone authorized \`no\`, discriminator \`tcpm_mux_host:no,tcpm_pd_traffic:no,tcpm_usb_comm_false:no,tcpm_usb_comm_true:no,tcpc_regmap:yes,tcpc_regmap_0_95:no,deferred_probe:yes,dp_altmode:yes,power_refresh:yes\`, via \`build_machine_wakeup_wrapper\`" "$HANDOFF"
 assert_file_contains handoff_role_switch "P-MUSTANG 018 role-switch review: supplier values \`yes\`, active \`yes\`, device links \`yes\` via \`local_review_packet\`" "$HANDOFF"
 assert_file_contains handoff_remote_green "Remote Green 018: latest \`MODULE_BIND_AUDIT_018_RUNNING\`, stale \`yes\`, review \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`, next result \`READY_SUPPLIER_DEFER_FOLLOWUP\`, next candidate \`pixel_role_switch_supplier_bind_followup\`, phone authorized \`no\`, discriminator \`tcpm_mux_host:no,tcpm_pd_traffic:no,tcpm_usb_comm_false:no,tcpm_usb_comm_true:no,tcpc_regmap:yes,tcpc_regmap_0_95:no,deferred_probe:yes,dp_altmode:yes,power_refresh:yes\`, role-switch supplier values \`yes\`, active \`yes\`, device links \`yes\`" "$HANDOFF"
 assert_file_contains handoff_blocker_reason "Blocker reason: \`blocked_by_operator_unavailable_or_missing\`" "$HANDOFF"

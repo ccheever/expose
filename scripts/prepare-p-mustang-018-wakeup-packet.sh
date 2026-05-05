@@ -323,6 +323,12 @@ preflight_gap_count="$(value_or_missing mustang_018_attended_preflight_gap_count
 preflight_gaps="$(value_or_missing mustang_018_attended_preflight_gaps "$STATUS_FILE")"
 wakeup_packet_command="$(value_or_missing mustang_018_wakeup_packet_command "$STATUS_FILE")"
 build_machine_wakeup_packet_command="$(value_or_missing mustang_018_build_machine_wakeup_packet_command "$STATUS_FILE")"
+build_machine_wakeup_freshness_result="$(value_or_missing mustang_018_build_machine_wakeup_freshness_result "$STATUS_FILE")"
+build_machine_wakeup_freshness_gaps="$(value_or_missing mustang_018_build_machine_wakeup_freshness_gaps "$STATUS_FILE")"
+build_machine_wakeup_expected_rootfs_source_ref="$(value_or_missing mustang_018_build_machine_wakeup_expected_rootfs_source_ref "$STATUS_FILE")"
+build_machine_wakeup_expected_rootfs_doc_path="$(value_or_missing mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$STATUS_FILE")"
+build_machine_wakeup_rootfs_source_match="$(value_or_missing mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$STATUS_FILE")"
+build_machine_wakeup_rootfs_doc_match="$(value_or_missing mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$STATUS_FILE")"
 source_ref="$(value_or_missing mustang_018_source_ref "$STATUS_FILE")"
 source_ref_status="$(value_or_missing mustang_018_source_ref_status "$STATUS_FILE")"
 summary_source_ref="$(value_or_missing mustang_018_summary_source_ref "$STATUS_FILE")"
@@ -532,6 +538,12 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "mustang_018_attended_preflight_gaps=$preflight_gaps"
     echo "mustang_018_wakeup_packet_command=$wakeup_packet_command"
     echo "mustang_018_build_machine_wakeup_packet_command=$build_machine_wakeup_packet_command"
+    echo "mustang_018_build_machine_wakeup_freshness_result=$build_machine_wakeup_freshness_result"
+    echo "mustang_018_build_machine_wakeup_freshness_gaps=$build_machine_wakeup_freshness_gaps"
+    echo "mustang_018_build_machine_wakeup_expected_rootfs_source_ref=$build_machine_wakeup_expected_rootfs_source_ref"
+    echo "mustang_018_build_machine_wakeup_expected_rootfs_doc_path=$build_machine_wakeup_expected_rootfs_doc_path"
+    echo "mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=$build_machine_wakeup_rootfs_source_match"
+    echo "mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=$build_machine_wakeup_rootfs_doc_match"
     echo "green_module_bind_audit_018_summary=$green_018_summary"
     echo "green_module_bind_audit_018_summary_source=$green_018_summary_source"
     echo "green_module_bind_audit_018_latest_summary=$green_018_latest_summary"
@@ -726,6 +738,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Effective attended preflight: \`$attended_preflight_effective_status\` / authority \`$attended_preflight_effective_authority\` / gaps \`$attended_preflight_effective_gap_count\`
 - Wake-up packet command: \`$wakeup_packet_command\`
 - Build-machine wake-up packet command: \`$build_machine_wakeup_packet_command\`
+- Build-machine wake-up freshness: \`$build_machine_wakeup_freshness_result\`; gaps \`$build_machine_wakeup_freshness_gaps\`; rootfs source \`$build_machine_wakeup_expected_rootfs_source_ref\`, doc \`$build_machine_wakeup_expected_rootfs_doc_path\`; rootfs source match \`$build_machine_wakeup_rootfs_source_match\`, doc match \`$build_machine_wakeup_rootfs_doc_match\`
 - Source ref: \`$source_ref\`
 - Source-ref blocker: \`$source_ref_blocker\` (\`$source_ref_blockers\`)
 - Blocker reason: \`$blocker_reason\`
