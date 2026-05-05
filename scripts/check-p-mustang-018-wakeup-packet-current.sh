@@ -150,6 +150,10 @@ if [ "$summary_kind" = wrapper ]; then
     remote_attended_preflight_status="$(value_or_missing remote_mustang_018_attended_preflight_status "$SUMMARY_FILE")"
     remote_attended_preflight_gap_count="$(value_or_missing remote_mustang_018_attended_preflight_gap_count "$SUMMARY_FILE")"
     remote_attended_preflight_gaps="$(value_or_missing remote_mustang_018_attended_preflight_gaps "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_authority="$(value_or_missing remote_mustang_018_attended_preflight_effective_authority "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_status="$(value_or_missing remote_mustang_018_attended_preflight_effective_status "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_gap_count="$(value_or_missing remote_mustang_018_attended_preflight_effective_gap_count "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_gaps="$(value_or_missing remote_mustang_018_attended_preflight_effective_gaps "$SUMMARY_FILE")"
     sync_remote="$(value_or_missing sync_remote "$SUMMARY_FILE")"
     remote_packet_result="$(value_or_missing remote_packet_result "$SUMMARY_FILE")"
     remote_d6_result="$(value_or_missing remote_d6_audit_result "$SUMMARY_FILE")"
@@ -275,6 +279,10 @@ else
     remote_attended_preflight_status="$(value_or_missing mustang_018_attended_preflight_status "$SUMMARY_FILE")"
     remote_attended_preflight_gap_count="$(value_or_missing mustang_018_attended_preflight_gap_count "$SUMMARY_FILE")"
     remote_attended_preflight_gaps="$(value_or_missing mustang_018_attended_preflight_gaps "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_authority="$(value_or_missing attended_preflight_effective_authority "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_status="$(value_or_missing attended_preflight_effective_status "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_gap_count="$(value_or_missing attended_preflight_effective_gap_count "$SUMMARY_FILE")"
+    remote_attended_preflight_effective_gaps="$(value_or_missing attended_preflight_effective_gaps "$SUMMARY_FILE")"
     sync_remote=not_applicable_authoritative_packet
     remote_d6_result="$(value_or_missing d6_audit_result "$SUMMARY_FILE")"
     remote_d6_source_ref="$(value_or_missing d6_audit_source_ref "$SUMMARY_FILE")"
@@ -449,6 +457,9 @@ fi
 [ "$remote_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_source_ref_mismatch)"
 [ "$sync_remote_ok" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" sync_remote_not_yes)"
 [ "$wrapper_result_ok" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" wrapper_result_not_ready_or_blocked)"
+[ "$remote_attended_preflight_effective_authority" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_attended_preflight_effective_authority_missing)"
+[ "$remote_attended_preflight_effective_status" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_attended_preflight_effective_status_missing)"
+[ "$remote_attended_preflight_effective_gap_count" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_attended_preflight_effective_gap_count_missing)"
 [ "$local_packet_summary_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_packet_summary_missing)"
 [ "$local_d6_gap_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_file_missing)"
 [ "$local_d6_gap_summary_file_exists" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" local_d6_audit_gap_summary_file_missing)"
@@ -497,6 +508,10 @@ remote_packet_result=$remote_packet_result
 remote_mustang_018_attended_preflight_status=$remote_attended_preflight_status
 remote_mustang_018_attended_preflight_gap_count=$remote_attended_preflight_gap_count
 remote_mustang_018_attended_preflight_gaps=$remote_attended_preflight_gaps
+remote_mustang_018_attended_preflight_effective_authority=$remote_attended_preflight_effective_authority
+remote_mustang_018_attended_preflight_effective_status=$remote_attended_preflight_effective_status
+remote_mustang_018_attended_preflight_effective_gap_count=$remote_attended_preflight_effective_gap_count
+remote_mustang_018_attended_preflight_effective_gaps=$remote_attended_preflight_effective_gaps
 remote_d6_audit_result=$remote_d6_result
 remote_d6_audit_source_ref=$remote_d6_source_ref
 remote_d6_audit_source_ref_status=$remote_d6_source_ref_status
