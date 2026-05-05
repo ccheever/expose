@@ -358,12 +358,16 @@ write_current_wakeup_wrapper() {
         echo "remote_green_module_bind_audit_018_review_next_result=READY_SUPPLIER_DEFER_FOLLOWUP"
         echo "remote_green_module_bind_audit_018_review_next_candidate=pixel_role_switch_supplier_bind_followup"
         echo "remote_green_module_bind_audit_018_review_phone_run_authorized=no"
+        echo "remote_green_module_bind_audit_018_review_deferred_probe_chain_hint=generic_deferred_probe"
+        echo "remote_green_module_bind_audit_018_review_deferred_probe_chain_hint_status=generic"
         echo "remote_green_module_bind_audit_018_review_effective_authority=build_machine_wakeup_wrapper"
         echo "remote_green_module_bind_audit_018_review_effective_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY"
         echo "remote_green_module_bind_audit_018_review_effective_next_result=READY_SUPPLIER_DEFER_FOLLOWUP"
         echo "remote_green_module_bind_audit_018_review_effective_next_candidate=pixel_role_switch_supplier_bind_followup"
         echo "remote_green_module_bind_audit_018_review_effective_phone_run_authorized=no"
         echo "remote_green_module_bind_audit_018_review_effective_discriminator_summary=tcpm_mux_host:no,tcpm_pd_traffic:no,tcpm_usb_comm_false:no,tcpm_usb_comm_true:no,tcpc_regmap:yes,tcpc_regmap_0_95:no,deferred_probe:yes,dp_altmode:yes,power_refresh:yes"
+        echo "remote_green_module_bind_audit_018_review_effective_deferred_probe_chain_hint=generic_deferred_probe"
+        echo "remote_green_module_bind_audit_018_review_effective_deferred_probe_chain_hint_status=generic"
     } >"$run_dir/local-wrapper-summary.txt"
     ln -sfn "$(basename "$run_dir")" "$packet_root/latest"
 }
@@ -492,6 +496,8 @@ run_case() {
     local actual_build_machine_wakeup_remote_green_latest_stale
     local actual_build_machine_wakeup_remote_green_review_freshness_result
     local actual_build_machine_wakeup_remote_green_review_next_result
+    local actual_build_machine_wakeup_remote_green_review_chain_hint
+    local actual_build_machine_wakeup_remote_green_review_chain_hint_status
     local actual_d6_effective_next_step
     local actual_d6_effective_completion_status
     local actual_preflight_ready_check
@@ -527,6 +533,8 @@ run_case() {
     local actual_green_018_review_next_result
     local actual_green_018_review_next_candidate
     local actual_green_018_review_phone_run_authorized
+    local actual_green_018_effective_chain_hint
+    local actual_green_018_effective_chain_hint_status
 
     mkdir -p "$case_dir"
     write_board "$board" "$operator_status" "$expires"
@@ -585,6 +593,8 @@ run_case() {
     actual_build_machine_wakeup_remote_green_latest_stale="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale "$status_file")"
     actual_build_machine_wakeup_remote_green_review_freshness_result="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result "$status_file")"
     actual_build_machine_wakeup_remote_green_review_next_result="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_result "$status_file")"
+    actual_build_machine_wakeup_remote_green_review_chain_hint="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_deferred_probe_chain_hint "$status_file")"
+    actual_build_machine_wakeup_remote_green_review_chain_hint_status="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_deferred_probe_chain_hint_status "$status_file")"
     actual_d6_effective_next_step="$(summary_value d6_audit_effective_minimum_next_step "$status_file")"
     actual_d6_effective_completion_status="$(summary_value d6_effective_completion_audit_status "$status_file")"
     actual_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
@@ -620,6 +630,8 @@ run_case() {
     actual_green_018_review_next_result="$(summary_value green_module_bind_audit_018_review_next_result "$status_file")"
     actual_green_018_review_next_candidate="$(summary_value green_module_bind_audit_018_review_next_candidate "$status_file")"
     actual_green_018_review_phone_run_authorized="$(summary_value green_module_bind_audit_018_review_phone_run_authorized "$status_file")"
+    actual_green_018_effective_chain_hint="$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_chain_hint "$status_file")"
+    actual_green_018_effective_chain_hint_status="$(summary_value green_module_bind_audit_018_review_effective_deferred_probe_chain_hint_status "$status_file")"
 
     assert_eq "$name status" "$expected_status" "$actual_status"
     if [ -n "$expected_lane_status" ]; then
@@ -652,6 +664,8 @@ run_case() {
     assert_eq "$name build-machine wakeup remote green stale" yes "$actual_build_machine_wakeup_remote_green_latest_stale"
     assert_eq "$name build-machine wakeup remote green review freshness" STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$actual_build_machine_wakeup_remote_green_review_freshness_result"
     assert_eq "$name build-machine wakeup remote green next" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_build_machine_wakeup_remote_green_review_next_result"
+    assert_eq "$name build-machine wakeup remote green chain hint" generic_deferred_probe "$actual_build_machine_wakeup_remote_green_review_chain_hint"
+    assert_eq "$name build-machine wakeup remote green chain hint status" generic "$actual_build_machine_wakeup_remote_green_review_chain_hint_status"
     assert_eq "$name effective d6 next step" attended_018_module_bind_audit_before_rootfs_persistence "$actual_d6_effective_next_step"
     assert_eq "$name effective d6 completion status" FAIL "$actual_d6_effective_completion_status"
     assert_eq "$name preflight ready check" "$EXPECTED_PREFLIGHT_READY_CHECK" "$actual_preflight_ready_check"
@@ -691,6 +705,8 @@ run_case() {
     assert_eq "$name green 018 review next result" READY_POWER_TCPCI_CHAIN_FIX "$actual_green_018_review_next_result"
     assert_eq "$name green 018 review next candidate" pixel_power_supply_regulator_bind_followup "$actual_green_018_review_next_candidate"
     assert_eq "$name green 018 review phone authorization" no "$actual_green_018_review_phone_run_authorized"
+    assert_eq "$name green 018 effective chain hint" generic_deferred_probe "$actual_green_018_effective_chain_hint"
+    assert_eq "$name green 018 effective chain hint status" generic "$actual_green_018_effective_chain_hint_status"
     if [ -n "$expected_gap" ]; then
         assert_contains "$name gaps" "$expected_gap" "$actual_gaps"
     fi
