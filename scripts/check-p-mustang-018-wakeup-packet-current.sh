@@ -24,6 +24,7 @@ Environment:
   EXPOSE_BUILD_ROOT           Build artifact root. Default: $HOME/expose-build.
   P_MUSTANG_EXPECTED_SOURCE_REF
                               Source-ref override for tests.
+  P_MUSTANG_PACKET_NOW_UTC    UTC timestamp override for tests.
 EOF
 }
 
@@ -33,6 +34,8 @@ EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 SUMMARY_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt"
 EXPECTED_SOURCE_REF="${P_MUSTANG_EXPECTED_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
 REQUIRE_SYNC_REMOTE=yes
+NOW_UTC="${P_MUSTANG_PACKET_NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+CLAIM_PLAN_APPLY_POLICY=rerun_print_claim_plan_after_operator_returns
 
 summary_value() {
     local key="$1"
@@ -87,6 +90,26 @@ yn() {
     else
         printf 'no\n'
     fi
+}
+
+utc_epoch() {
+    local timestamp="$1"
+    local epoch
+
+    case "$timestamp" in
+        ????-??-??T??:??:??Z) ;;
+        *) return 1 ;;
+    esac
+
+    if epoch="$(date -u -d "$timestamp" +%s 2>/dev/null)"; then
+        printf '%s\n' "$epoch"
+        return 0
+    fi
+    if epoch="$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$timestamp" +%s 2>/dev/null)"; then
+        printf '%s\n' "$epoch"
+        return 0
+    fi
+    return 1
 }
 
 while [ "$#" -gt 0 ]; do
@@ -259,6 +282,8 @@ if [ "$summary_kind" = wrapper ]; then
     remote_review_packet_role_switch_device_link_detail="$(value_or_missing remote_mustang_018_review_packet_role_switch_device_link_detail "$SUMMARY_FILE")"
     remote_review_packet_device_link_detail="$(value_or_missing remote_mustang_018_review_packet_device_link_detail "$SUMMARY_FILE")"
     remote_review_packet_dp_altmode_detail="$(value_or_missing remote_mustang_018_review_packet_dp_altmode_detail "$SUMMARY_FILE")"
+    remote_claim_plan_since_utc="$(value_or_missing remote_claim_plan_since_utc "$SUMMARY_FILE")"
+    remote_claim_plan_expires_utc="$(value_or_missing remote_claim_plan_expires_utc "$SUMMARY_FILE")"
     remote_claim_plan_evidence="$(value_or_missing remote_claim_plan_evidence "$SUMMARY_FILE")"
     remote_claim_plan_evidence_status="$(value_or_missing remote_claim_plan_evidence_status "$SUMMARY_FILE")"
     local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
@@ -387,6 +412,8 @@ else
     remote_review_packet_role_switch_device_link_detail="$(value_or_missing mustang_018_review_packet_role_switch_device_link_detail "$SUMMARY_FILE")"
     remote_review_packet_device_link_detail="$(value_or_missing mustang_018_review_packet_device_link_detail "$SUMMARY_FILE")"
     remote_review_packet_dp_altmode_detail="$(value_or_missing mustang_018_review_packet_dp_altmode_detail "$SUMMARY_FILE")"
+    remote_claim_plan_since_utc="$(value_or_missing claim_plan_since_utc "$SUMMARY_FILE")"
+    remote_claim_plan_expires_utc="$(value_or_missing claim_plan_expires_utc "$SUMMARY_FILE")"
     remote_claim_plan_evidence="$(value_or_missing claim_plan_evidence "$SUMMARY_FILE")"
     remote_claim_plan_evidence_status="$(value_or_missing claim_plan_evidence_status "$SUMMARY_FILE")"
     local_run_dir="$(value_or_missing run_dir "$SUMMARY_FILE")"
@@ -445,6 +472,25 @@ else
     local_candidate_scan_file_exists=no
 fi
 
+claim_plan_expiry_status=missing
+claim_plan_now_epoch=missing
+claim_plan_expires_epoch=missing
+if [ "$remote_claim_plan_expires_utc" != missing ]; then
+    if claim_plan_now_epoch="$(utc_epoch "$NOW_UTC")"; then
+        if claim_plan_expires_epoch="$(utc_epoch "$remote_claim_plan_expires_utc")"; then
+            if [ "$claim_plan_now_epoch" -lt "$claim_plan_expires_epoch" ]; then
+                claim_plan_expiry_status=active
+            else
+                claim_plan_expiry_status=expired
+            fi
+        else
+            claim_plan_expiry_status=expires_unparseable
+        fi
+    else
+        claim_plan_expiry_status=now_unparseable
+    fi
+fi
+
 freshness_gaps=""
 [ "$EXPECTED_SOURCE_REF" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" expected_source_ref_missing)"
 if [ "$summary_kind" = wrapper ]; then
@@ -474,6 +520,15 @@ fi
 [ "$remote_green_018_review_freshness_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_review_freshness_result_missing)"
 [ "$remote_green_018_review_effective_next_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_review_effective_next_result_missing)"
 [ "$remote_green_018_review_effective_discriminator_summary" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_review_effective_discriminator_summary_missing)"
+[ "$remote_claim_plan_since_utc" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_claim_plan_since_utc_missing)"
+[ "$remote_claim_plan_expires_utc" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_claim_plan_expires_utc_missing)"
+case "$claim_plan_expiry_status" in
+    active) ;;
+    expired) freshness_gaps="$(append_csv "$freshness_gaps" claim_plan_expired)" ;;
+    expires_unparseable) freshness_gaps="$(append_csv "$freshness_gaps" claim_plan_expires_utc_unparseable)" ;;
+    now_unparseable) freshness_gaps="$(append_csv "$freshness_gaps" claim_plan_now_utc_unparseable)" ;;
+    *) ;;
+esac
 [ "$remote_claim_plan_evidence" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_claim_plan_evidence_missing)"
 [ "$remote_claim_plan_evidence_status" = present ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_claim_plan_evidence_not_present)"
 
@@ -615,6 +670,11 @@ remote_mustang_018_review_packet_role_switch_waiting_supplier_detail=$remote_rev
 remote_mustang_018_review_packet_role_switch_device_link_detail=$remote_review_packet_role_switch_device_link_detail
 remote_mustang_018_review_packet_device_link_detail=$remote_review_packet_device_link_detail
 remote_mustang_018_review_packet_dp_altmode_detail=$remote_review_packet_dp_altmode_detail
+remote_claim_plan_since_utc=$remote_claim_plan_since_utc
+remote_claim_plan_expires_utc=$remote_claim_plan_expires_utc
+claim_plan_now_utc=$NOW_UTC
+claim_plan_expiry_status=$claim_plan_expiry_status
+claim_plan_apply_policy=$CLAIM_PLAN_APPLY_POLICY
 remote_claim_plan_evidence=$remote_claim_plan_evidence
 remote_claim_plan_evidence_status=$remote_claim_plan_evidence_status
 local_run_dir=$local_run_dir

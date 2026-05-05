@@ -227,6 +227,7 @@ chmod +x "$CANDIDATE_SCAN"
 set +e
 P_MUSTANG_WAKEUP_PACKET_STAMP=20990101T010101Z \
 P_MUSTANG_WRAPPER_SOURCE_REF=fixture-wrapper-source-ref \
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 P_MUSTANG_PACKET_SSH_COMMAND="$FAKE_SSH" \
 P_MUSTANG_PACKET_SCP_COMMAND="$FAKE_SCP" \
 P_MUSTANG_FIXTURE_D6_AUDIT_LOG="$FIXTURE_D6_AUDIT_LOG" \
@@ -272,6 +273,8 @@ assert_eq remote_lane BLOCKED_OPERATOR_UNAVAILABLE_018_READY "$(summary_value re
 assert_eq source_ref fixture-current-source-ref "$(summary_value remote_mustang_018_source_ref "$WRAPPER")"
 assert_eq wakeup_cmd "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value remote_mustang_018_wakeup_packet_command "$WRAPPER")"
 assert_eq build_machine_wakeup_cmd "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$(summary_value remote_mustang_018_build_machine_wakeup_packet_command "$WRAPPER")"
+assert_eq remote_claim_since 2099-01-01T01:01:01Z "$(summary_value remote_claim_plan_since_utc "$WRAPPER")"
+assert_eq remote_claim_expires 2099-01-01T01:31:01Z "$(summary_value remote_claim_plan_expires_utc "$WRAPPER")"
 assert_eq remote_claim_evidence "$CLAIM_EVIDENCE" "$(summary_value remote_claim_plan_evidence "$WRAPPER")"
 assert_eq remote_claim_evidence_status present "$(summary_value remote_claim_plan_evidence_status "$WRAPPER")"
 assert_eq remote_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value remote_mustang_018_attended_preflight_status "$WRAPPER")"

@@ -41,6 +41,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 STAMP="${P_MUSTANG_WAKEUP_PACKET_STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"
+CLAIM_PLAN_APPLY_POLICY=rerun_print_claim_plan_after_operator_returns
 OUTPUT_ROOT="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets"
 STATUS_CHECKER="$SCRIPT_DIR/check-p-mustang-lane-status.sh"
 CLAIM_PLAN="$SCRIPT_DIR/print-p-mustang-018-claim-plan.sh"
@@ -684,6 +685,7 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "claim_plan_evidence_status=$claim_evidence_status"
     echo "claim_plan_since_utc=$claim_since"
     echo "claim_plan_expires_utc=$claim_expires"
+    echo "claim_plan_apply_policy=$CLAIM_PLAN_APPLY_POLICY"
     echo "claim_plan_required_board_resources=$claim_required_board"
     echo "claim_plan_required_lock_resources=$claim_required_locks"
     echo "claim_plan_preflight_command=$claim_preflight_command"
@@ -746,6 +748,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - D6 next minimum step: \`$d6_gap_minimum_next_step\`
 - Retained Pixel candidate scan: \`$candidate_scan_result\`; scanned \`$candidate_scan_scanned\`, ready \`$candidate_scan_ready\`, malformed \`$candidate_scan_malformed\`
 - Claim evidence: \`$claim_evidence\` (\`$claim_evidence_status\`)
+- Claim plan window: \`$claim_since\` to \`$claim_expires\`; policy \`$CLAIM_PLAN_APPLY_POLICY\`
 
 ## Blockers
 
@@ -780,10 +783,11 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 ## Wake-Up Sequence
 
 1. Confirm the operator is present and an attended Pixel window is intended.
-2. Apply the board rows printed in \`claim-plan.txt\`.
-3. On build-machine, create the lock owner files printed in \`claim-plan.txt\`.
-4. Run the claim plan preflight command from \`claim-plan.txt\`.
-5. If preflight reports \`mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE\`, run:
+2. Regenerate the claim plan with \`$CLAIM_PLAN\` if the embedded window has expired.
+3. Apply fresh board rows from \`claim-plan.txt\`.
+4. On build-machine, create fresh lock owner files from \`claim-plan.txt\`.
+5. Run the claim plan preflight command from \`claim-plan.txt\`.
+6. If preflight reports \`mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE\`, run:
    \`$claim_execute_command\`
 EOF
 

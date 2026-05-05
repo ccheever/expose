@@ -35,6 +35,8 @@ OUT_CURRENT="$TMP_ROOT/current.txt"
 OUT_PACKET_CURRENT="$TMP_ROOT/packet-current.txt"
 OUT_STALE="$TMP_ROOT/stale.txt"
 OUT_PACKET_STALE="$TMP_ROOT/packet-stale.txt"
+OUT_EXPIRED="$TMP_ROOT/expired.txt"
+OUT_PACKET_EXPIRED="$TMP_ROOT/packet-expired.txt"
 OUT_MISSING="$TMP_ROOT/missing.txt"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
@@ -168,6 +170,8 @@ mustang_018_review_packet_role_switch_waiting_supplier_detail=role-t8:WAITING_FO
 mustang_018_review_packet_role_switch_device_link_detail=role-tcpc-device-t8:../../../0-04
 mustang_018_review_packet_device_link_detail=consumer:c450000.usb3->supplier:c410000.usb_phy
 mustang_018_review_packet_dp_altmode_detail=mode1-active-t8:yes; dp-enabled-t8:N
+claim_plan_since_utc=2099-01-01T01:01:01Z
+claim_plan_expires_utc=2099-01-01T01:31:01Z
 claim_plan_evidence=$CLAIM_EVIDENCE
 claim_plan_evidence_status=present
 summary_file=$PACKET
@@ -288,31 +292,49 @@ remote_mustang_018_review_packet_role_switch_waiting_supplier_detail=role-t8:WAI
 remote_mustang_018_review_packet_role_switch_device_link_detail=role-tcpc-device-t8:../../../0-04
 remote_mustang_018_review_packet_device_link_detail=consumer:c450000.usb3->supplier:c410000.usb_phy
 remote_mustang_018_review_packet_dp_altmode_detail=mode1-active-t8:yes; dp-enabled-t8:N
+remote_claim_plan_since_utc=2099-01-01T01:01:01Z
+remote_claim_plan_expires_utc=2099-01-01T01:31:01Z
 remote_claim_plan_evidence=$CLAIM_EVIDENCE
 remote_claim_plan_evidence_status=present
 EOF
 
 set +e
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$WRAPPER" \
     --expected-source-ref fixture-current-source-ref \
     >"$OUT_CURRENT"
 rc_current=$?
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$PACKET" \
     --expected-source-ref fixture-current-source-ref \
     >"$OUT_PACKET_CURRENT"
 rc_packet_current=$?
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$WRAPPER" \
     --expected-source-ref fixture-newer-source-ref \
     >"$OUT_STALE"
 rc_stale=$?
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$PACKET" \
     --expected-source-ref fixture-newer-source-ref \
     >"$OUT_PACKET_STALE"
 rc_packet_stale=$?
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:32:00Z \
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$WRAPPER" \
+    --expected-source-ref fixture-current-source-ref \
+    >"$OUT_EXPIRED"
+rc_expired=$?
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:32:00Z \
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$PACKET" \
+    --expected-source-ref fixture-current-source-ref \
+    >"$OUT_PACKET_EXPIRED"
+rc_packet_expired=$?
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$TMP_ROOT/missing-summary.txt" \
     --expected-source-ref fixture-current-source-ref \
@@ -382,6 +404,11 @@ assert_eq current_waiting_supplier_paths none "$(summary_value remote_mustang_01
 assert_eq current_role_switch_detail role-t8:WAITING_FOR_SUPPLIER "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_detail "$OUT_CURRENT")"
 assert_eq current_device_link_detail 'consumer:c450000.usb3->supplier:c410000.usb_phy' "$(summary_value remote_mustang_018_review_packet_device_link_detail "$OUT_CURRENT")"
 assert_eq current_dp_altmode_detail "mode1-active-t8:yes; dp-enabled-t8:N" "$(summary_value remote_mustang_018_review_packet_dp_altmode_detail "$OUT_CURRENT")"
+assert_eq current_claim_since 2099-01-01T01:01:01Z "$(summary_value remote_claim_plan_since_utc "$OUT_CURRENT")"
+assert_eq current_claim_expires 2099-01-01T01:31:01Z "$(summary_value remote_claim_plan_expires_utc "$OUT_CURRENT")"
+assert_eq current_claim_now 2099-01-01T01:15:00Z "$(summary_value claim_plan_now_utc "$OUT_CURRENT")"
+assert_eq current_claim_expiry_status active "$(summary_value claim_plan_expiry_status "$OUT_CURRENT")"
+assert_eq current_claim_policy rerun_print_claim_plan_after_operator_returns "$(summary_value claim_plan_apply_policy "$OUT_CURRENT")"
 assert_eq current_claim_evidence "$CLAIM_EVIDENCE" "$(summary_value remote_claim_plan_evidence "$OUT_CURRENT")"
 assert_eq current_claim_evidence_status present "$(summary_value remote_claim_plan_evidence_status "$OUT_CURRENT")"
 assert_eq current_gap_summary yes "$(summary_value local_d6_audit_gap_summary_file_exists "$OUT_CURRENT")"
@@ -438,6 +465,10 @@ assert_eq packet_current_waiting_supplier_paths none "$(summary_value remote_mus
 assert_eq packet_current_role_switch_detail role-t8:WAITING_FOR_SUPPLIER "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_detail "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_device_link_detail 'consumer:c450000.usb3->supplier:c410000.usb_phy' "$(summary_value remote_mustang_018_review_packet_device_link_detail "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_dp_altmode_detail "mode1-active-t8:yes; dp-enabled-t8:N" "$(summary_value remote_mustang_018_review_packet_dp_altmode_detail "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_claim_since 2099-01-01T01:01:01Z "$(summary_value remote_claim_plan_since_utc "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_claim_expires 2099-01-01T01:31:01Z "$(summary_value remote_claim_plan_expires_utc "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_claim_now 2099-01-01T01:15:00Z "$(summary_value claim_plan_now_utc "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_claim_expiry_status active "$(summary_value claim_plan_expiry_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_claim_evidence "$CLAIM_EVIDENCE" "$(summary_value remote_claim_plan_evidence "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_claim_evidence_status present "$(summary_value remote_claim_plan_evidence_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_run_dir "$RUN_DIR" "$(summary_value local_run_dir "$OUT_PACKET_CURRENT")"
@@ -455,6 +486,16 @@ assert_eq packet_stale_result STALE_OR_INCOMPLETE "$(summary_value packet_freshn
 assert_eq packet_stale_wrapper_match not_applicable "$(summary_value wrapper_source_ref_matches "$OUT_PACKET_STALE")"
 assert_eq packet_stale_remote_match no "$(summary_value remote_source_ref_matches "$OUT_PACKET_STALE")"
 assert_eq packet_stale_gaps remote_source_ref_mismatch "$(summary_value freshness_gaps "$OUT_PACKET_STALE")"
+
+assert_eq expired_rc 3 "$rc_expired"
+assert_eq expired_result STALE_OR_INCOMPLETE "$(summary_value packet_freshness_result "$OUT_EXPIRED")"
+assert_eq expired_status expired "$(summary_value claim_plan_expiry_status "$OUT_EXPIRED")"
+assert_eq expired_gaps claim_plan_expired "$(summary_value freshness_gaps "$OUT_EXPIRED")"
+
+assert_eq packet_expired_rc 3 "$rc_packet_expired"
+assert_eq packet_expired_result STALE_OR_INCOMPLETE "$(summary_value packet_freshness_result "$OUT_PACKET_EXPIRED")"
+assert_eq packet_expired_status expired "$(summary_value claim_plan_expiry_status "$OUT_PACKET_EXPIRED")"
+assert_eq packet_expired_gaps claim_plan_expired "$(summary_value freshness_gaps "$OUT_PACKET_EXPIRED")"
 
 assert_eq missing_rc 3 "$rc_missing"
 assert_eq missing_result MISSING_SUMMARY "$(summary_value packet_freshness_result "$OUT_MISSING")"
