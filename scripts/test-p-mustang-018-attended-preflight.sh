@@ -339,6 +339,8 @@ write_current_wakeup_wrapper() {
         echo "remote_candidate_scan_malformed=0"
         echo "remote_candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt"
         echo "remote_other_lane_claim_holders=P-GREEN"
+        echo "remote_blocker_reason=blocked_by_other_lane_claims_or_locks"
+        echo "remote_safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet"
         echo "remote_green_lane_status=BLOCKED_TARGET_ABSENT"
         echo "remote_green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader"
         echo "remote_green_supervisor_final_result=missing"
@@ -425,6 +427,8 @@ write_current_authoritative_wakeup_packet() {
         echo "candidate_scan_malformed=0"
         echo "candidate_scan_file=/tmp/fixture-retained-candidate-scan.txt"
         echo "other_lane_claim_holders=P-GREEN"
+        echo "blocker_reason=blocked_by_other_lane_claims_or_locks"
+        echo "safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet"
         echo "green_lane_status=BLOCKED_TARGET_ABSENT"
         echo "green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader"
         echo "green_supervisor_final_result=missing"
@@ -504,6 +508,8 @@ run_case() {
     local actual_build_machine_wakeup_local_d6_log
     local actual_build_machine_wakeup_local_candidate_scan
     local actual_build_machine_wakeup_remote_other_lane_holders
+    local actual_build_machine_wakeup_remote_blocker_reason
+    local actual_build_machine_wakeup_remote_safe_unattended_action
     local actual_build_machine_wakeup_remote_green_lane_status
     local actual_build_machine_wakeup_remote_green_next_operator_action
     local actual_build_machine_wakeup_remote_green_latest_result
@@ -605,6 +611,8 @@ run_case() {
     actual_build_machine_wakeup_local_d6_log="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$status_file")"
     actual_build_machine_wakeup_local_candidate_scan="$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$status_file")"
     actual_build_machine_wakeup_remote_other_lane_holders="$(summary_value mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$status_file")"
+    actual_build_machine_wakeup_remote_blocker_reason="$(summary_value mustang_018_build_machine_wakeup_remote_blocker_reason "$status_file")"
+    actual_build_machine_wakeup_remote_safe_unattended_action="$(summary_value mustang_018_build_machine_wakeup_remote_safe_unattended_action "$status_file")"
     actual_build_machine_wakeup_remote_green_lane_status="$(summary_value mustang_018_build_machine_wakeup_remote_green_lane_status "$status_file")"
     actual_build_machine_wakeup_remote_green_next_operator_action="$(summary_value mustang_018_build_machine_wakeup_remote_green_next_operator_action "$status_file")"
     actual_build_machine_wakeup_remote_green_latest_result="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result "$status_file")"
@@ -680,6 +688,8 @@ run_case() {
     assert_eq "$name build-machine wakeup local d6 log" "$TMP_ROOT/build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20990101T020202Z/status-d6-audit.txt" "$actual_build_machine_wakeup_local_d6_log"
     assert_eq "$name build-machine wakeup local candidate scan" "$TMP_ROOT/build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20990101T020202Z/retained-candidate-scan.txt" "$actual_build_machine_wakeup_local_candidate_scan"
     assert_eq "$name build-machine wakeup remote other lane" P-GREEN "$actual_build_machine_wakeup_remote_other_lane_holders"
+    assert_eq "$name build-machine wakeup remote blocker reason" blocked_by_other_lane_claims_or_locks "$actual_build_machine_wakeup_remote_blocker_reason"
+    assert_eq "$name build-machine wakeup remote safe action" keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$actual_build_machine_wakeup_remote_safe_unattended_action"
     assert_eq "$name build-machine wakeup remote green lane" BLOCKED_TARGET_ABSENT "$actual_build_machine_wakeup_remote_green_lane_status"
     assert_eq "$name build-machine wakeup remote green action" connect_green_to_build_machine_or_enter_bootloader "$actual_build_machine_wakeup_remote_green_next_operator_action"
     assert_eq "$name build-machine wakeup remote green latest" MODULE_BIND_AUDIT_018_RUNNING "$actual_build_machine_wakeup_remote_green_latest_result"
@@ -837,6 +847,8 @@ run_authoritative_wakeup_fallback_case() {
     assert_eq "$name wakeup remote d6 passes" 6 "$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_pass_count "$status_file")"
     assert_eq "$name wakeup remote next" attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_minimum_next_step "$status_file")"
     assert_eq "$name wakeup remote other lane" P-GREEN "$(summary_value mustang_018_build_machine_wakeup_remote_other_lane_claim_holders "$status_file")"
+    assert_eq "$name wakeup remote blocker reason" blocked_by_other_lane_claims_or_locks "$(summary_value mustang_018_build_machine_wakeup_remote_blocker_reason "$status_file")"
+    assert_eq "$name wakeup remote safe action" keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value mustang_018_build_machine_wakeup_remote_safe_unattended_action "$status_file")"
     assert_eq "$name wakeup remote green lane" BLOCKED_TARGET_ABSENT "$(summary_value mustang_018_build_machine_wakeup_remote_green_lane_status "$status_file")"
     assert_eq "$name wakeup remote green stale" yes "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale "$status_file")"
     assert_eq "$name wakeup remote green review" STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result "$status_file")"
