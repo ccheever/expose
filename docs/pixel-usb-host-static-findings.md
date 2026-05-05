@@ -1073,3 +1073,53 @@ incomplete review bundle. The debugfs review fields include log presence,
 mux-host requests, PD traffic, explicit `usb_comm capable false`, and positive
 `usb_comm capable true`; the regmap review fields include
 `tcpc_regmap_present` and `tcpc_regmap_range_0_95`.
+
+### 2026-05-05 Green 018 Detail Refresh: Deferred-Probe Follow-Up
+
+The P-MUSTANG no-device wake-up path now carries the detailed Green 018
+review fields instead of only the high-level classifier. That detail is useful
+for Porcelain, but it is cross-lane evidence only: it does not prove the same
+state on P-MUSTANG and it does not replace the attended Porcelain 018 run.
+P-MUSTANG stays blocked until the operator is present and the fresh board rows
+and filesystem locks for 018 are held by P-MUSTANG.
+
+Green's reviewed 018 detail points to `pixel_deferred_probe_bind_followup` as
+the next source-review candidate, not to another role ladder. The important
+details are:
+
+- `goog_usb_role_sw` still reported a deferred probe because
+  `eusb-role-sw` was not ready.
+- `max77759tcpc-spmi` reported "Downstream phy mux not found, deferring
+  probe".
+- `dwc3-google c450000.usb3` reported a deferred probe because
+  `dwc3_drd_sw` was not ready.
+- The waiting-supplier detail fields were `none`, so the immediate signal is
+  not an active `waiting_for_supplier=1` leaf.
+- The TCPC role-switch device link existed
+  (`role-tcpc-device-t8:../../../0-04`), which narrows the suspect area toward
+  bind order and downstream device-link readiness rather than total TCPC
+  absence.
+- DP altmode remained ambiguous: `mode1-active-t8:yes` while
+  `dp-enabled-t8:N`. Keep DP-altmode capture/clear in the discriminator
+  because `dwc3-google.ko` has a DP-active role-switch defer path.
+
+If Porcelain's own 018 run reproduces this pattern, the successor should be a
+single-delta deferred-probe/bind-order capsule. It should capture and, only if
+the source review justifies it, reorder or re-trigger the narrow chain around
+`eusb-role-sw`, MAX77759 downstream PHY mux readiness, `dwc3_drd_sw`,
+`goog_usb_role_sw`, and `dwc3-google` before any host-role write. It should
+also preserve the DP altmode leaves before/after any clear. Do not fold PMIC
+VBUS-source broadening or raw MAX77759 data-switch forcing into that first
+follow-up; those remain separate candidates unless the deferred-probe chain is
+shown complete on Porcelain.
+
+Proof signal: the deferred-probe chain resolves, role-switch device links are
+present, DP-altmode state is known or cleared, and the next role transition
+creates downstream `1-1`/`2-1`, HID/input, keyboard events, or positive
+`usb_comm_true`.
+
+Disproof signal: Porcelain shows the deferred-probe/device-link/DP-altmode
+chain already complete or resolved, but the same xHCI-root-hub/no-downstream
+split remains. In that case, do not repeat this candidate; return to the
+separate PMIC/VBUS-source or TCPM policy candidates with a new one-variable
+capsule.
