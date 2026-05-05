@@ -109,6 +109,13 @@ mustang_018_build_machine_wakeup_remote_candidate_scan_ready=0
 mustang_018_build_machine_wakeup_remote_candidate_scan_malformed=0
 mustang_018_build_machine_wakeup_remote_candidate_scan_file=/home/build/retained-candidate-scan.txt
 mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=P-GREEN
+mustang_018_build_machine_wakeup_remote_board_claim_blocker_expiries=none
+mustang_018_build_machine_wakeup_remote_lock_blocker_expiries=build-machine-adb-server:2099-01-01T01:15:00Z,pixel-destructive-write:2099-01-01T01:45:00Z
+mustang_018_build_machine_wakeup_remote_board_claim_blocker_expired_resources=none
+mustang_018_build_machine_wakeup_remote_board_claim_blocker_missing_expiry_resources=operator,powered-hub-keyboard
+mustang_018_build_machine_wakeup_remote_lock_blocker_expired_resources=none
+mustang_018_build_machine_wakeup_remote_lock_blocker_missing_expiry_resources=build-machine-usb-p-mustang
+mustang_018_build_machine_wakeup_remote_blocking_claims_release_after_utc=2099-01-01T01:45:00Z
 mustang_018_build_machine_wakeup_remote_green_lane_status=BLOCKED_TARGET_ABSENT
 mustang_018_build_machine_wakeup_remote_green_next_operator_action=connect_green_to_build_machine_or_enter_bootloader
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=MODULE_BIND_AUDIT_018_RUNNING
@@ -223,8 +230,12 @@ assert_eq final_source_ref_blockers none "$(summary_value final_source_ref_block
 assert_eq final_blocker_reason blocked_by_other_lane_claims_or_locks "$(summary_value final_blocker_reason "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_safe_unattended_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value final_safe_unattended_action "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_board_expiries none "$(summary_value final_board_claim_blocker_expiries "$STATUS_ROOT/latest/summary.txt")"
-assert_eq final_lock_expiries none "$(summary_value final_lock_blocker_expiries "$STATUS_ROOT/latest/summary.txt")"
-assert_eq final_release_after none "$(summary_value final_blocking_claims_release_after_utc "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_lock_expiries "build-machine-adb-server:2099-01-01T01:15:00Z,pixel-destructive-write:2099-01-01T01:45:00Z" "$(summary_value final_lock_blocker_expiries "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_board_expired none "$(summary_value final_board_claim_blocker_expired_resources "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_board_missing_expiry operator,powered-hub-keyboard "$(summary_value final_board_claim_blocker_missing_expiry_resources "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_lock_expired none "$(summary_value final_lock_blocker_expired_resources "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_lock_missing_expiry build-machine-usb-p-mustang "$(summary_value final_lock_blocker_missing_expiry_resources "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_release_after 2099-01-01T01:45:00Z "$(summary_value final_blocking_claims_release_after_utc "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_effective_preflight_authority build_machine_wakeup_wrapper "$(summary_value final_attended_preflight_effective_authority "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_effective_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value final_attended_preflight_effective_status "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_effective_preflight_gap_count 17 "$(summary_value final_attended_preflight_effective_gap_count "$STATUS_ROOT/latest/summary.txt")"
@@ -304,8 +315,12 @@ assert_eq progress_source_ref_blocker no "$(summary_value source_ref_blocker "$S
 assert_eq progress_blocker_reason blocked_by_other_lane_claims_or_locks "$(summary_value blocker_reason "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_safe_unattended_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value safe_unattended_action "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_board_expiries none "$(summary_value board_claim_blocker_expiries "$STATUS_ROOT/latest/progress.txt")"
-assert_eq progress_lock_expiries none "$(summary_value lock_blocker_expiries "$STATUS_ROOT/latest/progress.txt")"
-assert_eq progress_release_after none "$(summary_value blocking_claims_release_after_utc "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_lock_expiries "build-machine-adb-server:2099-01-01T01:15:00Z,pixel-destructive-write:2099-01-01T01:45:00Z" "$(summary_value lock_blocker_expiries "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_board_expired none "$(summary_value board_claim_blocker_expired_resources "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_board_missing_expiry operator,powered-hub-keyboard "$(summary_value board_claim_blocker_missing_expiry_resources "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_lock_expired none "$(summary_value lock_blocker_expired_resources "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_lock_missing_expiry build-machine-usb-p-mustang "$(summary_value lock_blocker_missing_expiry_resources "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_release_after 2099-01-01T01:45:00Z "$(summary_value blocking_claims_release_after_utc "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_effective_preflight_authority build_machine_wakeup_wrapper "$(summary_value attended_preflight_effective_authority "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_effective_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value attended_preflight_effective_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_effective_preflight_gap_count 17 "$(summary_value attended_preflight_effective_gap_count "$STATUS_ROOT/latest/progress.txt")"
@@ -313,7 +328,7 @@ assert_eq blocker_summary_source_ref fixture-current-source-ref "$(summary_value
 assert_eq blocker_summary_source_ref_blocker no "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_reason blocked_by_other_lane_claims_or_locks "$(summary_value blocker_reason "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_safe_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value safe_unattended_action "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
-assert_eq blocker_summary_release_after none "$(summary_value blocking_claims_release_after_utc "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
+assert_eq blocker_summary_release_after 2099-01-01T01:45:00Z "$(summary_value blocking_claims_release_after_utc "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_effective_preflight build_machine_wakeup_wrapper "$(summary_value attended_preflight_effective_authority "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_d6_effective_ref fixture-d6-effective-source-ref "$(summary_value d6_audit_effective_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_d6_effective_pass_count 21 "$(summary_value d6_audit_effective_pass_count "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
@@ -380,8 +395,12 @@ assert_file_contains env_source_ref_blockers P_MUSTANG_018_SOURCE_REF_BLOCKERS=n
 assert_file_contains env_blocker_reason P_MUSTANG_BLOCKER_REASON=blocked_by_other_lane_claims_or_locks "$ENV_OUTPUT"
 assert_file_contains env_safe_action P_MUSTANG_SAFE_UNATTENDED_ACTION=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$ENV_OUTPUT"
 assert_file_contains env_board_expiries P_MUSTANG_BOARD_CLAIM_BLOCKER_EXPIRIES=none "$ENV_OUTPUT"
-assert_file_contains env_lock_expiries P_MUSTANG_LOCK_BLOCKER_EXPIRIES=none "$ENV_OUTPUT"
-assert_file_contains env_release_after P_MUSTANG_BLOCKING_CLAIMS_RELEASE_AFTER_UTC=none "$ENV_OUTPUT"
+assert_file_contains env_lock_expiries P_MUSTANG_LOCK_BLOCKER_EXPIRIES=build-machine-adb-server:2099-01-01T01:15:00Z,pixel-destructive-write:2099-01-01T01:45:00Z "$ENV_OUTPUT"
+assert_file_contains env_board_expired P_MUSTANG_BOARD_CLAIM_BLOCKER_EXPIRED_RESOURCES=none "$ENV_OUTPUT"
+assert_file_contains env_board_missing_expiry P_MUSTANG_BOARD_CLAIM_BLOCKER_MISSING_EXPIRY_RESOURCES=operator,powered-hub-keyboard "$ENV_OUTPUT"
+assert_file_contains env_lock_expired P_MUSTANG_LOCK_BLOCKER_EXPIRED_RESOURCES=none "$ENV_OUTPUT"
+assert_file_contains env_lock_missing_expiry P_MUSTANG_LOCK_BLOCKER_MISSING_EXPIRY_RESOURCES=build-machine-usb-p-mustang "$ENV_OUTPUT"
+assert_file_contains env_release_after P_MUSTANG_BLOCKING_CLAIMS_RELEASE_AFTER_UTC=2099-01-01T01:45:00Z "$ENV_OUTPUT"
 assert_file_contains env_effective_preflight_authority P_MUSTANG_ATTENDED_PREFLIGHT_EFFECTIVE_AUTHORITY=build_machine_wakeup_wrapper "$ENV_OUTPUT"
 assert_file_contains env_effective_preflight_status P_MUSTANG_ATTENDED_PREFLIGHT_EFFECTIVE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$ENV_OUTPUT"
 assert_file_contains env_effective_preflight_gap_count P_MUSTANG_ATTENDED_PREFLIGHT_EFFECTIVE_GAP_COUNT=17 "$ENV_OUTPUT"
@@ -419,6 +438,8 @@ grep -Fq "d6_audit_effective_pass_count=21" "$STDOUT"
 grep -Fq "source_ref_blocker=no" "$STDOUT"
 grep -Fq "blocker_reason=blocked_by_other_lane_claims_or_locks" "$STDOUT"
 grep -Fq "safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet" "$STDOUT"
-grep -Fq "blocking_claims_release_after_utc=none" "$STDOUT"
+grep -Fq "board_claim_blocker_missing_expiry_resources=operator,powered-hub-keyboard" "$STDOUT"
+grep -Fq "lock_blocker_missing_expiry_resources=build-machine-usb-p-mustang" "$STDOUT"
+grep -Fq "blocking_claims_release_after_utc=2099-01-01T01:45:00Z" "$STDOUT"
 
 echo "PASS p-mustang-watcher-source-ref-env"
