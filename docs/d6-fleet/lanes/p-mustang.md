@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-05T08:16:55Z
+Updated: 2026-05-05T08:21:20Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -197,6 +197,7 @@ The useful unattended conclusion from Green 018 is source-only and conditional: 
 | 2026-05-05T08:05:46Z | rootfs freshness status surface | blocked, no phone run | `docs/d6-fleet/runs/20260505T080546Z-p-mustang-rootfs-freshness-status-surface.md` | Status, watcher progress/final summaries, status-change environments, and blocker summaries now surface the wake-up packet's expected rootfs source/doc plus rootfs source/doc match booleans; live no-device status remains `BLOCKED_P_MUSTANG_018_OTHER_LANE_CLAIMS_OR_LOCKS` with wake-up freshness `CURRENT` and D6 `FAIL_D6_INCOMPLETE`/25 gaps |
 | 2026-05-05T08:10:35Z | wrapper Green chain defaults | ready, no phone run | `docs/d6-fleet/runs/20260505T081035Z-p-mustang-wrapper-green-chain-defaults.md` | Build-machine wake-up wrapper now defaults optional Green deferred-probe chain-hint fields to `missing` before reading remote packet summaries, preventing an unset-variable abort during no-device packet refreshes after a fresh 018 dry-run |
 | 2026-05-05T08:16:55Z | wake-up handoff rootfs freshness | blocked, no phone run | `docs/d6-fleet/runs/20260505T081655Z-p-mustang-wakeup-handoff-rootfs-freshness.md` | Authoritative wake-up packet summaries and `operator-handoff.md` now include the selected build-machine packet freshness result, freshness gaps, expected rootfs source/doc, and rootfs source/doc match booleans, keeping stale rootfs rejection visible in the main attended handoff |
+| 2026-05-05T08:21:20Z | unattended blocker answer | blocked, no phone run | `docs/d6-fleet/runs/20260505T082120Z-p-mustang-unattended-blocker-answer.md` | Refreshed the authoritative wake-up packet and one-shot watcher at source ref `d8e88d2059de0cbcffa22780bb2139eeb47c9d21`; 018 remains dry-run ready with `gate_gap_count=0`, but effective preflight blocks on operator unavailability plus P-GREEN/missing Pixel locks and absent fresh P-MUSTANG claims; rootfs source/doc freshness still matches |
 
 ## Risks
 
