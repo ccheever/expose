@@ -33,6 +33,13 @@ write_log() {
         echo "role_switch_waiting_supplier_values=${8:-missing}"
         echo "role_switch_waiting_supplier_active=${9:-missing}"
         echo "role_switch_device_links=${10:-missing}"
+        echo "deferred_probe_detail=devices-deferred-t28:c410000.usb_phy-role-switch"
+        echo "waiting_supplier_paths_detail=waiting-supplier-paths-t28:/sys/devices/platform/c410/waiting_for_supplier"
+        echo "waiting_supplier_active_detail=role-c410-waiting-supplier-t28:1"
+        echo "role_switch_waiting_supplier_detail=role-c410-waiting-supplier-t28:1"
+        echo "role_switch_device_link_detail=role-c410-device-t28:../../../devices/platform/c410-role-switch-device"
+        echo "device_link_detail=devlinks-supplier-t28:supplier:/sys/devices/platform/fixed_usb_vreg"
+        echo "dp_altmode_detail=mode1-active-t28:active"
     } >"$path"
 }
 
@@ -99,7 +106,8 @@ expect_deferred_probe_followup() {
     for expected in \
         "next_result=READY_SUPPLIER_DEFER_FOLLOWUP" \
         "next_candidate=pixel_deferred_probe_bind_followup" \
-        "next_action=board_review_then_prepare_deferred_probe_or_devlink_one_delta_payload"
+        "next_action=board_review_then_prepare_deferred_probe_or_devlink_one_delta_payload" \
+        "deferred_probe_detail=devices-deferred-t28:c410000.usb_phy-role-switch"
     do
         if ! grep -qx "$expected" "$out"; then
             echo "FAIL $name missing $expected" >&2
@@ -135,7 +143,9 @@ expect_role_switch_fields() {
         "next_candidate=pixel_role_switch_supplier_bind_followup" \
         "role_switch_waiting_supplier_values=yes" \
         "role_switch_waiting_supplier_active=yes" \
-        "role_switch_device_links=yes"
+        "role_switch_device_links=yes" \
+        "role_switch_waiting_supplier_detail=role-c410-waiting-supplier-t28:1" \
+        "role_switch_device_link_detail=role-c410-device-t28:../../../devices/platform/c410-role-switch-device"
     do
         if ! grep -qx "$expected" "$out"; then
             echo "FAIL $name missing $expected" >&2

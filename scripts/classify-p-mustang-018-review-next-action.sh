@@ -43,6 +43,17 @@ value_or_missing() {
     fi
 }
 
+value_or_none() {
+    local value
+
+    value="$(value "$1")"
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+    else
+        printf 'none\n'
+    fi
+}
+
 yes_value() {
     [ "$(value_or_missing "$1")" = yes ]
 }
@@ -79,6 +90,13 @@ usb_power_uevent_present="$(value_or_missing usb_power_uevent_present)"
 tcpm_power_uevent_present="$(value_or_missing tcpm_power_uevent_present)"
 usb_voltage_current_present="$(value_or_missing usb_voltage_current_present)"
 tcpm_voltage_current_present="$(value_or_missing tcpm_voltage_current_present)"
+deferred_probe_detail="$(value_or_none deferred_probe_detail)"
+waiting_supplier_paths_detail="$(value_or_none waiting_supplier_paths_detail)"
+waiting_supplier_active_detail="$(value_or_none waiting_supplier_active_detail)"
+role_switch_waiting_supplier_detail="$(value_or_none role_switch_waiting_supplier_detail)"
+role_switch_device_link_detail="$(value_or_none role_switch_device_link_detail)"
+device_link_detail="$(value_or_none device_link_detail)"
+dp_altmode_detail="$(value_or_none dp_altmode_detail)"
 
 power_refresh_fields_present=no
 if [ "$regulator_class_present" != missing ] ||
@@ -239,6 +257,13 @@ usb_power_uevent_present=$usb_power_uevent_present
 tcpm_power_uevent_present=$tcpm_power_uevent_present
 usb_voltage_current_present=$usb_voltage_current_present
 tcpm_voltage_current_present=$tcpm_voltage_current_present
+deferred_probe_detail=$deferred_probe_detail
+waiting_supplier_paths_detail=$waiting_supplier_paths_detail
+waiting_supplier_active_detail=$waiting_supplier_active_detail
+role_switch_waiting_supplier_detail=$role_switch_waiting_supplier_detail
+role_switch_device_link_detail=$role_switch_device_link_detail
+device_link_detail=$device_link_detail
+dp_altmode_detail=$dp_altmode_detail
 power_refresh_fields_present=$power_refresh_fields_present
 next_result=$next_result
 next_candidate=$next_candidate

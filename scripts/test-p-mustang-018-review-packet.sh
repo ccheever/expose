@@ -49,6 +49,13 @@ write_review() {
         echo "role_switch_waiting_supplier_values=${15:-missing}"
         echo "role_switch_waiting_supplier_active=${16:-missing}"
         echo "role_switch_device_links=${17:-missing}"
+        echo "deferred_probe_detail=devices-deferred-t28:c410000.usb_phy-role-switch"
+        echo "waiting_supplier_paths_detail=waiting-supplier-paths-t28:/sys/devices/platform/c410/waiting_for_supplier"
+        echo "waiting_supplier_active_detail=role-c410-waiting-supplier-t28:1"
+        echo "role_switch_waiting_supplier_detail=role-c410-waiting-supplier-t28:1"
+        echo "role_switch_device_link_detail=role-c410-device-t28:../../../devices/platform/c410-role-switch-device"
+        echo "device_link_detail=devlinks-supplier-t28:supplier:/sys/devices/platform/fixed_usb_vreg"
+        echo "dp_altmode_detail=mode1-active-t28:active"
     } >"$path"
 }
 
@@ -132,6 +139,11 @@ if [ "$(summary_value waiting_supplier_active "$SUPPLIER_PACKET")" != yes ]; the
     cat "$SUPPLIER_PACKET" >&2
     exit 1
 fi
+if [ "$(summary_value deferred_probe_detail "$SUPPLIER_PACKET")" != "devices-deferred-t28:c410000.usb_phy-role-switch" ]; then
+    echo "FAIL supplier_followup deferred_probe_detail mismatch" >&2
+    cat "$SUPPLIER_PACKET" >&2
+    exit 1
+fi
 
 expect_packet role_switch_summary 0 READY_SUPPLIER_DEFER_FOLLOWUP 0 \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no no yes no yes yes yes yes yes yes yes yes yes yes
@@ -154,6 +166,16 @@ if [ "$(summary_value role_switch_waiting_supplier_active "$ROLE_SWITCH_PACKET")
 fi
 if [ "$(summary_value role_switch_device_links "$ROLE_SWITCH_PACKET")" != yes ]; then
     echo "FAIL role_switch_summary role_switch_device_links mismatch" >&2
+    cat "$ROLE_SWITCH_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value role_switch_waiting_supplier_detail "$ROLE_SWITCH_PACKET")" != "role-c410-waiting-supplier-t28:1" ]; then
+    echo "FAIL role_switch_summary role_switch_waiting_supplier_detail mismatch" >&2
+    cat "$ROLE_SWITCH_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value role_switch_device_link_detail "$ROLE_SWITCH_PACKET")" != "role-c410-device-t28:../../../devices/platform/c410-role-switch-device" ]; then
+    echo "FAIL role_switch_summary role_switch_device_link_detail mismatch" >&2
     cat "$ROLE_SWITCH_PACKET" >&2
     exit 1
 fi

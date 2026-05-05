@@ -246,6 +246,9 @@ write_evidence kmsg-xhci 'xhci-hcd root hub'
 write_evidence kmsg-hid 'none'
 write_evidence kmsg-regulator 'fixed_usb_vreg enabled'
 write_evidence kmsg-vbus 'vbus source policy'
+write_evidence role-c410-device-t28 '../../../devices/platform/c410-role-switch-device'
+write_evidence devlinks-supplier-t28 'supplier:/sys/devices/platform/fixed_usb_vreg'
+write_evidence devices-deferred-t28 'c410000.usb_phy-role-switch'
 
 FULL_OUT="$TMP_ROOT/full.out"
 if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir "$EVIDENCE_ROOT" >"$FULL_OUT"; then
@@ -257,6 +260,9 @@ if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir
     grep -q '^role_switch_waiting_supplier_values=yes$' "$FULL_OUT"
     grep -q '^role_switch_waiting_supplier_active=no$' "$FULL_OUT"
     grep -q '^role_switch_device_links=yes$' "$FULL_OUT"
+    grep -q '^deferred_probe_detail=.*devices-deferred-t28:c410000.usb_phy-role-switch' "$FULL_OUT"
+    grep -q '^role_switch_device_link_detail=.*role-c410-device-t28:../../../devices/platform/c410-role-switch-device' "$FULL_OUT"
+    grep -q '^device_link_detail=.*devlinks-supplier-t28:supplier:/sys/devices/platform/fixed_usb_vreg' "$FULL_OUT"
     echo "PASS supplier_refresh_complete"
 else
     cat "$FULL_OUT" >&2
@@ -302,6 +308,8 @@ ACTIVE_ROLE_OUT="$TMP_ROOT/active-role.out"
 if "$REPO_ROOT/scripts/review-p-mustang-module-bind-audit-018.sh" --evidence-dir "$ACTIVE_ROLE_ROOT" >"$ACTIVE_ROLE_OUT"; then
     grep -q '^role_switch_waiting_supplier_active=yes$' "$ACTIVE_ROLE_OUT"
     grep -q '^waiting_supplier_active=yes$' "$ACTIVE_ROLE_OUT"
+    grep -q '^waiting_supplier_active_detail=.*role-c410-waiting-supplier-t28:1' "$ACTIVE_ROLE_OUT"
+    grep -q '^role_switch_waiting_supplier_detail=.*role-c410-waiting-supplier-t28:1' "$ACTIVE_ROLE_OUT"
     grep -q '^result=PASS_018_BIND_AUDIT_CLASSIFIED$' "$ACTIVE_ROLE_OUT"
     echo "PASS role_switch_waiting_supplier_active_surfaces"
 else

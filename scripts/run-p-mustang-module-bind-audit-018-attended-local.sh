@@ -330,6 +330,13 @@ run_remote_review_packet() {
         tcpm_power_uevent_present \
         usb_voltage_current_present \
         tcpm_voltage_current_present \
+        deferred_probe_detail \
+        waiting_supplier_paths_detail \
+        waiting_supplier_active_detail \
+        role_switch_waiting_supplier_detail \
+        role_switch_device_link_detail \
+        device_link_detail \
+        dp_altmode_detail \
         output_dir \
         summary_file
     do

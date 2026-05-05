@@ -247,6 +247,85 @@ file_meaningful() {
     [ -s "$path" ] && ! grep -E -i -q '^(open_errno=|missing$|not found$|none$)' "$path"
 }
 
+compact_line() {
+    printf '%s\n' "$1" | tr -d '\r' | awk '{$1=$1; gsub(/[[:space:]]+/, " "); print}' | cut -c1-180
+}
+
+compact_meaningful_lines() {
+    local limit="$1"
+    shift
+    local emitted=0
+    local name
+    local path
+    local line
+    local compacted
+
+    for name in "$@"; do
+        path="$(path_for "$name")"
+        [ -f "$path" ] || continue
+        while IFS= read -r line || [ -n "$line" ]; do
+            compacted="$(compact_line "$line")"
+            [ -n "$compacted" ] || continue
+            if printf '%s\n' "$compacted" | grep -E -i -q '^(open_errno=|missing$|not found$|none$)'; then
+                continue
+            fi
+            if [ "$emitted" -gt 0 ]; then
+                printf '; '
+            fi
+            printf '%s:%s' "$name" "$compacted"
+            emitted=$((emitted + 1))
+            if [ "$emitted" -ge "$limit" ]; then
+                printf '\n'
+                return
+            fi
+        done <"$path"
+    done
+
+    if [ "$emitted" -eq 0 ]; then
+        printf 'none\n'
+    else
+        printf '\n'
+    fi
+}
+
+compact_matching_lines() {
+    local limit="$1"
+    local pattern="$2"
+    shift 2
+    local emitted=0
+    local name
+    local path
+    local line
+    local compacted
+
+    for name in "$@"; do
+        path="$(path_for "$name")"
+        [ -f "$path" ] || continue
+        while IFS= read -r line || [ -n "$line" ]; do
+            compacted="$(compact_line "$line")"
+            [ -n "$compacted" ] || continue
+            if ! printf '%s\n' "$compacted" | grep -E -i -q "$pattern"; then
+                continue
+            fi
+            if [ "$emitted" -gt 0 ]; then
+                printf '; '
+            fi
+            printf '%s:%s' "$name" "$compacted"
+            emitted=$((emitted + 1))
+            if [ "$emitted" -ge "$limit" ]; then
+                printf '\n'
+                return
+            fi
+        done <"$path"
+    done
+
+    if [ "$emitted" -eq 0 ]; then
+        printf 'none\n'
+    else
+        printf '\n'
+    fi
+}
+
 yes_no() {
     if "$@"; then
         echo yes
@@ -553,6 +632,13 @@ role_switch_device_links="$(yes_no any_meaningful_file_has '[[:alnum:]_./:@-]' r
 waiting_supplier_active="$(yes_no any_meaningful_file_has '(^|[^0-9])1([^0-9]|$)' c450-waiting-supplier-t8 c400-nested-waiting-supplier-t8 c400-root-waiting-supplier-t8 xhci-waiting-supplier-t8 role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 c450-waiting-supplier-t28 c400-nested-waiting-supplier-t28 c400-root-waiting-supplier-t28 xhci-waiting-supplier-t28 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
 device_link_paths="$(yes_no any_meaningful_file_has 'supplier:|consumer:' devlinks-supplier-t8 devlinks-consumer-t8 devlinks-supplier-t28 devlinks-consumer-t28 kmsg-devlink)"
 dp_altmode_active="$(yes_no any_file_has 'yes|1|active' mode1-active-t8 mode1-active-t28 typec-mode-paths-t8 typec-mode-paths-t28 kmsg-altmode kmsg-displayport)"
+deferred_probe_detail="$(compact_meaningful_lines 6 devices-deferred-t8 devices-deferred-t28 kmsg-defer)"
+waiting_supplier_paths_detail="$(compact_meaningful_lines 8 waiting-supplier-paths-t8 waiting-supplier-paths-t28)"
+waiting_supplier_active_detail="$(compact_matching_lines 8 '(^|[^0-9])1([^0-9]|$)' c450-waiting-supplier-t8 c400-nested-waiting-supplier-t8 c400-root-waiting-supplier-t8 xhci-waiting-supplier-t8 role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 c450-waiting-supplier-t28 c400-nested-waiting-supplier-t28 c400-root-waiting-supplier-t28 xhci-waiting-supplier-t28 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
+role_switch_waiting_supplier_detail="$(compact_meaningful_lines 10 role-c450-waiting-supplier-t8 role-c400-waiting-supplier-t8 role-c410-waiting-supplier-t8 role-tcpc-waiting-supplier-t8 role-eusb-waiting-supplier-t8 role-c450-waiting-supplier-t28 role-c400-waiting-supplier-t28 role-c410-waiting-supplier-t28 role-tcpc-waiting-supplier-t28 role-eusb-waiting-supplier-t28)"
+role_switch_device_link_detail="$(compact_meaningful_lines 8 role-c450-device-t8 role-c400-device-t8 role-c410-device-t8 role-tcpc-device-t8 role-eusb-device-t8 role-c450-device-t28 role-c400-device-t28 role-c410-device-t28 role-tcpc-device-t28 role-eusb-device-t28)"
+device_link_detail="$(compact_meaningful_lines 8 devlinks-supplier-t8 devlinks-consumer-t8 devlinks-supplier-t28 devlinks-consumer-t28 kmsg-devlink)"
+dp_altmode_detail="$(compact_meaningful_lines 6 mode1-active-t8 dp-enabled-t8 mode1-active-t28 typec-mode-paths-t8 typec-mode-paths-t28 kmsg-altmode kmsg-displayport)"
 verdict="$(classify)"
 
 echo
@@ -590,6 +676,13 @@ echo "role_switch_device_links=$role_switch_device_links"
 echo "waiting_supplier_active=$waiting_supplier_active"
 echo "device_link_paths=$device_link_paths"
 echo "dp_altmode_active=$dp_altmode_active"
+echo "deferred_probe_detail=$deferred_probe_detail"
+echo "waiting_supplier_paths_detail=$waiting_supplier_paths_detail"
+echo "waiting_supplier_active_detail=$waiting_supplier_active_detail"
+echo "role_switch_waiting_supplier_detail=$role_switch_waiting_supplier_detail"
+echo "role_switch_device_link_detail=$role_switch_device_link_detail"
+echo "device_link_detail=$device_link_detail"
+echo "dp_altmode_detail=$dp_altmode_detail"
 echo "verdict=$verdict"
 echo "pass_count=$PASS_COUNT"
 echo "gap_count=$GAP_COUNT"
