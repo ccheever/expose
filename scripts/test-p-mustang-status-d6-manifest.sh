@@ -8,6 +8,7 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 INTAKE="$SCRIPT_DIR/check-p-mustang-max77759-intake.sh"
 MANIFEST="$REPO_ROOT/docs/d6-fleet/templates/p-mustang-d6-claimed-run.manifest.template"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
+D6_CHECKLIST_ITEMS=lane_identity,expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_bundle_review,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-status-d6-manifest-test.XXXXXX")"
 trap 'rm -rf "$tmp_dir"' EXIT
@@ -87,6 +88,11 @@ assert_value d6_audit_minimum_next_step attended_018_module_bind_audit_before_ro
 assert_value d6_objective porcelain_single_device_d6 "$status_file"
 assert_value d6_required_deliverables "$D6_DELIVERABLES" "$status_file"
 assert_value d6_completion_audit_status FAIL "$status_file"
+assert_value d6_prompt_to_artifact_checklist_items "$D6_CHECKLIST_ITEMS" "$status_file"
+assert_value d6_checklist_lane_identity_status PASS "$status_file"
+assert_value d6_checklist_keyboard_shell_input_status GAP "$status_file"
+assert_value d6_checklist_rootfs_bundle_review_status GAP "$status_file"
+assert_value d6_checklist_non_operator_reproduction_status GAP "$status_file"
 case "$(summary_value d6_audit_gap_keys "$status_file")" in
     *manifest:keyboard_shell_input*|*rootfs_bundle_review*) ;;
     *)

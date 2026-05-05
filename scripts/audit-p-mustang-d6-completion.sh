@@ -252,6 +252,45 @@ d6_minimum_next_step_from_gap_keys() {
     fi
 }
 
+gap_key_present() {
+    local key="$1"
+
+    case ",${d6_audit_gap_keys:-}," in
+        *",$key,"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+checklist_status_for() {
+    local keys="$1"
+    local old_ifs="$IFS"
+    local key
+    local status=PASS
+
+    IFS=,
+    for key in $keys; do
+        IFS="$old_ifs"
+        if gap_key_present "$key"; then
+            status=GAP
+            break
+        fi
+        IFS=,
+    done
+    IFS="$old_ifs"
+
+    printf '%s\n' "$status"
+}
+
+emit_checklist_item() {
+    local name="$1"
+    local required_keys="$2"
+    local evidence="$3"
+
+    echo "d6_checklist_${name}_status=$(checklist_status_for "$required_keys")"
+    echo "d6_checklist_${name}_required=$required_keys"
+    echo "d6_checklist_${name}_evidence=$evidence"
+}
+
 status_line() {
     local status="$1"
     local gate="$2"
@@ -483,6 +522,49 @@ echo "d6_objective=$D6_OBJECTIVE"
 echo "d6_required_deliverables=$D6_REQUIRED_DELIVERABLES"
 echo "d6_required_evidence_paths=$D6_REQUIRED_EVIDENCE_PATHS"
 echo "d6_completion_missing_requirements=${d6_audit_gap_keys:-none}"
+echo "d6_prompt_to_artifact_checklist_items=lane_identity,expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_bundle_review,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition"
+emit_checklist_item lane_identity \
+    "manifest_present,manifest:lane,manifest:serial,manifest:product" \
+    "manifest=${manifest_file:-none}"
+emit_checklist_item expose_kernel_active \
+    "manifest:expose_kernel_active,manifest:expose_kernel_evidence" \
+    "manifest:expose_kernel_active,manifest:expose_kernel_evidence"
+emit_checklist_item expose_pid1 \
+    "manifest:expose_pid1,manifest:expose_pid1_evidence" \
+    "manifest:expose_pid1,manifest:expose_pid1_evidence"
+emit_checklist_item no_stock_init \
+    "manifest:no_stock_init,manifest:no_stock_init_evidence" \
+    "manifest:no_stock_init,manifest:no_stock_init_evidence"
+emit_checklist_item host_repeatable_boot \
+    "manifest:host_repeatable_boot,manifest:host_repeatable_boot_evidence" \
+    "manifest:host_repeatable_boot,manifest:host_repeatable_boot_evidence"
+emit_checklist_item built_in_display_text \
+    "manifest:built_in_display_text,manifest:display_text_evidence" \
+    "manifest:built_in_display_text,manifest:display_text_evidence"
+emit_checklist_item keyboard_shell_input \
+    "usb_keyboard_candidate,manifest:keyboard_shell_input,manifest:keyboard_shell_input_evidence" \
+    "usb_comparator,manifest:keyboard_shell_input,manifest:keyboard_shell_input_evidence"
+emit_checklist_item rootfs_bundle_review \
+    "rootfs_bundle_review" \
+    "rootfs_bundle=${rootfs_bundle:-none}"
+emit_checklist_item rootfs_write_readback \
+    "manifest:rootfs_write_readback,manifest:rootfs_write_readback_evidence" \
+    "manifest:rootfs_write_readback,manifest:rootfs_write_readback_evidence"
+emit_checklist_item reboot_persistence \
+    "manifest:reboot_persistence,manifest:reboot_persistence_evidence" \
+    "manifest:reboot_persistence,manifest:reboot_persistence_evidence"
+emit_checklist_item power_cycle_persistence \
+    "manifest:power_cycle_persistence,manifest:power_cycle_persistence_evidence" \
+    "manifest:power_cycle_persistence,manifest:power_cycle_persistence_evidence"
+emit_checklist_item image_source_partition_recovery_doc \
+    "manifest:image_source_partition_recovery_doc,manifest:image_source_partition_recovery_evidence" \
+    "manifest:image_source_partition_recovery_doc,manifest:image_source_partition_recovery_evidence"
+emit_checklist_item non_operator_reproduction \
+    "manifest:non_operator_reproduction,manifest:non_operator_reproduction_evidence" \
+    "manifest:non_operator_reproduction,manifest:non_operator_reproduction_evidence"
+emit_checklist_item evidence_control_transition \
+    "manifest:evidence_control_transition,manifest:evidence_control_transition_evidence" \
+    "manifest:evidence_control_transition,manifest:evidence_control_transition_evidence"
 
 if [ "$gap_count" -eq 0 ]; then
     echo "d6_completion_audit_status=PASS"

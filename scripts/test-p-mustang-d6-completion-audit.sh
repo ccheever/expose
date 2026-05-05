@@ -146,6 +146,8 @@ set -e
 assert_eq template_rc 3 "$failure_rc"
 assert_eq template_result FAIL_D6_INCOMPLETE "$(summary_value audit_result "$failure_out")"
 assert_eq template_status FAIL "$(summary_value d6_completion_audit_status "$failure_out")"
+assert_eq template_checklist_keyboard GAP "$(summary_value d6_checklist_keyboard_shell_input_status "$failure_out")"
+assert_eq template_checklist_rootfs GAP "$(summary_value d6_checklist_rootfs_bundle_review_status "$failure_out")"
 case "$(summary_value d6_audit_gap_keys "$failure_out")" in
     *manifest:built_in_display_text*|*usb_keyboard_candidate*|*rootfs_bundle_review*) ;;
     *)
@@ -197,5 +199,9 @@ assert_eq success_status PASS "$(summary_value d6_completion_audit_status "$succ
 assert_eq success_gaps 0 "$(summary_value gap_count "$success_out")"
 assert_eq success_usb PROOF_D4_KEYBOARD_CANDIDATE "$(summary_value usb_candidate_verdict "$success_out")"
 assert_eq success_objective porcelain_single_device_d6 "$(summary_value d6_objective "$success_out")"
+assert_eq success_checklist_items lane_identity,expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_bundle_review,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition "$(summary_value d6_prompt_to_artifact_checklist_items "$success_out")"
+assert_eq success_checklist_keyboard PASS "$(summary_value d6_checklist_keyboard_shell_input_status "$success_out")"
+assert_eq success_checklist_rootfs PASS "$(summary_value d6_checklist_rootfs_bundle_review_status "$success_out")"
+assert_eq success_checklist_repro PASS "$(summary_value d6_checklist_non_operator_reproduction_status "$success_out")"
 
 echo "PASS p-mustang-d6-completion-audit"
