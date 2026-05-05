@@ -292,6 +292,8 @@ assert_eq wakeup_cmd "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summa
 assert_eq build_machine_wakeup_cmd "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$(summary_value remote_mustang_018_build_machine_wakeup_packet_command "$WRAPPER")"
 assert_eq remote_claim_since 2099-01-01T01:01:01Z "$(summary_value remote_claim_plan_since_utc "$WRAPPER")"
 assert_eq remote_claim_expires 2099-01-01T01:31:01Z "$(summary_value remote_claim_plan_expires_utc "$WRAPPER")"
+assert_eq remote_claim_now 2099-01-01T01:01:01Z "$(summary_value remote_claim_plan_now_utc "$WRAPPER")"
+assert_eq remote_claim_expiry active "$(summary_value remote_claim_plan_expiry_status "$WRAPPER")"
 assert_eq remote_claim_evidence "$CLAIM_EVIDENCE" "$(summary_value remote_claim_plan_evidence "$WRAPPER")"
 assert_eq remote_claim_evidence_status present "$(summary_value remote_claim_plan_evidence_status "$WRAPPER")"
 assert_eq remote_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value remote_mustang_018_attended_preflight_status "$WRAPPER")"
