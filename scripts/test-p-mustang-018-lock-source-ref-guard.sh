@@ -159,8 +159,8 @@ rc=$?
 set -e
 
 assert_eq exit_code 2 "$rc"
-LATEST_RUN="$(readlink "$OUTPUT_ROOT/latest")"
-SUMMARY_FILE="$OUTPUT_ROOT/$LATEST_RUN/summary.txt"
+assert_not_exists latest_not_updated "$OUTPUT_ROOT/latest"
+SUMMARY_FILE="$(find "$OUTPUT_ROOT" -mindepth 2 -maxdepth 2 -name summary.txt | sort | tail -1)"
 
 assert_eq result BLOCKED_LOCK_SOURCE_REF_MISMATCH "$(summary_value result "$SUMMARY_FILE")"
 assert_eq gate_gap_count 0 "$(summary_value gate_gap_count "$SUMMARY_FILE")"

@@ -132,6 +132,21 @@ summary_set() {
     printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
 }
 
+publish_latest() {
+    local reason="$1"
+
+    if [ -d "$OUTPUT_ROOT/latest" ] && [ ! -L "$OUTPUT_ROOT/latest" ]; then
+        summary_set latest_updated no
+        summary_set latest_update_reason "latest_path_is_directory_$reason"
+        echo "WARN: not updating latest because it is a real directory: $OUTPUT_ROOT/latest" >&2
+        return
+    fi
+
+    ln -sfn "$RUN_ID" "$OUTPUT_ROOT/latest"
+    summary_set latest_updated yes
+    summary_set latest_update_reason "$reason"
+}
+
 trim() {
     awk '{$1=$1; print}'
 }
@@ -633,7 +648,6 @@ while [ -e "$OUTPUT_DIR" ]; do
     collision=$((collision + 1))
 done
 mkdir -p "$OUTPUT_DIR"
-ln -sfn "$RUN_ID" "$OUTPUT_ROOT/latest"
 
 {
     echo "timestamp_utc=$STAMP"
@@ -691,6 +705,8 @@ summary_set gate_gap_count "$GAP_COUNT"
 
 if [ "$GAP_COUNT" -ne 0 ]; then
     summary_set result BLOCKED_GATES_INCOMPLETE
+    summary_set latest_updated no
+    summary_set latest_update_reason blocked_gates_incomplete
     echo "P-MUSTANG module/bind audit 018 is blocked; see $SUMMARY_FILE"
     if [ "$EXECUTE" = yes ]; then
         exit 2
@@ -700,6 +716,7 @@ fi
 
 if [ "$EXECUTE" != yes ]; then
     summary_set result DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
+    publish_latest dry_run_ready
     echo "P-MUSTANG module/bind audit 018 artifact gates pass; execution still requires P-MUSTANG board claims, locks, and --attended-hub-ack."
     echo "Saved dry run to: $OUTPUT_DIR"
     exit 0
@@ -716,6 +733,7 @@ require_command adb
 require_command fastboot
 require_command tee
 setup_fastboot_boot_hook
+publish_latest execute_started
 
 LABEL="p-mustang-module-bind-audit-018-readonly-run-$RUN_ID"
 RUN_SUMMARY="$EXPOSE_BUILD_ROOT/images/$LABEL.summary.txt"
