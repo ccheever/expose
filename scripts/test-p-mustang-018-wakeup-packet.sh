@@ -131,6 +131,9 @@ green_supervisor_progress_stale=missing
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=MODULE_BIND_AUDIT_018_RUNNING
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_result=READY_SUPPLIER_DEFER_FOLLOWUP
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate=pixel_role_switch_supplier_bind_followup
+mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_phone_run_authorized=no
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_rootfs_bundle=/fixture/p-mustang-rootfs
 d6_rootfs_expected_source_ref=fixture-rootfs-source-ref
@@ -242,6 +245,9 @@ assert_eq green_next_operator_action connect_green_to_build_machine_or_enter_boo
 assert_eq remote_green_018_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value remote_green_module_bind_audit_018_latest_result "$SUMMARY")"
 assert_eq remote_green_018_stale yes "$(summary_value remote_green_module_bind_audit_018_latest_stale "$SUMMARY")"
 assert_eq remote_green_018_review STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value remote_green_module_bind_audit_018_review_freshness_result "$SUMMARY")"
+assert_eq remote_green_018_next READY_SUPPLIER_DEFER_FOLLOWUP "$(summary_value remote_green_module_bind_audit_018_review_next_result "$SUMMARY")"
+assert_eq remote_green_018_candidate pixel_role_switch_supplier_bind_followup "$(summary_value remote_green_module_bind_audit_018_review_next_candidate "$SUMMARY")"
+assert_eq remote_green_018_phone no "$(summary_value remote_green_module_bind_audit_018_review_phone_run_authorized "$SUMMARY")"
 assert_eq source_ref_blocker no "$(summary_value source_ref_blocker "$SUMMARY")"
 assert_eq d6_audit FAIL_D6_INCOMPLETE "$(summary_value d6_audit_result "$SUMMARY")"
 assert_eq d6_rootfs_bundle /fixture/p-mustang-rootfs "$(summary_value d6_rootfs_bundle "$SUMMARY")"
@@ -293,6 +299,7 @@ assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare
 assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
 assert_file_contains handoff_green_latest "Green 018 latest: \`MODULE_BIND_AUDIT_018_RUNNING\`; age \`42\` seconds, stale \`no\` at threshold \`900\`" "$HANDOFF"
 assert_file_contains handoff_green_review "Green 018 review freshness: \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`; next result \`WAIT_FOR_GREEN_REVIEW\`" "$HANDOFF"
+assert_file_contains handoff_remote_green "Remote Green 018: latest \`MODULE_BIND_AUDIT_018_RUNNING\`, stale \`yes\`, review \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`, next result \`READY_SUPPLIER_DEFER_FOLLOWUP\`, next candidate \`pixel_role_switch_supplier_bind_followup\`, phone authorized \`no\`" "$HANDOFF"
 assert_file_contains handoff_blocker_reason "Blocker reason: \`blocked_by_operator_unavailable_or_missing\`" "$HANDOFF"
 assert_file_contains handoff_safe_action "Safe unattended action: \`keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet\`" "$HANDOFF"
 assert_file_contains handoff_effective_preflight "Effective attended preflight: \`BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING\` / authority \`local_status\` / gaps \`17\`" "$HANDOFF"

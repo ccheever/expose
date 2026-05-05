@@ -390,6 +390,9 @@ green_supervisor_progress_stale="$(value_or_missing green_supervisor_progress_st
 remote_green_018_latest_result="$(value_or_missing remote_green_module_bind_audit_018_latest_result "$BLOCKER_FILE")"
 remote_green_018_latest_stale="$(value_or_missing remote_green_module_bind_audit_018_latest_stale "$BLOCKER_FILE")"
 remote_green_018_review_freshness_result="$(value_or_missing remote_green_module_bind_audit_018_review_freshness_result "$BLOCKER_FILE")"
+remote_green_018_review_next_result="$(value_or_missing remote_green_module_bind_audit_018_review_next_result "$BLOCKER_FILE")"
+remote_green_018_review_next_candidate="$(value_or_missing remote_green_module_bind_audit_018_review_next_candidate "$BLOCKER_FILE")"
+remote_green_018_review_phone_run_authorized="$(value_or_missing remote_green_module_bind_audit_018_review_phone_run_authorized "$BLOCKER_FILE")"
 claim_source_ref="$(value_or_missing source_ref "$CLAIM_PLAN_FILE")"
 claim_source_ref_status="$(value_or_missing source_ref_status "$CLAIM_PLAN_FILE")"
 claim_since="$(value_or_missing since_utc "$CLAIM_PLAN_FILE")"
@@ -503,6 +506,9 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "remote_green_module_bind_audit_018_latest_result=$remote_green_018_latest_result"
     echo "remote_green_module_bind_audit_018_latest_stale=$remote_green_018_latest_stale"
     echo "remote_green_module_bind_audit_018_review_freshness_result=$remote_green_018_review_freshness_result"
+    echo "remote_green_module_bind_audit_018_review_next_result=$remote_green_018_review_next_result"
+    echo "remote_green_module_bind_audit_018_review_next_candidate=$remote_green_018_review_next_candidate"
+    echo "remote_green_module_bind_audit_018_review_phone_run_authorized=$remote_green_018_review_phone_run_authorized"
     echo "d6_audit_result=$d6_audit_result"
     echo "d6_rootfs_bundle=$d6_rootfs_bundle"
     echo "d6_rootfs_expected_source_ref=$d6_rootfs_expected_source_ref"
@@ -605,7 +611,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Green lane status: \`$green_lane_status\`
 - Green next operator action: \`$green_next_operator_action\`
 - Green supervisor: final \`$green_supervisor_final_result\`, action result \`$green_supervisor_action_result\`, progress stale \`$green_supervisor_progress_stale\`
-- Remote Green 018: latest \`$remote_green_018_latest_result\`, stale \`$remote_green_018_latest_stale\`, review \`$remote_green_018_review_freshness_result\`
+- Remote Green 018: latest \`$remote_green_018_latest_result\`, stale \`$remote_green_018_latest_stale\`, review \`$remote_green_018_review_freshness_result\`, next result \`$remote_green_018_review_next_result\`, next candidate \`$remote_green_018_review_next_candidate\`, phone authorized \`$remote_green_018_review_phone_run_authorized\`
 
 ## Files
 
