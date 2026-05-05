@@ -294,6 +294,10 @@ board_claim_blockers=""
 lock_blockers=""
 board_claim_blocker_expiries=""
 lock_blocker_expiries=""
+board_claim_blocker_expired_resources=""
+board_claim_blocker_missing_expiry_resources=""
+lock_blocker_expired_resources=""
+lock_blocker_missing_expiry_resources=""
 blocking_claims_release_after_utc=""
 source_ref_blocker=no
 source_ref_blockers=""
@@ -341,6 +345,12 @@ for resource in "${board_resources[@]}"; do
     case ",$preflight_effective_gaps," in
         *",board_${resource}_"*)
             board_claim_blockers="$(append_csv_unique "$board_claim_blockers" "$resource")"
+            case ",$preflight_effective_gaps," in
+                *",board_${resource}_expired,"*) board_claim_blocker_expired_resources="$(append_csv_unique "$board_claim_blocker_expired_resources" "$resource")" ;;
+            esac
+            case ",$preflight_effective_gaps," in
+                *",board_${resource}_expires_missing,"*) board_claim_blocker_missing_expiry_resources="$(append_csv_unique "$board_claim_blocker_missing_expiry_resources" "$resource")" ;;
+            esac
             if [ "$preflight_effective_authority" = local_status ]; then
                 expires="$(field_value "mustang_018_board_${resource}_expires" "final_mustang_018_board_${resource}_expires")"
             fi
@@ -359,6 +369,12 @@ for resource in "${lock_resources[@]}"; do
     case ",$preflight_effective_gaps," in
         *",lock_${resource}_"*)
             lock_blockers="$(append_csv_unique "$lock_blockers" "$resource")"
+            case ",$preflight_effective_gaps," in
+                *",lock_${resource}_expired,"*) lock_blocker_expired_resources="$(append_csv_unique "$lock_blocker_expired_resources" "$resource")" ;;
+            esac
+            case ",$preflight_effective_gaps," in
+                *",lock_${resource}_expires_missing,"*) lock_blocker_missing_expiry_resources="$(append_csv_unique "$lock_blocker_missing_expiry_resources" "$resource")" ;;
+            esac
             if [ "$preflight_effective_authority" = local_status ]; then
                 expires="$(field_value "mustang_018_lock_${resource}_expires" "final_mustang_018_lock_${resource}_expires")"
             fi
@@ -440,6 +456,10 @@ board_claim_blockers=${board_claim_blockers:-none}
 lock_blockers=${lock_blockers:-none}
 board_claim_blocker_expiries=${board_claim_blocker_expiries:-none}
 lock_blocker_expiries=${lock_blocker_expiries:-none}
+board_claim_blocker_expired_resources=${board_claim_blocker_expired_resources:-none}
+board_claim_blocker_missing_expiry_resources=${board_claim_blocker_missing_expiry_resources:-none}
+lock_blocker_expired_resources=${lock_blocker_expired_resources:-none}
+lock_blocker_missing_expiry_resources=${lock_blocker_missing_expiry_resources:-none}
 blocking_claims_release_after_utc=${blocking_claims_release_after_utc:-none}
 other_lane_claim_holders=${other_lane_claim_holders:-none}
 source_ref_blocker=$source_ref_blocker
