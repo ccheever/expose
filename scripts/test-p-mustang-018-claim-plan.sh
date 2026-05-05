@@ -31,6 +31,34 @@ assert_not_exists() {
     fi
 }
 
+expect_plan_failure() {
+    local label="$1"
+    local expected="$2"
+    shift 2
+    local out
+    local rc
+    local stderr
+
+    out="$TMP_ROOT/$label.out"
+    stderr="$TMP_ROOT/$label.stderr"
+
+    set +e
+    "$REPO_ROOT/scripts/print-p-mustang-018-claim-plan.sh" "$@" >"$out" 2>"$stderr"
+    rc=$?
+    set -e
+
+    if [ "$rc" -eq 0 ]; then
+        echo "FAIL $label: expected non-zero exit" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    if ! grep -Fq "$expected" "$stderr"; then
+        echo "FAIL $label: missing stderr '$expected'" >&2
+        cat "$stderr" >&2
+        exit 1
+    fi
+}
+
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/p-mustang-018-claim-plan-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 OUTPUT="$TMP_ROOT/plan.txt"
@@ -80,5 +108,13 @@ P_MUSTANG_CLAIM_PLAN_NOW_UTC=2026-05-04T15:00:00Z \
 ENV_PLAN="$(cat "$TMP_ROOT/env-now.txt")"
 assert_contains env_since "since_utc=2026-05-04T15:00:00Z" "$ENV_PLAN"
 assert_contains env_expires "expires_utc=2026-05-04T15:30:00Z" "$ENV_PLAN"
+
+expect_plan_failure reversed_window "ERROR: --expires must be after --since." \
+    --since 2026-05-04T15:00:00Z \
+    --expires 2026-05-04T14:59:59Z
+
+expect_plan_failure zero_length_window "ERROR: --expires must be after --since." \
+    --since 2026-05-04T15:00:00Z \
+    --expires 2026-05-04T15:00:00Z
 
 echo "PASS p-mustang-018-claim-plan"

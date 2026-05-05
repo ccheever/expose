@@ -103,6 +103,21 @@ validate_utc() {
     esac
 }
 
+utc_epoch() {
+    local timestamp="$1"
+    local epoch
+
+    if epoch="$(date -u -d "$timestamp" +%s 2>/dev/null)"; then
+        printf '%s\n' "$epoch"
+        return 0
+    fi
+    if epoch="$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$timestamp" +%s 2>/dev/null)"; then
+        printf '%s\n' "$epoch"
+        return 0
+    fi
+    return 1
+}
+
 add_minutes_utc() {
     local since="$1"
     local minutes="$2"
@@ -247,6 +262,19 @@ fi
 
 if ! validate_utc "$EXPIRES"; then
     echo "ERROR: --expires must look like YYYY-MM-DDTHH:MM:SSZ." >&2
+    exit 2
+fi
+
+if ! SINCE_EPOCH="$(utc_epoch "$SINCE")"; then
+    echo "ERROR: --since is not a valid UTC timestamp." >&2
+    exit 2
+fi
+if ! EXPIRES_EPOCH="$(utc_epoch "$EXPIRES")"; then
+    echo "ERROR: --expires is not a valid UTC timestamp." >&2
+    exit 2
+fi
+if [ "$EXPIRES_EPOCH" -le "$SINCE_EPOCH" ]; then
+    echo "ERROR: --expires must be after --since." >&2
     exit 2
 fi
 
