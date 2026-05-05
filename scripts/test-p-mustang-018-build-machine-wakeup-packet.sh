@@ -162,6 +162,9 @@ green_supervisor_progress_stale=missing
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_result=MODULE_BIND_AUDIT_018_RUNNING
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes
 mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY
+mustang_018_review_packet_role_switch_waiting_supplier_values=yes
+mustang_018_review_packet_role_switch_waiting_supplier_active=yes
+mustang_018_review_packet_role_switch_device_links=yes
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_rootfs_bundle=/fixture/p-mustang-rootfs
 d6_rootfs_expected_source_ref=fixture-rootfs-source-ref
@@ -270,6 +273,9 @@ assert_eq remote_green_018_review_gap_count 1 "$(summary_value remote_green_modu
 assert_eq remote_green_018_review_next_result WAIT_FOR_GREEN_REVIEW "$(summary_value remote_green_module_bind_audit_018_review_next_result "$WRAPPER")"
 assert_eq remote_green_018_review_next_candidate p-green-module-bind-audit-018 "$(summary_value remote_green_module_bind_audit_018_review_next_candidate "$WRAPPER")"
 assert_eq remote_green_018_review_phone_authorized no "$(summary_value remote_green_module_bind_audit_018_review_phone_run_authorized "$WRAPPER")"
+assert_eq remote_role_switch_values yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_values "$WRAPPER")"
+assert_eq remote_role_switch_active yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_active "$WRAPPER")"
+assert_eq remote_role_switch_device_links yes "$(summary_value remote_mustang_018_review_packet_role_switch_device_links "$WRAPPER")"
 assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
 assert_eq d6_rootfs_bundle /fixture/p-mustang-rootfs "$(summary_value remote_d6_rootfs_bundle "$WRAPPER")"
 assert_eq d6_rootfs_source fixture-rootfs-source-ref "$(summary_value remote_d6_rootfs_expected_source_ref "$WRAPPER")"
@@ -318,6 +324,7 @@ assert_file_contains packet_d6_rootfs "d6_rootfs_expected_source_ref=fixture-roo
 assert_file_contains packet_d6_gap_unknown "d6_gap_unknown_keys=none" "$PACKET"
 assert_file_contains packet_green_latest "green_module_bind_audit_018_latest_stale=no" "$PACKET"
 assert_file_contains packet_green_review "green_module_bind_audit_018_review_freshness_result=STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY" "$PACKET"
+assert_file_contains packet_role_switch "mustang_018_review_packet_effective_role_switch_waiting_supplier_values=yes" "$PACKET"
 assert_file_contains packet_green_lane "green_lane_status=BLOCKED_TARGET_ABSENT" "$PACKET"
 assert_file_contains packet_blocker_reason "blocker_reason=blocked_by_operator_unavailable_or_missing" "$PACKET"
 assert_file_contains packet_safe_action "safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet" "$PACKET"

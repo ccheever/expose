@@ -104,6 +104,9 @@ green_module_bind_audit_018_review_gap_count=0
 green_module_bind_audit_018_review_next_result=READY_SUPPLIER_DEFER_FOLLOWUP
 green_module_bind_audit_018_review_next_candidate=pixel_role_switch_supplier_bind_followup
 green_module_bind_audit_018_review_phone_run_authorized=no
+mustang_018_review_packet_role_switch_waiting_supplier_values=yes
+mustang_018_review_packet_role_switch_waiting_supplier_active=yes
+mustang_018_review_packet_role_switch_device_links=yes
 summary_file=$PACKET
 EOF
 
@@ -168,6 +171,9 @@ remote_green_module_bind_audit_018_review_gap_count=0
 remote_green_module_bind_audit_018_review_next_result=READY_SUPPLIER_DEFER_FOLLOWUP
 remote_green_module_bind_audit_018_review_next_candidate=pixel_role_switch_supplier_bind_followup
 remote_green_module_bind_audit_018_review_phone_run_authorized=no
+remote_mustang_018_review_packet_role_switch_waiting_supplier_values=yes
+remote_mustang_018_review_packet_role_switch_waiting_supplier_active=yes
+remote_mustang_018_review_packet_role_switch_device_links=yes
 EOF
 
 set +e
@@ -228,6 +234,9 @@ assert_eq current_green_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value re
 assert_eq current_green_stale yes "$(summary_value remote_green_module_bind_audit_018_latest_stale "$OUT_CURRENT")"
 assert_eq current_green_review STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value remote_green_module_bind_audit_018_review_freshness_result "$OUT_CURRENT")"
 assert_eq current_green_next READY_SUPPLIER_DEFER_FOLLOWUP "$(summary_value remote_green_module_bind_audit_018_review_next_result "$OUT_CURRENT")"
+assert_eq current_role_switch_values yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_values "$OUT_CURRENT")"
+assert_eq current_role_switch_active yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_active "$OUT_CURRENT")"
+assert_eq current_role_switch_device_links yes "$(summary_value remote_mustang_018_review_packet_role_switch_device_links "$OUT_CURRENT")"
 assert_eq current_gap_summary yes "$(summary_value local_d6_audit_gap_summary_file_exists "$OUT_CURRENT")"
 assert_eq current_gaps none "$(summary_value freshness_gaps "$OUT_CURRENT")"
 
@@ -250,6 +259,9 @@ assert_eq packet_current_green_lane BLOCKED_TARGET_ABSENT "$(summary_value remot
 assert_eq packet_current_green_latest MODULE_BIND_AUDIT_018_RUNNING "$(summary_value remote_green_module_bind_audit_018_latest_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_stale yes "$(summary_value remote_green_module_bind_audit_018_latest_stale "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_green_review STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY "$(summary_value remote_green_module_bind_audit_018_review_freshness_result "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_role_switch_values yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_values "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_role_switch_active yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_active "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_role_switch_device_links yes "$(summary_value remote_mustang_018_review_packet_role_switch_device_links "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_run_dir "$RUN_DIR" "$(summary_value local_run_dir "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_summary "$PACKET" "$(summary_value local_packet_summary "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_gaps none "$(summary_value freshness_gaps "$OUT_PACKET_CURRENT")"
