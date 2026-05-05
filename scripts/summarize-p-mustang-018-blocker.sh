@@ -173,6 +173,13 @@ build_machine_wakeup_remote_candidate_scan_file="$(field_value mustang_018_build
 build_machine_wakeup_remote_attended_preflight_status="$(field_value mustang_018_build_machine_wakeup_remote_attended_preflight_status final_mustang_018_build_machine_wakeup_remote_attended_preflight_status)"
 build_machine_wakeup_remote_attended_preflight_gap_count="$(field_value mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count final_mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count)"
 build_machine_wakeup_remote_attended_preflight_gaps="$(field_value mustang_018_build_machine_wakeup_remote_attended_preflight_gaps final_mustang_018_build_machine_wakeup_remote_attended_preflight_gaps)"
+build_machine_wakeup_remote_board_claim_blocker_expiries="$(field_value mustang_018_build_machine_wakeup_remote_board_claim_blocker_expiries final_mustang_018_build_machine_wakeup_remote_board_claim_blocker_expiries)"
+build_machine_wakeup_remote_lock_blocker_expiries="$(field_value mustang_018_build_machine_wakeup_remote_lock_blocker_expiries final_mustang_018_build_machine_wakeup_remote_lock_blocker_expiries)"
+build_machine_wakeup_remote_board_claim_blocker_expired_resources="$(field_value mustang_018_build_machine_wakeup_remote_board_claim_blocker_expired_resources final_mustang_018_build_machine_wakeup_remote_board_claim_blocker_expired_resources)"
+build_machine_wakeup_remote_board_claim_blocker_missing_expiry_resources="$(field_value mustang_018_build_machine_wakeup_remote_board_claim_blocker_missing_expiry_resources final_mustang_018_build_machine_wakeup_remote_board_claim_blocker_missing_expiry_resources)"
+build_machine_wakeup_remote_lock_blocker_expired_resources="$(field_value mustang_018_build_machine_wakeup_remote_lock_blocker_expired_resources final_mustang_018_build_machine_wakeup_remote_lock_blocker_expired_resources)"
+build_machine_wakeup_remote_lock_blocker_missing_expiry_resources="$(field_value mustang_018_build_machine_wakeup_remote_lock_blocker_missing_expiry_resources final_mustang_018_build_machine_wakeup_remote_lock_blocker_missing_expiry_resources)"
+build_machine_wakeup_remote_blocking_claims_release_after_utc="$(field_value mustang_018_build_machine_wakeup_remote_blocking_claims_release_after_utc final_mustang_018_build_machine_wakeup_remote_blocking_claims_release_after_utc)"
 preflight_effective_authority=local_status
 preflight_effective_status="$preflight_status"
 preflight_effective_gap_count="$preflight_gap_count"
@@ -391,6 +398,23 @@ for resource in "${lock_resources[@]}"; do
             ;;
     esac
 done
+
+if [ "$preflight_effective_authority" = build_machine_wakeup_wrapper ]; then
+    [ "$build_machine_wakeup_remote_board_claim_blocker_expiries" = missing ] ||
+        board_claim_blocker_expiries="$build_machine_wakeup_remote_board_claim_blocker_expiries"
+    [ "$build_machine_wakeup_remote_lock_blocker_expiries" = missing ] ||
+        lock_blocker_expiries="$build_machine_wakeup_remote_lock_blocker_expiries"
+    [ "$build_machine_wakeup_remote_board_claim_blocker_expired_resources" = missing ] ||
+        board_claim_blocker_expired_resources="$build_machine_wakeup_remote_board_claim_blocker_expired_resources"
+    [ "$build_machine_wakeup_remote_board_claim_blocker_missing_expiry_resources" = missing ] ||
+        board_claim_blocker_missing_expiry_resources="$build_machine_wakeup_remote_board_claim_blocker_missing_expiry_resources"
+    [ "$build_machine_wakeup_remote_lock_blocker_expired_resources" = missing ] ||
+        lock_blocker_expired_resources="$build_machine_wakeup_remote_lock_blocker_expired_resources"
+    [ "$build_machine_wakeup_remote_lock_blocker_missing_expiry_resources" = missing ] ||
+        lock_blocker_missing_expiry_resources="$build_machine_wakeup_remote_lock_blocker_missing_expiry_resources"
+    [ "$build_machine_wakeup_remote_blocking_claims_release_after_utc" = missing ] ||
+        blocking_claims_release_after_utc="$build_machine_wakeup_remote_blocking_claims_release_after_utc"
+fi
 
 if [ "$preflight_effective_status" = READY_FOR_018_ATTENDED_EXECUTE ]; then
     summary_result=READY_FOR_ATTENDED_EXECUTE
