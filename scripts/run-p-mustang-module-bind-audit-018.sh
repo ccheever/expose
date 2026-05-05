@@ -241,6 +241,27 @@ lock_claim_source_ref() {
     awk -F= '$1 == "source_ref" { print substr($0, length($1) + 2); exit }' "$owner_file" 2>/dev/null | trim
 }
 
+lock_claim_expires() {
+    local resource="$1"
+    local owner_file
+    local expires
+
+    owner_file="$(lock_owner_file "$resource")"
+    expires="$(awk -F= '$1 == "expires" || $1 == "expires_utc" { print substr($0, length($1) + 2); exit }' "$owner_file" 2>/dev/null | trim)"
+    if [ -n "$expires" ]; then
+        printf '%s\n' "$expires"
+        return
+    fi
+
+    expires="$(awk -F: 'tolower($1) == "expires" || tolower($1) == "expires_utc" { print $2; exit }' "$owner_file" 2>/dev/null | trim)"
+    if [ -n "$expires" ]; then
+        printf '%s\n' "$expires"
+        return
+    fi
+
+    awk -F'|' 'NF >= 5 { print $5; exit }' "$owner_file" 2>/dev/null | trim
+}
+
 lock_owner_file() {
     local resource="$1"
     local owner_file
@@ -280,14 +301,17 @@ record_lock_claim() {
     local owner_file
     local lane=missing
     local source_ref=missing
+    local expires=missing
 
     owner_file="$(lock_owner_file "$resource")"
     if [ -f "$owner_file" ]; then
         lane="$(lock_claim_lane "$resource")"
         source_ref="$(lock_claim_source_ref "$resource")"
+        expires="$(lock_claim_expires "$resource")"
     fi
     summary_set "lock_${resource}_lane" "${lane:-missing}"
     summary_set "lock_${resource}_source_ref" "${source_ref:-missing}"
+    summary_set "lock_${resource}_expires" "${expires:-missing}"
     summary_set "lock_${resource}_owner_file" "$owner_file"
 }
 
@@ -374,6 +398,9 @@ require_lock_claim() {
     local owner_file
     local lane
     local source_ref
+    local expires
+    local now_epoch
+    local expires_epoch
 
     owner_file="$(lock_owner_file "$resource")"
     if [ ! -f "$owner_file" ]; then
@@ -391,6 +418,31 @@ require_lock_claim() {
         summary_set blocked_expected_lane P-MUSTANG
         summary_set blocked_actual_lane "${lane:-missing}"
         echo "ERROR: --execute requires lock $resource -> P-MUSTANG; got '${lane:-missing}'." >&2
+        exit 2
+    fi
+
+    expires="$(lock_claim_expires "$resource")"
+    if [ -z "$expires" ] || [ "$expires" = "-" ]; then
+        summary_set result BLOCKED_LOCK_EXPIRY_MISSING
+        summary_set blocked_resource "$resource"
+        summary_set blocked_expires "${expires:-missing}"
+        echo "ERROR: --execute requires non-expired lock $resource; expires is '${expires:-missing}'." >&2
+        exit 2
+    fi
+
+    now_epoch="$(date -u +%s)"
+    if ! expires_epoch="$(parse_utc_epoch "$expires")"; then
+        summary_set result BLOCKED_LOCK_EXPIRY_UNPARSEABLE
+        summary_set blocked_resource "$resource"
+        summary_set blocked_expires "$expires"
+        echo "ERROR: Could not parse lock expiry for $resource: $expires" >&2
+        exit 2
+    fi
+    if [ "$expires_epoch" -le "$now_epoch" ]; then
+        summary_set result BLOCKED_LOCK_EXPIRED
+        summary_set blocked_resource "$resource"
+        summary_set blocked_expires "$expires"
+        echo "ERROR: --execute requires current lock $resource; expired at $expires." >&2
         exit 2
     fi
 
