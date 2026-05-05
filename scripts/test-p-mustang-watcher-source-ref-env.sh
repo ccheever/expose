@@ -102,6 +102,11 @@ mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=/tmp/local-wrap
 mustang_018_build_machine_wakeup_local_candidate_scan_file=/tmp/local-retained-candidate-scan.txt
 mustang_018_build_machine_wakeup_remote_claim_plan_evidence=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md
 mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status=present
+mustang_018_build_machine_wakeup_remote_claim_plan_since_utc=2099-01-01T01:00:00Z
+mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc=2099-01-01T01:45:00Z
+mustang_018_build_machine_wakeup_claim_plan_now_utc=2099-01-01T01:05:00Z
+mustang_018_build_machine_wakeup_claim_plan_expiry_status=active
+mustang_018_build_machine_wakeup_claim_plan_apply_policy=rerun_print_claim_plan_after_operator_returns
 mustang_018_build_machine_wakeup_remote_attended_preflight_status=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING
 mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count=17
 mustang_018_build_machine_wakeup_remote_attended_preflight_gaps=operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN
@@ -213,6 +218,11 @@ assert_eq final_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value fi
 assert_eq final_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_claim_plan_evidence_status present "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_remote_claim_plan_since 2099-01-01T01:00:00Z "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_since_utc "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_remote_claim_plan_expires 2099-01-01T01:45:00Z "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_claim_plan_now 2099-01-01T01:05:00Z "$(summary_value final_mustang_018_build_machine_wakeup_claim_plan_now_utc "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_claim_plan_expiry active "$(summary_value final_mustang_018_build_machine_wakeup_claim_plan_expiry_status "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_claim_plan_policy rerun_print_claim_plan_after_operator_returns "$(summary_value final_mustang_018_build_machine_wakeup_claim_plan_apply_policy "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value final_mustang_018_build_machine_wakeup_remote_attended_preflight_status "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_preflight_gap_count 17 "$(summary_value final_mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_preflight_gaps operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN "$(summary_value final_mustang_018_build_machine_wakeup_remote_attended_preflight_gaps "$STATUS_ROOT/latest/summary.txt")"
@@ -253,6 +263,11 @@ assert_eq progress_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value
 assert_eq progress_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_claim_plan_evidence_status present "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_remote_claim_plan_since 2099-01-01T01:00:00Z "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_since_utc "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_remote_claim_plan_expires 2099-01-01T01:45:00Z "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_claim_plan_now 2099-01-01T01:05:00Z "$(summary_value mustang_018_build_machine_wakeup_claim_plan_now_utc "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_claim_plan_expiry active "$(summary_value mustang_018_build_machine_wakeup_claim_plan_expiry_status "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_claim_plan_policy rerun_print_claim_plan_after_operator_returns "$(summary_value mustang_018_build_machine_wakeup_claim_plan_apply_policy "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value mustang_018_build_machine_wakeup_remote_attended_preflight_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_preflight_gap_count 17 "$(summary_value mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_preflight_gaps operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN "$(summary_value mustang_018_build_machine_wakeup_remote_attended_preflight_gaps "$STATUS_ROOT/latest/progress.txt")"
@@ -357,6 +372,11 @@ assert_file_contains env_build_machine_wakeup_local_d6_log P_MUSTANG_018_BUILD_M
 assert_file_contains env_build_machine_wakeup_local_candidate_scan P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_CANDIDATE_SCAN_FILE=/tmp/local-retained-candidate-scan.txt "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_claim_plan_evidence P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_EVIDENCE=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_claim_plan_evidence_status P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_EVIDENCE_STATUS=present "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_remote_claim_plan_since P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_SINCE_UTC=2099-01-01T01:00:00Z "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_remote_claim_plan_expires P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_CLAIM_PLAN_EXPIRES_UTC=2099-01-01T01:45:00Z "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_claim_plan_now P_MUSTANG_018_BUILD_MACHINE_WAKEUP_CLAIM_PLAN_NOW_UTC=2099-01-01T01:05:00Z "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_claim_plan_expiry P_MUSTANG_018_BUILD_MACHINE_WAKEUP_CLAIM_PLAN_EXPIRY_STATUS=active "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_claim_plan_policy P_MUSTANG_018_BUILD_MACHINE_WAKEUP_CLAIM_PLAN_APPLY_POLICY=rerun_print_claim_plan_after_operator_returns "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_preflight_status P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_ATTENDED_PREFLIGHT_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_preflight_gap_count P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_ATTENDED_PREFLIGHT_GAP_COUNT=17 "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_remote_preflight_gaps P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_ATTENDED_PREFLIGHT_GAPS=operator_unavailable,lock_build-machine-adb-server_lane_P-GREEN "$ENV_OUTPUT"
@@ -422,6 +442,9 @@ grep -Fq "mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wake
 grep -Fq "mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_evidence=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status=present" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_since_utc=2099-01-01T01:00:00Z" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_expires_utc=2099-01-01T01:45:00Z" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_claim_plan_expiry_status=active" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_candidate_scan_result=NO_READY_CANDIDATES" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_candidate_scan_scanned=2" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_candidate_scan_ready=0" "$STDOUT"
