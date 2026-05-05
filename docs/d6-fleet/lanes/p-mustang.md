@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-05T01:45:00Z
+Updated: 2026-05-05T01:48:56Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -178,6 +178,7 @@ The current unattended blocker is now precise enough to be useful without waking
 | 2026-05-05T01:25:22Z | watcher Green review candidate stdout | ready, no phone run | `/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20260505T012522Z/local-wrapper-summary.txt` | Watchers now print the remote Green 018 review next result, candidate, and `phone_run_authorized` fields in stdout; refreshed packet source ref `00e53716e8c41af8183cc57d844e04616407c7f5` reports `READY_SUPPLIER_DEFER_FOLLOWUP`, candidate `pixel_role_switch_supplier_bind_followup`, and `phone_run_authorized=no` |
 | 2026-05-05T01:38:59Z | effective preflight blocker summary | blocked, no phone run | `/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20260505T013859Z/local-wrapper-summary.txt` | Blocker summaries now prefer a fresh build-machine wrapper preflight over stale local board rows and retain both raw and effective preflight fields; refreshed source ref `430b5bfd9193936ba410d555d5e45a3f2cb7cb56` reports `source_ref_blocker=no`, effective authority `build_machine_wakeup_wrapper`, blocker reason `blocked_by_other_lane_claims_or_locks`, and D6 still `FAIL_D6_INCOMPLETE`/25 gaps |
 | 2026-05-05T01:44:01Z | watcher effective preflight fields | ready, no phone run | `/tmp/p-mustang-build-machine-watch-facf9a0/latest/summary.txt` | Watchers now publish `final_attended_preflight_effective_*` and progress `attended_preflight_effective_*` fields; post-push source ref `facf9a043cc27c803e7e62d8c0693a491497c4c2` refreshed clean on build-machine, full P-MUSTANG no-device suite passed, and one-shot local/build-machine watchers report effective preflight `BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING`/17 with no Porcelain source-ref blocker |
+| 2026-05-05T01:48:56Z | current completion audit | blocked, D6 incomplete | `docs/d6-fleet/runs/20260505T014856Z-p-mustang-current-completion-audit.md` | Fresh prompt-to-artifact D6 audit at source ref `1cbaf44f9917b4aea59c7fadc9ef002a7f94d12d` still returns `FAIL_D6_INCOMPLETE`, `gap_count=25`, USB verdict `SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW`, and next minimum step `attended_018_module_bind_audit_before_rootfs_persistence` |
 
 ## Risks
 
