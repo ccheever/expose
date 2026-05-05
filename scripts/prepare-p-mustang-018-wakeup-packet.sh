@@ -353,6 +353,8 @@ green_018_review_role_switch_device_links="$(value_or_missing green_module_bind_
 green_018_review_deferred_probe_listed="$(value_or_missing green_module_bind_audit_018_review_deferred_probe_listed "$STATUS_FILE")"
 green_018_review_discriminator_summary="$(value_or_missing green_module_bind_audit_018_review_discriminator_summary "$STATUS_FILE")"
 green_018_review_deferred_probe_detail="$(value_or_missing green_module_bind_audit_018_review_deferred_probe_detail "$STATUS_FILE")"
+green_018_review_deferred_probe_chain_hint="$(value_or_missing green_module_bind_audit_018_review_deferred_probe_chain_hint "$STATUS_FILE")"
+green_018_review_deferred_probe_chain_hint_status="$(value_or_missing green_module_bind_audit_018_review_deferred_probe_chain_hint_status "$STATUS_FILE")"
 green_018_review_waiting_supplier_paths_detail="$(value_or_missing green_module_bind_audit_018_review_waiting_supplier_paths_detail "$STATUS_FILE")"
 green_018_review_waiting_supplier_active_detail="$(value_or_missing green_module_bind_audit_018_review_waiting_supplier_active_detail "$STATUS_FILE")"
 green_018_review_role_switch_waiting_supplier_detail="$(value_or_missing green_module_bind_audit_018_review_role_switch_waiting_supplier_detail "$STATUS_FILE")"
@@ -417,6 +419,8 @@ remote_green_018_review_role_switch_device_links="$(value_or_missing remote_gree
 remote_green_018_review_deferred_probe_listed="$(value_or_missing remote_green_module_bind_audit_018_review_deferred_probe_listed "$BLOCKER_FILE")"
 remote_green_018_review_discriminator_summary="$(value_or_missing remote_green_module_bind_audit_018_review_discriminator_summary "$BLOCKER_FILE")"
 remote_green_018_review_deferred_probe_detail="$(value_or_missing remote_green_module_bind_audit_018_review_deferred_probe_detail "$BLOCKER_FILE")"
+remote_green_018_review_deferred_probe_chain_hint="$(value_or_missing remote_green_module_bind_audit_018_review_deferred_probe_chain_hint "$BLOCKER_FILE")"
+remote_green_018_review_deferred_probe_chain_hint_status="$(value_or_missing remote_green_module_bind_audit_018_review_deferred_probe_chain_hint_status "$BLOCKER_FILE")"
 remote_green_018_review_waiting_supplier_paths_detail="$(value_or_missing remote_green_module_bind_audit_018_review_waiting_supplier_paths_detail "$BLOCKER_FILE")"
 remote_green_018_review_waiting_supplier_active_detail="$(value_or_missing remote_green_module_bind_audit_018_review_waiting_supplier_active_detail "$BLOCKER_FILE")"
 remote_green_018_review_role_switch_waiting_supplier_detail="$(value_or_missing remote_green_module_bind_audit_018_review_role_switch_waiting_supplier_detail "$BLOCKER_FILE")"
@@ -435,6 +439,8 @@ green_018_review_effective_role_switch_device_links="$(value_or_missing green_mo
 green_018_review_effective_deferred_probe_listed="$(value_or_missing green_module_bind_audit_018_review_effective_deferred_probe_listed "$BLOCKER_FILE")"
 green_018_review_effective_discriminator_summary="$(value_or_missing green_module_bind_audit_018_review_effective_discriminator_summary "$BLOCKER_FILE")"
 green_018_review_effective_deferred_probe_detail="$(value_or_missing green_module_bind_audit_018_review_effective_deferred_probe_detail "$BLOCKER_FILE")"
+green_018_review_effective_deferred_probe_chain_hint="$(value_or_missing green_module_bind_audit_018_review_effective_deferred_probe_chain_hint "$BLOCKER_FILE")"
+green_018_review_effective_deferred_probe_chain_hint_status="$(value_or_missing green_module_bind_audit_018_review_effective_deferred_probe_chain_hint_status "$BLOCKER_FILE")"
 green_018_review_effective_waiting_supplier_paths_detail="$(value_or_missing green_module_bind_audit_018_review_effective_waiting_supplier_paths_detail "$BLOCKER_FILE")"
 green_018_review_effective_waiting_supplier_active_detail="$(value_or_missing green_module_bind_audit_018_review_effective_waiting_supplier_active_detail "$BLOCKER_FILE")"
 green_018_review_effective_role_switch_waiting_supplier_detail="$(value_or_missing green_module_bind_audit_018_review_effective_role_switch_waiting_supplier_detail "$BLOCKER_FILE")"
@@ -553,6 +559,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "green_module_bind_audit_018_review_deferred_probe_listed=$green_018_review_deferred_probe_listed"
     echo "green_module_bind_audit_018_review_discriminator_summary=$green_018_review_discriminator_summary"
     echo "green_module_bind_audit_018_review_deferred_probe_detail=$green_018_review_deferred_probe_detail"
+    echo "green_module_bind_audit_018_review_deferred_probe_chain_hint=$green_018_review_deferred_probe_chain_hint"
+    echo "green_module_bind_audit_018_review_deferred_probe_chain_hint_status=$green_018_review_deferred_probe_chain_hint_status"
     echo "green_module_bind_audit_018_review_waiting_supplier_paths_detail=$green_018_review_waiting_supplier_paths_detail"
     echo "green_module_bind_audit_018_review_waiting_supplier_active_detail=$green_018_review_waiting_supplier_active_detail"
     echo "green_module_bind_audit_018_review_role_switch_waiting_supplier_detail=$green_018_review_role_switch_waiting_supplier_detail"
@@ -571,6 +579,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "green_module_bind_audit_018_review_effective_deferred_probe_listed=$green_018_review_effective_deferred_probe_listed"
     echo "green_module_bind_audit_018_review_effective_discriminator_summary=$green_018_review_effective_discriminator_summary"
     echo "green_module_bind_audit_018_review_effective_deferred_probe_detail=$green_018_review_effective_deferred_probe_detail"
+    echo "green_module_bind_audit_018_review_effective_deferred_probe_chain_hint=$green_018_review_effective_deferred_probe_chain_hint"
+    echo "green_module_bind_audit_018_review_effective_deferred_probe_chain_hint_status=$green_018_review_effective_deferred_probe_chain_hint_status"
     echo "green_module_bind_audit_018_review_effective_waiting_supplier_paths_detail=$green_018_review_effective_waiting_supplier_paths_detail"
     echo "green_module_bind_audit_018_review_effective_waiting_supplier_active_detail=$green_018_review_effective_waiting_supplier_active_detail"
     echo "green_module_bind_audit_018_review_effective_role_switch_waiting_supplier_detail=$green_018_review_effective_role_switch_waiting_supplier_detail"
@@ -617,6 +627,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "remote_green_module_bind_audit_018_review_deferred_probe_listed=$remote_green_018_review_deferred_probe_listed"
     echo "remote_green_module_bind_audit_018_review_discriminator_summary=$remote_green_018_review_discriminator_summary"
     echo "remote_green_module_bind_audit_018_review_deferred_probe_detail=$remote_green_018_review_deferred_probe_detail"
+    echo "remote_green_module_bind_audit_018_review_deferred_probe_chain_hint=$remote_green_018_review_deferred_probe_chain_hint"
+    echo "remote_green_module_bind_audit_018_review_deferred_probe_chain_hint_status=$remote_green_018_review_deferred_probe_chain_hint_status"
     echo "remote_green_module_bind_audit_018_review_waiting_supplier_paths_detail=$remote_green_018_review_waiting_supplier_paths_detail"
     echo "remote_green_module_bind_audit_018_review_waiting_supplier_active_detail=$remote_green_018_review_waiting_supplier_active_detail"
     echo "remote_green_module_bind_audit_018_review_role_switch_waiting_supplier_detail=$remote_green_018_review_role_switch_waiting_supplier_detail"
@@ -719,7 +731,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Green 018 latest: \`$green_018_latest_result\`; age \`$green_018_latest_age_seconds\` seconds, stale \`$green_018_latest_stale\` at threshold \`$green_018_latest_stale_threshold_seconds\`, review present \`$green_018_latest_review_present\`, review current \`$green_018_review_current\`
 - Green 018 review freshness: \`$green_018_review_freshness_result\`; next result \`$green_018_review_next_result\`, next candidate \`$green_018_review_next_candidate\`, phone authorized \`$green_018_review_phone_run_authorized\`; discriminator \`$green_018_review_discriminator_summary\`; role-switch supplier values \`$green_018_review_role_switch_waiting_supplier_values\`, active \`$green_018_review_role_switch_waiting_supplier_active\`, device links \`$green_018_review_role_switch_device_links\`
 - Effective Green 018 review: \`$green_018_review_effective_freshness_result\`; next result \`$green_018_review_effective_next_result\`, next candidate \`$green_018_review_effective_next_candidate\`, phone authorized \`$green_018_review_effective_phone_run_authorized\`, discriminator \`$green_018_review_effective_discriminator_summary\`, via \`$green_018_review_effective_authority\`
-- Effective Green 018 evidence details: deferred \`$green_018_review_effective_deferred_probe_detail\`; waiting paths \`$green_018_review_effective_waiting_supplier_paths_detail\`; active suppliers \`$green_018_review_effective_waiting_supplier_active_detail\`; role switch \`$green_018_review_effective_role_switch_waiting_supplier_detail\`; role devices \`$green_018_review_effective_role_switch_device_link_detail\`; devlinks \`$green_018_review_effective_device_link_detail\`; DP altmode \`$green_018_review_effective_dp_altmode_detail\`
+- Effective Green 018 evidence details: deferred \`$green_018_review_effective_deferred_probe_detail\`; deferred chain hint \`$green_018_review_effective_deferred_probe_chain_hint\` / \`$green_018_review_effective_deferred_probe_chain_hint_status\`; waiting paths \`$green_018_review_effective_waiting_supplier_paths_detail\`; active suppliers \`$green_018_review_effective_waiting_supplier_active_detail\`; role switch \`$green_018_review_effective_role_switch_waiting_supplier_detail\`; role devices \`$green_018_review_effective_role_switch_device_link_detail\`; devlinks \`$green_018_review_effective_device_link_detail\`; DP altmode \`$green_018_review_effective_dp_altmode_detail\`
 - P-MUSTANG 018 role-switch review: supplier values \`$review_packet_effective_role_switch_waiting_supplier_values\`, active \`$review_packet_effective_role_switch_waiting_supplier_active\`, device links \`$review_packet_effective_role_switch_device_links\` via \`$review_packet_effective_role_switch_authority\`
 - P-MUSTANG 018 evidence details: deferred \`$review_packet_deferred_probe_detail\`; deferred chain hint \`$review_packet_deferred_probe_chain_hint\` / \`$review_packet_deferred_probe_chain_hint_status\`; waiting paths \`$review_packet_waiting_supplier_paths_detail\`; active suppliers \`$review_packet_waiting_supplier_active_detail\`; role switch \`$review_packet_role_switch_waiting_supplier_detail\`; role devices \`$review_packet_role_switch_device_link_detail\`; devlinks \`$review_packet_device_link_detail\`; DP altmode \`$review_packet_dp_altmode_detail\`
 - D6 audit: \`$d6_audit_result\` / source \`$d6_audit_source_ref\` (\`$d6_audit_source_ref_status\`) / passes \`$d6_audit_pass_count\` / gaps \`$d6_audit_gap_count\`
@@ -753,7 +765,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Green next operator action: \`$green_next_operator_action\`
 - Green supervisor: final \`$green_supervisor_final_result\`, action result \`$green_supervisor_action_result\`, progress stale \`$green_supervisor_progress_stale\`
 - Remote Green 018: latest \`$remote_green_018_latest_result\`, stale \`$remote_green_018_latest_stale\`, review \`$remote_green_018_review_freshness_result\`, next result \`$remote_green_018_review_next_result\`, next candidate \`$remote_green_018_review_next_candidate\`, phone authorized \`$remote_green_018_review_phone_run_authorized\`, discriminator \`$remote_green_018_review_discriminator_summary\`, role-switch supplier values \`$remote_green_018_review_role_switch_waiting_supplier_values\`, active \`$remote_green_018_review_role_switch_waiting_supplier_active\`, device links \`$remote_green_018_review_role_switch_device_links\`
-- Remote Green 018 details: deferred \`$remote_green_018_review_deferred_probe_detail\`; waiting paths \`$remote_green_018_review_waiting_supplier_paths_detail\`; active suppliers \`$remote_green_018_review_waiting_supplier_active_detail\`; role switch \`$remote_green_018_review_role_switch_waiting_supplier_detail\`; role devices \`$remote_green_018_review_role_switch_device_link_detail\`; devlinks \`$remote_green_018_review_device_link_detail\`; DP altmode \`$remote_green_018_review_dp_altmode_detail\`
+- Remote Green 018 details: deferred \`$remote_green_018_review_deferred_probe_detail\`; deferred chain hint \`$remote_green_018_review_deferred_probe_chain_hint\` / \`$remote_green_018_review_deferred_probe_chain_hint_status\`; waiting paths \`$remote_green_018_review_waiting_supplier_paths_detail\`; active suppliers \`$remote_green_018_review_waiting_supplier_active_detail\`; role switch \`$remote_green_018_review_role_switch_waiting_supplier_detail\`; role devices \`$remote_green_018_review_role_switch_device_link_detail\`; devlinks \`$remote_green_018_review_device_link_detail\`; DP altmode \`$remote_green_018_review_dp_altmode_detail\`
 
 ## Files
 
