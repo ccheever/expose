@@ -17,6 +17,12 @@ Options:
   --summary FILE              Local wrapper summary to check.
                               Default: $EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt
   --expected-source-ref REF   Expected current source ref. Default: local git HEAD.
+  --expected-rootfs-source-ref REF
+                              Expected D6 rootfs source ref. Default: current
+                              P-MUSTANG intake default.
+  --expected-rootfs-doc-path PATH
+                              Expected D6 rootfs decision doc. Default:
+                              current P-MUSTANG intake default.
   --allow-unsynced            Do not require sync_remote=yes.
   -h, --help                  Show this help.
 
@@ -24,6 +30,10 @@ Environment:
   EXPOSE_BUILD_ROOT           Build artifact root. Default: $HOME/expose-build.
   P_MUSTANG_EXPECTED_SOURCE_REF
                               Source-ref override for tests.
+  P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF
+                              Rootfs source-ref override for tests.
+  P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH
+                              Rootfs decision-doc override for tests.
   P_MUSTANG_PACKET_NOW_UTC    UTC timestamp override for tests.
 EOF
 }
@@ -33,6 +43,9 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 SUMMARY_FILE="$EXPOSE_BUILD_ROOT/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt"
 EXPECTED_SOURCE_REF="${P_MUSTANG_EXPECTED_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
+EXPECTED_ROOTFS_SOURCE_REF="${P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF:-}"
+EXPECTED_ROOTFS_DOC_PATH="${P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH:-}"
+INTAKE_CHECKER="$SCRIPT_DIR/check-p-mustang-max77759-intake.sh"
 REQUIRE_SYNC_REMOTE=yes
 NOW_UTC="${P_MUSTANG_PACKET_NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 CLAIM_PLAN_APPLY_POLICY=rerun_print_claim_plan_after_operator_returns
@@ -55,6 +68,21 @@ value_or_missing() {
     else
         printf 'missing\n'
     fi
+}
+
+script_default_assignment() {
+    local key="$1"
+    local file="$2"
+
+    awk -F= -v key="$key" '
+        $1 == key {
+            value = substr($0, length(key) + 2)
+            gsub(/^"/, "", value)
+            gsub(/"$/, "", value)
+            print value
+            exit
+        }
+    ' "$file" 2>/dev/null | tr -d '\r'
 }
 
 first_present_value() {
@@ -124,6 +152,16 @@ while [ "$#" -gt 0 ]; do
             EXPECTED_SOURCE_REF="$2"
             shift 2
             ;;
+        --expected-rootfs-source-ref)
+            [ "$#" -ge 2 ] || { echo "ERROR: --expected-rootfs-source-ref requires a value." >&2; exit 2; }
+            EXPECTED_ROOTFS_SOURCE_REF="$2"
+            shift 2
+            ;;
+        --expected-rootfs-doc-path)
+            [ "$#" -ge 2 ] || { echo "ERROR: --expected-rootfs-doc-path requires a value." >&2; exit 2; }
+            EXPECTED_ROOTFS_DOC_PATH="$2"
+            shift 2
+            ;;
         --allow-unsynced)
             REQUIRE_SYNC_REMOTE=no
             shift
@@ -143,6 +181,18 @@ done
 if [ -z "$EXPECTED_SOURCE_REF" ]; then
     EXPECTED_SOURCE_REF=missing
 fi
+if [ -z "$EXPECTED_ROOTFS_SOURCE_REF" ]; then
+    EXPECTED_ROOTFS_SOURCE_REF="$(script_default_assignment DEFAULT_ROOTFS_SOURCE_REF "$INTAKE_CHECKER")"
+fi
+if [ -z "$EXPECTED_ROOTFS_SOURCE_REF" ]; then
+    EXPECTED_ROOTFS_SOURCE_REF=missing
+fi
+if [ -z "$EXPECTED_ROOTFS_DOC_PATH" ]; then
+    EXPECTED_ROOTFS_DOC_PATH="$(script_default_assignment DEFAULT_ROOTFS_DOC_PATH "$INTAKE_CHECKER")"
+fi
+if [ -z "$EXPECTED_ROOTFS_DOC_PATH" ]; then
+    EXPECTED_ROOTFS_DOC_PATH=missing
+fi
 
 if [ ! -f "$SUMMARY_FILE" ]; then
     cat <<EOF
@@ -153,6 +203,8 @@ mutates_board=no
 mutates_locks=no
 summary_file=$SUMMARY_FILE
 expected_source_ref=$EXPECTED_SOURCE_REF
+expected_rootfs_source_ref=$EXPECTED_ROOTFS_SOURCE_REF
+expected_rootfs_doc_path=$EXPECTED_ROOTFS_DOC_PATH
 freshness_gap_count=1
 freshness_gaps=summary_missing
 EOF
@@ -437,6 +489,8 @@ else
     wrapper_source_ref_matches=not_applicable
 fi
 remote_source_ref_matches="$(yn "$remote_source_ref" "$EXPECTED_SOURCE_REF")"
+remote_d6_rootfs_expected_source_ref_matches="$(yn "$remote_d6_rootfs_expected_source_ref" "$EXPECTED_ROOTFS_SOURCE_REF")"
+remote_d6_rootfs_expected_doc_path_matches="$(yn "$remote_d6_rootfs_expected_doc_path" "$EXPECTED_ROOTFS_DOC_PATH")"
 if [ "$summary_kind" = authoritative_packet ] || [ "$REQUIRE_SYNC_REMOTE" = no ] || [ "$sync_remote" = yes ]; then
     sync_remote_ok=yes
 else
@@ -499,6 +553,8 @@ fi
 
 freshness_gaps=""
 [ "$EXPECTED_SOURCE_REF" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" expected_source_ref_missing)"
+[ "$EXPECTED_ROOTFS_SOURCE_REF" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" expected_rootfs_source_ref_missing)"
+[ "$EXPECTED_ROOTFS_DOC_PATH" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" expected_rootfs_doc_path_missing)"
 if [ "$summary_kind" = wrapper ]; then
     [ "$wrapper_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" wrapper_source_ref_mismatch)"
 elif [ "$summary_kind" = authoritative_packet ]; then
@@ -523,6 +579,12 @@ fi
 [ "$remote_d6_rootfs_bundle" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_bundle_missing)"
 [ "$remote_d6_rootfs_expected_source_ref" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_expected_source_ref_missing)"
 [ "$remote_d6_rootfs_expected_doc_path" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_expected_doc_path_missing)"
+if [ "$EXPECTED_ROOTFS_SOURCE_REF" != missing ] && [ "$remote_d6_rootfs_expected_source_ref" != missing ]; then
+    [ "$remote_d6_rootfs_expected_source_ref_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_expected_source_ref_mismatch)"
+fi
+if [ "$EXPECTED_ROOTFS_DOC_PATH" != missing ] && [ "$remote_d6_rootfs_expected_doc_path" != missing ]; then
+    [ "$remote_d6_rootfs_expected_doc_path_matches" = yes ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_expected_doc_path_mismatch)"
+fi
 [ "$remote_d6_gap_summary_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_gap_summary_missing)"
 [ "$remote_candidate_scan_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_candidate_scan_result_missing)"
 [ "$remote_green_018_latest_stale" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_latest_stale_missing)"
@@ -559,10 +621,14 @@ mutates_locks=no
 summary_file=$SUMMARY_FILE
 summary_kind=$summary_kind
 expected_source_ref=$EXPECTED_SOURCE_REF
+expected_rootfs_source_ref=$EXPECTED_ROOTFS_SOURCE_REF
+expected_rootfs_doc_path=$EXPECTED_ROOTFS_DOC_PATH
 wrapper_source_ref=$wrapper_source_ref
 remote_mustang_018_source_ref=$remote_source_ref
 wrapper_source_ref_matches=$wrapper_source_ref_matches
 remote_source_ref_matches=$remote_source_ref_matches
+remote_d6_rootfs_expected_source_ref_matches=$remote_d6_rootfs_expected_source_ref_matches
+remote_d6_rootfs_expected_doc_path_matches=$remote_d6_rootfs_expected_doc_path_matches
 sync_remote=$sync_remote
 sync_remote_required=$REQUIRE_SYNC_REMOTE
 sync_remote_ok=$sync_remote_ok

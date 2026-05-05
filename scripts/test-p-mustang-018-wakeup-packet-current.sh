@@ -35,6 +35,7 @@ OUT_CURRENT="$TMP_ROOT/current.txt"
 OUT_PACKET_CURRENT="$TMP_ROOT/packet-current.txt"
 OUT_STALE="$TMP_ROOT/stale.txt"
 OUT_PACKET_STALE="$TMP_ROOT/packet-stale.txt"
+OUT_ROOTFS_STALE="$TMP_ROOT/rootfs-stale.txt"
 OUT_EXPIRED="$TMP_ROOT/expired.txt"
 OUT_PACKET_EXPIRED="$TMP_ROOT/packet-expired.txt"
 OUT_MISSING="$TMP_ROOT/missing.txt"
@@ -312,41 +313,63 @@ P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$WRAPPER" \
     --expected-source-ref fixture-current-source-ref \
+    --expected-rootfs-source-ref "$ROOTFS_SOURCE_REF" \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
     >"$OUT_CURRENT"
 rc_current=$?
 P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$PACKET" \
     --expected-source-ref fixture-current-source-ref \
+    --expected-rootfs-source-ref "$ROOTFS_SOURCE_REF" \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
     >"$OUT_PACKET_CURRENT"
 rc_packet_current=$?
 P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$WRAPPER" \
     --expected-source-ref fixture-newer-source-ref \
+    --expected-rootfs-source-ref "$ROOTFS_SOURCE_REF" \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
     >"$OUT_STALE"
 rc_stale=$?
 P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$PACKET" \
     --expected-source-ref fixture-newer-source-ref \
+    --expected-rootfs-source-ref "$ROOTFS_SOURCE_REF" \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
     >"$OUT_PACKET_STALE"
 rc_packet_stale=$?
+P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:15:00Z \
+"$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
+    --summary "$WRAPPER" \
+    --expected-source-ref fixture-current-source-ref \
+    --expected-rootfs-source-ref fixture-newer-rootfs-source-ref \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
+    >"$OUT_ROOTFS_STALE"
+rc_rootfs_stale=$?
 P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:32:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$WRAPPER" \
     --expected-source-ref fixture-current-source-ref \
+    --expected-rootfs-source-ref "$ROOTFS_SOURCE_REF" \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
     >"$OUT_EXPIRED"
 rc_expired=$?
 P_MUSTANG_PACKET_NOW_UTC=2099-01-01T01:32:00Z \
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$PACKET" \
     --expected-source-ref fixture-current-source-ref \
+    --expected-rootfs-source-ref "$ROOTFS_SOURCE_REF" \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
     >"$OUT_PACKET_EXPIRED"
 rc_packet_expired=$?
 "$REPO_ROOT/scripts/check-p-mustang-018-wakeup-packet-current.sh" \
     --summary "$TMP_ROOT/missing-summary.txt" \
     --expected-source-ref fixture-current-source-ref \
+    --expected-rootfs-source-ref "$ROOTFS_SOURCE_REF" \
+    --expected-rootfs-doc-path "$ROOTFS_DOC" \
     >"$OUT_MISSING"
 rc_missing=$?
 set -e
@@ -357,6 +380,10 @@ assert_eq current_kind wrapper "$(summary_value summary_kind "$OUT_CURRENT")"
 assert_eq current_phone no "$(summary_value phone_run_authorized "$OUT_CURRENT")"
 assert_eq current_wrapper_match yes "$(summary_value wrapper_source_ref_matches "$OUT_CURRENT")"
 assert_eq current_remote_match yes "$(summary_value remote_source_ref_matches "$OUT_CURRENT")"
+assert_eq current_expected_rootfs_source "$ROOTFS_SOURCE_REF" "$(summary_value expected_rootfs_source_ref "$OUT_CURRENT")"
+assert_eq current_expected_rootfs_doc "$ROOTFS_DOC" "$(summary_value expected_rootfs_doc_path "$OUT_CURRENT")"
+assert_eq current_rootfs_source_match yes "$(summary_value remote_d6_rootfs_expected_source_ref_matches "$OUT_CURRENT")"
+assert_eq current_rootfs_doc_match yes "$(summary_value remote_d6_rootfs_expected_doc_path_matches "$OUT_CURRENT")"
 assert_eq current_sync yes "$(summary_value sync_remote_ok "$OUT_CURRENT")"
 assert_eq current_remote_d6_keys manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_audit_gap_keys "$OUT_CURRENT")"
 assert_eq current_effective_preflight_authority build_machine_wakeup_wrapper "$(summary_value remote_mustang_018_attended_preflight_effective_authority "$OUT_CURRENT")"
@@ -431,6 +458,10 @@ assert_eq packet_current_result CURRENT "$(summary_value packet_freshness_result
 assert_eq packet_current_kind authoritative_packet "$(summary_value summary_kind "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_wrapper_match not_applicable "$(summary_value wrapper_source_ref_matches "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_match yes "$(summary_value remote_source_ref_matches "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_expected_rootfs_source "$ROOTFS_SOURCE_REF" "$(summary_value expected_rootfs_source_ref "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_expected_rootfs_doc "$ROOTFS_DOC" "$(summary_value expected_rootfs_doc_path "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_rootfs_source_match yes "$(summary_value remote_d6_rootfs_expected_source_ref_matches "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_rootfs_doc_match yes "$(summary_value remote_d6_rootfs_expected_doc_path_matches "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_sync yes "$(summary_value sync_remote_ok "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_wrapper_result REMOTE_PACKET_BLOCKED "$(summary_value wrapper_result "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_packet BLOCKED_OPERATOR_OR_CLAIMS "$(summary_value remote_packet_result "$OUT_PACKET_CURRENT")"
@@ -501,6 +532,12 @@ assert_eq packet_stale_result STALE_OR_INCOMPLETE "$(summary_value packet_freshn
 assert_eq packet_stale_wrapper_match not_applicable "$(summary_value wrapper_source_ref_matches "$OUT_PACKET_STALE")"
 assert_eq packet_stale_remote_match no "$(summary_value remote_source_ref_matches "$OUT_PACKET_STALE")"
 assert_eq packet_stale_gaps remote_source_ref_mismatch "$(summary_value freshness_gaps "$OUT_PACKET_STALE")"
+
+assert_eq rootfs_stale_rc 3 "$rc_rootfs_stale"
+assert_eq rootfs_stale_result STALE_OR_INCOMPLETE "$(summary_value packet_freshness_result "$OUT_ROOTFS_STALE")"
+assert_eq rootfs_stale_source_match no "$(summary_value remote_d6_rootfs_expected_source_ref_matches "$OUT_ROOTFS_STALE")"
+assert_eq rootfs_stale_doc_match yes "$(summary_value remote_d6_rootfs_expected_doc_path_matches "$OUT_ROOTFS_STALE")"
+assert_eq rootfs_stale_gaps remote_d6_rootfs_expected_source_ref_mismatch "$(summary_value freshness_gaps "$OUT_ROOTFS_STALE")"
 
 assert_eq expired_rc 3 "$rc_expired"
 assert_eq expired_result STALE_OR_INCOMPLETE "$(summary_value packet_freshness_result "$OUT_EXPIRED")"

@@ -364,7 +364,7 @@ assert_eq remote_green_lane_status BLOCKED_TARGET_ABSENT "$(summary_value remote
 assert_eq remote_green_next_operator_action connect_green_to_build_machine_or_enter_bootloader "$(summary_value remote_green_next_operator_action "$WRAPPER")"
 assert_eq freshness_rc 3 "$(summary_value local_freshness_check_exit_code "$WRAPPER")"
 assert_eq freshness_result STALE_OR_INCOMPLETE "$(summary_value local_packet_freshness_result "$WRAPPER")"
-assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes "$(summary_value local_packet_freshness_gaps "$WRAPPER")"
+assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes,remote_d6_rootfs_expected_source_ref_mismatch "$(summary_value local_packet_freshness_gaps "$WRAPPER")"
 
 [ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
