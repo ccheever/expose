@@ -310,6 +310,12 @@ run_remote_review_packet() {
         next_action \
         board_review_required \
         phone_run_authorized \
+        tcpm_debug_mux_host \
+        tcpm_debug_pd_traffic \
+        tcpm_debug_usb_comm_false \
+        tcpm_debug_usb_comm_true \
+        tcpc_regmap_present \
+        tcpc_regmap_range_0_95 \
         power_refresh_fields_present \
         regulator_class_present \
         regulator_2_present \

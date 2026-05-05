@@ -257,6 +257,12 @@ write_mustang_summary() {
         echo "post_run_review_packet_next_candidate=pixel_role_switch_supplier_bind_followup"
         echo "post_run_review_packet_next_action=board_review_then_prepare_supplier_or_devlink_one_delta_payload"
         echo "post_run_review_packet_phone_run_authorized=no"
+        echo "post_run_review_packet_tcpm_debug_mux_host=yes"
+        echo "post_run_review_packet_tcpm_debug_pd_traffic=yes"
+        echo "post_run_review_packet_tcpm_debug_usb_comm_false=yes"
+        echo "post_run_review_packet_tcpm_debug_usb_comm_true=no"
+        echo "post_run_review_packet_tcpc_regmap_present=yes"
+        echo "post_run_review_packet_tcpc_regmap_range_0_95=yes"
         echo "post_run_review_packet_power_refresh_fields_present=yes"
         echo "post_run_review_packet_regulator_class_present=no"
         echo "post_run_review_packet_regulator_2_present=no"
@@ -472,6 +478,12 @@ run_case() {
     local actual_review_packet_result
     local actual_review_packet_next_candidate
     local actual_review_packet_phone_run_authorized
+    local actual_review_packet_tcpm_debug_mux_host
+    local actual_review_packet_tcpm_debug_pd_traffic
+    local actual_review_packet_tcpm_debug_usb_comm_false
+    local actual_review_packet_tcpm_debug_usb_comm_true
+    local actual_review_packet_tcpc_regmap_present
+    local actual_review_packet_tcpc_regmap_range_0_95
     local actual_review_packet_power_refresh_fields_present
     local actual_review_packet_regulator_class_present
     local actual_review_packet_tcpm_power_uevent_present
@@ -554,6 +566,12 @@ run_case() {
     actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
     actual_review_packet_next_candidate="$(summary_value mustang_018_review_packet_next_candidate "$status_file")"
     actual_review_packet_phone_run_authorized="$(summary_value mustang_018_review_packet_phone_run_authorized "$status_file")"
+    actual_review_packet_tcpm_debug_mux_host="$(summary_value mustang_018_review_packet_tcpm_debug_mux_host "$status_file")"
+    actual_review_packet_tcpm_debug_pd_traffic="$(summary_value mustang_018_review_packet_tcpm_debug_pd_traffic "$status_file")"
+    actual_review_packet_tcpm_debug_usb_comm_false="$(summary_value mustang_018_review_packet_tcpm_debug_usb_comm_false "$status_file")"
+    actual_review_packet_tcpm_debug_usb_comm_true="$(summary_value mustang_018_review_packet_tcpm_debug_usb_comm_true "$status_file")"
+    actual_review_packet_tcpc_regmap_present="$(summary_value mustang_018_review_packet_tcpc_regmap_present "$status_file")"
+    actual_review_packet_tcpc_regmap_range_0_95="$(summary_value mustang_018_review_packet_tcpc_regmap_range_0_95 "$status_file")"
     actual_review_packet_power_refresh_fields_present="$(summary_value mustang_018_review_packet_power_refresh_fields_present "$status_file")"
     actual_review_packet_regulator_class_present="$(summary_value mustang_018_review_packet_regulator_class_present "$status_file")"
     actual_review_packet_tcpm_power_uevent_present="$(summary_value mustang_018_review_packet_tcpm_power_uevent_present "$status_file")"
@@ -614,6 +632,12 @@ run_case() {
     assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
     assert_eq "$name review packet next candidate" pixel_role_switch_supplier_bind_followup "$actual_review_packet_next_candidate"
     assert_eq "$name review packet phone authorization" no "$actual_review_packet_phone_run_authorized"
+    assert_eq "$name review packet tcpm mux host" yes "$actual_review_packet_tcpm_debug_mux_host"
+    assert_eq "$name review packet tcpm pd traffic" yes "$actual_review_packet_tcpm_debug_pd_traffic"
+    assert_eq "$name review packet tcpm usb comm false" yes "$actual_review_packet_tcpm_debug_usb_comm_false"
+    assert_eq "$name review packet tcpm usb comm true" no "$actual_review_packet_tcpm_debug_usb_comm_true"
+    assert_eq "$name review packet tcpc regmap" yes "$actual_review_packet_tcpc_regmap_present"
+    assert_eq "$name review packet tcpc regmap range" yes "$actual_review_packet_tcpc_regmap_range_0_95"
     assert_eq "$name review packet power fields" yes "$actual_review_packet_power_refresh_fields_present"
     assert_eq "$name review packet regulator class" no "$actual_review_packet_regulator_class_present"
     assert_eq "$name review packet tcpm uevent" no "$actual_review_packet_tcpm_power_uevent_present"
