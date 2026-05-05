@@ -37,22 +37,31 @@ and the corresponding `final_...` summary fields and
 `P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_CHECKLIST_*` status-change
 environment variables.
 
-## Current Handoff Artifacts
+## Current Handoff Procedure
 
-The current source ref is
-`9d95464d3eb72d92525d64e81613bdc2d812f7e5`.
+This note is repo-tracked, so publishing or revising it advances `main` and
+changes the source ref that P-MUSTANG's source-ref guards expect. Treat exact
+packet directories as live artifacts, not as fixed documentation facts. After
+any later doc-only commit, refresh the no-device handoff chain in this order:
 
-Fresh no-device artifacts:
-
-```text
-dry_run_summary=/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/20260505T090150Z/summary.txt
-build_machine_wakeup_summary=/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/20260505T090228Z/local-wrapper-summary.txt
-local_wakeup_summary=/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets/20260505T090251Z/summary.txt
-local_watcher_summary=/tmp/p-mustang-local-watch-checklist-9d95464/20260505T090323Z/summary.txt
-build_machine_watcher_summary=/tmp/p-mustang-build-watch-checklist-9d95464/20260505T090323Z/summary.txt
+```sh
+./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh
+./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote
+./scripts/prepare-p-mustang-018-wakeup-packet.sh
+./scripts/check-p-mustang-018-wakeup-packet-current.sh \
+  --summary /Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets/latest/summary.txt
+./scripts/check-p-mustang-lane-status.sh
 ```
 
-Selected current fields:
+Use the latest summaries under:
+
+```text
+/home/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-module-bind-audit-018-runs/latest/summary.txt
+/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-build-machine-wakeup-packets/latest/local-wrapper-summary.txt
+/Users/ccheever/expose-build/firmware/pixel-10-pro-xl/p-mustang-018-wakeup-packets/latest/summary.txt
+```
+
+The expected selected fields after refresh are:
 
 ```text
 mustang_018_result=DRY_RUN_READY_FOR_CLAIMED_ATTENDED_EXECUTE
