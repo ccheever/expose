@@ -58,6 +58,54 @@ is_utc_like() {
     esac
 }
 
+parse_utc_epoch() {
+    local timestamp="$1"
+
+    date -u -d "$timestamp" +%s 2>/dev/null && return 0
+    date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$timestamp" +%s 2>/dev/null && return 0
+    return 1
+}
+
+utc_is_expired() {
+    local timestamp="$1"
+    local expires_epoch
+
+    is_utc_like "$timestamp" || return 1
+    expires_epoch="$(parse_utc_epoch "$timestamp")" || return 1
+    [ "$expires_epoch" -le "$NOW_EPOCH" ]
+}
+
+append_expired_resources_from_expiries() {
+    local current="$1"
+    local expiries="$2"
+    local entry
+    local resource
+    local expires
+    local -a expiry_entries
+
+    case "$current" in
+        ''|none|missing) current="" ;;
+    esac
+    case "$expiries" in
+        ''|none|missing)
+            printf '%s\n' "$current"
+            return
+            ;;
+    esac
+
+    IFS=, read -r -a expiry_entries <<<"$expiries"
+    for entry in "${expiry_entries[@]}"; do
+        resource="${entry%%:*}"
+        expires="${entry#*:}"
+        [ -n "$resource" ] && [ "$resource" != "$entry" ] || continue
+        if utc_is_expired "$expires"; then
+            current="$(append_csv_unique "$current" "$resource")"
+        fi
+    done
+
+    printf '%s\n' "$current"
+}
+
 max_utc_value() {
     local current="$1"
     local value="$2"
@@ -93,6 +141,7 @@ field_value() {
     fi
 }
 
+NOW_EPOCH="$(date -u +%s)"
 lane_status="$(field_value lane_status final_lane_status)"
 next_action="$(field_value next_p_mustang_action final_next_p_mustang_action)"
 preflight_status="$(field_value mustang_018_attended_preflight_status final_mustang_018_attended_preflight_status)"
@@ -435,6 +484,9 @@ for resource in "${board_resources[@]}"; do
             if is_utc_like "$expires"; then
                 board_claim_blocker_expiries="$(append_csv_unique "$board_claim_blocker_expiries" "$resource:$expires")"
                 blocking_claims_release_after_utc="$(max_utc_value "$blocking_claims_release_after_utc" "$expires")"
+                if utc_is_expired "$expires"; then
+                    board_claim_blocker_expired_resources="$(append_csv_unique "$board_claim_blocker_expired_resources" "$resource")"
+                fi
             fi
             ;;
     esac
@@ -459,6 +511,9 @@ for resource in "${lock_resources[@]}"; do
             if is_utc_like "$expires"; then
                 lock_blocker_expiries="$(append_csv_unique "$lock_blocker_expiries" "$resource:$expires")"
                 blocking_claims_release_after_utc="$(max_utc_value "$blocking_claims_release_after_utc" "$expires")"
+                if utc_is_expired "$expires"; then
+                    lock_blocker_expired_resources="$(append_csv_unique "$lock_blocker_expired_resources" "$resource")"
+                fi
             fi
             ;;
     esac
@@ -486,6 +541,8 @@ if [ "$preflight_effective_authority" = build_machine_wakeup_wrapper ]; then
     [ "$build_machine_wakeup_remote_blocking_claims_release_after_utc" = missing ] ||
         blocking_claims_release_after_utc="$build_machine_wakeup_remote_blocking_claims_release_after_utc"
 fi
+board_claim_blocker_expired_resources="$(append_expired_resources_from_expiries "$board_claim_blocker_expired_resources" "$board_claim_blocker_expiries")"
+lock_blocker_expired_resources="$(append_expired_resources_from_expiries "$lock_blocker_expired_resources" "$lock_blocker_expiries")"
 
 if [ "$preflight_effective_status" = READY_FOR_018_ATTENDED_EXECUTE ]; then
     summary_result=READY_FOR_ATTENDED_EXECUTE
