@@ -68,6 +68,8 @@ assert_contains owner_source_ref "source_ref=fixture-source-ref" "$PLAN"
 assert_contains owner_resource "resource=build-machine-usb-p-mustang" "$PLAN"
 assert_contains owner_evidence "evidence=$CLAIM_EVIDENCE" "$PLAN"
 assert_contains lock_root "mkdir -p '$LOCK_ROOT'" "$PLAN"
+assert_contains usb_lock_dir "mkdir '$LOCK_ROOT/build-machine-usb-p-mustang.lock'" "$PLAN"
+assert_contains usb_lock_owner "cat > '$LOCK_ROOT/build-machine-usb-p-mustang.lock/owner'" "$PLAN"
 assert_contains preflight "preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE" "$PLAN"
 assert_contains execute "execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$PLAN"
 

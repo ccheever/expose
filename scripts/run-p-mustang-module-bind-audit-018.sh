@@ -259,7 +259,7 @@ lock_owner_file() {
         fi
     done
 
-    printf '%s\n' "$LOCK_ROOT/$resource/owner"
+    printf '%s\n' "$LOCK_ROOT/$resource.lock/owner"
 }
 
 record_board_claim() {
