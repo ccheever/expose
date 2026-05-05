@@ -449,6 +449,8 @@ review_packet_effective_role_switch_waiting_supplier_values="$(value_or_missing 
 review_packet_effective_role_switch_waiting_supplier_active="$(value_or_missing mustang_018_review_packet_effective_role_switch_waiting_supplier_active "$BLOCKER_FILE")"
 review_packet_effective_role_switch_device_links="$(value_or_missing mustang_018_review_packet_effective_role_switch_device_links "$BLOCKER_FILE")"
 review_packet_deferred_probe_detail="$(value_or_missing mustang_018_review_packet_deferred_probe_detail "$BLOCKER_FILE")"
+review_packet_deferred_probe_chain_hint="$(value_or_missing mustang_018_review_packet_deferred_probe_chain_hint "$BLOCKER_FILE")"
+review_packet_deferred_probe_chain_hint_status="$(value_or_missing mustang_018_review_packet_deferred_probe_chain_hint_status "$BLOCKER_FILE")"
 review_packet_waiting_supplier_paths_detail="$(value_or_missing mustang_018_review_packet_waiting_supplier_paths_detail "$BLOCKER_FILE")"
 review_packet_waiting_supplier_active_detail="$(value_or_missing mustang_018_review_packet_waiting_supplier_active_detail "$BLOCKER_FILE")"
 review_packet_role_switch_waiting_supplier_detail="$(value_or_missing mustang_018_review_packet_role_switch_waiting_supplier_detail "$BLOCKER_FILE")"
@@ -629,6 +631,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "mustang_018_review_packet_effective_role_switch_waiting_supplier_active=$review_packet_effective_role_switch_waiting_supplier_active"
     echo "mustang_018_review_packet_effective_role_switch_device_links=$review_packet_effective_role_switch_device_links"
     echo "mustang_018_review_packet_deferred_probe_detail=$review_packet_deferred_probe_detail"
+    echo "mustang_018_review_packet_deferred_probe_chain_hint=$review_packet_deferred_probe_chain_hint"
+    echo "mustang_018_review_packet_deferred_probe_chain_hint_status=$review_packet_deferred_probe_chain_hint_status"
     echo "mustang_018_review_packet_waiting_supplier_paths_detail=$review_packet_waiting_supplier_paths_detail"
     echo "mustang_018_review_packet_waiting_supplier_active_detail=$review_packet_waiting_supplier_active_detail"
     echo "mustang_018_review_packet_role_switch_waiting_supplier_detail=$review_packet_role_switch_waiting_supplier_detail"
@@ -717,7 +721,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Effective Green 018 review: \`$green_018_review_effective_freshness_result\`; next result \`$green_018_review_effective_next_result\`, next candidate \`$green_018_review_effective_next_candidate\`, phone authorized \`$green_018_review_effective_phone_run_authorized\`, discriminator \`$green_018_review_effective_discriminator_summary\`, via \`$green_018_review_effective_authority\`
 - Effective Green 018 evidence details: deferred \`$green_018_review_effective_deferred_probe_detail\`; waiting paths \`$green_018_review_effective_waiting_supplier_paths_detail\`; active suppliers \`$green_018_review_effective_waiting_supplier_active_detail\`; role switch \`$green_018_review_effective_role_switch_waiting_supplier_detail\`; role devices \`$green_018_review_effective_role_switch_device_link_detail\`; devlinks \`$green_018_review_effective_device_link_detail\`; DP altmode \`$green_018_review_effective_dp_altmode_detail\`
 - P-MUSTANG 018 role-switch review: supplier values \`$review_packet_effective_role_switch_waiting_supplier_values\`, active \`$review_packet_effective_role_switch_waiting_supplier_active\`, device links \`$review_packet_effective_role_switch_device_links\` via \`$review_packet_effective_role_switch_authority\`
-- P-MUSTANG 018 evidence details: deferred \`$review_packet_deferred_probe_detail\`; waiting paths \`$review_packet_waiting_supplier_paths_detail\`; active suppliers \`$review_packet_waiting_supplier_active_detail\`; role switch \`$review_packet_role_switch_waiting_supplier_detail\`; role devices \`$review_packet_role_switch_device_link_detail\`; devlinks \`$review_packet_device_link_detail\`; DP altmode \`$review_packet_dp_altmode_detail\`
+- P-MUSTANG 018 evidence details: deferred \`$review_packet_deferred_probe_detail\`; deferred chain hint \`$review_packet_deferred_probe_chain_hint\` / \`$review_packet_deferred_probe_chain_hint_status\`; waiting paths \`$review_packet_waiting_supplier_paths_detail\`; active suppliers \`$review_packet_waiting_supplier_active_detail\`; role switch \`$review_packet_role_switch_waiting_supplier_detail\`; role devices \`$review_packet_role_switch_device_link_detail\`; devlinks \`$review_packet_device_link_detail\`; DP altmode \`$review_packet_dp_altmode_detail\`
 - D6 audit: \`$d6_audit_result\` / source \`$d6_audit_source_ref\` (\`$d6_audit_source_ref_status\`) / passes \`$d6_audit_pass_count\` / gaps \`$d6_audit_gap_count\`
 - D6 rootfs bundle: \`$d6_rootfs_bundle\`; expected source \`$d6_rootfs_expected_source_ref\`, doc \`$d6_rootfs_expected_doc_path\`
 - D6 gap keys: \`$d6_audit_gap_keys\`

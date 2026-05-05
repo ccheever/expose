@@ -331,6 +331,8 @@ run_remote_review_packet() {
         usb_voltage_current_present \
         tcpm_voltage_current_present \
         deferred_probe_detail \
+        deferred_probe_chain_hint \
+        deferred_probe_chain_hint_status \
         waiting_supplier_paths_detail \
         waiting_supplier_active_detail \
         role_switch_waiting_supplier_detail \

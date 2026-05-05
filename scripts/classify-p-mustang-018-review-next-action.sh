@@ -98,6 +98,29 @@ role_switch_device_link_detail="$(value_or_none role_switch_device_link_detail)"
 device_link_detail="$(value_or_none device_link_detail)"
 dp_altmode_detail="$(value_or_none dp_altmode_detail)"
 
+detail_has() {
+    case "$deferred_probe_detail" in
+        *"$1"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+deferred_probe_chain_hint=none
+deferred_probe_chain_hint_status=not_applicable
+if [ "$deferred_probe_listed" = yes ] || [ "$deferred_probe_detail" != none ]; then
+    deferred_probe_chain_hint=generic_deferred_probe
+    deferred_probe_chain_hint_status=generic
+    if { detail_has "goog_usb_role_sw" || detail_has "google-usb-role-sw"; } &&
+        detail_has "eusb-role-sw" &&
+        detail_has "max77759tcpc-spmi" &&
+        detail_has "Downstream phy mux" &&
+        detail_has "dwc3-google" &&
+        detail_has "dwc3_drd_sw"; then
+        deferred_probe_chain_hint=pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe
+        deferred_probe_chain_hint_status=match
+    fi
+fi
+
 power_refresh_fields_present=no
 if [ "$regulator_class_present" != missing ] ||
     [ "$regulator_2_present" != missing ] ||
@@ -167,7 +190,11 @@ if [ "$review_result" = PASS_018_BIND_AUDIT_CLASSIFIED ] && [ "$gap_count" = 0 ]
     elif yes_value deferred_probe_listed; then
         next_result=READY_SUPPLIER_DEFER_FOLLOWUP
         next_candidate=pixel_deferred_probe_bind_followup
-        next_action=board_review_then_prepare_deferred_probe_or_devlink_one_delta_payload
+        if [ "$deferred_probe_chain_hint_status" = match ]; then
+            next_action=board_review_then_prepare_eusb_role_sw_max77759_dwc3_drd_sw_one_delta_payload
+        else
+            next_action=board_review_then_prepare_deferred_probe_or_devlink_one_delta_payload
+        fi
     elif [ "$power_refresh_fields_present" = yes ] &&
         { [ "$regulator_class_present" = no ] ||
             [ "$regulator_2_present" = no ] ||
@@ -258,6 +285,8 @@ tcpm_power_uevent_present=$tcpm_power_uevent_present
 usb_voltage_current_present=$usb_voltage_current_present
 tcpm_voltage_current_present=$tcpm_voltage_current_present
 deferred_probe_detail=$deferred_probe_detail
+deferred_probe_chain_hint=$deferred_probe_chain_hint
+deferred_probe_chain_hint_status=$deferred_probe_chain_hint_status
 waiting_supplier_paths_detail=$waiting_supplier_paths_detail
 waiting_supplier_active_detail=$waiting_supplier_active_detail
 role_switch_waiting_supplier_detail=$role_switch_waiting_supplier_detail

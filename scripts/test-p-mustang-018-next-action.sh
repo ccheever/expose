@@ -120,6 +120,69 @@ expect_deferred_probe_followup() {
 
 expect_deferred_probe_followup
 
+expect_green_deferred_probe_chain_hint() {
+    local name=green_deferred_probe_chain_hint
+    local log="$TMP_ROOT/$name.review.txt"
+    local out="$TMP_ROOT/$name.out"
+    local rc
+
+    cat >"$log" <<'EOF'
+result=PASS_018_BIND_AUDIT_CLASSIFIED
+gap_count=0
+verdict=BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN
+marker_done=yes
+gcpm_present=yes
+tcpm_present=yes
+max77759_bind_present=yes
+xhci_present=no
+downstream=no
+hid=no
+input=no
+tcpm_debug_log_present=yes
+usb_comm_true=no
+deferred_probe_listed=yes
+waiting_supplier_active=no
+dp_altmode_active=yes
+role_switch_waiting_supplier_values=no
+role_switch_waiting_supplier_active=no
+role_switch_device_links=yes
+deferred_probe_detail=kmsg-defer:google-usb-role-sw goog_usb_role_sw: probe deferred due to eusb-role-sw device is not ready; kmsg-defer:max77759tcpc-spmi spmi-max77759tcpc: Downstream phy mux not found, deferring probe; kmsg-defer:dwc3-google c450000.usb3: probe deferred due to dwc3_drd_sw is not ready
+waiting_supplier_paths_detail=none
+waiting_supplier_active_detail=none
+role_switch_waiting_supplier_detail=none
+role_switch_device_link_detail=role-tcpc-device-t8:../../../0-04
+device_link_detail=none
+dp_altmode_detail=mode1-active-t8:yes; dp-enabled-t8:N
+EOF
+
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" "$log" >"$out"
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL $name rc expected=0 actual=$rc" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    for expected in \
+        "next_result=READY_SUPPLIER_DEFER_FOLLOWUP" \
+        "next_candidate=pixel_deferred_probe_bind_followup" \
+        "next_action=board_review_then_prepare_eusb_role_sw_max77759_dwc3_drd_sw_one_delta_payload" \
+        "deferred_probe_chain_hint=pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe" \
+        "deferred_probe_chain_hint_status=match"
+    do
+        if ! grep -qx "$expected" "$out"; then
+            echo "FAIL $name missing $expected" >&2
+            cat "$out" >&2
+            exit 1
+        fi
+    done
+    echo "PASS $name chain_hint=match"
+}
+
+expect_green_deferred_probe_chain_hint
+
 expect_role_switch_fields() {
     local name=role_switch_supplier_fields
     local log="$TMP_ROOT/$name.review.txt"

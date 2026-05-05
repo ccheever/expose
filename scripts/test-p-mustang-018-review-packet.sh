@@ -144,6 +144,16 @@ if [ "$(summary_value deferred_probe_detail "$SUPPLIER_PACKET")" != "devices-def
     cat "$SUPPLIER_PACKET" >&2
     exit 1
 fi
+if [ "$(summary_value deferred_probe_chain_hint "$SUPPLIER_PACKET")" != generic_deferred_probe ]; then
+    echo "FAIL supplier_followup deferred_probe_chain_hint mismatch" >&2
+    cat "$SUPPLIER_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value deferred_probe_chain_hint_status "$SUPPLIER_PACKET")" != generic ]; then
+    echo "FAIL supplier_followup deferred_probe_chain_hint_status mismatch" >&2
+    cat "$SUPPLIER_PACKET" >&2
+    exit 1
+fi
 
 expect_packet role_switch_summary 0 READY_SUPPLIER_DEFER_FOLLOWUP 0 \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no no yes no yes yes yes yes yes yes yes yes yes yes
