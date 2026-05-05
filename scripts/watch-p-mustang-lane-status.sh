@@ -190,6 +190,11 @@ write_progress() {
         echo "mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_result=${last_remote_green_018_review_next_result:-missing}"
         echo "mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate=${last_remote_green_018_review_next_candidate:-missing}"
         echo "mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_phone_run_authorized=${last_remote_green_018_review_phone_run_authorized:-missing}"
+        echo "green_module_bind_audit_018_review_effective_authority=${last_green_018_review_effective_authority:-missing}"
+        echo "green_module_bind_audit_018_review_effective_next_result=${last_green_018_review_effective_next_result:-missing}"
+        echo "green_module_bind_audit_018_review_effective_next_candidate=${last_green_018_review_effective_next_candidate:-missing}"
+        echo "green_module_bind_audit_018_review_effective_phone_run_authorized=${last_green_018_review_effective_phone_run_authorized:-missing}"
+        echo "green_module_bind_audit_018_review_effective_discriminator_summary=${last_green_018_review_effective_discriminator_summary:-missing}"
         echo "mustang_018_preflight_ready_check=${last_mustang_018_preflight_ready_check:-missing}"
         echo "mustang_018_review_packet_status=${last_mustang_018_review_packet_status:-missing}"
         echo "mustang_018_review_packet_result=${last_mustang_018_review_packet_result:-missing}"
@@ -361,6 +366,11 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_result "${last_remote_green_018_review_next_result:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate "${last_remote_green_018_review_next_candidate:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_phone_run_authorized "${last_remote_green_018_review_phone_run_authorized:-missing}"
+    summary_set final_green_module_bind_audit_018_review_effective_authority "${last_green_018_review_effective_authority:-missing}"
+    summary_set final_green_module_bind_audit_018_review_effective_next_result "${last_green_018_review_effective_next_result:-missing}"
+    summary_set final_green_module_bind_audit_018_review_effective_next_candidate "${last_green_018_review_effective_next_candidate:-missing}"
+    summary_set final_green_module_bind_audit_018_review_effective_phone_run_authorized "${last_green_018_review_effective_phone_run_authorized:-missing}"
+    summary_set final_green_module_bind_audit_018_review_effective_discriminator_summary "${last_green_018_review_effective_discriminator_summary:-missing}"
     summary_set final_mustang_018_preflight_ready_check "${last_mustang_018_preflight_ready_check:-missing}"
     summary_set final_mustang_018_review_packet_status "${last_mustang_018_review_packet_status:-missing}"
     summary_set final_mustang_018_review_packet_result "${last_mustang_018_review_packet_result:-missing}"
@@ -513,6 +523,11 @@ run_status_change_command() {
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_REVIEW_NEXT_RESULT="$last_remote_green_018_review_next_result" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_REVIEW_NEXT_CANDIDATE="$last_remote_green_018_review_next_candidate" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_GREEN_MODULE_BIND_AUDIT_018_REVIEW_PHONE_RUN_AUTHORIZED="$last_remote_green_018_review_phone_run_authorized" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_REVIEW_EFFECTIVE_AUTHORITY="$last_green_018_review_effective_authority" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_REVIEW_EFFECTIVE_NEXT_RESULT="$last_green_018_review_effective_next_result" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_REVIEW_EFFECTIVE_NEXT_CANDIDATE="$last_green_018_review_effective_next_candidate" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_REVIEW_EFFECTIVE_PHONE_RUN_AUTHORIZED="$last_green_018_review_effective_phone_run_authorized" \
+        P_MUSTANG_GREEN_MODULE_BIND_AUDIT_018_REVIEW_EFFECTIVE_DISCRIMINATOR_SUMMARY="$last_green_018_review_effective_discriminator_summary" \
         P_MUSTANG_018_PREFLIGHT_READY_CHECK="$last_mustang_018_preflight_ready_check" \
         P_MUSTANG_018_REVIEW_PACKET_STATUS="$last_mustang_018_review_packet_status" \
         P_MUSTANG_018_REVIEW_PACKET_RESULT="$last_mustang_018_review_packet_result" \
@@ -688,6 +703,11 @@ last_remote_green_018_review_freshness_result=missing
 last_remote_green_018_review_next_result=missing
 last_remote_green_018_review_next_candidate=missing
 last_remote_green_018_review_phone_run_authorized=missing
+last_green_018_review_effective_authority=missing
+last_green_018_review_effective_next_result=missing
+last_green_018_review_effective_next_candidate=missing
+last_green_018_review_effective_phone_run_authorized=missing
+last_green_018_review_effective_discriminator_summary=missing
 last_mustang_018_preflight_ready_check=missing
 last_mustang_018_review_packet_status=missing
 last_mustang_018_review_packet_result=missing
@@ -851,6 +871,11 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_remote_green_018_review_next_result="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_result "$status_file")"
         last_remote_green_018_review_next_candidate="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate "$status_file")"
         last_remote_green_018_review_phone_run_authorized="$(summary_value mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_phone_run_authorized "$status_file")"
+        last_green_018_review_effective_authority="$(summary_value green_module_bind_audit_018_review_effective_authority "$status_file")"
+        last_green_018_review_effective_next_result="$(summary_value green_module_bind_audit_018_review_effective_next_result "$status_file")"
+        last_green_018_review_effective_next_candidate="$(summary_value green_module_bind_audit_018_review_effective_next_candidate "$status_file")"
+        last_green_018_review_effective_phone_run_authorized="$(summary_value green_module_bind_audit_018_review_effective_phone_run_authorized "$status_file")"
+        last_green_018_review_effective_discriminator_summary="$(summary_value green_module_bind_audit_018_review_effective_discriminator_summary "$status_file")"
         last_mustang_018_preflight_ready_check="$(summary_value mustang_018_preflight_ready_check "$status_file")"
         last_mustang_018_review_packet_status="$(summary_value mustang_018_review_packet_status "$status_file")"
         last_mustang_018_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
@@ -994,6 +1019,11 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_remote_green_018_review_next_result=missing
         last_remote_green_018_review_next_candidate=missing
         last_remote_green_018_review_phone_run_authorized=missing
+        last_green_018_review_effective_authority=missing
+        last_green_018_review_effective_next_result=missing
+        last_green_018_review_effective_next_candidate=missing
+        last_green_018_review_effective_phone_run_authorized=missing
+        last_green_018_review_effective_discriminator_summary=missing
         last_mustang_018_preflight_ready_check=missing
         last_mustang_018_review_packet_status=missing
         last_mustang_018_review_packet_result=missing
@@ -1166,6 +1196,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_remote_green_018_review_next_result:-missing}" \
         "${last_remote_green_018_review_next_candidate:-missing}" \
         "${last_remote_green_018_review_phone_run_authorized:-missing}"
+    printf 'green_module_bind_audit_018_review_effective_authority=%s green_module_bind_audit_018_review_effective_next_result=%s green_module_bind_audit_018_review_effective_next_candidate=%s green_module_bind_audit_018_review_effective_phone_run_authorized=%s green_module_bind_audit_018_review_effective_discriminator_summary=%s\n' \
+        "${last_green_018_review_effective_authority:-missing}" \
+        "${last_green_018_review_effective_next_result:-missing}" \
+        "${last_green_018_review_effective_next_candidate:-missing}" \
+        "${last_green_018_review_effective_phone_run_authorized:-missing}" \
+        "${last_green_018_review_effective_discriminator_summary:-missing}"
     write_progress
 
     if [ "$checker_rc" -eq 1 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
