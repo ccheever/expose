@@ -215,6 +215,12 @@ write_progress() {
         echo "mustang_018_review_packet_next_action=${last_mustang_018_review_packet_next_action:-missing}"
         echo "mustang_018_review_packet_phone_run_authorized=${last_mustang_018_review_packet_phone_run_authorized:-missing}"
         echo "mustang_018_review_packet_remote_summary=${last_mustang_018_review_packet_remote_summary:-missing}"
+        echo "mustang_018_review_packet_tcpm_debug_mux_host=${last_mustang_018_review_packet_tcpm_debug_mux_host:-missing}"
+        echo "mustang_018_review_packet_tcpm_debug_pd_traffic=${last_mustang_018_review_packet_tcpm_debug_pd_traffic:-missing}"
+        echo "mustang_018_review_packet_tcpm_debug_usb_comm_false=${last_mustang_018_review_packet_tcpm_debug_usb_comm_false:-missing}"
+        echo "mustang_018_review_packet_tcpm_debug_usb_comm_true=${last_mustang_018_review_packet_tcpm_debug_usb_comm_true:-missing}"
+        echo "mustang_018_review_packet_tcpc_regmap_present=${last_mustang_018_review_packet_tcpc_regmap_present:-missing}"
+        echo "mustang_018_review_packet_tcpc_regmap_range_0_95=${last_mustang_018_review_packet_tcpc_regmap_range_0_95:-missing}"
         echo "mustang_018_probe_boot_status=${last_mustang_018_probe_boot_status:-missing}"
         echo "mustang_018_probe_boot_policy=${last_mustang_018_probe_boot_policy:-missing}"
         echo "mustang_018_probe_boot_policy_status=${last_mustang_018_probe_boot_policy_status:-missing}"
@@ -363,6 +369,12 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_review_packet_next_action "${last_mustang_018_review_packet_next_action:-missing}"
     summary_set final_mustang_018_review_packet_phone_run_authorized "${last_mustang_018_review_packet_phone_run_authorized:-missing}"
     summary_set final_mustang_018_review_packet_remote_summary "${last_mustang_018_review_packet_remote_summary:-missing}"
+    summary_set final_mustang_018_review_packet_tcpm_debug_mux_host "${last_mustang_018_review_packet_tcpm_debug_mux_host:-missing}"
+    summary_set final_mustang_018_review_packet_tcpm_debug_pd_traffic "${last_mustang_018_review_packet_tcpm_debug_pd_traffic:-missing}"
+    summary_set final_mustang_018_review_packet_tcpm_debug_usb_comm_false "${last_mustang_018_review_packet_tcpm_debug_usb_comm_false:-missing}"
+    summary_set final_mustang_018_review_packet_tcpm_debug_usb_comm_true "${last_mustang_018_review_packet_tcpm_debug_usb_comm_true:-missing}"
+    summary_set final_mustang_018_review_packet_tcpc_regmap_present "${last_mustang_018_review_packet_tcpc_regmap_present:-missing}"
+    summary_set final_mustang_018_review_packet_tcpc_regmap_range_0_95 "${last_mustang_018_review_packet_tcpc_regmap_range_0_95:-missing}"
     summary_set final_mustang_018_probe_boot_status "${last_mustang_018_probe_boot_status:-missing}"
     summary_set final_mustang_018_probe_boot_policy "${last_mustang_018_probe_boot_policy:-missing}"
     summary_set final_mustang_018_probe_boot_policy_status "${last_mustang_018_probe_boot_policy_status:-missing}"
@@ -501,6 +513,12 @@ run_status_change_command() {
         P_MUSTANG_018_REVIEW_PACKET_NEXT_ACTION="$last_mustang_018_review_packet_next_action" \
         P_MUSTANG_018_REVIEW_PACKET_PHONE_RUN_AUTHORIZED="$last_mustang_018_review_packet_phone_run_authorized" \
         P_MUSTANG_018_REVIEW_PACKET_REMOTE_SUMMARY="$last_mustang_018_review_packet_remote_summary" \
+        P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_MUX_HOST="$last_mustang_018_review_packet_tcpm_debug_mux_host" \
+        P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_PD_TRAFFIC="$last_mustang_018_review_packet_tcpm_debug_pd_traffic" \
+        P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_USB_COMM_FALSE="$last_mustang_018_review_packet_tcpm_debug_usb_comm_false" \
+        P_MUSTANG_018_REVIEW_PACKET_TCPM_DEBUG_USB_COMM_TRUE="$last_mustang_018_review_packet_tcpm_debug_usb_comm_true" \
+        P_MUSTANG_018_REVIEW_PACKET_TCPC_REGMAP_PRESENT="$last_mustang_018_review_packet_tcpc_regmap_present" \
+        P_MUSTANG_018_REVIEW_PACKET_TCPC_REGMAP_RANGE_0_95="$last_mustang_018_review_packet_tcpc_regmap_range_0_95" \
         P_MUSTANG_018_PROBE_BOOT_STATUS="$last_mustang_018_probe_boot_status" \
         P_MUSTANG_018_PROBE_BOOT_POLICY="$last_mustang_018_probe_boot_policy" \
         P_MUSTANG_018_PROBE_BOOT_POLICY_STATUS="$last_mustang_018_probe_boot_policy_status" \
@@ -682,6 +700,12 @@ last_mustang_018_review_packet_next_candidate=missing
 last_mustang_018_review_packet_next_action=missing
 last_mustang_018_review_packet_phone_run_authorized=missing
 last_mustang_018_review_packet_remote_summary=missing
+last_mustang_018_review_packet_tcpm_debug_mux_host=missing
+last_mustang_018_review_packet_tcpm_debug_pd_traffic=missing
+last_mustang_018_review_packet_tcpm_debug_usb_comm_false=missing
+last_mustang_018_review_packet_tcpm_debug_usb_comm_true=missing
+last_mustang_018_review_packet_tcpc_regmap_present=missing
+last_mustang_018_review_packet_tcpc_regmap_range_0_95=missing
 last_mustang_018_probe_boot_status=missing
 last_mustang_018_probe_boot_policy=missing
 last_mustang_018_probe_boot_policy_status=missing
@@ -827,6 +851,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_review_packet_next_action="$(summary_value mustang_018_review_packet_next_action "$status_file")"
         last_mustang_018_review_packet_phone_run_authorized="$(summary_value mustang_018_review_packet_phone_run_authorized "$status_file")"
         last_mustang_018_review_packet_remote_summary="$(summary_value mustang_018_review_packet_remote_summary "$status_file")"
+        last_mustang_018_review_packet_tcpm_debug_mux_host="$(summary_value mustang_018_review_packet_tcpm_debug_mux_host "$status_file")"
+        last_mustang_018_review_packet_tcpm_debug_pd_traffic="$(summary_value mustang_018_review_packet_tcpm_debug_pd_traffic "$status_file")"
+        last_mustang_018_review_packet_tcpm_debug_usb_comm_false="$(summary_value mustang_018_review_packet_tcpm_debug_usb_comm_false "$status_file")"
+        last_mustang_018_review_packet_tcpm_debug_usb_comm_true="$(summary_value mustang_018_review_packet_tcpm_debug_usb_comm_true "$status_file")"
+        last_mustang_018_review_packet_tcpc_regmap_present="$(summary_value mustang_018_review_packet_tcpc_regmap_present "$status_file")"
+        last_mustang_018_review_packet_tcpc_regmap_range_0_95="$(summary_value mustang_018_review_packet_tcpc_regmap_range_0_95 "$status_file")"
         last_mustang_018_probe_boot_status="$(summary_value mustang_018_probe_boot_status "$status_file")"
         last_mustang_018_probe_boot_policy="$(summary_value mustang_018_probe_boot_policy "$status_file")"
         last_mustang_018_probe_boot_policy_status="$(summary_value mustang_018_probe_boot_policy_status "$status_file")"
@@ -955,6 +985,12 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_review_packet_next_action=missing
         last_mustang_018_review_packet_phone_run_authorized=missing
         last_mustang_018_review_packet_remote_summary=missing
+        last_mustang_018_review_packet_tcpm_debug_mux_host=missing
+        last_mustang_018_review_packet_tcpm_debug_pd_traffic=missing
+        last_mustang_018_review_packet_tcpm_debug_usb_comm_false=missing
+        last_mustang_018_review_packet_tcpm_debug_usb_comm_true=missing
+        last_mustang_018_review_packet_tcpc_regmap_present=missing
+        last_mustang_018_review_packet_tcpc_regmap_range_0_95=missing
         last_mustang_018_probe_boot_status=missing
         last_mustang_018_probe_boot_policy=missing
         last_mustang_018_probe_boot_policy_status=missing
