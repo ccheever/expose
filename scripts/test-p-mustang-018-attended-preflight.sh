@@ -9,6 +9,8 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd 
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
 CLAIM_EVIDENCE=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md
+ROOTFS_SOURCE_REF=fixture-rootfs-source-ref
+ROOTFS_DOC_PATH=docs/pixel-rootfs-target-decision.md
 
 future_utc() {
     date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null && return
@@ -333,6 +335,9 @@ write_current_wakeup_wrapper() {
         echo "remote_d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback"
         echo "remote_d6_completion_audit_status=FAIL"
         echo "remote_d6_audit_log=/tmp/fixture-d6-audit.txt"
+        echo "remote_d6_rootfs_bundle=/fixture/p-mustang-rootfs"
+        echo "remote_d6_rootfs_expected_source_ref=$ROOTFS_SOURCE_REF"
+        echo "remote_d6_rootfs_expected_doc_path=$ROOTFS_DOC_PATH"
         echo "remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE"
         echo "remote_d6_gap_minimum_next_step=$remote_d6_next_step"
         echo "remote_candidate_scan_result=NO_READY_CANDIDATES"
@@ -423,6 +428,9 @@ write_current_authoritative_wakeup_packet() {
         echo "d6_audit_log=/tmp/fixture-d6-audit.txt"
         echo "d6_audit_gap_file=$run_dir/d6-audit-gaps.txt"
         echo "d6_audit_gap_summary_file=$run_dir/d6-audit-gap-summary.txt"
+        echo "d6_rootfs_bundle=/fixture/p-mustang-rootfs"
+        echo "d6_rootfs_expected_source_ref=$ROOTFS_SOURCE_REF"
+        echo "d6_rootfs_expected_doc_path=$ROOTFS_DOC_PATH"
         echo "d6_gap_summary_result=BLOCKED_D6_INCOMPLETE"
         echo "d6_gap_minimum_next_step=$remote_d6_next_step"
         echo "candidate_scan_result=NO_READY_CANDIDATES"
@@ -581,6 +589,8 @@ run_case() {
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
         P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF="$ROOTFS_SOURCE_REF" \
+        P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH="$ROOTFS_DOC_PATH" \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e
@@ -782,6 +792,8 @@ run_direct_d6_next_step_case() {
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
         P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF="$ROOTFS_SOURCE_REF" \
+        P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH="$ROOTFS_DOC_PATH" \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e
@@ -830,6 +842,8 @@ run_authoritative_wakeup_fallback_case() {
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
         P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF="$ROOTFS_SOURCE_REF" \
+        P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH="$ROOTFS_DOC_PATH" \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e
@@ -843,6 +857,10 @@ run_authoritative_wakeup_fallback_case() {
     assert_eq "$name summary source" authoritative_packet_fallback "$(summary_value mustang_018_build_machine_wakeup_summary_source "$status_file")"
     assert_eq "$name summary kind" authoritative_packet "$(summary_value mustang_018_build_machine_wakeup_summary_kind "$status_file")"
     assert_eq "$name wakeup freshness" CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
+    assert_eq "$name wakeup rootfs source" "$ROOTFS_SOURCE_REF" "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_source_ref "$status_file")"
+    assert_eq "$name wakeup rootfs doc" "$ROOTFS_DOC_PATH" "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$status_file")"
+    assert_eq "$name wakeup rootfs source match" yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$status_file")"
+    assert_eq "$name wakeup rootfs doc match" yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$status_file")"
     assert_eq "$name wrapper source ref" not_applicable_authoritative_packet "$(summary_value mustang_018_build_machine_wakeup_wrapper_source_ref "$status_file")"
     assert_eq "$name remote source ref" fixture-source-ref "$(summary_value mustang_018_build_machine_wakeup_remote_source_ref "$status_file")"
     assert_eq "$name wakeup remote d6 result" FAIL_D6_INCOMPLETE "$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$status_file")"
@@ -890,6 +908,8 @@ run_stale_wakeup_wrapper_next_step_case() {
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_MODULE_BIND_AUDIT_018_SUMMARY="$mustang_summary" \
         P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF="$ROOTFS_SOURCE_REF" \
+        P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH="$ROOTFS_DOC_PATH" \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e
@@ -950,6 +970,8 @@ run_wrapper_selection_case() {
         P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF="$ROOTFS_SOURCE_REF" \
+        P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH="$ROOTFS_DOC_PATH" \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e
@@ -966,6 +988,10 @@ run_wrapper_selection_case() {
     assert_eq "$name preflight" READY_FOR_018_ATTENDED_EXECUTE "$(summary_value mustang_018_attended_preflight_status "$status_file")"
     assert_eq "$name lock" P-MUSTANG "$(summary_value mustang_018_lock_pixel-destructive-write_lane "$status_file")"
     assert_eq "$name wakeup freshness" CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
+    assert_eq "$name wakeup rootfs source" "$ROOTFS_SOURCE_REF" "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_source_ref "$status_file")"
+    assert_eq "$name wakeup rootfs doc" "$ROOTFS_DOC_PATH" "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$status_file")"
+    assert_eq "$name wakeup rootfs source match" yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$status_file")"
+    assert_eq "$name wakeup rootfs doc match" yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$status_file")"
     assert_eq "$name lane status" READY_FOR_P_MUSTANG_018_ATTENDED_EXECUTE "$(summary_value lane_status "$status_file")"
 
     echo "PASS $name source=local_attended_remote_wrapper"
@@ -1014,6 +1040,8 @@ run_dryrun_wrapper_selection_case() {
         P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF="$ROOTFS_SOURCE_REF" \
+        P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH="$ROOTFS_DOC_PATH" \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e
@@ -1073,6 +1101,8 @@ run_raw_current_over_stale_wrapper_case() {
         P_GREEN_SUPERVISOR_SUMMARY="$TMP_ROOT/green-summary.txt" \
         P_GREEN_MAX77759_REVIEW_LOG="$REPO_ROOT/docs/d6-fleet/runs/20260504T081457Z-p-mustang-green-max77759-review-gate.md" \
         P_MUSTANG_STATUS_SOURCE_REF=fixture-source-ref \
+        P_MUSTANG_EXPECTED_ROOTFS_SOURCE_REF="$ROOTFS_SOURCE_REF" \
+        P_MUSTANG_EXPECTED_ROOTFS_DOC_PATH="$ROOTFS_DOC_PATH" \
         "$REPO_ROOT/scripts/check-p-mustang-lane-status.sh" --status-file "$status_file" >"$log_file" 2>&1
     rc=$?
     set -e

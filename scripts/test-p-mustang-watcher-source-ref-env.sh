@@ -96,6 +96,10 @@ mustang_018_build_machine_wakeup_summary_kind=authoritative_packet
 mustang_018_build_machine_wakeup_freshness_result=CURRENT
 mustang_018_build_machine_wakeup_freshness_gap_count=0
 mustang_018_build_machine_wakeup_freshness_gaps=none
+mustang_018_build_machine_wakeup_expected_rootfs_source_ref=fixture-rootfs-source-ref
+mustang_018_build_machine_wakeup_expected_rootfs_doc_path=docs/pixel-rootfs-target-decision.md
+mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=yes
+mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=yes
 mustang_018_build_machine_wakeup_local_d6_audit_log=/tmp/local-wrapper-d6-audit.txt
 mustang_018_build_machine_wakeup_local_d6_audit_gap_file=/tmp/local-wrapper-d6-audit-gaps.txt
 mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=/tmp/local-wrapper-d6-audit-gap-summary.txt
@@ -214,6 +218,10 @@ assert_eq final_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-bui
 assert_eq final_wakeup_summary_source authoritative_packet_fallback "$(summary_value final_mustang_018_build_machine_wakeup_summary_source "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_summary_kind authoritative_packet "$(summary_value final_mustang_018_build_machine_wakeup_summary_kind "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_freshness CURRENT "$(summary_value final_mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_rootfs_source fixture-rootfs-source-ref "$(summary_value final_mustang_018_build_machine_wakeup_expected_rootfs_source_ref "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value final_mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_rootfs_source_match yes "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_rootfs_doc_match yes "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/summary.txt")"
@@ -259,6 +267,10 @@ assert_eq progress_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-
 assert_eq progress_wakeup_summary_source authoritative_packet_fallback "$(summary_value mustang_018_build_machine_wakeup_summary_source "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_summary_kind authoritative_packet "$(summary_value mustang_018_build_machine_wakeup_summary_kind "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_freshness CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_rootfs_source fixture-rootfs-source-ref "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_source_ref "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_rootfs_source_match yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_rootfs_doc_match yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/progress.txt")"
@@ -403,6 +415,10 @@ assert_file_contains env_green_max_review_pass_count P_MUSTANG_GREEN_MAX77759_RE
 assert_file_contains env_green_max_review_candidate P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_VERDICT=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW "$ENV_OUTPUT"
 assert_file_contains env_green_max_review_downstream P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_DOWNSTREAM=no "$ENV_OUTPUT"
 assert_file_contains env_green_d6_pass_count P_MUSTANG_GREEN_D6_AUDIT_PASS_COUNT=6 "$ENV_OUTPUT"
+assert_file_contains env_wakeup_rootfs_source P_MUSTANG_018_BUILD_MACHINE_WAKEUP_EXPECTED_ROOTFS_SOURCE_REF=fixture-rootfs-source-ref "$ENV_OUTPUT"
+assert_file_contains env_wakeup_rootfs_doc P_MUSTANG_018_BUILD_MACHINE_WAKEUP_EXPECTED_ROOTFS_DOC_PATH=docs/pixel-rootfs-target-decision.md "$ENV_OUTPUT"
+assert_file_contains env_wakeup_rootfs_source_match P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_ROOTFS_EXPECTED_SOURCE_REF_MATCHES=yes "$ENV_OUTPUT"
+assert_file_contains env_wakeup_rootfs_doc_match P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_ROOTFS_EXPECTED_DOC_PATH_MATCHES=yes "$ENV_OUTPUT"
 assert_file_contains env_d6_rootfs_bundle P_MUSTANG_D6_ROOTFS_BUNDLE=/fixture/p-mustang-rootfs "$ENV_OUTPUT"
 assert_file_contains env_d6_rootfs_source P_MUSTANG_D6_ROOTFS_EXPECTED_SOURCE_REF=fixture-rootfs-source-ref "$ENV_OUTPUT"
 assert_file_contains env_d6_rootfs_doc P_MUSTANG_D6_ROOTFS_EXPECTED_DOC_PATH=docs/pixel-rootfs-target-decision.md "$ENV_OUTPUT"

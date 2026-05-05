@@ -167,6 +167,10 @@ write_progress() {
         echo "mustang_018_build_machine_wakeup_freshness_result=${last_mustang_018_build_machine_wakeup_freshness_result:-missing}"
         echo "mustang_018_build_machine_wakeup_freshness_gap_count=${last_mustang_018_build_machine_wakeup_freshness_gap_count:-missing}"
         echo "mustang_018_build_machine_wakeup_freshness_gaps=${last_mustang_018_build_machine_wakeup_freshness_gaps:-missing}"
+        echo "mustang_018_build_machine_wakeup_expected_rootfs_source_ref=${last_mustang_018_build_machine_wakeup_expected_rootfs_source_ref:-missing}"
+        echo "mustang_018_build_machine_wakeup_expected_rootfs_doc_path=${last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path:-missing}"
+        echo "mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches:-missing}"
+        echo "mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches:-missing}"
         echo "mustang_018_build_machine_wakeup_local_d6_audit_log=${last_mustang_018_build_machine_wakeup_local_d6_audit_log:-missing}"
         echo "mustang_018_build_machine_wakeup_local_d6_audit_gap_file=${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file:-missing}"
         echo "mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file:-missing}"
@@ -358,6 +362,10 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_build_machine_wakeup_freshness_result "${last_mustang_018_build_machine_wakeup_freshness_result:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_freshness_gap_count "${last_mustang_018_build_machine_wakeup_freshness_gap_count:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_freshness_gaps "${last_mustang_018_build_machine_wakeup_freshness_gaps:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_expected_rootfs_source_ref "${last_mustang_018_build_machine_wakeup_expected_rootfs_source_ref:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_expected_rootfs_doc_path "${last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches:-missing}"
+    summary_set final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_log "${last_mustang_018_build_machine_wakeup_local_d6_audit_log:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_gap_file "${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file "${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file:-missing}"
@@ -526,6 +534,10 @@ run_status_change_command() {
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_RESULT="$last_mustang_018_build_machine_wakeup_freshness_result" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_GAP_COUNT="$last_mustang_018_build_machine_wakeup_freshness_gap_count" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_GAPS="$last_mustang_018_build_machine_wakeup_freshness_gaps" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_EXPECTED_ROOTFS_SOURCE_REF="$last_mustang_018_build_machine_wakeup_expected_rootfs_source_ref" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_EXPECTED_ROOTFS_DOC_PATH="$last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_ROOTFS_EXPECTED_SOURCE_REF_MATCHES="$last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches" \
+        P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_ROOTFS_EXPECTED_DOC_PATH_MATCHES="$last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_LOG="$last_mustang_018_build_machine_wakeup_local_d6_audit_log" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_GAP_FILE="$last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file" \
         P_MUSTANG_018_BUILD_MACHINE_WAKEUP_LOCAL_D6_AUDIT_GAP_SUMMARY_FILE="$last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file" \
@@ -717,6 +729,10 @@ last_mustang_018_build_machine_wakeup_summary_kind=missing
 last_mustang_018_build_machine_wakeup_freshness_result=missing
 last_mustang_018_build_machine_wakeup_freshness_gap_count=missing
 last_mustang_018_build_machine_wakeup_freshness_gaps=missing
+last_mustang_018_build_machine_wakeup_expected_rootfs_source_ref=missing
+last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path=missing
+last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=missing
+last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_log=missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file=missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=missing
@@ -892,6 +908,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_build_machine_wakeup_freshness_result="$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
         last_mustang_018_build_machine_wakeup_freshness_gap_count="$(summary_value mustang_018_build_machine_wakeup_freshness_gap_count "$status_file")"
         last_mustang_018_build_machine_wakeup_freshness_gaps="$(summary_value mustang_018_build_machine_wakeup_freshness_gaps "$status_file")"
+        last_mustang_018_build_machine_wakeup_expected_rootfs_source_ref="$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_source_ref "$status_file")"
+        last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path="$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$status_file")"
+        last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches="$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$status_file")"
+        last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches="$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$status_file")"
         last_mustang_018_build_machine_wakeup_local_d6_audit_log="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$status_file")"
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_gap_file "$status_file")"
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file "$status_file")"
@@ -1047,6 +1067,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_build_machine_wakeup_freshness_result=missing
         last_mustang_018_build_machine_wakeup_freshness_gap_count=missing
         last_mustang_018_build_machine_wakeup_freshness_gaps=missing
+        last_mustang_018_build_machine_wakeup_expected_rootfs_source_ref=missing
+        last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path=missing
+        last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=missing
+        last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=missing
         last_mustang_018_build_machine_wakeup_local_d6_audit_log=missing
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file=missing
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=missing
