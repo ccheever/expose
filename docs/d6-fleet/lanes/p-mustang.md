@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-05T07:29:38Z
+Updated: 2026-05-05T07:38:25Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -191,6 +191,7 @@ The useful unattended conclusion from Green 018 is source-only and conditional: 
 | 2026-05-05T05:58:12Z | remote review detail freshness | ready, no phone run | `docs/d6-fleet/runs/20260505T055812Z-p-mustang-remote-review-detail-freshness.md` | Build-machine wrapper and freshness checks now preserve future remote P-MUSTANG post-018 review details, including deferred-probe chain hints, waiting-supplier paths, role-switch device links, and DP-altmode clues; current packets must be checked through `scripts/check-p-mustang-018-wakeup-packet-current.sh` before attended use |
 | 2026-05-05T07:17:44Z | 018 DP-altmode t+28 refresh build | ready, no phone run | `docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md` | Added retained `dp-enabled-t28` evidence to the read-only 018 payload, made the P-MUSTANG reviewer require and summarize both DP-enabled samples, built `/home/ccheever/expose-build/images/p-mustang-module-bind-audit-018-dp-altmode-t28-refresh/init_boot.img` (`fe44a4200c7800d11670dfdbd9ed7b65ecdc6a21559362e701a9d4053e15482b`), and verified a build-machine dry-run with `gate_gap_count=0`; Porcelain execution remains operator/claim/lock blocked |
 | 2026-05-05T07:29:38Z | current rootfs bundle pin refresh | ready, no phone run | `docs/d6-fleet/runs/20260505T072938Z-p-mustang-current-rootfs-bundle-pin.md` | Rebuilt and reviewed the Porcelain Pixel D6 metadata-rootfs staging bundle at current source ref `ab5a58e7b91fabba75f95ec72bf9e69a8b341dce`; local and build-machine reviews returned `PASS` with `pass_count=42`, `gap_count=0`; this remains host-only prep and does not authorize a Pixel metadata write |
+| 2026-05-05T07:38:25Z | rootfs freshness guard | ready, no phone run | `docs/d6-fleet/runs/20260505T073825Z-p-mustang-rootfs-freshness-guard.md` | Tightened the P-MUSTANG wake-up packet freshness checker so a `CURRENT` packet must carry the D6 rootfs bundle, expected rootfs source ref, and rootfs decision doc; live build-machine and local packets remain `CURRENT` with `freshness_gaps=none` and still block on attended 018/operator/claims |
 
 ## Risks
 

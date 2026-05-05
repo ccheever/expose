@@ -192,6 +192,9 @@ if [ "$summary_kind" = wrapper ]; then
     remote_d6_completion_missing_requirements="$(value_or_missing remote_d6_completion_missing_requirements "$SUMMARY_FILE")"
     remote_d6_completion_audit_status="$(value_or_missing remote_d6_completion_audit_status "$SUMMARY_FILE")"
     remote_d6_log="$(value_or_missing remote_d6_audit_log "$SUMMARY_FILE")"
+    remote_d6_rootfs_bundle="$(value_or_missing remote_d6_rootfs_bundle "$SUMMARY_FILE")"
+    remote_d6_rootfs_expected_source_ref="$(value_or_missing remote_d6_rootfs_expected_source_ref "$SUMMARY_FILE")"
+    remote_d6_rootfs_expected_doc_path="$(value_or_missing remote_d6_rootfs_expected_doc_path "$SUMMARY_FILE")"
     remote_d6_gap_summary_result="$(value_or_missing remote_d6_gap_summary_result "$SUMMARY_FILE")"
     remote_d6_gap_minimum_next_step="$(value_or_missing remote_d6_gap_minimum_next_step "$SUMMARY_FILE")"
     remote_candidate_scan_result="$(value_or_missing remote_candidate_scan_result "$SUMMARY_FILE")"
@@ -322,6 +325,9 @@ else
     remote_d6_completion_missing_requirements="$(value_or_missing d6_completion_missing_requirements "$SUMMARY_FILE")"
     remote_d6_completion_audit_status="$(value_or_missing d6_completion_audit_status "$SUMMARY_FILE")"
     remote_d6_log="$(value_or_missing d6_audit_log "$SUMMARY_FILE")"
+    remote_d6_rootfs_bundle="$(value_or_missing d6_rootfs_bundle "$SUMMARY_FILE")"
+    remote_d6_rootfs_expected_source_ref="$(value_or_missing d6_rootfs_expected_source_ref "$SUMMARY_FILE")"
+    remote_d6_rootfs_expected_doc_path="$(value_or_missing d6_rootfs_expected_doc_path "$SUMMARY_FILE")"
     remote_d6_gap_summary_result="$(value_or_missing d6_gap_summary_result "$SUMMARY_FILE")"
     remote_d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$SUMMARY_FILE")"
     remote_candidate_scan_result="$(value_or_missing candidate_scan_result "$SUMMARY_FILE")"
@@ -514,6 +520,9 @@ fi
 [ "$remote_d6_pass_count" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_pass_count_missing)"
 [ "$remote_d6_audit_minimum_next_step" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_audit_minimum_next_step_missing)"
 [ "$remote_d6_completion_audit_status" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_completion_audit_status_missing)"
+[ "$remote_d6_rootfs_bundle" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_bundle_missing)"
+[ "$remote_d6_rootfs_expected_source_ref" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_expected_source_ref_missing)"
+[ "$remote_d6_rootfs_expected_doc_path" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_rootfs_expected_doc_path_missing)"
 [ "$remote_d6_gap_summary_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_d6_gap_summary_missing)"
 [ "$remote_candidate_scan_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_candidate_scan_result_missing)"
 [ "$remote_green_018_latest_stale" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_latest_stale_missing)"
@@ -580,6 +589,9 @@ remote_d6_required_evidence_paths=$remote_d6_required_evidence_paths
 remote_d6_completion_missing_requirements=$remote_d6_completion_missing_requirements
 remote_d6_completion_audit_status=$remote_d6_completion_audit_status
 remote_d6_audit_log=$remote_d6_log
+remote_d6_rootfs_bundle=$remote_d6_rootfs_bundle
+remote_d6_rootfs_expected_source_ref=$remote_d6_rootfs_expected_source_ref
+remote_d6_rootfs_expected_doc_path=$remote_d6_rootfs_expected_doc_path
 remote_d6_gap_summary_result=$remote_d6_gap_summary_result
 remote_d6_gap_minimum_next_step=$remote_d6_gap_minimum_next_step
 remote_candidate_scan_result=$remote_candidate_scan_result

@@ -41,6 +41,9 @@ OUT_MISSING="$TMP_ROOT/missing.txt"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
 CLAIM_EVIDENCE=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md
+ROOTFS_BUNDLE=/fixture/p-mustang-rootfs
+ROOTFS_SOURCE_REF=fixture-rootfs-source-ref
+ROOTFS_DOC=docs/pixel-rootfs-target-decision.md
 mkdir -p "$RUN_DIR"
 
 touch "$RUN_DIR/status-d6-audit.txt"
@@ -76,6 +79,9 @@ d6_required_evidence_paths=$D6_EVIDENCE_PATHS
 d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
 d6_completion_audit_status=FAIL
 d6_audit_log=/tmp/fixture-d6-audit.txt
+d6_rootfs_bundle=$ROOTFS_BUNDLE
+d6_rootfs_expected_source_ref=$ROOTFS_SOURCE_REF
+d6_rootfs_expected_doc_path=$ROOTFS_DOC
 d6_audit_gap_file=$RUN_DIR/d6-audit-gaps.txt
 d6_audit_gap_summary_file=$RUN_DIR/d6-audit-gap-summary.txt
 d6_gap_summary_result=BLOCKED_D6_INCOMPLETE
@@ -209,6 +215,9 @@ remote_d6_required_evidence_paths=$D6_EVIDENCE_PATHS
 remote_d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
 remote_d6_completion_audit_status=FAIL
 remote_d6_audit_log=/tmp/fixture-d6-audit.txt
+remote_d6_rootfs_bundle=$ROOTFS_BUNDLE
+remote_d6_rootfs_expected_source_ref=$ROOTFS_SOURCE_REF
+remote_d6_rootfs_expected_doc_path=$ROOTFS_DOC
 remote_d6_gap_summary_result=BLOCKED_D6_INCOMPLETE
 remote_d6_gap_minimum_next_step=attended_018_module_bind_audit_before_rootfs_persistence
 remote_candidate_scan_result=NO_READY_CANDIDATES
@@ -360,6 +369,9 @@ assert_eq current_remote_d6_next attended_018_module_bind_audit_before_rootfs_pe
 assert_eq current_d6_completion FAIL "$(summary_value remote_d6_completion_audit_status "$OUT_CURRENT")"
 assert_eq current_d6_missing manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_completion_missing_requirements "$OUT_CURRENT")"
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
+assert_eq current_d6_rootfs_bundle "$ROOTFS_BUNDLE" "$(summary_value remote_d6_rootfs_bundle "$OUT_CURRENT")"
+assert_eq current_d6_rootfs_source "$ROOTFS_SOURCE_REF" "$(summary_value remote_d6_rootfs_expected_source_ref "$OUT_CURRENT")"
+assert_eq current_d6_rootfs_doc "$ROOTFS_DOC" "$(summary_value remote_d6_rootfs_expected_doc_path "$OUT_CURRENT")"
 assert_eq current_local_d6_log "$RUN_DIR/status-d6-audit.txt" "$(summary_value local_d6_audit_log "$OUT_CURRENT")"
 assert_eq current_local_d6_log_exists yes "$(summary_value local_d6_audit_log_exists "$OUT_CURRENT")"
 assert_eq current_local_candidate_scan "$RUN_DIR/retained-candidate-scan.txt" "$(summary_value local_candidate_scan_file "$OUT_CURRENT")"
@@ -429,6 +441,9 @@ assert_eq packet_current_effective_preflight_gap_count 17 "$(summary_value remot
 assert_eq packet_current_remote_d6_source_ref fixture-current-source-ref "$(summary_value remote_d6_audit_source_ref "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6_source_ref_status fixture "$(summary_value remote_d6_audit_source_ref_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6_passes 6 "$(summary_value remote_d6_audit_pass_count "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_d6_rootfs_bundle "$ROOTFS_BUNDLE" "$(summary_value remote_d6_rootfs_bundle "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_d6_rootfs_source "$ROOTFS_SOURCE_REF" "$(summary_value remote_d6_rootfs_expected_source_ref "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_d6_rootfs_doc "$ROOTFS_DOC" "$(summary_value remote_d6_rootfs_expected_doc_path "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_other_lane P-GREEN "$(summary_value remote_other_lane_claim_holders "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_blocker_reason blocked_by_other_lane_claims_or_locks "$(summary_value remote_blocker_reason "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_safe_action keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet "$(summary_value remote_safe_unattended_action "$OUT_PACKET_CURRENT")"
