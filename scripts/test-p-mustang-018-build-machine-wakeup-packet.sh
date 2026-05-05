@@ -179,6 +179,15 @@ mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_fresh
 mustang_018_review_packet_role_switch_waiting_supplier_values=yes
 mustang_018_review_packet_role_switch_waiting_supplier_active=yes
 mustang_018_review_packet_role_switch_device_links=yes
+mustang_018_review_packet_deferred_probe_detail=pmustang-kmsg-defer:goog_usb_role_sw
+mustang_018_review_packet_deferred_probe_chain_hint=pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe
+mustang_018_review_packet_deferred_probe_chain_hint_status=match
+mustang_018_review_packet_waiting_supplier_paths_detail=none
+mustang_018_review_packet_waiting_supplier_active_detail=none
+mustang_018_review_packet_role_switch_waiting_supplier_detail=role-t8:WAITING_FOR_SUPPLIER
+mustang_018_review_packet_role_switch_device_link_detail=role-tcpc-device-t8:../../../0-04
+mustang_018_review_packet_device_link_detail=consumer:c450000.usb3->supplier:c410000.usb_phy
+mustang_018_review_packet_dp_altmode_detail=mode1-active-t8:yes; dp-enabled-t8:N
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_rootfs_bundle=/fixture/p-mustang-rootfs
 d6_rootfs_expected_source_ref=fixture-rootfs-source-ref
@@ -312,6 +321,13 @@ assert_eq remote_green_018_effective_dp_altmode_detail missing "$(summary_value 
 assert_eq remote_role_switch_values yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_values "$WRAPPER")"
 assert_eq remote_role_switch_active yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_active "$WRAPPER")"
 assert_eq remote_role_switch_device_links yes "$(summary_value remote_mustang_018_review_packet_role_switch_device_links "$WRAPPER")"
+assert_eq remote_deferred_probe_detail pmustang-kmsg-defer:goog_usb_role_sw "$(summary_value remote_mustang_018_review_packet_deferred_probe_detail "$WRAPPER")"
+assert_eq remote_deferred_probe_chain_hint pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe "$(summary_value remote_mustang_018_review_packet_deferred_probe_chain_hint "$WRAPPER")"
+assert_eq remote_deferred_probe_chain_hint_status match "$(summary_value remote_mustang_018_review_packet_deferred_probe_chain_hint_status "$WRAPPER")"
+assert_eq remote_waiting_supplier_paths none "$(summary_value remote_mustang_018_review_packet_waiting_supplier_paths_detail "$WRAPPER")"
+assert_eq remote_role_switch_detail role-t8:WAITING_FOR_SUPPLIER "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_detail "$WRAPPER")"
+assert_eq remote_device_link_detail 'consumer:c450000.usb3->supplier:c410000.usb_phy' "$(summary_value remote_mustang_018_review_packet_device_link_detail "$WRAPPER")"
+assert_eq remote_dp_altmode_detail "mode1-active-t8:yes; dp-enabled-t8:N" "$(summary_value remote_mustang_018_review_packet_dp_altmode_detail "$WRAPPER")"
 assert_eq d6_result FAIL_D6_INCOMPLETE "$(summary_value remote_d6_audit_result "$WRAPPER")"
 assert_eq d6_rootfs_bundle /fixture/p-mustang-rootfs "$(summary_value remote_d6_rootfs_bundle "$WRAPPER")"
 assert_eq d6_rootfs_source fixture-rootfs-source-ref "$(summary_value remote_d6_rootfs_expected_source_ref "$WRAPPER")"
@@ -363,6 +379,7 @@ assert_file_contains packet_green_review "green_module_bind_audit_018_review_fre
 assert_file_contains packet_green_role_switch "green_module_bind_audit_018_review_role_switch_waiting_supplier_values=missing" "$PACKET"
 assert_file_contains packet_green_discriminator "green_module_bind_audit_018_review_discriminator_summary=tcpm_mux_host:missing,tcpm_pd_traffic:missing,tcpm_usb_comm_false:missing,tcpm_usb_comm_true:missing,tcpc_regmap:missing,tcpc_regmap_0_95:missing,deferred_probe:no,dp_altmode:missing,power_refresh:missing" "$PACKET"
 assert_file_contains packet_role_switch "mustang_018_review_packet_effective_role_switch_waiting_supplier_values=yes" "$PACKET"
+assert_file_contains packet_deferred_chain "mustang_018_review_packet_deferred_probe_chain_hint=pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe" "$PACKET"
 assert_file_contains packet_green_lane "green_lane_status=BLOCKED_TARGET_ABSENT" "$PACKET"
 assert_file_contains packet_blocker_reason "blocker_reason=blocked_by_operator_unavailable_or_missing" "$PACKET"
 assert_file_contains packet_safe_action "safe_unattended_action=keep_porcelain_stock_refresh_no_device_status_and_wakeup_packet" "$PACKET"

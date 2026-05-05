@@ -152,6 +152,15 @@ remote_green_module_bind_audit_018_review_dp_altmode_detail=mode1-active-t8:yes;
 mustang_018_review_packet_role_switch_waiting_supplier_values=yes
 mustang_018_review_packet_role_switch_waiting_supplier_active=yes
 mustang_018_review_packet_role_switch_device_links=yes
+mustang_018_review_packet_deferred_probe_detail=pmustang-kmsg-defer:goog_usb_role_sw
+mustang_018_review_packet_deferred_probe_chain_hint=pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe
+mustang_018_review_packet_deferred_probe_chain_hint_status=match
+mustang_018_review_packet_waiting_supplier_paths_detail=none
+mustang_018_review_packet_waiting_supplier_active_detail=none
+mustang_018_review_packet_role_switch_waiting_supplier_detail=role-t8:WAITING_FOR_SUPPLIER
+mustang_018_review_packet_role_switch_device_link_detail=role-tcpc-device-t8:../../../0-04
+mustang_018_review_packet_device_link_detail=consumer:c450000.usb3->supplier:c410000.usb_phy
+mustang_018_review_packet_dp_altmode_detail=mode1-active-t8:yes; dp-enabled-t8:N
 claim_plan_evidence=$CLAIM_EVIDENCE
 claim_plan_evidence_status=present
 summary_file=$PACKET
@@ -256,6 +265,15 @@ remote_green_module_bind_audit_018_review_effective_dp_altmode_detail=mode1-acti
 remote_mustang_018_review_packet_role_switch_waiting_supplier_values=yes
 remote_mustang_018_review_packet_role_switch_waiting_supplier_active=yes
 remote_mustang_018_review_packet_role_switch_device_links=yes
+remote_mustang_018_review_packet_deferred_probe_detail=pmustang-kmsg-defer:goog_usb_role_sw
+remote_mustang_018_review_packet_deferred_probe_chain_hint=pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe
+remote_mustang_018_review_packet_deferred_probe_chain_hint_status=match
+remote_mustang_018_review_packet_waiting_supplier_paths_detail=none
+remote_mustang_018_review_packet_waiting_supplier_active_detail=none
+remote_mustang_018_review_packet_role_switch_waiting_supplier_detail=role-t8:WAITING_FOR_SUPPLIER
+remote_mustang_018_review_packet_role_switch_device_link_detail=role-tcpc-device-t8:../../../0-04
+remote_mustang_018_review_packet_device_link_detail=consumer:c450000.usb3->supplier:c410000.usb_phy
+remote_mustang_018_review_packet_dp_altmode_detail=mode1-active-t8:yes; dp-enabled-t8:N
 remote_claim_plan_evidence=$CLAIM_EVIDENCE
 remote_claim_plan_evidence_status=present
 EOF
@@ -340,6 +358,13 @@ assert_eq current_green_effective_role_switch_detail role-t8:WAITING_FOR_SUPPLIE
 assert_eq current_role_switch_values yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_values "$OUT_CURRENT")"
 assert_eq current_role_switch_active yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_active "$OUT_CURRENT")"
 assert_eq current_role_switch_device_links yes "$(summary_value remote_mustang_018_review_packet_role_switch_device_links "$OUT_CURRENT")"
+assert_eq current_deferred_probe_detail pmustang-kmsg-defer:goog_usb_role_sw "$(summary_value remote_mustang_018_review_packet_deferred_probe_detail "$OUT_CURRENT")"
+assert_eq current_chain_hint pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe "$(summary_value remote_mustang_018_review_packet_deferred_probe_chain_hint "$OUT_CURRENT")"
+assert_eq current_chain_hint_status match "$(summary_value remote_mustang_018_review_packet_deferred_probe_chain_hint_status "$OUT_CURRENT")"
+assert_eq current_waiting_supplier_paths none "$(summary_value remote_mustang_018_review_packet_waiting_supplier_paths_detail "$OUT_CURRENT")"
+assert_eq current_role_switch_detail role-t8:WAITING_FOR_SUPPLIER "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_detail "$OUT_CURRENT")"
+assert_eq current_device_link_detail 'consumer:c450000.usb3->supplier:c410000.usb_phy' "$(summary_value remote_mustang_018_review_packet_device_link_detail "$OUT_CURRENT")"
+assert_eq current_dp_altmode_detail "mode1-active-t8:yes; dp-enabled-t8:N" "$(summary_value remote_mustang_018_review_packet_dp_altmode_detail "$OUT_CURRENT")"
 assert_eq current_claim_evidence "$CLAIM_EVIDENCE" "$(summary_value remote_claim_plan_evidence "$OUT_CURRENT")"
 assert_eq current_claim_evidence_status present "$(summary_value remote_claim_plan_evidence_status "$OUT_CURRENT")"
 assert_eq current_gap_summary yes "$(summary_value local_d6_audit_gap_summary_file_exists "$OUT_CURRENT")"
@@ -386,6 +411,13 @@ assert_eq packet_current_green_effective_role_switch_detail role-t8:WAITING_FOR_
 assert_eq packet_current_role_switch_values yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_values "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_role_switch_active yes "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_active "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_role_switch_device_links yes "$(summary_value remote_mustang_018_review_packet_role_switch_device_links "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_deferred_probe_detail pmustang-kmsg-defer:goog_usb_role_sw "$(summary_value remote_mustang_018_review_packet_deferred_probe_detail "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_chain_hint pixel_eusb_role_sw_max77759_dwc3_drd_sw_deferred_probe "$(summary_value remote_mustang_018_review_packet_deferred_probe_chain_hint "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_chain_hint_status match "$(summary_value remote_mustang_018_review_packet_deferred_probe_chain_hint_status "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_waiting_supplier_paths none "$(summary_value remote_mustang_018_review_packet_waiting_supplier_paths_detail "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_role_switch_detail role-t8:WAITING_FOR_SUPPLIER "$(summary_value remote_mustang_018_review_packet_role_switch_waiting_supplier_detail "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_device_link_detail 'consumer:c450000.usb3->supplier:c410000.usb_phy' "$(summary_value remote_mustang_018_review_packet_device_link_detail "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_dp_altmode_detail "mode1-active-t8:yes; dp-enabled-t8:N" "$(summary_value remote_mustang_018_review_packet_dp_altmode_detail "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_claim_evidence "$CLAIM_EVIDENCE" "$(summary_value remote_claim_plan_evidence "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_claim_evidence_status present "$(summary_value remote_claim_plan_evidence_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_run_dir "$RUN_DIR" "$(summary_value local_run_dir "$OUT_PACKET_CURRENT")"
