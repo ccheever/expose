@@ -137,6 +137,9 @@ green_max77759_review_passed=no
 green_d6_audit_result=FAIL_D6_INCOMPLETE
 green_d6_audit_pass_count=6
 green_d6_audit_gap_count=25
+d6_rootfs_bundle=/fixture/p-mustang-rootfs
+d6_rootfs_expected_source_ref=fixture-rootfs-source-ref
+d6_rootfs_expected_doc_path=docs/pixel-rootfs-target-decision.md
 d6_audit_result=FAIL_D6_INCOMPLETE
 d6_audit_source_ref=fixture-d6-source-ref
 d6_audit_source_ref_status=fixture
@@ -241,6 +244,12 @@ assert_eq final_review_packet_usb_comm_false yes "$(summary_value final_mustang_
 assert_eq final_review_packet_usb_comm_true no "$(summary_value final_mustang_018_review_packet_tcpm_debug_usb_comm_true "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_review_packet_tcpc_regmap yes "$(summary_value final_mustang_018_review_packet_tcpc_regmap_present "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_review_packet_tcpc_regmap_range yes "$(summary_value final_mustang_018_review_packet_tcpc_regmap_range_0_95 "$STATUS_ROOT/latest/summary.txt")"
+assert_eq progress_d6_rootfs_bundle /fixture/p-mustang-rootfs "$(summary_value d6_rootfs_bundle "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_d6_rootfs_source fixture-rootfs-source-ref "$(summary_value d6_rootfs_expected_source_ref "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_d6_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value d6_rootfs_expected_doc_path "$STATUS_ROOT/latest/progress.txt")"
+assert_eq final_d6_rootfs_bundle /fixture/p-mustang-rootfs "$(summary_value final_d6_rootfs_bundle "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_d6_rootfs_source fixture-rootfs-source-ref "$(summary_value final_d6_rootfs_expected_source_ref "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_d6_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value final_d6_rootfs_expected_doc_path "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_d6_source_ref fixture-d6-source-ref "$(summary_value d6_audit_source_ref "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_source_ref_status fixture "$(summary_value d6_audit_source_ref_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_d6_pass_count 17 "$(summary_value d6_audit_pass_count "$STATUS_ROOT/latest/progress.txt")"
@@ -307,6 +316,9 @@ assert_file_contains env_green_max_review_pass_count P_MUSTANG_GREEN_MAX77759_RE
 assert_file_contains env_green_max_review_candidate P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_VERDICT=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW "$ENV_OUTPUT"
 assert_file_contains env_green_max_review_downstream P_MUSTANG_GREEN_MAX77759_REVIEW_CANDIDATE_DOWNSTREAM=no "$ENV_OUTPUT"
 assert_file_contains env_green_d6_pass_count P_MUSTANG_GREEN_D6_AUDIT_PASS_COUNT=6 "$ENV_OUTPUT"
+assert_file_contains env_d6_rootfs_bundle P_MUSTANG_D6_ROOTFS_BUNDLE=/fixture/p-mustang-rootfs "$ENV_OUTPUT"
+assert_file_contains env_d6_rootfs_source P_MUSTANG_D6_ROOTFS_EXPECTED_SOURCE_REF=fixture-rootfs-source-ref "$ENV_OUTPUT"
+assert_file_contains env_d6_rootfs_doc P_MUSTANG_D6_ROOTFS_EXPECTED_DOC_PATH=docs/pixel-rootfs-target-decision.md "$ENV_OUTPUT"
 assert_file_contains env_d6_source_ref P_MUSTANG_D6_AUDIT_SOURCE_REF=fixture-d6-source-ref "$ENV_OUTPUT"
 assert_file_contains env_d6_source_ref_status P_MUSTANG_D6_AUDIT_SOURCE_REF_STATUS=fixture "$ENV_OUTPUT"
 assert_file_contains env_d6_pass_count P_MUSTANG_D6_AUDIT_PASS_COUNT=17 "$ENV_OUTPUT"
@@ -339,6 +351,9 @@ grep -Fq "mustang_018_build_machine_wakeup_remote_other_lane_claim_holders=P-GRE
 grep -Fq "mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_latest_stale=yes" "$STDOUT"
 grep -Fq "green_max77759_review_candidate_verdict=SPLIT_ROOT_HUBS_CANDIDATE_MAX77759_USBSW" "$STDOUT"
 grep -Fq "green_d6_audit_pass_count=6" "$STDOUT"
+grep -Fq "d6_rootfs_bundle=/fixture/p-mustang-rootfs" "$STDOUT"
+grep -Fq "d6_rootfs_expected_source_ref=fixture-rootfs-source-ref" "$STDOUT"
+grep -Fq "d6_rootfs_expected_doc_path=docs/pixel-rootfs-target-decision.md" "$STDOUT"
 grep -Fq "d6_audit_source_ref=fixture-d6-source-ref" "$STDOUT"
 grep -Fq "d6_audit_pass_count=17" "$STDOUT"
 grep -Fq "d6_audit_effective_source_ref=fixture-d6-effective-source-ref" "$STDOUT"
