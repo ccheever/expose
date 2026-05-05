@@ -310,9 +310,12 @@ run_remote_review_packet() {
         next_action \
         board_review_required \
         phone_run_authorized \
+        deferred_probe_listed \
+        waiting_supplier_active \
         role_switch_waiting_supplier_values \
         role_switch_waiting_supplier_active \
         role_switch_device_links \
+        dp_altmode_active \
         tcpm_debug_mux_host \
         tcpm_debug_pd_traffic \
         tcpm_debug_usb_comm_false \

@@ -116,10 +116,32 @@ expect_packet() {
 expect_packet supplier_followup 0 READY_SUPPLIER_DEFER_FOLLOWUP 0 \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no yes yes no
 
+SUPPLIER_PACKET="$TMP_ROOT/supplier_followup.packet/summary.txt"
+if [ "$(summary_value next_candidate "$SUPPLIER_PACKET")" != pixel_waiting_supplier_bind_followup ]; then
+    echo "FAIL supplier_followup next_candidate mismatch" >&2
+    cat "$SUPPLIER_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value deferred_probe_listed "$SUPPLIER_PACKET")" != yes ]; then
+    echo "FAIL supplier_followup deferred_probe_listed mismatch" >&2
+    cat "$SUPPLIER_PACKET" >&2
+    exit 1
+fi
+if [ "$(summary_value waiting_supplier_active "$SUPPLIER_PACKET")" != yes ]; then
+    echo "FAIL supplier_followup waiting_supplier_active mismatch" >&2
+    cat "$SUPPLIER_PACKET" >&2
+    exit 1
+fi
+
 expect_packet role_switch_summary 0 READY_SUPPLIER_DEFER_FOLLOWUP 0 \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no no yes no yes yes yes yes yes yes yes yes yes yes
 
 ROLE_SWITCH_PACKET="$TMP_ROOT/role_switch_summary.packet/summary.txt"
+if [ "$(summary_value next_candidate "$ROLE_SWITCH_PACKET")" != pixel_role_switch_supplier_bind_followup ]; then
+    echo "FAIL role_switch_summary next_candidate mismatch" >&2
+    cat "$ROLE_SWITCH_PACKET" >&2
+    exit 1
+fi
 if [ "$(summary_value role_switch_waiting_supplier_values "$ROLE_SWITCH_PACKET")" != yes ]; then
     echo "FAIL role_switch_summary role_switch_waiting_supplier_values mismatch" >&2
     cat "$ROLE_SWITCH_PACKET" >&2

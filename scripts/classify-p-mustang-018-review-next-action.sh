@@ -138,10 +138,18 @@ case "$review_result:$gap_count:$verdict" in
 esac
 
 if [ "$review_result" = PASS_018_BIND_AUDIT_CLASSIFIED ] && [ "$gap_count" = 0 ]; then
-    if yes_value waiting_supplier_active || yes_value deferred_probe_listed; then
+    if yes_value role_switch_waiting_supplier_active || yes_value role_switch_waiting_supplier_values; then
         next_result=READY_SUPPLIER_DEFER_FOLLOWUP
         next_candidate=pixel_role_switch_supplier_bind_followup
-        next_action=board_review_then_prepare_supplier_or_devlink_one_delta_payload
+        next_action=board_review_then_prepare_role_switch_supplier_one_delta_payload
+    elif yes_value waiting_supplier_active; then
+        next_result=READY_SUPPLIER_DEFER_FOLLOWUP
+        next_candidate=pixel_waiting_supplier_bind_followup
+        next_action=board_review_then_prepare_waiting_supplier_one_delta_payload
+    elif yes_value deferred_probe_listed; then
+        next_result=READY_SUPPLIER_DEFER_FOLLOWUP
+        next_candidate=pixel_deferred_probe_bind_followup
+        next_action=board_review_then_prepare_deferred_probe_or_devlink_one_delta_payload
     elif [ "$power_refresh_fields_present" = yes ] &&
         { [ "$regulator_class_present" = no ] ||
             [ "$regulator_2_present" = no ] ||

@@ -72,6 +72,45 @@ expect_case missing_power_chain 0 READY_POWER_TCPCI_CHAIN_FIX \
 
 expect_case supplier_followup 0 READY_SUPPLIER_DEFER_FOLLOWUP \
     PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no yes yes no
+if ! grep -qx "next_candidate=pixel_waiting_supplier_bind_followup" "$TMP_ROOT/supplier_followup.out"; then
+    echo "FAIL supplier_followup next_candidate expected=pixel_waiting_supplier_bind_followup" >&2
+    cat "$TMP_ROOT/supplier_followup.out" >&2
+    exit 1
+fi
+
+expect_deferred_probe_followup() {
+    local name=deferred_probe_followup
+    local log="$TMP_ROOT/$name.review.txt"
+    local out="$TMP_ROOT/$name.out"
+    local rc
+
+    write_log "$log" \
+        PASS_018_BIND_AUDIT_CLASSIFIED 0 BIND_AUDIT_EXPLAINS_MISSING_POWER_TCPCI_CHAIN yes yes yes yes no no no no yes no yes no no
+    set +e
+    "$SCRIPT_DIR/classify-p-mustang-018-review-next-action.sh" "$log" >"$out"
+    rc=$?
+    set -e
+
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL $name rc expected=0 actual=$rc" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+    for expected in \
+        "next_result=READY_SUPPLIER_DEFER_FOLLOWUP" \
+        "next_candidate=pixel_deferred_probe_bind_followup" \
+        "next_action=board_review_then_prepare_deferred_probe_or_devlink_one_delta_payload"
+    do
+        if ! grep -qx "$expected" "$out"; then
+            echo "FAIL $name missing $expected" >&2
+            cat "$out" >&2
+            exit 1
+        fi
+    done
+    echo "PASS $name next_candidate=pixel_deferred_probe_bind_followup"
+}
+
+expect_deferred_probe_followup
 
 expect_role_switch_fields() {
     local name=role_switch_supplier_fields
@@ -93,6 +132,7 @@ expect_role_switch_fields() {
     fi
     for expected in \
         "next_result=READY_SUPPLIER_DEFER_FOLLOWUP" \
+        "next_candidate=pixel_role_switch_supplier_bind_followup" \
         "role_switch_waiting_supplier_values=yes" \
         "role_switch_waiting_supplier_active=yes" \
         "role_switch_device_links=yes"
