@@ -49,6 +49,7 @@ INTAKE_CHECKER="$SCRIPT_DIR/check-p-mustang-max77759-intake.sh"
 REQUIRE_SYNC_REMOTE=yes
 NOW_UTC="${P_MUSTANG_PACKET_NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 CLAIM_PLAN_APPLY_POLICY=rerun_print_claim_plan_after_operator_returns
+D6_CHECKLIST_STATUS_KEYS="lane_identity expose_kernel_active expose_pid1 no_stock_init host_repeatable_boot built_in_display_text keyboard_shell_input rootfs_bundle_review rootfs_write_readback reboot_persistence power_cycle_persistence image_source_partition_recovery_doc non_operator_reproduction evidence_control_transition"
 
 summary_value() {
     local key="$1"
@@ -118,6 +119,25 @@ yn() {
     else
         printf 'no\n'
     fi
+}
+
+remote_d6_checklist_value() {
+    local item="$1"
+
+    if [ "$summary_kind" = wrapper ]; then
+        value_or_missing "remote_d6_checklist_${item}_status" "$SUMMARY_FILE"
+    else
+        value_or_missing "d6_checklist_${item}_status" "$SUMMARY_FILE"
+    fi
+}
+
+emit_remote_d6_checklist_fields() {
+    local item
+
+    echo "remote_d6_prompt_to_artifact_checklist_items=$remote_d6_prompt_to_artifact_checklist_items"
+    for item in $D6_CHECKLIST_STATUS_KEYS; do
+        echo "remote_d6_checklist_${item}_status=$(remote_d6_checklist_value "$item")"
+    done
 }
 
 utc_epoch() {
@@ -491,6 +511,11 @@ fi
 remote_source_ref_matches="$(yn "$remote_source_ref" "$EXPECTED_SOURCE_REF")"
 remote_d6_rootfs_expected_source_ref_matches="$(yn "$remote_d6_rootfs_expected_source_ref" "$EXPECTED_ROOTFS_SOURCE_REF")"
 remote_d6_rootfs_expected_doc_path_matches="$(yn "$remote_d6_rootfs_expected_doc_path" "$EXPECTED_ROOTFS_DOC_PATH")"
+if [ "$summary_kind" = wrapper ]; then
+    remote_d6_prompt_to_artifact_checklist_items="$(value_or_missing remote_d6_prompt_to_artifact_checklist_items "$SUMMARY_FILE")"
+else
+    remote_d6_prompt_to_artifact_checklist_items="$(value_or_missing d6_prompt_to_artifact_checklist_items "$SUMMARY_FILE")"
+fi
 if [ "$summary_kind" = authoritative_packet ] || [ "$REQUIRE_SYNC_REMOTE" = no ] || [ "$sync_remote" = yes ]; then
     sync_remote_ok=yes
 else
@@ -660,6 +685,9 @@ remote_d6_rootfs_expected_source_ref=$remote_d6_rootfs_expected_source_ref
 remote_d6_rootfs_expected_doc_path=$remote_d6_rootfs_expected_doc_path
 remote_d6_gap_summary_result=$remote_d6_gap_summary_result
 remote_d6_gap_minimum_next_step=$remote_d6_gap_minimum_next_step
+EOF
+emit_remote_d6_checklist_fields
+cat <<EOF
 remote_candidate_scan_result=$remote_candidate_scan_result
 remote_candidate_scan_scanned=$remote_candidate_scan_scanned
 remote_candidate_scan_ready=$remote_candidate_scan_ready

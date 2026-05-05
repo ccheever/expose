@@ -75,6 +75,7 @@ MUSTANG_018_CLAIM_PLAN_COMMAND="./scripts/print-p-mustang-018-claim-plan.sh"
 MUSTANG_018_WAKEUP_PACKET_COMMAND="./scripts/prepare-p-mustang-018-wakeup-packet.sh"
 MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND="./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote"
 MUSTANG_018_PREFLIGHT_READY_CHECK="mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE"
+D6_CHECKLIST_STATUS_KEYS="lane_identity expose_kernel_active expose_pid1 no_stock_init host_repeatable_boot built_in_display_text keyboard_shell_input rootfs_bundle_review rootfs_write_readback reboot_persistence power_cycle_persistence image_source_partition_recovery_doc non_operator_reproduction evidence_control_transition"
 MUSTANG_018_STATUS_SOURCE_REF="${P_MUSTANG_STATUS_SOURCE_REF:-$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null | tr -d '\r' || true)}"
 MUSTANG_018_STATUS_SOURCE_REF_STATUS=local_git_head
 if [ -n "${P_MUSTANG_STATUS_SOURCE_REF:-}" ]; then
@@ -957,6 +958,10 @@ write_status mustang_018_build_machine_wakeup_remote_d6_completion_audit_status 
 write_status mustang_018_build_machine_wakeup_remote_d6_audit_log "$(summary_value_or_missing remote_d6_audit_log "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_gap_summary_result "$(summary_value_or_missing remote_d6_gap_summary_result "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_d6_gap_minimum_next_step "$(summary_value_or_missing remote_d6_gap_minimum_next_step "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+write_status mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items "$(summary_value_or_missing remote_d6_prompt_to_artifact_checklist_items "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+for d6_checklist_item in $D6_CHECKLIST_STATUS_KEYS; do
+    write_status "mustang_018_build_machine_wakeup_remote_d6_checklist_${d6_checklist_item}_status" "$(summary_value_or_missing "remote_d6_checklist_${d6_checklist_item}_status" "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
+done
 write_status mustang_018_build_machine_wakeup_remote_candidate_scan_result "$(summary_value_or_missing remote_candidate_scan_result "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_candidate_scan_scanned "$(summary_value_or_missing remote_candidate_scan_scanned "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"
 write_status mustang_018_build_machine_wakeup_remote_candidate_scan_ready "$(summary_value_or_missing remote_candidate_scan_ready "$MUSTANG_018_WAKEUP_FRESHNESS_FILE")"

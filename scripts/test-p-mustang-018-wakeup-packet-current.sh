@@ -41,6 +41,7 @@ OUT_PACKET_EXPIRED="$TMP_ROOT/packet-expired.txt"
 OUT_MISSING="$TMP_ROOT/missing.txt"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
+D6_CHECKLIST_ITEMS=lane_identity,expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_bundle_review,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 CLAIM_EVIDENCE=docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md
 ROOTFS_BUNDLE=/fixture/p-mustang-rootfs
 ROOTFS_SOURCE_REF=fixture-rootfs-source-ref
@@ -79,6 +80,21 @@ d6_required_deliverables=$D6_DELIVERABLES
 d6_required_evidence_paths=$D6_EVIDENCE_PATHS
 d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
 d6_completion_audit_status=FAIL
+d6_prompt_to_artifact_checklist_items=$D6_CHECKLIST_ITEMS
+d6_checklist_lane_identity_status=PASS
+d6_checklist_expose_kernel_active_status=GAP
+d6_checklist_expose_pid1_status=GAP
+d6_checklist_no_stock_init_status=GAP
+d6_checklist_host_repeatable_boot_status=GAP
+d6_checklist_built_in_display_text_status=GAP
+d6_checklist_keyboard_shell_input_status=GAP
+d6_checklist_rootfs_bundle_review_status=PASS
+d6_checklist_rootfs_write_readback_status=GAP
+d6_checklist_reboot_persistence_status=GAP
+d6_checklist_power_cycle_persistence_status=GAP
+d6_checklist_image_source_partition_recovery_doc_status=GAP
+d6_checklist_non_operator_reproduction_status=GAP
+d6_checklist_evidence_control_transition_status=GAP
 d6_audit_log=/tmp/fixture-d6-audit.txt
 d6_rootfs_bundle=$ROOTFS_BUNDLE
 d6_rootfs_expected_source_ref=$ROOTFS_SOURCE_REF
@@ -215,6 +231,21 @@ remote_d6_required_deliverables=$D6_DELIVERABLES
 remote_d6_required_evidence_paths=$D6_EVIDENCE_PATHS
 remote_d6_completion_missing_requirements=manifest:keyboard_shell_input,rootfs_write_readback
 remote_d6_completion_audit_status=FAIL
+remote_d6_prompt_to_artifact_checklist_items=$D6_CHECKLIST_ITEMS
+remote_d6_checklist_lane_identity_status=PASS
+remote_d6_checklist_expose_kernel_active_status=GAP
+remote_d6_checklist_expose_pid1_status=GAP
+remote_d6_checklist_no_stock_init_status=GAP
+remote_d6_checklist_host_repeatable_boot_status=GAP
+remote_d6_checklist_built_in_display_text_status=GAP
+remote_d6_checklist_keyboard_shell_input_status=GAP
+remote_d6_checklist_rootfs_bundle_review_status=PASS
+remote_d6_checklist_rootfs_write_readback_status=GAP
+remote_d6_checklist_reboot_persistence_status=GAP
+remote_d6_checklist_power_cycle_persistence_status=GAP
+remote_d6_checklist_image_source_partition_recovery_doc_status=GAP
+remote_d6_checklist_non_operator_reproduction_status=GAP
+remote_d6_checklist_evidence_control_transition_status=GAP
 remote_d6_audit_log=/tmp/fixture-d6-audit.txt
 remote_d6_rootfs_bundle=$ROOTFS_BUNDLE
 remote_d6_rootfs_expected_source_ref=$ROOTFS_SOURCE_REF
@@ -395,6 +426,10 @@ assert_eq current_remote_d6_passes 6 "$(summary_value remote_d6_audit_pass_count
 assert_eq current_remote_d6_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value remote_d6_audit_minimum_next_step "$OUT_CURRENT")"
 assert_eq current_d6_completion FAIL "$(summary_value remote_d6_completion_audit_status "$OUT_CURRENT")"
 assert_eq current_d6_missing manifest:keyboard_shell_input,rootfs_write_readback "$(summary_value remote_d6_completion_missing_requirements "$OUT_CURRENT")"
+assert_eq current_d6_checklist_items "$D6_CHECKLIST_ITEMS" "$(summary_value remote_d6_prompt_to_artifact_checklist_items "$OUT_CURRENT")"
+assert_eq current_d6_checklist_lane_identity PASS "$(summary_value remote_d6_checklist_lane_identity_status "$OUT_CURRENT")"
+assert_eq current_d6_checklist_rootfs_bundle PASS "$(summary_value remote_d6_checklist_rootfs_bundle_review_status "$OUT_CURRENT")"
+assert_eq current_d6_checklist_keyboard GAP "$(summary_value remote_d6_checklist_keyboard_shell_input_status "$OUT_CURRENT")"
 assert_eq current_remote_d6_log /tmp/fixture-d6-audit.txt "$(summary_value remote_d6_audit_log "$OUT_CURRENT")"
 assert_eq current_d6_rootfs_bundle "$ROOTFS_BUNDLE" "$(summary_value remote_d6_rootfs_bundle "$OUT_CURRENT")"
 assert_eq current_d6_rootfs_source "$ROOTFS_SOURCE_REF" "$(summary_value remote_d6_rootfs_expected_source_ref "$OUT_CURRENT")"
@@ -472,6 +507,10 @@ assert_eq packet_current_effective_preflight_gap_count 17 "$(summary_value remot
 assert_eq packet_current_remote_d6_source_ref fixture-current-source-ref "$(summary_value remote_d6_audit_source_ref "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6_source_ref_status fixture "$(summary_value remote_d6_audit_source_ref_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_remote_d6_passes 6 "$(summary_value remote_d6_audit_pass_count "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_d6_checklist_items "$D6_CHECKLIST_ITEMS" "$(summary_value remote_d6_prompt_to_artifact_checklist_items "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_d6_checklist_lane_identity PASS "$(summary_value remote_d6_checklist_lane_identity_status "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_d6_checklist_rootfs_bundle PASS "$(summary_value remote_d6_checklist_rootfs_bundle_review_status "$OUT_PACKET_CURRENT")"
+assert_eq packet_current_d6_checklist_keyboard GAP "$(summary_value remote_d6_checklist_keyboard_shell_input_status "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_d6_rootfs_bundle "$ROOTFS_BUNDLE" "$(summary_value remote_d6_rootfs_bundle "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_d6_rootfs_source "$ROOTFS_SOURCE_REF" "$(summary_value remote_d6_rootfs_expected_source_ref "$OUT_PACKET_CURRENT")"
 assert_eq packet_current_d6_rootfs_doc "$ROOTFS_DOC" "$(summary_value remote_d6_rootfs_expected_doc_path "$OUT_PACKET_CURRENT")"

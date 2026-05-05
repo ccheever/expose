@@ -59,6 +59,7 @@ MINUTES=45
 HOLDER="Codex P-MUSTANG"
 SINCE=""
 EXPIRES=""
+D6_CHECKLIST_STATUS_KEYS="lane_identity expose_kernel_active expose_pid1 no_stock_init host_repeatable_boot built_in_display_text keyboard_shell_input rootfs_bundle_review rootfs_write_readback reboot_persistence power_cycle_persistence image_source_partition_recovery_doc non_operator_reproduction evidence_control_transition"
 SSH_COMMAND="${P_MUSTANG_PACKET_SSH_COMMAND:-ssh}"
 SCP_COMMAND="${P_MUSTANG_PACKET_SCP_COMMAND:-scp}"
 FRESHNESS_CHECKER="$SCRIPT_DIR/check-p-mustang-018-wakeup-packet-current.sh"
@@ -89,6 +90,16 @@ value_or_missing() {
     else
         printf 'missing\n'
     fi
+}
+
+emit_remote_d6_checklist_fields() {
+    local source_file="$1"
+    local item
+
+    echo "remote_d6_prompt_to_artifact_checklist_items=$(value_or_missing d6_prompt_to_artifact_checklist_items "$source_file")"
+    for item in $D6_CHECKLIST_STATUS_KEYS; do
+        echo "remote_d6_checklist_${item}_status=$(value_or_missing "d6_checklist_${item}_status" "$source_file")"
+    done
 }
 
 remote_quote() {
@@ -586,6 +597,7 @@ fi
     echo "remote_d6_audit_log=$remote_d6_log"
     echo "remote_d6_gap_summary_result=$remote_d6_gap_summary_result"
     echo "remote_d6_gap_minimum_next_step=$remote_d6_gap_minimum_next_step"
+    emit_remote_d6_checklist_fields "$REMOTE_PACKET_SUMMARY"
     echo "remote_candidate_scan_result=$remote_candidate_scan_result"
     echo "remote_candidate_scan_scanned=$remote_candidate_scan_scanned"
     echo "remote_candidate_scan_ready=$remote_candidate_scan_ready"
