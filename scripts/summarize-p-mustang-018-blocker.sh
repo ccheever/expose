@@ -105,6 +105,7 @@ build_machine_wakeup_local_d6_audit_log="$(field_value mustang_018_build_machine
 build_machine_wakeup_local_d6_audit_gap_file="$(field_value mustang_018_build_machine_wakeup_local_d6_audit_gap_file final_mustang_018_build_machine_wakeup_local_d6_audit_gap_file)"
 build_machine_wakeup_local_d6_audit_gap_summary_file="$(field_value mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file final_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file)"
 build_machine_wakeup_local_candidate_scan_file="$(field_value mustang_018_build_machine_wakeup_local_candidate_scan_file final_mustang_018_build_machine_wakeup_local_candidate_scan_file)"
+build_machine_wakeup_freshness_result="$(field_value mustang_018_build_machine_wakeup_freshness_result final_mustang_018_build_machine_wakeup_freshness_result)"
 execute_command="$(field_value mustang_018_attended_execute_command final_mustang_018_attended_execute_command)"
 ready_check="$(field_value mustang_018_preflight_ready_check final_mustang_018_preflight_ready_check)"
 required_board_resources="$(field_value mustang_018_required_board_resources final_mustang_018_required_board_resources)"
@@ -169,6 +170,18 @@ build_machine_wakeup_remote_candidate_scan_file="$(field_value mustang_018_build
 build_machine_wakeup_remote_attended_preflight_status="$(field_value mustang_018_build_machine_wakeup_remote_attended_preflight_status final_mustang_018_build_machine_wakeup_remote_attended_preflight_status)"
 build_machine_wakeup_remote_attended_preflight_gap_count="$(field_value mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count final_mustang_018_build_machine_wakeup_remote_attended_preflight_gap_count)"
 build_machine_wakeup_remote_attended_preflight_gaps="$(field_value mustang_018_build_machine_wakeup_remote_attended_preflight_gaps final_mustang_018_build_machine_wakeup_remote_attended_preflight_gaps)"
+preflight_effective_authority=local_status
+preflight_effective_status="$preflight_status"
+preflight_effective_gap_count="$preflight_gap_count"
+preflight_effective_gaps="$preflight_gaps"
+if [ "$build_machine_wakeup_freshness_result" = CURRENT ] &&
+    [ -n "$build_machine_wakeup_remote_attended_preflight_status" ] &&
+    [ "$build_machine_wakeup_remote_attended_preflight_status" != missing ]; then
+    preflight_effective_authority=build_machine_wakeup_wrapper
+    preflight_effective_status="$build_machine_wakeup_remote_attended_preflight_status"
+    preflight_effective_gap_count="$build_machine_wakeup_remote_attended_preflight_gap_count"
+    preflight_effective_gaps="$build_machine_wakeup_remote_attended_preflight_gaps"
+fi
 green_lane_status="$(field_value green_lane_status final_green_lane_status)"
 green_next_operator_action="$(field_value green_next_operator_action final_green_next_operator_action)"
 green_supervisor_final_result="$(field_value green_supervisor_final_result final_green_supervisor_final_result)"
@@ -203,11 +216,11 @@ source_ref_blocker=no
 source_ref_blockers=""
 other_lane_claim_holders=""
 
-case ",$preflight_gaps," in
+case ",$preflight_effective_gaps," in
     *,operator_unavailable,*|*,operator_status_missing,*) operator_blocker=yes ;;
 esac
 
-IFS=, read -r -a preflight_gap_items <<<"$preflight_gaps"
+IFS=, read -r -a preflight_gap_items <<<"$preflight_effective_gaps"
 for gap in "${preflight_gap_items[@]}"; do
     case "$gap" in
         *_lane_*)
@@ -225,13 +238,13 @@ case "$mustang_018_result/$mustang_018_gate_gap_count" in
     *) gate_blocker=yes ;;
 esac
 
-case ",$preflight_gaps," in
+case ",$preflight_effective_gaps," in
     *,018_source_ref_missing,*)
         source_ref_blocker=yes
         source_ref_blockers="$(append_csv_unique "$source_ref_blockers" 018_source_ref_missing)"
         ;;
 esac
-case ",$preflight_gaps," in
+case ",$preflight_effective_gaps," in
     *,018_summary_source_ref_missing,*|*,018_summary_source_ref_mismatch,*)
         source_ref_blocker=yes
         source_ref_blockers="$(append_csv_unique "$source_ref_blockers" 018_summary_source_ref)"
@@ -242,10 +255,12 @@ IFS=, read -r -a board_resources <<<"$required_board_resources"
 for resource in "${board_resources[@]}"; do
     expires=""
     [ -n "$resource" ] && [ "$resource" != missing ] || continue
-    case ",$preflight_gaps," in
+    case ",$preflight_effective_gaps," in
         *",board_${resource}_"*)
             board_claim_blockers="$(append_csv_unique "$board_claim_blockers" "$resource")"
-            expires="$(field_value "mustang_018_board_${resource}_expires" "final_mustang_018_board_${resource}_expires")"
+            if [ "$preflight_effective_authority" = local_status ]; then
+                expires="$(field_value "mustang_018_board_${resource}_expires" "final_mustang_018_board_${resource}_expires")"
+            fi
             if is_utc_like "$expires"; then
                 board_claim_blocker_expiries="$(append_csv_unique "$board_claim_blocker_expiries" "$resource:$expires")"
                 blocking_claims_release_after_utc="$(max_utc_value "$blocking_claims_release_after_utc" "$expires")"
@@ -258,17 +273,19 @@ IFS=, read -r -a lock_resources <<<"$required_lock_resources"
 for resource in "${lock_resources[@]}"; do
     expires=""
     [ -n "$resource" ] && [ "$resource" != missing ] || continue
-    case ",$preflight_gaps," in
+    case ",$preflight_effective_gaps," in
         *",lock_${resource}_"*)
             lock_blockers="$(append_csv_unique "$lock_blockers" "$resource")"
-            expires="$(field_value "mustang_018_lock_${resource}_expires" "final_mustang_018_lock_${resource}_expires")"
+            if [ "$preflight_effective_authority" = local_status ]; then
+                expires="$(field_value "mustang_018_lock_${resource}_expires" "final_mustang_018_lock_${resource}_expires")"
+            fi
             if is_utc_like "$expires"; then
                 lock_blocker_expiries="$(append_csv_unique "$lock_blocker_expiries" "$resource:$expires")"
                 blocking_claims_release_after_utc="$(max_utc_value "$blocking_claims_release_after_utc" "$expires")"
             fi
             ;;
     esac
-    case ",$preflight_gaps," in
+    case ",$preflight_effective_gaps," in
         *",lock_${resource}_source_ref_"*)
             source_ref_blocker=yes
             source_ref_blockers="$(append_csv_unique "$source_ref_blockers" "$resource")"
@@ -276,7 +293,7 @@ for resource in "${lock_resources[@]}"; do
     esac
 done
 
-if [ "$preflight_status" = READY_FOR_018_ATTENDED_EXECUTE ]; then
+if [ "$preflight_effective_status" = READY_FOR_018_ATTENDED_EXECUTE ]; then
     summary_result=READY_FOR_ATTENDED_EXECUTE
 else
     summary_result=BLOCKED
@@ -330,6 +347,10 @@ mustang_018_source_ref_status=$mustang_018_source_ref_status
 mustang_018_attended_preflight_status=$preflight_status
 mustang_018_attended_preflight_gap_count=$preflight_gap_count
 mustang_018_attended_preflight_gaps=$preflight_gaps
+attended_preflight_effective_authority=$preflight_effective_authority
+attended_preflight_effective_status=$preflight_effective_status
+attended_preflight_effective_gap_count=$preflight_effective_gap_count
+attended_preflight_effective_gaps=$preflight_effective_gaps
 operator_blocker=$operator_blocker
 gate_blocker=$gate_blocker
 board_claim_blockers=${board_claim_blockers:-none}
@@ -421,6 +442,7 @@ mustang_018_review_packet_tcpm_voltage_current_present=$review_packet_tcpm_volta
 claim_plan_command=$claim_plan_command
 wakeup_packet_command=$wakeup_packet_command
 build_machine_wakeup_packet_command=$build_machine_wakeup_packet_command
+build_machine_wakeup_freshness_result=$build_machine_wakeup_freshness_result
 build_machine_wakeup_local_d6_audit_log=$build_machine_wakeup_local_d6_audit_log
 build_machine_wakeup_local_d6_audit_gap_file=$build_machine_wakeup_local_d6_audit_gap_file
 build_machine_wakeup_local_d6_audit_gap_summary_file=$build_machine_wakeup_local_d6_audit_gap_summary_file
