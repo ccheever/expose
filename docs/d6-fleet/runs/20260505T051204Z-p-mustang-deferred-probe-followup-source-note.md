@@ -60,3 +60,31 @@ Disproof signal: the deferred-probe/device-link/DP-altmode chain is already
 complete or resolves cleanly on Porcelain, but the same root-hub/no-downstream
 split remains. In that case, close this branch and return to the separate
 PMIC/VBUS-source or TCPM policy candidates.
+
+## Source Map
+
+Source-only inspection after the note found concrete DTBO/source hooks for the
+candidate:
+
+- CP1A DTBO entries such as
+  `/home/ccheever/expose-build/tmp/pixel-dtbo-cp1a-260405005/dts/entry-029-id70505-rev10000.dts`
+  place `max77759tcpc-spmi@4`, `tiusb2e11@3E`, and `goog_usb_role_sw` in one
+  role-switch graph. The TCPC node has `orientation-switch`, `mode-switch`, and
+  `usb-role-switch`; the eUSB2 repeater node is
+  `compatible = "goog-eusb2-repeater"`; `goog_usb_role_sw` is
+  `compatible = "google,usb-role-sw"` with `eusb-role-sw-dev = <0x66>`.
+- In the public common kernel source, `phy-qcom-snps-eusb2.c` obtains a
+  downstream repeater with `devm_of_phy_get_by_index()` and delegates
+  `set_mode` to that repeater. `phy-qcom-eusb2-repeater.c` is the matching
+  provider. That makes missing/stale eUSB2 provider readiness a plausible
+  cause of the `goog_usb_role_sw` and `dwc3_drd_sw` defers.
+- The existing P-MUSTANG 018 payload already records the right pre-successor
+  discriminators: all five role-switch `waiting_for_supplier` leaves, their
+  `device` symlinks, `devices_deferred`, DP-altmode leaves, TCPC regmap
+  metadata, TCPM debugfs paths, and c450/c400/xHCI driver/waiting state at t+8
+  and t+28.
+
+Result: keep 018 as the next Porcelain phone action. Only if Porcelain 018
+matches Green's deferred-probe pattern should the lane prepare a narrow
+retrigger/rebind capsule around the eUSB2 repeater provider, MAX77759 SPMI
+downstream PHY mux readiness, `goog_usb_role_sw`, and `dwc3-google`.

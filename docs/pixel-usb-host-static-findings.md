@@ -1123,3 +1123,45 @@ chain already complete or resolved, but the same xHCI-root-hub/no-downstream
 split remains. In that case, do not repeat this candidate; return to the
 separate PMIC/VBUS-source or TCPM policy candidates with a new one-variable
 capsule.
+
+#### Source Map For That Follow-Up
+
+The CP1A DTBO decompile gives this candidate a concrete device-model shape.
+Representative entries such as
+`/home/ccheever/expose-build/tmp/pixel-dtbo-cp1a-260405005/dts/entry-029-id70505-rev10000.dts`
+show the same USB-role topology that 018 now audits:
+
+- `max77759tcpc-spmi@4` is `compatible = "max77759tcpc-spmi"`, has
+  `orientation-switch` and `mode-switch`, owns connector endpoints for mux,
+  mode, and switch notifications, and exposes a `usb-role-switch` endpoint.
+- `tiusb2e11@3E` is the eUSB2 repeater node with
+  `compatible = "goog-eusb2-repeater"` and its own `usb-role-switch`; the
+  DTBO fixups also tie its `vdd33-supply` to `ldo_19m_reg`.
+- `goog_usb_role_sw` is `compatible = "google,usb-role-sw"` and has
+  `eusb-role-sw-dev = <0x66>`, tying the Google role-switch wrapper to the
+  eUSB2 role-switch path.
+
+The public common source explains one half of the deferred chain. In
+`common/drivers/phy/qualcomm/phy-qcom-snps-eusb2.c`, the SNPS eUSB2 PHY probe
+gets its downstream repeater with `devm_of_phy_get_by_index(dev, np, 0)` and
+its `set_mode` callback delegates to `phy_set_mode_ext(phy->repeater, ...)`.
+In `common/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c`, the repeater
+registers a PHY provider and implements the matching set-mode path. So a
+missing repeater/provider can plausibly explain both the
+`goog_usb_role_sw` eUSB-role-switch defer and later DWC3 DRD readiness defer.
+
+The MAX77759 side is separate from the already-closed raw USB-data-switch
+branch. `common/drivers/usb/typec/tcpm/tcpci_maxim_core.c` still confirms the
+vendor register path for `set_partner_usb_comm_capable`, but Green's force-path
+negative means a successor should not start by forcing register `0x93` again.
+Instead, use 018's retained files to decide whether the DTBO role-switch,
+eUSB2 repeater, MAX77759 SPMI, and DWC3 readiness chain is present before any
+role transition.
+
+The existing P-MUSTANG 018 payload already captures the needed pre-successor
+discriminators at t+8 and t+28: `devices_deferred`, all five
+`/sys/class/usb_role/*/waiting_for_supplier` leaves, the role-switch `device`
+symlinks, `dp_enabled`, `mode1/active`, TCPC regmap metadata, TCPM debugfs log
+paths, the eUSB role-switch device link, and the c450/c400/xHCI driver/waiting
+state. Do not build a deferred-probe follow-up until Porcelain 018 says which
+of those is actually missing or stale on Porcelain.
