@@ -51,6 +51,7 @@ BASELINE_STATUS=BLOCKED_OPERATOR_UNAVAILABLE_018_READY
 CHECK_DEVICE=no
 SYNC_REMOTE=no
 STATUS_CHANGE_COMMAND=""
+D6_CHECKLIST_STATUS_KEYS="lane_identity expose_kernel_active expose_pid1 no_stock_init host_repeatable_boot built_in_display_text keyboard_shell_input rootfs_bundle_review rootfs_write_readback reboot_persistence power_cycle_persistence image_source_partition_recovery_doc non_operator_reproduction evidence_control_transition"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -152,6 +153,79 @@ summary_set() {
     printf '%s=%s\n' "$1" "$2" >>"$SUMMARY_FILE"
 }
 
+d6_checklist_var_name() {
+    printf 'last_mustang_018_build_machine_wakeup_remote_d6_checklist_%s_status' "$1"
+}
+
+d6_checklist_env_name() {
+    local upper_item
+
+    upper_item="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
+    printf 'P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_CHECKLIST_%s_STATUS' "$upper_item"
+}
+
+set_build_machine_wakeup_remote_d6_checklist_missing() {
+    local item
+    local var_name
+
+    last_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items=missing
+    for item in $D6_CHECKLIST_STATUS_KEYS; do
+        var_name="$(d6_checklist_var_name "$item")"
+        printf -v "$var_name" '%s' missing
+    done
+}
+
+read_build_machine_wakeup_remote_d6_checklist_statuses() {
+    local status_file="$1"
+    local item
+    local value
+    local var_name
+
+    last_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items="$(summary_value mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items "$status_file")"
+    [ -n "$last_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items" ] || last_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items=missing
+    for item in $D6_CHECKLIST_STATUS_KEYS; do
+        var_name="$(d6_checklist_var_name "$item")"
+        value="$(summary_value "mustang_018_build_machine_wakeup_remote_d6_checklist_${item}_status" "$status_file")"
+        [ -n "$value" ] || value=missing
+        printf -v "$var_name" '%s' "$value"
+    done
+}
+
+emit_build_machine_wakeup_remote_d6_checklist_statuses() {
+    local item
+    local var_name
+
+    echo "mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items=${last_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items:-missing}"
+    for item in $D6_CHECKLIST_STATUS_KEYS; do
+        var_name="$(d6_checklist_var_name "$item")"
+        echo "mustang_018_build_machine_wakeup_remote_d6_checklist_${item}_status=${!var_name:-missing}"
+    done
+}
+
+summary_set_build_machine_wakeup_remote_d6_checklist_statuses() {
+    local item
+    local var_name
+
+    summary_set final_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items "${last_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items:-missing}"
+    for item in $D6_CHECKLIST_STATUS_KEYS; do
+        var_name="$(d6_checklist_var_name "$item")"
+        summary_set "final_mustang_018_build_machine_wakeup_remote_d6_checklist_${item}_status" "${!var_name:-missing}"
+    done
+}
+
+export_build_machine_wakeup_remote_d6_checklist_statuses() {
+    local env_name
+    local item
+    local var_name
+
+    export P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_PROMPT_TO_ARTIFACT_CHECKLIST_ITEMS="${last_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items:-missing}"
+    for item in $D6_CHECKLIST_STATUS_KEYS; do
+        env_name="$(d6_checklist_env_name "$item")"
+        var_name="$(d6_checklist_var_name "$item")"
+        export "$env_name=${!var_name:-missing}"
+    done
+}
+
 write_progress() {
     local progress_tmp="$PROGRESS_FILE.tmp"
 
@@ -192,6 +266,7 @@ write_progress() {
         echo "mustang_018_build_machine_wakeup_expected_rootfs_doc_path=${last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path:-missing}"
         echo "mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches:-missing}"
         echo "mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches:-missing}"
+        emit_build_machine_wakeup_remote_d6_checklist_statuses
         echo "mustang_018_build_machine_wakeup_local_d6_audit_log=${last_mustang_018_build_machine_wakeup_local_d6_audit_log:-missing}"
         echo "mustang_018_build_machine_wakeup_local_d6_audit_gap_file=${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file:-missing}"
         echo "mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file:-missing}"
@@ -382,6 +457,7 @@ summary_set_final_mustang_fields() {
     summary_set final_mustang_018_build_machine_wakeup_expected_rootfs_doc_path "${last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "${last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches:-missing}"
+    summary_set_build_machine_wakeup_remote_d6_checklist_statuses
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_log "${last_mustang_018_build_machine_wakeup_local_d6_audit_log:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_gap_file "${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file:-missing}"
     summary_set final_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file "${last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file:-missing}"
@@ -504,6 +580,8 @@ run_status_change_command() {
         summary_set final_status_change_command_rc not_configured
         return
     fi
+
+    export_build_machine_wakeup_remote_d6_checklist_statuses
 
     set +e
     P_MUSTANG_REMOTE_WATCH_RESULT=STATUS_CHANGED \
@@ -766,6 +844,7 @@ last_mustang_018_build_machine_wakeup_expected_rootfs_source_ref=missing
 last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path=missing
 last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=missing
 last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=missing
+set_build_machine_wakeup_remote_d6_checklist_missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_log=missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file=missing
 last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=missing
@@ -937,6 +1016,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path="$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$status_file")"
         last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches="$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$status_file")"
         last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches="$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$status_file")"
+        read_build_machine_wakeup_remote_d6_checklist_statuses "$status_file"
         last_mustang_018_build_machine_wakeup_local_d6_audit_log="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$status_file")"
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_gap_file "$status_file")"
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file="$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file "$status_file")"
@@ -1091,6 +1171,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         last_mustang_018_build_machine_wakeup_expected_rootfs_doc_path=missing
         last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=missing
         last_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=missing
+        set_build_machine_wakeup_remote_d6_checklist_missing
         last_mustang_018_build_machine_wakeup_local_d6_audit_log=missing
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_file=missing
         last_mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=missing
@@ -1305,6 +1386,7 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_green_018_review_effective_next_candidate:-missing}" \
         "${last_green_018_review_effective_phone_run_authorized:-missing}" \
         "${last_green_018_review_effective_discriminator_summary:-missing}"
+    emit_build_machine_wakeup_remote_d6_checklist_statuses
     write_progress
 
     if [ "$checker_rc" -eq 1 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then

@@ -45,6 +45,7 @@ ENV_OUTPUT="$TMP_ROOT/status-change-env.txt"
 STATUS_ROOT="$TMP_ROOT/watch"
 STDOUT="$TMP_ROOT/stdout.txt"
 STDERR="$TMP_ROOT/stderr.txt"
+D6_CHECKLIST_ITEMS=lane_identity,expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_bundle_review,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 
 cat >"$STATUS_CHECKER" <<'EOF'
 #!/bin/bash
@@ -100,6 +101,21 @@ mustang_018_build_machine_wakeup_expected_rootfs_source_ref=fixture-rootfs-sourc
 mustang_018_build_machine_wakeup_expected_rootfs_doc_path=docs/pixel-rootfs-target-decision.md
 mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches=yes
 mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches=yes
+mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items=lane_identity,expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_bundle_review,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
+mustang_018_build_machine_wakeup_remote_d6_checklist_lane_identity_status=PASS
+mustang_018_build_machine_wakeup_remote_d6_checklist_expose_kernel_active_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_expose_pid1_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_no_stock_init_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_host_repeatable_boot_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_built_in_display_text_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_keyboard_shell_input_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_rootfs_bundle_review_status=PASS
+mustang_018_build_machine_wakeup_remote_d6_checklist_rootfs_write_readback_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_reboot_persistence_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_power_cycle_persistence_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_image_source_partition_recovery_doc_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_non_operator_reproduction_status=GAP
+mustang_018_build_machine_wakeup_remote_d6_checklist_evidence_control_transition_status=GAP
 mustang_018_build_machine_wakeup_local_d6_audit_log=/tmp/local-wrapper-d6-audit.txt
 mustang_018_build_machine_wakeup_local_d6_audit_gap_file=/tmp/local-wrapper-d6-audit-gaps.txt
 mustang_018_build_machine_wakeup_local_d6_audit_gap_summary_file=/tmp/local-wrapper-d6-audit-gap-summary.txt
@@ -222,6 +238,10 @@ assert_eq final_wakeup_rootfs_source fixture-rootfs-source-ref "$(summary_value 
 assert_eq final_wakeup_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value final_mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_rootfs_source_match yes "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_rootfs_doc_match yes "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_d6_checklist_items "$D6_CHECKLIST_ITEMS" "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_d6_checklist_lane_identity PASS "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_checklist_lane_identity_status "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_d6_checklist_rootfs_bundle PASS "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_checklist_rootfs_bundle_review_status "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_wakeup_d6_checklist_keyboard GAP "$(summary_value final_mustang_018_build_machine_wakeup_remote_d6_checklist_keyboard_shell_input_status "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value final_mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md "$(summary_value final_mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/summary.txt")"
@@ -271,6 +291,10 @@ assert_eq progress_wakeup_rootfs_source fixture-rootfs-source-ref "$(summary_val
 assert_eq progress_wakeup_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value mustang_018_build_machine_wakeup_expected_rootfs_doc_path "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_rootfs_source_match yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_source_ref_matches "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_rootfs_doc_match yes "$(summary_value mustang_018_build_machine_wakeup_remote_d6_rootfs_expected_doc_path_matches "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_d6_checklist_items "$D6_CHECKLIST_ITEMS" "$(summary_value mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_d6_checklist_lane_identity PASS "$(summary_value mustang_018_build_machine_wakeup_remote_d6_checklist_lane_identity_status "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_d6_checklist_rootfs_bundle PASS "$(summary_value mustang_018_build_machine_wakeup_remote_d6_checklist_rootfs_bundle_review_status "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_wakeup_d6_checklist_keyboard GAP "$(summary_value mustang_018_build_machine_wakeup_remote_d6_checklist_keyboard_shell_input_status "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_d6_log /tmp/local-wrapper-d6-audit.txt "$(summary_value mustang_018_build_machine_wakeup_local_d6_audit_log "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_local_candidate_scan /tmp/local-retained-candidate-scan.txt "$(summary_value mustang_018_build_machine_wakeup_local_candidate_scan_file "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_remote_claim_plan_evidence docs/d6-fleet/runs/20260505T071744Z-p-mustang-018-dp-altmode-t28-refresh-build.md "$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$STATUS_ROOT/latest/progress.txt")"
@@ -419,6 +443,10 @@ assert_file_contains env_wakeup_rootfs_source P_MUSTANG_018_BUILD_MACHINE_WAKEUP
 assert_file_contains env_wakeup_rootfs_doc P_MUSTANG_018_BUILD_MACHINE_WAKEUP_EXPECTED_ROOTFS_DOC_PATH=docs/pixel-rootfs-target-decision.md "$ENV_OUTPUT"
 assert_file_contains env_wakeup_rootfs_source_match P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_ROOTFS_EXPECTED_SOURCE_REF_MATCHES=yes "$ENV_OUTPUT"
 assert_file_contains env_wakeup_rootfs_doc_match P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_ROOTFS_EXPECTED_DOC_PATH_MATCHES=yes "$ENV_OUTPUT"
+assert_file_contains env_wakeup_d6_checklist_items "P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_PROMPT_TO_ARTIFACT_CHECKLIST_ITEMS=$D6_CHECKLIST_ITEMS" "$ENV_OUTPUT"
+assert_file_contains env_wakeup_d6_checklist_lane_identity P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_CHECKLIST_LANE_IDENTITY_STATUS=PASS "$ENV_OUTPUT"
+assert_file_contains env_wakeup_d6_checklist_rootfs_bundle P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_CHECKLIST_ROOTFS_BUNDLE_REVIEW_STATUS=PASS "$ENV_OUTPUT"
+assert_file_contains env_wakeup_d6_checklist_keyboard P_MUSTANG_018_BUILD_MACHINE_WAKEUP_REMOTE_D6_CHECKLIST_KEYBOARD_SHELL_INPUT_STATUS=GAP "$ENV_OUTPUT"
 assert_file_contains env_d6_rootfs_bundle P_MUSTANG_D6_ROOTFS_BUNDLE=/fixture/p-mustang-rootfs "$ENV_OUTPUT"
 assert_file_contains env_d6_rootfs_source P_MUSTANG_D6_ROOTFS_EXPECTED_SOURCE_REF=fixture-rootfs-source-ref "$ENV_OUTPUT"
 assert_file_contains env_d6_rootfs_doc P_MUSTANG_D6_ROOTFS_EXPECTED_DOC_PATH=docs/pixel-rootfs-target-decision.md "$ENV_OUTPUT"
@@ -480,6 +508,10 @@ grep -Fq "green_d6_audit_pass_count=6" "$STDOUT"
 grep -Fq "d6_rootfs_bundle=/fixture/p-mustang-rootfs" "$STDOUT"
 grep -Fq "d6_rootfs_expected_source_ref=fixture-rootfs-source-ref" "$STDOUT"
 grep -Fq "d6_rootfs_expected_doc_path=docs/pixel-rootfs-target-decision.md" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_remote_d6_prompt_to_artifact_checklist_items=$D6_CHECKLIST_ITEMS" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_remote_d6_checklist_lane_identity_status=PASS" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_remote_d6_checklist_rootfs_bundle_review_status=PASS" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_remote_d6_checklist_keyboard_shell_input_status=GAP" "$STDOUT"
 grep -Fq "d6_audit_source_ref=fixture-d6-source-ref" "$STDOUT"
 grep -Fq "d6_audit_pass_count=17" "$STDOUT"
 grep -Fq "d6_audit_effective_source_ref=fixture-d6-effective-source-ref" "$STDOUT"
