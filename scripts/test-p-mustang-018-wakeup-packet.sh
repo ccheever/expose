@@ -48,6 +48,7 @@ LOCK_ROOT="$TMP_ROOT/no-locks-created"
 FIXTURE_D6_AUDIT_LOG="$TMP_ROOT/fixture-d6-audit.txt"
 D6_DELIVERABLES=expose_kernel_active,expose_pid1,no_stock_init,host_repeatable_boot,built_in_display_text,keyboard_shell_input,rootfs_write_readback,reboot_persistence,power_cycle_persistence,image_source_partition_recovery_doc,non_operator_reproduction,evidence_control_transition
 D6_EVIDENCE_PATHS=expose_kernel_evidence,expose_pid1_evidence,no_stock_init_evidence,host_repeatable_boot_evidence,display_text_evidence,keyboard_shell_input_evidence,rootfs_write_readback_evidence,reboot_persistence_evidence,power_cycle_persistence_evidence,image_source_partition_recovery_evidence,non_operator_reproduction_evidence,evidence_control_transition_evidence
+CLAIM_EVIDENCE=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md
 
 cat >"$FIXTURE_D6_AUDIT_LOG" <<'EOF'
 GAP   manifest:expose_kernel_active - expected yes, got no
@@ -308,6 +309,8 @@ assert_eq d6_gap_recovery yes "$(summary_value d6_gap_bucket_recovery_reproducti
 assert_eq d6_gap_unknown none "$(summary_value d6_gap_unknown_keys "$SUMMARY")"
 assert_eq d6_gap_next attended_018_module_bind_audit_before_rootfs_persistence "$(summary_value d6_gap_minimum_next_step "$SUMMARY")"
 assert_eq claim_source fixture-current-source-ref "$(summary_value claim_plan_source_ref "$SUMMARY")"
+assert_eq claim_evidence "$CLAIM_EVIDENCE" "$(summary_value claim_plan_evidence "$SUMMARY")"
+assert_eq claim_evidence_status present "$(summary_value claim_plan_evidence_status "$SUMMARY")"
 assert_eq claim_since 2099-01-01T00:00:00Z "$(summary_value claim_plan_since_utc "$SUMMARY")"
 assert_eq claim_expires 2099-01-01T00:30:00Z "$(summary_value claim_plan_expires_utc "$SUMMARY")"
 assert_eq candidate_scan_rc 3 "$(summary_value candidate_scan_exit_code "$SUMMARY")"
@@ -345,12 +348,15 @@ assert_file_contains handoff_d6_missing "D6 missing requirements: \`manifest:key
 assert_file_contains handoff_d6_summary "D6 gap summary: \`BLOCKED_D6_INCOMPLETE\`" "$HANDOFF"
 assert_file_contains handoff_d6_next "D6 next minimum step: \`attended_018_module_bind_audit_before_rootfs_persistence\`" "$HANDOFF"
 assert_file_contains handoff_candidate_scan "Retained Pixel candidate scan: \`NO_READY_CANDIDATES\`" "$HANDOFF"
+assert_file_contains handoff_claim_evidence "Claim evidence: \`$CLAIM_EVIDENCE\` (\`present\`)" "$HANDOFF"
 assert_file_contains handoff_green_lane "Green lane status: \`BLOCKED_TARGET_ABSENT\`" "$HANDOFF"
 assert_file_contains handoff_green_operator "Green next operator action: \`connect_green_to_build_machine_or_enter_bootloader\`" "$HANDOFF"
 assert_file_contains d6_gap_line "GAP   usb_keyboard_candidate" "$D6_GAPS"
 assert_file_contains d6_gap_summary_bucket "d6_gap_bucket_usb_keyboard_input=yes" "$D6_GAP_SUMMARY"
 assert_file_contains handoff_execute "./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute" "$HANDOFF"
 assert_file_contains claim_source "source_ref=fixture-current-source-ref" "$CLAIM_PLAN"
+assert_file_contains claim_evidence "evidence=$CLAIM_EVIDENCE" "$CLAIM_PLAN"
+assert_file_contains claim_evidence_status "evidence_status=present" "$CLAIM_PLAN"
 assert_file_contains claim_board "required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write" "$CLAIM_PLAN"
 assert_file_contains blocker_operator "operator_blocker=yes" "$BLOCKER"
 assert_file_contains stdout_summary "summary_file=$SUMMARY" "$STDOUT"

@@ -304,6 +304,8 @@ remote_review_packet_role_switch_device_links="missing"
 remote_source_ref="missing"
 remote_wakeup_packet_command="missing"
 remote_build_machine_wakeup_packet_command="missing"
+remote_claim_plan_evidence="missing"
+remote_claim_plan_evidence_status="missing"
 if [ -f "$REMOTE_PACKET_SUMMARY" ]; then
     remote_packet_result="$(value_or_missing packet_result "$REMOTE_PACKET_SUMMARY")"
     remote_lane_status="$(value_or_missing lane_status "$REMOTE_PACKET_SUMMARY")"
@@ -392,6 +394,8 @@ if [ -f "$REMOTE_PACKET_SUMMARY" ]; then
     remote_source_ref="$(value_or_missing mustang_018_source_ref "$REMOTE_PACKET_SUMMARY")"
     remote_wakeup_packet_command="$(value_or_missing mustang_018_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
     remote_build_machine_wakeup_packet_command="$(value_or_missing mustang_018_build_machine_wakeup_packet_command "$REMOTE_PACKET_SUMMARY")"
+    remote_claim_plan_evidence="$(value_or_missing claim_plan_evidence "$REMOTE_PACKET_SUMMARY")"
+    remote_claim_plan_evidence_status="$(value_or_missing claim_plan_evidence_status "$REMOTE_PACKET_SUMMARY")"
 fi
 
 if [ "$remote_d6_log" != missing ]; then
@@ -487,6 +491,8 @@ fi
     echo "remote_mustang_018_source_ref=$remote_source_ref"
     echo "remote_mustang_018_wakeup_packet_command=$remote_wakeup_packet_command"
     echo "remote_mustang_018_build_machine_wakeup_packet_command=$remote_build_machine_wakeup_packet_command"
+    echo "remote_claim_plan_evidence=$remote_claim_plan_evidence"
+    echo "remote_claim_plan_evidence_status=$remote_claim_plan_evidence_status"
     echo "remote_mustang_018_attended_preflight_status=$remote_attended_preflight_status"
     echo "remote_mustang_018_attended_preflight_gap_count=$remote_attended_preflight_gap_count"
     echo "remote_mustang_018_attended_preflight_gaps=$remote_attended_preflight_gaps"

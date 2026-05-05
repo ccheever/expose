@@ -228,6 +228,8 @@ if [ "$summary_kind" = wrapper ]; then
     remote_review_packet_role_switch_waiting_supplier_values="$(value_or_missing remote_mustang_018_review_packet_role_switch_waiting_supplier_values "$SUMMARY_FILE")"
     remote_review_packet_role_switch_waiting_supplier_active="$(value_or_missing remote_mustang_018_review_packet_role_switch_waiting_supplier_active "$SUMMARY_FILE")"
     remote_review_packet_role_switch_device_links="$(value_or_missing remote_mustang_018_review_packet_role_switch_device_links "$SUMMARY_FILE")"
+    remote_claim_plan_evidence="$(value_or_missing remote_claim_plan_evidence "$SUMMARY_FILE")"
+    remote_claim_plan_evidence_status="$(value_or_missing remote_claim_plan_evidence_status "$SUMMARY_FILE")"
     local_run_dir="$(value_or_missing local_run_dir "$SUMMARY_FILE")"
     local_packet_summary="$(value_or_missing local_packet_summary "$SUMMARY_FILE")"
     local_d6_log="$(value_or_missing local_d6_audit_log "$SUMMARY_FILE")"
@@ -323,6 +325,8 @@ else
     remote_review_packet_role_switch_waiting_supplier_values="$(value_or_missing mustang_018_review_packet_role_switch_waiting_supplier_values "$SUMMARY_FILE")"
     remote_review_packet_role_switch_waiting_supplier_active="$(value_or_missing mustang_018_review_packet_role_switch_waiting_supplier_active "$SUMMARY_FILE")"
     remote_review_packet_role_switch_device_links="$(value_or_missing mustang_018_review_packet_role_switch_device_links "$SUMMARY_FILE")"
+    remote_claim_plan_evidence="$(value_or_missing claim_plan_evidence "$SUMMARY_FILE")"
+    remote_claim_plan_evidence_status="$(value_or_missing claim_plan_evidence_status "$SUMMARY_FILE")"
     local_run_dir="$(value_or_missing run_dir "$SUMMARY_FILE")"
     local_packet_summary="$(value_or_missing summary_file "$SUMMARY_FILE")"
     [ "$local_packet_summary" != missing ] || local_packet_summary="$SUMMARY_FILE"
@@ -405,6 +409,8 @@ fi
 [ "$remote_green_018_review_freshness_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_review_freshness_result_missing)"
 [ "$remote_green_018_review_effective_next_result" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_review_effective_next_result_missing)"
 [ "$remote_green_018_review_effective_discriminator_summary" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_green_018_review_effective_discriminator_summary_missing)"
+[ "$remote_claim_plan_evidence" != missing ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_claim_plan_evidence_missing)"
+[ "$remote_claim_plan_evidence_status" = present ] || freshness_gaps="$(append_csv "$freshness_gaps" remote_claim_plan_evidence_not_present)"
 
 if [ -z "$freshness_gaps" ]; then
     freshness_result=CURRENT
@@ -513,6 +519,8 @@ remote_green_module_bind_audit_018_review_effective_discriminator_summary=$remot
 remote_mustang_018_review_packet_role_switch_waiting_supplier_values=$remote_review_packet_role_switch_waiting_supplier_values
 remote_mustang_018_review_packet_role_switch_waiting_supplier_active=$remote_review_packet_role_switch_waiting_supplier_active
 remote_mustang_018_review_packet_role_switch_device_links=$remote_review_packet_role_switch_device_links
+remote_claim_plan_evidence=$remote_claim_plan_evidence
+remote_claim_plan_evidence_status=$remote_claim_plan_evidence_status
 local_run_dir=$local_run_dir
 local_packet_summary=$local_packet_summary
 local_packet_summary_exists=$local_packet_summary_exists

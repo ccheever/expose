@@ -429,6 +429,8 @@ review_packet_effective_role_switch_waiting_supplier_active="$(value_or_missing 
 review_packet_effective_role_switch_device_links="$(value_or_missing mustang_018_review_packet_effective_role_switch_device_links "$BLOCKER_FILE")"
 claim_source_ref="$(value_or_missing source_ref "$CLAIM_PLAN_FILE")"
 claim_source_ref_status="$(value_or_missing source_ref_status "$CLAIM_PLAN_FILE")"
+claim_evidence="$(value_or_missing evidence "$CLAIM_PLAN_FILE")"
+claim_evidence_status="$(value_or_missing evidence_status "$CLAIM_PLAN_FILE")"
 claim_since="$(value_or_missing since_utc "$CLAIM_PLAN_FILE")"
 claim_expires="$(value_or_missing expires_utc "$CLAIM_PLAN_FILE")"
 claim_required_board="$(value_or_missing required_board_resources "$CLAIM_PLAN_FILE")"
@@ -606,6 +608,8 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "d6_gap_minimum_next_step=$d6_gap_minimum_next_step"
     echo "claim_plan_source_ref=$claim_source_ref"
     echo "claim_plan_source_ref_status=$claim_source_ref_status"
+    echo "claim_plan_evidence=$claim_evidence"
+    echo "claim_plan_evidence_status=$claim_evidence_status"
     echo "claim_plan_since_utc=$claim_since"
     echo "claim_plan_expires_utc=$claim_expires"
     echo "claim_plan_required_board_resources=$claim_required_board"
@@ -667,6 +671,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - D6 gap summary: \`$d6_gap_summary_result\`; built-in shell/display \`$d6_gap_bucket_builtin_shell_display\`, USB keyboard \`$d6_gap_bucket_usb_keyboard_input\`, rootfs/persistence \`$d6_gap_bucket_rootfs_persistence\`, recovery/reproduction \`$d6_gap_bucket_recovery_reproduction\`
 - D6 next minimum step: \`$d6_gap_minimum_next_step\`
 - Retained Pixel candidate scan: \`$candidate_scan_result\`; scanned \`$candidate_scan_scanned\`, ready \`$candidate_scan_ready\`, malformed \`$candidate_scan_malformed\`
+- Claim evidence: \`$claim_evidence\` (\`$claim_evidence_status\`)
 
 ## Blockers
 

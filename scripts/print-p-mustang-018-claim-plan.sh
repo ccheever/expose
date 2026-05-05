@@ -55,7 +55,7 @@ LOCK_RESOURCES=(
 
 HOLDER="Codex P-MUSTANG"
 OPERATION="p-mustang-module-bind-audit-018"
-EVIDENCE="docs/d6-fleet/runs/20260504T195354Z-p-mustang-018-google-cpm-refresh-build.md"
+EVIDENCE="docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md"
 LOCK_HOST=build-machine
 LOCK_ROOT="/home/ccheever/.expose/d6-fleet/locks"
 WORKTREE="/home/ccheever/projects/expose-p-mustang-main"
@@ -64,6 +64,7 @@ SINCE=""
 EXPIRES=""
 SOURCE_REF=""
 SOURCE_REF_STATUS=missing
+EVIDENCE_STATUS=missing
 
 join_csv() {
     local first=yes
@@ -143,6 +144,25 @@ resolve_source_ref() {
         SOURCE_REF=missing
         SOURCE_REF_STATUS=missing
     fi
+}
+
+resolve_evidence_status() {
+    case "$EVIDENCE" in
+        /*)
+            if [ -f "$EVIDENCE" ]; then
+                EVIDENCE_STATUS=present
+            else
+                EVIDENCE_STATUS=missing
+            fi
+            ;;
+        *)
+            if [ -f "$REPO_ROOT/$EVIDENCE" ]; then
+                EVIDENCE_STATUS=present
+            else
+                EVIDENCE_STATUS=missing
+            fi
+            ;;
+    esac
 }
 
 while [ "$#" -gt 0 ]; do
@@ -231,6 +251,7 @@ if ! validate_utc "$EXPIRES"; then
 fi
 
 resolve_source_ref
+resolve_evidence_status
 
 cat <<EOF
 plan_result=DRY_RUN_PRINT_ONLY
@@ -242,6 +263,7 @@ lane=P-MUSTANG
 holder=$HOLDER
 operation=$OPERATION
 evidence=$EVIDENCE
+evidence_status=$EVIDENCE_STATUS
 local_repo=$REPO_ROOT
 source_ref=$SOURCE_REF
 source_ref_status=$SOURCE_REF_STATUS
