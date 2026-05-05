@@ -1,6 +1,6 @@
 # P-MUSTANG: Pixel 10 Pro XL Porcelain
 
-Updated: 2026-05-05T07:47:55Z
+Updated: 2026-05-05T07:51:57Z
 Agent: Codex P-MUSTANG
 
 ## Current State
@@ -193,6 +193,7 @@ The useful unattended conclusion from Green 018 is source-only and conditional: 
 | 2026-05-05T07:29:38Z | current rootfs bundle pin refresh | ready, no phone run | `docs/d6-fleet/runs/20260505T072938Z-p-mustang-current-rootfs-bundle-pin.md` | Rebuilt and reviewed the Porcelain Pixel D6 metadata-rootfs staging bundle at current source ref `ab5a58e7b91fabba75f95ec72bf9e69a8b341dce`; local and build-machine reviews returned `PASS` with `pass_count=42`, `gap_count=0`; this remains host-only prep and does not authorize a Pixel metadata write |
 | 2026-05-05T07:38:25Z | rootfs freshness guard | ready, no phone run | `docs/d6-fleet/runs/20260505T073825Z-p-mustang-rootfs-freshness-guard.md` | Tightened the P-MUSTANG wake-up packet freshness checker so a `CURRENT` packet must carry the D6 rootfs bundle, expected rootfs source ref, and rootfs decision doc; live build-machine and local packets remain `CURRENT` with `freshness_gaps=none` and still block on attended 018/operator/claims |
 | 2026-05-05T07:47:55Z | rootfs source freshness guard | ready, no phone run | `docs/d6-fleet/runs/20260505T074755Z-p-mustang-rootfs-source-freshness-guard.md` | Freshness checks now compare a packet's D6 rootfs expected source ref and decision doc path against the current P-MUSTANG intake defaults; stale rootfs source/doc fields add mismatch gaps, and live build-machine/local packets still report `CURRENT`, match `ab5a58e7b91fabba75f95ec72bf9e69a8b341dce`, and block only on attended 018/operator/claims |
+| 2026-05-05T07:51:57Z | wrapper rootfs freshness surface | ready, no phone run | `docs/d6-fleet/runs/20260505T075157Z-p-mustang-wrapper-rootfs-freshness-surface.md` | Build-machine wake-up wrapper summaries now mirror the local freshness check's expected rootfs source/doc and rootfs source/doc match booleans, so future handoffs can reject stale rootfs state directly from `local-wrapper-summary.txt` |
 
 ## Risks
 

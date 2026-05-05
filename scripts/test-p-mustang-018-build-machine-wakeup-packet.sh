@@ -365,6 +365,10 @@ assert_eq remote_green_next_operator_action connect_green_to_build_machine_or_en
 assert_eq freshness_rc 3 "$(summary_value local_freshness_check_exit_code "$WRAPPER")"
 assert_eq freshness_result STALE_OR_INCOMPLETE "$(summary_value local_packet_freshness_result "$WRAPPER")"
 assert_eq freshness_gaps remote_source_ref_mismatch,sync_remote_not_yes,remote_d6_rootfs_expected_source_ref_mismatch "$(summary_value local_packet_freshness_gaps "$WRAPPER")"
+assert_eq freshness_rootfs_source_match no "$(summary_value local_packet_remote_d6_rootfs_expected_source_ref_matches "$WRAPPER")"
+assert_eq freshness_rootfs_doc_match yes "$(summary_value local_packet_remote_d6_rootfs_expected_doc_path_matches "$WRAPPER")"
+assert_eq freshness_rootfs_doc docs/pixel-rootfs-target-decision.md "$(summary_value local_packet_expected_rootfs_doc_path "$WRAPPER")"
+[ "$(summary_value local_packet_expected_rootfs_source_ref "$WRAPPER")" != missing ] || { echo "FAIL freshness_rootfs_source missing" >&2; exit 1; }
 
 [ -f "$PACKET" ] || { echo "FAIL packet summary missing" >&2; exit 1; }
 [ -f "$HANDOFF" ] || { echo "FAIL handoff missing" >&2; exit 1; }
