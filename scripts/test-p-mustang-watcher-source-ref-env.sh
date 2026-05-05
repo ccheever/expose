@@ -88,7 +88,7 @@ mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastb
 mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
 mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
 mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
-mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh
+mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote
 mustang_018_build_machine_wakeup_authoritative_summary=/tmp/fixture-authoritative-summary.txt
 mustang_018_build_machine_wakeup_summary=/tmp/fixture-wakeup-summary.txt
 mustang_018_build_machine_wakeup_summary_source=authoritative_packet_fallback
@@ -205,7 +205,7 @@ assert_eq watcher_rc 0 "$rc"
 assert_eq final_result STATUS_CHANGED "$(summary_value final_result "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_source_ref fixture-current-source-ref "$(summary_value final_mustang_018_source_ref "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value final_mustang_018_wakeup_packet_command "$STATUS_ROOT/latest/summary.txt")"
-assert_eq final_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value final_mustang_018_build_machine_wakeup_packet_command "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$(summary_value final_mustang_018_build_machine_wakeup_packet_command "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_summary_source authoritative_packet_fallback "$(summary_value final_mustang_018_build_machine_wakeup_summary_source "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_summary_kind authoritative_packet "$(summary_value final_mustang_018_build_machine_wakeup_summary_kind "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_wakeup_freshness CURRENT "$(summary_value final_mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/summary.txt")"
@@ -245,7 +245,7 @@ assert_eq final_effective_preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSI
 assert_eq final_effective_preflight_gap_count 17 "$(summary_value final_attended_preflight_effective_gap_count "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value mustang_018_wakeup_packet_command "$STATUS_ROOT/latest/progress.txt")"
-assert_eq progress_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_summary_source authoritative_packet_fallback "$(summary_value mustang_018_build_machine_wakeup_summary_source "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_summary_kind authoritative_packet "$(summary_value mustang_018_build_machine_wakeup_summary_kind "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_freshness CURRENT "$(summary_value mustang_018_build_machine_wakeup_freshness_result "$STATUS_ROOT/latest/progress.txt")"
@@ -349,7 +349,7 @@ assert_file_contains env_summary_ref P_MUSTANG_018_SUMMARY_SOURCE_REF=fixture-su
 assert_file_contains env_source_ref P_MUSTANG_018_SOURCE_REF=fixture-current-source-ref "$ENV_OUTPUT"
 assert_file_contains env_source_ref_status P_MUSTANG_018_SOURCE_REF_STATUS=fixture "$ENV_OUTPUT"
 assert_file_contains env_wakeup_packet P_MUSTANG_018_WAKEUP_PACKET_COMMAND=./scripts/prepare-p-mustang-018-wakeup-packet.sh "$ENV_OUTPUT"
-assert_file_contains env_build_machine_wakeup_packet "P_MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$ENV_OUTPUT"
+assert_file_contains env_build_machine_wakeup_packet "P_MUSTANG_018_BUILD_MACHINE_WAKEUP_PACKET_COMMAND=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_summary_source P_MUSTANG_018_BUILD_MACHINE_WAKEUP_SUMMARY_SOURCE=authoritative_packet_fallback "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_summary_kind P_MUSTANG_018_BUILD_MACHINE_WAKEUP_SUMMARY_KIND=authoritative_packet "$ENV_OUTPUT"
 assert_file_contains env_build_machine_wakeup_freshness P_MUSTANG_018_BUILD_MACHINE_WAKEUP_FRESHNESS_RESULT=CURRENT "$ENV_OUTPUT"
@@ -419,7 +419,7 @@ assert_file_contains env_blocker_file "P_MUSTANG_BLOCKER_SUMMARY_FILE=$blocker_s
 
 grep -Fq "mustang_018_source_ref=fixture-current-source-ref" "$STDOUT"
 grep -Fq "mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$STDOUT"
-grep -Fq "mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$STDOUT"
+grep -Fq "mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_evidence=docs/d6-fleet/runs/20260505T021624Z-p-mustang-018-role-switch-supplier-refresh-build.md" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status=present" "$STDOUT"
 grep -Fq "mustang_018_build_machine_wakeup_remote_candidate_scan_result=NO_READY_CANDIDATES" "$STDOUT"

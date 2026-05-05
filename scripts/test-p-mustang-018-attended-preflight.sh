@@ -651,7 +651,7 @@ run_case() {
     assert_eq "$name attended execute command" "$EXPECTED_EXECUTE_COMMAND" "$actual_attended_execute_command"
     assert_eq "$name claim plan command" "./scripts/print-p-mustang-018-claim-plan.sh" "$actual_claim_plan_command"
     assert_eq "$name wakeup packet command" "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$actual_wakeup_packet_command"
-    assert_eq "$name build-machine wakeup packet command" "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$actual_build_machine_wakeup_packet_command"
+    assert_eq "$name build-machine wakeup packet command" "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$actual_build_machine_wakeup_packet_command"
     assert_eq "$name build-machine wakeup freshness" CURRENT "$actual_build_machine_wakeup_freshness_result"
     assert_eq "$name build-machine wakeup freshness gaps" none "$actual_build_machine_wakeup_freshness_gaps"
     assert_eq "$name build-machine wakeup claim evidence" "$CLAIM_EVIDENCE" "$actual_build_machine_wakeup_claim_evidence"

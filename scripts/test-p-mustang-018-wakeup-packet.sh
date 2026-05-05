@@ -101,7 +101,7 @@ mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastb
 mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
 mustang_018_claim_plan_command=./scripts/print-p-mustang-018-claim-plan.sh
 mustang_018_wakeup_packet_command=./scripts/prepare-p-mustang-018-wakeup-packet.sh
-mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh
+mustang_018_build_machine_wakeup_packet_command=./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote
 mustang_018_preflight_ready_check=mustang_018_attended_preflight_status=READY_FOR_018_ATTENDED_EXECUTE
 green_module_bind_audit_018_summary=/fixture/p-green-selected-summary.txt
 green_module_bind_audit_018_summary_source=latest
@@ -245,7 +245,7 @@ assert_eq source_ref_status fixture "$(summary_value mustang_018_source_ref_stat
 assert_eq summary_source_ref fixture-summary-source-ref "$(summary_value mustang_018_summary_source_ref "$SUMMARY")"
 assert_eq preflight_status BLOCKED_OPERATOR_UNAVAILABLE_OR_MISSING "$(summary_value mustang_018_attended_preflight_status "$SUMMARY")"
 assert_eq wakeup_packet_command "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value mustang_018_wakeup_packet_command "$SUMMARY")"
-assert_eq build_machine_wakeup_packet_command "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$SUMMARY")"
+assert_eq build_machine_wakeup_packet_command "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$SUMMARY")"
 assert_eq green_018_summary /fixture/p-green-selected-summary.txt "$(summary_value green_module_bind_audit_018_summary "$SUMMARY")"
 assert_eq green_018_summary_source latest "$(summary_value green_module_bind_audit_018_summary_source "$SUMMARY")"
 assert_eq green_018_latest_summary /fixture/p-green-latest-summary.txt "$(summary_value green_module_bind_audit_018_latest_summary "$SUMMARY")"
@@ -358,7 +358,7 @@ assert_eq candidate_scan_file "$CANDIDATE_SCAN_FILE" "$(summary_value candidate_
 
 assert_file_contains handoff_result "Result: \`BLOCKED_OPERATOR_OR_CLAIMS\`" "$HANDOFF"
 assert_file_contains handoff_wakeup "Wake-up packet command: \`./scripts/prepare-p-mustang-018-wakeup-packet.sh\`" "$HANDOFF"
-assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh\`" "$HANDOFF"
+assert_file_contains handoff_build_machine_wakeup "Build-machine wake-up packet command: \`./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh --sync-remote\`" "$HANDOFF"
 assert_file_contains handoff_green_latest "Green 018 latest: \`MODULE_BIND_AUDIT_018_RUNNING\`; age \`42\` seconds, stale \`no\` at threshold \`900\`" "$HANDOFF"
 assert_file_contains handoff_green_review "Green 018 review freshness: \`STALE_NEWER_UNREVIEWED_GREEN_018_SUMMARY\`; next result \`WAIT_FOR_GREEN_REVIEW\`, next candidate \`p-green-module-bind-audit-018\`, phone authorized \`no\`; discriminator \`tcpm_mux_host:missing,tcpm_pd_traffic:missing,tcpm_usb_comm_false:missing,tcpm_usb_comm_true:missing,tcpc_regmap:missing,tcpc_regmap_0_95:missing,deferred_probe:no,dp_altmode:missing,power_refresh:missing\`; role-switch supplier values \`missing\`, active \`missing\`, device links \`missing\`" "$HANDOFF"
 assert_file_contains handoff_role_switch "P-MUSTANG 018 role-switch review: supplier values \`yes\`, active \`yes\`, device links \`yes\` via \`local_review_packet\`" "$HANDOFF"
