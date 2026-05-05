@@ -474,6 +474,8 @@ run_case() {
     local actual_build_machine_wakeup_packet_command
     local actual_build_machine_wakeup_freshness_result
     local actual_build_machine_wakeup_freshness_gaps
+    local actual_build_machine_wakeup_claim_evidence
+    local actual_build_machine_wakeup_claim_evidence_status
     local actual_build_machine_wakeup_remote_d6_result
     local actual_build_machine_wakeup_remote_d6_source_ref
     local actual_build_machine_wakeup_remote_d6_source_ref_status
@@ -565,6 +567,8 @@ run_case() {
     actual_build_machine_wakeup_packet_command="$(summary_value mustang_018_build_machine_wakeup_packet_command "$status_file")"
     actual_build_machine_wakeup_freshness_result="$(summary_value mustang_018_build_machine_wakeup_freshness_result "$status_file")"
     actual_build_machine_wakeup_freshness_gaps="$(summary_value mustang_018_build_machine_wakeup_freshness_gaps "$status_file")"
+    actual_build_machine_wakeup_claim_evidence="$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence "$status_file")"
+    actual_build_machine_wakeup_claim_evidence_status="$(summary_value mustang_018_build_machine_wakeup_remote_claim_plan_evidence_status "$status_file")"
     actual_build_machine_wakeup_remote_d6_result="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_result "$status_file")"
     actual_build_machine_wakeup_remote_d6_source_ref="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_source_ref "$status_file")"
     actual_build_machine_wakeup_remote_d6_source_ref_status="$(summary_value mustang_018_build_machine_wakeup_remote_d6_audit_source_ref_status "$status_file")"
@@ -630,6 +634,8 @@ run_case() {
     assert_eq "$name build-machine wakeup packet command" "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$actual_build_machine_wakeup_packet_command"
     assert_eq "$name build-machine wakeup freshness" CURRENT "$actual_build_machine_wakeup_freshness_result"
     assert_eq "$name build-machine wakeup freshness gaps" none "$actual_build_machine_wakeup_freshness_gaps"
+    assert_eq "$name build-machine wakeup claim evidence" "$CLAIM_EVIDENCE" "$actual_build_machine_wakeup_claim_evidence"
+    assert_eq "$name build-machine wakeup claim evidence status" present "$actual_build_machine_wakeup_claim_evidence_status"
     assert_eq "$name build-machine wakeup remote d6 result" FAIL_D6_INCOMPLETE "$actual_build_machine_wakeup_remote_d6_result"
     assert_eq "$name build-machine wakeup remote d6 source ref" fixture-source-ref "$actual_build_machine_wakeup_remote_d6_source_ref"
     assert_eq "$name build-machine wakeup remote d6 source ref status" fixture "$actual_build_machine_wakeup_remote_d6_source_ref_status"
