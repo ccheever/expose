@@ -1168,6 +1168,10 @@ while [ "$iteration" -le "$MAX_ITERATIONS" ]; do
         "${last_d6_audit_effective_source_ref:-missing}" "${last_d6_audit_effective_source_ref_status:-missing}" \
         "${last_d6_audit_effective_pass_count:-missing}" \
         "$status_file" "${last_blocker_summary_file:-missing}"
+    printf 'mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_result=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_next_candidate=%s mustang_018_build_machine_wakeup_remote_green_module_bind_audit_018_review_phone_run_authorized=%s\n' \
+        "${last_remote_green_018_review_next_result:-missing}" \
+        "${last_remote_green_018_review_next_candidate:-missing}" \
+        "${last_remote_green_018_review_phone_run_authorized:-missing}"
     write_progress
 
     if [ "$checker_rc" -eq 1 ] || [ -z "$last_status" ] || [ "$last_status" = missing ]; then
