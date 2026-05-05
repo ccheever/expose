@@ -505,6 +505,10 @@ run_case() {
     local actual_summary_source_ref
     local actual_summary_source_ref_matches
     local actual_lock_source_ref
+    local actual_adb_lock_owner_file
+    local actual_fastboot_lock_owner_file
+    local actual_usb_lock_owner_file
+    local actual_pixel_lock_owner_file
     local actual_review_packet_status
     local actual_review_packet_result
     local actual_review_packet_next_candidate
@@ -602,6 +606,10 @@ run_case() {
     actual_summary_source_ref="$(summary_value mustang_018_summary_source_ref "$status_file")"
     actual_summary_source_ref_matches="$(summary_value mustang_018_summary_source_ref_matches "$status_file")"
     actual_lock_source_ref="$(summary_value mustang_018_lock_build-machine-adb-server_source_ref "$status_file")"
+    actual_adb_lock_owner_file="$(summary_value mustang_018_lock_build-machine-adb-server_owner_file "$status_file")"
+    actual_fastboot_lock_owner_file="$(summary_value mustang_018_lock_build-machine-fastboot_owner_file "$status_file")"
+    actual_usb_lock_owner_file="$(summary_value mustang_018_lock_build-machine-usb-p-mustang_owner_file "$status_file")"
+    actual_pixel_lock_owner_file="$(summary_value mustang_018_lock_pixel-destructive-write_owner_file "$status_file")"
     actual_review_packet_status="$(summary_value mustang_018_review_packet_status "$status_file")"
     actual_review_packet_result="$(summary_value mustang_018_review_packet_result "$status_file")"
     actual_review_packet_next_candidate="$(summary_value mustang_018_review_packet_next_candidate "$status_file")"
@@ -677,6 +685,10 @@ run_case() {
         assert_eq "$name summary source ref matches" no "$actual_summary_source_ref_matches"
     fi
     assert_eq "$name lock source ref" fixture-source-ref "$actual_lock_source_ref"
+    assert_eq "$name adb lock owner path" "$lock_root/build-machine-adb-server.lock/owner" "$actual_adb_lock_owner_file"
+    assert_eq "$name fastboot lock owner path" "$lock_root/build-machine-fastboot.lock/owner" "$actual_fastboot_lock_owner_file"
+    assert_eq "$name usb lock owner path" "$lock_root/build-machine-usb-p-mustang.lock/owner" "$actual_usb_lock_owner_file"
+    assert_eq "$name pixel lock owner path" "$lock_root/pixel-destructive-write.lock/owner" "$actual_pixel_lock_owner_file"
     assert_eq "$name review packet status" ready "$actual_review_packet_status"
     assert_eq "$name review packet result" READY_SUPPLIER_DEFER_FOLLOWUP "$actual_review_packet_result"
     assert_eq "$name review packet next candidate" pixel_role_switch_supplier_bind_followup "$actual_review_packet_next_candidate"
