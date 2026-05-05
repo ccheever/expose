@@ -405,6 +405,17 @@ remote_green_018_review_role_switch_waiting_supplier_active="$(value_or_missing 
 remote_green_018_review_role_switch_device_links="$(value_or_missing remote_green_module_bind_audit_018_review_role_switch_device_links "$BLOCKER_FILE")"
 remote_green_018_review_deferred_probe_listed="$(value_or_missing remote_green_module_bind_audit_018_review_deferred_probe_listed "$BLOCKER_FILE")"
 remote_green_018_review_discriminator_summary="$(value_or_missing remote_green_module_bind_audit_018_review_discriminator_summary "$BLOCKER_FILE")"
+green_018_review_effective_authority="$(value_or_missing green_module_bind_audit_018_review_effective_authority "$BLOCKER_FILE")"
+green_018_review_effective_freshness_result="$(value_or_missing green_module_bind_audit_018_review_effective_freshness_result "$BLOCKER_FILE")"
+green_018_review_effective_next_result="$(value_or_missing green_module_bind_audit_018_review_effective_next_result "$BLOCKER_FILE")"
+green_018_review_effective_next_candidate="$(value_or_missing green_module_bind_audit_018_review_effective_next_candidate "$BLOCKER_FILE")"
+green_018_review_effective_phone_run_authorized="$(value_or_missing green_module_bind_audit_018_review_effective_phone_run_authorized "$BLOCKER_FILE")"
+green_018_review_effective_waiting_supplier_active="$(value_or_missing green_module_bind_audit_018_review_effective_waiting_supplier_active "$BLOCKER_FILE")"
+green_018_review_effective_role_switch_waiting_supplier_values="$(value_or_missing green_module_bind_audit_018_review_effective_role_switch_waiting_supplier_values "$BLOCKER_FILE")"
+green_018_review_effective_role_switch_waiting_supplier_active="$(value_or_missing green_module_bind_audit_018_review_effective_role_switch_waiting_supplier_active "$BLOCKER_FILE")"
+green_018_review_effective_role_switch_device_links="$(value_or_missing green_module_bind_audit_018_review_effective_role_switch_device_links "$BLOCKER_FILE")"
+green_018_review_effective_deferred_probe_listed="$(value_or_missing green_module_bind_audit_018_review_effective_deferred_probe_listed "$BLOCKER_FILE")"
+green_018_review_effective_discriminator_summary="$(value_or_missing green_module_bind_audit_018_review_effective_discriminator_summary "$BLOCKER_FILE")"
 review_packet_role_switch_waiting_supplier_values="$(value_or_missing mustang_018_review_packet_role_switch_waiting_supplier_values "$BLOCKER_FILE")"
 review_packet_role_switch_waiting_supplier_active="$(value_or_missing mustang_018_review_packet_role_switch_waiting_supplier_active "$BLOCKER_FILE")"
 review_packet_role_switch_device_links="$(value_or_missing mustang_018_review_packet_role_switch_device_links "$BLOCKER_FILE")"
@@ -505,6 +516,17 @@ d6_gap_minimum_next_step="$(value_or_missing d6_gap_minimum_next_step "$D6_GAP_S
     echo "green_module_bind_audit_018_review_role_switch_device_links=$green_018_review_role_switch_device_links"
     echo "green_module_bind_audit_018_review_deferred_probe_listed=$green_018_review_deferred_probe_listed"
     echo "green_module_bind_audit_018_review_discriminator_summary=$green_018_review_discriminator_summary"
+    echo "green_module_bind_audit_018_review_effective_authority=$green_018_review_effective_authority"
+    echo "green_module_bind_audit_018_review_effective_freshness_result=$green_018_review_effective_freshness_result"
+    echo "green_module_bind_audit_018_review_effective_next_result=$green_018_review_effective_next_result"
+    echo "green_module_bind_audit_018_review_effective_next_candidate=$green_018_review_effective_next_candidate"
+    echo "green_module_bind_audit_018_review_effective_phone_run_authorized=$green_018_review_effective_phone_run_authorized"
+    echo "green_module_bind_audit_018_review_effective_waiting_supplier_active=$green_018_review_effective_waiting_supplier_active"
+    echo "green_module_bind_audit_018_review_effective_role_switch_waiting_supplier_values=$green_018_review_effective_role_switch_waiting_supplier_values"
+    echo "green_module_bind_audit_018_review_effective_role_switch_waiting_supplier_active=$green_018_review_effective_role_switch_waiting_supplier_active"
+    echo "green_module_bind_audit_018_review_effective_role_switch_device_links=$green_018_review_effective_role_switch_device_links"
+    echo "green_module_bind_audit_018_review_effective_deferred_probe_listed=$green_018_review_effective_deferred_probe_listed"
+    echo "green_module_bind_audit_018_review_effective_discriminator_summary=$green_018_review_effective_discriminator_summary"
     echo "blocker_summary_result=$blocker_result"
     echo "operator_blocker=$operator_blocker"
     echo "gate_blocker=$gate_blocker"
@@ -624,6 +646,7 @@ No phone run is authorized by this packet. It is a no-device handoff artifact.
 - Safe unattended action: \`$safe_unattended_action\`
 - Green 018 latest: \`$green_018_latest_result\`; age \`$green_018_latest_age_seconds\` seconds, stale \`$green_018_latest_stale\` at threshold \`$green_018_latest_stale_threshold_seconds\`, review present \`$green_018_latest_review_present\`, review current \`$green_018_review_current\`
 - Green 018 review freshness: \`$green_018_review_freshness_result\`; next result \`$green_018_review_next_result\`, next candidate \`$green_018_review_next_candidate\`, phone authorized \`$green_018_review_phone_run_authorized\`; discriminator \`$green_018_review_discriminator_summary\`; role-switch supplier values \`$green_018_review_role_switch_waiting_supplier_values\`, active \`$green_018_review_role_switch_waiting_supplier_active\`, device links \`$green_018_review_role_switch_device_links\`
+- Effective Green 018 review: \`$green_018_review_effective_freshness_result\`; next result \`$green_018_review_effective_next_result\`, next candidate \`$green_018_review_effective_next_candidate\`, phone authorized \`$green_018_review_effective_phone_run_authorized\`, discriminator \`$green_018_review_effective_discriminator_summary\`, via \`$green_018_review_effective_authority\`
 - P-MUSTANG 018 role-switch review: supplier values \`$review_packet_effective_role_switch_waiting_supplier_values\`, active \`$review_packet_effective_role_switch_waiting_supplier_active\`, device links \`$review_packet_effective_role_switch_device_links\` via \`$review_packet_effective_role_switch_authority\`
 - D6 audit: \`$d6_audit_result\` / source \`$d6_audit_source_ref\` (\`$d6_audit_source_ref_status\`) / passes \`$d6_audit_pass_count\` / gaps \`$d6_audit_gap_count\`
 - D6 rootfs bundle: \`$d6_rootfs_bundle\`; expected source \`$d6_rootfs_expected_source_ref\`, doc \`$d6_rootfs_expected_doc_path\`
