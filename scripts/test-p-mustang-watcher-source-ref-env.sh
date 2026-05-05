@@ -82,6 +82,7 @@ mustang_018_source_ref_status=fixture
 mustang_018_attended_preflight_status=BLOCKED_018_CLAIMS_OR_LOCKS
 mustang_018_attended_preflight_gap_count=1
 mustang_018_attended_preflight_gaps=lock_pixel-destructive-write_source_ref_mismatch
+mustang_018_lock_pixel-destructive-write_expires=2099-01-01T01:45:00Z
 mustang_018_required_board_resources=operator,powered-hub-keyboard,build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
 mustang_018_required_lock_resources=build-machine-adb-server,build-machine-fastboot,build-machine-usb-p-mustang,pixel-destructive-write
 mustang_018_attended_execute_command=./scripts/run-p-mustang-module-bind-audit-018-attended-local.sh --execute
@@ -195,6 +196,9 @@ assert_eq final_source_ref_blocker yes "$(summary_value final_source_ref_blocker
 assert_eq final_source_ref_blockers pixel-destructive-write "$(summary_value final_source_ref_blockers "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_blocker_reason blocked_by_source_ref_guard "$(summary_value final_blocker_reason "$STATUS_ROOT/latest/summary.txt")"
 assert_eq final_safe_unattended_action regenerate_wakeup_packet_claim_plan_and_lock_source_refs "$(summary_value final_safe_unattended_action "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_board_expiries none "$(summary_value final_board_claim_blocker_expiries "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_lock_expiries pixel-destructive-write:2099-01-01T01:45:00Z "$(summary_value final_lock_blocker_expiries "$STATUS_ROOT/latest/summary.txt")"
+assert_eq final_release_after 2099-01-01T01:45:00Z "$(summary_value final_blocking_claims_release_after_utc "$STATUS_ROOT/latest/summary.txt")"
 assert_eq progress_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_wakeup_packet "./scripts/prepare-p-mustang-018-wakeup-packet.sh" "$(summary_value mustang_018_wakeup_packet_command "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_build_machine_wakeup_packet "./scripts/prepare-p-mustang-018-build-machine-wakeup-packet.sh" "$(summary_value mustang_018_build_machine_wakeup_packet_command "$STATUS_ROOT/latest/progress.txt")"
@@ -240,10 +244,14 @@ assert_eq final_d6_effective_next attended_018_module_bind_audit_before_rootfs_p
 assert_eq progress_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_blocker_reason blocked_by_source_ref_guard "$(summary_value blocker_reason "$STATUS_ROOT/latest/progress.txt")"
 assert_eq progress_safe_unattended_action regenerate_wakeup_packet_claim_plan_and_lock_source_refs "$(summary_value safe_unattended_action "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_board_expiries none "$(summary_value board_claim_blocker_expiries "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_lock_expiries pixel-destructive-write:2099-01-01T01:45:00Z "$(summary_value lock_blocker_expiries "$STATUS_ROOT/latest/progress.txt")"
+assert_eq progress_release_after 2099-01-01T01:45:00Z "$(summary_value blocking_claims_release_after_utc "$STATUS_ROOT/latest/progress.txt")"
 assert_eq blocker_summary_source_ref fixture-current-source-ref "$(summary_value mustang_018_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_source_ref_blocker yes "$(summary_value source_ref_blocker "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_reason blocked_by_source_ref_guard "$(summary_value blocker_reason "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_safe_action regenerate_wakeup_packet_claim_plan_and_lock_source_refs "$(summary_value safe_unattended_action "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
+assert_eq blocker_summary_release_after 2099-01-01T01:45:00Z "$(summary_value blocking_claims_release_after_utc "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_d6_effective_ref fixture-d6-effective-source-ref "$(summary_value d6_audit_effective_source_ref "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_d6_effective_pass_count 21 "$(summary_value d6_audit_effective_pass_count "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
 assert_eq blocker_summary_remote_candidate_scan NO_READY_CANDIDATES "$(summary_value build_machine_wakeup_remote_candidate_scan_result "$STATUS_ROOT/latest/p-mustang-018-blocker-summary-latest.txt")"
@@ -291,6 +299,9 @@ assert_file_contains env_source_ref_blocker P_MUSTANG_018_SOURCE_REF_BLOCKER=yes
 assert_file_contains env_source_ref_blockers P_MUSTANG_018_SOURCE_REF_BLOCKERS=pixel-destructive-write "$ENV_OUTPUT"
 assert_file_contains env_blocker_reason P_MUSTANG_BLOCKER_REASON=blocked_by_source_ref_guard "$ENV_OUTPUT"
 assert_file_contains env_safe_action P_MUSTANG_SAFE_UNATTENDED_ACTION=regenerate_wakeup_packet_claim_plan_and_lock_source_refs "$ENV_OUTPUT"
+assert_file_contains env_board_expiries P_MUSTANG_BOARD_CLAIM_BLOCKER_EXPIRIES=none "$ENV_OUTPUT"
+assert_file_contains env_lock_expiries P_MUSTANG_LOCK_BLOCKER_EXPIRIES=pixel-destructive-write:2099-01-01T01:45:00Z "$ENV_OUTPUT"
+assert_file_contains env_release_after P_MUSTANG_BLOCKING_CLAIMS_RELEASE_AFTER_UTC=2099-01-01T01:45:00Z "$ENV_OUTPUT"
 assert_file_contains env_blocker_file "P_MUSTANG_BLOCKER_SUMMARY_FILE=$blocker_summary_file" "$ENV_OUTPUT"
 
 grep -Fq "mustang_018_source_ref=fixture-current-source-ref" "$STDOUT"
@@ -311,5 +322,6 @@ grep -Fq "d6_audit_effective_pass_count=21" "$STDOUT"
 grep -Fq "source_ref_blocker=yes" "$STDOUT"
 grep -Fq "blocker_reason=blocked_by_source_ref_guard" "$STDOUT"
 grep -Fq "safe_unattended_action=regenerate_wakeup_packet_claim_plan_and_lock_source_refs" "$STDOUT"
+grep -Fq "blocking_claims_release_after_utc=2099-01-01T01:45:00Z" "$STDOUT"
 
 echo "PASS p-mustang-watcher-source-ref-env"
