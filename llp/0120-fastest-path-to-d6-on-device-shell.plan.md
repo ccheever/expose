@@ -12,7 +12,7 @@
 
 This plan defines the fastest path to a demoable on-device shell - **D6 On-Device Shell** - on the current Nothing and Pixel fleet. Earlier working notes called this local milestone "Tier 3"; this document uses **D6** to avoid collision with LLP 0059's device-support and camera tiers. **D6 is a milestone name, not a contiguous D1-D6 ladder; there is intentionally no D5 milestone in this plan.** The plan succeeds when **at least one device reaches D6**, not when every lane converges.
 
-> **D6 On-Device Shell:** the phone boots from Expose-controlled code, an Expose-built kernel, and Expose-owned PID 1; text renders on the device's own display; a USB-attached keyboard types into an on-screen shell; files persist across reboots and power cycles; and the device can be recovered to stock Android by a documented procedure.
+> **D6 On-Device Shell:** the phone boots from Expose-controlled code, an Expose-built kernel, and Expose-owned PID 1; text renders on the device's own display; a USB-attached keyboard types into an on-screen text input that echoes keystrokes and commits commands; files persist across reboots and power cycles; and the device can be recovered to stock Android by a documented procedure.
 
 D6 is intentionally below the reference-phone bar from LLP 0104. It is not a phone: no telephony, modem, audio, camera, sensors, accessibility, OTA, suspend/resume, or power claim. It is a proof that Expose can own real hardware from early boot through a persistent interactive shell.
 
@@ -42,12 +42,47 @@ A successful D6 run must demonstrate all of the following on one device:
 2. Expose-owned PID 1 runs and does not `execve` stock `/init` for the demo session.
 3. The boot path is host-repeatable from a cold or bootloader start.
 4. Text is visible on the phone's built-in display.
-5. A physical USB-C keyboard produces characters in the on-screen shell.
+5. A physical USB-C keyboard produces per-keystroke echoed characters in the
+   on-screen shell.
 6. The shell can write a file to an on-device rootfs.
 7. The file survives `reboot` and at least one physical power cycle.
 8. The exact image, source ref, partition layout, and recovery procedure are documented.
 9. A non-operator can reproduce the demo from the documentation.
 10. The demo recipe records how no-handoff state is observed or controlled before, during, or after the USB keyboard phase.
+
+### Interactive Text Input Contract
+
+D6 requires a real text input loop, not only a hidden key chord, single-purpose
+trigger, host-side transcript, or post-restore marker. The implementation may
+be a POSIX shell on the D6 rootfs or a tiny stage0 line editor backed by
+BusyBox/rootfs commands. The requirement is semantic: a person looking at the
+phone must be able to type, see the characters appear, press Enter, and see
+the command result on the device.
+
+Minimum contract:
+
+1. The screen shows a D6 banner such as `EXPOSE D6 SHELL`, the active rootfs
+   target, Expose PID 1/no-stock-init status, and a prompt such as
+   `expose:/ # `.
+2. Printable key-down events from the physical USB keyboard are decoded in
+   order and echoed on the built-in display. Backspace visibly removes the
+   previous character. Enter visibly commits the line.
+3. The first accepted command set is deliberately small: `STATUS`, `MARK
+   <token>`, `READMARK`, and `DONE`. `STATUS` prints kernel/build/PID
+   identity and rootfs state. `MARK` writes the token to the D6 rootfs marker
+   file. `READMARK` reads that marker back from the rootfs, not from only RAM.
+   `DONE` syncs evidence and exits through the documented recovery path.
+4. Every accepted command and result is appended to durable D6 rootfs evidence
+   files such as `shell-transcript.txt`, `shell-summary.txt`, and
+   `shell-result.txt` before the payload exits.
+5. The first witnessable D6 command sequence should be:
+   `STATUS`, `MARK CLEARD6`, `READMARK`, `DONE`; after reboot and physical
+   power cycle, re-enter the documented Expose boot path and run `READMARK`
+   again from the visible shell.
+6. Disproofs include: only seeing a D3/primer banner, a fixed key sequence
+   that triggers an action without echoed text input, a transcript that exists
+   only on the host, `phase=pre_shell` after recovery, unchanged marker state,
+   or missing shell transcript/result files.
 
 ### Explicit allowances
 
@@ -72,10 +107,40 @@ Current useful facts from LLP 0107 and LLP 0114:
 - Persistent no-handoff `boot_a` with bootloader-exit has worked on Clear and pink.
 - Stage0 on Nothing can load vendor modules, synthesize `/dev`, see `/dev/block/by-name`, mount metadata read-only, and run bounded control/payload loops.
 - Clear/macOS now has two operational same-boot control paths in the temporary `fastboot boot` M10 path: ACM serial command/ACK and framed HID command/ACK.
+- Clear's manual powered-hub topology has crossed the important D4 input
+  layers: xHCI/root hubs, downstream HID/input enumeration, real evdev key
+  events, key-triggered stage0 control, and a tiny keyboard-command loop. This
+  is input proof, not D6, because the completed run did not put echoed text on
+  the built-in display.
+- Clear's first aggressive D6 metadata-rootfs attempt wrote `/metadata/d6` and
+  a later durable readback proved the BusyBox/init/manifest/marker seed
+  survived stock recovery. Operator follow-up reported a transient rainbow
+  `EXPOSE D3` screen, but the D6 shell stayed at `phase=pre_shell`, the marker
+  stayed at its seed value, and no shell transcript/result files were present.
+  The follow-up echoed-line-editor retry advanced the boundary to
+  `phase=enter_shell`, then returned to fastboot without `shell-transcript`,
+  `shell-summary`, `shell-result`, marker update, or post-shell files; the
+  generic evdev line editor did not start.
+- Clear checkpoint `004` localized the foreground DRM keyboard-shell wrapper:
+  it wrote `shell-display.txt` with `checkpoint=before_mode`, so the wrapper
+  stopped inside mode lookup before calling the generic evdev line editor.
+  Clear shell-only `005` then bypassed the DRM wrapper and proved the generic
+  line editor can enter and write durable post-shell evidence, but the powered
+  hub handoff produced no captured keyboard events (`key_events=0`,
+  `usb_counts=0/0/0`, `hidraw_entries=0`) and the marker stayed at its seed
+  value.
 - Pink/Windows has not yet produced a usable same-boot host endpoint even though its no-handoff `boot_a` execution and stock rollback are survivable.
 - Durable no-handoff internals remain weak after stock restore. Logcat/pmsg recovery is not reliable enough by itself.
 
-Implication: Nothing no longer needs a "prove PID 1 parity" precondition. Its next gates are display classification, unit/host/boot-mode routing for same-boot control, USB-host keyboard input, and writable rootfs. Clear/macOS/temporary `fastboot boot` is the current default for E1-style control; pink remains the most experienced recovery unit, not automatically the D6 unit.
+Implication: Nothing no longer needs a "prove PID 1 parity" precondition.
+Writable metadata-rootfs seed/readback is also no longer the missing first
+step on Clear. The next gates are sustained D6 display, a visible echoed text
+input loop, and shell-driven persistence proof on one lane. The current Clear
+debug targets are now split: the foreground DRM keyboard-shell wrapper blocks
+inside mode lookup, while the shell-only line editor enters but does not retain
+the physical keyboard after the Mac-to-powered-hub switch. Clear/macOS/temporary
+`fastboot boot` is the current default for E1-style control; pink remains the
+most experienced recovery unit, not automatically the D6 unit.
 
 ### Pixel 10 Pro XL (`mustang`, Tensor G5)
 
@@ -658,11 +723,30 @@ N-SILVER static ULPS/MDP-idle/LP2 closure update, 2026-05-04 UTC: a no-phone sou
 
 ### D4. USB Host + HID Keyboard
 
-Goal: a physical USB-C keyboard types into the on-screen shell.
+Goal: a physical USB-C keyboard types into a visible on-screen text input that
+echoes keystrokes and commits commands against the D6 rootfs.
 
 This is deliberately separate from E1. E1's best current path is USB gadget control, where the phone is a USB device. D4 needs the phone to act as a USB host for a physical keyboard unless a specific dock or dual-channel topology proves otherwise. The D6 recipe must make this role transition explicit rather than assuming both can happen at the same time on one port.
 
 LLP 0128 now owns the parallel static/decompile workstream for this gate. It should turn Pixel and Nothing stock Android USB behavior into small, named D4 payload deltas while attended phone runs continue.
+
+After the Clear metadata-rootfs readback, the D4/D6 integration target is no
+longer another fixed `A,S,D,ENTER`-style trigger. Fixed triggers remain useful
+for localization, but the winning payload should contain an actual line input
+surface: read evdev/HID key events, update an editable buffer, redraw the
+prompt and buffer to the DRM text surface, execute the committed command, and
+persist the transcript/result before exit.
+
+Clear echo retry `003` built that line editor and moved the retained phase from
+`pre_shell` to `enter_shell`, but durable readback still lacked the loop-entry
+`shell-transcript`. Checkpoint `004` then showed the foreground wrapper stopped
+at `before_mode`; shell-only `005` showed the generic loop can enter and persist
+`shell-transcript`/`shell-summary`, but the powered-hub handoff produced no key
+events. Because the display wrapper and the USB-host handoff are now distinct
+blockers, the next implementation should add a timeout or inner checkpoints
+around DRM mode lookup and add per-second shell-only USB-host diagnostics across
+the cable move (`typec`, `ssusb`, `xhci`, `hid`, `input`, and kmsg), rather than
+repeating either `004` or `005` unchanged.
 
 Tasks:
 
@@ -670,12 +754,24 @@ Tasks:
 2. Prove the device can switch USB-C role to host in no-handoff mode.
 3. Record the required Type-C/PD, VBUS, mux, regulator, DWC3/xHCI, and role-switch modules or sysfs writes.
 4. Verify `CONFIG_USB_HID=y`, `CONFIG_HID_GENERIC=y`, `CONFIG_INPUT_EVDEV=y`, and keyboard input support.
-5. Confirm the active VT or Expose terminal renderer receives HID keyboard input. If not, add a tiny evdev-to-shell bridge.
-6. If switching from E1 USB gadget control to host keyboard disconnects the evidence channel, record a structured E1 status immediately before the switch and then require an on-screen self-proof after the switch: kernel build ID, PID 1 identity, no stock `/init` handoff, mounted rootfs target, and persisted marker readback. If that is not good enough for repeatability, add the Expose-side writer before D6.
-7. Allow a powered USB-C hub as a demo dependency if VBUS sourcing is the blocker, but document it explicitly.
-8. Stop-loss: if USB-host role work cannot identify a named missing VBUS/controller/role-switch/module dependency after the planned diagnostics, park D4 on that lane rather than turning it into an open-ended USB subsystem bring-up.
+5. Confirm the active VT or Expose terminal renderer receives HID keyboard
+   input. If not, add a tiny evdev-to-line-editor bridge.
+6. Render the prompt and editable buffer on every printable key, Backspace, and
+   Enter. Redrawing the full framebuffer is acceptable; D6 does not require a
+   real terminal emulator.
+7. Implement the minimum command set from the Interactive Text Input Contract:
+   `STATUS`, `MARK <token>`, `READMARK`, and `DONE`.
+8. Persist `phase`, marker state, command transcript, command results, input
+   device identity, and renderer state to the D6 rootfs before exit.
+9. Persist pre-loop wrapper checkpoints before every blocking DRM operation, so
+   a timeout can distinguish display setup from the evdev line editor.
+10. If switching from E1 USB gadget control to host keyboard disconnects the evidence channel, record a structured E1 status immediately before the switch and then require an on-screen self-proof after the switch: kernel build ID, PID 1 identity, no stock `/init` handoff, mounted rootfs target, and persisted marker readback. If that is not good enough for repeatability, add the Expose-side writer before D6.
+11. Allow a powered USB-C hub as a demo dependency if VBUS sourcing is the blocker, but document it explicitly.
+12. Stop-loss: if USB-host role work cannot identify a named missing VBUS/controller/role-switch/module dependency after the planned diagnostics, park D4 on that lane rather than turning it into an open-ended USB subsystem bring-up.
 
-Done when: keyboard input produces characters in the on-screen shell and the post-role-switch self-proof is visible or persisted through the chosen D6 evidence path.
+Done when: keyboard input echoes characters in the on-screen text input,
+committed commands visibly produce results, and the post-role-switch self-proof
+is visible or persisted through the chosen D6 evidence path.
 
 ### S1. Writable Persistent Rootfs
 
@@ -708,7 +804,11 @@ S1b tasks:
 9. Reboot and power cycle. If the boot image is host-supplied, re-enter the documented Expose boot path after the power cycle before checking the marker.
 10. Verify the marker from the Expose shell, not only from stock Android.
 
-Nothing-specific note: writable-target selection is the unknown, not storage visibility (see N0 carry-forward).
+Nothing-specific note: Clear has approved `metadata` as the D6 target and the
+first destructive write/readback passed for the rootfs seed. Do not erase
+metadata unless recovery requires it or the board explicitly schedules cleanup.
+S1 is still incomplete until a marker is written and read back from the visible
+Expose shell after reboot and physical power cycle.
 
 Pixel-specific note: Pixel S1 is gated on S0.P; do not start Pixel S1 work until S0.P clears.
 
@@ -723,7 +823,7 @@ Tasks:
 1. Freeze the winning lane's artifacts: source ref, kernel config, module list, boot image, rootfs image/partition recipe, and recovery image.
 2. Write `docs/d6-on-device-shell-demo.md` with exact steps from stock/recovery baseline to demo and back, including host OS, cable, hub/keyboard, boot mode (`fastboot boot` vs installed `boot_a`), active slot, stock restore image, cloud builder/source inputs, and recovery route. (Stub at `docs/d6-on-device-shell-demo.md` as of 2026-05-02 with all required section headers and TBD placeholders; fill in when winning lane is locked.)
 3. Record the final E1/D4 evidence transition: same-boot gadget setup, Expose-side writer, dual-channel topology, or the explicit reason visible shell + persistent readback is sufficient for this demo.
-4. Capture a video showing boot trigger, Expose PID 1/no-stock-init state, kernel build ID, visible display text, keyboard input, mounted rootfs target, persistence write, reboot/power-cycle, re-entry through the documented Expose boot path, and persisted readback.
+4. Capture a video showing boot trigger, Expose PID 1/no-stock-init state, kernel build ID, visible display text, per-character keyboard echo, command results, mounted rootfs target, persistence write, reboot/power-cycle, re-entry through the documented Expose boot path, and persisted readback.
 5. Have someone other than the operator reproduce the demo from the doc under the documented environment contract.
 6. Record the status of every non-winning lane: Dn reached, current blocker, and whether it remains active.
 

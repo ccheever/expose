@@ -26,7 +26,8 @@ TBD when winning lane is locked. Must enumerate:
 - Expose-owned PID 1, no `execve` of stock `/init` for the demo session.
 - Boot path host-repeatable from cold or bootloader start.
 - Visible text on the built-in display.
-- Physical USB-C keyboard producing characters in the on-screen shell.
+- Physical USB-C keyboard producing per-keystroke echoed characters in the
+  on-screen shell.
 - File written from the shell to on-device rootfs.
 - File survives `reboot` and at least one physical power cycle.
 - Exact image, source ref, partition layout, recovery procedure documented
@@ -102,8 +103,10 @@ TBD. Must enumerate:
 6. Confirm visible text on the built-in display matches the documented
    anchor.
 7. Type the documented key sequence on the physical keyboard.
-8. Confirm characters appear on the on-screen shell.
-9. Run the documented shell commands to write the marker file.
+8. Confirm each printable key is echoed on the on-screen input, Backspace
+   visibly edits the line, and Enter commits the line.
+9. Run the documented shell commands to write the marker file:
+   `STATUS`, `MARK CLEARD6`, `READMARK`, `DONE`.
 10. Reboot.
 11. Re-enter the documented Expose boot path.
 12. Read the marker back from the Expose shell.
