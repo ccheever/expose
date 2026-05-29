@@ -5,7 +5,7 @@
 **Systems:** Connectivity, System Services, Security, SDK
 **Author:** Charlie Cheever / Claude / Opencode
 **Date:** 2026-04-08
-**Revised:** 2026-04-14
+**Revised:** 2026-05-28
 **Related:** LLP 0002, LLP 0099, LLP 0115
 
 ## Summary
@@ -96,6 +96,105 @@ Instead of spoofing proprietary protocols like Apple's W1/H1 chips, Expose uses 
 - Devices exchange `audio-state` messages (`ringing`, `voice-active`, `media-playing`, `idle`).
 - If the phone enters `ringing` or `voice-active` state, the PC companion daemon automatically ducks (reduces volume) or pauses its active media using native OS APIs (MPRIS, WASAPI, CoreAudio).
 - The audio naturally routes to the phone via the headphones' native Multipoint support.
+
+### AirPods And Account-Level Audio Handoff
+
+AirPods should be treated as a first-class Expose continuity target, but Expose
+should not pretend that it can clone Apple's private AirPods continuity stack.
+The Apple experience is not just Bluetooth. It depends on Apple account
+association, private BLE advertisements, accessory metadata, coordinated audio
+route arbitration, and AirPods firmware behavior that trusts Apple devices in
+special ways. Expose should not depend on spoofing W1/H1/H2 or iCloud protocols
+for its product experience.
+
+The product goal is narrower and shippable: **AirPods still connect through
+standard Bluetooth, but the user interacts with them as an Expose account
+accessory instead of as a Bluetooth settings object.**
+
+#### Accessory Registry
+
+When a user pairs AirPods or another personal headset to an Expose device, the
+device creates a local accessory record and may sync non-secret metadata through
+the user's Expose account:
+
+- accessory display name
+- Bluetooth address or privacy-stable identifier where available
+- supported profiles and codecs
+- last known battery state, if exposed through public or reverse-engineered
+  metadata
+- devices that have successfully paired with the accessory
+- user preference for automatic, prompted, or manual handoff
+
+Pairing keys remain local to each device unless a future Bluetooth key escrow
+design is explicitly reviewed. Copying host Bluetooth identities or pairing keys
+between devices is brittle, privacy-sensitive, and likely to produce bad
+multi-device behavior.
+
+#### Claim Audio Flow
+
+Expose devices signed into the same account coordinate audio routing through the
+continuity channel:
+
+1. Device A is using the AirPods.
+2. Device B sees the AirPods as a known nearby or account-known accessory.
+3. Device B offers `Use AirPods Here`.
+4. If the user accepts, Device B sends an `audio-claim-request` to Device A.
+5. Device A pauses or ducks local media, releases the Bluetooth audio profile
+   where possible, and records the handoff.
+6. Device B connects to the AirPods through normal Bluetooth and resumes the
+   target media or call session.
+
+This is not as magical as Apple's private auto-switching, but it should remove
+the worst Bluetooth UX failure: opening a settings panel, disconnecting on one
+device, reconnecting on another, and manually resuming playback.
+
+#### Proximity And Case Events
+
+Where platform Bluetooth APIs expose enough information, Expose should listen
+for nearby AirPods BLE advertisements and case-open/battery metadata. The system
+may show a proximity sheet such as:
+
+- `Connect AirPods`
+- `Move AirPods from MacBook to Phone`
+- `Resume Podcast on Phone`
+
+The sheet must be best-effort. AirPods advertisement formats and metadata vary
+by firmware and are not public platform contracts. If a field disappears or
+becomes unreadable, Expose should degrade to known-device and manual claim flows
+rather than breaking audio routing.
+
+#### Session Handoff Beats Pairing Handoff
+
+Expose controls its own apps, media sessions, and companion daemon. It should
+therefore hand off **sessions** even when the underlying headset transport is
+ordinary Bluetooth:
+
+- pause on the source device before claiming audio
+- transfer app state or media queue through Basic Handoff
+- connect the headset on the target device
+- resume at the same position
+
+For many user-visible cases, this session-level handoff is more important than
+whether the Bluetooth connection itself switched automatically.
+
+#### Non-Goals
+
+- Do not impersonate Apple devices or depend on private W1/H1/H2 protocols.
+- Do not promise iCloud-style universal AirPods pairing.
+- Do not require Bluetooth identity cloning across Expose devices.
+- Do not block Smart Audio on AirPods-specific reverse engineering.
+- Do not treat unreliable battery/case metadata as security- or routing-critical.
+
+#### Open Questions
+
+- Which AirPods BLE metadata can Expose read reliably on Linux, Android-derived
+  Bluetooth stacks, macOS companions, and Windows companions?
+- Is a secure, user-consented Bluetooth pairing-key escrow ever worth the
+  privacy and reliability cost?
+- Should Expose define a generic `PersonalAudioAccessory` model that also
+  covers non-Apple earbuds, hearing aids, car audio, and speakers?
+- How should this interact with Bluetooth Multipoint accessories that can stay
+  connected to two devices at once?
 
 ### Distributed Camera (Phase 5)
 - The phone advertises a virtual camera service.
