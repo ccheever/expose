@@ -1,6 +1,6 @@
 # N-PINK: Nothing Phone (4a) Pro Pink
 
-Updated: 2026-05-04T20:55:50Z
+Updated: 2026-05-10T11:36:02Z
 Agent: Codex N-PINK lane
 
 ## Current State
@@ -27,7 +27,7 @@ Agent: Codex N-PINK lane
 
 ## Current Blocker
 
-Pink is the right Nothing unit for installed-mode and recovery-risk experiments, and the `060c` path has attended built-in display text proof. It still cannot claim D6 because it lacks proven USB keyboard shell input, rootfs persistence/readback, power-cycle persistence proof, and non-operator reproduction. The `-sgm-003` volatile candidate was tested with the powered hub/keyboard attached during the probe; the operator saw `EXPOSE D3 DRM` then black. The follow-up `sgm-modefix-004` candidate did not produce retained `EXPOSE D6 SHELL` or keyboard proof and required manual stock `boot_a` restore after the wrapper timed out. N-CLEAR then proved that the shell/input route can receive commands while the display stayed black; `013` later proved XR24 alone still fails display at `setplane_commit errno=13`. Pink `010` has now run: host-side evidence and stock restore passed, but the operator reported no `EXPOSE D6 SHELL`, so the visible keyboard-shell gate remains blocked. Static discriminator `012` is built/staged to isolate visible banner rendering without host forcing or line editing, but it has not run. A P-GREEN detached recovery watcher and extended P-GREEN locks currently block N-PINK from taking the operator/recovery context. Service-tool actions, EDL, hub moves, first destructive metadata writes, installed `boot_a` drills, and screen/keyboard observations remain attended or explicitly semi-attended.
+Pink is the right Nothing unit for installed-mode and recovery-risk experiments, and the `060c` path has attended built-in display text proof. It still cannot claim D6 because it lacks proven USB keyboard shell input, rootfs persistence/readback, power-cycle persistence proof, and non-operator reproduction. The `-sgm-003` volatile candidate was tested with the powered hub/keyboard attached during the probe; the operator saw `EXPOSE D3 DRM` then black. The follow-up `sgm-modefix-004` candidate did not produce retained `EXPOSE D6 SHELL` or keyboard proof and required manual stock `boot_a` restore after the wrapper timed out. N-CLEAR then proved that the shell/input route can receive commands while the display stayed black; `013` later proved XR24 alone still fails display at `setplane_commit errno=13`. Pink `010` has now run: host-side evidence and stock restore passed, but the operator reported no `EXPOSE D6 SHELL`, so the visible keyboard-shell gate remains blocked. Static discriminator `012` is built/staged to isolate visible banner rendering without host forcing or line editing, but it has not run. The earlier P-GREEN recovery watcher/lock blocker is no longer current in the board; Pink still needs fresh operator and filesystem lock alignment before any phone work. Service-tool actions, EDL, hub moves, first destructive metadata writes, installed `boot_a` drills, and screen/keyboard observations remain attended or explicitly semi-attended.
 
 ## Next Work
 

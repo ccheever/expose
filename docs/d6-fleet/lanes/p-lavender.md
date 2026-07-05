@@ -1,6 +1,6 @@
 # P-LAVENDER: Pixel 10a Lavender
 
-Updated: 2026-05-04T19:59:24Z
+Updated: 2026-05-10T11:36:02Z
 Agent: Codex P-LAVENDER lane
 
 ## Current State
@@ -54,8 +54,8 @@ the preferred next Lavender run target. It has not been run on the phone.
 
 ## Next Work
 
-- Next unattended: keep H007 as host-reviewed only while P-GREEN owns shared build-machine ADB/fastboot and `pixel-destructive-write`; no Lavender phone writes or boot cycles.
-- Next semi-attended: after shared claims are free, run the reviewed H007 reversible discriminator from `docs/d6-fleet/runs/20260504T200242Z-p-lavender-exynos-d1d4-handoff-007-run-capsule.md` with fresh `operator`, `build-machine-adb-server`, `build-machine-fastboot`, `build-machine-usb-p-lavender`, and `pixel-destructive-write` claims.
+- Next unattended: keep H007 as host-reviewed only unless fresh board/lock claims are recorded; no Lavender phone writes or boot cycles.
+- Next semi-attended: run the reviewed H007 reversible discriminator from `docs/d6-fleet/runs/20260504T200242Z-p-lavender-exynos-d1d4-handoff-007-run-capsule.md` only with fresh `operator`, `build-machine-adb-server`, `build-machine-fastboot`, `build-machine-usb-p-lavender`, and `pixel-destructive-write` claims.
 - Next attended: only if the next capsule includes a powered-hub/keyboard or visual observation phase; otherwise operator attention should stay on higher-priority live D6 lanes.
 - Next post-restore qualification: complete; latest result is `PASS_QUALIFICATION_SMOKE`.
 - Next aggressive/sacrificial: none until a reversible Pixel 10a D1/D4 run proves something D6-relevant and the board explicitly promotes Lavender for risk.

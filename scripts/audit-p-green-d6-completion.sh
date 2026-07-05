@@ -9,5 +9,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXPECTED_LANE=P-GREEN \
 EXPECTED_SERIAL=63180DLCQ000AN \
 EXPECTED_PRODUCT=mustang \
+D6_OBJECTIVE=p_green_single_device_d6 \
 AUDIT_USAGE_NAME=audit-p-green-d6-completion.sh \
 exec "$SCRIPT_DIR/audit-p-mustang-d6-completion.sh" "$@"

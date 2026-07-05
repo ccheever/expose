@@ -5,7 +5,7 @@
 **Systems:** Operations, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-29
-**Revised:** 2026-05-03
+**Revised:** 2026-05-11
 **Related:** LLP 0107, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0125, docs/build-infrastructure.md, docs/nothing-phone-4a-pro-pink-windows-bench.md
 
 ## Summary
@@ -54,7 +54,7 @@ The Linux build machine currently has the silver Nothing unit, two Pixel 10 Pro 
 | This MacBook Pro | local shell | repo editing, macOS USB monitoring, Clear/macOS temporary control when the Clear unit is attached | no local `adb` device seen on 2026-04-29 |
 | Other Mac laptops | Tailscale names below; currently unverified | spare operator shells; exact role needs confirmation when online | none verified |
 | Palo Alto Mac mini | `ssh ccheever@100.106.94.95` | remote Mac utility host; no Android tools installed yet | none verified |
-| Linux build machine | `ssh build-machine` or `ssh build-machine-ts` | Linux `adb`/`fastboot`, kernel/source builds, evidence capture, Tailscale inventory | silver Nothing and Pixel 10 Pro XL |
+| Linux build machine | `ssh build-machine` or `ssh build-machine-ts` | Linux `adb`/`fastboot`, kernel/source builds, evidence capture, Tailscale inventory, Cynthion USB analysis | silver Nothing, Pixel 10 Pro XL, and two Cynthions |
 | Windows bench | `ssh cchee@100.85.26.90` | Nothing service tooling, Qualcomm/EDL recovery, pink Windows bench drills | pink Nothing |
 | Hetzner builders | public SSH with pinned installed host keys | heavy cloud compilation and warm caches | no USB devices |
 
@@ -152,6 +152,69 @@ ssh build-machine-ts
 ```
 
 Devices physically attached to this host as of 2026-05-03: silver Nothing (`00339362A000940`), Pixel 10 Pro XL Porcelain (`58160DLCQ001ZL`), Pixel 10 Pro XL Green (`63180DLCQ000AN`), and Pixel 10a Lavender (`5B281JEA315841`). Green and Lavender were plugged in on 2026-05-03 and both appeared in `adb devices -l` during the 2026-05-03T23:27Z dry inventory. Lavender has since completed restore, post-restore recapture, and qualification smoke.
+
+2026-05-10 Cynthion update: the operator reports two Cynthions are physically
+attached on the Linux build machine: one inline/on `P-GREEN`, and one
+inline/on `N-SILVER`. A read-only USB inventory from this Mac found two
+high-speed Cynthions already enumerated as analyzer devices:
+
+```text
+/sys/bus/usb/devices/3-1  serial=293784df30c460de  id=1d50:615b  product="USB Analyzer"
+/sys/bus/usb/devices/7-1  serial=2a3a4adf30c460de  id=1d50:615b  product="USB Analyzer"
+```
+
+The serial-to-lane mapping is now confirmed:
+
+```text
+P-GREEN  = hardware_serial=X2ENFJ2MGJJVCIBAEA3FUGQN74 flash_uid=293784df30c460de
+N-SILVER = hardware_serial=ZQOKKKKMGJJVCIBAEA3FSOQN74 flash_uid=2a3a4adf30c460de
+```
+
+At the initial inventory, the build machine did not have `cynthion` or
+`packetry` on `PATH`. A user-local Cynthion/Facedancer
+venv was then installed at `~/expose-build/tools/cynthion-venv`, but
+`cynthion setup --check` initially reported that `54-cynthion.rules` was
+missing and passwordless sudo was unavailable; the operator then installed the
+rules interactively, and `cynthion setup --check` passed. `cynthion info
+--force-offline` reports Cynthion r1.4 devices with firmware `v1.0.3`, USB API
+`1.1`, hardware serials `X2ENFJ2MGJJVCIBAEA3FUGQN74` / `ZQOKKKKMGJJVCIBAEA3FSOQN74`,
+and flash UIDs `293784df30c460de` / `2a3a4adf30c460de`. Packetry v0.5.0 was
+staged at `~/expose-build/tools/packetry/packetry-x86_64.AppImage` and
+`--version` runs successfully. The first use should be laptop/known-keyboard
+validation before any phone run.
+
+2026-05-10T11:36Z follow-up: a later live check found both Cynthions in Apollo
+Debugger mode. Because `cynthion run` still has no serial selector, a
+lower-level PyUSB/Apollo path was used to select by Apollo hardware serial and
+return P-GREEN and N-SILVER to the passive USB Analyzer bitstream while both
+were attached. `cynthion info` without `--force-offline` now reports both
+analyzer stubs again. Do not use unqualified `cynthion run` with both Cynthions
+attached unless the non-target unit is isolated or the verified
+`scripts/cynthion-run-selected.py` helper is used. P-GREEN itself was absent
+from build-machine ADB/fastboot at that check, so no Green phone run or
+Cynthion capture was attempted.
+
+2026-05-11T02:16Z N-SILVER wiring update: the ADB/device-mode inline topology
+that recovered Silver transport was `CONTROL -> build-machine`,
+`TARGET C -> build-machine`, and `TARGET A -> N-SILVER`. In that topology the
+build machine is both Cynthion control host and the USB host that sees the
+phone as an Android device. The passive inventory showed Silver as
+`00339362A000940` on `usb:7-1`, FroggerPro/A069P, slot `_a`, orange verified
+boot, and boot-completed stock Android. This topology is for ADB/device-mode
+recovery; it is not the phone-host keyboard topology. The selected N-SILVER
+Cynthion remained present as `2a3a4adf30c460de`, but listed analyzer
+`protocol=0`, and the current selected headless helper refused capture/AUX
+dry-runs as older gateware. Do not rely on N-SILVER Cynthion capture until that
+helper/gateware mismatch is resolved or explicitly gated.
+
+2026-05-11T02:30Z follow-up: the N-SILVER Cynthion was restored to analyzer
+protocol `1` by selecting hardware serial `ZQOKKKKMGJJVCIBAEA3FSOQN74` with
+`scripts/cynthion-run-selected.py run analyzer --hardware-serial ... --execute`.
+The P-GREEN Cynthion was restored to analyzer mode too. N-SILVER returned to
+ADB, selected capture/AUX dry-runs are guarded again, and a power-preserving
+capture during serial-pinned `adb -s 00339362A000940 get-state` observed live
+bus tokens. This validates analyzer observation in the current ADB/device-mode
+topology only; it is not a phone-host keyboard or HID baseline.
 
 Historical 2026-04-29 capture, before the new units arrived:
 
