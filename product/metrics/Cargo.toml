@@ -1,0 +1,8 @@
+[package]
+name = "expose-metrics"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_metrics"
+path = "src/lib.rs"

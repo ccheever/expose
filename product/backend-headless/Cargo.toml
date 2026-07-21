@@ -1,0 +1,11 @@
+[package]
+name = "expose-backend-headless"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_backend_headless"
+path = "src/lib.rs"
+
+[dependencies]
+expose-scene = { path = "../scene" }

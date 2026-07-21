@@ -151,6 +151,9 @@ vite.config.ts.timestamp-*
 # Python virtual environments
 .venv/
 
+# Rust build output (root Cargo workspace for product/)
+/target/
+
 # Font workspace artifacts
 vendor/inter/
 fonts/exposure-sans/build/

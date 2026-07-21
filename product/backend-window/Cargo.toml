@@ -1,0 +1,11 @@
+[package]
+name = "expose-backend-window"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_backend_window"
+path = "src/lib.rs"
+
+[dependencies]
+expose-scene = { path = "../scene" }

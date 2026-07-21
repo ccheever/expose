@@ -1,0 +1,8 @@
+[package]
+name = "expose-scene"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_scene"
+path = "src/lib.rs"

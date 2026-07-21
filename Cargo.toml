@@ -1,0 +1,19 @@
+# Root Cargo workspace for the Expose host-runnable product slice.
+# @ref LLP 0138#workstream-c-build-a-host-runnable-product-slice — base Rust slice
+#   uses the accepted Rust policy from LLP 0005 (Rust core, minimal deps).
+
+[workspace]
+resolver = "2"
+members = [
+    "product/scene",
+    "product/input",
+    "product/semantics",
+    "product/backend-headless",
+    "product/backend-window",
+    "product/metrics",
+    "product/expose-host",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"

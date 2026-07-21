@@ -1,0 +1,11 @@
+[package]
+name = "expose-input"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_input"
+path = "src/lib.rs"
+
+[dependencies]
+expose-scene = { path = "../scene" }

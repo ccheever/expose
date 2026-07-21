@@ -1,0 +1,19 @@
+[package]
+name = "expose-host"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_host"
+path = "src/lib.rs"
+
+[[bin]]
+name = "expose-host"
+path = "src/main.rs"
+
+[dependencies]
+expose-scene = { path = "../scene" }
+expose-input = { path = "../input" }
+expose-semantics = { path = "../semantics" }
+expose-backend-headless = { path = "../backend-headless" }
+expose-metrics = { path = "../metrics" }
