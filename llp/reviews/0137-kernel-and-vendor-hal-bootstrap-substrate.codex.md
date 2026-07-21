@@ -1724,3 +1724,138 @@ Several findings are real defects introduced by r13's own edits; Fable round 11 
 - The stock-config provenance record and pre-registered outcome file remain acceptance-time deliverables the documents already require.
 
 No decisive factual claim was found incorrect; the freeze-circularity, near-miss-unreachability, and crosswalk-reversal are the consequential catches and all are fixed in r14.
+
+
+## Round 12 — 2026-07-21
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.144.6 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f83b6-ab51-75f2-bd1e-a44aaaaaaac3` (fresh session)
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r14, commit `e5d848f` (with co-revised LLP 0138)
+- **Redaction:** none — read-only CLI against the local repository, per explicit human invocation of `/llp-super-refine`
+- **Method:** same brief plus the independence rule and five-property consistency check; the reviewer states it did not consult prior artifacts. Not shown the round-12 Fable review.
+- **Verdict:** NOT READY (Fable round 12 independently returned READY on r14; the two disagreed. Codex's Blocking 1 is a genuine correctness bug Fable rated only minor — recording D6-achieved before a Required LLP 0120 item is complete — so r15 addresses it)
+
+### Verbatim review
+
+1. **Overall assessment** — The proposal has strong architectural instincts. It keeps mainline Linux and Expose-native hardware policy as the destination, treats stock-KMI modules honestly as kernel-TCB code, and makes any vendor-userspace exception narrow, brokered, device-specific, non-shipping, and time-limited. Its characterization of the existing architecture and device evidence is largely accurate: LLPs 0002/0016 prefer mainline, LLP 0039 warns about proprietary out-of-tree modules, LLP 0059 rejects unified GKI as the general strategy, LLP 0089 keeps critical display policy native for Reference devices, and the Nothing display record really does show successful DRM/KMS activity without stable scanout.
+
+The implementation-gap claims also check out. Stage0 counts module failures and continues; the builder warns and skips missing dependency entries; the source-kernel scripts default to disabling `CONFIG_MODULE_SIG_PROTECT`. The cited stock configuration and stockcert results are credible, although the load-bearing Kconfig evidence is not yet committed in the repository.
+
+The proposal is nevertheless not ready for acceptance. Its authoritative outcome table creates a false-positive D6 state; LLP 0138’s independent Tier 3 adoption contains mutually inconsistent execution rules and an under-specified pin; physical-run safety is not imported consistently; and the island branch is admitted before a candidate exists despite being nearly structurally impossible within the stated capacity. I would adopt a smaller Option C-minus decision now—Tier 3 legalization, native oracles, and dated pivot—and defer Expose-side vendor execution until a candidate capsule and feasible isolation packet exist. I did not consult any prior `llp/reviews/0137-*` artifact.
+
+2. **Strengths** —
+
+- The architectural departure is explicit rather than disguised. LLP 0137 accurately distinguishes the project’s mainline destination from its temporary Android-common/GKI substrate and correctly identifies the necessary amendments to LLPs 0002, 0016, 0039, 0059, and 0089 (§Context; §Relationship to prior LLPs).
+
+- The substrate tiers separate upstream code, Android-common kernels, stock-KMI modules, and vendor-userspace islands instead of treating “Android compatibility” as one undifferentiated mechanism (§Permitted substrate tiers). The promotion ceilings and distribution restrictions are directionally sound.
+
+- The Tier 3 contract is unusually candid about its limits. It requires exact identities, a necessity-audited dependency closure, global autoload sealing, failure evidence, firmware integrity, update ownership, and executable negative tests; it also states clearly that digest pinning under an unlocked boot chain gives consistency rather than adversarial integrity (§Stock-KMI kernel-module contract; §Trust boundaries).
+
+- The island design has a real no-bypass boundary. The island never receives a DRM primary or lease fd; the broker is the sole ioctl submitter; pointer-bearing payloads are canonicalized and deep-copied; and undeclared operations fail closed (§Interface and isolation contract). This respects the substance of LLP 0089 better than a generic libhybris-style runtime would.
+
+- Gate C correctly says an island result is insufficient without the complete pinned LLP 0120 contract, including same-device evidence and lawful non-operator reproduction (§Vendor-island admission gates). That is the correct standard, even though the later outcome table contradicts it.
+
+- The proposal is honest about uncertainty. It calls vendor-userspace causation a hypothesis, recognizes that the obvious composer service is only a front end, makes secure-world localization cancel the island, and predeclares handoff survival as a disproof criterion (§Display authority matrix; §Dated closure and pivot gate).
+
+- LLP 0138 does actually contain an independent normative adoption of the Tier 3 contract. It appears in §Tier 3 stock-KMI fail-closed precondition and is repeated in the required outcomes, Workstream B, close-out guard, and acceptance checklist. The problem is the consistency and pinning of that adoption, not its absence.
+
+3. **Concerns** —
+
+1. **Blocking — the “completeness tail” falsely records an incomplete result as D6.**
+
+   **Evidence:** LLP 0137 says that a run lacking “one documentation item (e.g. the non-operator reproduction run)” records `llp0120_outcome = D6 achieved` (§Stock-KMI kernel-module contract, lines 555–564; §Outcome decision table, lines 1147–1153). LLP 0138 mirrors this in §Tier 3 stock-KMI fail-closed precondition and its substrate-disposition table.
+
+   LLP 0120 makes documentation and non-operator reproduction mandatory D6 conditions (§What D6 Does And Does Not Mean / Required, items 8–9). Its §D6 task says completion occurs only when the documentation, video, build/recovery artifacts, and independent repeat exist; §Done When distinguishes actual D6 from an explicitly non-D6 partial result. LLP 0134 §Summary likewise says attended discovery never removes final non-operator reproduction. LLP 0137 itself agrees in §Gate C.
+
+   Stale references also remain to a “near-miss clause” and “hardening tail” after r14 says that state was removed (§Dated closure, lines 998–1006, 1089–1094, 1159–1161).
+
+   **Resolution criterion:** Never set `llp0120_outcome = D6 achieved` until every pinned LLP 0120 requirement is complete. Use a separate nonterminal field such as `integrated_demo_observed` or `d6_candidate_pending_reproduction`, with outcome 3 applying at the deadline. Remove every stale near-miss reference. If the project genuinely wants a provisional milestone, amend LLP 0120 explicitly and ensure it remains labeled not-D6.
+
+2. **Blocking — LLP 0138 is not yet a coherent standalone carrier of the Tier 3 precondition.**
+
+   **Evidence:** LLP 0138 lines 74–83 and Workstream B item 12 expressly permit bounded, attended, non-credit hardening-qualification insertion before validation. But §Outcomes required, item 3, says the full contract must be met before **any** Expose-side stock-KMI insertion. The Workstream B preamble also freezes every new write-capable payload until all twelve items are implemented and tested, circularly catching the exact-device qualification needed to test item 12.
+
+   Its acceptance checklist verifies only that an exact LLP 0137 commit/blob and the named heading exist. It does not require equality with the reviewed/final revision or validate the section digest. Multiple historical 0137 revisions contain the same heading with different bodies. LLP 0137’s stronger equality-and-digest requirement does not bind in the safety-critical 0138-only activation cell (§Dated closure and pivot gate, lines 970–987; LLP 0138 §Acceptance checklist).
+
+   **Resolution criterion:** Change “any insertion” to “any non-qualification, D6-candidate, or creditable insertion”; make the Workstream B preamble explicitly exempt only the named qualification harness and stockcert oracle after host/static preflight; and copy the accepted-revision equality, canonical section-digest algorithm, expected digest, and validator requirement into LLP 0138 itself. Prefer extracting the contract into a standalone normative Spec pinned identically by both documents.
+
+3. **Material — physical-run safety is imported only for Gate B0, not globally.**
+
+   **Evidence:** LLP 0137 Gate B0 explicitly imports LLP 0134’s operator, recovery, and destructive-write rules. Tier 3 qualification, source-kernel requalification, bus observation, stockcert execution, and native replay specify attendance and recovery in prose but do not explicitly inherit LLP 0134’s claim rules, atomic locks, capsule requirements, stop conditions, or LLP 0126’s host and serial discipline. This matters in the 0137-accepted/0138-not-accepted activation cell, where LLP 0138’s global import does not apply.
+
+   LLP 0126 §First Rule requires identifying both host and serial before phone operations. LLP 0134 §§Claim Rules, Atomic Locks, Run Capsule Requirements, Common Safety Rules, Destructive Write Policy, and Stop Conditions are the existing operational safety substrate.
+
+   **Resolution criterion:** Add one global normative rule covering every phone-side action under LLP 0137, explicitly pinning LLP 0126 and the named LLP 0134 safety sections. Enumerate any exceptions. Add LLP 0126 to `Related` and the acceptance manifest.
+
+4. **Material — the island branch is not a credible executable option within this window.**
+
+   **Evidence:** Gate A requires a named candidate capsule, lower payload, dependency closure, and credible interception point; Open Question 1 admits no such candidate exists. The composer static evidence supports the adverse conclusion that `vendor.qti.hardware.display.composer-service` is a Binder front end, not a known RM69260-start payload.
+
+   LLP 0137 totals roughly nineteen person-days before the source-kernel namespace/cgroup delta and full KMI requalification, with at most nine calendar days before conversion, two attended sessions per week, and a protected host workstream (§Aggregate budget honesty). LLP 0138 simultaneously assigns Charlie the phone, safety, host, and decision responsibilities and schedules full Tier 3 hardening by day 3. The proposal itself calls the island “close to structurally foreclosed.”
+
+   The stock Kconfig assertion appears correct in the available local artifact, but no committed provenance/config record currently lets a reviewer validate the six load-bearing options from commit `e5d848f`. LLP 0137 already acknowledges this missing acceptance artifact (§Dated closure and pivot gate, lines 1012–1020).
+
+   **Resolution criterion:** Either select pure C-minus for this window, or require before acceptance: the candidate capsule, brokerability analysis, committed Kconfig provenance, source-kernel build result, requalification plan, named parallel owners, attended-session allocation, and a resource-loaded critical path showing that the dates can be met. With the current fixed dates and ownership, C-minus is the credible choice.
+
+5. **Material — the document is the wrong-sized authority unit.**
+
+   **Evidence:** LLP 0137 acknowledges that it combines Decision, Spec, and Plan material and exceeds 1,700 lines (§Scope and non-goals). Its permanent tier/security obligations, temporary experiment authorization, and dated pivot have different lifetimes. LLP 0000 §Types and statuses distinguishes proposals, normative Specs, settled Decisions, and execution Plans; LLP 0001 §Large RFCs recommends decomposition around independently reviewable and maintainable topics.
+
+   The current duplication has already produced functional drift: stale near-miss references, a conflicting 0138 mirror, and unequal pin rules.
+
+   **Resolution criterion:** Split this into a short umbrella Decision, a persistent Tier 3/isolation Spec, and an expiring spike Plan. Bind them with one machine-readable atomic acceptance record. If the monolith is retained, normative duplicated clauses must be generated from a single schema and exhaustively checked for contradictory activation states.
+
+6. **Minor — the 0059/0104 crosswalk is too lossy for a purported admissibility map.**
+
+   **Evidence:** LLP 0137 maps 0059 Community to minimum Bar A (§Permitted substrate tiers). LLP 0059 §Device Compatibility Tiers requires calls, basic camera, connectivity, and a functional daily-driver posture for Community, while LLPs 0091/0104 define Bar A as boot/render only and explicitly not a phone. LLP 0137’s “union of restrictions” caveat prevents an actual waiver, but the scalar map remains easy to misapply.
+
+   **Resolution criterion:** Keep these as independent capability predicates, or express Community as `Bar A + connectivity + call + basic camera + maintainer/test obligations`. State mechanically that Bar-A-only never satisfies Community.
+
+7. **Minor — several authority and lifecycle statements need correction.**
+
+   **Evidence:** LLP 0137 says LLPs 0059/0089 require a per-device Decision; they require explicit boundaries, measurements, and a standing RFC, but the formal per-device Decision is 0137’s stricter rule (§Dated closure). §Scope categorically promises extraction into a standing RFC, while close-out later makes that conditional. Tombstone instructions do not explicitly move the document under `llp/tombstones/` as LLP 0000 requires. “Gate A — authorization to build (static only)” is misleading because item 8 permits exact-device source-kernel requalification.
+
+   **Resolution criterion:** Attribute the per-device Decision requirement to LLP 0137; reconcile the standing-RFC rule; require the physical tombstone move; and rename Gate A to describe its qualification exception accurately.
+
+4. **Suggestions** —
+
+- Encode the activation matrix and outcome table as machine-readable state, then model-check invariants such as `D6 achieved ⇒ all LLP 0120 requirements`, `Tier3 credit ⇒ prior validation`, and `vendor execution ⇒ dual acceptance + date + Gates A/B0/B1`. A small property-based checker or Alloy/TLA+ model would likely have caught the current contradictions.
+
+- Create a content-addressed “substrate attestation capsule” containing document blobs and section digests, kernel/config/compiler identities, module and firmware manifests, rights record, safety imports, artifact purpose, and gate state. Packaging should consume the capsule rather than prose labels.
+
+- Use the stockcert oracle primarily to synthesize a native, typed display state machine: collect differential traces across mode, brightness, and power transitions; reduce them into conformance fixtures; replay the minimal validated sequence natively. The broker/schema tooling remains valuable even if vendor userspace never executes under Expose.
+
+- Enforce the synthetic-D6 privacy boundary structurally with a dedicated build mode and fixed test-frame producer, so arbitrary application or personal surfaces cannot enter a vendor-visible buffer.
+
+- Rename `hardening_status` to `stock_kmi_contract_status`. The current contract limits variability and attack surface but does not make kernel-context proprietary code “hardened” in the ordinary security sense.
+
+5. **Open questions** —
+
+1. What exact executable or library entry point is the island candidate, what lower RM69260 operation does it produce, and where can its DRM/open/ioctl expectations be intercepted without giving it a real fd?
+2. Can the required namespace/cgroup config delta preserve KMI, stock certificate behavior, and the complete display/module closure?
+3. What measured work breakdown supports four person-days for Tier 3 hardening and the day-3 target, given the currently absent verifier, autoload seal, firmware inventory, two-sink proof, and negative-test harness?
+4. Which exact artifact license or device terms authorize extraction, modified-environment execution, model/tool exposure, and lawful acquisition by a second operator?
+5. Is a resident display island ever an acceptable post-window architecture, or is its only legitimate output a trace and native replay?
+6. Which mainline-friendly physical fallback is actually obtainable and accessible by the day-7 gate?
+7. What single machine-readable state vocabulary will distinguish qualification, candidate, pending reproduction, D6 achieved, substrate credit, and expiry without relabeling ambiguity?
+8. What are the two genuinely independent pre-module evidence sinks, and how are both tested without relying on the rejected module closure?
+
+6. **Readiness verdict** —
+
+VERDICT: NOT READY
+
+The proposal has a defensible strategic direction and unusually thoughtful fail-closed machinery, but its authoritative D6 semantics are wrong, LLP 0138’s independent safety carrier is internally contradictory and insufficiently pinned, and the vendor-island branch lacks both a candidate and a credible schedule. Those are unresolved correctness, safety, feasibility, and decision-quality concerns—not optional polish.
+
+### Orchestrator verification notes (round 12)
+
+Codex's blocking items are genuine; Fable rated the first only minor (C3), but on the strict LLP 0120 reading Codex is right. r15 fixes them:
+
+- **Blocking 1 (completeness tail falsely records D6):** correct — non-operator reproduction is a *Required* LLP 0120 item, so recording `llp0120_outcome = D6 achieved` while it is pending is a false record. r15 changes the tail to a **nonterminal** `d6_candidate_pending_reproduction` state (never `D6 achieved`) that converts to D6 achieved/outcome 1 only when reproduction lands within 7 days, else outcome 3; stale "near-miss"/"hardening tail" references are removed. ✔
+- **Blocking 2 (0138 not a coherent standalone carrier):** correct on both sub-points — (a) 0138's "before any Expose-side insertion" and the Workstream B blanket freeze circularly caught the qualification runs needed to test item 12; r15 scopes both to "non-qualification/D6-candidate/creditable" insertion and exempts the named qualification harness + stockcert. (b) 0138's acceptance checklist only checked commit+heading existence, not accepted-revision equality or a section digest; r15 copies 0137's equality + canonical section-digest requirement into 0138. ✔
+- **Material 3 (physical-run safety only at Gate B0):** correct — qualification/requalification/bus/stockcert/replay runs did not globally inherit LLP 0134's claim rules/atomic locks/stop conditions or LLP 0126's host-serial discipline, which matters in the 0137-accepted/0138-not cell. r15 adds one global rule pinning LLP 0126 + the named LLP 0134 sections to every phone-side action under this Decision, and adds LLP 0126 to Related. ✔
+- **Material 4/5 (island credibility / document size):** the standing C-minus and split disagreements; the contingent-authorization form and non-normative-reference framing remain the answers, documented.
+- **Minor 6 (Community crosswalk):** correct — 0059 Community requires calls/basic-camera/connectivity, so Bar-A-only never satisfies it. r15 expresses Community as Bar A + connectivity + call + basic camera. ✔
+- **Minor 7 (authority/lifecycle):** r15 attributes the per-device Decision requirement to this Decision (0137's stricter rule), reconciles the standing-RFC promise, requires the physical `llp/tombstones/` move, and renames Gate A to reflect the item-8 requalification exception. ✔
+
+No decisive factual claim was found incorrect; the completeness-tail false-D6 and the 0138 qualification-freeze circularity are the consequential catches, both fixed in r15.

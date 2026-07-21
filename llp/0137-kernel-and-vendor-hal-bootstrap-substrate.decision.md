@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
 **Revised:** 2026-07-21
-**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0133, LLP 0134, LLP 0136, LLP 0138, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
+**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0138, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
 
 ## Summary
 
@@ -54,8 +54,10 @@ as a one-off experiment, not a standing platform-compatibility architecture.
 LLP 0059 already states that a general per-subsystem compatibility layer "would
 warrant its own architectural RFC," and this Decision agrees — promoting this
 material to standing architecture requires that RFC under the LLP 0001 process
-(and an explicit amendment to LLP 0059/0089), and reusing a vendor island
-elsewhere requires its own Decision. Writing that RFC is named follow-up work,
+(and an explicit amendment to LLP 0059/0089). LLP 0059/0089 require explicit
+boundaries, measurements, and a standing RFC; the formal **per-device
+Decision** requirement is this Decision's own stricter rule, not theirs.
+Reusing a vendor island elsewhere requires its own Decision. Writing that RFC is named follow-up work,
 not something this Decision performs. Reviewers have repeatedly noted that this document mixes
 Decision, Spec, and Plan material and exceeds LLP 0001's ~800-line split
 threshold (a heuristic written for large RFCs, which this Decision applies to
@@ -67,10 +69,11 @@ identically. It is nonetheless kept whole for a different, honest reason:
 under the acknowledged single-operator governance, one reader executing this
 under deadline is better served by one coherent artifact than by three
 cross-referencing ones, and the expiring spike machinery is only legible
-against the persistent tier/contract vocabulary it sits in. At close-out the
+against the persistent tier/contract vocabulary it sits in. Extracting the
 persistent core (terminology, tier vocabulary, Tier 3 contract, provenance
-rules) is extracted into the standing RFC (see the expires-versus-persists
-note below); until then it stays fused.
+rules) into the standing RFC is a **required, dated close-out action** tied to
+the 2026-08-19 outcome (not a conditional "eventually"); until then it stays
+fused. See the expires-versus-persists note below.
 
 What expires versus persists: the spike authorization, admission gates,
 activation matrix, and window machinery **expire on 2026-08-19** (surviving
@@ -318,7 +321,7 @@ substrate restriction. Not every combination is valid. The admissibility mapping
 | `support_tier_0059` (low → high) | Minimum admissible `product_bar_0104` | Notes |
 | --- | --- | --- |
 | Basic | below Bar A (boot + display + touch + WiFi) | lowest tier |
-| Community | Bar A | community-supported |
+| Community | Bar A **plus** connectivity, voice call, and basic camera (per LLP 0059); Bar-A-only never suffices | community-supported daily driver |
 | Supported | Bar B plus enough Bar C | daily-driver support commitment |
 | Reference | Bar B plus minimum Bar C, **native-only for critical subsystems** | 0059's highest tier; 0104 says a reference phone must be credible for daily life, and Bar A alone is explicitly insufficient |
 
@@ -534,6 +537,16 @@ substrate outcome (1 or 2) before validation; a full-LLP-0120 D6 always occurs
 on the validated hardened substrate, so there is no "D6 with hardening
 outstanding" state.
 
+**Global phone-side safety.** Every phone-side action authorized by this
+Decision — Tier 3 hardening-qualification runs, source-kernel requalification,
+the bus-side observation, the stockcert oracle, any native replay, and any
+Gate B0/B1 island execution — inherits **LLP 0126's host-and-serial
+identification rule and LLP 0134's Claim Rules, Atomic Locks, Run Capsule
+Requirements, Common Safety Rules, Destructive Write Policy, and Stop
+Conditions**, not only the Gate B0 subset. This global import binds in every
+activation cell (including 0137-accepted / 0138-not, where LLP 0138's own
+import does not apply). Any exception must be named explicitly.
+
 **Priority when deliverables collide:** LLP 0138's Stage0 safety gate and
 this Tier 3 hardening outrank Gate A island prerequisites, and the host
 product slice keeps its protected weekly cadence per LLP 0138. If Tier 3
@@ -552,16 +565,19 @@ independent fields (`llp0120_outcome`, `substrate_disposition`,
 `hardening_status`) to keep D6-achievement distinct from substrate credit, but
 for a native Tier 3 D6 `hardening_status` is `met` by construction.
 
-The only residual provisional case is a completeness tail: if a full-LLP-0120
-D6 is demonstrated on the hardened substrate but one *documentation* item
-(e.g., the non-operator reproduction run) is not yet captured on 2026-08-19,
-record `llp0120_outcome = D6 achieved` / `substrate_disposition =
-Expose-native-userspace` / `hardening_status = met` with a **seven-calendar-day
-completeness tail**; host execution is schedule-driving on 2026-08-19
-regardless, and absence of the complete record on day seven auto-converts to
-outcome 3. A display-only result — pixels without the rest of the LLP 0120
-contract — is never D6; it is an ordinary LLP 0120 "Partial demo recorded and
-intentionally descoped" (outcome 3).
+The only residual provisional case is a reproduction tail, and it is **never
+recorded as D6 achieved** while a Required LLP 0120 item is outstanding.
+Non-operator reproduction is a *Required* LLP 0120 item, so if every other
+Required item is met on the hardened substrate but reproduction is not yet
+captured on 2026-08-19, the record is the **nonterminal** state
+`d6_candidate_pending_reproduction` (not `llp0120_outcome = D6 achieved`), with
+a **seven-calendar-day** tail; host execution is schedule-driving on
+2026-08-19 regardless. If reproduction lands within the tail, the record
+converts to `llp0120_outcome = D6 achieved` / `substrate_disposition =
+Expose-native-userspace` / `hardening_status = met` (outcome 1); if not, it
+records outcome 3. A display-only result — pixels without the rest of the LLP
+0120 contract — is never D6; it is an ordinary LLP 0120 "Partial demo recorded
+and intentionally descoped" (outcome 3).
 
 ### Vendor-island admission gates
 
@@ -592,8 +608,11 @@ adopted contingent form of Option C-minus: the reviewed machinery exists so a
 favorable disproof result has an authorized path to act on before 2026-08-19,
 but it stays dormant unless the cheap native disproof clears it.
 
-**Gate A — authorization to build (static only).** All of the following must be
-true before island integration work begins:
+**Gate A — authorization to build (static, plus the item-8 requalification
+exception).** All of the following must be true before island integration work
+begins. Gate A is static except that item 8's source-kernel config-delta
+requalification loads stock-KMI kernel modules under the Tier 3 contract (not
+vendor-island userspace); no vendor-island userspace executes in Gate A:
 
 1. A named hardware gate blocks an active milestone.
 2. Existing evidence identifies a particular vendor component or policy
@@ -958,7 +977,8 @@ Accepted standing-architecture RFC and the per-device Decision that LLP
 After the 2026-08-19 outcome is recorded, this Decision itself is appended
 with the outcome and then marked `Superseded` or `Tombstoned` per the
 close-out, or kept `Active` only if it retains ongoing obligations that will
-actually be maintained. **Guard:** this Decision may not be `Superseded` or
+actually be maintained; a `Tombstoned` document is physically moved under
+`llp/tombstones/` per LLP 0000. **Guard:** this Decision may not be `Superseded` or
 `Tombstoned` while any Nothing Tier 2–4 substrate remains in use unless an
 already-`Accepted` successor carries **every** persistent obligation
 enumerated in the Scope section (tier eligibility/promotion ceilings, the Tier
@@ -995,7 +1015,7 @@ posture — **LLP 0133**, stating exactly what this Decision
 changes during the window, so no Active or load-bearing document silently
 contradicts an Accepted one. It must further record LLP 0138's incorporation
 of the Tier 3 precondition (or its denial of Tier 3 D6 credit) and LLP 0138's
-mirroring of the near-miss provisional state. It must also **map LLP 0138's
+mirroring of the reproduction-tail provisional state. It must also **map LLP 0138's
 relative day/week schedule onto this Decision's absolute dates** (or restate
 these dates as offsets from the shared acceptance anchor), so 0138's "day 7"
 work cannot straddle the 2026-08-05 conversion date unnoticed; set a **hard
@@ -1003,7 +1023,7 @@ non-retroactive acceptance cutoff** (acceptance after 2026-08-19 has no
 operational effect and the Decision is instead tombstoned); and name the
 surviving carrier for this Decision's **post-window dated obligations** — the
 2026-08-26 target-or-host-only Decision, the 2026-09-02 outcome-1 successor
-deadline, and the seven-day near-miss gate — as LLP 0138's close-out record
+deadline, and the seven-day reproduction tail — as LLP 0138's close-out record
 (and, failing that, the 2026-08-19 outcome record itself), so a `Tombstoned`
 0137 cannot orphan them. The 2026-08-19 close-out then applies one unioned
 reconciliation checklist across this Decision and LLP 0138, including LLP
@@ -1090,8 +1110,8 @@ execution-rights determination. The stockcert oracle is **evidence only**: a
 stock-Android boot can never satisfy LLP 0120's Expose-PID-1 / no-stock-`init`
 requirement, so it cannot itself be any D6 outcome. It earns outcome 1 only
 indirectly — by informing a *subsequent Expose-PID-1 native replay* that then
-satisfies the full LLP 0120 contract, at which point the near-miss clause
-governs the hardening tail.
+satisfies the full LLP 0120 contract; the reproduction tail governs only the
+non-operator-reproduction completeness case above.
 
 The first island spike is capped at five person-days. That cap covers
 **post-Gate-A integration and device execution only**. Everything else on the
@@ -1148,7 +1168,7 @@ obligation under 0137-only / late dual acceptance) do the rows below apply.
 | --- | --- | --- | --- | --- |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | D6 achieved | Expose-native-userspace | n/a | **Outcome 1**; `hardening_status = n/a` because no Tier 3 contract applies; pre-Bar-A, 2026-09-02 successor for bars |
 | Full LLP 0120 D6 met natively on hardened Tier 3 | D6 achieved | Expose-native-userspace | met | **Outcome 1**; Nothing stays primary bootstrap; pre-Bar-A, 2026-09-02 successor for bars |
-| Full LLP 0120 D6 on hardened substrate, one documentation item (e.g. non-operator reproduction) incomplete | D6 achieved | Expose-native-userspace | met | **Provisional (completeness tail)**; 7-day tail → outcome 1 if the record completes, else outcome 3; host schedule-driving now |
+| Every Required LLP 0120 item met on hardened substrate **except** non-operator reproduction | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | Expose-native-userspace | met | **Provisional (reproduction tail)**; 7-day tail → `D6 achieved`/outcome 1 if reproduction lands, else outcome 3; host schedule-driving now |
 | Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
 | Display works but full LLP 0120 D6 not met | Partial demo recorded and intentionally descoped | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
 | Native candidates localize blocker to secure-world/firmware | (per lane state) | island cancelled | n/a | Island cancelled outright; **Outcome 3** unless a native D6 independently lands |
@@ -1158,7 +1178,7 @@ On **2026-08-19**, record exactly one outcome (elaborated below):
 
 1. **Expose-native-userspace D6 succeeds.** The path may still use Tier 3 GKI
    and stock-KMI modules, provided the Tier 3 fail-closed precondition is met
-   (see the near-miss clause for the provisional case). Keep Nothing as the
+   (see the reproduction tail for the one provisional case). Keep Nothing as the
    primary bootstrap device and continue managing every exception under this
    Decision. This outcome is **pre-Bar-A**: D6 excludes GPU, touch, Wi-Fi,
    telephony, power, and the other daily-driver bars, so Nothing remains
@@ -1186,7 +1206,7 @@ On **2026-08-19**, record exactly one outcome (elaborated below):
    Nothing fleet remains available as bounded research. This outcome also
    applies if vendor execution is rejected on principle after this Decision
    takes effect. Every non-success LLP 0120 label (all lanes hard-walled,
-   intentional partial demo except the near-miss provisional state, or LLP 0120
+   intentional partial demo except the reproduction-tail provisional state, or LLP 0120
    superseded) maps to this outcome unless a separate accepted Decision
    explicitly supersedes the pivot.
 
@@ -1397,6 +1417,28 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r15):** revised after round 12 of dual-model review (Codex NOT
+  READY, Fable READY; artifacts in `llp/reviews/`). Fixed Codex's two blocking
+  items. The reproduction tail no longer records `llp0120_outcome = D6
+  achieved` while a Required LLP 0120 item (non-operator reproduction) is
+  outstanding; it records the **nonterminal** `d6_candidate_pending_reproduction`
+  state that converts to D6 achieved / outcome 1 only when reproduction lands,
+  else outcome 3 — mirrored in both documents' outcome tables, and all stale
+  "near-miss"/"hardening tail" references in current text are removed. LLP 0138
+  is made a coherent standalone carrier: its "before any Expose-side insertion"
+  and Workstream B blanket freeze are scoped to "non-qualification/D6-candidate/
+  creditable" insertion (exempting the qualification harness + stockcert), and
+  its acceptance checklist now carries the accepted-revision-equality and
+  canonical section-digest pin requirement that binds in the 0138-only cell.
+  Added a global phone-side safety rule pinning LLP 0126's host-serial rule and
+  LLP 0134's Claim Rules/Atomic Locks/Run Capsule/Common Safety/Destructive
+  Write/Stop Conditions to every phone-side action (not only Gate B0), with LLP
+  0126 added to Related. Minors: the Community crosswalk row now requires Bar A
+  plus connectivity/call/basic-camera (Bar-A-only never suffices); the
+  per-device Decision requirement is attributed to this Decision's own stricter
+  rule; the standing-RFC extraction is a required dated close-out action;
+  tombstoning physically moves the document under `llp/tombstones/`; and Gate A
+  is renamed to reflect the item-8 requalification exception.
 - **2026-07-21 (r14):** revised after round 11 of dual-model review (Codex
   reviewed r13 NOT READY, catching real defects r13's own fixes introduced;
   Fable reviewed r13 READY; artifacts in `llp/reviews/`). Fixed the blocking

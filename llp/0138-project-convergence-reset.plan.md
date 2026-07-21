@@ -187,8 +187,11 @@ The reset is complete only when all of the following are recorded:
    packaging, and the **full pinned Tier 3 stock-KMI fail-closed contract**
    (identity tuple with parameters/selectors, two durable evidence sinks with
    safe-halt, global autoload seal with a real-autoload negative test, runtime
-   firmware integrity, preserved `MODULE_SIG_PROTECT`) is met before any
-   Expose-side stock-KMI insertion or D6 credit (2026-08-05 hard cutoff).
+   firmware integrity, preserved `MODULE_SIG_PROTECT`) is validated before any
+   **non-qualification, D6-candidate, or creditable** Expose-side stock-KMI
+   insertion (the bounded non-credit hardening-qualification runs and the
+   stockcert `runtime_mutation` exception are the only pre-validation device
+   runs; 2026-08-05 hard cutoff).
 4. One root verification command runs in CI and reports actionable failures.
 5. The README points to `docs/current-state.md`, and that page names the next
    gate for each active workstream, its owner, next actions, and pivot date.
@@ -297,7 +300,7 @@ disposition" was too narrow and is corrected here.)
 | --- | --- |
 | Expose-native-userspace D6 | D6 achieved |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = **n/a** |
-| Full LLP 0120 D6 on hardened substrate, one documentation item incomplete | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = met. 7-day completeness tail → final outcome 1 if the record completes, else outcome 3 |
+| Every Required LLP 0120 item met on hardened substrate except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = met. 7-day reproduction tail → `D6 achieved`/outcome 1 if reproduction lands, else outcome 3 |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
@@ -313,8 +316,11 @@ LLP 0137 outcome or this Plan's native-only disposition.
 ## Workstream B: Make privileged Stage0 execution fail safely
 
 No new write-capable phone payload may run during the reset until these minimum
-changes are implemented and tested. The target is to complete this gate by the
-end of day 3:
+changes are implemented and tested — **except** the bounded, attended,
+non-credit Tier 3 hardening-qualification runs (item 12) that exist precisely
+to test item 12 after host/static preflight, and the stockcert `runtime_mutation`
+oracle, both governed by the pinned LLP 0137 contract. The target is to complete
+this gate by the end of day 3:
 
 1. Reject recipe lines that exceed the parser buffer; never interpret the
    remainder as another command.
@@ -709,10 +715,16 @@ After LLP 0001 review artifacts are received and before changing this Plan from
    kernel-context vendor-module D6 credit; and
 9. **populate and validate the pins**: the exact LLP 0137 commit/blob and the
    "Stock-KMI kernel-module contract" section heading this Plan references, and
-   — because the near-miss clause invokes the "full pinned LLP 0120 D6
+   — because the reproduction tail invokes the "full pinned LLP 0120 D6
    contract" and this Plan must carry that pin in its own (0138-only) activation
-   cell — the exact LLP 0120 commit/blob. Acceptance fails if any pin is absent
-   or a named heading does not exist at the pinned commit.
+   cell — the exact LLP 0120 commit/blob. **The pinned LLP 0137 commit must
+   equal the LLP 0137 revision actually accepted** (multiple historical
+   revisions share the same section heading with different bodies), and the
+   pinned section is additionally identified by a **canonical digest of its
+   heading + body**; acceptance fails if any pin is absent, a named heading does
+   not exist, the commit does not equal the accepted revision, or the section
+   digest mismatches. A validator enforces these checks. This equality-and-digest
+   requirement binds even in the safety-critical 0138-only activation cell.
 
 The exact host foundation and provisional fallback hardware target are day-7
 deliverables with a default: choose the smallest proven host scaffolding that
