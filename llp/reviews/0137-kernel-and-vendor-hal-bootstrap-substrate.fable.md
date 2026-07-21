@@ -1638,3 +1638,82 @@ The document is factually accurate against every referenced LLP I verified, inte
 
 - **Fable-family READY on r20**, verifying all four r20 fixes directly and re-checking the factual spine claim-for-claim. No blocking or material concern; two minor wording imprecisions (Basic/Bar-A directionality; the "every cell" overstatement for the WS-B import in the 0138-only cell) and the acknowledged density risk.
 - Convergence to `Review` requires the round-18 Codex verdict on the same r20 to also be READY.
+
+## Round 19 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r21, commit `87ea222` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief plus explicit instruction to verify inline and to check the four r21 consistency items directly; independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings; included the LLP 0005 readiness calibration.
+- **Verdict:** **READY**
+
+### Verbatim review
+
+I have completed all verification. All load-bearing factual claims check out against the referenced LLPs. Here is my review.
+
+---
+
+# Independent Review — LLP 0137 (r21) and LLP 0138
+
+## 1. Overall assessment
+
+LLP 0137 is a bootstrap-substrate Decision that legalizes, bounds, and time-boxes Expose's dependence on Android GKI kernels, pinned stock-KMI vendor modules, and — as a contingent, sandboxed last resort — a single vendor-compatibility display island on the Nothing Phone (4a) Pro, all inside a 2026-08-19 window. LLP 0138 is the companion orchestration Plan that carries the same deadline, the mirrored Tier 3 safety machinery, and the host-product-slice counterweight.
+
+This is fundamentally a good idea executed with unusual rigor. The core move — separating the *product architecture* (mainline destination, Expose-owned interfaces) from a *replaceable, declared, expiring substrate* — is exactly the right way to stop the repository from lying about what it depends on, and it does so without reinstating a GKI platform strategy or a Halium shadow OS. After 21 revisions and many rounds of dual-model review, the factual spine is accurate, the safety contract is conservative and fail-closed, and the document is candid to the point of self-indictment about its own odds (it states plainly that the island spike is "close to structurally foreclosed as written" and that the expected plan of record is native). The r21 material change — decoupling the *global* LLP 0120 D6 milestone from the *Nothing-lane* state — is implemented correctly and consistently in both documents. I found no unresolved material defect.
+
+The document's principal liability is not correctness but bulk: ~2011 lines mixing Decision/Spec/Plan altitude, which the author has consciously considered and rejected splitting for a stated reason (single-operator legibility), while committing to a dated close-out extraction into a standing RFC. That is a reasonably-rejected structural preference, not a blocker.
+
+## 2. Strengths (with citations)
+
+- **Factual spine verified accurate.** Every load-bearing external claim I checked holds against the source LLPs: the stock GKI missing `CONFIG_PID_NS`/`CONFIG_CGROUP_PIDS`/`CONFIG_CFS_BANDWIDTH`; `bootimg-stockcert-001` as a genuine LLP 0114 M5 result proving a protected stock-certificate boot where "89 stock `system_dlkm` modules logged `sig_ok=1`, while unsigned vendor modules still logged `sig_ok=0` but no longer blocked boot" (matching 0137 exactly); `bootimg-modsigdiag-001` as the instrumentation vehicle; the fd-close run citations Clear 104/105/121/122 (all Clear-lane, confirming 0137's note that 0120 reuses run numbers across lanes); `num_bl_frames=0` as a command-backlight counter; LLP 0122's `console=ttynull`/`con_enabled=0` and the "0 files pulled" ramoops retrieval failure plus the EDL-only malformed-path outcome; and LLP 0133's three exact reopening triggers.
+
+- **The global-vs-Nothing-lane decoupling is correct and consistent.** 0137's outcome table now scopes its state column as `nothing_d6_state`, requires outcomes 1/2 to be a qualifying D6 *on Nothing*, and adds an explicit "Global D6 achieved on another lane, no qualifying Nothing D6 → Nothing outcome 3" row. 0138 mirrors the rule in its scope note. This correctly reconciles with LLP 0120's own definition that "the plan succeeds when at least one device reaches D6, not when every lane converges." The layering — 0137's outcomes 1/2/3 are Nothing *product-path* dispositions; LLP 0120's four terminal outcomes are the *global* milestone recorded by 0120/0138 — is coherent.
+
+- **Broker exclusivity is correctly scoped.** The broker is the sole kernel-facing ioctl submitter only "for the island's scanout-control / KMS / primary-node path," explicitly not disturbing "ordinary per-process Mesa/render-node GPU access, which LLP 0002/0016 preserve." This closes what would otherwise be an accidental system-wide DRM-mediation amendment. Verified 0002 (Draft) and 0016 preserve the Mesa/Turnip render path.
+
+- **The UFS-sink correction is sound and load-bearing.** The document now states the UFS-backed data/rootfs path "does not qualify as pre-insertion evidence" because Nothing storage appears only after `qcom_ice`/`ufshcd-crypto-qti`/`ufs-qcom` load, and names the mechanical consequence: absent a genuinely pre-transaction second sink, "Tier 3 is mechanically **ineligible** and the pivot applies." This is a real, non-obvious circularity closed correctly.
+
+- **Contingent island authorization (Option C-minus adaptation).** Writing and reviewing the island apparatus now but gating its *execution* behind two cheap native disproofs (bus-side observation, stockcert oracle), with an outright *cancel* — not mere conversion — if the blocker localizes to secure-world/firmware, is a genuinely good decision-theoretic design: it buys the value-of-information without authorizing vendor execution on a blocker cheap disproof would kill.
+
+- **Fail-closed Tier 3 contract is conservative and honest about the current gap.** Given the stage0 loader is presently fail-open, the contract's construction-time autoload seal, every-`EEXIST`-fatal-on-creditable-boot rule, write-sealed memfd loading, two independent pre-module durable evidence sinks with safe-halt on total failure, and the frank admission that "already-loaded kernel code may continue running… reset the only true stop" are appropriately paranoid for kernel-context vendor code. The TCB table correctly refuses to pretend a userspace sandbox contains Tier 3 modules.
+
+- **Cross-cell coherence via independent adoption.** 0138 independently adopts the Tier 3 fail-closed precondition *and* pins it by git commit + canonical section digest, and 0137 independently adopts 0138's Workstream B items 1-11, so no activation cell permits unhardened kernel-context vendor-module D6 credit. The pin-mode analysis (dual-acceptance equality vs. 0138-only incorporated-text, with a digest-must-equal-current-contract guard against silently pinning a weaker earlier revision) is thorough.
+
+## 3. Concerns
+
+**C1 — Outcome-record field name is not canonical across the two documents (minor).**
+Evidence: 0137's three-field prose names the state field `llp0120_outcome`, but the authoritative outcome-table column header renames it `nothing_d6_state` with a "read it as" bridge. 0138's terminal-outcome table uses `llp0120_outcome` in its cells and mentions `nothing_d6_state` only once in scope-note prose. Because both documents insist the outcome record is "structured as exactly these fields" and "followed mechanically," a strictly pre-registered record is left ambiguous about the canonical field name. Semantics fully reconciled by the bridging clause, so cosmetic.
+Resolution criteria: state one canonical field name in the pre-registered outcome-record schema (e.g., `nothing_d6_state` with `llp0120_outcome` declared as its alias once), and have 0138's table use the same header. Non-blocking.
+
+**C2 — Cross-document table asymmetry for the other-lane case (minor).**
+Evidence: 0137 encodes "global D6 on another lane → Nothing outcome 3" as an explicit outcome-table row; 0138 encodes the identical rule only as scope-note prose, not as a row in its substrate-disposition table. Both agree in substance; the asymmetry is a legibility wrinkle, not a contradiction.
+Resolution criteria: optionally mirror the other-lane case as a row in 0138's table for parity. Non-blocking.
+
+**C3 — "LLP 0118's four provenance classes" is a paraphrase, not a verbatim enumeration (minor).**
+Evidence: 0137 governs provenance via "LLP 0118's four provenance classes (proprietary artifacts, tainted analysis, clean protocol findings, clean implementation)." LLP 0118's headline framing is instead "five overlapping problems" on a different axis; the four artifact categories are real in 0118 but distributed across its recommendations rather than enumerated as "four provenance classes." The governance rules 0137 derives are faithful to 0118's actual recommendations, so the substance is correct.
+Resolution criteria: soften to "LLP 0118's artifact taxonomy" or cite the specific lines. Non-blocking.
+
+I did not find any blocking or material concern. The safety contract, the activation matrix's temporal exhaustiveness/monotonicity, the reproduction-tail native-only scoping, the "no hardening-outstanding state" reachability argument, and the budget/feasibility disclosures are all internally coherent and cross-consistent between the two documents.
+
+## 4. Suggestions (non-blocking)
+
+- **Front-load the persistent-core RFC extraction rather than deferring it to close-out.** If the native-plan-of-record expectation holds, most of the expiring spike machinery never executes, and the standing tier/contract vocabulary is what actually survives. Extracting the persistent core earlier would shrink the live document during the window it is most heavily used, at low cost. The close-out obligation is adequate as a floor; earlier is better.
+- **Give the pre-registered empty outcome record an explicit field schema** with the canonical names from C1, so the 2026-08-19 recording is a pure fill-in under deadline.
+- **Consider naming the candidate capsule as a pre-acceptance bench item**, alongside the already-flagged Q5 stockcert-coverage test. Both are cheap, both are Gate-A-gating, and both can begin before acceptance without new authority.
+
+## 5. Open questions
+
+The document's own eight open questions are the right ones. The two that genuinely gate the island — cheapest-first — are Q1 (candidate capsule identity, given the composer-service front-end finding makes a smaller extracted path the plausible shape; Gate A cannot pass until named) and Q2 (blocker location — userspace-reachable vs TrustZone/hypervisor-held; the hard cancel-the-island gate). Additionally testable before the window opens: Q5 — does `CONFIG_MODULE_SIG_PROTECT=y` with the stock cert admit the full D6 display closure plus Expose's own helper modules? The cheapest disqualifier; should be run first.
+
+## 6. Readiness verdict
+
+VERDICT: READY
+
+LLP 0137 (r21) and its companion LLP 0138 are ready. I independently verified the load-bearing factual claims against LLPs 0059, 0089, 0104, 0114, 0120, 0122, 0133, 0136, 0016, 0117, 0118, 0002 and the display-path decision doc; all are accurate, including the previously fragile `bootimg-stockcert-001` protected-cert claim and the fd-close run citations. The four items the review specifically targeted — the global-vs-Nothing-lane outcome decoupling, the scanout-control-scoped broker exclusivity, the UFS-sink non-qualification, and 0137/0138 mirrored machinery — are each correctly implemented and mutually consistent across both documents. The safety contract is fail-closed and conservative, the activation matrix is temporally exhaustive and monotonic, and the document is exceptionally candid about its own feasibility odds and governance concentration, with a named second-reader check at the point of maximum motivated-reasoning risk. The remaining concerns (a non-canonical outcome-field name, a table/prose asymmetry, and a paraphrased 0118 citation) are all minor and explicitly labeled non-blocking; none affects correctness, safety, coherence, or decision quality. Under LLP 0005's standard, a ~2000-line safety-critical document need not be free of all future refinement to be READY, and no material defect remains.
+
+### Orchestrator verification notes (round 19)
+
+- **Fable-family READY on r21**, verifying all four r21 fixes directly and re-checking the factual spine. No blocking or material concern; three minor cosmetic items (field-name canonicalization, a 0138 table/prose asymmetry, and a paraphrased 0118 citation), all explicitly non-blocking.
+- Convergence to `Review` requires the round-19 Codex verdict on the same r21 to also be READY.

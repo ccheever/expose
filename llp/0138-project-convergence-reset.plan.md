@@ -324,7 +324,9 @@ disposition" was too narrow and is corrected here.)
 | Expose-native-userspace D6 | D6 achieved |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = **n/a** |
 | Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = `n/a` (Tier 1/2) or `met` (Tier 3). 7-day reproduction tail (native only) → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3 |
-| Compliant-island D6 with non-operator reproduction not complete by 2026-08-19 | Not D6 — no tail (island reproduction after 2026-08-19 needs an Accepted successor Decision); **outcome 3** |
+| **Completed** compliant-island D6 (dual-accepted, Gate C, reproduction done) — evaluated before any incomplete/native-pending row | `llp0120_outcome`/`nothing_d6_state` = **D6 achieved**; `substrate_disposition` = compliant-island; `hardening_status` = met. **Outcome 2** (upgradeable to outcome 1 only if a native D6 also completes; never downgraded to 3) |
+| Compliant-island D6 with non-operator reproduction not complete by 2026-08-19 (and no completed D6 above) | Not D6 — no tail (island reproduction after 2026-08-19 needs an Accepted successor Decision); **outcome 3** |
+| Global D6 achieved on another lane, no qualifying Nothing D6 | Not D6 (Nothing) — Nothing product path **outcome 3**; global LLP 0120 outcome recorded here as **D6 achieved (other lane)** |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
@@ -343,10 +345,12 @@ LLP 0137 outcome or this Plan's native-only disposition.
 ## Workstream B: Make privileged Stage0 execution fail safely
 
 No new write-capable phone payload may run during the reset until these minimum
-changes are implemented and tested — **except** the bounded, attended,
-non-credit Tier 3 hardening-qualification runs (item 12) that exist precisely
-to test item 12 after host/static preflight, and the stockcert `runtime_mutation`
-oracle, both governed by the pinned LLP 0137 contract. The target is to complete
+changes are implemented and tested — **except** that the bounded, attended,
+non-credit Tier 3 hardening-qualification runs (which exist precisely to
+validate item 12 after host/static preflight) and the stockcert
+`runtime_mutation` oracle waive **only prior validation of item 12**, never
+items 1–11 (parser/fail-fast/allowlist/manifest), which must be in place first;
+both are governed by the pinned LLP 0137 contract. The target is to complete
 this gate by the end of day 3:
 
 1. Reject recipe lines that exceed the parser buffer; never interpret the

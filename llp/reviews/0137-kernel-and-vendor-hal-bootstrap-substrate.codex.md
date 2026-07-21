@@ -2649,3 +2649,129 @@ Fourth consecutive Codex round with no blocking finding; all items genuine, r21 
 - **Minor (activation table mechanical predicates):** r21 expresses the row predicates directly in timestamp terms. ✔
 
 No decisive factual claim was found incorrect; the material outcome-schema decoupling is the consequential fix.
+
+
+## Round 19 — 2026-07-21
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.144.6 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f8429-f0d7-7923-8c08-76c7972a09b9` (fresh session)
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r21, commit `87ea222` (with co-revised LLP 0138)
+- **Redaction:** none — read-only CLI against the local repository, per explicit human invocation of `/llp-super-refine`
+- **Method:** same brief plus the independence rule, four-property consistency check, and the LLP 0005 readiness calibration. Not shown the round-19 Fable review.
+- **Verdict:** NOT READY — **zero blocking** (2 material + 4 minor). Fable round 19 returned READY on r21; both Codex materials are genuine coherence/safety interactions, fixed in r22.
+
+### Verbatim review
+
+1. **Overall assessment**
+
+LLP 0137 is a strong proposal with the right architectural instinct: preserve Expose’s native, mainline-oriented product model while allowing narrowly bounded evidence-gathering and bootstrap substrates. It does not disguise stock-KMI modules as safe userspace compatibility, and it does not let a vendor island silently become the platform. The fail-closed Tier 3 contract, broker boundary, dated expiry, substrate-independent product requirement, and automatic host pivot form a credible plan.
+
+Its factual spine is unusually solid. The mainline conflicts described from LLP 0002, 0016, and 0039 are real; the compatibility and support postures attributed to LLP 0059, 0089, 0091, and 0104 are substantially accurate; and the device evidence agrees with LLP 0114, 0120, 0122, 0133, 0134, 0136, and the Nothing display decision. The current implementation gaps it names also exist in the code. Most importantly, LLP 0138 really does independently adopt the complete pinned Tier 3 contract, including its fail-closed validation, two independent evidence sinks, autoload sealing, signature protection, and acceptance-time digest checks.
+
+The plan is also honest about feasibility: roughly nineteen person-days of prerequisites do not fit comfortably into the available window, so native investigation and likely conversion are explicitly the plan of record. That makes failure informative rather than open-ended. However, I found a material defect in the authoritative outcome state machine and a material ambiguity in revocation of vendor-execution authority. Both are narrow textual problems, but they govern consequential decisions and must be fixed before acceptance. I did not inspect any prior `llp/reviews/0137-*` material.
+
+2. **Strengths**
+
+- The proposal clearly distinguishes a temporary substrate from product architecture. The compositor, surface protocol, input routing, and system-service contracts remain host-runnable and Expose-owned, while device backends remain replaceable (§“Product development must remain substrate-independent”). This is consistent with LLP 0002 §Kernel, LLP 0016 §Kernel foundation, and LLP 0089 §§What must stay native / Recommended boundary.
+
+- The Tier 3 contract correctly treats vendor kernel modules as kernel-TCB code, not as something meaningfully sandboxed. Whole-manifest preparse, pre-load identity verification, global autoload shutdown, fatal `EEXIST`, parameter and firmware attestation, sealed-memory loading, two independent pre-insertion evidence sinks, negative testing, and reset after partial-load failure constitute a serious fail-closed transaction (§“Stock-KMI kernel-module contract”).
+
+- LLP 0138’s independent adoption is genuine. Its §“Tier 3 stock-KMI fail-closed precondition (independently adopted)” makes the pinned 0137 section normative even when 0137 is not accepted, preserves it as a surviving carrier, denies D6 credit before validation, and repeats the full technical deliverable in Workstream B. Its §“Acceptance checklist” rejects missing, stale, or weaker pins. The special cross-activation safety dependency therefore holds.
+
+- The vendor-island boundary is appropriately hostile. The island receives no real DRM scanout-control fd; the broker retains privileged resources; pointer-bearing inputs are deep-copied into typed IR; both stages are default-deny; and enforcement must exist before physical effects (§§“Interface and isolation contract,” “Display authority matrix,” and “Vendor-island admission gates”). A capsule that fundamentally requires the real fd becomes disproof rather than justification for weakening the boundary.
+
+- The proposal accurately distinguishes evidence from qualification. Stock Android under an instrumented kernel cannot become Expose-PID-1 D6; display pixels without the rest of LLP 0120 remain a partial demo; Gate C is necessary but not sufficient for outcome 2; and non-operator reproduction remains Required under LLP 0120 §§Required and Done When.
+
+- The hardware claims are well grounded. LLP 0122 and the Nothing display decision support the 170-module closure, `goodix_fp.ko` inclusion, fbcon/KMI failures, panel-selector behavior, empty recovered pstore evidence, and same-fd display-state lifetime observations. LLP 0114 §M5 supports the stock-certificate kernel path and preserved `CONFIG_MODULE_SIG_PROTECT`; its Stage0 evidence also supports the conclusion that current UFS storage is unavailable before `qcom_ice`, `ufshcd-crypto-qti`, and `ufs-qcom` are loaded.
+
+- The implementation-gap claims check out. The recipe runner has a 1,024-byte line buffer, `argv[32]`, and accumulates failures while continuing ([expose-tool.c](/Users/ccheever/projects/expose/src/phase0/nothing-builtin-init/payload/expose-tool.c:20211)). The module loader records failures and continues ([expose-init.c](/Users/ccheever/projects/expose/src/phase0/nothing-builtin-init/expose-init.c:2536)). The builder warns and skips missing dependency entries such as `pcie-pdc.ko` and `qcom_glink_spss.ko` ([build-nothing-phone-builtin-initramfs-boot-probe.sh](/Users/ccheever/projects/expose/scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh:974)), and the source-kernel builder defaults to disabling `MODULE_SIG_PROTECT` ([build-nothing-phone-source-kernel-boot-probe.sh](/Users/ccheever/projects/expose/scripts/build-nothing-phone-source-kernel-boot-probe.sh:44)).
+
+- The governance and economic honesty are strong. LLP 0133’s earlier reopening triggers have not strictly fired, and LLP 0136’s fallback-decision gate is conjunctive; 0137 admits that it is making an explicit opportunity-cost override rather than claiming those gates passed (§Context). Its §“Aggregate budget honesty” and §“Dated closure and pivot gate” then constrain that override with hard dates and non-discretionary defaults.
+
+3. **Concerns**
+
+1. **Material — the authoritative outcome table can discard a completed qualifying success.**
+
+   Concrete evidence: §“Outcome decision table” instructs the recorder to take the first matching row. The row for an island attempt missing reproduction precedes the row for a fully reproduced compliant-island D6. An earlier incomplete attempt and a later completed attempt can both exist, making both predicates true and selecting outcome 3 instead of outcome 2. Separately, a native run awaiting only reproduction can coexist with an already-complete island D6; the earlier native-pending row starts a tail that can later resolve to outcome 3, again erasing the completed island result. That contradicts §“Compliant isolated-compatibility D6 succeeds,” LLP 0120 §§Required and Done When, and LLP 0138’s substrate-disposition table, which treats a fully compliant island D6 as achieved.
+
+   Resolution criterion: define the table over the best qualifying result or make precedence explicit: completed native D6 → outcome 1; otherwise completed compliant-island D6 → outcome 2; otherwise native pending reproduction → provisional; otherwise outcome 3. If outcome 2 coexists with a native reproduction tail, record outcome 2 immediately and allow only an upgrade to outcome 1—never a downgrade to outcome 3. Record partial demonstrations, global-other-lane D6, and island cancellation in independent fields. Add fixtures for all coexistence cases.
+
+2. **Material — first-acceptance monotonicity can be read as making vendor-execution authority irrevocable.**
+
+   Concrete evidence: §“Dated closure and pivot gate” says activation is keyed to immutable first-acceptance timestamps, “not its current status,” and is monotonic. The full-effect matrix row activates both outcome obligations and vendor-island execution permission. LLP 0000 §§Living documents and Types and statuses, however, define Superseded and Tombstoned documents as no longer current guidance. If a newly discovered safety or legal problem causes either governing document to be superseded or tombstoned during the window, the current language permits an unsafe reading in which the original island authorization survives because first acceptance controls. The nearby examples discuss preserving outcome obligations, not hazardous execution permissions.
+
+   Resolution criterion: explicitly separate monotonic obligations from revocable authority. Outcome, reconciliation, and pivot obligations should survive later status changes; vendor-island execution authority should exist only while both documents remain current and unrevoked, or an Accepted successor affirmatively carries the permission. Supersession, tombstoning, or a named emergency revocation must immediately stop new vendor execution without erasing the outcome-recording obligation.
+
+3. **Minor — the activation matrix is not literally exhaustive and mutually exclusive as written.**
+
+   Concrete evidence: a history with one document accepted before July 27 and the other between July 27 and August 19 is only ambiguously covered by “Both accepted, after 2026-07-27.” A document accepted on time followed by the other after August 19 literally satisfies the late row when evaluated later, although the prose correctly says the earlier obligation remains. Cutoffs at `23:59:59` also omit fractional portions of the final second (§“Dated closure and pivot gate”).
+
+   Resolution criterion: define rows using each document’s `first_accepted_at` and half-open intervals. State row 4 as “both accepted by August 19, but dual acceptance was not complete by July 27,” and make the post-August-19 row apply only when neither earlier row acquired an on-time obligation.
+
+4. **Minor — one cross-document attribution still overstates what Draft sources require.**
+
+   Concrete evidence: §“Dated closure and pivot gate” says LLP 0059/0089 “mandate” explicit boundaries, measurements, and the RFC. LLP 0059 §Summary says a future compatibility strategy “would warrant” its own architectural RFC and dedicated implementation plan; LLP 0089 §Recommended boundary is a Draft recommendation. Earlier 0137 text correctly says this Decision makes the requirements binding on its own authority. LLP 0137 also does not clearly identify which successor artifact fulfills 0059’s recommended dedicated implementation plan.
+
+   Resolution criterion: replace “0059/0089 mandate” with “0059/0089 recommend/call for, and this Decision mandates.” Identify the per-device Decision, LLP 0138, or another named artifact as the dedicated implementation-plan carrier.
+
+5. **Minor — the support-tier crosswalk should identify its own normative additions more precisely.**
+
+   Concrete evidence: §“Permitted substrate tiers” says Community is not a superset of Bar A. More precisely, LLP 0059’s enumerated Community test-suite cell is not textually a superset; LLP 0059 §Device Compatibility Tiers also describes Community more broadly as core features working and as a promotion from Basic. The 0059-to-0104 crosswalk is useful conservative glue, but it is newly established by 0137 rather than supplied by either source. The `product_bar_0104` axis is described as A/B/C while the mapping table uses composite constraints such as “below Bar A” and “Bar B plus minimum Bar C.”
+
+   Resolution criterion: qualify the statement to the enumerated Community suite, label the crosswalk as established by this Decision, and either define explicit composite schema values or rename the column to “minimum 0104 constraints.”
+
+6. **Minor — two safety labels permit broader readings than the intended mechanics.**
+
+   Concrete evidence: 0137 calls the stockcert oracle “non-insertion” pre-validation work while later correctly acknowledging that stock Android loads `sig_ok=0` vendor modules in kernel context and classifying the run as `runtime_mutation` (§§“Implemented candidate versus validated deliverable” and “Dated closure and pivot gate”). LLP 0138 §Workstream B grammatically exempts qualification and stockcert runs from “these minimum changes,” although the pinned 0137 contract requires Workstream B items 1–11 before qualification or runtime mutation. The full-contract cross-reference resolves the intended ordering, but operators should not need to harmonize these clauses under pressure.
+
+   Resolution criterion: rename stockcert as “no Expose-Stage0-controlled insertion” rather than non-insertion. In 0138, state that the carve-out waives only prior validation of Tier 3 item 12, never items 1–11, unless 0137’s separately named dedicated-harness exception is explicitly invoked. Use “two independent durable evidence sinks” consistently rather than the singular summary wording.
+
+4. **Suggestions**
+
+- Implement the outcome logic as a small machine-readable reducer with exhaustive generated truth-table tests. Independent inputs should include native completeness, island completeness, reproduction state, global-other-lane D6, island cancellation, acceptance timestamps, and current authorization state.
+
+- Prototype a reserved-memory reboot capsule independent of ramoops, carrying a CRC, boot counter, transaction phase, and failure code readable from recovery or the bootloader. This appears to be the strongest candidate for the second pre-insertion sink.
+
+- Prioritize building QCOM ICE and UFS support into the trusted source-kernel base. If feasible, this could both remove modules from the Tier 3 union and make a storage-backed pre-transaction sink genuinely available.
+
+- Qualify the loader transaction first with synthetic modules and injected failures: ambient autoload, deliberate `EEXIST`, truncated options, late firmware requests, invalid manifest entries, and loss of either evidence sink. Use the real vendor closure only as the final exact-device layer.
+
+- Generate the acceptance manifest and crosswalk schema from validated structured data. This would make section digests, authority-note coverage, enum consistency, and deadline mapping mechanically checkable without changing the document’s keep-whole structure.
+
+5. **Open questions**
+
+- What exact precedence should apply when completed native, completed island, and native-pending-reproduction results coexist?
+
+- What is the explicit emergency-revocation mechanism for vendor-island authority, and who may invoke it?
+
+- Which second evidence sink can be proven independent and recoverable before any current UFS-dependent module insertion?
+
+- Does preserved stock-certificate `MODULE_SIG_PROTECT` admit the entire necessity-audited closure plus every required Expose helper, or will helpers require a different trust/signing design?
+
+- Can a source kernel add the required PID namespace, cgroup, and potentially built-in UFS controls while preserving the exact stock display/KMI behavior needed for the experiment?
+
+- Is there any bounded SDM/HWC entry point that can operate without receiving the real DRM fd? If not, Gate B0 should fail immediately rather than consume the spike budget.
+
+- Is there a lawful, reproducible artifact path for a genuinely independent second operator? Without one, outcome 2 remains unreachable regardless of engineering success.
+
+- Given the actual acceptance date and operator-session cap, which prerequisites can still finish by August 5 without borrowing from the protected host workstream?
+
+6. **Readiness verdict**
+
+VERDICT: NOT READY
+
+The architecture, factual basis, Tier 3 safety contract, and independently adopted LLP 0138 precondition are strong. This verdict is not based on document length, future schemas, acceptance-time provenance records, or structural preferences. It follows from two current normative defects: the first-match outcome table can convert an already-valid outcome 2 into outcome 3, and execution-authority monotonicity is ambiguous in an unsafe direction after supersession or tombstoning. Both are narrow and readily correctable, but they affect decision correctness and physical-device execution authority, so acceptance should wait for their resolution.
+
+### Orchestrator verification notes (round 19)
+
+Fifth consecutive Codex round with no blocking finding; both materials genuine, r22 fixes them:
+
+- **Material 1 (outcome table can discard a completed qualifying success):** correct and a real logic bug in the first-match ordering — coexisting states (an earlier incomplete island attempt + a later completed compliant-island D6; or a native reproduction tail + an already-complete island D6) could select outcome 3 and erase a completed outcome 2. r22 redefines the table over the **best qualifying result** with explicit precedence: completed native D6 → outcome 1; else completed compliant-island D6 → outcome 2; else native pending reproduction → provisional; else outcome 3 — and states a completed outcome 2 may only upgrade to outcome 1, never downgrade to outcome 3. Partial demo / global-other-lane / island-cancellation are independent fields. ✔
+- **Material 2 (monotonicity makes vendor-execution authority irrevocable):** correct and safety-relevant — the r20 "monotonic, keyed on immutable first-acceptance" wording could preserve vendor-island *execution authority* even after a safety/legal supersession. r22 separates **monotonic obligations** (outcome/reconciliation/pivot survive later status changes) from **revocable authority** (vendor-island execution exists only while both documents remain current and unrevoked; supersession, tombstoning, or a named emergency revocation immediately stops new vendor execution without erasing the outcome-recording obligation). ✔
+- **Minor 3 (matrix not literally exhaustive):** r22 restates the rows using each document's `first_accepted_at` with half-open intervals and fixes the row-4 predicate and the fractional-final-second gap. ✔
+- **Minor 4 (0059/0089 "mandate" residual):** r22 changes it to "recommend/call for, and this Decision mandates," and names LLP 0138 / the per-device Decision as the dedicated-implementation-plan carrier. ✔
+- **Minor 5 (crosswalk normative additions):** r22 qualifies the statement to 0059's enumerated Community suite, labels the crosswalk as established by this Decision, and renames the column to "minimum 0104 constraints." ✔
+- **Minor 6 (safety labels broader readings):** r22 renames the stockcert oracle "no Expose-Stage0-controlled insertion" (not "non-insertion"), clarifies in 0138 that the Workstream B carve-out waives only prior validation of item 12 (never items 1–11), and uses "two independent durable evidence sinks" consistently. ✔
+
+No decisive factual claim was found incorrect; the outcome-table precedence bug and the obligation-vs-authority separation are the consequential fixes.

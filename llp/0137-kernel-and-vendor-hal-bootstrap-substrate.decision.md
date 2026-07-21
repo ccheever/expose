@@ -56,10 +56,12 @@ its own architectural RFC" and LLP 0089 makes codification conditional on
 compat proving viable; this Decision agrees — promoting this
 material to standing architecture requires that RFC under the LLP 0001 process
 (and an explicit amendment to LLP 0059/0089). LLP 0059 (a Draft Plan) says such
-a strategy would *warrant* an RFC and LLP 0089 (Draft Research) *conditions*
-formalization on bounded compat proving viable — as Draft documents they call
-for it rather than imposing an Accepted mandate; **this Decision makes the RFC
-a binding successor precondition on its own authority.** The formal
+a strategy would *warrant* an RFC and a dedicated implementation plan, and LLP
+0089 (Draft Research) *conditions* formalization on bounded compat proving
+viable — as Draft documents they recommend/call for it rather than mandating
+it; **this Decision mandates the RFC as a binding successor precondition on its
+own authority**, with LLP 0138 (or the per-device Decision) serving as the
+dedicated implementation-plan carrier 0059 calls for. The formal
 **per-device Decision** requirement is likewise this Decision's own stricter
 rule, not 0059/0089's.
 Reusing a vendor island elsewhere requires its own Decision. Writing that RFC is named follow-up work,
@@ -329,7 +331,7 @@ commercial `product_bar_0104` maturity inherits every reference-phone
 substrate restriction. Not every combination is valid. The admissibility mapping between
 `support_tier_0059` and `product_bar_0104` is:
 
-| `support_tier_0059` (low → high) | Minimum admissible `product_bar_0104` | Notes |
+| `support_tier_0059` (low → high) | Minimum `product_bar_0104` constraints | Notes |
 | --- | --- | --- |
 | Basic | below Bar A (boot + display + touch + WiFi) | lowest tier |
 | Community | LLP 0059's Community suite — boot + connectivity + voice call + basic camera (0059's literal definition; it *adds* requirements beyond Bar A but is **not a superset** — Bar A separately requires touch, GPU/compositor, and persistence, so the union of both applies; Bar-A-only never suffices) | community-supported daily driver |
@@ -577,9 +579,10 @@ it can never itself be a D6-candidate or creditable run, and packaging
 mechanically rejects any other module-loading artifact while qualification is
 incomplete. The deliverable is "validated" only once qualification passes; the
 deadline reads **"before the first non-qualification (D6-candidate) phone
-run," no later than 2026-08-05**. The only *non-insertion* pre-validation
-device work is the instrumented-stockcert oracle (a single explicit
-`runtime_mutation` exception, below) and the **stock-side** bus-side capture;
+run," no later than 2026-08-05**. The only **no-Expose-Stage0-controlled-insertion** pre-validation device work
+is the instrumented-stockcert oracle (a single explicit `runtime_mutation`
+exception, below — stock Android does load `sig_ok=0` vendor modules, but not
+under Expose Stage0 control) and the **stock-side** bus-side capture;
 the Expose-side bus capture requires loading the stock-KMI closure and so is
 insertion (it runs during the hardening-qualification fixture or after
 validation, not as pre-validation work). No Expose-side stock-KMI run —
@@ -1045,16 +1048,27 @@ distinguish "the spike failed" from "the spike never had time to run."
 
 **Activation matrix.** What each acceptance combination authorizes:
 
-The rows are **temporally exhaustive and mutually exclusive**; the cutoff
-instants are `2026-07-27T23:59:59` and `2026-08-19T23:59:59`, both **America/
-Los_Angeles** (the project owner's timezone). Read top-to-bottom; the first
-matching row governs. **Activation is keyed on each document's immutable
-first-acceptance timestamp, not its current status**, and is monotonic: once a
-document accepted on time activates an obligation (e.g. 0137 accepted 2026-08-10
-activates the native-only 2026-08-19 outcome obligation), a *later* acceptance
-of the other document **after 2026-08-19** adds no new effect and **cannot
-retroactively reclassify or erase** that obligation or the recorded outcome —
-the late document is simply tombstoned. So the mixed history "0137 on-time,
+The rows are **temporally exhaustive and mutually exclusive**; rows are keyed on each
+document's immutable `first_accepted_at` using **half-open intervals**: on time
+= `first_accepted_at < 2026-07-28T00:00:00`; in-window = `< 2026-08-20T00:00:00`;
+after-window = `>= 2026-08-20T00:00:00`, all **America/Los_Angeles** (the project
+owner's timezone; the half-open form avoids the fractional-final-second gap).
+Read top-to-bottom; the first matching row governs. **Activation is keyed on each document's immutable
+first-acceptance timestamp, not its current status**, and is monotonic **for
+obligations only** — a crucial distinction. Once a document accepted on time
+activates an *obligation* (the outcome-recording, reconciliation, and pivot
+obligations — e.g. 0137 accepted 2026-08-10 activates the native-only
+2026-08-19 outcome obligation), a *later* acceptance of the other document
+**after 2026-08-19** adds no new effect and **cannot retroactively reclassify
+or erase** that obligation or the recorded outcome; the late document is simply
+tombstoned. **Vendor-island execution *authority* is not monotonic and is
+revocable:** it exists only while *both* documents remain current and unrevoked
+(or an Accepted successor affirmatively carries it), and a supersession,
+tombstoning, or a named emergency revocation of either document **immediately
+stops new vendor-island execution** — while the outcome-recording and pivot
+obligations still survive. Monotonicity preserves the duty to record and pivot;
+it never preserves a hazardous execution permission past a safety/legal
+revocation. So the mixed history "0137 on-time,
 0138 after 2026-08-19" resolves as: 0137's row governs the window and outcome;
 0138's late acceptance is a no-op tombstone (and vice-versa for the symmetric
 history).
@@ -1064,8 +1078,8 @@ history).
 | Accepted by 2026-07-27 | Accepted by 2026-07-27 | Full effect: Tier 2/3 rules govern the Nothing lane, the one display-island spike is admissible through the gates above, and the 2026-08-19 outcome and pivot below bind |
 | Accepted ≤ 2026-08-19 | Not accepted | This Decision's tier declarations, Tier 3 contract, and terminology govern, **and the native-only 2026-08-19 outcome-recording obligation binds** (outcome 1 or outcome 3; no vendor-island execution). This prevents 0138's non-acceptance from restoring the undated drift this Decision exists to end |
 | Not accepted | Accepted ≤ 2026-08-19 | LLP 0138's native-only closure rules govern; no vendor-island execution. LLP 0138 **independently adopts** the Tier 3 fail-closed precondition (its "Tier 3 stock-KMI fail-closed precondition" section), so this cell no longer allows unhardened kernel-context vendor-module D6 credit |
-| Both accepted, after 2026-07-27 but ≤ 2026-08-19 | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move. Late acceptance of LLP 0138 first requires revising 0138's own miss-the-deadline tombstone rule |
-| Either or both accepted **after 2026-08-19** | — | **No operational effect** — the window has already closed; the accepted document is instead marked `Tombstoned` (moved to `llp/tombstones/`), because a bootstrap-window Decision cannot bind a window that no longer exists |
+| Both accepted in-window (both `first_accepted_at < 2026-08-20`) but dual acceptance not complete on time (at least one `>= 2026-07-28`) | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move. Late acceptance of LLP 0138 first requires revising 0138's own miss-the-deadline tombstone rule |
+| Any acceptance with `first_accepted_at >= 2026-08-20`, where no earlier on-time/in-window row already acquired an obligation | — | **No operational effect for that late acceptance** — the window has already closed; the accepted document is instead marked `Tombstoned` (moved to `llp/tombstones/`), because a bootstrap-window Decision cannot bind a window that no longer exists |
 | Neither ever accepted | — | Existing Accepted and Active guidance remains authoritative; this Draft cannot make its own non-acceptance binding. If this Decision misses acceptance, mark it `Tombstoned` as deferred or rejected, mirroring LLP 0138's rule |
 
 The dual-acceptance condition scopes **only the single display spike and the
@@ -1278,6 +1292,20 @@ activation matrix leaves this Decision inoperative (never accepted, or
 2026-08-19 gate operative (full dual acceptance on time, or the native-only
 obligation under 0137-only / late dual acceptance) do the rows below apply.
 
+**Precedence is over the BEST qualifying result, not the first row that matches
+some coexisting state.** Because an earlier incomplete attempt and a later
+completed attempt can both be true at once, evaluate in this fixed order and
+take the first that holds: (1) a completed native D6 → **outcome 1**; (2) else a
+completed Gate-C compliant-island D6 (dual-accepted, 2nd-operator path) →
+**outcome 2**; (3) else a native run meeting every Required item except
+reproduction → **provisional reproduction tail**; (4) else **outcome 3**. A
+completed outcome 2 may only be *upgraded* to outcome 1 (if a native D6 also
+completes); it is **never downgraded to outcome 3** by a coexisting incomplete
+attempt or a native reproduction tail that later lapses. Partial demonstrations,
+a global other-lane D6, and island cancellation are recorded in their own
+independent fields, not by overwriting the best result. The rows below are
+written in this precedence order.
+
 **Global vs Nothing-lane scope.** LLP 0120's D6 is a *project-wide* milestone —
 one device on any active lane suffices, and LLP 0120's four global terminal
 outcomes are recorded by LLP 0120/0138, not here. This table records only the
@@ -1292,10 +1320,10 @@ LLP 0120 outcome is "D6 achieved (other lane)" *and* Nothing's own outcome is 3
 | --- | --- | --- | --- | --- |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | D6 achieved | Expose-native-userspace | n/a | **Outcome 1**; `hardening_status = n/a` because no Tier 3 contract applies; pre-Bar-A, 2026-09-02 successor for bars |
 | Full LLP 0120 D6 met natively on hardened Tier 3 | D6 achieved | Expose-native-userspace | met | **Outcome 1**; Nothing stays primary bootstrap; pre-Bar-A, 2026-09-02 successor for bars |
-| Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) **except** non-operator reproduction | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | Expose-native-userspace | `n/a` (Tier 1/2) or `met` (Tier 3) | **Provisional (reproduction tail, native only)**; 7-day tail → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3; host schedule-driving now |
-| A Gate-C **compliant island** D6 with non-operator reproduction not complete by 2026-08-19 | (not D6) | — | — | **Outcome 3** — the reproduction tail is native-only; island reproduction after 2026-08-19 would need a vendor-island run whose authority has expired (an Accepted successor Decision), so a compliant-island D6 must have reproduction complete by 2026-08-19 or it is outcome 3 |
-| Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
-| Display works but full LLP 0120 D6 not met | Partial demo recorded and intentionally descoped | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
+| **Completed** Gate-C compliant-island D6 (dual-accepted, Gate C passed, 2nd-operator path, reproduction done) — evaluated **before** any incomplete/native-pending row | D6 achieved | compliant-island | met | **Outcome 2** (upgradeable to outcome 1 only if a native D6 also completes; never downgraded to 3 by a coexisting incomplete state); Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
+| Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) **except** non-operator reproduction, and no completed island D6 above | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | Expose-native-userspace | `n/a` (Tier 1/2) or `met` (Tier 3) | **Provisional (reproduction tail, native only)**; 7-day tail → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3; host schedule-driving now |
+| A Gate-C compliant island D6 with non-operator reproduction not complete by 2026-08-19, and no completed island or native D6 above | (not D6) | — | — | **Outcome 3** — the reproduction tail is native-only; island reproduction after 2026-08-19 would need a vendor-island run whose authority has expired (an Accepted successor Decision), so an *incomplete* island D6 must complete reproduction by 2026-08-19 or it is outcome 3 |
+| Display works but full LLP 0120 D6 not met (and no completed D6 above) | Partial demo recorded and intentionally descoped (independent field) | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
 | Native candidates localize blocker to secure-world/firmware | (per lane state) | island cancelled | n/a | Island cancelled outright; **Outcome 3** unless a native D6 independently lands |
 | No qualifying D6 on Nothing by 2026-08-19 (and none elsewhere) | not D6 | none creditable | n/a | **Outcome 3**; host schedule-driving. Global LLP 0120 outcome (recorded by 0120/0138): all lanes hard-walled / partial / superseded |
 | Global D6 achieved on **another lane**, no qualifying Nothing D6 | not D6 (Nothing) | none creditable | n/a | **Outcome 3** for the Nothing product path (host pivot for Nothing). Global LLP 0120 outcome (recorded by 0120/0138): **D6 achieved (other lane)** — this Decision makes no negative claim about that lane |
@@ -1550,6 +1578,27 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r22):** revised after round 19 of dual-model review (Codex NOT
+  READY with **zero blocking** — 2 material + 4 minor; Fable READY; artifacts in
+  `llp/reviews/`). Material 1: the outcome decision table is redefined over the
+  **best qualifying result** with explicit precedence (completed native D6 →
+  outcome 1; else completed compliant-island D6 → outcome 2; else native
+  reproduction tail → provisional; else outcome 3), rows reordered accordingly,
+  and a completed outcome 2 may only be upgraded to outcome 1, never downgraded
+  to outcome 3 by a coexisting incomplete state (mirrored in LLP 0138). Material
+  2: monotonicity is scoped to **obligations only** — the outcome/reconciliation/
+  pivot obligations survive later status changes, but vendor-island execution
+  *authority* is revocable and exists only while both documents remain current
+  and unrevoked; a supersession, tombstoning, or named emergency revocation
+  immediately stops new vendor execution without erasing the outcome obligation.
+  Minors: activation-matrix rows keyed on `first_accepted_at` half-open
+  intervals (fixing the fractional-final-second gap and the row-4 predicate);
+  the residual 0059/0089 "mandate" wording corrected with LLP 0138 named as the
+  dedicated implementation-plan carrier; the crosswalk column renamed "minimum
+  `product_bar_0104` constraints" and labeled as this Decision's own glue; and
+  the stockcert oracle relabeled "no-Expose-Stage0-controlled-insertion" with
+  LLP 0138's Workstream B carve-out clarified to waive only item 12, never
+  items 1–11.
 - **2026-07-21 (r21):** revised after round 18 of dual-model review (Codex NOT
   READY with **zero blocking** — 1 material + 6 minor; Fable READY; artifacts in
   `llp/reviews/`). Material: decoupled the global LLP 0120 D6 milestone (any
