@@ -51,8 +51,9 @@ and promotion rules are **explicitly non-normative reference** — they bind
 nothing outside this one device and this one window, and their only normative
 use here is the single authorized display spike. This Decision therefore reads
 as a one-off experiment, not a standing platform-compatibility architecture.
-LLP 0059 already states that a general per-subsystem compatibility layer "would
-warrant its own architectural RFC," and this Decision agrees — promoting this
+LLP 0059 states that a general per-subsystem compatibility layer "would warrant
+its own architectural RFC" and LLP 0089 makes codification conditional on
+compat proving viable; this Decision agrees — promoting this
 material to standing architecture requires that RFC under the LLP 0001 process
 (and an explicit amendment to LLP 0059/0089). LLP 0059/0089 require explicit
 boundaries, measurements, and a standing RFC; the formal **per-device
@@ -122,7 +123,9 @@ lists three reopening triggers for runtime HAL reuse, each with qualifiers: a
 hard D6 deadline **that the learning path cannot meet, where a runtime-HAL
 fallback is the difference between shipping and not**; the learning workstreams
 exhausting their candidate lists **without producing a working keyboard replay
-on either phone family** (that trigger was written for the USB workstreams);
+on either phone family** (that trigger was written for the learning
+workstreams — LLP 0128 static decompile, LLP 0129 Cynthion bus-side, LLP 0132
+trace oracle — keyed on a keyboard replay);
 or a clean isolation mechanism that keeps a vendor daemon **outside Expose
 proper**. None of those triggers has strictly fired: the deadline in this
 document is one this document itself creates, the workstreams have not
@@ -564,9 +567,12 @@ the bus-side observation, the stockcert oracle, any native replay, and any
 Gate B0/B1 island execution — inherits **LLP 0126's host-and-serial
 identification rule and LLP 0134's Claim Rules, Atomic Locks, Run Capsule
 Requirements, Common Safety Rules, Destructive Write Policy, and Stop
-Conditions**, not only the Gate B0 subset. This global import binds in every
-activation cell (including 0137-accepted / 0138-not, where LLP 0138's own
-import does not apply). Any exception must be named explicitly.
+Conditions**, not only the Gate B0 subset. Because LLP 0134's Run Capsule
+Requirements delegate their base fields to LLP 0130 §Run Capsules and
+`docs/run-capsule.template.yaml`, those are **pinned transitively** in the
+acceptance manifest. This global import binds in every activation cell
+(including 0137-accepted / 0138-not, where LLP 0138's own import does not
+apply). Any exception must be named explicitly.
 
 **Priority when deliverables collide:** LLP 0138's Stage0 safety gate and
 this Tier 3 hardening outrank Gate A island prerequisites, and the host
@@ -589,14 +595,14 @@ for a native Tier 3 D6 `hardening_status` is `met` by construction.
 The only residual provisional case is a reproduction tail, and it is **never
 recorded as D6 achieved** while a Required LLP 0120 item is outstanding.
 Non-operator reproduction is a *Required* LLP 0120 item, so if every other
-Required item is met on the hardened substrate but reproduction is not yet
-captured on 2026-08-19, the record is the **nonterminal** state
-`d6_candidate_pending_reproduction` (not `llp0120_outcome = D6 achieved`), with
-a **seven-calendar-day** tail; host execution is schedule-driving on
-2026-08-19 regardless. If reproduction lands within the tail, the record
-converts to `llp0120_outcome = D6 achieved` / `substrate_disposition =
-Expose-native-userspace` / `hardening_status = met` (outcome 1); if not, it
-records outcome 3. A display-only result — pixels without the rest of the LLP
+Required item is met but reproduction is not yet captured on 2026-08-19, the
+record is the **nonterminal** state `d6_candidate_pending_reproduction` (not
+`llp0120_outcome = D6 achieved`), with a **seven-calendar-day** tail; host
+execution is schedule-driving on 2026-08-19 regardless. The tail preserves the
+underlying `substrate_disposition`, so a **native** run converts to
+`D6 achieved` / outcome 1 and a Gate-C **compliant-island** run converts to
+`D6 achieved` / outcome 2 (never silently relabeled native); if reproduction
+does not land within the tail, either records outcome 3. A display-only result — pixels without the rest of the LLP
 0120 contract — is never D6; it is an ordinary LLP 0120 "Partial demo recorded
 and intentionally descoped" (outcome 3).
 
@@ -693,7 +699,14 @@ non-credit).** Gate B0 is the **first** gate that permits any vendor code to
 execute under Expose, and it carries the executed brokerability proof: the
 chosen entry point loads against the proxy boundary, receives no real DRM fd,
 completes one benign typed operation, and demonstrably rejects an undeclared
-ioctl or property payload. The preferred ordering avoids even this by
+ioctl or property payload. **The Gate B0 benign operation must not reach the
+physical display with unenforced values** — because the broker holds the real
+fd and is the sole submitter, denying the island an fd is not enough on its
+own. So the stage-2-before-physical-effect rule applies here too: Gate B0's
+benign operation either targets a synthetic/non-physical endpoint, or, if it
+reaches the device at all, runs under the same enforced value/range/ordering/
+dwell/brightness/refresh/timeout/retry limits required at Gate B1/C. No
+stage-1-only operation ever drives the real panel. The preferred ordering avoids even this by
 collecting the initial typed trace **stock-side** (the instrumented-stockcert
 oracle below, which involves no vendor execution under Expose at all) and
 building the broker policy from it first. Any Gate B0 execution requires all
@@ -1196,13 +1209,20 @@ obligation under 0137-only / late dual acceptance) do the rows below apply.
 | --- | --- | --- | --- | --- |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | D6 achieved | Expose-native-userspace | n/a | **Outcome 1**; `hardening_status = n/a` because no Tier 3 contract applies; pre-Bar-A, 2026-09-02 successor for bars |
 | Full LLP 0120 D6 met natively on hardened Tier 3 | D6 achieved | Expose-native-userspace | met | **Outcome 1**; Nothing stays primary bootstrap; pre-Bar-A, 2026-09-02 successor for bars |
-| Every Required LLP 0120 item met on hardened substrate **except** non-operator reproduction | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | Expose-native-userspace | met | **Provisional (reproduction tail)**; 7-day tail → `D6 achieved`/outcome 1 if reproduction lands, else outcome 3; host schedule-driving now |
+| Every Required LLP 0120 item met on hardened **native** substrate **except** non-operator reproduction | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | Expose-native-userspace | met | **Provisional (reproduction tail)**; 7-day tail → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3; host schedule-driving now |
+| Every Required LLP 0120 item met on a Gate-C **compliant island** **except** non-operator reproduction (dual-accepted) | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | compliant-island | met | **Provisional (reproduction tail)**; 7-day tail → `D6 achieved`/**outcome 2** if reproduction lands, else outcome 3; host schedule-driving now |
 | Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
 | Display works but full LLP 0120 D6 not met | Partial demo recorded and intentionally descoped | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
 | Native candidates localize blocker to secure-world/firmware | (per lane state) | island cancelled | n/a | Island cancelled outright; **Outcome 3** unless a native D6 independently lands |
 | No qualifying D6 on Nothing by 2026-08-19 | all native lanes hard-walled / partial / 0120 superseded | none creditable | n/a | **Outcome 3**; host schedule-driving |
 
-On **2026-08-19**, record exactly one outcome (elaborated below):
+On **2026-08-19**, record exactly one outcome (elaborated below). The single
+**explicit exception** to "one terminal outcome by 2026-08-19" is the
+reproduction tail: it records the nonterminal `d6_candidate_pending_reproduction`
+provisional state on 2026-08-19 and resolves to a terminal outcome (1/2 or 3) by
+**2026-08-26** — the same date the outcome-3 target-or-host Decision is due, so
+the two are recorded together if both apply. Host execution is schedule-driving
+from 2026-08-19 regardless.
 
 1. **Expose-native-userspace D6 succeeds.** The path may still use Tier 3 GKI
    and stock-KMI modules, provided the Tier 3 fail-closed precondition is met
@@ -1445,6 +1465,26 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r17):** revised after round 14 of dual-model review (Codex NOT
+  READY with genuine subtle defects Fable's READY missed; artifacts in
+  `llp/reviews/`). Fixed two blocking items: (1) the 0138-only pin mode could
+  incorporate an *earlier, weaker* reviewed 0137 revision — r17 requires the
+  pinned section's canonical digest to equal the complete current contract's
+  (the one carrying the construction-time fail-closed load transaction), so a
+  superseded contract fails acceptance; (2) Gate B0's benign typed operation
+  could reach the physical display with stage-1-unenforced values — r17 extends
+  the stage-2-before-physical-effect rule to Gate B0 (synthetic target, or
+  enforced value/range limits; no stage-1-only operation drives the panel).
+  Fixed two material coherence bugs: the reproduction-tail predicate was not
+  scoped to native, so a Gate-C island result could relabel as native outcome 1
+  — r17 splits the tail into native (→ outcome 1) and compliant-island (→
+  outcome 2) rows in both documents, preserving `substrate_disposition`; and the
+  nonterminal tail contradicted "one terminal outcome by 2026-08-19" — r17 makes
+  the tail an explicit named exception (provisional on 2026-08-19, terminal by
+  2026-08-26) in both documents. Minors: pinned LLP 0130 §Run Capsules +
+  `docs/run-capsule.template.yaml` transitively; softened the 0059/0089 "require"
+  overstatement; and corrected the LLP 0133 "USB workstreams" gloss to the
+  learning workstreams (0128/0129/0132).
 - **2026-07-21 (r16):** revised after round 13 of dual-model review (both
   reviewers NOT READY; artifacts in `llp/reviews/`). Both caught the same
   blocker — a stale LLP 0138 precondition paragraph that r15's string-replace

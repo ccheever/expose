@@ -91,12 +91,14 @@ construction (`n/a` for a Tier 1/2 native D6 that uses no stock-KMI). The only
 residual provisional case is a **reproduction tail**, and it is **never
 recorded as `D6 achieved` while a Required LLP 0120 item is outstanding**.
 Non-operator reproduction is a *Required* LLP 0120 item, so if every other
-Required item is met on the hardened substrate but reproduction is not yet
-captured on 2026-08-19, record the **nonterminal** state
-`d6_candidate_pending_reproduction` (not `llp0120_outcome = D6 achieved`), which
-stays provisional through the seven-calendar-day tail; host execution is
-schedule-driving on 2026-08-19 regardless. If reproduction lands within the
-tail it converts to `llp0120_outcome = D6 achieved` / outcome 1; otherwise it
+Required item is met but reproduction is not yet captured on 2026-08-19, record
+the **nonterminal** state `d6_candidate_pending_reproduction` (not
+`llp0120_outcome = D6 achieved`), which stays provisional through the
+seven-calendar-day tail; host execution is schedule-driving on 2026-08-19
+regardless. The tail preserves the underlying `substrate_disposition`: a
+**native** run converts to `D6 achieved` / outcome 1 and a Gate-C
+**compliant-island** run converts to `D6 achieved` / outcome 2 (never silently
+relabeled native); if reproduction does not land within the tail, either
 records outcome 3. A display-only result is not D6 — it is an ordinary LLP 0120
 "Partial demo recorded and intentionally descoped" (outcome 3). This matches
 LLP 0137's reproduction tail and outcome decision table, and this Plan's own
@@ -178,7 +180,11 @@ This reset does not redefine existing contracts:
 
 ## Outcomes required by 2026-08-19
 
-The reset is complete only when all of the following are recorded:
+The reset is complete only when all of the following are recorded. **One
+explicit exception to "a terminal LLP 0120 result by 2026-08-19":** the
+reproduction tail records the nonterminal `d6_candidate_pending_reproduction`
+state on 2026-08-19 and resolves to a terminal outcome (1/2 or 3) by 2026-08-26;
+host execution is schedule-driving from 2026-08-19 regardless.
 
 1. D6 has one explicit LLP 0120 terminal outcome and one substrate disposition,
    with evidence and no cross-device composition. If both LLPs met the
@@ -306,7 +312,8 @@ disposition" was too narrow and is corrected here.)
 | --- | --- |
 | Expose-native-userspace D6 | D6 achieved |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = **n/a** |
-| Every Required LLP 0120 item met on hardened substrate except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = met. 7-day reproduction tail → `D6 achieved`/outcome 1 if reproduction lands, else outcome 3 |
+| Every Required LLP 0120 item met on hardened **native** substrate except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = met. 7-day reproduction tail → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3 |
+| Every Required LLP 0120 item met on a Gate-C **compliant island** except non-operator reproduction (dual-accepted) | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = compliant-island; `hardening_status` = met. 7-day reproduction tail → `D6 achieved`/**outcome 2** if reproduction lands, else outcome 3 |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
@@ -727,9 +734,15 @@ After LLP 0001 review artifacts are received and before changing this Plan from
    distinct modes**: (i) **dual acceptance** — the pinned LLP 0137 commit must
    equal the LLP 0137 revision actually accepted; (ii) **0138-only** — since no
    LLP 0137 revision is accepted in that cell, this Plan's acceptance record
-   explicitly approves and pins a *reviewed* LLP 0137 commit and its "Stock-KMI
-   kernel-module contract" section as **incorporated text**, leaving the rest
-   of LLP 0137 non-operative. In both modes the pinned section is additionally
+   explicitly approves and pins a *specific reviewed* LLP 0137 commit and its
+   "Stock-KMI kernel-module contract" section as **incorporated text**, leaving
+   the rest of LLP 0137 non-operative. The pinned section's canonical digest
+   **must equal the digest of the complete current contract** (the one carrying
+   the construction-time fail-closed load transaction — pre-first-insertion
+   autoload disable/read-back, unidentified-`EEXIST` rejection, mid-sequence
+   safe-halt, and the `request_module()`-during-init negative test); pinning
+   an *earlier* reviewed revision with a weaker section digest fails
+   acceptance, so a superseded contract can never be silently incorporated. In both modes the pinned section is additionally
    identified by a **canonical digest of its heading + body** (multiple
    historical revisions share the heading with different bodies), the exact LLP
    0126 host/serial rule and named LLP 0134 safety sections are pinned, and a

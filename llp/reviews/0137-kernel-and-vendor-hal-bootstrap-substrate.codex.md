@@ -2012,3 +2012,111 @@ Both reviewers caught the 0138 reproduction-tail prose contradiction; Codex adde
 - **Minor 9 (per-device attribution):** r16 fixes the second sentence to distinguish the standing RFC (0059/0089) from the per-device Decision (0137's own rule).
 
 No decisive factual claim was found incorrect; the pin-equality logic bug, the load-transaction fail-closed gap, and the Gate B1/C stage-2 requirement are the consequential new catches, all fixed in r16.
+
+
+## Round 14 — 2026-07-21
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.144.6 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f83dc-149a-7202-9e8a-600dc45a0ef4` (fresh session)
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r16, commit `41df392` (with co-revised LLP 0138)
+- **Redaction:** none — read-only CLI against the local repository, per explicit human invocation of `/llp-super-refine`
+- **Method:** same brief plus the independence rule, five-property consistency check, and the LLP 0005 readiness calibration (READY = no unresolved *material* defect; acceptance-time deliverables and reasonably-rejected structural preferences are not material blockers). Not shown the round-14 Fable review.
+- **Verdict:** NOT READY (Fable round 14 independently returned READY on r16; the two disagreed. Codex's findings are genuine subtle defects Fable missed, so r17 addresses them)
+
+### Verbatim review
+
+1. **Overall assessment**
+
+The central decision is sound and necessary. Expose is already using Android common/GKI kernels and stock-KMI modules on Nothing; treating mainline Linux as an immediate prerequisite would misdescribe reality and keep product work hostage to undocumented hardware policy. A per-device bootstrap exception behind Expose-owned interfaces is preferable both to pretending the dependency does not exist and to quietly adopting an Android-shaped hardware platform.
+
+The factual spine is unusually strong. LLP 0137 accurately characterizes the named architecture, kernel, device-strategy, D6, provenance, and display documents. Its implementation-gap claims also match the current loader and build scripts. Crucially, LLP 0138 really does independently adopt the Tier 3 fail-closed contract in its §“Tier 3 stock-KMI fail-closed precondition,” Workstream B item 12, success criteria, close-out guard, and acceptance checklist.
+
+The document’s length and mixed Decision/Spec/Plan character are not themselves readiness defects. The one-window scope, acknowledged budget, atomic acceptance bundle, and required post-window extraction make keeping it whole defensible. However, r16 still has several localized but material safety and state-machine defects. These do not require changing the strategic direction, but they do prevent acceptance as written.
+
+2. **Strengths**
+
+- **It separates product identity from temporary hardware substrate cleanly.** LLP 0137 §“Scope and document type,” §“Mainline is the destination,” and §“Product development must remain substrate-independent” preserve the architecture in [LLP 0002 §Kernel: Linux](/Users/ccheever/projects/expose/llp/0002-expose-os-architecture.rfc.md:55), [LLP 0016 §Kernel foundation](/Users/ccheever/projects/expose/llp/0016-key-decisions-log.decision.md:108), and [LLP 0039 §Recommendation](/Users/ccheever/projects/expose/llp/0039-kernel-foundation-rationale.research.md:202), while honestly creating a bounded exception.
+
+- **The Tier 3 treatment is technically candid.** LLP 0137 §“Permitted substrate tiers” explicitly says tier order measures entanglement, not security, and §“Stock-KMI kernel-module contract” recognizes that vendor kernel code is inside the kernel TCB. The necessity audit, exact identity tuple, runtime firmware controls, construction-time autoload seal, negative tests, evidence sinks, reset-on-partial-failure, and promotion ceilings are appropriate safeguards.
+
+- **The current implementation diagnosis is accurate.** [`load_one_stage0_module()`](/Users/ccheever/projects/expose/src/phase0/nothing-builtin-init/expose-init.c:2536) accepts unidentified `EEXIST`, while [`load_stage0_vendor_modules()`](/Users/ccheever/projects/expose/src/phase0/nothing-builtin-init/expose-init.c:2635) records failures and continues. The initramfs builder warns and skips unresolved dependency entries rather than failing closed. The source-kernel builder defaults to disabling `MODULE_SIG_PROTECT`. LLP 0114 §“M5: Controlled Kernel Delta” supports the stock-certificate and `sig_ok` distinctions.
+
+- **The display evidence is represented without overclaiming.** The [display decision §Decision](/Users/ccheever/projects/expose/docs/nothing-phone-4a-pro-display-path-decision.md:7) supports the 170-module combined closure, required RM69260 module argument, accepted DRM/KMS/DSI behavior, and lack of stable scanout. LLP 0137 correctly treats the vendor-userspace explanation and one-shot handoff as hypotheses, not established facts.
+
+- **The vendor boundary is materially stronger than a conventional HAL container.** LLP 0137 §“Interface and isolation contract,” §“Display authority matrix,” and §“Policy that must remain Expose-owned” keep composition, timing, input, permissions, lifecycle, package authority, and every real DRM fd outside the island. This is an honest, named exception to [LLP 0089 §What must stay native](/Users/ccheever/projects/expose/llp/0089-android-compat-fallback-boundaries.research.md:50), not an attempt to redefine that guidance silently.
+
+- **The plan is unusually honest about schedule and expected outcome.** §“Aggregate budget honesty” admits that the island path is close to structurally foreclosed, makes native work the expected plan, preserves host progress, and defaults to a real pivot. The outcome-1 successor gate also prevents D6—correctly below Bar A under [LLP 0120 §Required](/Users/ccheever/projects/expose/llp/0120-fastest-path-to-d6-on-device-shell.plan.md:37)—from being mistaken for phone viability under LLPs 0091 and 0104.
+
+- **Promotion, provenance, and distribution are kept separate from lab success.** §“Replacement and shipping rules” preserves LLP 0118’s clean/tainted boundary and requires separate security, maintenance, rights, source-compliance, and legal decisions before public distribution.
+
+3. **Concerns**
+
+- **Blocking — LLP 0138’s 0138-only pin mode can incorporate a known-weaker historical Tier 3 contract.** LLP 0138 §“Acceptance checklist,” item 9, permits the 0138-only acceptance record to pin merely “a reviewed LLP 0137 commit.” LLP 0137’s own §“Revision history” shows that multiple reviewed revisions were still NOT READY. In particular, r16 added pre-first-insertion autoload disable/read-back, unidentified-`EEXIST` rejection, reset after partial loading, and a `request_module()`-during-initialization negative test. LLP 0138’s summaries do not reproduce all those details, so pinning an earlier reviewed revision would satisfy the literal checklist while reopening the safety hole.
+
+  **Resolution criterion:** In 0138-only mode, require commit `41df392` or a later exact revision reviewed and cleared in the same acceptance round. The validator must also assert a mandatory invariant set covering pre-first-insertion autoload disable/read-back, pinned explicit-fd loading, rejection of unidentified `EEXIST`, reset/safe-halt after partial failure, post-union `modules_disabled`, and the during-initialization autoload negative test.
+
+- **Blocking — Gate B0 does not clearly prevent stage-1 vendor values from reaching physical hardware.** [LLP 0137 §Vendor-island admission gates](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:603) lets Gate B0 complete one “benign typed operation.” But §“Interface and isolation contract” says stage 1 validates operation names while deferring values, ranges, transition order, dwell, brightness, timing, and retries—the same section warns that opaque values can wedge or stress the panel. Denying the island a DRM fd is insufficient because the broker may hold the real fd and is the sole ioctl submitter. The stage-2-before-physical-effect rule is expressly attached to Gate B1/C, not B0.
+
+  **Resolution criterion:** State that Gate B0/stage 1 is synthetic-sink-only: the broker may not open or hold a real DRM/render/lease/device endpoint, writable sysfs endpoint, or submit any hardware-mutating request for the island. Any panel, power, mode, timing, reset, DMA, backlight, or scanout effect requires enforcing stage 2 and Gate B1. Add a negative test proving zero physical opens, ioctls, and sysfs writes during B0. Alternatively, require stage 2 for every physical operation regardless of gate.
+
+- **Material — the reproduction-tail predicate can relabel an island result as native outcome 1.** In §“Stock-KMI kernel-module contract” and the authoritative §“Outcome decision table,” the tail matches whenever every LLP 0120 Required item except reproduction is met “on the hardened substrate.” That predicate is not restricted to a native backend. A Gate-C-capable island can also run over hardened Tier 3 and be missing only actual reproduction. Because the table is evaluated top-to-bottom, that state matches the tail row and is assigned `substrate_disposition = Expose-native-userspace`, later converting to outcome 1 rather than outcome 2. LLP 0138 mirrors the same unscoped predicate.
+
+  **Resolution criterion:** Add an explicit native Tier 1/2/3 or `substrate_disposition = Expose-native-userspace` predicate everywhere the tail appears. Specify that an island missing reproduction either records outcome 3 immediately or enters a separately named `compliant_island_pending_reproduction` state that can convert only to outcome 2 and retains outcome 2’s bootstrap-only/host-schedule disposition.
+
+- **Material — the nonterminal tail contradicts the required terminal close-out.** LLP 0138’s Summary, §“Outcomes required by 2026-08-19,” §“Terminal outcome,” and §“Success criteria” require one terminal LLP 0120 result by August 19. Yet both documents deliberately record `d6_candidate_pending_reproduction` as nonterminal for another seven days. LLP 0137 likewise says “On 2026-08-19, record exactly one outcome” immediately after its nonterminal row. If the tail expires on August 26, outcome 3 also becomes known on the same date its target-or-host Decision is already due.
+
+  **Resolution criterion:** Either remove the tail and record outcome 3 on August 19, or define it as the sole explicit exception: the reset remains provisionally open, a terminal result is mandatory by August 26, every “terminal by August 19” statement is updated, and the August 26 follow-up Decision is either prepared in parallel or moved relative to the tail’s close.
+
+- **Minor — the supposedly pinned run-capsule safety bundle has an unpinned transitive dependency.** LLP 0137 imports and pins LLP 0134 §“Run Capsule Requirements,” but that section delegates its base fields to [LLP 0130 §Run Capsules](/Users/ccheever/projects/expose/llp/0130-pre-cynthion-d4-work-queue.plan.md:125) and `docs/run-capsule.template.yaml`. Those are not pinned.
+
+  **Resolution criterion:** Pin the LLP 0130 section and template, or restate the complete minimum capsule fields inside the pinned LLP 0134/0137 contract.
+
+- **Minor — LLP 0137 slightly overstates the normative force of LLPs 0059 and 0089.** §“Scope and document type” says those Draft documents “require” the standing RFC, boundaries, and measurements. [LLP 0059 §Summary](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:11) says a possible future strategy “would warrant” an RFC; LLP 0089 makes codification conditional on compat proving viable.
+
+  **Resolution criterion:** Say those documents “recommend or condition future adoption on” those steps, and that LLP 0137 now adopts them as requirements for this experiment and any successor.
+
+4. **Suggestions**
+
+- Define the activation/outcome logic as a machine-readable finite-state automaton keyed by acceptance cell, backend kind, Tier 3 status, Gate C, LLP 0120 requirement bits, and reproduction status. Generate both documents’ tables and test every state for exactly one legal transition.
+
+- Make Gate B0 a true shadow-broker phase: replay stock traces against a deterministic virtual DRM fixture, compile typed IR and stage-2 policy, and permit no hardware access. This turns the brokerability proof into useful native-replay tooling even when the island never activates.
+
+- Prefer a committed acceptance-record file over an annotated tag alone. It should define canonical digest rules, exact blobs/sections, authority-note checks, source-evidence digests, and the acceptance mode in one inspectable artifact.
+
+- Keep the document whole through this acceptance cycle. Splitting it now would add coordination risk without solving the material defects. Perform the already-required extraction of the persistent tier/Tier-3 core into the standing RFC during close-out.
+
+- Use LLP 0118’s exact bucket names—“user-supplied/local-only blobs,” “tainted analysis artifacts,” “protocol findings,” and “clean implementation”—before layering LLP 0137’s stronger no-laundering rule on top.
+
+- For future promotion Decisions, score substrate entanglement and security exposure as separate axes. LLP 0137 already recognizes that Tier 3 can be more dangerous than a constrained Tier 4 process; making that comparison explicit would improve promotion quality.
+
+5. **Open questions**
+
+1. What exact executable or library is the candidate capsule, and what concrete lower SDM payload—not merely Binder/front-end behavior—is it expected to produce?
+2. Can the two native candidates distinguish vendor-userspace policy from kernel/DT/firmware/secure-world state early enough to cancel the island before substantial investment?
+3. Does Gate B0 need any physical effect at all? If it does, how can enforcing stage 2 be completed before that first effect?
+4. Can the source-kernel namespace/cgroup config delta, full KMI requalification, curated module union, two evidence sinks, and negative suite realistically be validated by August 5?
+5. Does the stock-certificate path admit the full D6 closure plus every Expose helper module while preserving the expected `sig_ok` classes?
+6. Is the reproduction tail native-only, and what exact scheduling obligations apply while it is pending?
+7. Can a second operator lawfully acquire and execute every required artifact? If not, should outcome 2 be declared unreachable at acceptance rather than discovered during Gate C?
+8. Which fallback device is actually obtainable, unlockable, and supportable in the relevant window—not merely attractive in older research?
+9. Which Accepted successor will carry every persistent Tier 2–4 obligation after the experiment expires?
+
+6. **Readiness verdict**
+
+VERDICT: NOT READY
+
+The proposal’s core direction is good, its factual basis is strong, and LLP 0138 does independently adopt the Tier 3 precondition. However, the underconstrained 0138-only pin can select a weaker historical safety contract, Gate B0 can be read to permit physical effects without value-level enforcement, and the reproduction-tail state machine can misclassify an island result while violating the required terminal close-out. These are genuine safety and correctness defects, not optional polish or acceptance-time artifact work. A targeted revision addressing them should be close to ready without reopening the overall architecture.
+
+### Orchestrator verification notes (round 14)
+
+Codex's findings are genuine (not manufactured, not merely structural-preference); Fable rated r16 READY but missed them. r17 fixes them:
+
+- **Blocking (0138-only pin can incorporate a weaker historical contract):** correct — "pin a reviewed LLP 0137 commit" is too loose; earlier reviewed revisions lacked r16's construction-time fail-closed load transaction. r17 requires the 0138-only pin to be the specific 0137 revision whose Tier 3 section canonical digest equals the one this Plan's acceptance record fixes as the complete current contract — not any earlier reviewed commit. ✔
+- **Blocking (Gate B0 stage-1 values can reach hardware):** correct — Gate B0's "one benign typed operation" defers value/range checks (stage 1), and the stage-2-before-physical-effect rule was attached only to B1/C. r17 extends it: **any** operation that reaches the physical device — including Gate B0's brokerability proof — must be non-physical/synthetic OR run under stage-2 value enforcement. ✔
+- **Material (reproduction-tail predicate can relabel an island result as native outcome 1):** correct — the tail predicate ("all Required except reproduction, on hardened substrate") wasn't scoped to native, so a Gate-C island could match and get `substrate_disposition = Expose-native-userspace` → outcome 1. r17 scopes the native tail to native backends and adds a separate island-pending-reproduction row → outcome 2 pending, in both documents' tables. ✔
+- **Material (nonterminal tail vs required terminal close-out):** correct — 0138 requires one terminal LLP 0120 result by 2026-08-19 while the tail is nonterminal for 7 more days. r17 makes the reproduction tail an explicit, named exception in both documents' "outcomes required"/"terminal outcome"/"success criteria" (provisional on 2026-08-19, terminal by 2026-08-26) and notes the 2026-08-26 coincidence with the target-or-host Decision. ✔
+- **Minor (unpinned transitive run-capsule dependency):** r17 also pins LLP 0130 §Run Capsules + `docs/run-capsule.template.yaml`. ✔
+- **Minor (0059/0089 "require" overstates):** r17 softens to "would warrant"/"call for," matching 0059's "would warrant" and 0089's conditional. ✔
+
+No decisive factual claim was found incorrect; the pin-weaker-revision hole, the Gate B0 physical-effect gap, and the island-relabel predicate are the consequential catches, all fixed in r17.
