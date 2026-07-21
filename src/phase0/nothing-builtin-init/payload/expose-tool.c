@@ -19777,6 +19777,38 @@ static int cmd_drm_keyboard_shell_host_action_loop(int line_number,
         plane_id, width, height, fb_id, fb_format_name, fb_method,
         &display_ctx);
 
+    step = "set_master";
+    {
+        /* @ref LLP 0138#workstream-a-close-or-pivot-d6 — errno=13 root cause:
+         * the primer's atomic child keeps the first (implicitly master) DRM
+         * fd open through its hold window, so this second fd starts
+         * non-master and every master-required ioctl fails EACCES. Acquire
+         * master with a bounded retry sized to outlast the primer hold; on
+         * failure continue rather than abort so downstream errno evidence
+         * still separates master-never-acquired from
+         * master-acquired-but-still-failing. */
+        int sm_ret = -1;
+        int sm_errno = 0;
+        int sm_attempt = 0;
+        while (sm_attempt < 30) {
+            sm_attempt++;
+            sm_ret = ioctl(fd, DRM_IOCTL_SET_MASTER, 0);
+            if (sm_ret == 0) {
+                break;
+            }
+            sm_errno = errno;
+            sleep(1);
+        }
+        saved_errno = sm_ret == 0 ? 0 : sm_errno;
+        kmsgf("event=payload_drm_keyboard_shell_set_master label=%s attempts=%d result=%s errno=%d",
+            label, sm_attempt, sm_ret == 0 ? "ok" : "failed", saved_errno);
+        drm_keyboard_shell_write_checkpoint(display_summary_path, label,
+            card_path,
+            sm_ret == 0 ? "after_set_master" : "set_master_failed_continue",
+            step, saved_errno, waited, connector_id, crtc_id, plane_id, width,
+            height, fb_id, fb_format_name, fb_method, &display_ctx);
+    }
+
     step = "resources";
     drm_keyboard_shell_write_checkpoint(display_summary_path, label, card_path,
         "before_resources", step, saved_errno, waited, connector_id, crtc_id,
