@@ -56,7 +56,9 @@ Eventually: most Android devices, and possibly beyond.
 
 ## Project status
 
-This project is brand new. We are in the "first hour" — defining the vision, exploring the architecture, and figuring out what the right technical foundations are. Contributions, ideas, and discussion are welcome.
+Expose is a **research and developer OS program**. Current work: bringing up an Expose-owned boot path and on-device shell on reference phone hardware (Nothing Phone 4a Pro, Google Pixel), and building the host-runnable Rust product slice. Live program state — milestones, blockers, and next gates — is tracked in [docs/current-state.md](./docs/current-state.md); design and decisions live in [llp/](./llp/).
+
+Licensing note: Expose userland is MIT; kernel work derived from Linux remains under the kernel's GPLv2 terms.
 
 ## License
 
