@@ -70,34 +70,31 @@ carries it. No reset-window phone run that loads stock-KMI vendor kernel
 modules may earn a D6 credit under this Plan until that full contract is met.
 This is Workstream B work with the same owner (Charlie Cheever, with agent
 implementation support) and the same day-3 target as the Stage0 runner safety
-gate, and **2026-08-05 is the hard cutoff and lab-exception expiry in every
-activation state**. Until it lands, **no Expose-side Tier 3 stock-KMI module
-insertion runs at all**: module insertion mutates kernel state and is
-write-capable, and the Workstream B freeze below bars new write-capable phone
-payloads until the Tier 3 fail-closed changes are implemented and tested. The
-only permitted pre-hardening device work is the instrumented-stockcert oracle
-(stock Android, no Expose-side module insertion) and the passive bus-side
-observation. No Expose-side stock-KMI run may satisfy any LLP 0120 outcome
-before hardening.
+gate, and **2026-08-05 is the hard cutoff in every activation state**. No
+Expose-side Tier 3 stock-KMI insertion runs for D6-candidate or creditable
+purposes before the deliverable is *validated*; the deliverable's own
+validation uses the bounded, attended, temporary-boot, **non-credit
+hardening-qualification runs** defined in the pinned LLP 0137 contract, which
+are permitted precisely because host/static preflight cannot prove
+exact-device autoload behavior, closure, or post-recovery persistence. The
+only non-insertion pre-validation device work is the instrumented-stockcert
+oracle (a single explicit `runtime_mutation` exception, per LLP 0137) and the
+passive bus-side observation. No Expose-side stock-KMI run — qualification or
+otherwise — may earn a creditable substrate outcome (1 or 2) before validation.
 
-The near-miss provisional state is identical to LLP 0137's and triggers on the
-**same condition**: the full pinned LLP 0120 D6 contract satisfied on one
-device (Expose PID 1 with no stock `/init`, visible text, keyboard echo,
-commands, persistence, recovery, same-device evidence, non-operator
-reproduction) with only the Tier 3 hardening precondition outstanding. Such a
-run **does establish `llp0120_outcome = D6 achieved`** — D6 is one of LLP
-0120's terminal outcomes and the run met its contract — but it cannot earn
-final substrate credit (outcome 1) until Tier 3 hardening lands and the result
-revalidates. Provisionality lives in `substrate_disposition` and
-`hardening_status`, never in the `llp0120_outcome` field. A display-only result
-is **not** a near miss and does not establish D6 — it is an ordinary LLP 0120
-"Partial demo recorded and intentionally descoped" (outcome 3). When the
-near-miss condition is met, record `llp0120_outcome = D6 achieved`,
-`substrate_disposition = Expose-native-userspace (credit pending hardening)`,
-`hardening_status = outstanding`, with a seven-calendar-day close-out gate;
-host execution is schedule-driving on 2026-08-19 regardless. This mirrors LLP
-0137's near-miss clause and its outcome decision table so both documents
-agree, and the terminal-outcome table below carries the provisional row.
+Because validation always precedes any D6-candidate run, a full-LLP-0120 D6
+always occurs on the already-hardened substrate; there is **no "D6 with
+hardening outstanding" near-miss state**. The outcome record still uses three
+independent fields (`llp0120_outcome`/`substrate_disposition`/
+`hardening_status`), and for a native Tier 3 D6 `hardening_status` is `met` by
+construction (`n/a` for a Tier 1/2 native D6 that uses no stock-KMI). The only
+residual provisional case is a **completeness tail**: a full-LLP-0120 D6 on the
+hardened substrate with one documentation item (e.g. non-operator reproduction)
+not yet captured on 2026-08-19 records `llp0120_outcome = D6 achieved` with a
+seven-calendar-day tail; host execution is schedule-driving regardless. A
+display-only result is not D6 — it is an ordinary LLP 0120 "Partial demo
+recorded and intentionally descoped" (outcome 3). This mirrors LLP 0137's
+outcome decision table so both documents agree.
 
 Human accountability is assigned as follows unless a dated revision names a
 replacement:
@@ -299,7 +296,8 @@ disposition" was too narrow and is corrected here.)
 | Substrate disposition | Compatible LLP 0120 outcome |
 | --- | --- |
 | Expose-native-userspace D6 | D6 achieved |
-| Full LLP 0120 D6 met natively, Tier 3 hardening outstanding | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace (credit pending hardening); `hardening_status` = outstanding. 7-day tail → final outcome 1 if hardening lands+revalidates, else outcome 3 |
+| Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = **n/a** |
+| Full LLP 0120 D6 on hardened substrate, one documentation item incomplete | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = met. 7-day completeness tail → final outcome 1 if the record completes, else outcome 3 |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
@@ -363,9 +361,10 @@ end of day 3:
     the runtime firmware-integrity requirements, the full module-load
     negative-test suite, and preserved `MODULE_SIG_PROTECT`. Owner: Charlie
     Cheever with agent implementation support; at most four person-days (mostly
-    bench); **day-3 target, 2026-08-05 hard cutoff**. Until it lands, no
-    Expose-side stock-KMI module insertion runs and no stock-KMI phone run
-    earns D6 credit in any activation state.
+    bench); **day-3 target, 2026-08-05 hard cutoff**. Until it is validated,
+    the only permitted Expose-side stock-KMI insertion is the bounded
+    non-credit hardening-qualification run, and no stock-KMI phone run earns D6
+    credit in any activation state.
 
 Longer-term decomposition of PID 1, device logic, and evidence backends waits
 until the D6 outcome is recorded. Immediate safety does not.

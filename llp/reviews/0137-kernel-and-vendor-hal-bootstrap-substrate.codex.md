@@ -1574,3 +1574,153 @@ Both reviewers independently caught the pre-hardening-D6 contradiction (Codex Bl
 - The recurring split suggestion remains the standing judgment difference (Fable accepts the non-normative-reference whole-document form; Codex prefers a physical split); documented, not mechanically accepted.
 
 No decisive factual claim was found incorrect; the two reviewers' agreement on the D6-field regression is the strongest convergence signal so far, and r13 closes it plus the remaining contradictions.
+
+
+## Round 11 — 2026-07-21
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.144.6 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f83a2-54b8-7870-b2fd-aac31f506b57` (fresh session)
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r13, commit `07413c1` (with co-revised LLP 0138)
+- **Redaction:** none — read-only CLI against the local repository, per explicit human invocation of `/llp-super-refine`
+- **Method:** same brief as prior rounds plus the independence rule and the four-property consistency check; the reviewer states it did not consult prior artifacts. Not shown the round-11 Fable review.
+- **Verdict:** NOT READY (Fable round 11 independently returned READY on the same revision; the two disagreed, and several Codex findings are genuine defects introduced by r13's own fixes, so r14 addresses them)
+
+### Verbatim review
+
+1. **Overall assessment**
+
+The strategic core is good. LLP 0137 correctly separates the long-term destination—mainline/upstreamable Linux and Expose-owned userspace—from the pragmatic substrate needed to stop hardware bring-up from blocking product work. The tiered model, host-runnable product interfaces, explicit timebox, and automatic pivot are substantially better than either pretending the current stock-KMI dependency is native or silently drifting into a Halium-shaped platform.
+
+I specifically verified the requested safety dependency: LLP 0138 really does independently adopt the complete pinned Tier 3 contract under its own authority, retains it if 0137 is revised or tombstoned, repeats it in its required outcomes and Workstream B, and makes the pin an acceptance condition ([LLP 0138 §Tier 3 precondition](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:52), [§Outcomes](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:176), [§Workstream B](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:315), [§Acceptance checklist](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:694)). That load-bearing claim in 0137 is correct.
+
+The proposal is nevertheless not ready. Its most important safety gate is circular: exact-device tests are part of the Tier 3 deliverable, but every run capable of performing those tests is forbidden until the tested deliverable has already landed. There are also material contradictions in the stockcert exception, near-miss state, authoritative outcome table, and LLP 0059/0104 maturity mapping. Finally, the island branch is knowingly close to impossible within its schedule and starts without a candidate capsule. I would accept a narrower Option C-minus now—Tier 3 hardening, native oracles, host work, and the dated pivot—and defer vendor-island authorization until evidence identifies an actual brokerable component.
+
+I reviewed the exact 07413c1 revision and did not consult any prior `0137-*` review artifact.
+
+2. **Strengths**
+
+- The document is candid about architectural debt. It calls GKI and stock-KMI modules bootstrap exceptions rather than redefining them as the destination ([LLP 0137 §Mainline is the destination](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:248)). That accurately describes the mainline direction in [LLP 0002 §Kernel](/Users/ccheever/projects/expose/llp/0002-expose-os-architecture.rfc.md:55), [LLP 0016 §Kernel foundation](/Users/ccheever/projects/expose/llp/0016-key-decisions-log.decision.md:108), the proprietary-module caution in [LLP 0039](/Users/ccheever/projects/expose/llp/0039-kernel-foundation-rationale.research.md:171), and LLP 0059’s rejection of a unified-GKI strategy ([LLP 0059 §Kernel strategy](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:277)).
+
+- The Tier 3 contract is unusually concrete. It distinguishes graph closure from empirical necessity, inventories every boot-chain root, includes module arguments and effective parameters in identity, requires runtime firmware integrity, globally seals autoload, preserves `MODULE_SIG_PROTECT`, and demands durable failure evidence ([LLP 0137 §Stock-KMI contract](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:332)). Its diagnosis of the current implementation is accurate: the loader aggregates failures and continues ([expose-init.c](/Users/ccheever/projects/expose/src/phase0/nothing-builtin-init/expose-init.c:2635)), dependency packaging warns and skips missing files ([build-nothing-phone-builtin-initramfs-boot-probe.sh](/Users/ccheever/projects/expose/scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh:941)), and the source-kernel builder disables signature protection by default ([build-nothing-phone-source-kernel-boot-probe.sh](/Users/ccheever/projects/expose/scripts/build-nothing-phone-source-kernel-boot-probe.sh:44)).
+
+- The factual display spine checks out. The 170-module closure is broad and includes display, touch, GPU, and fingerprint material; fbcon/VT broke KMI compatibility while the stock-compatible configuration loaded 170/170 ([LLP 0122 §D1 inventory and closure](/Users/ccheever/projects/expose/llp/0122-nothing-phone-4a-pro-initial-stock-findings.research.md:240), [display decision §Evidence](/Users/ccheever/projects/expose/docs/nothing-phone-4a-pro-display-path-decision.md:99)). The module-parameter panel-selection problem and the absence of stable scanout are also accurately represented.
+
+- The userspace island boundary is strong. A separate broker owns every real DRM fd; the island submits only typed IR; nested payloads are deep-copied before validation; no-bypass and mutation-race tests are explicit; sensitive pixels are constrained; and kernel modules are correctly kept in a different TCB ([LLP 0137 §Interface and isolation](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:707)). This faithfully strengthens LLP 0089’s explicit-interface, native-policy, and behavioral-parity principles ([LLP 0089 §Recommended boundary](/Users/ccheever/projects/expose/llp/0089-android-compat-fallback-boundaries.research.md:156)).
+
+- The proposal is falsifiable. Candidate-capsule identification, brokerability, secure-world localization, fd-handoff survival, lawful reproduction, and conformance are gates with explicit disproof outcomes rather than invitations to enlarge the runtime ([LLP 0137 §Vendor-island admission gates](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:564)). The handoff concern is grounded in the actual Clear runs showing state release on fd close and retention while the same fd remains open ([LLP 0120 D3 evidence](/Users/ccheever/projects/expose/llp/0120-fastest-path-to-d6-on-device-shell.plan.md:624)).
+
+- It preserves the meaning of D6 and subsequent product bars. Stockcert is evidence-only, display-only is not D6, and even a full D6 remains pre-Bar-A because D6 excludes touch, GPU, Wi-Fi, modem, camera, and daily-driver behavior ([LLP 0120 §Required](/Users/ccheever/projects/expose/llp/0120-fastest-path-to-d6-on-device-shell.plan.md:37), [§Non-goals](/Users/ccheever/projects/expose/llp/0120-fastest-path-to-d6-on-device-shell.plan.md:93), [LLP 0104 §Bar A](/Users/ccheever/projects/expose/llp/0104-reference-phone-exit-criteria.spec.md:40)).
+
+- Its account of earlier guidance is generally fair. LLP 0133’s runtime-HAL triggers have not fired ([LLP 0133 §Why we do not just run the HAL](/Users/ccheever/projects/expose/llp/0133-vendor-hal-and-learning-the-dance.explainer.md:145)), and LLP 0136 really does specify a later conjunctive fallback-decision gate ([LLP 0136 §Decision gates](/Users/ccheever/projects/expose/llp/0136-most-plausible-nothing-phone-launch-attempt.research.md:693)). LLP 0137 openly replaces that posture with a calendar-bound opportunity-cost decision rather than claiming the old gate was satisfied.
+
+3. **Concerns**
+
+- **Blocking — The Tier 3 hardening precondition cannot be qualified under its own freeze.**
+
+  **Evidence:** The contract requires exact-device empirical necessity evidence, controlled leave-one-out or runtime-autoload observations, and a real `request_module()` negative test on the admitted kernel ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:337)). It also requires recovery-time proof of the pre-module evidence sinks ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:466)). The deliverable is due before the first reset-window phone run ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:422)), while r13 then categorically forbids every Expose-side Tier 3 insertion until the deliverable lands ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:512)). LLP 0138 independently repeats the prohibition until the changes are implemented and tested ([LLP 0138](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:74), [Workstream B item 12](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:355)). Host tests cannot prove phone-specific autoload behavior, module closure, or post-recovery persistence.
+
+  **Resolution criteria:** Define an explicit hardening-qualification phase: host/static preflight first, followed by a tightly bounded, attended, temporary-boot, non-credit exact-device qualification run with pinned artifacts, recovery proof, and stop conditions. Distinguish “implemented candidate” from “validated deliverable,” and change “before the first reset-window phone run” to “before the first non-qualification or D6-candidate run.” Alternatively, prohibit Tier 3 for the window and pivot. Packaging should mechanically reject all other module-loading artifacts while qualification is incomplete.
+
+- **Material — The stockcert exception relies on the wrong risk boundary.**
+
+  **Evidence:** Both documents exempt the instrumented-stockcert oracle because stock Android, rather than Expose Stage0, performs module insertion ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:512), [LLP 0138](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:74)). But the project builds, instruments, selects, and boots the kernel. LLP 0114 records that `bootimg-stockcert-001` then loaded 89 signed `system_dlkm` modules and additional unsigned vendor modules with `sig_ok=0` ([LLP 0114](/Users/ccheever/projects/expose/llp/0114-nothing-phone-temporary-boot-probe-cross-machine-plan.plan.md:528)). The risk is kernel-context vendor execution, not which userspace issued `finit_module`; 0137 itself correctly places those modules in the kernel TCB and defines selection, packaging, and execution as Expose-controlled actions ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:334), [execution-rights rule](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:444)). “Zero vendor execution under Expose” is therefore misleading.
+
+  **Resolution criteria:** Prefer deferring stockcert until hardening. If retained, describe it as an explicit single `runtime_mutation` exception to the freeze, not as outside it. Require exact stock build/partition/KMI/module identities, preserved stock-cert protection, bounded instrumentation, temporary boot, attended recovery and stop conditions, signed rights/risk determination, synthetic/no-personal-data operation, and permanent non-credit status.
+
+- **Material — The near-miss state is unreachable and directly contradicts LLP 0138.**
+
+  **Evidence:** LLP 0137 preserves “full D6, Tier 3 hardening outstanding” as a provisional outcome ([near-miss clause](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:531), [authoritative table](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1135)). Yet the freeze bars every pre-hardening Expose-side Tier 3 insertion, while stockcert and passive observation cannot establish D6. LLP 0138 makes the contradiction textual: it says no pre-hardening Expose-side stock-KMI run may satisfy any LLP 0120 outcome, then immediately says such a run establishes `D6 achieved` ([LLP 0138 lines 74–100](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:74)).
+
+  **Resolution criteria:** Delete the near-miss row and seven-day tail while the categorical freeze remains. If a qualification run is intentionally allowed to double as D6—which I do not recommend—define that authority explicitly and reconcile both documents’ no-outcome language.
+
+- **Material — The authoritative outcome table omits Tier 1 and Tier 2 native D6.**
+
+  **Evidence:** Tiers 1 and 2 are expressly permitted native substrates and do not require the Tier 3 contract ([LLP 0137 §Permitted tiers](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:260)). But the mechanical outcome table recognizes native D6 only when Tier 3 hardening is `met` or `outstanding` ([LLP 0137 table](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1135)). A Tier 1/2 result with `hardening_status = n/a` matches neither success row.
+
+  **Resolution criteria:** Change the first row to “Tier 3 hardening met or not applicable,” formally define `n/a`, and mirror that state in LLP 0138’s three-field schema and terminal table.
+
+- **Material — The LLP 0059/0104 crosswalk reverses the source maturity contracts.**
+
+  **Evidence:** LLP 0137 maps `support_tier_0059 = Supported` to Bar B plus minimum C, but maps the higher `Reference` tier to only Bar A ([LLP 0137 crosswalk](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:318)). LLP 0059 defines Reference as its highest tier—everything tuned and benchmarked—and Supported as the next tier down ([LLP 0059 §Device Compatibility Tiers](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:311)). LLP 0104 says a reference phone must be credible for daily life and targets Bar B plus enough Bar C; Bar A is only boot/render and explicitly insufficient ([LLP 0104](/Users/ccheever/projects/expose/llp/0104-reference-phone-exit-criteria.spec.md:10)). The note that “Supported/commercial is stricter than Reference” describes LLP 0104’s device postures, not a value of the `product_bar_0104` axis, whose values are A/B/C. Line 323 also weakens LLP 0089’s Reference rule from native-only for critical subsystems to merely native-first ([LLP 0089](/Users/ccheever/projects/expose/llp/0089-android-compat-fallback-boundaries.research.md:182)).
+
+  **Resolution criteria:** Remove the crosswalk and require every assigned axis value to satisfy its own source contract, or adopt a monotone mapping through explicit source-document amendments. At minimum, no 0059 Reference device may be Bar-A-only, and the table must preserve LLP 0089’s native-only Reference rule.
+
+- **Material — Gate A-0’s “first action” requirement is temporally impossible for evidence already used.**
+
+  **Evidence:** The rights rule requires an owner-signed determination from the first acquisition, extraction, static analysis, selection, packaging, or execution action and before Gate A analysis ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:444)). Yet Gate A relies on an already completed composer static review ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:605)). The May record identifies extracted proprietary binaries and hashes and derives the composer/SDM structure ([static run record](/Users/ccheever/projects/expose/docs/d6-fleet/runs/20260504T112424Z-n-silver-gralloc-qos-composer-static.md:18), [findings](/Users/ccheever/projects/expose/docs/d6-fleet/runs/20260504T112424Z-n-silver-gralloc-qos-composer-static.md:63)). A July signature cannot retrospectively occur before those actions.
+
+  **Resolution criteria:** Add an explicit legacy-evidence reconciliation rule: either a retrospective, artifact-specific provenance/rights/exposure record is allowed and pinned at acceptance, or the prior evidence is quarantined and the artifacts are lawfully reacquired and reanalyzed after Gate A-0. Do not imply that a prospective rule has already governed past work.
+
+- **Material — The vendor-island branch is not a credible in-window execution plan.**
+
+  **Evidence:** Gate A cannot yet name a candidate capsule and says the obvious composer service is only a Binder front end ([LLP 0137 Gate A](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:593)). The document then totals approximately nineteen person-days before the required kernel-config delta and requalification, with at most nine calendar days and one protected parallel workstream, and calls the island “close to structurally foreclosed” ([LLP 0137 §Aggregate budget honesty](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1104)). Fail-closed conversion makes this safe, but it does not make it a good implementation plan; the acceptance and broker-design effort competes with the native work that the document says is actually expected.
+
+  **Resolution criteria:** Adopt Option C-minus for this window: approve the tier vocabulary, Tier 3 work, native oracles, host independence, and pivot, but leave island execution unauthorized until a stock trace identifies a concrete lower payload and static analysis establishes brokerability. Otherwise provide a credible capacity increase, schedule, candidate capsule, and pre-Gate-A prototype before acceptance.
+
+- **Minor — The post-window RFC gate is not mechanical enough.**
+
+  **Evidence:** The Scope section correctly says standing compatibility architecture requires an RFC ([LLP 0137 §Scope](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:42)); LLP 0059 and LLP 0089 say the same ([LLP 0059](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:13), [LLP 0089](/Users/ccheever/projects/expose/llp/0089-android-compat-fallback-boundaries.research.md:240)). Later, however, post-window vendor execution is conditioned only on an Accepted successor Decision ([LLP 0137 §Dated closure](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:947)).
+
+  **Resolution criteria:** State explicitly that any successor authorizing continued island execution must be accompanied by an Accepted standing architecture RFC and the per-device Decision, unless it is another expressly finite experiment with its own expiry.
+
+4. **Suggestions**
+
+- After fixing the logic, split the persistent Tier 3/security contract, the one-off display experiment, and the reset schedule. LLP 0001’s large-document guidance exists precisely for independently implementable material ([LLP 0001 §Large RFCs](/Users/ccheever/projects/expose/llp/0001-rfc-process.guide.md:122)). A compact execution state machine should be the operator-facing artifact.
+
+- Make the outcome system a typed tuple with machine-validated enums rather than prose crosswalks: substrate tier, distribution posture, support tier, product bar, D6 outcome, and hardening state. Generate the human table from that schema and reject impossible combinations.
+
+- Land the acceptance bundle before status change: exact 0137/0120/0134 pins, canonical section digests, the stock-config provenance record, and the preregistered outcome file. I verified the stock Kconfig claim and digest, but the required provenance record is not yet committed.
+
+- Strengthen LLP 0118’s clean-room boundary: broker schemas and native replay code should be derived from repository-safe protocol notes and traces, with exposure logs and an independent review, rather than directly from tainted decompiler output ([LLP 0118 §Artifact provenance rules](/Users/ccheever/projects/expose/llp/0118-ai-assisted-vendor-blob-reverse-engineering.research.md:182)).
+
+- Add suspend/resume and wake-cycle behavior as a hard successor/promotion gate for any persistent island. It need not block D6, but both LLP 0059 and LLP 0091 identify suspend/power behavior as existential for a phone.
+
+- Call bus observation and stockcert “oracles,” not “native candidates.” Neither can itself produce a native D6.
+
+- Merge the 2026-08-19 product-channel decision and the 2026-08-26 target-or-host decision into one preregistered conditional decision record. Two overlapping decisions one week apart create unnecessary conflict risk.
+
+- Extend broker-negative tests to cover `/proc/*/fd`, `pidfd_getfd`, `SCM_RIGHTS`, inherited descriptors, `io_uring`, BPF, broker restart, and authority reaping after island death.
+
+5. **Open questions**
+
+- What exact qualification run will prove the Tier 3 deliverable on hardware without violating the freeze?
+
+- Is stockcert valuable enough to justify an explicit runtime-mutation exception, and exactly which stock/vendor modules will it execute?
+
+- What is the actual candidate capsule and lower payload? Can it operate through typed IR without ever holding a real DRM fd?
+
+- Can the broker-held-fd topology preserve armed panel state across vendor exit and subsequent native page flips, or is resident vendor participation unavoidable?
+
+- What lawful-source and modified-environment facts exist for the already extracted artifacts, model/tool exposure, and a second operator’s reproduction path?
+
+- Which subset of the Tier 3 contract can realistically be implemented and proven in four person-days? What evidence supports that estimate?
+
+- Which fallback device is physically available and genuinely mainline-friendly now? LLP 0117 identifies candidates, but not an admitted and acquired product successor.
+
+- What exact condition requires the standing compatibility RFC, and must it precede any post-window vendor execution?
+
+- If the native path reaches D6 on Tier 1 or Tier 2, what exact outcome tuple is recorded?
+
+- If no brokerable lower component is found, is the intended result immediate pivot, dependency reconnaissance, or a future broader Android-runtime proposal?
+
+6. **Readiness verdict**
+
+VERDICT: NOT READY
+
+The core direction and most factual claims are strong, and LLP 0138 does independently adopt the Tier 3 precondition as required. However, the hardening gate currently prohibits the exact-device runs needed to validate itself; stockcert is an under-specified exception to that same risk boundary; the near-miss and native-outcome tables contain material state-machine defects; the LLP 0059/0104 mapping is wrong; and Gate A-0 cannot literally govern evidence already consumed. Those are unresolved correctness, feasibility, safety, and decision-quality concerns, not optional polish.
+
+### Orchestrator verification notes (round 11)
+
+Several findings are real defects introduced by r13's own edits; Fable round 11 missed them and Codex is correct on the merits. r14 fixes them:
+
+- **Blocking (freeze circularity):** correct and important — r13's categorical "no Expose-side Tier 3 insertion before hardening" forbids the exact-device runs the hardening deliverable itself needs to validate (leave-one-out, real `request_module()` negative test, recovery-sink proof). r14 adds an explicit **hardening-qualification phase**: host/static preflight first, then a bounded, attended, temporary-boot, **non-credit** exact-device qualification run with pinned artifacts, recovery proof, and stop conditions is permitted (it is the deliverable's own validation, never a creditable run); "before the first reset-window phone run" becomes "before the first non-qualification/D6-candidate run." Distinguishes "implemented candidate" from "validated deliverable." ✔
+- **Material (stockcert risk boundary):** correct — "zero vendor execution under Expose" is misleading since Expose builds/instruments/selects/boots the kernel and stock then loads `sig_ok=0` vendor modules in kernel context. r14 reframes stockcert as an explicit single `runtime_mutation` exception to the freeze with exact stock identities, preserved stock-cert protection, bounded instrumentation, temporary boot, attended recovery/stop conditions, signed rights, synthetic data, and permanent non-credit status. ✔
+- **Material (near-miss unreachable + 0138 contradiction):** correct consequence of the freeze — with hardening preceding every Tier 3 D6-candidate run, a "D6 with hardening outstanding" state cannot arise. r14 removes the hardening-outstanding provisional state and its table row from both documents and fixes 0138's contradictory "no outcome / establishes D6" sentences. ✔
+- **Material (outcome table omits Tier 1/2 native D6):** correct — Tiers 1/2 need no Tier 3 contract, so `hardening_status = n/a`, which matched no success row. r14 adds the Tier 1/2 native-D6 row, defines `n/a`, and mirrors it in 0138. ✔
+- **Material (0059/0104 crosswalk reversed):** correct and a real r13 error — 0059's Reference is the *highest* tier and 0104 says a reference phone targets Bar B + minimum Bar C (Bar A is insufficient), so mapping Reference→Bar-A-only was backwards, and the crosswalk weakened 0089's native-only-for-critical to native-first. r14 corrects the mapping (Reference ≥ Bar B + min Bar C) and restores 0089's native-only Reference rule. ✔
+- **Material (Gate A-0 retroactivity):** correct — the composer static review predates any July rights signature, so "determination before the first action" cannot literally govern already-consumed evidence. r14 adds a legacy-evidence reconciliation rule (retrospective artifact-specific provenance/rights record pinned at acceptance, or quarantine + lawful reacquisition). ✔
+- **Material (island not credible in-window) / Minor (post-window RFC gate):** the standing C-minus/split disagreement; r14 adds that any successor authorizing continued island execution must carry the standing architecture RFC + per-device Decision (unless another finite experiment). The contingent-authorization form remains the answer to capacity.
+- The stock-config provenance record and pre-registered outcome file remain acceptance-time deliverables the documents already require.
+
+No decisive factual claim was found incorrect; the freeze-circularity, near-miss-unreachability, and crosswalk-reversal are the consequential catches and all are fixed in r14.
