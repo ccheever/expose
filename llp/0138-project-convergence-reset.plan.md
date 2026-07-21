@@ -5,6 +5,7 @@
 **Systems:** Product, D6, Stage0, Runtime, Compositor, Security, Build, Operations, LLP
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
+**Revised:** 2026-07-21
 **Related:** LLP 0000, LLP 0001, LLP 0002, LLP 0004, LLP 0005, LLP 0010, LLP 0016, LLP 0039, LLP 0058, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0110, LLP 0112, LLP 0118, LLP 0120, LLP 0125, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0137, docs/d6-on-device-shell-demo.md, docs/d6-fleet/board.md, docs/d6-fleet/lanes/n-clear.md
 
 ## Summary
@@ -56,11 +57,14 @@ requirement, the Stock-KMI kernel-module contract fixed at the pinned revision
 of LLP 0137** — the "Stock-KMI kernel-module contract" section of
 `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` at the git
 commit named in this Plan's acceptance note (not the live, mutable Draft) —
-comprising the multi-root (boot-chain-inventory) necessity audit, the pre-load
-identity tuple, fail-closed abort with a proven pre-module evidence sink, the
-executable negative tests, source/license/provenance and taint/attack-surface
-recording, the owner-signed execution-rights determination, the update and
-security-response owner, and the native-replacement/demotion/retirement gate.
+comprising — non-exhaustively; the pinned full text controls — the multi-root
+(boot-chain-inventory) necessity audit, the pre-load identity tuple, fail-closed
+abort with **two independent durable pre-module evidence paths** and safe-halt
+if both fail, the global autoload seal, the executable negative tests
+(including the real-autoload negative test), source/license/provenance and
+taint/attack-surface recording, the owner-signed execution-rights
+determination, the update and security-response owner, and the
+native-replacement/demotion/retirement gate.
 Reading that pinned text under this Plan's authority: "this Decision is
 operative" means this Plan is operative; the "2026-08-05 deliverable" date and
 "day-3 target" apply unchanged. **If LLP 0137 is later revised or tombstoned,
@@ -202,10 +206,11 @@ state on 2026-08-19 and resolves to a terminal outcome (1 or 3, native-only) by 
 host execution is schedule-driving from 2026-08-19 regardless.
 
 1. D6 has one explicit LLP 0120 terminal outcome and one substrate disposition,
-   with evidence and no cross-device composition. If both LLPs met the
-   2026-07-27 dual-acceptance gate, use LLP 0137's outcome taxonomy; otherwise
-   record either Expose-native-userspace D6 or the native-only pivot under this
-   Plan without treating LLP 0137 as operative.
+   with evidence and no cross-device composition, recorded as the three
+   independent fields per the precedence-ordered terminal-outcome table below.
+   If both LLPs met the 2026-07-27 dual-acceptance gate, use LLP 0137's outcome
+   taxonomy; otherwise record one of the native-mode rows under this Plan's own
+   authority without treating LLP 0137 as operative.
 2. A new contributor can build and run the headless base host Expose product
    slice in the pinned Ubuntu 24.04 container used as the canonical CI
    environment. The visible backend runs in one separately named and documented
@@ -295,9 +300,32 @@ slots may be the smallest-possible vendor-display-island spike. It does not
 authorize a general Android runtime. Otherwise all three slots remain
 Expose-native-userspace experiments.
 
+**Phone-run classes and slot accounting.** The three-slot budget covers
+**display experiments** — runs whose hypothesis is about making the N-CLEAR
+display path work (the optional island spike consumes one such slot). The two
+pre-authorized evidence runs (the instrumented-stockcert oracle preflight,
+which LLP 0137 makes the default first in-window device step, and the passive
+bus-side observation) and the bounded non-credit Tier 3
+hardening-qualification runs do **not** consume display slots, but every
+attended run of any class consumes the two-attended-sessions-per-week
+capacity and requires its own packet with proof and disproof signals. Any
+evidence run beyond those named classes consumes a display slot. Recovery
+validation, integrated revalidation, and the non-operator reproduction slot
+are session-capacity consumers, not display experiments.
+
 By day 7, name one provisional mainline-friendly physical fallback and an
 access or acquisition plan. This preparation does not promote that device, but
 it makes LLP 0137's pivot executable rather than aspirational.
+
+**By day 7, also name the non-operator reproducer** and reserve the
+reproduction bench slot early — same required host OS, cable, hub/keyboard,
+stock images, and recovery path as the demo-doc environment contract — per
+LLP 0120's rule that an unstaffable slot is recorded as a D6 blocker rather
+than silently downgraded. While that staffing gap is recorded in
+`docs/current-state.md`, no run can record `D6 achieved`; the reproduction
+tail (`d6_candidate_pending_reproduction`) is the only path, and scheduling
+the reproducer inside the tail window satisfies both the tail and the slot in
+one attended session.
 
 ### Terminal outcome
 
@@ -318,9 +346,9 @@ substrate dispositions in the table below is eligible with its corresponding
 LLP 0137 outcome. Otherwise (native-only mode) the **compatibility-island**
 disposition is not available, but every *native* LLP 0120 outcome remains
 eligible — native D6 achieved, all permitted native lanes hard-walled, an
-intentionally descoped partial demo, or LLP 0120 superseded — as the last
-table row records; recording one does not change LLP 0137's status or make its
-other provisions operative. (The earlier phrasing "only the first or fourth
+intentionally descoped partial demo, or LLP 0120 superseded — as the native
+rows of the table record; recording one does not change LLP 0137's status or
+make its other provisions operative. (The earlier phrasing "only the first or fourth
 disposition" was too narrow and is corrected here.)
 
 The rows below are in **precedence order** (matching LLP 0137's authoritative
@@ -370,12 +398,22 @@ this gate by the end of day 3:
 4. Parse and validate every recipe on the host before packaging it.
 5. Classify recipes as `read_only`, `runtime_mutation`,
    `persistent_filesystem_write`, or `raw_block_write`. Sysfs mutation is never
-   classified as read-only merely because it is not persistent.
+   classified as read-only merely because it is not persistent. Classification
+   covers each command's **transitive internal effects** — helpers that write
+   fixed, discovered, or dynamically selected sysfs or device paths count as
+   mutations even when no destination appears in the recipe arguments — and
+   the resolved destination, operation, and range are enforced at the
+   centralized lowest-level mutation primitives, not per call site.
 6. Require raw-block writes to declare exact target, offset, length, a preimage
    hash over that exact range, postimage hash, recovery artifact, and an
-   explicit operator authorization identifier.
+   explicit operator authorization identifier. The recovery artifact must
+   provably contain the overwritten preimage range and bind to a tested
+   restore command, per LLP 0134's rollback rule — a hash of an unverified
+   blob does not satisfy this.
 7. Enforce destination and byte-range allowlists inside the runner, not only in
-   outer shell wrappers.
+   outer shell wrappers. Targets resolve to a canonical block-device identity
+   (symlink-safe resolution to the actual device node) before the allowlist
+   check, so a substituted path cannot bypass it.
 8. At packaging time, produce a bundle manifest containing the runner binary
    hash, recipe hash, policy and allowlist hash, target device identity,
    permitted destinations and ranges, and recovery-artifact hash. Bind the boot
@@ -394,7 +432,9 @@ this gate by the end of day 3:
     mismatch, short read, partial write, or synchronization failure enters an
     explicit failure-and-recovery state and never reports success.
 11. Add parser and policy fixtures for truncation, overflow, failed
-   prerequisites, malformed numbers, forbidden paths, and partial writes.
+   prerequisites, malformed numbers, forbidden paths, and partial writes —
+   plus negative fixtures for hidden transitive writes, path substitution,
+   and missing, mismatched, or unrestorable recovery artifacts.
 12. **Tier 3 stock-KMI fail-closed deliverable** (see the precondition section
     above): implement the pinned LLP 0137 Stock-KMI kernel-module contract in
     full, **including without limitation** the multi-root necessity-audited
@@ -425,7 +465,10 @@ product architecture without depending on a phone panel.
 2. A headless backend and a developer-visible host window backend.
 3. Stable surface/layer identities, transforms, clipping, opacity, and a
    minimal transaction format.
-4. Text plus a moving rectangle or status surface rendered deterministically.
+4. Text plus a moving rectangle or status surface rendered deterministically —
+   where deterministic means versioned scenario fixtures render to identical
+   per-backend golden-image hashes across runs, giving the "deterministic
+   before Hermes/Fabric" gate an objective trigger.
 5. Keyboard/pointer input routed through the same logical input boundary a
    phone backend will use.
 6. A semantic tree with stable node IDs, roles, labels, state, actions, focus
@@ -472,7 +515,9 @@ host-safe subset in CI on every update to `main`.
 
 The mandatory reset gate covers:
 
-- shell syntax and ShellCheck;
+- shell syntax and ShellCheck (new or changed scripts must be clean; legacy
+  scripts may carry a checked-in per-file baseline that may shrink but never
+  grow);
 - a pinned Python environment and tests;
 - C host builds plus the Stage0 feature combinations used by admitted runs;
 - Stage0 recipe schema, command, risk-class, and path validation;
@@ -548,6 +593,15 @@ the standard `Superseded` value with `Superseded by: LLP 0120` in separate
 metadata, plus the acceptance-time LLP 0134 routing note. Broader status cleanup
 is Stretch.
 
+Field-level authority during the reset is explicit: `docs/current-state.md`
+owns program state (blockers, next gates, owners, dates); the fleet board and
+lane files are historical records and generated views, not planning
+authorities; run capsules and evidence directories remain authoritative for
+their own runs; and LLP 0134's named safety sections (claims, locks,
+destructive-write rules, stop conditions) remain live operational authority.
+Where two surfaces disagree on program state, `docs/current-state.md` wins and
+the other surface is corrected or marked stale.
+
 ### Evidence records
 
 Keep raw evidence and exact run metadata, but stop growing hand-maintained
@@ -577,6 +631,10 @@ the Community/developer default by choosing among:
 2. community self-install image;
 3. hybrid developer/reference batch plus flashable image; or
 4. supported/preloaded consumer device.
+
+Option 4 selects a future strategic channel only; it cannot authorize a
+current "Supported" claim or shipment, which still requires LLP 0104's bars
+and a separate release decision.
 
 That Decision must name the required organization, not only the software. A
 supported device requires owners for kernel/device maintenance, display/GPU,
@@ -611,10 +669,25 @@ Stretch if no release occurs during this reset.
   fail-closed deliverable (Workstream B item 12).
 - Scaffold the Cargo workspace and root verification command.
 
+Priority order when the day-3 window binds (one owner, agent support):
+Workstream B items 1–11 first, then item 12's host/static preflight, then the
+current-state page and board conversion, then the Cargo scaffold and `./dev
+check` skeleton — the last two may slip to days 4–7 without penalty. Any
+day-1–3 item still open at day 7 is recorded in `docs/current-state.md` with a
+new date and owner; the phone-run gate items (B 1–11, the freeze, item 12's
+cutoff) never slip silently and never yield to schedule pressure. If total
+capacity is exceeded, Stretch work drops first, then scaffold dates slip, then
+the hedge experiment slot is surrendered; a drop is recorded, never implicit.
+
 ### Days 4–7: Decide interfaces
 
 - Define the product/backend seam shared by host and phone.
 - Name the provisional mainline-friendly fallback target and access plan.
+- Name the non-operator reproducer and reserve the reproduction slot (or
+  record the staffing gap as a D6 blocker).
+- Name the CI substrate (hosted provider or self-managed runner) and the
+  canonical Ubuntu 24.04 container image by immutable digest, and name the
+  supported Linux desktop environment for the visible backend.
 - Land the headless scene, input, semantic-tree, and deterministic test
   skeleton.
 - Add CI for the checks that already run locally.
@@ -625,6 +698,11 @@ Stretch if no release occurs during this reset.
 - Render the first host surface and route input through the product interface.
 - Validate all Stage0 recipes on the host.
 - Add LLP/link/ref checks and lock the first reproducible toolchain inputs.
+
+Week labels are relative to day 1. At the latest permitted acceptance date
+(2026-07-27) the reset spans 24 calendar days and "weeks 3–4" compresses
+accordingly; the 2026-08-19 end date, the 2026-08-05 Tier 3 cutoff, and the
+2026-08-26 reproduction-tail resolution are absolute and do not move.
 
 ### Weeks 3–4: Integrate and close
 
@@ -639,6 +717,14 @@ Stretch if no release occurs during this reset.
 - Accept the public-product-channel Decision and resource map.
 - On 2026-08-19, record every required outcome and remove open-ended reset
   language from the current-state page.
+
+The outcome record itself is pre-registered: acceptance creates
+`docs/reset-outcome-2026-08-19.md` containing the three outcome fields
+(`llp0120_outcome`, `substrate_disposition`, `hardening_status`), the
+per-outcome evidence links, and blank run identifiers, and `./dev check`
+validates its schema — so "record exactly one outcome" is mechanically
+checkable rather than exhortative, and a pre-drafted file cannot be silently
+forgotten under deadline pressure.
 
 ## Success criteria
 
@@ -752,11 +838,27 @@ After LLP 0001 review artifacts are received and before changing this Plan from
 6. record either that LLP 0137 is already Accepted or included in the same
    acceptance change, or that this Plan is entering native-only mode with LLP
    0137 non-operative;
-7. include the dated LLP 0134 routing note in the same acceptance change; and
+7. include, in the same acceptance change and in every activation cell: the
+   dated LLP 0134 routing note; a dated interim-authority note on LLP 0016
+   recording that Workstream F's research/developer posture governs public
+   posture during the reset and that 0016's "shipping target" language is
+   suspended pending the product-channel Decision; and a dated note on LLP
+   0133 stating that its trigger posture is subordinate to this Plan's
+   experiment budget during the window — so no Active document silently
+   contradicts an Accepted one in any activation cell;
 8. confirm the Tier 3 stock-KMI fail-closed precondition above binds under
    this Plan even in native-only mode, so no activation cell allows unhardened
-   kernel-context vendor-module D6 credit; and
-9. **populate and validate the pins**: the exact LLP 0137 commit/blob and the
+   kernel-context vendor-module D6 credit;
+9. **convert the fleet control plane atomically**: the acceptance change marks
+   the fleet board's pre-reset "Proposed Phone Runs" queue suspended with a
+   dated banner (superseded by this Plan's admitted N-CLEAR queue), keeps all
+   destructive-write locks and LLP 0134 claim rules in force, declares every
+   pre-existing built write-capable artifact — including the staged N-CLEAR
+   ladder `014` artifact — subject to the Workstream B freeze until
+   revalidated under the new gate, and requires a fresh read-only N-CLEAR
+   admission and attachment record per LLP 0126's fresh-agent checklist before
+   the first reset-window run; and
+10. **populate and validate the pins**: the exact LLP 0137 commit/blob and the
    "Stock-KMI kernel-module contract" section heading this Plan references, and
    — because the reproduction tail invokes the "full pinned LLP 0120 D6
    contract" and this Plan must carry that pin in its own (0138-only) activation
@@ -778,6 +880,10 @@ After LLP 0001 review artifacts are received and before changing this Plan from
    0126 host/serial rule and named LLP 0134 safety sections are pinned, and a
    validator fails acceptance if any pin is absent, a named heading does not
    exist, the commit is wrong for the mode, or a section digest mismatches.
+   The current candidate for the 0138-only mode, as of this revision, is the
+   LLP 0137 revision at commit `195fe49` (the converged `Review` revision of
+   its own dual-model refine loop); acceptance revalidates it against the
+   digest-equality rule rather than trusting this sentence.
 
 The exact host foundation and provisional fallback hardware target are day-7
 deliverables with a default: choose the smallest proven host scaffolding that
