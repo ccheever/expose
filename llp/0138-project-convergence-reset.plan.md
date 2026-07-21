@@ -51,30 +51,36 @@ activation state where this Plan is Accepted and LLP 0137 is not.
 
 ### Tier 3 stock-KMI fail-closed precondition (independently adopted)
 
-Whether or not LLP 0137 is Accepted, no reset-window phone run that loads
-stock-KMI vendor kernel modules (LLP 0137's Tier 3) may earn a D6 credit under
-this Plan until the fail-closed module-load contract is met: a curated,
-necessity-audited allowlist; a pre-load identity tuple (kernel
-source/config/compiler/KMI, boot slot and boot-chain identity, module and
-firmware hashes, load order) verified before loading; fail-closed abort on
-manifest mismatch or allowlisted-module load failure, with durable failure
-evidence written through a proven pre-module sink before recovery; executable
-negative tests for identity mismatch, wrong-slot artifacts, missing
-dependency, load failure, read failure, signature-policy failure, and
-evidence-write failure; and module-signature protection preserved or a narrow
-written exception. This is Workstream B work with the same owner
-(Charlie Cheever, with agent implementation support) and the same day-3 target
-as the Stage0 runner safety gate. Until it lands, Tier 3 stock-KMI runs are
-attended, non-credit diagnostics only and cannot satisfy any LLP 0120 terminal
-outcome. If LLP 0137 is also Accepted, its fuller Tier 3 contract and 2026-08-05
-deliverable date govern and this clause is subsumed by it; the two are written
-to be identical in substance so no gap opens in any activation cell.
+Whether or not LLP 0137 is Accepted, this Plan **adopts LLP 0137's full
+Stock-KMI kernel-module contract by reference** — its complete text, not a
+summary: the multi-root (boot-chain-inventory) necessity audit, the pre-load
+identity tuple, fail-closed abort with a proven pre-module evidence sink, the
+executable negative tests, source/license/provenance and taint/attack-surface
+recording, the owner-signed execution-rights determination, the update and
+security-response owner, and the native-replacement/demotion/retirement gate.
+No reset-window phone run that loads stock-KMI vendor kernel modules may earn a
+D6 credit under this Plan until that full contract is met. This is Workstream B
+work with the same owner (Charlie Cheever, with agent implementation support)
+and the same day-3 target as the Stage0 runner safety gate. Until it lands,
+Tier 3 stock-KMI runs are attended, non-credit diagnostics only and cannot
+satisfy any LLP 0120 terminal outcome. If LLP 0137 is also Accepted, its
+2026-08-05 deliverable date governs; adopting the contract by reference (rather
+than restating it) is what keeps the two identical, so no gap opens in any
+activation cell.
 
-Should a native display success be demonstrated before the deadline while this
-precondition is still outstanding, it is recorded as an LLP 0120 "Partial demo
-recorded and intentionally descoped" provisional state — "D6 technically
-demonstrated, Tier 3 hardening outstanding" — with a seven-calendar-day
-close-out gate, mirroring LLP 0137's near-miss clause so both documents agree.
+The near-miss provisional state is identical to LLP 0137's and triggers on the
+**same condition**: the full pinned LLP 0120 D6 contract satisfied on one
+device (Expose PID 1 with no stock `/init`, visible text, keyboard echo,
+commands, persistence, recovery, same-device evidence, non-operator
+reproduction) with only the Tier 3 hardening precondition outstanding. A
+display-only result is **not** a near miss — it is an ordinary LLP 0120
+"Partial demo recorded and intentionally descoped" (outcome 3). When the
+near-miss condition is met, record a provisional "LLP 0120 D6 met, Tier 3
+hardening outstanding" state with a seven-calendar-day close-out gate and the
+three fields `llp0120_outcome`/`substrate_disposition`/`hardening_status`;
+host execution is schedule-driving on 2026-08-19 regardless. This mirrors LLP
+0137's near-miss clause and its outcome decision table so both documents
+agree, and the terminal-outcome table below carries the provisional row.
 
 Human accountability is assigned as follows unless a dated revision names a
 replacement:
@@ -272,9 +278,14 @@ disposition" was too narrow and is corrected here.)
 | Substrate disposition | Compatible LLP 0120 outcome |
 | --- | --- |
 | Expose-native-userspace D6 | D6 achieved |
+| Full LLP 0120 D6 met natively, Tier 3 hardening outstanding | **Provisional** ("LLP 0120 D6 met, Tier 3 hardening outstanding"); 7-day tail → D6 achieved if hardening lands+revalidates, else outcome 3 |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
+
+Record `llp0120_outcome`, `substrate_disposition`, and `hardening_status` as
+three independent fields, per LLP 0137's outcome decision table, rather than
+overloading one label.
 
 A partial LLP 0120 result does not count as substrate success. Conversely, a
 large or unenforced vendor-HAL proof is compatibility evidence, not a compliant

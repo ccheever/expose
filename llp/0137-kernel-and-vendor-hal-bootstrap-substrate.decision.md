@@ -297,9 +297,13 @@ the stricter bar than Reference — and note "Reference"/"Supported" name
 different things in 0059 and 0104). A device carrying labels on several axes
 must satisfy the **union of their restrictions** (most restrictive wins), and
 commercial `product_bar_0104` maturity inherits every reference-phone
-substrate restriction. The full Cartesian eligibility is mechanical; 0059,
-0089, and 0104 use overlapping words for these axes and are reconciled
-atomically at close-out.
+substrate restriction. Not every combination is valid — 0059's support tiers and 0104's product bars
+both encode daily-driver maturity and supportability, so the acceptance change
+must include an **admissibility/mapping table** between `support_tier_0059` and
+`product_bar_0104` (which pairings are valid, which are contradictions) rather
+than asserting an unrestricted Cartesian product. 0059, 0089, and 0104 use
+overlapping words for these axes and are pinned or reconciled atomically at
+close-out.
 An exception exits by reaching a more native tier or by demoting or retiring
 the device from the posture that disallows it. "Temporary" does not require
 pretending that every vendor dependency will eventually be rewritten.
@@ -313,12 +317,16 @@ sandbox. Every Tier 3 device therefore requires:
   implicit broad autoload. "Necessity-audited" is a defined test, not a label.
   (1) Declare the function-specific **root modules** for the subsystem under
   test (for D6 display: the DSI/panel/DRM/SDE roots), each with a written
-  rationale. (2) Model **all module source partitions as explicit roots** —
-  `vendor_boot`, `vendor_dlkm`, and `system_dlkm` — and resolve the dependency
-  closure across every one, recording build identity, partition, path, and
-  digest for each module; a module referenced by `modules.dep` but not found
-  in the *selected* ramdisk directory is a multi-root resolution gap to
-  resolve, **not** an assumed partition absence to hard-code around. (3)
+  rationale. (2) Derive the module source roots from a **boot-chain
+  inventory**, not a fixed list: inspect `vendor_kernel_boot`, `vendor_boot`,
+  every `*_dlkm` partition, all vendor ramdisk fragments, and
+  `init_boot`/`modules.load`/`modules.dep`/`ueventd` metadata together (per LLP
+  0120's Path B inventory), resolve the dependency closure across every
+  discovered root, and record build identity, partition, path, and digest for
+  each module. Record affirmative evidence when a potential root is absent or
+  non-module-bearing. A module referenced by `modules.dep` but not found in the
+  *selected* ramdisk directory is a multi-root resolution gap to resolve,
+  **not** an assumed partition absence to hard-code around. (3)
   Graph reachability is necessary but not sufficient for admission: any module
   admitted as "necessary" (rather than merely dependency-closed) needs
   empirical evidence — a runtime `request_module`/autoload observation or a
@@ -385,11 +393,19 @@ failure, where "abort" means no further module or vendor execution, durable
 failure evidence written before recovery action, and bounded return to
 fastboot or recovery; executable negative tests for identity mismatch,
 wrong-slot artifacts, missing dependency, load failure, read failure,
-signature-policy failure, and evidence-write failure; and signature
-protection preserved, or a narrow written exception naming which lane may
-still disable it and why. A Tier 3 D6 credit additionally requires the same
-owner-signed execution-rights determination as Gate B0, adapted for modules
-and firmware.
+signature-policy failure, and evidence-write failure; and `MODULE_SIG_PROTECT`
+preserved. **One rule governs execution rights:** the owner-signed
+lawful-source and modified-environment execution determination is required
+before *any* proprietary module, firmware, or userspace artifact executes —
+Gate A requalification, the stockcert oracle, ordinary Tier 3 diagnostics, and
+creditable runs alike. Creditability adds the hardening and reproduction
+requirements; it does not create the underlying right to execute.
+`MODULE_SIG_PROTECT` may be disabled **only** for named, attended, expiring,
+non-credit diagnostics; every creditable Tier 3 run preserves it. Its
+guarantee is protected import/export enforcement informed by each module's
+`sig_ok` classification — not `MODULE_SIG_FORCE`-style rejection of every
+unsigned module — so the contract tests both protected-symbol denial and the
+expected `sig_ok` classes rather than claiming blanket authentication.
 
 The pre-module evidence sink needs its own proof, because the current
 substrate is adverse: LLP 0122 records stock bootargs `console=ttynull` and
@@ -403,13 +419,13 @@ record recoverable without loading the rejected closure. Naming serial/ACM
 and `pstore` as candidate sinks is not the same as proving one works before
 the broad closure loads; the proof is required.
 
-**If the Tier 3 deliverable itself misses 2026-08-05** with no display success
-recorded, the default mirrors the Gate A conversion pattern: no further Tier 3
-phone run may earn D6 credit, the lab exception has already expired, and the
-device window is effectively closed to creditable Tier 3 work — the remaining
-window runs host-first toward outcome 3 unless a native display success under
-a compliant Tier 3 load lands first. No owner action is needed for this
-default.
+**If the Tier 3 deliverable itself misses 2026-08-05** with no qualifying full
+LLP 0120 D6 recorded, the default mirrors the Gate A conversion pattern: no
+further Tier 3 phone run may earn D6 credit, the lab exception has already
+expired, and the device window is effectively closed to creditable Tier 3 work
+— the remaining window runs host-first toward outcome 3 unless a full LLP 0120
+D6 under a compliant Tier 3 load lands first (display alone never preserves
+credit). No owner action is needed for this default.
 
 This contract is unconditional **in every state where this Decision is
 operative** — LLP 0138's native-only mode under dual or late acceptance does
@@ -419,9 +435,10 @@ nothing. That gap is now closed on the other side: **LLP 0138 independently
 adopts this same Tier 3 fail-closed precondition** in its "Tier 3 stock-KMI
 fail-closed precondition" section, on its own authority and with the same
 owner and day-3 target, so no activation cell permits unhardened
-kernel-context vendor-module D6 credit. The two clauses are written to be
-identical in substance; the acceptance requirements below still verify the
-co-acceptance change keeps them aligned so no gap reopens
+kernel-context vendor-module D6 credit. LLP 0138 adopts this full
+contract **by reference** (its complete text, not a summarized subset), which
+is what keeps the two aligned without duplicating and drifting; the acceptance
+requirements below still verify that reference is intact so no gap reopens
 it rather than discovering it on 2026-08-19. Existing diagnostic artifacts
 may continue to run before the deliverable lands as a **narrow, expiring lab
 exception**: attended, non-credit runs only, which can never satisfy a D6
@@ -691,11 +708,17 @@ evidence capture, and native migration in one component, with
 native-migration value even if the island never earns credit.
 
 The copy boundary makes final display pixels vendor-visible, so those pixels
-are **sensitive**: the spike uses only synthetic, non-sensitive frames (no app
-content, no lock-screen, no prompts or messages), with buffers
-zero-initialized and zeroized on release, and the primary/render-node,
-dma-buf, and fence ownership and lifetime are specified for both resident and
-handoff variants (the broker owns every real fd; the island holds none). A
+are **sensitive**. Gate C nonetheless requires LLP 0120's visible prompt,
+per-keystroke echo, and command results, so "synthetic frames only" is
+reconciled by a narrow **synthetic D6 test-frame profile**: a fixed banner, a
+fixed prompt, an allowlisted command set and a test token, echoed *test* input
+(not arbitrary keystrokes into private surfaces), and non-sensitive results.
+Arbitrary application content, lock-screen, real messages, and private
+surfaces remain denied, with a negative conformance test proving they never
+reach the vendor-visible buffer. Buffers are zero-initialized and zeroized on
+release, and the primary/render-node, dma-buf, and fence ownership and
+lifetime are specified for both resident and handoff variants (the broker owns
+every real fd; the island holds none). A
 brokered copy — Expose supplies a flattened raster, the broker copies it into
 a vendor-visible buffer, and only fences and status cross back — is an
 acceptable first design even though it costs a copy.
@@ -831,7 +854,11 @@ after the window closes: after 2026-08-19, vendor-island execution requires an
 After the 2026-08-19 outcome is recorded, this Decision itself is appended
 with the outcome and then marked `Superseded` or `Tombstoned` per the
 close-out, or kept `Active` only if it retains ongoing obligations that will
-actually be maintained.
+actually be maintained. **Guard:** this Decision may not be `Superseded` or
+`Tombstoned` while any Nothing Tier 2–4 substrate remains in use unless an
+already-`Accepted` successor carries every persistent obligation (the Tier 3
+contract, provenance rules, and terminology), so the persistent core is never
+orphaned as "no longer current guidance."
 
 Both this Decision and LLP 0138 rely on LLP 0120's D6 definition and terminal
 outcomes, and LLP 0120 is still `Draft`. The change that accepts this Decision
@@ -1235,6 +1262,28 @@ remains Draft.
 
 ## Revision history
 
+- **2026-07-20 (r10):** revised after round 7 of dual-model review (Codex
+  reviewed r8; artifacts in `llp/reviews/`). Closed the two round-7 blocking
+  cross-document issues: LLP 0138 now **adopts LLP 0137's full Tier 3 contract
+  by reference** (not a summarized subset), and the phrase "identical in
+  substance" is replaced with the by-reference framing; and the near-miss/
+  deadline state machine is made consistent across both documents — 0138's
+  near-miss mirror now triggers on the *full* LLP 0120 D6 contract (not "display
+  success"), 0138's terminal table gains the provisional row and the three
+  outcome fields, and 0137's 2026-08-05 missed-hardening rule reads "no
+  qualifying LLP 0120 D6" so display alone never preserves credit. Material
+  fixes: module roots derive from a boot-chain inventory (adding
+  `vendor_kernel_boot` and ramdisk fragments per LLP 0120 Path B), not a fixed
+  three-partition list; `MODULE_SIG_PROTECT` is required for every creditable
+  Tier 3 run and disable-able only for named non-credit diagnostics, with its
+  guarantee described precisely (`sig_ok` import/export enforcement, not
+  `MODULE_SIG_FORCE`); one uniform rule requires the owner-signed execution-
+  rights determination before *any* proprietary module/firmware/userspace
+  execution; a narrow **synthetic D6 test-frame profile** reconciles the
+  sensitive-pixel rule with Gate C's LLP 0120 prompt/echo/command requirement;
+  a tombstone guard prevents orphaning the persistent core while any Nothing
+  Tier 2–4 substrate is in use; and the posture axes get an admissibility/
+  mapping-table requirement instead of an asserted full Cartesian product.
 - **2026-07-20 (r9):** revised after round 7 of dual-model review (artifacts in
   `llp/reviews/`). Both round-7 reviewers found the factual spine accurate and
   no unclosed safety gap; the remaining items were decision-quality. Addressed
