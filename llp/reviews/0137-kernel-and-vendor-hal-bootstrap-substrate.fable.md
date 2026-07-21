@@ -1043,3 +1043,94 @@ The decision is sound, the factual spine is accurate against every source I inde
 - **Second READY verdict from the Fable family, on r11.** The reviewer independently re-verified the factual spine and the three r11 cross-document fixes and found no blocking or unresolved material concern. Consistent with LLP 0005's "ready" definition.
 - All five concerns are explicitly minor/non-blocking; C2/C3/C4 are acceptance-time process obligations the document already assigns to the pre-drafted acceptance diff, not defects in the Decision text. Recorded as residue.
 - Convergence to `Review` requires the round-9 Codex verdict on the same r11 revision to also be READY. If it is, r11 is the converged revision and no further edits are made (editing would create an unreviewed r12).
+
+## Round 10 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r12, commit `b4fa695` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief as prior rounds plus explicit instruction to verify inline and to check the r12 cross-document fixes; independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings.
+- **Verdict:** NOT READY (single material coherence defect — a regression introduced by r12's pre-hardening-boundary edit)
+
+### Verbatim review
+
+I have completed verification of all load-bearing claims. The factual spine of LLP 0137 is unusually accurate, and I found one genuine residual cross-document contradiction at the exact seam the task flagged. Here is my review.
+
+---
+
+# Independent Review — LLP 0137 (r12) + companion LLP 0138
+
+## 1. Overall assessment
+
+This is a strong, honest, and technically careful Decision that does the right core thing: it stops the repository from describing a GKI-plus-stock-vendor-module bring-up as "mainline-only," legalizes a bounded and replaceable bootstrap substrate behind Expose-owned interfaces, and puts a hard calendar timebox and pivot gate on the Nothing display effort. The factual spine is accurate — I checked roughly twenty load-bearing citations against the referenced documents and every one held, several with impressive precision (e.g., the document correctly distinguishes that the run-104 fd-close state-drop observation lives in LLP 0120's D3 run log, not in the display-path doc's summary, which describes 103/104 only as all-plane pre-null pruning — verified: display-path doc line 15 vs. LLP 0120 line 624). The safety contract (fail-closed module loading, two independent durable evidence sinks, global `kernel.modules_disabled=1` seal, broker-as-sole-ioctl-submitter, no-bypass single-fd topology) is thorough and fail-closed. The governance-concentration risk is named and given a second-reader check.
+
+The document is also admirably self-aware: it states outright that the island spike is "close to structurally foreclosed as written" and that outcome 3 (host-first pivot) is the anticipated default. That honesty is a feature.
+
+I found **one material coherence defect**: LLP 0137 line 490 and LLP 0138 line 84–88 give literally opposite answers to the single most consequential question the exercise records — "can a pre-hardening Tier 3 run be recorded as `llp0120_outcome = D6 achieved`?" That must be reconciled before acceptance. Everything else is minor or is a defensible, explicitly-owned judgment call.
+
+## 2. Strengths (with citations)
+
+- **Factual accuracy under scrutiny.** The GKI/per-SoC framing matches LLP 0059 lines 279–285 ("likely wrong… Recommended: per-SoC-family kernels"); the "compat warrants its own RFC" claim matches 0059 line 15; Tier eligibility respects LLP 0089 line 186 ("Reference: native-only for critical subsystems"); the stock-KMI Kconfig facts, the `bootimg-stockcert-001`/`bootimg-modsigdiag-001` M5 artifacts (LLP 0114 lines 518, 528–531), the `console=ttynull`/`con_enabled=0` adverse bootargs (LLP 0122 lines 172–173), the 170-module closure and `goodix_fp.ko` at display-path doc lines 116/173/198, the composer-service Binder-front-end characterization (LLP 0133 lines 44/204), Bars A/B/C with commercial stricter than Reference (LLP 0104 lines 16–18, 38), and the fd-close run log (LLP 0120 lines 624/634/636) all check out.
+- **Precise, honest sourcing of the pivot substitution.** Context (lines 116–132) does not overclaim: it states plainly that none of LLP 0133's three triggers (verified: 0133 lines 157–159) has *strictly* fired and that LLP 0136's conjunctive fallback-decision gate (verified: 0136 line 700) has not fired, then owns the calendar-timebox substitution as "this Decision's own contribution and responsibility."
+- **The three-field outcome model** (`llp0120_outcome` / `substrate_disposition` / `hardening_status`) and the authoritative outcome-decision table (lines 1071–1079) are exactly the right instrument for a single-operator close-out under deadline, converting a judgment call into a mechanical table lookup.
+- **Genuine closure of the 0138-only activation cell.** The historically-blocking gap (0137 unaccepted, 0138 accepted) is closed on the correct side: LLP 0138 §"Tier 3 stock-KMI fail-closed precondition" (lines 52–77) independently adopts the pinned contract on its own authority, so no activation cell permits unhardened kernel-context vendor-module D6 credit.
+- **Contingent island authorization (adopted Option C-minus form, lines 214–234, 553–562)** is a proportionate answer to the "don't authorize vendor execution on a blocker the cheap disproof would kill" concern, and the secure-world/firmware localization is correctly made a *cancel-the-island* gate (lines 993–998), not a mere conversion.
+
+## 3. Concerns
+
+### C1 — Cross-document contradiction on whether a pre-hardening run is "D6 achieved" (severity: **material**)
+
+**Evidence.** LLP 0137 line 489–490, describing any Tier 3 stock-KMI run before the hardening deliverable lands: *"Such runs can never satisfy a D6 outcome."* But LLP 0138 lines 84–88, describing the identical near-miss run: *"Such a run **does establish `llp0120_outcome = D6 achieved`** — D6 is one of LLP 0120's terminal outcomes and the run met its contract — but it cannot earn final substrate credit (outcome 1) until Tier 3 hardening lands."* LLP 0137's own near-miss clause (lines 507–518) and outcome-decision table row (line 1075) side with 0138 — `llp0120_outcome = D6 achieved`, provisionality confined to `substrate_disposition`/`hardening_status`. So line 490, taken at face value, contradicts both 0138 and the rest of 0137.
+
+The root cause is that line 490 uses the un-disambiguated phrase "a D6 outcome" — the exact overloading the r10/r11 three-field split was introduced to eliminate. The field-separation apparatus was added but line 490 was never updated to match it. This lands precisely on the seam the review was asked to scrutinize, and it governs the single most valuable recorded output of the whole window.
+
+**Resolution criteria.** Reword line 490 to use the disambiguated field names, e.g.: "Such runs can never earn a **creditable substrate outcome (outcome 1 or 2)**; where a run separately meets the full LLP 0120 contract, `llp0120_outcome` may still record *D6 achieved* under the near-miss clause, with credit withheld in `substrate_disposition`/`hardening_status`." After the edit, confirm no other sentence in either document uses bare "D6 outcome" to mean substrate credit where the three-field model would read it as `llp0120_outcome`.
+
+### C2 — Acceptance is a heavy atomic bundle whose pins do not yet exist, on a 6-day fuse (severity: **material**, but with a built-in resolution path)
+
+**Evidence.** Acceptance requires (lines 913–960, 1254–1271; 0138 acceptance checklist items 6–9): dual acceptance by 2026-07-27; a validated LLP 0137 commit/blob + "Stock-KMI kernel-module contract" section-heading pin carried in *both* documents; a validated LLP 0120 blob pin in *both* documents; atomic dated authority notes on LLP 0002/0016/0039/0059/0089/0133; a committed external-evidence provenance record (Kconfig lines + digest, display-decision blob, waiver run IDs); the LLP 0134 routing note; and a schedule-to-absolute-date mapping. Today is 2026-07-21. LLP 0137's r12 history explicitly states the Tier 3 pin is still "to be pinned in the acceptance note" (not yet populated), and acceptance "fails if any pin is absent or a named heading does not exist."
+
+This is correct design (it prevents contract drift under a still-`Draft` LLP 0120), but it is a lot of exact, mechanically-gated work to land atomically in six days for a single operator who is also expected to be running the Tier 3 hardening deliverable and the host slice.
+
+**Resolution criteria.** The pre-drafted ready-to-apply acceptance diff and pre-registered empty outcome record (line 957–960) must actually exist and be reviewed *before* 2026-07-27, and the pin-validation checklist (0138 item 9) must be dry-run against the intended commit so that heading text and blob hashes are confirmed present rather than discovered missing at acceptance. This is a state-of-readiness gate, not a design change.
+
+### C3 — Specification weight vs. expected execution path (severity: **material**, but explicitly owned)
+
+**Evidence.** The document is 1581 lines and, by its own aggregate-budget-honesty section (lines 1045–1063), the island critical path costs ~19 person-days plus the Gate A item-8 source-kernel config delta and full requalification, inside a window with at most nine calendar days to the Gate A conversion date, under a two-attended-sessions-per-week cap and a protected host workstream — so the island is "close to structurally foreclosed as written," with outcome 3 the "anticipated default." The bulk of the document (Gates A/B0/B1/C, the two-stage broker, the display authority matrix, the isolation profile, the conformance suites, eight open questions) therefore specifies a path the author expects not to run, and it consumed twelve revisions of multi-model review. Pure Option C-minus (defer the apparatus, write it only if the native candidates return a favorable disproof) is lighter; the document rejects it only on the ground that a favorable disproof would then arrive with no authorized path before 2026-08-19 (lines 231–234).
+
+The concern is decision-quality/proportionality, not correctness. It is largely mitigated because (a) the author surfaces it explicitly and asks the accepting authority to "bind the window knowing it" (line 1057), (b) the contingent-authorization form ensures no vendor execution opens until the cheap native disproof clears it, and (c) the persistent core (tier vocabulary, Tier 3 contract, provenance rules) survives as the seed of the standing RFC regardless of the spike outcome.
+
+**Resolution criteria.** No text change required; the accepting owner should explicitly record that they accept the review/complexity cost of pre-authorizing a contingent-and-expected-to-convert island rather than deferring it — which the document already structurally invites. I flag it so that acceptance of the complexity is a conscious act, not a default.
+
+### C4 — `num_bl_frames` "command-backlight interpolation" characterization not fully traceable (severity: **minor**)
+
+**Evidence.** The conformance section (lines 849–856) attributes to "LLP 0120's static SDE counter closure" the claim that `num_bl_frames` "is a command-backlight interpolation frame count, not a scanout counter." The run logs use `num_bl_frames=0` pervasively as a negative signal (consistent with the caution), but I could not locate the specific static-closure text asserting the "backlight interpolation" interpretation in LLP 0120 or the display-path doc. The guidance itself (do not treat it as a universal pass condition) is sound and conservative regardless.
+
+**Resolution criteria.** Either cite the exact LLP 0120 line/run establishing the `num_bl_frames` semantics, or soften "Per LLP 0120's static SDE counter closure" to "Treat `num_bl_frames` as a path-specific diagnostic" without the specific provenance claim.
+
+## 4. Suggestions (non-blocking)
+
+- **Retire the loose word "outcome" project-wide in these two documents.** The corpus overloads "outcome" across LLP 0120's four terminal outcomes, this Decision's substrate outcomes 1/2/3, and the `llp0120_outcome` field. C1 is the acute case, but a one-time global disambiguation pass (always writing `substrate_outcome_N` and `llp0120_outcome`) would remove a recurring foot-gun for the single operator recording the 2026-08-19 result.
+- **Cross-check the near-miss 7-day tail against the 2026-08-05 hard cutoff explicitly.** For outcome-1 conversion, the tail requires "the hardening deliverable landed and the result revalidated" (line 522). Since the deliverable's own hard cutoff is 2026-08-05, add one sentence stating that a near-miss revalidation run in the tail executes under the (by-then-landed) *hardened* Tier 3 contract, so it is creditable Tier 3, not a lab-exception run — closing the loop that C1's reword opens.
+- **Consider stating the expected plan-of-record in the Summary, not only deep in the "Dated closure" section.** The honest "expected in-window plan of record is native" statement (lines 1060–1063) is buried at line ~1060; a reader who stops at the Summary could over-weight the island. One clause in point 5 of the Summary would fix this.
+
+## 5. Open questions
+
+- **Is the island apparatus worth pre-authorizing at all given the stated odds?** The document's own analysis (secure-world/firmware localization would *cancel* the island and put outcome 1 itself at risk; ~19 person-days vs. a ~9-day pre-conversion window) suggests the joint probability that the island survives the native disproof *and* fits budget is low. Pure C-minus remains a legitimate lighter alternative; the accepting owner should confirm the contingent-authorization tradeoff knowingly (C3).
+- **Does a lawful second-operator artifact path exist for this device?** The document correctly makes this a hard Gate C dependency (lines 664–674) and open question 7, and notes that without it outcome 2 is unreachable "regardless of engineering success." If the answer is already "no," the island path is dead on arrival and the window should be planned outcome-1-or-3 from the start, further strengthening C3.
+- **Blocker location** (open question 2): if the missing frame-done/retire latch is TrustZone/hypervisor-held, both the island *and* native outcome 1 fail. The two native oracles are the right first spend; the document should be read as betting the window primarily on them.
+- **Stockcert coverage** (open question 5): whether `CONFIG_MODULE_SIG_PROTECT=y` with the stock certificate admits the full D6 display closure *plus* Expose's own unsigned helper modules is testable before the window opens and is correctly flagged as a pre-acceptance bench item — it should actually be run before acceptance, since a negative result reshapes the Tier 3 deliverable.
+
+## 6. Readiness verdict
+
+VERDICT: NOT READY
+
+The Decision is substantively sound, factually accurate, safe, and honestly calibrated, and it is close to acceptable. It is held back by one material coherence defect (C1): LLP 0137 line 490 states that a pre-hardening Tier 3 run "can never satisfy a D6 outcome," while LLP 0138 lines 84–88, the LLP 0137 near-miss clause, and the authoritative outcome-decision table all state that such a run *does* establish `llp0120_outcome = D6 achieved` with credit withheld only in the other two fields — a literal contradiction between the two governing documents on the single most important recorded output, sitting on the exact seam this review was asked to verify. The fix is a one-sentence disambiguation, and the acceptance-bundle readiness (C2) and complexity-acceptance (C3) items should be discharged in the same pass; once C1 is reconciled and C2's pins are confirmed to exist, I would expect this to be READY.
+
+### Orchestrator verification notes (round 10)
+
+- **C1 is a real regression introduced by r12's pre-hardening-boundary edit.** The new lab-exception sentence ("Such runs can never satisfy a D6 outcome") uses bare "D6 outcome," contradicting the near-miss clause and LLP 0138's `llp0120_outcome = D6 achieved`. Confirmed by inspection. r13 rewords it to the disambiguated field language (creditable *substrate* outcome 1/2 withheld; `llp0120_outcome` may still record D6 achieved under the near-miss clause) and sweeps for other bare-"D6 outcome" uses.
+- C2 (acceptance-bundle readiness) and C3 (proportionality) are explicitly acceptance-time / owned judgment items, not design defects; recorded as residue. C4 (num_bl_frames provenance) — r13 softens the provenance claim.
+- Fable went READY (r11) → NOT READY (r12) purely because of the r12-introduced C1 contradiction; this is exactly the value of fresh per-revision review. Convergence still requires both families READY on one revision.

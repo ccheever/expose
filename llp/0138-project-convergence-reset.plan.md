@@ -71,10 +71,14 @@ modules may earn a D6 credit under this Plan until that full contract is met.
 This is Workstream B work with the same owner (Charlie Cheever, with agent
 implementation support) and the same day-3 target as the Stage0 runner safety
 gate, and **2026-08-05 is the hard cutoff and lab-exception expiry in every
-activation state**. Until it lands, Tier 3 stock-KMI runs are permitted **only**
-as named, attended, expiring, non-credit diagnostics that have satisfied the
-execution-rights determination and signature-policy limits; being attended and
-non-credit does not by itself authorize a run.
+activation state**. Until it lands, **no Expose-side Tier 3 stock-KMI module
+insertion runs at all**: module insertion mutates kernel state and is
+write-capable, and the Workstream B freeze below bars new write-capable phone
+payloads until the Tier 3 fail-closed changes are implemented and tested. The
+only permitted pre-hardening device work is the instrumented-stockcert oracle
+(stock Android, no Expose-side module insertion) and the passive bus-side
+observation. No Expose-side stock-KMI run may satisfy any LLP 0120 outcome
+before hardening.
 
 The near-miss provisional state is identical to LLP 0137's and triggers on the
 **same condition**: the full pinned LLP 0120 D6 contract satisfied on one
@@ -183,8 +187,11 @@ The reset is complete only when all of the following are recorded:
    environment. The visible backend runs in one separately named and documented
    supported Linux desktop environment.
 3. Write-capable Stage0 payloads pass a machine-checked safety contract before
-   packaging, and the Tier 3 stock-KMI fail-closed contract is met before any
-   stock-KMI phone run earns D6 credit (2026-08-05 hard cutoff).
+   packaging, and the **full pinned Tier 3 stock-KMI fail-closed contract**
+   (identity tuple with parameters/selectors, two durable evidence sinks with
+   safe-halt, global autoload seal with a real-autoload negative test, runtime
+   firmware integrity, preserved `MODULE_SIG_PROTECT`) is met before any
+   Expose-side stock-KMI insertion or D6 credit (2026-08-05 hard cutoff).
 4. One root verification command runs in CI and reports actionable failures.
 5. The README points to `docs/current-state.md`, and that page names the next
    gate for each active workstream, its owner, next actions, and pivot date.
@@ -346,13 +353,19 @@ end of day 3:
 11. Add parser and policy fixtures for truncation, overflow, failed
    prerequisites, malformed numbers, forbidden paths, and partial writes.
 12. **Tier 3 stock-KMI fail-closed deliverable** (see the precondition section
-    above): implement the pinned LLP 0137 Stock-KMI kernel-module contract —
-    multi-root necessity-audited allowlist, pre-load identity verification,
-    fail-closed module-load abort with a proven pre-module evidence sink, the
-    module-load negative-test suite, and preserved `MODULE_SIG_PROTECT`. Owner:
-    Charlie Cheever with agent implementation support; at most four person-days
-    (mostly bench); **day-3 target, 2026-08-05 hard cutoff**. Until it lands, no
-    stock-KMI phone run earns D6 credit in any activation state.
+    above): implement the pinned LLP 0137 Stock-KMI kernel-module contract in
+    full, **including without limitation** the multi-root necessity-audited
+    allowlist and loaded-union re-attestation, the pre-load identity tuple
+    (with module argument strings, effective parameters, and DT/cmdline
+    selectors), **two independent durable pre-module evidence sinks with
+    safe-halt when both fail**, the **global autoload seal**
+    (`kernel.modules_disabled=1` with a real-`request_module()` negative test),
+    the runtime firmware-integrity requirements, the full module-load
+    negative-test suite, and preserved `MODULE_SIG_PROTECT`. Owner: Charlie
+    Cheever with agent implementation support; at most four person-days (mostly
+    bench); **day-3 target, 2026-08-05 hard cutoff**. Until it lands, no
+    Expose-side stock-KMI module insertion runs and no stock-KMI phone run
+    earns D6 credit in any activation state.
 
 Longer-term decomposition of PID 1, device logic, and evidence backends waits
 until the D6 outcome is recorded. Immediate safety does not.
@@ -672,7 +685,11 @@ After the 2026-08-19 outcome is recorded:
 - append a concise outcome to this Plan and then mark it `Superseded` by the
   next execution plan or `Tombstoned` as a completed historical timebox. Use
   `Active` only if ongoing obligations remain here and will actually be kept
-  current. Do not leave it as an apparently current Draft.
+  current. Do not leave it as an apparently current Draft. **Guard:** in the
+  0138-only activation state this Plan is the sole carrier of the Tier 3
+  contract, so it may not be `Superseded` or `Tombstoned` while any Nothing
+  Tier 2–4 substrate remains in use unless an already-`Accepted` successor
+  carries the full pinned contract and remaining dated obligations.
 
 ## Acceptance checklist
 

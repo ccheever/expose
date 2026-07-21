@@ -312,13 +312,19 @@ stricter bar than Reference — and note "Reference"/"Supported" name different
 things in 0059 and 0104). A device carrying labels on several axes
 must satisfy the **union of their restrictions** (most restrictive wins), and
 commercial `product_bar_0104` maturity inherits every reference-phone
-substrate restriction. Not every combination is valid — 0059's support tiers and 0104's product bars
-both encode daily-driver maturity and supportability, so the acceptance change
-must include an **admissibility/mapping table** between `support_tier_0059` and
-`product_bar_0104` (which pairings are valid, which are contradictions) rather
-than asserting an unrestricted Cartesian product. 0059, 0089, and 0104 use
-overlapping words for these axes and are pinned or reconciled atomically at
-close-out.
+substrate restriction. Not every combination is valid. The admissibility mapping between
+`support_tier_0059` and `product_bar_0104` is:
+
+| `support_tier_0059` | Admissible `product_bar_0104` | Notes |
+| --- | --- | --- |
+| Community | none required (Bar A optional) | community-supported; no commercial bar |
+| Basic | none required | boot+display+touch+WiFi only; below Bar A |
+| Supported | Bar B plus minimum Bar C | 0104's Supported/commercial is stricter than Reference |
+| Reference | Bar A (Bar B/C as the device matures) | native-first per LLP 0089 |
+
+"Reference"/"Supported" name different things in 0059 (support tier) and 0104
+(product bar); the table above is the reconciliation, and 0059/0089/0104 are
+pinned or amended atomically at close-out to match it.
 An exception exits by reaching a more native tier or by demoting or retiring
 the device from the posture that disallows it. "Temporary" does not require
 pretending that every vendor dependency will eventually be rewritten.
@@ -366,8 +372,18 @@ sandbox. Every Tier 3 device therefore requires:
   been reduced this way, so relabeling the same broad set as "audited" without
   applying this test does not satisfy the contract;
 - kernel source commit, configuration, compiler, KMI symbol set, module hashes,
-  firmware hashes, and load order recorded in the build manifest — preferably
-  as a machine-readable manifest that LLP 0138's verification spine can check;
+  and load order recorded in the build manifest — preferably machine-readable
+  for LLP 0138's verification spine. **Module identity includes each module's
+  exact argument string and expected effective parameters** (e.g. the
+  `msm_drm.ko dsi_display0=qcom,mdss_dsi_rm69260_...` selector, whose loss
+  silently selected the wrong panel — display-path doc ~line 1206), the
+  relevant bootconfig/cmdline/DT selectors, and the expected readable
+  `/sys/module/*/parameters/*` values; the same open fd is hashed and loaded.
+  **Firmware integrity is runtime, not build-time only:** an immutable,
+  manifest-bound firmware store backs every load, runtime `request_firmware()`
+  requests (including late/asynchronous ones) are inventoried, and userspace
+  firmware fallback is disabled or mediated. Negative tests cover missing,
+  altered, late-requested, wrong-option, and wrong-effective-parameter cases;
 - source, license, provenance, and redistribution classification for every
   module and firmware input;
 - fail-closed behavior when the KMI, module, firmware, or stock-build identity
@@ -486,10 +502,23 @@ write-capable**, so any Tier 3 stock-KMI run before the deliverable lands is
 permitted only as a **narrow, expiring lab exception** — named, attended,
 non-credit, having satisfied the Gate A-0 execution-rights determination and
 the signature-policy limits, with a defined recovery posture and evidence
-labeling. Such runs can never satisfy a D6 outcome, and the exception expires
-when the deliverable lands or on 2026-08-05, whichever is first. LLP 0138's
-Workstream B write-capable-payload freeze is read consistently: kernel-state
-mutation counts as write-capable.
+labeling. Such runs can never earn a **creditable substrate outcome (outcome 1
+or 2)**; where a run separately meets the full LLP 0120 contract, its
+`llp0120_outcome` may still record *D6 achieved* under the near-miss clause,
+with credit withheld in `substrate_disposition`/`hardening_status`. The
+exception expires when the deliverable lands or on 2026-08-05, whichever is
+first.
+
+**However — no Expose-side Tier 3 stock-KMI module insertion happens before the
+hardening deliverable lands.** Module insertion mutates kernel state and is
+write-capable, and LLP 0138's Workstream B freeze bars new write-capable phone
+payloads until the Tier 3 fail-closed changes are implemented and tested; the
+freeze wins. The only permitted pre-hardening device work is therefore the
+**instrumented-stockcert oracle** (which boots stock Android and performs no
+Expose-side module insertion) and the **bus-side observation** (passive) — the
+two native candidates below. This makes the lab exception effectively empty for
+Expose-side Tier 3 insertion, which is the safe reading given the current
+fail-open loader; it does not license attended Expose-side module insertion.
 
 **Priority when deliverables collide:** LLP 0138's Stage0 safety gate and
 this Tier 3 hardening outrank Gate A island prerequisites, and the host
@@ -737,7 +766,14 @@ limited to **Gate B0 non-credit reconnaissance**.
 
 The broker is the **sole kernel-facing ioctl submitter**; the island produces
 only a typed, bounded mechanism request (a state-machine IR), never a raw
-ioctl. It is budgeted **outside the five-person-day spike cap**, as a
+ioctl. To close time-of-check/time-of-use races, the broker **deep-copies every
+nested or pointer-bearing payload into broker-owned memory under a canonical
+schema before validation**, checks all nested lengths and offsets, and never
+lets an island-owned pointer or mutable control structure remain kernel-visible
+between validation and submission; mutation-race and nested-payload fuzz tests
+are required. This userspace isolation contains **vendor userspace only** — it
+does not contain Tier 3 kernel modules, which remain in the kernel TCB (see the
+TCB table below). It is budgeted **outside the five-person-day spike cap**, as a
 pre-Gate-B1 bounded support task under LLP 0138, and built record-first — but
 "record-first" refers to *enforcement of admitted operations*, not to the
 schema boundary. **Even stage 1 is default-deny at the typed-IR boundary**: an
@@ -769,8 +805,24 @@ brokered copy — Expose supplies a flattened raster, the broker copies it into
 a vendor-visible buffer, and only fences and status cross back — is an
 acceptable first design even though it costs a copy.
 
-**Display authority matrix.** The evidence says the missing display behavior is
-policy normally supplied by vendor userspace, so ownership must be assigned
+**Trust boundaries (TCB).** These are distinct and must not be conflated:
+
+| Layer | What it is | Containment |
+| --- | --- | --- |
+| Tier 3 stock-KMI modules | Vendor code in kernel context | **In the kernel TCB — not containable by any userspace sandbox.** Governed only by the fail-closed load contract, identity pinning, and taint recording |
+| Digest-pinned artifacts (unlocked lab boot) | Modules/firmware verified against the manifest | Artifact **consistency**, not adversarial integrity or authenticated boot |
+| Vendor-island userspace | The compatibility process | Contained by the broker + minimum profile; holds no real DRM fd |
+| Product promotion | Reference/Supported eligibility | Separate decision; a lab D6 authorizes none of it |
+
+**Display authority matrix.** The **hypothesis** — not established fact — is
+that the missing display behavior is policy normally supplied by vendor
+userspace; the display record shows accepted KMS/DSI/rail/kickoff with missing
+frame accounting but does not localize the cause to userspace (it asks the
+next test to name a source-informed side effect). The two native candidates
+must produce evidence distinguishing a vendor-userspace cause from a
+kernel/DT/firmware/secure-world one before the island earns schedule credit
+(this is the Gate A candidate-capsule and the secure-world cancel gate).
+Assuming the hypothesis holds for design purposes, ownership is assigned
 operation by operation, not by slogan:
 
 | Operation | Owner |
@@ -919,8 +971,15 @@ on it. Acceptance is **mechanically gated**: the acceptance note must populate,
 and a checklist item must validate, (a) the exact final LLP 0137 commit/blob
 and the "Stock-KMI kernel-module contract" section heading that LLP 0138 pins,
 (b) that this equals the commit actually being accepted, and (c) the exact
-LLP 0120 blob; acceptance fails if any pin is absent or a named heading does
-not exist. The acceptance change must also **atomically add dated authority
+LLP 0120 blob. To avoid a self-referential pin (the accepted commit cannot
+contain its own hash), acceptance is **two-step**: first commit the content
+with a placeholder, then record the resulting commit/blob hashes in an
+**annotated git tag** (or a separate acceptance-record file) that both
+documents reference; the pinned section is additionally identified by a
+canonical digest of its heading + body so a later edit is detectable.
+Acceptance fails if any pin is absent, a named heading does not exist, or a
+section digest mismatches. LLP 0134's imported safety rules are pinned the same
+way (exact sections/blob) rather than as a living reference. The acceptance change must also **atomically add dated authority
 notes** to LLP 0002, LLP 0016, LLP 0059, LLP 0039 (its out-of-tree-module
 caution is exceptioned here), LLP 0089 (the display island is a named
 departure from its display-stays-native recommendation, not an instantiation
@@ -1066,11 +1125,15 @@ replay — with the island apparatus authorized-but-contingent behind them.
 this section and the activation matrix elaborate the reasoning; when recording
 the 2026-08-19 outcome, this table is followed mechanically and the
 pre-registered outcome record is structured as exactly these fields. Read
-top-to-bottom; the first matching row governs.
+top-to-bottom; the first matching row governs. **Acceptance timing is resolved
+first, by the activation matrix (authoritative), not by this table:** if the
+activation matrix leaves this Decision inoperative (never accepted, or
+0138-only), stop — record per the matrix. Only if the matrix makes the
+2026-08-19 gate operative (full dual acceptance on time, or the native-only
+obligation under 0137-only / late dual acceptance) do the rows below apply.
 
-| Observable facts on 2026-08-19 | `llp0120_outcome` | `substrate_disposition` | `hardening_status` | Recorded outcome + obligations |
+| Observable facts on 2026-08-19 (gate already operative per activation matrix) | `llp0120_outcome` | `substrate_disposition` | `hardening_status` | Recorded outcome + obligations |
 | --- | --- | --- | --- | --- |
-| Neither 0137 nor 0138 Accepted by 2026-07-27 | — | — | — | Decision inoperative; existing guidance governs; tombstone per activation matrix |
 | Full LLP 0120 D6 met natively, Tier 3 hardening met | D6 achieved | Expose-native-userspace | met | **Outcome 1**; Nothing stays primary bootstrap; pre-Bar-A, 2026-09-02 successor for bars |
 | Full LLP 0120 D6 met natively, Tier 3 hardening outstanding | D6 achieved | Expose-native-userspace | outstanding | **Provisional (near-miss)**; 7-day tail → outcome 1 if hardening lands+revalidates, else outcome 3; host schedule-driving now |
 | Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
@@ -1321,6 +1384,32 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r13):** revised after round 10 of dual-model review (both
+  reviewers NOT READY, agreeing on a pre-hardening-D6 contradiction introduced
+  by r12; artifacts in `llp/reviews/`). Fixed all three blocking items: the
+  pre-hardening lab-exception sentence no longer says "cannot satisfy a D6
+  outcome" but "cannot earn a creditable substrate outcome (1 or 2)," with
+  `llp0120_outcome = D6 achieved` reachable only via the near-miss clause; the
+  outcome decision table now defers acceptance-timing to the activation matrix
+  (authoritative) and no longer mis-selects "inoperative" for a late
+  acceptance; and the permit/prohibit conflict is resolved safely — **no
+  Expose-side Tier 3 stock-KMI module insertion happens before the hardening
+  deliverable lands** (module insertion is write-capable and the Workstream B
+  freeze wins), so pre-hardening device work is limited to the stockcert oracle
+  and passive bus-side observation, mirrored in LLP 0138. Material fixes: the
+  Tier 3 identity tuple now includes each module's argument string, effective
+  `/sys/module` parameters, and bootconfig/cmdline/DT selectors, plus runtime
+  firmware integrity (immutable manifest-bound store, request inventory,
+  mediated fallback, negative tests); the display-authority premise is stated
+  as an unestablished hypothesis requiring evidence that distinguishes a
+  vendor-userspace cause from kernel/DT/firmware/secure-world; the broker adds
+  canonical-serialization deep-copy to close pointer/TOCTOU races, with a TCB
+  table separating vendor-userspace containment from kernel-TCB Tier 3 code;
+  the LLP 0059↔0104 admissibility mapping is written inline (deferral removed);
+  a two-step / annotated-tag pin procedure closes the self-referential-pin
+  cycle and pins LLP 0134 sections; and LLP 0138 mirrors every critical Tier 3
+  invariant in Workstream B item 12 and success criteria and gains its own
+  tombstone guard.
 - **2026-07-21 (r12):** revised after round 9 of dual-model review (Codex
   reviewed r11 NOT READY while Fable reviewed r11 READY; artifacts in
   `llp/reviews/`). Fixed Codex's blocking technical defect: the module-autoload
