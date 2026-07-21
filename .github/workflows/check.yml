@@ -12,6 +12,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        # Full history: the acceptance-pin validator resolves recorded content
+        # commits (e.g. the LLP 0137/0138 acceptance commit) that a shallow
+        # clone would omit.
+        with:
+          fetch-depth: 0
 
       - name: Install shellcheck and pytest
         run: |
