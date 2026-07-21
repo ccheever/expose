@@ -1,5 +1,16 @@
 # D6 Fleet Board
 
+> **SUSPENDED 2026-07-21** (LLP 0138 acceptance, checklist item 9 —
+> control-plane conversion). The pre-reset "Proposed Phone Runs" queue below
+> is suspended; no run listed here is authorized. Pre-existing write-capable
+> artifacts — including N-CLEAR ladder `014` — are frozen pending the
+> Workstream B safety gate, and the first reset-window N-CLEAR run requires a
+> fresh read-only admission record plus an LLP 0138 experiment packet (see
+> `docs/d6-fleet/n-clear-errno13-root-cause-and-014-packet.md`). During the
+> reset, routing authority is LLP 0138 and live program state is
+> `docs/current-state.md`; this board is historical until replaced by the
+> structured experiment manifest.
+
 Updated: 2026-05-11T09:11:53Z
 Operator status: p-green-diagnostic-a-ready-for-topology-confirmation/n-silver-known-host-low-speed-idle-polling-repeat-needed
 

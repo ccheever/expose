@@ -10,7 +10,9 @@
 
 > **Accepted 2026-07-21.** Owner approval: Charlie Cheever, by direct
 > instruction to execute LLPs 0137/0138 (2026-07-21). Acceptance-checklist
-> confirmations (all nine items), pins (mode i, dual acceptance, on time), the
+> confirmations (all ten items — item 9, the fleet control-plane conversion,
+> executed same-day via the dated correction in the acceptance record), pins
+> (mode i, dual acceptance, on time), the
 > absolute day mapping (day 1 = 2026-07-21; day-3 gate <= 2026-07-23; day-7
 > gate <= 2026-07-27; 2026-08-05 stock-KMI cutoff; window end 2026-08-19;
 > reproduction tail closes 2026-08-26), the write-capable-payload freeze, the
@@ -175,7 +177,7 @@ implementation:
   without a schema, fail-fast default, or direct regression suite.
 - There is no root build/test command or tracked CI configuration.
 - The pre-reset audit, before LLPs 0137 and 0138 were drafted, found 136 primary
-  documents, of which 116 were Draft. All 69 RFCs were Draft, while stale links
+  documents, of which 116 were Draft. All 70 RFCs were Draft, while stale links
   and `@ref` annotations weakened the intended code-to-rationale chain.
 
 The problem is therefore not missing activity. It is the lack of a small,
