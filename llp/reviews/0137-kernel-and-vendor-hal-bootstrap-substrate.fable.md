@@ -712,3 +712,90 @@ The document's direction, honesty, safety posture, and factual accuracy are exce
 - The C1 ordering gap and C2 deadline-default/classification gaps confirmed by inspection of r5's text. ✔
 
 No decisive factual claim in the final emission was found to be incorrect.
+
+## Round 6 — 2026-07-20
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the same orchestrating `llp-super-refine` session; session-inherited reasoning effort
+- **Date:** 2026-07-20
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r6, commit `332b358`
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief as prior rounds, with the independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings. Given the established stock-config fact (missing PID_NS/CGROUP_PIDS/CFS_BANDWIDTH) as background rather than re-verifying the out-of-repo file.
+
+### Verbatim review
+
+Here is my review.
+
+---
+
+# Independent Review — LLP 0137: Kernel and Vendor HAL Bootstrap Substrate (r6, commit 332b358)
+
+## 1. Overall assessment
+
+This is an unusually rigorous and self-aware Decision. Over five review rounds it has grown into a ~1200-line document that legalizes a bounded Android-derived bootstrap substrate for one device (Nothing 4a Pro) and one display-island spike, inside a hard 2026-08-19 timebox, while re-anchoring "mainline" as a destination rather than a per-image prerequisite. The central move — separating **product architecture** from **bootstrap substrate**, ranking dependencies into four tiers, and gating any vendor execution behind staged admission gates and an operation-mediating broker — is sound and materially better than the undated, trigger-based drift it replaces. I verified its factual claims against the documents it cites (0001, 0002, 0004, 0011, 0016, 0039, 0059, 0089, 0091, 0104, 0114, 0117, 0118, 0120, 0122, 0133, 0134, 0136, 0138, and the Nothing display-path doc) plus the actual stage0/initramfs/kernel-build code. **Every load-bearing cross-document claim I checked is accurate**, including subtle ones the document deliberately hedges (e.g., that the display-path doc's summary describes runs 103/104 only as all-plane pre-null pruning while the run-104 state-drop and the run-121/122 fd-close observations live in LLP 0120's D3 run log — confirmed at 0120 lines 624/634/636; the num_bl_frames SDE-counter closure at 0120:720; the stock GKI's missing PID-namespace/cgroup controls; the fail-open stage0 module loader; the source-kernel build defaulting to `DISABLE_MODULE_SIG_PROTECT=1`). This is a document that has earned trust on its facts.
+
+The strongest thing about it is intellectual honesty: it states plainly (Aggregate budget honesty; Dated closure and pivot gate) that the island spike is "close to structurally foreclosed as written," that Gate A conversion is the expected path, and that outcome 3 (host pivot) is the anticipated default. It refuses to let a compliant island D6 restart Nothing's product schedule (outcome 2 inherits outcome 3's scheduling). That anti-motivated-reasoning discipline is exactly what a Decision this emotionally and financially loaded needs.
+
+The weaknesses are the mirror image of that honesty. First, the document authorizes a large, elaborate machine (gates A/B0/B1/C, the broker, the authority matrix, ~19+ person-days) for an outcome it expects not to occur — a proportionality question it surfaces but does not fully answer. Second, and more concretely, its own safe operation is conditioned on a **heavy, not-yet-written co-acceptance bundle** (Tier 3 incorporation into 0138, 0120 git-pinning, authority notes on 0002/0016/0059/0133, schedule-to-date mapping, near-miss mirroring). Until that bundle exists and is verified, at least one activation cell leaves kernel-context vendor modules running under a fail-open loader with no hardening. These are resolvable, but they are open today.
+
+## 2. Strengths (with citations)
+
+- **Product/substrate separation and the tier ladder** (Terminology; Permitted substrate tiers). The four-tier ranking plus the explicit statement that tier order ranks "Android-architecture entanglement and migration distance, not security exposure" — and that a Tier 3 kernel module can be a *worse* attack-surface risk than a Tier 4 sandboxed binary — is a genuinely subtle, correct point that most compat-boundary designs get wrong.
+- **Staged admission gates that dissolve the circularity** (Vendor-island admission gates). Splitting Gate B into B0 (any vendor execution, non-credit) and B1 (creditable) and making Gate A fully static resolves the "conformance-before-existence" paradox cleanly. The "no vendor code executes during Gate A" invariant is crisp.
+- **Record-first broker and stock-side oracle** (Interface and isolation contract; native candidates a/b). The pass-through trace oracle → compiled-allowlist staging, and collecting the initial trace *stock-side* via the instrumented-stockcert kernel (0114's `bootimg-stockcert-001` + `bootimg-modsigdiag-001`, both verified real) so that no vendor code runs under Expose at all, is the best idea in the document. It carries native-migration value regardless of island outcome.
+- **The single no-bypass DRM topology** (Enforcement; Display authority matrix). "The broker holds every real DRM primary/lease fd for its lifetime; handoff is an in-broker permission transition, never an fd transfer; a lease fd is a real fd and is never given to the island; broker death fails the island closed" is exactly the right containment invariant, and it is backed by the recorded fd-close state-release evidence (0120:634/636).
+- **Operation-by-operation display ownership** (Display authority matrix) rather than a slogan, with panel-init/power/backlight assigned to the island as bounded mechanism-policy while composition, timing, page-flip scheduling, and DRM master stay with Expose — and honestly labeled as an exception to LLP 0089 (verified: 0089:186 "Reference: native-only for critical subsystems," and 0089's must-stay-native list includes display ownership and display timing policy).
+- **Evidence discipline** (Conformance suites). Correctly retiring `num_bl_frames` as a universal pass condition per 0120's static SDE-counter closure, and treating engine-state readouts as path-specific diagnostics, prevents the suite from baking in an invalid invariant.
+- **Honest expected-value framing** (Aggregate budget honesty; the outcome-3-default statements). The document tells the accepting authority the spike will probably not run, so the timebox is bound with eyes open.
+
+## 3. Concerns
+
+**C1 — [Material, safety+coherence] The 0138-only activation cell permits unhardened kernel-context vendor-module execution, and the fix is named but not written.**
+Evidence: The activation matrix row "Not accepted / Accepted" says "LLP 0138's native-only closure rules govern… Known gap: LLP 0138 does not independently carry the Tier 3 fail-closed contract." The Tier 3 section concedes "an unaccepted document cannot bind that path, and LLP 0138 as drafted does not independently adopt this contract." I confirmed this against 0138 directly: its line 48 allows "Expose-native-userspace research… including Tier 3 stock-KMI modules" with no fail-closed precondition. Meanwhile the code is fail-open today (verified: `load_stage0_vendor_modules()` counts failures and continues boot; initramfs treats missing dep-closure as a warning; source build defaults to disabling `MODULE_SIG_PROTECT`). So if only 0138 is accepted, Tier 3 modules can load in kernel context with taint, no manifest verification, and no fail-closed behavior — the precise hazard 0137's Tier 3 contract exists to prevent.
+Resolution: The pre-drafted acceptance change must actually incorporate the Tier 3 fail-closed precondition into LLP 0138 (or make 0138 deny Tier 3 D6 credit on its own authority) **before** either document is accepted, and this review should not treat the gap as closed until that 0138 edit text exists and is verified. The document asks for this ("Closing that gap requires LLP 0138 to incorporate the precondition…"); it just hasn't been produced.
+
+**C2 — [Material, decision quality / proportionality] The document builds a large island apparatus for an outcome it expects to be structurally foreclosed, and does not decisively answer why that apparatus (as opposed to its persistent core) should be accepted now.**
+Evidence: Aggregate budget honesty concedes ~19 person-days "before counting the source-kernel config delta and full requalification that Gate A item 8 now requires… which alone can rival the rest," inside "at most nine calendar days between the latest acceptance date and the Gate A conversion date," concluding the spike is "close to structurally foreclosed as written" with Gate A conversion "the expected path." Option D admits pivoting now "may be the right final result." The value the document claims for the machinery is real but mostly *native* (Tier 3 legalization/truth-telling; the trace-oracle/broker's native-migration value; pre-deciding the valuable-result disposition). The genuinely-needed, persistent items are separable from the expiring spike machinery — the document's own "What expires versus persists" paragraph draws exactly that line.
+Resolution: Either (a) strengthen the positive case that the spike apparatus earns its complexity given the stated near-zero probability (e.g., quantify the value-of-information such that even an expected-to-convert slot is worth pre-authorizing), or (b) restructure so the persistent core (terminology, tier vocabulary, Tier 3 contract, provenance rules, dated pivot) is the Decision and the spike is a clearly-bounded appendix/spike-plan — accepted in the same atomic change, which preserves the atomicity the document wants (see C3).
+
+**C3 — [Minor→material, coherence] The "must be one whole document for atomic acceptance" justification conflates atomic *acceptance* with single-*document* structure.**
+Evidence: Scope and document type argues the material "is deliberately kept whole because the timebox only binds if the substrate legalization, the security/broker boundary, and the dated pivot are accepted **atomically** — splitting them invites partial acceptance." But the activation matrix already defines and handles multiple partial-acceptance states across 0137/0138, and acceptance changes routinely bind multiple documents at once (the document itself demands an atomic multi-document acceptance bundle touching 0002/0016/0059/0133/0120/0138). Atomic acceptance therefore does not require a single 1200-line artifact; a Decision + a bounded spike-plan accepted in one change would bind identically.
+Resolution: Either accept the whole-document form explicitly on cognitive-load-for-a-solo-operator grounds (a legitimate but different rationale), or split per C2(b). If kept whole, drop the atomicity argument for the whole-document choice since it does not actually support it.
+
+**C4 — [Material, feasibility] The blocker-location risk (Open Q2) could foreclose not just the island but outcome 1, and the document does not make "secure-world-held ⇒ cancel the spike" an explicit disproof gate.**
+Evidence: Open Q2 asks whether the missing frame-done/retire latch is "held behind TrustZone/hypervisor-mediated state (hw-fence, Cesta SCC) that a vendor island also could not arm." The display-path evidence repeatedly shows accepted commits with `sde_cesta_0/status … dsi0 en:0`, `hw_fence_status` not advancing, and `CTRL_ENGINE=OFF` after commit — consistent with a secure-world or firmware-vote dependency. If the answer is secure-world, then a normal-world vendor island cannot arm it either, so the entire spike is not merely convertible but *pointless*, and even native outcome 1 may be unreachable on this device.
+Resolution: Make the two native candidates (bus-side observation; instrumented-stockcert oracle) an explicit *precondition disproof* — if their pre-registered matrix localizes the missing operation to secure-world/firmware, the island slot is cancelled outright (not converted to reconnaissance) and the record notes outcome 1 is also at risk.
+
+**C5 — [Minor, decision quality] Governance concentration is disclosed but structurally unmitigated.**
+Evidence: Costs and risks states "author, project owner, and accepting authority are currently the same person, and the multi-model review loop is the only independent check." This Decision revises the **Active** LLP 0016 (verified: 0016 Status Active, line 30 "primary bring-up and shipping target").
+Resolution: Not blocking and largely inherent to the project, but the dated defaults are the only backstop; consider naming an explicit external checkpoint (even a single named second reader) for the 2026-08-19 outcome record, since that is where motivated reasoning would do the most damage.
+
+## 4. Suggestions (non-blocking)
+
+- **Invert the island framing to lead with native value.** Given C2, present the broker/trace-oracle and stockcert oracle primarily as native-migration tooling that *also* gates an optional island, rather than island machinery that happens to have native value.
+- **Add a one-page operative summary.** Extract the binding dates (2026-07-27, 2026-08-05, 2026-08-19, 2026-08-26, 2026-09-02), the collision-priority rule, and the per-task person-day ceilings into a single front-matter table.
+- **Pre-draft and attach the acceptance bundle now.** Doing it is the cleanest way to close C1 and to expose any hidden schedule collision between 0138's relative "day 7" and the absolute 2026-08-05 conversion date before acceptance.
+- **State the num_bl_frames guidance once, canonically.**
+- **Name the second-operator artifact path as a hard Gate C dependency, not only Gate B0.**
+
+## 5. Open questions
+
+1. Does the 0138 co-acceptance edit exist in draftable form, and does it carry the Tier 3 fail-closed contract (or deny Tier 3 D6 credit) under 0138-only acceptance? (C1.)
+2. Is a candidate capsule nameable at all? (Gate A item 2 / Open Q1.)
+3. Is the blocker secure-world-held? (C4/Open Q2.)
+4. Given the honest expected-value, is the right decision Option C or Option D?
+5. Can `CONFIG_MODULE_SIG_PROTECT=y` admit the full D6 display closure plus Expose's own helper modules?
+6. Does the Gate A item-8 config delta plus full requalification fit the window at all?
+
+## 6. Readiness verdict
+
+VERDICT: NOT READY
+
+The document is factually accurate, internally coherent, and exceptionally honest about its own odds — it is close to ready. But two material items remain open. First (C1), as the two drafts currently stand, the accepted-0138/unaccepted-0137 activation cell permits kernel-context vendor-module execution under a fail-open loader with none of the Tier 3 hardening, and the fix is *named but not written*. Second (C2/C3), the decision-quality case for authorizing the full island apparatus is not decisively made, and the "must be one document" atomicity argument does not actually support keeping the expiring spike machinery fused to the persistent core. Both are concretely resolvable: produce and verify the 0138 Tier 3 incorporation, and either strengthen the spike's value-of-information justification or split the persistent Decision from the bounded spike-plan while accepting both in one atomic change. Once C1's edit exists and C2/C3 are addressed, I would move to READY.
+
+### Orchestrator verification notes (round 6)
+
+- C1 confirmed against LLP 0138 (line 48 permits Tier 3 stock-KMI modules with no fail-closed precondition) and the fail-open code (verified in prior rounds). The resolution — actually writing the Tier 3 incorporation into LLP 0138 — is applied in r7 rather than promised. ✔
+- C3 is correct: atomic multi-document acceptance is routine, so "atomicity requires one document" does not hold; r7 re-grounds the whole-document choice on solo-operator cognitive-load and drops the atomicity claim. ✔
+- C2/C4/C5 confirmed by inspection; addressed in r7 (VoI paragraph, secure-world cancel-not-convert gate, named external reader for the outcome record, Gate C second-operator dependency). ✔
+- All cross-document/code claims restate prior-round verifications; no new decisive claim found incorrect.

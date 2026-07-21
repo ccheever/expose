@@ -50,12 +50,17 @@ LLP 0001 process, and reusing a vendor island elsewhere requires its own
 Decision. Writing that RFC is named follow-up work, not something this
 Decision performs. Reviewers have repeatedly noted that this document mixes
 Decision, Spec, and Plan material and exceeds LLP 0001's ~800-line split
-threshold; it is deliberately kept whole because the timebox only binds if the
-substrate legalization, the security/broker boundary, and the dated pivot are
-accepted **atomically** — splitting them invites partial acceptance of exactly
-the kind this Decision exists to prevent. The persistent Spec-like content is
-extracted into the standing RFC at close-out (see the expires-versus-persists
-note below), not now.
+threshold. Atomic *acceptance* does not require a single document — this
+Decision already demands an atomic multi-document acceptance bundle across
+0002/0016/0059/0120/0133/0138, so a split Decision-plus-spike-plan could bind
+identically. It is nonetheless kept whole for a different, honest reason:
+under the acknowledged single-operator governance, one reader executing this
+under deadline is better served by one coherent artifact than by three
+cross-referencing ones, and the expiring spike machinery is only legible
+against the persistent tier/contract vocabulary it sits in. At close-out the
+persistent core (terminology, tier vocabulary, Tier 3 contract, provenance
+rules) is extracted into the standing RFC (see the expires-versus-persists
+note below); until then it stays fused.
 
 What expires versus persists: the spike authorization, admission gates,
 activation matrix, and window machinery **expire on 2026-08-19** (surviving
@@ -201,6 +206,21 @@ evidence. A final bounded attempt has positive expected value **conditional on
 a concrete candidate capsule existing** — the Gate A conversion date below
 makes that condition self-enforcing; an unbounded attempt does not have
 positive expected value either way.
+
+**Why authorize the full apparatus if the spike is expected to convert?**
+Because the value of authorizing it now is mostly not the spike. The gates,
+broker, and authority matrix are the *disproof* machinery: they let the two
+prioritized native candidates (bus-side observation, stockcert oracle) run
+first and, if they localize the blocker to secure-world/firmware, cancel the
+island outright with the decision already made — no renegotiation under
+deadline. The broker's record-first trace oracle and the stockcert oracle
+have native-migration value that survives outcome 3 entirely. And
+pre-authorizing the island now, with a self-converting slot, permanently
+closes the "we never really tried the island" reopening argument at a cost
+bounded by the conversion date. That bundle — cheap disproof, reusable native
+tooling, and a closed reopening argument — is worth the pre-authorization even
+at the near-zero spike probability the budget honesty concedes. This is the
+positive value-of-information case; Option D would forgo it.
 
 ## Decision
 
@@ -357,12 +377,15 @@ default.
 
 This contract is unconditional **in every state where this Decision is
 operative** — LLP 0138's native-only mode under dual or late acceptance does
-not waive it. One activation cell is honestly outside this Decision's power:
-if this Decision is not accepted and LLP 0138 is, an unaccepted document
-cannot bind that path, and LLP 0138 as drafted does not independently adopt
-this contract. Closing that gap requires LLP 0138 to incorporate the
-precondition or deny Tier 3 D6 credit on its own authority; the acceptance
-requirements below record that request so the co-acceptance change resolves
+not waive it. One activation cell — this Decision not accepted, LLP 0138 accepted — is
+outside this Decision's own power to bind, since an unaccepted document binds
+nothing. That gap is now closed on the other side: **LLP 0138 independently
+adopts this same Tier 3 fail-closed precondition** in its "Tier 3 stock-KMI
+fail-closed precondition" section, on its own authority and with the same
+owner and day-3 target, so no activation cell permits unhardened
+kernel-context vendor-module D6 credit. The two clauses are written to be
+identical in substance; the acceptance requirements below still verify the
+co-acceptance change keeps them aligned so no gap reopens
 it rather than discovering it on 2026-08-19. Existing diagnostic artifacts
 may continue to run before the deliverable lands as a **narrow, expiring lab
 exception**: attended, non-credit runs only, which can never satisfy a D6
@@ -509,7 +532,11 @@ text, physical-keyboard echo, command execution, persistence across reboot and
 power cycle, documented recovery, same-device evidence, and non-operator
 reproduction) — on one device with no cross-device composition. The
 non-operator reproduction requirement is why Gate B0's rights determination
-must address a second operator's lawful artifact path.
+must address a second operator's lawful artifact path — and, because counting
+outcome 2 depends on it, a lawful second-operator artifact path is itself a
+hard Gate C dependency, not only a Gate B0 one. If none exists for this
+device, outcome 2 is unreachable regardless of engineering success, and the
+window should be planned as outcome-1-or-3 from the start.
 
 "Run enough Android until it works" does not pass these gates.
 
@@ -705,7 +732,7 @@ distinguish "the spike failed" from "the spike never had time to run."
 | --- | --- | --- |
 | Accepted by 2026-07-27 | Accepted by 2026-07-27 | Full effect: Tier 2/3 rules govern the Nothing lane, the one display-island spike is admissible through the gates above, and the 2026-08-19 outcome and pivot below bind |
 | Accepted | Not accepted | This Decision's tier declarations, Tier 3 contract, and terminology govern, **and the native-only 2026-08-19 outcome-recording obligation binds** (outcome 1 or outcome 3; no vendor-island execution). This prevents 0138's non-acceptance from restoring the undated drift this Decision exists to end |
-| Not accepted | Accepted | LLP 0138's native-only closure rules govern; no vendor-island execution. Known gap: LLP 0138 does not independently carry the Tier 3 fail-closed contract — see the Tier 3 section's binding note |
+| Not accepted | Accepted | LLP 0138's native-only closure rules govern; no vendor-island execution. LLP 0138 now **independently adopts** the Tier 3 fail-closed precondition (its "Tier 3 stock-KMI fail-closed precondition" section), so this cell no longer allows unhardened kernel-context vendor-module D6 credit |
 | Both accepted, but after 2026-07-27 | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move. Note: late acceptance of LLP 0138 first requires revising 0138's own miss-the-deadline tombstone rule |
 | Neither | — | Existing Accepted and Active guidance remains authoritative; this Draft cannot make its own non-acceptance binding. If this Decision misses acceptance, mark it `Tombstoned` as deferred or rejected, mirroring LLP 0138's rule |
 
@@ -781,7 +808,12 @@ narrow or obviate the island:
   any secure-world boundary signal — stating in advance which result raises
   or lowers which hypothesis. A result is dispositive against the island only
   if it shows the missing operation lies outside both userspace and the
-  proposed vendor mechanism (for example, secure-world-held state).
+  proposed vendor mechanism (for example, secure-world-held state). **If either
+  native candidate localizes the missing operation to TrustZone/hypervisor or
+  a firmware vote that a normal-world vendor island also could not arm, the
+  island slot is cancelled outright — not converted to reconnaissance — and
+  the record notes that outcome 1 itself is then at risk on this device.**
+  This makes the cheap disproof a hard gate on the whole spike.
 - **(b) An instrumented-stockcert kernel oracle.** LLP 0114 proved both a
   protected-signing source-built kernel that boots stock Android
   (`bootimg-stockcert-001`) and an instrumentation-patch vehicle
@@ -963,7 +995,10 @@ Decision allows an integration experiment.
 - Governance is concentrated: author, project owner, and accepting authority
   are currently the same person, and the multi-model review loop is the only
   independent check on this Decision. The dated gates and written defaults
-  above are designed so that concentration cannot silently extend the window.
+  above are designed so that concentration cannot silently extend the window,
+  and the 2026-08-19 outcome record — the point where motivated reasoning
+  would do the most damage — additionally requires review by one named
+  second reader before it is final.
 
 ## Relationship to existing LLPs
 
@@ -1077,6 +1112,23 @@ remains Draft.
 
 ## Revision history
 
+- **2026-07-20 (r7):** revised after round 6 of dual-model review (artifacts in
+  `llp/reviews/`). Closed the round-6 material safety gap substantively rather
+  than by promise: **LLP 0138 now independently adopts the Tier 3 fail-closed
+  precondition** (new "Tier 3 stock-KMI fail-closed precondition" section plus
+  acceptance-checklist item 8 and near-miss mirror), so the 0138-only
+  activation cell no longer permits unhardened kernel-context vendor-module D6
+  credit; updated this Decision's activation matrix row and Tier 3 binding note
+  to reflect the closed gap. Fixed the C3 coherence issue by dropping the
+  incorrect "atomicity requires one document" argument and re-grounding the
+  whole-document choice on single-operator cognitive load. Added the explicit
+  value-of-information case for authorizing the apparatus despite the expected
+  conversion (cheap disproof, reusable native tooling, closed reopening
+  argument). Made an adverse secure-world/firmware localization from the two
+  native candidates a hard **cancel-the-island** gate (not mere conversion),
+  noting outcome 1 is then also at risk. Named a required second reader for the
+  2026-08-19 outcome record, and made a lawful second-operator artifact path a
+  hard Gate C dependency (not only Gate B0).
 - **2026-07-20 (r6):** revised after round 5 of dual-model review (artifacts in
   `llp/reviews/`). Resolved the two round-5 blocking findings: made Gate A
   fully static (no vendor execution) and moved the executed brokerability

@@ -44,8 +44,37 @@ rejected and mark it `Tombstoned` rather than treating its fallback clauses as
 operative. Existing Accepted and Active guidance remains authoritative, and
 any change in product priority requires a separate owner action. Under LLP
 0137's dual-acceptance gate, no vendor-island userspace code is authorized;
-Expose-native-userspace research may continue under existing rules, including
-Tier 3 stock-KMI modules.
+Expose-native-userspace research may continue, including Tier 3 stock-KMI
+modules — but only subject to the Tier 3 fail-closed contract below, which
+this Plan adopts on its own authority so the requirement binds even in the
+activation state where this Plan is Accepted and LLP 0137 is not.
+
+### Tier 3 stock-KMI fail-closed precondition (independently adopted)
+
+Whether or not LLP 0137 is Accepted, no reset-window phone run that loads
+stock-KMI vendor kernel modules (LLP 0137's Tier 3) may earn a D6 credit under
+this Plan until the fail-closed module-load contract is met: a curated,
+necessity-audited allowlist; a pre-load identity tuple (kernel
+source/config/compiler/KMI, boot slot and boot-chain identity, module and
+firmware hashes, load order) verified before loading; fail-closed abort on
+manifest mismatch or allowlisted-module load failure, with durable failure
+evidence written through a proven pre-module sink before recovery; executable
+negative tests for identity mismatch, wrong-slot artifacts, missing
+dependency, load failure, read failure, signature-policy failure, and
+evidence-write failure; and module-signature protection preserved or a narrow
+written exception. This is Workstream B work with the same owner
+(Charlie Cheever, with agent implementation support) and the same day-3 target
+as the Stage0 runner safety gate. Until it lands, Tier 3 stock-KMI runs are
+attended, non-credit diagnostics only and cannot satisfy any LLP 0120 terminal
+outcome. If LLP 0137 is also Accepted, its fuller Tier 3 contract and 2026-08-05
+deliverable date govern and this clause is subsumed by it; the two are written
+to be identical in substance so no gap opens in any activation cell.
+
+Should a native display success be demonstrated before the deadline while this
+precondition is still outstanding, it is recorded as an LLP 0120 "Partial demo
+recorded and intentionally descoped" provisional state — "D6 technically
+demonstrated, Tier 3 hardening outstanding" — with a seven-calendar-day
+close-out gate, mirroring LLP 0137's near-miss clause so both documents agree.
 
 Human accountability is assigned as follows unless a dated revision names a
 replacement:
@@ -615,8 +644,11 @@ After LLP 0001 review artifacts are received and before changing this Plan from
 5. authorize the immediate write-capable-payload freeze;
 6. record either that LLP 0137 is already Accepted or included in the same
    acceptance change, or that this Plan is entering native-only mode with LLP
-   0137 non-operative; and
-7. include the dated LLP 0134 routing note in the same acceptance change.
+   0137 non-operative;
+7. include the dated LLP 0134 routing note in the same acceptance change; and
+8. confirm the Tier 3 stock-KMI fail-closed precondition above binds under
+   this Plan even in native-only mode, so no activation cell allows unhardened
+   kernel-context vendor-module D6 credit.
 
 The exact host foundation and provisional fallback hardware target are day-7
 deliverables with a default: choose the smallest proven host scaffolding that
