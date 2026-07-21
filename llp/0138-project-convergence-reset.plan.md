@@ -259,10 +259,15 @@ If D6 is achieved, complete `docs/d6-on-device-shell-demo.md` and perform the
 required non-operator reproduction. If it is not achieved, record the exact
 highest proven state and remove D6 from open-ended active execution.
 
-If both LLPs met the 2026-07-27 dual-acceptance gate, record one of the first
-three dispositions and the corresponding LLP 0137 outcome. Otherwise only the
-first or fourth disposition is eligible; doing so does not change LLP 0137's
-status or make its other provisions operative.
+If both LLPs met the 2026-07-27 dual-acceptance gate, any of the four
+substrate dispositions in the table below is eligible with its corresponding
+LLP 0137 outcome. Otherwise (native-only mode) the **compatibility-island**
+disposition is not available, but every *native* LLP 0120 outcome remains
+eligible — native D6 achieved, all permitted native lanes hard-walled, an
+intentionally descoped partial demo, or LLP 0120 superseded — as the last
+table row records; recording one does not change LLP 0137's status or make its
+other provisions operative. (The earlier phrasing "only the first or fourth
+disposition" was too narrow and is corrected here.)
 
 | Substrate disposition | Compatible LLP 0120 outcome |
 | --- | --- |
@@ -476,9 +481,12 @@ Accepted Decision replaces it.
 By 2026-08-19, write and accept a separate Decision that confirms or replaces
 the Community/developer default by choosing among:
 
-1. community self-install image;
-2. hybrid developer/reference batch plus flashable image; or
-3. supported/preloaded consumer device.
+1. a **host / developer-preview artifact only** (no phone target) — the branch
+   LLP 0137's outcome 3 pivot can require, and the default if no physical
+   target clears admission;
+2. community self-install image;
+3. hybrid developer/reference batch plus flashable image; or
+4. supported/preloaded consumer device.
 
 That Decision must name the required organization, not only the software. A
 supported device requires owners for kernel/device maintenance, display/GPU,

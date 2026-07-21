@@ -25,13 +25,16 @@ The proposed decision is:
    non-vendor implementation runnable on host or mainline-friendly hardware and
    exercised by a shared conformance suite; Android and vendor types must not
    leak through that boundary.
-5. If this Decision and LLP 0138 reach `Accepted` by 2026-07-27, the Nothing
-   Phone remains schedule-driving only through **2026-08-19**. By that date the
-   project must demonstrate a complete D6 path through either native hardware
-   policy or the smallest measured display compatibility island. If that D6
-   result is absent on 2026-08-19 after the dual-acceptance condition is met,
-   product development pivots to host execution, and Nothing becomes a research
-   target rather than a product prerequisite.
+5. The **compatibility-island** spike and its taxonomy require both this
+   Decision and LLP 0138 `Accepted` by 2026-07-27. The **dated pivot itself is
+   not island-dependent**: under full dual acceptance the 2026-08-19 gate
+   allows a native or a compliant-island D6, and under this-Decision-only
+   acceptance (activation matrix row 2) the native-only 2026-08-19
+   outcome-recording obligation still binds. Either way, if no qualifying D6
+   is recorded on 2026-08-19, product development pivots to host execution and
+   Nothing becomes a research target rather than a product prerequisite. The
+   activation matrix in "Dated closure and pivot gate" is authoritative for
+   each acceptance combination; this summary line defers to it.
 
 This is a bootstrap exception, not a decision to base Expose on Android or to
 adopt a general Halium-shaped shadow operating system.
@@ -278,14 +281,18 @@ distribution or shipping Decision.
 | Supported device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; Tier 3 must cover security, update, KMI, rights, and maintenance; Tier 4 is outside this ceiling and requires a Decision that explicitly revises it |
 | Reference device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; critical product backends remain native, and any exception must explicitly reconcile LLP 0089; Tier 4 is outside this ceiling |
 
-Posture labels are not a single ladder but three named axes:
-`substrate_class` (this table), `product_maturity` (LLP 0104's bars, where
-Supported/commercial is the stricter bar than Reference), and
-`support_commitment` (LLP 0059's tiers). A device carrying several labels
+Posture labels are three orthogonal axes, and the rows of *this* table are the
+`support_tier_0059` axis, not the substrate axis (the substrate axis is
+`substrate_tier` = Tiers 1–4 above). The three are: `substrate_tier` (Tiers
+1–4), `support_tier_0059` (LLP 0059's Community/Basic/Supported/Reference),
+and `product_bar_0104` (LLP 0104's Bars A/B/C, where Supported/commercial is
+the stricter bar than Reference — and note "Reference"/"Supported" name
+different things in 0059 and 0104). A device carrying labels on several axes
 must satisfy the **union of their restrictions** (most restrictive wins), and
-commercial maturity inherits every reference-phone substrate restriction.
-LLPs 0059, 0089, and 0104 use overlapping vocabulary for these axes and must
-be reconciled atomically at close-out.
+commercial `product_bar_0104` maturity inherits every reference-phone
+substrate restriction. The full Cartesian eligibility is mechanical; 0059,
+0089, and 0104 use overlapping words for these axes and are reconciled
+atomically at close-out.
 An exception exits by reaching a more native tier or by demoting or retiring
 the device from the posture that disallows it. "Temporary" does not require
 pretending that every vendor dependency will eventually be rewritten.
@@ -296,9 +303,27 @@ Tier 3 code executes in kernel context and cannot be protected by a userspace
 sandbox. Every Tier 3 device therefore requires:
 
 - an exact, dependency-closed, **necessity-audited** module allowlist with no
-  implicit broad autoload — the current 170-module Nothing closure is a
-  combined display/touch/GPU/etc. set (it includes, for example, fingerprint
-  support) and has not yet been audited down to what each subsystem needs;
+  implicit broad autoload. "Necessity-audited" is a defined test, not a label.
+  (1) Declare the function-specific **root modules** for the subsystem under
+  test (for D6 display: the DSI/panel/DRM/SDE roots), each with a written
+  rationale. (2) Model **all module source partitions as explicit roots** —
+  `vendor_boot`, `vendor_dlkm`, and `system_dlkm` — and resolve the dependency
+  closure across every one, recording build identity, partition, path, and
+  digest for each module; a module referenced by `modules.dep` but not found
+  in the *selected* ramdisk directory is a multi-root resolution gap to
+  resolve, **not** an assumed partition absence to hard-code around. (3)
+  Graph reachability is necessary but not sufficient for admission: any module
+  admitted as "necessary" (rather than merely dependency-closed) needs
+  empirical evidence — a runtime `request_module`/autoload observation or a
+  controlled leave-one-out (root or module removed, subsystem shown to fail).
+  (4) Track "dependency-closed" and "empirically necessary" as distinct
+  attributes; reject modules outside the closure; require the runtime loaded
+  set to equal the approved closure; and provide positive and negative
+  fixtures. The current 170-module Nothing closure is a combined
+  display/touch/GPU/etc. set (it includes, for example, `goodix_fp.ko`
+  fingerprint support — display-path doc lines 116/173/198) and has not yet
+  been reduced this way, so relabeling the same broad set as "audited" without
+  applying this test does not satisfy the contract;
 - kernel source commit, configuration, compiler, KMI symbol set, module hashes,
   firmware hashes, and load order recorded in the build manifest — preferably
   as a machine-readable manifest that LLP 0138's verification spine can check;
@@ -317,10 +342,12 @@ set against a later OTA or successor device.
 **Current implementation status, owner, and precondition.** The boot path in
 the repository does not yet meet this contract: the stage0 module loader logs
 and counts load failures but continues boot rather than failing closed; the
-initramfs build treats missing module-dependency closure as a warning (partly
-because stock `modules.dep` references modules absent from the partition, such
-as `pcie-pdc.ko` and `qcom_glink_spss.ko`, so naïve fail-closed behavior would
-break every boot until the allowlist is curated); and the source-kernel build
+initramfs build treats missing module-dependency closure as a warning (it
+warns-and-skips `modules.dep` entries not found in the *selected* ramdisk
+directory, e.g. `pcie-pdc.ko` and `qcom_glink_spss.ko` — which the multi-root
+audit must resolve against `vendor_dlkm`/`system_dlkm` rather than assume are
+absent from the device, since naïve fail-closed behavior would otherwise break
+every boot until the allowlist is curated); and the source-kernel build
 defaults to disabling module-signature protection even though LLP 0114's M5
 result (`bootimg-stockcert-001`) proved a protected stock-certificate path.
 Two clarifications on that result: preserving `CONFIG_MODULE_SIG_PROTECT`
@@ -340,7 +367,9 @@ This Decision carries the assignment itself rather than delegating it:
 deliverable: before the first reset-window phone run and no later than
 2026-08-05; budget: at most four person-days, mostly bench work that does not
 consume attended sessions.** The minimum in-window scope is: a curated
-allowlist with the known missing-from-partition set excluded at
+allowlist produced by the multi-root necessity audit above (modules absent
+from the selected ramdisk directory are resolved against the other partition
+roots, not hard-excluded as "missing from the partition") at
 manifest-build time; a defined pre-load identity tuple (kernel
 source/config/compiler/KMI identity, boot slot and boot-chain identity,
 module and firmware hashes, load order); manifest verification before module
@@ -400,23 +429,38 @@ hardening and Gate A cannot both land by 2026-08-05, the island slot converts
 outcome-1 candidates. This collision default is written here so it is not
 negotiated under deadline pressure.
 
-**Near-miss clause.** If a genuine display success is demonstrated before
-2026-08-19 but this precondition is not yet met, the 2026-08-19 record is
-LLP 0120's "intentionally descoped partial demo" in a named provisional
-state — "D6 technically demonstrated, Tier 3 hardening outstanding" — with a
-close-out gate of **seven calendar days**. Host execution becomes
-schedule-driving on 2026-08-19 regardless; the provisional tail determines
-only Nothing's recorded outcome, not scheduling. Conversion applies to **outcome 1 (native) only**, and requires the same
-artifact classes as a normal D6 record — run IDs, manifests, and
-negative-test output — landed and revalidated within the gate; absence of
-that complete record on day seven auto-converts the result to outcome 3 with
-no further action, matching the Gate A conversion-date pattern. An
+**Near-miss clause.** This clause is deliberately narrow: it triggers **only
+when the full pinned LLP 0120 D6 contract is satisfied on one device**
+(Expose PID 1 with no stock `/init`, visible built-in text, physical-keyboard
+echo, command execution, persistence across reboot and power cycle, documented
+recovery, same-device evidence, and non-operator reproduction) **and the sole
+thing outstanding is this Decision's additional Tier 3 hardening
+precondition**. A display-only result — pixels without the rest of the LLP
+0120 contract — is not a near miss; it is an ordinary LLP 0120 "Partial demo
+recorded and intentionally descoped" and maps to outcome 3. Conversely, a run
+that satisfies every LLP 0120 requirement *is* D6 under LLP 0120 even while
+this Decision separately withholds substrate credit pending hardening — which
+is exactly the state this clause names. To avoid overloading one label, the
+outcome record carries three independent fields: `llp0120_outcome`,
+`substrate_disposition`, and `hardening_status`.
+
+When it triggers, the 2026-08-19 record is a provisional
+"LLP 0120 D6 met, Tier 3 hardening outstanding" state with a close-out gate of
+**seven calendar days**. Host execution becomes schedule-driving on 2026-08-19
+regardless; the provisional tail determines only Nothing's recorded outcome,
+not scheduling. Conversion applies to **outcome 1 (native) only** and requires
+the hardening deliverable landed and the result revalidated within the gate,
+with the same artifact classes as a normal D6 record (run IDs, manifests,
+negative-test output); absence of that complete record on day seven
+auto-converts to outcome 3, matching the Gate A conversion-date pattern. An
 unhardened *compatibility* near miss maps to outcome 3, because revalidating
 it would require vendor execution after spike authority expires — that
-execution needs an Accepted successor Decision, not this tail. This clause exists so the disposition of the most valuable possible
-result is written now rather than negotiated under deadline pressure; it is
-not a general extension mechanism, and LLP 0138's terminal-outcome table must
-mirror this provisional state in the co-acceptance change.
+execution needs an Accepted successor Decision, not this tail. This clause
+exists so the disposition of the most valuable possible result is written now
+rather than negotiated under deadline pressure; it is not a general extension
+mechanism, and LLP 0138's terminal-outcome table mirrors this provisional
+state in the co-acceptance change (already reflected in LLP 0138's Tier 3
+section).
 
 ### Vendor-island admission gates
 
@@ -424,9 +468,17 @@ Admission is staged. Each gate authorizes strictly more than the previous one,
 and an earlier gate never implies a later one. This replaces a single
 admission test whose conformance requirement would otherwise be circular — a
 vendor implementation cannot have passed conformance before it exists. **No
-vendor code executes under Expose during Gate A**: Gate A is entirely static
-and paper work; the first vendor execution of any kind is authorized only by
-Gate B0.
+vendor-island userspace executes under Expose during Gate A**: the first
+vendor-island-userspace execution of any kind is authorized only by Gate B0.
+Gate A's own work is static except for one carve-out — item 8's source-kernel
+config-delta requalification necessarily loads stock-KMI *kernel modules* to
+prove the KMI, signature path, and module closure still hold under the new
+config. That is Tier 3 module execution, not vendor-island userspace: it is
+governed by the Stock-KMI kernel-module contract and requires that contract's
+owner-signed execution-rights determination (for modules and firmware)
+**before** it runs, not merely for D6 credit. Kernel-context vendor code does
+not get the looser "rights only for credit" rule that would otherwise read
+into the lab exception.
 
 **Gate A — authorization to build (static only).** All of the following must be
 true before island integration work begins:
@@ -522,8 +574,10 @@ succeeded under B0 authority.
 
 13. Both the vendor-backed and non-vendor implementations pass the shared
     conformance suite.
-14. Resource use, startup time, and crash behavior are measured and within the
-    predeclared budgets.
+14. Resource use (memory, CPU), startup time, active and idle power, frame
+    latency and jitter, crash and recovery behavior, and the dependency/update
+    surface are measured and reported, and the budgeted quantities are within
+    the predeclared budgets.
 
 Gate C is **necessary but not sufficient** for outcome 2. Counting a
 compatibility D6 also requires satisfying the pinned LLP 0120 contract in
@@ -600,19 +654,33 @@ without holding a real DRM fd, that is recorded as a no-credit disproof, not
 grounds for weakening the boundary. Execution under the profile alone is
 limited to **Gate B0 non-credit reconnaissance**.
 
-The broker is budgeted **outside the five-person-day spike cap**, as a
-pre-Gate-B1 bounded support task under LLP 0138, and should be built
-record-first: stage 1 is a pass-through trace oracle (every ioctl, property,
-and fence transition logged, no enforcement) usable immediately for
-reconnaissance; stage 2 compiles the enforcing allowlists from a reviewed
-recording, which is both less work and a better allowlist than one written a
-priori. The trace-oracle half validates the predeclared operation graph and
-emits a replay recipe for Expose-owned code — containment, evidence capture,
-and native migration in one component, with native-migration value even if
-the island never earns credit. A brokered copy boundary — Expose supplies a
-flattened raster, the broker copies it into a vendor-visible buffer, and only
-fences and status cross back — is an acceptable first design even though it
-costs a copy.
+The broker is the **sole kernel-facing ioctl submitter**; the island produces
+only a typed, bounded mechanism request (a state-machine IR), never a raw
+ioctl. It is budgeted **outside the five-person-day spike cap**, as a
+pre-Gate-B1 bounded support task under LLP 0138, and built record-first — but
+"record-first" refers to *enforcement of admitted operations*, not to the
+schema boundary. **Even stage 1 is default-deny at the typed-IR boundary**: an
+undeclared operation, ioctl, or property is rejected in both stages; what
+stage 1 defers is only the value/range checking of *admitted* operations,
+which it records for stage 2 to compile into allowlists. Validation is not an
+operation-name allowlist alone: because the island supplies panel-init,
+power, backlight, private-property, and retry sequences, the broker validates
+values, ranges, transition order, dwell time, brightness, refresh, timeout,
+and retry limits, with negative tests — an opaque DCS or timing value can
+wedge or stress the panel. The trace-oracle half validates the predeclared
+operation graph and emits a replay recipe for Expose-owned code — containment,
+evidence capture, and native migration in one component, with
+native-migration value even if the island never earns credit.
+
+The copy boundary makes final display pixels vendor-visible, so those pixels
+are **sensitive**: the spike uses only synthetic, non-sensitive frames (no app
+content, no lock-screen, no prompts or messages), with buffers
+zero-initialized and zeroized on release, and the primary/render-node,
+dma-buf, and fence ownership and lifetime are specified for both resident and
+handoff variants (the broker owns every real fd; the island holds none). A
+brokered copy — Expose supplies a flattened raster, the broker copies it into
+a vendor-visible buffer, and only fences and status cross back — is an
+acceptable first design even though it costs a copy.
 
 **Display authority matrix.** The evidence says the missing display behavior is
 policy normally supplied by vendor userspace, so ownership must be assigned
@@ -753,8 +821,12 @@ exact revision being bound — by git commit (or blob hash) of
 `llp/0120-fastest-path-to-d6-on-device-shell.plan.md`, not merely by its
 `Revised` date — so the contract cannot drift under the documents that depend
 on it. The acceptance change must also **atomically add dated authority
-notes** to LLP 0002, LLP 0016, LLP 0059, and — because this Decision replaces
-its Active trigger posture — **LLP 0133**, stating exactly what this Decision
+notes** to LLP 0002, LLP 0016, LLP 0059, LLP 0039 (its out-of-tree-module
+caution is exceptioned here), LLP 0089 (the display island is a named
+departure from its display-stays-native recommendation, not an instantiation
+of 0059's compat model — which explicitly excludes GPU/display/touch from
+compat defaults), and — because this Decision replaces its Active trigger
+posture — **LLP 0133**, stating exactly what this Decision
 changes during the window, so no Active or load-bearing document silently
 contradicts an Accepted one. It must further record LLP 0138's incorporation
 of the Tier 3 precondition (or its denial of Tier 3 D6 credit) and LLP 0138's
@@ -771,6 +843,16 @@ deadline, and the seven-day near-miss gate — as LLP 0138's close-out record
 0137 cannot orphan them. The 2026-08-19 close-out then applies one unioned
 reconciliation checklist across this Decision and LLP 0138, including LLP
 0091, LLP 0104, LLP 0117, and LLP 0133.
+
+The acceptance bundle must also **pin the load-bearing external evidence into
+the repository**: a small committed provenance record with the stock build and
+kernel identities, the extraction procedure, the relevant Kconfig lines
+(`CONFIG_PID_NS`/`CONFIG_CGROUP_PIDS`/`CONFIG_CFS_BANDWIDTH` unset;
+`CONFIG_CGROUP_BPF`/`CONFIG_NET_NS`/`CONFIG_SECCOMP_FILTER`/
+`CONFIG_MODULE_SIG_PROTECT` set) and their config digest, plus the display
+decision's blob hash and the exact run IDs that satisfy the one-time
+native-budget waiver — so the Decision's factual spine does not depend on
+un-pinned local artifacts.
 
 Because that acceptance change is heavy, it should be **pre-drafted as a
 ready-to-apply diff now**, alongside a pre-registered empty 2026-08-19 outcome
@@ -833,9 +915,12 @@ Android*: it involves no Expose-side island execution, but it does execute
 proprietary stock/vendor userspace in a modified environment, so it still
 requires the owner-signed modified-environment execution-rights determination
 (Gate B0 item 10, applied to the stock artifacts) even though its isolation
-profile differs from an island. A native display success achieved this way
-converts to outcome 1 only once the Tier 3 hardening contract is met (per the
-near-miss clause); until then it is provisional.
+profile differs from an island. The stockcert oracle is **evidence only**: a
+stock-Android boot can never satisfy LLP 0120's Expose-PID-1 / no-stock-`init`
+requirement, so it cannot itself be any D6 outcome. It earns outcome 1 only
+indirectly — by informing a *subsequent Expose-PID-1 native replay* that then
+satisfies the full LLP 0120 contract, at which point the near-miss clause
+governs the hardening tail.
 
 The first island spike is capped at five person-days. That cap covers
 **post-Gate-A integration and device execution only**. Everything else on the
@@ -1112,6 +1197,36 @@ remains Draft.
 
 ## Revision history
 
+- **2026-07-20 (r8):** revised after round 6 of dual-model review (artifacts in
+  `llp/reviews/`). Fixed the false-positive D6 semantics: the near-miss clause
+  now triggers only when the full pinned LLP 0120 contract is met except the
+  hardening precondition (a display-only result is an ordinary partial demo),
+  records three independent fields (`llp0120_outcome`, `substrate_disposition`,
+  `hardening_status`), and the stockcert oracle is evidence-only — it can never
+  be a D6 outcome and earns outcome 1 only via a subsequent Expose-PID-1 native
+  replay. Actually wrote the necessity-audit test that r6's history wrongly
+  claimed was present: multi-root (`vendor_boot`/`vendor_dlkm`/`system_dlkm`)
+  closure, graph-reachability distinguished from empirical necessity
+  (leave-one-out / runtime autoload), positive+negative fixtures; and stopped
+  asserting `pcie-pdc.ko`/`qcom_glink_spss.ko` partition-absence (a contested
+  claim) in favor of multi-root resolution. Reconciled Gate A item 8's module
+  requalification with the "no vendor code during Gate A" invariant (it is
+  Tier 3 kernel-module execution under the Tier 3 contract with a
+  before-execution rights determination, not vendor-island userspace). Made
+  the broker the sole ioctl submitter with a typed-IR boundary that is
+  default-deny in *both* stages, added value/range/order/dwell validation and
+  synthetic-non-sensitive-frame + zeroization requirements, and specified
+  fd/buffer/fence ownership. Renamed the posture axes unambiguously
+  (`substrate_tier`/`support_tier_0059`/`product_bar_0104`, noting the table
+  rows are the 0059 axis not the substrate axis) and added LLP 0039 and LLP
+  0089 to the acceptance-time authority notes. Added external-evidence pinning
+  (stock config lines/digest, display-decision blob, waiver run IDs) to the
+  acceptance bundle. Expanded Gate C reporting to power/latency/jitter/update
+  surface. In LLP 0138: reconciled the terminal-outcome prose with its table
+  (native-only mode allows any native LLP 0120 outcome, not only 1/4) and added
+  the host/developer-preview-only public-channel branch. Clarified the Summary
+  so the dated pivot is not island-dependent and defers to the activation
+  matrix.
 - **2026-07-20 (r7):** revised after round 6 of dual-model review (artifacts in
   `llp/reviews/`). Closed the round-6 material safety gap substantively rather
   than by promise: **LLP 0138 now independently adopts the Tier 3 fail-closed
