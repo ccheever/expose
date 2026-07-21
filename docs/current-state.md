@@ -38,15 +38,18 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 
 - **Current blocker:** RM69260 video-kickoff — KMS commits accept and latch
   (connector 62 / CRTC 164 / plane 86) but `num_bl_frames=0`, no VSYNC, RM
-  engines off (`docs/nothing-phone-4a-pro-display-path-decision.md`); the D6
-  shell wrapper additionally fails plane commits with `errno=13` while the
-  same-boot SGM primer path transiently lit the panel. Ladder `014`
-  (brightness-atomic bridge) is built and unrun since 2026-05-04.
-- **Next gate:** first attended bench session — validate Workstream B item 12
-  (hardening-qualification), then run admitted display experiments.
-- **Next two increments:** (1) host-side root-cause of the wrapper `errno=13`
-  vs primer DRM-master/fd path + refreshed `014` experiment packet; (2) name
-  the ≤3-experiment display budget and the day-7 fallback target.
+  engines off (`docs/nothing-phone-4a-pro-display-path-decision.md`). The D6
+  shell wrapper's `errno=13` is **root-caused and fixed in code**
+  (2026-07-21): the wrapper's second DRM fd was never master; a bounded
+  `DRM_IOCTL_SET_MASTER` retry now lands master before commits. Ladder `014`
+  is superseded (it would have false-negatived); the session runs
+  **`brightness-shell-setmaster-015`** — packet:
+  `docs/d6-fleet/n-clear-errno13-root-cause-and-014-packet.md`.
+- **Next gate:** Workstream B items 1–11 pass → rebuild `015` on the Nothing
+  builder from clean `main` → first attended bench session (item-12
+  hardening-qualification first, then `015` as display slot 1 of 3).
+- **Next two increments:** (1) Workstream B gate + `015` rebuild; (2) name
+  display slots 2–3 and the day-7 fallback target.
 - Pivot date: 2026-08-19 → host-only product path if no qualifying D6.
 
 ## Workstream 2: Host Rust product slice
