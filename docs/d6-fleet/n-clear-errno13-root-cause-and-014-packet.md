@@ -78,6 +78,27 @@ Both changes are ~20 lines in `expose-tool.c`; the recipe needs no change
 except a new label. Rebuild is mandatory anyway: current `expose-tool.c`
 (`bbce6904…`) differs from 014's recorded `source_tool_sha256` (`761ddce7…`).
 
+## As-staged (2026-07-21)
+
+- The shell-wrapper `set_master` fix (option 1) is **landed** in `main`
+  (`expose-tool.c`, commit `e6637ce`; the primer-parent reap change of option 2
+  was intentionally NOT taken — see the implementation note at the end of this
+  doc). Either side alone suffices per the analysis.
+- The modified `expose-tool.c` was **compiled on `expose-builder-nothing`**
+  with the canonical build recipe (`aarch64-linux-gnu-gcc -static -Os -s -Wall
+  -Wextra -DEXPOSE_ENABLE_PMSG_EVIDENCE=1`): produces a valid static ARM
+  aarch64 binary, no new warnings (`DRM_IOCTL_SET_MASTER` resolves). The one
+  `-Wformat-truncation` note is pre-existing code at line 7134, unrelated to
+  this fix, and non-fatal (`-Werror` is not set).
+- `expose-builder-nothing:/home/ccheever/projects/expose-clean-main` is
+  fast-forwarded to accepted `main` (`4a32952`, `repo_dirty=no`) with both the
+  set_master fix and the Workstream B safety gate present. The Workstream B
+  items 1–11 gate is met, so the `015` build precondition is satisfied.
+- **Remaining before the session:** build the `015` boot image from
+  clean-main (label `brightness-shell-setmaster-015`, recipe unchanged) and
+  flash it in the attended session on N-CLEAR (its pinned Mac host). The build
+  is deferred to session start to keep the artifact fresh from clean-main.
+
 ## Experiment packet: `brightness-shell-setmaster-015`
 
 Per LLP 0138 §Experiment budget this consumes **display slot 1 of 3**.

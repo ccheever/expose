@@ -45,11 +45,16 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   is superseded (it would have false-negatived); the session runs
   **`brightness-shell-setmaster-015`** — packet:
   `docs/d6-fleet/n-clear-errno13-root-cause-and-014-packet.md`.
-- **Next gate:** Workstream B items 1–11 pass → rebuild `015` on the Nothing
-  builder from clean `main` → first attended bench session (item-12
-  hardening-qualification first, then `015` as display slot 1 of 3).
-- **Next two increments:** (1) Workstream B gate + `015` rebuild; (2) name
-  display slots 2–3 and the day-7 fallback target.
+- **Next gate:** first attended bench session. Preconditions **met**:
+  Workstream B items 1–11 landed; the `set_master` fix compiles clean on
+  `expose-builder-nothing` (canonical aarch64 recipe); that builder's
+  clean-main is at accepted `main` (`repo_dirty=no`). Session = build `015`
+  from clean-main → item-12 hardening-qualification → `015` as display slot 1
+  of 3, on N-CLEAR (its pinned Mac host).
+- **Blocked on:** operator availability + N-CLEAR attached to this MacBook
+  (LLP 0126). Nothing else gates it.
+- **Next two increments:** (1) attended `015` session; (2) name display slots
+  2–3 and the day-7 fallback target.
 - Pivot date: 2026-08-19 → host-only product path if no qualifying D6.
 
 ## Workstream 2: Host Rust product slice
