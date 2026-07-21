@@ -251,10 +251,14 @@ distribution or shipping Decision.
 | Supported device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; Tier 3 must cover security, update, KMI, rights, and maintenance; Tier 4 is outside this ceiling and requires a Decision that explicitly revises it |
 | Reference device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; critical product backends remain native, and any exception must explicitly reconcile LLP 0089; Tier 4 is outside this ceiling |
 
-Posture labels are not a single ladder: substrate entanglement (this table),
-product maturity (LLP 0104's bars, where Supported/commercial is the stricter
-bar than Reference), and support commitment (LLP 0059's tiers) are orthogonal
-axes, and a device carrying several labels must satisfy their intersection.
+Posture labels are not a single ladder but three named axes:
+`substrate_class` (this table), `product_maturity` (LLP 0104's bars, where
+Supported/commercial is the stricter bar than Reference), and
+`support_commitment` (LLP 0059's tiers). A device carrying several labels
+must satisfy the **union of their restrictions** (most restrictive wins), and
+commercial maturity inherits every reference-phone substrate restriction.
+LLPs 0059, 0089, and 0104 use overlapping vocabulary for these axes and must
+be reconciled atomically at close-out.
 An exception exits by reaching a more native tier or by demoting or retiring
 the device from the posture that disallows it. "Temporary" does not require
 pretending that every vendor dependency will eventually be rewritten.
@@ -294,8 +298,12 @@ defaults to disabling module-signature protection even though LLP 0114's M5
 result (`bootimg-stockcert-001`) proved a protected stock-certificate path.
 Two clarifications on that result: preserving `CONFIG_MODULE_SIG_PROTECT`
 protects exports and authenticates stock `system_dlkm` modules, but unsigned
-vendor modules still load with `sig_ok=0` — the digest-pinned manifest, not
-kernel signing, is the integrity authority for those artifacts. And whether
+vendor modules still load with `sig_ok=0` — for those artifacts the
+digest-pinned manifest is the integrity mechanism, and under the unlocked lab
+boot chain it provides **artifact consistency, not adversarial integrity**
+(a module and its expected digest could be replaced together); authenticating
+the manifest through a measured or signed boot artifact is deferred to any
+promotion Decision. And whether
 the protected path admits the full D6 display closure plus Expose's own
 (non-stock-signed) helper modules is testable early in the window, before the
 first Tier 3 D6 candidate run, and should be tested then.
@@ -311,12 +319,15 @@ source/config/compiler/KMI identity, boot slot and boot-chain identity,
 module and firmware hashes, load order); manifest verification before module
 loading; fail-closed abort on manifest mismatch or allowlisted-module load
 failure, where "abort" means no further module or vendor execution, durable
-failure evidence written before recovery action, and bounded return to
-fastboot or recovery; executable negative tests for identity mismatch,
+failure evidence written before recovery action (to the serial/ACM console
+and, where available, pstore — the named pre-module sinks — with safe halt to
+bootloader if every sink fails), and bounded return to fastboot or recovery; executable negative tests for identity mismatch,
 wrong-slot artifacts, missing dependency, load failure, read failure,
 signature-policy failure, and evidence-write failure; and signature
 protection preserved, or a narrow written exception naming which lane may
-still disable it and why.
+still disable it and why. A Tier 3 D6 credit additionally requires the same
+owner-signed execution-rights determination as Gate B0, adapted for modules
+and firmware.
 
 This contract is unconditional **in every state where this Decision is
 operative** — LLP 0138's native-only mode under dual or late acceptance does
@@ -346,12 +357,14 @@ LLP 0120's "intentionally descoped partial demo" in a named provisional
 state — "D6 technically demonstrated, Tier 3 hardening outstanding" — with a
 close-out gate of **seven calendar days**. Host execution becomes
 schedule-driving on 2026-08-19 regardless; the provisional tail determines
-only Nothing's recorded outcome, not scheduling. Conversion to outcome 1 (or
-2) requires the same artifact classes as a normal D6 record — run IDs,
-manifests, and negative-test output — landed and revalidated within the gate;
-absence of that complete record on day seven auto-converts the result to
-outcome 3 with no further action, matching the Gate A conversion-date
-pattern. This clause exists so the disposition of the most valuable possible
+only Nothing's recorded outcome, not scheduling. Conversion applies to **outcome 1 (native) only**, and requires the same
+artifact classes as a normal D6 record — run IDs, manifests, and
+negative-test output — landed and revalidated within the gate; absence of
+that complete record on day seven auto-converts the result to outcome 3 with
+no further action, matching the Gate A conversion-date pattern. An
+unhardened *compatibility* near miss maps to outcome 3, because revalidating
+it would require vendor execution after spike authority expires — that
+execution needs an Accepted successor Decision, not this tail. This clause exists so the disposition of the most valuable possible
 result is written now rather than negotiated under deadline pressure; it is
 not a general extension mechanism, and LLP 0138's terminal-outcome table must
 mirror this provisional state in the co-acceptance change.
@@ -377,7 +390,7 @@ island integration work begins:
    legitimate, but it cannot receive schedule credit as a D6 path. The current
    evidence is adverse to the obvious candidate: the composer static review
    classifies `vendor.qti.hardware.display.composer-service` as a Binder front
-   end above SDM without a named lower payload, so a viable capsule, if one
+   end above SDM/HWC without a named lower payload, so a viable capsule, if one
    exists, is more likely a smaller extracted library path — naming it is real
    work, not paperwork.
 3. The native experiment budget has reached its written stop condition. For
@@ -396,31 +409,52 @@ island integration work begins:
 6. Success, disproof, person-day and dependency budgets, resource budgets, and
    removal criteria are defined before the spike runs.
 
+Gate A also requires a **brokerability proof**: the chosen entry point loads
+against the proxy boundary, receives no real DRM fd, completes one benign
+typed operation, and demonstrably rejects an undeclared ioctl or property
+payload; the private payload schemas and fd/fence ownership rules it needs
+are enumerated. Gate A further verifies that the actual Nothing GKI provides
+the required enforcement capabilities (namespaces, seccomp, `BPF_CGROUP_DEVICE`,
+DRM fd mechanics, fd-transfer control). If the brokerability proof does not
+exist by the conversion date, the slot converts immediately — before any
+stage-two broker budget is spent.
+
 **Gate A conversion date.** If Gate A has not passed by **2026-08-05**, the
 island experiment slot automatically converts to native or reconnaissance work
 and can no longer earn D6 credit in this window. No owner action or new
 Decision is needed for that conversion; it is the default.
 
-**Gate B — authorization for first device execution.** Additionally:
+**Gate B0 — authorization for any vendor execution (reconnaissance,
+non-credit).** No vendor code executes under Expose in any gap between gates:
+the preferred ordering collects the initial typed trace **stock-side** (the
+instrumented-stockcert oracle below, which involves no vendor execution under
+Expose at all) and builds the broker policy from it before any Expose-side
+vendor run. If Expose-side reconnaissance execution is nonetheless needed, it
+requires all of:
 
 7. The required binaries, libraries, firmware, configuration, and kernel
-   interfaces are enumerated and pinned by digest.
-8. The mediating broker described below is in place and demonstrated to fail
-   closed on an undeclared operation, alongside the minimum profile.
-9. Provenance, redistribution, update, and security implications are recorded,
-   **and the project owner has signed an affirmative execution-rights
-   determination**: the lawful source of each artifact, any device or firmware
-   license constraints on execution in a modified environment, and either a
-   lawful path for a second operator to obtain the artifacts and reproduce the
-   result or an explicit single-operator limitation on the evidence. Recording
-   unresolved uncertainty does not authorize execution. LLP 0134's operator,
-   recovery, and destructive-write safety rules also apply.
+   interfaces enumerated and pinned by digest.
+8. **The project owner's signed affirmative execution-rights determination**:
+   the lawful source of each artifact, any device or firmware license
+   constraints on execution in a modified environment, and either a lawful
+   path for a second operator to obtain the artifacts and reproduce the
+   result or an explicit single-operator limitation on the evidence.
+   Recording unresolved uncertainty does not authorize execution.
+9. The minimum profile below, an exact predeclared operation envelope,
+   explicit written risk acceptance by the owner, and LLP 0134's operator,
+   recovery, and destructive-write safety rules. Gate B0 runs can never earn
+   D6 credit.
+
+**Gate B1 — authorization for creditable device execution.** Additionally:
+
+10. The mediating broker described below is in place and demonstrated to fail
+    closed on an undeclared operation, alongside the minimum profile.
 
 **Gate C — authorization to count D6 success.** Additionally:
 
-10. Both the vendor-backed and non-vendor implementations pass the shared
+11. Both the vendor-backed and non-vendor implementations pass the shared
     conformance suite.
-11. Resource use, startup time, and crash behavior are measured and within the
+12. Resource use, startup time, and crash behavior are measured and within the
     predeclared budgets.
 
 Gate C is **necessary but not sufficient** for outcome 2. Counting a
@@ -429,7 +463,7 @@ full — its Required list and Interactive Text Input Contract (visible built-in
 text, physical-keyboard echo, command execution, persistence across reboot and
 power cycle, documented recovery, same-device evidence, and non-operator
 reproduction) — on one device with no cross-device composition. The
-non-operator reproduction requirement is why Gate B's rights determination
+non-operator reproduction requirement is why Gate B0's rights determination
 must address a second operator's lawful artifact path.
 
 "Run enough Android until it works" does not pass these gates.
@@ -464,28 +498,35 @@ Every admitted island must satisfy these requirements:
 - A build can disable the island and produce a clear unsupported-backend error.
 
 **Enforcement: broker plus minimum profile.** The base profile for any island
-execution is: a dedicated unprivileged UID; mount, PID, and network
+execution is: a dedicated unprivileged UID and GID with supplementary groups
+cleared; all capability sets (including bounding and ambient) dropped;
+`PR_SET_NO_NEW_PRIVS`; inherited file descriptors closed or sanitized before
+exec; the process non-dumpable with ptrace denied; mount, PID, and network
 namespaces; read-only mounts outside declared private state; a device-node and
-sysfs-path allowlist enforced by mount and cgroup device controls; a seccomp
-syscall allowlist; and cgroup CPU and memory budgets. That profile alone
+sysfs-path allowlist enforced by mount controls and the cgroup-v2 BPF device
+hook (`BPF_CGROUP_DEVICE`); a seccomp syscall allowlist synchronized across
+all threads; and cgroup CPU, memory, and `pids.max`/rlimit budgets, each with
+a negative conformance test. The broker itself runs as a separate identity,
+contains no vendor code or vendor-loaded plugins, and treats every RPC input
+as untrusted. That profile alone
 cannot enforce the display authority matrix below: once `DRM_IOCTL_MODE_ATOMIC`
 is admitted, device-node and seccomp filtering cannot validate the nested
 object/property graph passed through userspace pointers, and a DRM lease
-limits objects but not all operations on them. Therefore any **Gate B or Gate
+limits objects but not all operations on them. Therefore any **Gate B1 or Gate
 C-creditable display run requires an operation-mediating DRM/buffer broker**
 that enforces object, property, and operation allowlists, with negative tests
 for forbidden modes, timing and composition operations, unrelated properties,
 undeclared sysfs paths, and undeclared device access. The topology must be
-**no-bypass**: the broker exclusively holds every real DRM primary or lease
-fd; the island receives only typed RPC or a synthetic/virtualized endpoint,
-never a real fd by direct open, inheritance, or `SCM_RIGHTS` passing; and
-broker death fails the island closed. If the candidate capsule cannot operate
+**no-bypass, with exactly one topology**: the broker holds every real DRM
+primary or lease fd for its entire lifetime; the island receives only typed
+RPC or a synthetic/virtualized endpoint, never a real fd by direct open,
+inheritance, or `SCM_RIGHTS` passing (a DRM lease fd is a real fd and is
+never given to the island); "handoff" means a change of permitted operations
+inside the broker, never an fd transfer; and broker death fails the island
+closed. If the candidate capsule cannot operate
 without holding a real DRM fd, that is recorded as a no-credit disproof, not
-grounds for weakening the boundary. Gate A must verify that the actual
-Nothing GKI provides the required enforcement capabilities (namespaces,
-seccomp, cgroup device control, DRM lease/fd mechanics, fd-transfer control)
-before the broker design is committed. Execution under the profile alone is
-limited to **non-credit reconnaissance**.
+grounds for weakening the boundary. Execution under the profile alone is
+limited to **Gate B0 non-credit reconnaissance**.
 
 The broker is budgeted **outside the five-person-day spike cap**, as a
 pre-Gate-B bounded support task under LLP 0138, and should be built
@@ -507,7 +548,7 @@ operation by operation, not by slogan:
 
 | Operation | Owner |
 | --- | --- |
-| DRM master, or granting a bounded DRM lease to the island | Expose |
+| DRM master and every DRM lease fd (held by the broker for its lifetime; never given to the island) | Expose |
 | Mode selection, refresh policy, app-visible timing | Expose |
 | Composition of all app/system content into the final buffer | Expose |
 | Steady-state atomic commits and page-flip scheduling | Expose (target); island only if the spike disproves native steady-state, recorded as such |
@@ -517,7 +558,7 @@ operation by operation, not by slogan:
 The island-owned row is real, bounded hardware-specific policy, not pure
 mechanism. This Decision names that plainly: it is a **limited bootstrap and
 research exception to LLP 0089's broader recommendation that display remain
-native**, confined to below the flattened-buffer contract and to this device
+native (native-only for critical subsystems at Reference)**, confined to below the flattened-buffer contract and to this device
 and window. It does **not** change Reference-tier eligibility: the tier table
 above keeps Tier 4 outside the Reference ceiling, and outcome 2 below does not
 satisfy LLP 0089's Reference posture. Any island ownership above that row —
@@ -529,12 +570,16 @@ evidence-backed preference**: the vendor component would establish the missing
 hardware state (panel/video kickoff arming), then exit or relinquish DRM
 authority to Expose's native path, whose atomic commits are already accepted.
 The recorded evidence is adverse to the naïve version — latched display state
-releases when the committing DRM fd closes (run 104's parent observed the
-post-child-exit drop; runs 121 and 122 confirmed release after fd close; run
-105 is the held-open control where state persisted) — so the spike
-must predeclare a **handoff-survival preflight** (live-fd transfer, bounded
-lease, or fd inheritance through the broker; vendor exit; preserved frame
-progress; subsequent native page flips) as an explicit disproof criterion. If
+releases when the committing DRM fd closes. Per **LLP 0120's D3 run log**:
+run 104's parent observed the state drop after its child exited (the
+display-path doc's summary describes 103/104 only as all-plane pre-null
+pruning; the drop observation is in LLP 0120's record), runs 121 and 122
+confirmed release after fd close, and run 105 is the held-open control where
+same-fd state persisted. The spike must therefore predeclare a
+**handoff-survival preflight** — with the broker holding the fd throughout,
+does armed state survive an in-broker permission transition from vendor
+operations to native commits, vendor exit, preserved frame progress, and
+subsequent native page flips — as an explicit disproof criterion. If
 steady-state vendor involvement proves necessary, the resident-island fallback
 must be recorded explicitly because it changes the steady-state row above.
 Record the **lowest privilege stage actually achieved** — reconnaissance
@@ -615,7 +660,7 @@ distinguish "the spike failed" from "the spike never had time to run."
 | Accepted by 2026-07-27 | Accepted by 2026-07-27 | Full effect: Tier 2/3 rules govern the Nothing lane, the one display-island spike is admissible through the gates above, and the 2026-08-19 outcome and pivot below bind |
 | Accepted | Not accepted | This Decision's tier declarations, Tier 3 contract, and terminology govern, **and the native-only 2026-08-19 outcome-recording obligation binds** (outcome 1 or outcome 3; no vendor-island execution). This prevents 0138's non-acceptance from restoring the undated drift this Decision exists to end |
 | Not accepted | Accepted | LLP 0138's native-only closure rules govern; no vendor-island execution. Known gap: LLP 0138 does not independently carry the Tier 3 fail-closed contract — see the Tier 3 section's binding note |
-| Both accepted, but after 2026-07-27 | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move |
+| Both accepted, but after 2026-07-27 | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move. Note: late acceptance of LLP 0138 first requires revising 0138's own miss-the-deadline tombstone rule |
 | Neither | — | Existing Accepted and Active guidance remains authoritative; this Draft cannot make its own non-acceptance binding. If this Decision misses acceptance, mark it `Tombstoned` as deferred or rejected, mirroring LLP 0138's rule |
 
 The dual-acceptance condition scopes **only the single display spike and the
@@ -656,8 +701,11 @@ waiver written into Gate A. This is a narrow admission judgment, not a claim
 that LLP 0136's conjunctive fallback-decision gate has fired. LLP 0138 owns
 the remaining lane allocation, experiment count, and operator schedule so
 those operational rules have one source of truth. Two native-only candidates
-deserve explicit weighing for LLP 0138's experiment slots **before** island
-investment, since each can cheaply narrow or obviate the island:
+are prioritized ahead of island investment — the instrumented-stockcert
+oracle's feasibility preflight is the **default first in-window device
+step**, since its output simultaneously seeds the broker policy, the native
+replay recipe, and the Gate A capsule signal — because each can cheaply
+narrow or obviate the island:
 
 - **(a) LLP 0136's bus-side panel/power observation.** No single bus
   observation is dispositive by itself: the authority matrix assigns panel
@@ -692,13 +740,28 @@ three). The Gate A conversion date bounds how long prerequisite work may
 continue, and the Tier 3 collision-priority rule governs what yields; if the
 total exceeds remaining capacity, Gate A fails without borrowing from the
 protected host workstream. The
-spike is limited to one hardware-specific vendor executable plus its
-dependency-closed library set and may not add a general property,
+spike is limited to one named vendor entry point — executable or library —
+plus one Expose wrapper and its dependency-closed library set, and may not
+add a general property,
 service-manager, package, or multi-HAL daemon. If the named component cannot
 run inside that budget and boundary, the spike records a disproof rather than
 expanding the island implicitly. The spike packet must pre-register its
 value-of-information: which observation would select resident compatibility,
 native replay, or immediate pivot.
+
+**Aggregate budget honesty.** Summing this Decision's own ceilings — Tier 3
+hardening (4), capsule reconnaissance (2), interface/host/fixtures (3),
+broker stages (2+3), spike (5) — the island critical path costs roughly
+**nineteen person-days**, most due by 2026-08-05, inside a window that opens
+with at most nine calendar days between the latest acceptance date and the
+Gate A conversion date, under a two-attended-sessions-per-week cap and a
+protected host workstream. The island spike is therefore **close to
+structurally foreclosed as written**: Gate A conversion is the expected path,
+and the expected actual in-window device work is Tier 3 hardening plus the
+two native candidates above. This is stated so the accepting authority binds
+the window knowing it. Bench-only prerequisites (host implementation,
+fixtures, broker stage one, manifest curation) require no new authority and
+may begin before acceptance to improve those odds.
 
 On **2026-08-19**, record exactly one outcome:
 
@@ -710,7 +773,10 @@ On **2026-08-19**, record exactly one outcome:
    telephony, power, and the other daily-driver bars, so Nothing remains
    product-schedule-driving beyond D6 only if a dated successor Decision sets
    gates for LLP 0104's Bar A, Bar B, and minimum Bar C — including modem,
-   power, and camera stop conditions per LLP 0091. Whether shipping candidacy
+   power, and camera gates informed by LLP 0091's decisive-subsystem
+   findings. That successor Decision must be Accepted by **2026-09-02**;
+   until it is, host-driven execution remains the default and Nothing's
+   product schedule does not restart on D6 alone. Whether shipping candidacy
    survives is that Decision's question, not settled here.
 2. **Compliant isolated-compatibility D6 succeeds.** Count this outcome only if
    Gate C is passed **and** the pinned LLP 0120 contract is satisfied in full
@@ -718,8 +784,12 @@ On **2026-08-19**, record exactly one outcome:
    satisfy LLP 0089's Reference-tier native posture or select Nothing as
    launch hardware. Because Active LLP 0016 currently names Nothing the
    primary bring-up **and shipping** target, this outcome is a substantive
-   amendment to LLP 0016, not a clarifying note. It is likewise pre-Bar-A, as
-   in outcome 1.
+   amendment to LLP 0016 — and to LLP 0059's and LLP 0091's schedule-driving
+   framing — not a clarifying note. It is likewise pre-Bar-A. Its
+   product-scheduling disposition is the **same as outcome 3** unless an
+   Accepted successor says otherwise: host execution schedule-driving,
+   Nothing as bounded bootstrap/research hardware, and the 2026-08-26
+   target-or-host-only Decision applies.
 3. **Neither succeeds.** Remove Nothing from the product critical path and make
    **host execution schedule-driving immediately and unconditionally**. The
    Nothing fleet remains available as bounded research. This outcome also
@@ -869,7 +939,7 @@ LLP 0138's close-out list: LLP 0002 (Phase 0 Nothing-first implementation
 plan), LLP 0016 (Target hardware; Active), LLP 0059 (Nothing as
 schedule-driving near-term candidate), LLP 0091 (recommended attack order),
 LLP 0104 (bar progression), LLP 0117 (retain-Nothing recommendation), LLP
-0133 (trigger posture, already carrying its acceptance-time authority note),
+0133 (trigger posture; receives its acceptance-time authority note per the acceptance requirements above),
 and LLP 0136 (launch thesis and disposition). Outcome 1 requires dated
 clarifying notes; outcome 2 additionally requires a substantive amendment to
 LLP 0016's shipping-target statement; outcome 3 requires substantive revision
@@ -903,8 +973,8 @@ remains Draft.
    this.
 3. **Handoff survival:** can armed panel/scanout state survive vendor-process
    exit and DRM authority transfer at all on this hardware, given the recorded
-   state-release-on-fd-close behavior? Which mechanism — live-fd transfer,
-   bounded lease, or broker-held fd — preserves it?
+   state-release-on-fd-close behavior? Under the single broker-held-fd
+   topology, does an in-broker permission transition preserve it?
 4. **Buffer contract:** allocation side, formats, modifiers, ownership,
    lifetime, fence semantics, and recovery when either process dies — direct
    dmabuf grant versus the brokered copy boundary.
@@ -918,7 +988,7 @@ remains Draft.
    Devices with the post-unlock camera penalty); staying Qualcomm minimizes
    the LLP 0091 conflict, and ordering hardware in parallel with the Decision
    may be cheaper than losing window days to shipping.
-7. **Rights beyond redistribution:** what facts must the Gate B execution-
+7. **Rights beyond redistribution:** what facts must the Gate B0 execution-
    rights determination establish about extraction, execution in a modified
    environment, and firmware license terms — and if a second operator cannot
    lawfully obtain the artifacts, is a compliant-island D6 reproducible at
@@ -928,6 +998,38 @@ remains Draft.
 
 ## Revision history
 
+- **2026-07-20 (r5):** revised after round 4 of dual-model review (artifacts in
+  `llp/reviews/`). Split Gate B into B0 (any vendor execution: pinned digests,
+  owner-signed rights determination, minimum profile, predeclared operation
+  envelope, explicit risk acceptance; never creditable) and B1 (creditable:
+  enforcing broker), removing the unnamed reconnaissance gap and making the
+  stock-side oracle the preferred policy-seeding path; collapsed the DRM
+  authority to a single no-bypass topology (broker holds every real fd for its
+  lifetime; handoff is an in-broker permission transition, never an fd
+  transfer or lease to the island) and updated the matrix, preflight, and open
+  questions accordingly; stated that the digest manifest is artifact
+  consistency, not adversarial integrity, under the unlocked lab boot chain,
+  named the pre-module evidence sinks and safe-halt behavior, and required the
+  rights determination for Tier 3 D6 credit; extended the minimum profile with
+  privilege-drop invariants (capabilities, no_new_privs, fd sanitization,
+  non-dumpable, thread-synchronized seccomp, `BPF_CGROUP_DEVICE`, vendor-free
+  broker); added the Gate A brokerability proof; restricted the near-miss tail
+  to native outcome 1, mapping unhardened compatibility near misses to
+  outcome 3; gave outcome 1 a 2026-09-02 successor-Decision deadline with
+  host-driven default and gave outcome 2 outcome-3 scheduling disposition plus
+  substantive 0059/0091 reconciliation; named the three posture axes with a
+  most-restrictive-wins intersection rule; sourced the run-104 fd-close
+  observation to LLP 0120's D3 run log explicitly (the display-path doc's
+  summary describes 103/104 only as pre-null pruning); fixed the LLP 0133
+  authority-note phrasing to future tense; added the aggregate ~19-person-day
+  budget statement acknowledging the spike is close to structurally
+  foreclosed, with pre-acceptance bench work as the mitigation; made the
+  instrumented-stockcert preflight the default first in-window device step;
+  reworded the spike limit to one named entry point (executable or library)
+  plus one Expose wrapper; and applied attribution fixes (LLP 0091
+  decisive-subsystem framing, SDM/HWC, 0089 critical-subsystems qualifier,
+  170-module "display closure" terminology, late-acceptance note on 0138's
+  tombstone rule).
 - **2026-07-20 (r4):** revised after round 3 of dual-model review (artifacts in
   `llp/reviews/`). Corrected the Tier 3 binding claim to what an unaccepted
   document can actually bind, naming the 0138-only gap and routing it through
