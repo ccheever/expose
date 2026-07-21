@@ -1,7 +1,8 @@
 # LLP 0110: Nothing Phone Expose Two-Week Bring-Up Plan
 
 **Type:** Plan
-**Status:** Superseded by LLP 0120
+**Status:** Superseded
+**Superseded by:** LLP 0120
 **Systems:** Boot, Recovery, Device Support, Build, Operations
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14

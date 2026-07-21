@@ -7,6 +7,14 @@
 **Date:** 2026-05-01
 **Related:** LLP 0118, LLP 0120, LLP 0124, LLP 0128, LLP 0129, LLP 0130, LLP 0131, LLP 0132, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/pixel-usb-host-static-findings.md, docs/nothing-phone-usb-host-static-findings.md
 
+> **Authority note (2026-07-21, LLP 0137 acceptance):** During the window
+> ending 2026-08-19, vendor-island execution is governed by LLP 0137's
+> contingent island authorization (native disproof candidates first — the
+> instrumented-stockcert oracle and passive bus-side capture — then Gates
+> A–C), which replaces this document's standing trigger posture for that
+> window. The three-way learning method described here remains current
+> guidance.
+
 ## Why this document exists
 
 Expose is a new mobile OS. We are running it on production phones (Pixel 10 Pro XL, Nothing Phone 4a Pro). Those phones were designed to run Android. Most of the work in this project is about getting silicon to do what we want without using Android's machinery.

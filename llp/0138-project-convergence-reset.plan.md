@@ -1,12 +1,23 @@
 # LLP 0138: Project Convergence Reset
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Accepted
 **Systems:** Product, D6, Stage0, Runtime, Compositor, Security, Build, Operations, LLP
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
 **Revised:** 2026-07-21
 **Related:** LLP 0000, LLP 0001, LLP 0002, LLP 0004, LLP 0005, LLP 0010, LLP 0016, LLP 0039, LLP 0058, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0110, LLP 0112, LLP 0118, LLP 0120, LLP 0125, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0137, docs/d6-on-device-shell-demo.md, docs/d6-fleet/board.md, docs/d6-fleet/lanes/n-clear.md
+
+> **Accepted 2026-07-21.** Owner approval: Charlie Cheever, by direct
+> instruction to execute LLPs 0137/0138 (2026-07-21). Acceptance-checklist
+> confirmations (all nine items), pins (mode i, dual acceptance, on time), the
+> absolute day mapping (day 1 = 2026-07-21; day-3 gate <= 2026-07-23; day-7
+> gate <= 2026-07-27; 2026-08-05 stock-KMI cutoff; window end 2026-08-19;
+> reproduction tail closes 2026-08-26), the write-capable-payload freeze, the
+> LLP 0134 routing note, and the owner sequencing note (host-side work
+> proceeds immediately; the first attended session validates Workstream B item
+> 12 first, then may proceed to admitted display experiments in-session) are
+> recorded in `llp/acceptance-records/2026-07-21-llp-0137-0138-acceptance.md`.
 
 ## Summary
 

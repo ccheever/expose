@@ -8,6 +8,17 @@
 **Revised:** 2026-05-04 (post-rootfs, MAX77759, lane-status synthesis, and attended-operator pivot)
 **Related:** LLP 0107, LLP 0108, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0124, LLP 0126, LLP 0130, LLP 0131, LLP 0132, LLP 0135, LLP 0136, docs/d6-on-device-shell-demo.md, docs/nothing-rootfs-target-decision.md, docs/pixel-rootfs-target-decision.md, docs/pixel-10a-rootfs-target-decision.md
 
+> **Routing note (2026-07-21, LLP 0138 acceptance):** LLP 0138 (Accepted) owns
+> lane routing during the reset through 2026-08-19: N-CLEAR is the sole
+> schedule-driving lane; other phone, analyzer, and Exynos lanes are paused
+> except runs that state an N-CLEAR display hypothesis they can prove or
+> disprove before 2026-08-19. This document's serial-pinning, recovery,
+> destructive-write, attended-operation, claim, and stop-condition safety
+> rules remain in force and are pinned by blob in
+> `llp/acceptance-records/2026-07-21-llp-0137-0138-acceptance.md`. The
+> six-agent claim/watcher machinery is not schedule-driving during the
+> reset.
+
 ## Summary
 
 This plan defines how six device-dedicated agents should coordinate while

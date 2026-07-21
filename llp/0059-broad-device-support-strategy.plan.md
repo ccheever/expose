@@ -8,6 +8,15 @@
 **Revised:** 2026-04-11
 **Related:** LLP 0002, LLP 0003, LLP 0011, LLP 0012, LLP 0017, LLP 0018, LLP 0019, LLP 0054, LLP 0058, LLP 0088, LLP 0089
 
+> **Authority note (2026-07-21, LLP 0137 acceptance):** The single
+> display-island spike LLP 0137 authorizes for the Nothing 4a Pro (window
+> ending 2026-08-19) is a named, dated departure from this Plan's
+> display-stays-native recommendation, not an instantiation of this Plan's
+> compat model (which excludes GPU/display/touch from compat defaults). The
+> formal per-device Decision requirement is LLP 0137's own stricter rule.
+> Promoting any island to standing architecture requires the RFC this Plan
+> says such a strategy would warrant.
+
 ## Summary
 
 Expose starts with one primary bring-up device (Nothing Phone 4a Pro) and one bounded non-primary research track. The current secondary candidate is Pixel 10 Pro XL, but it is not a guaranteed supported device unless it clears LLP 0087's gates. The planning assumption should be a **small number of deeply supported devices plus opportunistic community ports**, not near-term support for most new Android phones. This document maps out what wider support would require: the SoC landscape, the hard per-device subsystems, the architectural decisions that need to happen early, and a phased plan for going from a strong primary path plus one bounded secondary effort to a broader but still economically realistic ecosystem.

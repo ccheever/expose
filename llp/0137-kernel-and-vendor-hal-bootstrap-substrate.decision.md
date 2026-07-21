@@ -1,12 +1,24 @@
 # LLP 0137: Kernel and Vendor HAL Bootstrap Substrate
 
 **Type:** Decision
-**Status:** Review
+**Status:** Accepted
 **Systems:** OS, Kernel, Drivers, Device Support, Stage0, Architecture, Android Compatibility, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
 **Revised:** 2026-07-21
 **Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0138, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
+
+> **Accepted 2026-07-21** (window day 2; 29 window days remain to the 2026-08-19
+> gate). Owner approval: Charlie Cheever, by direct instruction to execute LLPs
+> 0137/0138 (2026-07-21). Dual acceptance with LLP 0138 in the same change —
+> activation matrix row 1 (full effect). Pins, section digests, authority
+> notes, checklist confirmations, and the provenance record are in
+> `llp/acceptance-records/2026-07-21-llp-0137-0138-acceptance.md` (two-step hash
+> resolution per §Dated closure and pivot gate; validated by
+> `scripts/validate-acceptance-pins.sh`). Acceptance after 2026-08-19 would
+> have had no operational effect. Surviving carrier for this Decision's
+> post-window dated obligations: LLP 0138's close-out record, failing that the
+> 2026-08-19 outcome record.
 
 ## Summary
 

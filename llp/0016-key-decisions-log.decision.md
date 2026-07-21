@@ -8,6 +8,19 @@
 **Revised:** 2026-04-10
 **Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104
 
+> **Authority note (2026-07-21, LLP 0137/0138 acceptance):** LLP 0137
+> (Accepted) revises the "mainline Linux, no Android kernel fork" working
+> direction for the bootstrap window ending 2026-08-19: GKI plus pinned
+> stock-KMI vendor modules are an authorized, replaceable bootstrap substrate
+> for the Nothing 4a Pro lane, with mainline as the destination. LLP 0138
+> (Accepted) sets the reset operating model through 2026-08-19: N-CLEAR is the
+> sole schedule-driving phone lane, the host Rust product slice is the second
+> workstream, and the interim public posture is a research and developer OS
+> program (Community/developer only) pending an Accepted product-channel
+> Decision. The Pixel 10 Pro XL promotion to a co-lead evidence lane
+> (2026-04-30..2026-05-04, LLP 0120/0134) is recorded here retroactively; the
+> Pixel lanes are paused during the reset per LLP 0138.
+
 ## Summary
 
 Running log of Expose's current architectural direction. This document captures three different things in one place: settled decisions, current working directions that downstream planning is assuming, and cross-cutting open questions that still need resolution.

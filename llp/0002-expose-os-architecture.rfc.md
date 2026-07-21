@@ -8,6 +8,15 @@
 **Revised:** 2026-04-28
 **Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0087, LLP 0091, LLP 0101, LLP 0104, LLP 0119
 
+> **Authority note (2026-07-21, LLP 0137 acceptance):** During the bootstrap
+> window ending 2026-08-19, LLP 0137 (Accepted) governs the kernel/vendor
+> substrate for the Nothing Phone (4a) Pro lane: "mainline Linux" in this RFC
+> names the destination platform contract, not a prerequisite for bootstrap
+> images. Android common/GKI kernels and pinned stock-KMI vendor modules are
+> authorized for that one device under LLP 0137's tier rules and Tier 3
+> contract. The product architecture here is otherwise unchanged; Android and
+> vendor types must not leak through Expose-owned interfaces.
+
 ## Summary
 
 This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with **one deeply supported Qualcomm-family reference phone** and only bounded secondary-device research. It replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, and ships with an iOS-inspired security model plus an open, non-gatekeeping distribution model. Expo/Exact should be strengthened as the primary app path. Installed web apps and developer-owned iOS source ports remain important secondary tiers, but they are **not** coequal v1 schedule drivers for the first credible phone.

@@ -7,6 +7,13 @@
 **Date:** 2026-04-08
 **Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0060, LLP 0115
 
+> **Authority note (2026-07-21, LLP 0137 acceptance):** This document's
+> caution against depending on proprietary out-of-tree modules is exceptioned,
+> for the window ending 2026-08-19, for the Nothing 4a Pro Tier 3 bootstrap
+> substrate — under the pinned Stock-KMI kernel-module contract (fail-closed
+> load, autoload seal, provenance) of LLP 0137. The upstream-oriented end
+> state is unchanged.
+
 ## Summary
 
 This document records the rationale for using **mainline Linux** as Expose's kernel foundation rather than XNU, FreeBSD, or another BSD. The short answer is that Linux is the only option that simultaneously gives us target-device viability, a real mobile driver ecosystem, Binder, modern Linux sandboxing primitives, and Mesa/Vulkan momentum. Linux also leaves the door open for potential future Android compatibility, though that is not a current project goal.

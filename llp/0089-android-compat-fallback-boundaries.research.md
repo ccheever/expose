@@ -7,6 +7,12 @@
 **Date:** 2026-04-10
 **Related:** LLP 0002, LLP 0018, LLP 0019, LLP 0058, LLP 0059
 
+> **Authority note (2026-07-21, LLP 0137 acceptance):** LLP 0137's bounded
+> display island for the Nothing 4a Pro (window ending 2026-08-19) is a named
+> departure from this document's display-stays-native boundary. Codification
+> into standing guidance remains conditional on the island proving viable, per
+> this document, and requires the standing RFC LLP 0137 mandates.
+
 ## Summary
 
 Android compatibility can help Expose bridge missing hardware support, but only if the boundary is explicit. Without that boundary, the compat layer expands from "useful fallback" into "shadow operating system," dragging memory, power, latency, and maintenance costs across the entire platform.
