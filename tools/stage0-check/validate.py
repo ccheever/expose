@@ -322,7 +322,14 @@ def tracked_recipes():
     out = subprocess.check_output(
         ["git", "-C", REPO, "ls-files", "*.rc"], text=True
     )
-    return [os.path.join(REPO, p) for p in out.split("\n") if p.strip()]
+    # tools/stage0-check/tests/ holds deliberately-invalid fixture recipes that
+    # exercise the validator's error paths; they must never be counted as
+    # corpus failures.
+    return [
+        os.path.join(REPO, p)
+        for p in out.split("\n")
+        if p.strip() and not p.startswith("tools/stage0-check/tests/")
+    ]
 
 
 def main(argv=None):
