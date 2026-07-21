@@ -331,7 +331,7 @@ substrate restriction. Not every combination is valid. The admissibility mapping
 | `support_tier_0059` (low → high) | Minimum admissible `product_bar_0104` | Notes |
 | --- | --- | --- |
 | Basic | below Bar A (boot + display + touch + WiFi) | lowest tier |
-| Community | Bar A **plus** connectivity, voice call, and basic camera (per LLP 0059); Bar-A-only never suffices | community-supported daily driver |
+| Community | LLP 0059's Community suite — boot + connectivity + voice call + basic camera (this is 0059's literal definition, which exceeds Bar A; Bar-A-only never suffices) | community-supported daily driver |
 | Supported | Bar B plus enough Bar C | daily-driver support commitment |
 | Reference | Bar B plus minimum Bar C, **native-only for critical subsystems** | 0059's highest tier; 0104 says a reference phone must be credible for daily life, and Bar A alone is explicitly insufficient |
 
@@ -381,7 +381,11 @@ sandbox. Every Tier 3 device therefore requires:
   earlier modules initialize. The load transaction is therefore: (1) **before
   the first admitted insertion**, disable and read back automatic usermode
   module loading (empty `kernel.modprobe`), retaining only the pinned
-  explicit-fd loader; (2) load and verify the exact union by a **write-sealed memfd** (or an attested
+  explicit-fd loader; (2) **whole-file preparse and canonicalize the manifest before the first
+  insertion** (reject overlong or unterminated recipe lines and argument
+  overflow — the current loader's fixed line buffer would otherwise pass a
+  truncated option string to `finit_module`; add truncated-option fixtures),
+  then load and verify the exact union by a **write-sealed memfd** (or an attested
   immutable/read-only backing inode — a same-fd hash prevents pathname
   substitution but not inode mutation between hashing and `finit_module`),
   treating `EEXIST` as **fatal on any creditable boot** (a preloaded same-name
@@ -508,11 +512,16 @@ substrate is adverse: LLP 0122 records stock bootargs `console=ttynull` and
 `qcom_geni_serial.con_enabled=0`, and a live serial/ACM console is not durable
 unless a host is attached and capturing. The deliverable must therefore
 demonstrate an early negative test in which a pre-module manifest mismatch is
-retrievable *after* the recovery action through a built-in sink — a
-separately verified minimal bootstrap-module tranche sufficient to reach a
-console or `pstore`/`ramoops` region, or a persistent error record recoverable
-without loading the rejected closure. **Qualification runs may not write
-boot-chain partitions:** any persistent or raw sink must first satisfy LLP
+retrievable *after* the recovery action through a built-in sink. To avoid
+circularity, **both sinks must be operational before the module transaction
+begins and must not depend on loading any module from the closure under test**
+(a bootstrap-module tranche that itself needs verification/loading, and cannot
+record its own admission failure, does not qualify — that option is removed).
+Concretely: a `pstore`/`ramoops` region whose post-recovery retrieval was
+*proven in a prior boot* (not merely registered — LLP 0122 shows registration
+without retrieval), plus a second independent pre-insertion channel (e.g. a
+bootloader/UART-visible marker or a predeclared non-boot-chain data-partition
+record). **Qualification runs may not write boot-chain partitions:** any persistent or raw sink must first satisfy LLP
 0138 Workstream B items 1–11 and the imported LLP 0134 destructive-write
 rules, and the preferred design is a proven ramoops configuration plus an
 ordinary predeclared data/rootfs record — ramoops alone is not assumed, since
@@ -562,9 +571,12 @@ incomplete. The deliverable is "validated" only once qualification passes; the
 deadline reads **"before the first non-qualification (D6-candidate) phone
 run," no later than 2026-08-05**. The only *non-insertion* pre-validation
 device work is the instrumented-stockcert oracle (a single explicit
-`runtime_mutation` exception, below) and the passive bus-side observation. No
-Expose-side stock-KMI run — qualification or otherwise — may earn a creditable
-substrate outcome (1 or 2) before validation; a full-LLP-0120 D6 always occurs
+`runtime_mutation` exception, below) and the **stock-side** bus-side capture;
+the Expose-side bus capture requires loading the stock-KMI closure and so is
+insertion (it runs during the hardening-qualification fixture or after
+validation, not as pre-validation work). No Expose-side stock-KMI run —
+qualification or otherwise — may earn a creditable substrate outcome (1 or 2)
+before validation; a full-LLP-0120 D6 always occurs
 on the validated hardened substrate, so there is no "D6 with hardening
 outstanding" state.
 
@@ -802,7 +814,9 @@ Every admitted island must satisfy these requirements:
 - The island receives only the device nodes, ioctls, sysfs paths, firmware,
   files, and IPC endpoints required by its manifest. Kernel controls and the
   broker enforce those grants; declaration alone is insufficient.
-- Filesystems are read-only except for explicit private state. Package data,
+- Filesystems are read-only except for explicit private state; **island-visible
+  sysfs is read-only, and every write-capable device or sysfs endpoint with a
+  physical effect exists only in the broker's namespace**. Package data,
   user documents, credentials, and unrelated devices are unavailable.
 - Network access is denied unless the hardware function requires it and the
   exception is documented.
@@ -1022,7 +1036,16 @@ distinguish "the spike failed" from "the spike never had time to run."
 The rows are **temporally exhaustive and mutually exclusive**; the cutoff
 instants are `2026-07-27T23:59:59` and `2026-08-19T23:59:59`, both **America/
 Los_Angeles** (the project owner's timezone). Read top-to-bottom; the first
-matching row governs.
+matching row governs. **Activation is keyed on each document's immutable
+first-acceptance timestamp, not its current status**, and is monotonic: once a
+document accepted on time activates an obligation (e.g. 0137 accepted 2026-08-10
+activates the native-only 2026-08-19 outcome obligation), a *later* acceptance
+of the other document **after 2026-08-19** adds no new effect and **cannot
+retroactively reclassify or erase** that obligation or the recorded outcome —
+the late document is simply tombstoned. So the mixed history "0137 on-time,
+0138 after 2026-08-19" resolves as: 0137's row governs the window and outcome;
+0138's late acceptance is a no-op tombstone (and vice-versa for the symmetric
+history).
 
 | 0137 | 0138 | Effect |
 | --- | --- | --- |
@@ -1145,7 +1168,14 @@ narrow or obviate the island:
   any secure-world boundary signal — stating in advance which result raises
   or lowers which hypothesis. A result is dispositive against the island only
   if it shows the missing operation lies outside both userspace and the
-  proposed vendor mechanism (for example, secure-world-held state). **If either
+  proposed vendor mechanism (for example, secure-world-held state).
+  **Scheduling note:** only the *stock-side* capture is non-insertion
+  pre-validation work; the Expose display path brings up DRM by loading the
+  ~170-module stock-KMI closure, so the **Expose-side capture is module
+  insertion** and is not a pre-validation carve-out — it runs either during the
+  full-union positive hardening-qualification fixture (with the logic-analyzer
+  measurement strictly passive) or after Tier 3 validation, never as
+  independent pre-validation insertion. **If either
   native candidate localizes the missing operation to TrustZone/hypervisor or
   a firmware vote that a normal-world vendor island also could not arm, the
   island slot is cancelled outright — not converted to reconnaissance — and
@@ -1332,8 +1362,9 @@ determination should be supplemented by qualified legal review.
 Of LLP 0118's four provenance classes (proprietary artifacts, tainted
 analysis, clean protocol findings, clean implementation), the two that this
 Decision's experiments touch directly are governed as follows — clean
-findings and clean implementation remain separate, auditable artifacts as LLP
-0118 already requires:
+findings and clean implementation remain separate, auditable artifacts, a
+separation LLP 0118 (Draft Research) *recommends* and this Decision adopts as a
+binding rule on its own authority:
 
 - **Proprietary binaries, modules, and firmware** remain local or
   user-extracted unless documented redistribution rights permit otherwise.
@@ -1494,6 +1525,27 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r20):** revised after round 17 of dual-model review (Codex NOT
+  READY with **zero blocking** — 3 material + 3 minor; Fable READY; artifacts in
+  `llp/reviews/`). Material fixes: (1) the bus-side candidate is reclassified —
+  only the *stock-side* capture is non-insertion pre-validation work; the
+  Expose-side capture requires loading the stock-KMI closure (module insertion)
+  and runs during the hardening-qualification fixture or after validation, not
+  as independent pre-validation (mirrored in LLP 0138); (2) the pre-module
+  evidence-sink negative test no longer allows a circular bootstrap-module
+  tranche — both sinks must be operational before the module transaction and
+  must not depend on loading any closure module (a prior-boot-proven
+  `pstore`/`ramoops` region plus a second pre-insertion channel); (3) the
+  activation matrix is keyed on immutable first-acceptance timestamps and is
+  monotonic, so a late second acceptance cannot retroactively erase an
+  obligation an on-time acceptance activated (mixed-history cases stated).
+  Minors: whole-file manifest preparse/canonicalization before the first
+  insertion (reject overlong/unterminated lines and argument overflow, with
+  truncated-option fixtures); island-visible sysfs is read-only with every
+  write-capable physical-effect endpoint only in the broker's namespace; the
+  Community crosswalk now matches LLP 0059's literal suite (boot + connectivity
+  + call + basic camera) and the LLP 0118 clean-findings separation is labeled
+  as this Decision's own adoption of a Draft-Research recommendation.
 - **2026-07-21 (r19):** revised after round 16 of dual-model review (Codex NOT
   READY with **zero blocking** — 2 material + 3 minor; Fable READY; artifacts in
   `llp/reviews/`). Closed the last two cross-cell coherence gaps. Material 1:

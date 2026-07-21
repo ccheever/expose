@@ -78,7 +78,9 @@ hardening-qualification runs** defined in the pinned LLP 0137 contract, which
 are permitted precisely because host/static preflight cannot prove
 exact-device autoload behavior, closure, or post-recovery persistence. The
 only non-insertion pre-validation device work is the instrumented-stockcert
-oracle and the passive bus-side observation. The stockcert oracle is a single
+oracle and the **stock-side** bus-side capture (the Expose-side bus capture
+requires loading the stock-KMI closure and so is insertion — it runs during the
+hardening-qualification fixture or after validation, per LLP 0137). The stockcert oracle is a single
 explicit `runtime_mutation` exception whose full conditions bind under this
 Plan even in the 0138-only cell — inlined here, not left dangling in a
 non-operative 0137 section: exact stock build/partition/KMI/module identities;
