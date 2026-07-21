@@ -1,0 +1,199 @@
+# tools/llp-check allowlist — known-broken legacy @ref targets.
+# Seeded 2026-07-21 during LLP 0138 Workstream D/E bring-up. This list is
+# debt: entries should shrink as refs are repaired, never grow silently.
+# Format: <path> <@ref string>, preceded by a one-line reason comment.
+
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/analyze-nothing-phone-init-boot-readback.sh @ref LLP 0099#init_boot-flash-failure-mode
+# legacy anchor: section renamed or removed in the target document
+scripts/analyze-nothing-phone-init-boot-readback.sh @ref LLP 0106#phase-3-minimal-first-write-set
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/analyze-nothing-phone-init-boot-stock-components.sh @ref LLP 0099#stock-init_boot-component-analysis
+# legacy anchor: section renamed or removed in the target document
+scripts/audit-p-green-d6-completion.sh @ref LLP 0134#p-green-green-pixel-10-pro-xl-sacrificial-after-admission
+# legacy anchor: section renamed or removed in the target document
+scripts/build-nothing-d6-metadata-rootfs-bundle.sh @ref LLP 0120#s1-storage-rootfs-and-persistence
+# legacy anchor: section renamed or removed in the target document
+scripts/build-nothing-phone-boot-image.sh @ref LLP 0066#why-android-boot-images-for-boot-init_boot-vendor_boot
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-nothing-phone-boot-image.sh @ref LLP 0099#bootloader-and-partition-facts
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-nothing-phone-boot-image.sh @ref LLP 0099#stock-bootargs-clues
+# legacy anchor: section renamed or removed in the target document
+scripts/build-nothing-phone-boot-probe-image.sh @ref LLP 0109#phase-3-transient-probes-only
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-nothing-phone-boot-probe-image.sh @ref LLP 0099#silver-unit-stock-bootimg-control-probe
+# legacy anchor: section renamed or removed in the target document
+scripts/build-phase0-init-boot-probe-image.sh @ref LLP 0066#why-android-boot-images-for-boot-init_boot-vendor_boot
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-phase0-init-boot-probe-image.sh @ref LLP 0099#third-temporary-boot-probe
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-phase0-initramfs.sh @ref LLP 0099#stock-bootargs-clues
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-phase0-initramfs.sh @ref LLP 0099#stock-kernel-init-path-discriminator
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-phase0-kernel.sh @ref LLP 0099#upstream-kernel-reality-check
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-phase0-stock-kernel-probe-image.sh @ref LLP 0099#first-temporary-boot-probe
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/build-phase0-stock-kernel-probe-image.sh @ref LLP 0099#stock-kernel-init-path-discriminator
+# legacy anchor: section renamed or removed in the target document
+scripts/build-pixel-d6-metadata-rootfs-bundle.sh @ref LLP 0120#s1-storage-rootfs-and-persistence
+# legacy anchor: section renamed or removed in the target document
+scripts/capture-n-silver-passive-inventory.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+scripts/capture-nothing-phone-bootloader-state.sh @ref LLP 0109#tooling-gaps-to-close-first
+# legacy anchor: section renamed or removed in the target document
+scripts/capture-nothing-phone-pink-stock-android-usb-state.ps1 @ref LLP 0130#u-pink-noflash-ready
+# legacy anchor: section renamed or removed in the target document
+scripts/check-n-silver-cynthion-status.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+scripts/check-p-green-cynthion-readiness.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+scripts/check-p-green-cynthion-readiness.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/cloud-builders/add-operator-public-key.sh @ref LLP 0125#host-key-trust-boundary
+# legacy anchor: section renamed or removed in the target document
+scripts/cloud-builders/common.sh @ref LLP 0125#host-key-trust-boundary
+# legacy anchor: section renamed or removed in the target document
+scripts/cloud-builders/install-operator-ssh-access.sh @ref LLP 0125#host-key-trust-boundary
+# legacy anchor: section renamed or removed in the target document
+scripts/continue-n-silver-passive-trigger-watch.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+scripts/emoji/emoji_pipeline.py @ref LLP 0097#coverage-strategy
+# legacy anchor: section renamed or removed in the target document
+scripts/emoji/export_generation_jobs.py @ref LLP 0097#review-strategy
+# legacy anchor: section renamed or removed in the target document
+scripts/fastboot-flash-active-init-boot.sh @ref LLP 0107#hard-rule
+# legacy anchor: section renamed or removed in the target document
+scripts/fetch-android-factory-boot-image.mjs @ref LLP 0116#m1-tensor-kernel-source-build
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/bdf.py @ref LLP 0098#metric-framework
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/bootstrap_sources.py @ref LLP 0098#execution-phases
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/bootstrap_sources.py @ref LLP 0098#constraints
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/bootstrap_workspace.py @ref LLP 0098#proposed-repository-layout
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/bootstrap_workspace.py @ref LLP 0098#glyph-tracking-model
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/build_font.py @ref LLP 0098#build-pipeline
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/build_font.py @ref LLP 0098#working-decisions
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/common.py @ref LLP 0098#working-decisions
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/common.py @ref LLP 0098#proposed-repository-layout
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/extract_bdf_metrics.py @ref LLP 0098#metric-framework
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/extract_bdf_metrics.py @ref LLP 0098#execution-phases
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/fetch_references.py @ref LLP 0098#execution-phases
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/fetch_references.py @ref LLP 0098#deliverables
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/make_review_sheet.py @ref LLP 0098#review-protocol
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/render_reference_sheets.py @ref LLP 0098#review-protocol
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/render_reference_sheets.py @ref LLP 0098#execution-phases
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/render_specimens.py @ref LLP 0098#specimen-suite
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/render_specimens.py @ref LLP 0098#review-protocol
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/validate_coverage.py @ref LLP 0098#testing-strategy
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/validate_terminal_symbols.py @ref LLP 0098#quality-gates
+# renumbered: exposure-mono plan is now LLP 0121; anchor exists there
+scripts/fonts/exposure_mono/validate_widths.py @ref LLP 0098#testing-strategy
+# legacy anchor: section renamed or removed in the target document
+scripts/handle-n-silver-status-change-passive-inventory.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+scripts/inspect-android-boot-kernel.sh @ref LLP 0116#m1-tensor-kernel-source-build
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/patch-cpio-newc.py @ref LLP 0099#offline-init_boot-property-only-probe-prep
+# legacy anchor: section renamed or removed in the target document
+scripts/preflight-nothing-phone-init-boot-write.sh @ref LLP 0107#hard-rule
+# legacy anchor: section renamed or removed in the target document
+scripts/preflight-nothing-phone-init-boot-write.sh @ref LLP 0109#phase-4-persistence-gate
+# legacy anchor: section renamed or removed in the target document
+scripts/print-p-green-cynthion-operator-handoff.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/recapture-p-green-post-restore-state.sh @ref LLP 0134#p-green-green-pixel-10-pro-xl-sacrificial-after-admission
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/repack-nothing-phone-stock-boot-image.sh @ref LLP 0099#silver-unit-footer-aware-repack-control
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/review-nothing-phone-pink-restore-write-set.sh @ref LLP 0099#pink-init_boot_a-offline-readback-comparison
+# renumbered: Nothing 4a Pro stock findings are now LLP 0122; anchor exists there
+scripts/review-nothing-phone-service-manifest-surface.sh @ref LLP 0099#pink-restore-write-set-review
+# legacy anchor: section renamed or removed in the target document
+scripts/review-nothing-phone-stock-restore-set.sh @ref LLP 0106#restore-asset-model
+# legacy anchor: section renamed or removed in the target document
+scripts/review-nothing-phone-stock-restore-set.sh @ref LLP 0109#phase-4-persistence-gate
+# legacy anchor: section renamed or removed in the target document
+scripts/review-p-green-qualification-smoke.sh @ref LLP 0134#p-green-green-pixel-10-pro-xl-sacrificial-after-admission
+# legacy anchor: section renamed or removed in the target document
+scripts/run-nothing-phone-boot-probe.sh @ref LLP 0109#phase-3-transient-probes-only
+# legacy anchor: section renamed or removed in the target document
+scripts/run-nothing-phone-boot-probe.sh @ref LLP 0120#same-boot-evidence-and-control
+# legacy anchor: section renamed or removed in the target document
+scripts/run-p-green-cynthion-adb-inline-attended.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/run-p-green-stock-android-cynthion-keyboard-attach-attended.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/setup-pixel-10-pro-xl-common-kernel-source.sh @ref LLP 0116#m1-tensor-kernel-source-build
+# legacy anchor: section renamed or removed in the target document
+scripts/start-n-silver-passive-trigger-watch.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+scripts/summarize-n-silver-watch-status.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+scripts/summarize-p-green-cynthion-handoff-status.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/test-p-green-cynthion-handoff-status.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/test-p-green-cynthion-wrapper-guards.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/test-p-green-diagnostic-a-operator-text.sh @ref LLP 0129#phone-side-baseline-after-known-host-pass
+# legacy anchor: section renamed or removed in the target document
+scripts/watch-n-silver-cynthion-status.sh @ref LLP 0126#build-machine-linux-usb-host
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/expose-init.c @ref LLP 0116#progress-note-combined-common-gki--init_boot-wrapper-run-2026-04-29
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-d6-clear-metadata-rootfs-checkpoint-readback-durable-target.rc @ref LLP 0120#evidence-transition
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-d6-clear-metadata-rootfs-readback-durable-target.rc @ref LLP 0120#evidence-transition
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-d6-clear-metadata-rootfs-readback-target.rc @ref LLP 0120#evidence-transition
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-stockrole-durable-display-first-016.rc @ref LLP 0130#2026-05-03-pixel-gcpm-durable-nohandoff-015-run
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-diag-readonly-display-first.rc @ref LLP 0128#proposed-next-d4-payload-delta
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-ladder-display-first.rc @ref LLP 0116#progress-note-pixel-d4-keyboard-observe-payload-and-topology-miss
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-drm-pixel-card0-typec-ladder-screenonly-display-first.rc @ref LLP 0116#progress-note-pixel-d4-keyboard-observe-payload-and-topology-miss
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-drm-rm69260-foreground-keyboard-host-evidence-target.rc @ref LLP 0120#evidence-channel
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-drm-rm69260-foreground-keyboard-shell-d6-clear-sgm-metadata-rootfs-target.rc @ref LLP 0120#d4-usb-keyboard-input
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-drm-rm69260-foreground-keyboard-shell-session-volatile-sgm-target.rc @ref LLP 0120#d4-usb-keyboard-input
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-keyboard-shell-d6-clear-sgm-metadata-rootfs-shellonly-target.rc @ref LLP 0120#d4-usb-keyboard-input
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-keyboard-ssusb-display-command-197-sysfs-target.rc @ref LLP 0128#progress-note-2026-05-02t0955z-clear-command-trigger-run-196
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-keyboard-typec-phy-fw-uevent-watch-readonly-188-sysfs-target.rc @ref LLP 0128#nothing-stock-hal-event-driven-role-trigger
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-metadata-write-test.rc @ref LLP 0120#evidence-channel
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-pixel-displayport-altmode-writability-002a.rc @ref LLP 0130#pixel-d4-displayport-altmode-clear
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-tool.c @ref LLP 0120#evidence-channel
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-tool.c @ref LLP 0130#pixel-d4-displayport-altmode-clear
+# legacy anchor: section renamed or removed in the target document
+src/phase0/nothing-builtin-init/payload/expose-tool.c @ref LLP 0116#progress-note-pixel-d4-keyboard-observe-payload-and-topology-miss

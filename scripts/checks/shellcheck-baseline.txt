@@ -1,0 +1,13 @@
+# ShellCheck error-severity baseline for legacy scripts.
+# @ref LLP 0138#workstream-d-establish-one-engineering-verification-spine —
+# legacy scripts may carry a checked-in per-file baseline that may shrink but
+# never grow; new or changed scripts must be clean.
+# Format: <file> <SCcode>. `./dev check` fails on any error-severity finding
+# not listed here. Remove lines as scripts are fixed.
+#
+# Seeded 2026-07-21 (shellcheck 0.11.0). All four are the same benign
+# `"$VAR[[:space:]]"` pattern that SC1087 flags as a possible array expansion.
+scripts/run-n-silver-cynthion-known-host-keyboard-baseline-attended.sh SC1087
+scripts/run-n-silver-stock-android-cynthion-keyboard-attach-attended.sh SC1087
+scripts/run-p-green-dell-physical-key-correlation-attended.sh SC1087
+scripts/run-p-green-stock-android-cynthion-keyboard-attach-attended.sh SC1087

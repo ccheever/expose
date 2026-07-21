@@ -1,0 +1,9 @@
+# scripts/test-*.sh excluded from the default `./dev check` fixture-test gate.
+# @ref LLP 0138#workstream-d-establish-one-engineering-verification-spine —
+# the fast gate runs only fixture tests that pass and finish in ~10s.
+# Format: <script path> — <reason>. Remove a line once the script is fast and
+# green; the gate picks it up automatically.
+#
+# Baseline survey 2026-07-21 (macOS host, 30s timeout per script): 20/21
+# passed; durations 0.1s-7.9s except the one below.
+scripts/test-p-mustang-018-attended-preflight.sh — hangs/times out (>30s, exit 124 under timeout); appears to wait on bench state not present on a dev host

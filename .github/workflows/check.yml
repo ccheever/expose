@@ -1,0 +1,28 @@
+# @ref LLP 0138#workstream-d-establish-one-engineering-verification-spine —
+# CI runs the host-safe mandatory gate (./dev check) on every update to main.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck and pytest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck python3-pytest
+
+      - name: Install Rust toolchain (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run the mandatory gate
+        run: ./dev check

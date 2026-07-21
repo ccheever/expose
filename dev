@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# ./dev — root developer entrypoint for the Expose repo.
+#
+# @ref LLP 0138#workstream-d-establish-one-engineering-verification-spine —
+# `./dev check` is the one host-safe mandatory verification gate; CI runs it
+# on every push to main. Attended phone tests are a separate manual tier and
+# are never run from here.
+#
+# Usage: ./dev check [--verbose]
+
+set -u -o pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+VERBOSE=0
+PASS=0
+FAIL=0
+SKIP=0
+
+pass() { PASS=$((PASS + 1)); printf 'PASS  %s\n' "$1"; }
+fail() { FAIL=$((FAIL + 1)); printf 'FAIL  %s\n' "$1"; }
+skip() { SKIP=$((SKIP + 1)); printf 'SKIP  %s — %s\n' "$1" "$2"; }
+hdr() { printf '\n== %s ==\n' "$1"; }
+
+with_timeout() {
+  # with_timeout <seconds> <cmd...> — best effort; runs unbounded if the
+  # coreutils timeout binary is unavailable.
+  local secs="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$@"
+  else
+    "$@"
+  fi
+}
+
+check_shell_syntax() {
+  hdr "shell-syntax (bash -n over tracked *.sh)"
+  local f bad=0 n=0 errlog
+  errlog="$(mktemp)"
+  while IFS= read -r f; do
+    n=$((n + 1))
+    if ! bash -n "$f" 2>"$errlog"; then
+      bad=1
+      printf '%s fails bash -n:\n' "$f"
+      cat "$errlog"
+    fi
+  done < <(git ls-files '*.sh')
+  rm -f "$errlog"
+  if [ "$bad" -eq 0 ]; then
+    pass "shell-syntax ($n files)"
+  else
+    fail "shell-syntax"
+  fi
+}
+
+check_shellcheck() {
+  hdr "shellcheck (severity=error, baseline: scripts/checks/shellcheck-baseline.txt)"
+  if ! command -v shellcheck >/dev/null 2>&1; then
+    echo "warning: shellcheck is not installed; this check did not run." >&2
+    echo "warning: install it (brew install shellcheck / apt-get install shellcheck) for full coverage." >&2
+    skip "shellcheck" "not installed (report-only; gate does not fail on a missing tool)"
+    return
+  fi
+  local findings line file code new=0 baselined=0
+  findings="$(git ls-files '*.sh' | xargs shellcheck -f gcc --severity=error 2>/dev/null | grep ': error:' || true)"
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    file="${line%%:*}"
+    code="$(printf '%s' "$line" | grep -oE 'SC[0-9]+' | head -1)"
+    if grep -q "^$file $code\$" scripts/checks/shellcheck-baseline.txt 2>/dev/null; then
+      baselined=$((baselined + 1))
+    else
+      new=$((new + 1))
+      printf 'new shellcheck error: %s\n' "$line"
+    fi
+  done <<<"$findings"
+  [ "$baselined" -gt 0 ] &&
+    echo "baselined legacy shellcheck errors: $baselined (debt — see scripts/checks/shellcheck-baseline.txt)"
+  if [ "$new" -eq 0 ]; then
+    pass "shellcheck"
+  else
+    echo "fix the findings above or (legacy code only) extend the baseline with a reason"
+    fail "shellcheck"
+  fi
+}
+
+check_c_file() {
+  # check_c_file <name> <file> [extra cc flags...]
+  local name="$1" file="$2"
+  shift 2
+  local err
+  if err="$(cc -fsyntax-only "$@" "$file" 2>&1)"; then
+    pass "$name"
+  elif printf '%s' "$err" | grep -qE "file not found|No such file"; then
+    # Missing platform/system headers on this host: best-effort preprocessor
+    # pass, then record as skipped rather than failed.
+    cc -E "$@" "$file" >/dev/null 2>&1 || true
+    skip "$name" "needs cross-compile context on this host (missing system headers; aarch64/platform toolchain)"
+  else
+    printf '%s\n' "$err" | head -20
+    fail "$name"
+  fi
+}
+
+check_c_builds() {
+  hdr "C host builds (cc -fsyntax-only)"
+  check_c_file "c-host:macos-stage0-hid-control" src/host/macos-stage0-hid-control.c
+  check_c_file "c-host:drm-prop-dump" tools/drm-prop-dump.c
+  local f name
+  for f in \
+    src/phase0/nothing-builtin-init/expose-init.c \
+    src/phase0/nothing-builtin-init/payload/expose-tool.c \
+    src/phase0/nothing-builtin-init/modules/expose_sgm_force_regulators.c; do
+    name="c-phase0:$(basename "$f" .c)"
+    check_c_file "$name" "$f" -DEXPOSE_HOST_SYNTAX_CHECK
+  done
+}
+
+check_python_oracle() {
+  hdr "python: usb-trace-oracle tests"
+  if python3 -c 'import pytest' 2>/dev/null; then
+    if python3 -m pytest tools/usb-trace-oracle/test_decode.py -q; then
+      pass "python-usb-trace-oracle (pytest)"
+    else
+      fail "python-usb-trace-oracle (pytest)"
+    fi
+  else
+    # The tests are pytest-style functions (tmp_path fixture only); unittest
+    # discovery finds nothing, so the fallback runner drives them directly.
+    if python3 scripts/checks/run_usb_trace_oracle_tests.py; then
+      pass "python-usb-trace-oracle (fallback runner; install pytest for the real thing)"
+    else
+      fail "python-usb-trace-oracle (fallback runner)"
+    fi
+  fi
+}
+
+check_script_tests() {
+  hdr "script fixture tests (scripts/test-*.sh; exclusions: scripts/checks/slow-or-broken-tests.txt)"
+  local manifest="scripts/checks/slow-or-broken-tests.txt"
+  local f base reason log rc t0 t1
+  log="$(mktemp)"
+  for f in scripts/test-*.sh; do
+    base="script-test:$(basename "$f" .sh)"
+    reason="$(grep -v '^#' "$manifest" 2>/dev/null | grep -F "$f " | sed 's/^[^ ]* — //')"
+    if [ -n "$reason" ]; then
+      skip "$base" "excluded by manifest: $reason"
+      continue
+    fi
+    t0=$SECONDS
+    if with_timeout 60 bash "$f" >"$log" 2>&1; then
+      t1=$((SECONDS - t0))
+      pass "$base (${t1}s)"
+    else
+      rc=$?
+      [ "$rc" -eq 124 ] && echo "$f timed out after 60s" || tail -20 "$log"
+      fail "$base"
+    fi
+  done
+  rm -f "$log"
+}
+
+check_llp_refs() {
+  hdr "LLP reference integrity (tools/llp-check)"
+  local args=()
+  [ "$VERBOSE" -eq 1 ] && args+=(--verbose)
+  if python3 tools/llp-check/llp_check.py "${args[@]+"${args[@]}"}"; then
+    pass "llp-refs"
+  else
+    fail "llp-refs"
+  fi
+}
+
+check_acceptance_pins() {
+  hdr "acceptance pins (scripts/validate-acceptance-pins.sh)"
+  if bash scripts/validate-acceptance-pins.sh; then
+    pass "acceptance-pins"
+  else
+    fail "acceptance-pins"
+  fi
+}
+
+check_rust() {
+  hdr "rust (cargo test --workspace)"
+  if [ ! -f Cargo.toml ]; then
+    skip "rust" "no root Cargo.toml yet (product slice not landed; probe re-runs automatically once it exists)"
+    return
+  fi
+  if ! command -v cargo >/dev/null 2>&1; then
+    fail "rust (Cargo.toml exists but cargo is not installed)"
+    return
+  fi
+  if cargo test --workspace; then
+    pass "rust"
+  else
+    fail "rust"
+  fi
+}
+
+cmd_check() {
+  check_shell_syntax
+  check_shellcheck
+  check_c_builds
+  check_python_oracle
+  check_script_tests
+  check_llp_refs
+  check_acceptance_pins
+  check_rust
+
+  printf '\ndev check: %d passed, %d skipped, %d failed\n' "$PASS" "$SKIP" "$FAIL"
+  [ "$FAIL" -eq 0 ] || exit 1
+}
+
+usage() {
+  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  exit "${1:-2}"
+}
+
+main() {
+  local cmd="${1:-}"
+  shift || true
+  case "$cmd" in
+  check)
+    for arg in "$@"; do
+      case "$arg" in
+      --verbose) VERBOSE=1 ;;
+      *)
+        echo "unknown argument: $arg" >&2
+        usage
+        ;;
+      esac
+    done
+    cmd_check
+    ;;
+  -h | --help | help) usage 0 ;;
+  *)
+    [ -n "$cmd" ] && echo "unknown command: $cmd" >&2
+    usage
+    ;;
+  esac
+}
+
+main "$@"
