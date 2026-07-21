@@ -690,7 +690,13 @@ After LLP 0001 review artifacts are received and before changing this Plan from
 7. include the dated LLP 0134 routing note in the same acceptance change; and
 8. confirm the Tier 3 stock-KMI fail-closed precondition above binds under
    this Plan even in native-only mode, so no activation cell allows unhardened
-   kernel-context vendor-module D6 credit.
+   kernel-context vendor-module D6 credit; and
+9. **populate and validate the pins**: the exact LLP 0137 commit/blob and the
+   "Stock-KMI kernel-module contract" section heading this Plan references, and
+   — because the near-miss clause invokes the "full pinned LLP 0120 D6
+   contract" and this Plan must carry that pin in its own (0138-only) activation
+   cell — the exact LLP 0120 commit/blob. Acceptance fails if any pin is absent
+   or a named heading does not exist at the pinned commit.
 
 The exact host foundation and provisional fallback hardware target are day-7
 deliverables with a default: choose the smallest proven host scaffolding that

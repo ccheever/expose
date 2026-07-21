@@ -955,3 +955,91 @@ The factual spine is accurate across every referenced document I checked, and LL
 
 - **First READY verdict of the loop.** The reviewer verified the factual spine and 0137↔0138 consistency independently and found no unresolved material concern; the sole material item (C1 proportionality) is explicitly characterized as a knowingly-accepted decision-quality tradeoff the document engages, not a defect, and C2–C5 are minor with mechanical resolution paths. Consistent with LLP 0005's definition of "ready."
 - The four non-blocking suggestions are recorded as residue; none blocks the Draft→Review transition. Convergence to Review requires the round-8 Codex verdict on the same r10 revision to also be READY.
+
+## Round 9 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r11, commit `fce79fd` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief as prior rounds plus explicit instruction to verify inline and to check the three r11 cross-document fixes (pinned Tier 3 reference, near-miss field semantics, broker-sole-submitter); independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings.
+- **Verdict:** **READY**
+
+### Verbatim review
+
+I've now verified the load-bearing claims against the actual referenced documents. My independent findings: 0059 does say a unified GKI is "likely wrong" and recommends per-SoC-family kernels (lines 279–287), warrants "its own architectural RFC" for a compat layer (line 15), defines exactly Reference/Supported/Community/Basic tiers (line ~316 table), and excludes GPU/display/touch from compat defaults (line 298); 0089 line 186 says "Reference: native-only for critical subsystems"; 0104 defines Bars A/B/C (lines 16–18) with Supported stricter than Reference (line 38); 0001 has the ~800-line split heuristic (line 138) and says Decisions generally skip multi-model review (line 149); 0114 confirms `bootimg-stockcert-001` booted stock Android with `MODULE_SIG_PROTECT=y` preserved (lines 528–531) plus the modsigdiag instrumentation vehicle; 0122 confirms `console=ttynull` / `qcom_geni_serial.con_enabled=0` (lines 172–173) and `CONFIG_PSTORE_RAM` set (line 230); the display-path/n-silver docs confirm the 170-module closure includes `goodix_fp.ko` and that composer-service is a Binder front end above SDM/HWC; 0120's D3 run log confirms the run-104 parent-observed state drop after child exit and run-105 held-open control; 0133's three triggers, 0136's conjunctive vs. disjunctive gates, 0118's four artifact classes, 0117's candidates, and 0016's "primary bring-up and shipping target" (Active) all check out. The three r11 cross-document fixes the task flagged are correctly and consistently landed in both documents.
+
+Here is my review.
+
+---
+
+# Independent Review — LLP 0137 (r11) with LLP 0138 co-review
+
+## 1. Overall assessment
+
+LLP 0137 is a strong, unusually rigorous Decision. It does the one thing the project most needed: it makes the *implicit* Android/GKI/stock-KMI dependency of the Nothing path explicit, legalizes it as a bounded and replaceable bootstrap substrate, ranks the ways of depending on vendor code, and attaches a hard calendar timebox with a written pivot. Its factual spine is accurate against every source I checked. Its safety machinery (Tier 3 fail-closed contract, broker-as-sole-ioctl-submitter, owner-signed execution-rights determination, provenance rules) is thorough and — critically — mirrored across every activation state in both documents, including the one cell (0138 accepted, 0137 not) that 0137 cannot bind on its own. The two documents agree on the three things the task flagged: 0138 pins the Tier 3 contract to a committed git revision of 0137 rather than the mutable Draft (0138 lines 54–58); a full-LLP-0120 near-miss records `llp0120_outcome = D6 achieved` with provisionality confined to `substrate_disposition`/`hardening_status` (0137 lines 483–489 and outcome table line 1041; 0138 lines 84–96); and the broker is the sole ioctl submitter with the island never submitting (0137 lines 711–712, 756; matrix row).
+
+The document's dominant weakness is not correctness but scale: at 1519 lines with 11 revisions and heavy meta-commentary about its own scope, length, and governance, it strains the "one coherent artifact for a single operator under deadline" rationale that is its own justification for staying whole. This is a legibility/decision-quality concern, explicitly reasoned and mitigated (mechanical outcome table + planned close-out extraction to a standing RFC), not a defect.
+
+## 2. Strengths (with citations)
+
+- **Honest timebox substitution.** Context (lines 105–123) states plainly that none of LLP 0133's three reopening triggers has *strictly* fired (verified: 0133 lines 155–161) and that 0136's conjunctive fallback gate has not fired either (verified: 0136 line 700 conjunctive gate; lines 271–273 the weaker disjunctive work gate). It owns the calendar-timebox substitution as this Decision's own contribution rather than pretending the prior conditions were met. This is exactly the intellectual honesty a single-operator governance model needs.
+
+- **Contingent island authorization (Option C-minus, adopted in contingent form; lines 205–225, 527–536).** Writing and reviewing the island apparatus now but gating its *execution* on a favorable cheap native disproof is a genuinely good value-of-information design: no vendor execution opens on a blocker the two native candidates would have killed, yet a favorable disproof does not then wait on a fresh multi-round Decision inside a short window.
+
+- **Three independent outcome fields** (`llp0120_outcome`/`substrate_disposition`/`hardening_status`, lines 487–489) plus the mechanical **outcome decision table** (lines 1031–1046) reduce the single-operator close-out to a table lookup at the exact moment motivated reasoning is most dangerous. This is well matched by 0138's mirrored table (lines 292–298).
+
+- **Broker security model** (lines 681–744, matrix lines 750–758). Single no-bypass topology, broker holds every real DRM/lease fd for its lifetime, island gets only typed IR, default-deny in *both* broker stages, value/range/order/dwell validation (not just an operation-name allowlist), and the synthetic non-sensitive D6 test-frame profile reconciling the sensitive-pixel rule with LLP 0120's visible-prompt/echo requirement. For an inherently uncontainable DRM boundary this is about as tight as a userspace design gets, and it correctly concedes that Tier 3 kernel-context code cannot be sandboxed (lines 263–269).
+
+- **Necessity-audit as a defined test, not a label** (lines 320–352): multi-root boot-chain inventory per 0120 Path B, dependency closure distinguished from empirical necessity (leave-one-out / runtime autoload), sealed autoload with credit-boundary re-attestation, positive+negative fixtures. It explicitly refuses to relabel the existing broad 170-module set (which includes `goodix_fp.ko`) as "audited" (verified against display-path doc lines 116/173/198, 252).
+
+- **Instrumented-stockcert oracle** (lines 965–989): reusing 0114's proven protected-sig kernel (`bootimg-stockcert-001`) plus the modsigdiag instrumentation vehicle to capture the real SDM bring-up trace with zero vendor execution *under Expose*, routing around the SELinux wall — clever, and correctly labeled evidence-only (a stock-Android boot can never meet LLP 0120's Expose-PID-1 requirement).
+
+- **Aggregate budget honesty** (lines 1011–1029): the document computes ~19 person-days of island critical path against a ~9-day-to-conversion window and concludes the island is "close to structurally foreclosed as written," naming native (Tier 3 hardening + two oracles) as the expected plan of record. Putting this on the record so the accepting authority binds the window knowingly is exemplary.
+
+## 3. Concerns
+
+**C1 — Document length undermines its own legibility rationale. Severity: minor (non-blocking).**
+Evidence: 1519 lines; the "Scope and document type" section (lines 42–75) and governance-concentration risk (lines 1165–1171) spend substantial wordcount defending the choice to stay whole. LLP 0001 line 138 sets the ~800-line split heuristic (the document is ~2x that). The stated justification — one operator under deadline is better served by one artifact — is in tension with the reality that during the window the operator confronts all 1519 caveat-dense lines, while the extraction to a standing RFC happens only at close-out (lines 64–67), i.e. after the window. Resolution criteria: either (a) extract the persistent core (terminology, tier vocabulary, Tier 3 contract, provenance) into the standing RFC *now* and reduce 0137 to the expiring spike machinery, or (b) explicitly accept the mechanical outcome table (lines 1031–1046) as the operator's execution surface during the window. I treat this as resolved-by-mitigation (option b is in place) and therefore non-blocking, but it is the document's biggest real weakness and I would prefer (a).
+
+**C2 — The most important anti-motivated-reasoning control is required but unnamed. Severity: minor.**
+Evidence: lines 1165–1171 acknowledge author = project owner = accepting authority and require "review by one named second reader" before the 2026-08-19 outcome record is final — but no reader is named, and the multi-model review loop is stated to be "the only independent check." Under concentrated governance, the outcome record is exactly where a named human check matters most. Resolution criterion: name the second reader (or the selection rule) at acceptance, and record it in the pre-registered empty outcome record (lines 923–926).
+
+**C3 — Late-dual-acceptance coherence depends on a manual edit to 0138's own tombstone rule. Severity: minor.**
+Evidence: activation matrix row 4 (line 866) assigns "Row 2 semantics" to late dual acceptance and notes that "late acceptance of LLP 0138 first requires revising 0138's own miss-the-deadline tombstone rule" — and 0138 lines 42–44 do mandate tombstoning if not Accepted by 2026-07-27. The interaction is correctly *identified*, but it is resolved only by remembering to edit 0138 at acceptance time; nothing enforces it. Resolution criterion: fold that 0138 revision into the pre-drafted acceptance diff (lines 923–926) so it cannot be forgotten, or state that late acceptance simply is not offered (tombstone both).
+
+**C4 — Pinned-revision drift risk between the accepted 0137 and 0138's pinned reference. Severity: minor.**
+Evidence: 0138 pins the Tier 3 contract to "the git commit named in this Plan's acceptance note" (lines 54–58). If 0137 is revised again (r12) between now and acceptance, the commit 0138 pins must be the same revision actually accepted, or 0138 silently carries an older contract. 0137 flags that the acceptance requirements "verify that reference is intact" (line 461), but this is an acceptance-process obligation, not a document guarantee. Resolution criterion: the acceptance change must assert, as a checklist item, that 0138's pinned commit == the accepted 0137 commit, and that the "Stock-KMI kernel-module contract" section text at that commit is unchanged.
+
+**C5 — The Tier 3 deliverable's 4-person-day budget is the real feasibility crux and is genuinely tight. Severity: minor.**
+Evidence: the deliverable requires a *proven* pre-module evidence sink with two independent durable paths (lines 405–409, 429–440) on a device whose stock bootargs disable the serial console (`console=ttynull`, verified 0122 lines 172–173), demonstrated via an early negative test where a pre-module mismatch is retrievable *after* recovery. That is nontrivial bring-up, budgeted at ≤4 person-days by 2026-08-05. The risk is honestly bounded by the written default (miss → window closed to creditable Tier 3 work, host-first; lines 442–448), so this is a scheduling risk the document already prices, not an unmanaged gap. Resolution criterion: none required for readiness; flagged so the owner treats the evidence-sink proof, not the allowlist curation, as the schedule-driving sub-task.
+
+I found **no blocking or unresolved material** concern: the factual spine is accurate, the cross-document mirroring the task emphasized is correct and consistent, and no activation cell permits unhardened kernel-context vendor-module D6 credit (0137 lines 450–466; 0138 lines 52–77, checklist item 8 line 691).
+
+## 4. Suggestions (non-blocking)
+
+- Move the "expected plan of record is native" statement (lines 1027–1029) and the ~19-person-day foreclosure analysis *up* into the Summary or Decision section. Today a reader must reach line ~1011 to learn that the document's own expectation is that the island never runs; that framing belongs where the decision is stated.
+- Consider whether pure Option C-minus (defer the island apparatus entirely) is actually the better call given the document's own conclusion that conversion is the expected path. The rejection rationale (lines 222–225) rests on "review time already largely spent" — a sunk cost — and on wanting an authorized path for a favorable disproof. If the disproof is expected to be *adverse* (secure-world/firmware, per Open Question 2), the apparatus review cost may not be recovered. This is a judgment call the author is entitled to, but it deserves a sharper expected-value statement than "largely spent."
+- The synthetic-D6-test-frame reconciliation (lines 730–744) is subtle enough that I would add one explicit negative conformance test name to the conformance-suite section (lines 809–833) so the "arbitrary content never reaches the vendor-visible buffer" guarantee is a concrete fixture, not only prose.
+- 0138's Workstream B item 12 and acceptance-checklist item 8 correctly import the deliverable; consider having 0138's Schedule "Days 1–3" line (line 553) name the pre-module evidence-sink proof specifically, since that is the part most likely to slip.
+
+## 5. Open questions
+
+1. **Named second reader** for the 2026-08-19 outcome record — who, and recorded where? (C2)
+2. **Blocker location** (the document's own Open Question 2, lines 1258–1262): if the two native candidates localize the missing frame-done/retire latch to TrustZone/hypervisor, the island is cancelled outright *and* outcome 1 is at risk (lines 959–964). This is the single fact that most determines the window's outcome; it is correctly front-loaded as the default first in-window device step (lines 942–947).
+3. **Second-operator lawful artifact path** (Open Question 7; Gate C dependency, lines 640–648): if none exists for this device, outcome 2 is unreachable regardless of engineering success — so is it already known to be reachable, or should the window be planned as outcome-1-or-3 from the start?
+4. **Stockcert coverage** (Open Question 5, lines 1270–1272): does `MODULE_SIG_PROTECT=y` with the stock cert admit the full D6 display closure *plus* Expose's own unsigned helper modules? The document says this is testable before the window opens — it should be tested before acceptance, since a negative result materially changes the Tier 3 story.
+5. **Enforcement of the manual acceptance-time couplings** (C3, C4): the 0138 tombstone-rule edit and the pinned-commit equality check are both correctness-relevant and both currently rely on operator diligence rather than a mechanical gate.
+
+## 6. Readiness verdict
+
+VERDICT: READY
+
+The decision is sound, the factual spine is accurate against every source I independently checked (0001, 0002, 0016, 0039, 0059, 0089, 0091, 0104, 0114, 0117, 0118, 0120, 0122, 0133, 0134, 0136, and the display-path/n-silver docs), and the three cross-document consistency requirements the task emphasized — pinned-revision Tier 3 contract, `llp0120_outcome = D6 achieved` near-miss field semantics, and broker-sole-ioctl-submitter — are correctly and coherently landed in both 0137 and 0138. No activation state permits unhardened kernel-context vendor-module D6 credit, closing the one safety cell 0137 cannot bind alone. The remaining concerns are minor and non-blocking: they are either explicitly reasoned judgment calls with mitigations already in place (document length, contingent-authorization proportionality) or acceptance-time process obligations that the document itself names (naming the second reader, the pinned-commit equality check, and the 0138 tombstone-rule edit for late acceptance). I recommend folding those three acceptance-time couplings into the pre-drafted acceptance diff and testing stockcert module coverage before acceptance, but none of them blocks readiness of the Decision as written.
+
+### Orchestrator verification notes (round 9)
+
+- **Second READY verdict from the Fable family, on r11.** The reviewer independently re-verified the factual spine and the three r11 cross-document fixes and found no blocking or unresolved material concern. Consistent with LLP 0005's "ready" definition.
+- All five concerns are explicitly minor/non-blocking; C2/C3/C4 are acceptance-time process obligations the document already assigns to the pre-drafted acceptance diff, not defects in the Decision text. Recorded as residue.
+- Convergence to `Review` requires the round-9 Codex verdict on the same r11 revision to also be READY. If it is, r11 is the converged revision and no further edits are made (editing would create an unreviewed r12).

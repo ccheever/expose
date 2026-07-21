@@ -1266,3 +1266,162 @@ Both blocking findings are in the LLP 0138 text edited during r10 and are legiti
 - **Minor (attributions):** "rejected GKI" → "recommends against"; display boundary attributed to LLP 0089; LLP 0001 split noted as a voluntarily-applied large-RFC heuristic. r11 applies these. ✔
 - **Material (island not credible / acceptance bundle not committed):** recurring; the contingent-authorization structure is the standing answer to the first, and the acceptance-evidence bundle is acceptance-time work the Decision already assigns. Kconfig re-verified by the reviewer (digest `f21f8de7…`). 
 - Codex round 8 disagreed with Fable round 8 (which found the same revision READY); under LLP 0005 the loop continues until both independently mark the *same* revision ready, so r11 + a fresh round follow.
+
+
+## Round 9 — 2026-07-21
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.144.6 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f837c-8a29-7212-b18a-01a2e15f7169` (fresh session)
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r11, commit `fce79fd` (with co-revised LLP 0138)
+- **Redaction:** none — read-only CLI against the local repository, per explicit human invocation of `/llp-super-refine`
+- **Method:** same brief as prior rounds plus the independence rule and the three-fix consistency check; the reviewer states it did not consult prior artifacts. Not shown the round-9 Fable review.
+- **Verdict:** NOT READY (the round-9 Fable review independently returned READY on the same revision; the two disagreed again, so r11 did not converge and r12 addresses Codex's findings)
+
+### Verbatim review
+
+1. **Overall assessment**
+
+The core architectural judgment is sound: Expose should separate its product architecture from a temporary, device-specific bootstrap substrate. A named GKI/stock-KMI exception is more honest and manageable than pretending the current Nothing path is mainline-native, while a narrow vendor island is preferable to silently importing Android as the platform. The insistence on Expose-owned interfaces, a non-vendor implementation, conformance tests, and a dated pivot is particularly good.
+
+The factual foundation is unusually careful. The document accurately describes the stock-module closure, KMI failure under the fbcon configuration, accepted-but-dark DRM commits, `MODULE_SIG_PROTECT` limitations, current fail-open loader behavior, the adverse console/pstore situation, the `num_bl_frames` correction, and the fd-close handoff evidence. It also correctly says the LLP 0133 and LLP 0136 fallback triggers have not fired and explicitly takes responsibility for replacing them with a calendar gate.
+
+I also verified the special LLP 0138 dependency. LLP 0138 really does independently adopt LLP 0137’s full Tier 3 contract in §“Tier 3 stock-KMI fail-closed precondition,” repeats it in Workstream B item 12 and the Days 1–3 schedule, and includes it in the acceptance checklist. Thus the substantive precondition exists in the 0138-only activation cell. However, its promised immutable pin has not yet been instantiated, and its transitive LLP 0120 pin is missing.
+
+The proposal is therefore directionally good but not acceptance-ready. The most serious defect is technical: one named mechanism for sealing the approved module set does not actually seal kernel autoload. There are also material ambiguities in pre-hardening execution authority, provenance gating, persistence, and capacity. My preferred revision would adopt Option C-minus more fully: accept the honest Tier 3 exception, hardening, native oracles, host path, and dated pivot now, while holding vendor-island execution behind a short successor Decision triggered only by a real capsule and favorable oracle evidence. I did not inspect any prior `llp/reviews/0137-*` artifact.
+
+2. **Strengths**
+
+- The product/substrate distinction is clear and consistent with the project’s existing direction. LLP 0137 §“Mainline is the destination, not a prerequisite for every bootstrap image” preserves LLP 0002 §“Kernel: Linux,” LLP 0016 §“Kernel foundation: mainline Linux,” and LLP 0039 §“Recommendation,” while honestly declaring a bounded exception.
+
+- The document accurately represents previous guidance instead of claiming that earlier gates have fired. LLP 0137 §“Context” matches LLP 0133 §“Why we don’t just run the vendor HAL” and LLP 0136 §“Decision gates that improve the odds”: the qualified triggers remain unmet, and the calendar substitution is a new decision.
+
+- The Tier 3 contract is substantially stronger than the current implementation. LLP 0137 §“Stock-KMI kernel-module contract” requires multi-root inventory, empirical necessity evidence, identity pinning, negative tests, durable failure evidence, and fail-closed behavior. That is justified by LLP 0122 §§“Stock Boot Bundle Findings,” “D1b Display Module Closure Probe Snapshot,” and “Stock Bootargs Clues,” and by LLP 0114’s stock-certificate/module-signature findings. Inspection of the loader and build scripts confirms LLP 0137’s admission that the current path continues after module failures, warning-skips unresolved dependencies, and defaults to disabling `MODULE_SIG_PROTECT`.
+
+- The display evidence is carefully qualified. LLP 0137 §“Context,” §“Conformance suites,” and the handoff discussion under §“Interface and isolation contract” agree with LLP 0120 §§“D1. Display Path Decision” and “D3. Display Up,” LLP 0122 §“D3 DRM/KMS Renderer Snapshot,” and the display decision §§“Evidence” and “Console Substrate.” In particular, it does not turn accepted atomic commits into a claim of sustained visible scanout, correctly treats fd-close release as adverse evidence, and correctly rejects `num_bl_frames` as a generic scanout counter.
+
+- The no-bypass display boundary is well designed. LLP 0137 §“Interface and isolation contract” makes the broker the only DRM-fd and ioctl holder, restricts the island to typed mechanism IR, assigns timing/composition/product policy to Expose, and treats inability to operate without a real DRM fd as disproof. This is a meaningful reconciliation with LLP 0089 §§“What must stay native” and “What should not be compat-owned.”
+
+- The plan has real stop conditions. LLP 0137 §“Dated closure and pivot gate” defines activation states, hard dates, terminal outcomes, successor obligations, and a no-“one more probe” rule. It also candidly states that outcome 3 is expected and keeps host product development schedule-driving, consistent with LLP 0138 §§“Workstream A,” “Workstream C,” and “Outcomes required by 2026-08-19.”
+
+- LLP 0138’s independent safety adoption is substantive, not cosmetic. Its §“Tier 3 stock-KMI fail-closed precondition (independently adopted),” Workstream B item 12, schedule, and acceptance checklist all carry the contract under LLP 0138’s own authority even if LLP 0137 is not accepted.
+
+3. **Concerns**
+
+1. **The proposed module-set seal is technically insufficient.**
+
+   **Severity: blocking**
+
+   **Evidence:** LLP 0137 §“Stock-KMI kernel-module contract” requires the runtime module set to equal the audited union and says subsequent autoload may be sealed by “drop `CAP_SYS_MODULE` / disable further module loading … or prove autoload cannot fire.” Dropping the capability from the Stage0 loader is not, by itself, a global autoload seal. The kernel can service `request_module()` through its configured userspace helper. Upstream documents separate the `kernel.modprobe` control, whose empty value disables automatic requests, from irreversible `kernel.modules_disabled=1`, which prevents further loading and unloading ([Linux kernel sysctl documentation](https://docs.kernel.org/admin-guide/sysctl/kernel.html#modprobe)). This breaks a load-bearing Tier 3 invariant, not merely an implementation detail.
+
+   **Resolution criteria:** Remove wording that treats a process-local capability drop as sufficient. Require a globally verifiable seal after loading and re-attesting the approved union—preferably set and read back `kernel.modules_disabled=1`—and negative-test both explicit insertion and a real `request_module()` path. If an alternative is used, it must separately disable kernel autoload, eliminate every explicit loader’s authority, and prove both properties. The same test must run on the exact admitted kernel/configuration.
+
+2. **LLP 0138 adopts the contract, but its immutable reference chain is not closed.**
+
+   **Severity: material**
+
+   **Evidence:** LLP 0138 §“Tier 3 stock-KMI fail-closed precondition” says it binds the LLP 0137 section at a commit to be named later in the acceptance note. No hash is currently present, and LLP 0138 §“Acceptance checklist” requires confirming the precondition but does not explicitly require populating or validating that hash. LLP 0137 §“Revision history” r11 nevertheless describes the contract as already pinned. Moreover, LLP 0138’s near-miss clause invokes the “full pinned LLP 0120 D6 contract,” but 0138 has no LLP 0120 pin of its own. LLP 0137 §“Dated closure and pivot gate” supplies such a pin only in LLP 0137’s acceptance bundle, which cannot govern the 0138-only activation cell.
+
+   **Resolution criteria:** Add mandatory acceptance-note and checklist fields for the exact final LLP 0137 commit or blob hash, the named section, and the exact accepted-or-pinned LLP 0120 blob. Validate them mechanically before either document becomes `Accepted`. State that acceptance fails if a pin is absent or the named heading does not exist. Correct r11’s “already pinned” claim to “pin required at acceptance” until that has actually happened.
+
+3. **Pre-hardening phone execution has contradictory scopes.**
+
+   **Severity: material**
+
+   **Evidence:** LLP 0137 §“Stock-KMI kernel-module contract” assigns the hardening deliverable “before the first reset-window phone run,” but later permits existing diagnostic artifacts before the deliverable and §“Dated closure and pivot gate” says both native candidates run before hardening. LLP 0138 §“Workstream B” freezes only “new write-capable phone payloads,” which can be read as permitting existing payloads and leaves “write-capable” ambiguous for code that mutates kernel state without writing persistent storage.
+
+   **Resolution criteria:** Replace these statements with one state machine shared by both documents. It must define whether the true boundary is the first phone run, first Tier 3 run, or first creditable run; enumerate every pre-hardening exception by artifact/purpose; define whether module insertion is write-capable; cap and date the exceptions; and specify the required rights, signature policy, recovery posture, and evidence labeling. No execution should depend on whether a payload happens to be “existing” rather than new.
+
+4. **The execution/provenance gate starts too late.**
+
+   **Severity: material**
+
+   **Evidence:** LLP 0137 §“Stock-KMI kernel-module contract” requires an owner-signed determination before proprietary artifacts are introduced, selected, loaded, or launched “after the Stage0 handoff.” Yet current Stage0 itself loads vendor modules, so that phrasing can exclude the exact privileged activity the rule is intended to govern. Separately, §“Vendor-island admission gates” Gate A requires static analysis of proprietary ELF and `dlopen` closures, schemas, properties, and interception points, while the signed lawful-source determination first appears at Gate B0 item 10 and is framed primarily as execution authority. LLP 0118 §“Artifact provenance rules” controls where tainted analysis goes, but does not itself establish lawful extraction, reverse-engineering, or model-provider disclosure authority.
+
+   **Resolution criteria:** Apply the rights rule from the first Expose-controlled action, including acquisition, extraction, selection, analysis, packaging, Stage0 loading, and execution. Exclude only firmware demonstrably loaded before any Expose-controlled stage by ROM/bootloader/secure-world machinery. Add a Gate A-0 determination covering lawful source, extraction and static-analysis authority, modified-environment restrictions, permitted tool/model/provider exposure, evidence handling, and the second operator’s lawful path.
+
+5. **The document has already designed the architecture that it says belongs in a future RFC.**
+
+   **Severity: material**
+
+   **Evidence:** LLP 0137 §“Scope and document type” acknowledges that it combines Decision, Spec, and Plan material and exceeds LLP 0001’s large-document heuristic, but retains a generic tier system, isolation profile, broker architecture, authority matrix, conformance model, promotion rules, and persistent Tier 3 contract. LLP 0059 §“Summary” says a per-subsystem compatibility strategy warrants its own architectural RFC and implementation plan “if and when the compat layer itself is designed.” LLP 0089 §“How to solve it in practice” calls for a bounded prototype followed by a real RFC if viable, while LLP 0001 §“Large RFCs” favors splitting independently useful subtopics.
+
+   **Resolution criteria:** Either split the persistent architecture into an RFC now, with a concise Nothing-specific Decision and execution Plan, or narrow 0137 to a genuinely one-off experiment by removing the reusable platform rules and explicitly amending LLP 0059/0089 to authorize that exception. Atomic acceptance can still bind multiple documents; single-reader convenience is not enough to leave long-lived architecture fused to an expiring experiment.
+
+6. **Important obligations are omitted from the persistent core and successor guard.**
+
+   **Severity: material**
+
+   **Evidence:** LLP 0137 §“Scope and document type” says only terminology, tier vocabulary, the Nothing Tier 3 contract, and provenance rules persist. Its close-out guard similarly names only Tier 3, provenance, and terminology. That excludes the eligibility and promotion ceilings in §“Permitted substrate tiers,” conformance and no-bypass requirements for any surviving island, and the update, replacement, distribution, shipping, and legal obligations in §“Replacement and shipping rules.” Those requirements remain necessary if a Tier 2–4 substrate survives the window. LLP 0059 §“Device Compatibility Tiers,” LLP 0089 §“Fallback is tier-sensitive,” LLP 0104’s Bar A/B/C requirements, and LLP 0118 §“Artifact provenance rules” all make these continuing obligations substantive.
+
+   **Resolution criteria:** Enumerate every post-window obligation in the persistent core and require an accepted successor to carry the full set: tier eligibility/promotion, isolation and conformance for any live island, update/security ownership, artifact and rights controls, replacement/demotion/retirement gates, distribution/shipping review, and remaining dated close-out actions. Tombstoning must be mechanically prohibited until that complete successor exists.
+
+7. **The island path is not capacity-credible as an operative success path.**
+
+   **Severity: material**
+
+   **Evidence:** LLP 0137 §“Dated closure and pivot gate” totals roughly nineteen person-days before the source-kernel configuration delta and full requalification, with most prerequisites due by August 5. It then admits that the island is “close to structurally foreclosed.” LLP 0138 §“Activation, ownership, and capacity” gives the same person responsibility for acceptance, phone operation, host work, Stage0 safety, and Tier 3 hardening; §“Workstream B” adds eleven other safety items; and §“Days 1–3” expects both the runner gate and Tier 3 deliverable almost immediately. The two-session-per-week cap further constrains validation.
+
+   **Resolution criteria:** Either adopt Option C-minus fully and remove island execution from the current success surface, or provide a dependency-ordered schedule showing which prerequisites already exist, separate accountable owners, available person-days, attended-session allocation, and a feasible critical path through Gate C. Without that evidence, the island should be described as future research rather than a plausible current-window outcome.
+
+8. **Several definite but minor text/corpus defects remain.**
+
+   **Severity: minor**
+
+   **Evidence:** The header says `Revised: 2026-07-20`, while §“Revision history” records r11 on 2026-07-21. §“Relationship to existing LLPs” still says LLP 0059 “explicitly rejected” unified GKI, although LLP 0059 §“Kernel strategy: per-SoC-family, not unified” says it is “likely wrong” and recommends per-SoC kernels; r11’s history claims this wording was corrected. The scope’s abbreviated atomic-bundle list omits LLP 0039 and LLP 0089 even though §“Dated closure and pivot gate” later makes them mandatory. The LLP 0118 provenance classes are substantively preserved but not named exactly.
+
+   **Resolution criteria:** Correct the revised date, change “explicitly rejected” to “recommended against,” make the acceptance-bundle enumeration consistent, and use LLP 0118’s exact bucket names or explicitly label the terms as paraphrases.
+
+4. **Suggestions**
+
+- Make Option C-minus the actual near-term decision: Tier 3 hardening, the two native oracles, a native replay, host progress, and the dated pivot proceed now; vendor execution requires a short successor Decision after a viable capsule and non-adverse oracle result exist.
+
+- Create a machine-readable authority manifest—not just a module manifest—with document/blob pins, activation cell, gate status, rights signatures, deadlines, artifact hashes, and allowed execution class. Packaging and the runner should reject an artifact whose authority record is incomplete or expired. This would turn the prose state machine into an enforceable capability escrow.
+
+- Extend closure enforcement to firmware. Record allowed firmware names and search roots, verify immutable content before module execution, and negative-test undeclared or late asynchronous `request_firmware()` requests.
+
+- Build most Tier 3 negative tests in a host/QEMU test harness, including bad identity, missing dependency, autoload after sealing, failed evidence writes, and recovery-state transitions. Reserve scarce device sessions for KMI, boot-chain identity, and durable-sink validation.
+
+- Require the second reader before Gate B0 and before accepting the rights determination, not only at the August 19 outcome. The concentrated governance described in LLP 0137 §“Costs and risks” matters most before proprietary privileged execution.
+
+- During close-out, repair the fallback-device corpus: LLP 0117 incorrectly calls the Nothing SoC “SD 7s Gen 3,” whereas LLP 0122 identifies Snapdragon 7 Gen 4, and LLP 0059’s fallback ordering differs from LLP 0117’s later recommendation. The August 26 target decision needs one current candidate table rather than inherited conflicting snapshots.
+
+5. **Open questions**
+
+- What exact executable or library is the candidate display capsule, and can it perform any useful operation without receiving a real DRM fd? If not, Gate A should fail immediately.
+
+- Which global module-sealing mechanism works on the exact admitted Nothing kernel, and can it be demonstrated against both explicit insertion and a kernel-generated module request?
+
+- What are the complete runtime firmware requests for the admitted module union, including late or asynchronous requests?
+
+- Can enabling `CONFIG_PID_NS`, `CONFIG_CGROUP_PIDS`, and `CONFIG_CFS_BANDWIDTH` preserve the stock KMI, full module closure, signature behavior, boot behavior, and isolation tests? The current config claim appears correct, but the required requalification is not yet evidence.
+
+- What two genuinely independent durable pre-module evidence sinks are available? Existing evidence shows pstore configuration and ramoops registration, not successful post-recovery retrieval.
+
+- What lawful path permits extraction, static analysis, modified-environment execution, model/tool exposure, and independent reproduction of each proprietary artifact?
+
+- Which prerequisites are already complete enough to make the August 5 schedule credible, and who besides the single project owner can own them?
+
+- What exact final LLP 0137 and LLP 0120 blobs will LLP 0138 bind in its independent activation mode, and what automated check prevents acceptance without those pins?
+
+- If the stockcert oracle or bus observation localizes the missing action to secure-world or firmware, what native experiment—if any—still has sufficient expected value before the pivot?
+
+- Which eligibility, conformance, legal, update, and retirement obligations must survive after August 19 for each possible Tier 2–4 residue?
+
+6. **Readiness verdict**
+
+VERDICT: NOT READY
+
+The strategic proposal is good and most of its factual spine is accurate, including LLP 0138’s substantive independent adoption of the Tier 3 precondition. It is not ready because the module-autoload seal presently permits an insufficient mechanism, the cross-document pins are incomplete, and material execution-authority, provenance, persistence, governance, and feasibility ambiguities remain. These are resolvable without abandoning the core product/substrate distinction, but they must be corrected before acceptance.
+
+### Orchestrator verification notes (round 9)
+
+- **Blocking (module-autoload seal insufficient):** a correct and valuable technical catch. Dropping `CAP_SYS_MODULE` from the Stage0 loader does not stop the kernel servicing `request_module()` via its usermode helper. r12 requires a *global* seal — set and read back `kernel.modules_disabled=1` (irreversible) after loading and re-attesting the union — and negative-tests both explicit insertion and a real `request_module()` path. ✔
+- **Material (pins not instantiated / 0120 pin missing for 0138-only cell / r11 "already pinned" overstates):** correct. r12 corrects the revision-history wording to "pin required at acceptance," adds an independent LLP 0120 pin obligation for the 0138-only cell, and adds mechanical pin-validation fields to both documents' acceptance checklists (exact 0137 commit + section heading + 0120 blob, acceptance fails if absent). ✔
+- **Material (pre-hardening execution scope contradictions; "new write-capable" ambiguity; is module insertion write-capable):** correct. r12 defines one boundary in both docs — module insertion mutates kernel state and is treated as write-capable; every pre-hardening Tier 3 run is named, attended, non-credit, rights-and-signature-gated, regardless of whether the artifact is "existing" or "new." ✔
+- **Material (provenance/execution gate starts too late — "after Stage0 handoff" excludes Stage0's own module loading):** correct. r12 scopes the rights rule to the *first Expose-controlled action* (acquisition, extraction, selection, analysis, packaging, Stage0 loading, execution), excluding only pre-Expose ROM/bootloader/secure-world firmware, and adds a Gate A-0 lawful-source/extraction/analysis/second-operator determination. ✔
+- **Material (persistent core + successor guard omit obligations):** correct. r12 enumerates the full post-window obligation set (tier eligibility/promotion, island isolation/conformance, update/security ownership, artifact/rights controls, replacement/retirement, distribution/shipping/legal) and prohibits tombstoning until an Accepted successor carries all of it. ✔
+- **Material (document still contains the reusable architecture it says belongs in an RFC) and (island not capacity-credible):** the recurring structural/proportionality disagreement. Fable (rounds 8–9) accepts the whole-document form given the explicit non-binding-outside-scope framing and the contingent authorization; Codex prefers a physical split or narrowing. r12 takes Codex's offered alternative — sharpening the generic tier/broker/isolation material to **explicitly non-normative reference outside this one device+window**, its only normative use here being the single spike — rather than a physical split mid-window (which risks new seams and which the co-reviewer considers unnecessary). This is a documented, reasoned partial-acceptance per LLP 0005.
+- **Minor:** header `Revised:` date, "explicitly rejected"→"recommends against" residue in the Relationship section, scope bundle list omitting 0039/0089 — all fixed in r12. The LLP 0117 "SD 7s Gen 3" vs LLP 0122 "Snapdragon 7 Gen 4" SoC-name conflict is a corpus defect outside 0137, noted for close-out.
+
+No decisive factual claim was found incorrect; the autoload-seal and pin-chain findings are the most consequential and both are addressed.

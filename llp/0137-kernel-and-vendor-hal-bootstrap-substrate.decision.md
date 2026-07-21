@@ -5,7 +5,7 @@
 **Systems:** OS, Kernel, Drivers, Device Support, Stage0, Architecture, Android Compatibility, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
-**Revised:** 2026-07-20
+**Revised:** 2026-07-21
 **Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0133, LLP 0134, LLP 0136, LLP 0138, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
 
 ## Summary
@@ -45,18 +45,24 @@ This Decision's **normative scope is one device and one spike**: the Nothing
 Phone (4a) Pro bootstrap substrate and a single bounded display-island
 experiment, both inside the 2026-08-19 window. The tier vocabulary, admission
 gates, and isolation contract below are binding for that device and spike. For
-any other device, subsystem, or later window they are **non-binding defaults**:
-LLP 0059 already states that a general per-subsystem compatibility layer
-"would warrant its own architectural RFC," and this Decision agrees — promoting
-this framework to standing platform architecture requires that RFC under the
-LLP 0001 process, and reusing a vendor island elsewhere requires its own
-Decision. Writing that RFC is named follow-up work, not something this
-Decision performs. Reviewers have repeatedly noted that this document mixes
+any other device, subsystem, or later window the generic tier system,
+isolation profile, broker architecture, authority matrix, conformance model,
+and promotion rules are **explicitly non-normative reference** — they bind
+nothing outside this one device and this one window, and their only normative
+use here is the single authorized display spike. This Decision therefore reads
+as a one-off experiment, not a standing platform-compatibility architecture.
+LLP 0059 already states that a general per-subsystem compatibility layer "would
+warrant its own architectural RFC," and this Decision agrees — promoting this
+material to standing architecture requires that RFC under the LLP 0001 process
+(and an explicit amendment to LLP 0059/0089), and reusing a vendor island
+elsewhere requires its own Decision. Writing that RFC is named follow-up work,
+not something this Decision performs. Reviewers have repeatedly noted that this document mixes
 Decision, Spec, and Plan material and exceeds LLP 0001's ~800-line split
 threshold (a heuristic written for large RFCs, which this Decision applies to
 itself voluntarily). Atomic *acceptance* does not require a single document — this
 Decision already demands an atomic multi-document acceptance bundle across
-0002/0016/0059/0120/0133/0138, so a split Decision-plus-spike-plan could bind
+0002/0016/0039/0059/0089/0120/0133/0138 (the full authority-note set named in
+"Dated closure and pivot gate"), so a split Decision-plus-spike-plan could bind
 identically. It is nonetheless kept whole for a different, honest reason:
 under the acknowledged single-operator governance, one reader executing this
 under deadline is better served by one coherent artifact than by three
@@ -69,9 +75,12 @@ note below); until then it stays fused.
 What expires versus persists: the spike authorization, admission gates,
 activation matrix, and window machinery **expire on 2026-08-19** (surviving
 only through the recorded outcome and any Accepted successor). The
-terminology, the tier vocabulary, the Tier 3 contract as applied to the
-Nothing device, and the provenance rules **persist** for as long as the
-Nothing bootstrap substrate exists. Everything else is a non-binding default
+terminology; the tier vocabulary **and its eligibility/promotion ceilings**;
+the Tier 3 contract as applied to the Nothing device; the isolation, no-bypass,
+and conformance requirements for any island that survives the window; the
+update/security ownership, replacement/demotion/retirement gates, and
+distribution/shipping/legal review obligations; and the provenance rules all
+**persist** for as long as any Nothing Tier 2–4 substrate exists. Everything else is a non-binding default
 outside this device and window until the standing RFC adopts it.
 
 LLP 0001 says Decisions generally do not need formal multi-model review. This
@@ -342,10 +351,16 @@ sandbox. Every Tier 3 device therefore requires:
   of the separately audited subsystem closures (display, and any USB/input,
   storage, and bootstrap tranches a D6 run needs) plus named Expose helper
   modules; the runtime loaded set must equal that union at the credit boundary,
-  and subsequent kernel autoload is **sealed** for the duration of a creditable
-  run (drop `CAP_SYS_MODULE` / disable further module loading once the approved
-  set is loaded, or prove autoload cannot fire) and the set is re-attested at
-  the credit boundary. Provide positive and negative fixtures. The current 170-module Nothing closure is a combined
+  and subsequent kernel autoload is **globally sealed** for the duration of a
+  creditable run, then the set is re-attested at the credit boundary. A
+  process-local `CAP_SYS_MODULE` drop is *not* sufficient — the kernel can
+  still service `request_module()` through its usermode helper — so the seal
+  must set and read back `kernel.modules_disabled=1` (irreversible for the
+  boot) after the approved union is loaded, or use an alternative that provably
+  both disables kernel autoload (e.g. empties `kernel.modprobe`) and removes
+  every explicit loader's authority. The negative suite must test both explicit
+  insertion **and** a real `request_module()`/autoload path on the exact
+  admitted kernel/config. Provide positive and negative fixtures. The current 170-module Nothing closure is a combined
   display/touch/GPU/etc. set (it includes, for example, `goodix_fp.ko`
   fingerprint support — display-path doc lines 116/173/198) and has not yet
   been reduced this way, so relabeling the same broad set as "audited" without
@@ -411,14 +426,19 @@ Executable negative tests cover identity mismatch,
 wrong-slot artifacts, missing dependency, load failure, read failure,
 signature-policy failure, and evidence-write failure; and `MODULE_SIG_PROTECT`
 preserved. **One rule governs execution rights:** the owner-signed lawful-source and
-modified-environment execution determination is required before Expose
-introduces, selects, loads, or launches any proprietary module, firmware, or
-userspace artifact after the Stage0 handoff — Gate A requalification, the
-stockcert oracle, ordinary Tier 3 diagnostics, and creditable runs alike.
-Unavoidable pre-handoff firmware (boot ROM, bootloader, TEE/secure-world,
-modem/DSP firmware the device loads before Expose runs) is out of scope for
-this rule and is instead **inventoried separately** as accepted platform
-firmware. Creditability adds the hardening and reproduction
+modified-environment determination is required from the **first
+Expose-controlled action** on any proprietary artifact — acquisition,
+extraction, static analysis, selection, packaging, Stage0 module loading, and
+execution alike (Stage0's own vendor-module loading is explicitly in scope,
+since Stage0 is Expose). Gate A requalification, the stockcert oracle, ordinary
+Tier 3 diagnostics, and creditable runs are all covered. The determination is
+made at **Gate A-0** (before Gate A analysis) and covers lawful source,
+extraction and static-analysis authority, modified-environment restrictions,
+permitted tool/model/provider exposure, evidence handling, and the second
+operator's lawful path. Only firmware demonstrably loaded before any
+Expose-controlled stage (boot ROM, bootloader, TEE/secure-world, modem/DSP
+firmware the device loads before Expose runs) is out of scope and is instead
+**inventoried separately** as accepted platform firmware. Creditability adds the hardening and reproduction
 requirements; it does not create the underlying right to execute.
 `MODULE_SIG_PROTECT` may be disabled **only** for named, attended, expiring,
 non-credit diagnostics; every creditable Tier 3 run preserves it. Its
@@ -459,11 +479,17 @@ kernel-context vendor-module D6 credit. LLP 0138 adopts this full
 contract **by reference** (its complete text, not a summarized subset), which
 is what keeps the two aligned without duplicating and drifting; the acceptance
 requirements below still verify that reference is intact so no gap reopens
-it rather than discovering it on 2026-08-19. Existing diagnostic artifacts
-may continue to run before the deliverable lands as a **narrow, expiring lab
-exception**: attended, non-credit runs only, which can never satisfy a D6
-outcome, expiring when the deliverable lands or on 2026-08-05, whichever is
-first.
+it rather than discovering it on 2026-08-19. One boundary governs
+pre-hardening runs, and it does not turn on whether an artifact is "existing"
+or "new": **module insertion mutates kernel state and is treated as
+write-capable**, so any Tier 3 stock-KMI run before the deliverable lands is
+permitted only as a **narrow, expiring lab exception** — named, attended,
+non-credit, having satisfied the Gate A-0 execution-rights determination and
+the signature-policy limits, with a defined recovery posture and evidence
+labeling. Such runs can never satisfy a D6 outcome, and the exception expires
+when the deliverable lands or on 2026-08-05, whichever is first. LLP 0138's
+Workstream B write-capable-payload freeze is read consistently: kernel-state
+mutation counts as write-capable.
 
 **Priority when deliverables collide:** LLP 0138's Stage0 safety gate and
 this Tier 3 hardening outrank Gate A island prerequisites, and the host
@@ -876,9 +902,12 @@ with the outcome and then marked `Superseded` or `Tombstoned` per the
 close-out, or kept `Active` only if it retains ongoing obligations that will
 actually be maintained. **Guard:** this Decision may not be `Superseded` or
 `Tombstoned` while any Nothing Tier 2–4 substrate remains in use unless an
-already-`Accepted` successor carries every persistent obligation (the Tier 3
-contract, provenance rules, and terminology), so the persistent core is never
-orphaned as "no longer current guidance."
+already-`Accepted` successor carries **every** persistent obligation
+enumerated in the Scope section (tier eligibility/promotion ceilings, the Tier
+3 contract, island isolation/no-bypass/conformance, update/security ownership,
+replacement/retirement gates, distribution/shipping/legal review, provenance
+rules, terminology, and any remaining dated close-out actions), so the
+persistent core is never orphaned as "no longer current guidance."
 
 Both this Decision and LLP 0138 rely on LLP 0120's D6 definition and terminal
 outcomes, and LLP 0120 is still `Draft`. The change that accepts this Decision
@@ -886,7 +915,12 @@ must therefore either accept LLP 0120 or pin, in the acceptance note, the
 exact revision being bound — by git commit (or blob hash) of
 `llp/0120-fastest-path-to-d6-on-device-shell.plan.md`, not merely by its
 `Revised` date — so the contract cannot drift under the documents that depend
-on it. The acceptance change must also **atomically add dated authority
+on it. Acceptance is **mechanically gated**: the acceptance note must populate,
+and a checklist item must validate, (a) the exact final LLP 0137 commit/blob
+and the "Stock-KMI kernel-module contract" section heading that LLP 0138 pins,
+(b) that this equals the commit actually being accepted, and (c) the exact
+LLP 0120 blob; acceptance fails if any pin is absent or a named heading does
+not exist. The acceptance change must also **atomically add dated authority
 notes** to LLP 0002, LLP 0016, LLP 0059, LLP 0039 (its out-of-tree-module
 caution is exceptioned here), LLP 0089 (the display island is a named
 departure from its display-stays-native recommendation, not an instantiation
@@ -1185,10 +1219,10 @@ If accepted, this Decision clarifies or changes the following guidance:
   Basic) and its *conditional* per-subsystem compatibility model — which 0059
   presents as a possible future approach warranting its own RFC, not adopted
   machinery — for one bounded spike. The Scope section's RFC requirement for
-  any standing framework honors 0059's own condition. LLP 0059 also explicitly
-  rejected a GKI-style unified kernel in favor of per-SoC-family kernels; Tier
-  2/3 GKI use here is a per-device bootstrap exception and does not reinstate a
-  unified-GKI strategy.
+  any standing framework honors 0059's own condition. LLP 0059 also judged a
+  GKI-style unified kernel "likely wrong" and recommends against it in favor of
+  per-SoC-family kernels; Tier 2/3 GKI use here is a per-device bootstrap
+  exception and does not reinstate a unified-GKI strategy.
 - **LLP 0089:** its recommended native-only Reference posture is adopted here
   as the working rule. The display island is a bounded bootstrap/research
   exception to 0089's broader display-stays-native recommendation, scoped by
@@ -1287,13 +1321,41 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r12):** revised after round 9 of dual-model review (Codex
+  reviewed r11 NOT READY while Fable reviewed r11 READY; artifacts in
+  `llp/reviews/`). Fixed Codex's blocking technical defect: the module-autoload
+  seal now requires a *global* seal (`kernel.modules_disabled=1` read-back, or
+  an equivalent that disables kernel autoload and removes every loader's
+  authority), since a process-local `CAP_SYS_MODULE` drop does not stop
+  `request_module()` — with a negative test on a real autoload path. Material
+  fixes: the Tier 3 contract pin is described as "to be pinned in the
+  acceptance note" (not "already pinned"), acceptance is mechanically gated on
+  populated/validated LLP 0137 commit+section and LLP 0120 blob pins in both
+  documents (LLP 0138 gains its own LLP 0120 pin obligation for the 0138-only
+  cell); one boundary governs pre-hardening runs — module insertion is
+  write-capable, every pre-deliverable Tier 3 run is named/attended/non-credit/
+  rights-and-signature-gated regardless of "existing" vs "new"; the
+  execution-rights rule applies from the first Expose-controlled action
+  (Stage0's own module loading included) via a new Gate A-0 determination, with
+  only pre-Expose platform firmware out of scope; the persistent core and
+  tombstone guard now enumerate the full post-window obligation set (tier
+  eligibility/promotion, island isolation/conformance, update/security,
+  replacement/retirement, distribution/shipping/legal, provenance,
+  terminology). The generic tier/broker/isolation material is reframed as
+  explicitly non-normative reference outside this one device+window (Codex's
+  offered "narrow to one-off" alternative to a physical split; the co-reviewer
+  considers the whole-document form ready, so no physical split is done
+  mid-window). Minor: `Revised` date corrected to 2026-07-21; the Relationship
+  section's "explicitly rejected" GKI wording changed to "recommends against";
+  the abbreviated acceptance-bundle list now includes 0039/0089.
 - **2026-07-21 (r11):** revised after round 8 of dual-model review (Codex
   reviewed r10 NOT READY while Fable reviewed r10 READY; artifacts in
   `llp/reviews/`). Closed Codex's two blocking cross-document defects: LLP
-  0138 now adopts the Tier 3 contract at a **pinned LLP 0137 git commit +
-  named section** (not the live mutable Draft), specifies how "this Decision"/
-  schedule-relative language reads under 0138 authority, and names the pinned
-  contract as the surviving carrier if 0137 is tombstoned; and the near-miss
+  0138 now adopts the Tier 3 contract by reference to an **LLP 0137 git commit
+  + named section to be pinned in the acceptance note** (not the live mutable
+  Draft), specifies how "this Decision"/schedule-relative language reads under
+  0138 authority, and names the pinned contract as the surviving carrier if
+  0137 is tombstoned; and the near-miss
   field semantics are corrected in both documents so a full-LLP-0120 run
   records `llp0120_outcome = D6 achieved` with provisionality only in
   `substrate_disposition`/`hardening_status`. Fixed the persistent DRM-authority
