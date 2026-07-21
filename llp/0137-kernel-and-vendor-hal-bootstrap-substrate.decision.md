@@ -1,7 +1,7 @@
 # LLP 0137: Kernel and Vendor HAL Bootstrap Substrate
 
 **Type:** Decision
-**Status:** Draft
+**Status:** Review
 **Systems:** OS, Kernel, Drivers, Device Support, Stage0, Architecture, Android Compatibility, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
@@ -1053,7 +1053,11 @@ document's immutable `first_accepted_at` using **half-open intervals**: on time
 = `first_accepted_at < 2026-07-28T00:00:00`; in-window = `< 2026-08-20T00:00:00`;
 after-window = `>= 2026-08-20T00:00:00`, all **America/Los_Angeles** (the project
 owner's timezone; the half-open form avoids the fractional-final-second gap).
-Read top-to-bottom; the first matching row governs. **Activation is keyed on each document's immutable
+Read top-to-bottom; the first matching row governs. **Any acceptance of LLP
+0138 after 2026-07-27 first requires a valid amendment to 0138's own
+miss-the-deadline tombstone rule** (0138 §Activation); absent that amendment the
+0138-only and late-dual rows below cannot validly be entered after 2026-07-27
+(the state is impossible, i.e. safe, not permissive). **Activation is keyed on each document's immutable
 first-acceptance timestamp, not its current status**, and is monotonic **for
 obligations only** — a crucial distinction. Once a document accepted on time
 activates an *obligation* (the outcome-recording, reconciliation, and pivot
@@ -1091,9 +1095,10 @@ and any successor that authorizes *continued* island execution (rather than
 another expressly finite, self-expiring experiment) must be accompanied by the
 Accepted standing-architecture RFC (which LLP 0059/0089 conditionally
 recommend and this Decision makes binding on its own authority) **plus the
-per-device Decision that this Decision requires** (0059/0089 mandate explicit
-boundaries, measurements, and the RFC, not a formal per-device Decision — that
-stricter requirement is this Decision's own).
+per-device Decision that this Decision requires** (0059/0089, both Draft,
+*recommend* explicit boundaries and measurements and condition formalization
+on compat proving viable — not a formal per-device Decision; that stricter
+requirement is this Decision's own).
 After the 2026-08-19 outcome is recorded, this Decision itself is appended
 with the outcome and then marked `Superseded` or `Tombstoned` per the
 close-out, or kept `Active` only if it retains ongoing obligations that will
@@ -1578,6 +1583,23 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r23, → `Review`):** convergence. Round 20 of the `llp-super-refine`
+  dual-model loop returned **READY from both** a fresh Claude Fable 5 reviewer
+  and a fresh Codex gpt-5.6-sol ultra reviewer, independently, on the same
+  revision (r22, `b11e8ca`); neither found a blocking or unresolved material
+  defect, and the orchestrator's per-round factual checks found none. Per LLP
+  0005 the Decision advances **Draft → Review**. This r23 revision applies only
+  the non-blocking editorial residue both round-20 reviewers flagged (no
+  semantic change): LLP 0138's summary outcome table is physically reordered
+  into precedence order (completed compliant-island row above the native-pending
+  row); the residual "0059/0089 mandate" wording is softened to "recommend /
+  condition on"; a note above the activation matrix records that any post-
+  2026-07-27 LLP 0138 acceptance first requires amending 0138's tombstone rule
+  (else the 0138-only / late-dual rows are an impossible, i.e. safe, state); and
+  the "non-insertion" pre-validation terminology is normalized to
+  "no-Expose-Stage0-controlled insertion" across both documents. Review
+  artifacts (20 rounds, 40 reviews, with provenance and orchestrator
+  verification notes) are in `llp/reviews/0137-*.fable.md` and `.codex.md`.
 - **2026-07-21 (r22):** revised after round 19 of dual-model review (Codex NOT
   READY with **zero blocking** — 2 material + 4 minor; Fable READY; artifacts in
   `llp/reviews/`). Material 1: the outcome decision table is redefined over the

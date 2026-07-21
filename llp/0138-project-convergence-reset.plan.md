@@ -77,10 +77,14 @@ validation uses the bounded, attended, temporary-boot, **non-credit
 hardening-qualification runs** defined in the pinned LLP 0137 contract, which
 are permitted precisely because host/static preflight cannot prove
 exact-device autoload behavior, closure, or post-recovery persistence. The
-only non-insertion pre-validation device work is the instrumented-stockcert
-oracle and the **stock-side** bus-side capture (the Expose-side bus capture
-requires loading the stock-KMI closure and so is insertion — it runs during the
-hardening-qualification fixture or after validation, per LLP 0137). The stockcert oracle is a single
+pre-validation device runs are (a) the passive **stock-side** bus capture and
+(b) the stockcert oracle — both **no-Expose-Stage0-controlled-insertion** work
+(the stockcert oracle boots stock Android, which inserts `sig_ok=0` vendor
+modules, but not under Expose Stage0 control) — plus (c) the non-credit
+hardening-qualification runs, which *are* Expose-Stage0 insertion permitted
+only to validate item 12. The Expose-side bus capture requires loading the
+stock-KMI closure and so is insertion — it runs during the
+hardening-qualification fixture or after validation, per LLP 0137. The stockcert oracle is a single
 explicit `runtime_mutation` exception whose full conditions bind under this
 Plan even in the 0138-only cell — inlined here, not left dangling in a
 non-operative 0137 section: exact stock build/partition/KMI/module identities;
@@ -319,12 +323,16 @@ table row records; recording one does not change LLP 0137's status or make its
 other provisions operative. (The earlier phrasing "only the first or fourth
 disposition" was too narrow and is corrected here.)
 
+The rows below are in **precedence order** (matching LLP 0137's authoritative
+outcome decision table, which governs the actual field recording): take the
+first that holds.
+
 | Substrate disposition | Compatible LLP 0120 outcome |
 | --- | --- |
 | Expose-native-userspace D6 | D6 achieved |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = **n/a** |
-| Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = `n/a` (Tier 1/2) or `met` (Tier 3). 7-day reproduction tail (native only) → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3 |
-| **Completed** compliant-island D6 (dual-accepted, Gate C, reproduction done) — evaluated before any incomplete/native-pending row | `llp0120_outcome`/`nothing_d6_state` = **D6 achieved**; `substrate_disposition` = compliant-island; `hardening_status` = met. **Outcome 2** (upgradeable to outcome 1 only if a native D6 also completes; never downgraded to 3) |
+| **Completed** compliant-island D6 (dual-accepted, Gate C, reproduction done) — evaluated **before** any incomplete/native-pending row | `llp0120_outcome`/`nothing_d6_state` = **D6 achieved**; `substrate_disposition` = compliant-island; `hardening_status` = met. **Outcome 2** (upgradeable to outcome 1 only if a native D6 also completes; never downgraded to 3) |
+| Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) except non-operator reproduction, and no completed island D6 above | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = `n/a` (Tier 1/2) or `met` (Tier 3). 7-day reproduction tail (native only) → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3 |
 | Compliant-island D6 with non-operator reproduction not complete by 2026-08-19 (and no completed D6 above) | Not D6 — no tail (island reproduction after 2026-08-19 needs an Accepted successor Decision); **outcome 3** |
 | Global D6 achieved on another lane, no qualifying Nothing D6 | Not D6 (Nothing) — Nothing product path **outcome 3**; global LLP 0120 outcome recorded here as **D6 achieved (other lane)** |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |

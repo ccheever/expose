@@ -1717,3 +1717,72 @@ LLP 0137 (r21) and its companion LLP 0138 are ready. I independently verified th
 
 - **Fable-family READY on r21**, verifying all four r21 fixes directly and re-checking the factual spine. No blocking or material concern; three minor cosmetic items (field-name canonicalization, a 0138 table/prose asymmetry, and a paraphrased 0118 citation), all explicitly non-blocking.
 - Convergence to `Review` requires the round-19 Codex verdict on the same r21 to also be READY.
+
+## Round 20 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r22, commit `b11e8ca` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief plus explicit instruction to verify inline and to check the four r22 consistency items directly; independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings; included the LLP 0005 readiness calibration.
+- **Verdict:** **READY**
+
+### Verbatim review
+
+I have read the entire LLP 0137 (2060 lines), the full LLP 0138, and verified the load-bearing factual claims against the referenced documents. All citations I checked resolve accurately. Here is my review.
+
+---
+
+# Independent Review — LLP 0137 (r22) + LLP 0138 co-revision
+
+## 1. Overall assessment
+
+This is a mature, unusually rigorous safety-and-governance Decision that has converged over 22 revisions of dual-model review. Its core judgment — separate the durable *product architecture* from a *temporary, replaceable bootstrap substrate*, timebox the Nothing display effort, and pivot to host execution if no qualifying D6 lands by 2026-08-19 — is sound and well-motivated. The r22 changes I was asked to scrutinize are all present, correctly implemented, and consistent across both documents. The factual spine (stock GKI Kconfig gaps, the stockcert/modsigdiag artifacts, the fd-close state-release evidence, the 170-module closure, `num_bl_frames` semantics, the pivot-target landscape) checks out against the cited sources. The document is candid about its own weakest points (structural foreclosure of the island spike, governance concentration, whole-document size), which materially raises my confidence rather than lowering it.
+
+## 2. Strengths (with citations)
+
+- **The four r22 items are correctly landed.** (a) The outcome decision table is now explicitly redefined over the *best* qualifying result with a stated precedence — completed native D6 → outcome 1; else completed Gate-C compliant-island D6 → outcome 2; else native reproduction tail → provisional; else outcome 3 (0137 lines 1298–1307), and the 0137 table rows (1321–1329) are physically ordered to match, so "read top-to-bottom, first match governs" yields the precedence result. A completed outcome 2 is above every outcome-3 row and can only be *upgraded* to outcome 1 (0137 line 1304; 0138 line 327). (b) Monotonicity is scoped to obligations only, with execution authority explicitly revocable (0137 lines 1056–1074): "Vendor-island execution *authority* is not monotonic and is revocable … a supersession, tombstoning, or a named emergency revocation … immediately stops new vendor-island execution — while the outcome-recording and pivot obligations still survive." This is a genuinely sophisticated and correct split. (c) The activation-matrix rows are keyed on immutable `first_accepted_at` half-open intervals in America/Los_Angeles (lines 1051–1056), which closes the fractional-final-second gap and makes the rows temporally exhaustive and mutually exclusive. (d) 0138 mirrors the machinery and, where it does not restate it, explicitly defers to 0137 (0138 lines 115–116, 334).
+
+- **Factual accuracy verified.** stockcert/modsigdiag artifacts and preserved `CONFIG_MODULE_SIG_PROTECT=y` (0114 lines 518, 528–531); `console=ttynull` / `qcom_geni_serial.con_enabled=0` and ramoops-returned-no-file / EDL-9008 (0122 lines 172–173, 402, 432); the `msm_drm.ko dsi_display0=…rm69260…` selector-loss wrong-panel fallback (display doc line 11; 0120 line 496); `goodix_fp.ko` in the closure at doc lines 116/173/198; the 170-module closure (doc line 95); Fairphone 5 leading / OnePlus 6T bench / Sony camera-key penalty (0117 lines 16–18, 23); 0059's "likely wrong" GKI + per-SoC-family recommendation and the literal Community suite "boot + connectivity + call + basic camera" (0059 lines 279, 285, 319); 0089 "Reference: native-only for critical subsystems" (line 186); 0136's conjunctive fallback gate that itself prescribes writing a Decision (0136 line 700); 0016's "primary bring-up and shipping target" (line 30). Every load-bearing citation I checked is correct.
+
+- **The Gate A item-8 kernel-capability argument is technically real, not decorative.** The minimum isolation profile requires PID/mount/net namespaces, `pids.max`, CPU budgets, seccomp, and `BPF_CGROUP_DEVICE` (lines 850–852), while the stock GKI lacks `CONFIG_PID_NS`/`CONFIG_CGROUP_PIDS`/`CONFIG_CFS_BANDWIDTH` (given, restated line 726). The Decision correctly makes a requalified source-kernel config delta a *pass condition* for island admission rather than hand-waving it (lines 725–732).
+
+- **Honest budget accounting.** Lines 1264–1282 sum the island critical path to ~19 person-days before the item-8 config delta, in a window with ≤9 calendar days to the Gate A conversion date, and conclude the spike is "close to structurally foreclosed as written" with outcome 3 the anticipated default.
+
+- **Fail-closed Tier 3 contract is dual-carried.** 0138 independently adopts the pinned Tier 3 contract (0138 lines 52–116) so no activation cell — including 0137-not/0138-accepted — permits unhardened kernel-context vendor-module D6 credit. The pin has two mechanically distinct modes with a digest-equality guard against silently incorporating a weaker earlier revision (0138 lines 751–772).
+
+## 3. Concerns
+
+**C1 — 0138's outcome table is not physically reordered to match the precedence; it relies on an annotation. (minor)**
+Evidence: In 0138's table (lines 325–327) the native-reproduction-pending row physically precedes the completed-compliant-island row, the reverse of 0137's corrected order (0137 lines 1323–1324). 0138 avoids incorrectness only via the row's parenthetical "evaluated before any incomplete/native-pending row," the row's own "never downgraded to 3" text, and the explicit deferral "Record the three fields per LLP 0137's outcome decision table" (line 334). A reader who follows 0138's table strictly top-to-bottom while ignoring the parenthetical could hit the provisional native-tail row first and, if that tail lapses, record outcome 3 for a state that also contains a *completed* outcome-2 island D6 — precisely the downgrade r22 set out to forbid.
+Resolution criteria: Physically reorder 0138's table rows so the completed-compliant-island (outcome 2) row appears above the native-reproduction-pending row, matching 0137. This is non-blocking because (i) both explicit annotations and (ii) the deferral to 0137's authoritative, correctly-ordered table make every *correct* reading produce outcome 2; no reading that honors the stated rules produces the wrong result. But the asymmetry is an avoidable trap and should be closed at the next edit.
+
+**C2 — Central decision-quality judgment: reviewing heavy apparatus expected not to run. (minor / non-blocking)**
+Already addressed, adequately, via Option C-minus and the contingent-authorization construct: the apparatus is written now but its *execution* does not open until the two cheap native candidates run and return a non-secure-world result. A defensible value-of-information trade; recorded as a judgment call the accepting authority should consciously ratify, not a defect.
+
+**C3 — Whole-document size and type-mixing. (minor / reasonably rejected)**
+~2060 lines mixing Decision/Spec/Plan, exceeding LLP 0001's ~800-line heuristic (acknowledged). The document rejects the split for a stated reason and commits to a dated, enforced close-out that extracts the persistent core into a standing RFC, keeping 0137 `Active` and un-tombstonable until an Accepted carrier absorbs every persistent obligation. Under LLP 0005/0001 this is a reasonably-rejected structural preference with a real guard, not a material defect.
+
+I found **no blocking or material correctness, coherence, feasibility, or safety defect.** In particular, the specific failure modes the task flagged — outcome-2 downgrade, non-monotonic authority leaking past revocation, interval gaps in the activation matrix, and 0137/0138 divergence on mirrored machinery — are all correctly handled.
+
+## 4. Suggestions (non-blocking)
+
+- Reorder 0138's outcome table rows to match 0137 (see C1); it costs nothing and removes the last ambiguity.
+- The pivot-target open question names "Sony Open Devices" where 0117 names "Sony Xperia 1 V/1 VI." A parenthetical tying it to the Xperia SKUs would keep the cross-reference frictionless.
+- Consider a one-line pointer in 0138's table caption itself stating "rows are not in precedence order; evaluate per LLP 0137's table."
+
+## 5. Open questions
+
+The document's own eight open questions are the right ones and are honestly unresolved: (1) the concrete candidate capsule, (2) whether the blocker is userspace-reachable or TrustZone/hypervisor-held, (3) handoff survival across fd/authority transfer, (5) whether `MODULE_SIG_PROTECT=y` admits the full D6 closure plus Expose helper modules, and (7) whether a second operator can lawfully obtain the artifacts at all (which alone can make outcome 2 unreachable). Of these, #5 and #7 are the most schedule-critical and are both correctly flagged as pre-acceptance / early-window bench items; #2 is the true make-or-break, and the design correctly makes an adverse secure-world localization a hard island-cancel gate. No *additional* open question is required for acceptance.
+
+## 6. Readiness verdict
+
+VERDICT: READY
+
+The four r22 changes are present, technically correct, and mutually consistent across LLP 0137 and LLP 0138: the outcome table selects the best qualifying result with an explicit, physically-ordered precedence in 0137; monotonicity is cleanly scoped to obligations while execution authority is revocable on supersession/tombstoning/emergency-revocation; the activation matrix is keyed on immutable `first_accepted_at` half-open intervals that are exhaustive and mutually exclusive; and the mirrored machinery agrees. Every load-bearing factual claim I verified against LLPs 0016/0059/0089/0104/0114/0117/0120/0122/0136 and the display-path decision doc is accurate. The remaining items are one minor table-ordering asymmetry in 0138 (which no rule-following reading turns into a wrong outcome, and which 0138 explicitly resolves by deferring to 0137's authoritative table), a consciously-accepted value-of-information judgment on the contingent island apparatus, and a reasonably-rejected whole-document structural preference already bound by a dated close-out with a hard un-tombstone guard. None is a material correctness, coherence, feasibility, safety, or decision-quality defect, so under LLP 0005 this safety-critical Decision is ready to advance without waiting for optional polish.
+
+### Orchestrator verification notes (round 20)
+
+- **Fable-family READY on r22** — verifying all four r22 fixes directly and re-checking the factual spine. No blocking or material concern; one minor (0138 table not physically reordered, resolved for every rule-following reading by the row annotation + deferral to 0137's authoritative table) plus the acknowledged/reasonably-rejected decision-quality and size items.
+- This is the convergence test: if the round-20 Codex verdict on the same r22 is also READY, both reviewers have independently marked r22 ready and 0137 advances Draft→Review.
