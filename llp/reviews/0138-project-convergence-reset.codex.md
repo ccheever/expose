@@ -151,3 +151,128 @@ conversion at acceptance, transitive-effect and recovery-binding hardening in
 Workstream B, schedule priority/drop order, and the minors). This session also
 restored the 0137 fable Round 11 record its stash had transiently displaced
 (commit `c72eb52`).
+
+
+## Round 2 — 2026-07-21
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.144.6 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0138-project-convergence-reset.plan.md` at commit `eb71538d020e2800f6f574692c77f9a8a91d854b`, blob `eda4c8e0edffb1658631436ead9e15aa9174007c` (rev 2, clean tree)
+- **Redaction:** none — the CLI ran read-only against the local repository per explicit human invocation of `/llp-super-refine`
+- **Method:** identical to round 1; additionally told that LLP 0137 had converged at `195fe49` and to treat its current text as the pinned-contract candidate.
+
+### Verbatim review
+
+## Overall assessment
+
+The revision identity is verified: the working tree is clean, `HEAD` is `eb71538d020e2800f6f574692c77f9a8a91d854b`, and the target blob is `eda4c8e0edffb1658631436ead9e15aa9174007c`. LLP 0137’s cited candidate commit also matches its current `Review` text.
+
+The convergence reset is directionally strong. It replaces diffuse activity with a fixed window, one lead phone, a protected host-product track, explicit safety work, CI, current-state repair, and a product-channel decision. Its repository-state diagnosis is unusually well grounded.
+
+It is not ready for acceptance, however. The outcome classifier—the Plan’s central closeout mechanism—is internally inconsistent and not equivalent to the LLP 0137 table it claims to mirror. Known Stage0 hazards also remain executable during review because the Draft cannot impose its own freeze. Acceptance pinning, Tier 3 closure semantics, public-distribution authority, capacity, and activation-cell document precedence need material clarification.
+
+## Strengths
+
+- The factual baseline is accurate. Historical audit confirms the stated pre-reset counts of 136 primary LLPs, 116 Drafts, and 69 RFCs all Draft (`llp/0138-project-convergence-reset.plan.md:154-168`). Direct tree inspection also confirms no Cargo workspace, Rust source, root verification command, tracked CI configuration, or `docs/current-state.md`; the README still says “first hour” (`README.md:57-63`), and LLP 0110 has the nonstandard combined status (`llp/0110-nothing-phone-expose-two-week-bring-up.plan.md:1-11`).
+
+- The N-CLEAR focus follows the actual evidence rather than restarting discovery. The lane record corroborates working input, shell, persistence, and recovery prerequisites plus the current visible-shell `errno=13` blocker (`llp/0138-project-convergence-reset.plan.md:268-328`; `docs/d6-fleet/lanes/n-clear.md:6-42`). The reproduction document is indeed still a stub (`docs/d6-on-device-shell-demo.md:1-16`, `182-193`).
+
+- The Stage0 diagnosis is precise. Physical lines exceeding the 1,024-byte buffer can be dispatched as multiple commands, argument collection stops silently at 32 entries, and command failures do not stop subsequent execution (`src/phase0/nothing-builtin-init/payload/expose-tool.c:20211-20236`, `20532-20593`). Raw block writes accept caller-supplied targets and lack mandatory reread/postimage verification (`src/phase0/nothing-builtin-init/payload/expose-tool.c:2343-2404`). Workstream B addresses these concrete defects rather than proposing a vague rewrite (`llp/0138-project-convergence-reset.plan.md:381-455`).
+
+- The independently adopted Tier 3 contract faithfully captures LLP 0137’s load-bearing safeguards: multi-root necessity, pre-load identity, two durable pre-insertion evidence sinks, global autoload sealing, negative tests, signature protection, provenance, execution rights, and retirement ownership (`llp/0138-project-convergence-reset.plan.md:53-124`, `438-452`; `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:354-650`).
+
+- The fleet-control conversion preserves the right operational safety authorities while suspending stale routing and artifacts (`llp/0138-project-convergence-reset.plan.md:180-185`, `852-860`; `llp/0126-machine-and-device-landscape.guide.md:575-588`; `llp/0134-six-phone-d6-fleet-coordination.plan.md:436-580`, `985-1018`). The stale proposed-run queue exists as claimed (`docs/d6-fleet/board.md:704-715`).
+
+- The host slice is appropriately Rust-based, backend-oriented, and honest about the limits of host measurements (`llp/0138-project-convergence-reset.plan.md:457-509`; `llp/0005-primary-language.decision.md:10-15`; `llp/0010-golden-interactions-benchmark-suite.rfc.md:49-67`).
+
+- The Community/developer posture correctly refuses to infer a supported phone from D6 and requires organizational ownership, licensing, privacy, and support analysis (`llp/0138-project-convergence-reset.plan.md:617-654`; `llp/0104-reference-phone-exit-criteria.spec.md:26-39`, `103-131`).
+
+## Concerns
+
+1. **Blocking — The normative outcome classifier is internally inconsistent and cannot safely drive closeout.**
+
+   **Evidence:** The Plan says its table is precedence-ordered and matches LLP 0137 (`llp/0138-project-convergence-reset.plan.md:354-356`). Instead, its generic native-D6 row matches before the Tier 1/2-specific row, it omits the hardened Tier 3 native-success row, and it duplicates island success (`llp/0138-project-convergence-reset.plan.md:358-368`). It presents only two columns despite requiring independent global D6, Nothing-lane, substrate, hardening, and local-outcome data (`llp/0138-project-convergence-reset.plan.md:370-375`, `721-727`). LLP 0137’s actual execution surface distinguishes these cases explicitly (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1289-1335`).
+
+   The Plan also says it merely narrows LLP 0120 and adds a date (`llp/0138-project-convergence-reset.plan.md:173-179`), but creates a new nonterminal state and seven-day tail (`llp/0138-project-convergence-reset.plan.md:103-124`, `202-206`). LLP 0120 requires reproduction for D6 and defines only four terminal outcomes, with no tail state (`llp/0120-fastest-path-to-d6-on-device-shell.plan.md:37-51`, `997-1004`).
+
+   **Resolution criterion:** Replace the table with a faithful, mutually exclusive projection of LLP 0137’s five-column classifier, including distinct Tier 1/2, hardened Tier 3, island, reproduction-tail, and outcome-3 rows. Separate global LLP 0120 outcome from Nothing-lane state, validate exactly one precedence result, and explicitly amend or state the narrow precedence over the pinned LLP 0120 lifecycle contract for the reproduction tail.
+
+2. **Blocking — The known Stage0 safety gap remains open during review.**
+
+   **Evidence:** The Plan declares itself non-operative until acceptance (`llp/0138-project-convergence-reset.plan.md:31-51`), while the payload freeze begins only “during the reset” and is authorized by the acceptance transaction (`llp/0138-project-convergence-reset.plan.md:381-390`, `833-860`). The current runner has the verified parser, continuation, arbitrary-write, and missing-postimage defects described above. The staged N-CLEAR `014` recipe is already write-capable (`docs/d6-fleet/runs/20260504T104950Z-n-clear-sgm-metadata-rootfs-brightness-shell-014.md:3-31`; `src/phase0/nothing-builtin-init/payload/expose-drm-rm69260-foreground-keyboard-shell-d6-clear-sgm-metadata-rootfs-target.rc:17-28`). Active LLP 0134 still permits aggressive runtime and destructive work under its existing safeguards (`llp/0134-six-phone-d6-fleet-coordination.plan.md:167-210`, `985-1014`), which do not repair parser-transformation risk.
+
+   **Resolution criterion:** Before further runtime-mutation or write-capable Stage0 execution, issue and record an immediately operative owner stop-work directive under existing authority. LLP 0138 must cite that directive and state that acceptance replaces it only after Workstream B’s machine-enforced gate passes.
+
+3. **Material — The acceptance-pin transaction is underspecified and has no current validator.**
+
+   **Evidence:** LLP 0138 requires exact commits/blobs and canonical section digests to be populated and mechanically validated before acceptance (`llp/0138-project-convergence-reset.plan.md:55-59`, `861-882`). LLP 0137 correctly recognizes the commit self-reference problem and specifies a two-step annotated-tag or separate-record mechanism (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1115-1133`). LLP 0138 does not name that carrier, a canonical byte algorithm, or an atomic publication procedure. No pin validator or acceptance record exists, while the root `./dev check` scaffold is scheduled after acceptance and may slip to days 4–7 (`llp/0138-project-convergence-reset.plan.md:658-675`).
+
+   **Resolution criterion:** Explicitly adopt the LLP 0137 two-step mechanism, name the tag or acceptance-record path, define section extraction and newline canonicalization, land and run a pre-acceptance validator against the proposed tree, and require atomic publication of the acceptance commit and tag/record.
+
+4. **Material — Safe Tier 3 ineligibility is not mapped into the Plan’s own success model.**
+
+   **Evidence:** Tier 3 item 12 is presented as a Must and required outcome (`llp/0138-project-convergence-reset.plan.md:136-142`, `218-226`, `438-452`). The imported contract says a missing independent pre-insertion sink makes Tier 3 mechanically ineligible, and missing August 5 closes creditable Tier 3 work automatically (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:513-550`). LLP 0138 does not say whether `ineligible` or `cutoff_missed` safely satisfies its Must obligation, fails the entire reset, or changes which subsequent experiments remain authorized.
+
+   **Resolution criterion:** Define machine-recorded Tier 3 states such as `validated`, `closed_ineligible`, and `cutoff_missed`. State that the latter two satisfy safety closure only by disabling further Tier 3 creditable work and routing the phone path toward outcome 3; keep that state distinct from D6 and substrate fields.
+
+5. **Material — The 0138-only activation cell lacks a sufficient public-distribution ceiling.**
+
+   **Evidence:** Workstream F defaults to a public Community/developer artifact and permits a community self-install or hybrid phone image (`llp/0138-project-convergence-reset.plan.md:617-637`). Its licensing and privacy requirements do not require a per-device distribution Decision (`llp/0138-project-convergence-reset.plan.md:644-654`). LLP 0137, whose broader text is non-operative in 0138-only mode, explicitly says substrate eligibility is not shipping authorization and requires an Accepted per-device Decision for any public Tier 2–4 phone artifact, including rights, GPL source, security, maintenance, limitations, and backend disclosure (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:303-317`, `1397-1418`).
+
+   **Resolution criterion:** State that the product-channel Decision selects strategy but never authorizes release. Require an Accepted per-device distribution/promotion Decision with equivalent rights, GPL, security, update, maintenance, support, and disclosure gates before any Tier 2–4 phone artifact is made public in every activation cell.
+
+6. **Material — The fixed-window capacity case is not demonstrated.**
+
+   **Evidence:** One human owns phone/recovery, host implementation, Stage0 safety, CI, and product decisions (`llp/0138-project-convergence-reset.plan.md:126-142`). Latest acceptance leaves 24 calendar days (`llp/0138-project-convergence-reset.plan.md:702-705`). The attended cap must cover stockcert, passive capture, qualification, possible display experiments, recovery, integrated revalidation, and reproduction (`llp/0138-project-convergence-reset.plan.md:303-328`). The same window includes twelve Stage0/Tier 3 items, a new Rust product slice, CI/toolchain work, corpus repair, privacy/licensing work, and a separately Accepted Decision. Only Tier 3 and Hermes/Fabric have person-day estimates. LLP 0137 itself characterizes the larger route as close to structurally foreclosed under this cap (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1269-1287`).
+
+   **Resolution criterion:** Add a bottom-up engineering and attended-session ledger, define the week/session boundary and safe run coalescing, reserve qualification/recovery/reproduction first, verify current N-CLEAR availability, and either reduce Must scope, add accountable capacity, or predeclare which non-safety outcomes may explicitly defer.
+
+7. **Material — The activation and closeout edits do not fully reconcile current authority.**
+
+   **Evidence:** In 0138-only mode, the Plan authorizes bounded stock-KMI use (`llp/0138-project-convergence-reset.plan.md:43-74`) while Active LLP 0016 states that mainline Linux—not Android’s long-lived fork—is the foundation (`llp/0016-key-decisions-log.decision.md:108-112`). The acceptance checklist gives LLP 0016 only a public-posture note (`llp/0138-project-convergence-reset.plan.md:841-848`). Closeout also reconciles LLP 0136 only if LLP 0137 is accepted (`llp/0138-project-convergence-reset.plan.md:805-818`), even though Workstream F may replace LLP 0136’s current hybrid launch thesis in any activation cell (`llp/0136-most-plausible-nothing-phone-launch-attempt.research.md:20-47`, `65-99`).
+
+   **Resolution criterion:** In every Tier 3 activation, atomically note in LLP 0016 that mainline remains the destination while LLP 0138 authorizes a bounded bootstrap exception. Reconcile LLP 0136 whenever the product-channel Decision changes its thesis, independent of LLP 0137 acceptance, and include LLPs 0016 and 0133 in the load-bearing/current-authority inventory.
+
+## Suggestions
+
+- Make the host transaction/interface work explicitly provisional and decision-neutral until LLP 0058’s Wayland-versus-custom choice is made (`llp/0058-implementation-sequence.plan.md:91-100`, `681-689`).
+
+- Add `pivot_date` to the normative `docs/current-state.md` schema and define which of Workstreams A–F receive rows; the success criteria require this field, but the “contains only” schema omits it (`llp/0138-project-convergence-reset.plan.md:546-559`, `754-756`).
+
+- When tombstoning, require both `Status: Tombstoned` and physical movement under `llp/tombstones/`, as LLP 0000 specifies (`llp/0138-project-convergence-reset.plan.md:43-45`, `819-826`; `llp/0000-linked-literate-programming.explainer.md:78-99`, `450-458`).
+
+- Replace references to LLP 0137 as a “Draft” with “non-Accepted Review revision” (`llp/0138-project-convergence-reset.plan.md:57-60`, `193-195`; `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:3-8`).
+
+- Tighten item 2’s wording to require detecting tokens remaining after filling `argv[32]` and rejecting the whole line. The tokenizer truncates silently, but current dispatch generally rejects the resulting 32-argument form (`src/phase0/nothing-builtin-init/payload/expose-tool.c:20211-20236`).
+
+## Open questions
+
+- Has an immediately operative Stage0 stop-work directive already been issued? If so, where is it recorded?
+
+- What exact tag or acceptance-record path will carry the pins, and what byte-level canonicalization algorithm produces the section digest?
+
+- Which two credible pre-insertion evidence sinks can satisfy Tier 3 on N-CLEAR, and how many qualification boots are budgeted to prove them?
+
+- What constitutes one attended “session,” which run classes may safely be combined, and how many sessions remain under the latest-acceptance calendar?
+
+- Is N-CLEAR currently attached, serial-verified, stock-recoverable, and available through the window? What is the automatic single-lead failover if it is not?
+
+- Is the repository currently public or private? LLP 0126 says it is private and contains sensitive infrastructure (`llp/0126-machine-and-device-landscape.guide.md:11-20`); the acceptance record should resolve which privacy branch applies.
+
+- Which per-device Decision will authorize any Community phone image, and must it be Accepted by August 19 or only before eventual publication?
+
+- Is the host slice intended to settle the long-term scene/transaction protocol, or only produce disposable evidence for the subsequent Wayland-versus-custom architectural Decision?
+
+## Readiness verdict
+
+NOT READY
+
+The reset direction is good and its factual foundation is strong, but the broken outcome classifier and unclosed review-window safety hazard are acceptance blockers. Pin validation, Tier 3 terminal semantics, distribution authority, capacity, and activation-cell reconciliation also remain material correctness and feasibility issues.
+
+### Orchestrator notes (round 2)
+
+- **Verdict: NOT READY** — 2 blocking + 5 material.
+- Blocking 1 (outcome classifier) is the same defect as the Fable round-2 material 1; confirmed. Blocking 2 (Stage0 hazards executable during review because a Draft cannot impose its own freeze) was **overtaken by events**: the owner accepted both documents mid-round (`f029a7c`), making the write-capable-payload freeze operative; the concern was correct at the reviewed revision. Material 3 (pin transaction/validator) was substantially executed by the two-step acceptance record `llp/acceptance-records/2026-07-21-llp-0137-0138-acceptance.md` (`b076d8e`), though the automated validator remains future `./dev check` work. Material 7's LLP 0016 mainline-vs-bootstrap note was covered by the acceptance bundle's authority notes (LLP 0002/0016/0039/0059/0089/0133).
+- Residual items that survive acceptance (classifier repair, LLP 0130 transitive pin, Tier 3 terminal-state mapping, per-device distribution ceiling, capacity ledger, LLP 0136 reconciliation trigger, RFC count) are recorded in `issues/20260721-llp-0138-post-acceptance-review-residue.md` for owner disposition.
+- Disposition: loop terminated by owner acceptance; no further rounds.
