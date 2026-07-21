@@ -329,9 +329,12 @@ disposition" was too narrow and is corrected here.)
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
 
-Record `llp0120_outcome`, `substrate_disposition`, and `hardening_status` as
-three independent fields, per LLP 0137's outcome decision table, rather than
-overloading one label.
+Record the three fields per LLP 0137's outcome decision table. **Scope note:**
+LLP 0120's D6 is a project-wide milestone (any lane suffices), so its *global*
+terminal outcome is recorded here/in LLP 0120, while LLP 0137's substrate
+disposition and the `nothing_d6_state` field are Nothing-lane-specific — if
+another permitted lane reaches D6 while Nothing does not, the global outcome is
+"D6 achieved (other lane)" and Nothing's product path takes outcome 3.
 
 A partial LLP 0120 result does not count as substrate success. Conversely, a
 large or unenforced vendor-HAL proof is compatibility evidence, not a compliant

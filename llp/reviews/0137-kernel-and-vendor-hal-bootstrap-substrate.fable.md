@@ -1566,3 +1566,75 @@ I verified the two task-critical r19 additions and the three coherence checks di
 
 - **Fable-family READY on r19**, verifying both r19 additions (the all-cell Stage0 WS-B 1–11 pin and the temporally-exhaustive activation matrix) and the three coherence checks directly, plus the factual spine. No blocking or material concern; two explicitly non-blocking minors (an activation-matrix wording seam with determinate/safe effects, and the reasoned-through proportionality judgment).
 - Convergence to `Review` requires the round-17 Codex verdict on the same r19 to also be READY.
+
+## Round 18 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r20, commit `7e36ccd` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief plus explicit instruction to verify inline and to check the four r20 consistency items directly; independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings; included the LLP 0005 readiness calibration.
+- **Verdict:** **READY**
+
+### Verbatim review
+
+I've completed full verification. I read the entire LLP 0137 (1968 lines) and LLP 0138, and checked every load-bearing factual claim against the actual text of the referenced LLPs (0059, 0089, 0104, 0114, 0117, 0118, 0120, 0122, 0016, 0136) and the display-path doc. All four required consistency checks (a)-(d) pass in both documents. Here is my review.
+
+---
+
+# Independent Review — LLP 0137 (Kernel and Vendor HAL Bootstrap Substrate), r20, with LLP 0138 co-review
+
+## 1. Overall assessment
+
+This is a strong, unusually rigorous Decision that does exactly the thing its title promises: it separates Expose's product architecture from a temporary, replaceable substrate needed to bring that product up on Android-designed hardware, and it puts a dated, self-enforcing stop condition on the Nothing phone effort. After 17 rounds of dual-model review the document is internally coherent, its factual spine checks out against the referenced LLPs claim-for-claim, and the two documents (0137 and 0138) are mutually consistent on every mirrored mechanism I examined. The core decision — legalize a bounded Tier 2/3 bootstrap exception behind Expose-owned interfaces, gate any vendor island behind staged admission, pin a fail-closed kernel-module contract, and default to a host pivot on 2026-08-19 — is sound and well-reasoned. The document is honest about its own odds (it states outcome 3 is the anticipated default and the island is "close to structurally foreclosed as written"), which is the right posture for a safety-critical bootstrap exception authored, owned, and accepted by the same person.
+
+The dominant risk is not correctness but density: a ~1968-line Decision executed under an effective ~9-day window by a single operator. The document is aware of this and mitigates it (mechanical outcome table, pre-registered outcome record, required second reader, pre-drafted acceptance diff, whole-document legibility argument). I found no unresolved material defect.
+
+## 2. Strengths (with citations)
+
+- **The four flagged consistency properties all hold in both documents.**
+  - (a) *Bus-side capture classification.* Only the stock-side capture is non-insertion pre-validation work; the Expose-side capture requires loading the stock-KMI closure and is therefore insertion, run during the hardening-qualification fixture or after validation. Stated identically in 0137 (§"Implemented candidate…", lines 573–578; candidate (a) scheduling note, lines 1172–1178) and 0138 (lines 80–83). This is factually correct: the display-path doc confirms the Expose path brings up `/dev/dri/card0` only by loading the 170-module closure (display-path doc lines 95, 197–198).
+  - (b) *Pre-module evidence-sink non-circularity.* "Both sinks must be operational before the module transaction begins and must not depend on loading any module from the closure under test … (a bootstrap-module tranche … does not qualify — that option is removed)" (0137 lines 516–519), with a prior-boot-*proven* ramoops region plus a second independent pre-insertion channel. Mirrored in 0138 item 12 and adopted by reference. The requirement is well-grounded: LLP 0122 shows ramoops *registered* (line 689) but `pstore-pull.txt reports 0 files pulled` (line 699), and a malformed persistent path reached an EDL-only state (0122 lines 432, 436) — exactly the adverse substrate 0137 cites.
+  - (c) *Activation-matrix monotonicity.* "Activation is keyed on each document's immutable first-acceptance timestamp, not its current status, and is monotonic … a *later* acceptance … after 2026-08-19 … cannot retroactively reclassify or erase that obligation" (0137 lines 1039–1048). The mixed-history cases resolve cleanly, and the after-2026-08-19 no-op/tombstone row (line 1056) makes the matrix temporally exhaustive.
+  - (d) *Mirrored machinery agrees.* The Tier 3 fail-closed contract, reproduction-tail (native-only, nonterminal `d6_candidate_pending_reproduction`, 7-day tail to 2026-08-26), three-field outcome record, and dual-acceptance island gating are consistent across 0137 and 0138.
+
+- **The factual spine is accurate.** Every non-given claim I verified held: LLP 0059 "would warrant its own architectural RFC" (0059 line 15) and "recommends against" unified GKI in favor of per-SoC-family kernels (0059 lines 279, 285); the Community suite = "Boot + connectivity + call + basic camera" (0059 line 319); LLP 0089 "native-only for critical subsystems" at Reference (0089 line 186) and codification-conditional-on-viability (0089 line 242); LLP 0114 `bootimg-stockcert-001` satisfied M5 with `CONFIG_MODULE_SIG_PROTECT=y`, 89 `system_dlkm` modules `sig_ok=1` while unsigned vendor modules stayed `sig_ok=0` but no longer blocked boot (0114 lines 528–533) — precisely matching 0137's nuance; LLP 0136's *conjunctive* fallback-decision gate (0136 line 700) distinguished correctly from its earlier *disjunctive* D3 work gate (0136 lines 271–272); LLP 0016 names Nothing "primary bring-up and shipping target" (0016 line 30); LLP 0104 Bars A/B/C (0104 lines 16–18); LLP 0117 Fairphone 5 / OnePlus 6T bench / Sony camera penalty (0117 lines 16–24); display-path doc `goodix_fp.ko` at lines 116/173/198 and the RM69260 selector-loss story all confirmed. `num_bl_frames` correctly characterized and warned against as a universal pass condition.
+
+- **The staged gates dissolve a genuine circularity** (a vendor backend cannot pass conformance before it exists), and Gate A is now fully static except the item-8 requalification, correctly re-scoped as Tier 3 kernel-module execution under the module contract rather than vendor-island userspace. The contingent authorization (Option C-minus adopted in contingent form) is a genuinely good design: apparatus reviewed now but does not execute unless the two cheap native disproofs clear it, and an adverse secure-world/firmware localization *cancels* the island outright.
+
+- **The no-bypass DRM broker topology** (broker holds every real fd for its lifetime, island holds none, "handoff" is an in-broker permission change, TOCTOU closed by canonical deep-copy) is the right shape for kernel-context-adjacent vendor code, and the TCB table honestly states Tier 3 modules are in the kernel TCB and *not* containable — resisting the temptation to overclaim sandbox protection.
+
+## 3. Concerns
+
+I found **no blocking and no material** concerns. The items below are minor.
+
+- **[Minor] Basic → "below Bar A" crosswalk is directionally imprecise.** The admissibility table (line 332) maps `support_tier_0059 = Basic` to "below Bar A (boot + display + touch + WiFi)." But 0104's Bar A is "boot and render" (0104 line 16), while 0059's Basic requires display + touch + WiFi (0059 line 320) — i.e., Basic *exceeds* Bar A on some axes, so "below Bar A" reads backwards as a minimum-admissible-bar statement. *Resolution criteria:* reword to "Basic is the lowest support tier; it does not require the full daily-driver bars" or state the minimum admissible bar as "≥ Bar A" with the 0059 Basic contents as a parenthetical. Non-blocking; the adjacent Community row already establishes "Bar-A-only never suffices," so the intent is unambiguous.
+
+- **[Minor] "This global import binds in every activation cell" is slightly overstated for the 0137-not-accepted cell.** 0137 line 604 says the WS-B 1–11 import "binds in every activation cell," but an unaccepted 0137 cannot bind anything in the 0138-only cell — as the document itself acknowledges elsewhere. Harmless in practice because WS-B items 1–11 are natively 0138's own Workstream B content and therefore govern the 0138-only cell directly. *Resolution criteria:* add a half-clause noting the 0138-only cell is carried by 0138's native Workstream B rather than by this import. Non-blocking.
+
+- **[Minor / decision-quality, acknowledged and mitigated] Single-operator cognitive load against a ~1968-line artifact in a ~9-day effective window.** Explicitly on the record; mitigated by the mechanical outcome decision table, the pre-registered blank outcome record and pre-drafted acceptance diff, and a required second reader for the 2026-08-19 record; structurally bounded by the Gate A conversion default that makes native the plan of record. No further action required for readiness; the required-close-out extraction of the persistent core into a standing RFC is the correct long-term relief.
+
+## 4. Suggestions (non-blocking)
+
+- Consider stating, at the head of the activation matrix, the one-line invariant "only Row 1 (both accepted by 2026-07-27) ever authorizes vendor-island execution; every other operative cell is native-only." Derivable from the rows but would save the single operator a re-derivation under deadline.
+- The composer-service "Binder front end above SDM/HWC without a named lower payload" finding (Open Question 1) is attributed to "the composer static review"; a pinned pointer to that review artifact would strengthen the Gate A candidate-capsule reasoning.
+- Since Gate A item 8's whole premise is the missing `CONFIG_PID_NS`/`CONFIG_CGROUP_PIDS`/`CONFIG_CFS_BANDWIDTH`, consider having the acceptance validator assert those three are *unset* in the pinned config digest (not merely that the digest is recorded), so a later stock OTA that quietly enables them is caught mechanically.
+
+## 5. Open questions
+
+The document's own eight open questions are the right ones and are honestly unresolved. Two I would emphasize as gating:
+
+1. **Blocker location (their #2).** If the missing frame-done/retire latch is held behind TrustZone/Cesta SCC state a normal-world vendor island also cannot arm, the island is cancelled *and outcome 1 itself is at risk*. This single fact determines whether the entire island apparatus was worth reviewing; the two native candidates should run first, as the document already sequences.
+2. **Second-operator lawful artifact path (their #7).** Non-operator reproduction is a Required LLP 0120 item, and outcome 2 is unreachable without a lawful second-operator artifact path. If none exists, the window should be planned outcome-1-or-3 from the start — worth resolving *before* 2026-07-27, not discovering at Gate C.
+
+## 6. Readiness verdict
+
+VERDICT: READY
+
+The document is factually accurate against every referenced LLP I verified, internally coherent, and consistent with LLP 0138 on all four flagged properties and all mirrored machinery. The central decision is sound, proportionate, and honestly hedged, with self-enforcing dated defaults and a fail-closed safety contract that binds in every activation cell (carried natively by 0138 where 0137 cannot bind). No unresolved material correctness, coherence, feasibility, safety, or decision-quality defect remains: the two concerns of substance are minor wording imprecisions with unambiguous intent, and the single-operator/density risk is explicitly acknowledged and mitigated rather than latent. The remaining items are acceptance-time deliverables (pin population, the standing-RFC extraction) and reasonably-rejected structural preferences (the document/split), which under LLP 0005 are not material blockers. This ~1968-line safety-critical Decision does not need to be free of all future refinement to be READY, and it clears that bar.
+
+### Orchestrator verification notes (round 18)
+
+- **Fable-family READY on r20**, verifying all four r20 fixes directly and re-checking the factual spine claim-for-claim. No blocking or material concern; two minor wording imprecisions (Basic/Bar-A directionality; the "every cell" overstatement for the WS-B import in the 0138-only cell) and the acknowledged density risk.
+- Convergence to `Review` requires the round-18 Codex verdict on the same r20 to also be READY.

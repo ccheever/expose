@@ -307,7 +307,8 @@ distribution or shipping Decision.
 | Posture | Eligibility ceiling | Additional requirement |
 | --- | --- | --- |
 | Development/research image | Tier 4 | Lab-only labeling, provenance, and the safety contracts below |
-| Community image | Tier 4 | Accepted per-device distribution Decision for any Tier above 1, including redistribution rights or user extraction, GPLv2 corresponding-source review for any distributed kernel work, the shipping review below, measured limitations, and explicit unsupported-backend disclosure |
+| Community image (distribution posture) | Tier 4 | Accepted per-device distribution Decision for any Tier above 1, including redistribution rights or user extraction, GPLv2 corresponding-source review for any distributed kernel work, the shipping review below, measured limitations, and explicit unsupported-backend disclosure |
+| `support_tier_0059 = Community` | Tier 4 | Same Tier-4 ceiling and distribution requirements as the Community image posture; the two are the distribution-posture and support-tier facets of the same Community level |
 | Basic (LLP 0059) | Tier 4 | Community rules apply; Basic differs in support expectation, not in substrate eligibility |
 | Supported device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; Tier 3 must cover security, update, KMI, rights, and maintenance; Tier 4 is outside this ceiling and requires a Decision that explicitly revises it |
 | Reference device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; critical product backends remain native, and any exception must explicitly reconcile LLP 0089; Tier 4 is outside this ceiling |
@@ -331,7 +332,7 @@ substrate restriction. Not every combination is valid. The admissibility mapping
 | `support_tier_0059` (low → high) | Minimum admissible `product_bar_0104` | Notes |
 | --- | --- | --- |
 | Basic | below Bar A (boot + display + touch + WiFi) | lowest tier |
-| Community | LLP 0059's Community suite — boot + connectivity + voice call + basic camera (this is 0059's literal definition, which exceeds Bar A; Bar-A-only never suffices) | community-supported daily driver |
+| Community | LLP 0059's Community suite — boot + connectivity + voice call + basic camera (0059's literal definition; it *adds* requirements beyond Bar A but is **not a superset** — Bar A separately requires touch, GPU/compositor, and persistence, so the union of both applies; Bar-A-only never suffices) | community-supported daily driver |
 | Supported | Bar B plus enough Bar C | daily-driver support commitment |
 | Reference | Bar B plus minimum Bar C, **native-only for critical subsystems** | 0059's highest tier; 0104 says a reference phone must be credible for daily life, and Bar A alone is explicitly insufficient |
 
@@ -521,7 +522,14 @@ Concretely: a `pstore`/`ramoops` region whose post-recovery retrieval was
 *proven in a prior boot* (not merely registered — LLP 0122 shows registration
 without retrieval), plus a second independent pre-insertion channel (e.g. a
 bootloader/UART-visible marker or a predeclared non-boot-chain data-partition
-record). **Qualification runs may not write boot-chain partitions:** any persistent or raw sink must first satisfy LLP
+record — **but note the current UFS-backed data/rootfs path does not qualify as
+pre-insertion evidence**, since Nothing storage appears only after
+`qcom_ice.ko`/`ufshcd-crypto-qti.ko`/`ufs-qcom.ko` load and those are not built
+into the base kernel; a qualifying second sink must be genuinely
+pre-transaction (a bootloader/UART or reserved-memory channel), or storage is
+built into the trusted base and requalified, else Tier 3 is mechanically
+**ineligible** and the pivot applies). **Qualification runs may not write
+boot-chain partitions:** any persistent or raw sink must first satisfy LLP
 0138 Workstream B items 1–11 and the imported LLP 0134 destructive-write
 rules, and the preferred design is a proven ramoops configuration plus an
 ordinary predeclared data/rootfs record — ramoops alone is not assumed, since
@@ -861,9 +869,13 @@ without holding a real DRM fd, that is recorded as a no-credit disproof, not
 grounds for weakening the boundary. Execution under the profile alone is
 limited to **Gate B0 non-credit reconnaissance**.
 
-The broker is the **sole kernel-facing ioctl submitter**; the island produces
-only a typed, bounded mechanism request (a state-machine IR), never a raw
-ioctl. To close time-of-check/time-of-use races, the broker **deep-copies every
+The broker is the sole kernel-facing ioctl submitter **for the island's
+scanout-control / KMS / primary-node path**; the island produces only a typed,
+bounded mechanism request (a state-machine IR), never a raw ioctl. This scopes
+broker exclusivity to island-originated display-control operations — it does
+**not** disturb ordinary per-process Mesa/render-node GPU access, which LLP
+0002/0016 preserve; any system-wide DRM mediation would be a separate,
+explicit amendment to those documents and is not intended here. To close time-of-check/time-of-use races, the broker **deep-copies every
 nested or pointer-bearing payload into broker-owned memory under a canonical
 schema before validation**, checks all nested lengths and offsets, and never
 lets an island-owned pointer or mutable control structure remain kernel-visible
@@ -928,7 +940,7 @@ operation by operation, not by slogan:
 | Mode selection, refresh policy, app-visible timing | Expose |
 | Composition of all app/system content into the final buffer | Expose |
 | Presentation timing, frame identity, and page-flip scheduling | Expose, always (the broker executes Expose's already-scheduled requests) |
-| Construction, validation, and **submission of every DRM ioctl** (including atomic commits) | Broker, always — no exception. Under the no-bypass topology the island never holds a real DRM fd and can never submit an ioctl. If the spike disproves native steady-state, a resident island may at most *propose* the bounded typed per-frame commit IR that the broker validates and submits; it does not submit, and it never chooses timing or order |
+| Construction, validation, and **submission of every island-path DRM ioctl** (KMS/scanout-control on the primary node, including atomic commits) | Broker, always — no exception for the island path. Under the no-bypass topology the island never holds a real DRM fd and can never submit an ioctl. (Ordinary per-process Mesa render-node access is unaffected.) If the spike disproves native steady-state, a resident island may at most *propose* the bounded typed per-frame commit IR that the broker validates and submits; it does not submit, and it never chooses timing or order |
 | Panel initialization, power and backlight sequencing, private panel-feature properties, vendor fence orchestration, device-specific retry ordering — expressed as typed IR, executed by the broker | Island proposes (bounded mechanism-policy); broker validates and executes |
 | Crash detection, recovery decision, and subsystem reset | Expose |
 
@@ -1063,7 +1075,8 @@ after the window closes: after 2026-08-19, vendor-island execution requires an
 **Accepted successor Decision** — an informal outcome record cannot extend it —
 and any successor that authorizes *continued* island execution (rather than
 another expressly finite, self-expiring experiment) must be accompanied by the
-Accepted standing-architecture RFC that LLP 0059/0089 require **plus the
+Accepted standing-architecture RFC (which LLP 0059/0089 conditionally
+recommend and this Decision makes binding on its own authority) **plus the
 per-device Decision that this Decision requires** (0059/0089 mandate explicit
 boundaries, measurements, and the RFC, not a formal per-device Decision — that
 stricter requirement is this Decision's own).
@@ -1199,9 +1212,10 @@ narrow or obviate the island:
   capture are unproven, so this needs a bounded feasibility preflight, with
   direct DRM-path instrumentation as the fallback.
 
-Both candidates run **before** the Tier 3 hardening deliverable would
-otherwise gate device work, so both fall under the narrow expiring lab
-exception (attended, non-credit, never satisfying a D6 outcome). The
+Per the stock-side/Expose-side split above, only the stock-side captures run
+before the Tier 3 hardening deliverable is validated (the stockcert oracle and
+the stock-side bus capture, both non-insertion); the Expose-side bus capture is
+insertion and runs during the qualification fixture or after validation. The
 stockcert oracle runs a project-built instrumented kernel booting *stock
 Android*, which loads `sig_ok=0` vendor modules in kernel context: this is a
 single explicit `runtime_mutation` exception to the freeze (not "outside" it),
@@ -1264,7 +1278,17 @@ activation matrix leaves this Decision inoperative (never accepted, or
 2026-08-19 gate operative (full dual acceptance on time, or the native-only
 obligation under 0137-only / late dual acceptance) do the rows below apply.
 
-| Observable facts on 2026-08-19 (gate already operative per activation matrix) | `llp0120_outcome` | `substrate_disposition` | `hardening_status` | Recorded outcome + obligations |
+**Global vs Nothing-lane scope.** LLP 0120's D6 is a *project-wide* milestone —
+one device on any active lane suffices, and LLP 0120's four global terminal
+outcomes are recorded by LLP 0120/0138, not here. This table records only the
+**Nothing lane**: the `llp0120_outcome` column below is the *Nothing-lane* D6
+state (read it as `nothing_d6_state`), and this Decision's outcomes 1 and 2
+require a qualifying D6 **on Nothing** specifically. If another permitted lane
+(e.g. a Pixel bounded experiment) reaches D6 while Nothing does not, the global
+LLP 0120 outcome is "D6 achieved (other lane)" *and* Nothing's own outcome is 3
+(host pivot for the Nothing product path) — see the added row.
+
+| Observable facts on 2026-08-19 (gate already operative per activation matrix) | `nothing_d6_state` (Nothing-lane D6) | `substrate_disposition` | `hardening_status` | Recorded outcome + obligations (global LLP 0120 outcome recorded separately by 0120/0138) |
 | --- | --- | --- | --- | --- |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | D6 achieved | Expose-native-userspace | n/a | **Outcome 1**; `hardening_status = n/a` because no Tier 3 contract applies; pre-Bar-A, 2026-09-02 successor for bars |
 | Full LLP 0120 D6 met natively on hardened Tier 3 | D6 achieved | Expose-native-userspace | met | **Outcome 1**; Nothing stays primary bootstrap; pre-Bar-A, 2026-09-02 successor for bars |
@@ -1273,7 +1297,8 @@ obligation under 0137-only / late dual acceptance) do the rows below apply.
 | Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
 | Display works but full LLP 0120 D6 not met | Partial demo recorded and intentionally descoped | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
 | Native candidates localize blocker to secure-world/firmware | (per lane state) | island cancelled | n/a | Island cancelled outright; **Outcome 3** unless a native D6 independently lands |
-| No qualifying D6 on Nothing by 2026-08-19 | all native lanes hard-walled / partial / 0120 superseded | none creditable | n/a | **Outcome 3**; host schedule-driving |
+| No qualifying D6 on Nothing by 2026-08-19 (and none elsewhere) | not D6 | none creditable | n/a | **Outcome 3**; host schedule-driving. Global LLP 0120 outcome (recorded by 0120/0138): all lanes hard-walled / partial / superseded |
+| Global D6 achieved on **another lane**, no qualifying Nothing D6 | not D6 (Nothing) | none creditable | n/a | **Outcome 3** for the Nothing product path (host pivot for Nothing). Global LLP 0120 outcome (recorded by 0120/0138): **D6 achieved (other lane)** — this Decision makes no negative claim about that lane |
 
 On **2026-08-19**, record exactly one outcome (elaborated below). The single
 **explicit exception** to "one terminal outcome by 2026-08-19" is the
@@ -1525,6 +1550,24 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r21):** revised after round 18 of dual-model review (Codex NOT
+  READY with **zero blocking** — 1 material + 6 minor; Fable READY; artifacts in
+  `llp/reviews/`). Material: decoupled the global LLP 0120 D6 milestone (any
+  lane suffices; recorded by 0120/0138) from the Nothing-lane state — the
+  outcome table's `llp0120_outcome` column is scoped as `nothing_d6_state`,
+  outcomes 1/2 require qualifying D6 **on Nothing**, and a "global D6 achieved
+  on another lane, no qualifying Nothing D6 → Nothing outcome 3" row is added
+  (mirrored in LLP 0138). Minors: broker exclusivity scoped to the island's
+  scanout-control/KMS/primary-node path, preserving ordinary per-process Mesa
+  render-node access (no system-wide DRM mediation, per LLP 0002/0016); the
+  current UFS-backed data/rootfs sink is stated **not** to qualify as
+  pre-insertion evidence (storage needs `ufs-qcom`/`qcom_ice` first), with the
+  bounded alternative or a mechanical-ineligibility pivot named; the Community
+  crosswalk now says the 0059 suite adds beyond Bar A but is not a superset
+  (union applies) and a `support_tier_0059 = Community` ceiling row is added;
+  the residual 0059/0089 "require/mandate" wording is attributed to this
+  Decision's own authority; and the broad "both candidates run before the Tier 3
+  deliverable" sentence is replaced with the exact stock-side/Expose-side split.
 - **2026-07-21 (r20):** revised after round 17 of dual-model review (Codex NOT
   READY with **zero blocking** — 3 material + 3 minor; Fable READY; artifacts in
   `llp/reviews/`). Material fixes: (1) the bus-side candidate is reclassified —
