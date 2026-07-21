@@ -1348,3 +1348,82 @@ I independently verified every load-bearing external citation against the actual
 - **Fable-family READY on r16**, verifying all four r16 consistency fixes directly and re-checking the factual spine; no material or blocking concern, three explicitly non-blocking minors. Consistent with LLP 0005's "ready" bar.
 - The one actionable minor (LLP 0133 "USB workstreams" → "the learning workstforms" gloss) is cosmetic and non-load-bearing; recorded as residue.
 - Convergence to `Review` requires the round-14 Codex verdict on the same r16 revision to also be READY.
+
+## Round 15 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r17, commit `8be64f0` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief plus explicit instruction to verify inline and to check the four r17 consistency fixes directly; independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings; included the LLP 0005 readiness calibration.
+- **Verdict:** **READY**
+
+### Verbatim review
+
+I have now read both documents in full and verified the load-bearing claims against the source LLPs. Here is my review.
+
+---
+
+# Independent Review — LLP 0137 (Kernel and Vendor HAL Bootstrap Substrate), r17, with LLP 0138
+
+## 1. Overall assessment
+
+This is a mature, unusually self-critical safety-critical Decision paired with its execution Plan. I read the entire current LLP 0137 (1846 lines) and the relevant parts of LLP 0138, and independently verified the factual spine against LLP 0059, 0089, 0104, 0114, 0117, 0118, 0122, 0120, and the Nothing display-path decision doc. The four r17 fixes named in my charge are all genuinely present and correct in both documents. The factual citations I was able to line-check all held up precisely. The remaining issues are one small cross-section coherence seam in LLP 0138 and acknowledged, reasonably-defended structural choices — none of them material. This is READY.
+
+The core decision (Option C: bounded, replaceable bootstrap substrate behind Expose-owned interfaces, mainline as destination not prerequisite, dated pivot) is sound and honestly argued. The document's central virtue is that it argues *against its own optimism*: it states plainly that the island spike is "close to structurally foreclosed as written" (line 1187) and that outcome 3 is the anticipated default (line 1264), then designs the gates so that expectation is on the record for the accepting authority.
+
+## 2. Strengths (with citations)
+
+- **The four required consistency points all check out in prose AND tables of both documents.**
+  - (a) Reproduction tail split native→outcome 1 / island→outcome 2, preserving `substrate_disposition`: 0137 prose (605–607) and outcome table (1212–1213); 0138 prose (98–102) and table (315–316). Both explicitly say "never silently relabeled native."
+  - (b) Nonterminal tail as explicit named exception to "one terminal outcome by 2026-08-19," provisional on 08-19 / terminal by 08-26: 0137 (1219–1225); 0138 (183–187). Both frame it as *the* single explicit exception, both cite 2026-08-26, both keep host execution schedule-driving on 08-19 regardless.
+  - (c) Gate B0 benign op cannot reach the physical device with stage-1-unenforced values: 0137 (702–712) — synthetic/non-physical endpoint, or enforced value/range/ordering/dwell/brightness/refresh/timeout/retry limits; "No stage-1-only operation ever drives the real panel."
+  - (d) 0138-only pin requires pinned-section digest = complete current contract's digest (the one carrying the construction-time fail-closed load transaction), so an earlier weaker revision fails acceptance: 0138 checklist item 9 (738–745).
+- **The Tier 3 stock-KMI fail-closed contract is genuinely careful.** Global autoload seal (`kernel.modules_disabled=1` read-back, not a process-local `CAP_SYS_MODULE` drop), fail-closed *throughout construction* (autoload disabled before the first insertion, unidentified-`EEXIST` rejection, mid-sequence safe-halt that acknowledges already-loaded kernel code keeps running until reset, `request_module()`-during-init negative test), two independent durable evidence sinks with safe-halt on total failure, preserved `MODULE_SIG_PROTECT` with correct `sig_ok`-classification semantics (not `MODULE_SIG_FORCE`), and runtime (not just build-time) firmware integrity. This correctly confronts the given facts that stage0 is currently fail-open and the source build defaults `DISABLE_MODULE_SIG_PROTECT=1`.
+- **The qualification carve-out cleanly resolves the r14 circularity.** "Implemented candidate" vs "validated deliverable," with bounded, attended, temporary-boot, non-credit hardening-qualification runs permitted precisely because host/static preflight cannot prove exact-device autoload/closure/post-recovery behavior, and no creditable substrate outcome (1 or 2) before validation. This eliminates the "D6 with hardening outstanding" near-miss state (588–593) — a real prior defect.
+- **Independent dual-carrier design.** LLP 0138 adopts the full Tier 3 contract on its own authority (52–105), so no activation cell — including 0137-not/0138-accepted — permits unhardened kernel-context vendor-module D6 credit. Both tombstone guards prevent orphaning the persistent obligation while any Nothing Tier 2–4 substrate is in use.
+- **Factual spine verified.** LLP 0059 "would warrant its own architectural RFC" (0059 L15) and "GKI-style unified kernel… likely wrong / per-SoC-family" (L279/285); Reference as highest tier; Basic = boot+display+touch+WiFi, Community = +connectivity/call/basic-camera (L319/320). LLP 0089 "Reference: native-only for critical subsystems," display ownership stays native (L54/186). LLP 0104 Bars A/B/C (L16–18). LLP 0114 `bootimg-stockcert-001` (protected stock-cert path booting stock Android, `sig_ok=1` signed / `sig_ok=0` unsigned vendor) and `bootimg-modsigdiag-001` both exist and match (0114 L518/528–532). LLP 0122 `console=ttynull`, `con_enabled=0`, ramoops-zero-files / EDL malformed-path (L172/402/432). LLP 0118 four provenance buckets (L186). LLP 0117 Fairphone 5 / OnePlus 6T bench / Sony camera penalty (L16–18). LLP 0120 fd-close runs verified: run 104 parent saw the state drop after child exit (0120 L624), run 105 is the held-open same-fd control where state persisted (L624). `num_bl_frames` correctly characterized as a command-backlight interpolation counter, not a scanout invariant.
+- **Governance-concentration honesty (1343–1349)** plus a required named second reader for the 2026-08-19 outcome record — the exact point where motivated reasoning would do the most damage.
+
+## 3. Concerns
+
+**C1 — 0138 success/failure criteria omit the reproduction-tail exception. Severity: minor.**
+LLP 0138's authoritative "Outcomes required by 2026-08-19" section explicitly grants the reproduction-tail exception (183–187: nonterminal on 08-19, terminal by 08-26). But the later "Success criteria" restatement says success requires "a recorded terminal outcome" (622) and "It fails if the deadline arrives without recording a terminal outcome" (648) — without restating the tail carve-out. A strict reader applying line 648 literally to a spec-compliant 2026-08-19 `d6_candidate_pending_reproduction` state would wrongly declare failure.
+- *Evidence:* 0138 L622, L648 vs. L183–187 and the terminal-outcome table row (315–316).
+- *Why not material:* the Outcomes section is the governing enumeration and the outcome tables are unambiguous; the success-criteria block is explicitly a "Concretely:" concretization of it, so the operative rule never actually mislabels a tail as a failure.
+- *Resolution criteria (non-blocking):* add "except the named reproduction-tail state, which resolves to a terminal outcome by 2026-08-26" to 0138 lines 622 and 648.
+
+**C2 — Apparatus/length disproportion for an expected-to-foreclose spike. Severity: minor (decision-quality, already addressed).**
+~19 person-days of island critical-path work plus a source-kernel config delta + full requalification, inside a window with as few as nine calendar days to the Gate A conversion date, for a spike the document itself expects to convert to native/outcome-3; and a 1846-line document mixing Decision/Spec/Plan against LLP 0001's ~800-line heuristic.
+- *Evidence:* 1177–1195 (aggregate budget honesty), 62–80 (whole-document rationale).
+- *Why not material:* the document explicitly adopts the *contingent* form of Option C-minus (no vendor execution opens until the cheap native disproof clears it), argues the value-of-information for pre-writing the apparatus, and makes standing-RFC extraction of the persistent core a dated, owned close-out obligation with a stay-`Active`-until-carrier failure disposition. This is a reasonably-rejected structural preference, not a defect.
+- *Resolution criteria:* none required for READY; the dated close-out action already governs it.
+
+**C3 — Fine-grained citation anchors not independently line-verifiable. Severity: minor.**
+A few precise anchors (display-path doc "lines 116/173/198" and "~line 1206"; 0120 "runs 121 and 122 confirmed release after fd close") I could not line-confirm, though the underlying substance is confirmed elsewhere (goodix_fp.ko is in the 170-module closure per 0120 L402; the msm_drm `dsi_display0=…rm69260…` selector-loss-selected-wrong-panel is confirmed at 0120 L496 and display-path L11; run 122 appears as an fd-lifetime liveness anchor at 0120 L638).
+- *Resolution criteria (non-blocking):* the acceptance bundle already requires pinning external evidence into a committed provenance record (1073–1081); folding these exact anchors into that pin at acceptance closes any drift.
+
+I found no blocking or material correctness, coherence, feasibility, or safety concern. In particular, the specific bug r17 targeted — a Gate-C island reproduction-tail result relabeling as native outcome 1 — is fully closed in both documents, and Gate B0 can no longer drive the physical panel with unenforced values.
+
+## 4. Suggestions (non-blocking)
+
+- Apply the C1 one-line carve-out to 0138's success and failure criteria so all three of 0138's own statements about the deadline agree.
+- Consider a single cross-reference from 0137's Gate B0 benign-op paragraph (702–712) to the Enforcement section's "profile alone = Gate B0 non-credit reconnaissance" line (825), making explicit that any *physical* B0 op necessarily pulls in the broker's enforcing stage while profile-alone recon stays synthetic-only.
+- Fold the C3 anchors into the required committed provenance record at acceptance.
+
+## 5. Open questions
+
+The document's own Open Questions (1428–1465) are the right ones and are candidly unresolved: the candidate capsule identity, whether the missing frame-done latch is userspace-reachable or TrustZone/hypervisor-held, handoff survival under the single broker-held-fd topology, the buffer contract, stockcert coverage of the full display closure plus Expose helper modules, the outcome-3 pivot target, and whether a second operator can lawfully obtain the artifacts (which, if not, makes outcome 2 unreachable regardless of engineering success). None of these needs to be answered *before acceptance* — the gates are structured so they must be answered before they can be relied on, and the two native candidates are prioritized precisely because they cheaply bear on questions 1–3. My only addition: question 7 (second-operator lawful path) is load-bearing enough that a preliminary answer before committing island person-days would de-risk the whole outcome-2 branch.
+
+## 6. Readiness verdict
+
+VERDICT: READY
+
+All four charged consistency points are correctly implemented in both documents' prose and tables; every load-bearing factual claim I could check against LLP 0059/0089/0104/0114/0117/0118/0122/0120 and the display-path doc verified precisely; and the r17 fixes (native/island tail split preserving `substrate_disposition`, the nonterminal-tail named exception, Gate B0 physical-effect closure, and the 0138-only digest-equality pin) are real and complete. The Tier 3 fail-closed contract closes the safety gap created by the given fail-open stage0 and `DISABLE_MODULE_SIG_PROTECT=1` defaults, and the qualification carve-out resolves the earlier validation circularity without ever authorizing a creditable run on an unhardened substrate. The only residual items are one minor cross-section wording seam in LLP 0138 (its authoritative Outcomes section and outcome tables already govern unambiguously), an explicitly argued and dated-close-out-governed disproportion concern, and a few citation anchors whose substance is confirmed elsewhere — all clearly non-blocking under LLP 0005. A safety-critical document of this size need not be free of every future refinement to be READY, and no unresolved material defect remains.
+
+### Orchestrator verification notes (round 15)
+
+- **Fable-family READY on r17** — fifth Fable READY (r11/r13/r14/r16/r17), verifying all four r17 fixes directly in prose and tables and re-checking the factual spine; no blocking or material concern.
+- C1 is a real but minor wording seam (0138 Success-criteria block does not restate the reproduction-tail exception that its own governing Outcomes section grants); recorded as non-blocking residue to fold in with any final polish.
+- Convergence to `Review` requires the round-15 Codex verdict on the same r17 to also be READY.

@@ -377,11 +377,14 @@ sandbox. Every Tier 3 device therefore requires:
   earlier modules initialize. The load transaction is therefore: (1) **before
   the first admitted insertion**, disable and read back automatic usermode
   module loading (empty `kernel.modprobe`), retaining only the pinned
-  explicit-fd loader; (2) load and verify the exact union by pinned fd,
-  rejecting `EEXIST` as success unless the already-loaded instance has
-  *separately established identity* (a preloaded same-name module from an
-  ambient helper is not the manifest artifact — name-set equality does not
-  prove in-memory identity); (3) attest parameters and firmware; (4) set and
+  explicit-fd loader; (2) load and verify the exact union by a **write-sealed memfd** (or an attested
+  immutable/read-only backing inode — a same-fd hash prevents pathname
+  substitution but not inode mutation between hashing and `finit_module`),
+  treating `EEXIST` as **fatal on any creditable boot** (a preloaded same-name
+  module from an ambient helper is not the manifest artifact, and neither
+  `/sys/module/<name>` nor name-set equality can prove the loaded instance's
+  bytes/arguments; the conservative rule is to reject every `EEXIST` rather
+  than trust a name); (3) attest parameters and firmware; (4) set and
   read back `kernel.modules_disabled=1` (irreversible for the boot); (5)
   re-attest the union at the credit boundary. A process-local `CAP_SYS_MODULE`
   drop is *not* sufficient. On any **mid-sequence failure**, stop further
@@ -598,11 +601,13 @@ Non-operator reproduction is a *Required* LLP 0120 item, so if every other
 Required item is met but reproduction is not yet captured on 2026-08-19, the
 record is the **nonterminal** state `d6_candidate_pending_reproduction` (not
 `llp0120_outcome = D6 achieved`), with a **seven-calendar-day** tail; host
-execution is schedule-driving on 2026-08-19 regardless. The tail preserves the
-underlying `substrate_disposition`, so a **native** run converts to
-`D6 achieved` / outcome 1 and a Gate-C **compliant-island** run converts to
-`D6 achieved` / outcome 2 (never silently relabeled native); if reproduction
-does not land within the tail, either records outcome 3. A display-only result — pixels without the rest of the LLP
+execution is schedule-driving on 2026-08-19 regardless. The reproduction tail is **native-only**: a native run (Tier 1/2 or hardened
+Tier 3) converts to `D6 achieved` / outcome 1 if reproduction lands within the
+tail, else outcome 3. A **compliant-island** D6 gets no tail — non-operator
+reproduction of an island result would require a fresh vendor-island run after
+2026-08-19, when spike authority has expired (that needs an Accepted successor
+Decision), so an island D6 must have reproduction complete by 2026-08-19 or it
+records outcome 3. A display-only result — pixels without the rest of the LLP
 0120 contract — is never D6; it is an ordinary LLP 0120 "Partial demo recorded
 and intentionally descoped" (outcome 3).
 
@@ -694,9 +699,12 @@ island experiment slot automatically converts to native or reconnaissance work
 and can no longer earn D6 credit in this window. No owner action or new
 Decision is needed for that conversion; it is the default.
 
-**Gate B0 — authorization for any vendor execution (reconnaissance,
-non-credit).** Gate B0 is the **first** gate that permits any vendor code to
-execute under Expose, and it carries the executed brokerability proof: the
+**Gate B0 — authorization for vendor-island-userspace execution
+(reconnaissance, non-credit).** Gate B0 is the **first** gate that permits
+vendor-island *userspace* to execute under Expose (the stockcert oracle's
+kernel-context vendor execution is separately governed by its pre-B0
+`runtime_mutation` exception), and it carries the executed brokerability
+proof: the
 chosen entry point loads against the proxy boundary, receives no real DRM fd,
 completes one benign typed operation, and demonstrably rejects an undeclared
 ioctl or property payload. **The Gate B0 benign operation must not reach the
@@ -708,7 +716,8 @@ reaches the device at all, runs under the same enforced value/range/ordering/
 dwell/brightness/refresh/timeout/retry limits required at Gate B1/C. No
 stage-1-only operation ever drives the real panel. The preferred ordering avoids even this by
 collecting the initial typed trace **stock-side** (the instrumented-stockcert
-oracle below, which involves no vendor execution under Expose at all) and
+oracle below, which is kernel-context vendor execution under the single bounded
+pre-B0 `runtime_mutation` exception, *not* vendor-island userspace) and
 building the broker policy from it first. Any Gate B0 execution requires all
 of:
 
@@ -1209,8 +1218,8 @@ obligation under 0137-only / late dual acceptance) do the rows below apply.
 | --- | --- | --- | --- | --- |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | D6 achieved | Expose-native-userspace | n/a | **Outcome 1**; `hardening_status = n/a` because no Tier 3 contract applies; pre-Bar-A, 2026-09-02 successor for bars |
 | Full LLP 0120 D6 met natively on hardened Tier 3 | D6 achieved | Expose-native-userspace | met | **Outcome 1**; Nothing stays primary bootstrap; pre-Bar-A, 2026-09-02 successor for bars |
-| Every Required LLP 0120 item met on hardened **native** substrate **except** non-operator reproduction | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | Expose-native-userspace | met | **Provisional (reproduction tail)**; 7-day tail → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3; host schedule-driving now |
-| Every Required LLP 0120 item met on a Gate-C **compliant island** **except** non-operator reproduction (dual-accepted) | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | compliant-island | met | **Provisional (reproduction tail)**; 7-day tail → `D6 achieved`/**outcome 2** if reproduction lands, else outcome 3; host schedule-driving now |
+| Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) **except** non-operator reproduction | **`d6_candidate_pending_reproduction`** (nonterminal — NOT "D6 achieved") | Expose-native-userspace | `n/a` (Tier 1/2) or `met` (Tier 3) | **Provisional (reproduction tail, native only)**; 7-day tail → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3; host schedule-driving now |
+| A Gate-C **compliant island** D6 with non-operator reproduction not complete by 2026-08-19 | (not D6) | — | — | **Outcome 3** — the reproduction tail is native-only; island reproduction after 2026-08-19 would need a vendor-island run whose authority has expired (an Accepted successor Decision), so a compliant-island D6 must have reproduction complete by 2026-08-19 or it is outcome 3 |
 | Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
 | Display works but full LLP 0120 D6 not met | Partial demo recorded and intentionally descoped | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
 | Native candidates localize blocker to secure-world/firmware | (per lane state) | island cancelled | n/a | Island cancelled outright; **Outcome 3** unless a native D6 independently lands |
@@ -1465,6 +1474,28 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r18):** revised after round 15 of dual-model review (Codex NOT
+  READY with **zero blocking** — 4 material + 2 minor coherence seams; Fable
+  READY; artifacts in `llp/reviews/`). Made the reproduction tail **native-only**
+  in both documents: an island reproduction after 2026-08-19 would need a
+  vendor-island run whose authority has expired, so a compliant-island D6 must
+  have non-operator reproduction complete by 2026-08-19 or it records outcome 3
+  (the island tail row is replaced accordingly). Generalized the native
+  reproduction-tail row to "Tier 1/2 or hardened Tier 3" with
+  `hardening_status` = `n/a`-or-`met`, closing the Tier 1/2 pending-reproduction
+  gap in both tables. Inlined the stockcert `runtime_mutation` exception's full
+  safety conditions into LLP 0138 so they bind in the 0138-only cell (they were
+  only in a non-operative 0137 section). Fixed the residual stockcert-
+  classification contradiction: Gate B0 is now the first **vendor-island-
+  userspace** execution, and the stockcert run is classified as kernel-context
+  vendor execution under its bounded pre-B0 exception (the stale "no vendor
+  execution under Expose at all" line is corrected). Minors: every
+  creditable-boot `EEXIST` is now fatal (name/`/sys/module` cannot prove
+  in-memory identity); the union is loaded from a write-sealed memfd (or attested
+  immutable backing) since a same-fd hash does not freeze inode contents. Also
+  applied the round-15 Fable minor: LLP 0138's success/failure criteria now
+  restate the reproduction-tail exception so all three of its deadline
+  statements agree.
 - **2026-07-21 (r17):** revised after round 14 of dual-model review (Codex NOT
   READY with genuine subtle defects Fable's READY missed; artifacts in
   `llp/reviews/`). Fixed two blocking items: (1) the 0138-only pin mode could

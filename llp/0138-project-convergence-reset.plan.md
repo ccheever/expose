@@ -78,9 +78,17 @@ hardening-qualification runs** defined in the pinned LLP 0137 contract, which
 are permitted precisely because host/static preflight cannot prove
 exact-device autoload behavior, closure, or post-recovery persistence. The
 only non-insertion pre-validation device work is the instrumented-stockcert
-oracle (a single explicit `runtime_mutation` exception, per LLP 0137) and the
-passive bus-side observation. No Expose-side stock-KMI run — qualification or
-otherwise — may earn a creditable substrate outcome (1 or 2) before validation.
+oracle and the passive bus-side observation. The stockcert oracle is a single
+explicit `runtime_mutation` exception whose full conditions bind under this
+Plan even in the 0138-only cell — inlined here, not left dangling in a
+non-operative 0137 section: exact stock build/partition/KMI/module identities;
+preserved stock-certificate `MODULE_SIG_PROTECT`; bounded instrumentation;
+attended temporary boot with a proven recovery path and predeclared stop
+conditions; the owner-signed execution-rights determination; synthetic /
+no-personal-data operation; and permanent non-credit status (a stock-Android
+boot can never be an Expose-PID-1 D6). No Expose-side stock-KMI run —
+qualification or otherwise — may earn a creditable substrate outcome (1 or 2)
+before validation.
 
 Because validation always precedes any D6-candidate run, a full-LLP-0120 D6
 always occurs on the already-hardened substrate; there is **no "D6 with
@@ -95,11 +103,12 @@ Required item is met but reproduction is not yet captured on 2026-08-19, record
 the **nonterminal** state `d6_candidate_pending_reproduction` (not
 `llp0120_outcome = D6 achieved`), which stays provisional through the
 seven-calendar-day tail; host execution is schedule-driving on 2026-08-19
-regardless. The tail preserves the underlying `substrate_disposition`: a
-**native** run converts to `D6 achieved` / outcome 1 and a Gate-C
-**compliant-island** run converts to `D6 achieved` / outcome 2 (never silently
-relabeled native); if reproduction does not land within the tail, either
-records outcome 3. A display-only result is not D6 — it is an ordinary LLP 0120
+regardless. The reproduction tail is **native-only**: a native run (Tier 1/2 or hardened
+Tier 3) converts to `D6 achieved` / outcome 1 if reproduction lands within the
+tail, else outcome 3. A compliant-island D6 gets no tail — island non-operator
+reproduction after 2026-08-19 would need a fresh vendor-island run whose
+authority has expired, so an island D6 must have reproduction complete by
+2026-08-19 or it records outcome 3. A display-only result is not D6 — it is an ordinary LLP 0120
 "Partial demo recorded and intentionally descoped" (outcome 3). This matches
 LLP 0137's reproduction tail and outcome decision table, and this Plan's own
 terminal-outcome table below, so all three agree.
@@ -312,8 +321,8 @@ disposition" was too narrow and is corrected here.)
 | --- | --- |
 | Expose-native-userspace D6 | D6 achieved |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = **n/a** |
-| Every Required LLP 0120 item met on hardened **native** substrate except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = met. 7-day reproduction tail → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3 |
-| Every Required LLP 0120 item met on a Gate-C **compliant island** except non-operator reproduction (dual-accepted) | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = compliant-island; `hardening_status` = met. 7-day reproduction tail → `D6 achieved`/**outcome 2** if reproduction lands, else outcome 3 |
+| Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = `n/a` (Tier 1/2) or `met` (Tier 3). 7-day reproduction tail (native only) → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3 |
+| Compliant-island D6 with non-operator reproduction not complete by 2026-08-19 | not D6 (no tail — island reproduction after 2026-08-19 needs an Accepted successor Decision) | — | — | **Outcome 3** |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
@@ -619,9 +628,11 @@ Stretch if no release occurs during this reset.
 The reset succeeds only when all seven required outcomes above and every
 applicable Must obligation are satisfied. Concretely:
 
-- the D6 state is a recorded terminal outcome, not an indefinitely active
-  fleet, and the separately recorded substrate disposition obeys the
-  dual-acceptance eligibility rules;
+- the D6 state is a recorded terminal outcome (or the named nonterminal
+  `d6_candidate_pending_reproduction` reproduction-tail state, which resolves
+  to a terminal outcome by 2026-08-26), not an indefinitely active fleet, and
+  the separately recorded substrate disposition obeys the dual-acceptance
+  eligibility rules;
 - the headless host product slice builds and tests from a clean checkout through
   one command in the pinned Ubuntu 24.04 CI container, and the visible backend
   runs in its declared supported Linux desktop environment;
@@ -646,8 +657,10 @@ applicable Must obligation are satisfied. Concretely:
 - the product-channel Decision is Accepted.
 
 The reset does not fail merely because D6 remains incomplete. It fails if the
-deadline arrives without recording a terminal outcome or if product work is
-again allowed to wait behind open-ended hardware investigation.
+deadline arrives without recording a terminal outcome — except the named
+reproduction-tail state, which resolves to a terminal outcome by 2026-08-26 —
+or if product work is again allowed to wait behind open-ended hardware
+investigation.
 
 ## Non-goals
 
