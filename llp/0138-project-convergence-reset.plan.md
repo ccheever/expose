@@ -1,0 +1,624 @@
+# LLP 0138: Project Convergence Reset
+
+**Type:** Plan
+**Status:** Draft
+**Systems:** Product, D6, Stage0, Runtime, Compositor, Security, Build, Operations, LLP
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-07-20
+**Related:** LLP 0000, LLP 0001, LLP 0002, LLP 0004, LLP 0005, LLP 0010, LLP 0016, LLP 0039, LLP 0058, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0110, LLP 0112, LLP 0118, LLP 0120, LLP 0125, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0137, docs/d6-on-device-shell-demo.md, docs/d6-fleet/board.md, docs/d6-fleet/lanes/n-clear.md
+
+## Summary
+
+This Plan proposes a reset ending on **2026-08-19** that turns Expose from a
+broad hardware-research program into a narrow program with two parallel
+outputs:
+
+1. a recorded D6 terminal outcome on the lead phone lane; and
+2. a host-runnable Rust product slice plus a bounded Hermes/Fabric integration
+   result.
+
+The reset also closes immediate safety gaps in the privileged probe runner,
+creates one repository verification entry point, restores a trustworthy source
+of current project state, and forces an interim decision about what kind of
+public product the current team can credibly pursue.
+
+This is an orchestration plan, not a replacement for the architecture or
+long-term roadmap. LLP 0120 continues to define D6. LLP 0058 continues to
+define the broader implementation sequence. This Plan constrains what is
+schedule-driving during the reset and requires an explicit outcome at its end.
+
+## Activation, ownership, and capacity
+
+This Draft is not operative. Given its scope, it moves from `Draft` to `Review`
+while LLP 0001 review artifacts are gathered, then to `Accepted` only when the
+author is satisfied with the review and the project owner approves the Plan.
+
+The proposed acceptance deadline is **2026-07-27** and the end date remains
+**2026-08-19**; review time consumes the window and acceptance does not reset
+it. **Day 1** is the calendar day on which this Plan reaches `Accepted`; day 3
+is no later than two calendar days after acceptance and day 7 is no later than
+six calendar days after acceptance.
+
+If the Plan has not reached `Accepted` by 2026-07-27, record it as deferred or
+rejected and mark it `Tombstoned` rather than treating its fallback clauses as
+operative. Existing Accepted and Active guidance remains authoritative, and
+any change in product priority requires a separate owner action. Under LLP
+0137's dual-acceptance gate, no vendor-island userspace code is authorized;
+Expose-native-userspace research may continue under existing rules, including
+Tier 3 stock-KMI modules.
+
+Human accountability is assigned as follows unless a dated revision names a
+replacement:
+
+| Responsibility | Accountable owner | Capacity rule |
+| --- | --- | --- |
+| Plan acceptance, priority, and product decisions | Charlie Cheever | One decision queue; unresolved choices do not create new workstreams |
+| N-CLEAR operator and recovery authority | Charlie Cheever | At most two attended phone sessions per week |
+| Host product slice | Charlie Cheever, with agent implementation support | Protected progress every week; it does not wait for a phone run |
+| Stage0 safety and CI | Charlie Cheever, with agent implementation support | May block all write-capable runs and artifact packaging |
+
+The scope is divided into **Must** and **Stretch** outcomes. Must outcomes are
+the D6/substrate disposition, Stage0 safety gate, base Rust product slice,
+minimum CI, current-state repair, reference integrity, license-boundary clarity,
+live-secret removal, and product-channel decision. Stretch outcomes are complete
+Fabric integration, broad fuzz and sanitizer coverage, a generated experiment
+dashboard, exhaustive toolchain locking, and corpus-wide editorial cleanup.
+Stretch work never displaces a Must outcome.
+
+## Motivation
+
+Expose has built a capable phone bring-up laboratory. The repository contains
+source-built boot paths, Expose-owned PID 1, recovery procedures, persistent
+evidence, physical keyboard input, display experiments, and careful operator
+safety controls. Those are real accomplishments.
+
+The program has not yet made the corresponding transition into product
+implementation:
+
+- N-CLEAR has input, shell semantics, persistence, and recovery; visible D6
+  display is the remaining integration blocker.
+- Multiple phone, analyzer, and operator lanes continue to compete for
+  attention even though LLP 0120 requires only one complete device.
+- The D6 reproduction document remains a stub and the fleet board is stale.
+- LLP 0005 chooses Rust for core OS work, but the repository has no Rust source
+  or Cargo workspace.
+- LLP 0058 calls compositor plus Hermes/Fabric the first real Expose code and
+  the hardest integration milestone, but sequences it behind phone bring-up.
+- The privileged Stage0 payload runner has accumulated mutation capabilities
+  without a schema, fail-fast default, or direct regression suite.
+- There is no root build/test command or tracked CI configuration.
+- The pre-reset audit, before LLPs 0137 and 0138 were drafted, found 136 primary
+  documents, of which 116 were Draft. All 69 RFCs were Draft, while stale links
+  and `@ref` annotations weakened the intended code-to-rationale chain.
+
+The problem is therefore not missing activity. It is the lack of a small,
+accepted decision spine that converts evidence into a bounded next step.
+
+## Governing documents and precedence
+
+This reset does not redefine existing contracts:
+
+- **LLP 0120** remains authoritative for what counts as D6 and for the four
+  legitimate terminal outcomes. This Plan only narrows resource allocation and
+  adds a date.
+- **LLP 0126** remains authoritative for machine identities, serials, access
+  paths, and physical routing. **LLP 0134** remains authoritative for fleet
+  claims, destructive-write safety, attended-operation rules, and stop
+  conditions. The change that marks this Plan `Accepted` must atomically add a
+  dated note to LLP 0134 saying that LLP 0138 owns routing during the reset
+  while those named safety rules remain in force.
+- **LLP 0058 Steps 3 and 4** define the durable compositor and Hermes/Fabric
+  goals. This Plan builds a host preflight slice and does not claim those phone
+  milestones complete.
+- **LLP 0010** requires device evidence for final Golden Interaction claims.
+  Host metrics produced here are provisional engineering baselines.
+- **LLP 0000 and LLP 0001** continue to define LLP structure and lifecycle.
+  This Plan applies those rules; it does not replace them.
+- **LLP 0137**, if accepted, governs the proposed bootstrap-substrate boundary
+  and the same 2026-08-19 Nothing pivot gate. This Plan does not pre-accept that
+  Draft Decision. Vendor-island userspace code executes only if both documents
+  reach `Accepted` by 2026-07-27. Otherwise only Expose-native-userspace
+  experiments and host work continue under this Plan and existing safety
+  authority, and the deadline does not move.
+
+## Outcomes required by 2026-08-19
+
+The reset is complete only when all of the following are recorded:
+
+1. D6 has one explicit LLP 0120 terminal outcome and one substrate disposition,
+   with evidence and no cross-device composition. If both LLPs met the
+   2026-07-27 dual-acceptance gate, use LLP 0137's outcome taxonomy; otherwise
+   record either Expose-native-userspace D6 or the native-only pivot under this
+   Plan without treating LLP 0137 as operative.
+2. A new contributor can build and run the headless base host Expose product
+   slice in the pinned Ubuntu 24.04 container used as the canonical CI
+   environment. The visible backend runs in one separately named and documented
+   supported Linux desktop environment.
+3. Write-capable Stage0 payloads pass a machine-checked safety contract before
+   packaging.
+4. One root verification command runs in CI and reports actionable failures.
+5. The README points to `docs/current-state.md`, and that page names the next
+   gate for each active workstream, its owner, next actions, and pivot date.
+6. Load-bearing LLPs are identified; tracked first-party LLP IDs, anchors, and
+   local Markdown links resolve or have explicit checked-in exceptions; and
+   historical plans are explicitly superseded or tombstoned rather than left
+   ambiguously current. At minimum, LLP 0110's nonstandard status field is
+   repaired and LLP 0134 carries the acceptance-time routing note.
+7. An Accepted product-channel Decision names the first public artifact and the
+   organization required to support it. Until that happens, the binding posture
+   is Community/developer only.
+
+## Operating constraints during the reset
+
+### Work-in-progress limit
+
+Only two schedule-driving engineering workstreams run concurrently:
+
+1. N-CLEAR D6 closure or pivot.
+2. The host Rust/Expo product slice.
+
+Safety and CI work may interrupt either stream because they protect all later
+work. Corpus cleanup and product-position work are bounded support tasks, not
+new implementation programs.
+
+### Paused work
+
+Until the reset closes:
+
+- do not create new speculative feature RFCs;
+- do not add new phone lanes or broad probe matrices;
+- do not run Pixel, Exynos, Cynthion, or secondary-Nothing experiments unless
+  the run states the N-CLEAR display hypothesis it can prove or disprove before
+  2026-08-19;
+- do not refactor the Stage0 monolith broadly while D6 is open, except for the
+  immediate safety changes in this Plan; and
+- do not imply a Supported or commercial phone launch from D6 evidence.
+
+Every exception names an owner, a finite time budget, a proof signal, a
+disproof signal, and which required reset outcome it advances.
+
+## Workstream A: Close or pivot D6
+
+### Lane allocation
+
+- **Integration:** N-CLEAR is the sole schedule-driving unit.
+- **Recovery/control:** reserve one additional Nothing unit only when needed to
+  protect recovery or compare a known-good condition.
+- **Hedge:** permit at most one bounded experiment on another target when it
+  directly answers the active N-CLEAR display hypothesis.
+
+Keyboard, shell command, persistence, and recovery work already demonstrated
+on N-CLEAR are reusable evidence and prerequisites, not completed D6 gates.
+They must be revalidated on the integrated visible-shell path. The remaining
+work begins from the transient successful D3 primer/atomic-child path and the
+current `errno=13` shell-display failure; it does not restart from generic
+format or USB-role exploration.
+
+### Experiment budget
+
+Before any reset-window phone run, name at most three display experiments in
+total. Each must be source-, trace-, or stock-oracle-backed and vary one
+meaningful factor. The experiment packet records:
+
+- current evidence and exact hypothesis;
+- artifact and source hashes;
+- expected proof and disproof;
+- operator, device, recovery, and evidence requirements;
+- result; and
+- the decision changed by either outcome.
+
+If both this Plan and LLP 0137 are Accepted by 2026-07-27, one of the three
+slots may be the smallest-possible vendor-display-island spike. It does not
+authorize a general Android runtime. Otherwise all three slots remain
+Expose-native-userspace experiments.
+
+By day 7, name one provisional mainline-friendly physical fallback and an
+access or acquisition plan. This preparation does not promote that device, but
+it makes LLP 0137's pivot executable rather than aspirational.
+
+### Terminal outcome
+
+On or before 2026-08-19, update the D6 documentation with exactly one LLP 0120
+outcome:
+
+1. D6 achieved;
+2. all permitted lanes hard-walled;
+3. an intentionally descoped partial demo recorded; or
+4. LLP 0120 superseded by a narrower target or substrate plan.
+
+If D6 is achieved, complete `docs/d6-on-device-shell-demo.md` and perform the
+required non-operator reproduction. If it is not achieved, record the exact
+highest proven state and remove D6 from open-ended active execution.
+
+If both LLPs met the 2026-07-27 dual-acceptance gate, record one of the first
+three dispositions and the corresponding LLP 0137 outcome. Otherwise only the
+first or fourth disposition is eligible; doing so does not change LLP 0137's
+status or make its other provisions operative.
+
+| Substrate disposition | Compatible LLP 0120 outcome |
+| --- | --- |
+| Expose-native-userspace D6 | D6 achieved |
+| Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
+| Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
+| Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
+
+A partial LLP 0120 result does not count as substrate success. Conversely, a
+large or unenforced vendor-HAL proof is compatibility evidence, not a compliant
+LLP 0137 outcome or this Plan's native-only disposition.
+
+## Workstream B: Make privileged Stage0 execution fail safely
+
+No new write-capable phone payload may run during the reset until these minimum
+changes are implemented and tested. The target is to complete this gate by the
+end of day 3:
+
+1. Reject recipe lines that exceed the parser buffer; never interpret the
+   remainder as another command.
+2. Reject argument overflow rather than silently truncating at the argument
+   array limit.
+3. Stop on the first non-optional command failure. Continuing must require an
+   explicit, reviewable construct.
+4. Parse and validate every recipe on the host before packaging it.
+5. Classify recipes as `read_only`, `runtime_mutation`,
+   `persistent_filesystem_write`, or `raw_block_write`. Sysfs mutation is never
+   classified as read-only merely because it is not persistent.
+6. Require raw-block writes to declare exact target, offset, length, a preimage
+   hash over that exact range, postimage hash, recovery artifact, and an
+   explicit operator authorization identifier.
+7. Enforce destination and byte-range allowlists inside the runner, not only in
+   outer shell wrappers.
+8. At packaging time, produce a bundle manifest containing the runner binary
+   hash, recipe hash, policy and allowlist hash, target device identity,
+   permitted destinations and ranges, and recovery-artifact hash. Bind the boot
+   image or outer artifact manifest to that bundle-manifest digest. Host
+   preflight verifies the runner and recovery artifact and records the explicit
+   operator authorization and verification attestation.
+9. At runtime, have the runner embed the expected recipe-and-policy manifest
+   hash or verify a detached signed manifest. It fail-closes on locally
+   observable mismatches in recipe, policy, device identity, destination,
+   range, or required preimage. It does not attempt to hash itself or inspect a
+   host-only recovery artifact; those are packaging and preflight obligations.
+   Neither stage relies on wall-clock expiry in early boot.
+10. After a raw-block write, synchronize it to the target, reread the exact
+    declared range through the validated path, and compare it with the declared
+    postimage hash before reporting success. Retain the verification result. A
+    mismatch, short read, partial write, or synchronization failure enters an
+    explicit failure-and-recovery state and never reports success.
+11. Add parser and policy fixtures for truncation, overflow, failed
+   prerequisites, malformed numbers, forbidden paths, and partial writes.
+
+Longer-term decomposition of PID 1, device logic, and evidence backends waits
+until the D6 outcome is recorded. Immediate safety does not.
+
+## Workstream C: Build a host-runnable product slice
+
+Create the smallest runnable implementation that tests Expose's distinctive
+product architecture without depending on a phone panel.
+
+### Must: base Rust slice
+
+1. A root Cargo workspace using the accepted Rust policy from LLP 0005.
+2. A headless backend and a developer-visible host window backend.
+3. Stable surface/layer identities, transforms, clipping, opacity, and a
+   minimal transaction format.
+4. Text plus a moving rectangle or status surface rendered deterministically.
+5. Keyboard/pointer input routed through the same logical input boundary a
+   phone backend will use.
+6. A semantic tree with stable node IDs, roles, labels, state, actions, focus
+   traversal, and a textual dump suitable for tests.
+7. Versioned frame-time, transaction-time, startup-time, and memory output that
+   records host, build, backend, and scenario identity.
+
+The host backend may use proven compositor/windowing scaffolding. A custom
+kernel interface, Binder stack, or from-scratch display server is not required
+for this reset. Those investments must be earned by a benchmark or contract
+that the simpler implementation cannot satisfy.
+
+### Bounded Hermes/Fabric gate
+
+After the base slice is deterministic, spend at most five person-days on a
+minimal Hermes/Fabric proof: a component tree renders into an app-owned surface
+and one input event reaches application logic and produces a visible state
+change.
+
+The required outcome is either:
+
+1. the complete round trip; or
+2. a reproducible host integration test that isolates the remaining blocker,
+   plus a named owner, next experiment, and dated follow-up gate.
+
+Outcome 2 does not prove the Expo product thesis. It prevents the first month
+from becoming all-or-nothing while still making the unproven boundary concrete.
+
+### Portability contract
+
+Hardware backends implement product interfaces; they do not define them. The
+same scene, input, semantic, and application fixtures must run against the host
+backend and any phone backend. Android/vendor details terminate below that
+boundary as specified by LLP 0137.
+
+Host measurements are development baselines only. Claims about touch-to-pixel
+latency, battery, camera, modem, suspend, or supportability still require real
+hardware.
+
+## Workstream D: Establish one engineering verification spine
+
+Add one documented root command, provisionally `./dev check`, and run its
+host-safe subset in CI on every update to `main`.
+
+The mandatory reset gate covers:
+
+- shell syntax and ShellCheck;
+- a pinned Python environment and tests;
+- C host builds plus the Stage0 feature combinations used by admitted runs;
+- Stage0 recipe schema, command, risk-class, and path validation;
+- LLP metadata, ordinary links, `@ref` document IDs, and heading anchors;
+- artifact-manifest determinism and expected hashes; and
+- the base Rust product-slice tests.
+
+Staged checks, added only after the mandatory gate is reliable, include Python
+lint/type checks, Node checks where applicable, ASan/UBSan, parser fuzzing,
+license and dependency scans, and secret/private-inventory detection.
+
+Attended phone tests remain a separate manual tier and are never triggered by
+ordinary CI. The workflow runs on every push to `main`. Packaging invokes
+`./dev check --artifact` against the exact source tree, records its content or
+commit identity and result in the bundle attestation, and refuses to proceed
+when that check is missing or failed. A release additionally verifies that CI
+is green for the same commit. These are the enforcement points even if `main`
+remains a direct-push branch.
+
+Create a versioned toolchain lock for reset-critical host and Stage0 paths,
+containing immutable source commits, download URLs, and SHA-256 digests. Their
+builder image and language dependencies must be pinned. Locking unrelated or
+historical builder inputs is Stretch work. A clean checkout should either
+reproduce a host build or fail with one precise missing-prerequisite message.
+
+## Workstream E: Restore a trustworthy source of project state
+
+### Current-state page
+
+Create `docs/current-state.md` as the sole mutable program-state entry point.
+It contains only:
+
+- product thesis and interim public posture;
+- accepted or governing decisions;
+- active milestone and passed gates;
+- the current blocker or next gate for each of the two active workstreams;
+- the next two experiments or implementation increments per workstream;
+- owner and decision date; and
+- links to evidence and recovery documentation.
+
+The README keeps a stable summary and links to that page rather than duplicating
+volatile milestone facts. Remove claims such as "first hour" that no longer
+describe the repository. Reconcile the current-state portions of LLP 0058, LLP
+0120, LLP 0134, the fleet board, and the D6 demo document.
+
+### LLP repair
+
+Classify current LLPs into:
+
+1. **Load-bearing guidance:** directly constrains current architecture or work.
+2. **Near-term hypothesis:** may become load-bearing after a named experiment
+   or decision.
+3. **Backlog:** valuable but not current guidance.
+4. **Historical:** supersede or move to `tombstones/` with an explanation.
+
+These are index labels for triage, not new LLP lifecycle statuses.
+
+Review only the load-bearing spine first. Its architecture and decision set is
+LLP 0002, LLP 0004, LLP 0005, LLP 0010, LLP 0058, LLP 0091, LLP 0104, LLP
+0120, LLP 0137, and this Plan. Its operating constraints are LLP 0000, LLP
+0001, LLP 0118, LLP 0126, and the still-applicable safety sections of LLP 0134.
+
+The mechanical gate is zero unresolved LLP IDs, heading anchors, and local
+Markdown links in tracked first-party files. Vendored or generated paths may be
+excluded only by a checked-in allowlist; every other exception is explicit.
+Repair known renumbered and broken `@ref` targets before adding broad new
+annotations.
+
+Do not turn this into a manual rewrite of every document. Implement validation,
+fix objective failures, and update status only where the governing truth is
+understood. The minimum lifecycle repair set is LLP 0110, whose status must be
+the standard `Superseded` value with `Superseded by: LLP 0120` in separate
+metadata, plus the acceptance-time LLP 0134 routing note. Broader status cleanup
+is Stretch.
+
+### Evidence records
+
+Keep raw evidence and exact run metadata, but stop growing hand-maintained
+prose boards as the primary query mechanism. Define a structured experiment
+manifest and generate the active board, result index, and concise run summary
+from it. Large raw evidence belongs in content-addressed storage; the
+repository keeps hashes, provenance, interpretation, and reproducible access
+instructions.
+
+The manifest schema is Must if another phone run occurs. Migrating historical
+runs and generating the full dashboard are Stretch outcomes.
+
+## Workstream F: Set an honest interim product posture
+
+On acceptance of this Plan, Expose is a **research and developer OS program**
+and its default first public artifact is a Community/developer image or
+development kit with explicit limitations. It is not a Supported consumer
+phone, and D6 does not change that. This posture remains binding until an
+Accepted Decision replaces it.
+
+By 2026-08-19, write and accept a separate Decision that confirms or replaces
+the Community/developer default by choosing among:
+
+1. community self-install image;
+2. hybrid developer/reference batch plus flashable image; or
+3. supported/preloaded consumer device.
+
+That Decision must name the required organization, not only the software. A
+supported device requires owners for kernel/device maintenance, display/GPU,
+modem and carrier behavior, audio, camera, power, security, OTA/recovery,
+accessibility, developer platform, support, firmware rights, and legal work.
+
+The reset's **Must** scope includes clarifying the README license boundary
+between permissively licensed Expose userland and GPL-governed Linux-derived
+kernel work, and removing any live secrets or credentials from tracked
+artifacts. Before accepting outside derived implementations, the project must
+also promote reverse-engineering provenance and clean-room rules to normative
+guidance. If the repository is already public, it must immediately separate
+public architecture and redacted lab configuration from live machine
+identities, device serials, network topology, and private operator state, then
+perform a history-aware disclosure review. Otherwise those steps gate first
+publication. Broad historical privacy cleanup beyond live-secret removal is
+Stretch if no release occurs during this reset.
+
+## Schedule
+
+### Days 1–3: Stop, secure, and state
+
+- Treat the acceptance date as day 1; the day-3 gate is acceptance plus at most
+  two calendar days.
+- Announce the work-in-progress limit and paused work.
+- Publish `docs/current-state.md` and reduce the README to a stable summary and
+  link for volatile status.
+- Confirm that the dated routing-precedence note landed atomically with
+  acceptance.
+- Name the native N-CLEAR experiment budget.
+- Implement the minimum Stage0 runner safety gate.
+- Scaffold the Cargo workspace and root verification command.
+
+### Days 4–7: Decide interfaces
+
+- Define the product/backend seam shared by host and phone.
+- Name the provisional mainline-friendly fallback target and access plan.
+- Land the headless scene, input, semantic-tree, and deterministic test
+  skeleton.
+- Add CI for the checks that already run locally.
+
+### Week 2: Produce visible, repeatable progress
+
+- Run only the admitted N-CLEAR experiment or experiments.
+- Render the first host surface and route input through the product interface.
+- Validate all Stage0 recipes on the host.
+- Add LLP/link/ref checks and lock the first reproducible toolchain inputs.
+
+### Weeks 3–4: Integrate and close
+
+- Complete the permitted native and any authorized compatibility-island
+  experiment budget.
+- Complete the bounded Hermes/Fabric gate with either the round trip or the
+  specified reproducible blocker artifact and follow-up date.
+- Generate the first structured experiment dashboard if Must outcomes remain
+  on track.
+- Repair the load-bearing LLP spine and mark replaced routing/status documents
+  accurately.
+- Accept the public-product-channel Decision and resource map.
+- On 2026-08-19, record every required outcome and remove open-ended reset
+  language from the current-state page.
+
+## Success criteria
+
+The reset succeeds only when all seven required outcomes above and every
+applicable Must obligation are satisfied. Concretely:
+
+- the D6 state is a recorded terminal outcome, not an indefinitely active
+  fleet, and the separately recorded substrate disposition obeys the
+  dual-acceptance eligibility rules;
+- the headless host product slice builds and tests from a clean checkout through
+  one command in the pinned Ubuntu 24.04 CI container, and the visible backend
+  runs in its declared supported Linux desktop environment;
+- the unconditional base Rust scene/input/semantics slice is complete, and the
+  bounded Hermes/Fabric gate produced either its round trip or its specified
+  reproducible blocker plus an owned, dated follow-up;
+- the privileged runner enforces the two-stage manifest contract, rejects
+  truncated, overflowing, unsafe, and prerequisite-violating recipes, and
+  reports raw-block success only after synchronizing, rereading the exact range,
+  and matching the postimage hash;
+- CI runs and is green on `main`, artifact packaging records a passing local
+  attestation for the exact tree, and releases verify CI for the exact commit;
+- tracked first-party LLP IDs, anchors, and local links resolve or appear in the
+  reviewed allowlist, LLP 0110 has standard supersession metadata, and LLP 0134
+  contains the acceptance-time routing note;
+- the README links to `docs/current-state.md` without duplicating volatile
+  status, and that page contains the required owner, next gate, next actions,
+  and pivot date for each active workstream;
+- the README license boundary is clear, tracked artifacts contain no live
+  secrets or credentials, and any already-public repository has completed the
+  applicable lab-state separation and history-aware disclosure review; and
+- the product-channel Decision is Accepted.
+
+The reset does not fail merely because D6 remains incomplete. It fails if the
+deadline arrives without recording a terminal outcome or if product work is
+again allowed to wait behind open-ended hardware investigation.
+
+## Non-goals
+
+- Completing the reference-phone Bar B or Bar C requirements.
+- Claiming host performance equals phone performance.
+- Refactoring all Stage0 code before the D6 outcome.
+- Reviewing or rewriting the entire LLP corpus during the reset.
+- Adding more supported devices.
+- Selecting a final consumer launch SKU.
+- Shipping proprietary artifacts without a separate rights decision.
+
+## Risks and mitigations
+
+### The reset becomes another document instead of a change in behavior
+
+Mitigation: the work-in-progress limit, dated gate, binary artifacts, and
+terminal outcomes are normative. Progress-note volume is not a success metric.
+
+### Host work diverges from phone reality
+
+Mitigation: share explicit backend contracts and fixtures; reserve final
+performance and supportability acceptance for real hardware.
+
+### Compatibility work expands into a shadow OS
+
+Mitigation: enforce LLP 0137's admission test, product-policy prohibitions,
+device manifest, resource budgets, and kill switch.
+
+### Safety work turns into a premature Stage0 rewrite
+
+Mitigation: land parser and mutation-policy protections first; defer broad
+modularization until the D6 state closes.
+
+### Corpus cleanup consumes the month
+
+Mitigation: fix objective link/ref failures and the small load-bearing spine.
+Backlog documents may remain Draft without blocking implementation.
+
+## Document reconciliation at reset close
+
+After the 2026-08-19 outcome is recorded:
+
+- revise LLP 0058 so host product work is no longer described as strictly
+  serial behind phone bring-up;
+- update or supersede LLP 0134's six-lane routing only after moving its durable
+  serial, recovery, destructive-write, and stop-condition rules into an Active
+  Guide or Spec together with the corresponding LLP 0126 constraints;
+- update LLP 0120 and `docs/d6-on-device-shell-demo.md` with the actual terminal
+  outcome;
+- update LLP 0016 with any accepted substrate and product-posture decisions;
+- reconcile LLP 0002, LLP 0039, LLP 0059, LLP 0089, LLP 0133, and LLP 0136 if
+  LLP 0137 is accepted; and
+- append a concise outcome to this Plan and then mark it `Superseded` by the
+  next execution plan or `Tombstoned` as a completed historical timebox. Use
+  `Active` only if ongoing obligations remain here and will actually be kept
+  current. Do not leave it as an apparently current Draft.
+
+## Acceptance checklist
+
+After LLP 0001 review artifacts are received and before changing this Plan from
+`Review` to `Accepted`, the project owner must:
+
+1. accept the accountability and phone-session capacity table;
+2. confirm that the 2026-08-19 gate will not reset after review;
+3. confirm the Must/Stretch boundary and two-workstream limit;
+4. confirm `docs/current-state.md` as the state authority;
+5. authorize the immediate write-capable-payload freeze;
+6. record either that LLP 0137 is already Accepted or included in the same
+   acceptance change, or that this Plan is entering native-only mode with LLP
+   0137 non-operative; and
+7. include the dated LLP 0134 routing note in the same acceptance change.
+
+The exact host foundation and provisional fallback hardware target are day-7
+deliverables with a default: choose the smallest proven host scaffolding that
+supports the Must slice, and keep the product host-driven if no physical target
+clears admission in time. Their absence must not reopen the plan's scope.

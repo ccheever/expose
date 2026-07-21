@@ -1,0 +1,994 @@
+# LLP 0137: Kernel and Vendor HAL Bootstrap Substrate
+
+**Type:** Decision
+**Status:** Draft
+**Systems:** OS, Kernel, Drivers, Device Support, Stage0, Architecture, Android Compatibility, Security
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-07-20
+**Revised:** 2026-07-20
+**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0133, LLP 0134, LLP 0136, LLP 0138, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
+
+## Summary
+
+This draft separates Expose's **product architecture** from the temporary
+substrate needed to bring that product up on Android-designed phones.
+
+The proposed decision is:
+
+1. Mainline Linux and Expose-owned hardware policy remain the destination.
+2. Android common/GKI kernels and stock-KMI vendor kernel modules may be used
+   as an explicit, replaceable bootstrap substrate for a named device.
+3. A narrowly scoped, sandboxed vendor-compatibility island may be used when a
+   specific hardware gate remains blocked after a written, finite native
+   experiment budget.
+4. Expose product code must target Expose-owned interfaces with a real
+   non-vendor implementation runnable on host or mainline-friendly hardware and
+   exercised by a shared conformance suite; Android and vendor types must not
+   leak through that boundary.
+5. If this Decision and LLP 0138 reach `Accepted` by 2026-07-27, the Nothing
+   Phone remains schedule-driving only through **2026-08-19**. By that date the
+   project must demonstrate a complete D6 path through either native hardware
+   policy or the smallest measured display compatibility island. If that D6
+   result is absent on 2026-08-19 after the dual-acceptance condition is met,
+   product development pivots to host execution, and Nothing becomes a research
+   target rather than a product prerequisite.
+
+This is a bootstrap exception, not a decision to base Expose on Android or to
+adopt a general Halium-shaped shadow operating system.
+
+### Scope and document type
+
+This Decision's **normative scope is one device and one spike**: the Nothing
+Phone (4a) Pro bootstrap substrate and a single bounded display-island
+experiment, both inside the 2026-08-19 window. The tier vocabulary, admission
+gates, and isolation contract below are binding for that device and spike. For
+any other device, subsystem, or later window they are **non-binding defaults**:
+LLP 0059 already states that a general per-subsystem compatibility layer
+"would warrant its own architectural RFC," and this Decision agrees — promoting
+this framework to standing platform architecture requires that RFC under the
+LLP 0001 process, and reusing a vendor island elsewhere requires its own
+Decision. Writing that RFC is named follow-up work, not something this
+Decision performs.
+
+What expires versus persists: the spike authorization, admission gates,
+activation matrix, and window machinery **expire on 2026-08-19** (surviving
+only through the recorded outcome and any Accepted successor). The
+terminology, the tier vocabulary, the Tier 3 contract as applied to the
+Nothing device, and the provenance rules **persist** for as long as the
+Nothing bootstrap substrate exists. Everything else is a non-binding default
+outside this device and window until the standing RFC adopts it.
+
+LLP 0001 says Decisions generally do not need formal multi-model review. This
+document nevertheless follows the full LLP 0001 review loop (artifacts under
+`llp/reviews/`), because it revises a working direction recorded in the
+**Active** decisions log (LLP 0016) and articulated in LLP 0002 (Draft).
+
+## Context
+
+LLP 0002 and LLP 0016 currently say that Expose uses mainline Linux rather than
+Android's kernel fork. LLP 0039 reinforces an upstream-oriented kernel and
+warns against depending on proprietary out-of-tree modules. LLP 0059
+additionally considered and **rejected** a GKI-style unified kernel as Expose's
+scale strategy, recommending per-SoC-family kernels instead. Those remain good
+end-state goals, and this Decision does not reinstate a unified-GKI platform
+strategy: Tier 2/3 GKI use below is a per-device bootstrap exception, not a
+kernel-architecture choice.
+
+The working Nothing Phone path does not currently satisfy them. It uses a
+source-built Android common kernel configured to preserve the stock KMI,
+stock-KMI vendor modules, proprietary firmware, and knowledge recovered from
+the vendor HAL. The display evidence in
+`docs/nothing-phone-4a-pro-display-path-decision.md` shows that the stock module
+closure can expose DRM/KMS and the correct RM69260 panel. A particular
+fbcon/VT-enabled configuration broke stock-module symbol compatibility; that
+does not prove that every more-native configuration must do so. Generic KMS
+calls are accepted, but stable scanout still appears to require policy normally
+supplied by Qualcomm's SDM userspace.
+
+LLP 0133 explains why reproducing that policy has consumed so much work. It
+lists three reopening triggers for runtime HAL reuse, each with qualifiers: a
+hard D6 deadline **that the learning path cannot meet, where a runtime-HAL
+fallback is the difference between shipping and not**; the learning workstreams
+exhausting their candidate lists **without producing a working keyboard replay
+on either phone family** (that trigger was written for the USB workstreams);
+or a clean isolation mechanism that keeps a vendor daemon **outside Expose
+proper**. None of those triggers has strictly fired: the deadline in this
+document is one this document itself creates, the workstreams have not
+exhausted their candidate lists, and the isolation mechanism below is proposed
+rather than demonstrated. Likewise, LLP 0136's later conjunctive
+fallback-decision gate — source-informed SDM tests, trace-oracle replay, and a
+bus-side panel or power observation, all landed — has not fired because those
+investigations are incomplete (its earlier disjunctive D3 work gate is a
+different, weaker condition). This Decision deliberately replaces both the
+undated trigger set and the undated evidence gate with a calendar timebox,
+because elapsed time and opportunity cost are now part of the decision, not
+because the prior documents' conditions were met. That substitution is this
+Decision's own contribution and responsibility.
+
+That decision can no longer remain implicit. Continuing to describe the
+architecture as mainline-only while relying on GKI and stock vendor modules
+makes it impossible to tell which dependencies are deliberate, temporary,
+shippable, or accidental.
+
+## Terminology
+
+### Product architecture
+
+The Expose-owned layers that define the system's identity: compositor, input
+and motion policy, semantic tree, app runtime, system services, permissions,
+package and storage authority, lifecycle policy, user interface, and public
+SDK.
+
+### Bootstrap substrate
+
+The minimum kernel, firmware, driver, and device-specific userspace needed to
+make a development target boot, display, accept input, persist data, and expose
+hardware through an Expose-owned interface. A bootstrap dependency is not
+automatically part of the long-term or shipping architecture.
+
+### Native backend
+
+An open implementation owned by Expose or an upstream project that talks to
+documented kernel interfaces without running a proprietary vendor daemon.
+Firmware loaded by an open kernel driver does not by itself make the userspace
+backend non-native, although its licensing and redistribution still need to be
+tracked.
+
+Ownership and ABI quality are separate axes. Expose-owned userspace driving a
+**private, pinned vendor kernel ABI** (for example, stock-KMI `msm_drm`
+properties and ioctls) counts as *Expose-native-userspace* for this Decision's
+D6 taxonomy, because Expose owns the running code and its policy. It is **not**
+thereby *portable-native*: that label alone cannot satisfy a Reference-tier
+native requirement. A per-device promotion Decision must evaluate the ABI's
+portability, maintenance, and update risk explicitly.
+
+### Mainline-friendly target
+
+A target that runs the Expose product slice without an Android vendor HAL or
+general Android runtime and has a credible upstream or upstreamable kernel path.
+It may still load redistributable firmware and need device enablement work; the
+label does not claim that it has cleared Expose's Reference or Supported device
+bars.
+
+### Vendor-compatibility island
+
+A bounded process or process group containing only the vendor components and
+Android-shaped support libraries needed for one named hardware function. Every
+process, library, service, configuration file, and IPC dependency is declared
+in the island manifest. A shared multi-HAL runtime or new general Android
+support daemon requires another Decision. The island is isolated behind an
+Expose-owned backend interface and is not allowed to become the system's policy
+authority.
+
+## Options considered
+
+### Option A: Require mainline and native policy for Nothing to remain a product target
+
+This is architecturally clean, but it makes the Nothing product path depend on
+reverse-engineering every undocumented phone-specific state machine. It does
+not prevent host product work, which should proceed under every option. The
+current display evidence shows that tying the product target to this work can
+consume months without validating the product thesis.
+
+### Option B: Adopt Android/GKI and vendor HALs as the platform
+
+This is likely the fastest route to broad hardware function, but it imports an
+Android-shaped runtime, update matrix, attack surface, and policy boundary. It
+would turn Expose into a UI and app-platform replacement on top of a shadow
+Android hardware stack. That is a legitimate architecture, but it is not the
+architecture described by LLP 0002 and is not adopted here.
+
+### Option C: Use a bounded bootstrap substrate behind portable interfaces
+
+This retains mainline and native hardware policy as the destination while
+allowing a specific Android-derived dependency to unblock a specific device.
+It also permits product work to proceed on host and mainline-friendly targets
+without waiting for the phone. This is the proposed decision.
+
+### Option D: Pivot away from Nothing immediately
+
+This avoids adding a vendor island and may be the right final result. It is not
+chosen immediately because the Nothing lane already has source-built boot,
+Expose-owned PID 1, input, persistence, recovery, and transient display
+evidence. A final bounded attempt has positive expected value **conditional on
+a concrete candidate capsule existing** — the Gate A conversion date below
+makes that condition self-enforcing; an unbounded attempt does not have
+positive expected value either way.
+
+## Decision
+
+### Mainline is the destination, not a prerequisite for every bootstrap image
+
+Expose continues to target upstream or upstreamable Linux interfaces and an
+Expose-owned userland. The word "mainline" describes the desired platform
+contract and migration direction. It no longer means that every development
+image on an Android-designed phone must use an unmodified upstream kernel
+before product-layer work may begin.
+
+LLP 0011's recommended glibc plus systemd direction, recorded as the current
+base-system decision in LLP 0016, remains unchanged. Allowing GKI or a vendor
+island does not make Android the Expose base OS.
+
+### Permitted substrate tiers
+
+Dependencies are preferred in this order:
+
+1. **Upstream Linux plus open userspace.** This is the target state.
+2. **Device-patched or Android common/GKI Linux plus open userspace.** Allowed
+   while patches are upstreamed or hardware support matures.
+3. **GKI plus pinned stock-KMI kernel modules.** Allowed as a named bootstrap
+   exception when no open driver closure provides the required function.
+4. **A sandboxed vendor-compatibility island.** Allowed only after the
+   admission gates below and only for the blocked subsystem.
+
+Tier order ranks **Android-architecture entanglement and migration distance,
+not security exposure**. Tier 3 places vendor code in kernel context, where no
+userspace sandbox can contain it; its attack-surface delta can exceed that of a
+single digest-pinned Tier 4 executable in a locked-down namespace. The
+Supported-device Tier 3 ceiling below therefore rests on entanglement, update,
+and identity grounds, and any promotion Decision must argue those grounds
+explicitly rather than treating a lower tier number as lower risk.
+
+Firmware plus an open kernel/userspace driver is a different and less invasive
+dependency than a running vendor HAL. The repository must classify them
+separately rather than calling both simply "blobs."
+
+Use of tiers 2 through 4 must be declared per device and per subsystem. No
+fallback becomes a global platform default merely because it works on one
+phone.
+
+The following table is an eligibility ceiling, not shipping authorization. Any
+Tier 2 or Tier 3 device outside development/research requires an Accepted
+per-device promotion Decision. Tier 4 always requires the vendor-island
+admission gates, and public use additionally requires an Accepted per-device
+distribution or shipping Decision.
+
+| Posture | Eligibility ceiling | Additional requirement |
+| --- | --- | --- |
+| Development/research image | Tier 4 | Lab-only labeling, provenance, and the safety contracts below |
+| Community image | Tier 4 | Accepted per-device distribution Decision for any Tier above 1, including redistribution rights or user extraction, GPLv2 corresponding-source review for any distributed kernel work, the shipping review below, measured limitations, and explicit unsupported-backend disclosure |
+| Basic (LLP 0059) | Tier 4 | Community rules apply; Basic differs in support expectation, not in substrate eligibility |
+| Supported device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; Tier 3 must cover security, update, KMI, rights, and maintenance; Tier 4 is outside this ceiling and requires a Decision that explicitly revises it |
+| Reference device | Tier 3 | Accepted per-device promotion Decision for any Tier above 1; critical product backends remain native, and any exception must explicitly reconcile LLP 0089; Tier 4 is outside this ceiling |
+
+Posture labels are not a single ladder: substrate entanglement (this table),
+product maturity (LLP 0104's bars, where Supported/commercial is the stricter
+bar than Reference), and support commitment (LLP 0059's tiers) are orthogonal
+axes, and a device carrying several labels must satisfy their intersection.
+An exception exits by reaching a more native tier or by demoting or retiring
+the device from the posture that disallows it. "Temporary" does not require
+pretending that every vendor dependency will eventually be rewritten.
+
+### Stock-KMI kernel-module contract
+
+Tier 3 code executes in kernel context and cannot be protected by a userspace
+sandbox. Every Tier 3 device therefore requires:
+
+- an exact, dependency-closed, **necessity-audited** module allowlist with no
+  implicit broad autoload — the current 170-module Nothing closure is a
+  combined display/touch/GPU/etc. set (it includes, for example, fingerprint
+  support) and has not yet been audited down to what each subsystem needs;
+- kernel source commit, configuration, compiler, KMI symbol set, module hashes,
+  firmware hashes, and load order recorded in the build manifest — preferably
+  as a machine-readable manifest that LLP 0138's verification spine can check;
+- source, license, provenance, and redistribution classification for every
+  module and firmware input;
+- fail-closed behavior when the KMI, module, firmware, or stock-build identity
+  differs from the reviewed manifest;
+- explicit recording of kernel taint state and the additional kernel attack
+  surface;
+- an update and security-response owner; and
+- a native-replacement, device-demotion, or device-retirement gate.
+
+A successful load against one stock build does not authorize the same module
+set against a later OTA or successor device.
+
+**Current implementation status, owner, and precondition.** The boot path in
+the repository does not yet meet this contract: the stage0 module loader logs
+and counts load failures but continues boot rather than failing closed; the
+initramfs build treats missing module-dependency closure as a warning (partly
+because stock `modules.dep` references modules absent from the partition, such
+as `pcie-pdc.ko` and `qcom_glink_spss.ko`, so naïve fail-closed behavior would
+break every boot until the allowlist is curated); and the source-kernel build
+defaults to disabling module-signature protection even though LLP 0114's M5
+result (`bootimg-stockcert-001`) proved a protected stock-certificate path.
+Two clarifications on that result: preserving `CONFIG_MODULE_SIG_PROTECT`
+protects exports and authenticates stock `system_dlkm` modules, but unsigned
+vendor modules still load with `sig_ok=0` — the digest-pinned manifest, not
+kernel signing, is the integrity authority for those artifacts. And whether
+the protected path admits the full D6 display closure plus Expose's own
+(non-stock-signed) helper modules is testable early in the window, before the
+first Tier 3 D6 candidate run, and should be tested then.
+
+This Decision carries the assignment itself rather than delegating it:
+**owner: Charlie Cheever, with agent implementation support; dated
+deliverable: before the first reset-window phone run and no later than
+2026-08-05; budget: at most four person-days, mostly bench work that does not
+consume attended sessions.** The minimum in-window scope is: a curated
+allowlist with the known missing-from-partition set excluded at
+manifest-build time; a defined pre-load identity tuple (kernel
+source/config/compiler/KMI identity, boot slot and boot-chain identity,
+module and firmware hashes, load order); manifest verification before module
+loading; fail-closed abort on manifest mismatch or allowlisted-module load
+failure, where "abort" means no further module or vendor execution, durable
+failure evidence written before recovery action, and bounded return to
+fastboot or recovery; executable negative tests for identity mismatch,
+wrong-slot artifacts, missing dependency, load failure, read failure,
+signature-policy failure, and evidence-write failure; and signature
+protection preserved, or a narrow written exception naming which lane may
+still disable it and why.
+
+This contract is unconditional **in every state where this Decision is
+operative** — LLP 0138's native-only mode under dual or late acceptance does
+not waive it. One activation cell is honestly outside this Decision's power:
+if this Decision is not accepted and LLP 0138 is, an unaccepted document
+cannot bind that path, and LLP 0138 as drafted does not independently adopt
+this contract. Closing that gap requires LLP 0138 to incorporate the
+precondition or deny Tier 3 D6 credit on its own authority; the acceptance
+requirements below record that request so the co-acceptance change resolves
+it rather than discovering it on 2026-08-19. Existing diagnostic artifacts
+may continue to run before the deliverable lands as a **narrow, expiring lab
+exception**: attended, non-credit runs only, which can never satisfy a D6
+outcome, expiring when the deliverable lands or on 2026-08-05, whichever is
+first.
+
+**Priority when deliverables collide:** LLP 0138's Stage0 safety gate and
+this Tier 3 hardening outrank Gate A island prerequisites, and the host
+product slice keeps its protected weekly cadence per LLP 0138. If Tier 3
+hardening and Gate A cannot both land by 2026-08-05, the island slot converts
+(per the Gate A conversion date) and the remaining window is spent on
+outcome-1 candidates. This collision default is written here so it is not
+negotiated under deadline pressure.
+
+**Near-miss clause.** If a genuine display success is demonstrated before
+2026-08-19 but this precondition is not yet met, the 2026-08-19 record is
+LLP 0120's "intentionally descoped partial demo" in a named provisional
+state — "D6 technically demonstrated, Tier 3 hardening outstanding" — with a
+close-out gate of **seven calendar days**. Host execution becomes
+schedule-driving on 2026-08-19 regardless; the provisional tail determines
+only Nothing's recorded outcome, not scheduling. Conversion to outcome 1 (or
+2) requires the same artifact classes as a normal D6 record — run IDs,
+manifests, and negative-test output — landed and revalidated within the gate;
+absence of that complete record on day seven auto-converts the result to
+outcome 3 with no further action, matching the Gate A conversion-date
+pattern. This clause exists so the disposition of the most valuable possible
+result is written now rather than negotiated under deadline pressure; it is
+not a general extension mechanism, and LLP 0138's terminal-outcome table must
+mirror this provisional state in the co-acceptance change.
+
+### Vendor-island admission gates
+
+Admission is staged. Each gate authorizes strictly more than the previous one,
+and an earlier gate never implies a later one. This replaces a single
+admission test whose conformance requirement would otherwise be circular — a
+vendor implementation cannot have passed conformance before it exists.
+
+**Gate A — authorization to build.** All of the following must be true before
+island integration work begins:
+
+1. A named hardware gate blocks an active milestone.
+2. Existing evidence identifies a particular vendor component or policy
+   sequence likely to clear that gate, recorded as a **candidate capsule**: the
+   executable, wrapper, or library entry point; its transitive ELF and `dlopen`
+   dependency closure; required files, properties, services, and the IPC
+   substitutions Expose must provide; the expected lower payload or kernel
+   interface it drives; and the device nodes and ioctl families it needs. If no
+   candidate capsule can be named, the work is **dependency reconnaissance** —
+   legitimate, but it cannot receive schedule credit as a D6 path. The current
+   evidence is adverse to the obvious candidate: the composer static review
+   classifies `vendor.qti.hardware.display.composer-service` as a Binder front
+   end above SDM without a named lower payload, so a viable capsule, if one
+   exists, is more likely a smaller extracted library path — naming it is real
+   work, not paperwork.
+3. The native experiment budget has reached its written stop condition. For
+   the single display spike authorized by this Decision, the prior body of
+   native experiments recorded in LLP 0133 and the Nothing display decision is
+   accepted as satisfying this condition; this is a **one-time waiver, usable
+   only for this spike and never again invocable**, and the spike packet must
+   enumerate the prior experiments (by run ID from
+   `docs/nothing-phone-4a-pro-display-path-decision.md`) that constitute the
+   satisfied budget.
+4. The Expose-owned interface above the island is defined before integration.
+5. The product-facing contract has a real non-vendor implementation runnable on
+   host or mainline-friendly hardware, with conformance fixtures written.
+   Private panel-init mechanisms below that contract do not need fake host
+   implementations.
+6. Success, disproof, person-day and dependency budgets, resource budgets, and
+   removal criteria are defined before the spike runs.
+
+**Gate A conversion date.** If Gate A has not passed by **2026-08-05**, the
+island experiment slot automatically converts to native or reconnaissance work
+and can no longer earn D6 credit in this window. No owner action or new
+Decision is needed for that conversion; it is the default.
+
+**Gate B — authorization for first device execution.** Additionally:
+
+7. The required binaries, libraries, firmware, configuration, and kernel
+   interfaces are enumerated and pinned by digest.
+8. The mediating broker described below is in place and demonstrated to fail
+   closed on an undeclared operation, alongside the minimum profile.
+9. Provenance, redistribution, update, and security implications are recorded,
+   **and the project owner has signed an affirmative execution-rights
+   determination**: the lawful source of each artifact, any device or firmware
+   license constraints on execution in a modified environment, and either a
+   lawful path for a second operator to obtain the artifacts and reproduce the
+   result or an explicit single-operator limitation on the evidence. Recording
+   unresolved uncertainty does not authorize execution. LLP 0134's operator,
+   recovery, and destructive-write safety rules also apply.
+
+**Gate C — authorization to count D6 success.** Additionally:
+
+10. Both the vendor-backed and non-vendor implementations pass the shared
+    conformance suite.
+11. Resource use, startup time, and crash behavior are measured and within the
+    predeclared budgets.
+
+Gate C is **necessary but not sufficient** for outcome 2. Counting a
+compatibility D6 also requires satisfying the pinned LLP 0120 contract in
+full — its Required list and Interactive Text Input Contract (visible built-in
+text, physical-keyboard echo, command execution, persistence across reboot and
+power cycle, documented recovery, same-device evidence, and non-operator
+reproduction) — on one device with no cross-device composition. The
+non-operator reproduction requirement is why Gate B's rights determination
+must address a second operator's lawful artifact path.
+
+"Run enough Android until it works" does not pass these gates.
+
+### Interface and isolation contract
+
+Every admitted island must satisfy these requirements:
+
+- Product code talks only to an Expose-owned, versioned backend interface.
+- Android properties, AIDL/HIDL types, vendor Binder objects, service names,
+  filesystem paths, and lifecycle assumptions terminate inside the adapter.
+- A device manifest selects the backend explicitly. Absence of a declaration
+  is an error, not an implicit or automatic native-to-vendor fallback.
+- A per-process dependency manifest is enforced by kernel isolation controls
+  and a mediating broker. Adding a new compatibility service or broadening
+  privileges fails closed and requires review.
+- The island receives only the device nodes, ioctls, sysfs paths, firmware,
+  files, and IPC endpoints required by its manifest. Kernel controls and the
+  broker enforce those grants; declaration alone is insufficient.
+- Filesystems are read-only except for explicit private state. Package data,
+  user documents, credentials, and unrelated devices are unavailable.
+- Network access is denied unless the hardware function requires it and the
+  exception is documented.
+- The process has a defined crash-to-safe-state and recovery protocol, with
+  bounded CPU, memory, file-descriptor, and startup-time budgets. Independent
+  restart is required only where testing proves that restart is safe; otherwise
+  recovery may deliberately reset the subsystem or device.
+- Calls, failures, crashes, restarts, and resource use are observable from
+  Expose-owned diagnostics.
+- The backend has conformance tests shared with its host/mainline/native
+  implementation.
+- A build can disable the island and produce a clear unsupported-backend error.
+
+**Enforcement: broker plus minimum profile.** The base profile for any island
+execution is: a dedicated unprivileged UID; mount, PID, and network
+namespaces; read-only mounts outside declared private state; a device-node and
+sysfs-path allowlist enforced by mount and cgroup device controls; a seccomp
+syscall allowlist; and cgroup CPU and memory budgets. That profile alone
+cannot enforce the display authority matrix below: once `DRM_IOCTL_MODE_ATOMIC`
+is admitted, device-node and seccomp filtering cannot validate the nested
+object/property graph passed through userspace pointers, and a DRM lease
+limits objects but not all operations on them. Therefore any **Gate B or Gate
+C-creditable display run requires an operation-mediating DRM/buffer broker**
+that enforces object, property, and operation allowlists, with negative tests
+for forbidden modes, timing and composition operations, unrelated properties,
+undeclared sysfs paths, and undeclared device access. The topology must be
+**no-bypass**: the broker exclusively holds every real DRM primary or lease
+fd; the island receives only typed RPC or a synthetic/virtualized endpoint,
+never a real fd by direct open, inheritance, or `SCM_RIGHTS` passing; and
+broker death fails the island closed. If the candidate capsule cannot operate
+without holding a real DRM fd, that is recorded as a no-credit disproof, not
+grounds for weakening the boundary. Gate A must verify that the actual
+Nothing GKI provides the required enforcement capabilities (namespaces,
+seccomp, cgroup device control, DRM lease/fd mechanics, fd-transfer control)
+before the broker design is committed. Execution under the profile alone is
+limited to **non-credit reconnaissance**.
+
+The broker is budgeted **outside the five-person-day spike cap**, as a
+pre-Gate-B bounded support task under LLP 0138, and should be built
+record-first: stage 1 is a pass-through trace oracle (every ioctl, property,
+and fence transition logged, no enforcement) usable immediately for
+reconnaissance; stage 2 compiles the enforcing allowlists from a reviewed
+recording, which is both less work and a better allowlist than one written a
+priori. The trace-oracle half validates the predeclared operation graph and
+emits a replay recipe for Expose-owned code — containment, evidence capture,
+and native migration in one component, with native-migration value even if
+the island never earns credit. A brokered copy boundary — Expose supplies a
+flattened raster, the broker copies it into a vendor-visible buffer, and only
+fences and status cross back — is an acceptable first design even though it
+costs a copy.
+
+**Display authority matrix.** The evidence says the missing display behavior is
+policy normally supplied by vendor userspace, so ownership must be assigned
+operation by operation, not by slogan:
+
+| Operation | Owner |
+| --- | --- |
+| DRM master, or granting a bounded DRM lease to the island | Expose |
+| Mode selection, refresh policy, app-visible timing | Expose |
+| Composition of all app/system content into the final buffer | Expose |
+| Steady-state atomic commits and page-flip scheduling | Expose (target); island only if the spike disproves native steady-state, recorded as such |
+| Panel initialization, power and backlight sequencing, private panel-feature properties, vendor fence orchestration, device-specific retry ordering | Island (bounded mechanism-policy) |
+| Crash detection, recovery decision, and subsystem reset | Expose |
+
+The island-owned row is real, bounded hardware-specific policy, not pure
+mechanism. This Decision names that plainly: it is a **limited bootstrap and
+research exception to LLP 0089's broader recommendation that display remain
+native**, confined to below the flattened-buffer contract and to this device
+and window. It does **not** change Reference-tier eligibility: the tier table
+above keeps Tier 4 outside the Reference ceiling, and outcome 2 below does not
+satisfy LLP 0089's Reference posture. Any island ownership above that row —
+composition, timing policy, input, app buffers, semantic state — is prohibited
+and would require a Decision explicitly superseding LLP 0089.
+
+The **one-shot initialization-and-handoff design is a hypothesis, not an
+evidence-backed preference**: the vendor component would establish the missing
+hardware state (panel/video kickoff arming), then exit or relinquish DRM
+authority to Expose's native path, whose atomic commits are already accepted.
+The recorded evidence is adverse to the naïve version — latched display state
+releases when the committing DRM fd closes (run 104's parent observed the
+post-child-exit drop; runs 121 and 122 confirmed release after fd close; run
+105 is the held-open control where state persisted) — so the spike
+must predeclare a **handoff-survival preflight** (live-fd transfer, bounded
+lease, or fd inheritance through the broker; vendor exit; preserved frame
+progress; subsequent native page flips) as an explicit disproof criterion. If
+steady-state vendor involvement proves necessary, the resident-island fallback
+must be recorded explicitly because it changes the steady-state row above.
+Record the **lowest privilege stage actually achieved** — reconnaissance
+process, brokered resident island, transferred authority, vendor exit, native
+replay — rather than treating island success as binary.
+
+### Policy that must remain Expose-owned
+
+The compatibility island must not own:
+
+- SurfaceFlinger, system UI, or the application compositor;
+- input routing, gestures, animation, refresh policy, or app-visible timing;
+- package installation, app identity, permissions, or capability decisions;
+- application lifecycle, background execution, notifications, or storage
+  authority;
+- lock screen, unlock, trust, or update policy; or
+- a general Android application runtime.
+
+ART, `system_server`, the Android package manager, and a broad collection of
+unrelated HAL services are explicitly outside this decision. Adding any of
+them requires a separate architecture decision.
+
+### Conformance suites
+
+Gate A item 5 and Gate C item 10 refer to two complementary suites, both owned
+by **Charlie Cheever with agent implementation support**, with fixtures
+required before Gate B:
+
+1. **Shared behavioral contract (host/`vkms` and device):** initialization
+   state and idempotence, buffer and fence ownership and lifetime, timeout and
+   unsupported-backend behavior, crash and recovery phases, and repeated
+   handoff.
+2. **Physical-device acceptance, backend-specific.** A *handoff* backend must
+   show sustained physical output and repeated native page flips after island
+   exit. A *resident* backend (permitted only if the spike disproves native
+   steady-state) must show repeated broker-mediated flattened-buffer updates
+   while the island stays within its approved operation allowlist. Both
+   require durable physical evidence of visible output, path-appropriate
+   retire/fence/vblank or frame-count progression, absence of underruns and
+   errors, and tested crash recovery. Per LLP 0120's static SDE counter
+   closure, `num_bl_frames` is a command-backlight interpolation frame count,
+   not a scanout counter — use it only in a test that deliberately commands
+   backlight interpolation, never as a universal pass condition; treat
+   engine-state readouts as path-specific diagnostics, not invariants, since
+   runtime power management may legitimately cycle them.
+
+Pixel identity between backends is neither necessary nor sufficient; the
+contract is behavioral.
+
+### Product development must remain substrate-independent
+
+The compositor, surface transaction protocol, input routing, semantic tree,
+Hermes/Fabric integration, and system-service contracts must be runnable on a
+host or mainline-friendly target, in line with LLP 0004's principles:
+Expose-owned contracts define the platform. Phone backends implement those
+contracts; they do not define them.
+
+Host execution is sufficient for functional, protocol, determinism, and
+failure-path tests. It is not sufficient for final latency, power, display,
+camera, modem, or supportability claims. Those remain device-measured gates.
+
+This requirement prevents a Nothing-specific vendor dependency from blocking
+or silently shaping the product architecture.
+
+### Dated closure and pivot gate
+
+While this Decision is `Draft` or `Review`, this section authorizes no
+vendor-island userspace execution and triggers no pivot by itself. The proposed
+decision window begins on **2026-07-20** and ends on **2026-08-19**. Review time
+consumes the window; acceptance does not reset the date, and the acceptance
+note must record how many window days remain, so the outcome record can
+distinguish "the spike failed" from "the spike never had time to run."
+
+**Activation matrix.** What each acceptance combination authorizes:
+
+| 0137 | 0138 | Effect |
+| --- | --- | --- |
+| Accepted by 2026-07-27 | Accepted by 2026-07-27 | Full effect: Tier 2/3 rules govern the Nothing lane, the one display-island spike is admissible through the gates above, and the 2026-08-19 outcome and pivot below bind |
+| Accepted | Not accepted | This Decision's tier declarations, Tier 3 contract, and terminology govern, **and the native-only 2026-08-19 outcome-recording obligation binds** (outcome 1 or outcome 3; no vendor-island execution). This prevents 0138's non-acceptance from restoring the undated drift this Decision exists to end |
+| Not accepted | Accepted | LLP 0138's native-only closure rules govern; no vendor-island execution. Known gap: LLP 0138 does not independently carry the Tier 3 fail-closed contract — see the Tier 3 section's binding note |
+| Both accepted, but after 2026-07-27 | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move |
+| Neither | — | Existing Accepted and Active guidance remains authoritative; this Draft cannot make its own non-acceptance binding. If this Decision misses acceptance, mark it `Tombstoned` as deferred or rejected, mirroring LLP 0138's rule |
+
+The dual-acceptance condition scopes **only the single display spike and the
+2026-08-19 gate**. It does not pre-authorize future islands (each needs its own
+Decision) and nothing here survives as a standing vendor-execution permission
+after the window closes: after 2026-08-19, vendor-island execution requires an
+**Accepted successor Decision** — an informal outcome record cannot extend it.
+After the 2026-08-19 outcome is recorded, this Decision itself is appended
+with the outcome and then marked `Superseded` or `Tombstoned` per the
+close-out, or kept `Active` only if it retains ongoing obligations that will
+actually be maintained.
+
+Both this Decision and LLP 0138 rely on LLP 0120's D6 definition and terminal
+outcomes, and LLP 0120 is still `Draft`. The change that accepts this Decision
+must therefore either accept LLP 0120 or pin, in the acceptance note, the
+exact revision being bound — by git commit (or blob hash) of
+`llp/0120-fastest-path-to-d6-on-device-shell.plan.md`, not merely by its
+`Revised` date — so the contract cannot drift under the documents that depend
+on it. The acceptance change must also **atomically add dated authority
+notes** to LLP 0002, LLP 0016, LLP 0059, and — because this Decision replaces
+its Active trigger posture — **LLP 0133**, stating exactly what this Decision
+changes during the window, so no Active or load-bearing document silently
+contradicts an Accepted one. It must further record LLP 0138's incorporation
+of the Tier 3 precondition (or its denial of Tier 3 D6 credit) and LLP 0138's
+mirroring of the near-miss provisional state. The 2026-08-19 close-out then
+applies one unioned reconciliation checklist across this Decision and LLP
+0138, including LLP 0091, LLP 0104, LLP 0117, and LLP 0133.
+
+Once the dual-acceptance condition is met, Expose-native-userspace work may
+continue under this Decision, including Tier 3 stock-KMI modules subject to
+the Tier 3 precondition. Absent an Expose-native-userspace D6 result, the
+2026-08-19 default is the pivot outcome below.
+
+Under the dual-accepted Decision, the extensive native display work already
+recorded in LLP 0133 and the Nothing display decision satisfies the
+native-budget prerequisite for one display-island spike, under the one-time
+waiver written into Gate A. This is a narrow admission judgment, not a claim
+that LLP 0136's conjunctive fallback-decision gate has fired. LLP 0138 owns
+the remaining lane allocation, experiment count, and operator schedule so
+those operational rules have one source of truth. Two native-only candidates
+deserve explicit weighing for LLP 0138's experiment slots **before** island
+investment, since each can cheaply narrow or obviate the island:
+
+- **(a) LLP 0136's bus-side panel/power observation.** No single bus
+  observation is dispositive by itself: the authority matrix assigns panel
+  init, power, and backlight sequencing to the island, so "frames reach the
+  panel, panel stays dark" could implicate exactly those island-owned
+  operations rather than disproving the island. The observation must instead
+  be pre-registered as a stock-versus-Expose comparison matrix — DSI commands
+  and video bursts, panel reset state, power rails, backlight, timing, and
+  any secure-world boundary signal — stating in advance which result raises
+  or lowers which hypothesis. A result is dispositive against the island only
+  if it shows the missing operation lies outside both userspace and the
+  proposed vendor mechanism (for example, secure-world-held state).
+- **(b) An instrumented-stockcert kernel oracle.** LLP 0114 proved both a
+  protected-signing source-built kernel that boots stock Android
+  (`bootimg-stockcert-001`) and an instrumentation-patch vehicle
+  (`bootimg-modsigdiag-001`); combining them (kprobes/tracepoints on
+  `msm_drm` ioctls, properties, and fences, booted into stock Android)
+  **could** capture the real SDM display bring-up trace with zero vendor
+  execution under Expose, routing around the SELinux wall that blocks
+  userspace stock KMS dumping. Kprobe reachability and nested atomic-argument
+  capture are unproven, so this needs a bounded feasibility preflight, with
+  direct DRM-path instrumentation as the fallback.
+
+The first island spike is capped at five person-days. That cap covers
+**post-Gate-A integration and device execution only**. Everything else on the
+island critical path is budgeted separately as bounded support tasks under
+LLP 0138, with these ceilings: capsule reconnaissance at most two person-days;
+interface definition, host implementation, and conformance fixtures at most
+three person-days (bench work); the broker per the Enforcement section
+(record-first stage one at most two person-days, enforcing stage two at most
+three). The Gate A conversion date bounds how long prerequisite work may
+continue, and the Tier 3 collision-priority rule governs what yields; if the
+total exceeds remaining capacity, Gate A fails without borrowing from the
+protected host workstream. The
+spike is limited to one hardware-specific vendor executable plus its
+dependency-closed library set and may not add a general property,
+service-manager, package, or multi-HAL daemon. If the named component cannot
+run inside that budget and boundary, the spike records a disproof rather than
+expanding the island implicitly. The spike packet must pre-register its
+value-of-information: which observation would select resident compatibility,
+native replay, or immediate pivot.
+
+On **2026-08-19**, record exactly one outcome:
+
+1. **Expose-native-userspace D6 succeeds.** The path may still use Tier 3 GKI
+   and stock-KMI modules, provided the Tier 3 fail-closed precondition is met
+   (see the near-miss clause for the provisional case). Keep Nothing as the
+   primary bootstrap device and continue managing every exception under this
+   Decision. This outcome is **pre-Bar-A**: D6 excludes GPU, touch, Wi-Fi,
+   telephony, power, and the other daily-driver bars, so Nothing remains
+   product-schedule-driving beyond D6 only if a dated successor Decision sets
+   gates for LLP 0104's Bar A, Bar B, and minimum Bar C — including modem,
+   power, and camera stop conditions per LLP 0091. Whether shipping candidacy
+   survives is that Decision's question, not settled here.
+2. **Compliant isolated-compatibility D6 succeeds.** Count this outcome only if
+   Gate C is passed **and** the pinned LLP 0120 contract is satisfied in full
+   on one device. Keep Nothing as bootstrap hardware only; this does not
+   satisfy LLP 0089's Reference-tier native posture or select Nothing as
+   launch hardware. Because Active LLP 0016 currently names Nothing the
+   primary bring-up **and shipping** target, this outcome is a substantive
+   amendment to LLP 0016, not a clarifying note. It is likewise pre-Bar-A, as
+   in outcome 1.
+3. **Neither succeeds.** Remove Nothing from the product critical path and make
+   **host execution schedule-driving immediately and unconditionally**. The
+   Nothing fleet remains available as bounded research. This outcome also
+   applies if vendor execution is rejected on principle after this Decision
+   takes effect. Every non-success LLP 0120 label (all lanes hard-walled,
+   intentional partial demo except the near-miss provisional state, or LLP 0120
+   superseded) maps to this outcome unless a separate accepted Decision
+   explicitly supersedes the pivot.
+
+This gate is honest about its own odds: reaching outcome 2's full bar within a
+five-person-day spike, a thirty-day window shared with LLP 0138's host-slice
+workstream, and a two-attended-sessions-per-week operator cap is **expected to
+be difficult, and outcome 3 is the anticipated default** unless the spike
+lands cleanly. That expectation is on the record so the gate cannot be read as
+neutrally balanced when it is not.
+
+Under outcome 3, by **2026-08-26** a separate Decision must either name one
+mainline-friendly physical target (with an access or acquisition plan) or
+explicitly confirm host-only product execution for the next phase. Physical
+hardware is added only when that Decision admits it; host-first is the default
+in the meantime. Nothing research is then limited to one active hypothesis and
+at most two attended operator sessions per month unless a later Decision
+promotes it.
+
+Changing the gate requires a superseding Decision accepted by the project
+owner; a routine revision to this Decision is insufficient. "One more probe" is
+not grounds for extension.
+
+### Replacement and shipping rules
+
+Every non-mainline dependency needs an exit record containing:
+
+- device and subsystem;
+- exact artifact versions and digests;
+- reason for admission;
+- public interface and conformance suite;
+- measured memory, latency, startup, power, and crash behavior where relevant;
+- licensing and redistribution status;
+- upstream/native replacement owner or device-demotion/retirement decision;
+- the event that forces reevaluation, such as a kernel update, OTA, successor
+  device, security advisory, or failed support-tier test.
+
+A bootstrap success does not by itself authorize public redistribution or a
+Supported-device claim. Shipping a vendor island requires its own review of
+rights, security, update policy, power, reliability, and support cost. Public
+distribution of Tier 2/3 kernel work additionally requires GPLv2
+corresponding-source and module-license review, and any per-device promotion
+Decision under the tier table must also satisfy LLP 0104's applicable bars.
+For distribution at Community posture or above, the owner's execution-rights
+determination should be supplemented by qualified legal review.
+
+Of LLP 0118's four provenance classes (proprietary artifacts, tainted
+analysis, clean protocol findings, clean implementation), the two that this
+Decision's experiments touch directly are governed as follows — clean
+findings and clean implementation remain separate, auditable artifacts as LLP
+0118 already requires:
+
+- **Proprietary binaries, modules, and firmware** remain local or
+  user-extracted unless documented redistribution rights permit otherwise.
+- **Tainted analysis artifacts** — decompiler output, Ghidra databases, copied
+  function bodies, prompts containing proprietary code — remain in local
+  evidence bundles under LLP 0118 **unconditionally**; redistribution rights to
+  a binary never launder analysis derived from it. Clean protocol findings and
+  independently produced implementation remain separate, auditable artifacts.
+
+None of these materials are added to the repository merely because this
+Decision allows an integration experiment.
+
+## Consequences
+
+### Benefits
+
+- The repository tells the truth about the substrate it is using.
+- Hardware uncertainty no longer blocks the core product architecture.
+- Mainline remains a migration direction rather than an all-or-nothing gate.
+- Vendor reuse is constrained to replaceable device backends instead of
+  spreading through the system.
+- The Nothing effort gains a real stop condition.
+
+### Costs and risks
+
+- Expose temporarily carries two implementation worlds: portable product code
+  and device-specific bootstrap code.
+- Stock-KMI modules and vendor userspace create update, security, licensing,
+  and redistribution obligations.
+- A compatibility island can expand unless interface and admission rules are
+  enforced aggressively.
+- Host success can create false confidence about real-device latency, power,
+  and reliability.
+- Pivoting may reduce the emotional and product value of the current phone
+  fleet even when it improves engineering throughput.
+- Governance is concentrated: author, project owner, and accepting authority
+  are currently the same person, and the multi-model review loop is the only
+  independent check on this Decision. The dated gates and written defaults
+  above are designed so that concentration cannot silently extend the window.
+
+## Relationship to existing LLPs
+
+If accepted, this Decision clarifies or changes the following guidance:
+
+- **LLP 0002 and LLP 0016:** mainline remains the product destination, while a
+  named Android-derived bootstrap is permitted. LLP 0016 is `Active` and names
+  Nothing as the primary target; the acceptance-time authority note and the
+  outcome reconciliation below keep it truthful.
+- **LLP 0011:** its glibc plus systemd userland direction is preserved.
+- **LLP 0039:** pinned stock-KMI modules become an explicit bounded exception,
+  not a preferred kernel architecture.
+- **LLP 0059:** this Decision borrows its support-tier vocabulary (including
+  Basic) and its *conditional* per-subsystem compatibility model — which 0059
+  presents as a possible future approach warranting its own RFC, not adopted
+  machinery — for one bounded spike. The Scope section's RFC requirement for
+  any standing framework honors 0059's own condition. LLP 0059 also explicitly
+  rejected a GKI-style unified kernel in favor of per-SoC-family kernels; Tier
+  2/3 GKI use here is a per-device bootstrap exception and does not reinstate a
+  unified-GKI strategy.
+- **LLP 0089:** its recommended native-only Reference posture is adopted here
+  as the working rule. The display island is a bounded bootstrap/research
+  exception to 0089's broader display-stays-native recommendation, scoped by
+  the authority matrix; Reference-tier eligibility itself is unchanged. Any
+  broader display ownership would require a Decision explicitly superseding
+  LLP 0089.
+- **LLP 0091:** a pivot outcome conditionally changes its Qualcomm-first
+  schedule direction without rejecting Qualcomm as a research or later target.
+  A Qualcomm mainline-friendly fallback minimizes this conflict and preserves
+  the QRTR/QMI telephony thesis; the 2026-08-26 target Decision should weigh
+  that explicitly.
+- **LLP 0133:** its trigger-based but undated reopening posture is replaced by
+  a finite native budget plus one isolated compatibility spike, with the
+  substitution owned in Context above.
+- **LLP 0136:** its Draft research recommendation of an undated conjunctive
+  fallback-decision gate is departed from in favor of a dated opportunity-cost
+  decision before every listed experiment completes; 0136's own gate table
+  prescribes writing exactly this kind of Decision. Under outcome 3, LLP 0136
+  must be revised into a bounded research charter or tombstoned; its launch
+  thesis does not survive the pivot unmodified.
+- **LLP 0120:** its D6 definition and four terminal outcomes are kept, with one
+  named reinterpretation: a compliant island result satisfies D6's
+  kernel/PID-1/no-stock-`init` requirements (the island is a process Expose's
+  init spawns) — while still owing every other Required and Interactive Text
+  Input Contract item — which LLP 0120 never contemplated. Per LLP 0138's
+  disposition table, such a result is recorded as "D6 achieved, with the
+  compatibility dependency stated prominently."
+
+**Outcome reconciliation.** When the 2026-08-19 outcome is recorded, the
+following must be reconciled atomically with it, as one unioned checklist with
+LLP 0138's close-out list: LLP 0002 (Phase 0 Nothing-first implementation
+plan), LLP 0016 (Target hardware; Active), LLP 0059 (Nothing as
+schedule-driving near-term candidate), LLP 0091 (recommended attack order),
+LLP 0104 (bar progression), LLP 0117 (retain-Nothing recommendation), LLP
+0133 (trigger posture, already carrying its acceptance-time authority note),
+and LLP 0136 (launch thesis and disposition). Outcome 1 requires dated
+clarifying notes; outcome 2 additionally requires a substantive amendment to
+LLP 0016's shipping-target statement; outcome 3 requires substantive revision
+or supersession of the affected sections. Apart from the acceptance-time
+authority notes above, those documents are not revised while this Decision
+remains Draft.
+
+## Non-goals
+
+- Selecting the final retail or successor phone.
+- Adopting Android application compatibility.
+- Approving a full Android container or Halium-style base.
+- Authorizing redistribution of proprietary firmware, modules, or HALs.
+- Claiming that host tests satisfy device performance or supportability gates.
+- Stopping upstreaming, native driver work, or clean-room research.
+- Establishing a standing cross-device compatibility architecture (that
+  requires the RFC named in the Scope section).
+
+## Open questions
+
+1. **Candidate capsule:** which exact vendor executable, wrapper, or library
+   entry point is the spike candidate, what lower payload is it expected to
+   drive, and does its dependency closure fit the one-executable boundary — or
+   is the closure itself evidence that this approach needs an Android-shaped
+   runtime? Gate A cannot pass until this is answered; the composer-service
+   front-end finding makes a smaller extracted path the more plausible shape.
+2. **Blocker location:** is the missing frame-done/retire latch reachable from
+   userspace at all, or held behind TrustZone/hypervisor-mediated state
+   (hw-fence, Cesta SCC) that a vendor island also could not arm? The bus-side
+   observation and the instrumented-stockcert oracle both bear directly on
+   this.
+3. **Handoff survival:** can armed panel/scanout state survive vendor-process
+   exit and DRM authority transfer at all on this hardware, given the recorded
+   state-release-on-fd-close behavior? Which mechanism — live-fd transfer,
+   bounded lease, or broker-held fd — preserves it?
+4. **Buffer contract:** allocation side, formats, modifiers, ownership,
+   lifetime, fence semantics, and recovery when either process dies — direct
+   dmabuf grant versus the brokered copy boundary.
+5. **Stockcert coverage:** does `CONFIG_MODULE_SIG_PROTECT=y` with the stock
+   certificate admit the full D6 display module closure plus Expose's own
+   helper modules? Testable before the window opens.
+6. **Pivot target:** which mainline-friendly hardware should the 2026-08-26
+   Decision name if outcome 3 fires, and which is actually acquirable in time?
+   LLP 0117 already maps this space (Fairphone 5 as leading
+   planned-second-device candidate, OnePlus 6T as bench-only, Sony Open
+   Devices with the post-unlock camera penalty); staying Qualcomm minimizes
+   the LLP 0091 conflict, and ordering hardware in parallel with the Decision
+   may be cheaper than losing window days to shipping.
+7. **Rights beyond redistribution:** what facts must the Gate B execution-
+   rights determination establish about extraction, execution in a modified
+   environment, and firmware license terms — and if a second operator cannot
+   lawfully obtain the artifacts, is a compliant-island D6 reproducible at
+   all?
+8. **Community-tier budgets:** what resource and startup budgets distinguish an
+   acceptable Community compatibility backend from an unacceptable one?
+
+## Revision history
+
+- **2026-07-20 (r4):** revised after round 3 of dual-model review (artifacts in
+  `llp/reviews/`). Corrected the Tier 3 binding claim to what an unaccepted
+  document can actually bind, naming the 0138-only gap and routing it through
+  the acceptance requirements; added the pre-load identity tuple, safe-abort
+  semantics, expanded negative tests, a four-person-day budget, and the
+  collision-priority rule; gave the near-miss clause evidentiary teeth,
+  day-seven auto-conversion, and host scheduling on 2026-08-19 regardless;
+  specified the broker's no-bypass topology (broker holds all real DRM fds;
+  typed RPC only; no fd passing; Gate A kernel-capability verification) and
+  budgeted it outside the spike cap with record-first staging; made the
+  physical conformance suite backend-specific and removed the invalid
+  `num_bl_frames` invariant per LLP 0120's static SDE counter closure;
+  corrected the fd-close run attribution (104, not 105); replaced the
+  backwards bus-side disproof with a pre-registered stock-versus-Expose
+  observation matrix; softened the instrumented-stockcert oracle to "could"
+  with a feasibility preflight; added the late-dual-acceptance activation row,
+  this Decision's own post-deadline and post-outcome status rules, and the
+  Accepted-successor requirement for any post-window vendor execution;
+  extended acceptance-time authority notes to Active LLP 0133 and the
+  close-out checklist to LLPs 0104/0133; marked outcomes 1 and 2 as pre-Bar-A
+  with outcome 2 as a substantive LLP 0016 amendment; added the
+  orthogonal-axes posture clarification, the LLP 0104 promotion-bar sentence,
+  legal-review supplement for public distribution, per-task person-day
+  ceilings for island prerequisites, the sig_ok/manifest integrity
+  clarification, and the four-class LLP 0118 provenance phrasing; added the
+  expires-versus-persists scope statement.
+- **2026-07-20 (r3):** revised after round 2 of dual-model review (artifacts in
+  `llp/reviews/`). Made the Tier 3 fail-closed contract unconditional for any
+  stock-KMI D6 candidate with an owner and dated deliverable carried in this
+  document, a scoped in-window minimum, a necessity-audit requirement, an
+  expiring non-credit lab exception, and a written near-miss clause; required
+  an operation-mediating DRM/buffer broker for any creditable island run and
+  demoted the namespace/seccomp profile to non-credit reconnaissance;
+  downgraded one-shot handoff to a hypothesis with a handoff-survival
+  preflight, citing the fd-close state-release evidence; added the Gate A
+  conversion date (2026-08-05), the Gate B owner-signed execution-rights
+  determination, Gate C's necessary-not-sufficient rule binding the full LLP
+  0120 contract, and the conformance-suite definitions with an owner; bound
+  cross-device norms as non-binding defaults pending a standing RFC; made the
+  native-only closure obligation bind under 0137-only acceptance; required
+  git-level pinning of LLP 0120 and atomic acceptance-time authority notes on
+  LLPs 0002/0016/0059 plus a unioned close-out checklist; resolved the
+  Reference-posture wording so 0089 eligibility is unchanged; clarified the
+  five-person-day cap scope; named the bus-side observation and
+  instrumented-stockcert oracle as prioritized native alternatives;
+  pre-registered value-of-information and privilege-decay recording for the
+  spike; corrected minor characterizations (LLP 0002 is Draft; LLP 0001
+  wording; LLP 0136's two gates; "keyboard replay"; LLP 0059's conditional
+  model); added the governance-concentration risk and window-days-remaining
+  acceptance note.
+- **2026-07-20 (r2):** revised after round 1 of dual-model review. Split the
+  admission test into staged gates A/B/C, removing the circular conformance
+  precondition; added the display authority matrix, minimum enforcement
+  profile, candidate-capsule requirement, one-shot handoff preference, and
+  oracle requirement; made Tier 3 fail-closed enforcement a precondition for
+  D6 with current gaps named; added the activation matrix, LLP 0120 pinning
+  requirement, outcome-3 host-first correction, and outcome-realism statement;
+  scoped the provenance exception so tainted analysis is unconditionally
+  local; reconciled LLP 0059's GKI rejection and Basic tier; restated LLP
+  0133's triggers with qualifiers and owned the timebox substitution; named
+  the LLP 0120 reinterpretation and the LLP 0089 bounded exception; added the
+  ownership/ABI distinction, tier-order risk caveat, scope-and-document-type
+  section, outcome reconciliation list, and updated open questions.
+- **2026-07-20 (r1):** initial draft.
