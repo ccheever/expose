@@ -1,0 +1,5 @@
+# fixture: argument overflow. read-file accepts argc==4; this line supplies far
+# more. On-device the runner rejects the extra tokens (event=payload_arg_overflow)
+# instead of silently truncating at the argv[] limit; the host validator rejects
+# it as an arity violation.
+read-file tag /proc/version 240 /tmp/expose-control/a.txt extra1 extra2 extra3 extra4 extra5 extra6

@@ -1,0 +1,5 @@
+# fixture: a raw block write WITH a full declaration immediately preceding it.
+# This is the non-vacuous pass path for the item-6 contract: every required
+# field is present and the declared target matches the command.
+# raw-block-declare cmd=write-block target=/dev/block/by-name/misc offset=0x40000 length=16 preimage-hash=sha256:0000000000000000000000000000000000000000000000000000000000000000 postimage-hash=sha256:1111111111111111111111111111111111111111111111111111111111111111 recovery-artifact=misc-0x40000-16.preimage.bin operator-authorization=OP-2026-07-21-charlie
+write-block marker /dev/block/by-name/misc 0x40000 EXPOSE_MARKER_v1

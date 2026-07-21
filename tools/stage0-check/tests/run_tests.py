@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Host-runnable tests for the Stage0 recipe validator (LLP 0138 item 11).
+
+Covers the host-testable behaviors directly and documents which safety
+behaviors are only observable on-device (they are asserted here at the level of
+the shared logic the C and validator implement identically).
+
+Run via ../run-tests.sh (or `python3 run_tests.py`).
+
+@ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+"""
+
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOL = os.path.dirname(HERE)
+FIX = os.path.join(HERE, "fixtures")
+sys.path.insert(0, TOOL)
+
+import cdispatch  # noqa: E402
+import validate  # noqa: E402
+
+RESULTS = []
+
+
+def check(name, cond, detail=""):
+    RESULTS.append((name, bool(cond), detail))
+    status = "PASS" if cond else "FAIL"
+    line = "%s  %s" % (status, name)
+    if detail and not cond:
+        line += "  -- %s" % detail
+    print(line)
+
+
+def load():
+    registry = validate.load_registry()
+    dispatch = validate.check_registry_in_sync(registry)  # raises on desync
+    return registry, dispatch
+
+
+def run_fixture(name, registry, dispatch):
+    return validate.validate_recipe(os.path.join(FIX, name), registry, dispatch)
+
+
+def has_error(manifest, needle):
+    return any(needle in e for e in manifest["errors"])
+
+
+def main():
+    registry, dispatch = load()
+    check("registry in sync with C dispatch table", True)
+    check("all commands classified (92)", len(registry["commands"]) == 92,
+          "got %d" % len(registry["commands"]))
+
+    # -- item 4/5: clean read-only recipe -------------------------------------
+    m = run_fixture("ok_readonly.rc", registry, dispatch)
+    check("ok_readonly parses clean", not m["errors"], str(m["errors"]))
+    check("ok_readonly max risk == read_only", m["max_risk_class"] == "read_only",
+          m["max_risk_class"])
+
+    # -- item 1: truncated / over-length line ---------------------------------
+    m = run_fixture("truncated_line.rc", registry, dispatch)
+    check("over-length line rejected", has_error(m, "exceeds parser buffer"),
+          str(m["errors"]))
+
+    # -- item 2: argument overflow --------------------------------------------
+    m = run_fixture("overflow_args.rc", registry, dispatch)
+    check("argument overflow rejected", has_error(m, "expected"), str(m["errors"]))
+
+    # -- malformed numbers -----------------------------------------------------
+    m = run_fixture("malformed_number.rc", registry, dispatch)
+    check("malformed number rejected", has_error(m, "not a valid number"),
+          str(m["errors"]))
+
+    # -- forbidden path (allowlist) -------------------------------------------
+    m = run_fixture("forbidden_path.rc", registry, dispatch)
+    check("forbidden write destination rejected",
+          has_error(m, "outside the write allowlist"), str(m["errors"]))
+
+    # -- item 6: missing raw-block declaration --------------------------------
+    m = run_fixture("missing_rawblock_fields.rc", registry, dispatch)
+    check("raw-block write without declaration rejected",
+          has_error(m, "lacks required declaration"), str(m["errors"]))
+    check("raw-block recipe max risk == raw_block_write",
+          m["max_risk_class"] == "raw_block_write", m["max_risk_class"])
+
+    # -- item 6: satisfied raw-block declaration (non-vacuous pass) ------------
+    m = run_fixture("rawblock_declared.rc", registry, dispatch)
+    check("raw-block write with full declaration passes", not m["errors"],
+          str(m["errors"]))
+    check("declared raw-block recorded in manifest",
+          m["raw_block_writes"] and m["raw_block_writes"][0]["declared"],
+          str(m["raw_block_writes"]))
+
+    # -- item 3: optional: prefix / fail-fast accounting ----------------------
+    m = run_fixture("optional_prefix.rc", registry, dispatch)
+    check("optional_prefix parses clean", not m["errors"], str(m["errors"]))
+    # 4 command lines (2 log + 2 write); the optional:-prefixed write is not a
+    # hard prerequisite, so exactly one line is excluded from fail_fast_lines.
+    check("optional: line excluded from fail-fast count",
+          m["command_lines"] == 4 and m["fail_fast_lines"] == 3,
+          "cmd=%d ff=%d" % (m["command_lines"], m["fail_fast_lines"]))
+
+    # -- item 7: symlink-safe destination resolution (path substitution) ------
+    with tempfile.TemporaryDirectory() as td:
+        # realpath the sandbox so the allowlist prefix is itself canonical (on
+        # macOS /var is a symlink to /private/var, which the resolver collapses).
+        td = os.path.realpath(td)
+        allowed = os.path.join(td, "allowed")
+        forbidden = os.path.join(td, "forbidden")
+        os.makedirs(allowed)
+        os.makedirs(forbidden)
+        allowlist = [allowed + "/"]
+        # A symlink inside the allowed dir pointing at a forbidden target must
+        # be collapsed to the forbidden path and then rejected.
+        link = os.path.join(allowed, "link")
+        target = os.path.join(forbidden, "secret")
+        open(target, "w").close()
+        os.symlink(target, link)
+        ok, resolved = validate.destination_allowed(link, allowlist)
+        check("symlinked destination collapses to real target (rejected)",
+              (not ok) and resolved == os.path.realpath(target),
+              "ok=%s resolved=%s" % (ok, resolved))
+        # A not-yet-existing leaf under a symlinked directory resolves via the
+        # parent (the freshly-created-output-file case).
+        dirlink = os.path.join(allowed, "dirlink")
+        os.symlink(forbidden, dirlink)
+        newfile = os.path.join(dirlink, "newfile.txt")
+        ok, resolved = validate.destination_allowed(newfile, allowlist)
+        check("new file under symlinked dir resolves via parent (rejected)",
+              (not ok) and resolved.startswith(os.path.realpath(forbidden)),
+              "ok=%s resolved=%s" % (ok, resolved))
+        # Control: a real path under the allowed dir is accepted.
+        good = os.path.join(allowed, "good.txt")
+        ok, resolved = validate.destination_allowed(good, allowlist)
+        check("plain allowed destination accepted", ok, "resolved=%s" % resolved)
+
+    # -- C-side guard presence (behaviors only executable on-device) ----------
+    csrc = open(validate.C_PATH, "r", encoding="utf-8", errors="replace").read()
+    for marker, label in [
+        ("event=payload_line_too_long", "item 1 over-length kmsg event"),
+        ("event=payload_arg_overflow", "item 2 arg-overflow kmsg event"),
+        ("event=payload_fail_fast_stop", "item 3 fail-fast kmsg event"),
+        ('strncmp(exec_line, "optional:", 9)', "item 3 optional: prefix parse"),
+        ("event=payload_write_denied", "item 7 destination-denied kmsg event"),
+        ("stage0_write_destination_allowed", "item 7 allowlist guard"),
+        ("realpath(path, resolved)", "item 7 symlink-safe resolution"),
+    ]:
+        check("C runner contains %s" % label, marker in csrc, marker)
+
+    # -- regression guard over the tracked corpus -----------------------------
+    recipes = validate.tracked_recipes()
+    manifests = {os.path.basename(p): validate.validate_recipe(p, registry, dispatch)
+                 for p in recipes}
+    failing = {n: m for n, m in manifests.items() if m["errors"]}
+    check("corpus: raw-block recipes fail item 6",
+          all(has_error(failing.get(n, {"errors": []}), "lacks required declaration")
+              for n in ["expose-metadata-write-test.rc",
+                        "expose-drm-rm69260-foreground-keyboard-host-evidence-target.rc"]),
+          str(list(failing)))
+
+    total = len(RESULTS)
+    passed = sum(1 for _, ok, _ in RESULTS if ok)
+    print("")
+    print("%d/%d checks passed" % (passed, total))
+    return 0 if passed == total else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

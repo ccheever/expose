@@ -137,6 +137,11 @@ def main(argv: list[str]) -> int:
     for rel in files:
         if rel.startswith("llp/"):
             continue
+        # The checker's own directory holds @ref-shaped text as data (the
+        # allowlist, this scanner's docstring). Scanning it would flag those
+        # data refs against the wrong path and never match an allow entry.
+        if rel.startswith("tools/llp-check/"):
+            continue
         p = REPO_ROOT / rel
         if not p.is_file() or not is_probably_text(p):
             continue

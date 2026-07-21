@@ -1,0 +1,3 @@
+# fixture: a raw block write with no declaration. Must fail item 6 (no target/
+# offset/length/preimage-hash/postimage-hash/recovery-artifact/operator-auth).
+write-block marker /dev/block/by-name/misc 0x40000 EXPOSE_MARKER_v1

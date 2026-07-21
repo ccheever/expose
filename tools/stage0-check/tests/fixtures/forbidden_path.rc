@@ -1,0 +1,4 @@
+# fixture: a byte-write whose destination is outside the runner allowlist.
+# /system is not an allowlisted write prefix, so the runner (and this validator)
+# must refuse it.
+write-file-text tag /system/bin/pwned malicious

@@ -1,0 +1,12 @@
+# Stage0 recipe validator known-failures baseline (LLP 0138 Workstream B).
+# One recipe basename per line that currently fails tools/stage0-check/validate.py.
+# The gate fails on any NEW failing recipe; it passes on these known ones and
+# warns if a listed recipe starts passing (shrink-only, like the shellcheck
+# baseline). These are frozen under the write-capable-payload freeze — fixing
+# them is a separate recipe-editing task, deliberately out of the safety-gate
+# implementation scope.
+#
+# basename — reason
+expose-metadata-write-test.rc — raw-block write to /dev/block/by-name/misc with no item-6 declaration (target/offset/length/preimage/postimage/recovery/authz)
+expose-drm-rm69260-foreground-keyboard-host-evidence-target.rc — write-block/write-block-from-file to misc with no item-6 declaration
+expose-drm-rm69260-vendor-sdm-string-probe-target.rc — latent bug surfaced by validator: readlink-optional lines have out/max args swapped (path where numeric max_bytes expected), masked on-device by -optional swallow

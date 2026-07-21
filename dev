@@ -173,6 +173,49 @@ check_llp_refs() {
   fi
 }
 
+check_stage0() {
+  hdr "stage0 safety: fixture tests + recipe validator (tools/stage0-check)"
+  # Item-11 fixtures must pass outright.
+  if python3 tools/stage0-check/tests/run_tests.py >/dev/null 2>&1 \
+     || bash tools/stage0-check/run-tests.sh >/dev/null 2>&1; then
+    pass "stage0-fixtures"
+  else
+    bash tools/stage0-check/run-tests.sh 2>&1 | tail -20
+    fail "stage0-fixtures"
+  fi
+  # Corpus validation with a shrink-only known-failures baseline.
+  local baseline="scripts/checks/stage0-recipe-baseline.txt"
+  local json new stale
+  json="$(python3 tools/stage0-check/validate.py --json 2>/dev/null)" || {
+    fail "stage0-registry (validate.py errored — registry likely out of sync with C)"
+    return
+  }
+  new="$(BASELINE="$baseline" JSON="$json" python3 - <<'PY'
+import json, os
+data = json.loads(os.environ["JSON"])
+failing = {os.path.basename(m["recipe"]) for m in data["manifests"] if m.get("errors")}
+base = set()
+for ln in open(os.environ["BASELINE"]):
+    ln = ln.strip()
+    if ln and not ln.startswith("#"):
+        base.add(ln.split(" — ")[0].strip())
+new = sorted(failing - base)
+stale = sorted(base - failing)
+print("NEW:" + ",".join(new))
+print("STALE:" + ",".join(stale))
+PY
+)"
+  stale="${new#*STALE:}"; new="${new#NEW:}"; new="${new%%$'\n'*}"
+  if [ -n "$new" ]; then
+    echo "new failing stage0 recipe(s) not in baseline: $new"
+    echo "  run: python3 tools/stage0-check/validate.py   (fix the recipe or baseline it with a reason)"
+    fail "stage0-recipes"
+  else
+    [ -n "$stale" ] && echo "note: baselined recipe(s) now passing (remove from baseline): $stale"
+    pass "stage0-recipes (baselined known failures unchanged)"
+  fi
+}
+
 check_acceptance_pins() {
   hdr "acceptance pins (scripts/validate-acceptance-pins.sh)"
   if bash scripts/validate-acceptance-pins.sh; then
@@ -205,6 +248,7 @@ cmd_check() {
   check_c_builds
   check_python_oracle
   check_script_tests
+  check_stage0
   check_llp_refs
   check_acceptance_pins
   check_rust

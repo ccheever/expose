@@ -1,0 +1,7 @@
+# fixture: a clean read-only recipe. Parses clean, max risk = read_only.
+log begin readonly fixture
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+list-dir dev_dri /dev/dri 8 /tmp/expose-control/dev-dri.txt
+stat debugfs /sys/kernel/debug
+read-block super /dev/block/by-name/super 4096 64 /tmp/expose-control/super.hex
+log done readonly fixture

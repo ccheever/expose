@@ -1,0 +1,3 @@
+# fixture: malformed numeric argument. read-file's max_bytes (arg index 2) must
+# parse as a C number; "12xyz" does not.
+read-file tag /proc/version 12xyz /tmp/expose-control/a.txt

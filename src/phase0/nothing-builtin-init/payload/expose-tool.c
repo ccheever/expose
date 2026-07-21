@@ -40,6 +40,18 @@
 #define EXPOSE_ENABLE_PMSG_EVIDENCE 0
 #endif
 
+// @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+// item 9 runtime manifest verification hook. A packaging build pins the
+// expected recipe-and-policy manifest hash here. The default is empty, so the
+// check is inert and no current build changes behavior. The SHA-256 compute and
+// compare are the documented remaining work (no hash primitive exists in this
+// translation unit yet); see tools/stage0-check/REMAINING.md. Until they land,
+// pinning a non-empty value fails closed rather than running an unverified
+// recipe.
+#ifndef EXPOSE_EXPECTED_RECIPE_SHA256
+#define EXPOSE_EXPECTED_RECIPE_SHA256 ""
+#endif
+
 #define MAX_IO_BYTES 2048
 #define MAX_DIR_ENTRIES 512
 #define MAX_FIND_HITS 64
@@ -451,9 +463,108 @@ static int write_all(int fd, const void *data, size_t length) {
     return 0;
 }
 
+// @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+// Destination-prefix allowlist enforced at the lowest-level write primitives
+// (not per call site). Targets are resolved symlink-safe (realpath before the
+// prefix check) so a substituted path or symlinked directory cannot escape the
+// allowlist. Denials fail closed with a distinct kmsg event.
+static const char *const g_stage0_write_allowlist[] = {
+    "/tmp/",
+    "/expose-metadata/",
+    "/sys/",
+    "/config/",
+    "/proc/sys/",
+    "/dev/block/",
+};
+
+// Resolve path to a canonical form. If the final component does not exist yet
+// (common for freshly-created output files) resolve the parent directory and
+// re-append the basename, so symlinked directories in the chain are still
+// collapsed. Fail closed (-1) on any resolution error.
+static int stage0_resolve_write_target(const char *path, char *resolved,
+        size_t resolved_size) {
+    char parent[PATH_MAX];
+    char resolved_parent[PATH_MAX];
+    const char *base;
+    char *slash;
+    int written;
+
+    if (path == 0 || path[0] != '/') {
+        errno = EINVAL;
+        return -1;
+    }
+    if (realpath(path, resolved) != 0) {
+        return 0;
+    }
+    if (strlen(path) >= sizeof(parent)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    snprintf(parent, sizeof(parent), "%s", path);
+    slash = strrchr(parent, '/');
+    if (slash == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    base = slash + 1;
+    if (base[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    if (slash == parent) {
+        written = snprintf(resolved, resolved_size, "/%s", base);
+    } else {
+        *slash = '\0';
+        if (realpath(parent, resolved_parent) == 0) {
+            return -1;
+        }
+        written = snprintf(resolved, resolved_size, "%s/%s",
+            resolved_parent, base);
+    }
+    if (written < 0 || (size_t)written >= resolved_size) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    return 0;
+}
+
+// @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+// Fail-closed destination gate for every path-based write. Returns 1 only when
+// the resolved (symlink-collapsed) target sits under an allowlisted prefix.
+static int stage0_write_destination_allowed(const char *path) {
+    char resolved[PATH_MAX];
+    size_t i;
+
+    if (stage0_resolve_write_target(path, resolved, sizeof(resolved)) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_write_denied reason=unresolvable path=%s errno=%d",
+            path != 0 ? path : "(null)", saved_errno);
+        errno = EPERM;
+        return 0;
+    }
+    for (i = 0; i < sizeof(g_stage0_write_allowlist) /
+            sizeof(g_stage0_write_allowlist[0]); i++) {
+        size_t prefix_len = strlen(g_stage0_write_allowlist[i]);
+
+        if (strncmp(resolved, g_stage0_write_allowlist[i], prefix_len) == 0) {
+            return 1;
+        }
+    }
+    kmsgf("event=payload_write_denied reason=not_allowlisted path=%s resolved=%s",
+        path, resolved);
+    errno = EPERM;
+    return 0;
+}
+
 static int write_file(const char *path, const void *data, size_t length) {
     int fd;
     int result;
+
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        return -1;
+    }
 
     fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     if (fd < 0) {
@@ -506,6 +617,11 @@ static int write_regular_file_atomic(const char *path, const char *data,
     char tmp_path[PATH_MAX];
     int fd;
     int result = -1;
+
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        return -1;
+    }
 
     if (snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path) >=
             (int)sizeof(tmp_path)) {
@@ -595,6 +711,11 @@ static int write_regular_file_truncate_existing(const char *path,
     int fd;
     int saved_errno;
 
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        return -1;
+    }
+
     fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC);
     if (fd < 0) {
         return -1;
@@ -682,6 +803,11 @@ static int write_sysfs_value(const char *path, const char *value) {
     int fd;
     int result;
 
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        return -1;
+    }
+
     fd = open(path, O_WRONLY | O_CLOEXEC);
     if (fd < 0) {
         return -1;
@@ -697,6 +823,11 @@ static int write_sysfs_value(const char *path, const char *value) {
 static int write_sysfs_value_errno(const char *path, const char *value) {
     int fd;
     int result_errno = 0;
+
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        return errno != 0 ? errno : EPERM;
+    }
 
     fd = open(path, O_WRONLY | O_CLOEXEC);
     if (fd < 0) {
@@ -716,6 +847,11 @@ static int write_sysfs_line(const char *path, const char *value, int append) {
     int fd;
     int flags = O_WRONLY | O_CLOEXEC;
     int result;
+
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        return -1;
+    }
 
     if (append) {
         flags |= O_APPEND;
@@ -2310,6 +2446,12 @@ static int cmd_write_block_from_file(int line_number, char **argv, int optional)
         return optional ? 0 : -1;
     }
 
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        kmsgf("event=payload_write_block_from_file_failed line=%d label=%s dst=%s reason=dest_denied optional=%d",
+            line_number, label, path, optional);
+        return optional ? 0 : -1;
+    }
     dst_fd = open(path, O_WRONLY | O_CLOEXEC);
     if (dst_fd < 0) {
         saved_errno = errno;
@@ -2358,6 +2500,13 @@ static int cmd_write_block(int line_number, char **argv, int optional) {
     length = strlen(value);
     if (length == 0) {
         kmsgf("event=payload_arg_failed line=%d command=write-block reason=empty-value", line_number);
+        return optional ? 0 : -1;
+    }
+
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely
+    if (!stage0_write_destination_allowed(path)) {
+        kmsgf("event=payload_write_block_failed line=%d label=%s path=%s reason=dest_denied optional=%d",
+            line_number, label, path, optional);
         return optional ? 0 : -1;
     }
 
@@ -20267,6 +20416,20 @@ static int run_command(int line_number, char *line) {
         argc++;
     }
 
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+    // Reject argument overflow instead of silently truncating at the argv[]
+    // limit. If another token remains after the array is full, the recipe line
+    // has more arguments than any command accepts; fail closed rather than
+    // dispatch a command with a quietly-dropped tail.
+    if (argc == (int)(sizeof(argv) / sizeof(argv[0])) &&
+            strtok_r(0, " \t", &saveptr) != 0) {
+        kmsgf("event=payload_arg_overflow line=%d command=%s argc_limit=%d",
+            line_number, command, argc);
+        payload_acm_markerf("event=payload_arg_overflow line=%d command=%s",
+            line_number, command);
+        return -1;
+    }
+
     if (strcmp(command, "read-file") == 0 && argc == 4) {
         return cmd_read_file(line_number, argv);
     }
@@ -20586,23 +20749,95 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+    // item 9 fail-closed manifest gate. When a build pins an expected manifest
+    // hash but the compute/compare is not yet wired, refuse to run rather than
+    // execute an unverified recipe. Inert when the pin is empty (the default).
+    if (EXPOSE_EXPECTED_RECIPE_SHA256[0] != '\0') {
+        kmsgf("event=payload_manifest_verify_unimplemented expected=%s result=refuse",
+            EXPOSE_EXPECTED_RECIPE_SHA256);
+        payload_acm_markerf("event=payload_manifest_verify_unimplemented result=refuse");
+        (void)fclose(script);
+        return 1;
+    }
+
     while (fgets(line, sizeof(line), script) != 0) {
+        char *exec_line;
+        int line_optional = 0;
+        size_t line_len;
+
         line_number++;
+
+        // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+        // Reject recipe lines that exceed the parser buffer. fgets fills the
+        // buffer without a trailing newline when the physical line is longer
+        // than the buffer; interpreting the next fgets chunk as a fresh command
+        // is the known "tail reinterpreted as a command" weakness. Detect the
+        // truncation, drain the remainder of the physical line so it is never
+        // dispatched, and stop.
+        line_len = strlen(line);
+        if (line_len == sizeof(line) - 1 && line[line_len - 1] != '\n') {
+            int drained;
+
+            kmsgf("event=payload_line_too_long line=%d limit=%zu",
+                line_number, sizeof(line) - 1);
+            payload_acm_markerf("event=payload_line_too_long line=%d limit=%zu",
+                line_number, sizeof(line) - 1);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_line_too_long line=%d", line_number);
+#endif
+            while ((drained = fgetc(script)) != '\n' && drained != EOF) {
+                /* discard the remainder of the over-length physical line */
+            }
+            failures++;
+            break;
+        }
+
         trim_line(line);
         if (line[0] == '\0' || line[0] == '#') {
             continue;
         }
-        strncpy(raw_line, line, sizeof(raw_line) - 1);
+
+        // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+        // Continue-on-failure requires an explicit, reviewable per-line
+        // construct. A line prefixed with "optional:" tolerates its own
+        // failure; every other line is treated as a hard prerequisite.
+        exec_line = line;
+        if (strncmp(exec_line, "optional:", 9) == 0) {
+            line_optional = 1;
+            exec_line += 9;
+            while (*exec_line == ' ' || *exec_line == '\t') {
+                exec_line++;
+            }
+            if (*exec_line == '\0' || *exec_line == '#') {
+                continue;
+            }
+        }
+
+        strncpy(raw_line, exec_line, sizeof(raw_line) - 1);
         raw_line[sizeof(raw_line) - 1] = '\0';
-        if (run_command(line_number, line) != 0) {
+        if (run_command(line_number, exec_line) != 0) {
             failures++;
-            payload_acm_markerf("event=payload_command_failed line=%d text=%.160s",
-                line_number, raw_line);
+            payload_acm_markerf("event=payload_command_failed line=%d optional=%d text=%.160s",
+                line_number, line_optional, raw_line);
             payload_hid_markerf("cmd_fail line=%d text=%.48s", line_number, raw_line);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
-            pmsg_markerf("event=payload_command_failed line=%d text=%.160s",
-                line_number, raw_line);
+            pmsg_markerf("event=payload_command_failed line=%d optional=%d text=%.160s",
+                line_number, line_optional, raw_line);
 #endif
+            // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
+            // Stop on the first non-optional failure rather than continuing
+            // past a broken prerequisite.
+            if (!line_optional) {
+                kmsgf("event=payload_fail_fast_stop line=%d text=%.160s",
+                    line_number, raw_line);
+                payload_acm_markerf("event=payload_fail_fast_stop line=%d",
+                    line_number);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+                pmsg_markerf("event=payload_fail_fast_stop line=%d", line_number);
+#endif
+                break;
+            }
         }
     }
 

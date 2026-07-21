@@ -1,0 +1,7 @@
+# fixture: the reviewable continue-on-failure construct. The `optional:` prefix
+# marks a line whose failure the runner tolerates (does not fail-fast on). A bare
+# line is a hard prerequisite. Parses clean either way.
+log begin fail-fast fixture
+optional: write-file-text soft_knob /sys/kernel/debug/opt_knob 1
+write-file-text hard_knob /sys/kernel/debug/req_knob 1
+log done fail-fast fixture
