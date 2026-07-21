@@ -1135,6 +1135,89 @@ The Decision is substantively sound, factually accurate, safe, and honestly cali
 - C2 (acceptance-bundle readiness) and C3 (proportionality) are explicitly acceptance-time / owned judgment items, not design defects; recorded as residue. C4 (num_bl_frames provenance) — r13 softens the provenance claim.
 - Fable went READY (r11) → NOT READY (r12) purely because of the r12-introduced C1 contradiction; this is exactly the value of fresh per-revision review. Convergence still requires both families READY on one revision.
 
+## Round 11 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r13, commit `07413c1` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief as prior rounds plus explicit instruction to verify inline and to check the four r13 consistency properties directly; independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings. The brief included an explicit instruction not to manufacture concerns to avoid READY nor to pass a real material defect.
+- **Verdict:** **READY**
+
+### Verbatim review
+
+I have verified the entire text of both documents and independently checked the load-bearing external claims against the primary sources (LLP 0059 lines 15/279–287/298/320; LLP 0089 lines 54/106/186; LLP 0104 lines 16–18/38; LLP 0114 lines 518–521/528–532; LLP 0117 lines 16–24; LLP 0118 lines 186–203; LLP 0120 lines 37/50/53/1003; LLP 0133 lines 44/155–161/204; the display-path doc lines 95/114/116/172–173/197–198). I deliberately did not rely on anything under `llp/reviews/0137-*`. The following is my complete, independent review.
+
+---
+
+# Independent Review — LLP 0137 (Kernel and Vendor HAL Bootstrap Substrate), r13, with LLP 0138
+
+## 1. Overall assessment
+
+This is a strong, unusually rigorous and self-aware Decision. Its core move — separating Expose's *product architecture* from a temporary, replaceable *bootstrap substrate*, legalizing a bounded Android/GKI + stock-KMI dependency behind Expose-owned interfaces, and putting the whole thing under a dated pivot gate — is the right response to the actual situation the repository is in (source-built boot + Expose PID 1 + input + persistence + transient display, but no native display-policy closure). The document does not over-reach: it refuses Option B (adopt Android/GKI as the platform), keeps mainline as destination, confines the vendor-island material to one device and one spike, and is honest to the point of stating that the island spike is "close to structurally foreclosed as written" (0137 ~line 1113).
+
+I checked the four consistency properties the brief flagged, and all four now hold:
+
+- **(a)** Pre-hardening runs "can never earn a **creditable substrate outcome (outcome 1 or 2)**" while a full-LLP-0120 run "may still record *D6 achieved* under the near-miss clause" with credit withheld in `substrate_disposition`/`hardening_status` (0137 lines 507–510; near-miss clause lines 531–545; mirrored in 0138 lines 83–100). Consistent — provisionality lives only in the two disposition fields, never in `llp0120_outcome`.
+- **(b)** "**No Expose-side Tier 3 stock-KMI module insertion happens before the hardening deliverable lands**" (0137 lines 512–521), with the only permitted pre-hardening device work being the stockcert oracle (stock-Android boot, no Expose insertion) and passive bus-side observation. Mirrored in 0138 lines 74–81. Consistent, and it is the *safe* direction (the Workstream B freeze wins over the lab exception).
+- **(c)** The outcome decision table explicitly resolves acceptance-timing "first, by the activation matrix (authoritative), not by this table" and correctly routes late dual acceptance to Row-2 native-only semantics rather than "inoperative" (0137 lines 1128–1133; activation matrix lines 937–945). Consistent.
+- **(d)** 0137 and 0138 agree on the mirrored machinery: the Tier 3 contract adopted by reference to the pinned commit (0138 lines 52–70), the near-miss provisional row and three-field record (0138 lines 83–100, 299–309), the global autoload seal / two evidence sinks / runtime firmware integrity / preserved `MODULE_SIG_PROTECT` (0138 item 12, lines 355–368; success criteria item 3, lines 191–194), and the 2026-08-05 hard cutoff binding in every activation state. Consistent.
+
+The factual spine is accurate. I confirmed independently: `bootimg-stockcert-001` did boot stock Android with `CONFIG_MODULE_SIG_PROTECT=y` preserved and unsigned vendor modules at `sig_ok=0` still loading (0114 lines 528–532), and `bootimg-modsigdiag-001` deliberately did **not** reach `boot_completed` (0114 line 521) — so the document's "could" hedge on combining them into a boot-complete instrumented oracle (0137 lines 1058–1067) is warranted, not overclaimed. The panel-selector loss (`dsi_display0=...rm69260...`) is real (display-path doc line 95; Silver 024). The 170-module closure really includes `goodix_fp.ko` (display-path lines 116/173/198), supporting the claim that relabeling it "audited" would not satisfy the necessity contract.
+
+## 2. Strengths
+
+- **Safety property is closed on both sides.** The most important invariant — no unhardened kernel-context vendor-module D6 credit in *any* activation cell — is genuinely closed: 0138 independently adopts the full Tier 3 fail-closed contract on its own authority (0138 lines 52–81), covering the "0138 accepted, 0137 not" cell that 0137 cannot bind itself (0137 lines 488–498). The fail-open stage0 loader (given) is correctly identified as a *gap*, not a capability, and the freeze plus no-insertion rule means the current fail-open state cannot produce credit.
+- **The pre-module evidence sink is required to be proven, not named.** Given the genuinely adverse `console=ttynull` / `qcom_geni_serial.con_enabled=0` bootargs (0122, cited 0137 lines 466–476), the contract demands **two independent durable evidence paths** with safe-halt-to-bootloader if both fail, and an early negative test demonstrating retrievability after the recovery action (0137 lines 436–476). This is the right standard and resists the easy hand-wave.
+- **The DRM broker topology is sound.** "No-bypass, exactly one topology": the broker holds every real DRM primary/lease fd for its lifetime; the island never receives a real fd by open, inheritance, or `SCM_RIGHTS`; "handoff" is an in-broker permission change, not an fd transfer (0137 lines 751–765). The deep-copy-into-broker-owned-memory-before-validation rule to close TOCTOU (lines 767–773), and the recognition that device-node/seccomp filtering *cannot* validate the nested atomic-commit object graph (lines 748–751), are correct and non-obvious.
+- **The Gate A kernel-capability audit is empirically grounded and cannot be waved through.** It names the actual missing controls (`CONFIG_PID_NS`/`CONFIG_CGROUP_PIDS`/`CONFIG_CFS_BANDWIDTH` unset while `CGROUP_BPF`/`NET_NS`/`SECCOMP_FILTER` set — given, and consistent) and forces a source-kernel config delta with full requalification or declared Gate-A failure (0137 lines 633–642).
+- **Honest about its own odds and its own governance.** The ~19-person-day aggregate-budget-vs-~9-calendar-day statement (lines 1104–1122), the "outcome 3 is the anticipated default" statement (lines 1180–1185), and the governance-concentration risk with a required named second reader for the outcome record (lines 1262–1268) are exactly the disclosures a single-operator decision under deadline should carry.
+- **The stockcert oracle is the best idea in the document** and is correctly labeled evidence-only: a stock-Android boot can never satisfy LLP 0120's Expose-PID-1/no-stock-`init` requirement, so it earns outcome 1 only indirectly via a later native replay (0137 lines 1077–1082). It routes around the SELinux userspace-dump wall, needs zero vendor execution under Expose, and its output simultaneously seeds broker policy, the native replay recipe, and the Gate A capsule signal.
+
+## 3. Concerns
+
+**C1 — Legibility of the lab-exception → nullified interaction (minor).**
+The document spends a full paragraph specifying a "narrow, expiring lab exception" for pre-hardening Tier 3 runs (0137 lines 498–510), then the next paragraph declares that no Expose-side Tier 3 insertion happens at all pre-hardening, "mak[ing] the lab exception effectively empty for Expose-side Tier 3 insertion" (lines 512–521). This is *safe* (errs restrictive) and the r13 note explains it as the deliberate fix for the r12 contradiction, but a reader can easily mistake the still-present exception text as licensing attended insertion. Evidence: 0137 lines 498–521.
+*Resolution criteria:* Non-blocking. Optionally, tighten the lab-exception paragraph to state up front that for Expose-side Tier 3 insertion the exception is empty by construction (freeze wins), leaving the exception's descriptive machinery only for the non-Expose-insertion cases it actually governs.
+
+**C2 — Proportionality of fully specifying island machinery expected to be foreclosed (minor, decision-quality).**
+The document itself judges the island spike "close to structurally foreclosed" and states the expected in-window plan of record is native (0137 lines 1113–1122). It nonetheless fully specifies Gates A/B0/B1/C, the broker two-stage design, the authority matrix, and per-task budgets. The Option C-minus analysis (lines 214–234) and the "contingent island authorization" (lines 582–591) directly address this: the apparatus is written now so a favorable native disproof has an authorized path before 2026-08-19, but stays dormant unless the cheap native disproof clears it. This is a defensible answer, and I do not think it is wrong — but the reviewer/author cost of specifying-to-close machinery that is expected not to run is a real decision-quality tradeoff that the *accepting authority* should sign off on with eyes open, not just the author.
+*Resolution criteria:* Non-blocking; the document already discloses this. Consider one explicit sentence in the acceptance checklist asking the owner to affirm they accept paying the specification cost for expected-dormant apparatus.
+
+**C3 — The candidate capsule (open question 1) is the real crux and is unanswered by construction (material — but correctly handled as an open question, not a defect).**
+Gate A cannot pass without a named candidate capsule (0137 Gate A item 2, lines 597–609), and the document itself records that the evidence is *adverse* to the obvious candidate: the composer-service is a Binder front end above SDM/HWC "without a named lower payload" (verified against 0133 lines 44/204). So the one thing that would make the island real is precisely the thing not yet in hand. This is not a flaw in the Decision — it is honestly surfaced as Open Question 1 and as the Gate A gating item, and the contingent-authorization design means nothing unsafe happens while it is unresolved. I raise it only to confirm the Decision does not paper over it: it does not.
+*Resolution criteria:* Already resolved as a matter of document quality — the item is correctly gated and the adverse evidence is stated. No change required for acceptance; the capsule is legitimately spike-time work.
+
+**C4 — LLP 0120, the definitional bedrock, is still Draft (material, but mechanically mitigated).**
+Both documents rest entirely on LLP 0120's D6 definition and terminal outcomes, and 0120 is `Draft` (0137 lines 964–969). The mitigation — pin the exact blob at acceptance, with a two-step annotated-tag procedure to avoid the self-referential-pin cycle, and a checklist item that *fails acceptance* if any pin is absent or a named heading/section digest mismatches (0137 lines 970–981; 0138 acceptance item 9, lines 711–716) — is genuinely sufficient to prevent drift.
+*Resolution criteria:* Satisfied on paper. The only residual is operational: the pins must actually be populated and validated at acceptance. Both documents make that a hard, mechanically-checked gate, so this is closed provided the checklist is honored.
+
+## 4. Suggestions (non-blocking)
+
+- **Elevate the stockcert-oracle trace to a first-class window success condition.** It already is the "default first in-window device step" (0137 line 1037). Consider stating that a captured stock-side SDM bring-up trace is itself a valuable window output that survives outcome 3 (it prices any future native replay and answers Open Question 2), so the outcome record can distinguish "pivoted with the map in hand" from "pivoted blind."
+- **In the pre-registered outcome record, make the near-miss sub-case explicit.** Given (b), a Tier 3 near-miss can only arise when the hardening *deliverable* landed (possibly late, per lines 482–484) but full attestation/revalidation of the crediting run is incomplete at 2026-08-19. The pre-registered fields would be clearer if they named that sub-case so the seven-day tail is not misread as reopening pre-hardening insertion.
+- **Consider whether the whole-document form should be split at close-out sooner rather than "eventually."** The expires-versus-persists note (lines 76–84) already commits to extracting the persistent core into a standing RFC. Naming a dated trigger for that extraction (e.g., tied to the 2026-08-19 outcome) would prevent the fused artifact from outliving its justification.
+
+## 5. Open questions
+
+1. **Candidate capsule (0137 OQ1):** which exact extracted library path, given the composer-service is an adverse Binder front end with no named lower payload? Gate A is blocked on this.
+2. **Blocker location (0137 OQ2):** is the missing frame-done/retire latch reachable from normal-world userspace at all, or TrustZone/hypervisor-held (hw-fence, Cesta SCC)? If the latter, the island is cancelled outright and outcome 1 is itself at risk (lines 1052–1056). The two native candidates are the cheap disproof.
+3. **Handoff survival (0137 OQ3):** can armed panel/scanout state survive an in-broker permission transition given the recorded state-release-on-fd-close evidence (Clear runs 104/121/122; run 105 held-open control — 0137 lines 853–859)?
+4. **Second-operator lawful artifact path (0137 OQ7):** without one, a compliant-island D6 (outcome 2) is unreachable regardless of engineering success (lines 698–703). This should be resolved *before* island investment, not discovered at Gate C.
+5. **Stockcert coverage (0137 OQ5):** does `MODULE_SIG_PROTECT=y` + stock cert admit the full D6 display closure *plus* Expose's own unsigned helper modules? The document flags this as testable before the window opens — it should actually be tested early, because a negative answer reshapes the whole Tier 3 plan.
+
+## 6. Readiness verdict
+
+`VERDICT: READY`
+
+The four flagged consistency properties (a)–(d) hold, and I verified them directly in the current text rather than trusting the revision notes. The load-bearing external claims check out against the primary sources. The one safety-critical invariant — no unhardened kernel-context vendor-module D6 credit in any activation cell — is closed on both sides via 0138's independent adoption of the Tier 3 contract, and the current fail-open stage0 loader is correctly treated as a gap that the freeze plus the no-pre-hardening-insertion rule prevents from producing credit. The document is feasibility-honest to a fault (it declares its own island spike near-foreclosed) and structures the outcome as a mechanical, pre-registered table so the concentrated single-operator governance cannot silently extend the window. My remaining concerns are legibility (C1), a disclosed proportionality tradeoff (C2), and an unresolved-by-design candidate capsule (C3) — none of which is a correctness, coherence, safety, or feasibility defect: C1 is safe-direction polish, C2 is explicitly surfaced for the owner, C3 is correctly gated as spike-time work behind contingent authorization, and C4's drift risk is closed by hard mechanical pins. The only true precondition to accepting is operational, not textual: the LLP 0137 commit/section-digest and LLP 0120 blob pins must be populated and validated at acceptance, which both documents already make a fail-the-acceptance gate.
+
+### Orchestrator verification notes (round 11)
+
+- **Fable-family READY on r13**, verifying all four r13 consistency fixes directly in the text (not from revision notes) and re-checking the factual spine. Consistent with LLP 0005's "ready" definition; all four concerns are explicitly minor/non-blocking or correctly-gated-open-question.
+- Convergence to `Review` requires the round-11 Codex verdict on the same r13 revision to also be READY. If it is, r13 is the converged revision and no further edits are made.
+
 ## Round 12 — 2026-07-21
 
 - **Family:** Claude (Anthropic)
