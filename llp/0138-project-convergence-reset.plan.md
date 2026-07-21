@@ -88,13 +88,19 @@ hardening outstanding" near-miss state**. The outcome record still uses three
 independent fields (`llp0120_outcome`/`substrate_disposition`/
 `hardening_status`), and for a native Tier 3 D6 `hardening_status` is `met` by
 construction (`n/a` for a Tier 1/2 native D6 that uses no stock-KMI). The only
-residual provisional case is a **completeness tail**: a full-LLP-0120 D6 on the
-hardened substrate with one documentation item (e.g. non-operator reproduction)
-not yet captured on 2026-08-19 records `llp0120_outcome = D6 achieved` with a
-seven-calendar-day tail; host execution is schedule-driving regardless. A
-display-only result is not D6 — it is an ordinary LLP 0120 "Partial demo
-recorded and intentionally descoped" (outcome 3). This mirrors LLP 0137's
-outcome decision table so both documents agree.
+residual provisional case is a **reproduction tail**, and it is **never
+recorded as `D6 achieved` while a Required LLP 0120 item is outstanding**.
+Non-operator reproduction is a *Required* LLP 0120 item, so if every other
+Required item is met on the hardened substrate but reproduction is not yet
+captured on 2026-08-19, record the **nonterminal** state
+`d6_candidate_pending_reproduction` (not `llp0120_outcome = D6 achieved`), which
+stays provisional through the seven-calendar-day tail; host execution is
+schedule-driving on 2026-08-19 regardless. If reproduction lands within the
+tail it converts to `llp0120_outcome = D6 achieved` / outcome 1; otherwise it
+records outcome 3. A display-only result is not D6 — it is an ordinary LLP 0120
+"Partial demo recorded and intentionally descoped" (outcome 3). This matches
+LLP 0137's reproduction tail and outcome decision table, and this Plan's own
+terminal-outcome table below, so all three agree.
 
 Human accountability is assigned as follows unless a dated revision names a
 replacement:
@@ -717,14 +723,18 @@ After LLP 0001 review artifacts are received and before changing this Plan from
    "Stock-KMI kernel-module contract" section heading this Plan references, and
    — because the reproduction tail invokes the "full pinned LLP 0120 D6
    contract" and this Plan must carry that pin in its own (0138-only) activation
-   cell — the exact LLP 0120 commit/blob. **The pinned LLP 0137 commit must
-   equal the LLP 0137 revision actually accepted** (multiple historical
-   revisions share the same section heading with different bodies), and the
-   pinned section is additionally identified by a **canonical digest of its
-   heading + body**; acceptance fails if any pin is absent, a named heading does
-   not exist, the commit does not equal the accepted revision, or the section
-   digest mismatches. A validator enforces these checks. This equality-and-digest
-   requirement binds even in the safety-critical 0138-only activation cell.
+   cell — the exact LLP 0120 commit/blob. Pinning has **two mechanically
+   distinct modes**: (i) **dual acceptance** — the pinned LLP 0137 commit must
+   equal the LLP 0137 revision actually accepted; (ii) **0138-only** — since no
+   LLP 0137 revision is accepted in that cell, this Plan's acceptance record
+   explicitly approves and pins a *reviewed* LLP 0137 commit and its "Stock-KMI
+   kernel-module contract" section as **incorporated text**, leaving the rest
+   of LLP 0137 non-operative. In both modes the pinned section is additionally
+   identified by a **canonical digest of its heading + body** (multiple
+   historical revisions share the heading with different bodies), the exact LLP
+   0126 host/serial rule and named LLP 0134 safety sections are pinned, and a
+   validator fails acceptance if any pin is absent, a named heading does not
+   exist, the commit is wrong for the mode, or a section digest mismatches.
 
 The exact host foundation and provisional fallback hardware target are day-7
 deliverables with a default: choose the smallest proven host scaffolding that

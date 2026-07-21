@@ -1204,3 +1204,77 @@ All five load-bearing checks the review targeted pass on the actual text: the ha
 
 - **Fable-family READY on r14** — the third Fable READY (r11, r13, r14), here verifying all five r14 consistency fixes directly and re-checking the factual spine. All four concerns explicitly minor/non-blocking.
 - Convergence to `Review` requires the round-12 Codex verdict on the same r14 revision to also be READY. If it is, r14 is the converged revision and no further edits are made.
+
+## Round 13 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r15, commit `cf45da1` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief as prior rounds plus explicit instruction to verify inline and to check the four r15 consistency properties directly (including that non-operator reproduction is a Required LLP 0120 item and that LLP 0126/0134 contain the named safety sections); independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings; instructed neither to manufacture concerns nor to pass a real defect.
+- **Verdict:** NOT READY (one isolated blocking coherence defect — a stale prose paragraph in LLP 0138 that r15's edit missed)
+
+### Verbatim review
+
+I have completed all verification. The factual spine checks out; I found one material coherence defect. Here is my review.
+
+---
+
+# Independent Review — LLP 0137 (r15) + companion LLP 0138
+
+## 1. Overall assessment
+
+This is a strong, unusually self-aware pair of documents. LLP 0137 does the hard and correct thing: it makes the Android/GKI/stock-KMI dependency *explicit and bounded* instead of letting "mainline-only" quietly coexist with a vendor-module boot path. The Tier 3 fail-closed contract, the contingent (not standing) island authorization, the dated pivot, and the candid "close to structurally foreclosed" budget honesty are all high quality. The factual spine is accurate: I independently verified the stock GKI Kconfig claims, the stage0 fail-open loader, the `DISABLE_MODULE_SIG_PROTECT=1` default, the `bootimg-stockcert-001`/`bootimg-modsigdiag-001` M5 results in LLP 0114, `num_bl_frames` as a command-backlight interpolation counter (LLP 0120 SDE-counter closure), the `console=ttynull` bootargs (LLP 0122), non-operator reproduction as a *Required* LLP 0120 item, all six named LLP 0134 safety sections, and LLP 0126's host-and-serial rule.
+
+However, there is one material internal contradiction in LLP 0138 that reintroduces exactly the false-positive-D6 defect the r13→r15 revision chain fought to eliminate. Because LLP 0138 is designed to be a safety-critical *standalone carrier* in the 0138-only activation cell, a governing-prose statement that records D6 achieved while a Required item is missing is not cosmetic. This blocks READY.
+
+## 2. Strengths (with citations)
+
+- **The Tier 3 seal is technically correct where a weaker draft would be wrong.** The contract requires a *global* autoload seal (`kernel.modules_disabled=1` read-back) and explicitly notes that a process-local `CAP_SYS_MODULE` drop does not stop the kernel servicing `request_module()` via its usermode helper, with a negative test on a real autoload path (0137 lines 369–378). That is the right kernel-level reasoning.
+- **Two independent durable evidence sinks with safe-halt**, justified against the genuinely adverse substrate — I confirmed LLP 0122 lines 172–173 record `console=ttynull` and `qcom_geni_serial.con_enabled=0`, so the demand for a *proven* pre-module sink (0137 lines 482–492) is well-grounded, not boilerplate.
+- **Contingent island authorization + secure-world cancel gate** (0137 lines 217–237, 600–609, 1078–1083): the island apparatus is reviewed now but cannot execute until the two cheap native candidates run and return a non-adverse result, and a TrustZone/firmware localization *cancels* the island outright. This is proportionate and is the correct use of value-of-information.
+- **Budget honesty.** The ~19-person-day aggregate and the explicit statement that Gate A conversion is the expected path and the plan-of-record is native (0137 lines 1136–1154) is rare and valuable candor for a single-operator, deadline-bound decision.
+- **Dual adoption of the Tier 3 contract** (0138 lines 52–70) genuinely closes the 0138-only activation gap so no cell permits unhardened kernel-context vendor-module D6 credit — verified against the activation matrix (0137 lines 958–966).
+- **Global phone-side safety rule** (0137 lines 540–548) correctly pins LLP 0126 + the six enumerated LLP 0134 sections to *every* phone-side action, not just Gate B0; I verified all six sections exist (0134: Claim Rules §436, Atomic Locks §468, Run Capsule §534, Common Safety §556, Destructive Write §985, Stop Conditions §1077).
+
+## 3. Concerns
+
+### C1 — LLP 0138's "completeness tail" prose records `D6 achieved` while a Required item is outstanding, contradicting its own table and LLP 0137 — **material (blocking)**
+
+**Evidence.** LLP 0138 lines 91–97 (inside "Tier 3 stock-KMI fail-closed precondition"):
+
+> "The only residual provisional case is a **completeness tail**: a full-LLP-0120 D6 on the hardened substrate with one documentation item (e.g. non-operator reproduction) not yet captured on 2026-08-19 records `llp0120_outcome = D6 achieved` with a seven-calendar-day tail … This mirrors LLP 0137's outcome decision table so both documents agree."
+
+This is wrong on three counts and is the exact defect r15 claims to have fixed:
+
+1. **It records `llp0120_outcome = D6 achieved`.** But non-operator reproduction is a *Required* LLP 0120 item — I verified LLP 0120 line 50 ("A non-operator can reproduce the demo from the documentation") and line 827 (Interactive Text Input Contract). The whole r15 fix (0137 revision history lines 1420–1427) was that the tail must record the **nonterminal** `d6_candidate_pending_reproduction`, **never** `D6 achieved`, while any Required item is outstanding.
+2. **It contradicts LLP 0138's own disposition table** three sections later (line 303), which correctly says `llp0120_outcome = d6_candidate_pending_reproduction (nonterminal, NOT D6 achieved)`. The document flatly disagrees with itself.
+3. **It contradicts LLP 0137** (reproduction tail, lines 568–580: "**never recorded as D6 achieved** while a Required LLP 0120 item is outstanding"; and outcome decision table, line 1171). So the claim "both documents agree" is now false, and the stale term "completeness tail" and the mischaracterization "one documentation item" both survive in 0138 (line 718 of the same file already uses the corrected "reproduction tail," so 0138 is internally inconsistent in terminology too).
+
+**Why it is material, not minor.** In the 0138-only activation cell, 0137 is inoperative and LLP 0138 is the sole governing carrier. A single operator following 0138's *prose* on 2026-08-19 would record a terminal "D6 achieved" with a Required contract item unmet — precisely the false-positive-D6 outcome the entire r8→r15 chain exists to prevent, at the exact point "where motivated reasoning would do the most damage."
+
+**Resolution criteria.** Rewrite LLP 0138 lines 91–97 to mirror 0137 exactly: rename "completeness tail" → "reproduction tail"; stop calling non-operator reproduction "one documentation item" and name it a Required LLP 0120 item; and record `llp0120_outcome = d6_candidate_pending_reproduction` (nonterminal, NOT D6 achieved), converting to `D6 achieved`/outcome 1 only if reproduction lands within the seven-day tail, else outcome 3. After the edit, 0138's precondition prose, 0138's disposition table (line 303), and 0137's tail + outcome table must be word-consistent.
+
+## 4. Suggestions (non-blocking)
+
+- **S1.** 0137's heading "No 'hardening outstanding' near-miss state exists" is legitimate meta-text explaining a removal, but retaining the phrase invites future confusion with the live machinery. Consider folding it into a one-line revision-history note rather than a standing section heading.
+- **S2.** The enumerated-section phone-side safety pin (six 0134 sections + 0126) lives only in 0137. In the 0138-only cell it relies on 0138's general "LLP 0134 remains authoritative" statement rather than the same enumerated pin. This is probably adequate since LLP 0134 is independently Active, but mirroring the enumerated list into 0138 would make the standalone carrier fully self-sufficient.
+- **S3.** LLP 0016 names *Pink* the primary shipping target, while the lead integration lane is N-CLEAR; the acceptance-time authority note to 0016 is a good moment to reconcile that naming so the "substantive LLP 0016 amendment" lands against current reality.
+
+## 5. Open questions
+
+- The document's own eight open questions are well-chosen; the two that actually gate the go/no-go are Q2 (is the missing frame-done/retire latch reachable from userspace at all, or held behind TrustZone/hypervisor state a vendor island also could not arm?) and Q1 (does a nameable candidate capsule exist below the composer Binder front-end, or is the dependency closure itself proof the approach needs an Android-shaped runtime?). Both are correctly framed as hard gates, not paperwork.
+- Q7 (a lawful second-operator artifact path) is correctly promoted to a hard Gate C dependency; worth confirming at acceptance that outcome 2 is planned as unreachable if no such path exists for this device.
+
+## 6. Readiness verdict
+
+`VERDICT: NOT READY`
+
+The factual spine, safety contract, activation matrix, and decision quality are all sound, and every external citation I checked verifies. But LLP 0138 lines 91–97 still record `llp0120_outcome = D6 achieved` for the reproduction tail while non-operator reproduction — a verified *Required* LLP 0120 item — is outstanding, contradicting LLP 0138's own disposition table, LLP 0137's reproduction tail and outcome table, and the r15 revision-history claim that this was fixed and mirrored. Because LLP 0138 is the safety-critical standalone carrier in the 0138-only cell, this is a material coherence/correctness defect (C1) that reinstates the false-positive-D6 outcome the revision chain exists to prevent. Fixing that one paragraph to match the (already-correct) table and 0137 is the sole blocker; once done, I would expect this to be READY.
+
+### Orchestrator verification notes (round 13)
+
+- **C1 is a real, isolated defect** confirmed by inspection: r15's string-replace on the 0138 precondition paragraph silently failed to match (a line-break difference from the intended `old_string`), so the stale "completeness tail … records `llp0120_outcome = D6 achieved`" prose survived at 0138 lines 91–97 while the disposition table (line ~303) and 0137 were correctly updated. This is the single blocker; everything else in the review is strengths/suggestions. r16 rewrites the paragraph to match.
+- The reviewer verified non-operator reproduction is a Required LLP 0120 item and that all six named LLP 0134 sections + LLP 0126's rule exist — so the global-safety and false-D6 findings rest on confirmed source text.
+- Convergence still requires both families READY on the same revision; r16 fixes C1 and re-runs.

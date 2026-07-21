@@ -71,9 +71,12 @@ under deadline is better served by one coherent artifact than by three
 cross-referencing ones, and the expiring spike machinery is only legible
 against the persistent tier/contract vocabulary it sits in. Extracting the
 persistent core (terminology, tier vocabulary, Tier 3 contract, provenance
-rules) into the standing RFC is a **required, dated close-out action** tied to
-the 2026-08-19 outcome (not a conditional "eventually"); until then it stays
-fused. See the expires-versus-persists note below.
+rules) into the standing RFC is a **required, dated close-out action** —
+owner: Charlie Cheever; due within the reset close-out (by the 2026-08-26
+target Decision at the latest); failure disposition: **this Decision remains
+`Active` and may not be `Tombstoned` until an Accepted carrier has taken every
+persistent obligation**. It is not a conditional "eventually." See the
+expires-versus-persists note below.
 
 What expires versus persists: the spike authorization, admission gates,
 activation matrix, and window machinery **expire on 2026-08-19** (surviving
@@ -366,16 +369,27 @@ sandbox. Every Tier 3 device therefore requires:
   of the separately audited subsystem closures (display, and any USB/input,
   storage, and bootstrap tranches a D6 run needs) plus named Expose helper
   modules; the runtime loaded set must equal that union at the credit boundary,
-  and subsequent kernel autoload is **globally sealed** for the duration of a
-  creditable run, then the set is re-attested at the credit boundary. A
-  process-local `CAP_SYS_MODULE` drop is *not* sufficient — the kernel can
-  still service `request_module()` through its usermode helper — so the seal
-  must set and read back `kernel.modules_disabled=1` (irreversible for the
-  boot) after the approved union is loaded, or use an alternative that provably
-  both disables kernel autoload (e.g. empties `kernel.modprobe`) and removes
-  every explicit loader's authority. The negative suite must test both explicit
-  insertion **and** a real `request_module()`/autoload path on the exact
-  admitted kernel/config. Provide positive and negative fixtures. The current 170-module Nothing closure is a combined
+  and kernel autoload is fail-closed **throughout construction, not only after
+  the union loads** — otherwise a module can trigger `request_module()` while
+  earlier modules initialize. The load transaction is therefore: (1) **before
+  the first admitted insertion**, disable and read back automatic usermode
+  module loading (empty `kernel.modprobe`), retaining only the pinned
+  explicit-fd loader; (2) load and verify the exact union by pinned fd,
+  rejecting `EEXIST` as success unless the already-loaded instance has
+  *separately established identity* (a preloaded same-name module from an
+  ambient helper is not the manifest artifact — name-set equality does not
+  prove in-memory identity); (3) attest parameters and firmware; (4) set and
+  read back `kernel.modules_disabled=1` (irreversible for the boot); (5)
+  re-attest the union at the credit boundary. A process-local `CAP_SYS_MODULE`
+  drop is *not* sufficient. On any **mid-sequence failure**, stop further
+  Expose-triggered insertion, record durable evidence, and immediately reset or
+  safe-halt — explicitly acknowledging that already-loaded kernel code may
+  continue running (workqueues, callbacks) until reset, so "no further vendor
+  execution" means no further *insertion*, with reset the only true stop. The
+  negative suite must test explicit insertion, a preloaded-wrong-artifact/
+  `EEXIST` case, and a real `request_module()`/autoload path **during module
+  initialization** on the exact admitted kernel/config. Provide positive and
+  negative fixtures. The current 170-module Nothing closure is a combined
   display/touch/GPU/etc. set (it includes, for example, `goodix_fp.ko`
   fingerprint support — display-path doc lines 116/173/198) and has not yet
   been reduced this way, so relabeling the same broad set as "audited" without
@@ -486,10 +500,17 @@ unless a host is attached and capturing. The deliverable must therefore
 demonstrate an early negative test in which a pre-module manifest mismatch is
 retrievable *after* the recovery action through a built-in sink — a
 separately verified minimal bootstrap-module tranche sufficient to reach a
-console or `pstore`/`ramoops` region, or a persistent boot-artifact error
-record recoverable without loading the rejected closure. Naming serial/ACM
-and `pstore` as candidate sinks is not the same as proving one works before
-the broad closure loads; the proof is required.
+console or `pstore`/`ramoops` region, or a persistent error record recoverable
+without loading the rejected closure. **Qualification runs may not write
+boot-chain partitions:** any persistent or raw sink must first satisfy LLP
+0138 Workstream B items 1–11 and the imported LLP 0134 destructive-write
+rules, and the preferred design is a proven ramoops configuration plus an
+ordinary predeclared data/rootfs record — ramoops alone is not assumed, since
+LLP 0122 shows prior ramoops retrieval returned zero files and one malformed
+persistent path reached an EDL-only state, so post-recovery retrieval of **two
+genuinely independent** sinks must be demonstrated. Naming serial/ACM and
+`pstore` as candidate sinks is not the same as proving they work before the
+broad closure loads; the proof is required.
 
 **If the Tier 3 deliverable itself misses 2026-08-05** with no qualifying full
 LLP 0120 D6 recorded, the default mirrors the Gate A conversion pattern: no
@@ -698,8 +719,13 @@ succeeded under B0 authority.
 
 **Gate B1 — authorization for creditable device execution.** Additionally:
 
-12. The mediating broker described below is in place and demonstrated to fail
-    closed on an undeclared operation, alongside the minimum profile.
+12. The mediating broker's **enforcing stage 2** is active (not merely stage 1,
+    which rejects undeclared operations but defers value/range checking): every
+    Gate B1 and Gate C run must enforce values, ranges, transition ordering,
+    dwell, brightness, refresh, timeout, and retry limits, with the
+    corresponding negative tests, **before vendor code affects the physical
+    device**. Stage 1 is limited to stock-side trace compilation and tightly
+    bounded Gate B0 non-credit reconnaissance.
 
 **Gate C — authorization to count D6 success.** Additionally:
 
@@ -971,9 +997,11 @@ Decision) and nothing here survives as a standing vendor-execution permission
 after the window closes: after 2026-08-19, vendor-island execution requires an
 **Accepted successor Decision** — an informal outcome record cannot extend it —
 and any successor that authorizes *continued* island execution (rather than
-another expressly finite, self-expiring experiment) must be accompanied by an
-Accepted standing-architecture RFC and the per-device Decision that LLP
-0059/0089 require.
+another expressly finite, self-expiring experiment) must be accompanied by the
+Accepted standing-architecture RFC that LLP 0059/0089 require **plus the
+per-device Decision that this Decision requires** (0059/0089 mandate explicit
+boundaries, measurements, and the RFC, not a formal per-device Decision — that
+stricter requirement is this Decision's own).
 After the 2026-08-19 outcome is recorded, this Decision itself is appended
 with the outcome and then marked `Superseded` or `Tombstoned` per the
 close-out, or kept `Active` only if it retains ongoing obligations that will
@@ -1172,7 +1200,7 @@ obligation under 0137-only / late dual acceptance) do the rows below apply.
 | Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
 | Display works but full LLP 0120 D6 not met | Partial demo recorded and intentionally descoped | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
 | Native candidates localize blocker to secure-world/firmware | (per lane state) | island cancelled | n/a | Island cancelled outright; **Outcome 3** unless a native D6 independently lands |
-| Nothing qualifying D6 by 2026-08-19 | all native lanes hard-walled / partial / 0120 superseded | none creditable | n/a | **Outcome 3**; host schedule-driving |
+| No qualifying D6 on Nothing by 2026-08-19 | all native lanes hard-walled / partial / 0120 superseded | none creditable | n/a | **Outcome 3**; host schedule-driving |
 
 On **2026-08-19**, record exactly one outcome (elaborated below):
 
@@ -1417,6 +1445,34 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r16):** revised after round 13 of dual-model review (both
+  reviewers NOT READY; artifacts in `llp/reviews/`). Both caught the same
+  blocker — a stale LLP 0138 precondition paragraph that r15's string-replace
+  silently missed, still recording `llp0120_outcome = D6 achieved` for the
+  reproduction tail; r16 rewrites it to the nonterminal
+  `d6_candidate_pending_reproduction` wording, consistent with 0138's table and
+  0137. Codex found three more blocking items, all fixed: (2) the 0138-only
+  pin-equality was unsatisfiable (no accepted 0137 in that cell) — r16 defines
+  two pin modes (dual-acceptance equals the accepted 0137; 0138-only approves
+  and pins a *reviewed* 0137 section/blob as incorporated text); (3) the Tier 3
+  load transaction is now fail-closed *throughout construction* — autoload is
+  disabled+read-back before the first insertion (only the pinned explicit-fd
+  loader remains), `EEXIST` is rejected unless the loaded instance's identity is
+  separately established, `modules_disabled=1` follows the verified union, a
+  mid-sequence failure stops further insertion + records + resets while
+  acknowledging already-loaded kernel code runs until reset, and the negative
+  suite adds preloaded-wrong-artifact/`EEXIST` and `request_module()`-during-init
+  cases; (4) Gate B1/C now unambiguously require the broker's enforcing stage 2
+  (values/ranges/ordering/dwell/etc.) before vendor code affects the device,
+  with stage 1 limited to stock-side compilation and Gate B0 reconnaissance.
+  Materials: the evidence-sink rule forbids boot-chain writes in qualification
+  (must satisfy 0138 WS-B 1–11 + 0134 destructive-write; two proven sinks, not
+  assumed ramoops); the outcome-table failure row reads "No qualifying D6 on
+  Nothing"; the standing-RFC extraction gets an owner/date and a
+  stay-Active-until-carrier failure disposition; the 0138 checklist pins the LLP
+  0126/0134 safety sections; and the per-device Decision attribution is
+  corrected (0059/0089 require the RFC; the per-device Decision is this
+  Decision's own stricter rule).
 - **2026-07-21 (r15):** revised after round 12 of dual-model review (Codex NOT
   READY, Fable READY; artifacts in `llp/reviews/`). Fixed Codex's two blocking
   items. The reproduction tail no longer records `llp0120_outcome = D6
