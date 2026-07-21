@@ -200,6 +200,28 @@ allowing a specific Android-derived dependency to unblock a specific device.
 It also permits product work to proceed on host and mainline-friendly targets
 without waiting for the phone. This is the proposed decision.
 
+### Option C-minus: Authorize native work now, defer the island apparatus
+
+A lighter variant of Option C: accept the substrate legalization, the Tier 3
+contract, the dated pivot, and the two native candidates (bus-side
+observation, instrumented-stockcert oracle) now, but **do not** pre-authorize
+the island-specific apparatus (Gates B0–C execution, broker stages 2–3,
+authority-matrix execution) — defer it to a successor Decision written only if
+the native candidates fail to localize the blocker to secure-world/firmware.
+This is a real alternative and its instinct is correct: the island apparatus
+is heavy and the spike is expected to convert. **This Decision adopts a
+contingent form of it rather than the full standing authorization** (see the
+Decision section's "Contingent island authorization"): the apparatus is
+written and reviewed now, but its *execution* does not open until the native
+candidates have run and returned a non-adverse result. That captures
+C-minus's proportionality benefit (no vendor execution is authorized on a
+blocker the cheap disproof would have killed) while keeping C's benefit (the
+reviewed apparatus exists, so a favorable native result does not then wait on
+a fresh multi-round Decision inside an already-short window). Pure C-minus is
+rejected only in that last respect: writing the apparatus now costs review
+time already largely spent, and deferring it entirely would mean a favorable
+disproof result arrives with no authorized path to act on before 2026-08-19.
+
 ### Option D: Pivot away from Nothing immediately
 
 This avoids adding a vendor island and may be the right final result. It is not
@@ -209,21 +231,6 @@ evidence. A final bounded attempt has positive expected value **conditional on
 a concrete candidate capsule existing** — the Gate A conversion date below
 makes that condition self-enforcing; an unbounded attempt does not have
 positive expected value either way.
-
-**Why authorize the full apparatus if the spike is expected to convert?**
-Because the value of authorizing it now is mostly not the spike. The gates,
-broker, and authority matrix are the *disproof* machinery: they let the two
-prioritized native candidates (bus-side observation, stockcert oracle) run
-first and, if they localize the blocker to secure-world/firmware, cancel the
-island outright with the decision already made — no renegotiation under
-deadline. The broker's record-first trace oracle and the stockcert oracle
-have native-migration value that survives outcome 3 entirely. And
-pre-authorizing the island now, with a self-converting slot, permanently
-closes the "we never really tried the island" reopening argument at a cost
-bounded by the conversion date. That bundle — cheap disproof, reusable native
-tooling, and a closed reopening argument — is worth the pre-authorization even
-at the near-zero spike probability the budget honesty concedes. This is the
-positive value-of-information case; Option D would forgo it.
 
 ## Decision
 
@@ -480,6 +487,17 @@ owner-signed execution-rights determination (for modules and firmware)
 not get the looser "rights only for credit" rule that would otherwise read
 into the lab exception.
 
+**Contingent island authorization.** The gates below are written and reviewed
+now, but the island's *execution* authorization is contingent, not standing.
+No Gate B0 vendor execution may open until **both** native candidates
+(bus-side observation and instrumented-stockcert oracle) have run and their
+pre-registered result does **not** localize the missing operation to
+secure-world/firmware. If it does, the island slot is cancelled outright (per
+the native-candidate gate) and the apparatus never activates. This is the
+adopted contingent form of Option C-minus: the reviewed machinery exists so a
+favorable disproof result has an authorized path to act on before 2026-08-19,
+but it stays dormant unless the cheap native disproof clears it.
+
 **Gate A — authorization to build (static only).** All of the following must be
 true before island integration work begins:
 
@@ -711,12 +729,13 @@ evidence-backed preference**: the vendor component would establish the missing
 hardware state (panel/video kickoff arming), then exit or relinquish DRM
 authority to Expose's native path, whose atomic commits are already accepted.
 The recorded evidence is adverse to the naïve version — latched display state
-releases when the committing DRM fd closes. Per **LLP 0120's D3 run log**:
-run 104's parent observed the state drop after its child exited (the
-display-path doc's summary describes 103/104 only as all-plane pre-null
-pruning; the drop observation is in LLP 0120's record), runs 121 and 122
-confirmed release after fd close, and run 105 is the held-open control where
-same-fd state persisted. The spike must therefore predeclare a
+releases when the committing DRM fd closes. Per **LLP 0120's D3 run log** (all
+Clear-lane, since 0120 reuses run numbers across lanes): Clear run 104's
+parent observed the state drop after its child exited (the display-path doc's
+summary describes 103/104 only as all-plane pre-null pruning; the drop
+observation is in LLP 0120's record), Clear runs 121 and 122 confirmed release
+after fd close, and Clear run 105 is the held-open control where same-fd state
+persisted. The spike must therefore predeclare a
 **handoff-survival preflight** — with the broker holding the fd throughout,
 does armed state survive an in-broker permission transition from vendor
 operations to native commits, vendor exit, preserved frame progress, and
@@ -957,9 +976,28 @@ and the expected actual in-window device work is Tier 3 hardening plus the
 two native candidates above. This is stated so the accepting authority binds
 the window knowing it. Bench-only prerequisites (host implementation,
 fixtures, broker stage one, manifest curation) require no new authority and
-may begin before acceptance to improve those odds.
+may begin before acceptance to improve those odds. Stated positively, the
+**expected in-window plan of record is native**: Tier 3 hardening, the two
+oracles (bus-side, stockcert), and a possible subsequent Expose-PID-1 native
+replay — with the island apparatus authorized-but-contingent behind them.
 
-On **2026-08-19**, record exactly one outcome:
+**Outcome decision table (authoritative execution surface).** The prose in
+this section and the activation matrix elaborate the reasoning; when recording
+the 2026-08-19 outcome, this table is followed mechanically and the
+pre-registered outcome record is structured as exactly these fields. Read
+top-to-bottom; the first matching row governs.
+
+| Observable facts on 2026-08-19 | `llp0120_outcome` | `substrate_disposition` | `hardening_status` | Recorded outcome + obligations |
+| --- | --- | --- | --- | --- |
+| Neither 0137 nor 0138 Accepted by 2026-07-27 | — | — | — | Decision inoperative; existing guidance governs; tombstone per activation matrix |
+| Full LLP 0120 D6 met natively, Tier 3 hardening met | D6 achieved | Expose-native-userspace | met | **Outcome 1**; Nothing stays primary bootstrap; pre-Bar-A, 2026-09-02 successor for bars |
+| Full LLP 0120 D6 met natively, Tier 3 hardening outstanding | D6 achieved | Expose-native-userspace | outstanding | **Provisional (near-miss)**; 7-day tail → outcome 1 if hardening lands+revalidates, else outcome 3; host schedule-driving now |
+| Full LLP 0120 D6 met via compliant island (dual-accepted, Gate C passed, 2nd-operator path exists) | D6 achieved | compliant-island | met | **Outcome 2**; Nothing bootstrap-only; same scheduling as outcome 3; substantive 0016/0059/0091 amendment |
+| Display works but full LLP 0120 D6 not met | Partial demo recorded and intentionally descoped | none creditable | n/a | **Outcome 3**; host schedule-driving; 2026-08-26 target-or-host Decision |
+| Native candidates localize blocker to secure-world/firmware | (per lane state) | island cancelled | n/a | Island cancelled outright; **Outcome 3** unless a native D6 independently lands |
+| Nothing qualifying D6 by 2026-08-19 | all native lanes hard-walled / partial / 0120 superseded | none creditable | n/a | **Outcome 3**; host schedule-driving |
+
+On **2026-08-19**, record exactly one outcome (elaborated below):
 
 1. **Expose-native-userspace D6 succeeds.** The path may still use Tier 3 GKI
    and stock-KMI modules, provided the Tier 3 fail-closed precondition is met
@@ -1197,6 +1235,22 @@ remains Draft.
 
 ## Revision history
 
+- **2026-07-20 (r9):** revised after round 7 of dual-model review (artifacts in
+  `llp/reviews/`). Both round-7 reviewers found the factual spine accurate and
+  no unclosed safety gap; the remaining items were decision-quality. Addressed
+  the proportionality concern by adding **Option C-minus** to Options
+  considered and adopting a **contingent island authorization**: the island
+  apparatus is written/reviewed now but its execution does not open until the
+  two native candidates run and return a non-adverse (not secure-world/
+  firmware) result, so no vendor execution is authorized on a blocker the
+  cheap disproof would have killed. Added the **outcome decision table** as the
+  authoritative, mechanically-followed execution surface for the 2026-08-19
+  record (structured as the pre-registered outcome record's fields), reducing
+  the single-operator close-out to a table lookup. Lane-qualified the fd-close
+  run citations (Clear runs 104/105/121/122, since LLP 0120 reuses run numbers
+  across lanes). Stated the expected native plan-of-record explicitly. Minor:
+  the stockcert `MODULE_SIG_PROTECT` coverage question is flagged as a
+  pre-acceptance bench item.
 - **2026-07-20 (r8):** revised after round 6 of dual-model review (artifacts in
   `llp/reviews/`). Fixed the false-positive D6 semantics: the near-miss clause
   now triggers only when the full pinned LLP 0120 contract is met except the
