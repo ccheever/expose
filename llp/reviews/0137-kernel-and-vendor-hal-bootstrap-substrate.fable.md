@@ -1427,3 +1427,77 @@ All four charged consistency points are correctly implemented in both documents'
 - **Fable-family READY on r17** — fifth Fable READY (r11/r13/r14/r16/r17), verifying all four r17 fixes directly in prose and tables and re-checking the factual spine; no blocking or material concern.
 - C1 is a real but minor wording seam (0138 Success-criteria block does not restate the reproduction-tail exception that its own governing Outcomes section grants); recorded as non-blocking residue to fold in with any final polish.
 - Convergence to `Review` requires the round-15 Codex verdict on the same r17 to also be READY.
+
+## Round 16 — 2026-07-21
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose agent, model `claude-fable-5`), new context, spawned from the orchestrating `llp-super-refine` session; session-inherited reasoning effort; instructed to verify inline and not delegate.
+- **Date:** 2026-07-21
+- **Revision under review:** `llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md` r18, commit `1f679be` (with co-revised LLP 0138)
+- **Redaction:** none — repository read directly; nothing sent off-machine
+- **Method:** same brief plus explicit instruction to verify inline and to check the three r18 consistency fixes directly; independence rule forbidding `llp/reviews/0137-*`; not shown any prior round's findings; included the LLP 0005 readiness calibration.
+- **Verdict:** **READY** (one cosmetic non-blocking minor)
+
+### Verbatim review
+
+I have now read both documents in full and verified the load-bearing claims against the source LLPs. My verification results:
+
+- **LLP 0114** (lines 528–548): `bootimg-stockcert-001` preserved `CONFIG_MODULE_SIG_PROTECT=y`, 89 stock `system_dlkm` modules `sig_ok=1`, vendor modules still `sig_ok=0` but load; `bootimg-modsigdiag-001` is the instrumentation vehicle. Matches 0137's candidate (b) and Tier 3 contract exactly.
+- **LLP 0122** (lines 172–173, 402, 432): `console=ttynull`, `qcom_geni_serial.con_enabled=0`; ramoops retrieval returned zero files; one malformed path reached EDL-only. Matches 0137's adverse-sink argument.
+- **Display-path doc**: `dsi_display0=…rm69260…` selector loss selected the wrong panel (Silver 024); `goodix_fp.ko` present in the module set; `num_bl_frames` stays 0. Matches.
+- **LLP 0089** (line 186): "Reference: native-only for critical subsystems" — verbatim match to 0137's preserved rule.
+- **LLP 0059** (lines 279–285, 317–320, 186): GKI "likely wrong," per-SoC recommended; tier definitions; native-first with compat-behind-RFC. Matches.
+- **LLP 0120** (line 50): non-operator reproduction is Required item 9; fd-close release runs match.
+- **LLP 0136** (lines 271–273 disjunctive work gate; line 700 conjunctive fallback-decision gate): both gates exist as 0137 describes.
+- **LLP 0016** (line 30, Active): "primary bring-up and shipping target" — verbatim.
+- **LLP 0118** (line 186): "Use four buckets" provenance classes — matches.
+- **LLP 0001** (line 138 ~800-line split; lines 104–113 skip-review): matches.
+- **LLP 0117, 0133**: Fairphone/OnePlus/Sony framing and the three reopening triggers match verbatim.
+
+The factual spine is accurate. Below is my review.
+
+---
+
+1. **Overall assessment**
+
+LLP 0137 (with its companion Plan 0138) is a strong, unusually rigorous piece of decision-making. It takes a genuinely hard and emotionally loaded situation — months of native display work on the Nothing 4a Pro that has not produced stable scanout — and converts an undated, trigger-based drift ("one more probe") into a dated, opportunity-cost decision with a mechanical outcome surface. The central moves are sound: (1) separate product architecture from a replaceable bootstrap substrate; (2) legalize what the repo is *actually* doing (GKI + stock-KMI modules) instead of pretending mainline-only; (3) put a fail-closed safety contract around kernel-context vendor code that today boots fail-open; and (4) time-box a single, contingent vendor-island spike behind two cheap native disproofs. The self-aware "this spike is close to structurally foreclosed as written; outcome 3 is the anticipated default" framing is exactly the right honesty for a single-operator project under deadline.
+
+The three r18-targeted consistency items all check out. The reproduction tail is native-only in both documents' prose and (with one cosmetic exception noted below) their tables; the stockcert oracle's full safety conditions are inlined into 0138's 0138-only cell; Gate B0 is correctly defined as the first vendor-island-*userspace* execution with the stockcert run reclassified as kernel-context vendor execution under a bounded pre-B0 `runtime_mutation` exception; and EEXIST-fatal-on-creditable-boots plus the write-sealed-memfd load are present. I found no residual "no vendor execution under Expose at all" contradiction — the surviving instance (0137 line 621) is correctly scoped to vendor-island userspace.
+
+The dominant real cost is size and legibility: 1877 lines mixing Decision/Spec/Plan material. The document confronts this head-on and makes a defensible (if debatable) call to stay whole for single-operator cognitive load, with a dated, non-tombstonable extraction obligation. That is a reasonably-rejected structural preference, not a material defect.
+
+2. **Strengths** (with citations)
+
+- **The Tier 3 fail-closed load transaction is genuinely well-engineered.** The construction-time (not just post-load) autoload seal, the pre-first-insertion `kernel.modprobe` disable+read-back retaining only the pinned explicit-fd loader, EEXIST-fatal reasoning ("neither `/sys/module/<name>` nor name-set equality can prove the loaded instance's bytes/arguments"), the `request_module()`-during-init negative test, and the explicit acknowledgment that already-loaded kernel code keeps running until reset (0137 §Stock-KMI, lines ~370–396) show real systems understanding of the threat model, correctly grounded against the established fail-open loader and `DISABLE_MODULE_SIG_PROTECT=1` defaults.
+- **The circular-conformance problem is cleanly solved** by staging admission A → B0 → B1 → C, with the executed brokerability proof living in B0 (vendor execution) rather than A (static). Gate A remains static except the honestly-carved item-8 requalification, which is correctly routed through the Tier 3 contract and its rights determination (lines 619–630, 646–648).
+- **The no-bypass DRM broker topology** (broker holds every real primary/lease fd for its lifetime, island never receives a real fd by open/inherit/`SCM_RIGHTS`, "handoff" = in-broker permission change, broker death fails closed) plus deep-copy-before-validate for TOCTOU (lines 820–842) is a correct answer to a subtle problem, and the doc correctly notes that seccomp/device-node filtering cannot validate nested `DRM_IOCTL_MODE_ATOMIC` object graphs.
+- **The contingent island authorization (Option C-minus adaptation)** is the right proportionality call: the apparatus is reviewed now but its execution stays dormant unless the two cheap native disproofs clear it, and an adverse secure-world/firmware localization *cancels* the island outright rather than converting it (lines 632–641, 1126–1133). This is honest expected-value reasoning.
+- **Factual discipline.** Every load-bearing external claim I checked is pinned to a real run ID or config line, and the acceptance bundle requires committing the stock config lines/digest, display-decision blob, and waiver run IDs into the repo (lines 1082–1090) so the factual spine does not rest on un-pinned local artifacts. The `num_bl_frames`-is-not-a-scanout-counter caveat (lines 972–977) is a good instance of not reusing a discredited invariant.
+- **Cross-document carrier robustness.** The Tier 3 contract binds in all four activation cells, with 0138 independently adopting the pinned contract so the 0137-not-accepted / 0138-accepted cell cannot permit unhardened kernel-context D6 credit, and tombstone guards on both sides prevent orphaning the persistent obligations (0137 lines 529–541, 1031–1038; 0138 lines 52–70, 719–723).
+
+3. **Concerns**
+
+- **[minor] Malformed table row in 0138's terminal-outcome table.** 0138's disposition table (lines 320–328) is declared two-column ("| Substrate disposition | Compatible LLP 0120 outcome |"), but the compliant-island row (line 325) carries five pipe-delimited cells: `| Compliant-island D6 … not complete by 2026-08-19 | not D6 (no tail …) | — | — | **Outcome 3** |`. This is a copy-paste artifact from 0137's five-column outcome decision table. *Evidence:* line 325 vs. the two-cell rows 322/326/327/328. *Impact:* rendering-only — the meaning (island D6 without reproduction by 2026-08-19 = outcome 3, no tail) is correct, is stated correctly in the prose above (0138 lines 106–112), and 0138 explicitly defers the authoritative field-recording to 0137's outcome decision table (0138 lines 330–332). *Resolution criteria:* delete the trailing `| — | — | **Outcome 3**` so the row reads as two columns. Non-blocking because it is cosmetic and the governing surface is elsewhere.
+
+I found no blocking or material correctness, coherence, feasibility, or safety concern. In particular, I specifically checked and cleared: the native-vs-island tail split (consistent in both prose bodies and in 0137's authoritative outcome table rows 1221–1226); the `hardening_status = n/a-or-met` generalization for the native pending-reproduction row (0137 line 1221, 0138 line 324 agree); the stockcert reclassification (no unscoped "no vendor execution" contradiction survives); and EEXIST/memfd (present and correctly reasoned).
+
+4. **Suggestions** (non-blocking)
+
+- Beyond the single broken row, 0138's disposition table mixes information density across rows. Consider normalizing it to the same three-field shape 0137 uses, or explicitly labeling it "summary — see 0137 outcome decision table for the authoritative fields."
+- The 0118 citation calls them "four provenance classes"; 0118 phrases the four as *buckets* (line 186) distinct from the five *walls* (line 13). A parenthetical "(0118's four redistribution buckets, not its five walls)" would preempt confusion.
+- Consider stating the single most likely *actual* in-window sequence (Tier 3 hardening → stockcert oracle preflight → bus-side observation → possible native replay) even more prominently at the top of the Decision, since that is the realistic plan of record and the island is contingent.
+
+5. **Open questions**
+
+The document's own eight open questions are the right ones and are correctly gated (capsule blocks Gate A; second-operator path is a hard Gate C dependency for outcome 2). The two I would most want answered *before* spending window days are (5) stockcert `MODULE_SIG_PROTECT=y` coverage of the full D6 closure plus Expose helper modules — testable before the window opens and should be run first — and (7) whether a second operator can lawfully obtain the artifacts at all, since a negative there makes outcome 2 unreachable regardless of engineering success.
+
+6. **Readiness verdict**
+
+VERDICT: READY
+
+I verified the factual spine against every cited source and it holds; the three r18-targeted consistency items (native-only reproduction tail in prose and tables, stockcert conditions inlined into 0138's 0138-only cell with Gate B0 correctly defined as first vendor-island-userspace execution, EEXIST-fatal + write-sealed-memfd) are all correctly and consistently resolved across both documents. The only defect I found is a single cosmetic table-row column mismatch in 0138 (line 325) whose meaning is correct, is stated correctly in the surrounding prose, and is not the authoritative recording surface — a non-blocking minor. The document's size and mixed type are acknowledged and rest on a reasonably-rejected structural preference with a dated, enforced extraction obligation, which under LLP 0005/0001 is not a material blocker. No unresolved material correctness, coherence, feasibility, safety, or decision-quality concern remains.
+
+### Orchestrator verification notes (round 16)
+
+- **Fable-family READY on r18**, verifying all three r18 fixes directly and re-checking the factual spine. The single finding is a cosmetic 2-vs-5-column table-row mismatch in 0138 (introduced by r18's row replacement using 0137's 5-column format), explicitly non-blocking; it will be corrected as trivial editorial cleanup.
+- Convergence to `Review` requires the round-16 Codex verdict on the same r18 to also be READY.

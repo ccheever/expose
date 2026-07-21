@@ -192,7 +192,7 @@ This reset does not redefine existing contracts:
 The reset is complete only when all of the following are recorded. **One
 explicit exception to "a terminal LLP 0120 result by 2026-08-19":** the
 reproduction tail records the nonterminal `d6_candidate_pending_reproduction`
-state on 2026-08-19 and resolves to a terminal outcome (1/2 or 3) by 2026-08-26;
+state on 2026-08-19 and resolves to a terminal outcome (1 or 3, native-only) by 2026-08-26;
 host execution is schedule-driving from 2026-08-19 regardless.
 
 1. D6 has one explicit LLP 0120 terminal outcome and one substrate disposition,
@@ -322,7 +322,7 @@ disposition" was too narrow and is corrected here.)
 | Expose-native-userspace D6 | D6 achieved |
 | Full LLP 0120 D6 met natively on Tier 1/2 (no stock-KMI) | `llp0120_outcome` = **D6 achieved**; `substrate_disposition` = Expose-native-userspace; `hardening_status` = **n/a** |
 | Every Required LLP 0120 item met on a **native** substrate (Tier 1/2 or hardened Tier 3) except non-operator reproduction | `llp0120_outcome` = **`d6_candidate_pending_reproduction`** (nonterminal, NOT D6 achieved); `substrate_disposition` = Expose-native-userspace; `hardening_status` = `n/a` (Tier 1/2) or `met` (Tier 3). 7-day reproduction tail (native only) → `D6 achieved`/**outcome 1** if reproduction lands, else outcome 3 |
-| Compliant-island D6 with non-operator reproduction not complete by 2026-08-19 | not D6 (no tail — island reproduction after 2026-08-19 needs an Accepted successor Decision) | — | — | **Outcome 3** |
+| Compliant-island D6 with non-operator reproduction not complete by 2026-08-19 | Not D6 — no tail (island reproduction after 2026-08-19 needs an Accepted successor Decision); **outcome 3** |
 | Compliant isolated-compatibility D6 after dual acceptance | D6 achieved, with the compatibility dependency stated prominently |
 | Neither admitted substrate succeeds after dual acceptance | All permitted lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence |
 | Native-only budget closes without D6 because LLP 0137 was not activated | All permitted native lanes hard-walled, intentional partial demo, or Plan superseded, according to the evidence; this makes no claim about compatibility feasibility |
@@ -752,7 +752,7 @@ After LLP 0001 review artifacts are received and before changing this Plan from
    the rest of LLP 0137 non-operative. The pinned section's canonical digest
    **must equal the digest of the complete current contract** (the one carrying
    the construction-time fail-closed load transaction — pre-first-insertion
-   autoload disable/read-back, unidentified-`EEXIST` rejection, mid-sequence
+   autoload disable/read-back, every-`EEXIST`-fatal-on-creditable-boot, mid-sequence
    safe-halt, and the `request_module()`-during-init negative test); pinning
    an *earlier* reviewed revision with a weaker section digest fails
    acceptance, so a superseded contract can never be silently incorporated. In both modes the pinned section is additionally

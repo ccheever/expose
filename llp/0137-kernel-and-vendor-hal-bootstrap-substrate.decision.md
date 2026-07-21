@@ -55,9 +55,13 @@ LLP 0059 states that a general per-subsystem compatibility layer "would warrant
 its own architectural RFC" and LLP 0089 makes codification conditional on
 compat proving viable; this Decision agrees — promoting this
 material to standing architecture requires that RFC under the LLP 0001 process
-(and an explicit amendment to LLP 0059/0089). LLP 0059/0089 require explicit
-boundaries, measurements, and a standing RFC; the formal **per-device
-Decision** requirement is this Decision's own stricter rule, not theirs.
+(and an explicit amendment to LLP 0059/0089). LLP 0059 (a Draft Plan) says such
+a strategy would *warrant* an RFC and LLP 0089 (Draft Research) *conditions*
+formalization on bounded compat proving viable — as Draft documents they call
+for it rather than imposing an Accepted mandate; **this Decision makes the RFC
+a binding successor precondition on its own authority.** The formal
+**per-device Decision** requirement is likewise this Decision's own stricter
+rule, not 0059/0089's.
 Reusing a vendor island elsewhere requires its own Decision. Writing that RFC is named follow-up work,
 not something this Decision performs. Reviewers have repeatedly noted that this document mixes
 Decision, Spec, and Plan material and exceeds LLP 0001's ~800-line split
@@ -460,7 +464,7 @@ manifest-build time; a defined pre-load identity tuple (kernel
 source/config/compiler/KMI identity, boot slot and boot-chain identity,
 module and firmware hashes, load order); manifest verification before module
 loading; fail-closed abort on manifest mismatch or allowlisted-module load
-failure, where "abort" means no further module or vendor execution, durable
+failure, where "abort" means no further insertion or vendor-userspace launch (already-loaded kernel code may run until reset), followed immediately by reset or safe-halt, durable
 failure evidence written before recovery action, and bounded return to
 fastboot or recovery. Because a single pre-module sink can itself fail, the
 contract requires **two independent durable evidence paths** (for example a
@@ -573,9 +577,19 @@ Requirements, Common Safety Rules, Destructive Write Policy, and Stop
 Conditions**, not only the Gate B0 subset. Because LLP 0134's Run Capsule
 Requirements delegate their base fields to LLP 0130 §Run Capsules and
 `docs/run-capsule.template.yaml`, those are **pinned transitively** in the
-acceptance manifest. This global import binds in every activation cell
-(including 0137-accepted / 0138-not, where LLP 0138's own import does not
-apply). Any exception must be named explicitly.
+acceptance manifest. **This Decision also independently adopts and
+acceptance-pins LLP 0138 Workstream B items 1–11** (the general Stage0 runner
+safety gate — parser overflow/argument-overflow rejection, fail-fast on
+command failure, host-side recipe validation, risk classification,
+destination/byte-range allowlists, and the bundle-manifest binding) as a hard
+precondition for *every* new `runtime_mutation`, persistent-write, raw-write,
+qualification, or D6-candidate phone payload — because in the 0137-accepted /
+0138-not cell LLP 0138's own freeze is non-operative and LLP 0126/0134 do not
+supply those parser/execution protections (the current recipe runner uses a
+1024-byte line buffer, caps at 32 arguments, and continues after command
+failure). This global import binds in every activation cell. Any exception
+must be named explicitly and must use a dedicated, host-validated harness, not
+the unrestricted recipe runner.
 
 **Priority when deliverables collide:** LLP 0138's Stage0 safety gate and
 this Tier 3 hardening outrank Gate A island prerequisites, and the host
@@ -1005,13 +1019,19 @@ distinguish "the spike failed" from "the spike never had time to run."
 
 **Activation matrix.** What each acceptance combination authorizes:
 
+The rows are **temporally exhaustive and mutually exclusive**; the cutoff
+instants are `2026-07-27T23:59:59` and `2026-08-19T23:59:59`, both **America/
+Los_Angeles** (the project owner's timezone). Read top-to-bottom; the first
+matching row governs.
+
 | 0137 | 0138 | Effect |
 | --- | --- | --- |
 | Accepted by 2026-07-27 | Accepted by 2026-07-27 | Full effect: Tier 2/3 rules govern the Nothing lane, the one display-island spike is admissible through the gates above, and the 2026-08-19 outcome and pivot below bind |
-| Accepted | Not accepted | This Decision's tier declarations, Tier 3 contract, and terminology govern, **and the native-only 2026-08-19 outcome-recording obligation binds** (outcome 1 or outcome 3; no vendor-island execution). This prevents 0138's non-acceptance from restoring the undated drift this Decision exists to end |
-| Not accepted | Accepted | LLP 0138's native-only closure rules govern; no vendor-island execution. LLP 0138 now **independently adopts** the Tier 3 fail-closed precondition (its "Tier 3 stock-KMI fail-closed precondition" section), so this cell no longer allows unhardened kernel-context vendor-module D6 credit |
-| Both accepted, but after 2026-07-27 | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move. Note: late acceptance of LLP 0138 first requires revising 0138's own miss-the-deadline tombstone rule |
-| Neither | — | Existing Accepted and Active guidance remains authoritative; this Draft cannot make its own non-acceptance binding. If this Decision misses acceptance, mark it `Tombstoned` as deferred or rejected, mirroring LLP 0138's rule |
+| Accepted ≤ 2026-08-19 | Not accepted | This Decision's tier declarations, Tier 3 contract, and terminology govern, **and the native-only 2026-08-19 outcome-recording obligation binds** (outcome 1 or outcome 3; no vendor-island execution). This prevents 0138's non-acceptance from restoring the undated drift this Decision exists to end |
+| Not accepted | Accepted ≤ 2026-08-19 | LLP 0138's native-only closure rules govern; no vendor-island execution. LLP 0138 **independently adopts** the Tier 3 fail-closed precondition (its "Tier 3 stock-KMI fail-closed precondition" section), so this cell no longer allows unhardened kernel-context vendor-module D6 credit |
+| Both accepted, after 2026-07-27 but ≤ 2026-08-19 | — | Row 2 semantics: the native-only 2026-08-19 outcome-recording obligation binds; **the island spike slot is forfeit** (no vendor-island execution or D6 credit); the window end does not move. Late acceptance of LLP 0138 first requires revising 0138's own miss-the-deadline tombstone rule |
+| Either or both accepted **after 2026-08-19** | — | **No operational effect** — the window has already closed; the accepted document is instead marked `Tombstoned` (moved to `llp/tombstones/`), because a bootstrap-window Decision cannot bind a window that no longer exists |
+| Neither ever accepted | — | Existing Accepted and Active guidance remains authoritative; this Draft cannot make its own non-acceptance binding. If this Decision misses acceptance, mark it `Tombstoned` as deferred or rejected, mirroring LLP 0138's rule |
 
 The dual-acceptance condition scopes **only the single display spike and the
 2026-08-19 gate**. It does not pre-authorize future islands (each needs its own
@@ -1228,7 +1248,7 @@ obligation under 0137-only / late dual acceptance) do the rows below apply.
 On **2026-08-19**, record exactly one outcome (elaborated below). The single
 **explicit exception** to "one terminal outcome by 2026-08-19" is the
 reproduction tail: it records the nonterminal `d6_candidate_pending_reproduction`
-provisional state on 2026-08-19 and resolves to a terminal outcome (1/2 or 3) by
+provisional state on 2026-08-19 and resolves to a terminal outcome (1 or 3, native-only) by
 **2026-08-26** — the same date the outcome-3 target-or-host Decision is due, so
 the two are recorded together if both apply. Host execution is schedule-driving
 from 2026-08-19 regardless.
@@ -1474,6 +1494,25 @@ notes above, those documents are not revised while this Decision remains Draft.
 
 ## Revision history
 
+- **2026-07-21 (r19):** revised after round 16 of dual-model review (Codex NOT
+  READY with **zero blocking** — 2 material + 3 minor; Fable READY; artifacts in
+  `llp/reviews/`). Closed the last two cross-cell coherence gaps. Material 1:
+  this Decision now **independently adopts and acceptance-pins LLP 0138
+  Workstream B items 1–11** (the general Stage0 runner safety gate) as an
+  all-cell hard precondition for every write-capable phone payload, so the
+  0137-accepted/0138-not cell no longer runs qualification/mutation payloads
+  without parser/fail-fast/allowlist/manifest protections (the recipe runner's
+  1024-byte buffer, 32-arg cap, and continue-after-failure gaps are named).
+  Material 2: the activation matrix is now temporally exhaustive and mutually
+  exclusive — rows bounded to acceptance ≤ 2026-08-19, an explicit
+  after-2026-08-19 no-effect/tombstone row added, and the cutoff instants
+  defined in America/Los_Angeles. Minors: the reproduction-tail parentheticals
+  now read "outcome 1 or 3, native-only"; the malformed two-column LLP 0138 row
+  is repaired; LLP 0138's checklist states "every-`EEXIST`-fatal-on-creditable-
+  boot"; the abort summary now reads "no further insertion or vendor-userspace
+  launch … reset or safe-halt"; and the LLP 0059/0089 modal force is corrected
+  to "warrant / condition on" with the RFC made a binding successor precondition
+  on this Decision's own authority.
 - **2026-07-21 (r18):** revised after round 15 of dual-model review (Codex NOT
   READY with **zero blocking** — 4 material + 2 minor coherence seams; Fable
   READY; artifacts in `llp/reviews/`). Made the reproduction tail **native-only**
