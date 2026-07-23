@@ -16,9 +16,12 @@
 > inspection, hit-testing, structured interactions) is the app-side face of
 > this RFC's agent classes, and Contract's machine-checkable `contract`
 > blocks give agents verifiable commitments about UI behavior that no
-> retrofitted framework provides. Expo-path apps participate through the
-> same adapter layer and the same tree — the unified-substrate rule below is
-> unchanged.
+> retrofitted framework provides. Expo-tier apps run on the Expose RN host
+> (LLP 0141 r2), which carries its **own** semantic producer feeding the
+> same authoritative compositor tree — semantic parity for that tier is an
+> Expose-owned RN-host obligation under this RFC and LLP 0023 (Exact
+> LLP 0380, in Review upstream, is candidate design input, not a
+> dependency). The unified-substrate rule below is unchanged.
 
 ## Summary
 
@@ -510,7 +513,7 @@ Align with LLP 0023's implementation (same phases, same gates).
 
 5. **Performance under load.** Phase 1 has a performance target (under 10ms tree snapshot). What about when twenty agents are subscribed to diffs simultaneously on a nearly-full phone doing intense rendering? Fan-out cost needs a cap (already in LLP 0023) but the specific cap needs measurement.
 
-6. **Relationship to Exact's RFC 0019.** Exact is the app framework; Exposé is the OS. Exposé apps built with Exact (if that integration lands per LLP 0037) should seamlessly inherit both the Exact agent model and the Exposé system-level agent model. Need an explicit integration story.
+6. **Relationship to Exact's RFC 0019.** Exact is the app framework; Exposé is the OS. ~~(if that integration lands per LLP 0037)~~ The integration is now decided direction — Exact is the primary framework (LLP 0141) — so this question narrows to the concrete story for Exact apps inheriting both the Exact agent model and the Exposé system-level agent model through the brokered façade (LLP 0141 open question 5, LLP 0023 authority preserved).
 
 7. **Agent identity and attestation.** How does an agent prove to the OS which agent it is? This matters for revocation, auditing, and giving users meaningful session logs. Tied to LLP 0020's identity model.
 

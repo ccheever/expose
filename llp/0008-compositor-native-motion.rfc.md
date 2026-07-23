@@ -51,7 +51,7 @@ Out of scope for the first implementation:
 
 - full scene-graph rasterization in the compositor
 - arbitrary app-defined drawing in the compositor
-- non-Expo apps on the fast path
+- ~~non-Expo apps on the fast path~~ *(superseded 2026-07-23: LLP 0141 makes the fast path framework-neutral — Exact apps, Expo apps, and Exact Native shell surfaces are co-equal clients; apps outside those tiers remain out of scope)*
 - replacing Skia as the initial renderer
 
 ### Product goal
@@ -218,7 +218,7 @@ Rejected. This is the default failure mode on platforms where UI smoothness depe
 
 ### Native-only motion APIs outside Expo
 
-Rejected. The whole point is to make Expo the privileged path that gets the best motion model on the platform.
+Rejected. The original point was to make Expo the privileged path that gets the best motion model on the platform. *(Superseded framing, 2026-07-23: per LLP 0141 the motion contract is framework-neutral — the point is that the SDK-level declarative motion API is the privileged path, for Exact and Expo clients alike, rather than native-only escape hatches.)*
 
 ### Restrict compositor ownership to system UI only
 

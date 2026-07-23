@@ -92,7 +92,7 @@ Current working direction from LLP 0073. Expose should support installable web a
 
 ### Expo SDK: adapters for Expose
 
-The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The existing iOS and Android implementations provide reference but Expose implementations will be native. Refined by LLP 0141: the adapters sit atop Expose's Exact module surfaces (the primary binding), sharing the same native implementations rather than being a parallel binding layer.
+The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The existing iOS and Android implementations provide reference but Expose implementations will be native. Refined by LLP 0141 (r3): the canonical authority is Expose's framework-neutral service contracts; the Expo SDK adapters and the Exact module bindings are peer bindings over the same native service implementations (Exact's binding is authored first).
 
 ### UIKitCompat scope: Level 0/1 first
 

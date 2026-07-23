@@ -284,7 +284,7 @@ The system keyboard's CJK implementations should use standard open-source input 
 - **Japanese:** mozc, libkkc
 - **Korean:** libhangul
 
-These engines are mature and well-tested. They run as libraries within the keyboard process, not as separate services — no additional IPC latency for candidate lookups.
+These engines are mature and well-tested. ~~They run as libraries within the keyboard process, not as separate services — no additional IPC latency for candidate lookups.~~ **Revised under LLP 0141's fault model (2026-07-23):** third-party native libraries never run in the compositor process, so with the keyboard's render/input surface compositor-embedded, IME engines run in an isolated, restartable IME service. Candidate lookup crosses one IPC boundary; key-touch delivery does not (the zero-IPC claim covers touch → key commit, and candidate generation is already asynchronous to the keypress fast path). The latency budget for candidate lookup moves to the per-surface disposition table.
 
 ### 7. Security and Privacy
 

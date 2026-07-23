@@ -17,12 +17,18 @@
 > contract. The product architecture here is otherwise unchanged; Android and
 > vendor types must not leak through Expose-owned interfaces.
 
-> **Direction note (2026-07-22, LLP 0141):** Exact is the primary app
-> framework direction, with Expo/React Native as a first-class secondary path
-> served through Exact's adapter layer on the same kernel. The OS system shell
-> targets Exact Native (Rust on the Exact kernel, no JS runtime in shell
-> processes). Section 5 and related passages below have been revised
-> accordingly; LLP 0141 is the decision record.
+> **Direction note (2026-07-22, revised 2026-07-23; LLP 0141):** Exact is
+> the primary app framework direction. Expo/React Native is a first-class
+> secondary path running **as React Native** (Hermes/Fabric/Yoga) on an
+> Expose RN host — not on the Exact kernel; the tiers share Expose's
+> framework-neutral platform contracts (services, capability broker, `.xpk`
+> packaging, the LLP 0008 compositor contract). The OS system shell targets
+> Exact Native (Rust on the Exact kernel, no JS runtime in shell surfaces).
+> Section 5 and related passages below have been revised accordingly;
+> LLP 0141 is the decision record. This supersedes this RFC's original
+> Expo-primary framing; passages arguing from that framing (Motivation's
+> ecosystem rationale, the Flutter alternative) are historical rationale
+> for decisions that still stand, read them with LLP 0141's tiering.
 
 ## Summary
 
@@ -191,7 +197,7 @@ The terminal is a first-class app with full system access (subject to user autho
 
 - **JavaScript engine:** Hermes, one instance per app process: simpler isolation, cleaner failure boundaries, no shared-runtime coupling in v1. (Whether Exact-tier apps run their JS on Hermes or on Exact's `ibex` runtime is an open question owned by the LLP 0062 successor decision.)
 - **React Native runtime:** React Native's new architecture (Fabric renderer, TurboModules, bridgeless mode) is the baseline where the RN runtime is used. The "bridge" targets Expose's own native APIs — no JNI overhead, direct compositor access, native modules in C/C++/Rust/Swift/Zig.
-- **Expo SDK:** The full Expo SDK (camera, file system, notifications, sensors, auth, etc.) targets Expose natively, implemented atop the same Exact module surfaces the primary path uses. Expo developers can build for Expose with minimal or zero changes to their existing apps.
+- **Expo SDK:** The full Expo SDK (camera, file system, notifications, sensors, auth, etc.) targets Expose natively, binding the same framework-neutral Expose service implementations that back the Exact module bindings (LLP 0141: the service contract is the canonical authority; both frameworks' bindings sit atop it). Expo developers can build for Expose with minimal or zero changes to their existing apps.
 - **Router/navigation:** Navigation is a core OS concern on mobile. File-based routing (Expo Router on the Expo path; Exact's router on the primary path) integrates with system-level back navigation, deep linking, and URL-based app addressing.
 
 **Non-framework apps are welcome.** Exact is the primary path, not a mandate. Apps can be:
@@ -265,7 +271,7 @@ postmarketOS runs mainline Linux on phones and has solved many of the low-level 
 ### Use Flutter instead of Expo/React Native
 Flutter has a mature rendering engine (Skia-based) and compiles to native code. Rejected because:
 - Expo already has a massive developer ecosystem. Expose is built to leverage that ecosystem.
-- The project's identity is "Expo's OS" — using Flutter would undermine the thesis.
+- The project's identity is "Expo's OS" — using Flutter would undermine the thesis. *(Historical rationale, pre-LLP 0141: the identity argument now reads "built on frameworks we control or champion — Exact primary, Expo secondary"; the rejection of Flutter stands unchanged.)*
 - React Native's new architecture closes the performance gap with Flutter for most use cases.
 
 ### Use a microkernel (Fuchsia/Zircon)

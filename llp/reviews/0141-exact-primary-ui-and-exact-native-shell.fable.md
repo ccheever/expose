@@ -106,3 +106,106 @@ The direction is sound and I expect it to survive review intact; the factual rec
 ### Orchestrator verification notes (round 1, outside verbatim body)
 
 Spot-checked decisive claims; all verified: `EXACT_UNIFIED_SPEC.md` "don't try to support rendering React Native UI" (project-feedback section); `vendor/ibex/README.md` "embeds Hermes ... a runtime, not an app framework"; Expose LLP 0014 §1 zero-IPC option-1 wording; LLP 0036 Home "Should be an Expo app" and Settings "Good candidate for an Expo app"; LLP 0031 "layout via Yoga or a successor such as Exact"; Exact LLP 0380 (`0380-expo-runtime-agent-semantics.rfc.md`) exists. Verdict: NOT READY (C1–C3 material). Disposition: all of C1–C7 addressed in revision 2; see LLP 0141 revision note.
+
+## Round 2 — 2026-07-23
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose workflow agent, model `claude-fable-5`, reasoning effort `max`), spawned via the Workflow tool from the same orchestrating Claude Code session (workflow run `wf_abfe2969-80b`, agent `a3eb2706bd4d84008`, label `fable-review:llp-0141-r2`; 41 tool calls, ~210k tokens, ~9.5 min). Fresh context; not resumed from round 1.
+- **Date:** 2026-07-23
+- **Revision under review:** revision 2 — `llp/0141-exact-primary-ui-and-exact-native-shell.decision.md` at commit `0b433404af0b094d168929634d95fb11a1a23c2a`, blob `e35d8b726c1bf622e538cf731e123c72171d4fe0` (clean tree, verified by the reviewer)
+- **Redaction:** none — the reviewer read the repositories directly; nothing left the local machine
+- **Method:** as round 1 (fresh independent subagent, LLP 0001 standard questions, required structure with explicit verdict, `llp/reviews/` excluded, cross-repo verification in scope, not shown the round's other review).
+
+### Verbatim review
+
+# Review: LLP 0141 — Exact as Primary UI Framework; Exact Native System Shell
+
+**Reviewer:** Fresh independent reviewer (Claude Fable 5), 2026-07-23
+
+## Revision identity
+
+- Expose repo HEAD: `0b433404af0b094d168929634d95fb11a1a23c2a` ("LLP 0141 r2 reconciliation: propagate Exact-primary direction into dependent LLPs")
+- `HEAD:llp/0141-exact-primary-ui-and-exact-native-shell.decision.md` blob: `e35d8b726c1bf622e538cf731e123c72171d4fe0`
+- `git status --porcelain=v1 --untracked-files=all`: empty (clean tree)
+- `git hash-object` of the working file: `e35d8b726c1bf622e538cf731e123c72171d4fe0` — **the working file matches the committed blob.**
+- Cross-repo reference state: exact repo HEAD `5ddb804fc6f89becfda9b815b59a686b9ffba5a4`, with local modifications confined to `issues/`, LLP 0376, and review artifacts — none of the documents relied on below. All files this review was asked to verify exist in both repos; nothing expected was absent. Per instructions, nothing under `llp/reviews/` was read (existence of the two 0141 artifacts was confirmed by filename only).
+
+## 1. Overall assessment
+
+This is a well-constructed decision record for a genuinely large bet. The r2 revision has already absorbed the most common failure modes of documents like this: the tier architecture is stated precisely (RN host on platform contracts, not RN-on-Exact-kernel), the memory/boot claims are decomposed into benchmark obligations rather than assumptions, "supersedes" is used honestly instead of "sharpens," the agent-substrate "for free" claim is withdrawn, and the reset window is explicitly protected. I verified the load-bearing cross-repo claims against the Exact repository and they are almost all accurate: LLP 0331 is Accepted (2026-07-10 joint acceptance record), §5.4/R-5.4-2 does gate worklet-dependent features off in no-JS profiles because LLP 0297's worklet runtime is a second restricted Hermes instance, §9.4/R-9.4-4 does establish the paired-Hermes-baseline discipline, ibex per LLP 0175/0180 is a Hermes-embedding runtime layer with a Hermes-only public surface, the M0–M2 / M5 / M6 characterizations match LLP 0332's actual gates (M5: "pure Contract/Rust artifact contains no Hermes/compiler/watcher symbols"; M6: real-device IME/accessibility/lifecycle/security), Exact's Android host is JVM Views, and the burn-down (overlays, virtualized lists, notation freeze) is open per the README.
+
+The remaining problems are three material-grade defects — one over-crediting of LLP 0138 Workstream C as an already-scoped paired baseline, one asymmetry in revisit triggers (the Expo tier and the shell have evidence gates; Decision 1 itself has no falsification criterion), and one safety-coherence tension between the compositor-embedded containment claim and Exact 0331 §5.5's own embedded fault model — plus a handful of minor accuracy/residue items. All are fixable with targeted amendments; none requires redesign.
+
+## 2. Strengths (with section citations)
+
+- **The two-tier execution architecture is finally stated correctly and priced honestly** (Decision 1, "The two tiers, architecturally"). The Fabric/Yoga bring-up is named "a committed cost of this decision, not a cost it avoids," and the shared surface is correctly identified as Expose's framework-neutral contracts (LLP 0021 broker, `.xpk`, LLP 0008, LLP 0069/0023), not the Exact kernel. This matches LLP 0002 §5 as amended and eliminates the most dangerous ambiguity a decision like this could carry.
+- **The strategic bet is scoped to the kernel/protocol, not Contract adoption** ("What Exact is," closing paragraph). "The bet survives even if most developers arrive via the React adapter" is the right shape of claim and inoculates the decision against Contract's pre-launch state, which the document itself discloses (burn-down: overlays, virtualized lists, notation freeze — verified against the Exact README).
+- **The cost model in Decision 2 is precise where most documents hand-wave.** Separating cold boot/process restart (engine init + bundle parse) from warm wake under LLP 0016's iOS-style freeze, and from steady-state residency (heap), with PSS/private-dirty rather than RSS, is exactly right and mirrors Exact 0331 §9.4's measurement discipline.
+- **Framework-neutrality of platform authority is preserved** (Decision 1, "What 'primary' means concretely"). The explicit preservation of LLP 0023's Introspection Service as canonical and LLP 0024 §Runtime neutrality ("no uniquely privileged assistant lane") is verbatim-faithful to those documents — I checked 0024's text, and 0141 restates it accurately, including signed action manifests and prepare/commit flows.
+- **The adoption ladder replaces a date with evidence classes** (Decision 2, Guardrails), correctly noting M0–M2 are "necessary but nowhere near shell-grade" — an accurate reading of Exact 0332 (M0 governance, M1 one Apple presenter, M2 placement-neutral Hello World).
+- **Decision 3's coverage bar is the strongest part of the document.** "Fail-closed is not acceptable for essential shell interactions," the versioned mapping matrix, the enumerated mandatory interactions (including gesture interruption, app-runtime stall, and Reduce Motion — partially answering LLP 0008 open question 4), and conformance fixtures making "co-equal clients" a tested property are all concrete and enforceable.
+- **The keyboard story is coherent end-to-end.** Compositor-embedded hosting preserves LLP 0014 option 1's zero-IPC claim verbatim; LLP 0014's direction note and open question 2 resolution match this document exactly.
+- **Reset discipline is airtight on paper** (Decision 2, "Reset discipline"; Status note). Nothing enters the 2026-08-19 window; Workstream C proceeds unchanged, merely re-labeled. Consistent with LLP 0137/0138 as read.
+- **The r1/r2 amendment ledger is real, not aspirational.** I verified every claimed amendment: LLP 0002 (direction note, §5 rewrite, Phase 1 launcher labeled bootstrap), 0016 (two entries, r2-aligned), 0008 (framework-neutral scope + Exact Native relationship section), 0014, 0036 (Home/Settings moved off "Expo app"), 0062 (ibex re-characterized), 0031 and 0073 (direction notes present). This is unusually disciplined propagation.
+
+## 3. Concerns
+
+**C1 — material (correctness).** *The paired-baseline claim over-credits LLP 0138 Workstream C.*
+Evidence: LLP 0141 Decision 2, Guardrails, "Benchmark, don't assume": "LLP 0138 Workstream C's Hermes/Fabric slice doubles as the paired baseline — no throwaway comparator needed." LLP 0138 §Workstream C defines that slice as a ≤5-person-day bounded gate: "a component tree renders into an app-owned surface and one input event reaches application logic," on the host. The guardrail itself requires "same shell surface in Exact Native vs. a Hermes-hosted equivalent" on the bench ladder across five scenario classes. Building a Hermes-hosted twin of each shell surface is real per-surface work that no plan scopes; the bounded gate supplies at most the Hermes/Fabric substrate on which comparators could later be built.
+Resolution criterion: reword to "seeds the Hermes/Fabric substrate for paired baselines" (or equivalent) and explicitly assign comparator construction to the shell implementation plan this decision already obligates, so the benchmark guardrail's cost is not silently presumed covered.
+
+**C2 — material (decision quality).** *Decision 1 has no revisit/falsification trigger of its own.*
+Evidence: the Expo-tier guardrail ends with "If the gate is missed, this decision's premise is impaired and it comes back for review" (Decision 1, Guardrail), and Decision 2 hardens on the adoption ladder — but nothing states what Exact-side evidence would reopen *Exact-primary itself*. Decision 1 changes API-architecture ordering immediately ("Exact module bindings ... are authored first; new platform capabilities debut on the Exact binding") while the document simultaneously (and correctly) says the Exact-host-is-cheaper claim "is a hypothesis to be validated ... not a settled fact" (Decision 1, "Why: Technical fit"). If ladder item 1's comparative estimates decisively favor the Fabric host, or Exact's burn-down/M5/M6-class evidence slips badly, the document is silent on consequence.
+Resolution criterion: add a review trigger symmetric to the Expo gate, naming the evidence classes (renderer-host vertical outcome, published comparative estimates, Exact burn-down state by a stated horizon) whose adverse result brings Decision 1 back for review.
+
+**C3 — material (safety/coherence).** *The compositor-embedded containment claim is in tension with Exact's accepted embedded fault model.*
+Evidence: Decision 2 mode 1 asserts, for six surfaces in-process with the compositor, that "kernel faults are contained per-instance; reload is surface-scoped." Exact LLP 0331 §5.5 (Accepted) specifies embedded placement the opposite way: "a Rust panic or abort in app code terminates the application process. Release builds compile with `panic = "abort"`." In-process per-instance containment of a Rust kernel needs a named mechanism (catch_unwind seams with abort-safety and shared-state-poisoning analysis, or process separation), which Exact's embedded contract does not supply. The document does route the embedding contract to open question 2, but it states the mode-1 surface list (status bar, lock screen, shade, quick settings, incoming call, keyboard) as decided, and only the keyboard carries a proven latency rationale (LLP 0014).
+Resolution criterion: mark the mode-1 list as a provisional default binding only for the keyboard, empower the per-surface disposition table to demote surfaces to mode 2, and require the renderer-host design to reconcile explicitly with Exact 0331 §5.5 embedded fault semantics (or record a deliberate Expose deviation) before any surface is promoted to compositor-embedded.
+
+**C4 — minor (accuracy).** *Present-tense over-statement of the RFC 0079 module adapter.*
+Evidence: "What Exact is" says the adapter "hosts `expo-modules-core` native modules inside Exact apps," and Decision 1 relies on it ("Expo SDK native modules are usable inside these apps via Exact RFC 0079's module adapter"). Exact RFC 0079 is Draft (2026-03-27, unrevised), its central open question ("How coupled is expo-modules-core to React Native in practice?") unanswered; the shipped `packages/exact-expo-adapter` is a TS API-compatibility shim mapping ~10 `expo-*` APIs onto Exact's own native modules plus function/view-module "spikes" — not expo-modules-core hosting. The "explicitly scopes out" RN-UI claim rests on a deferred-list bullet in `EXACT_UNIFIED_SPEC.md` ("Use native code, not RN UI rendering"), which is supportive but thinner than "explicitly" suggests.
+Resolution criterion: mark the adapter as design-stage (Draft RFC; shipped artifact is an API shim) wherever Decision 1 leans on it, or verify implementation depth before the primary-tier description states it as an existing capability.
+
+**C5 — minor (decision quality).** *LLP 0380 as "designated parity bridge" leans on an unaccepted, externally-gated proposal.*
+Evidence: Decision 1, "Agent-native alignment." Exact LLP 0380 is Status Review; its own scope note states it advances to Accepted only if "a named Expo decision authority approves a precisely scoped program" and "the author alone never advances it"; the current ask is merely authorization to prepare an M-1 brief. 0141's hedge ("tracked across tiers, not assumed") is good, but "designated" reads stronger than the artifact supports.
+Resolution criterion: annotate 0380's status and external acceptance authority, and name the Expose-owned floor that holds regardless (the RN host's LLP 0069/0023 semantic-tree obligations bind the Expo tier with or without 0380).
+
+**C6 — minor (coherence residue in amended corpus).** *Two reconciliation leftovers.*
+Evidence: (a) LLP 0002's Motivation ("The Expo ecosystem has millions of developers ... If the OS is built around their tools...") and the "Use Flutter" alternative ("The project's identity is 'Expo's OS'") still argue from the exact rationale 0141 supersedes; the r1/r2 ledger for 0002 covers Summary/§5/layer diagram but not these sections. (b) LLP 0036 Principle 3 still says built-ins "ship as Expo-path apps **through the adapter**" — under r2's architecture the Expo tier runs on the RN host, not through Exact's adapter; the phrase is at best ambiguous (defensible only as "Expo SDK adapters for Expose").
+Resolution criterion: extend the amendment ledger with a 0002 Motivation/Alternatives touch-up and reword 0036 to "through the Expo tier (Expose RN host)."
+
+**C7 — minor (editorial).** Decision 2's parenthetical "'Rust processes' in the Summary means..." glosses a phrase that appears in amended LLP 0002/0016, not in 0141's own Summary. Resolution: point the gloss at the amended documents or adjust 0141's Summary wording.
+
+**C8 — minor (completeness).** The Expo gate's "runs unchanged" definition ("installs from its published bundle and passes its golden-interaction fixtures") leaves fixture authorship/maintenance for a third-party app unowned, and does not say how the pinned bundle interacts with the app's own OTA self-updates over time. Resolution: fold fixture ownership and bundle-version pinning cadence into open question 4.
+
+## 4. Suggestions (non-blocking)
+
+- **Sum the committed program in one paragraph.** The decision commits Expose to two renderer hosts (Exact host and Fabric/Yoga host), a shell program, a motion matrix + fixtures, and an Expo conformance CI. Each is disclosed, but the aggregate is never stated; the successor Plan should inherit an explicit bill of commitments.
+- **Anchor ladder item 1's comparative estimates in a measurement, not only estimates:** require the time-boxed renderer-host vertical to render the same Hello-World-class surface through the RN host in the same session, so the "cheaper, cleaner build" hypothesis gets one paired data point immediately.
+- **Make one shell surface permanently dual-built** (quick settings is a good candidate): an Exact Native build and a Hermes-hosted build maintained side by side as the living paired benchmark. This is Decision 1's "keep it honest" mechanism applied to Decision 2, and it substantially discharges C1 for at least one surface class.
+- **Use the minimal recovery shell as the first Exact Native production vertical.** It must exist anyway ("must exist independent of the full Exact application stack"), it is small, boot-critical, and no-JS by construction, and it would generate M6-class evidence on Expose hardware earlier than any launcher-scale surface.
+- **Own LLP 0073's five-tier table revision.** The direction note honestly flags the drift, but no open question or ledger entry owns rewriting the tier table for the Exact-primary world (where does the web tier rank; what replaces "Exact-optimized Expo" Tier 1?).
+- **Add a per-surface latency justification column to the disposition table** — the measured or budgeted reason each mode-1 surface merits compositor embedding, so embedding is earned the way the keyboard earned it in LLP 0014.
+- **Consider a public-positioning open question:** when and how the Expo-secondary framing is communicated, sequenced against LLP 0138's product-channel Decision. The ecosystem 0002's viability argument leaned on is also the audience most sensitive to this change.
+
+## 5. Open questions
+
+The document's six open questions are well-chosen (the profile/host-layer/engine disentanglement in OQ1 and the untrusted-boundary framing of OQ2 are notably good). Additional questions the refinement loop should answer:
+
+1. What evidence would reverse Decision 1, and by what horizon is it evaluated? (C2)
+2. Who builds and maintains the Hermes-hosted shell-surface comparators, and in which plan does that cost live? (C1)
+3. What is the Exact version-pinning and release-train contract for Expose images — kernel/protocol ABI cadence, security-fix propagation, and who arbitrates when Exact's product milestones (M5–M7) conflict with Expose shell needs?
+4. Can compositor-embedded instances satisfy per-instance containment given Exact 0331 §5.5's panic=abort embedded semantics, or does Expose define a deliberate fork of the embedded contract? (C3)
+5. On the Expo tier, who services Hermes on Expose — an OS-provided runtime per LLP 0062's recommended shape, or app-bundled engines — and does the answer differ from the Exact tier's ibex/direct-embedding choice in OQ1?
+6. How does the pinned canary app's own OTA update stream interact with the gate's "published bundle" semantics? (C8)
+7. Does the Expo-tier synthetic capability matrix double as the RN host's conformance suite (and as the eventual LLP 0380 evidence surface, if that program is ever approved), or are those separate corpora?
+
+## 6. Readiness verdict
+
+**NOT READY**
+
+Rationale: three material concerns remain unresolved — C1 (a factual mis-scoping of what LLP 0138 Workstream C provides toward the benchmark obligation), C2 (no falsification/revisit trigger for Decision 1 itself, an asymmetry in an otherwise evidence-disciplined document), and C3 (the compositor-embedded containment claim conflicts with Exact 0331 §5.5's accepted embedded fault model and the mode-1 surface list is stated as decided rather than provisional). All three are resolvable with short, targeted amendments rather than redesign; the minor items (C4–C8) and all Section 4 suggestions are non-blocking polish. Once C1–C3 are amended, this document would merit READY as a working-direction Decision under LLP 0016 semantics.
+
+### Orchestrator verification notes (round 2, outside verbatim body)
+
+Spot-checked decisive claims; verified: Exact LLP 0331 §5.5 embedded placement panic=abort semantics (via reviewer citation, consistent with round-1 reading of §5.5's fault model); LLP 0138 Workstream C is a bounded ≤5-person-day host gate, not a shell-surface comparator; LLP 0002 r2 direction note did still carry the "same kernel" phrase; Exact LLP 0380 is Status Review with external Expo acceptance authority. Verdict: NOT READY (C1–C3 material, C4–C8 minor). Disposition: C1–C3 and C4–C8 addressed in revision 3; several Section-4 suggestions adopted (dual-built surface, recovery shell as first vertical, per-surface latency justification, public-positioning open question).
