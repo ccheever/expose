@@ -766,3 +766,155 @@ The strategic principle is promising and should be retained, but the activation 
 ### Orchestrator verification notes (round 4)
 
 Spot-checked decisive claims at `58c8642`, all verified: the January 2026 GitHub changelog confirming `ubuntu-24.04-arm` standard runners in private repositories consuming included Actions minutes was fetched and verified directly (correcting the paid-runners claim revision 4 had inherited from the round-3 Fable review — an instructive cross-family catch); `cargo check` defaults exclude integration-test targets (concern 2's `--all-targets` point); LLP 0022 files display projection under Priority 7, "extremely hard" (concern 9); `check.yml` triggers on pushes to `main` and pull requests, not every commit (concern 9); LLP 0068's data-migration contract and Tier-2 stateful/stateless rollback split (concern 5); LLP 0009's compatibility-profile rejection basis (concern 4); LLP 0137's branch-conditional successor Decisions (concern 1). Verdict recorded: **NOT READY** (material 1–8; minor 9). Disposition: all nine concerns resolved in revision 5 per their resolution criteria — branch-complete activation table; corrected ARM CI economics with `--all-targets --locked` floor and a native arm64 behavioral lane as the preferred mechanism; G3 restated in LLP 0016's own vocabulary with an explicit 0016-governs conflict rule; G4 narrowed to a provenance-only installation floor with staged compatibility states; G5 scoped to installed apps with per-tier rollback invariants and a remediation guarantee; G7 strengthened to invokable actions with input provenance and impersonation prohibition; G8's "at no added scope" removed; rung 4 downgraded to topology evidence with a synthetic multi-clock harness for cadence. The retitling suggestion was declined a third time (title kept; the body carries the rebuttable-default calibration).
+
+## Round 5 — 2026-07-22
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.145.0 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f8daa-af76-7b70-aeea-b3e0db2d363c`. The prompt supplied one externally-verified fact (GitHub arm64 standard runners available in private repos since 2026-01, per the GitHub changelog fetched 2026-07-22) because the sandbox has no web access.
+- **Date:** 2026-07-22
+- **Revision under review:** `llp/0140-phone-first-portability-over-convergence.principle.md` at commit `7c4775df01233903844ddaaee8598ccef7480c6f`, blob `6ede222aaa1446cb30459f7712ee002868430e08` (clean tree at review start; revision 5)
+- **Redaction:** none — the CLI ran read-only against the local repository per explicit human invocation of `/llp-super-refine`
+- **Method:** as prior rounds (fresh non-interactive `codex exec`, LLP 0001 standard questions, READY/NOT READY structure, `llp/reviews/` excluded, other review not shown).
+
+### Verbatim review
+
+**Revision identity — VERIFIED.** At review start, `HEAD` was `7c4775df01233903844ddaaee8598ccef7480c6f`, the target blob was `6ede222aaa1446cb30459f7712ee002868430e08`, and both index and worktree were clean, including untracked files. This review is against that committed revision. Unrelated concurrent edits appeared later in other LLPs; neither `HEAD` nor the target blob changed.
+
+# 1. Overall assessment
+
+The core proposal is good: keep the phone as the only near-term product, preserve portable product contracts, and avoid cheap-looking decisions that would make another device class prohibitively expensive later. The cost rule, exception ledger, evidence ladder, and refusal to treat host execution as product support are particularly strong.
+
+The weaker claim is “portability over convergence.” Native desktop is a reasonable engineering prior, but the document has not yet established it as the right product-ordering default. It acknowledges that native desktop has substantial unique costs, prices neither path, and has no settled native-desktop user hypothesis. The portable-core guardrails remain valuable even if that ordering default is removed.
+
+The document is not ready to become Active. Its G1 enforcement description contradicts the code, several obligations have unclear activation semantics, and G3/G4 are ambiguous against Active LLP 0016. These are bounded revisions rather than reasons to reject the strategic core.
+
+# 2. Strengths
+
+- **Phone-first is properly subordinate to Accepted authority.** The [Summary and Binding timeline](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:19) preserve LLP 0138’s two schedule-driving lanes and require reconciliation with every branch’s successor Decision. The dates and branch outcomes match [LLP 0137:1356–1403](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1356) and [LLP 0138:638–650](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:638).
+
+- **The current-tree assessment is unusually candid and mostly accurate.** [§Why the architecture already permits this](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:45) distinguishes intended architecture from implemented evidence. The hosted gate really does run on pushes to `main` and pull requests ([check.yml:5–12](/Users/ccheever/projects/expose/.github/workflows/check.yml:5)); the current live state calls it a single headless host slice ([current-state.md:60–69](/Users/ccheever/projects/expose/docs/current-state.md:60)); and `backend-window` is only a stub ([lib.rs:1–16](/Users/ccheever/projects/expose/product/backend-window/src/lib.rs:1)).
+
+- **The compositor diagnosis is correct.** The scene supports independently positioned, overlapping, z-ordered surfaces ([scene/lib.rs:123–135](/Users/ccheever/projects/expose/product/scene/src/lib.rs:123), [scene/lib.rs:258–265](/Users/ccheever/projects/expose/product/scene/src/lib.rs:258)), while `RenderBackend::render` has no output identity ([backend.rs:35–44](/Users/ccheever/projects/expose/product/scene/src/backend.rs:35)). G2 therefore registers real output/topology/clock debt rather than claiming multi-output support already exists. Draft LLP 0063 likewise exposes one `next_vsync_ns` value ([LLP 0063:73–86](/Users/ccheever/projects/expose/llp/0063-adaptive-driver-architecture.rfc.md:73)).
+
+- **The input and semantic gaps are accurately identified.** Input currently provides an anonymous pointer with only `Down`, `Moved`, and `Up`, without buttons, axes, modifiers, device identity, or provenance ([input/lib.rs:35–55](/Users/ccheever/projects/expose/product/input/src/lib.rs:35)). Semantics stores action descriptions but exposes no general invocation path ([semantics/lib.rs:37–109](/Users/ccheever/projects/expose/product/semantics/src/lib.rs:37)). G7 is aimed at genuine architectural debt.
+
+- **G4, G6, and G8 are high-leverage contract-shape rules.** Capability absence as normal state, independent runtime context facts, and container-relative metrics are cheap before stable SDKs and expensive afterward. Draft LLP 0099 independently identifies dynamic container sizing as a cheap-now requirement ([LLP 0099:253–262](/Users/ccheever/projects/expose/llp/0099-phone-as-computer.research.md:253)).
+
+- **The phone-wins exception is the right reconciliation with LLP 0004.** [§The cost rule](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:83) requires measured harm, a named owner, a retirement test, and visible debt. That preserves LLP 0004’s measured direct-path principle and device-specific tuning ([LLP 0004:15–48](/Users/ccheever/projects/expose/llp/0004-architecture-principles.principle.md:15)).
+
+- **The witness ladder is epistemically disciplined.** [§Sequencing](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:98) keeps compilation, native behavioral evidence, backend conformance, boot evidence, and physical support distinct. It correctly refuses to treat D6 as a supported product: LLP 0137’s D6 outcome excludes GPU, touch, Wi-Fi, telephony, and power ([LLP 0137:1356–1368](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1356)).
+
+- **The non-goals prevent obvious scope explosion.** Refusing distro identity, broad PC support, binary translation, an implicit Mac commitment, and multi-user scope is coherent with LLP 0004 and with LLP 0059’s warning that even phone support consumes ongoing engineering capacity ([LLP 0059:339–361](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:339)).
+
+# 3. Concerns
+
+## Material — The portability-before-convergence default lacks the product and cost evidence needed to justify it
+
+**Evidence:** Commitment 2 ranks native portability ahead of convergence because the paths share their hardest work and convergence adds display-out ([LLP 0140:22](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:22)). Yet §Definitions lists native desktop’s unique boot/install/recovery, seat, networking, audio, power, update, and qualification costs, explicitly saying neither path is priced ([LLP 0140:43](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:43)). Open question 1 still asks what the desktop product is and what user evidence would rank it ([LLP 0140:127](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:127)).
+
+The existing Draft research at least gives convergence a concrete user thesis: Studio’s serious workflow uses the phone with keyboard, pointer, and display ([LLP 0090:27–40](/Users/ccheever/projects/expose/llp/0090-first-class-on-device-development.rfc.md:27)), and LLP 0099 identifies one-device value for education, enterprise, travel, and users whose phone is their primary computer ([LLP 0099:244–255](/Users/ccheever/projects/expose/llp/0099-phone-as-computer.research.md:244)). Native desktop has no comparable product hypothesis yet.
+
+**Resolution criterion:** Either remove product ordering from the Principle and frame it as “Phone First, Preserve Portability and Convergence Options,” or define the comparative basis that makes portability the rebuttable default: complete incremental cost, continuing maintenance, first real user, differentiated user value, and explicit evidence that would reverse the ordering.
+
+## Material — G1’s enforcement model contradicts the current tree
+
+**Evidence:** G1 says golden identities are already keyed by `(backend, host architecture)` and calls ARM support a no-op transition ([LLP 0140:73](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:73)). The actual gate has one unconditional `GOLDEN_HASHES` table, described only by backend/scenario, and every architecture would compare against that same table ([golden.rs:11–32](/Users/ccheever/projects/expose/product/expose-host/tests/golden.rs:11)). `host.arch` exists only in metrics ([metrics/lib.rs:12–24](/Users/ccheever/projects/expose/product/metrics/src/lib.rs:12)); it does not select a golden.
+
+There are two further scope inconsistencies:
+
+- The “checked-in” default-in lint configuration and `cfg(target_arch)` lint do not exist. `./dev check` currently ends in `cargo test --workspace` without either mechanism ([dev:228–254](/Users/ccheever/projects/expose/dev:228)).
+- The proposed `cargo check --workspace` includes `backend-window` and `expose-host` because both are workspace members ([Cargo.toml:5–15](/Users/ccheever/projects/expose/Cargo.toml:5)), even though §Enforcement excludes them from portable-core membership. `expose-host` is separately justified as validation surface; `backend-window` is not, and its planned native window/GPU dependencies make that distinction consequential ([backend-window/lib.rs:1–11](/Users/ccheever/projects/expose/product/backend-window/src/lib.rs:1)).
+
+The supplied GitHub ARM-runner fact makes a native behavioral lane operationally plausible; it does not repair these harness semantics.
+
+**Resolution criterion:** Before claiming this enforcement is ready:
+
+1. add a real `(backend, architecture, scenario/version)` golden manifest and selection path, or demonstrate equality and deliberately adopt a shared cross-ISA golden;
+2. add the checked-in, default-in membership/exclusion artifact and lint; and
+3. derive the cross-build package set from that artifact, or explicitly require every excluded backend to cross-compile to both Linux ISAs.
+
+## Material — Activation does not say how unimplemented guardrails become binding
+
+**Evidence:** The document says all guardrails bind on Draft → Active after branch reconciliation ([LLP 0140:27–35](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:27)). G7 then says that, at activation, essential operations “exist” as invokable actions and input events carry provenance, while acknowledging neither exists today ([LLP 0140:66](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:66)). G8 says the app API “provides” container metrics even though no such SDK surface exists ([LLP 0140:67](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:67)). Their enforcement is nevertheless deferred to future artifacts or Plans ([LLP 0140:78–79](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:78)).
+
+The scope paragraph’s grandfathering is also ambiguous: it begins broadly with “existing interfaces and single-target implementations,” but names a retirement trigger only for Scene/transaction v1 and `RenderBackend` ([LLP 0140:58](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:58)). Under LLP 0000, an Active Principle is current guidance, not merely registered future intent ([LLP 0000:155–180](/Users/ccheever/projects/expose/llp/0000-linked-literate-programming.explainer.md:155)).
+
+**Resolution criterion:** Add a guardrail-by-guardrail activation matrix. Every unimplemented obligation must be classified as one of:
+
+- an activation prerequisite;
+- a non-regression constraint applying only to new or stabilized contracts until a named Plan fires; or
+- an explicit grandfathered exception with a concrete retirement trigger.
+
+G7/G8’s “exists/provides at activation” wording, the G1/G6 enforcement artifacts, and §Reconciliation must agree with that matrix.
+
+## Material — G4 is ambiguous against Active LLP 0016’s unsigned-code boundary
+
+**Evidence:** G4 says “source or trust provenance alone never blocks installation” and glosses this as warnings rather than gatekeeping ([LLP 0140:63](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:63)). Active LLP 0016 says unsigned apps are expert-override or active-developer-workflow only; self-signed apps are the open ordinary-install baseline ([LLP 0016:260–284](/Users/ccheever/projects/expose/llp/0016-key-decisions-log.decision.md:260)). G5 itself requires signed atomic activation on the ordinary installed-app path.
+
+“Trust provenance” can reasonably be read to include absence of a signature. On that reading, G4 overrides the only Active authority and conflicts with G5. On a narrower reading, it is harmless but insufficiently precise. Draft LLP 0004’s broader “warn, don’t block” language cannot silently supersede Active LLP 0016.
+
+**Resolution criterion:** Limit the installation floor to transport origin, directory status, and publisher-identity tier for structurally valid signed or self-signed packages. Explicitly preserve LLP 0016’s expert/developer gate for unsigned code.
+
+## Material — G3 does not define how raw terminal jobs and system services fit its universal execution rule
+
+**Evidence:** G3 says all execution is OS-scheduled and ambient execution exists only through its declared classes ([LLP 0140:62](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:62)). Active LLP 0016 separately preserves raw executable launch through terminal, developer, and expert paths ([LLP 0016:125–127](/Users/ccheever/projects/expose/llp/0016-key-decisions-log.decision.md:125)). The target defers terminal jobs, servers, and downloads to later lifecycle design ([LLP 0140:111](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:111)).
+
+This leaves an important question unanswered: does hiding a terminal suspend the terminal’s child processes unless each maps to an app-style execution class? The answer affects the “real computer” commitment and cannot remain implicit once G3 binds.
+
+**Resolution criterion:** Scope G3 explicitly to ordinary system-managed app identities, or define the user-session/job and system-service execution domains alongside it. State how raw processes obtain continued execution, visibility, budgets, revocation, and thermal override without giving them unbounded ambient authority.
+
+## Material — “One compositor architecture” binds more internal implementation than the Principle needs
+
+**Evidence:** G2 correctly binds observable output and presentation invariants, but it also requires “one compositor architecture” ([LLP 0140:61](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:61)). That is stronger than “one product contract.” LLP 0004 prefers measured device-specific direct paths and rejects unnecessary abstraction ([LLP 0004:15–48](/Users/ccheever/projects/expose/llp/0004-architecture-principles.principle.md:15)); LLP 0099 identifies a plausible hybrid in which phone Expo surfaces use a custom fast path while desktop compatibility uses `xdg-shell` ([LLP 0099:238–242](/Users/ccheever/projects/expose/llp/0099-phone-as-computer.research.md:238)).
+
+Shared app identity, transaction semantics, security, and conformance fixtures do not require one internal compositor implementation. Binding the implementation could force desktop complexity into the phone hot path or prohibit a better conforming architecture later.
+
+**Resolution criterion:** Bind common observable contracts and semantics, with one shared implementation as the preferred starting point. Explicitly permit multiple conforming compositor implementations, schedulers, or backend arrangements when measurement and the phone-wins exception justify them. If “architecture” means only the shared contract model, define it that way.
+
+## Minor — The authority inventory is not exhaustive as claimed
+
+**Evidence:** §Authority context says “every other LLP this document cites” appears in its Draft list ([LLP 0140:25](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:25)), but cited Draft LLPs 0002 and 0039 are omitted, as is body-cited LLP 0000.
+
+**Resolution criterion:** Add the omitted documents or replace the exhaustive wording with a narrower accurate statement.
+
+# 4. Suggestions
+
+These are non-blocking improvements:
+
+- Split the durable Principle from its evolving verification Plan. Keep the eight guardrails, cost rule, exception semantics, and decision triggers here; move exact Cargo commands, runner selection, and witness mechanics into a linked Plan.
+
+- Add a stable-format counterpart to G1: persisted and wire-visible contracts should use explicit widths, byte order, and versioning. Cross-ISA source portability is weakened if app data, IPC, or state snapshots silently embed native pointer width or endianness.
+
+- Define G7 provenance as **trusted-ingress attribution**, not a caller-supplied enum and not authority by itself. It should eventually carry an authenticated principal/session, channel, and freshness or replay context; authorization remains a separate decision.
+
+- Define G5’s “remediation guarantee” operationally for each support tier: tested recovery entry point, required equipment/operator skill, whether user data survives, and the maximum condition under which only factory reset or reflash remains.
+
+- Apply LLP 0138’s staging rule explicitly if G1/G6 land during the reset: staged checks wait until the mandatory gate is reliable and may not displace Must work ([LLP 0138:524–543](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:524)).
+
+- Add “option-value accounting” beside the exception ledger: for each guardrail, record the current portability premium, the estimated retrofit cost avoided, and the evidence that would show the premium has become irrational. This would make “keep the door open cheaply” measurable rather than rhetorical.
+
+- Tighten a few factual phrases: current input has primitive global focus, so the missing requirement is **seat-scoped focus ownership**; LLP 0138 requires eventual host/phone fixture parity but the current suite runs only headless; and the checked-in inventory substantiates one Minisforum-class machine, not multiple machines.
+
+# 5. Open questions
+
+1. What evidence would falsify the portability-before-convergence default?
+2. Is the first non-phone objective a user-facing product, an internal appliance, a developer host, or only architectural evidence?
+3. What must “one OS” share: public contracts, product-core source, binaries, images, persisted data, or all of these?
+4. May different conforming compositor implementations satisfy one product contract?
+5. Which current interfaces are grandfathered, and what exact event ends each exemption?
+6. How do ordinary apps, raw terminal jobs, long-running user services, and privileged system services map into G3’s lifecycle domains?
+7. Does the G4 floor cover only signed/self-signed packages from arbitrary origins, or is it intended to amend LLP 0016’s unsigned-code policy?
+8. What tested outcome satisfies G5’s remediation guarantee on Community, forward-only, or integrity-only devices?
+9. Which capability mismatches may gate acquisition, installation, activation, launch, or only feature availability?
+10. What is G7’s minimum trusted-ingress and secure-attention model for physical, accessibility, agent, remote, and synthetic input?
+11. What review and approval depth is required to amend an Active guardrail or approve a long-lived exception?
+
+# 6. Readiness verdict
+
+**NOT READY**
+
+Phone-first and portable-core preservation are sound. Readiness requires resolving the unsupported ordering default, correcting G1’s factual and scope errors, making activation/conformance explicit, reconciling G3/G4 with Active LLP 0016, and narrowing G2 from internal implementation identity to durable observable contracts.
+
+### Orchestrator verification notes (round 5)
+
+Spot-checked decisive claims at `7c4775d`: the single unconditional `GOLDEN_HASHES` table (material 2 — cross-confirmed by the round-5 Fable review; the revision-5 G1 sentence is a real factual defect, queued for the next revision); LLP 0016:260-284's unsigned-vs-self-signed distinction and :125-127's raw-execution paths (materials 4/5's evidence, consistent with prior rounds' verified reads); LLP 0090:27-40 and LLP 0099:244-255 supplying convergence's user theses (material 1's evidence). Verdict recorded: **NOT READY** (material 1-6; minor 7). Disposition: materials 2-6 and the minor are bounded document fixes queued for the next revision. Material 1 — that the portability-before-convergence default lacks a justified product basis — contests a direction the project owner stated explicitly when commissioning this document; per the skill's scope boundary, the loop was paused here and the decision returned to the owner rather than resolved editorially. The document remains Draft; no status transition was made.
