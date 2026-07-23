@@ -62,13 +62,11 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 - **Current state:** Cargo workspace landed (`product/`: scene, input,
   semantics, backend-headless, backend-window (stub), metrics, expose-host);
   the headless scene/input/semantics slice renders deterministically with
-  golden SHA-256 hashes under `./dev check` in the pinned Ubuntu 24.04 CI
-  container.
+  golden SHA-256 hashes under `./dev check` on the hosted `ubuntu-24.04`
+  CI runner (floating stable Rust; toolchain pinning tracked under
+  Workstream D).
 - **Next gate:** the bounded 5-person-day Hermes/Fabric gate; then a real
   host window in `backend-window`.
-- **Next two increments:** (1) workspace + headless backend + transaction
-  format + first deterministic render test; (2) input boundary + semantic
-  tree dump + `./dev check` integration.
 
 ## Support gates (may block either workstream)
 

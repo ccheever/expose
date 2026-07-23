@@ -561,3 +561,208 @@ The underlying principle is strong and likely worth activating after revision. R
 ### Orchestrator verification notes (round 3)
 
 Spot-checked decisive claims at `c558ac1`: LLP 0138:630-650 permits a host/developer-preview-only product-channel Decision and LLP 0137:1381-1403 requires outcome 3 to select target-or-host (3.1 correct); `.github/workflows/check.yml` fails as a unit on `./dev check` (3.2's gating point correct); the shared scenario/application fixtures and golden contract live in `product/expose-host` outside the revision-3 portable-core list (3.4 correct); LLP 0063 publishes a single `next_vsync_ns` (3.5's presentation-clock singleton correct); `product/semantics` exposes only Focus/Activate/Dismiss (3.6 correct); LLP 0032 is Draft with a prospective key schema (3.9 correct). Verdict recorded: **NOT READY** (material 3.1–3.7; minor 3.8–3.9). Disposition: all concerns addressed in revision 4 per their resolution criteria — activation conditioned on the reset outcome and successor Decision; binding-timeline section replacing the "now" ambiguity and the "gates no phone work" claim; evidence claims narrowed with an explicit evidence-level taxonomy; portable validation surface defined to include the expose-host fixtures; G2 given a provisional/grandfathered conformance state, implementation-neutral membership, and per-output timing requirements; G7 staged; the ladder recast as a substitutable default evidence path with the remote-presentation witness added. The retitling suggestion was declined again (title kept; content reflects the calibration).
+
+## Round 4 — 2026-07-22
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.145.0 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f8d97-60ad-71e2-a401-bd68b6078951`. Two earlier round-4 launch attempts were interrupted by session restarts before completing; they produced no review and are not counted.
+- **Date:** 2026-07-22
+- **Revision under review:** `llp/0140-phone-first-portability-over-convergence.principle.md` at commit `58c86427db5b9df30b468819f2bd05b0e2e5833d`, blob `7147d8b3ab38f9c3f2f63c5bf4093609d99b2d16` (clean tree; revision 4)
+- **Redaction:** none — the CLI ran read-only against the local repository per explicit human invocation of `/llp-super-refine`
+- **Method:** as prior rounds (fresh non-interactive `codex exec`, LLP 0001 standard questions, READY/NOT READY structure, `llp/reviews/` excluded, other review not shown).
+
+### Verbatim review
+
+> **Revision identity — VERIFIED.** `HEAD` is `58c86427db5b9df30b468819f2bd05b0e2e5833d`. Both `HEAD:llp/0140-phone-first-portability-over-convergence.principle.md` and the working file hash to blob `7147d8b3ab38f9c3f2f63c5bf4093609d99b2d16`. `git status --porcelain=v1` returned no entries, so the reviewed tree was clean and matched the requested revision.
+
+## 1. Overall assessment
+
+The central call is good: keep the phone schedule-driving, preserve portable product contracts now, and prefer native portability over phone-specific convergence investment as the architectural default. This preserves option value without pretending that a desktop product is cheap or authorizing one prematurely. The requirement for separate future Accepted Decisions is especially important.
+
+The document is also appropriately skeptical of its own evidence. It generally distinguishes cross-compilation, deterministic host execution, VM execution, and physical qualification instead of treating “runs on my laptop” as product portability.
+
+However, revision 4 is **not ready for activation**. The titular phone-first commitment expires before the Principle can bind; activation is reconciled against the wrong combination of reset decisions; several binding rules are materially ambiguous or unsupported; and the enforcement/evidence model contains concrete inaccuracies. The most important technical gaps are capability-install semantics, update rollback scope, package identity layering, input provenance, and the false claim that virtio-gpu multihead demonstrates distinct presentation cadences.
+
+There is no fundamental conflict between the central thesis and Active LLP 0016 or Accepted LLPs 0137/0138. The problems are in how this revision operationalizes and reconciles that thesis.
+
+## 2. Strengths
+
+1. **The strategic default is well scoped.**  
+   The three commitments and non-goals make clear that portability is an architectural constraint, not authorization for a desktop workstream or hardware purchase (`llp/0140-phone-first-portability-over-convergence.principle.md:19-23,81-101`). That is coherent with LLP 0138’s two-workstream limit and its host/phone portability contract (`llp/0138-project-convergence-reset.plan.md:252-279,513-522`).
+
+2. **The phone-performance escape hatch is exactly the right guardrail.**  
+   G1 allows measured leaf specialization, and the cost rule says the phone wins when generality measurably harms latency, power, memory, security, binary size, or schedule (`llp/0140...:52,75-79`). This directly reconciles portability with LLP 0004’s measured-direct-path and target-hardware principles (`llp/0004-architecture-principles.principle.md:15-38,40-48`).
+
+3. **The architectural snapshot is mostly accurate and unusually candid.**  
+   The repository really does have:
+
+   - independently positioned, overlapping surfaces (`product/scene/src/lib.rs:123-135,258-265,420-432`);
+   - a `RenderBackend` with no output identity (`product/scene/src/backend.rs:35-43`);
+   - a deliberately small input vocabulary (`product/input/src/lib.rs:10-55`);
+   - deterministic headless fixtures and goldens (`product/expose-host/tests/golden.rs:1-40`);
+   - an empty `backend-window` stub (`product/backend-window/src/lib.rs:1-16`);
+   - one current host-product slice in the workspace (`Cargo.toml:5-15`; `docs/current-state.md:60-68`).
+
+   LLP 0140 correctly treats multi-output presentation, rich input, the hardware seam, and the artifact service as future design—not implemented capability (`llp/0140...:41-46`).
+
+4. **G2 identifies the right presentation invariants.**  
+   Output identity, topology, per-output scale and cadence, hotplug, presentation feedback, color/transform capability, and cross-output latch semantics are the correct issues to prevent from becoming structural singletons (`llp/0140...:53`). This is supported by the current one-screen assumptions in LLP 0007 and the single `next_vsync_ns` in LLP 0063 (`llp/0007-unified-renderer-compositor.rfc.md:117-140`; `llp/0063-adaptive-driver-architecture.rfc.md:75-87`).
+
+5. **G3 preserves the phone lifecycle instead of importing desktop bad habits.**  
+   Visibility as a scheduling signal rather than entitlement, declared background modes, budgets, indicators, and thermal override are faithful to Active LLP 0016 (`llp/0140...:54`; `llp/0016-key-decisions-log.decision.md:127-159`). Requiring an explicit amendment before allowing ordinary minimized apps to run ambiently is the right phone-first default and agrees with LLP 0017’s research conclusion (`llp/0017-power-management-app-lifecycle.research.md:94-114`).
+
+6. **The document handles provisional contracts and evidence debt responsibly.**  
+   Explicit grandfathering, named future replacement triggers, a finite exception ledger, and the rule that lower evidence never inherits higher claims are all strong decision hygiene (`llp/0140...:48-50,61-79,90-103`). The D6 caveat is also correct: Accepted LLP 0137 explicitly defines it as pre-Bar-A and excludes GPU, touch, Wi-Fi, telephony, and power (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1356-1368`).
+
+7. **The non-goals are appropriate.**  
+   Rejecting distro identity, broad hardware support, an immediate Mac commitment, multi-user scope, and automatic binary translation keeps the Principle from becoming an unbounded desktop strategy (`llp/0140...:81-88`). This respects LLP 0004’s “not a Linux desktop distribution” direction (`llp/0004...:40-48`).
+
+## 3. Concerns
+
+### 1. Material — “Phone first” expires before the Principle can bind
+
+Commitment 1 applies only until the reset records its terminal outcome (`llp/0140...:21`). Yet the document says nothing binds while Draft and activation occurs at or after that same terminal outcome (`llp/0140...:27,105-107`). Therefore the titular commitment has no prospective binding period: by the first instant it can become Active, its end condition has already occurred.
+
+That leaves a portability Principle with a retrospective description of phone priority, not a binding “phone first” rule. This is inconsistent with LLP 0000’s definition of a Principle as an “always/never” guide (`llp/0000-linked-literate-programming.explainer.md:155-180`).
+
+**Resolution criterion:** Either:
+
+- add a prospective successor-conditioned rule—for example, while a phone remains an admitted product target, desktop/convergence work cannot outrank its named gates without an Accepted Decision; or
+- retitle and rescope the document as a portability Principle, leaving product priority entirely to LLP 0138 and its successor Decisions.
+
+### 2. Material — The activation prerequisite collapses distinct reset decisions
+
+The binding timeline refers to a singular “successor product-channel/target Decision” and calls LLP 0137’s 2026-08-26 target-or-host Decision the natural venue (`llp/0140...:27,113-115`). Accepted authority defines several different decision surfaces:
+
+- LLP 0138 requires an Accepted product-channel Decision in every outcome by 2026-08-19 (`llp/0138...:248-250,630-650,773`);
+- LLP 0137’s 2026-08-26 target-or-host Decision applies to outcome 3 and outcome 2’s equivalent scheduling disposition (`llp/0137...:1369-1380,1397-1403`);
+- native outcome 1 instead requires a bars/target successor by 2026-09-02 (`llp/0137...:1356-1368`);
+- a reproduction tail may defer the terminal outcome itself until 2026-08-26 (`llp/0137...:1348-1354`).
+
+The current text is consequently underspecified at exactly the point where it decides whether “phone first” remains true.
+
+**Resolution criterion:** Enumerate the activation prerequisites for every terminal/reproduction branch. Require reconciliation with the universal LLP 0138 product-channel Decision and whichever LLP 0137 successor governs the actual outcome, naming the conclusive activation record in each case.
+
+### 3. Material — G4 derives a compatibility rule from a source-openness rule
+
+G4 says installation may never be refused because of a capability mismatch and attributes that floor to LLP 0004 (`llp/0140...:55`). LLP 0004 protects source neutrality—apps may come from anywhere and source alone is not a block (`llp/0004-architecture-principles.principle.md:60-68`). It does not decide whether an incompatible artifact must be installed.
+
+Draft LLP 0009 expressly permits installation rejection when required runtime packs or adapters are unavailable (`llp/0009-signed-content-addressed-app-bundles.rfc.md:153-168`). G4 also leaves “installation” ambiguous among fetching objects, registering identity, activating a release, launching an entry point, and invoking a feature.
+
+This absolute could be a defensible new policy, but it is not entailed by LLP 0004 and currently makes `required` capabilities difficult to interpret.
+
+**Resolution criterion:** Define the lifecycle stages—fetch/retain, register, activate, launch, feature invocation—and decide separately what static impossibility, temporary absence, ABI mismatch, and security-policy denial do at each stage. Preserve source-neutral treatment, but either justify unconditional incompatible installation on LLP 0140’s own authority or permit refusal at a precisely named stage.
+
+### 4. Material — G5 overstates and conflates security/update guarantees
+
+“Signed atomic activation with rollback” is not scoped (`llp/0140...:56-67`). Its possible readings conflict with existing directions:
+
+- Active LLP 0016 explicitly allows unsigned apps through expert/developer paths (`llp/0016-key-decisions-log.decision.md:252-280`);
+- LLP 0045 specifies unsigned app installation and replacement while keeping them visibly untrusted (`llp/0045-developer-mode-and-expert-overrides.rfc.md:80-103,157-184`);
+- LLP 0068 permits stateful Tier-2 components to be forward-only unless their state is dual-readable or snapshotted (`llp/0068-ota-system-updates.rfc.md:462-470`);
+- Tier-1 rollback is conditional on a backward-compatible `/data` migration contract (`llp/0068...:266-281`).
+
+The attribution of “recovery/unlocked-boot flows” to LLP 0016/0045 is also too strong: LLP 0045 explicitly excludes bootloader-unlock policy (`llp/0045...:53-61,141-155`).
+
+**Resolution criterion:** Define each guarantee separately:
+
+- signed, atomic system-image/platform-component activation;
+- the exact rollback root and the forward-only stateful-component exception;
+- atomic app install/replace semantics independent of whether the app is signed;
+- separate recovery/unlocked-boot policy as a new invariant or a citation to the document that actually defines it.
+
+### 5. Material — G1’s proposed gate does not match its scope or the current tree
+
+The durable rule defines a portable-core package set while allowing backends and host tools to be target-specific (`llp/0140...:63`). But the proposed command is `cargo check --workspace --target ...`, which includes `backend-window` and `expose-host` (`Cargo.toml:7-15`). That happens to be plausible today because `backend-window` is empty and all dependencies are local; its own stub anticipates native window/GPU dependencies (`product/backend-window/src/lib.rs:1-7`).
+
+The current-state claim is also inaccurate. No ARM target, cross-check, architecture lint, or toolchain pin runs today: CI installs unpinned stable Rust and calls `./dev check` (`.github/workflows/check.yml:26-33`), while `./dev check` performs native `cargo test --workspace` (`dev:228-243`).
+
+The lint described would not enforce all of G1. Denying `cfg(target_arch)` does not catch `target_pointer_width`, endianness assumptions, build-script divergence, `usize`-dependent formats, assembly, or literal 4 KiB page assumptions.
+
+Finally, the runner-cost statement is outdated. Standard `ubuntu-24.04-arm` runners are available for private repositories and are eligible for included minutes, with charges only beyond the account allocation—not categorically “paid runners.” [GitHub’s January 2026 announcement](https://github.blog/changelog/2026-01-29-arm64-standard-runners-are-now-available-in-private-repositories/) and [current runner documentation](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) confirm this.
+
+**Resolution criterion:** Drive the cross-check from the checked-in portable package artifact using an explicit package/feature set, plus a target-neutral fixture crate where needed. Describe the gate in future tense until it lands. Add review or mechanical coverage for the other architecture/page-size hazards, correct the runner economics, and require the full LLP 0138 exception record—owner, finite budget, proof/disproof signals, and reset outcome advanced—before adding it during the reset.
+
+### 6. Material — G8’s “at no added scope” claim conflicts with Accepted reset scope
+
+The document says `backend-window` will make app-facing container-size and resize notifications fixture-checkable “at no added scope” (`llp/0140...:71`). Accepted LLP 0138 requires a developer-visible window and shared scene/input/semantic fixtures, but not an app/window resize-notification contract (`llp/0138-project-convergence-reset.plan.md:475-495`).
+
+The implementation confirms the gap: `backend-window` is a stub, `RenderBackend::render` merely receives width and height from its caller, and the current scenario is fixed at 320×240 (`product/backend-window/src/lib.rs:1-16`; `product/scene/src/backend.rs:35-43`; `product/expose-host/src/lib.rs:17-23,223-225`).
+
+**Resolution criterion:** Remove “at no added scope” and leave resize notification to the future app/window contract Plan, or explicitly amend and budget Workstream C before claiming it as reset work.
+
+### 7. Material — The VM rung cannot prove distinct presentation cadences
+
+Rung 4 says QEMU/virtio-gpu multihead proves “real multi-output with distinct cadences” (`llp/0140...:97`). Current Virtio 1.4 specifies multiple scanouts and framebuffer arrangements, but no independent refresh-clock, vblank, VRR, or presentation-feedback contract. I therefore infer that multihead proves topology, not the cadence invariant required by G2. [Virtio 1.4 §5.7.6.4](https://docs.oasis-open.org/virtio/virtio/v1.4/cs01/virtio-v1.4-cs01.html) defines the relevant multihead behavior. Current Linux virtgpu work likewise treats its vblank as simulated rather than synchronized to a display refresh. [Linux virtgpu patch thread](https://lore.gitlab.freedesktop.org/drm-ai-reviews/20260515120916.333614-1-tzimmermann%40suse.de/T/).
+
+The trigger is also internally inconsistent: enforcement names rung 3 (`llp/0140...:66`), rung 3 is remote presentation (`:96`), while open question 5 names rung 4 or the presentation Plan (`:123`).
+
+**Resolution criterion:** Limit the VM claim to boot, capability absence, output identity/topology/hotplug, and multi-ISA execution. Use an injectable independent-clock simulator for mixed-cadence contract tests and reserve real KMS timing/VRR/presentation-feedback claims for capable physical hardware. Name one consistent Plan-based trigger for G2 fixtures.
+
+### 8. Material — Security-relevant input provenance is deferred but not protected by a guardrail
+
+The document correctly says seat/focus ownership and trusted-versus-synthetic provenance become security-relevant before a desktop product exists (`llp/0140...:44,103`). But no operative guardrail requires stable input or semantic-action boundaries to preserve source, device, seat, session, remote/physical/agent origin, or trust class.
+
+The current code collapses those distinctions: `KeyEvent` carries only key/state, `PointerEvent` only coordinates/phase, and semantic actions carry no actor context (`product/input/src/lib.rs:29-55`; `product/semantics/src/lib.rs:37-53`). G7 guarantees semantic activation paths, but not who invoked them.
+
+**Resolution criterion:** Add a binding invariant that stable input and semantic-action boundaries preserve the provenance needed for policy decisions, and that synthetic or remote events cannot acquire physical/trusted authority merely by entering the common event vocabulary. Explicitly grandfather the scaffold until a named input-contract replacement.
+
+### 9. Material — G1 conflates app identity, package variants, and cache identity
+
+The document correctly says `.xpk` multi-ABI design remains open, but then binds “package and cache identities” to architecture discrimination (`llp/0140...:42,52`).
+
+LLP 0009 defines architecture-neutral application and signing identity (`llp/0009-signed-content-addressed-app-bundles.rfc.md:47-59`), makes target triples optional compatibility metadata (`:153-168`), and leaves native ABI metadata unresolved (`:337-346`). LLP 0032 includes CPU architecture and device class in derived-artifact keys (`llp/0032-derived-artifact-cache-and-aot-preparation.rfc.md:150-164`), but that does not imply that app, signer, or release identity should fragment by ISA.
+
+**Resolution criterion:** State explicitly that application ID, signing continuity, and logical release identity remain ISA-neutral. Define or register a signed release/variant index mapping compatibility tuples to target-specific object graphs, and include ISA/device dimensions only in derived artifacts whose bytes or validity actually depend on them.
+
+### 10. Minor — Several evidence statements need qualification
+
+- “PC drivers … are already done” is too categorical (`llp/0140...:41`). LLP 0137 says mainline-friendly hardware can still require firmware, enablement, and target qualification (`llp/0137...:198-204`). Say “more likely upstream and reusable, subject to the selected BOM.”
+- Basic focus exists today: `InputRouter` owns one focused surface and routes keys to it (`product/input/src/lib.rs:65-99`). The missing requirement is authoritative multi-seat/device/security focus ownership, not focus in general.
+- Calling companionship the near-term big-screen answer overstates LLP 0022. Clipboard/handoff are early priorities, but phone-UI projection is Priority 7, described as extremely hard and post-v1 (`llp/0022-cross-device-continuity.rfc.md:29-57,210-216`).
+- “Chromium builds for every target ISA” should say upstream Chromium supports the two named ISAs; Active LLP 0016 commits to Chromium, but no Expose Chromium integration exists yet (`llp/0016...:77-79`; `docs/current-state.md:60-68`).
+- The authority inventory omits that LLPs 0002, 0006, 0039, and 0090 are also Draft. A compact “all other cited LLPs are Draft unless noted” would be clearer.
+
+**Resolution criterion:** Correct or qualify these statements before activation; none requires changing the central decision.
+
+## 4. Suggestions
+
+1. **Replace the single ladder with an evidence matrix.**  
+   ISA compilation, native ISA execution, product/backend conformance, output topology, timing fidelity, boot/service integration, and physical qualification are orthogonal. A matrix would prevent a VM topology result from appearing to subsume display-clock evidence.
+
+2. **Keep the Principle stable and move volatile adoption mechanics to a Plan or evidence appendix.**  
+   Exact CI commands, runner pricing, current builder inventory, and rung infrastructure will age much faster than the guardrails.
+
+3. **Build a deterministic presentation laboratory before a physical desktop target.**  
+   A headless backend with injectable per-output clocks, hotplug, dropped-vblank, variable refresh, and presentation feedback would test G2 more precisely than ordinary virtio-gpu.
+
+4. **Model input modality per seat as a concurrent capability set.**  
+   Avoid a global “last input wins” mode. Touch, keyboard, pointer, accessibility, remote control, and agent invocation may coexist; policy should combine provenance, active seat, user preference, and available devices.
+
+5. **Separate runtime facts from support qualification.**  
+   G6 should retain raw facts, while a signed target/support profile records which combinations are tested, update-eligible, and entitled to a Supported claim. That preserves flexibility without turning `phone|desktop` into hidden hardware authority.
+
+6. **Add a concise conformance table.**  
+   For each guardrail, list the stable boundary, current witness, known gap, future trigger, owner, and exception mechanism. This would make activation review substantially easier.
+
+## 5. Open questions
+
+1. If a phone survives the reset as an admitted target, what prospective condition keeps it schedule-prioritized, and what evidence permits another form factor to outrank it?
+2. Which exact Accepted records authorize activation under each LLP 0137/0138 outcome and reproduction-tail branch?
+3. What do “download,” “install,” “register,” “activate,” and “launch” mean in Expose’s package model, and which incompatibilities may affect each stage?
+4. What is the promised rollback unit: OS slot, platform-component set, app release, persistent state, or some combination?
+5. What compatibility tuple selects a native package variant—ISA, ABI, libc/runtime version, page size, OS API level, GPU requirements, and feature set?
+6. What provenance reaches a privileged action invoked by physical input, accessibility, an agent, or a remote session, and where is that provenance enforced?
+7. What evidence is sufficient for mixed-cadence presentation before physical multi-output hardware exists?
+8. Which guardrails are genuinely cheap during the phone-first period, and what explicit time/CI/design budgets prove that claim?
+9. What minimum desktop boot and assurance profile—UEFI/Secure Boot ownership, firmware updates, storage encryption, recovery, and update trust—is required before a physical target can be called Supported?
+
+## 6. Readiness verdict
+
+**NOT READY**
+
+The strategic principle is promising and should be retained, but the activation state machine, prospective meaning of “phone first,” capability-install policy, update guarantees, G1/G8 enforcement scope, package identity model, input-provenance invariant, and VM cadence claim all require material correction before the document can become Active.
+
+### Orchestrator verification notes (round 4)
+
+Spot-checked decisive claims at `58c8642`, all verified: the January 2026 GitHub changelog confirming `ubuntu-24.04-arm` standard runners in private repositories consuming included Actions minutes was fetched and verified directly (correcting the paid-runners claim revision 4 had inherited from the round-3 Fable review — an instructive cross-family catch); `cargo check` defaults exclude integration-test targets (concern 2's `--all-targets` point); LLP 0022 files display projection under Priority 7, "extremely hard" (concern 9); `check.yml` triggers on pushes to `main` and pull requests, not every commit (concern 9); LLP 0068's data-migration contract and Tier-2 stateful/stateless rollback split (concern 5); LLP 0009's compatibility-profile rejection basis (concern 4); LLP 0137's branch-conditional successor Decisions (concern 1). Verdict recorded: **NOT READY** (material 1–8; minor 9). Disposition: all nine concerns resolved in revision 5 per their resolution criteria — branch-complete activation table; corrected ARM CI economics with `--all-targets --locked` floor and a native arm64 behavioral lane as the preferred mechanism; G3 restated in LLP 0016's own vocabulary with an explicit 0016-governs conflict rule; G4 narrowed to a provenance-only installation floor with staged compatibility states; G5 scoped to installed apps with per-tier rollback invariants and a remediation guarantee; G7 strengthened to invokable actions with input provenance and impersonation prohibition; G8's "at no added scope" removed; rung 4 downgraded to topology evidence with a synthetic multi-clock harness for cadence. The retitling suggestion was declined a third time (title kept; the body carries the rebuttable-default calibration).
