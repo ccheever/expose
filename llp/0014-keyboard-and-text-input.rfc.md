@@ -8,14 +8,17 @@
 **Revised:** 2026-07-22
 **Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0013, LLP 0141
 
-> **Direction note (2026-07-22, LLP 0141):** The system keyboard remains a
-> privileged compositor surface exactly as this RFC decides. LLP 0141 settles
-> the implementation question this RFC left open: it is built with **Exact
-> Native** — Rust on the Exact kernel, no JavaScript runtime anywhere in the
-> input path. Show/hide and gesture motion ride LLP 0008's compositor-native
-> descriptors. The keyboard was the original motivating case for a
-> lower-than-Expo system app tier; LLP 0141 generalizes that reasoning to the
-> whole shell.
+> **Direction note (2026-07-22, revised 2026-07-23; LLP 0141):** The system
+> keyboard remains a privileged compositor surface exactly as this RFC
+> decides. LLP 0141 settles the implementation question this RFC left open:
+> it is built with **Exact Native** — Rust on the Exact kernel, no JavaScript
+> runtime anywhere in the input path — hosted as a **compositor-embedded
+> Exact kernel instance** (in the compositor process), which preserves this
+> RFC's architecture-option-1 zero-IPC touch-delivery claim verbatim. The
+> keyboard is not an out-of-process producer. Show/hide and gesture motion
+> ride LLP 0008's compositor-native descriptors. The keyboard was the
+> original motivating case for a lower-than-Expo system app tier; LLP 0141
+> generalizes that reasoning to the whole shell.
 
 ## Summary
 
@@ -463,7 +466,7 @@ Make the keyboard ecosystem work.
 
 1. **Emoji keyboard:** Is this a mode within the system keyboard (like iOS) or a separate input method? Leaning toward a mode within the system keyboard.
 
-2. **System keyboard implementation language:** Rust (consistent with compositor), or an Expo/Exact app eating our own dogfood? The fast-path rendering works either way, but the development ergonomics differ. Leaning Rust for latency-critical input handling + Expo for the visual layout.
+2. **System keyboard implementation language:** ~~Rust (consistent with compositor), or an Expo/Exact app eating our own dogfood?~~ **Resolved by LLP 0141 (2026-07-23):** Rust on the Exact kernel (Exact Native), hosted as a compositor-embedded kernel instance — latency-critical input handling and the visual layer in the same no-JS surface. The split "Rust input + Expo visual layout" option is withdrawn.
 
 3. **Physical keyboard support:** USB and Bluetooth keyboards. The Input Method Manager should handle this, but the protocol may need extensions for hardware key events, modifier state, etc. Needs consideration for: key repeat, modifier state tracking (shift/ctrl/alt/meta), shortcut handling (Cmd+C/V/Z etc.), and whether physical keyboard input bypasses the software keyboard entirely or routes through the same Input Method Manager.
 

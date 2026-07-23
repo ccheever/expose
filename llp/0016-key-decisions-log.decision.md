@@ -52,7 +52,7 @@ Current working direction from LLP 0091 and LLP 0104. The schedule-driving goal 
 
 ### App framework: Exact primary, Expo secondary but first-class
 
-Current working direction from LLP 0141 (2026-07-22). Exact (the Rust-kernel application framework at `~/projects/exact`, with the Contract UI language and adapters for React/Expo) is the primary app framework; Expo/React Native is a first-class secondary path served through Exact's Expo SDK adapter on the same kernel. Expose system APIs are designed as Exact modules first, with the Expo adapters layered on the same native implementations. Standing gate: a real published Expo app runs on Expose through the adapter with no code changes. This supersedes earlier descriptions of Exact as "a layout engine."
+Current working direction from LLP 0141 (2026-07-22, r2 2026-07-23). Exact (the Rust-kernel application framework at `~/projects/exact`, with the Contract UI language and React-family adapters) is the primary app framework; this supersedes the earlier Expo-primary framework choice. Expo/React Native is a first-class secondary path running **as React Native** (Hermes/Fabric/Yoga) on an Expose RN host — not on the Exact kernel; the tiers share Expose's framework-neutral service contracts, capability broker, `.xpk` packaging, and the LLP 0008 compositor contract. Expose system APIs are framework-neutral service contracts first; Exact bindings are authored first and Expo adapters bind the same implementations. Standing gate: a pinned real published Expo app runs on Expose from its published bundle with no code changes (corpus and version pinning defined in LLP 0141). This also supersedes earlier descriptions of Exact as "a layout engine."
 
 ### System shell: Exact Native, no JS runtime in shell processes
 
