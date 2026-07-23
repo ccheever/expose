@@ -5,8 +5,8 @@
 **Systems:** Apps, System Services, UX, SDK
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0016, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033, LLP 0044
+**Revised:** 2026-07-22
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0016, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033, LLP 0044, LLP 0141
 
 ## Summary
 
@@ -18,7 +18,7 @@ The real constraint is sequencing and infrastructure, not raw app count. Several
 
 1. **Fewer, better.** Every built-in app is code we maintain forever. Ship fewer apps and make them excellent rather than shipping a bloated default app suite.
 2. **Browser is a real escape hatch.** We're shipping full Chromium (key decisions log, LLP 0016 §"Web browser: ship full Chromium"). That means Gmail, Google Calendar, Google Maps, and dozens of other services work on day one without us building anything. Lean on this.
-3. **Dogfood the SDK.** Built-in apps should be Expo apps wherever possible. If the Expo SDK + Expose adapters can't build a great built-in app, that's a signal to fix the SDK, not to bypass it. Exceptions: the Browser (Chromium port), compositor surfaces (Lock Screen, Notification Shade, Quick Settings, Recent Apps, Incoming Call UI), and System Keyboard are native by nature. The principle applies to apps like Calculator, Clock, Settings, Photos, Contacts, App Store, and Media Player.
+3. **Dogfood the SDK.** Built-in apps should be Exact apps (Contract) wherever possible (LLP 0141). If Exact can't build a great built-in app, that's a signal to fix the framework, not to bypass it. Compositor surfaces (Lock Screen, Notification Shade, Quick Settings, Recent Apps, Incoming Call UI) and the System Keyboard are Exact Native — Rust on the Exact kernel, no JS runtime in-process. The Browser remains a Chromium port. At least one or two built-ins should deliberately ship as Expo-path apps through the adapter (candidates: Calculator, Media Player) so the secondary tier is exercised by code we ship, not just by third parties. The principle applies to apps like Calculator, Clock, Settings, Photos, Contacts, App Store, and Media Player.
 4. **Contacts is the spine.** The contacts data store is a dependency for Phone, Messages, and Calling. It needs to be designed early and well.
 
 ## App vs. System Surface

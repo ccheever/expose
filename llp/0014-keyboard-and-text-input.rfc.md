@@ -5,7 +5,17 @@
 **Systems:** Compositor, Input, SDK, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0013
+**Revised:** 2026-07-22
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0013, LLP 0141
+
+> **Direction note (2026-07-22, LLP 0141):** The system keyboard remains a
+> privileged compositor surface exactly as this RFC decides. LLP 0141 settles
+> the implementation question this RFC left open: it is built with **Exact
+> Native** — Rust on the Exact kernel, no JavaScript runtime anywhere in the
+> input path. Show/hide and gesture motion ride LLP 0008's compositor-native
+> descriptors. The keyboard was the original motivating case for a
+> lower-than-Expo system app tier; LLP 0141 generalizes that reasoning to the
+> whole shell.
 
 ## Summary
 
@@ -33,7 +43,7 @@ The system keyboard is a **privileged compositor surface** — it is part of the
 - Keyboard show/hide animations are compositor-native (LLP 0008)
 - The system keyboard is always available as a fallback — you can never get stuck
 
-However, the architecture also supports **pluggable input methods** — third-party keyboards that run as privileged Expo apps (or potentially Exact apps) on the fast rendering path. These get scene graph integration via shared memory (Layer 1 IPC), which is the fastest available path for out-of-process rendering. There is an honest performance asymmetry: the system keyboard is compositor-native (zero IPC for touch delivery), while third-party keyboards add one shared-memory hop (~0.5-1ms). This is a deliberate trade-off — the system keyboard gets the absolute best latency because it's the default experience, but third-party keyboards are still significantly faster than Android's IME framework. They are capability-gated (see Security section).
+However, the architecture also supports **pluggable input methods** — third-party keyboards that run as privileged Exact or Expo apps on the fast rendering path. These get scene graph integration via shared memory (Layer 1 IPC), which is the fastest available path for out-of-process rendering. There is an honest performance asymmetry: the system keyboard is compositor-native (zero IPC for touch delivery), while third-party keyboards add one shared-memory hop (~0.5-1ms). This is a deliberate trade-off — the system keyboard gets the absolute best latency because it's the default experience, but third-party keyboards are still significantly faster than Android's IME framework. They are capability-gated (see Security section).
 
 ```
 ┌─────────────────────────────────────────────────┐

@@ -5,8 +5,8 @@
 **Systems:** OS, Graphics, Runtime, Security, Distribution, Communication, Networking, Input, Performance
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104
+**Revised:** 2026-07-22
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0141
 
 > **Authority note (2026-07-21, LLP 0137/0138 acceptance):** LLP 0137
 > (Accepted) revises the "mainline Linux, no Android kernel fork" working
@@ -50,6 +50,14 @@ Current working direction from LLP 0091 and LLP 0104. The schedule-driving goal 
 
 **Accepted in LLP 0005.** Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
 
+### App framework: Exact primary, Expo secondary but first-class
+
+Current working direction from LLP 0141 (2026-07-22). Exact (the Rust-kernel application framework at `~/projects/exact`, with the Contract UI language and adapters for React/Expo) is the primary app framework; Expo/React Native is a first-class secondary path served through Exact's Expo SDK adapter on the same kernel. Expose system APIs are designed as Exact modules first, with the Expo adapters layered on the same native implementations. Standing gate: a real published Expo app runs on Expose through the adapter with no code changes. This supersedes earlier descriptions of Exact as "a layout engine."
+
+### System shell: Exact Native, no JS runtime in shell processes
+
+Current working direction from LLP 0141 (2026-07-22). Shell surfaces (status bar, lock screen, launcher, notification shade, quick settings, system keyboard, settings-class surfaces) are built with Exact Native: Rust processes on the Exact kernel, no JavaScript engine in-process. Compositor-native motion (LLP 0008) is the designated no-JS motion story for these surfaces. Memory/boot-time benefits are benchmark obligations (paired Hermes baselines), not assumptions. Gated on Exact Native maturity evidence (Exact repo LLP 0331/0332 M0–M2); does not alter LLP 0137/0138 reset priorities.
+
 ### Graphics: Vulkan + Skia (start), Vello (track)
 
 Current working direction from LLP 0003. Vulkan is the GPU API. Start with Skia for 2D rendering and text. Track Vello as a potential replacement once it matures (blur/filters, glyph caching). The unified renderer/compositor (LLP 0007) is now a benchmark-gated research track, not an assumed long-term roadmap item.
@@ -64,7 +72,7 @@ Current working direction from LLP 0002 and LLP 0063. Expose keeps the standard 
 
 ### Hermes: per-app, not shared
 
-Each Expo app runs its own Hermes instance. Simpler security model, simpler isolation, no shared-state complexity. The memory cost is acceptable.
+Each Expo app runs its own Hermes instance. Simpler security model, simpler isolation, no shared-state complexity. The memory cost is acceptable. Scope note (LLP 0141): this governs the app tier only — shell processes carry no JS runtime at all, and whether Exact-tier apps run on Hermes or Exact's `ibex` runtime is an open question for the LLP 0062 successor decision.
 
 ### Perceived speed: readiness over residency
 
@@ -84,7 +92,7 @@ Current working direction from LLP 0073. Expose should support installable web a
 
 ### Expo SDK: adapters for Expose
 
-The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The existing iOS and Android implementations provide reference but Expose implementations will be native.
+The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The existing iOS and Android implementations provide reference but Expose implementations will be native. Refined by LLP 0141: the adapters sit atop Expose's Exact module surfaces (the primary binding), sharing the same native implementations rather than being a parallel binding layer.
 
 ### UIKitCompat scope: Level 0/1 first
 

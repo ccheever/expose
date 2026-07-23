@@ -5,8 +5,20 @@
 **Systems:** OS, SDK, Compositor, Runtime, Security, Accessibility, AI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0082
+**Revised:** 2026-07-22
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0082, LLP 0141
+
+> **Direction note (2026-07-22, LLP 0141):** This RFC borrowed its central
+> principle from the Exact framework's RFC 0074. LLP 0141 now makes Exact the
+> primary app framework, so the alignment becomes structural rather than
+> philosophical: Exact's semantics tree is the app-level source feeding the
+> compositor's authoritative semantic tree, Exact's agent API (tree
+> inspection, hit-testing, structured interactions) is the app-side face of
+> this RFC's agent classes, and Contract's machine-checkable `contract`
+> blocks give agents verifiable commitments about UI behavior that no
+> retrofitted framework provides. Expo-path apps participate through the
+> same adapter layer and the same tree — the unified-substrate rule below is
+> unchanged.
 
 ## Summary
 

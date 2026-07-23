@@ -5,13 +5,24 @@
 **Systems:** Runtime, SDK, Performance, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0010, LLP 0016, LLP 0029, LLP 0031, LLP 0032
+**Revised:** 2026-07-22
+**Related:** LLP 0002, LLP 0010, LLP 0016, LLP 0029, LLP 0031, LLP 0032, LLP 0141
+
+> **Scope note (2026-07-22, LLP 0141):** This document now governs the **app
+> tier only**. Shell processes are Exact Native (Rust on the Exact kernel)
+> and carry no JavaScript engine at all, so no engine choice applies there.
+> A new candidate joins the app-tier question: **ibex**, Exact's own JS/TS
+> runtime. Whether Exact-tier apps (Contract runtime, React adapter) run on
+> Hermes or ibex on Expose is an open question that a successor decision must
+> settle deliberately — it touches app bundles, AOT preparation (LLP 0032),
+> and per-app isolation. Hermes per-app remains the standing default until
+> then.
 
 ## Summary
 
 This document evaluates JavaScript engine options for Expose's primary app runtime: **Hermes**, **V8**, **JavaScriptCore (JSC)**, and a small set of "other" engines. The central conclusion is:
 
-- **Exact is not the JS engine question.** Exact is relevant as a possible layout successor to Yoga, not as the app VM.
+- **Exact is not the JS engine question** — but the original reason given here ("a possible layout successor to Yoga") understated it. Exact is the primary app framework (LLP 0141); its Rust kernel is not a JS engine, and Exact-tier apps still need a JS/TS runtime for Contract and the React adapter. The engine candidates for that runtime are Hermes (standing default) and Exact's ibex (see scope note above).
 - **Hermes remains the best default engine for Expose today** because startup time, memory footprint, app size, and React Native integration matter more than peak steady-state throughput for most phone interactions.
 - **If Expose wants a JIT-capable engine, V8 is the only serious alternative worth prototyping.**
 - **JSC is technically strong but strategically weak for Expose** because React Native has moved away from first-party JSC support and the WebKit/JSC release model is a worse fit for an OS-owned runtime.
@@ -27,10 +38,10 @@ The recommended near-term direction is:
 
 There are two different choices that are easy to blur together:
 
-- **layout engine**: Yoga today, potentially Exact or another successor later
-- **JavaScript engine / VM**: Hermes, V8, JSC, or another runtime executing app JavaScript
+- **UI framework / layout**: the Exact kernel (Taffy) on the primary path per LLP 0141; Yoga on the RN/Expo path today
+- **JavaScript engine / VM**: Hermes, V8, JSC, ibex, or another runtime executing app JavaScript
 
-These are related but not the same decision. LLP 0031 discusses "layout via Yoga or a successor such as Exact" inside the app-side pipeline. That does **not** make Exact the replacement for Hermes, V8, or JSC.
+These are related but not the same decision. Earlier drafts here and in LLP 0031 described Exact as "a successor to Yoga"; LLP 0141 corrects that — Exact is the full primary framework. Either way, the framework choice does **not** by itself decide the JS engine: Contract and the React adapter still execute on a JS VM at the app tier.
 
 ## Why This Matters
 

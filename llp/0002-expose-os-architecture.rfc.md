@@ -5,8 +5,8 @@
 **Systems:** OS, Kernel, Runtime, Graphics, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-28
-**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0087, LLP 0091, LLP 0101, LLP 0104, LLP 0119
+**Revised:** 2026-07-22
+**Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0087, LLP 0091, LLP 0101, LLP 0104, LLP 0119, LLP 0141
 
 > **Authority note (2026-07-21, LLP 0137 acceptance):** During the bootstrap
 > window ending 2026-08-19, LLP 0137 (Accepted) governs the kernel/vendor
@@ -17,9 +17,16 @@
 > contract. The product architecture here is otherwise unchanged; Android and
 > vendor types must not leak through Expose-owned interfaces.
 
+> **Direction note (2026-07-22, LLP 0141):** Exact is the primary app
+> framework direction, with Expo/React Native as a first-class secondary path
+> served through Exact's adapter layer on the same kernel. The OS system shell
+> targets Exact Native (Rust on the Exact kernel, no JS runtime in shell
+> processes). Section 5 and related passages below have been revised
+> accordingly; LLP 0141 is the decision record.
+
 ## Summary
 
-This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with **one deeply supported Qualcomm-family reference phone** and only bounded secondary-device research. It replaces Android's JVM-centric userland with a native stack, uses Expo/React Native as the primary app framework, and ships with an iOS-inspired security model plus an open, non-gatekeeping distribution model. Expo/Exact should be strengthened as the primary app path. Installed web apps and developer-owned iOS source ports remain important secondary tiers, but they are **not** coequal v1 schedule drivers for the first credible phone.
+This RFC proposes the high-level architecture for Expose, a new open-source mobile operating system built around Expo technologies. Expose targets Android hardware, starting with **one deeply supported Qualcomm-family reference phone** and only bounded secondary-device research. It replaces Android's JVM-centric userland with a native stack, uses **Exact as the primary app framework** (with Expo/React Native as a first-class secondary path on the same Exact kernel — LLP 0141), and ships with an iOS-inspired security model plus an open, non-gatekeeping distribution model. The system shell itself is built in Exact Native: Rust processes on the Exact kernel with no JavaScript runtime in-process. Installed web apps and developer-owned iOS source ports remain important secondary tiers, but they are **not** coequal v1 schedule drivers for the first credible phone.
 
 The v1 performance strategy is broader than "build a fast compositor." It centers on compositor-native motion plus app readiness, wake/unlock latency, text-editing and feed/image hot paths, and camera responsiveness. Expose should optimize for first visible response and first useful progress rather than maximizing the number of resident background apps.
 
@@ -42,7 +49,7 @@ Expose is organized in six layers, bottom to top:
 ```
 ┌─────────────────────────────────────────────┐
 │    Expose Apps                               │
-│    (Expo, native binaries, terminal,         │
+│    (Exact, Expo, native binaries, terminal,  │
 │     Swift/UIKitCompat, Rust, Zig…)           │
 ├─────────────────────────────────────────────┤
 │         System Services & Frameworks        │  ← Notifications, permissions, settings, etc.
@@ -55,9 +62,10 @@ Expose is organized in six layers, bottom to top:
 └─────────────────────────────────────────────┘
 ```
 
-**Important: Expo apps talk directly to the OS.** The Expo/Hermes/React Native stack sits on top of Expose's native APIs and compositor. All app paths are native:
+**Important: app frameworks talk directly to the OS.** Both the Exact stack (Contract or React on the Exact kernel) and the Expo/Hermes/React Native stack sit on top of Expose's native APIs and compositor. All app paths are native:
 
-- **Primary path:** Expo apps -> Expose system APIs -> kernel
+- **Primary path:** Exact apps -> Exact kernel -> Expose system APIs -> kernel
+- **Secondary framework path:** Expo apps -> Expose system APIs -> kernel
 - **Native path:** Native binaries (Rust, C++, Swift, Zig), terminal apps -> Expose system APIs -> kernel
 - **iOS compat path:** Swift/Objective-C apps compiled via UIKitCompat -> native ARM64 binaries -> Expose system APIs -> kernel
 
@@ -99,7 +107,7 @@ OpenGL ES is available as a compatibility fallback (Mesa provides it), but Vulka
 
 **Compositor:** A custom compositor purpose-built for mobile, rendering via Vulkan. Expose's v1 fast path is a **layer/surface transaction model with compositor-native motion**, not a full unified scene-graph renderer.
 
-- **Primary path (Expo apps):** Apps render their contents using the normal Skia/Vulkan/Mesa stack and commit layer state to the compositor: stable layer identities, transforms, opacity, clipping, corner radius, and motion descriptors. The compositor owns frame scheduling, gestures, and supported transitions, but apps still produce their own pixels. This is the v1 contract described in LLP 0008.
+- **Primary path (Exact and Expo apps):** Apps render their contents using the normal Skia/Vulkan/Mesa stack and commit layer state to the compositor: stable layer identities, transforms, opacity, clipping, corner radius, and motion descriptors. The compositor owns frame scheduling, gestures, and supported transitions, but apps still produce their own pixels. This is the v1 contract described in LLP 0008.
 - **Secondary path (UIKitCompat, standalone binaries, terminal):** Wayland-compatible interface. These apps render to buffers and hand them off via standard Wayland protocol. Slower but provides isolation and compatibility.
 - **Future path (benchmark-gated):** A deeper scene-graph or unified renderer remains a research direction (LLP 0007), not a v1 assumption. Expose should only pursue it if benchmark data shows the layer/surface model leaves significant user-visible performance on the table.
 
@@ -112,7 +120,7 @@ The compositor is designed from the start for:
 
 **Perceived speed is broader than compositor smoothness.** Expose's speed story also depends on app readiness, wake/unlock latency, text editing, image-heavy feeds, and camera preview/capture responsiveness. The compositor is necessary but not sufficient; LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, and LLP 0018 are co-equal parts of the v1 performance architecture.
 
-**Rendering toolkit: Skia over Vulkan.** Skia is the 2D rendering engine used by both Android and Flutter. It has a mature Vulkan backend. On Expose, the stack is: App code -> React Native Fabric renderer -> Skia -> Vulkan -> GPU. Skia handles the 2D drawing (text, paths, images, shadows); Vulkan handles the GPU submission. Alternatively, investigate whether newer GPU-compute renderers (Vello) can achieve better performance for specific workloads (vector graphics, complex path rendering).
+**Rendering toolkit: Skia over Vulkan.** Skia is the 2D rendering engine used by both Android and Flutter. It has a mature Vulkan backend. On Expose, the primary stack is: App code -> Exact kernel (absolute frames) -> Skia -> Vulkan -> GPU; on the Expo path, App code -> React Native Fabric renderer -> Skia -> Vulkan -> GPU. Skia handles the 2D drawing (text, paths, images, shadows); Vulkan handles the GPU submission. Alternatively, investigate whether newer GPU-compute renderers (Vello) can achieve better performance for specific workloads (vector graphics, complex path rendering).
 
 **GPU drivers:** Mesa is the open-source GPU driver stack. Key drivers for current target hardware:
 - **Nothing Phone (Qualcomm Snapdragon):** Freedreno (OpenGL) / Turnip (Vulkan). This is the primary bring-up path and the least risky GPU target.
@@ -165,37 +173,33 @@ A core principle of Expose: **no JVM in the stack.** The system is native-first.
 | **C++** | Native compilation. Full access to system APIs. Likely used for compositor, rendering pipeline, and performance-critical system components. |
 | **Swift** | Ships with Swift runtime libraries. Expose's API surface is designed to feel familiar to Swift/iOS developers. Potential for Swift-native UI framework. |
 | **Zig** | Compiles to native ARM binary. Zero-overhead C interop makes it natural for system-level work and native modules. |
-| **JavaScript/TypeScript** | Runs on Hermes (see Expo section below). The primary app development path via Expo. |
+| **JavaScript/TypeScript** | Runs on Hermes (see app framework section below). App-tier development via Exact (Contract/React) and Expo. Shell processes carry no JS runtime (LLP 0141). |
 
 **Terminal and shell.** Expose ships with a terminal emulator and a proper shell (zsh or similar), just like macOS or desktop Linux. You can open a terminal, run commands, pipe things together, install packages, ssh into servers, run scripts. This is a real computer in your pocket, not a sandboxed appliance. Power users and developers should feel at home immediately.
 
 The terminal is a first-class app with full system access (subject to user authorization). It's not hidden or crippled — it's in the app launcher like any other app.
 
-### 5. App framework: Expo
+### 5. App framework: Exact (primary), Expo (secondary, first-class)
 
-Expo is the primary (but not the only) way to build apps for Expose. It is the recommended path for most apps and the framework the OS is optimized around.
+**Exact is the primary way to build apps for Expose** (LLP 0141). Exact is a full application framework — not the "layout engine" earlier drafts of this RFC described. It consists of a Rust kernel (Taffy layout: flexbox and CSS Grid), a zero-copy binary opcode protocol, the **Contract** UI language whose `contract` blocks compile to verifier-checkable clauses against a live semantics tree, a built-in agent API, and framework adapters that make React, Solid, Vue, Svelte — and the Expo SDK — peers on the same host-ops layer. The strategic bet is the kernel and protocol as Expose's UI substrate; Contract is the flagship authoring layer, and the React adapter keeps the existing ecosystem reachable.
 
-**JavaScript engine:** Hermes. It's already optimized for React Native, supports bytecode precompilation (fast startup), and has a small memory footprint. On Expose, the working assumption is one Hermes instance per app process: simpler isolation, cleaner failure boundaries, and no shared-runtime coupling in v1.
+**Why Exact is primary:** the OS's differentiators (agent introspection per LLP 0023/0069, verifiable UI, compositor-native motion) align with Exact's design rather than needing to be bolted onto React Native; the kernel emits absolute frames, making the Expose renderer host (opcodes -> Skia/Vulkan -> compositor layer transactions) the cleanest presenter Exact has; and the primary UI layer of the OS is controlled by this project, not by Meta's roadmap. The expected marginal developer is an agent: Contract's compiler/verifier loop lets an AI author an app and prove its change satisfies the contract, so the framework's learning curve is not the adoption bottleneck it would have been in the pre-agent era.
 
-**React Native runtime:** React Native's new architecture (Fabric renderer, TurboModules, bridgeless mode) is the baseline. On Expose, the "bridge" between JS and native is not a bridge to Android/iOS — it's a bridge to Expose's own native APIs. This means:
-- No JNI overhead (Android's current bottleneck for RN)
-- Direct access to Expose's compositor for animations and gestures
-- Native modules are C/C++/Rust/Swift/Zig — whatever the module author prefers
+**Exact Native for the shell:** system surfaces (status bar, lock screen, launcher, notification shade, keyboard, settings-class surfaces) run as Rust processes on the Exact kernel with no JS runtime in-process (Exact LLP 0331's no-JS profiles). This keeps the boot/wake path free of engine init and bundle parse and keeps always-resident shell memory at toolkit level — the shell must not recreate the JVM tax in JavaScript.
 
-**Expo SDK:** The full Expo SDK (camera, file system, notifications, sensors, auth, etc.) targets Expose natively. Expo developers can build for Expose with minimal or zero changes to their existing apps.
+**Expo is the secondary path, and it must stay genuinely good.** Expo apps run through Exact's Expo SDK adapter (Exact RFC 0079) on the same kernel and enjoy equal `.xpk` packaging, lifecycle, and capability standing. Standing gate from LLP 0141: a real published Expo app runs on Expose with no code changes. Details of the Expo path:
 
-**Expo Router:** Navigation is a core OS concern on mobile. Expo Router's file-based routing could integrate deeply with the OS — system-level back navigation, deep linking, URL-based app addressing.
+- **JavaScript engine:** Hermes, one instance per app process: simpler isolation, cleaner failure boundaries, no shared-runtime coupling in v1. (Whether Exact-tier apps run their JS on Hermes or on Exact's `ibex` runtime is an open question owned by the LLP 0062 successor decision.)
+- **React Native runtime:** React Native's new architecture (Fabric renderer, TurboModules, bridgeless mode) is the baseline where the RN runtime is used. The "bridge" targets Expose's own native APIs — no JNI overhead, direct compositor access, native modules in C/C++/Rust/Swift/Zig.
+- **Expo SDK:** The full Expo SDK (camera, file system, notifications, sensors, auth, etc.) targets Expose natively, implemented atop the same Exact module surfaces the primary path uses. Expo developers can build for Expose with minimal or zero changes to their existing apps.
+- **Router/navigation:** Navigation is a core OS concern on mobile. File-based routing (Expo Router on the Expo path; Exact's router on the primary path) integrates with system-level back navigation, deep linking, and URL-based app addressing.
 
-**Exact:** If Exact (a layout engine) matures, evaluate it as the layout system for Expose's UI layer, replacing Yoga or similar. Exact should be treated as a way to make the Expo path stronger, not as a reason to shift platform energy toward compatibility layers. A successful Exact integration would make Expo apps more predictable, faster to lay out, and easier for the compositor to schedule.
-
-**Expo may evolve.** The Expo framework itself is a living thing. On Expose, where Expo is the native platform rather than a guest on someone else's OS, the framework may evolve in ways that wouldn't make sense on Android/iOS. New APIs, deeper system integration, new UI primitives — building the OS gives us the freedom to push the framework forward.
-
-**Non-Expo apps are welcome.** Expo is the primary path, not a mandate. Apps can be:
+**Non-framework apps are welcome.** Exact is the primary path, not a mandate. Apps can be:
 - Native binaries packaged as `.xpk` using Expose system APIs directly
 - Terminal and CLI tools, including raw executables launched through the shell
 - Specialized developer or expert-mode programs that intentionally sit outside the ordinary installable-app contract
 
-The ecosystem should feel like macOS: there's a "blessed" framework (SwiftUI/AppKit on Mac, Expo on Expose), but you can always drop down to the metal.
+The ecosystem should feel like macOS: there's a "blessed" framework (SwiftUI/AppKit on Mac, Exact on Expose), but you can always drop down to the metal.
 
 ### 6. iOS source compatibility layer
 
@@ -206,7 +210,7 @@ See LLP 0061 for the full design. Key points:
 - Swift and Objective-C are first-class languages on Expose
 - Foundation, Dispatch, and a constrained UIKit subset (`UIKitCompat`) provide familiar APIs
 - Compatibility apps are native Expose apps — they use the same compositor, capability broker, and packaging as Expo apps
-- `UIKitCompat` is a supported secondary SDK, not a replacement for Expo/Exact as the primary app framework, and v1 planning assumes Level 0/1 portability plus source-port tooling before any broader UIKit ambition
+- `UIKitCompat` is a supported secondary SDK, not a replacement for Exact/Expo as the primary app framework, and v1 planning assumes Level 0/1 portability plus source-port tooling before any broader UIKit ambition
 - Metal is not supported; rendering goes through Expose's Vulkan/Skia stack
 
 **Why source compat over binary compat:** iOS binaries depend on Apple-signed frameworks, proprietary runtime behavior, and an ABI contract Expose doesn't control. Source compatibility is realistic; binary compatibility is not.

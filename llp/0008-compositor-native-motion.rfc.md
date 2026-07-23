@@ -1,16 +1,16 @@
-# LLP 0008: Compositor-Native Motion for Expo
+# LLP 0008: Compositor-Native Motion
 
 **Type:** RFC
 **Status:** Draft
 **Systems:** Graphics, Compositor, Runtime, SDK
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0010
+**Revised:** 2026-07-22
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0010, LLP 0141
 
 ## Summary
 
-This RFC proposes that Expose's first platform-defining feature should be **compositor-native motion for Expo apps**. Rather than waiting for a fully unified renderer, Expose should let Expo apps declare transitions, gestures, and animation graphs that are executed by the compositor/render service itself. Once committed, these animations continue smoothly even if the app's JS thread stalls.
+This RFC proposes that Expose's first platform-defining feature should be **compositor-native motion for apps** (originally framed around Expo apps; per LLP 0141 the contract serves Exact and Expo apps equally, and doubles as the no-JS motion story for Exact Native shell surfaces). Rather than waiting for a fully unified renderer, Expose should let Expo apps declare transitions, gestures, and animation graphs that are executed by the compositor/render service itself. Once committed, these animations continue smoothly even if the app's JS thread stalls.
 
 The key idea is narrow and pragmatic: **own motion before owning all rendering**. Start with a layer-tree / surface-based model that lets the compositor animate transforms, opacity, clipping, corner radius, shadows, and system gestures independently of app frame production. This creates a user-visible differentiator much sooner than a full scene-graph renderer while also serving as a stepping stone toward the broader renderer/compositor work in LLP 0007.
 
@@ -41,7 +41,7 @@ This RFC covers **motion ownership**, not a full unified renderer.
 
 Initial scope:
 
-- Expo apps only
+- Exact and Expo apps (the original draft said "Expo apps only"; LLP 0141 makes Exact a co-equal client of the same motion contract — the compositor boundary is framework-neutral)
 - compositor-owned transitions and gestures
 - compositor-owned interpolation and spring physics
 - animation of supported visual properties on committed layers
@@ -201,6 +201,10 @@ Recommended order:
 4. Only then decide, based on LLP 0010 benchmark results, whether a deeper scene-graph renderer is justified
 
 If LLP 0007 happens, the motion API and transaction model defined here should survive the renderer change.
+
+### Relationship to Exact and Exact Native (2026-07-22, LLP 0141)
+
+This motion model is framework-neutral at the compositor boundary: Exact apps and Expo apps are co-equal clients of the same descriptor and transaction contract. Beyond that, LLP 0141 assigns this RFC a second job: **compositor-native motion is the designated no-JS motion story for Exact Native shell surfaces.** Exact's own Motion system executes worklets on a Hermes instance (Exact repo LLP 0297), so worklet-dependent features gate off in Exact Native's no-JS profiles (Exact LLP 0331 §5.4). On Expose, shell surfaces declare motion descriptors and the compositor executes them — no per-frame app-side code, no language runtime on the animation path. Design work owned by LLP 0141: mapping Exact's motion descriptor surface onto this RFC's transaction model, and deciding which Exact Motion features remain gated on Expose because they genuinely require per-frame app logic.
 
 ## Alternatives considered
 
