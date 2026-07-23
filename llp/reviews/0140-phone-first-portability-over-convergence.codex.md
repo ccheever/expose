@@ -357,3 +357,207 @@ The phone-first and portable-core direction should advance, but the document sho
 ### Orchestrator verification notes (round 2)
 
 Spot-checked decisive claims at `6785df9`: `.github/workflows/check.yml` installs no aarch64 target (3.3's CI-incompleteness point correct); `product/scene/src/lib.rs:23` defines axis-aligned rectangles ("arbitrary geometry" was indeed too strong, 3.10); LLP 0059:474-478 names "Vulkan 1.1 core, no Adreno-specific extensions" as the top cheap-now rule (3.6 correct); LLP 0068 selects classical A/B for v1 while preserving migrations (3.10 correct, verified round 1); LLP 0099:220-225 wireless-display alternative (3.1) verified round 1. Verdict recorded: **NOT READY** (material 3.1–3.9; minor 3.10). Disposition: all concerns addressed in revision 3 — 3.1 by narrowing commitment 2 to "portable core before convergence-specific hardware investment" and moving rung-4/5 ordering to the trigger-time Decision; 3.2–3.9 per their resolution criteria; the rename suggestion was declined again (title kept; the ordering substance was adopted instead), and the multi-instance/session-topology point was adopted into guardrail 2 and open question 2.
+
+## Round 3 — 2026-07-22
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.145.0 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f8d7f-9442-7070-8555-2dda7ad4cc5b`
+- **Date:** 2026-07-22
+- **Revision under review:** `llp/0140-phone-first-portability-over-convergence.principle.md` at commit `c558ac19ba3688317113658b4a6a2404c12e6ae4`, blob `8d7d0c5925dbdfa2d084ea0cd62e571d59bcfacf` (clean tree; revision 3)
+- **Redaction:** none — the CLI ran read-only against the local repository per explicit human invocation of `/llp-super-refine`
+- **Method:** as prior rounds (fresh non-interactive `codex exec`, LLP 0001 standard questions, READY/NOT READY structure, `llp/reviews/` excluded, other review not shown).
+
+### Verbatim review
+
+**Revision identity: VERIFIED.** `HEAD` is `c558ac19ba3688317113658b4a6a2404c12e6ae4`; the committed target blob and working-file hash are both `8d7d0c5925dbdfa2d084ea0cd62e571d59bcfacf`; `git status --porcelain=v1 --untracked-files=all` produced no entries.
+
+# 1. Overall assessment
+
+The central direction is good: **phone first, preserve a portable product core, and require later evidence-backed Decisions before funding either native desktop products or phone convergence**. Native portability is a sensible default hypothesis because both paths need much of the same windowing, input, lifecycle, scaling, and application work, while wired convergence adds device-specific display-output residue. The document wisely allows the trigger-time Decision to reorder native desktop and a bounded convergence experiment rather than pretending that this preference is already proved (`llp/0140-phone-first-portability-over-convergence.principle.md:15-23,86-96`; `llp/0099-phone-as-computer.research.md:203-225`).
+
+The proposed invariants are mostly the right ones. In particular, capability absence, security/update semantic consistency, runtime context facts, and container-relative app APIs are durable boundaries worth protecting while the implementation is small.
+
+This revision is nevertheless **not ready to become Active**. It materially overstates what current CI validates, excludes the actual shared application fixture from its portable validation boundary, leaves G2 internally nonconforming with today’s product interface while omitting per-output timing, and makes G7 a universal but presently undefined and potentially expensive phone-work obligation. Its authority and activation story is also inconsistent: it says a Draft does not bind until after the reset, while simultaneously claiming to constrain reset-window work, and it does not condition activation on LLP 0138’s permitted host-only outcome.
+
+The proposal is not wrongheaded; its core should be preserved. It needs a tighter distinction between:
+
+- a principle-level invariant;
+- an implementation witness;
+- current evidence;
+- and a future Plan’s choice of mechanism and sequencing.
+
+# 2. Strengths
+
+- **The principal product call is well calibrated.** The target makes phone work the only near-term hardware priority, treats native desktop and convergence as separately authorized future products, and declines to price either without trigger-time evidence (`LLP 0140 §Summary and commitments`, `llp/0140-phone-first-portability-over-convergence.principle.md:13-32`). That is consistent with LLP 0138’s two-workstream limit and prohibition on additional speculative lanes (`llp/0138-project-convergence-reset.plan.md:252-279`). It also correctly says D6 is pre-Bar-A and cannot itself restart a product schedule (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1356-1368`).
+
+- **The mainline-versus-phone-bootstrap reconciliation is accurate.** The target preserves mainline Linux as the destination while recognizing GKI and pinned vendor modules as a bounded phone-lane substrate (`LLP 0140 §Why the architecture already permits this`, `llp/0140-phone-first-portability-over-convergence.principle.md:38`). That matches LLP 0137’s Accepted hierarchy and explicit statement that GKI does not make Android the base OS (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:275-313`).
+
+- **The current compositor and input limitations are described unusually honestly.** The target correctly says surfaces may overlap and be independently positioned while the actual presentation boundary is still singleton-screen-shaped (`llp/0140-phone-first-portability-over-convergence.principle.md:40-41`). The scene is explicitly z-ordered and uses screen coordinates (`product/scene/src/lib.rs:123-141,238-265`), while `RenderBackend::render` accepts one scene and one width/height with no output identity (`product/scene/src/backend.rs:35-43`). Input really is a one-pointer scaffold with only `Down`, `Moved`, and `Up`, one global focus, and no device identity, buttons, axes, capture, cancel, hover, or IME (`product/input/src/lib.rs:35-55,65-111`). LLP 0007’s own architecture is likewise one global scene and framebuffer (`llp/0007-unified-renderer-compositor.rfc.md:117-139`).
+
+- **The hardware-seam claim is appropriately qualified as intended rather than implemented.** The target accurately distinguishes LLP 0059’s proposed `device.toml` and Rust traits from the current tree (`llp/0140-phone-first-portability-over-convergence.principle.md:42`). LLP 0059 describes a phone-shaped package and trait inventory (`llp/0059-broad-device-support-strategy.plan.md:210-284`); those structures are not present in the current product workspace.
+
+- **G3 is a strong reconciliation with Active lifecycle authority.** It preserves declared execution classes, OS-granted budgets, user-visible indicators, and thermal override while rejecting ambient execution merely because a desktop window is minimized (`LLP 0140 G3`, `llp/0140-phone-first-portability-over-convergence.principle.md:51`). This matches Active LLP 0016’s background model (`llp/0016-key-decisions-log.decision.md:131-159`) and correctly identifies LLP 0099’s minimized-app execution sketch as contrary Draft guidance (`llp/0099-phone-as-computer.research.md:136-149`).
+
+- **G4, G5, G6, and G8 are directionally excellent.** Static absence versus dynamic unavailability, common app identity/security semantics across hardware, independent runtime facts instead of a load-bearing form-factor enum, and container-relative layout are exactly the kinds of stable boundaries that are cheap to preserve early and expensive to recover later (`llp/0140-phone-first-portability-over-convergence.principle.md:52-56`). G6 also correctly treats LLP 0063’s interaction mode as a coarse hint, not a complete form-factor or refresh-policy authority (`llp/0063-adaptive-driver-architecture.rfc.md:58-73,387-402`). G8 closely matches LLP 0099’s genuinely cheap near-term recommendations (`llp/0099-phone-as-computer.research.md:253-262`).
+
+- **The phone-wins exception is the right answer to LLP 0004’s tension.** LLP 0004 demands measured direct paths and tuning for specific hardware (`llp/0004-architecture-principles.principle.md:15-48`). G1’s measured leaf specializations and the cost rule preserve that priority while making divergence visible (`LLP 0140 §The cost rule`, `llp/0140-phone-first-portability-over-convergence.principle.md:71-75`).
+
+- **The non-goals are mostly disciplined.** Refusing to become a general Linux distribution, declining a broad PC hardware matrix, excluding binary translation from current scope, and requiring a separate product Decision are appropriate constraints (`llp/0140-phone-first-portability-over-convergence.principle.md:77-84`). The warning not to reuse LLP 0059’s phone maintenance estimate as a PC estimate is especially important; LLP 0059’s number is explicitly per phone support tier (`llp/0059-broad-device-support-strategy.plan.md:339-361`).
+
+# 3. Concerns
+
+## 3.1 Material — Activation is not conditioned on the reset’s permitted host-only outcome
+
+The target declares the phone to be the near-term product and expects activation after the reset closes (`llp/0140-phone-first-portability-over-convergence.principle.md:15-25`). Accepted LLP 0138, however, explicitly permits a host/developer-preview-only product-channel Decision with no phone target (`llp/0138-project-convergence-reset.plan.md:630-650`). LLP 0137 likewise requires outcome 3 to select either a new physical target or explicit host-only execution (`llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1381-1403`). The current-state authority records host-only as the dated pivot if no qualifying D6 lands (`docs/current-state.md:48-58`).
+
+There is no present conflict because LLP 0140 remains Draft. Activating it unchanged after a host-only Decision would create one: “phone is the near-term product” would no longer describe the governing product channel.
+
+**Resolution criterion:** Make reconciliation with the recorded LLP 0138 terminal outcome and successor product-channel/target Decision a normative activation prerequisite. State that a host-only outcome requires revising the phone-first commitment or leaving LLP 0140 Draft. Include Active LLP 0016 and the successor product-channel Decision in `§Reconciliation at activation`.
+
+## 3.2 Material — The Draft/Active enforcement timeline and “does not gate” claim are contradictory
+
+The authority section correctly says Draft guardrails do not bind and activation is expected after reset closure (`llp/0140-phone-first-portability-over-convergence.principle.md:25`). But G1 and G6 are labeled “mechanical, now,” the document says it constrains design during the reset, and it proposes reset-window CI work (`llp/0140-phone-first-portability-over-convergence.principle.md:62-69,100-102`). LLP 0000 defines Draft as unsettled guidance and says Principles normally move from Draft to Active (`llp/0000-linked-literate-programming.explainer.md:169-180`).
+
+“None of these gates phone work” is also inaccurate. A lint or ARM check inserted into the mandatory root gate can block a phone-core merge even if it adds no product milestone. The current workflow fails as a unit when `./dev check` fails (`.github/workflows/check.yml:1-12,32-33`), and LLP 0138’s Accepted mandatory gate does not currently include an ARM lane or form-factor lint (`llp/0138-project-convergence-reset.plan.md:524-543`). CI runtime in minutes also says nothing about the implementation and review cost of G2 or G7.
+
+**Resolution criterion:** Choose one authority model:
+
+- defer G1/G6 until activation and remove “now” and reset-window binding language; or
+- explicitly adopt them under LLP 0138 Workstream D’s existing CI authority, with a named owner, bounded implementation/runtime/flakiness budget, and adoption record.
+
+Replace “none gates phone work” with the narrower truthful claim that the checks add no separate phone milestone but may reject nonconforming shared-core changes, subject to the phone-wins exception.
+
+## 3.3 Material — Current CI does not continuously validate portability across architectures or capability sets
+
+The Summary claims that host targets continuously validate portability across architectures and hardware capability sets, and rung 1 repeats that interpretation (`llp/0140-phone-first-portability-over-convergence.principle.md:15,43,90`). The repository has one CI job on `ubuntu-24.04`, with no architecture matrix or ARM target, running the workspace gate (`.github/workflows/check.yml:10-33`; `dev:228-242`). Current state records a deterministic headless slice and an unimplemented window stub, not multiple capability or hardware targets (`docs/current-state.md:60-70`; `product/backend-window/src/lib.rs:1-16`).
+
+That validates deterministic execution and separation from a phone backend on one host configuration. It does not yet validate:
+
+- another ISA;
+- a second implemented backend;
+- capability absence;
+- multi-output;
+- or VM/device portability.
+
+G1’s proposed implementation is also inaccurate as written. The repository’s three Hetzner builders are AMD x86 machines, not native AArch64 runners (`docs/build-infrastructure.md:27-54,67-95,98-126`), and the CI workflow floats `dtolnay/rust-toolchain@stable` rather than using the “pinned toolchain” described by G1 (`.github/workflows/check.yml:26-27`); no `rust-toolchain` file exists.
+
+**Resolution criterion:** Narrow all current-evidence claims to “the x86_64 headless slice continuously exercises deterministic product/backend separation.” State that cross-ISA evidence begins only when an ARM lane lands and capability-set evidence begins with capability fixtures or a second target. Select a real ARM execution or cross-compilation path, describe existing Hetzner machines accurately, and either pin the Rust toolchain or remove the claim that it is pinned.
+
+## 3.4 Material — The declared portable-core boundary excludes the shared application fixture that must prove portability
+
+The target defines the portable core as five library/backend crates and excludes `product/expose-host` (`llp/0140-phone-first-portability-over-convergence.principle.md:58-62`). But Accepted LLP 0138 requires the same **scene, input, semantic, and application fixtures** to run against host and phone backends (`llp/0138-project-convergence-reset.plan.md:513-518`). The shared scenario, application-side input behavior, semantic fixture, and integration runner live in `product/expose-host` (`product/expose-host/src/lib.rs:1-15,183-238`), and its tests own the golden contract (`product/expose-host/tests/golden.rs:1-40`).
+
+An ARM test limited to the declared five crates would therefore omit the main integration evidence. A compile-only fallback would prove still less. There is also an unresolved golden policy: G1 disclaims cross-ISA pixel-hash equality, while the current integration test has one architecture-unqualified golden table that is always asserted (`llp/0140-phone-first-portability-over-convergence.principle.md:62`; `product/expose-host/tests/golden.rs:11-32`).
+
+**Resolution criterion:** Define the **portable validation surface** separately from the library-core set. Include `expose-host` in cross-ISA validation or extract its scenarios and application fixtures into a target-neutral fixture crate. Specify whether deterministic headless pixels are required to be cross-ISA identical; if not, key pixel goldens by backend/ISA while retaining ISA-invariant transaction, semantic-tree, and metrics-schema assertions.
+
+## 3.5 Material — G2 has no coherent activation state and omits per-output presentation timing
+
+G2 applies to stable product contracts and says singleton output assumptions may not be structural, while the grandfather clause covers only single-target implementations (`llp/0140-phone-first-portability-over-convergence.principle.md:47-50`). Today’s singleton shape is not merely a backend implementation:
+
+- the scene is explicitly documented as a product interface (`product/scene/src/lib.rs:1-8`);
+- surfaces use singular screen coordinates (`product/scene/src/lib.rs:123-135`);
+- the transaction format is versioned (`product/scene/src/lib.rs:137-185`);
+- `RenderBackend` is the common hardware-backend boundary under the LLP 0138 portability contract (`product/scene/src/backend.rs:1-6,35-43`);
+- and the window stub says that contract already binds it (`product/backend-window/src/lib.rs:9-16`).
+
+Calling `RenderBackend` only a “test seam” does not reconcile this. G2 then defers objective fixtures until the format grows or rung 3 exists (`llp/0140-phone-first-portability-over-convergence.principle.md:63,98`). Consequently, activation would leave it unclear whether the current product interface is grandfathered, provisional, or immediately nonconforming.
+
+G2 also selects surface-to-output membership prematurely. Straddling can be derived from workspace geometry, mirroring can be a viewport mapping, and capture/remote presentation may be better represented as sinks rather than physical outputs. A Principle should bind observable invariants before mandating that ownership boundary.
+
+Finally, it omits the most dangerous singleton: presentation timing. LLP 0063 already publishes one `next_vsync_ns` and “the next display tick” (`llp/0063-adaptive-driver-architecture.rfc.md:78-86,404-418`). Mixed 60/120 Hz displays, VRR, asynchronous scanout, and mirrored transactions require output-scoped cadence and defined cross-output latch semantics; two disjoint surface sets alone do not test that.
+
+**Resolution criterion:** Before activation:
+
+1. explicitly mark Scene/transaction v1 and the current `RenderBackend` as provisional or grandfathered until a named output-model trigger, or reshape them first;
+2. express G2 as implementation-neutral invariants unless explicit membership ownership and derivation are defined;
+3. prohibit a single global presentation clock as a stable assumption;
+4. register per-output cadence/timing, presentation feedback, transform/color capability, and cross-output transaction-latch semantics; and
+5. require eventual fixtures with different refresh rates and scales, not merely two surface sets.
+
+## 3.6 Material — G7 is a good destination but an undefined and potentially expensive immediate obligation
+
+G7 literally requires every essential operation to work independently through touch and through keyboard-plus-pointer, while admitting that neither the essential-action inventory nor reachability fixtures exist (`llp/0140-phone-first-portability-over-convergence.principle.md:55,67`). That is not objectively reviewable. It also conflicts in scope with G4’s recognition that a modality may be absent and with the claim that no guardrail gates phone work.
+
+Current input has keyboard and a future-touch pointer vocabulary but no touch identity, cancellation, capture, buttons, axes, modifiers, or IME (`product/input/src/lib.rs:35-55,65-111`). The semantic layer exposes only `Focus`, `Activate`, and `Dismiss`, with no general action-dispatch bridge (`product/semantics/src/lib.rs:37-53`). LLP 0138’s reset requirement is the narrower shared keyboard/pointer boundary, not complete touch/desktop parity (`llp/0138-project-convergence-reset.plan.md:475-488`).
+
+Requiring full keyboard/pointer affordance for every phone feature before a desktop product exists could become substantial focus, navigation, shortcut, and testing work. The durable cheap invariant is semantic operability, which is strongly supported by LLP 0004 (`llp/0004-architecture-principles.principle.md:98-110`).
+
+**Resolution criterion:** Split G7 into:
+
+- an immediate invariant that essential operations expose modality-independent semantic actions and do not encode one input source as their only activation path; and
+- end-to-end reachability requirements for each modality only when that modality is present and activated on a governed target/session.
+
+Before claiming full G7 conformance, define an initial essential-action inventory, handling of intrinsically modality-specific operations, an exception rubric, and objective fixtures.
+
+## 3.7 Material — The mandatory witness ladder is Plan-level mechanism embedded in a Principle
+
+The document says witnesses are validated “in order” and effectively requires dual-ISA bootable QEMU images with virtio multi-head before a physical PC (`llp/0140-phone-first-portability-over-convergence.principle.md:86-94`). That could be more expensive and less informative than a known mini-PC, remote-presentation witness, or other future target. The text permits rungs 4 and 5 to reorder but does not permit a future Accepted Decision to skip or substitute rung 3.
+
+LLP 0000 distinguishes a Principle’s enduring “always/never” guidance from a Plan’s implementation sequencing (`llp/0000-linked-literate-programming.explainer.md:154-167`). The Decision gates belong here; a mandatory emulator topology and order do not.
+
+**Resolution criterion:** Recast the ladder as a default evidence menu or explicitly permit a governing Accepted Plan/Decision to skip or replace a rung when it supplies equivalent portability evidence. Retain the requirements for increasing evidence and a separate physical-product Decision; remove mandatory implementation order from the Principle.
+
+## 3.8 Minor — Capability-mismatch “blocking” is ambiguous against open distribution
+
+G4 leaves installer blocking among the possible responses to required-capability mismatch (`llp/0140-phone-first-portability-over-convergence.principle.md:52`). LLP 0004 says users may install apps from anywhere and the OS warns rather than blocks (`llp/0004-architecture-principles.principle.md:60-68`). Hardware incompatibility is different from source gatekeeping, but “bounded by LLP 0004” does not specify whether blocking applies to installation, activation, launch, or only the unsupported feature.
+
+**Resolution criterion:** State separately what may happen at discovery, download, installation, activation, launch, and feature invocation. If installation itself may be refused, explain why that is compatibility enforcement rather than a distribution-source restriction.
+
+## 3.9 Minor — Several implementation-status statements need correction or snapshot labeling
+
+The target says cache keys “already carry” CPU architecture and device class and later says LLP 0032 “already does this” (`llp/0140-phone-first-portability-over-convergence.principle.md:39,49`). LLP 0032 is a Draft proposal; those fields occur in its prospective schema (`llp/0032-derived-artifact-cache-and-aot-preparation.rfc.md:10-12,150-163`). No Hermes artifact service or package implementation exists in the current Cargo workspace (`Cargo.toml:5-15`).
+
+Likewise, `backend-window` does not yet implement the portable interface, and `expose-host` consumes rather than implements it (`product/backend-window/src/lib.rs:1-16`; `product/expose-host/src/lib.rs:191-227`). The target’s current code and ladder status also duplicate volatile state even though LLP 0138 makes `docs/current-state.md` the mutable program-state authority (`llp/0138-project-convergence-reset.plan.md:559-577,609-616`).
+
+**Resolution criterion:** Change the cache statement to “Draft LLP 0032 specifies these cache-key dimensions”; describe backends as implementing and host tools as consuming the interfaces; and label all current-tree statements as an evidence snapshot at this commit/blob, referring readers to `docs/current-state.md` for live status.
+
+# 4. Suggestions
+
+- Consider retitling the principle **“Phone First; Preserve Portability; Convergence Evidence-Gated.”** That better reflects the actual content: portability is the architectural invariant and current default, while the eventual ordering remains a trigger-time decision.
+
+- Use a **workspace plus presentation-target/sink model** as the leading G2 alternative. Surfaces inhabit logical workspaces; displays are viewports with independent scale, transform, color capabilities, and clocks; mirroring maps multiple targets to one viewport; capture and remote presentation are sinks. This avoids forcing physical-output membership into app scene transactions.
+
+- Add a cheap **remote-presentation witness** between the host window and bootable-VM stages: stream a headless/windowed session to another host and return keyboard/pointer input. It can exercise output identity, resize, hotplug, input provenance, IME, and session isolation without a bootable PC image or USB-C display bring-up.
+
+- Register input **device/source identity, seat and focus ownership, output-coordinate association, and trusted-versus-synthetic provenance**. The current router has one global focus and no source identity (`product/input/src/lib.rs:65-111`); remote sessions and agent-generated input make this security-relevant before a desktop product exists.
+
+- Register clipboard, drag-and-drop, and cross-window data-transfer security as deferred app/window-contract work. LLP 0099 correctly identifies these as part of the desktop substrate (`llp/0099-phone-as-computer.research.md:213-240`).
+
+- Separate portability evidence into explicit levels: cross-compilation, native cross-ISA tests, shared behavioral fixtures, backend conformance, bootable-system evidence, and physical performance/support evidence. Do not let a lower level inherit claims belonging to a higher one.
+
+- Make the exception ledger fully inherit LLP 0138’s applicable exception fields: owner, finite time budget, proof signal, disproof signal, measured harm, expiry/revisit trigger, and retirement test (`llp/0138-project-convergence-reset.plan.md:278-279`).
+
+- Recast cross-ISA binary translation as “no current commitment” rather than a permanent prohibition. It is correctly out of scope, but an Active Principle need not foreclose a later compatibility feature if product evidence eventually justifies it.
+
+# 5. Open questions
+
+1. Which exact reset outcome and successor product-channel Decision permit this Principle to become Active, and what happens to “phone first” under a host-only outcome?
+
+2. What is the normative portable validation surface: only reusable libraries, or also the application scenario, semantic fixture, package schema, and host harness?
+
+3. Must deterministic headless rendering be byte-identical across ARM64 and x86_64? If not, which outputs are ISA-invariant and how are pixel goldens keyed?
+
+4. Is the output model based on explicit surface membership, workspace geometry plus viewports, or another abstraction? Who owns derived membership and prevents it from disagreeing with topology?
+
+5. What are the required semantics for mixed-refresh outputs, VRR, mirrored presentation, cross-output transaction latching, color space/HDR, and presentation feedback?
+
+6. What is the smallest initial essential-action inventory for G7, and when does complete touch and keyboard/pointer reachability become a product gate rather than review guidance?
+
+7. May an Accepted future Plan substitute physical hardware or a remote-presentation target for the dual-ISA VM rung when it provides equivalent or stronger evidence?
+
+8. Who owns the portable-core list, runtime context facts, exception approvals, and activation decision? “Owner of `product/`” is not an independently resolvable ownership mechanism in the current tree.
+
+9. At which stage may required-capability mismatch block an app: discovery, installation, activation, launch, or feature invocation?
+
+10. What user evidence would make native desktop more valuable than a bounded convergence experiment, rather than merely easier or more interesting for the engineering team?
+
+# 6. Readiness verdict
+
+**NOT READY**
+
+The underlying principle is strong and likely worth activating after revision. Readiness requires resolving the material activation/authority conflict, correcting the current portability evidence, including the shared application fixture in cross-target validation, giving G2 an unambiguous current conformance state with per-output timing, narrowing G7 to an enforceable staged invariant, and making the witness ladder substitutable by future evidence-backed Plans.
+
+### Orchestrator verification notes (round 3)
+
+Spot-checked decisive claims at `c558ac1`: LLP 0138:630-650 permits a host/developer-preview-only product-channel Decision and LLP 0137:1381-1403 requires outcome 3 to select target-or-host (3.1 correct); `.github/workflows/check.yml` fails as a unit on `./dev check` (3.2's gating point correct); the shared scenario/application fixtures and golden contract live in `product/expose-host` outside the revision-3 portable-core list (3.4 correct); LLP 0063 publishes a single `next_vsync_ns` (3.5's presentation-clock singleton correct); `product/semantics` exposes only Focus/Activate/Dismiss (3.6 correct); LLP 0032 is Draft with a prospective key schema (3.9 correct). Verdict recorded: **NOT READY** (material 3.1–3.7; minor 3.8–3.9). Disposition: all concerns addressed in revision 4 per their resolution criteria — activation conditioned on the reset outcome and successor Decision; binding-timeline section replacing the "now" ambiguity and the "gates no phone work" claim; evidence claims narrowed with an explicit evidence-level taxonomy; portable validation surface defined to include the expose-host fixtures; G2 given a provisional/grandfathered conformance state, implementation-neutral membership, and per-output timing requirements; G7 staged; the ladder recast as a substitutable default evidence path with the remote-presentation witness added. The retitling suggestion was declined again (title kept; content reflects the calibration).
