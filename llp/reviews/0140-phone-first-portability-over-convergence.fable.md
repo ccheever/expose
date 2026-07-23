@@ -111,3 +111,104 @@ The document's four open questions are good. I would add:
 ### Orchestrator verification notes (round 1)
 
 Spot-checked the review's decisive factual claims against the tree at `8c72f5a`; all verified: `product/input/src/lib.rs:35` reads "mouse and (later) touch" and `:45` "logical pixels"; `grep -rn target_arch product/` returns nothing; `product/expose-host/src/main.rs:9` hard-wires `HeadlessBackend`; LLP 0138:269 contains the "no new speculative feature RFCs" paused-work rule; LLP 0059:356-361 contains the cited FTE cost table; LLP 0022/0032/0067 exist under the cited titles. Verdict recorded: **NOT READY** (material: C1 enforcement, C2 guardrail-6 scope, C3 scale/density; C4–C8 minor). Disposition: all of C1–C8 addressed in revision 2 of the document; suggestions 1–8 adopted except where noted in the document itself.
+
+## Round 2 — 2026-07-22
+
+- **Family:** Claude (Anthropic)
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (general-purpose workflow agent, model `claude-fable-5`, reasoning effort `max`), spawned via the Workflow tool from a Claude Code session running the `llp-super-refine` skill (workflow run `wf_e0788627-e01`, agent label `fable-review:llp-0140-r2`)
+- **Date:** 2026-07-22
+- **Revision under review:** `llp/0140-phone-first-portability-over-convergence.principle.md` at commit `6785df966f530a3d5e3f3d33fe70f6e9bf05ce5a`, blob `a4526975d60cdb0622c396c555cc22b2ca23cda4` (clean tree; revision 2)
+- **Redaction:** none — the reviewer read the repository directly; nothing left the local machine
+- **Method:** as round 1 (fresh subagent, LLP 0001 standard questions, READY/NOT READY structure, `llp/reviews/` excluded, other review not shown), with an added note that the target is revision 2 and prior external reviews must not be reconstructed.
+
+### Verbatim review
+
+# Review: LLP 0140 — Phone First, Portability Over Convergence (revision 2)
+
+**Revision identity: VERIFIED.** `HEAD` = `6785df966f530a3d5e3f3d33fe70f6e9bf05ce5a`, working tree clean (`git status --porcelain` empty), and `git ls-tree HEAD` shows the target file at blob `a4526975d60cdb0622c396c555cc22b2ca23cda4`. This review covers exactly that revision. I did not read anything under `llp/reviews/`.
+
+Documents read: the full target; LLP 0000, 0001; LLP 0002, 0004, 0006, 0007 (design sections), 0009, 0016, 0017, 0032, 0039 (summary), 0045, 0059, 0063, 0068 (topology sections), 0090, 0099, 0137 (summary, context, outcome table, and targeted sections), 0138 (full), 0139 (existence/status only); plus `docs/current-state.md`, the root `Cargo.toml`, all `product/*/Cargo.toml`, `product/input/src/lib.rs`, `product/scene/src/lib.rs`, `product/scene/src/backend.rs`, `product/semantics/src/lib.rs` (headers), `.github/workflows/check.yml`, and `./dev`.
+
+---
+
+## 1. Overall assessment
+
+This is a good document making the right call, and revision 2 is close to done. The core position — phone-only execution now; a small set of cheap, enforced invariants that keep the codebase honest about a future native-desktop door; convergence (LLP 0099's dock mode) deferred until a native desktop presentation mode exists — is correctly argued and correctly scoped for a Principle. The ordering argument is the strongest part: portability and convergence share their hardest engineering (desktop window management, pointer-first input, lifecycle relaxation, per-display scale), and convergence *additionally* requires per-phone display-out bring-up, which is exactly the class of work (the D3 gate, `docs/current-state.md:34-47`) currently blocking the project. Building the shared core on hardware where drivers already work, and only then adding the phone-specific display-out residue, is the right dependency order.
+
+What distinguishes this revision is discipline about claims. I verified roughly twenty load-bearing factual assertions about the codebase and other LLPs against the tree; essentially all hold (details in §2). The document consistently refuses to price what it hasn't measured ("this document deliberately prices neither; it only fixes the *order*", §Definitions), states enforcement per guardrail, and includes a cost rule that makes the phone-wins tiebreak auditable rather than silent.
+
+The residual defects are small but real: one coherence problem where Guardrail 2's binding sentence, read literally, is violated by the already-authorized single-output host work the document elsewhere protects; and a handful of minor phrasing/enforcement-mechanism gaps. One targeted edit plus optional minors would make this READY.
+
+## 2. Strengths
+
+**The decision is right and the argument is honest about what it rests on.** §Definitions correctly separates portability from convergence and identifies the shared-hard-engineering structure; it also concedes the strongest counterpoint (LLP 0099's wireless-display fallback exists — verified, LLP 0099:75, 222) rather than hiding it. The claim that wired convergence requires per-phone DP alt-mode work matches LLP 0099's own "What's hard" assessment (0099:222) and the live D3 blocker (`docs/current-state.md:39-47`).
+
+**Factual claims about the tree check out.** Spot-checks, all confirmed:
+- `product/` has zero arch conditionals — `grep` for `cfg(target_arch`/`target_os` across `product/` returns nothing (G1's "currently-true properties" claim, line 61).
+- `RenderBackend::render` has no output identity — `product/scene/src/backend.rs:38-44` (`fn render(&mut self, scene, width, height) -> Frame`).
+- The input crate is a single-pointer scaffold using one logical vocabulary with touch "later" — `product/input/src/lib.rs:35` ("Pointer phase covers mouse and (later) touch with the same vocabulary"); the quoted word "later" is genuinely the crate's own.
+- The host slice runs headless on x86 CI — `.github/workflows/check.yml` (ubuntu-24.04, `./dev check` → `cargo test --workspace`); `backend-window` exists as a stub in the workspace and is LLP 0138 Workstream C Must scope (0138:478-482; `docs/current-state.md:62-68`).
+- LLP 0137's framing — "Mainline Linux … remain the destination" (0137:30-32); D6 pre-Bar-A excluding GPU/touch/Wi-Fi/telephony/power (0137:1360-1368); LLP 0138's "do not imply a Supported or commercial phone launch from D6 evidence" (0138:276) — all quoted accurately in §Sequencing's trigger paragraph (line 93).
+- LLP 0032's derived-artifact keys carry device class *and* CPU architecture (0032:154-162), so "multi-arch is a cache dimension" is exactly right; LLP 0009 open question 4 is indeed the native-module ABI-metadata question (0009:345).
+- LLP 0006's premise is explicitly 400+ ppi mobile panels (0006:27, 41, 126) — the low-DPI invalidation claim is correct.
+- LLP 0068 deliberately keeps update topology open (classical A/B v1, Virtual A/B evaluation, btrfs longer-horizon — 0068:98-112), matching G5's semantics/mechanism split.
+- LLP 0059's Supported-tier economics (~0.1–0.2 FTE perpetual, 0059:358) and its ARM64/Vulkan-1.1 minimum spec (0059:500-509) are cited accurately; the backend traits and `device.toml` are indeed unimplemented (no `devices/` directory, no trait code in the tree), so "intended seam, not implemented architecture" (line 42) is honest.
+- LLP 0063's interaction mode is self-described as "a coarse power/coalescing hint, not the sole authority" with arbitration deferred to LLP 0072 (0063:19, 62) — G6's characterization is exact.
+
+**Enforcement realism (§Enforcement, lines 57-68).** Each guardrail states how conformance is observed, and the two mechanical checks are genuinely minutes: the workspace has zero external dependencies (all seven `product/*/Cargo.toml` files depend only on sibling crates), so `cargo check --target aarch64-unknown-linux-gnu` will pass today with nothing but a `rustup target add`. "Guardrails that are asserted but never exercised rot" is the right instinct, and the fixture-triggered activation for G2/G3/G4 avoids speculative test scaffolding.
+
+**The cost rule (line 72) is an unusually good mechanism.** Phone-wins-with-a-dated-exception-ledger converts LLP 0004 §1's measured-direct-path principle into an auditable process, and "the desktop trigger inherits an honest debt list" is exactly what a trigger-time Decision needs. The CI time-budget cap closes the "portability checks slow the phone lane" failure mode preemptively.
+
+**Authority hygiene is careful and mostly correct.** The authority-context paragraph (line 25) ranks Active/Accepted/Draft explicitly; §Standing under LLP 0138 (line 99) correctly claims the document adds no workstream/hardware/milestone and marks its only concrete work severable; §Relationship to LLP 0004 (line 103) resolves the "optimize for our hardware" tension via G6 plus the cost rule rather than hand-waving. G3's treatment of Active LLP 0016 — refine without amending, phone behavior unchanged, explicit default-no on the one future amendment that would matter, with the developer-incentive rationale ("teaches developers to ship apps that feel broken on phones") — is the best paragraph in the document. The timing is also defensible rather than opportunistic: LLP 0138 days 4–7 define the product/backend seam (0138:697-706), so the cheap-now moment for these invariants is *during* the reset, not after.
+
+**The witness ladder (§Sequencing, lines 83-95) is well-constructed.** "Architecture witnesses, none a product commitment," strictly increasing cost, an Accepted-Decision trigger for rung 4 that explicitly rejects "D6 achieved" as sufficient (accurate to 0137/0138 as verified above), and a bench-dogfood first-user candidate (Minisforum-class boxes the lab actually owns, per `docs/build-infrastructure.md`) that keeps the product hypothesis honest.
+
+**Bidirectional linking is already done:** LLP 0099 carries a dated 2026-07-22 note deferring to LLP 0140 and lists it in Related (0099:8-10).
+
+## 3. Concerns
+
+**C1 — MATERIAL (coherence): Guardrail 2's binding sentence, read literally, is violated by the authorized work this document protects.**
+G2 (line 50) says "**no new code path** may assume exactly one display, one global scale factor, portrait orientation, or maximized-only surfaces." But the currently-authorized, Must-scope Workstream C work (0138:478-482) is precisely new code that assumes one display: `RenderBackend::render(scene, width, height)` has one implicit output (`product/scene/src/backend.rs:38-44`), `InputRouter::route` operates in a single global coordinate space (`product/input/src/lib.rs:91-111`), and the next authorized increment is "a real host window in `backend-window`" (`docs/current-state.md:67-68`) — a single-output presentation path. The document *knows* the current state ("single-display framing is real today… multi-output is a new requirement this principle registers", line 40), and §Enforcement's G2 entry implicitly concedes the grading ("fixtures, when the scene format grows display parameters… Until then, review-enforced", line 62). But "review-enforced" means the guardrail text *is* the review standard, and the text as written is the strict version. The day this Principle goes Active, every increment of the protected host slice either violates G2 or reviewers must silently apply a laxer standard than the text — both outcomes corrode the document's own "guardrails that are asserted but never exercised rot" ethic.
+*Resolution criterion:* reword G2's ban to bind **interface and data-model shape** rather than every code path — e.g., "product interfaces, the scene/transaction format, and package formats may not encode a singleton output, a single global scale, portrait orientation, or maximized-only surfaces as structural assumptions; single-output *implementations* remain fine until the multi-output fixtures activate" — so the guardrail text and §Enforcement's grading agree.
+
+**C2 — MINOR (enforcement gap): the G1/G6 cfg lint has no stated exception mechanism, but the cost rule guarantees exceptions will exist.**
+A performance-first OS (LLP 0004 §1) will almost certainly want `cfg(target_arch)` in product code eventually — SIMD intrinsics in a software rasterizer or blend path is the obvious case. The cost rule (line 72) anticipates recorded, dated exceptions, but the lint as specified (lines 61, 65) is a flat deny with no mechanical escape, so the first legitimate exception either breaks CI or gets an ad-hoc bypass.
+*Resolution criterion:* name the escape in §Enforcement — e.g., an annotated allow that must carry an `@ref` to this document's exception list, so the lint and the debt ledger stay mechanically linked.
+
+**C3 — MINOR (accuracy of authority phrasing): "affirmed as Active direction in LLP 0016" overstates.**
+Line 38 describes mainline-not-AOSP as "affirmed as Active direction in LLP 0016." LLP 0016 is an Active *document*, but under its own semantics (0016:33-35) the kernel-foundation entry is a "**Current working direction** from LLP 0002" (0016:121-123), explicitly distinguished from "Accepted decision." The target's own authority-context paragraph is careful about exactly this distinction elsewhere, which makes the slip conspicuous.
+*Resolution criterion:* rephrase to "a working direction recorded in Active LLP 0016" or equivalent.
+
+**C4 — MINOR (misreadable status claim): G5's "Active LLP 0016 and LLP 0045 define *distinct* trust paths."**
+LLP 0045 is Draft. The sentence (line 53) invites reading "Active" as covering both, and LLP 0045 is absent from the authority-context status list (line 25), so a reader has no correction nearby.
+*Resolution criterion:* rephrase ("Active LLP 0016, together with LLP 0045 (Draft), …") and/or add 0045 to the authority-context list.
+
+**C5 — MINOR (unacknowledged design reversal): G3 overrides LLP 0099's proposed desktop lifecycle resolution without naming it.**
+LLP 0099's proposed resolution was that minimized-to-taskbar apps enter a not-frozen "desktop background" state (0099:140-149). G3 (line 51) takes the opposite default — non-visible means suspended, ambient execution only via declared classes, desktop blanket relaxation default-no. I think G3 is the *better* design (declared classes can cover Slack/music/downloads without a blanket entitlement), and 0099 is a Draft thought-experiment, so the stakes are low. But 0099's deferral note only says its "cheap-now guardrails are absorbed and extended" — it does not flag that its lifecycle proposal is superseded, leaving two in-tree documents proposing opposite defaults with no cross-reference on the disagreement.
+*Resolution criterion:* one sentence, in either document, acknowledging that LLP 0140 G3 supersedes 0099's "desktop background state" sketch.
+
+## 4. Suggestions (non-blocking)
+
+1. **Upgrade the aarch64 CI lane from `cargo check` to `cargo test`.** GitHub's arm64 hosted runners (`ubuntu-24.04-arm`) — or the lab's existing aarch64 Hetzner builders — make a native test lane nearly as cheap as the check lane, and the zero-dependency workspace guarantees it passes today. This turns rung 1 into a genuine two-ISA *behavioral* witness (compile-only checks can't catch, e.g., float-behavior or endian-shaped bugs) years before rung 3. While doing so, state explicitly that golden hashes are per-backend identities (LLP 0138's own contract, 0138:483-486) and that cross-ISA hash equality is *not* claimed — this preempts a likely future confusion in the fixture corpus.
+2. **Cite LLP 0059's GPU portability rule as the GPU analog of G1.** "Code to Vulkan 1.1 core, never assume Adreno-specific extensions, test with lavapipe" (0059:69, 478) is the same class of above-the-device-layer invariant this document fixes for ISA and display, it's already written down, and a desktop tier stresses the envelope from the other end (discrete GPUs, IMR vs TBDR). One sentence in §Why or G1 closes the gap without adding a guardrail.
+3. **Add a page-size-neutrality note.** The Mac non-goal (line 79) floats Asahi as plausible; Apple Silicon Linux runs 16K pages, a known trap for allocators and Chromium-class dependencies that silently assume 4K. "No hardcoded page-size assumptions above the device layer" is exactly the cheap-now/expensive-later kind of invariant this document exists to record.
+4. **Connect §Standing to LLP 0138 Workstream F.** If the product-channel Decision (due 2026-08-19) selects option 1 — a host/developer-preview artifact (0138:641-644) — then rung 2 of the ladder *is* the first public artifact. That's compatible with this document, but one sentence saying "a host developer artifact under Workstream F does not constitute rung 4 and does not trigger the desktop-tier Decision" would prevent a future ambiguity about whether the ladder was skipped.
+5. **G6 SDK clarification.** The guardrail bans collapsed form-factor enums in *product and policy* code, which is right; but say whether the public SDK will ever expose a blessed coarse idiom to apps (the iOS `userInterfaceIdiom` precedent) or whether apps also get only independent context facts plus container metrics. That choice shapes the app/window contract this document registers as deferred work, and it's currently unaddressed.
+6. **Novel, cheap G2 down-payment:** when the transaction format next changes, add a *degenerate* two-output fixture that renders one scene as two disjoint surface sets through two calls of the existing single-output backend. Zero new backend code, but it forces surface-to-output assignment to exist in the fixture vocabulary early and gives G2's "review-enforced" period one concrete artifact. Relatedly, rung 3's QEMU/virtio target is also the natural first *real* multi-output vehicle (virtio-gpu multi-head) — worth one clause in the ladder so G2's fixture trigger and rung 3 are explicitly the same event.
+
+## 5. Open questions
+
+The document's own eight open questions are well-chosen (the product-hypothesis question OQ1 and the "what must 'one OS' share" question OQ2 are the right top two). Beyond them:
+
+1. **Low-DPI text scope decision:** when a desktop tier activates, is the first supported display class allowed to be high-DPI-only (sidestepping LLP 0006's premise for a while — a real scoping lever), or does the tier commit to ordinary 90–110 ppi monitors and therefore to hinting/AA work up front? The deferred-work list registers low-DPI rendering but not this cheaper intermediate option.
+2. **Cross-ISA behavioral-equivalence policy beyond pixels:** per-backend golden hashes are the contract, but are semantics-tree dumps and metrics schemas required to be ISA-invariant? (They should be; saying so is free now.)
+3. **Where do activated portability fixtures run?** When G2/G4 fixtures exist, do they sit inside the phone lane's merge gate under the cost rule's CI budget, or in a separate portability lane that can lag? The cost rule's eviction clause implies the answer but doesn't name the destination.
+4. **Who arbitrates "essential" for G7?** "Everything essential is reachable via touch alone and keyboard+pointer alone" needs an owner and a definition source (presumably the semantics tree's action inventory) once fixtures can assert reachability.
+
+## 6. Readiness verdict
+
+**NOT READY** — one material concern (C1: Guardrail 2's binding text contradicts the authorized single-output host work and its own enforcement grading) must be resolved; it is a one-to-two-sentence rewording, not a design change. Concerns C2–C5 are minor and could be batched into the same edit. Everything in §4 and §5 is explicitly non-blocking polish. With C1 fixed, I would call this READY: the principle is the right call, the argument is sound, the guardrails (as intended, and as C1 would make them read) are the right set at honest cost, the non-goals are correct, no conflict with Accepted/Active authority goes unacknowledged, and the document's factual claims about the codebase and the LLP corpus are — unusually for a document of this scope — true.
+
+### Orchestrator verification notes (round 2)
+
+Spot-checked decisive claims at `6785df9`: LLP 0016:121-123 does say "Current working direction" for the kernel-foundation entry (C3 correct); LLP 0045 is Draft (C4 correct); LLP 0099:140-149 proposes the not-frozen "desktop background" state G3 rejects (C5 correct); the single-output shape of `RenderBackend::render` and the authorized `backend-window` increment (C1's evidence) were verified in round 1 and unchanged. Verdict recorded: **NOT READY** (material: C1 guardrail-2 text vs authorized single-output work; minors C2–C5), with an explicit statement that C1's fix alone would make it READY. Disposition: C1–C5 and suggestions 1–6 addressed in revision 3.

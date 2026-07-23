@@ -194,3 +194,166 @@ The central idea is worth retaining, but unresolved material authority, factual,
 ### Orchestrator verification notes (round 1)
 
 Spot-checked the review's decisive factual claims against the tree at `8c72f5a`; all verified: LLP 0007:128-140 diagrams a single "Global scene graph (entire screen)" flowing to one "Display framebuffer → Screen"; `product/scene/src/backend.rs:35-43` renders one `Scene` to one `Frame` with no output identity; LLP 0006 targets "high-DPI mobile screens" with grayscale antialiasing; LLP 0032:150-158 keys derived artifacts by device model/class; LLP 0009:345 leaves native ABI metadata an open question; LLP 0016:117-119 and :252-270 define terminal/developer/expert raw-binary paths and the three-way trust separation; LLP 0063:58-63 calls the interaction-mode signal "intentionally coarse" power policy input; LLP 0068:13-25 retains classical A/B, Virtual A/B, and snapshots as tracked alternatives; `docs/current-state.md:60-66` still said "no Rust code yet" (drift; fixed alongside revision 2); LLP 0137:1356-1362 scopes D6 as pre-Bar-A excluding GPU/touch/Wi-Fi/telephony/power. Verdict recorded: **NOT READY** (nine material concerns, §3.1–3.9). Disposition: all nine addressed in revision 2 of the document; the rename suggestion was adopted in substance (the narrower principle statement now leads the Summary) but the document number/slug was kept to avoid reference churn.
+
+## Round 2 — 2026-07-22
+
+- **Family:** OpenAI (Codex)
+- **Provider/runtime:** OpenAI Codex CLI v0.145.0 (`codex exec`), model `gpt-5.6-sol`, reasoning effort `ultra`, sandbox `read-only`, approval `never`, session id `019f8d6e-9fdc-7511-9eb9-5f5d2c5672c1`
+- **Date:** 2026-07-22
+- **Revision under review:** `llp/0140-phone-first-portability-over-convergence.principle.md` at commit `6785df966f530a3d5e3f3d33fe70f6e9bf05ce5a`, blob `a4526975d60cdb0622c396c555cc22b2ca23cda4` (clean tree; revision 2)
+- **Redaction:** none — the CLI ran read-only against the local repository per explicit human invocation of `/llp-super-refine`
+- **Method:** as round 1, with an added note that the target is revision 2 and prior external reviews must not be reconstructed.
+
+### Verbatim review
+
+**Revision identity — VERIFIED.** `HEAD` and the requested commit are both `6785df966f530a3d5e3f3d33fe70f6e9bf05ce5a`; `HEAD:path` and `commit:path` both resolve to blob `a4526975d60cdb0622c396c555cc22b2ca23cda4`; `git status --short` returned no entries, confirming a clean tree. No material under `llp/reviews/` was consulted.
+
+## 1. Overall assessment
+
+The core idea is good: Expose should remain unequivocally phone-first while preventing the shared product layer from becoming accidentally phone-only. That direction follows directly from the Accepted reset and its host/phone portability contract. Treating native portability as the architectural priority over docked-phone convergence is also sensible.
+
+The document is not ready to become Active, however. As a Principle, it should bind durable values and narrow guardrails. Instead, it also settles an inadequately supported product sequence—physical PC before any convergence—and mandates specific architecture such as “one session.” Several “cheap now” guardrails are broader than their enforcement or the current reset scope can sustain. LLP’s own taxonomy distinguishes Principles from Decisions and normative Specs on exactly this basis ([LLP 0000](/Users/ccheever/projects/expose/llp/0000-linked-literate-programming.explainer.md:155)).
+
+I found no unavoidable conflict with Active LLP 0016 or Accepted LLPs 0137/0138 in the core thesis. The unresolved problems are in the operative details and factual justification.
+
+## 2. Strengths
+
+- **Phone-first scope is clear and authority-aware.** The Summary and first commitment explicitly preserve the two LLP 0138 lanes and add no hardware target or schedule milestone ([target §Summary](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:15), [target commitments](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:19)). That matches LLP 0138’s two-workstream limit and paused-work rules ([LLP 0138](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:252)). The document also correctly identifies its Draft dependencies and its own nonbinding Draft status.
+
+- **The portable product/backend boundary is the right foundation.** The target’s argument that host development and future hardware portability are the same architectural seam ([target §Why the architecture already permits this](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:38)) is strongly supported by Accepted LLP 0137’s requirement that product development remain substrate-independent ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1037)) and LLP 0138’s requirement that phone and host backends implement common product interfaces and fixtures ([LLP 0138 portability contract](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:513)).
+
+- **The app-portability discussion avoids claiming automatic neutrality.** The target distinguishes portable source from architecture-keyed derived artifacts and explicitly registers unresolved native-module/package ABI work ([target app layer](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:39)). LLP 0032 does indeed require CPU architecture, device class, OS build, and graphics-stack identity in relevant artifact keys ([LLP 0032](/Users/ccheever/projects/expose/llp/0032-derived-artifact-cache-and-aot-preparation.rfc.md:150)).
+
+- **The document is candid about several present limitations.** Its observations that `RenderBackend` lacks output identity, input is only a single-pointer scaffold, and `backend-window` is merely a seed are substantially correct ([target compositor/input discussion](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:40), [render interface](/Users/ccheever/projects/expose/product/scene/src/backend.rs:35), [input scaffold](/Users/ccheever/projects/expose/product/input/src/lib.rs:10), [window stub](/Users/ccheever/projects/expose/product/backend-window/src/lib.rs:1)).
+
+- **Common security and application identity are appropriate invariants.** Preventing a desktop form factor from silently becoming an ambiently unsandboxed edition of Expose is consistent with LLP 0004’s secure-by-default/open-by-choice principle ([target G5](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:53), [LLP 0004](/Users/ccheever/projects/expose/llp/0004-architecture-principles.principle.md:60)). The distinction between shared semantics and form-factor-specific mechanisms is useful.
+
+- **The witness-ladder idea is strong.** Requiring a future Accepted Decision, named owner, first user, and support tier before a physical desktop becomes a product prevents architecture demonstrations from turning into accidental commitments ([target witness ladder](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:83)). The warning that D6 remains pre-Bar-A accurately reflects LLP 0137 ([LLP 0137 D6 outcome](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:1356)).
+
+## 3. Concerns
+
+### 3.1 Physical PC before all convergence is not yet justified — material
+
+The argument supports portable core work before expensive wired convergence, but the document makes a stronger decision: all convergence follows physical-PC qualification ([target commitments](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:22), [target ladder](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:89)). It simultaneously admits that neither route has been priced and that the first desktop user and product hypothesis are unknown ([target rationale](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:32), [target open question 1](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:107)).
+
+LLP 0099 establishes that wired DP-alt-mode is device-specific and difficult, but it also identifies wireless display as a way to avoid that blocker at a latency cost ([LLP 0099](/Users/ccheever/projects/expose/llp/0099-phone-as-computer.research.md:220)). A bounded wireless convergence witness might be cheaper or more valuable than full PC boot/install/recovery/audio/power/update qualification.
+
+**Resolution criterion:** Narrow the Principle to “phone first, portable core before convergence-specific hardware investment.” Leave physical-PC-versus-convergence ordering to a future Accepted Decision comparing user value, hardware readiness, driver/support cost, schedule, and maintenance. Native desktop can remain the first supported desktop product without forbidding an earlier bounded convergence experiment.
+
+### 3.2 G2 contradicts the present interface and the “no added work” claim — material
+
+G2 forbids every new code path from assuming one output, while output-model work and fixtures are deferred and the document says no guardrail gates phone work ([target G2](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:50), [target enforcement](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:61), [target deferred work](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:95)).
+
+Today `RenderBackend::render` accepts one scene, width, and height and returns one CPU RGBA frame with no output identity ([backend contract](/Users/ccheever/projects/expose/product/scene/src/backend.rs:10)). `backend-window` is required by LLP 0138 but is still a stub committed to that interface ([window stub](/Users/ccheever/projects/expose/product/backend-window/src/lib.rs:1), [LLP 0138 Workstream C](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:475)). Implementing it as currently specified necessarily remains single-output unless the reset absorbs new output-model work.
+
+The owned `Vec<u8>` frame also looks like a deterministic headless-test abstraction, not a settled GPU/DRM presentation seam. The target should not treat it as proof that the eventual hardware renderer/presenter boundary is established.
+
+**Resolution criterion:** Before activation, either introduce a minimal output-aware renderer/presenter seam or explicitly grandfather current one-output host and phone implementations. Narrow the immediate invariant to: stable product contracts must not promise that exactly one output exists. State whether `RenderBackend` is disposable/test-only and assign the full output model to a future Plan.
+
+### 3.3 G1/G6 enforcement is broader than the boundary it claims to protect — material
+
+The scope excludes target-specific backends and permits build-time component selection, but enforcement proposes cross-compiling the entire workspace and banning `cfg(target_arch)` throughout `product/` ([target scope and G6](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:47), [target G1 enforcement](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:61)). The workspace includes host and backend crates that may legitimately be target-specific ([Cargo workspace](/Users/ccheever/projects/expose/Cargo.toml:5)).
+
+Semantic portability does not require the absence of ISA-specialized implementation. SIMD, atomics, ABI shims, JIT integration, and measured leaf fast paths can appropriately use target conditionals behind a portable interface. A blanket prohibition conflicts with LLP 0004’s measured-direct-path principle ([LLP 0004](/Users/ccheever/projects/expose/llp/0004-architecture-principles.principle.md:15)) and invites developers to hide specialization in dependencies rather than govern it honestly.
+
+The proposed CI command is also incomplete: current CI installs stable Rust but does not install `aarch64-unknown-linux-gnu` ([CI workflow](/Users/ccheever/projects/expose/.github/workflows/check.yml:26)).
+
+**Resolution criterion:** Define a named portable-core package set compiled for ARM64 and x86_64. Build target-specific backends only on supported targets. Forbid architecture-dependent product semantics and leakage through shared APIs, while allowing reviewed, measured leaf specialization with a portable fallback and common tests. Specify target installation, pinned toolchain behavior, and `--locked`.
+
+### 3.4 “One session” and the form-factor-state rule are under-argued — material
+
+G2 mandates one session and labels a separate desktop environment categorically wrong, while Open Question 2 says the session-sharing boundary remains unwritten ([target G2](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:50), [target OQ2](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:108)). One product, compositor architecture, app identity, and security contract do not require one live session instance. Multiple conforming instances could provide crash isolation, recovery, remote/headless use, or later seat separation without creating a second OS.
+
+G6 also bans a `phone|desktop`-style enum while G2 requires mode-specific presentation. Hardware facts alone cannot determine intent: an external display may mirror or extend, a docked phone may remain touch-first, and a convertible or kiosk may need explicit user policy. LLP 0099’s coarse desktop flag is not a good final model, but it illustrates the missing state ([LLP 0099 app context](/Users/ccheever/projects/expose/llp/0099-phone-as-computer.research.md:116)).
+
+**Resolution criterion:** Bind one session/application/security contract, not necessarily one session instance. Permit a derived, runtime, user-overridable `PresentationPolicy` based on independent facts and intent, while continuing to prohibit compile-time device identity and app code treating a hardware class as authority. Leave session topology to a Decision unless one instance is justified by concrete continuity, security, and performance evidence.
+
+### 3.5 G3 cannot yet claim to refine LLP 0016 without amending it — material
+
+“Visible windows are foreground” is undefined for partial occlusion, hidden workspaces, disconnected outputs, picture-in-picture, zero-sized/off-screen windows, lock screens, and malicious keepalive windows ([target G3](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:51)). It also mixes window visibility with process execution entitlement when an app may own several windows.
+
+Active LLP 0016 defines background execution through OS-enforced suspension, declared modes, budgets, indicators, and thermal override—not visibility alone ([LLP 0016](/Users/ccheever/projects/expose/llp/0016-key-decisions-log.decision.md:131)). Draft LLP 0099 proposes continuously running minimized desktop apps, which G3 rejects, but the target does not explicitly supersede that guidance ([LLP 0099 lifecycle](/Users/ccheever/projects/expose/llp/0099-phone-as-computer.research.md:136)).
+
+**Resolution criterion:** Define the lifecycle unit and a state table covering visible, occluded, minimized, workspace-hidden, remotely presented, and output-disconnected windows. Treat visibility as one scheduling signal, not an entitlement by itself; retain declared execution classes, OS budgets, and thermal override. Explicitly state that G3 supersedes LLP 0099’s minimized-app proposal, or acknowledge any required amendment to LLP 0016.
+
+### 3.6 Two load-bearing cheap-now guardrails are missing — material
+
+The target defers the app/window contract even though it recognizes resize and dynamic container metrics as real work ([target app discussion](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:39), [target deferred work](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:95)). LLP 0099 identifies dynamic per-container size rather than startup-time global screen size as specifically cheap now and expensive to retrofit ([LLP 0099 recommendation](/Users/ccheever/projects/expose/llp/0099-phone-as-computer.research.md:253)). G2’s ban on maximized-only surfaces does not constrain the app-facing API.
+
+Likewise, G1 covers CPU ISA but omits GPU portability. LLP 0059 explicitly calls “Vulkan 1.1 core, no Adreno-specific extensions” its highest-priority cheap-now rule ([LLP 0059](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:474)).
+
+**Resolution criterion:** Add narrow invariants now:
+
+- Apps receive runtime per-window size, density, and resize changes rather than an immutable global screen size.
+- Required rendering behavior has a documented portable baseline; vendor optimizations are capability-negotiated fast paths with a conforming fallback.
+
+These are API-shape constraints, not authorization to implement desktop UX or multi-output support during the reset.
+
+### 3.7 Conformance and exception governance are too weak for binding guardrails — material
+
+For G3 and G5, merely requiring later designs to cite this Principle proves traceability, not conformance ([target enforcement](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:63)). The cost rule allows exceptions but requires only that they be explicit and dated ([target cost rule](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:70)). It does not name an approving authority, affected code, evidence threshold, owner, expiry, or retirement test.
+
+Accepted LLP 0138 has a substantially stronger exception pattern: owner, finite budget, proof signal, disproof signal, and the required outcome advanced ([LLP 0138](/Users/ccheever/projects/expose/llp/0138-project-convergence-reset.plan.md:278)).
+
+**Resolution criterion:** Define an exception record containing guardrail, scope, measured phone harm, approving owner, date, expiry/revisit trigger, and retirement test. Give review-enforced guardrails actual decision questions and required evidence rather than a citation requirement.
+
+### 3.8 G4 conflates hardware support, runtime availability, and distribution policy — material
+
+A capability is not simply present or absent. It may be supported but unplugged, permission-denied, temporarily unavailable, policy-disabled, failed, or supplied through an accessory. Required-versus-optional at whole-app granularity may also be too coarse.
+
+“Required-capability apps are simply not offered” ([target G4](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:52)) pre-decides behavior that Open Question 6 then calls unresolved ([target OQ6](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:112)). “Not offered” is also ambiguous beside LLP 0004’s commitment that users can install apps from anywhere ([LLP 0004](/Users/ccheever/projects/expose/llp/0004-architecture-principles.principle.md:60)).
+
+**Resolution criterion:** Distinguish stable hardware support from current availability and define change notification. Separately decide store discovery/filtering, direct installation, launch blocking, and feature-limited operation. State whether capability requirements attach to a package, entry point, or optional feature.
+
+### 3.9 The feasibility and maintenance evidence is overstated — material
+
+The Summary says host and VM targets validate portability continuously, but no VM target exists and rung 3 explicitly defers it ([target Summary](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:15), [target rung 3](/Users/ccheever/projects/expose/llp/0140-phone-first-portability-over-convergence.principle.md:89)). Dual-ISA VM images require boot, rootfs, firmware, update/image tooling, emulator CI, and ongoing qualification. They avoid dedicated hardware; “near-zero maintenance” is unsupported.
+
+The claim that LLP 0059’s seam describes laptops and VMs “as naturally as a phone” is also inaccurate. Its package structure, manifest, and traits are phone-shaped—DT overlays, panel cutouts, modem, camera, haptics, firmware, and UCM—with no boot/UEFI, seat/output, lid/AC, or multi-display model ([LLP 0059 package](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:214), [LLP 0059 traits](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:274)).
+
+Finally, applying LLP 0059’s `0.1–0.2 FTE` Supported-phone estimate to PCs is not evidence of PC cost. That estimate derives from a phone activity set containing modem, carrier, compat-container, and feel work ([LLP 0059 cost model](/Users/ccheever/projects/expose/llp/0059-broad-device-support-strategy.plan.md:339)). Even a mainline-friendly target may still require firmware and device enablement ([LLP 0137](/Users/ccheever/projects/expose/llp/0137-kernel-and-vendor-hal-bootstrap-substrate.decision.md:198)).
+
+**Resolution criterion:** Say host CI validates portability now and VMs become continuous witnesses only after a Plan creates them. Describe VM and PC costs as hypotheses. Require the rung-4 Decision to provide a desktop-specific bill of materials, driver/firmware evidence, qualification matrix, install/update/recovery scope, and maintenance estimate. Call LLP 0059 a phone-oriented candidate seam rather than an already-general design.
+
+### 3.10 Several factual statements need narrower wording — minor
+
+- Current scene geometry is independently positioned, overlapping **rectangular** surfaces, not arbitrary geometry; rotation and skew remain deferred ([scene model](/Users/ccheever/projects/expose/product/scene/src/lib.rs:23)).
+- Input evolution is not merely additive vocabulary. The router has no pointer identity, capture, cancel, source, buttons, axes, modifiers, physical/logical key split, repeat, or IME composition, and it re-hit-tests each event ([input router](/Users/ccheever/projects/expose/product/input/src/lib.rs:35)).
+- G5 says LLP 0068 keeps update topology open, but LLP 0068 selects classical A/B for v1 while preserving later migration options ([LLP 0068](/Users/ccheever/projects/expose/llp/0068-ota-system-updates.rfc.md:25)).
+
+**Resolution criterion:** Correct those claims: label the scene and input APIs as limited, evolving scaffolds, and state that update semantics should survive future topology changes even though Draft LLP 0068 currently chooses classical A/B for v1.
+
+## 4. Suggestions
+
+- Rename the durable Principle to **“Phone First, Portable Core.”** Put the physical-PC-versus-convergence ordering in a future Decision.
+- Model outputs as views or viewports over a scene, not as a scalar `surface → output` assignment. Windows may straddle differently scaled outputs, be mirrored, or appear on virtual/capture outputs; output membership is naturally zero-to-many.
+- Build portability fixtures from capability vectors rather than device labels: one/two outputs, high/low/fractional density, touch present/absent, pointer present/absent, battery present/absent, and hotplug transitions.
+- Add pointer/device identity, capture/cancel, and coordinate provenance to the cheap-now input seam. Keep modality-specific raw events while sharing routing and semantic-action contracts.
+- Define “essential operation” through a semantic-action inventory. Touch and keyboard+pointer are useful baselines, but accessibility should also anticipate screen readers, switch control, voice, and agent operation.
+- Once an ARM runtime witness exists, run golden and semantic tests there. Cross-compilation catches dependency and conditional-compilation failures, not runtime or numeric divergence.
+- When this Principle becomes Active, reconcile dependent Drafts. LLP 0090 still presents docked-phone desktop mode as Studio’s power mode, and LLP 0099 still contains the desktop-context flag and relaxed minimized lifecycle. Add LLP 0039 to `Related`, since it is load-bearing in the mainline rationale.
+
+## 5. Open questions
+
+1. What evidence could justify convergence before physical-PC qualification, and is the Principle intended to forbid even a bounded wireless witness?
+2. Which Cargo packages constitute the portable product core, and who owns that list?
+3. Which ISA-specific optimizations are permitted, and what fallback and measurement evidence must accompany them?
+4. Is the current `RenderBackend` a test-only interface or the intended presentation contract? What output, seat, and input identities must stabilize before the host-window and phone backends grow?
+5. Does “one session” mean one contract, process, seat, instance, or login?
+6. What component owns presentation policy, how does user intent enter it, and how are topology/modality/power/posture transitions arbitrated?
+7. What counts as visible for lifecycle purposes, and how do terminal jobs, servers, compilation, and downloads map to declared execution classes?
+8. How are supported, temporarily unavailable, permission-denied, failed, and hot-plugged capabilities represented?
+9. What portable GPU baseline and dynamic app-container contract bind now?
+10. Who approves portability exceptions, and what automatically returns each exception to the decision agenda?
+11. What desktop-specific evidence and first user would justify rung 4?
+12. Is activation intended during the LLP 0138 reset window, or only after its terminal outcome?
+
+## 6. Readiness verdict
+
+**NOT READY**
+
+The phone-first and portable-core direction should advance, but the document should not become binding until the unsupported PC-before-convergence ordering, G2/current-interface contradiction, enforcement scope, session and lifecycle semantics, missing cheap-now API guardrails, capability policy, and unsupported cost claims are resolved.
+
+### Orchestrator verification notes (round 2)
+
+Spot-checked decisive claims at `6785df9`: `.github/workflows/check.yml` installs no aarch64 target (3.3's CI-incompleteness point correct); `product/scene/src/lib.rs:23` defines axis-aligned rectangles ("arbitrary geometry" was indeed too strong, 3.10); LLP 0059:474-478 names "Vulkan 1.1 core, no Adreno-specific extensions" as the top cheap-now rule (3.6 correct); LLP 0068 selects classical A/B for v1 while preserving migrations (3.10 correct, verified round 1); LLP 0099:220-225 wireless-display alternative (3.1) verified round 1. Verdict recorded: **NOT READY** (material 3.1–3.9; minor 3.10). Disposition: all concerns addressed in revision 3 — 3.1 by narrowing commitment 2 to "portable core before convergence-specific hardware investment" and moving rung-4/5 ordering to the trigger-time Decision; 3.2–3.9 per their resolution criteria; the rename suggestion was declined again (title kept; the ordering substance was adopted instead), and the multi-instance/session-topology point was adopted into guardrail 2 and open question 2.
