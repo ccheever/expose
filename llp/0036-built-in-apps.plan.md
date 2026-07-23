@@ -42,7 +42,7 @@ The shell. App grid, dock, widgets (if any), search entry point. This is the mos
 
 - **Status:** Not started
 - **Dependencies:** Compositor (LLP 0007, LLP 0008), gesture recognition (LLP 0033)
-- **Notes:** Should be an Expo app with privileged system access. Needs to feel instant — no perceptible launch time, ever. Must be one of the earliest apps built since every other app needs a shell to launch from during development.
+- **Notes:** An Exact Native process with privileged system access (LLP 0141; originally planned as an Expo app). Needs to feel instant — no perceptible launch time, ever. Must be one of the earliest apps built since every other app needs a shell to launch from during development; a bootstrap RN launcher is acceptable scaffolding during bring-up (LLP 0002 Phase 1).
 
 ### Phone / Dialer
 
@@ -129,7 +129,7 @@ System configuration. Wi-Fi, Bluetooth, cellular, display, sound, notifications,
 - **Status:** Not started
 - **Dependencies:** All system services (it's the UI for everything)
 - **Complexity:** Medium. Individually each settings panel is simple. The total surface area is large. Can be built incrementally — ship with the panels needed for basic device operation and add more over time.
-- **Notes:** Good candidate for an Expo app. Settings doesn't need exotic performance — it needs to be clear and correct.
+- **Notes:** An ordinary Exact app (Contract), not a shell surface (LLP 0141; originally noted as a good Expo-app candidate). Settings doesn't need exotic performance — it needs to be clear and correct.
 
 ### Setup / Onboarding Wizard
 

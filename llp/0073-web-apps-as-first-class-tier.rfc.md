@@ -5,8 +5,17 @@
 **Systems:** Distribution, Browser, Runtime, Identity, Compositor, Security, SDK
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-28
-**Related:** LLP 0002, LLP 0007, LLP 0009, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0023, LLP 0029, LLP 0031, LLP 0033, LLP 0034, LLP 0036, LLP 0044, LLP 0046, LLP 0061, LLP 0069, LLP 0070, LLP 0072, LLP 0101, LLP 0104, LLP 0119
+**Revised:** 2026-07-23
+**Related:** LLP 0002, LLP 0007, LLP 0009, LLP 0014, LLP 0016, LLP 0017, LLP 0021, LLP 0023, LLP 0029, LLP 0031, LLP 0033, LLP 0034, LLP 0036, LLP 0044, LLP 0046, LLP 0061, LLP 0069, LLP 0070, LLP 0072, LLP 0101, LLP 0104, LLP 0119, LLP 0141
+
+> **Direction note (2026-07-23, LLP 0141):** This RFC's five-tier app-model
+> table predates LLP 0141: its Tier 1 ("Exact-optimized Expo") described the
+> old Expo-primary direction. Under LLP 0141 the native tier splits into
+> Exact-primary (Contract or React on the Exact kernel) and Expo-secondary
+> (RN Fabric/Yoga on an Expose RN host) sharing framework-neutral platform
+> contracts. The installed-web-app tier this RFC defines is unaffected in
+> substance and remains a first-class tier; its tier table should be read
+> with that substitution until the table itself is revised.
 
 ## Summary
 

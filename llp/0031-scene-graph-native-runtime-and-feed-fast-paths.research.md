@@ -5,7 +5,19 @@
 **Systems:** Runtime, SDK, Compositor, Performance
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0029, LLP 0030, LLP 0038
+**Revised:** 2026-07-23
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0029, LLP 0030, LLP 0038, LLP 0141
+
+> **Direction note (2026-07-23, LLP 0141):** This document's framing predates
+> LLP 0141 and is stale in two ways: it describes Exact as "a successor to
+> Yoga" (Exact is a full application framework whose Rust kernel is now
+> Expose's primary UI substrate), and it assumes an Expo-primary app model
+> (Expo is now the secondary tier, running Fabric/Yoga on an Expose RN
+> host). The research itself — retained scene-graph fast paths for
+> feed-class workloads — remains relevant, and largely describes properties
+> the Exact kernel's opcode/absolute-frames pipeline provides by
+> construction. Read it as prior art for the primary tier and as a
+> performance direction for the Expo tier's Fabric host.
 
 ## Summary
 
