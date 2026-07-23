@@ -59,11 +59,13 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 
 ## Workstream 2: Host Rust product slice
 
-- **Current state:** no Rust code yet; Cargo workspace scaffold is the first
-  increment (LLP 0138 Workstream C, day 1–3).
-- **Next gate:** headless scene/input/semantics slice deterministic
-  (golden-image hashes) in the pinned Ubuntu 24.04 CI container; then the
-  bounded 5-person-day Hermes/Fabric gate.
+- **Current state:** Cargo workspace landed (`product/`: scene, input,
+  semantics, backend-headless, backend-window (stub), metrics, expose-host);
+  the headless scene/input/semantics slice renders deterministically with
+  golden SHA-256 hashes under `./dev check` in the pinned Ubuntu 24.04 CI
+  container.
+- **Next gate:** the bounded 5-person-day Hermes/Fabric gate; then a real
+  host window in `backend-window`.
 - **Next two increments:** (1) workspace + headless backend + transaction
   format + first deterministic render test; (2) input boundary + semantic
   tree dump + `./dev check` integration.
