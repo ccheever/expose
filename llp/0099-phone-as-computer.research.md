@@ -5,7 +5,9 @@
 **Systems:** Compositor, Window Manager, Input, Display, Apps
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0013, LLP 0014, LLP 0017, LLP 0026, LLP 0030, LLP 0048, LLP 0058, LLP 0063, LLP 0073, LLP 0090
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0013, LLP 0014, LLP 0017, LLP 0026, LLP 0030, LLP 0048, LLP 0058, LLP 0063, LLP 0073, LLP 0090, LLP 0140
+
+> **Note (2026-07-22):** [LLP 0140](./0140-phone-first-portability-over-convergence.principle.md) adopts "portability over convergence" as a principle: desktop support, when it happens, arrives by booting Expose natively on desktop-class hardware first. The convergent dock mode explored here is deferred until after a native desktop mode exists, at which point it reduces to per-phone DP alt-mode bring-up on top of the same windowing mode. This document's cheap-now guardrails are absorbed and extended by LLP 0140 §Guardrails.
 
 ## Summary
 
