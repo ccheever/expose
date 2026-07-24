@@ -94,6 +94,11 @@ Important optional environment:
                             recovery profile and forbids payload/control paths.
                             Tier 3 also requires explicit /dev setup and pmsg
                             evidence so /dev/pmsg0 exists before insertion.
+  STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR
+  STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE
+                            Required with module loading. Explicit reviewed
+                            lowercase 0x... range for the built-in independent
+                            reserved-memory sink. No address is defaulted.
   EXPOSE_D6_ROOTFS_BUNDLE_DIR
                             Optional host-side D6 rootfs bundle to embed at
                             /expose-d6-rootfs. Accepts a bundle root containing
@@ -373,6 +378,8 @@ KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-kleaf}"
 KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-expose-builtin-native}"
 KBUILD_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Sat Aug 16 00:04:49 UTC 2025}"
 BOOT_CMDLINE_APPEND="${BOOT_CMDLINE_APPEND:-rdinit=/expose-init init=/expose-init expose.probe=$PROBE_TAG panic=30}"
+STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR="${STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR:-}"
+STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE="${STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE:-}"
 
 require_command "$AARCH64_CC"
 stage0_mode_count=0
@@ -711,15 +718,13 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         echo "ERROR: Tier 3 sink 0 must be pmsg at /dev/pmsg0 for pre-insertion evidence" >&2
         exit 1
     fi
-    case "$STOCK_KMI_EMERGENCY_SINK1_KIND" in
-        boot_record|reserved_memory) ;;
-        *)
-            echo "ERROR: Tier 3 sink 1 must use a reviewed pre-transaction sink kind" >&2
-            exit 1
-            ;;
-    esac
-    if [ "$STOCK_KMI_EMERGENCY_SINK1_PATH" = "$STOCK_KMI_EMERGENCY_SINK0_PATH" ]; then
-        echo "ERROR: Tier 3 sink 1 must be independent of pmsg" >&2
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — the concrete second
+    # sink is a built-in, proof-bound reserved-memory endpoint. UFS/rootfs and
+    # qualification-time placeholders are not pre-transaction durability.
+    if [ "$STOCK_KMI_EMERGENCY_SINK1_KIND" != "reserved_memory" ] ||
+            [ "$STOCK_KMI_EMERGENCY_SINK1_PATH" != \
+                "/dev/expose-emergency-record" ]; then
+        echo "ERROR: Tier 3 sink 1 must be reserved_memory at /dev/expose-emergency-record" >&2
         exit 1
     fi
     case "$STOCK_KMI_EMERGENCY_SINK1_PATH" in
@@ -750,22 +755,57 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         echo "ERROR: Tier 3 sink 1 cannot use reserved character-device major 0" >&2
         exit 1
     fi
+    if [ "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" -gt 4095 ]; then
+        echo "ERROR: Tier 3 sink 1 major exceeds the Linux dev_t major field" >&2
+        exit 1
+    fi
     if ! printf '%s\n' "$STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256" |
             grep -Eq '^[0-9a-f]{64}$'; then
         echo "ERROR: Tier 3 sink 1 has a non-canonical sysfs identity digest" >&2
         exit 1
     fi
-    if [ "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" != "pending" ] &&
-            ! printf '%s\n' "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" |
-                grep -Eq '^[0-9a-f]{64}$'; then
-        echo "ERROR: Tier 3 sink 1 has a non-canonical provisioning proof" >&2
+    if ! printf '%s\n' "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" |
+            grep -Eq '^[0-9a-f]{64}$'; then
+        echo "ERROR: every Tier 3 module-loading artifact requires proven sink 1 provisioning" >&2
         exit 1
     fi
-    if [ "$STOCK_KMI_BUILD_MODE" = "creditable" ] &&
-            [ "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" = "pending" ]; then
-        echo "ERROR: creditable Tier 3 packaging requires proven sink 1 provisioning" >&2
+    if [ -z "$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR" ] ||
+            [ -z "$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE" ]; then
+        echo "ERROR: Tier 3 module loading requires an explicit reviewed emergency-record physical range" >&2
         exit 1
     fi
+    if ! stock_kmi_region_normalized="$(
+        python3 - \
+            "$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR" \
+            "$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE" <<'PY'
+import re
+import sys
+
+def parse(value, name):
+    if re.fullmatch(r"0x[0-9a-f]{1,16}", value or "") is None:
+        raise SystemExit(f"{name} must be canonical lowercase 0x hexadecimal")
+    return int(value, 16)
+
+base = parse(sys.argv[1], "physical address")
+size = parse(sys.argv[2], "region size")
+if base == 0:
+    raise SystemExit("physical address zero is forbidden")
+if size < 64 * 1024 or size > 1024 * 1024 or size & (size - 1):
+    raise SystemExit("region size must be a power of two from 64 KiB through 1 MiB")
+if base % (64 * 1024) or size % (64 * 1024):
+    raise SystemExit("physical range must be 64-KiB aligned")
+if base + size > 2**64:
+    raise SystemExit("physical range overflows 64 bits")
+print(f"0x{base:016x}\t0x{size:016x}")
+PY
+    )"; then
+        echo "ERROR: invalid Tier 3 emergency-record physical range" >&2
+        exit 1
+    fi
+    IFS=$'\t' read -r \
+        STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR \
+        STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE \
+        <<<"$stock_kmi_region_normalized"
     STOCK_KMI_MANIFEST_SHA256="$(
         sha256sum "$STOCK_KMI_RUNTIME_MANIFEST" | awk '{ print $1 }'
     )"
@@ -935,9 +975,15 @@ for line_number, line in enumerate(manifest_lines[1:], 2):
                 fields[5] != "pending"
                 and not sha_re.fullmatch(fields[5])
             )
+            or (expected_mode == "creditable" and fields[5] == "pending")
         ):
             reject("{} has duplicate or malformed sink evidence".format(where))
-        manifest_sinks[sink_index] = (fields[2], sink_path)
+        manifest_sinks[sink_index] = (
+            fields[2],
+            sink_path,
+            independence,
+            fields[5],
+        )
     elif record == "module":
         if len(fields) != 10:
             reject("{} has malformed module".format(where))
@@ -1007,6 +1053,38 @@ if (
     or set(manifest_sinks) != {0, 1}
 ):
     reject("runtime.manifest requires one mode, policy, end, and two sinks")
+required_runtime_identities = {
+    "abi_sha256",
+    "boot_chain_sha256",
+    "bootconfig_sha256",
+    "bootloader_version",
+    "cmdline_sha256",
+    "compiler",
+    "compiler_sha256",
+    "device_tree_sha256",
+    "kernel_config_sha256",
+    "kernel_release",
+    "kernel_source_sha256",
+    "kmi_sha256",
+    "module_signing_cert_sha256",
+    "slot",
+    "stock_build",
+    "vbmeta_device_state",
+    "vbmeta_sha256",
+    "verified_boot_state",
+}
+missing_runtime_identities = sorted(
+    required_runtime_identities - set(identities)
+)
+if missing_runtime_identities:
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — compile-time claims
+    # alone cannot credit a stock build; the runtime manifest must bind the
+    # immutable bootconfig/vbmeta observations used by PID 1.
+    reject(
+        "runtime.manifest omits required identity key(s): {}".format(
+            ", ".join(missing_runtime_identities)
+        )
+    )
 
 env_data = bounded_bytes(env_path, 16 * 1024, "build.env")
 env_lines = canonical_lines(env_data, "build.env", 1024)
@@ -1063,10 +1141,10 @@ identity_bindings = {
 for key, expected in identity_bindings.items():
     if identities.get(key) != expected:
         reject("build.env {} is not bound to runtime.manifest".format(key))
-if manifest_sinks[0] != (
+if manifest_sinks[0][:2] != (
     env["STOCK_KMI_EMERGENCY_SINK0_KIND"],
     env["STOCK_KMI_EMERGENCY_SINK0_PATH"],
-) or manifest_sinks[1] != (
+) or manifest_sinks[1][:2] != (
     env["STOCK_KMI_EMERGENCY_SINK1_KIND"],
     env["STOCK_KMI_EMERGENCY_SINK1_PATH"],
 ):
@@ -1173,12 +1251,20 @@ if (
     != env["STOCK_KMI_EMERGENCY_SINK0_KIND"]
     or reported_sinks[0].get("path")
     != env["STOCK_KMI_EMERGENCY_SINK0_PATH"]
+    or reported_sinks[0].get("independence_id")
+    != manifest_sinks[0][2]
+    or reported_sinks[0].get("proof_sha256")
+    != manifest_sinks[0][3]
     or reported_sinks[0].get("provisioning") is not None
     or reported_sinks[1].get("index") != 1
     or reported_sinks[1].get("kind")
     != env["STOCK_KMI_EMERGENCY_SINK1_KIND"]
     or reported_sinks[1].get("path")
     != env["STOCK_KMI_EMERGENCY_SINK1_PATH"]
+    or reported_sinks[1].get("independence_id")
+    != manifest_sinks[1][2]
+    or reported_sinks[1].get("proof_sha256")
+    != manifest_sinks[1][3]
     or not isinstance(reported_sinks[1].get("provisioning"), dict)
 ):
     reject("audit-report.json evidence sinks disagree with build.env")
@@ -1400,6 +1486,8 @@ if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
         "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_MINOR=$STOCK_KMI_EMERGENCY_SINK1_MINOR"
         "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256=\"$STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256\""
         "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256=\"$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256\""
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR=${STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR}ULL"
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE=${STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE}ULL"
     )
 fi
 if [ "$NATIVE_INIT_STAGE0_INSPECT_BY_NAME" = "1" ]; then
@@ -1622,6 +1710,8 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "stock_kmi_emergency_sink1_minor=$STOCK_KMI_EMERGENCY_SINK1_MINOR"
     echo "stock_kmi_emergency_sink1_sysfs_identity_sha256=$STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256"
     echo "stock_kmi_emergency_sink1_provisioning_sha256=$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256"
+    echo "stock_kmi_emergency_record_phys_addr=$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR"
+    echo "stock_kmi_emergency_record_region_size=$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE"
     echo "d6_rootfs_bundle_dir=${EXPOSE_D6_ROOTFS_BUNDLE_DIR:-}"
     echo "d6_rootfs_source_dir=${EXPOSE_D6_ROOTFS_SOURCE_DIR:-}"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
@@ -1846,6 +1936,13 @@ STOCK_KMI_EXPECTED_COMPILER_SHA256="$STOCK_KMI_EXPECTED_COMPILER_SHA256" \
 STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256="$STOCK_KMI_MODULE_SIGNING_CERT_SHA256" \
 STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256="$STOCK_KMI_KERNEL_SOURCE_SHA256" \
 STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256="$STOCK_KMI_STOCK_BOOT_IMAGE_SHA256" \
+STOCK_KMI_EMERGENCY_SINK1_KIND="$STOCK_KMI_EMERGENCY_SINK1_KIND" \
+STOCK_KMI_EMERGENCY_SINK1_PATH="$STOCK_KMI_EMERGENCY_SINK1_PATH" \
+STOCK_KMI_EMERGENCY_SINK1_MAJOR="$STOCK_KMI_EMERGENCY_SINK1_MAJOR" \
+STOCK_KMI_EMERGENCY_SINK1_MINOR="$STOCK_KMI_EMERGENCY_SINK1_MINOR" \
+STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256="$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" \
+STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR="$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR" \
+STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE="$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE" \
 KBUILD_BUILD_USER="$KBUILD_BUILD_USER" \
 KBUILD_BUILD_HOST="$KBUILD_BUILD_HOST" \
 KBUILD_BUILD_TIMESTAMP="$KBUILD_BUILD_TIMESTAMP" \

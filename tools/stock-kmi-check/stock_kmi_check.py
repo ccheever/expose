@@ -49,6 +49,9 @@ IDENTIFIER_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]*$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MODULE_SUFFIX_RE = re.compile(r"\.ko(?:\.(?:gz|xz|zst))?$")
 
+# @ref LLP 0137#stock-kmi-kernel-module-contract — bootloader/vbmeta fields
+# make stock-build and slot admission runtime-observable instead of trusting
+# only the manifest's compiled label.
 REQUIRED_IDENTITY_KEYS = {
     "stock_build",
     "kernel_release",
@@ -61,9 +64,13 @@ REQUIRED_IDENTITY_KEYS = {
     "slot",
     "boot_chain_sha256",
     "bootconfig_sha256",
+    "bootloader_version",
     "cmdline_sha256",
     "device_tree_sha256",
     "module_signing_cert_sha256",
+    "vbmeta_device_state",
+    "vbmeta_sha256",
+    "verified_boot_state",
 }
 SHA256_IDENTITY_KEYS = {
     key for key in REQUIRED_IDENTITY_KEYS if key.endswith("_sha256")
@@ -105,7 +112,7 @@ PLATFORM_FIRMWARE_STAGES = {
     "secure_world",
     "modem_dsp_pre_expose",
 }
-ALLOWED_SINK_KINDS = {"pmsg", "boot_record", "reserved_memory"}
+ALLOWED_SINK_KINDS = {"pmsg", "reserved_memory"}
 FORBIDDEN_SINK_PREFIXES = (
     "/data",
     "/metadata",
@@ -575,6 +582,14 @@ def parse_identity(
             uses=evidence_uses,
         )
     require(values["slot"] in {"_a", "_b"}, "identity.slot: expected '_a' or '_b'")
+    require(
+        values["vbmeta_device_state"] in {"locked", "unlocked"},
+        "identity.vbmeta_device_state: expected 'locked' or 'unlocked'",
+    )
+    require(
+        values["verified_boot_state"] in {"green", "yellow", "orange"},
+        "identity.verified_boot_state: expected a bootloader verified-boot state",
+    )
     return values, evidence_ids
 
 
@@ -2213,12 +2228,13 @@ def parse_sinks(
                 ("major", device_major),
                 ("minor", device_minor),
             ):
+                maximum = 4095 if field_name == "major" else 1048575
                 require(
                     isinstance(number, int)
                     and not isinstance(number, bool)
                     and (1 if field_name == "major" else 0)
                     <= number
-                    <= 1048575,
+                    <= maximum,
                     f"{where}.provisioning.{field_name}: invalid dev_t component",
                 )
             require(
@@ -2276,8 +2292,10 @@ def parse_sinks(
         "evidence_sinks: sink 0 must be pmsg at /dev/pmsg0",
     )
     require(
-        sinks[1].kind != "pmsg",
-        "evidence_sinks: sink 1 must be an independent non-pmsg channel",
+        sinks[1].kind == "reserved_memory"
+        and sinks[1].path == "/dev/expose-emergency-record",
+        "evidence_sinks: sink 1 must be reserved_memory at "
+        "/dev/expose-emergency-record",
     )
     require(sinks[0].path != sinks[1].path, "evidence_sinks: paths are not independent")
     require(

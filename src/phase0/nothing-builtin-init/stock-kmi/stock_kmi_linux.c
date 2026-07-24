@@ -105,6 +105,151 @@ int stock_kmi_linux_trace_stats_are_clean(const char *bytes, size_t length) {
     return 0;
 }
 
+/*
+ * @ref LLP 0137#stock-kmi-kernel-module-contract — the stock-build and slot
+ * predicates must be runtime observations, not values asserted only by the
+ * manifest embedded beside the loader. Android moved androidboot.* identity
+ * into bootconfig, so parse that immutable kernel view directly and reject
+ * duplicates or non-canonical target records.
+ */
+int stock_kmi_linux_bootconfig_value(const char *bytes, size_t length,
+        const char *key, char *value, size_t value_size) {
+    size_t key_length;
+    size_t offset = 0U;
+    int found = 0;
+
+    if (bytes == NULL || key == NULL || value == NULL || value_size < 2U ||
+            length == 0U || length > 65536U) {
+        errno = EINVAL;
+        return -1;
+    }
+    key_length = strlen(key);
+    if (key_length == 0U || key_length > 127U) {
+        errno = EINVAL;
+        return -1;
+    }
+    while (offset < key_length) {
+        char byte = key[offset];
+
+        if (!((byte >= 'a' && byte <= 'z') ||
+                (byte >= '0' && byte <= '9') ||
+                byte == '.' || byte == '_' || byte == '-')) {
+            errno = EINVAL;
+            return -1;
+        }
+        offset++;
+    }
+    offset = 0U;
+    while (offset < length) {
+        const char *line = bytes + offset;
+        const char *newline = memchr(line, '\n', length - offset);
+        const char *cursor;
+        const char *end;
+        size_t line_length;
+        size_t value_length;
+
+        if (newline == NULL) {
+            errno = EBADMSG;
+            return -1;
+        }
+        line_length = (size_t)(newline - line);
+        if (line_length == 0U ||
+                memchr(line, '\0', line_length) != NULL ||
+                memchr(line, '\r', line_length) != NULL) {
+            errno = EBADMSG;
+            return -1;
+        }
+        if (line_length <= key_length ||
+                memcmp(line, key, key_length) != 0 ||
+                (line[key_length] != ' ' && line[key_length] != '\t' &&
+                 line[key_length] != '=')) {
+            offset += line_length + 1U;
+            continue;
+        }
+        if (found || line_length < key_length + 6U ||
+                memcmp(line + key_length, " = \"", 4U) != 0 ||
+                line[line_length - 1U] != '"') {
+            errno = EBADMSG;
+            return -1;
+        }
+        cursor = line + key_length + 4U;
+        end = line + line_length - 1U;
+        value_length = (size_t)(end - cursor);
+        if (value_length == 0U || value_length >= value_size) {
+            errno = value_length == 0U ? EBADMSG : EOVERFLOW;
+            return -1;
+        }
+        while (cursor < end) {
+            unsigned char byte = (unsigned char)*cursor;
+
+            if (byte < 0x20U || byte > 0x7eU ||
+                    byte == '"' || byte == '\\') {
+                errno = EBADMSG;
+                return -1;
+            }
+            cursor++;
+        }
+        memcpy(value, line + key_length + 4U, value_length);
+        value[value_length] = '\0';
+        found = 1;
+        offset += line_length + 1U;
+    }
+    if (!found) {
+        errno = ENODATA;
+        return -1;
+    }
+    return 0;
+}
+
+/*
+ * @ref LLP 0137#stock-kmi-kernel-module-contract — stale retained records
+ * must not be credited to a later boot. PID 1 and a failed clock are not
+ * transaction identities; use the kernel's canonical per-boot UUID and fail
+ * closed if it cannot produce a nonzero nonce.
+ */
+int stock_kmi_linux_boot_id_nonce(const char *bytes, size_t length,
+        unsigned long long *nonce_out) {
+    unsigned long long halves[2] = { 0ULL, 0ULL };
+    size_t hex_index = 0U;
+    size_t index;
+
+    if (bytes == NULL || nonce_out == NULL ||
+            !((length == 36U) ||
+              (length == 37U && bytes[36] == '\n'))) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (index = 0U; index < 36U; index++) {
+        unsigned int value;
+        char byte = bytes[index];
+
+        if (index == 8U || index == 13U || index == 18U || index == 23U) {
+            if (byte != '-') {
+                errno = EBADMSG;
+                return -1;
+            }
+            continue;
+        }
+        if (byte >= '0' && byte <= '9') {
+            value = (unsigned int)(byte - '0');
+        } else if (byte >= 'a' && byte <= 'f') {
+            value = (unsigned int)(byte - 'a') + 10U;
+        } else {
+            errno = EBADMSG;
+            return -1;
+        }
+        halves[hex_index / 16U] =
+            (halves[hex_index / 16U] << 4U) | value;
+        hex_index++;
+    }
+    if (hex_index != 32U || (halves[0] ^ halves[1]) == 0ULL) {
+        errno = EBADMSG;
+        return -1;
+    }
+    *nonce_out = halves[0] ^ halves[1];
+    return 0;
+}
+
 #if defined(__linux__)
 
 #include <dirent.h>
@@ -193,6 +338,14 @@ int stock_kmi_linux_trace_stats_are_clean(const char *bytes, size_t length) {
 #define EXPOSE_STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256 ""
 #endif
 
+#ifndef EXPOSE_STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR
+#define EXPOSE_STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR 0ULL
+#endif
+
+#ifndef EXPOSE_STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE
+#define EXPOSE_STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE 0ULL
+#endif
+
 #ifndef EXPOSE_STOCK_KMI_COMPILER
 #define EXPOSE_STOCK_KMI_COMPILER ""
 #endif
@@ -215,6 +368,10 @@ int stock_kmi_linux_trace_stats_are_clean(const char *bytes, size_t length) {
 
 #ifndef EXPOSE_STOCK_KMI_BOOTCONFIG_PATH
 #define EXPOSE_STOCK_KMI_BOOTCONFIG_PATH "/proc/bootconfig"
+#endif
+
+#ifndef EXPOSE_STOCK_KMI_BOOT_ID_PATH
+#define EXPOSE_STOCK_KMI_BOOT_ID_PATH "/proc/sys/kernel/random/boot_id"
 #endif
 
 #ifndef EXPOSE_STOCK_KMI_DEVICE_TREE_PATH
@@ -674,39 +831,70 @@ static int stock_kmi_format(char *output, size_t output_size,
 /*
  * @ref LLP 0137#stock-kmi-kernel-module-contract — the second evidence sink
  * is useful only if the opened character device is the reviewed, built-in
- * pre-transaction endpoint. Bind the device number to a canonical digest of
- * its sysfs link and uevent identity; a pathname alone is not an identity.
+ * pre-transaction endpoint. Bind the device number, sysfs link/uevent,
+ * physical range, on-media format, and provisioning proof into one canonical
+ * digest; a pathname or dev_t alone is not an identity.
  */
 static int stock_kmi_attest_sink1_sysfs_identity(void) {
+    struct stock_kmi_sink1_attribute {
+        const char *name;
+        const char *expected;
+        char *observed;
+        size_t observed_length;
+    };
+    struct stock_kmi_sink1_attribute attributes[6] = {{ 0 }};
+    struct stock_kmi_sha256 digest;
+    unsigned char digest_bytes[STOCK_KMI_SHA256_BYTES];
     char sysfs_path[128];
     char uevent_path[160];
+    char attribute_path[192];
     char link_bytes[STOCK_KMI_SINK1_LINK_MAX_BYTES + 1U];
-    char prefix[256];
-    char suffix[128];
+    char canonical_line[256];
+    char expected_physical[32];
+    char expected_region_size[32];
+    char expected_provisioning[STOCK_KMI_SHA256_HEX_BYTES + 2U];
     char actual_sha256[STOCK_KMI_SHA256_HEX_BYTES + 1U];
     char *uevent = NULL;
-    unsigned char *canonical = NULL;
     size_t uevent_length = 0U;
     size_t link_length;
-    size_t prefix_length;
-    size_t suffix_length;
-    size_t canonical_length;
     size_t line_bytes = 0U;
     size_t i;
     struct stat link_status;
     ssize_t link_amount;
+    uint64_t expected_physical_value =
+        (uint64_t)EXPOSE_STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR;
+    uint64_t expected_region_size_value =
+        (uint64_t)EXPOSE_STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE;
     unsigned int expected_major =
         (unsigned int)EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MAJOR;
     unsigned int expected_minor =
         (unsigned int)EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MINOR;
     int result = -1;
 
-    if (expected_major == 0U || expected_major > 1048575U ||
+    if (expected_major == 0U || expected_major > 4095U ||
             expected_minor > 1048575U ||
+            expected_physical_value == 0U ||
+            expected_region_size_value < 65536U ||
+            expected_region_size_value > 1048576U ||
+            (expected_region_size_value &
+                (expected_region_size_value - 1U)) != 0U ||
+            (expected_physical_value % 65536U) != 0U ||
+            (expected_region_size_value % 65536U) != 0U ||
+            expected_physical_value >
+                UINT64_MAX - expected_region_size_value ||
             !stock_kmi_sha256_hex_is_canonical(
                 EXPOSE_STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256) ||
             !stock_kmi_sha256_hex_is_canonical(
                 EXPOSE_STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256) ||
+            stock_kmi_format(expected_physical,
+                sizeof(expected_physical), "0x%016llx\n",
+                (unsigned long long)expected_physical_value) != 0 ||
+            stock_kmi_format(expected_region_size,
+                sizeof(expected_region_size), "%llu\n",
+                (unsigned long long)expected_region_size_value) != 0 ||
+            stock_kmi_format(expected_provisioning,
+                sizeof(expected_provisioning), "%s\n",
+                EXPOSE_STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256) != 0 ||
             stock_kmi_format(sysfs_path, sizeof(sysfs_path),
                 "/sys/dev/char/%u:%u", expected_major, expected_minor) != 0 ||
             stock_kmi_format(uevent_path, sizeof(uevent_path),
@@ -757,34 +945,77 @@ static int stock_kmi_attest_sink1_sysfs_identity(void) {
             line_bytes++;
         }
     }
-    if (stock_kmi_format(prefix, sizeof(prefix),
-            "stock-kmi-sink1-sysfs-v1\nmajor=%u\nminor=%u\nlink=",
-            expected_major, expected_minor) != 0 ||
-            stock_kmi_format(suffix, sizeof(suffix),
-                "\nuevent-size=%lu\n", (unsigned long)uevent_length) != 0) {
+
+    attributes[0] = (struct stock_kmi_sink1_attribute){
+        "format", "stock-kmi-emergency-record-v1\n", NULL, 0U
+    };
+    attributes[1] = (struct stock_kmi_sink1_attribute){
+        "physical_address", expected_physical, NULL, 0U
+    };
+    attributes[2] = (struct stock_kmi_sink1_attribute){
+        "region_size", expected_region_size, NULL, 0U
+    };
+    attributes[3] = (struct stock_kmi_sink1_attribute){
+        "slot_size", "1024\n", NULL, 0U
+    };
+    attributes[4] = (struct stock_kmi_sink1_attribute){
+        "max_payload", "512\n", NULL, 0U
+    };
+    attributes[5] = (struct stock_kmi_sink1_attribute){
+        "provisioning_sha256", expected_provisioning, NULL, 0U
+    };
+    for (i = 0U; i < sizeof(attributes) / sizeof(attributes[0]); i++) {
+        size_t expected_length = strlen(attributes[i].expected);
+
+        if (stock_kmi_format(attribute_path, sizeof(attribute_path),
+                "%s/%s", sysfs_path, attributes[i].name) != 0 ||
+                stock_kmi_read_path_bounded(attribute_path, 128U,
+                    &attributes[i].observed,
+                    &attributes[i].observed_length) != 0 ||
+                attributes[i].observed_length != expected_length ||
+                memcmp(attributes[i].observed, attributes[i].expected,
+                    expected_length) != 0) {
+            errno = EPERM;
+            goto out;
+        }
+    }
+
+    stock_kmi_sha256_init(&digest);
+    if (stock_kmi_format(canonical_line, sizeof(canonical_line),
+            "stock-kmi-sink1-sysfs-v2\n"
+            "major=%u\nminor=%u\nlink-size=%lu\n",
+            expected_major, expected_minor, (unsigned long)link_length) != 0) {
         goto out;
     }
-    prefix_length = strlen(prefix);
-    suffix_length = strlen(suffix);
-    if (prefix_length > SIZE_MAX - link_length ||
-            prefix_length + link_length > SIZE_MAX - suffix_length ||
-            prefix_length + link_length + suffix_length >
-                SIZE_MAX - uevent_length) {
-        errno = EOVERFLOW;
+    stock_kmi_sha256_update(&digest, canonical_line, strlen(canonical_line));
+    stock_kmi_sha256_update(&digest, link_bytes, link_length);
+    stock_kmi_sha256_update(&digest, "\n", 1U);
+    if (stock_kmi_format(canonical_line, sizeof(canonical_line),
+            "uevent-size=%lu\n", (unsigned long)uevent_length) != 0) {
         goto out;
     }
-    canonical_length = prefix_length + link_length + suffix_length +
-        uevent_length;
-    canonical = (unsigned char *)malloc(canonical_length);
-    if (canonical == NULL) {
+    stock_kmi_sha256_update(&digest, canonical_line, strlen(canonical_line));
+    stock_kmi_sha256_update(&digest, uevent, uevent_length);
+    if (stock_kmi_format(canonical_line, sizeof(canonical_line),
+            "attribute-count=%lu\n",
+            (unsigned long)(sizeof(attributes) / sizeof(attributes[0]))) !=
+            0) {
         goto out;
     }
-    memcpy(canonical, prefix, prefix_length);
-    memcpy(canonical + prefix_length, link_bytes, link_length);
-    memcpy(canonical + prefix_length + link_length, suffix, suffix_length);
-    memcpy(canonical + prefix_length + link_length + suffix_length,
-        uevent, uevent_length);
-    stock_kmi_sha256_bytes(canonical, canonical_length, actual_sha256);
+    stock_kmi_sha256_update(&digest, canonical_line, strlen(canonical_line));
+    for (i = 0U; i < sizeof(attributes) / sizeof(attributes[0]); i++) {
+        if (stock_kmi_format(canonical_line, sizeof(canonical_line),
+                "attribute=%s\nvalue-size=%lu\n", attributes[i].name,
+                (unsigned long)attributes[i].observed_length) != 0) {
+            goto out;
+        }
+        stock_kmi_sha256_update(&digest, canonical_line,
+            strlen(canonical_line));
+        stock_kmi_sha256_update(&digest, attributes[i].observed,
+            attributes[i].observed_length);
+    }
+    stock_kmi_sha256_final(&digest, digest_bytes);
+    stock_kmi_sha256_hex(digest_bytes, actual_sha256);
     if (!stock_kmi_text_equal_constant_time(actual_sha256,
             EXPOSE_STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256)) {
         errno = EBADMSG;
@@ -793,7 +1024,9 @@ static int stock_kmi_attest_sink1_sysfs_identity(void) {
     result = 0;
 
 out:
-    free(canonical);
+    for (i = 0U; i < sizeof(attributes) / sizeof(attributes[0]); i++) {
+        free(attributes[i].observed);
+    }
     free(uevent);
     return result;
 }
@@ -1039,6 +1272,49 @@ static int stock_kmi_optional_path_pin(const struct skmi_manifest *manifest,
     return 0;
 }
 
+static int stock_kmi_attest_bootconfig_identity(
+        const struct skmi_manifest *manifest) {
+    static const struct {
+        const char *identity_key;
+        const char *bootconfig_key;
+    } bindings[] = {
+        { "bootloader_version", "androidboot.bootloader" },
+        { "vbmeta_device_state", "androidboot.vbmeta.device_state" },
+        { "vbmeta_sha256", "androidboot.vbmeta.digest" },
+        { "verified_boot_state", "androidboot.verifiedbootstate" }
+    };
+    char *bootconfig = NULL;
+    size_t bootconfig_length = 0U;
+    size_t i;
+    int result = -1;
+
+    if (manifest == NULL ||
+            stock_kmi_read_path_bounded(
+                EXPOSE_STOCK_KMI_BOOTCONFIG_PATH, 65536U,
+                &bootconfig, &bootconfig_length) != 0) {
+        return -1;
+    }
+    for (i = 0U; i < sizeof(bindings) / sizeof(bindings[0]); i++) {
+        char actual[SKMI_MAX_IDENTITY_VALUE_BYTES + 1U];
+
+        if (stock_kmi_linux_bootconfig_value(
+                bootconfig, bootconfig_length, bindings[i].bootconfig_key,
+                actual, sizeof(actual)) != 0 ||
+                stock_kmi_identity_equals(
+                    manifest, bindings[i].identity_key, actual) != 0 ||
+                (strcmp(bindings[i].identity_key, "vbmeta_sha256") == 0 &&
+                 !stock_kmi_sha256_hex_is_canonical(actual))) {
+            errno = EPERM;
+            goto out;
+        }
+    }
+    result = 0;
+
+out:
+    free(bootconfig);
+    return result;
+}
+
 static int stock_kmi_attest_identity(void *opaque,
         const struct skmi_manifest *manifest) {
     struct utsname identity;
@@ -1066,7 +1342,8 @@ static int stock_kmi_attest_identity(void *opaque,
             stock_kmi_optional_path_pin(manifest, "bootconfig_sha256",
                 EXPOSE_STOCK_KMI_BOOTCONFIG_PATH) != 0 ||
             stock_kmi_optional_path_pin(manifest, "device_tree_sha256",
-                EXPOSE_STOCK_KMI_DEVICE_TREE_PATH) != 0) {
+                EXPOSE_STOCK_KMI_DEVICE_TREE_PATH) != 0 ||
+            stock_kmi_attest_bootconfig_identity(manifest) != 0) {
         return -1;
     }
     return 0;
@@ -1095,67 +1372,28 @@ static int stock_kmi_attest_kmi(void *opaque,
     return 0;
 }
 
-static int stock_kmi_cmdline_slot(char *slot, size_t slot_size) {
-    static const char prefix[] = "androidboot.slot_suffix=";
-    char *cmdline = NULL;
+static int stock_kmi_bootconfig_slot(char *slot, size_t slot_size) {
+    char *bootconfig = NULL;
     size_t length = 0U;
-    char *cursor;
-    int found = 0;
     int result = -1;
 
     if (slot == NULL || slot_size < 2U ||
-            stock_kmi_read_path_bounded(STOCK_KMI_CMDLINE_PATH, 16384U,
-                &cmdline, &length) != 0) {
+            stock_kmi_read_path_bounded(
+                EXPOSE_STOCK_KMI_BOOTCONFIG_PATH, 65536U,
+                &bootconfig, &length) != 0) {
         return -1;
     }
-    if (length == 0U || memchr(cmdline, '\0', length) != NULL ||
-            memchr(cmdline, '\n', length > 0U && cmdline[length - 1U] == '\n' ?
-                length - 1U : length) != NULL) {
-        errno = EINVAL;
-        goto out;
-    }
-    if (cmdline[length - 1U] == '\n') {
-        cmdline[--length] = '\0';
-    }
-    cursor = cmdline;
-    while (*cursor != '\0') {
-        char *token;
-        char *end;
-        size_t value_length;
-
-        while (*cursor == ' ') {
-            cursor++;
-        }
-        if (*cursor == '\0') {
-            break;
-        }
-        token = cursor;
-        end = strchr(cursor, ' ');
-        if (end != NULL) {
-            *end = '\0';
-            cursor = end + 1;
-        } else {
-            cursor += strlen(cursor);
-        }
-        if (strncmp(token, prefix, sizeof(prefix) - 1U) != 0) {
-            continue;
-        }
-        value_length = strlen(token + sizeof(prefix) - 1U);
-        if (found || value_length == 0U || value_length >= slot_size) {
-            errno = EINVAL;
-            goto out;
-        }
-        memcpy(slot, token + sizeof(prefix) - 1U, value_length + 1U);
-        found = 1;
-    }
-    if (!found) {
-        errno = ENOENT;
+    if (stock_kmi_linux_bootconfig_value(
+            bootconfig, length, "androidboot.slot_suffix",
+            slot, slot_size) != 0 ||
+            (strcmp(slot, "_a") != 0 && strcmp(slot, "_b") != 0)) {
+        errno = EPERM;
         goto out;
     }
     result = 0;
 
 out:
-    free(cmdline);
+    free(bootconfig);
     return result;
 }
 
@@ -1166,7 +1404,7 @@ static int stock_kmi_attest_slot(void *opaque,
 
     (void)opaque;
     boot_chain_sha256 = skmi_identity_value(manifest, "boot_chain_sha256");
-    if (stock_kmi_cmdline_slot(slot, sizeof(slot)) != 0 ||
+    if (stock_kmi_bootconfig_slot(slot, sizeof(slot)) != 0 ||
             stock_kmi_identity_equals(manifest, "slot", slot) != 0 ||
             boot_chain_sha256 == NULL ||
             !stock_kmi_sha256_hex_is_canonical(
@@ -3093,7 +3331,8 @@ static int stock_kmi_write_failure_evidence(void *opaque,
     unsigned long taint;
     int taint_errno = 0;
 
-    if (context == NULL || failure == NULL) {
+    if (context == NULL || failure == NULL ||
+            context->evidence_nonce == 0ULL) {
         errno = EINVAL;
         return -1;
     }
@@ -3227,7 +3466,6 @@ static void stock_kmi_emergency_failure(struct stock_kmi_linux_context *context,
 int stock_kmi_linux_run(const char *manifest_path,
         const char *expected_manifest_sha256) {
     struct stock_kmi_linux_context context;
-    struct timespec now;
     struct stat before;
     struct stat after;
     struct skmi_result result;
@@ -3235,16 +3473,19 @@ int stock_kmi_linux_run(const char *manifest_path,
     size_t manifest_length = 0U;
     char parsed_sha256[STOCK_KMI_SHA256_HEX_BYTES + 1U];
     char fd_sha256[STOCK_KMI_SHA256_HEX_BYTES + 1U];
+    char boot_id[38];
     int manifest_fd = -1;
     int saved_errno;
 
     memset(&context, 0, sizeof(context));
-    if (clock_gettime(CLOCK_BOOTTIME, &now) == 0) {
-        context.evidence_nonce =
-            (unsigned long long)now.tv_sec * 1000000000ULL +
-            (unsigned long long)now.tv_nsec;
-    } else {
-        context.evidence_nonce = (unsigned long long)getpid();
+    if (stock_kmi_read_text(EXPOSE_STOCK_KMI_BOOT_ID_PATH,
+            boot_id, sizeof(boot_id)) != 0 ||
+            stock_kmi_linux_boot_id_nonce(
+                boot_id, strlen(boot_id), &context.evidence_nonce) != 0) {
+        saved_errno = errno != 0 ? errno : EINVAL;
+        stock_kmi_emergency_failure(&context,
+            SKMI_FAIL_EVIDENCE_PREFLIGHT, saved_errno,
+            "canonical per-boot evidence nonce is unavailable");
     }
     if (manifest_path == NULL || manifest_path[0] != '/' ||
             !stock_kmi_sha256_hex_is_canonical(

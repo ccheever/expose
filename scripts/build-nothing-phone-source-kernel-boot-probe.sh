@@ -36,8 +36,10 @@ Important optional environment:
   KERNEL_OUT                 O= output path. Defaults under $EXPOSE_BUILD_ROOT/kernel/out/.
   PRINFO_MARKER              If set, inserts a pr_info marker after the stock linux_banner notice.
   KERNEL_PATCH_FILE          Optional git-apply patch for diagnostic builds.
-                             Tier 3 permits only the repository-pinned sig_ok
-                             trace patch and applies it automatically.
+                             Tier 3 rejects this override and automatically
+                             applies the exact repository-pinned sig_ok trace
+                             and emergency-record integration patches, then
+                             installs the separately pinned driver source.
   SYSTEM_TRUSTED_KEYS        Optional PEM certificate bundle for CONFIG_SYSTEM_TRUSTED_KEYS.
   BOOT_RAMDISK_IMAGE         Optional ramdisk image to place in the repacked boot.img.
   BUILTIN_INITRAMFS_DIR      Optional directory to embed via CONFIG_INITRAMFS_SOURCE.
@@ -60,7 +62,24 @@ Important optional environment:
                              The source pin hashes these newline-terminated
                              canonical records:
                                base_archive_sha256=<hex>
-                               stock_kmi_patch_sha256=<hex>
+                               stock_kmi_sig_ok_patch_sha256=<hex>
+                               stock_kmi_emergency_record_patch_sha256=<hex>
+                               stock_kmi_emergency_record_driver_sha256=<hex>
+  STOCK_KMI_EMERGENCY_SINK1_KIND
+  STOCK_KMI_EMERGENCY_SINK1_PATH
+  STOCK_KMI_EMERGENCY_SINK1_MAJOR
+  STOCK_KMI_EMERGENCY_SINK1_MINOR
+  STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256
+                             Reviewed sink-1 pins. Tier 3 requires kind
+                             reserved_memory and path
+                             /dev/expose-emergency-record.
+  STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR
+  STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE
+                             Explicit lowercase 0x... physical range. There
+                             is no default. The builder accepts only a
+                             64-KiB-aligned, power-of-two 64 KiB..1 MiB range
+                             whose canonical provisioning record hashes to
+                             the reviewed sink-1 provisioning SHA-256.
   KBUILD_BUILD_USER          Defaults to kleaf.
   KBUILD_BUILD_HOST          Defaults to the probe label.
   KBUILD_BUILD_TIMESTAMP     Defaults to Sat Aug 16 00:04:49 UTC 2025.
@@ -72,6 +91,7 @@ The output directory receives:
   build.log
   inputs.txt
   kernel-source.diff
+  stock-kmi-emergency-record-provisioning.txt (Tier 3)
   builtin-initramfs.manifest (when BUILTIN_INITRAMFS_DIR is set)
 EOF
 }
@@ -243,6 +263,7 @@ export PATH="$EXPOSE_BUILD_ROOT/tools/bin:$EXPOSE_BUILD_ROOT/tools:$PATH"
 
 require_command awk
 require_command chmod
+require_command cmp
 require_command cp
 require_command date
 require_command git
@@ -307,6 +328,7 @@ MANIFEST="$OUT_DIR/manifest.txt"
 INPUTS="$OUT_DIR/inputs.txt"
 OUTPUT_SHA_FILE="$OUT_DIR/boot.img.sha256"
 KERNEL_SOURCE_DIFF="$OUT_DIR/kernel-source.diff"
+KERNEL_SOURCE_DIFF_SHA256=""
 KERNEL_BUILD_LOG="${KERNEL_BUILD_LOG:-$OUT_DIR/kernel-build.log}"
 LABEL="${LABEL:-$(basename "$OUT_DIR")}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -347,6 +369,13 @@ STOCK_KMI_EXPECTED_COMPILER_SHA256="${STOCK_KMI_EXPECTED_COMPILER_SHA256:-}"
 STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256="${STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256:-}"
 STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256="${STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256:-}"
 STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256="${STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256:-}"
+STOCK_KMI_EMERGENCY_SINK1_KIND="${STOCK_KMI_EMERGENCY_SINK1_KIND:-}"
+STOCK_KMI_EMERGENCY_SINK1_PATH="${STOCK_KMI_EMERGENCY_SINK1_PATH:-}"
+STOCK_KMI_EMERGENCY_SINK1_MAJOR="${STOCK_KMI_EMERGENCY_SINK1_MAJOR:-}"
+STOCK_KMI_EMERGENCY_SINK1_MINOR="${STOCK_KMI_EMERGENCY_SINK1_MINOR:-}"
+STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256="${STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256:-}"
+STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR="${STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR:-}"
+STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE="${STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE:-}"
 KERNEL_BUILD_USER="${KBUILD_BUILD_USER:-kleaf}"
 KERNEL_BUILD_HOST="${KBUILD_BUILD_HOST:-$LABEL}"
 KERNEL_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Sat Aug 16 00:04:49 UTC 2025}"
@@ -360,6 +389,13 @@ BUILTIN_INITRAMFS_MANIFEST="$OUT_DIR/builtin-initramfs.manifest"
 BUILTIN_INITRAMFS_MANIFEST_SHA256=""
 STOCK_KMI_TRACE_PATCH_FILE="$REPO_ROOT/scripts/kernel-patches/nothing-phone-stock-kmi-sig-ok-trace.patch"
 STOCK_KMI_TRACE_PATCH_SHA256=""
+STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE="$REPO_ROOT/scripts/kernel-patches/nothing-phone-stock-kmi-emergency-record.patch"
+STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256=""
+STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE="$REPO_ROOT/scripts/kernel-patches/nothing-phone-stock-kmi-emergency-record.c"
+STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256=""
+STOCK_KMI_EMERGENCY_RECORD_PROVISIONING="$OUT_DIR/stock-kmi-emergency-record-provisioning.txt"
+STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256=""
+STOCK_KMI_EMERGENCY_RECORD_CMDLINE_TOKEN=""
 KERNEL_SOURCE_ARCHIVE_SHA256=""
 KERNEL_SOURCE_SHA256=""
 
@@ -380,23 +416,130 @@ KERNEL_SOURCE_SHA256="$KERNEL_SOURCE_ARCHIVE_SHA256"
 
 if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
     require_file "$STOCK_KMI_TRACE_PATCH_FILE"
+    require_file "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE"
+    require_file "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE"
     STOCK_KMI_TRACE_PATCH_FILE="$(realpath "$STOCK_KMI_TRACE_PATCH_FILE")"
+    STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE="$(
+        realpath "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE"
+    )"
+    STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE="$(
+        realpath "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE"
+    )"
     STOCK_KMI_TRACE_PATCH_SHA256="$(
         sha256sum "$STOCK_KMI_TRACE_PATCH_FILE" | awk '{ print $1 }'
     )"
-    if [ -n "${KERNEL_PATCH_FILE:-}" ] &&
-            [ "$(realpath "$KERNEL_PATCH_FILE")" != "$STOCK_KMI_TRACE_PATCH_FILE" ]; then
-        echo "ERROR: Tier 3 hardening permits only the repository-pinned sig_ok trace patch" >&2
+    STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256="$(
+        sha256sum "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE" | awk '{ print $1 }'
+    )"
+    STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256="$(
+        sha256sum "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE" |
+            awk '{ print $1 }'
+    )"
+    if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
+        echo "ERROR: Tier 3 hardening rejects KERNEL_PATCH_FILE; its exact two-patch plus driver set is automatic" >&2
         exit 1
     fi
-    KERNEL_PATCH_FILE="$STOCK_KMI_TRACE_PATCH_FILE"
     KERNEL_SOURCE_SHA256="$(
-        printf 'base_archive_sha256=%s\nstock_kmi_patch_sha256=%s\n' \
-            "$KERNEL_SOURCE_ARCHIVE_SHA256" \
-            "$STOCK_KMI_TRACE_PATCH_SHA256" |
+        printf '%s\n' \
+            "base_archive_sha256=$KERNEL_SOURCE_ARCHIVE_SHA256" \
+            "stock_kmi_sig_ok_patch_sha256=$STOCK_KMI_TRACE_PATCH_SHA256" \
+            "stock_kmi_emergency_record_patch_sha256=$STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256" \
+            "stock_kmi_emergency_record_driver_sha256=$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256" |
             sha256sum |
             awk '{ print $1 }'
     )"
+
+    if [ "$STOCK_KMI_EMERGENCY_SINK1_KIND" != "reserved_memory" ] ||
+            [ "$STOCK_KMI_EMERGENCY_SINK1_PATH" != \
+                "/dev/expose-emergency-record" ]; then
+        echo "ERROR: Tier 3 sink 1 must be reserved_memory at /dev/expose-emergency-record" >&2
+        exit 1
+    fi
+    for device_number in \
+        "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" \
+        "$STOCK_KMI_EMERGENCY_SINK1_MINOR"; do
+        if ! printf '%s\n' "$device_number" |
+                grep -Eq '^(0|[1-9][0-9]{0,6})$'; then
+            echo "ERROR: Tier 3 emergency-record device number is not canonical decimal" >&2
+            exit 1
+        fi
+    done
+    if [ "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" -lt 1 ] ||
+            [ "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" -gt 4095 ] ||
+            [ "$STOCK_KMI_EMERGENCY_SINK1_MINOR" -gt 1048575 ]; then
+        echo "ERROR: Tier 3 emergency-record device number is outside Linux dev_t bounds" >&2
+        exit 1
+    fi
+    if ! printf '%s\n' "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" |
+            grep -Eq '^[0-9a-f]{64}$'; then
+        echo "ERROR: Tier 3 emergency-record provisioning proof must be a reviewed lowercase SHA-256" >&2
+        exit 1
+    fi
+    if ! stock_kmi_region_normalized="$(
+        python3 - \
+            "$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR" \
+            "$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE" <<'PY'
+import re
+import sys
+
+def parse(value, name):
+    if re.fullmatch(r"0x[0-9a-f]{1,16}", value or "") is None:
+        raise SystemExit(f"{name} must be canonical lowercase 0x hexadecimal")
+    return int(value, 16)
+
+base = parse(sys.argv[1], "physical address")
+size = parse(sys.argv[2], "region size")
+if base == 0:
+    raise SystemExit("physical address zero is forbidden")
+if size < 64 * 1024 or size > 1024 * 1024 or size & (size - 1):
+    raise SystemExit("region size must be a power of two from 64 KiB through 1 MiB")
+if base % (64 * 1024) or size % (64 * 1024):
+    raise SystemExit("physical range must be 64-KiB aligned")
+if base + size > 2**64:
+    raise SystemExit("physical range overflows 64 bits")
+print(f"0x{base:016x}\t0x{size:016x}")
+PY
+    )"; then
+        echo "ERROR: invalid Tier 3 emergency-record physical range" >&2
+        exit 1
+    fi
+    IFS=$'\t' read -r \
+        STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR \
+        STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE \
+        <<<"$stock_kmi_region_normalized"
+    {
+        echo "stock-kmi-emergency-record-provisioning-v1"
+        echo "kind=$STOCK_KMI_EMERGENCY_SINK1_KIND"
+        echo "path=$STOCK_KMI_EMERGENCY_SINK1_PATH"
+        echo "physical_address=$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR"
+        echo "region_size=$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE"
+        echo "device_major=$STOCK_KMI_EMERGENCY_SINK1_MAJOR"
+        echo "device_minor=$STOCK_KMI_EMERGENCY_SINK1_MINOR"
+        echo "record_format=stock-kmi-emergency-record-v1"
+        echo "integration_patch_sha256=$STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256"
+        echo "driver_source_sha256=$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256"
+    } >"$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING"
+    STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256="$(
+        sha256sum "$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING" |
+            awk '{ print $1 }'
+    )"
+    if [ "$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256" != \
+            "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" ]; then
+        echo "ERROR: physical range/device/driver tuple differs from the reviewed sink-1 provisioning proof" >&2
+        exit 1
+    fi
+    if [ -n "${BOOT_CMDLINE_OVERRIDE:-}" ]; then
+        echo "ERROR: Tier 3 hardening forbids BOOT_CMDLINE_OVERRIDE" >&2
+        exit 1
+    fi
+    case " ${BOOT_CMDLINE_APPEND:-} " in
+        *" expose_emergency_record="*)
+            echo "ERROR: BOOT_CMDLINE_APPEND must not supply an unreviewed expose_emergency_record parameter" >&2
+            exit 1
+            ;;
+    esac
+    STOCK_KMI_EMERGENCY_RECORD_CMDLINE_TOKEN="expose_emergency_record=$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR,$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE,$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256"
+    BOOT_CMDLINE_APPEND="${BOOT_CMDLINE_APPEND:+$BOOT_CMDLINE_APPEND }$STOCK_KMI_EMERGENCY_RECORD_CMDLINE_TOKEN"
 fi
 
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
@@ -453,7 +596,7 @@ if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
         exit 1
     fi
     if [ "$KERNEL_SOURCE_SHA256" != "$STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256" ]; then
-        echo "ERROR: exact KERNEL_COMMIT archive plus sig_ok patch differs from reviewed Tier 3 source identity" >&2
+        echo "ERROR: exact KERNEL_COMMIT archive plus pinned Tier 3 patch/driver set differs from reviewed source identity" >&2
         exit 1
     fi
     if [ -n "${PRINFO_MARKER:-}" ]; then
@@ -513,6 +656,13 @@ echo "  kernel_source_archive_sha256: $KERNEL_SOURCE_ARCHIVE_SHA256"
 if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
     echo "  stock_kmi_trace_patch: $STOCK_KMI_TRACE_PATCH_FILE"
     echo "  stock_kmi_trace_patch_sha256: $STOCK_KMI_TRACE_PATCH_SHA256"
+    echo "  stock_kmi_emergency_record_patch: $STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE"
+    echo "  stock_kmi_emergency_record_patch_sha256: $STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256"
+    echo "  stock_kmi_emergency_record_driver: $STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE"
+    echo "  stock_kmi_emergency_record_driver_sha256: $STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256"
+    echo "  stock_kmi_emergency_record_provisioning: $STOCK_KMI_EMERGENCY_RECORD_PROVISIONING"
+    echo "  stock_kmi_emergency_record_provisioning_sha256: $STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256"
+    echo "  stock_kmi_emergency_record_range: $STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR+$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE"
     echo "  stock_kmi_kernel_source_identity_sha256: $KERNEL_SOURCE_SHA256"
 fi
 echo "  kernel_worktree:$KERNEL_WORKTREE"
@@ -581,14 +731,23 @@ if [ -n "${PRINFO_MARKER:-}" ]; then
     insert_prinfo_marker "$PRINFO_MARKER" "$KERNEL_WORKTREE/init/main.c"
 fi
 
-if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — the pre-UFS evidence
+    # endpoint is part of the reviewed base kernel, not a module in the union
+    # it must be able to reject. Apply and copy only this digest-pinned set.
+    echo "Applying exact Tier 3 kernel patch/driver set"
+    for pinned_patch in \
+        "$STOCK_KMI_TRACE_PATCH_FILE" \
+        "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE"; do
+        git -C "$KERNEL_WORKTREE" apply --check "$pinned_patch"
+        git -C "$KERNEL_WORKTREE" apply --index "$pinned_patch"
+    done
+    cp -- "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE" \
+        "$KERNEL_WORKTREE/drivers/char/expose_emergency_record.c"
+    chmod 0644 "$KERNEL_WORKTREE/drivers/char/expose_emergency_record.c"
+    git -C "$KERNEL_WORKTREE" add drivers/char/expose_emergency_record.c
+elif [ -n "${KERNEL_PATCH_FILE:-}" ]; then
     echo "Applying kernel patch file"
-    if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ] &&
-            [ "$(sha256sum "$KERNEL_PATCH_FILE" | awk '{ print $1 }')" != \
-                "$STOCK_KMI_TRACE_PATCH_SHA256" ]; then
-        echo "ERROR: Tier 3 sig_ok trace patch changed after source identity pinning" >&2
-        exit 1
-    fi
     git -C "$KERNEL_WORKTREE" apply --check "$(realpath "$KERNEL_PATCH_FILE")"
     git -C "$KERNEL_WORKTREE" apply "$(realpath "$KERNEL_PATCH_FILE")"
 fi
@@ -598,18 +757,44 @@ if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
                 "$STOCK_KMI_TRACE_PATCH_SHA256" ] ||
             ! git -C "$KERNEL_WORKTREE" apply --reverse --check \
             "$STOCK_KMI_TRACE_PATCH_FILE" ||
-            [ "$(git -C "$KERNEL_WORKTREE" diff --name-only)" != \
-                "include/trace/events/module.h" ] ||
+            [ "$(sha256sum "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE" |
+                awk '{ print $1 }')" != \
+                "$STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256" ] ||
+            ! git -C "$KERNEL_WORKTREE" apply --reverse --check \
+                "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE" ||
+            [ "$(sha256sum "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE" |
+                awk '{ print $1 }')" != \
+                "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256" ] ||
+            ! cmp -s "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE" \
+                "$KERNEL_WORKTREE/drivers/char/expose_emergency_record.c" ||
+            ! git -C "$KERNEL_WORKTREE" diff --quiet ||
+            [ -n "$(git -C "$KERNEL_WORKTREE" ls-files --others \
+                --exclude-standard)" ] ||
+            [ "$(git -C "$KERNEL_WORKTREE" diff --cached --name-only)" != \
+                $'drivers/char/Kconfig\ndrivers/char/Makefile\ndrivers/char/expose_emergency_record.c\ninclude/trace/events/module.h' ] ||
             ! grep -Fq '__entry->sig_ok = module_sig_ok(mod);' \
                 "$KERNEL_WORKTREE/include/trace/events/module.h" ||
             ! grep -Fq 'sig_ok=%d' \
-                "$KERNEL_WORKTREE/include/trace/events/module.h"; then
-        echo "ERROR: Tier 3 sig_ok trace instrumentation was not applied exactly" >&2
+                "$KERNEL_WORKTREE/include/trace/events/module.h" ||
+            ! grep -Fq 'early_param("expose_emergency_record"' \
+                "$KERNEL_WORKTREE/drivers/char/expose_emergency_record.c" ||
+            ! grep -Fq 'memblock_mark_nomap' \
+                "$KERNEL_WORKTREE/drivers/char/expose_emergency_record.c"; then
+        echo "ERROR: Tier 3 trace plus emergency-record source set was not applied exactly" >&2
         exit 1
     fi
 fi
 
-git -C "$KERNEL_WORKTREE" diff >"$KERNEL_SOURCE_DIFF"
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    git -C "$KERNEL_WORKTREE" diff --cached --binary --no-ext-diff \
+        >"$KERNEL_SOURCE_DIFF"
+else
+    git -C "$KERNEL_WORKTREE" diff --binary --no-ext-diff \
+        >"$KERNEL_SOURCE_DIFF"
+fi
+KERNEL_SOURCE_DIFF_SHA256="$(
+    sha256sum "$KERNEL_SOURCE_DIFF" | awk '{ print $1 }'
+)"
 
 rm -rf "$KERNEL_OUT"
 mkdir -p "$KERNEL_OUT"
@@ -633,6 +818,29 @@ if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --disable MODULE_SIG_PROTECT
 fi
 
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — compile the reviewed
+    # sink identity into the base kernel and require the same proof-bound range
+    # on the command line. No repository default can select physical memory.
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" \
+        --enable EXPOSE_EMERGENCY_RECORD
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" \
+        --set-val EXPOSE_EMERGENCY_RECORD_MAJOR \
+        "$STOCK_KMI_EMERGENCY_SINK1_MAJOR"
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" \
+        --set-val EXPOSE_EMERGENCY_RECORD_MINOR \
+        "$STOCK_KMI_EMERGENCY_SINK1_MINOR"
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" \
+        --set-val EXPOSE_EMERGENCY_RECORD_PHYS_ADDR \
+        "$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR"
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" \
+        --set-val EXPOSE_EMERGENCY_RECORD_REGION_SIZE \
+        "$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE"
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" \
+        --set-str EXPOSE_EMERGENCY_RECORD_PROVISIONING_SHA256 \
+        "$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256"
+fi
+
 export ARCH=arm64
 export LLVM=1
 export LLVM_IAS=1
@@ -645,7 +853,7 @@ echo "Preparing kernel config"
 make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig >/dev/null
 
 echo "Kernel config summary:"
-grep -E '^(# )?CONFIG_(MODULES|MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|SYSTEM_TRUSTED_KEYS|SYSTEM_TRUSTED_KEYRING|SECONDARY_TRUSTED_KEYRING|FW_LOADER_USER_HELPER|EXTRA_FIRMWARE|FIRMWARE_IN_KERNEL|TRACING|TRACEPOINTS|EVENT_TRACING|FTRACE|KPROBES|KPROBE_EVENTS|KALLSYMS|PSTORE|PSTORE_RAM|PSTORE_PMSG|BOOT_CONFIG|OF|OF_FLATTREE|SYSFS|BLK_DEV_INITRD|INITRAMFS|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST)' "$KERNEL_OUT/.config" || true
+grep -E '^(# )?CONFIG_(MODULES|MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|SYSTEM_TRUSTED_KEYS|SYSTEM_TRUSTED_KEYRING|SECONDARY_TRUSTED_KEYRING|FW_LOADER_USER_HELPER|EXTRA_FIRMWARE|FIRMWARE_IN_KERNEL|TRACING|TRACEPOINTS|EVENT_TRACING|FTRACE|KPROBES|KPROBE_EVENTS|KALLSYMS|PSTORE|PSTORE_RAM|PSTORE_PMSG|BOOT_CONFIG|OF|OF_FLATTREE|SYSFS|BLK_DEV_INITRD|INITRAMFS|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST|EXPOSE_EMERGENCY_RECORD.*)' "$KERNEL_OUT/.config" || true
 echo
 
 FINAL_KERNEL_CONFIG_SHA256="$(sha256sum "$KERNEL_OUT/.config" | awk '{ print $1 }')"
@@ -698,12 +906,50 @@ if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
         BOOT_CONFIG \
         OF \
         OF_FLATTREE \
-        SYSFS; do
+        SYSFS \
+        EXPOSE_EMERGENCY_RECORD; do
         if ! grep -qx "CONFIG_${required_config}=y" "$KERNEL_OUT/.config"; then
             echo "ERROR: Tier 3 hardening requires final CONFIG_${required_config}=y" >&2
             exit 1
         fi
     done
+    if ! python3 - \
+            "$KERNEL_OUT/.config" \
+            "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" \
+            "$STOCK_KMI_EMERGENCY_SINK1_MINOR" \
+            "$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR" \
+            "$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE" \
+            "$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256" <<'PY'
+import sys
+
+values = {}
+with open(sys.argv[1], encoding="utf-8") as config:
+    for line in config:
+        if line.startswith("CONFIG_EXPOSE_EMERGENCY_RECORD_") and "=" in line:
+            key, value = line.rstrip("\n").split("=", 1)
+            values[key] = value
+
+expected_numbers = {
+    "CONFIG_EXPOSE_EMERGENCY_RECORD_MAJOR": int(sys.argv[2], 10),
+    "CONFIG_EXPOSE_EMERGENCY_RECORD_MINOR": int(sys.argv[3], 10),
+    "CONFIG_EXPOSE_EMERGENCY_RECORD_PHYS_ADDR": int(sys.argv[4], 16),
+    "CONFIG_EXPOSE_EMERGENCY_RECORD_REGION_SIZE": int(sys.argv[5], 16),
+}
+for key, expected in expected_numbers.items():
+    try:
+        actual = int(values[key], 0)
+    except (KeyError, ValueError):
+        raise SystemExit(f"missing or malformed {key}")
+    if actual != expected:
+        raise SystemExit(f"{key} mismatch")
+expected_proof = f'"{sys.argv[6]}"'
+if values.get("CONFIG_EXPOSE_EMERGENCY_RECORD_PROVISIONING_SHA256") != expected_proof:
+    raise SystemExit("emergency-record provisioning proof mismatch")
+PY
+    then
+        echo "ERROR: final emergency-record config differs from reviewed physical/device/proof pins" >&2
+        exit 1
+    fi
     for required_pin in \
         "$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256" \
         "$STOCK_KMI_EXPECTED_KMI_SHA256" \
@@ -745,9 +991,25 @@ if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
                 "$STOCK_KMI_TRACE_PATCH_SHA256" ] ||
             ! git -C "$KERNEL_WORKTREE" apply --reverse --check \
                 "$STOCK_KMI_TRACE_PATCH_FILE" ||
-            [ "$(git -C "$KERNEL_WORKTREE" diff --name-only)" != \
-                "include/trace/events/module.h" ]; then
-        echo "ERROR: Tier 3 compiler, trusted key, or source changed during the kernel build" >&2
+            [ "$(sha256sum "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE" |
+                awk '{ print $1 }')" != \
+                "$STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256" ] ||
+            ! git -C "$KERNEL_WORKTREE" apply --reverse --check \
+                "$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE" ||
+            [ "$(sha256sum "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE" |
+                awk '{ print $1 }')" != \
+                "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256" ] ||
+            ! cmp -s "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE" \
+                "$KERNEL_WORKTREE/drivers/char/expose_emergency_record.c" ||
+            ! git -C "$KERNEL_WORKTREE" diff --quiet ||
+            [ -n "$(git -C "$KERNEL_WORKTREE" ls-files --others \
+                --exclude-standard)" ] ||
+            [ "$(git -C "$KERNEL_WORKTREE" diff --cached --name-only)" != \
+                $'drivers/char/Kconfig\ndrivers/char/Makefile\ndrivers/char/expose_emergency_record.c\ninclude/trace/events/module.h' ] ||
+            [ "$(git -C "$KERNEL_WORKTREE" diff --cached --binary \
+                    --no-ext-diff | sha256sum | awk '{ print $1 }')" != \
+                "$KERNEL_SOURCE_DIFF_SHA256" ]; then
+        echo "ERROR: Tier 3 compiler, trusted key, or pinned source set changed during the kernel build" >&2
         exit 1
     fi
     require_file "$KERNEL_OUT/System.map"
@@ -756,12 +1018,29 @@ if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
         echo "ERROR: built kernel does not expose _request_firmware for the firmware-request monitor" >&2
         exit 1
     fi
+    if ! awk '$3 ~ /^expose_emergency_record_init($|[.])/{ found = 1 }
+            END { exit found ? 0 : 1 }' "$KERNEL_OUT/System.map"; then
+        echo "ERROR: built kernel does not contain the built-in emergency-record driver" >&2
+        exit 1
+    fi
 fi
 
 KERNEL_SHA256="$(sha256sum "$KERNEL_IMAGE" | awk '{ print $1 }')"
 KERNEL_SIZE="$(stat -c '%s' "$KERNEL_IMAGE")"
 KERNEL_RELEASE="$(sed -n 's/^#define UTS_RELEASE "\(.*\)"/\1/p' "$KERNEL_OUT/include/generated/utsrelease.h" | head -1)"
-KERNEL_DIFF_STAT="$(git -C "$KERNEL_WORKTREE" diff --stat | tr '\n' ';' | sed 's/;*$//')"
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    KERNEL_DIFF_STAT="$(
+        git -C "$KERNEL_WORKTREE" diff --cached --stat |
+            tr '\n' ';' |
+            sed 's/;*$//'
+    )"
+else
+    KERNEL_DIFF_STAT="$(
+        git -C "$KERNEL_WORKTREE" diff --stat |
+            tr '\n' ';' |
+            sed 's/;*$//'
+    )"
+fi
 TOOLCHAIN_VERSION="$(clang --version | head -1)"
 PAHOLE_VERSION="$(pahole --version)"
 MODULE_SYMVERS_LINES="<missing>"
@@ -884,6 +1163,26 @@ while IFS= read -r -d '' arg; do
     VERIFY_MKBOOTIMG_ARGS+=("$arg")
 done <"$VERIFY_ARGS_FILE"
 
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    verified_cmdline_token="$(arg_token --cmdline "${VERIFY_MKBOOTIMG_ARGS[@]}")"
+    if [ "$verified_cmdline_token" = "absent:" ] ||
+            ! python3 - \
+                "${verified_cmdline_token#*:}" \
+                "$STOCK_KMI_EMERGENCY_RECORD_CMDLINE_TOKEN" <<'PY'
+import sys
+
+tokens = sys.argv[1].split()
+expected = sys.argv[2]
+matches = [token for token in tokens if token.startswith("expose_emergency_record=")]
+if matches != [expected]:
+    raise SystemExit("final cmdline lacks the one exact proof-bound emergency-record token")
+PY
+    then
+        echo "ERROR: repacked Tier 3 boot image changed or omitted the emergency-record reservation" >&2
+        exit 1
+    fi
+fi
+
 OUTPUT_SHA256="$(sha256sum "$OUTPUT_BOOT_IMAGE" | awk '{ print $1 }')"
 OUTPUT_SIZE="$(stat -c '%s' "$OUTPUT_BOOT_IMAGE")"
 sha256sum "$OUTPUT_BOOT_IMAGE" >"$OUTPUT_SHA_FILE"
@@ -908,8 +1207,18 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kernel_base_dir=$KERNEL_BASE_DIR"
     echo "kernel_commit=$KERNEL_COMMIT"
     echo "kernel_source_archive_sha256=$KERNEL_SOURCE_ARCHIVE_SHA256"
-    echo "stock_kmi_trace_patch_file=${KERNEL_PATCH_FILE:-}"
+    echo "stock_kmi_trace_patch_file=$STOCK_KMI_TRACE_PATCH_FILE"
     echo "stock_kmi_trace_patch_sha256=$STOCK_KMI_TRACE_PATCH_SHA256"
+    echo "stock_kmi_emergency_record_patch_file=$STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE"
+    echo "stock_kmi_emergency_record_patch_sha256=$STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256"
+    echo "stock_kmi_emergency_record_driver_source=$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE"
+    echo "stock_kmi_emergency_record_driver_sha256=$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256"
+    echo "stock_kmi_emergency_record_provisioning=$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING"
+    echo "stock_kmi_emergency_record_provisioning_sha256=$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256"
+    echo "stock_kmi_emergency_record_phys_addr=$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR"
+    echo "stock_kmi_emergency_record_region_size=$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE"
+    echo "stock_kmi_emergency_record_major=$STOCK_KMI_EMERGENCY_SINK1_MAJOR"
+    echo "stock_kmi_emergency_record_minor=$STOCK_KMI_EMERGENCY_SINK1_MINOR"
     echo "stock_kmi_kernel_source_identity_sha256=$KERNEL_SOURCE_SHA256"
     echo "kernel_worktree=$KERNEL_WORKTREE"
     echo "kernel_out=$KERNEL_OUT"
@@ -971,8 +1280,16 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kernel_source_commit=$KERNEL_COMMIT"
     echo "kernel_source_archive_sha256=$KERNEL_SOURCE_ARCHIVE_SHA256"
     echo "stock_kmi_trace_patch_sha256=$STOCK_KMI_TRACE_PATCH_SHA256"
+    echo "stock_kmi_emergency_record_patch_sha256=$STOCK_KMI_EMERGENCY_RECORD_PATCH_SHA256"
+    echo "stock_kmi_emergency_record_driver_sha256=$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SHA256"
+    echo "stock_kmi_emergency_record_provisioning=$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING"
+    echo "stock_kmi_emergency_record_provisioning_sha256=$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256"
+    echo "stock_kmi_emergency_record_phys_addr=$STOCK_KMI_EMERGENCY_RECORD_PHYS_ADDR"
+    echo "stock_kmi_emergency_record_region_size=$STOCK_KMI_EMERGENCY_RECORD_REGION_SIZE"
+    echo "stock_kmi_emergency_record_device=$STOCK_KMI_EMERGENCY_SINK1_MAJOR:$STOCK_KMI_EMERGENCY_SINK1_MINOR"
     echo "stock_kmi_kernel_source_identity_sha256=$KERNEL_SOURCE_SHA256"
     echo "kernel_source_diff=$KERNEL_SOURCE_DIFF"
+    echo "kernel_source_diff_sha256=$KERNEL_SOURCE_DIFF_SHA256"
     echo "kernel_source_diff_stat=$KERNEL_DIFF_STAT"
     echo "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=$(if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then echo n; else echo preserved; fi)"
     echo "final_kernel_config_sha256=$FINAL_KERNEL_CONFIG_SHA256"
@@ -1039,6 +1356,9 @@ echo "  kernel_build_log=$KERNEL_BUILD_LOG"
 echo "  inputs=$INPUTS"
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     echo "  builtin_initramfs_manifest=$BUILTIN_INITRAMFS_MANIFEST"
+fi
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    echo "  stock_kmi_emergency_record_provisioning=$STOCK_KMI_EMERGENCY_RECORD_PROVISIONING"
 fi
 echo "  kernel_source_diff=$KERNEL_SOURCE_DIFF"
 echo "  replacement_kernel_sha256=$KERNEL_SHA256"

@@ -289,13 +289,24 @@ static int skmi_parse_dependencies(char *field,
 static int skmi_required_identities_present(
         const struct skmi_manifest *manifest) {
     static const char *const required[] = {
+        "abi_sha256",
         "boot_chain_sha256",
+        "bootconfig_sha256",
+        "bootloader_version",
+        "cmdline_sha256",
         "compiler",
+        "compiler_sha256",
+        "device_tree_sha256",
         "kernel_config_sha256",
         "kernel_release",
+        "kernel_source_sha256",
         "kmi_sha256",
+        "module_signing_cert_sha256",
         "slot",
-        "stock_build"
+        "stock_build",
+        "vbmeta_device_state",
+        "vbmeta_sha256",
+        "verified_boot_state"
     };
     size_t i;
 

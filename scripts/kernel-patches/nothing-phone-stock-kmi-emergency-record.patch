@@ -1,0 +1,78 @@
+diff --git a/drivers/char/Kconfig b/drivers/char/Kconfig
+--- a/drivers/char/Kconfig
++++ b/drivers/char/Kconfig
+@@ -5,6 +5,63 @@
+
+ menu "Character devices"
+
++config EXPOSE_EMERGENCY_RECORD
++	bool "Expose reserved-memory emergency evidence record"
++	depends on ARM64 && MMU
++	default n
++	help
++	  Build the Expose stock-KMI fail-closed evidence endpoint directly
++	  into the kernel. The driver registers only when one early
++	  expose_emergency_record=<physical-address>,<size>,<provisioning-sha256>
++	  parameter exactly matches the reviewed build pins. It reserves that
++	  ordinary-memory range before the page allocator, removes it from the
++	  linear map, and exposes a bounded append/read/fsync character device.
++
++	  This option deliberately has no module form and no default physical
++	  address. The selected range needs device-specific DT/memory-map proof
++	  and post-warm-reset retrieval qualification.
++
++config EXPOSE_EMERGENCY_RECORD_MAJOR
++	int "Expose emergency-record character-device major"
++	depends on EXPOSE_EMERGENCY_RECORD
++	range 1 4095
++	default 1
++	help
++	  Exact reviewed character-device major. The build gate replaces this
++	  placeholder and rejects a mismatch with the audit provisioning proof.
++
++config EXPOSE_EMERGENCY_RECORD_MINOR
++	int "Expose emergency-record character-device minor"
++	depends on EXPOSE_EMERGENCY_RECORD
++	range 0 1048575
++	default 0
++	help
++	  Exact reviewed character-device minor.
++
++config EXPOSE_EMERGENCY_RECORD_PHYS_ADDR
++	hex "Expose emergency-record physical address"
++	depends on EXPOSE_EMERGENCY_RECORD
++	default 0x0
++	help
++	  Exact reviewed physical base. Zero is intentionally unusable; the
++	  source-kernel builder requires an explicit, proof-bound value.
++
++config EXPOSE_EMERGENCY_RECORD_REGION_SIZE
++	hex "Expose emergency-record region size"
++	depends on EXPOSE_EMERGENCY_RECORD
++	default 0x0
++	help
++	  Exact reviewed power-of-two region size, from 64 KiB through 1 MiB.
++
++config EXPOSE_EMERGENCY_RECORD_PROVISIONING_SHA256
++	string "Expose emergency-record provisioning proof SHA-256"
++	depends on EXPOSE_EMERGENCY_RECORD
++	default ""
++	help
++	  Lowercase SHA-256 of the canonical provisioning record that binds
++	  the physical range, device number, driver source, and integration
++	  patch. The early command-line parameter must repeat this digest.
++
+ source "drivers/tty/Kconfig"
+
+ config TTY_PRINTK
+diff --git a/drivers/char/Makefile b/drivers/char/Makefile
+--- a/drivers/char/Makefile
++++ b/drivers/char/Makefile
+@@ -4,6 +4,7 @@
+ #
+
+ obj-y				+= mem.o random.o
++obj-$(CONFIG_EXPOSE_EMERGENCY_RECORD) += expose_emergency_record.o
+ obj-$(CONFIG_TTY_PRINTK)	+= ttyprintk.o
+ obj-y				+= misc.o
+ obj-$(CONFIG_ATARI_DSP56K)	+= dsp56k.o

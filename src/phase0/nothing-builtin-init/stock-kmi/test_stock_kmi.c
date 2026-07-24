@@ -76,6 +76,8 @@ struct fixture_context {
     size_t event_count;
     size_t load_calls;
     unsigned int evidence_calls[SKMI_EVIDENCE_SINKS];
+    unsigned int evidence_failure_captured_mask;
+    struct skmi_failure evidence_failures[SKMI_EVIDENCE_SINKS];
     unsigned int null_sink_evidence_calls;
     unsigned int recover_calls;
     enum skmi_recovery_action recovered_action;
@@ -177,11 +179,19 @@ static int build_manifest(struct test_text *text,
 
     text_append(text, "stock-kmi-manifest-v1\n");
     text_append(text, "mode\tcreditable\n");
+    append_identity(text, "abi_sha256", "reviewed-abi");
     append_identity(text, "boot_chain_sha256", "reviewed-boot-chain");
+    append_identity(text, "bootconfig_sha256", "reviewed-bootconfig");
+    append_identity(text, "bootloader_version", "reviewed-bootloader");
+    append_identity(text, "cmdline_sha256", "reviewed-cmdline");
     append_identity(text, "compiler", "clang-reviewed");
+    append_identity(text, "compiler_sha256", "reviewed-compiler");
+    append_identity(text, "device_tree_sha256", "reviewed-device-tree");
     append_identity(text, "kernel_config_sha256", "reviewed-config");
     append_identity(text, "kernel_release", "6.1.0-reviewed");
+    append_identity(text, "kernel_source_sha256", "reviewed-source");
     append_identity(text, "kmi_sha256", "reviewed-kmi");
+    append_identity(text, "module_signing_cert_sha256", "reviewed-cert");
     if (options != NULL) {
         size_t i;
 
@@ -201,6 +211,9 @@ static int build_manifest(struct test_text *text,
     }
     append_identity(text, "slot", "_a");
     append_identity(text, "stock_build", "nothing-reviewed-build");
+    append_identity(text, "vbmeta_device_state", "unlocked");
+    append_identity(text, "vbmeta_sha256", "reviewed-vbmeta");
+    append_identity(text, "verified_boot_state", "orange");
     text_append(text,
         "policy\tmodule_sig_protect=1\tfirmware_fallback_disabled=1\t0\n");
 
@@ -462,6 +475,8 @@ static int fixture_write_evidence(void *opaque, unsigned int sink_index,
     record_event(context, sink_index == 0U ? TEST_EVENT_EVIDENCE_0 :
         TEST_EVENT_EVIDENCE_1);
     context->evidence_calls[sink_index]++;
+    context->evidence_failures[sink_index] = *failure;
+    context->evidence_failure_captured_mask |= 1U << sink_index;
     if (sink == NULL) {
         context->null_sink_evidence_calls++;
     }
@@ -646,7 +661,7 @@ static int test_multi_root_identity_inventory(void) {
     TEST_CHECK(skmi_manifest_parse(text.bytes, text.length, &manifest,
         &failure) == 0);
     TEST_CHECK(manifest != NULL);
-    TEST_CHECK(manifest->identity_count == 52U);
+    TEST_CHECK(manifest->identity_count == 63U);
     TEST_CHECK(strcmp(skmi_identity_value(manifest, "root_044"),
         "reviewed-root-044") == 0);
     skmi_manifest_free(manifest);
@@ -985,6 +1000,18 @@ static int test_evidence_write_failure(void) {
             SKMI_FAIL_MODULE_LOAD, SKMI_RECOVER_SAFE_HALT) == 0);
         TEST_CHECK(result.evidence_write_failures ==
             (masks[i] == 3U ? 2U : 1U));
+        /* @ref LLP 0137#stock-kmi-kernel-module-contract — surviving sinks
+         * record the underlying fatal event; evidence_write promotion occurs
+         * only after both callbacks have received that immutable snapshot. */
+        TEST_CHECK(context.evidence_failure_captured_mask == 3U);
+        TEST_CHECK(context.evidence_failures[0].code ==
+            SKMI_FAIL_MODULE_LOAD);
+        TEST_CHECK(context.evidence_failures[0].primary_code ==
+            SKMI_FAIL_MODULE_LOAD);
+        TEST_CHECK(context.evidence_failures[1].code ==
+            SKMI_FAIL_MODULE_LOAD);
+        TEST_CHECK(context.evidence_failures[1].primary_code ==
+            SKMI_FAIL_MODULE_LOAD);
         TEST_CHECK(context.load_calls == 1U);
     }
     return 0;

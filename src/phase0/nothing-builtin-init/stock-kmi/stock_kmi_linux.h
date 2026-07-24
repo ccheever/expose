@@ -14,6 +14,28 @@ int stock_kmi_linux_trace_stats_are_clean(
     size_t length);
 
 /*
+ * Parse one exact key from the canonical /proc/bootconfig presentation.
+ * Public only so host tests can exercise the production parser without a
+ * device or a bootconfig-enabled host kernel.
+ */
+int stock_kmi_linux_bootconfig_value(
+    const char *bytes,
+    size_t length,
+    const char *key,
+    char *value,
+    size_t value_size);
+
+/*
+ * Derive the nonzero transaction nonce from the kernel's per-boot UUID.
+ * Public only for the exact host fixture; production reads
+ * /proc/sys/kernel/random/boot_id before evidence-sink preflight.
+ */
+int stock_kmi_linux_boot_id_nonce(
+    const char *bytes,
+    size_t length,
+    unsigned long long *nonce_out);
+
+/*
  * @ref LLP 0137#stock-kmi-kernel-module-contract — success is the sealed
  * credit boundary, not merely a sequence of successful finit_module calls.
  *

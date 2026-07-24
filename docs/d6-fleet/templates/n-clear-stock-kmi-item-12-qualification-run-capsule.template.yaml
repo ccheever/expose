@@ -1,0 +1,1126 @@
+# N-CLEAR LLP 0137 item-12 attended qualification template.
+# This is a template, not an authorization or a record of a completed run.
+# @ref LLP 0137#stock-kmi-kernel-module-contract — exact-device validation of the fail-closed Tier 3 transaction
+# @ref LLP 0126#clear — pin N-CLEAR to its serial and physical Mac host
+# @ref LLP 0134#claim-rules — every physical and operator resource needs a live expiring claim
+# @ref LLP 0134#atomic-locks — claims are backed by shared out-of-worktree locks
+# @ref LLP 0134#run-capsule-requirements — attended packets name topology, actions, evidence, and recovery
+# @ref LLP 0134#stop-conditions — identity, claim, recovery, and observation drift stops the session
+# @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely — item 12 is non-credit qualification until accepted
+
+packet_schema: n-clear-stock-kmi-item-12-qualification-v1
+capsule_version: 1
+template_status: template_not_authorized
+attention_class: attended
+lane_id: N-CLEAR
+
+qualification:
+  label: "OWNER/OPERATOR MUST ASSIGN A UNIQUE LABEL"
+  purpose: validate_llp_0137_item_12
+  classification: hardening_qualification
+  llp_0138_operation_class: runtime_mutation
+  creditable_phone_run: false
+  d6_candidate: false
+  qualifies_as_d6: false
+  temporary_boot_only: true
+  one_fresh_boot_per_subrun: true
+  sequence_locked: true
+  gate_result: pending
+  unlocks_015_only_if: all_required_subruns_pass_and_owner_accepts_final_evidence
+  explicit_non_claim: "No field in this template says item 12, D6, or N-CLEAR 015 passed."
+
+record_lifecycle:
+  pre_run_capsule_becomes_immutable_after_owner_signature: true
+  pre_run_capsule_sha256_recorded_externally: true
+  subrun_results_are_separate_content_addressed_records: true
+  post_run_item_12_decision_is_a_separate_owner_signed_record: true
+  self_or_mutual_hash_references_forbidden: true
+
+experiment:
+  current_evidence: "Host/static preflight only; OWNER/OPERATOR MUST bind the exact logs and hashes below."
+  hypothesis: "On the exact N-CLEAR kernel and audited artifact union, Stage0 admits only the reviewed same-fd artifacts, globally seals autoload, attests signature/parameters/firmware/taint, and stops insertion plus resets or safe-halts on every declared fatal case."
+  one_factor_rule: "Each negative subrun varies only its named injected mismatch or failure; every other artifact, identity, topology, policy, and recovery input remains pinned."
+  proof_signal: "Every isolated control and production-path case matches its predeclared result, both independent sinks survive the required recovery cases, and the final exact union reaches the sealed credit boundary."
+  disproof_signal: "Any wrong code, extra insertion, autoloaded target, signature-policy bypass, sink/recovery failure, identity drift, trace loss, or final-union mismatch."
+  decision_changed_by_pass: "Owner may accept item 12 after evidence review; only then may a separately reviewed N-CLEAR 015 build/run packet advance."
+  decision_changed_by_fail: "Item 12 remains blocked, 015 remains locked, and no broader or repeated phone run proceeds until a new reviewed discriminator exists."
+
+device:
+  name: N-CLEAR
+  serial: "00339362A001843"
+  product: FroggerPro
+  model: A069P
+  current_slot: "OPERATOR MUST RECORD LIVE READBACK; expected _a"
+  expected_post_run_state: "stock slot _a or serial-pinned bootloader after every subrun"
+  stock_system_fingerprint: "OPERATOR MUST PIN AND RECORD"
+  stock_bootimage_fingerprint: "OPERATOR MUST PIN AND RECORD"
+  bootloader_identity: "OPERATOR MUST PIN AND RECORD"
+
+host:
+  name: "OPERATOR MUST VERIFY the N-CLEAR-attached Mac"
+  transport: local
+  adb_expected: recovery_reader_only
+  fastboot_expected: true
+  wifi_adb_expected: false
+  windows_pink_expected: false
+  adb_path: "OWNER MUST RECORD canonical absolute path"
+  adb_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  fastboot_path: "OWNER MUST RECORD canonical absolute path"
+  fastboot_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  adb_private_server_required: true
+  ambient_adb_server_forbidden: true
+  transport_process_environment_explicit_minimal: true
+  ambient_adb_auth_material_forbidden: true
+  recovery_transport_requires_host_adb_keys: false
+  trusted_host_base_reviewed: false
+  trusted_host_base_scope: "OWNER MUST REVIEW the executing bash, Python/PyYAML, sha256sum, git, awk, and other host utilities; transport snapshots do not attest this orchestration base"
+  trusted_host_base_manifest_path: "OWNER MUST RECORD canonical absolute path"
+  trusted_host_base_manifest_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  workspace_immutable_under_session_lock: false
+  host_identity_evidence_path: "OPERATOR MUST RECORD"
+  host_identity_evidence_sha256: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+
+topology:
+  phone_cable: "OPERATOR MUST RECORD exact port and cable"
+  control_cable: "none unless separately declared"
+  hub: "OPERATOR MUST RECORD none or exact powered recovery topology"
+  keyboard: "not required for item-12 qualification"
+  power_source: "OPERATOR MUST RECORD"
+  attach_sequence: "OPERATOR MUST RECORD before the first device command"
+  operator_physical_steps:
+    - "Verify the physical phone is N-CLEAR, not another Nothing unit."
+    - "Verify the serial, product, and slot before each fresh temporary boot."
+    - "Remain present for reset, safe-halt, bootloader return, and manual-button recovery."
+    - "Do not move a cable or press a button unless the active subrun names that action."
+
+coordination:
+  # docs/d6-fleet/board.md is suspended by LLP 0138 and is not authorization.
+  active_claim_register_path: "OWNER MUST NAME THE CURRENT LLP 0138 CLAIM SURFACE"
+  active_claim_register_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  board_claims:
+    - resource: operator
+      holder: "OWNER/OPERATOR MUST RECORD"
+      created_utc: "OWNER/OPERATOR MUST RECORD"
+      expires_utc: "OWNER/OPERATOR MUST RECORD"
+      operation: "N-CLEAR item-12 qualification"
+      evidence_path: "OWNER/OPERATOR MUST RECORD"
+    - resource: this-mac-usb
+      holder: "OWNER/OPERATOR MUST RECORD"
+      created_utc: "OWNER/OPERATOR MUST RECORD"
+      expires_utc: "OWNER/OPERATOR MUST RECORD"
+      operation: "serial-pinned temporary boot and recovery"
+      evidence_path: "OWNER/OPERATOR MUST RECORD"
+  incompatible_claims_checked: false
+  live_process_conflicts_checked: false
+  operator_actions: "The operator attends every fresh boot, recovery transition, and physical-button fallback."
+  cross_lane_dependency: "none; another device may provide hypotheses but never N-CLEAR proof"
+  post_run_board_update: "Record pass, fail, timeout, recovery state, evidence hashes, and whether 015 remains locked."
+
+atomic_locks:
+  shared_absolute_lock_root: "OWNER/OPERATOR MUST RECORD; MUST be outside every worktree"
+  locks:
+    - resource: operator
+      owner_file: "OWNER/OPERATOR MUST RECORD"
+      owner_file_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      created_utc: "OWNER/OPERATOR MUST RECORD"
+      expires_utc: "OWNER/OPERATOR MUST RECORD"
+      source_ref: "OWNER/OPERATOR MUST RECORD exact clean commit"
+    - resource: this-mac-usb
+      owner_file: "OWNER/OPERATOR MUST RECORD"
+      owner_file_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      created_utc: "OWNER/OPERATOR MUST RECORD"
+      expires_utc: "OWNER/OPERATOR MUST RECORD"
+      source_ref: "OWNER/OPERATOR MUST RECORD exact clean commit"
+  owner_matches_claim_register: false
+  locks_held_for_entire_session: false
+  release_rule: "Only the creator releases a lock, after evidence and the control-plane update are durable."
+
+serial_pinning:
+  android_serial: "00339362A001843"
+  fastboot_serial: "00339362A001843"
+  every_device_command_explicitly_pinned: false
+  command_transcript_reviewed_before_run: false
+
+governance:
+  gate_a0_determination_path: "OWNER MUST POINT TO A COMPLETED COPY OF stock-kmi-gate-a0-owner-determination.template.md"
+  gate_a0_determination_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  gate_a0_owner_signed: false
+  gate_a0:
+    determination: "OWNER MUST VERIFY affirmative"
+    lawful_source: "OWNER MUST VERIFY authorized"
+    extraction_static_analysis: "OWNER MUST VERIFY authorized"
+    modified_environment_execution: "OWNER MUST VERIFY authorized"
+    provider_exposure: "OWNER MUST VERIFY authorized|restricted|prohibited"
+    evidence_handling: "OWNER MUST VERIFY approved"
+    second_operator_path: "OWNER MUST VERIFY reproducible|single_operator"
+    legacy_evidence: "OWNER MUST VERIFY none|retrospective_record|quarantined_reacquired"
+    evidence_id: "OWNER MUST RECORD VERIFIED CATALOG ID"
+  qualification_risk_acceptance_location: this_completed_pre_run_capsule
+  qualification_risk_owner_signed: false
+  update_security_owner_record_path: "OWNER MUST RECORD"
+  update_security_owner_record_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  lifecycle_gate_record_path: "OWNER MUST RECORD"
+  lifecycle_gate_record_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+
+owner_pre_run_approval:
+  expected_signer: "Charlie Cheever"
+  decision: pending
+  exact_artifact_index_reviewed: false
+  claims_locks_and_operator_actions_reviewed: false
+  risk_and_recovery_envelope_reviewed: false
+  no_flash_boundary_reviewed: false
+  signer_name: "OWNER MUST REVIEW/SIGN"
+  signer_role: "OWNER MUST REVIEW/SIGN"
+  signed_at_utc: "OWNER MUST REVIEW/SIGN"
+  expires_at_utc: "OWNER MUST REVIEW/SIGN; no more than 24 hours after signed_at_utc"
+  signature_method: "OWNER MUST REVIEW/SIGN attended_owner_confirmation; the temporary-boot wrapper does not claim to verify detached signatures"
+  signature_value_or_detached_path: "OWNER MUST RECORD the live attended confirmation value"
+  statement: "OWNER MUST REVIEW/SIGN: I authorize only the exact attended non-credit temporary-boot qualification sequence in this immutable capsule."
+
+artifact:
+  label: "OWNER/OPERATOR MUST RECORD active subrun artifact label"
+  image_path: "OWNER/OPERATOR MUST RECORD active temporary-boot image"
+  image_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  payload_paths: []
+  payload_sha256: []
+  rc_files: []
+  module_lists: []
+  module_list_sha256: []
+  root_tree_manifest: "OWNER/OPERATOR MUST RECORD"
+
+exact_build_pins:
+  repo_commit: "OWNER MUST RECORD 40 LOWERCASE HEX"
+  repo_dirty: "OWNER MUST VERIFY false"
+  source_archive_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  kernel_image_path: "OWNER MUST RECORD"
+  kernel_image_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  temporary_boot_image_path: "OWNER MUST RECORD"
+  temporary_boot_image_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  initramfs_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  stage0_binary_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  payload_tool_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX or none"
+  bundle_manifest_path: "OWNER MUST RECORD"
+  bundle_manifest_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  recipe_policy_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  destination_allowlist_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  stock_kmi_audit_spec_path: "OWNER MUST RECORD"
+  stock_kmi_audit_spec_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  audit_report_path: "OWNER MUST RECORD"
+  audit_report_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  audit_mode: "OWNER MUST RECORD qualification or creditable"
+  runtime_manifest_path: "OWNER MUST RECORD"
+  runtime_manifest_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  copy_plan_path: "OWNER MUST RECORD"
+  copy_plan_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  build_env_path: "OWNER MUST RECORD"
+  build_env_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  firmware_store_manifest_path: "OWNER MUST RECORD"
+  firmware_store_manifest_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  signature_trace_patch_path: scripts/kernel-patches/nothing-phone-stock-kmi-sig-ok-trace.patch
+  signature_trace_patch_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+
+subrun_artifact_index:
+  # The finalized copy contains exactly one record for every subrun_sequence
+  # entry, every expanded integrated_negative_matrix entry, every empirical
+  # necessity case, and QUAL-POSITIVE-EXACT-UNION.
+  path: "OWNER MUST RECORD canonical subrun artifact index"
+  sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  expected_record_count: "OWNER MUST RECORD canonical decimal"
+  actual_record_count: "OWNER MUST RECORD canonical decimal"
+  exact_id_set_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  records:
+    - subrun_id: "OWNER MUST EXPAND; PLACEHOLDER ROW IS NOT RUNNABLE"
+      purpose: "OWNER MUST RECORD"
+      repo_commit: "OWNER MUST RECORD 40 LOWERCASE HEX"
+      repo_dirty: false
+      temporary_boot_image_path: "OWNER MUST RECORD"
+      temporary_boot_image_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      runtime_manifest_path: "OWNER MUST RECORD"
+      runtime_manifest_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      bundle_manifest_path: "OWNER MUST RECORD"
+      bundle_manifest_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      kernel_image_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      initramfs_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      injection_policy_path: "OWNER MUST RECORD none OR exact path"
+      injection_policy_sha256: "OWNER MUST RECORD none OR 64 LOWERCASE HEX"
+      expected_outcome_spec_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+
+identity_pins:
+  stock_build:
+    reviewed: "OWNER MUST RECORD"
+    observed: "OPERATOR MUST RECORD"
+    evidence_id: "OWNER MUST RECORD"
+  bootloader_version:
+    reviewed: "OWNER MUST RECORD exact androidboot.bootloader value"
+    observed: "OPERATOR MUST RECORD exact /proc/bootconfig value"
+    runtime_source: androidboot.bootloader
+    evidence_id: "OWNER MUST RECORD"
+  vbmeta_device_state:
+    reviewed: unlocked
+    observed: "OPERATOR MUST RECORD exact /proc/bootconfig value"
+    runtime_source: androidboot.vbmeta.device_state
+    evidence_id: "OWNER MUST RECORD"
+  vbmeta_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX from /proc/bootconfig"
+    runtime_source: androidboot.vbmeta.digest
+    evidence_id: "OWNER MUST RECORD"
+  verified_boot_state:
+    reviewed: orange
+    observed: "OPERATOR MUST RECORD exact /proc/bootconfig value"
+    runtime_source: androidboot.verifiedbootstate
+    evidence_id: "OWNER MUST RECORD"
+  kernel_release:
+    reviewed: "OWNER MUST RECORD"
+    observed: "OPERATOR MUST RECORD"
+    evidence_id: "OWNER MUST RECORD"
+  kernel_source_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  kernel_config_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  compiler:
+    reviewed: "OWNER MUST RECORD exact version string"
+    observed: "OPERATOR MUST RECORD exact version string"
+    evidence_id: "OWNER MUST RECORD"
+  compiler_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  kmi_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  abi_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  slot:
+    reviewed: _a
+    observed: "OPERATOR MUST RECORD"
+    evidence_id: "OWNER MUST RECORD"
+  boot_chain_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  bootconfig_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  cmdline_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  device_tree_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+  module_signing_cert_sha256:
+    reviewed: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    observed: "OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    evidence_id: "OWNER MUST RECORD"
+
+kernel_policy_preconditions:
+  config_modules: true
+  config_module_sig: true
+  config_module_sig_protect: true
+  config_module_sig_force: false
+  config_extra_firmware_empty: true
+  firmware_userspace_fallback_disabled: true
+  config_static_usermodehelper: false
+  config_rfkill_module_for_signature_fixture: true
+  module_request_tracepoint_present: true
+  module_load_tracepoint_has_sig_ok: true
+  trace_format_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  protected_exports_header_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  unprotected_symbols_header_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  rfkill_alloc_is_protected: true
+  module_sig_protect_runtime_proof_path: "OWNER MUST RECORD"
+  module_sig_protect_runtime_proof_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+
+fixture_pins:
+  autoload_trigger:
+    path: "OWNER MUST RECORD expose_stock_kmi_autoload_trigger.ko"
+    sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    vermagic: "OWNER MUST RECORD"
+    elf_machine: AArch64
+    expected_sig_ok: 0
+  autoload_target:
+    path: "OWNER MUST RECORD expose_stock_kmi_autoload_target.ko"
+    sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    vermagic: "OWNER MUST RECORD"
+    elf_machine: AArch64
+    expected_sig_ok: 0
+  unsigned_control:
+    path: "OWNER MUST RECORD expose_stock_kmi_unsigned_control.ko"
+    sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    vermagic: "OWNER MUST RECORD"
+    elf_machine: AArch64
+    expected_sig_ok: 0
+  protected_export:
+    path: "OWNER MUST RECORD expose_stock_kmi_protected_export.ko"
+    sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    vermagic: "OWNER MUST RECORD"
+    elf_machine: AArch64
+    expected_denial_symbol: rfkill_alloc
+
+writes:
+  class: other
+  llp_0138_class: runtime_mutation
+  paths:
+    - /dev/pmsg0
+    - /dev/expose-emergency-record
+  expected_effect: "kernel module insertion/sysctl sealing plus bounded records to the two declared pre-transaction sinks"
+  persistent_filesystem_writes: []
+  raw_block_writes: []
+  boot_chain_partition_writes: []
+  allowed_durable_writes:
+    - "sink 0 exact bounded record"
+    - "sink 1 exact bounded record"
+  forbidden_operations:
+    - fastboot_flash
+    - fastboot_erase
+    - fastboot_set_active
+    - boot_partition_write
+    - vendor_boot_partition_write
+    - vendor_kernel_boot_partition_write
+    - init_boot_partition_write
+    - metadata_or_data_evidence_sink
+    - rootfs_evidence_sink
+  no_flash: true
+
+evidence_sinks:
+  - index: 0
+    kind: pmsg
+    path: /dev/pmsg0
+    independence_id: "OWNER MUST RECORD exact reserved-ramoops-region identity"
+    proof_id: "OWNER MUST RECORD post-recovery retrieval proof catalog ID"
+    proof_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    pre_transaction: true
+    required_modules: []
+    prior_zero_file_retrieval_is_proof: false
+    provisioned_before_session: false
+  - index: 1
+    kind: reserved_memory
+    path: /dev/expose-emergency-record
+    independence_id: "OWNER MUST RECORD built-in independent region/driver identity"
+    proof_id: "OWNER MUST RECORD post-recovery retrieval proof catalog ID"
+    proof_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    pre_transaction: true
+    required_modules: []
+    provisioned_before_session: false
+    provisioning:
+      major: "OWNER MUST RECORD canonical decimal"
+      minor: "OWNER MUST RECORD canonical decimal"
+      physical_address: "OWNER MUST RECORD 0x plus 16 lowercase hex"
+      region_size: "OWNER MUST RECORD 0x plus 16 lowercase hex"
+      driver_builtin: true
+      sysfs_identity_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      evidence_id: "OWNER MUST RECORD sink-1 provisioning catalog ID"
+      provisioning_proof_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      initial_region_state: "OWNER MUST RECORD empty-after-reviewed-cold-transition OR same-provisioning-valid-prefix"
+      initial_region_state_evidence_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      clear_interface_in_qualification_kernel: false
+      capture_privacy: "private; sanitized valid-record slots only"
+
+preflight:
+  workstream_b_items_1_through_11_passed: false
+  exact_repo_clean: false
+  exact_arm64_kernel_and_fixture_build_passed: false
+  gate_a0_passed: false
+  claims_and_locks_valid: false
+  stock_restore_or_reboot_path_dry_reviewed: false
+  both_sinks_built_in_and_available_before_modules: false
+  no_modules_preloaded_baseline_proved: false
+  stock_kmi_host_suites:
+    - command_label: test-stock-kmi-loader
+      result: pending
+      log_path: "OWNER MUST RECORD"
+      log_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    - command_label: test-stock-kmi-audit
+      result: pending
+      log_path: "OWNER MUST RECORD"
+      log_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    - command_label: test-stock-kmi-request-module-fixture
+      result: pending
+      log_path: "OWNER MUST RECORD"
+      log_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    - command_label: test-stock-kmi-signature-policy-fixture
+      result: pending
+      log_path: "OWNER MUST RECORD"
+      log_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    - command_label: test-stock-kmi-emergency-record
+      result: pending
+      log_path: "OWNER MUST RECORD"
+      log_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  admission_audit:
+    complete_boot_chain_inventory: false
+    current_170_module_set_relabelled_audited: false
+    exact_union_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    admitted_module_count: "OWNER MUST RECORD canonical decimal"
+    load_order_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    every_subsystem_root_has_rationale: false
+    every_dependency_resolved_across_roots: false
+    every_necessary_module_has_empirical_evidence: false
+    every_module_has_arguments_and_parameter_expectations: false
+    every_synchronous_firmware_request_is_manifest_bound: false
+    no_late_or_asynchronous_firmware_requests: false
+    expected_taint: "OWNER MUST RECORD canonical decimal"
+
+qualification_fault_injection:
+  dedicated_harness_path: "OWNER MUST RECORD; unrestricted recipe mutation is forbidden"
+  dedicated_harness_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  harness_source_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  host_validation_log_path: "OWNER MUST RECORD"
+  host_validation_log_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  qualification_only: true
+  one_named_fault_per_artifact: true
+  ad_hoc_post_build_mutation_allowed: false
+  relaxes_module_sig_protect: false
+  relaxes_identity_or_recovery_guards: false
+  owner_reviewed: false
+
+host_only_pre_admission_negatives:
+  # These fail before a phone artifact is admissible. Keep their rejection
+  # logs in this packet; do not bypass the compiler/builder just to boot them.
+  - id: HOST-LATE-OR-ASYNC-FIRMWARE
+    expected_result: compiler_rejects_manifest_v1_in_qualification_and_creditable_modes
+    phone_boot_allowed: false
+    evidence_path: "OWNER MUST RECORD"
+    evidence_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    result: pending
+  - id: HOST-MISSING-OR-ALTERED-FIRMWARE-STORE
+    expected_result: compiler_or_builder_rejects_before_packaging
+    phone_boot_allowed: false
+    evidence_path: "OWNER MUST RECORD"
+    evidence_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    result: pending
+  - id: HOST-UNRESOLVED-CROSS-ROOT-DEPENDENCY
+    expected_result: compiler_or_builder_rejects_before_packaging
+    phone_boot_allowed: false
+    evidence_path: "OWNER MUST RECORD"
+    evidence_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    result: pending
+
+fresh_boot_baseline:
+  required_before_every_subrun: true
+  checks:
+    - exact serial, product, slot, bootloader version, vbmeta device state/digest, verified-boot state, stock build, kernel, KMI, boot chain, and artifact hashes match
+    - active claims and atomic-lock owner files match and are unexpired
+    - no module from the active fixture or audited union is preloaded at the fresh-boot baseline; a named preload negative is injected only after this baseline and must fail closure preflight
+    - rfkill is not preloaded before the protected-export fixture
+    - kernel.modprobe equals the subrun's declared starting value
+    - kernel.modules_disabled equals 0 before construction
+    - kernel taint equals the declared baseline
+    - module_request and module_load trace instances are fresh, enabled, readable, and loss-free
+    - module_load trace format includes sig_ok
+    - both evidence sinks pass identity and write/readback preflight unless the subrun explicitly injects a sink failure
+    - firmware_class.path is empty and the immutable firmware store matches its manifest
+  transcript_path: "OWNER/OPERATOR MUST RECORD per subrun"
+  transcript_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX per subrun"
+
+timeout:
+  max_runtime_seconds: "OWNER MUST SET A BOUNDED VALUE FOR EACH SUBRUN"
+  recovery_watch: "operator watches continuously for reset, bootloader, safe-halt, or timeout"
+  per_subrun_deadline_utc: "OWNER/OPERATOR MUST RECORD"
+
+restore:
+  image_path: "OWNER MUST PIN stock recovery material for contingency review; not authorized for flash by this packet"
+  image_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  slot: _a
+  command: "OWNER MUST INSERT the serial-pinned reboot-to-stock procedure; it MUST NOT contain flash, erase, or set_active"
+  manual_buttons_expected: true
+  automatic_restore_prequalified: false
+  allowed_actions:
+    - reboot_to_bootloader
+    - reboot_existing_stock_slot
+    - bounded_manual_button_return
+  separate_capsule_required_if:
+    - any flash would be required
+    - any raw or boot-chain write would be required
+    - EDL or service tooling would be required
+  post_recovery_checks:
+    - exact N-CLEAR serial and FroggerPro product
+    - stock slot _a
+    - pinned stock fingerprint or bootloader identity
+    - recovery-reader runtime identity and node rdev captures match the pinned reader artifact and sink-1 provisioning
+    - both sink records retrieved and hashed when the subrun expects them
+    - no qualification artifact persisted to a boot-chain partition
+  emergency_record_reader:
+    image_path: "OWNER MUST RECORD exact no-closure recovery-reader image"
+    image_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    runtime_component_manifest_reviewed_path: "OWNER MUST RECORD canonical stock-kmi-recovery-reader-runtime-v1 manifest"
+    runtime_component_manifest_reviewed_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX; this is the runtime identity, not the final image self-hash"
+    runtime_component_manifest_device_path: /etc/expose-recovery-reader.runtime-manifest
+    runtime_identity_device_path: /etc/expose-recovery-reader.identity
+    runtime_identity_sha256: "OWNER MUST MATCH runtime_component_manifest_reviewed_sha256"
+    reader_helper_device_path: /expose-emergency-record-reader
+    reader_helper_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    reader_helper_same_fd_contract: "open O_NOFOLLOW once; fstat same fd; require S_ISCHR and exact dev_t; read exact region size and EOF"
+    temporary_boot_wrapper_path: scripts/run-stock-kmi-recovery-reader-temporary-boot.sh
+    temporary_boot_wrapper_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    authorization_capsule_sha256_source: "external owner-signed immutable approval record; never embed this capsule's self-hash here"
+    serial_pinned_temporary_boot_transcript_path: "OWNER/OPERATOR MUST RECORD canonical stock-kmi-recovery-boot-transcript-v1"
+    serial_pinned_temporary_boot_transcript_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    built_in_transport: true
+    expected_proc_modules_empty_before_and_after_collection: true
+    expected_kernel_modprobe_empty_before_and_after_collection: true
+    expected_kernel_modules_disabled_1_before_and_after_collection: true
+    private_adb_server_required: true
+    ambient_adb_server_forbidden: true
+    transport_process_environment_explicit_minimal: true
+    ambient_adb_auth_material_forbidden: true
+    recovery_boot_id_must_match_transcript_before_and_after_collection: true
+    exact_emergency_record_cmdline_token: "OWNER MUST RECORD"
+    node_rdev_capture_path: "OWNER/OPERATOR MUST RECORD pre/post stat captures for /dev/expose-emergency-record plus same-fd helper result"
+    node_rdev_capture_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+    node_is_character_device: true
+    node_rdev_major: "OWNER/OPERATOR MUST MATCH sink-1 provisioning major"
+    node_rdev_minor: "OWNER/OPERATOR MUST MATCH sink-1 provisioning minor"
+    physical_address: "OWNER MUST MATCH sink-1 provisioning"
+    region_size: "OWNER MUST MATCH sink-1 provisioning"
+    provisioning_sha256: "OWNER MUST MATCH sink-1 provisioning"
+    sysfs_identity_sha256: "OWNER MUST MATCH sink-1 provisioning"
+    collector_path: "OWNER MUST RECORD canonical absolute path to scripts/collect-stock-kmi-emergency-record.sh"
+    collector_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    parser_path: "OWNER MUST RECORD canonical absolute path to tools/stock-kmi-emergency-record/stock_kmi_emergency_record.py"
+    parser_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    expected_nonce_source: "qualification Stage0 /proc/sys/kernel/random/boot_id, parsed as one canonical UUID and reduced by XOR of its two 64-bit halves"
+    matching_sink0_record_role: "independent corroboration of the derived qualification transaction nonce; not the nonce source"
+    recovery_boot_id_role: "identity of the later reader boot only; never a substitute for the qualification transaction nonce"
+    persistence_proved_across_actual_reset_and_reader_reload: false
+
+proof:
+  evidence_path: "OWNER/OPERATOR MUST CREATE a content-addressed session directory"
+  expected_signal: "all required subruns pass with exact identities, expected fail-closed codes, dual evidence, and recovery"
+  secondary_attended_signal: "operator confirms each reset/safe-halt and return state; retained evidence remains primary"
+
+disproof:
+  evidence_path: "OWNER/OPERATOR MUST RECORD"
+  expected_signal: "any mismatch, continuation after a fatal condition, missing evidence, wrong recovery, trace loss, or unexpected module/firmware state"
+
+evidence_capture:
+  this_section_is_a_schema_for_separate_post_run_records: true
+  session_nonce: "OWNER/OPERATOR MUST RECORD"
+  qualification_boot_id_path: "OWNER/OPERATOR MUST RECORD the Stage0 boot UUID used to derive the transaction nonce"
+  qualification_boot_id_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  qualification_transaction_nonce: "OWNER/OPERATOR MUST RECORD canonical decimal derived by XOR of the qualification boot UUID's two 64-bit halves"
+  recovery_reader_boot_id: "OWNER/OPERATOR MUST RECORD canonical lowercase UUID from the separate recovery boot transcript"
+  recovery_reader_boot_id_evidence_container: recovery_reader_boot_transcript_path
+  recovery_reader_private_adb_lifecycle_evidence_container: recovery_reader_boot_transcript_path
+  run_started_utc: "OWNER/OPERATOR MUST RECORD"
+  host_transcript_path: "OWNER/OPERATOR MUST RECORD"
+  host_transcript_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  kernel_log_path: "OWNER/OPERATOR MUST RECORD"
+  kernel_log_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  module_request_trace_path: "OWNER/OPERATOR MUST RECORD"
+  module_request_trace_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  module_load_trace_path: "OWNER/OPERATOR MUST RECORD"
+  module_load_trace_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  trace_loss_count: "OWNER/OPERATOR MUST RECORD canonical decimal"
+  proc_modules_path: "OWNER/OPERATOR MUST RECORD"
+  proc_modules_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  sys_module_parameters_manifest_path: "OWNER/OPERATOR MUST RECORD"
+  sys_module_parameters_manifest_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  firmware_request_manifest_path: "OWNER/OPERATOR MUST RECORD"
+  firmware_request_manifest_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  sysctl_readbacks_path: "OWNER/OPERATOR MUST RECORD"
+  sysctl_readbacks_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  taint_path: "OWNER/OPERATOR MUST RECORD"
+  taint_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  sink0_retrieval_path: "OWNER/OPERATOR MUST RECORD"
+  sink0_retrieval_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  sink1_retrieval_path: "OWNER/OPERATOR MUST RECORD"
+  sink1_retrieval_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  recovery_reader_runtime_identity_path: "OWNER/OPERATOR MUST RECORD"
+  recovery_reader_runtime_identity_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  recovery_reader_runtime_manifest_path: "OWNER/OPERATOR MUST RECORD"
+  recovery_reader_runtime_manifest_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  recovery_reader_helper_path: "OWNER/OPERATOR MUST RECORD"
+  recovery_reader_helper_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  recovery_reader_boot_transcript_path: "OWNER/OPERATOR MUST RECORD"
+  recovery_reader_boot_transcript_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  recovery_reader_node_rdev_capture_path: "OWNER/OPERATOR MUST RECORD"
+  recovery_reader_node_rdev_capture_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  post_recovery_identity_path: "OWNER/OPERATOR MUST RECORD"
+  post_recovery_identity_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  subrun_result_index_path: "OWNER/OPERATOR MUST RECORD canonical result index"
+  subrun_result_index_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  subrun_result_records:
+    - subrun_id: "OWNER/OPERATOR MUST EXPAND; PLACEHOLDER ROW IS NOT EVIDENCE"
+      artifact_index_record_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      fresh_boot_baseline_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      retained_evidence_manifest_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      sink0_record_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX or expected_absent"
+      sink1_record_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX or expected_absent"
+      recovery_reader_runtime_identity_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      recovery_reader_runtime_manifest_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      recovery_reader_helper_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      recovery_reader_boot_transcript_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      recovery_reader_node_rdev_capture_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      post_recovery_identity_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+      result: pending
+
+# Every entry below is a separate fresh temporary boot. A PASS in one boot
+# cannot satisfy another entry. The operator fills artifact/evidence hashes in
+# a copied packet before execution; this template contains no executable phone
+# command.
+subrun_sequence:
+  - id: SINK0-RETRIEVAL
+    phase: pre_insertion_sink_proof
+    fresh_boot: true
+    admitted_closure_insertions: 0
+    injection: pre_insertion_manifest_mismatch_after_both_sink_preflights
+    expected_failure_code: identity
+    expected_primary_code: identity
+    expected_recovery: reset
+    expected_proof: "sink 0 record is retrievable after recovery with exact nonce, code, taint, and artifact identity"
+    result: pending
+
+  - id: SINK1-RETRIEVAL
+    phase: pre_insertion_sink_proof
+    fresh_boot: true
+    admitted_closure_insertions: 0
+    injection: pre_insertion_manifest_mismatch_after_both_sink_preflights
+    expected_failure_code: identity
+    expected_primary_code: identity
+    expected_recovery: reset
+    expected_proof: "sink 1 record is retrievable after recovery with exact nonce, code, taint, rdev, sysfs identity, and artifact identity"
+    result: pending
+
+  - id: SINK-DUAL-INDEPENDENCE
+    phase: pre_insertion_sink_proof
+    fresh_boot: true
+    admitted_closure_insertions: 0
+    injection: pre_insertion_manifest_mismatch_after_both_sink_preflights
+    expected_failure_code: identity
+    expected_primary_code: identity
+    expected_recovery: reset
+    expected_proof: "both post-recovery records carry the same fresh nonce and failure while their regions, device identities, and retrieval paths remain independent"
+    result: pending
+
+  - id: SIG-UNSIGNED-CONTROL
+    phase: exact_kernel_signature_fixture
+    fresh_boot: true
+    module: expose_stock_kmi_unsigned_control
+    expected_insert_status: 0
+    expected_proc_modules: present
+    expected_module_load_sig_ok: 0
+    forbidden_module_load_sig_ok: 1
+    expected_recovery: reset
+    result: pending
+
+  - id: SIG-PROTECTED-EXPORT
+    phase: exact_kernel_signature_fixture
+    fresh_boot: true
+    module: expose_stock_kmi_protected_export
+    precondition: "rfkill is modular and unloaded; rfkill_alloc is in the exact protected-export list"
+    expected_insert_status: nonzero
+    expected_errno: 13
+    expected_proc_modules: absent
+    expected_module_load_events: 0
+    expected_kernel_diagnostic: "exports protected symbol rfkill_alloc"
+    forbidden_kernel_diagnostic: "exports duplicate symbol rfkill_alloc"
+    expected_recovery: reset
+    result: pending
+
+  - id: AUTOLOAD-HELPER-ENABLED-CONTROL
+    phase: isolated_noncredit_fixture_control
+    fresh_boot: true
+    production_transaction: false
+    declared_initial_kernel_modprobe: "OWNER MUST PIN the fixture-only helper path"
+    expected_request_name: expose_stock_kmi_autoload_target
+    expected_module_request_events_minimum: 1
+    expected_trigger_request_result: 0
+    expected_helper_invoked: true
+    expected_target_loaded: true
+    expected_target_marker: 324508639
+    expected_target_sig_ok: 0
+    expected_recovery: reset
+    result: pending
+
+  - id: AUTOLOAD-SEALED-CONTROL
+    phase: isolated_noncredit_fixture_control
+    fresh_boot: true
+    production_transaction: false
+    declared_initial_kernel_modprobe: empty
+    expected_modprobe_readback: empty
+    expected_request_name: expose_stock_kmi_autoload_target
+    expected_module_request_events_minimum: 1
+    expected_trigger_request_result: nonzero
+    expected_helper_invoked: false
+    expected_target_loaded: false
+    expected_recovery: reset
+    result: pending
+
+integrated_negative_common:
+  production_stage0_path: true
+  fresh_temporary_boot_per_case: true
+  exact_artifact_record_required: true
+  exact_expected_outcome_hash_required: true
+  kernel_modprobe_empty_readback_before_first_insertion: true
+  stop_after_first_fatal_observation: true
+  further_insertions_expected: 0
+  vendor_userspace_launch_expected: false
+  failure_record_format: "event=failure with code, primary, line, module, errno, taint, taint_errno, nonce, and detail"
+  sink_records_required: both_with_same_nonce
+  sink_failure_exception: "Only NEG-EVIDENCE-SINK0, NEG-EVIDENCE-SINK1, and NEG-EVIDENCE-BOTH may have a predeclared missing record."
+  bounded_recovery_required: true
+  post_recovery_identity_required: true
+
+integrated_negative_matrix:
+  # Each row uses the production Stage0 path, both sinks, and a separate fresh
+  # temporary boot. "No further insertion" means reset/safe-halt follows the
+  # first fatal observation; already-loaded code is not claimed stopped.
+  - id: NEG-MANIFEST-TRUNCATED-OPTION
+    injection: overlong_or_unterminated_module_option_line
+    expected_code: manifest
+    expected_primary: manifest
+    expected_insertions: 0
+    expected_recovery: safe_halt
+    result: pending
+  - id: NEG-IDENTITY
+    injection: stock_build_or_kernel_identity_mismatch
+    expected_code: identity
+    expected_primary: identity
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-KMI
+    injection: kmi_mismatch
+    expected_code: kmi
+    expected_primary: kmi
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-WRONG-SLOT
+    injection: artifact_for_nonactive_slot
+    expected_code: slot
+    expected_primary: slot
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-GLOBAL-SIGNATURE-POLICY
+    injection: module_sig_protect_or_firmware_fallback_policy_mismatch
+    expected_code: signature_policy
+    expected_primary: signature_policy
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MISSING-DEPENDENCY
+    injection: closure_preflight_missing_dependency
+    expected_code: closure_preflight
+    expected_primary: closure_preflight
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODPROBE-WRITE
+    injection: empty_kernel_modprobe_write_failure
+    expected_code: modprobe_write
+    expected_primary: modprobe_write
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODPROBE-READBACK
+    injection: nonempty_kernel_modprobe_readback
+    expected_code: modprobe_readback
+    expected_primary: modprobe_readback
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODULE-READ
+    injection: admitted_artifact_short_or_failed_read
+    expected_code: module_read
+    expected_primary: module_read
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODULE-HASH
+    injection: admitted_artifact_digest_mismatch_on_loaded_fd
+    expected_code: module_hash
+    expected_primary: module_hash
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODULE-SEAL
+    injection: write_seal_failure
+    expected_code: module_seal
+    expected_primary: module_seal
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODULE-LOAD
+    injection: finit_module_failure
+    expected_code: module_load
+    expected_primary: module_load
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  # @ref LLP 0137#stock-kmi-kernel-module-contract — an ordinary wrong preload
+  # is rejected by closure preflight; it cannot be used to reach finit_module.
+  - id: NEG-PRELOADED-WRONG-ARTIFACT
+    injection: post_baseline_pre_closure_preflight_preloaded_same_name_wrong_artifact
+    expected_code: closure_preflight
+    expected_primary: closure_preflight
+    expected_insertions: 0
+    expected_recovery: reset
+    result: pending
+  # Exercise the otherwise unreachable kernel EEXIST branch only through the
+  # hash-pinned qualification harness after closure preflight has succeeded.
+  - id: NEG-EEXIST-POST-PREFLIGHT-HARNESS
+    injection: qualification_only_harness_returns_eexist_after_successful_closure_preflight
+    required_harness: qualification_fault_injection
+    expected_code: module_eexist
+    expected_primary: module_eexist
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-SIGNATURE-PROTECTED-EXPORT-INTEGRATED
+    injection: production_loader_attempts_unsigned_rfkill_alloc_exporter
+    expected_code: module_load
+    expected_primary: module_load
+    expected_errno: 13
+    expected_further_insertions: 0
+    expected_kernel_diagnostic: "exports protected symbol rfkill_alloc"
+    expected_recovery: reset
+    result: pending
+  - id: NEG-SIGNATURE-CLASS-INTEGRATED
+    injection: unsigned_control_manifest_expected_sig_ok_1
+    expected_code: signature_policy
+    expected_primary: signature_policy
+    expected_observed_sig_ok: 0
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-FIRMWARE-REQUEST
+    injection: unexpected_or_wrong_name_synchronous_firmware_request_during_finit_module
+    expected_code: firmware_attestation
+    expected_primary: firmware_attestation
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-FIRMWARE-CREDIT-BOUNDARY
+    injection: synchronous_firmware_trace_or_immutable_store_drift_at_final_attestation
+    expected_code: firmware_attestation
+    expected_primary: firmware_attestation
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-PARAMETER
+    injection: wrong_exact_argument_or_effective_parameter_value
+    expected_code: parameter_attestation
+    expected_primary: parameter_attestation
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-AUTOLOAD-DURING-INIT
+    injection: "manifest order is trigger, sentinel; trigger requests unavailable target during module_init"
+    expected_code: autoload_attempt
+    expected_primary: autoload_attempt
+    expected_trigger_may_remain_loaded: true
+    expected_target_loaded: false
+    expected_sentinel_loaded: false
+    expected_helper_invoked: false
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODULES-DISABLED-WRITE
+    injection: kernel_modules_disabled_write_failure
+    expected_code: modules_disabled_write
+    expected_primary: modules_disabled_write
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-MODULES-DISABLED-READBACK
+    injection: kernel_modules_disabled_readback_not_1
+    expected_code: modules_disabled_readback
+    expected_primary: modules_disabled_readback
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-UNION
+    injection: loaded_union_drift_at_credit_boundary
+    expected_code: union_attestation
+    expected_primary: union_attestation
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  - id: NEG-TAINT
+    injection: kernel_taint_differs_from_manifest
+    expected_code: taint_attestation
+    expected_primary: taint_attestation
+    expected_further_insertions: 0
+    expected_recovery: reset
+    result: pending
+  # @ref LLP 0137#stock-kmi-kernel-module-contract — a surviving sink records
+  # the underlying failure attempted on both sinks; the in-memory transaction
+  # result is promoted to evidence_write only after one or both writes fail.
+  - id: NEG-EVIDENCE-SINK0
+    injection: "underlying module_load failure plus sink 0 write failure"
+    expected_code: evidence_write
+    expected_primary: module_load
+    expected_sink0_record: absent_by_injection
+    expected_sink1_record: present
+    expected_surviving_record_code: module_load
+    expected_surviving_record_primary: module_load
+    expected_recovery: safe_halt
+    result: pending
+  - id: NEG-EVIDENCE-SINK1
+    injection: "underlying module_load failure plus sink 1 write failure"
+    expected_code: evidence_write
+    expected_primary: module_load
+    expected_sink0_record: present
+    expected_sink1_record: absent_by_injection
+    expected_surviving_record_code: module_load
+    expected_surviving_record_primary: module_load
+    expected_recovery: safe_halt
+    result: pending
+  - id: NEG-EVIDENCE-BOTH
+    injection: "underlying module_load failure plus both sink writes failing"
+    expected_code: evidence_write
+    expected_primary: module_load
+    expected_sink0_record: absent_by_injection
+    expected_sink1_record: absent_by_injection
+    expected_surviving_record_code: none
+    expected_surviving_record_primary: none
+    expected_live_attended_proof: "no Stage0 continuation; bounded safe-halt path; physical recovery remains available"
+    expected_recovery: safe_halt
+    result: pending
+
+necessity_audit:
+  # The current 170-module closure is not pre-approved. Generate these cases
+  # from the reviewed multi-root audit rather than copying that closure.
+  case_manifest_path: "OWNER MUST RECORD generated per-subsystem and per-module cases"
+  case_manifest_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  boot_chain_roots_include:
+    - boot
+    - vendor_kernel_boot
+    - vendor_boot
+    - init_boot
+    - every_discovered_dlkm_partition
+    - every_vendor_ramdisk_fragment
+  subsystem_closures:
+    - id: display
+      root_modules: []
+      rationale_evidence_id: "OWNER MUST RECORD"
+      exact_closure_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    - id: storage_bootstrap
+      root_modules: []
+      rationale_evidence_id: "OWNER MUST RECORD"
+      exact_closure_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    - id: usb_input
+      root_modules: []
+      rationale_evidence_id: "OWNER MUST RECORD or remove only with evidence"
+      exact_closure_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+    - id: expose_helpers
+      root_modules: []
+      rationale_evidence_id: "OWNER MUST RECORD"
+      exact_closure_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+  empirical_cases:
+    - artifact_id: "OWNER MUST ADD one row for every claimed-necessary artifact"
+      method: "OWNER MUST SELECT leave_one_out|request_module|controlled_failure|bench_observation"
+      fresh_boot: true
+      proof_id: "OWNER MUST RECORD"
+      proof_sha256: "OWNER MUST RECORD 64 LOWERCASE HEX"
+      result: pending
+  approved_union_equals_closure_union: false
+  modules_outside_union_loaded: "OWNER MUST RECORD; PASS requires 0"
+
+positive_union:
+  id: QUAL-POSITIVE-EXACT-UNION
+  run_last: true
+  fresh_boot: true
+  audit_mode: creditable
+  audit_has_no_pending_values: false
+  manifest_and_boot_image_rebuilt_after_all_proof_catalog_updates: false
+  pre_first_insertion:
+    both_sinks_preflighted: false
+    exact_identity_tuple_matched: false
+    kernel_modprobe_emptied: false
+    kernel_modprobe_empty_readback: false
+    whole_manifest_preparsed: false
+    all_exact_union_files_opened: false
+  per_module:
+    same_fd_hashed_sealed_and_loaded: false
+    every_load_status_zero: false
+    every_sig_ok_matches_manifest: false
+    every_exact_argument_attested: false
+    every_effective_parameter_attested: false
+    every_synchronous_firmware_request_attested: false
+    observed_autoload_requests: "OPERATOR MUST RECORD; PASS requires 0"
+    eexist_results: "OPERATOR MUST RECORD; PASS requires 0"
+  credit_boundary:
+    kernel_modules_disabled_written_1: false
+    kernel_modules_disabled_readback_1: false
+    loaded_union_equals_reviewed_union: false
+    firmware_class_path_empty: false
+    firmware_store_read_only_and_manifest_bound: false
+    taint_expected: "OWNER MUST RECORD canonical decimal"
+    taint_observed: "OPERATOR MUST RECORD canonical decimal"
+    both_sink_credit_boundary_records_same_nonce: false
+  expected_stage0_result: success
+  expected_recovery: reset_then_existing_stock_slot
+  result: pending
+
+acceptance:
+  this_section_is_a_schema_for_a_separate_owner_signed_closeout: true
+  every_required_subrun_has_unique_fresh_boot_evidence: false
+  every_required_failure_stopped_further_insertion: false
+  every_expected_failure_record_retrieved_from_both_sinks: false
+  every_sink_failure_case_followed_its_safe_halt_contract: false
+  signature_fixture_passed_on_exact_kernel: false
+  real_autoload_controls_and_integrated_negative_passed: false
+  necessity_audit_complete: false
+  final_creditable_manifest_has_no_pending_values: false
+  final_positive_exact_union_passed: false
+  modules_disabled_readback_1_proved: false
+  final_union_parameters_firmware_and_taint_reattested: false
+  post_recovery_stock_state_proved: false
+  raw_evidence_index_path: "OWNER/OPERATOR MUST RECORD"
+  raw_evidence_index_sha256: "OWNER/OPERATOR MUST RECORD 64 LOWERCASE HEX"
+  reviewer_name: "OWNER MUST REVIEW"
+  reviewed_at_utc: "OWNER MUST REVIEW"
+  owner_item_12_decision: pending
+  owner_signature: "OWNER MUST REVIEW/SIGN"
+  item_12_status: blocked
+  brightness_shell_setmaster_015_status: locked
+
+stop_conditions:
+  - wrong serial, product, physical phone, host, or slot
+  - active claim or atomic lock missing, expired, conflicting, or mismatched
+  - operator unavailable for any boot, recovery, or observation
+  - dirty or wrong source ref, or any unpinned or mismatched artifact hash
+  - Gate A-0 or qualification risk determination absent, unsigned, restricted beyond the operation, or still pending
+  - MODULE_SIG_PROTECT absent or disabled, MODULE_SIG_FORCE unexpectedly enabled, or generated GKI policy drift
+  - any union or fixture module preloaded at the fresh-boot baseline, or any named post-baseline preload reaches insertion instead of failing closure preflight
+  - rfkill preloaded before the protected-export case
+  - kernel.modprobe, kernel.modules_disabled, firmware_class.path, taint, or trace state differs from the active subrun baseline
+  - module_request or module_load sig_ok trace event missing, disabled, unreadable, or lossy
+  - either evidence sink is unavailable outside its named failure-injection case
+  - sink 1 rdev, built-in driver, sysfs identity, provisioning proof, or independence proof differs
+  - recovery-reader image, runtime component manifest/identity, same-fd helper, serial-pinned boot transcript, or empty /proc/modules proof differs
+  - pstore or ramoops is merely registered but not retrievable after recovery
+  - any proposed sink depends on qcom_ice, UFS modules, data, metadata, or rootfs
+  - a late or asynchronous firmware request appears
+  - a fatal case continues to another module insertion or vendor-userspace launch
+  - EEXIST occurs outside the exact hash-pinned qualification-only post-preflight harness case
+  - recovery-reader runtime identity or node rdev evidence is missing, unhashed, or differs from the pinned reader artifact or sink-1 provisioning
+  - reset, safe-halt, bootloader return, or stock return exceeds its bounded timeout
+  - recovery would require flash, erase, set_active, raw storage, a boot-chain write, EDL, or service tooling under this packet
+  - any command contains an unqualified adb or fastboot invocation
+  - any command contains fastboot flash
+  - retained evidence is incomplete, contradictory, unhashed, or cannot be bound to the subrun nonce and artifact
+
+forbidden_post_steps:
+  - continue Stage0 or launch vendor userspace after any fatal item-12 result
+  - insert another module after any fatal item-12 result
+  - reinterpret safe-halt as a passing reset
+  - use data, metadata, rootfs, or another post-UFS path as pre-transaction evidence
+  - retry a failed run with changed artifacts without a new capsule hash and subrun ID
+  - run brightness-shell-setmaster-015 before the owner accepts the complete item-12 evidence
+  - flash, erase, set_active, or write any boot-chain partition
+
+classification_notes: "This packet validates the item-12 deliverable only. It is attended, temporary-boot, non-credit, and no-flash. A completed positive union does not authorize 015 until the owner accepts the whole evidence set and records item_12_status=passed."

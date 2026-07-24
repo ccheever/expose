@@ -287,9 +287,13 @@ def make_fixture(root: Path) -> dict[str, Any]:
             "boot-chain-inventory", boot_chain_digest(roots)
         ),
         "bootconfig_sha256": pin("bootconfig", "7" * 64),
+        "bootloader_version": pin("bootloader-version", "00324-PAKALA-1"),
         "cmdline_sha256": pin("cmdline", "0" * 64),
         "device_tree_sha256": pin("device-tree", "a" * 64),
         "module_signing_cert_sha256": pin("module-signing-cert", "b" * 64),
+        "vbmeta_device_state": pin("vbmeta-device-state", "unlocked"),
+        "vbmeta_sha256": pin("vbmeta-digest", "c" * 64),
+        "verified_boot_state": pin("verified-boot-state", "orange"),
     }
 
     spec = {
@@ -452,7 +456,7 @@ def make_fixture(root: Path) -> dict[str, Any]:
             },
             {
                 "index": 1,
-                "kind": "boot_record",
+                "kind": "reserved_memory",
                 "path": "/dev/expose-emergency-record",
                 "independence_id": "boot-artifact-record",
                 "proof_id": "sink-boot-record-retrieval-001",
@@ -1225,7 +1229,19 @@ class StockKmiAuditFixtures(unittest.TestCase):
         self.spec["evidence_sinks"][1]["kind"] = "pmsg"
         result = self.run_compile()
         self.assertEqual(result.returncode, 2)
-        self.assertIn("sink 1 must be an independent non-pmsg", result.stderr)
+        self.assertIn(
+            "sink 1 must be reserved_memory at /dev/expose-emergency-record",
+            result.stderr,
+        )
+
+    def test_sink_one_requires_exact_reserved_memory_path(self) -> None:
+        self.spec["evidence_sinks"][1]["path"] = "/dev/other-reserved-memory"
+        result = self.run_compile()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(
+            "sink 1 must be reserved_memory at /dev/expose-emergency-record",
+            result.stderr,
+        )
 
     def test_sink_one_requires_builtin_driver(self) -> None:
         self.spec["evidence_sinks"][1]["provisioning"][
@@ -1237,6 +1253,12 @@ class StockKmiAuditFixtures(unittest.TestCase):
 
     def test_sink_one_rejects_reserved_major_zero(self) -> None:
         self.spec["evidence_sinks"][1]["provisioning"]["major"] = 0
+        result = self.run_compile()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("major: invalid dev_t component", result.stderr)
+
+    def test_sink_one_rejects_major_outside_linux_dev_t(self) -> None:
+        self.spec["evidence_sinks"][1]["provisioning"]["major"] = 4096
         result = self.run_compile()
         self.assertEqual(result.returncode, 2)
         self.assertIn("major: invalid dev_t component", result.stderr)
@@ -1495,6 +1517,28 @@ class StockKmiAuditFixtures(unittest.TestCase):
         self.assert_rejected(
             "missing required key(s): abi_sha256",
             lambda spec: spec["identity"].pop("abi_sha256"),
+        )
+
+    def test_missing_runtime_vbmeta_identity_rejected(self) -> None:
+        self.assert_rejected(
+            "missing required key(s): vbmeta_sha256",
+            lambda spec: spec["identity"].pop("vbmeta_sha256"),
+        )
+
+    def test_invalid_vbmeta_device_state_rejected(self) -> None:
+        self.assert_rejected(
+            "identity.vbmeta_device_state",
+            lambda spec: spec["identity"]["vbmeta_device_state"].update(
+                {"reviewed": "sealed", "observed": "sealed"}
+            ),
+        )
+
+    def test_invalid_verified_boot_state_rejected(self) -> None:
+        self.assert_rejected(
+            "identity.verified_boot_state",
+            lambda spec: spec["identity"]["verified_boot_state"].update(
+                {"reviewed": "purple", "observed": "purple"}
+            ),
         )
 
     def test_ambiguous_identity_rejected(self) -> None:

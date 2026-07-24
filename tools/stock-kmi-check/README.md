@@ -80,11 +80,18 @@ kernel_source_sha256        kernel_config_sha256
 compiler                    compiler_sha256
 kmi_sha256                  abi_sha256
 slot                        boot_chain_sha256
-bootconfig_sha256           cmdline_sha256
-device_tree_sha256          module_signing_cert_sha256
+bootconfig_sha256           bootloader_version
+cmdline_sha256              device_tree_sha256
+module_signing_cert_sha256  vbmeta_device_state
+vbmeta_sha256               verified_boot_state
 ```
 
-`slot` is exactly `_a` or `_b`. Additional, identifier-named identity pairs
+`slot` is exactly `_a` or `_b`; `vbmeta_device_state` is `locked` or
+`unlocked`; and `verified_boot_state` is `green`, `yellow`, or `orange`.
+Stage0 reads those values plus `bootloader_version` and `vbmeta_sha256`
+directly from the exact hashed `/proc/bootconfig` bytes. This makes the
+stock-build/slot predicate a bootloader-provided runtime observation rather
+than only a compile-time claim. Additional, identifier-named identity pairs
 are allowed. Ambiguous values such as `unknown`, `current`, `latest`, or `*`
 are rejected.
 
@@ -389,7 +396,7 @@ Exactly two sink records with indices 0 and 1 are required:
 }
 ```
 
-Supported kinds are `pmsg`, `boot_record`, and `reserved_memory`. Sink 0 is
+Supported kinds are `pmsg` and `reserved_memory`. Sink 0 is
 exactly `pmsg` at `/dev/pmsg0`; sink 1 must be a non-`pmsg` channel. Paths
 backed by data/metadata/system/vendor mounts, block devices, temporary/runtime
 paths, or `/lib` are rejected. Paths, independence IDs, catalog IDs, and
@@ -404,7 +411,7 @@ Sink 1 additionally has reviewed production provisioning:
 ```json
 {
   "index": 1,
-  "kind": "boot_record",
+  "kind": "reserved_memory",
   "path": "/dev/expose-emergency-record",
   "independence_id": "built-in-emergency-record",
   "proof_id": "sink1-retrieval-proof",
@@ -420,23 +427,46 @@ Sink 1 additionally has reviewed production provisioning:
 }
 ```
 
-Major is 1..1048575 and minor is 0..1048575. `driver_builtin` must be true,
+Major is 1..4095 and minor is 0..1048575. `driver_builtin` must be true,
 and the empty `required_modules` proves the sink does not depend on the closure
 under test. `sysfs_identity_sha256` is SHA-256 of exactly these bytes, with no
 NUL or trailing bytes:
 
 ```text
-stock-kmi-sink1-sysfs-v1\n
+stock-kmi-sink1-sysfs-v2\n
 major=<canonical decimal>\n
 minor=<canonical decimal>\n
-link=<raw readlink(/sys/dev/char/MAJOR:MINOR) bytes>\n
+link-size=<canonical decimal byte count>\n
+<raw readlink(/sys/dev/char/MAJOR:MINOR) bytes>\n
 uevent-size=<canonical decimal byte count>\n
 <raw /sys/dev/char/MAJOR:MINOR/uevent bytes>
+attribute-count=6\n
+attribute=format\n
+value-size=<canonical decimal byte count>\n
+<raw format bytes>
+attribute=physical_address\n
+value-size=<canonical decimal byte count>\n
+<raw physical_address bytes>
+attribute=region_size\n
+value-size=<canonical decimal byte count>\n
+<raw region_size bytes>
+attribute=slot_size\n
+value-size=<canonical decimal byte count>\n
+<raw slot_size bytes>
+attribute=max_payload\n
+value-size=<canonical decimal byte count>\n
+<raw max_payload bytes>
+attribute=provisioning_sha256\n
+value-size=<canonical decimal byte count>\n
+<raw provisioning_sha256 bytes>
 ```
 
 The link must be 1..4096 printable ASCII bytes without CR/LF/NUL. The uevent
 must be 1..16384 bytes, end in LF, contain no CR/NUL, and consist of printable
-ASCII lines. The builder receives this expected digest plus major/minor and the
+ASCII lines. Each attribute is the exact newline-terminated sysfs value. Stage0
+also compares the physical address, region size, record format, slot geometry,
+and provisioning digest to its compile-time pins before hashing this canonical
+record. The builder receives the expected digest plus major/minor and the
 provisioning proof digest; Stage0 creates and verifies the character node on
 explicit `/dev` tmpfs before sink preflight.
 
