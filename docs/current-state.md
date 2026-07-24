@@ -2,7 +2,7 @@
 
 <!-- @ref LLP 0138#workstream-e-restore-a-trustworthy-source-of-project-state — sole mutable program-state entry point -->
 
-**Updated:** 2026-07-21 · **Owner:** Charlie Cheever · Update this page when
+**Updated:** 2026-07-23 · **Owner:** Charlie Cheever · Update this page when
 program state changes; do not duplicate volatile status in the README or LLPs.
 
 ## Product thesis and public posture
@@ -45,16 +45,20 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   is superseded (it would have false-negatived); the session runs
   **`brightness-shell-setmaster-015`** — packet:
   `docs/d6-fleet/n-clear-errno13-root-cause-and-014-packet.md`.
-- **Next gate:** first attended bench session. Preconditions **met**:
-  Workstream B items 1–11 landed; the `set_master` fix compiles clean on
-  `expose-builder-nothing` (canonical aarch64 recipe); that builder's
-  clean-main is at accepted `main` (`repo_dirty=no`). Session = build `015`
-  from clean-main → item-12 hardening-qualification → `015` as display slot 1
-  of 3, on N-CLEAR (its pinned Mac host).
-- **Blocked on:** operator availability + N-CLEAR attached to this MacBook
-  (LLP 0126). Nothing else gates it.
-- **Next two increments:** (1) attended `015` session; (2) name display slots
-  2–3 and the day-7 fallback target.
+- **Next gate:** complete and review the Nothing-specific Tier 3 stock-KMI
+  admission package, then run item-12 hardening qualification in the first
+  attended bench session. The host fail-closed loader and multi-root audit
+  framework are implemented, but the existing 170-module closure has **not**
+  been relabelled audited. A creditable manifest still requires the exact
+  boot-chain inventory, empirical necessity evidence, and proof of two
+  independent pre-UFS evidence sinks. See
+  `docs/d6-fleet/stock-kmi-item-12-host-preflight.md`.
+- **Blocked on:** the creditable item-12 inputs above, followed by operator
+  availability + N-CLEAR attached to its pinned Mac (LLP 0126). The builder
+  refuses a write-capable/D6 payload with a qualification-only manifest.
+- **Next increments:** (1) curate and review the exact stock-KMI package;
+  (2) attended item-12 qualification; (3) only after that gate passes, build
+  and run `015` as display slot 1 of 3.
 - Pivot date: 2026-08-19 → host-only product path if no qualifying D6.
 
 ## Workstream 2: Host Rust product slice
@@ -72,8 +76,9 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 
 - Stage0 runner safety gate (LLP 0138 Workstream B items 1–11): due day 3
   (≤ 2026-07-23). Write-capable payloads frozen until it passes.
-- Tier 3 stock-KMI fail-closed deliverable (item 12): implementation now,
-  bench validation in the first attended session; hard cutoff 2026-08-05.
+- Tier 3 stock-KMI fail-closed deliverable (item 12): host implementation and
+  negative-test framework complete; Nothing-specific audit and bench
+  qualification remain; hard cutoff 2026-08-05.
 - CI + `./dev check` (Workstream D): first mandatory gate on `main`.
 
 ## Evidence and recovery

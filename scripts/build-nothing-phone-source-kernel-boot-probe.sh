@@ -35,13 +35,32 @@ Important optional environment:
   KERNEL_WORKTREE            Worktree path. Defaults under $EXPOSE_BUILD_ROOT/kernel/worktrees/.
   KERNEL_OUT                 O= output path. Defaults under $EXPOSE_BUILD_ROOT/kernel/out/.
   PRINFO_MARKER              If set, inserts a pr_info marker after the stock linux_banner notice.
-  KERNEL_PATCH_FILE          Optional git-apply patch to apply after the pr_info marker.
+  KERNEL_PATCH_FILE          Optional git-apply patch for diagnostic builds.
+                             Tier 3 permits only the repository-pinned sig_ok
+                             trace patch and applies it automatically.
   SYSTEM_TRUSTED_KEYS        Optional PEM certificate bundle for CONFIG_SYSTEM_TRUSTED_KEYS.
   BOOT_RAMDISK_IMAGE         Optional ramdisk image to place in the repacked boot.img.
   BUILTIN_INITRAMFS_DIR      Optional directory to embed via CONFIG_INITRAMFS_SOURCE.
   BOOT_CMDLINE_APPEND        Optional token string appended to stock boot.img cmdline.
   BOOT_CMDLINE_OVERRIDE      Optional full replacement for boot.img cmdline.
-  DISABLE_MODULE_SIG_PROTECT Defaults to 1; set to 0 to preserve CONFIG_MODULE_SIG_PROTECT.
+  DISABLE_MODULE_SIG_PROTECT Defaults to 0. Setting it to 1 always produces a
+                             non-credit diagnostic artifact.
+  REQUIRE_STOCK_KMI_HARDENING
+                             Set to 1 for LLP 0137 Tier 3 builds. Enforces the
+                             final signature and firmware-fallback policies and
+                             exact reviewed config/KMI/toolchain digests.
+  STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256
+  STOCK_KMI_EXPECTED_KMI_SHA256
+  STOCK_KMI_EXPECTED_ABI_SHA256
+  STOCK_KMI_EXPECTED_COMPILER_SHA256
+  STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256
+  STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256
+  STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256
+                             Required exact pins when hardening is enabled.
+                             The source pin hashes these newline-terminated
+                             canonical records:
+                               base_archive_sha256=<hex>
+                               stock_kmi_patch_sha256=<hex>
   KBUILD_BUILD_USER          Defaults to kleaf.
   KBUILD_BUILD_HOST          Defaults to the probe label.
   KBUILD_BUILD_TIMESTAMP     Defaults to Sat Aug 16 00:04:49 UTC 2025.
@@ -223,6 +242,8 @@ EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 export PATH="$EXPOSE_BUILD_ROOT/tools/bin:$EXPOSE_BUILD_ROOT/tools:$PATH"
 
 require_command awk
+require_command chmod
+require_command cp
 require_command date
 require_command git
 require_command hostname
@@ -278,6 +299,7 @@ require_command python3
 mkdir -p "$OUT_DIR_ARG"
 
 INPUT_BOOT_IMAGE="$(realpath "$INPUT_BOOT_IMAGE_ARG")"
+INPUT_BOOT_SOURCE_IMAGE="$INPUT_BOOT_IMAGE"
 OUT_DIR="$(realpath "$OUT_DIR_ARG")"
 OUTPUT_BOOT_IMAGE="$OUT_DIR/boot.img"
 BUILD_LOG="$OUT_DIR/build.log"
@@ -303,13 +325,28 @@ fi
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     BUILTIN_INITRAMFS_DIR="$(realpath "$BUILTIN_INITRAMFS_DIR")"
 fi
-KERNEL_COMMIT="${KERNEL_COMMIT:-$(git -C "$KERNEL_BASE_DIR" rev-parse HEAD)}"
+KERNEL_COMMIT_REQUESTED="${KERNEL_COMMIT:-$(git -C "$KERNEL_BASE_DIR" rev-parse HEAD)}"
+if ! KERNEL_COMMIT="$(
+    git -C "$KERNEL_BASE_DIR" rev-parse --verify --end-of-options \
+        "${KERNEL_COMMIT_REQUESTED}^{commit}"
+)"; then
+    echo "ERROR: KERNEL_COMMIT is not a commit in KERNEL_BASE_DIR: $KERNEL_COMMIT_REQUESTED" >&2
+    exit 1
+fi
 KERNEL_TREE_SLUG="$(basename "$KERNEL_BASE_DIR")-$LABEL"
 KERNEL_WORKTREE="${KERNEL_WORKTREE:-$EXPOSE_BUILD_ROOT/kernel/worktrees/$KERNEL_TREE_SLUG}"
 KERNEL_OUT="${KERNEL_OUT:-$EXPOSE_BUILD_ROOT/kernel/out/$KERNEL_TREE_SLUG}"
 KERNEL_WORKTREE_PARENT="$(dirname "$KERNEL_WORKTREE")"
 KERNEL_OUT_PARENT="$(dirname "$KERNEL_OUT")"
-DISABLE_MODULE_SIG_PROTECT="${DISABLE_MODULE_SIG_PROTECT:-1}"
+DISABLE_MODULE_SIG_PROTECT="${DISABLE_MODULE_SIG_PROTECT:-0}"
+REQUIRE_STOCK_KMI_HARDENING="${REQUIRE_STOCK_KMI_HARDENING:-0}"
+STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256="${STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256:-}"
+STOCK_KMI_EXPECTED_KMI_SHA256="${STOCK_KMI_EXPECTED_KMI_SHA256:-}"
+STOCK_KMI_EXPECTED_ABI_SHA256="${STOCK_KMI_EXPECTED_ABI_SHA256:-}"
+STOCK_KMI_EXPECTED_COMPILER_SHA256="${STOCK_KMI_EXPECTED_COMPILER_SHA256:-}"
+STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256="${STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256:-}"
+STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256="${STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256:-}"
+STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256="${STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256:-}"
 KERNEL_BUILD_USER="${KBUILD_BUILD_USER:-kleaf}"
 KERNEL_BUILD_HOST="${KBUILD_BUILD_HOST:-$LABEL}"
 KERNEL_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Sat Aug 16 00:04:49 UTC 2025}"
@@ -321,6 +358,46 @@ BOOT_RAMDISK_SHA256=""
 BOOT_RAMDISK_SIZE=""
 BUILTIN_INITRAMFS_MANIFEST="$OUT_DIR/builtin-initramfs.manifest"
 BUILTIN_INITRAMFS_MANIFEST_SHA256=""
+STOCK_KMI_TRACE_PATCH_FILE="$REPO_ROOT/scripts/kernel-patches/nothing-phone-stock-kmi-sig-ok-trace.patch"
+STOCK_KMI_TRACE_PATCH_SHA256=""
+KERNEL_SOURCE_ARCHIVE_SHA256=""
+KERNEL_SOURCE_SHA256=""
+
+# @ref LLP 0137#stock-kmi-kernel-module-contract — the reviewed source
+# identity is the exact resolved commit, not a mutable ref or dirty checkout.
+# git-archive is deterministic for a fixed commit and excludes worktree state.
+if git -C "$KERNEL_BASE_DIR" ls-tree -r "$KERNEL_COMMIT" |
+        awk '$2 == "commit" { found = 1 } END { exit found ? 0 : 1 }'; then
+    echo "ERROR: kernel source contains gitlinks; a git archive would omit source bytes" >&2
+    exit 1
+fi
+KERNEL_SOURCE_ARCHIVE_SHA256="$(
+    git -C "$KERNEL_BASE_DIR" archive --format=tar "$KERNEL_COMMIT" |
+        sha256sum |
+        awk '{ print $1 }'
+)"
+KERNEL_SOURCE_SHA256="$KERNEL_SOURCE_ARCHIVE_SHA256"
+
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    require_file "$STOCK_KMI_TRACE_PATCH_FILE"
+    STOCK_KMI_TRACE_PATCH_FILE="$(realpath "$STOCK_KMI_TRACE_PATCH_FILE")"
+    STOCK_KMI_TRACE_PATCH_SHA256="$(
+        sha256sum "$STOCK_KMI_TRACE_PATCH_FILE" | awk '{ print $1 }'
+    )"
+    if [ -n "${KERNEL_PATCH_FILE:-}" ] &&
+            [ "$(realpath "$KERNEL_PATCH_FILE")" != "$STOCK_KMI_TRACE_PATCH_FILE" ]; then
+        echo "ERROR: Tier 3 hardening permits only the repository-pinned sig_ok trace patch" >&2
+        exit 1
+    fi
+    KERNEL_PATCH_FILE="$STOCK_KMI_TRACE_PATCH_FILE"
+    KERNEL_SOURCE_SHA256="$(
+        printf 'base_archive_sha256=%s\nstock_kmi_patch_sha256=%s\n' \
+            "$KERNEL_SOURCE_ARCHIVE_SHA256" \
+            "$STOCK_KMI_TRACE_PATCH_SHA256" |
+            sha256sum |
+            awk '{ print $1 }'
+    )"
+fi
 
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     SYSTEM_TRUSTED_KEYS_SHA256="$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{ print $1 }')"
@@ -347,7 +424,7 @@ if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
 fi
 
 if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    if git -C "$REPO_ROOT" diff-index --quiet HEAD --; then
+    if [ -z "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=normal)" ]; then
         REPO_DIRTY="no"
     else
         REPO_DIRTY="yes"
@@ -357,6 +434,32 @@ fi
 if [ "$(realpath -m "$OUTPUT_BOOT_IMAGE")" = "$INPUT_BOOT_IMAGE" ]; then
     echo "ERROR: Output boot.img would overwrite the input image." >&2
     exit 1
+fi
+
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    if ! printf '%s\n' "$STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256" |
+            grep -Eq '^[0-9a-f]{64}$'; then
+        echo "ERROR: Tier 3 hardening requires a lowercase reviewed stock-boot SHA-256 pin" >&2
+        exit 1
+    fi
+    if [ "$(sha256sum "$INPUT_BOOT_IMAGE" | awk '{ print $1 }')" != \
+            "$STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256" ]; then
+        echo "ERROR: stock boot input differs from the reviewed Tier 3 root inventory" >&2
+        exit 1
+    fi
+    if ! printf '%s\n' "$STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256" |
+            grep -Eq '^[0-9a-f]{64}$'; then
+        echo "ERROR: Tier 3 hardening requires a lowercase kernel-source SHA-256 pin" >&2
+        exit 1
+    fi
+    if [ "$KERNEL_SOURCE_SHA256" != "$STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256" ]; then
+        echo "ERROR: exact KERNEL_COMMIT archive plus sig_ok patch differs from reviewed Tier 3 source identity" >&2
+        exit 1
+    fi
+    if [ -n "${PRINFO_MARKER:-}" ]; then
+        echo "ERROR: Tier 3 hardening forbids an unreviewed pr_info source edit" >&2
+        exit 1
+    fi
 fi
 
 : >"$BUILD_LOG"
@@ -382,15 +485,36 @@ AVB_INFO_FILE="$TMP_DIR/stock-avb-info.txt"
 AVB_PROPS_FILE="$TMP_DIR/stock-avb-props.tsv"
 MKBOOTIMG_ARGS_FILE="$TMP_DIR/mkbootimg.args"
 VERIFY_ARGS_FILE="$TMP_DIR/verify-mkbootimg.args"
+PINNED_STOCK_BOOT_IMAGE="$TMP_DIR/reviewed-stock-boot.img"
 
 mkdir -p "$UNPACK_DIR" "$VERIFY_DIR" "$KERNEL_WORKTREE_PARENT" "$KERNEL_OUT_PARENT"
 
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — consume a private
+    # digest-verified snapshot, so a later pathname swap cannot change the
+    # reviewed stock header, ramdisk, bootconfig, DT, or AVB footer.
+    cp --reflink=auto -- "$INPUT_BOOT_SOURCE_IMAGE" "$PINNED_STOCK_BOOT_IMAGE"
+    chmod 0400 "$PINNED_STOCK_BOOT_IMAGE"
+    if [ "$(sha256sum "$PINNED_STOCK_BOOT_IMAGE" | awk '{ print $1 }')" != \
+            "$STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256" ]; then
+        echo "ERROR: stock boot input changed while creating the pinned snapshot" >&2
+        exit 1
+    fi
+    INPUT_BOOT_IMAGE="$PINNED_STOCK_BOOT_IMAGE"
+fi
+
 echo "Nothing Phone source-kernel boot probe build"
 echo "  label:          $LABEL"
-echo "  stock_boot:     $INPUT_BOOT_IMAGE"
+echo "  stock_boot:     $INPUT_BOOT_SOURCE_IMAGE"
 echo "  output_dir:     $OUT_DIR"
 echo "  kernel_base:    $KERNEL_BASE_DIR"
 echo "  kernel_commit:  $KERNEL_COMMIT"
+echo "  kernel_source_archive_sha256: $KERNEL_SOURCE_ARCHIVE_SHA256"
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    echo "  stock_kmi_trace_patch: $STOCK_KMI_TRACE_PATCH_FILE"
+    echo "  stock_kmi_trace_patch_sha256: $STOCK_KMI_TRACE_PATCH_SHA256"
+    echo "  stock_kmi_kernel_source_identity_sha256: $KERNEL_SOURCE_SHA256"
+fi
 echo "  kernel_worktree:$KERNEL_WORKTREE"
 echo "  kernel_out:     $KERNEL_OUT"
 echo "  config_seed:    $KERNEL_CONFIG"
@@ -435,6 +559,23 @@ fi
 git -C "$KERNEL_WORKTREE" reset --hard "$KERNEL_COMMIT" >/dev/null
 git -C "$KERNEL_WORKTREE" clean -fdx >/dev/null
 
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    if [ "$(git -C "$KERNEL_WORKTREE" rev-parse HEAD)" != "$KERNEL_COMMIT" ] ||
+            ! git -C "$KERNEL_WORKTREE" diff-index --quiet HEAD -- ||
+            [ -n "$(git -C "$KERNEL_WORKTREE" ls-files --others --exclude-standard)" ]; then
+        echo "ERROR: Tier 3 kernel worktree is not the exact reviewed commit" >&2
+        exit 1
+    fi
+    for required_module_event in module_request module_load; do
+        if ! grep -Eq \
+                "TRACE_EVENT[[:space:]]*\\([[:space:]]*${required_module_event}[[:space:]]*," \
+                "$KERNEL_WORKTREE/include/trace/events/module.h"; then
+            echo "ERROR: reviewed kernel source lacks the $required_module_event trace event" >&2
+            exit 1
+        fi
+    done
+fi
+
 if [ -n "${PRINFO_MARKER:-}" ]; then
     echo "Inserting pr_info marker into init/main.c"
     insert_prinfo_marker "$PRINFO_MARKER" "$KERNEL_WORKTREE/init/main.c"
@@ -442,7 +583,30 @@ fi
 
 if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
     echo "Applying kernel patch file"
+    if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ] &&
+            [ "$(sha256sum "$KERNEL_PATCH_FILE" | awk '{ print $1 }')" != \
+                "$STOCK_KMI_TRACE_PATCH_SHA256" ]; then
+        echo "ERROR: Tier 3 sig_ok trace patch changed after source identity pinning" >&2
+        exit 1
+    fi
+    git -C "$KERNEL_WORKTREE" apply --check "$(realpath "$KERNEL_PATCH_FILE")"
     git -C "$KERNEL_WORKTREE" apply "$(realpath "$KERNEL_PATCH_FILE")"
+fi
+
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    if [ "$(sha256sum "$STOCK_KMI_TRACE_PATCH_FILE" | awk '{ print $1 }')" != \
+                "$STOCK_KMI_TRACE_PATCH_SHA256" ] ||
+            ! git -C "$KERNEL_WORKTREE" apply --reverse --check \
+            "$STOCK_KMI_TRACE_PATCH_FILE" ||
+            [ "$(git -C "$KERNEL_WORKTREE" diff --name-only)" != \
+                "include/trace/events/module.h" ] ||
+            ! grep -Fq '__entry->sig_ok = module_sig_ok(mod);' \
+                "$KERNEL_WORKTREE/include/trace/events/module.h" ||
+            ! grep -Fq 'sig_ok=%d' \
+                "$KERNEL_WORKTREE/include/trace/events/module.h"; then
+        echo "ERROR: Tier 3 sig_ok trace instrumentation was not applied exactly" >&2
+        exit 1
+    fi
 fi
 
 git -C "$KERNEL_WORKTREE" diff >"$KERNEL_SOURCE_DIFF"
@@ -481,14 +645,118 @@ echo "Preparing kernel config"
 make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig >/dev/null
 
 echo "Kernel config summary:"
-grep -E '^(# )?CONFIG_(MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|SYSTEM_TRUSTED_KEYS|SYSTEM_TRUSTED_KEYRING|SECONDARY_TRUSTED_KEYRING|BLK_DEV_INITRD|INITRAMFS|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST)' "$KERNEL_OUT/.config" || true
+grep -E '^(# )?CONFIG_(MODULES|MODULE_SIG|MODULE_SIG_PROTECT|MODULE_SIG_FORCE|SYSTEM_TRUSTED_KEYS|SYSTEM_TRUSTED_KEYRING|SECONDARY_TRUSTED_KEYRING|FW_LOADER_USER_HELPER|EXTRA_FIRMWARE|FIRMWARE_IN_KERNEL|TRACING|TRACEPOINTS|EVENT_TRACING|FTRACE|KPROBES|KPROBE_EVENTS|KALLSYMS|PSTORE|PSTORE_RAM|PSTORE_PMSG|BOOT_CONFIG|OF|OF_FLATTREE|SYSFS|BLK_DEV_INITRD|INITRAMFS|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST)' "$KERNEL_OUT/.config" || true
 echo
+
+FINAL_KERNEL_CONFIG_SHA256="$(sha256sum "$KERNEL_OUT/.config" | awk '{ print $1 }')"
+COMPILER_BINARY="$(command -v clang)"
+COMPILER_SHA256="$(sha256sum "$COMPILER_BINARY" | awk '{ print $1 }')"
+
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — a creditable kernel must
+    # preserve protected-symbol enforcement and disable userspace firmware
+    # fallback in the final olddefconfig output, not merely in the seed config.
+    if [ "$DISABLE_MODULE_SIG_PROTECT" != "0" ]; then
+        echo "ERROR: Tier 3 hardening forbids DISABLE_MODULE_SIG_PROTECT=1" >&2
+        exit 1
+    fi
+    if [ -z "${SYSTEM_TRUSTED_KEYS:-}" ] ||
+            [ -z "$SYSTEM_TRUSTED_KEYS_SHA256" ]; then
+        echo "ERROR: Tier 3 hardening requires the reviewed stock trusted-key bundle" >&2
+        exit 1
+    fi
+    if ! grep -qx 'CONFIG_MODULE_SIG_PROTECT=y' "$KERNEL_OUT/.config"; then
+        echo "ERROR: Tier 3 hardening requires final CONFIG_MODULE_SIG_PROTECT=y" >&2
+        exit 1
+    fi
+    if grep -Eq '^CONFIG_FW_LOADER_USER_HELPER(_FALLBACK)?=y$' "$KERNEL_OUT/.config"; then
+        echo "ERROR: Tier 3 hardening requires firmware userspace fallback disabled" >&2
+        exit 1
+    fi
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — request-name tracing
+    # is creditable only when the attested /lib/firmware store is the sole
+    # possible byte source. Runtime separately requires firmware_class.path
+    # to remain empty.
+    if ! grep -qx 'CONFIG_EXTRA_FIRMWARE=""' "$KERNEL_OUT/.config" ||
+            grep -qx 'CONFIG_FIRMWARE_IN_KERNEL=y' "$KERNEL_OUT/.config"; then
+        echo "ERROR: Tier 3 hardening forbids built-in extra firmware" >&2
+        exit 1
+    fi
+    for required_config in \
+        MODULES \
+        MODULE_SIG \
+        TRACING \
+        TRACEPOINTS \
+        EVENT_TRACING \
+        FTRACE \
+        KPROBES \
+        KPROBE_EVENTS \
+        KALLSYMS \
+        PSTORE \
+        PSTORE_RAM \
+        PSTORE_PMSG \
+        BOOT_CONFIG \
+        OF \
+        OF_FLATTREE \
+        SYSFS; do
+        if ! grep -qx "CONFIG_${required_config}=y" "$KERNEL_OUT/.config"; then
+            echo "ERROR: Tier 3 hardening requires final CONFIG_${required_config}=y" >&2
+            exit 1
+        fi
+    done
+    for required_pin in \
+        "$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256" \
+        "$STOCK_KMI_EXPECTED_KMI_SHA256" \
+        "$STOCK_KMI_EXPECTED_ABI_SHA256" \
+        "$STOCK_KMI_EXPECTED_COMPILER_SHA256" \
+        "$STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256" \
+        "$STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256"; do
+        if ! printf '%s\n' "$required_pin" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "ERROR: Tier 3 hardening requires six lowercase SHA-256 identity pins" >&2
+            exit 1
+        fi
+    done
+    if [ "$FINAL_KERNEL_CONFIG_SHA256" != "$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256" ]; then
+        echo "ERROR: final kernel config differs from reviewed Tier 3 identity" >&2
+        exit 1
+    fi
+    if [ "$COMPILER_SHA256" != "$STOCK_KMI_EXPECTED_COMPILER_SHA256" ]; then
+        echo "ERROR: compiler binary differs from reviewed Tier 3 identity" >&2
+        exit 1
+    fi
+    if [ "$SYSTEM_TRUSTED_KEYS_SHA256" != "$STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256" ]; then
+        echo "ERROR: trusted-key bundle differs from reviewed Tier 3 identity" >&2
+        exit 1
+    fi
+fi
 
 echo "Building kernel image"
 make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$MAKE_JOBS" >"$KERNEL_BUILD_LOG" 2>&1
 
 KERNEL_IMAGE="$KERNEL_OUT/arch/arm64/boot/Image"
 require_file "$KERNEL_IMAGE"
+
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    if [ "$(sha256sum "$COMPILER_BINARY" | awk '{ print $1 }')" != \
+                "$STOCK_KMI_EXPECTED_COMPILER_SHA256" ] ||
+            [ "$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{ print $1 }')" != \
+                "$STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256" ] ||
+            [ "$(sha256sum "$STOCK_KMI_TRACE_PATCH_FILE" | awk '{ print $1 }')" != \
+                "$STOCK_KMI_TRACE_PATCH_SHA256" ] ||
+            ! git -C "$KERNEL_WORKTREE" apply --reverse --check \
+                "$STOCK_KMI_TRACE_PATCH_FILE" ||
+            [ "$(git -C "$KERNEL_WORKTREE" diff --name-only)" != \
+                "include/trace/events/module.h" ]; then
+        echo "ERROR: Tier 3 compiler, trusted key, or source changed during the kernel build" >&2
+        exit 1
+    fi
+    require_file "$KERNEL_OUT/System.map"
+    if ! awk '$3 == "_request_firmware" { found = 1 } END { exit found ? 0 : 1 }' \
+            "$KERNEL_OUT/System.map"; then
+        echo "ERROR: built kernel does not expose _request_firmware for the firmware-request monitor" >&2
+        exit 1
+    fi
+fi
 
 KERNEL_SHA256="$(sha256sum "$KERNEL_IMAGE" | awk '{ print $1 }')"
 KERNEL_SIZE="$(stat -c '%s' "$KERNEL_IMAGE")"
@@ -498,17 +766,37 @@ TOOLCHAIN_VERSION="$(clang --version | head -1)"
 PAHOLE_VERSION="$(pahole --version)"
 MODULE_SYMVERS_LINES="<missing>"
 ABI_SYMBOLS="<missing>"
+MODULE_SYMVERS_SHA256="<missing>"
+ABI_SYMLIST_SHA256="<missing>"
 
 if [ -f "$KERNEL_OUT/Module.symvers" ]; then
     MODULE_SYMVERS_LINES="$(wc -l <"$KERNEL_OUT/Module.symvers")"
+    MODULE_SYMVERS_SHA256="$(sha256sum "$KERNEL_OUT/Module.symvers" | awk '{ print $1 }')"
 fi
 
 if [ -f "$KERNEL_OUT/abi_symbollist.raw" ]; then
     ABI_SYMBOLS="$(wc -l <"$KERNEL_OUT/abi_symbollist.raw")"
+    ABI_SYMLIST_SHA256="$(sha256sum "$KERNEL_OUT/abi_symbollist.raw" | awk '{ print $1 }')"
+fi
+
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
+    if [ "$MODULE_SYMVERS_SHA256" != "$STOCK_KMI_EXPECTED_KMI_SHA256" ]; then
+        echo "ERROR: Module.symvers differs from reviewed Tier 3 KMI identity" >&2
+        exit 1
+    fi
+    if [ "$ABI_SYMLIST_SHA256" != "$STOCK_KMI_EXPECTED_ABI_SHA256" ]; then
+        echo "ERROR: ABI allowlist differs from reviewed Tier 3 KMI identity" >&2
+        exit 1
+    fi
 fi
 
 INPUT_SHA256="$(sha256sum "$INPUT_BOOT_IMAGE" | awk '{ print $1 }')"
 INPUT_SIZE="$(stat -c '%s' "$INPUT_BOOT_IMAGE")"
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ] &&
+        [ "$INPUT_SHA256" != "$STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256" ]; then
+    echo "ERROR: pinned stock boot snapshot changed before consumption" >&2
+    exit 1
+fi
 
 echo "Reading stock AVB footer metadata"
 "${AVBTOOL[@]}" info_image --image "$INPUT_BOOT_IMAGE" >"$AVB_INFO_FILE"
@@ -532,6 +820,12 @@ fi
 
 echo "Unpacking stock boot image"
 unpack_bootimg --boot_img "$INPUT_BOOT_IMAGE" --out "$UNPACK_DIR" --format=mkbootimg -0 >"$MKBOOTIMG_ARGS_FILE"
+if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ] &&
+        [ "$(sha256sum "$INPUT_BOOT_IMAGE" | awk '{ print $1 }')" != \
+            "$STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256" ]; then
+    echo "ERROR: pinned stock boot snapshot changed during consumption" >&2
+    exit 1
+fi
 
 declare -a MKBOOTIMG_ARGS=()
 while IFS= read -r -d '' arg; do
@@ -604,7 +898,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
 {
     echo "script=$SCRIPT_DIR/build-nothing-phone-source-kernel-boot-probe.sh"
     echo "label=$LABEL"
-    echo "input_boot_image=$INPUT_BOOT_IMAGE"
+    echo "input_boot_image=$INPUT_BOOT_SOURCE_IMAGE"
     echo "output_dir=$OUT_DIR"
     echo "repo_root=$REPO_ROOT"
     echo "repo_commit=$REPO_COMMIT"
@@ -613,6 +907,10 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "timestamp_utc=$STAMP"
     echo "kernel_base_dir=$KERNEL_BASE_DIR"
     echo "kernel_commit=$KERNEL_COMMIT"
+    echo "kernel_source_archive_sha256=$KERNEL_SOURCE_ARCHIVE_SHA256"
+    echo "stock_kmi_trace_patch_file=${KERNEL_PATCH_FILE:-}"
+    echo "stock_kmi_trace_patch_sha256=$STOCK_KMI_TRACE_PATCH_SHA256"
+    echo "stock_kmi_kernel_source_identity_sha256=$KERNEL_SOURCE_SHA256"
     echo "kernel_worktree=$KERNEL_WORKTREE"
     echo "kernel_out=$KERNEL_OUT"
     echo "kernel_config=$KERNEL_CONFIG"
@@ -632,6 +930,14 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
     echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
+    echo "require_stock_kmi_hardening=$REQUIRE_STOCK_KMI_HARDENING"
+    echo "stock_kmi_expected_kernel_config_sha256=$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256"
+    echo "stock_kmi_expected_kmi_sha256=$STOCK_KMI_EXPECTED_KMI_SHA256"
+    echo "stock_kmi_expected_abi_sha256=$STOCK_KMI_EXPECTED_ABI_SHA256"
+    echo "stock_kmi_expected_compiler_sha256=$STOCK_KMI_EXPECTED_COMPILER_SHA256"
+    echo "stock_kmi_expected_module_signing_cert_sha256=$STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256"
+    echo "stock_kmi_expected_kernel_source_sha256=$STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256"
+    echo "stock_kmi_expected_stock_boot_sha256=$STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256"
     echo "kbuild_build_user=$KERNEL_BUILD_USER"
     echo "kbuild_build_host=$KERNEL_BUILD_HOST"
     echo "kbuild_build_timestamp=$KERNEL_BUILD_TIMESTAMP"
@@ -652,7 +958,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "repo_commit=$REPO_COMMIT"
     echo "repo_dirty=$REPO_DIRTY"
     echo "linux_host_name=$(hostname)"
-    echo "stock_input_image_path=$INPUT_BOOT_IMAGE"
+    echo "stock_input_image_path=$INPUT_BOOT_SOURCE_IMAGE"
     echo "stock_input_sha256=$INPUT_SHA256"
     echo "stock_input_size_bytes=$INPUT_SIZE"
     echo "replacement_kernel_path=$KERNEL_IMAGE"
@@ -663,9 +969,15 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "controlled_source_marker=${PRINFO_MARKER:-}"
     echo "controlled_source_delta=${PRINFO_MARKER:+pr_info marker in start_kernel}"
     echo "kernel_source_commit=$KERNEL_COMMIT"
+    echo "kernel_source_archive_sha256=$KERNEL_SOURCE_ARCHIVE_SHA256"
+    echo "stock_kmi_trace_patch_sha256=$STOCK_KMI_TRACE_PATCH_SHA256"
+    echo "stock_kmi_kernel_source_identity_sha256=$KERNEL_SOURCE_SHA256"
     echo "kernel_source_diff=$KERNEL_SOURCE_DIFF"
     echo "kernel_source_diff_stat=$KERNEL_DIFF_STAT"
     echo "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=$(if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then echo n; else echo preserved; fi)"
+    echo "final_kernel_config_sha256=$FINAL_KERNEL_CONFIG_SHA256"
+    echo "compiler_binary=$COMPILER_BINARY"
+    echo "compiler_binary_sha256=$COMPILER_SHA256"
     echo "system_trusted_keys=${SYSTEM_TRUSTED_KEYS:-}"
     echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
     echo "system_trusted_keys_x509_sha256=$SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
@@ -679,7 +991,9 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
     echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "replacement_kernel_module_symvers_lines=$MODULE_SYMVERS_LINES"
+    echo "replacement_kernel_module_symvers_sha256=$MODULE_SYMVERS_SHA256"
     echo "replacement_kernel_abi_symbols=$ABI_SYMBOLS"
+    echo "replacement_kernel_abi_sha256=$ABI_SYMLIST_SHA256"
     echo "toolchain_version=$TOOLCHAIN_VERSION"
     echo "pahole_version=$PAHOLE_VERSION"
     echo "output_boot_image_path=$OUTPUT_BOOT_IMAGE"

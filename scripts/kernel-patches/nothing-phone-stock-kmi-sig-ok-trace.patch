@@ -1,0 +1,24 @@
+diff --git a/include/trace/events/module.h b/include/trace/events/module.h
+index 6d8e7c4c6f85..b3a83498b21c 100644
+--- a/include/trace/events/module.h
++++ b/include/trace/events/module.h
+@@ -35,15 +35,18 @@ TRACE_EVENT(module_load,
+ 
+ 	TP_STRUCT__entry(
+ 		__field(	unsigned int,	taints		)
++		__field(	bool,		sig_ok		)
+ 		__string(	name,		mod->name	)
+ 	),
+ 
+ 	TP_fast_assign(
+ 		__entry->taints = mod->taints;
++		__entry->sig_ok = module_sig_ok(mod);
+ 		__assign_str(name, mod->name);
+ 	),
+ 
+-	TP_printk("%s %s", __get_str(name), show_module_flags(__entry->taints))
++	TP_printk("%s %s sig_ok=%d", __get_str(name),
++		  show_module_flags(__entry->taints), (int)__entry->sig_ok)
+ );
+ 
+ TRACE_EVENT(module_free,

@@ -2,8 +2,9 @@
 
 <!-- @ref LLP 0138#workstream-a-close-or-pivot-d6 — display experiment packet for the first reset-window attended session -->
 
-**Date:** 2026-07-21 · **Author:** Claude (host-side static analysis; no phone
-run) · **Status:** ready for owner review before the first attended session
+**Date:** 2026-07-21 · **Revised:** 2026-07-23 · **Author:** Claude
+(host-side static analysis; no phone run) · **Status:** display experiment
+ready, blocked behind LLP 0137 item-12 qualification
 
 ## Root cause of `setplane_commit errno=13` (runs 007/010/011/013)
 
@@ -94,10 +95,15 @@ except a new label. Rebuild is mandatory anyway: current `expose-tool.c`
   fast-forwarded to accepted `main` (`4a32952`, `repo_dirty=no`) with both the
   set_master fix and the Workstream B safety gate present. The Workstream B
   items 1–11 gate is met, so the `015` build precondition is satisfied.
-- **Remaining before the session:** build the `015` boot image from
-  clean-main (label `brightness-shell-setmaster-015`, recipe unchanged) and
-  flash it in the attended session on N-CLEAR (its pinned Mac host). The build
-  is deferred to session start to keep the artifact fresh from clean-main.
+- **Remaining before `015`:** complete and review the Nothing-specific
+  stock-KMI admission package described in
+  `stock-kmi-item-12-host-preflight.md`, then pass its attended
+  hardening-qualification run. The host loader and audit compiler do not by
+  themselves make the current 170-module closure audited. Only after that
+  gate passes may the session build the `015` image from clean-main (label
+  `brightness-shell-setmaster-015`, recipe otherwise unchanged) and run it on
+  N-CLEAR. The builder mechanically rejects a write-capable/D6 payload unless
+  the supplied manifest is creditable.
 
 ## Experiment packet: `brightness-shell-setmaster-015`
 
@@ -113,8 +119,10 @@ Per LLP 0138 §Experiment budget this consumes **display slot 1 of 3**.
   from the primer request on equal footing.
 - **One meaningful factor varied:** DRM master ownership of the shell fd
   (request shape already matched by 014's brightness bridge).
-- **Artifacts:** rebuild `bootimg-d6-clear-rm69260-keyboard-shell-sgm-metadata-rootfs-brightness-shell-setmaster-015`
-  from clean `main` on the Nothing builder (record `boot_img_sha256`,
+- **Artifacts:** after item 12 passes, rebuild
+  `bootimg-d6-clear-rm69260-keyboard-shell-sgm-metadata-rootfs-brightness-shell-setmaster-015`
+  from clean `main` on the Nothing builder using the reviewed creditable
+  manifest (record `boot_img_sha256`,
   `payload_tool_sha256`, `payload_rc_sha256`, `source_tool_sha256`,
   `repo_commit`, `repo_dirty=no`); recipe unchanged except label; kernel
   unchanged (`replacement_kernel_sha256`
@@ -142,8 +150,10 @@ Per LLP 0138 §Experiment budget this consumes **display slot 1 of 3**.
 - **Session ordering:** per the acceptance record's owner sequencing note,
   the session first runs the Workstream B item-12 hardening-qualification
   validation; 015 proceeds in the same session only after that gate passes.
-  The write-capable-payload freeze applies until Workstream B items 1–11 are
-  implemented and tested — 015's rebuild must occur after that gate.
+  Workstream B items 1–11 are implemented and tested; item 12 is now the
+  remaining module-admission gate. Qualification evidence must cover the
+  exact kernel, slot, boot chain, firmware, parameters, autoload seal,
+  taint, reset/safe-halt behavior, and both independent pre-UFS sinks.
 - **Decision changed:** proof (a) converts the reset's Workstream A to
   integrated D6 revalidation + reproduction planning; proof (b)/disproof
   routes the remaining budget (slots 2–3) at the true video-kickoff

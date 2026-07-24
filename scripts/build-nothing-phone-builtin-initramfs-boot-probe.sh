@@ -86,25 +86,14 @@ Important optional environment:
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
   STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS
                             Optional pre-payload USB-control settle window. Defaults to 0.
-  VENDOR_MODULES_DIR        Stock vendor ramdisk /lib/modules directory.
-  VENDOR_MODULE_LOAD_LIST   Module load list to embed. Defaults to VENDOR_MODULES_DIR/modules.load.
-  VENDOR_MODULE_EXPAND_DEPS Set to 1 to embed a modules.dep-expanded dependency-first load list.
-  VENDOR_MODULE_EXTRA_LOAD_ENTRIES
-                            Optional newline-separated module requests appended before dependency expansion.
-  EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE
-                            Optional newline-separated list of non-vendor .ko paths to copy into the initramfs.
-  EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR
-                            Directory containing modules listed by EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE.
-  EXPOSE_INIT_EXTRA_MODULE_BASE_DIR
-                            Absolute initramfs path for extra modules. Defaults to /expose-extra-modules.
-  EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES
-                            Optional newline-separated load entries for extra modules, appended after vendor modules.
-  EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE
-                            Optional newline-separated list of firmware blobs to copy into the initramfs.
-  EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR
-                            Directory containing files listed by EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE.
-  EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR
-                            Absolute initramfs path for extra firmware. Defaults to /lib/firmware.
+  STOCK_KMI_AUDIT_SPEC      Required when module loading is enabled. Multi-root
+                            audit/allowlist input for tools/stock-kmi-check.
+  STOCK_KMI_BUILD_MODE      qualification or creditable. Creditable rejects
+                            pending necessity or evidence-sink proof.
+                            Qualification requires the minimal poll-no-handoff
+                            recovery profile and forbids payload/control paths.
+                            Tier 3 also requires explicit /dev setup and pmsg
+                            evidence so /dev/pmsg0 exists before insertion.
   EXPOSE_D6_ROOTFS_BUNDLE_DIR
                             Optional host-side D6 rootfs bundle to embed at
                             /expose-d6-rootfs. Accepts a bundle root containing
@@ -112,14 +101,13 @@ Important optional environment:
   EXPOSE_D6_ROOTFS_SOURCE_DIR
                             Optional direct source directory for /expose-d6-rootfs.
                             Mutually exclusive with EXPOSE_D6_ROOTFS_BUNDLE_DIR.
-  STAGE0_MODULE_LOAD_PASSES  Module load-list retry passes. Defaults to 4.
   STAGE0_DWELL_SECONDS      Dwell/poll duration. Defaults to 20 for no-handoff stage0, 3 for handoff stage0, and 10 for poll handoff.
   KERNEL_BASE_DIR          Android common kernel checkout.
   KERNEL_CONFIG            Seed kernel .config.
   ABI_SYMLIST              abi_symbollist.raw copied beside .config.
   CLANG_DIR                Android clang prebuilt root for kernel build.
   SYSTEM_TRUSTED_KEYS      Optional stock module-signing PEM.
-  DISABLE_MODULE_SIG_PROTECT Defaults to 1 for the diagnostic silver lane.
+  DISABLE_MODULE_SIG_PROTECT Defaults to 0. Tier 3 module loading forbids 1.
   BOOT_CMDLINE_APPEND      Defaults to rdinit/init selection for /expose-init.
 
 The script only builds an image. Run scripts/run-nothing-phone-boot-probe.sh
@@ -148,118 +136,6 @@ require_dir() {
     fi
 }
 
-normalize_module_list() {
-    awk '
-        {
-            sub(/#.*/, "")
-            gsub(/^[ \t]+|[ \t]+$/, "")
-            if ($0 != "") {
-                sub(/^\/lib\/modules\//, "")
-                print
-            }
-        }
-    ' "$1"
-}
-
-expand_module_load_list() {
-    local request_list="$1"
-    local modules_dep="$2"
-    local output_list="$3"
-
-    # @ref LLP 0120#d3-display-up-per-lane - dependency expansion must preserve msm_drm's DSI panel module parameter.
-    awk '
-        function trim(value) {
-            sub(/#.*/, "", value)
-            gsub(/^[ \t]+|[ \t]+$/, "", value)
-            return value
-        }
-
-        function normalize(value) {
-            value = trim(value)
-            sub(/^\/lib\/modules\//, "", value)
-            sub(/^\.\//, "", value)
-            return value
-        }
-
-        function module_name(value, parts) {
-            value = normalize(value)
-            split(value, parts, /[ \t]+/)
-            return parts[1]
-        }
-
-        function module_options(value, copy) {
-            copy = normalize(value)
-            if (copy !~ /[ \t]/) {
-                return ""
-            }
-            sub(/^[^ \t]+[ \t]*/, "", copy)
-            return copy
-        }
-
-        function visit(module, dep_count, i, dep, dep_parts) {
-            module = module_name(module)
-            if (module == "" || state[module] == 2) {
-                return
-            }
-            if (state[module] == 1) {
-                return
-            }
-
-            state[module] = 1
-            dep_count = split(deps[module], dep_parts, " ")
-            for (i = 1; i <= dep_count; i++) {
-                dep = normalize(dep_parts[i])
-                if (dep != "") {
-                    visit(dep)
-                }
-            }
-            state[module] = 2
-            if (request_options[module] != "") {
-                print module " " request_options[module]
-            } else {
-                print module
-            }
-        }
-
-        FNR == NR {
-            entry = normalize($0)
-            module = module_name(entry)
-            if (module != "") {
-                requests[++request_count] = module
-                request_options[module] = module_options(entry)
-            }
-            next
-        }
-
-        {
-            line = $0
-            sub(/#.*/, "", line)
-            colon = index(line, ":")
-            if (colon == 0) {
-                next
-            }
-
-            module = module_name(substr(line, 1, colon - 1))
-            dep_line = substr(line, colon + 1)
-            dep_count = split(dep_line, raw_deps, /[ \t]+/)
-            dep_list = ""
-            for (i = 1; i <= dep_count; i++) {
-                dep = module_name(raw_deps[i])
-                if (dep != "") {
-                    dep_list = dep_list " " dep
-                }
-            }
-            deps[module] = dep_list
-        }
-
-        END {
-            for (i = 1; i <= request_count; i++) {
-                visit(requests[i])
-            }
-        }
-    ' "$request_list" "$modules_dep" >"$output_list"
-}
-
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
     usage
     exit 0
@@ -271,6 +147,7 @@ if [ "$#" -ne 0 ]; then
 fi
 
 require_command file
+require_command chmod
 require_command cp
 require_command find
 require_command install
@@ -280,9 +157,17 @@ require_command realpath
 require_command rm
 require_command sha256sum
 require_command stat
+require_command python3
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || { cd "$SCRIPT_DIR/.." && pwd; })"
+EXPOSE_REPO_COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null || true)"
+if [ -n "$EXPOSE_REPO_COMMIT" ] &&
+        [ -z "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=normal 2>/dev/null)" ]; then
+    EXPOSE_REPO_DIRTY="no"
+else
+    EXPOSE_REPO_DIRTY="yes"
+fi
 EXPOSE_BUILD_ROOT="${EXPOSE_BUILD_ROOT:-$HOME/expose-build}"
 LABEL="${LABEL:-bootimg-builtin-native-initramfs-001-silver}"
 PROBE_TAG="${PROBE_TAG:-builtin-native-initramfs-001}"
@@ -291,6 +176,7 @@ OUTPUT_DIR="${OUTPUT_DIR:-$EXPOSE_BUILD_ROOT/probes/nothing-4a-pro/$LABEL}"
 INITRAMFS_ROOT="${INITRAMFS_ROOT:-$EXPOSE_BUILD_ROOT/initramfs/nothing-$LABEL/root}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 NATIVE_INIT_SOURCE="${NATIVE_INIT_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/expose-init.c}"
+PROJECT_NATIVE_INIT_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/expose-init.c"
 NATIVE_INIT_OBSERVE_PRIVATE_FS="${NATIVE_INIT_OBSERVE_PRIVATE_FS:-0}"
 NATIVE_INIT_STAGE0_DWELL="${NATIVE_INIT_STAGE0_DWELL:-0}"
 NATIVE_INIT_STAGE0_DWELL_HANDOFF="${NATIVE_INIT_STAGE0_DWELL_HANDOFF:-0}"
@@ -327,7 +213,8 @@ STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS="${STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS:-
 STAGE0_PAYLOAD_SOURCE_DIR="$REPO_ROOT/src/phase0/nothing-builtin-init/payload"
 STAGE0_PAYLOAD_TOOL_SOURCE="$STAGE0_PAYLOAD_SOURCE_DIR/expose-tool.c"
 STAGE0_PAYLOAD_RC="${STAGE0_PAYLOAD_RC:-$STAGE0_PAYLOAD_SOURCE_DIR/expose-rc}"
-STAGE0_MODULE_LOAD_PASSES="${STAGE0_MODULE_LOAD_PASSES:-4}"
+STOCK_KMI_AUDIT_SPEC="${STOCK_KMI_AUDIT_SPEC:-}"
+STOCK_KMI_BUILD_MODE="${STOCK_KMI_BUILD_MODE:-qualification}"
 if [ -z "${STAGE0_DWELL_SECONDS+x}" ]; then
     if [ "$NATIVE_INIT_STAGE0_POLL_HANDOFF" = "1" ] || [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ]; then
         STAGE0_DWELL_SECONDS=10
@@ -345,8 +232,11 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ] && [ "$NATIVE_INIT_STAGE0_CONTROL_PLA
     echo "ERROR: NATIVE_INIT_STAGE0_PAYLOAD requires NATIVE_INIT_STAGE0_CONTROL_PLANE=1" >&2
     exit 1
 fi
-if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] && [ "$NATIVE_INIT_STAGE0_PAYLOAD" != "1" ]; then
-    echo "ERROR: NATIVE_INIT_STAGE0_POLL_NO_HANDOFF requires NATIVE_INIT_STAGE0_PAYLOAD=1" >&2
+if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] &&
+        [ "$NATIVE_INIT_STAGE0_PAYLOAD" != "1" ] &&
+        ! { [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ] &&
+            [ "$STOCK_KMI_BUILD_MODE" = "qualification" ]; }; then
+    echo "ERROR: NATIVE_INIT_STAGE0_POLL_NO_HANDOFF requires a payload except in the stock-KMI qualification profile" >&2
     exit 1
 fi
 if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] && [ "$NATIVE_INIT_STAGE0_DURABLE_EVIDENCE" != "1" ]; then
@@ -471,17 +361,6 @@ if [ "$NATIVE_INIT_STAGE0_DATA_MARKER" = "1" ]; then
 fi
 
 KERNEL_BASE_DIR="${KERNEL_BASE_DIR:-$EXPOSE_BUILD_ROOT/kernel/android-common-6.6-2025-07_r10}"
-VENDOR_MODULES_DIR="${VENDOR_MODULES_DIR:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/unpacked/_peek_vendor/lib/modules}"
-VENDOR_MODULE_LOAD_LIST="${VENDOR_MODULE_LOAD_LIST:-$VENDOR_MODULES_DIR/modules.load}"
-VENDOR_MODULE_EXPAND_DEPS="${VENDOR_MODULE_EXPAND_DEPS:-0}"
-VENDOR_MODULE_EXTRA_LOAD_ENTRIES="${VENDOR_MODULE_EXTRA_LOAD_ENTRIES:-}"
-EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
-EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
-EXPOSE_INIT_EXTRA_MODULE_BASE_DIR="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
-EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES="${EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES:-}"
-EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
-EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
-EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
 EXPOSE_D6_ROOTFS_BUNDLE_DIR="${EXPOSE_D6_ROOTFS_BUNDLE_DIR:-}"
 EXPOSE_D6_ROOTFS_SOURCE_DIR="${EXPOSE_D6_ROOTFS_SOURCE_DIR:-}"
 KERNEL_COMMIT="${KERNEL_COMMIT:-3637f4904cf55eb3e7eccb9d747d754a4e199740}"
@@ -489,7 +368,7 @@ KERNEL_CONFIG="${KERNEL_CONFIG:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6
 ABI_SYMLIST="${ABI_SYMLIST:-$EXPOSE_BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-bootimg-buildhost-marker-001/abi_symbollist.raw}"
 CLANG_DIR="${CLANG_DIR:-$EXPOSE_BUILD_ROOT/prebuilts/clang/host/linux-x86/clang-prebuilts-11368308/clang-r510928}"
 SYSTEM_TRUSTED_KEYS="${SYSTEM_TRUSTED_KEYS:-$EXPOSE_BUILD_ROOT/firmware/nothing-4a-pro/module-signing-certs/from-stock-kernel/cert-00-020a9b00.pem}"
-DISABLE_MODULE_SIG_PROTECT="${DISABLE_MODULE_SIG_PROTECT:-1}"
+DISABLE_MODULE_SIG_PROTECT="${DISABLE_MODULE_SIG_PROTECT:-0}"
 KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-kleaf}"
 KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-expose-builtin-native}"
 KBUILD_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Sat Aug 16 00:04:49 UTC 2025}"
@@ -524,51 +403,101 @@ if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     require_file "$SYSTEM_TRUSTED_KEYS"
 fi
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
-    require_dir "$VENDOR_MODULES_DIR"
-    require_file "$VENDOR_MODULE_LOAD_LIST"
-    if [ "$VENDOR_MODULE_EXPAND_DEPS" = "1" ]; then
-        require_file "$VENDOR_MODULES_DIR/modules.dep"
-    fi
-fi
-if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ]; then
-    if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" != "1" ]; then
-        echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_* requires NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES=1" >&2
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — a plain modules.load or
+    # warning-shrunk dependency closure is never authority for Tier 3.
+    project_native_init_realpath="$(realpath "$PROJECT_NATIVE_INIT_SOURCE")"
+    selected_native_init_realpath="$(realpath "$NATIVE_INIT_SOURCE")"
+    if [ "$selected_native_init_realpath" != "$project_native_init_realpath" ]; then
+        echo "ERROR: Tier 3 module loading requires the repository's canonical expose-init.c" >&2
         exit 1
     fi
-    if [ -z "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ] || [ -z "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ]; then
-        echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE and EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR must be set together." >&2
+    NATIVE_INIT_SOURCE="$project_native_init_realpath"
+    if ! printf '%s\n' "$EXPOSE_REPO_COMMIT" |
+            grep -Eq '^[0-9a-f]{40,64}$'; then
+        echo "ERROR: Tier 3 module loading requires an exact Expose repository commit" >&2
         exit 1
     fi
-    require_file "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
-    require_dir "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR"
-    if [ -z "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" ]; then
-        EXPOSE_INIT_EXTRA_MODULE_BASE_DIR=/expose-extra-modules
+    if [ -z "$STOCK_KMI_AUDIT_SPEC" ]; then
+        echo "ERROR: module loading requires STOCK_KMI_AUDIT_SPEC; legacy modules.load packaging is non-creditable" >&2
+        exit 1
     fi
-    case "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" in
-        /*) ;;
+    require_file "$STOCK_KMI_AUDIT_SPEC"
+    case "$STOCK_KMI_BUILD_MODE" in
+        qualification|creditable) ;;
         *)
-            echo "ERROR: EXPOSE_INIT_EXTRA_MODULE_BASE_DIR must be absolute." >&2
+            echo "ERROR: STOCK_KMI_BUILD_MODE must be qualification or creditable" >&2
             exit 1
             ;;
     esac
-fi
-if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] || [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" ]; then
-    if [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ] || [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" ]; then
-        echo "ERROR: EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE and EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR must be set together." >&2
+    if [ "$STOCK_KMI_BUILD_MODE" = "creditable" ] &&
+            [ "$EXPOSE_REPO_DIRTY" != "no" ]; then
+        echo "ERROR: a creditable Tier 3 build requires a clean Expose repository" >&2
         exit 1
     fi
-    require_file "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
-    require_dir "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR"
-    if [ -z "$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR" ]; then
-        EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR=/lib/firmware
+    if [ "$DISABLE_MODULE_SIG_PROTECT" != "0" ]; then
+        echo "ERROR: Tier 3 module loading requires DISABLE_MODULE_SIG_PROTECT=0" >&2
+        exit 1
     fi
-    case "$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR" in
-        /*) ;;
-        *)
-            echo "ERROR: EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR must be absolute." >&2
+    stock_kmi_execution_mode_count=0
+    for stock_kmi_execution_mode in \
+        "$NATIVE_INIT_STAGE0_DWELL_HANDOFF" \
+        "$NATIVE_INIT_STAGE0_POLL_HANDOFF" \
+        "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF"; do
+        if [ "$stock_kmi_execution_mode" = "1" ]; then
+            stock_kmi_execution_mode_count=$((stock_kmi_execution_mode_count + 1))
+        fi
+    done
+    if [ "$stock_kmi_execution_mode_count" -ne 1 ] ||
+            [ "$NATIVE_INIT_STAGE0_DWELL" = "1" ]; then
+        echo "ERROR: module loading requires exactly one loader-invoking mode: dwell-handoff, poll-handoff, or poll-no-handoff" >&2
+        exit 1
+    fi
+    if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" != "1" ] ||
+            [ "$NATIVE_INIT_STAGE0_PMSG_EVIDENCE" != "1" ]; then
+        echo "ERROR: Tier 3 module loading requires explicit /dev and pmsg node setup" >&2
+        exit 1
+    fi
+    if [ "$STOCK_KMI_BUILD_MODE" = "qualification" ]; then
+        # @ref LLP 0137#stock-kmi-kernel-module-contract — qualification is a
+        # dedicated no-handoff loader/recovery image. It cannot continue from
+        # credited modules into a payload, storage, driver poke, or handoff.
+        if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" != "1" ] ||
+                [ "$NATIVE_INIT_STAGE0_EXIT_BOOTLOADER" != "1" ]; then
+            echo "ERROR: stock-KMI qualification requires poll-no-handoff with a bootloader exit" >&2
             exit 1
-            ;;
-    esac
+        fi
+        for stock_kmi_forbidden_flag in \
+            NATIVE_INIT_OBSERVE_PRIVATE_FS \
+            NATIVE_INIT_STAGE0_DWELL \
+            NATIVE_INIT_STAGE0_DWELL_HANDOFF \
+            NATIVE_INIT_STAGE0_POLL_HANDOFF \
+            NATIVE_INIT_STAGE0_DATA_MARKER \
+            NATIVE_INIT_STAGE0_STORAGE_PROBE \
+            NATIVE_INIT_STAGE0_CONTROL_PLANE \
+            NATIVE_INIT_STAGE0_USB_CONTROL \
+            NATIVE_INIT_STAGE0_USB_CONTROL_BIND \
+            NATIVE_INIT_STAGE0_USB_GADGET_NCM \
+            NATIVE_INIT_STAGE0_USB_GADGET_HID \
+            NATIVE_INIT_STAGE0_USB_ROLE_FORCE \
+            NATIVE_INIT_STAGE0_USB_DRIVER_DIAG \
+            NATIVE_INIT_STAGE0_USB_DRIVER_BIND \
+            NATIVE_INIT_STAGE0_DISPLAY_DRIVER_DIAG \
+            NATIVE_INIT_STAGE0_DISPLAY_SUPPLIER_BIND_DIAG \
+            NATIVE_INIT_STAGE0_PRE_KEYBOARD_STATUS \
+            NATIVE_INIT_STAGE0_PAYLOAD; do
+            if [ "${!stock_kmi_forbidden_flag}" != "0" ]; then
+                echo "ERROR: stock-KMI qualification forbids $stock_kmi_forbidden_flag" >&2
+                exit 1
+            fi
+        done
+        if [ "${NATIVE_INIT_STAGE0_BOOT_PROP_MARKER:-0}" != "0" ] ||
+                [ "${NATIVE_INIT_BOOT_PROP_MARKER:-0}" != "0" ] ||
+                [ -n "$EXPOSE_D6_ROOTFS_BUNDLE_DIR" ] ||
+                [ -n "$EXPOSE_D6_ROOTFS_SOURCE_DIR" ]; then
+            echo "ERROR: stock-KMI qualification forbids boot-property and D6/rootfs write paths" >&2
+            exit 1
+        fi
+    fi
 fi
 if [ -n "$EXPOSE_D6_ROOTFS_BUNDLE_DIR" ] && [ -n "$EXPOSE_D6_ROOTFS_SOURCE_DIR" ]; then
     echo "ERROR: Set only one of EXPOSE_D6_ROOTFS_BUNDLE_DIR or EXPOSE_D6_ROOTFS_SOURCE_DIR." >&2
@@ -579,28 +508,7 @@ EXPOSE_BUILD_ROOT="$(realpath "$EXPOSE_BUILD_ROOT")"
 OUTPUT_DIR="$(realpath -m "$OUTPUT_DIR")"
 INITRAMFS_ROOT="$(realpath -m "$INITRAMFS_ROOT")"
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
-    VENDOR_MODULES_DIR="$(realpath "$VENDOR_MODULES_DIR")"
-    VENDOR_MODULE_LOAD_LIST="$(realpath "$VENDOR_MODULE_LOAD_LIST")"
-fi
-if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
-    EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE="$(
-        cd "$(dirname "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE")" &&
-            printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE")"
-    )"
-    EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR="$(
-        cd "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" &&
-            pwd
-    )"
-fi
-if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
-    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE="$(
-        cd "$(dirname "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE")" &&
-            printf '%s/%s\n' "$(pwd)" "$(basename "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE")"
-    )"
-    EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR="$(
-        cd "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR" &&
-            pwd
-    )"
+    STOCK_KMI_AUDIT_SPEC="$(realpath "$STOCK_KMI_AUDIT_SPEC")"
 fi
 if [ -n "$EXPOSE_D6_ROOTFS_BUNDLE_DIR" ]; then
     require_dir "$EXPOSE_D6_ROOTFS_BUNDLE_DIR"
@@ -634,6 +542,789 @@ case "$INITRAMFS_ROOT" in
 esac
 
 mkdir -p "$OUTPUT_DIR" "$NATIVE_INIT_BUILD_DIR" "$STAGE0_PAYLOAD_BUILD_DIR"
+
+STOCK_KMI_BUILD_DIR="$OUTPUT_DIR/stock-kmi"
+STOCK_KMI_RUNTIME_MANIFEST="$STOCK_KMI_BUILD_DIR/runtime.manifest"
+STOCK_KMI_COPY_PLAN="$STOCK_KMI_BUILD_DIR/copy-plan.tsv"
+STOCK_KMI_BUILD_ENV="$STOCK_KMI_BUILD_DIR/build.env"
+STOCK_KMI_AUDIT_REPORT="$STOCK_KMI_BUILD_DIR/audit-report.json"
+STOCK_KMI_MANIFEST_SHA256=""
+STOCK_KMI_COPY_PLAN_SHA256=""
+STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256=""
+STOCK_KMI_EXPECTED_KMI_SHA256=""
+STOCK_KMI_EXPECTED_ABI_SHA256=""
+STOCK_KMI_EXPECTED_COMPILER_SHA256=""
+STOCK_KMI_COMPILER=""
+STOCK_KMI_STOCK_BUILD=""
+STOCK_KMI_KERNEL_SOURCE_SHA256=""
+STOCK_KMI_BOOT_CHAIN_SHA256=""
+STOCK_KMI_STOCK_BOOT_IMAGE_SHA256=""
+STOCK_KMI_MODULE_SIGNING_CERT_SHA256=""
+STOCK_KMI_EMERGENCY_SINK0_KIND=""
+STOCK_KMI_EMERGENCY_SINK0_PATH=""
+STOCK_KMI_EMERGENCY_SINK1_KIND=""
+STOCK_KMI_EMERGENCY_SINK1_PATH=""
+STOCK_KMI_EMERGENCY_SINK1_MAJOR=""
+STOCK_KMI_EMERGENCY_SINK1_MINOR=""
+STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256=""
+STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256=""
+STOCK_KMI_MAX_ARTIFACT_BYTES=$((128 * 1024 * 1024))
+STOCK_KMI_BUILD_ENV_RECORDS=17
+STOCK_KMI_EXPECTED_COPY_COUNT=0
+
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
+    echo "Compiling the stock-KMI audit and runtime manifest"
+    python3 "$REPO_ROOT/tools/stock-kmi-check/stock_kmi_check.py" compile \
+        --spec "$STOCK_KMI_AUDIT_SPEC" \
+        --mode "$STOCK_KMI_BUILD_MODE" \
+        --output-dir "$STOCK_KMI_BUILD_DIR"
+    require_file "$STOCK_KMI_RUNTIME_MANIFEST"
+    require_file "$STOCK_KMI_COPY_PLAN"
+    require_file "$STOCK_KMI_BUILD_ENV"
+    require_file "$STOCK_KMI_AUDIT_REPORT"
+
+    # build.env is data, not shell. Accept only the fixed key set and values
+    # which cannot contain shell metacharacters before assigning them.
+    stock_kmi_env_seen="|"
+    stock_kmi_env_count=0
+    while IFS= read -r stock_kmi_env_line || [ -n "$stock_kmi_env_line" ]; do
+        stock_kmi_env_key="${stock_kmi_env_line%%=*}"
+        stock_kmi_env_value="${stock_kmi_env_line#*=}"
+        if [ "$stock_kmi_env_key" = "$stock_kmi_env_line" ] ||
+                ! printf '%s\n' "$stock_kmi_env_key" |
+                    grep -Eq '^[A-Z][A-Z0-9_]*$' ||
+                ! printf '%s\n' "$stock_kmi_env_value" |
+                    grep -Eq '^[A-Za-z0-9_./:-]+$'; then
+            echo "ERROR: malformed stock-KMI build.env record" >&2
+            exit 1
+        fi
+        case "$stock_kmi_env_seen" in
+            *"|$stock_kmi_env_key|"*)
+                echo "ERROR: duplicate key in stock-KMI build.env: $stock_kmi_env_key" >&2
+                exit 1
+                ;;
+        esac
+        case "$stock_kmi_env_key" in
+            STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256)
+                STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EXPECTED_KMI_SHA256)
+                STOCK_KMI_EXPECTED_KMI_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EXPECTED_ABI_SHA256)
+                STOCK_KMI_EXPECTED_ABI_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EXPECTED_COMPILER_SHA256)
+                STOCK_KMI_EXPECTED_COMPILER_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_COMPILER)
+                STOCK_KMI_COMPILER="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_STOCK_BUILD)
+                STOCK_KMI_STOCK_BUILD="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_KERNEL_SOURCE_SHA256)
+                STOCK_KMI_KERNEL_SOURCE_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_BOOT_CHAIN_SHA256)
+                STOCK_KMI_BOOT_CHAIN_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_MODULE_SIGNING_CERT_SHA256)
+                STOCK_KMI_MODULE_SIGNING_CERT_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK0_KIND)
+                STOCK_KMI_EMERGENCY_SINK0_KIND="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK0_PATH)
+                STOCK_KMI_EMERGENCY_SINK0_PATH="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK1_KIND)
+                STOCK_KMI_EMERGENCY_SINK1_KIND="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK1_PATH)
+                STOCK_KMI_EMERGENCY_SINK1_PATH="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK1_MAJOR)
+                STOCK_KMI_EMERGENCY_SINK1_MAJOR="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK1_MINOR)
+                STOCK_KMI_EMERGENCY_SINK1_MINOR="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256)
+                STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256="$stock_kmi_env_value"
+                ;;
+            STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256)
+                STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256="$stock_kmi_env_value"
+                ;;
+            *)
+                echo "ERROR: unexpected key in stock-KMI build.env: $stock_kmi_env_key" >&2
+                exit 1
+                ;;
+        esac
+        stock_kmi_env_seen="${stock_kmi_env_seen}${stock_kmi_env_key}|"
+        stock_kmi_env_count=$((stock_kmi_env_count + 1))
+    done <"$STOCK_KMI_BUILD_ENV"
+
+    if [ "$stock_kmi_env_count" -ne "$STOCK_KMI_BUILD_ENV_RECORDS" ]; then
+        echo "ERROR: stock-KMI build.env must contain exactly $STOCK_KMI_BUILD_ENV_RECORDS records" >&2
+        exit 1
+    fi
+    for stock_kmi_required_value in \
+        "$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256" \
+        "$STOCK_KMI_EXPECTED_KMI_SHA256" \
+        "$STOCK_KMI_EXPECTED_ABI_SHA256" \
+        "$STOCK_KMI_EXPECTED_COMPILER_SHA256" \
+        "$STOCK_KMI_COMPILER" \
+        "$STOCK_KMI_STOCK_BUILD" \
+        "$STOCK_KMI_KERNEL_SOURCE_SHA256" \
+        "$STOCK_KMI_BOOT_CHAIN_SHA256" \
+        "$STOCK_KMI_MODULE_SIGNING_CERT_SHA256" \
+        "$STOCK_KMI_EMERGENCY_SINK0_KIND" \
+        "$STOCK_KMI_EMERGENCY_SINK0_PATH" \
+        "$STOCK_KMI_EMERGENCY_SINK1_KIND" \
+        "$STOCK_KMI_EMERGENCY_SINK1_PATH" \
+        "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" \
+        "$STOCK_KMI_EMERGENCY_SINK1_MINOR" \
+        "$STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256" \
+        "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256"; do
+        if [ -z "$stock_kmi_required_value" ]; then
+            echo "ERROR: stock-KMI compiler omitted a required build.env value" >&2
+            exit 1
+        fi
+    done
+    for stock_kmi_sha256_pin in \
+        "$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256" \
+        "$STOCK_KMI_EXPECTED_KMI_SHA256" \
+        "$STOCK_KMI_EXPECTED_ABI_SHA256" \
+        "$STOCK_KMI_EXPECTED_COMPILER_SHA256" \
+        "$STOCK_KMI_KERNEL_SOURCE_SHA256" \
+        "$STOCK_KMI_BOOT_CHAIN_SHA256" \
+        "$STOCK_KMI_MODULE_SIGNING_CERT_SHA256"; do
+        if ! printf '%s\n' "$stock_kmi_sha256_pin" |
+                grep -Eq '^[0-9a-f]{64}$'; then
+            echo "ERROR: stock-KMI build.env contains a non-canonical SHA-256 pin" >&2
+            exit 1
+        fi
+    done
+    if [ "$STOCK_KMI_EMERGENCY_SINK0_KIND" != "pmsg" ] ||
+            [ "$STOCK_KMI_EMERGENCY_SINK0_PATH" != "/dev/pmsg0" ]; then
+        echo "ERROR: Tier 3 sink 0 must be pmsg at /dev/pmsg0 for pre-insertion evidence" >&2
+        exit 1
+    fi
+    case "$STOCK_KMI_EMERGENCY_SINK1_KIND" in
+        boot_record|reserved_memory) ;;
+        *)
+            echo "ERROR: Tier 3 sink 1 must use a reviewed pre-transaction sink kind" >&2
+            exit 1
+            ;;
+    esac
+    if [ "$STOCK_KMI_EMERGENCY_SINK1_PATH" = "$STOCK_KMI_EMERGENCY_SINK0_PATH" ]; then
+        echo "ERROR: Tier 3 sink 1 must be independent of pmsg" >&2
+        exit 1
+    fi
+    case "$STOCK_KMI_EMERGENCY_SINK1_PATH" in
+        /dev/*)
+            stock_kmi_sink1_node_name="${STOCK_KMI_EMERGENCY_SINK1_PATH#/dev/}"
+            if [ -z "$stock_kmi_sink1_node_name" ] ||
+                    [ "${stock_kmi_sink1_node_name#*/}" != "$stock_kmi_sink1_node_name" ]; then
+                echo "ERROR: Tier 3 sink 1 must be a direct /dev character node" >&2
+                exit 1
+            fi
+            ;;
+        *)
+            echo "ERROR: Tier 3 sink 1 provisioning requires a direct /dev character node" >&2
+            exit 1
+            ;;
+    esac
+    for stock_kmi_sink1_device_number in \
+        "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" \
+        "$STOCK_KMI_EMERGENCY_SINK1_MINOR"; do
+        if ! printf '%s\n' "$stock_kmi_sink1_device_number" |
+                grep -Eq '^(0|[1-9][0-9]*)$' ||
+                [ "$stock_kmi_sink1_device_number" -gt 1048575 ]; then
+            echo "ERROR: Tier 3 sink 1 requires canonical reviewed major/minor numbers" >&2
+            exit 1
+        fi
+    done
+    if [ "$STOCK_KMI_EMERGENCY_SINK1_MAJOR" -eq 0 ]; then
+        echo "ERROR: Tier 3 sink 1 cannot use reserved character-device major 0" >&2
+        exit 1
+    fi
+    if ! printf '%s\n' "$STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256" |
+            grep -Eq '^[0-9a-f]{64}$'; then
+        echo "ERROR: Tier 3 sink 1 has a non-canonical sysfs identity digest" >&2
+        exit 1
+    fi
+    if [ "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" != "pending" ] &&
+            ! printf '%s\n' "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" |
+                grep -Eq '^[0-9a-f]{64}$'; then
+        echo "ERROR: Tier 3 sink 1 has a non-canonical provisioning proof" >&2
+        exit 1
+    fi
+    if [ "$STOCK_KMI_BUILD_MODE" = "creditable" ] &&
+            [ "$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256" = "pending" ]; then
+        echo "ERROR: creditable Tier 3 packaging requires proven sink 1 provisioning" >&2
+        exit 1
+    fi
+    STOCK_KMI_MANIFEST_SHA256="$(
+        sha256sum "$STOCK_KMI_RUNTIME_MANIFEST" | awk '{ print $1 }'
+    )"
+    if [ "$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{ print $1 }')" != "$STOCK_KMI_MODULE_SIGNING_CERT_SHA256" ]; then
+        echo "ERROR: configured stock trusted-key bundle differs from the audit" >&2
+        exit 1
+    fi
+
+    # Revalidate the compiler handoff as an untrusted serialization boundary.
+    # This binds build.env (including stock-build and boot-chain pins), the
+    # canonical runtime manifest, copy plan, report, and original audit spec.
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — packaging must stage the
+    # exact audited union, with no prefix confusion, duplicate, or oversized
+    # artifact accepted between audit compilation and initramfs construction.
+    STOCK_KMI_COPY_PLAN_SHA256="$(
+        sha256sum "$STOCK_KMI_COPY_PLAN" | awk '{ print $1 }'
+    )"
+    stock_kmi_handoff_summary="$(
+        python3 - \
+            "$STOCK_KMI_RUNTIME_MANIFEST" \
+            "$STOCK_KMI_COPY_PLAN" \
+            "$STOCK_KMI_BUILD_ENV" \
+            "$STOCK_KMI_AUDIT_REPORT" \
+            "$STOCK_KMI_AUDIT_SPEC" \
+            "$STOCK_KMI_BUILD_MODE" \
+            "$STOCK_KMI_MAX_ARTIFACT_BYTES" \
+            "$STOCK_BOOT_IMAGE" <<'PY'
+import hashlib
+import json
+import os
+import re
+import stat
+import sys
+from pathlib import Path, PurePosixPath
+
+manifest_path = Path(sys.argv[1])
+plan_path = Path(sys.argv[2])
+env_path = Path(sys.argv[3])
+report_path = Path(sys.argv[4])
+spec_path = Path(sys.argv[5])
+expected_mode = sys.argv[6]
+max_artifact_bytes = int(sys.argv[7])
+stock_boot_path = Path(sys.argv[8])
+sha_re = re.compile(r"[0-9a-f]{64}")
+hex_re = re.compile(r"(?:[0-9a-f]{2})*")
+env_keys = {
+    "STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256",
+    "STOCK_KMI_EXPECTED_KMI_SHA256",
+    "STOCK_KMI_EXPECTED_ABI_SHA256",
+    "STOCK_KMI_EXPECTED_COMPILER_SHA256",
+    "STOCK_KMI_COMPILER",
+    "STOCK_KMI_STOCK_BUILD",
+    "STOCK_KMI_KERNEL_SOURCE_SHA256",
+    "STOCK_KMI_BOOT_CHAIN_SHA256",
+    "STOCK_KMI_MODULE_SIGNING_CERT_SHA256",
+    "STOCK_KMI_EMERGENCY_SINK0_KIND",
+    "STOCK_KMI_EMERGENCY_SINK0_PATH",
+    "STOCK_KMI_EMERGENCY_SINK1_KIND",
+    "STOCK_KMI_EMERGENCY_SINK1_PATH",
+    "STOCK_KMI_EMERGENCY_SINK1_MAJOR",
+    "STOCK_KMI_EMERGENCY_SINK1_MINOR",
+    "STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256",
+    "STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256",
+}
+
+
+def reject(message):
+    raise SystemExit("ERROR: stock-KMI compiler handoff: " + message)
+
+
+def bounded_bytes(path, limit, name):
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        reject("{} read failed: {}".format(name, exc))
+    if not data or len(data) > limit or not data.endswith(b"\n") or b"\0" in data:
+        reject("{} is empty, overlong, unterminated, or contains NUL".format(name))
+    return data
+
+
+def canonical_lines(data, name, line_limit):
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        reject("{} is not UTF-8: {}".format(name, exc))
+    lines = text[:-1].split("\n")
+    if any(not line or len(line.encode("utf-8")) > line_limit for line in lines):
+        reject("{} contains an empty or overlong record".format(name))
+    return lines
+
+
+def decode_hex(value, where):
+    if not hex_re.fullmatch(value):
+        reject("{} is not canonical lowercase hex".format(where))
+    try:
+        decoded = bytes.fromhex(value).decode("utf-8")
+    except UnicodeDecodeError as exc:
+        reject("{} is not UTF-8: {}".format(where, exc))
+    if any(ord(ch) < 0x20 or ord(ch) > 0x7e for ch in decoded):
+        reject("{} contains a control or non-ASCII byte".format(where))
+    return decoded
+
+
+def canonical_absolute(value, prefix, where):
+    path = PurePosixPath(value)
+    if (
+        not value.startswith("/")
+        or value.startswith("//")
+        or str(path) != value
+        or any(part in ("", ".", "..") for part in path.parts[1:])
+        or not value.startswith(prefix.rstrip("/") + "/")
+    ):
+        reject("{} is not canonical below {}".format(where, prefix))
+    return value
+
+
+manifest_data = bounded_bytes(manifest_path, 256 * 1024, "runtime.manifest")
+manifest_lines = canonical_lines(manifest_data, "runtime.manifest", 1024)
+if manifest_lines[0] != "stock-kmi-manifest-v1":
+    reject("runtime.manifest has the wrong header")
+if not manifest_lines[-1].startswith("end\t"):
+    reject("runtime.manifest has no final end record")
+
+identities = {}
+manifest_modules = []
+manifest_firmware = []
+parameter_count = 0
+mode_count = 0
+policy_count = 0
+end_count = 0
+destinations = set()
+manifest_sinks = {}
+for line_number, line in enumerate(manifest_lines[1:], 2):
+    fields = line.split("\t")
+    record = fields[0]
+    where = "runtime.manifest:{}".format(line_number)
+    if record == "mode":
+        if len(fields) != 2 or fields[1] != expected_mode:
+            reject("{} has the wrong mode".format(where))
+        mode_count += 1
+    elif record == "identity":
+        if len(fields) != 3 or fields[1] in identities:
+            reject("{} has a malformed or duplicate identity".format(where))
+        identities[fields[1]] = decode_hex(fields[2], where + " identity")
+    elif record == "policy":
+        if (
+            len(fields) != 4
+            or fields[1] != "module_sig_protect=1"
+            or fields[2] != "firmware_fallback_disabled=1"
+        ):
+            reject("{} has malformed policy".format(where))
+        policy_count += 1
+    elif record == "sink":
+        if len(fields) != 6 or fields[1] not in ("0", "1"):
+            reject("{} has malformed sink".format(where))
+        sink_index = int(fields[1])
+        sink_path = canonical_absolute(
+            decode_hex(fields[3], where + " sink path"),
+            "/",
+            where + " sink path",
+        )
+        independence = decode_hex(fields[4], where + " independence")
+        if (
+            sink_index in manifest_sinks
+            or not independence
+            or (
+                fields[5] != "pending"
+                and not sha_re.fullmatch(fields[5])
+            )
+        ):
+            reject("{} has duplicate or malformed sink evidence".format(where))
+        manifest_sinks[sink_index] = (fields[2], sink_path)
+    elif record == "module":
+        if len(fields) != 10:
+            reject("{} has malformed module".format(where))
+        try:
+            index = int(fields[1])
+        except ValueError:
+            reject("{} has non-decimal module index".format(where))
+        if str(index) != fields[1] or index != len(manifest_modules):
+            reject("{} has non-canonical module order".format(where))
+        destination = canonical_absolute(
+            decode_hex(fields[3], where + " module path"),
+            "/lib/modules/stock-kmi",
+            where + " module path",
+        )
+        if (
+            not sha_re.fullmatch(fields[4])
+            or fields[9] not in ("sig_ok=0", "sig_ok=1")
+            or destination in destinations
+        ):
+            reject("{} has a bad digest or duplicate destination".format(where))
+        destinations.add(destination)
+        manifest_modules.append(
+            (fields[2], destination, fields[4], fields[9] == "sig_ok=1")
+        )
+    elif record == "parameter":
+        if len(fields) != 4:
+            reject("{} has malformed parameter".format(where))
+        parameter_count += 1
+    elif record == "firmware":
+        # @ref LLP 0137#stock-kmi-kernel-module-contract — V1 can attribute
+        # firmware only inside the synchronous finit_module window.
+        if len(fields) != 5 or fields[4] != "synchronous":
+            reject("{} has malformed firmware".format(where))
+        destination = canonical_absolute(
+            decode_hex(fields[1], where + " firmware path"),
+            "/lib/firmware",
+            where + " firmware path",
+        )
+        if not sha_re.fullmatch(fields[2]) or destination in destinations:
+            reject("{} has a bad digest or duplicate destination".format(where))
+        destinations.add(destination)
+        manifest_firmware.append(
+            (destination, fields[2], fields[3], fields[4])
+        )
+    elif record == "end":
+        if len(fields) != 4 or line_number != len(manifest_lines):
+            reject("{} has malformed or non-final end record".format(where))
+        try:
+            end_values = tuple(int(value) for value in fields[1:])
+        except ValueError:
+            reject("{} has non-decimal counts".format(where))
+        if any(str(value) != raw for value, raw in zip(end_values, fields[1:])):
+            reject("{} has non-canonical counts".format(where))
+        if end_values != (
+            len(manifest_modules),
+            parameter_count,
+            len(manifest_firmware),
+        ):
+            reject("{} counts do not match manifest records".format(where))
+        end_count += 1
+    else:
+        reject("{} has unknown record {}".format(where, record))
+if (
+    mode_count != 1
+    or policy_count != 1
+    or end_count != 1
+    or set(manifest_sinks) != {0, 1}
+):
+    reject("runtime.manifest requires one mode, policy, end, and two sinks")
+
+env_data = bounded_bytes(env_path, 16 * 1024, "build.env")
+env_lines = canonical_lines(env_data, "build.env", 1024)
+env = {}
+for line_number, line in enumerate(env_lines, 1):
+    if line.count("=") != 1:
+        reject("build.env:{} is malformed".format(line_number))
+    key, value = line.split("=", 1)
+    if key not in env_keys or key in env:
+        reject("build.env:{} has unknown or duplicate key".format(line_number))
+    env[key] = value
+if set(env) != env_keys:
+    reject("build.env does not contain the exact key set")
+for key in (
+    "STOCK_KMI_EMERGENCY_SINK1_MAJOR",
+    "STOCK_KMI_EMERGENCY_SINK1_MINOR",
+):
+    value = env[key]
+    if (
+        not re.fullmatch(r"(?:0|[1-9][0-9]*)", value)
+        or int(value) > 1048575
+        or (
+            key == "STOCK_KMI_EMERGENCY_SINK1_MAJOR"
+            and int(value) == 0
+        )
+    ):
+        reject("build.env {} is not a canonical dev_t component".format(key))
+if not sha_re.fullmatch(
+    env["STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256"]
+):
+    reject("build.env sink 1 sysfs identity is not canonical")
+provisioning_sha256 = env[
+    "STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256"
+]
+if (
+    provisioning_sha256 != "pending"
+    and not sha_re.fullmatch(provisioning_sha256)
+) or (expected_mode == "creditable" and provisioning_sha256 == "pending"):
+    reject("build.env sink 1 provisioning proof is not creditable")
+
+identity_bindings = {
+    "kernel_config_sha256": env["STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256"],
+    "kmi_sha256": env["STOCK_KMI_EXPECTED_KMI_SHA256"],
+    "abi_sha256": env["STOCK_KMI_EXPECTED_ABI_SHA256"],
+    "compiler_sha256": env["STOCK_KMI_EXPECTED_COMPILER_SHA256"],
+    "compiler": env["STOCK_KMI_COMPILER"],
+    "stock_build": env["STOCK_KMI_STOCK_BUILD"],
+    "kernel_source_sha256": env["STOCK_KMI_KERNEL_SOURCE_SHA256"],
+    "boot_chain_sha256": env["STOCK_KMI_BOOT_CHAIN_SHA256"],
+    "module_signing_cert_sha256": env[
+        "STOCK_KMI_MODULE_SIGNING_CERT_SHA256"
+    ],
+}
+for key, expected in identity_bindings.items():
+    if identities.get(key) != expected:
+        reject("build.env {} is not bound to runtime.manifest".format(key))
+if manifest_sinks[0] != (
+    env["STOCK_KMI_EMERGENCY_SINK0_KIND"],
+    env["STOCK_KMI_EMERGENCY_SINK0_PATH"],
+) or manifest_sinks[1] != (
+    env["STOCK_KMI_EMERGENCY_SINK1_KIND"],
+    env["STOCK_KMI_EMERGENCY_SINK1_PATH"],
+):
+    reject("build.env evidence sinks are not bound to runtime.manifest")
+
+plan_data = bounded_bytes(plan_path, 256 * 1024, "copy-plan.tsv")
+plan_lines = canonical_lines(plan_data, "copy-plan.tsv", 1024)
+expected_plan = [
+    ("module", destination, digest)
+    for _name, destination, digest, _expected_sig_ok in manifest_modules
+] + [
+    ("firmware", destination, digest)
+    for destination, digest, _requester, _timing in manifest_firmware
+]
+actual_plan = []
+seen_rows = set()
+seen_sources = set()
+seen_destinations = set()
+for line_number, line in enumerate(plan_lines, 1):
+    fields = line.split("\t")
+    where = "copy-plan.tsv:{}".format(line_number)
+    if len(fields) != 4:
+        reject("{} must contain exactly four fields".format(where))
+    kind, source, destination, digest = fields
+    if kind not in ("module", "firmware"):
+        reject("{} has unknown kind".format(where))
+    prefix = "/lib/modules/stock-kmi" if kind == "module" else "/lib/firmware"
+    canonical_absolute(destination, prefix, where + " destination")
+    if not sha_re.fullmatch(digest):
+        reject("{} has non-canonical SHA-256".format(where))
+    source_path = PurePosixPath(source)
+    if (
+        len(source.encode("utf-8")) > 4096
+        or not source.startswith("/")
+        or source.startswith("//")
+        or str(source_path) != source
+        or any(part in ("", ".", "..") for part in source_path.parts[1:])
+        or any(ord(ch) < 0x20 or ord(ch) > 0x7e for ch in source)
+    ):
+        reject("{} source is not a canonical absolute path".format(where))
+    row = (kind, source, destination, digest)
+    if row in seen_rows or destination in seen_destinations:
+        reject("{} duplicates a row or destination".format(where))
+    seen_rows.add(row)
+    seen_destinations.add(destination)
+    # Repeating a module source is ambiguous. Firmware aliases may
+    # intentionally contain the same bytes at distinct kernel request paths.
+    if kind == "module":
+        if source in seen_sources:
+            reject("{} duplicates a module source".format(where))
+        seen_sources.add(source)
+    try:
+        status = os.lstat(source)
+    except OSError as exc:
+        reject("{} source stat failed: {}".format(where, exc))
+    if not stat.S_ISREG(status.st_mode) or status.st_size > max_artifact_bytes:
+        reject("{} source is not a plain file or exceeds 128 MiB".format(where))
+    actual_plan.append((kind, destination, digest))
+if actual_plan != expected_plan:
+    reject("copy-plan.tsv is not the exact ordered manifest union")
+
+
+def no_duplicate_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            reject("audit-report.json contains duplicate key {!r}".format(key))
+        result[key] = value
+    return result
+
+
+report_data = bounded_bytes(report_path, 4 * 1024 * 1024, "audit-report.json")
+try:
+    report = json.loads(report_data, object_pairs_hook=no_duplicate_object)
+except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+    reject("audit-report.json parse failed: {}".format(exc))
+canonical_report = (
+    json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    + "\n"
+).encode("utf-8")
+if report_data != canonical_report:
+    reject("audit-report.json is not canonical")
+if report.get("mode") != expected_mode or report.get("creditable") != (
+    expected_mode == "creditable"
+):
+    reject("audit-report.json mode disagrees with the requested build")
+outputs = report.get("outputs", {})
+for output_name, output_data in (
+    ("runtime_manifest_sha256", manifest_data),
+    ("copy_plan_sha256", plan_data),
+    ("build_env_sha256", env_data),
+):
+    if outputs.get(output_name) != hashlib.sha256(output_data).hexdigest():
+        reject("audit-report.json {} is stale".format(output_name))
+if report.get("spec_sha256") != hashlib.sha256(spec_path.read_bytes()).hexdigest():
+    reject("audit-report.json does not bind the requested audit spec")
+reported_sinks = report.get("evidence_sinks")
+if (
+    not isinstance(reported_sinks, list)
+    or len(reported_sinks) != 2
+    or not all(isinstance(row, dict) for row in reported_sinks)
+    or reported_sinks[0].get("index") != 0
+    or reported_sinks[0].get("kind")
+    != env["STOCK_KMI_EMERGENCY_SINK0_KIND"]
+    or reported_sinks[0].get("path")
+    != env["STOCK_KMI_EMERGENCY_SINK0_PATH"]
+    or reported_sinks[0].get("provisioning") is not None
+    or reported_sinks[1].get("index") != 1
+    or reported_sinks[1].get("kind")
+    != env["STOCK_KMI_EMERGENCY_SINK1_KIND"]
+    or reported_sinks[1].get("path")
+    != env["STOCK_KMI_EMERGENCY_SINK1_PATH"]
+    or not isinstance(reported_sinks[1].get("provisioning"), dict)
+):
+    reject("audit-report.json evidence sinks disagree with build.env")
+reported_sink1_provisioning = reported_sinks[1]["provisioning"]
+if (
+    reported_sink1_provisioning.get("major")
+    != int(env["STOCK_KMI_EMERGENCY_SINK1_MAJOR"])
+    or reported_sink1_provisioning.get("minor")
+    != int(env["STOCK_KMI_EMERGENCY_SINK1_MINOR"])
+    or reported_sink1_provisioning.get("driver_builtin") is not True
+    or reported_sink1_provisioning.get("sysfs_identity_sha256")
+    != env["STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256"]
+    or reported_sink1_provisioning.get("sha256")
+    != env["STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256"]
+):
+    reject("audit-report.json sink 1 provisioning disagrees with build.env")
+
+reported_modules = report.get("audited_union")
+if not isinstance(reported_modules, list) or len(reported_modules) != len(
+    manifest_modules
+):
+    reject("audit-report.json module union count disagrees with manifest")
+for index, ((name, _destination, digest, expected_sig_ok), row) in enumerate(
+    zip(manifest_modules, reported_modules)
+):
+    if (
+        not isinstance(row, dict)
+        or row.get("index") != index
+        or row.get("kernel_name") != name
+        or row.get("sha256") != digest
+        or row.get("dependency_closed") is not True
+        or row.get("expected_sig_ok") is not expected_sig_ok
+    ):
+        reject("audit-report.json module union disagrees at index {}".format(index))
+reported_firmware = report.get("firmware")
+if (
+    not isinstance(reported_firmware, list)
+    or len(reported_firmware) != len(manifest_firmware)
+    or not all(isinstance(row, dict) for row in reported_firmware)
+    or [
+        (
+            row.get("staged_path"),
+            row.get("sha256"),
+            row.get("requester_module"),
+            row.get("request_timing"),
+        )
+        for row in reported_firmware
+    ]
+    != manifest_firmware
+):
+    reject("audit-report.json firmware union disagrees with manifest")
+
+inventory = report.get("inventory")
+inventory_roots = inventory.get("roots") if isinstance(inventory, dict) else None
+if not isinstance(inventory_roots, list):
+    reject("audit-report.json has no boot-chain root inventory")
+boot_roots = [
+    row
+    for row in inventory_roots
+    if isinstance(row, dict)
+    and row.get("kind") == "boot"
+    and row.get("partition") == "boot"
+    and row.get("state") != "absent"
+]
+if len(boot_roots) != 1:
+    reject("audit report must contain exactly one present stock boot root")
+boot_root = boot_roots[0]
+boot_root_id = boot_root.get("id")
+boot_root_digest = boot_root.get("artifact_sha256")
+if (
+    not isinstance(boot_root_id, str)
+    or not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,30}", boot_root_id)
+    or not isinstance(boot_root_digest, str)
+    or not sha_re.fullmatch(boot_root_digest)
+    or identities.get(f"root.{boot_root_id}.artifact_sha256")
+    != boot_root_digest
+    or identities.get(f"root.{boot_root_id}.partition") != "boot"
+    or identities.get(f"root.{boot_root_id}.slot") != identities.get("slot")
+    or identities.get(f"root.{boot_root_id}.state")
+    != boot_root.get("state")
+):
+    reject("stock boot root is not bound to runtime.manifest")
+try:
+    boot_status = os.lstat(stock_boot_path)
+except OSError as exc:
+    reject("stock boot image stat failed: {}".format(exc))
+if (
+    not stat.S_ISREG(boot_status.st_mode)
+    or boot_status.st_size <= 0
+    or boot_status.st_size > 512 * 1024 * 1024
+):
+    reject("stock boot image is not a bounded plain file")
+boot_digest = hashlib.sha256()
+try:
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    boot_fd = os.open(stock_boot_path, flags)
+    try:
+        opened_status = os.fstat(boot_fd)
+        if (
+            opened_status.st_dev != boot_status.st_dev
+            or opened_status.st_ino != boot_status.st_ino
+            or opened_status.st_size != boot_status.st_size
+        ):
+            reject("stock boot image changed before hashing")
+        while True:
+            chunk = os.read(boot_fd, 1024 * 1024)
+            if not chunk:
+                break
+            boot_digest.update(chunk)
+        final_status = os.fstat(boot_fd)
+        if (
+            final_status.st_dev != opened_status.st_dev
+            or final_status.st_ino != opened_status.st_ino
+            or final_status.st_size != opened_status.st_size
+            or final_status.st_mtime_ns != opened_status.st_mtime_ns
+            or final_status.st_ctime_ns != opened_status.st_ctime_ns
+        ):
+            reject("stock boot image changed while hashing")
+    finally:
+        os.close(boot_fd)
+except OSError as exc:
+    reject("stock boot image read failed: {}".format(exc))
+actual_boot_digest = boot_digest.hexdigest()
+if actual_boot_digest != boot_root_digest:
+    reject("STOCK_BOOT_IMAGE differs from the reviewed boot root")
+
+print("{}\t{}".format(len(actual_plan), actual_boot_digest))
+PY
+    )"
+    IFS=$'\t' read -r \
+        STOCK_KMI_EXPECTED_COPY_COUNT \
+        STOCK_KMI_STOCK_BOOT_IMAGE_SHA256 \
+        <<<"$stock_kmi_handoff_summary"
+    if ! printf '%s\n' "$STOCK_KMI_EXPECTED_COPY_COUNT" |
+            grep -Eq '^(0|[1-9][0-9]*)$' ||
+            ! printf '%s\n' "$STOCK_KMI_STOCK_BOOT_IMAGE_SHA256" |
+                grep -Eq '^[0-9a-f]{64}$'; then
+        echo "ERROR: malformed stock-KMI verified handoff summary" >&2
+        exit 1
+    fi
+    if [ "$(sha256sum "$STOCK_KMI_COPY_PLAN" | awk '{ print $1 }')" != "$STOCK_KMI_COPY_PLAN_SHA256" ] ||
+            [ "$(sha256sum "$STOCK_KMI_RUNTIME_MANIFEST" | awk '{ print $1 }')" != "$STOCK_KMI_MANIFEST_SHA256" ]; then
+        echo "ERROR: stock-KMI compiler output changed during validation" >&2
+        exit 1
+    fi
+fi
 
 echo "Building native /expose-init"
 declare -a AARCH64_CFLAGS=(
@@ -684,10 +1375,32 @@ if [ "$NATIVE_INIT_STAGE0_EXPLICIT_DEV" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1)
 fi
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
-    AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1 "-DEXPOSE_MODULE_LOAD_PASSES=$STAGE0_MODULE_LOAD_PASSES")
-    if [ -n "$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR" ]; then
-        AARCH64_CFLAGS+=("-DEXPOSE_EXTRA_MODULE_BASE_DIR=\"$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR\"")
-    fi
+    AARCH64_CFLAGS+=(
+        -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1
+        "-DEXPOSE_STOCK_KMI_MANIFEST_SHA256=\"$STOCK_KMI_MANIFEST_SHA256\""
+        "-DEXPOSE_STOCK_KMI_COMPILER=\"$STOCK_KMI_COMPILER\""
+        "-DEXPOSE_STOCK_KMI_STOCK_BUILD=\"$STOCK_KMI_STOCK_BUILD\""
+        "-DEXPOSE_STOCK_KMI_KERNEL_SOURCE_SHA256=\"$STOCK_KMI_KERNEL_SOURCE_SHA256\""
+        "-DEXPOSE_STOCK_KMI_COMPILER_SHA256=\"$STOCK_KMI_EXPECTED_COMPILER_SHA256\""
+        "-DEXPOSE_STOCK_KMI_ABI_SHA256=\"$STOCK_KMI_EXPECTED_ABI_SHA256\""
+        "-DEXPOSE_STOCK_KMI_KERNEL_CONFIG_SHA256=\"$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256\""
+        "-DEXPOSE_STOCK_KMI_KMI_SHA256=\"$STOCK_KMI_EXPECTED_KMI_SHA256\""
+        "-DEXPOSE_STOCK_KMI_BOOT_CHAIN_SHA256=\"$STOCK_KMI_BOOT_CHAIN_SHA256\""
+        "-DEXPOSE_STOCK_KMI_MODULE_SIGNING_CERT_SHA256=\"$STOCK_KMI_MODULE_SIGNING_CERT_SHA256\""
+        -DEXPOSE_STOCK_KMI_MODULE_SIG_PROTECT=1
+        -DEXPOSE_STOCK_KMI_FIRMWARE_FALLBACK_DISABLED=1
+        "-DEXPOSE_STOCK_KMI_BOOTCONFIG_PATH=\"/proc/bootconfig\""
+        "-DEXPOSE_STOCK_KMI_DEVICE_TREE_PATH=\"/sys/firmware/fdt\""
+        "-DEXPOSE_STOCK_KMI_FIRMWARE_ROOT=\"/lib/firmware\""
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK0_KIND=\"$STOCK_KMI_EMERGENCY_SINK0_KIND\""
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK0_PATH=\"$STOCK_KMI_EMERGENCY_SINK0_PATH\""
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_KIND=\"$STOCK_KMI_EMERGENCY_SINK1_KIND\""
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_PATH=\"$STOCK_KMI_EMERGENCY_SINK1_PATH\""
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_MAJOR=$STOCK_KMI_EMERGENCY_SINK1_MAJOR"
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_MINOR=$STOCK_KMI_EMERGENCY_SINK1_MINOR"
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256=\"$STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256\""
+        "-DEXPOSE_STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256=\"$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256\""
+    )
 fi
 if [ "$NATIVE_INIT_STAGE0_INSPECT_BY_NAME" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME=1)
@@ -739,10 +1452,98 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     AARCH64_CFLAGS+=(-DEXPOSE_ENABLE_STAGE0_PAYLOAD=1)
 fi
 
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
+    stock_kmi_loader_invocation_defines=0
+    for stock_kmi_cflag in "${AARCH64_CFLAGS[@]}"; do
+        case "$stock_kmi_cflag" in
+            -DEXPOSE_ENABLE_STAGE0_DWELL_HANDOFF=1|\
+            -DEXPOSE_ENABLE_STAGE0_POLL_HANDOFF=1|\
+            -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1)
+                stock_kmi_loader_invocation_defines=$((stock_kmi_loader_invocation_defines + 1))
+                ;;
+            -DEXPOSE_ENABLE_STAGE0_DWELL=1)
+                echo "ERROR: module loading was paired with a mode that does not invoke the loader" >&2
+                exit 1
+                ;;
+        esac
+    done
+    if [ "$stock_kmi_loader_invocation_defines" -ne 1 ]; then
+        echo "ERROR: module-loading compile profile does not contain exactly one loader invocation" >&2
+        exit 1
+    fi
+fi
+
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ] &&
+        [ "$STOCK_KMI_BUILD_MODE" = "qualification" ]; then
+    stock_kmi_qualification_required_defines=0
+    for stock_kmi_cflag in "${AARCH64_CFLAGS[@]}"; do
+        case "$stock_kmi_cflag" in
+            -DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1|\
+            -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1|\
+            -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1|\
+            -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1|\
+            -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1|\
+            -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1)
+                stock_kmi_qualification_required_defines=$((stock_kmi_qualification_required_defines + 1))
+                ;;
+            -DEXPOSE_ENABLE_PRIVATE_OBSERVATION=1|\
+            -DEXPOSE_ENABLE_STAGE0_DWELL=1|\
+            -DEXPOSE_ENABLE_STAGE0_DWELL_HANDOFF=1|\
+            -DEXPOSE_ENABLE_STAGE0_POLL_HANDOFF=1|\
+            -DEXPOSE_ENABLE_STAGE0_DATA_MARKER=1|\
+            -DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1|\
+            -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1|\
+            -DEXPOSE_ENABLE_STAGE0_USB_CONTROL=1|\
+            -DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1|\
+            -DEXPOSE_ENABLE_STAGE0_USB_GADGET_NCM=1|\
+            -DEXPOSE_ENABLE_STAGE0_USB_GADGET_HID=1|\
+            -DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1|\
+            -DEXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG=1|\
+            -DEXPOSE_ENABLE_STAGE0_USB_DRIVER_BIND=1|\
+            -DEXPOSE_ENABLE_STAGE0_DISPLAY_DRIVER_DIAG=1|\
+            -DEXPOSE_ENABLE_STAGE0_DISPLAY_SUPPLIER_BIND_DIAG=1|\
+            -DEXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS=1|\
+            -DEXPOSE_ENABLE_STAGE0_PAYLOAD=1)
+                echo "ERROR: forbidden compile define escaped the stock-KMI qualification profile: $stock_kmi_cflag" >&2
+                exit 1
+                ;;
+        esac
+    done
+    if [ "$stock_kmi_qualification_required_defines" -ne 6 ]; then
+        echo "ERROR: stock-KMI qualification compile profile is incomplete" >&2
+        exit 1
+    fi
+fi
+
+declare -a NATIVE_INIT_SOURCES=("$NATIVE_INIT_SOURCE")
+if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
+    NATIVE_INIT_SOURCES+=(
+        "$REPO_ROOT/src/phase0/nothing-builtin-init/stock-kmi/stock_kmi.c"
+        "$REPO_ROOT/src/phase0/nothing-builtin-init/stock-kmi/stock_kmi_linux.c"
+        "$REPO_ROOT/src/phase0/nothing-builtin-init/stock-kmi/stock_kmi_sha256.c"
+    )
+fi
+declare -a NATIVE_INIT_SOURCE_SHA256S=()
+for native_init_source_path in "${NATIVE_INIT_SOURCES[@]}"; do
+    require_file "$native_init_source_path"
+    NATIVE_INIT_SOURCE_SHA256S+=(
+        "$(sha256sum "$native_init_source_path" | awk '{ print $1 }')"
+    )
+done
+
 "$AARCH64_CC" \
     "${AARCH64_CFLAGS[@]}" \
     -o "$NATIVE_INIT_BINARY" \
-    "$NATIVE_INIT_SOURCE"
+    "${NATIVE_INIT_SOURCES[@]}"
+
+for native_init_source_index in "${!NATIVE_INIT_SOURCES[@]}"; do
+    if [ "$(sha256sum "${NATIVE_INIT_SOURCES[$native_init_source_index]}" |
+            awk '{ print $1 }')" != \
+            "${NATIVE_INIT_SOURCE_SHA256S[$native_init_source_index]}" ]; then
+        echo "ERROR: native init source changed during compilation: ${NATIVE_INIT_SOURCES[$native_init_source_index]}" >&2
+        exit 1
+    fi
+done
 
 file "$NATIVE_INIT_BINARY" | tee "$NATIVE_INIT_BUILD_DIR/expose-init.file.txt"
 if ! file "$NATIVE_INIT_BINARY" | grep -q 'ARM aarch64'; then
@@ -757,6 +1558,13 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
 {
     echo "probe_tag=$PROBE_TAG"
     echo "native_init_source=$NATIVE_INIT_SOURCE"
+    echo "native_init_repo_commit=$EXPOSE_REPO_COMMIT"
+    echo "native_init_repo_dirty=$EXPOSE_REPO_DIRTY"
+    for native_init_source_index in "${!NATIVE_INIT_SOURCES[@]}"; do
+        printf 'native_init_source_sha256=%s  %s\n' \
+            "${NATIVE_INIT_SOURCE_SHA256S[$native_init_source_index]}" \
+            "${NATIVE_INIT_SOURCES[$native_init_source_index]#$REPO_ROOT/}"
+    done
     echo "native_init_observe_private_fs=$NATIVE_INIT_OBSERVE_PRIVATE_FS"
     echo "native_init_stage0_dwell=$NATIVE_INIT_STAGE0_DWELL"
     echo "native_init_stage0_dwell_handoff=$NATIVE_INIT_STAGE0_DWELL_HANDOFF"
@@ -796,28 +1604,26 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "stage0_payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
     echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
     echo "stage0_payload_rc=${STAGE0_PAYLOAD_RC#$REPO_ROOT/}"
-    echo "vendor_modules_dir=$VENDOR_MODULES_DIR"
-    echo "vendor_module_load_list=$VENDOR_MODULE_LOAD_LIST"
-    echo "vendor_module_expand_deps=$VENDOR_MODULE_EXPAND_DEPS"
-    if [ -n "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES" ]; then
-        echo "vendor_module_extra_load_entries_begin"
-        printf '%s\n' "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES"
-        echo "vendor_module_extra_load_entries_end"
-    fi
-    echo "extra_module_copy_source=${EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE:-}"
-    echo "extra_module_source_dir=${EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR:-}"
-    echo "extra_module_base_dir=${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR:-}"
-    if [ -n "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" ]; then
-        echo "extra_module_load_entries_begin"
-        printf '%s\n' "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES"
-        echo "extra_module_load_entries_end"
-    fi
-    echo "extra_firmware_source=${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE:-}"
-    echo "extra_firmware_source_dir=${EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR:-}"
-    echo "extra_firmware_base_dir=${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR:-}"
+    echo "stock_kmi_audit_spec=${STOCK_KMI_AUDIT_SPEC:-}"
+    echo "stock_kmi_build_mode=$STOCK_KMI_BUILD_MODE"
+    echo "stock_kmi_runtime_manifest=${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:+$STOCK_KMI_RUNTIME_MANIFEST}"
+    echo "stock_kmi_manifest_sha256=$STOCK_KMI_MANIFEST_SHA256"
+    echo "stock_kmi_copy_plan=${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:+$STOCK_KMI_COPY_PLAN}"
+    echo "stock_kmi_copy_plan_sha256=$STOCK_KMI_COPY_PLAN_SHA256"
+    echo "stock_kmi_expected_copy_count=$STOCK_KMI_EXPECTED_COPY_COUNT"
+    echo "stock_kmi_audit_report=${NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES:+$STOCK_KMI_AUDIT_REPORT}"
+    echo "stock_kmi_stock_build=$STOCK_KMI_STOCK_BUILD"
+    echo "stock_kmi_kernel_source_sha256=$STOCK_KMI_KERNEL_SOURCE_SHA256"
+    echo "stock_kmi_boot_chain_sha256=$STOCK_KMI_BOOT_CHAIN_SHA256"
+    echo "stock_kmi_stock_boot_image_sha256=$STOCK_KMI_STOCK_BOOT_IMAGE_SHA256"
+    echo "stock_kmi_emergency_sink0=$STOCK_KMI_EMERGENCY_SINK0_KIND:$STOCK_KMI_EMERGENCY_SINK0_PATH"
+    echo "stock_kmi_emergency_sink1=$STOCK_KMI_EMERGENCY_SINK1_KIND:$STOCK_KMI_EMERGENCY_SINK1_PATH"
+    echo "stock_kmi_emergency_sink1_major=$STOCK_KMI_EMERGENCY_SINK1_MAJOR"
+    echo "stock_kmi_emergency_sink1_minor=$STOCK_KMI_EMERGENCY_SINK1_MINOR"
+    echo "stock_kmi_emergency_sink1_sysfs_identity_sha256=$STOCK_KMI_EMERGENCY_SINK1_SYSFS_IDENTITY_SHA256"
+    echo "stock_kmi_emergency_sink1_provisioning_sha256=$STOCK_KMI_EMERGENCY_SINK1_PROVISIONING_SHA256"
     echo "d6_rootfs_bundle_dir=${EXPOSE_D6_ROOTFS_BUNDLE_DIR:-}"
     echo "d6_rootfs_source_dir=${EXPOSE_D6_ROOTFS_SOURCE_DIR:-}"
-    echo "stage0_module_load_passes=$STAGE0_MODULE_LOAD_PASSES"
     echo "stage0_control_seconds=$STAGE0_CONTROL_SECONDS"
     echo "stage0_payload_dispatch_delay_seconds=$STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS"
     echo "stage0_dwell_seconds=$STAGE0_DWELL_SECONDS"
@@ -908,156 +1714,78 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     install -m 0644 "$STAGE0_PAYLOAD_RC_BUILD" "$INITRAMFS_ROOT/expose-rc"
 fi
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
-    MODULE_LOAD_OUTPUT="$INITRAMFS_ROOT/expose-modules.load"
-    MODULE_LOAD_SOURCE="$VENDOR_MODULE_LOAD_LIST"
-    MODULE_LOAD_REQUEST="$VENDOR_MODULE_LOAD_LIST"
-    MODULE_MANIFEST="$OUTPUT_DIR/vendor-module-manifest.txt"
-    MODULE_HASHES="$OUTPUT_DIR/vendor-module-hashes.sha256"
-    module_count=0
-
-    echo "Copying vendor modules from: $VENDOR_MODULES_DIR"
-    mkdir -p "$INITRAMFS_ROOT/lib/modules"
-    : >"$MODULE_LOAD_OUTPUT"
-    : >"$MODULE_MANIFEST"
-    : >"$MODULE_HASHES"
-
-    if [ -n "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES" ]; then
-        MODULE_LOAD_REQUEST="$OUTPUT_DIR/vendor-module-load-request.txt"
-        normalize_module_list "$VENDOR_MODULE_LOAD_LIST" >"$MODULE_LOAD_REQUEST"
-        printf '%s\n' "$VENDOR_MODULE_EXTRA_LOAD_ENTRIES" |
-            awk '
-                {
-                    sub(/#.*/, "")
-                    gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 != "") {
-                        sub(/^\/lib\/modules\//, "")
-                        print
-                    }
-                }
-            ' >>"$MODULE_LOAD_REQUEST"
-        echo "Appended extra vendor module requests to: $MODULE_LOAD_REQUEST"
-    fi
-
-    if [ "$VENDOR_MODULE_EXPAND_DEPS" = "1" ]; then
-        MODULE_LOAD_SOURCE="$OUTPUT_DIR/vendor-module-load-expanded.txt"
-        expand_module_load_list "$MODULE_LOAD_REQUEST" "$VENDOR_MODULES_DIR/modules.dep" "$MODULE_LOAD_SOURCE"
-        original_count="$(normalize_module_list "$MODULE_LOAD_REQUEST" | awk 'END { print NR + 0 }')"
-        expanded_count="$(awk 'END { print NR + 0 }' "$MODULE_LOAD_SOURCE")"
-        echo "Expanded vendor module load list: $original_count -> $expanded_count entries"
-    else
-        MODULE_LOAD_SOURCE="$MODULE_LOAD_REQUEST"
-    fi
-
-    while IFS= read -r module_entry; do
-        module_rel="${module_entry%%[[:space:]]*}"
-        case "$module_rel" in
-            ""|/*|*..*)
-                echo "ERROR: Unsafe module path in $MODULE_LOAD_SOURCE: $module_entry" >&2
+    # @ref LLP 0137#stock-kmi-kernel-module-contract — copy exactly the
+    # compiler-attested union; a missing or changed artifact aborts packaging.
+    install -m 0400 "$STOCK_KMI_RUNTIME_MANIFEST" \
+        "$INITRAMFS_ROOT/expose-stock-kmi.manifest"
+    install -d -m 0755 "$INITRAMFS_ROOT/lib/firmware"
+    stock_kmi_copy_count=0
+    while IFS=$'\t' read -r stock_kmi_kind stock_kmi_source \
+            stock_kmi_runtime_path stock_kmi_sha256 ||
+            [ -n "$stock_kmi_kind$stock_kmi_source$stock_kmi_runtime_path$stock_kmi_sha256" ]; do
+        case "$stock_kmi_kind" in
+            module)
+                case "$stock_kmi_runtime_path" in
+                    /lib/modules/stock-kmi/*) ;;
+                    *)
+                        echo "ERROR: module copy-plan path has the wrong store prefix: $stock_kmi_runtime_path" >&2
+                        exit 1
+                        ;;
+                esac
+                ;;
+            firmware)
+                case "$stock_kmi_runtime_path" in
+                    /lib/firmware/*) ;;
+                    *)
+                        echo "ERROR: firmware copy-plan path has the wrong store prefix: $stock_kmi_runtime_path" >&2
+                        exit 1
+                        ;;
+                esac
+                ;;
+            *)
+                echo "ERROR: invalid stock-KMI copy-plan kind: $stock_kmi_kind" >&2
                 exit 1
                 ;;
         esac
-
-        module_src="$VENDOR_MODULES_DIR/$module_rel"
-        if [ ! -f "$module_src" ] &&
-                [ -n "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR" ] &&
-                [ "${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR%/}" = "/lib/modules" ]; then
-            extra_ordered_module_src="$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR/$module_rel"
-            if [ -f "$extra_ordered_module_src" ]; then
-                # @ref LLP 0128#candidate-payload-rule - vendor_dlkm closure
-                # probes need extra modules loaded at the dependency-expanded
-                # request position, not merely copied into the initramfs.
-                module_src="$extra_ordered_module_src"
-            fi
+        stock_kmi_destination="$INITRAMFS_ROOT/${stock_kmi_runtime_path#/}"
+        if [ -L "$stock_kmi_source" ] ||
+                [ "$(realpath "$stock_kmi_source")" != "$stock_kmi_source" ]; then
+            echo "ERROR: stock-KMI source is no longer a canonical plain path: $stock_kmi_source" >&2
+            exit 1
         fi
-        module_dst="$INITRAMFS_ROOT/lib/modules/$module_rel"
-        if [ ! -f "$module_src" ]; then
-            # Vendor's modules.dep references some .ko files that aren't actually packaged in the partition (e.g. pcie-pdc.ko, qcom_glink_spss.ko on Nothing Phone 4a Pro). Skip them with a warning so dep-expanded builds proceed; modules genuinely required at runtime will surface as load failures during stage0.
-            echo "WARN: skipping missing vendor module: $module_src" >&2
-            continue
+        require_file "$stock_kmi_source"
+        stock_kmi_source_size="$(stat -c '%s' "$stock_kmi_source")"
+        if [ "$stock_kmi_source_size" -gt "$STOCK_KMI_MAX_ARTIFACT_BYTES" ]; then
+            echo "ERROR: stock-KMI source exceeds 128 MiB: $stock_kmi_source" >&2
+            exit 1
         fi
-        mkdir -p "$(dirname "$module_dst")"
-        install -m 0644 "$module_src" "$module_dst"
-        echo "$module_entry" >>"$MODULE_LOAD_OUTPUT"
-        sha256sum "$module_src" >>"$MODULE_HASHES"
-        printf '%s -> %s\n' "$module_src" "$module_dst" >>"$MODULE_MANIFEST"
-        module_count=$((module_count + 1))
-    done < <(normalize_module_list "$MODULE_LOAD_SOURCE")
-
-    for module_metadata in modules.dep modules.softdep modules.alias modules.blocklist modules.load; do
-        if [ -f "$VENDOR_MODULES_DIR/$module_metadata" ]; then
-            install -m 0644 "$VENDOR_MODULES_DIR/$module_metadata" "$INITRAMFS_ROOT/lib/modules/$module_metadata"
+        if [ "$(sha256sum "$stock_kmi_source" | awk '{ print $1 }')" != "$stock_kmi_sha256" ]; then
+            echo "ERROR: stock-KMI source changed after audit: $stock_kmi_source" >&2
+            exit 1
         fi
-    done
-
-    if [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
-        extra_module_base="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR#/}"
-        extra_module_dest="$INITRAMFS_ROOT/$extra_module_base"
-        extra_module_count=0
-        mkdir -p "$extra_module_dest"
-        while IFS= read -r module_entry || [ -n "$module_entry" ]; do
-            module_rel="${module_entry%%[[:space:]]*}"
-            case "$module_rel" in
-                ""|\#*) continue ;;
-                /*|*..*)
-                    echo "ERROR: Unsafe extra module path in $EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE: $module_entry" >&2
-                    exit 1
-                    ;;
-            esac
-            module_src="$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR/$module_rel"
-            module_dst="$extra_module_dest/$module_rel"
-            require_file "$module_src"
-            mkdir -p "$(dirname "$module_dst")"
-            install -m 0644 "$module_src" "$module_dst"
-            sha256sum "$module_src" >>"$MODULE_HASHES"
-            printf '%s -> %s\n' "$module_src" "$module_dst" >>"$MODULE_MANIFEST"
-            extra_module_count=$((extra_module_count + 1))
-        done <"$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
-
-        if [ -n "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" ]; then
-            printf '%s\n' "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" |
-                awk -v base="${EXPOSE_INIT_EXTRA_MODULE_BASE_DIR%/}/" '
-                    {
-                        sub(/#.*/, "")
-                        gsub(/^[ \t]+|[ \t]+$/, "")
-                        if ($0 != "") {
-                            if (index($0, base) == 1) {
-                                $0 = substr($0, length(base) + 1)
-                            }
-                            print
-                        }
-                    }
-                ' >>"$MODULE_LOAD_OUTPUT"
-        else
-            normalize_module_list "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" >>"$MODULE_LOAD_OUTPUT"
+        mkdir -p "$(dirname "$stock_kmi_destination")"
+        install -m 0400 "$stock_kmi_source" "$stock_kmi_destination"
+        if [ "$(sha256sum "$stock_kmi_destination" | awk '{ print $1 }')" != "$stock_kmi_sha256" ]; then
+            echo "ERROR: staged stock-KMI artifact digest mismatch: $stock_kmi_destination" >&2
+            exit 1
         fi
-        echo "Copied $extra_module_count extra module load entries"
+        if [ "$(stat -c '%s' "$stock_kmi_destination")" -ne "$stock_kmi_source_size" ]; then
+            echo "ERROR: staged stock-KMI artifact size mismatch: $stock_kmi_destination" >&2
+            exit 1
+        fi
+        stock_kmi_copy_count=$((stock_kmi_copy_count + 1))
+    done <"$STOCK_KMI_COPY_PLAN"
+    if [ "$stock_kmi_copy_count" -ne "$STOCK_KMI_EXPECTED_COPY_COUNT" ]; then
+        echo "ERROR: staged stock-KMI row count differs from the canonical manifest" >&2
+        exit 1
     fi
-
-    echo "Copied $module_count vendor module load entries"
-fi
-if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
-    # @ref LLP 0128#candidate-payload-rule - stage exact remoteproc firmware for one bounded readiness test.
-    extra_firmware_base="${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR#/}"
-    extra_firmware_dest="$INITRAMFS_ROOT/$extra_firmware_base"
-    extra_firmware_count=0
-    mkdir -p "$extra_firmware_dest"
-    while IFS= read -r firmware_entry || [ -n "$firmware_entry" ]; do
-        firmware_rel="${firmware_entry%%[[:space:]]*}"
-        case "$firmware_rel" in
-            ""|\#*) continue ;;
-            /*|*..*)
-                echo "ERROR: Unsafe extra firmware path in $EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE: $firmware_entry" >&2
-                exit 1
-                ;;
-        esac
-        firmware_src="$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR/$firmware_rel"
-        firmware_dst="$extra_firmware_dest/$firmware_rel"
-        require_file "$firmware_src"
-        mkdir -p "$(dirname "$firmware_dst")"
-        install -m 0644 "$firmware_src" "$firmware_dst"
-        extra_firmware_count=$((extra_firmware_count + 1))
-    done <"$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
-    echo "Copied $extra_firmware_count extra firmware entries"
+    if [ "$(sha256sum "$STOCK_KMI_COPY_PLAN" | awk '{ print $1 }')" != "$STOCK_KMI_COPY_PLAN_SHA256" ] ||
+            [ "$(sha256sum "$STOCK_KMI_RUNTIME_MANIFEST" | awk '{ print $1 }')" != "$STOCK_KMI_MANIFEST_SHA256" ]; then
+        echo "ERROR: stock-KMI compiler output changed during initramfs staging" >&2
+        exit 1
+    fi
+    find "$INITRAMFS_ROOT/lib/firmware" -type d -exec chmod 0555 {} +
+    echo "Copied $stock_kmi_copy_count exact stock-KMI module/firmware artifacts"
 fi
 if [ -n "$EXPOSE_D6_ROOTFS_SOURCE_DIR" ]; then
     # @ref LLP 0120#s1-writable-persistent-rootfs - D6 metadata-rootfs
@@ -1101,50 +1829,6 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     sha256sum "$INITRAMFS_ROOT/expose-tool" >"$OUTPUT_DIR/initramfs-expose-tool.sha256"
     sha256sum "$INITRAMFS_ROOT/expose-rc" >"$OUTPUT_DIR/initramfs-expose-rc.sha256"
 fi
-if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ] && [ -n "$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE" ]; then
-    {
-        echo "extra_module_manifest_version=1"
-        echo "extra_module_copy_source=$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
-        echo "extra_module_source_dir=$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR"
-        echo "extra_module_base_dir=$EXPOSE_INIT_EXTRA_MODULE_BASE_DIR"
-        if [ -n "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES" ]; then
-            echo "extra_module_load_entries_begin"
-            printf '%s\n' "$EXPOSE_INIT_EXTRA_MODULE_LOAD_ENTRIES"
-            echo "extra_module_load_entries_end"
-        fi
-        while IFS= read -r module_entry || [ -n "$module_entry" ]; do
-            module_rel="${module_entry%%[[:space:]]*}"
-            case "$module_rel" in
-                ""|\#*) continue ;;
-            esac
-            printf 'source_sha256 %s  %s\n' \
-                "$(sha256sum "$EXPOSE_INIT_EXTRA_MODULE_SOURCE_DIR/$module_rel" | awk '{ print $1 }')" \
-                "$module_rel"
-        done <"$EXPOSE_INIT_EXTRA_MODULE_COPY_SOURCE"
-    } >"$OUTPUT_DIR/extra-module-manifest.txt"
-fi
-if [ -n "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE" ]; then
-    {
-        echo "extra_firmware_manifest_version=1"
-        echo "extra_firmware_source=$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
-        echo "extra_firmware_source_dir=$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR"
-        echo "extra_firmware_base_dir=$EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR"
-        while IFS= read -r firmware_entry || [ -n "$firmware_entry" ]; do
-            firmware_rel="${firmware_entry%%[[:space:]]*}"
-            case "$firmware_rel" in
-                ""|\#*) continue ;;
-            esac
-            printf 'source_sha256 %s  %s\n' \
-                "$(sha256sum "$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE_DIR/$firmware_rel" | awk '{ print $1 }')" \
-                "$firmware_rel"
-            printf 'initramfs_file %s %s  %s\n' \
-                "0644" \
-                "$(sha256sum "$INITRAMFS_ROOT/${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR#/}/$firmware_rel" | awk '{ print $1 }')" \
-                "${EXPOSE_INIT_EXTRA_FIRMWARE_BASE_DIR%/}/$firmware_rel"
-        done <"$EXPOSE_INIT_EXTRA_FIRMWARE_SOURCE"
-    } >"$OUTPUT_DIR/extra-firmware-manifest.txt"
-fi
-
 echo "Building source-kernel boot image"
 LABEL="$LABEL" \
 KERNEL_BASE_DIR="$KERNEL_BASE_DIR" \
@@ -1154,6 +1838,14 @@ ABI_SYMLIST="$ABI_SYMLIST" \
 CLANG_DIR="$CLANG_DIR" \
 SYSTEM_TRUSTED_KEYS="$SYSTEM_TRUSTED_KEYS" \
 DISABLE_MODULE_SIG_PROTECT="$DISABLE_MODULE_SIG_PROTECT" \
+REQUIRE_STOCK_KMI_HARDENING="$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" \
+STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256="$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256" \
+STOCK_KMI_EXPECTED_KMI_SHA256="$STOCK_KMI_EXPECTED_KMI_SHA256" \
+STOCK_KMI_EXPECTED_ABI_SHA256="$STOCK_KMI_EXPECTED_ABI_SHA256" \
+STOCK_KMI_EXPECTED_COMPILER_SHA256="$STOCK_KMI_EXPECTED_COMPILER_SHA256" \
+STOCK_KMI_EXPECTED_MODULE_SIGNING_CERT_SHA256="$STOCK_KMI_MODULE_SIGNING_CERT_SHA256" \
+STOCK_KMI_EXPECTED_KERNEL_SOURCE_SHA256="$STOCK_KMI_KERNEL_SOURCE_SHA256" \
+STOCK_KMI_EXPECTED_STOCK_BOOT_SHA256="$STOCK_KMI_STOCK_BOOT_IMAGE_SHA256" \
 KBUILD_BUILD_USER="$KBUILD_BUILD_USER" \
 KBUILD_BUILD_HOST="$KBUILD_BUILD_HOST" \
 KBUILD_BUILD_TIMESTAMP="$KBUILD_BUILD_TIMESTAMP" \

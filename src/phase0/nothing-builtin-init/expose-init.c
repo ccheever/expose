@@ -119,6 +119,55 @@
 #define EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES 0
 #endif
 
+/*
+ * @ref LLP 0137#stock-kmi-kernel-module-contract — packaging a manifest is
+ * not a load transaction.  A module-loading binary must select exactly one
+ * control-flow mode whose entry point actually invokes the fail-closed gate.
+ */
+#if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES && \
+        ((EXPOSE_ENABLE_STAGE0_DWELL_HANDOFF + \
+          EXPOSE_ENABLE_STAGE0_POLL_HANDOFF + \
+          EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF) != 1)
+#error "stock-KMI module loading requires exactly one invoking Stage0 mode"
+#endif
+
+/*
+ * The former streaming/retrying probe is retained only for source archaeology.
+ * This value is intentionally not overrideable by a build profile; Tier 3's
+ * only compiled module path is the fail-closed transaction below.
+ */
+#ifdef EXPOSE_ENABLE_STAGE0_LEGACY_UNSAFE_MODULE_LOADER
+#if EXPOSE_ENABLE_STAGE0_LEGACY_UNSAFE_MODULE_LOADER
+#error "the legacy fail-open Stage0 module loader is permanently forbidden"
+#endif
+#undef EXPOSE_ENABLE_STAGE0_LEGACY_UNSAFE_MODULE_LOADER
+#endif
+#define EXPOSE_ENABLE_STAGE0_LEGACY_UNSAFE_MODULE_LOADER 0
+
+#ifndef EXPOSE_STOCK_KMI_MANIFEST_PATH
+#define EXPOSE_STOCK_KMI_MANIFEST_PATH "/expose-stock-kmi.manifest"
+#endif
+
+#ifndef EXPOSE_STOCK_KMI_MANIFEST_SHA256
+#define EXPOSE_STOCK_KMI_MANIFEST_SHA256 "unset"
+#endif
+
+#ifndef EXPOSE_STOCK_KMI_EMERGENCY_SINK1_PATH
+#define EXPOSE_STOCK_KMI_EMERGENCY_SINK1_PATH ""
+#endif
+
+#ifndef EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MAJOR
+#define EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MAJOR 0
+#endif
+
+#ifndef EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MINOR
+#define EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MINOR 0
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
+#include "stock-kmi/stock_kmi_linux.h"
+#endif
+
 #ifndef EXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME
 #define EXPOSE_ENABLE_STAGE0_INSPECT_BY_NAME 0
 #endif
@@ -226,8 +275,14 @@
 #define EXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS 0
 #endif
 
-#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_PAYLOAD
-#error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF requires EXPOSE_ENABLE_STAGE0_PAYLOAD
+/*
+ * @ref LLP 0137#stock-kmi-kernel-module-contract — the dedicated
+ * hardening-qualification image intentionally has no payload: its only
+ * privileged action is the fail-closed construction transaction.
+ */
+#if EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF && !EXPOSE_ENABLE_STAGE0_PAYLOAD && \
+        !EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
+#error EXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF requires a payload or the stock-KMI gate
 #endif
 
 // @ref LLP 0114#m9-self-contained-temporary-os-session - no-handoff runs need post-reboot evidence
@@ -1615,6 +1670,10 @@ static void log_path_state(const char *label, const char *path) {
     kmsgf("event=path label=%s path=%s exists=0 errno=%d", label, path, errno);
 }
 
+#if EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG || \
+        EXPOSE_ENABLE_STAGE0_DISPLAY_DRIVER_DIAG || \
+        EXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG || \
+        EXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS
 static void log_symlink_target(const char *label, const char *path) {
     char target[257];
     ssize_t target_len;
@@ -1628,6 +1687,7 @@ static void log_symlink_target(const char *label, const char *path) {
     sanitize_text(target, target_len);
     kmsgf("event=symlink label=%s path=%s target=%s", label, path, target);
 }
+#endif
 
 static int mount_private_fs(const char *type, const char *target) {
     (void)mkdir(target, 0755);
@@ -2130,7 +2190,6 @@ static struct explicit_block_scan create_block_nodes_from_sysfs(int log_detail_l
         char dev_text[64];
         char partname[96];
         char link_target[320];
-        char parent_sample[96];
         char symlink_path[192];
         char symlink_target[128];
         ssize_t link_len;
@@ -2179,6 +2238,8 @@ static struct explicit_block_scan create_block_nodes_from_sysfs(int log_detail_l
                 scan.real_blocks++;
             }
 #if EXPOSE_ENABLE_STAGE0_DATA_MARKER || EXPOSE_ENABLE_STAGE0_BOOT_PROP_MARKER
+            char parent_sample[96];
+
             if (scan.nodes <= 8) {
                 extract_block_parent_sample(link_target, parent_sample, sizeof(parent_sample));
                 add_stage0_marker_block_parent_sample(entry->d_name, parent_sample);
@@ -2256,6 +2317,18 @@ static void setup_explicit_dev_nodes(void) {
 #if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
     create_pmsg_node_from_sysfs();
 #endif
+#if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
+    /*
+     * @ref LLP 0137#stock-kmi-kernel-module-contract — /dev is an explicit
+     * tmpfs in the only pre-validation module-loading profile.  Recreate the
+     * independently reviewed, built-in second-sink device before the
+     * transaction; the backend verifies rdev and its pinned sysfs identity
+     * before accepting either evidence path.
+     */
+    create_char_node(EXPOSE_STOCK_KMI_EMERGENCY_SINK1_PATH, 0600,
+        EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MAJOR,
+        EXPOSE_STOCK_KMI_EMERGENCY_SINK1_MINOR);
+#endif
 
     if (mount("devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC, "mode=0620,ptmxmode=0666") == 0) {
         kmsgf("event=stage0_mount target=/dev/pts type=devpts result=ok");
@@ -2316,7 +2389,7 @@ static void run_stage0_inventory(void) {
     log_dir_entries("stage0_sys_class_udc", "/sys/class/udc", 12);
 }
 
-#if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
+#if EXPOSE_ENABLE_STAGE0_LEGACY_UNSAFE_MODULE_LOADER
 static int is_space_char(char value) {
     return value == ' ' || value == '\t' || value == '\n' || value == '\r';
 }
@@ -2722,6 +2795,21 @@ static void load_stage0_vendor_modules(void) {
     stage0_marker_modules_failed = total_failed;
     stage0_marker_modules_skipped = total_skipped;
 #endif
+}
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
+static void load_stage0_vendor_modules(void) {
+    int result;
+
+    // @ref LLP 0137#stock-kmi-kernel-module-contract — no stage0 work may
+    // continue unless the exact union crossed the irreversible credit boundary.
+    result = stock_kmi_linux_run(
+        EXPOSE_STOCK_KMI_MANIFEST_PATH,
+        EXPOSE_STOCK_KMI_MANIFEST_SHA256);
+    if (result != 0) {
+        stock_kmi_linux_recover("stock-kmi-transaction-returned-failure");
+    }
 }
 #endif
 #endif
