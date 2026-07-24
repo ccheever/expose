@@ -2,7 +2,7 @@
 
 <!-- @ref LLP 0138#workstream-e-restore-a-trustworthy-source-of-project-state — sole mutable program-state entry point -->
 
-**Updated:** 2026-07-23 · **Owner:** Charlie Cheever · Update this page when
+**Updated:** 2026-07-24 · **Owner:** Charlie Cheever · Update this page when
 program state changes; do not duplicate volatile status in the README or LLPs.
 
 ## Product thesis and public posture
@@ -46,19 +46,38 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   **`brightness-shell-setmaster-015`** — packet:
   `docs/d6-fleet/n-clear-errno13-root-cause-and-014-packet.md`.
 - **Next gate:** complete and review the Nothing-specific Tier 3 stock-KMI
-  admission package, then run item-12 hardening qualification in the first
-  attended bench session. The host fail-closed loader and multi-root audit
-  framework are implemented, but the existing 170-module closure has **not**
-  been relabelled audited. A creditable manifest still requires the exact
-  boot-chain inventory, empirical necessity evidence, and proof of two
-  independent pre-UFS evidence sinks. See
-  `docs/d6-fleet/stock-kmi-item-12-host-preflight.md`.
-- **Blocked on:** the creditable item-12 inputs above, followed by operator
-  availability + N-CLEAR attached to its pinned Mac (LLP 0126). The builder
-  refuses a write-capable/D6 payload with a qualification-only manifest.
-- **Next increments:** (1) curate and review the exact stock-KMI package;
-  (2) attended item-12 qualification; (3) only after that gate passes, build
-  and run `015` as display slot 1 of 3.
+  admission package, then run item-12 hardening qualification. The host
+  fail-closed loader, multi-root audit compiler, runtime bootconfig/vbmeta
+  checks, proof-bound reserved-memory sink framework, strict retained-record
+  matcher, and same-fd recovery-reader fragment are implemented. Host tests
+  and the exact ARM64 driver-object compile pass. The existing 170-module
+  closure has **not** been relabelled audited.
+- **Exact-build blocker:** N-CLEAR's last recorded installed system fingerprint is
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys`
+  with bootimage fingerprint
+  `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`.
+  No complete exact `2601281407` OTA/boot-chain set or module-bearing roots
+  exist locally or on Builders 2/3. Available `2602042215` and `2603231635`
+  artifacts are wrong-build fixtures only.
+- **Other blockers:** Gate A-0 remains unsigned; no N-CLEAR physical range is
+  proven safe for the second sink; retained-memory persistence, no-module
+  recovery-reader image/transport and serial-pinned boot transcript,
+  ramoops retrieval, and genuine sink independence remain bench proofs. The
+  pinned-kernel `NOMAP`/arm64 mapping path compiles, but cache/controller
+  durability and bootloader non-overwrite remain unproved. The owner/operator
+  was present on 2026-07-24, but no phone command was issued because these
+  preconditions failed; see
+  `docs/d6-fleet/runs/20260724T104053Z-n-clear-stock-kmi-item12-bench-no-go.md`.
+- **Next increments:** (1) optionally make a bounded availability-only inquiry
+  for the exact `2601281407` full/service inputs, with no receipt, download,
+  storage, or analysis; (2) complete and owner-sign Gate A-0 for the selected
+  exact-build acquisition path or for a separately proposed complete
+  `2603231635` A/B rebaseline; (3) only after that authorization, obtain the
+  scoped inputs and complete the exact multi-root necessity audit plus sink
+  provisioning/recovery proof; (4) run attended item-12 qualification; (5)
+  only after owner acceptance, build and run `015` as display slot 1 of 3.
+  Rebaseline is persistent, has unproven rollback, and requires its own
+  capsule; adjacent-build evidence cannot carry forward.
 - Pivot date: 2026-08-19 → host-only product path if no qualifying D6.
 
 ## Workstream 2: Host Rust product slice
@@ -76,9 +95,10 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 
 - Stage0 runner safety gate (LLP 0138 Workstream B items 1–11): due day 3
   (≤ 2026-07-23). Write-capable payloads frozen until it passes.
-- Tier 3 stock-KMI fail-closed deliverable (item 12): host implementation and
-  negative-test framework complete; Nothing-specific audit and bench
-  qualification remain; hard cutoff 2026-08-05.
+- Tier 3 stock-KMI fail-closed deliverable (item 12): host transaction,
+  negative-test/audit framework, runtime identity hardening, and independent
+  sink candidate complete; exact-build acquisition, Gate A-0, necessity audit,
+  sink provisioning, and bench qualification remain; hard cutoff 2026-08-05.
 - CI + `./dev check` (Workstream D): first mandatory gate on `main`.
 
 ## Evidence and recovery
