@@ -65,3 +65,59 @@ under LLP 0001 with rev-5 verdicts recorded and rev 6 unreviewed. Also
 outstanding for implementation: repair the 15 stale `@ref LLP 0099`
 annotations recorded in `tools/llp-check/allowlist.txt` (renumbered to
 LLP 0122).
+
+## Cross-LLP amendment plan (prepared 2026-07-25, for the acceptance change)
+
+Two scouts surveyed every document on 0142's reconciliation list plus the
+product-bar, provenance, bench, and lane documents. No document in the
+corpus references LLP 0142 yet. House style for notes: dated blockquote
+directly under `**Related:**` (precedent: 0133 L11, 0134 L11, and the
+2026-07-21 0137/0138 notes in 0002/0016/0039/0059/0089).
+
+### Documents on 0142's criterion-4 list (notes required at acceptance)
+
+| Doc | Status | What the note must do |
+| --- | --- | --- |
+| 0002 (architecture RFC) | Draft | Stacked note at L19: standing tier regime replaces the expired-window 0137 note's one-device exception; scope §"Android compatibility (future consideration)" (L250) to app-compat only — hardware-enablement compat is now 0142-governed; the L172 modem "compat fallback" needs an admission gate pointer. |
+| 0016 (key decisions log) | Active | Note at L23 + one-liner in "Kernel foundation: mainline Linux" (L154): mainline = destination, Tiers 2-4 = governed substrates; L271 "Android compat bridge" for telephony now collides with Reference-native-only; add 0142's open items to the open-questions roster. |
+| 0039 (kernel rationale) | Draft | Note at L16 (its window expired): blanket "avoid proprietary out-of-tree modules" is now the graded Tier 3 regime with ratchet; firmware-blob "separate compromise" is now Ledger B dim 1. |
+| 0059 (broad device support) | Draft | Note at L19 resolving its three explicit standing-RFC placeholders (L24/L195/L521); binding ceilings at the tier table (L320): Tier 4 outside Supported/Reference, Community/Basic Tier 4 needs a distribution Decision; the "everything set to compat" scaffold default (L307) is void under the wildcard redline. |
+| 0089 (compat boundaries) | Draft | Note at L15 resolving its "codify in a real RFC" call (L248): advisory tier policy became binding ceilings; absolute display boundary refined to ownership-vs-containment; parity tests alone can never promote Tier 4 to Supported (contradicts L240-244). |
+| 0132 (USB trace oracle) | Active | Note at Provenance Rules (L63) + stock-equivalent gate (L248): `admitted-stock-equivalent` modified-image captures (KernelSU Pink) transition per 0142's legacy-evidence path; the lane is no longer "gated ... not on policy" — bench-operation authority + rights gate apply; no-product-edge check at the stage0 replay seam (L410). |
+| 0133 (vendor HAL explainer) | Active | Append to existing note block (L11): 0142's existence does NOT satisfy reopen trigger 3 (L174) — islands still need per-device Accepted Decisions; redlines narrow the open shapes; also fix the broken 0118 link at L127. |
+| 0137 (bootstrap Decision) | Accepted | Note adjacent to the dated close-out (L92-99): a candidate carrier exists in Review; carries only the "Adopt here on acceptance" rows; the 2026-08-26 action is NOT discharged by 0142 acceptance alone; state adoption direction (0142 adopts vocabulary on its own authority; 0137 non-normativity outside Nothing unchanged). Add 0142 bullet at "Relationship to existing LLPs" (L1481). |
+| 0138 (reset Plan) | Accepted | Dated addendum (L906) + Governing-documents bullet (L186): record 0142's non-workstream admissibility finding (compare 0140's "Standing under LLP 0138" section); companion Plan is post-reset or an L276-277 exception (WIP slot already offered to 0143); add 0142 to the reset-close reconciliation list (L818); record 0138 as cited operative authority for write-capable Stage0. |
+| 0140 (portable core Principle) | Review | Note at Enforcement (L84): membership artifact = the shared two-axis registry; cost exception cannot waive zero contamination (L111 has no carve-out today); add 0142 to reconciliation-at-activation (L158); align the two @ref lint regimes. |
+
+### Gaps in 0142's own criterion 4 (recommend adding in the acceptance change)
+
+- **LLP 0104** (Reference-phone exit criteria): directly bound (product bar,
+  Reference Bar-B native-only) but absent from the list; has NO authority
+  note at all, not even for 0137. Its Bar B is capability-only — a Tier 4
+  island satisfying "voice calls" would currently pass by silence.
+- **LLP 0118** (provenance classification): 0142 adopts its four buckets on
+  its own authority and its workflow lacks the pre-action rights gate;
+  terminology collision ("clean implementation" vs "Android-clean") needs
+  one disambiguating note at §3.5 (L182).
+
+### Lane/bench documents (short notes; first governance layer they get)
+
+- **0114, 0116, 0120, 0122**: the frozen-legacy lane docs; none mentions
+  0137/0138/0142. Sharpest conflict: 0116's Pixel stock vendor-module
+  closure (L359-373) is Tier 3 execution with no admission Decision (0137
+  is Nothing-only), and its wrapper lane flashes init_boot_b despite "no
+  persistent flashing" scope. Notes: M6 gate (0114 L578), Scope (0116 L39),
+  Coordination map (0120 L929, referencing the 0137-pinned blob), Capture
+  Artifacts (0122 L41, splitting "canonical tools" across the three zones).
+- **0126, 0130, 0134**: no contradictions; add one-liners that 0142's
+  bench-operation authority + rights gate are additional and never looser
+  (0126 checklist L575; 0130 Safety Rules L75 — its run-capsule schema
+  lacks authority/rights fields; 0134 append to existing note L11).
+- **0130/0132 sequencing**: both still schedule Pixel work with no 0138
+  pause note — flag during the sweep.
+
+### Timing
+
+Execute as the atomic acceptance change (0142 criterion 4), matching the
+0137/0138 and 0141 sweep precedents. Do not amend anything while round 6
+is in flight.
