@@ -740,3 +740,19 @@ concerns**, escalated to the author.
   further revision plus a fourth dual-family delta round (recommended — the
   queue is bounded and mostly mechanical); or stay `Review` and fold the
   queue into pre-acceptance work; or revert to `Draft`.
+
+## Round 4 — 2026-07-25 (delta round, author-authorized beyond default budget)
+
+- **Authorization:** the author reviewed the round-3 terminal escalation and directed the loop to continue ("do another round or two on it and see if it converges"), authorizing up to two further rounds.
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-4 capsule; session id recorded on receipt
+- **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `cf66f2c` (rev 4), blob `205394964477971d252b7800bb7959f085ac2352`
+- **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
+- **Delta protocol:** instructions enumerate the complete rev3→rev4 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
+- **Capsule:** `git archive` of commit `cf66f2c` extracted to a read-only session directory, structurally excluding this target's review artifacts and the loop's tracking ticket (`issues/20260725-llp-0142-super-refine-residue.md`); capsule content hash `5eaf46cc9ca61ba1b7fd06716c332baab2d16ef754ae6d611d4e72cca1e85950` (sha256 over sorted per-file sha256s)
+- **Instructions:** shared round-4 instruction file (delta enumerated inline), sha256 `54bf65e3d54e1a08804b9381a7fe3f7a16885ff991eb5f5dd7ac713625de256f`
+- **Blindness:** structural for this loop's artifacts (excluded from the capsule); confinement to the capsule directory is instruction-based and therefore self-attested; the reviewer was told which concern areas round 3 raised (in the delta framing) but shown neither round-3 review
+- **Reviser:** the orchestrating session produced rev 4 and does not review it
+
+### Verbatim review
+
+*(pending — written verbatim on receipt)*
