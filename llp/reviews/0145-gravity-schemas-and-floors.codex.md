@@ -579,3 +579,17 @@ VERDICT 0145: NOT READY
 VERDICT 0146: NOT READY
 VERDICT SET: NOT READY
 
+
+## Round 3 — 2026-07-25 (delta round; final within the default budget)
+
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, ultra, read-only sandbox, `--skip-git-repo-check`, fresh session; session id recorded on receipt
+- **Targets (lockstep cluster, hash vector):** `llp/0145-gravity-schemas-and-floors.spec.md` blob `481a93be3a5269f193093587e31583b2e61c28c4` (primary) + `llp/0146-gravity-ratchet-implementation.plan.md` blob `9e27687776b92af3ad295823a5559af48e292446`, both at commit `dc84bb3` (rev 3)
+- **Delta protocol:** instructions enumerate the complete rev2→rev3 unified diff and require IN-DELTA vs PRE-EXISTING classification; the round-2 instruction defect (stale blobs in the Output section) is fixed — Targets and Output cite the same rev-3 hash vector
+- **Capsule:** `git archive` of commit `dc84bb3`, structurally excluding this loop's four artifact files; capsule content hash `87cd136e4e745fe974a0f8dc94059acf2af418c7b5473926b15b2cc5e685a010`
+- **Instructions:** shared round-3 instruction file, sha256 `70624caddbfd494df4bb06b872324b45791ca3909db6e88c15cadb1c79acbef4`
+- **Growth note (disclosed):** rev 3 is 551 lines (0145, +53% over rev 1) and 211 lines (0146, +32%) — well past the ~20% guidance, driven by two rounds of schema-completeness demands from both families
+- **Blindness/method/reviser:** as prior rounds; fresh reviewer, mutually blind, shown neither round-2 review
+
+### Verbatim review
+
+*(pending — written verbatim on receipt)*
