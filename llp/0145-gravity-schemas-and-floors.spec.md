@@ -5,6 +5,7 @@
 **Systems:** Architecture, Android Compatibility, Device Support, Kernel, Build, CI, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-07-25
+**Revised:** 2026-07-25
 **Related:** LLP 0104, LLP 0118, LLP 0122, LLP 0126, LLP 0130, LLP 0132, LLP 0134, LLP 0137, LLP 0138, LLP 0140, LLP 0142, LLP 0146
 
 ## Summary
@@ -41,12 +42,17 @@ Every artifact defined here is strict, versioned JSON:
 - Every string and collection carries a bound defined in this Spec;
   unbounded growth is a parse error, not a warning. Default bounds unless
   stated: strings ≤ 1024 bytes, arrays ≤ 4096 entries, nesting depth ≤ 8.
-- Canonical form: UTF-8, object keys sorted bytewise, no insignificant
-  whitespace, one trailing line feed. Digests are lowercase-hex SHA-256
-  over canonical bytes, written `sha256:<hex>`.
-- No wall-clock values in canonical/digested bytes. Times that must be
-  recorded (admission instants, expirations) are data fields in UTC
-  RFC 3339 (`YYYY-MM-DDTHH:MM:SSZ`), never generation timestamps.
+- Canonical form is RFC 8785 (JCS) — UTF-8, bytewise-sorted keys, JCS
+  string escaping and number serialization — plus one trailing line feed.
+  Set-valued arrays are sorted bytewise by canonical element serialization
+  and deduplicated; order-significant arrays are declared as such in their
+  schema. Digests are lowercase-hex SHA-256 over canonical bytes, written
+  `sha256:<hex>`, and every digest preimage is domain-separated by its
+  `schema` + `schema_version` fields.
+- No generation timestamps in canonical/digested bytes. Semantic instants
+  (admission, expiration, evidence acquisition) are canonical data fields
+  in UTC RFC 3339 (`YYYY-MM-DDTHH:MM:SSZ`); nondeterministic generation
+  metadata never appears in canonical bytes.
 - Machine-local paths and proprietary bytes never appear in any canonical
   artifact. Logical identities, hashes, and evidence pointers only.
 
@@ -77,6 +83,10 @@ A parameterized atom compares as its declared family; widening a bound is
 growth. Globs, regexes, and opaque passthrough remain forbidden
 everywhere. // @ref LLP 0142#gravity-policy — exactness via typed bounds
 
+Params serialize as `?k=v` pairs joined by `&`, keys and values drawn
+from `[a-z0-9._-]` (no escaping is possible by construction), pairs
+sorted bytewise. This closes former Open question 1.
+
 ## 3. Registry contract (shared with LLP 0140)
 
 One checked-in registry file, `gravity/registry.json`, carries both
@@ -90,11 +100,20 @@ independent classifications for every non-default entry:
 If LLP 0140 never activates, the file stands on LLP 0142's authority and
 the membership axis is informational.
 
+The registry file is itself a validated v1 schema:
+`schema:"gravity-registry"`, `schema_version:1`, `entries` (sorted by
+`path`/`node_id`). Paths are unique; a file governed by a directory entry
+takes the deepest enclosing entry, and two explicit entries whose paths
+overlap fail validation. Exactly one entry per path.
+
 ### Entry shape
 
 Each entry: `path` (repo-relative, exact file or directory; no patterns),
-`zone`, optional `membership: "excluded"`, and the zone-specific pin
-block:
+optional `zone` (default `clean`; explicit `zone: "clean"` with an empty
+pin block is valid and is how an Android-clean entry exists solely to
+carry a membership exclusion — LLP 0140's current `backend-window` and
+`expose-host` exclusions are exactly this shape), optional
+`membership: "excluded"`, and the zone-specific pin block:
 
 - **Debt zones** (`adapter-broker`, `vendor-island`, `kernel-firmware`):
   `product_contract` (the Expose contract implemented), `admission`
@@ -116,20 +135,26 @@ block:
   stronger key's status never bleeds over.
   // @ref LLP 0142#terminology — provenance vs operative authority
 - **`target-assembly`:** `image_manifest` (digest of the canonical
-  manifest it owns; exactly one owner per image), optional
-  `emitted_nodes`: array of `{node_id, controlling_input, zone, digest}`
-  for builder-emitted target-executing content. Emitted nodes are
-  independently identified registry nodes classified by their runtime
-  zone; a builder mixing format work and runtime templates declares this
-  subgraph or fails the checker.
+  manifest it owns; exactly one owner per image) and, when the builder
+  emits target-executing content, `emitted_nodes`: an array of `node_id`
+  references to **emitted-node entries**. An emitted-node entry is a
+  top-level registry entry variant carrying `node_id` (stable logical id)
+  in place of `path`, plus `builder` (the owning target-assembly entry),
+  `controlling_input` (repo path or input id whose zone it inherits),
+  `digest`, its runtime zone, that zone's full pin block (for
+  `target-runtime` nodes: `bring_up_function`, `historical_provenance`,
+  per-closure `operative_authority`), and `frozen` where applicable. A
+  builder mixing format work and runtime templates declares this subgraph
+  or fails the checker.
 
 ### Frozen legacy set
 
 The LLP 0142 `target-runtime` legacy set is enumerated extensionally in
 the registry: every frozen entry (builder roots and emitted runtime
 nodes) is listed with `frozen: true` and pinned against the acceptance
-revision (commit `a57c4c0`, document blob recorded in
-`llp/acceptance-records/2026-07-25-llp-0142-acceptance.md`). Entries not
+revision — commit `a57c4c0`'s blob of the LLP 0142 document (the accepted
+bytes; note the acceptance record separately pins the earlier reviewed
+blob `08a8d36e…`, which is not the frozen-set pin). Entries not
 in that enumeration are not legacy; from LLP 0142's `Accepted` onward
 they require an Accepted per-device admission Decision.
 
@@ -147,8 +172,11 @@ device-level substrate or device/subsystem backend. Human-reviewed.
 
 Required fields: `schema:"gravity-policy"`, `schema_version:1`, `device`,
 `subsystem`, `backend`, `owner`, `governing_decision` (Accepted identity),
-`posture` (`research | community | basic | supported | reference` —
-ceilings per LLP 0142/0059/0104), `mode` (`oracle | handoff | resident`),
+the four orthogonal posture axes — `substrate_tier` (1–4),
+`distribution_posture` (`research | community | basic | supported |
+reference`), `support_tier_0059`, `product_bar_0104` — each with its own
+`posture-ceiling` comparator, validated jointly under LLP 0142's
+union-of-restrictions rule, `mode` (`oracle | handoff | resident`),
 `product_contract`, `envelope`, `non_vendor_implementation` (named), 
 `scenario_corpus` (manifest digest; grow/strengthen-only),
 `conformance_suite` (identity), `support_ceiling`, `update_security_owner`,
@@ -170,21 +198,28 @@ negative tests proving exclusion).
 (digest), `source_revision`, `checker` (digest), `stock_build_identity`,
 `executables` (each: logical id, digest, ELF interpreter, `dt_needed`,
 `rpath_runpath`, declared/discovered `dlopen` candidates), `services_config`
-(inputs), `entry_points` (process + args), `modules_firmware`
-(identities). No wall-clock in canonical bytes; presentation metadata
-lives in a non-authoritative wrapper.
+(inputs), `entry_points` (process + args), `symbols` (per executable:
+digests of the sorted imported and exported symbol sets),
+`modules_firmware` (identities), `attestation` (digest of the §9
+projection, where Tier 3 applies). No generation timestamps in canonical
+bytes; presentation metadata lives in a non-authoritative wrapper.
 
 **Observation** (`*.obs.json`, generated per qualified scenario):
 `schema:"gravity-observation"`, `policy` + `lock` digests,
 `device_identity`, `stock_kmi_tuple`, `scenario` (corpus manifest digest +
 scenario id), `toolchain` (tracer/broker/normalizer/checker digests),
 `raw_evidence` (content-addressed pointers; may be private but must be
-retrievable per the retention rules), `completeness` (per evidence class:
-lattice class id + dropped-event counters; zero-loss attestation is a
-claim within the class's permitted-claim bound, §7), `footprint`
+retrievable per the retention rules), `acquired` (semantic acquisition
+instant; per-item overrides permitted), `completeness` (per evidence
+class: lattice class id, the lattice content digest it binds to, and
+dropped-event counters; a zero-loss attestation is a claim within the
+class's permitted-claim and loss-model bounds, §7), `footprint`
 (normalized observed atoms), `resources`, `violations`, `privacy`
 (per-item privacy class; retention floor/ceiling, floor ≤ ceiling
-validated).
+validated). Evidence age is computed from `acquired`, applies per
+credited evidence item, and looks up the maximum from the policy's
+`distribution_posture` (§7); research/non-credit evidence carries no age
+requirement.
 
 ## 6. Atoms, comparators, and the baseline chain
 
@@ -192,6 +227,21 @@ validated).
 a closed grammar (lowercase, `[a-z0-9._-]`, ≤ 128 bytes per segment);
 `params` only from §2 kinds. Atom ids are stable across revisions;
 renaming is remove+add (growth).
+
+**Atom schema.** An atom is an object, not a bare id: `{id, value?,
+unit?, bounds? {lo, hi, lo_inclusive, hi_inclusive}, access? (write |
+read | none), reason, introduced_by (record or Decision digest),
+provenance?}` — `provenance` (license, redistribution class, source
+identity) is required for artifact-dimension atoms per Ledger B dimension
+1. `reason` and `introduced_by` satisfy LLP 0142's "every admitted atom
+names its reason and introducing authority" directly in the data. Each
+family is declared once in the policy schema's family table binding
+`{family → comparator, value type, unit}`; per-instance comparator
+choices are invalid.
+
+**Normalized delta:** its own schema (`schema:"gravity-delta"`, v1):
+`{added: [atoms], removed: [atom ids], changed: [{id, from, to}]}` in
+canonical form; the delta digest is over these domain-separated bytes.
 
 **Comparators** (per family, declared in the schema, never per-instance):
 
@@ -207,53 +257,82 @@ renaming is remove+add (growth).
 
 An incomparable change is growth. No dimension offsets another.
 
-**Baseline-chain record** (`*.chain.json`): `schema:"gravity-chain"`,
-`predecessor` (digest; genesis pins the admission Decision),
-`authority` (LLP blob/section digest + acceptance commit),
-`acceptance_or_growth_record` (digest), `normalized_delta` (digest of the
-canonical atom-level diff). CI follows this content-addressed chain; Git
-ancestry alone is never authority.
+**Baseline transition record** (`*.chain.json`): `schema:"gravity-chain"`,
+`subject` (stable policy identity: device + subsystem + backend),
+`kind` (`genesis | shrink | growth | identity-replacement | migration`),
+`predecessor_policy` (digest; absent only for `genesis`, which instead
+pins the admission Decision), `successor_policy` (digest — the record
+binds the exact policy bytes it admits), `authority` (LLP blob/section
+digest + acceptance commit), `acceptance_or_growth_record` (digest),
+`normalized_delta` (digest), and `proofs` — the lock, observation,
+conformance, physical-evidence, and escape-test digests the `kind`
+requires (a `shrink` without its LLP 0142 shrink proofs is invalid). CI
+follows this content-addressed chain and verifies the checked-in policy
+equals some record's `successor_policy`; Git ancestry alone is never
+authority.
 
-**Debt identity:** a growth record's `debt_root` is
-`sha256(sorted atom ids of the genesis normalized delta)`. Replacement,
-split, and merge records enumerate `constituent_predecessors`; the
-comparator for "same debt" is overlap of affected atom families in the
-normalized deltas. Any overlap → the clock of the oldest constituent is
-inherited; ambiguity inherits the oldest candidate clock or takes the
-permanent-debt path. Cumulative temporary lifetime per debt root is 180
-days of elapsed time from `original_admission`.
+**Debt identity is lineage-declared, detector-enforced.** A genesis
+growth record's `debt_root` is the digest of its full domain-separated
+normalized delta (not bare ids, so distinct widenings of the same atoms
+get distinct roots). Every replacement, split, or merge record MUST
+enumerate `constituent_predecessors` (record digests), forming an
+explicit lineage DAG; a merge's `debt_root` is the digest of the sorted
+constituent `debt_root` set (domain-separated). Identity is what the DAG
+declares. The family-overlap comparator is the checker's *detector* for
+undeclared identity: if a new record's delta shares any affected atom
+family with a live (or ≤ 180-day-retired) record's delta and declares no
+lineage to it, the record is identity-ambiguous and fails CI until it
+either declares the lineage — inheriting the oldest constituent's clock —
+or takes the permanent-debt path. A removal and addition touching the
+same dimension across the same or adjacent transitions trips the same
+detector (the rename case), and the named second reader attests no
+undeclared rename. Cumulative temporary lifetime per lineage DAG is 180
+days of elapsed time from the oldest constituent's `original_admission`.
 // @ref LLP 0142#ratchet-semantics — renewal and lifetime bounds
 
 **Growth/exception record schema** (v1): `schema:"gravity-growth"`, `id`,
-`debt_root`, `constituent_predecessors`, `original_admission`, `policy`,
-`owner`, `approving_authority` (predelegated class reference), 
+`kind` (`genesis | renewal | replacement | split | merge`), `debt_root`,
+`constituent_predecessors`, `renews` (predecessor record digest;
+`renewal` only), `term_start`, `term_ordinal` (1 or 2 — enforcing the
+single 90-day renewal mechanically), `original_admission`, `policy`,
+`owner`, `approving_authority` (predelegated class reference),
 `predecessor` + `normalized_delta` digests, `reason`, `benefit`,
 `alternatives`, `effects` (security/update/performance/product-boundary),
-`expires` (≤ 90 days; one renewal ≤ 90 days with
-`deletion_test_not_run_because`), `deletion_test`, `rollback`,
-`disposition` (migration or device-retirement), `second_reader` (human
-other than the author, or fresh distinct-family model review — named),
-`escalation_decision` (if the escalation table requires one).
+`expires` (mandatory UTC date, term ≤ 90 days) and optional
+`expiration_event` (earlier trigger), `deletion_test_not_run_because`
+(renewals), `deletion_test`, `rollback`, `disposition` (migration or
+device-retirement), `second_reader` (human other than the author, or
+fresh distinct-family model review — named per record, including on each
+renewal), `escalation_decision` (if the escalation table requires one).
+Records are separate immutable files; a renewal is a successor record,
+never an edit.
 
 ## 7. Evidence lattice (v1, embedded)
 
 v1 fixes a minimal five-class lattice; the companion registry work may
 strengthen it (extend-only) without a schema bump:
 
-| Class | Observer | Enforcement point | Trust root | Permitted claim |
-| --- | --- | --- | --- | --- |
-| `declared` | none (static declaration) | none | review | existence of intent only |
-| `static-closure` | resolver on artifacts | none | checker digest | packaged/linked surface |
-| `observed-coop` | tracer/logs a Tier 3 module could influence | none | cooperative | artifact consistency, never adversarial integrity |
-| `enforced-userspace` | broker/sandbox default-deny | userspace boundary | broker build digest | surface actually bounded |
-| `enforced-attested` | enforced + measured/signed path | boundary + trust chain | measured/signed | promoted security claims |
+| Class | Observer | Enforcement point | Trust root | Bypass assumptions | Loss model | Permitted claim |
+| --- | --- | --- | --- | --- | --- | --- |
+| `declared` | none (static declaration) | none | review | anything can bypass a declaration | n/a | existence of intent only |
+| `static-closure` | resolver on artifacts | none | checker digest | runtime behavior unobserved | complete over resolvable static inputs | packaged/linked surface |
+| `observed-coop` | tracer/logs a Tier 3 module could influence | none | cooperative | bypassable by kernel-trust code | loss counted, not bounded | artifact consistency, never adversarial integrity |
+| `enforced-userspace` | broker/sandbox default-deny | userspace boundary | broker build digest | kernel-trust code out of scope | no silent loss on the enforced surface | surface actually bounded |
+| `enforced-attested` | enforced + measured/signed path | boundary + trust chain | measured/signed | per trust-chain statement | no silent loss on the attested surface | promoted security claims |
 
-Ordering: `declared < static-closure < observed-coop <
-enforced-userspace < enforced-attested`. Under an unlocked lab boot
-chain, completeness attestations top out at `observed-coop` semantics for
-anything a Tier 3 module could influence, following LLP 0137. Scenario
-coverage and evidence strength are compared with `required-set` and
-`lattice-leq`.
+`lattice-leq` is claim-indexed: it compares evidence for the same claim
+channel, where the strength order is `declared < static-closure <
+observed-coop < enforced-userspace < enforced-attested`; classes serving
+different claims are incomparable (a product order), and cross-kind
+substitution is never a strengthening — static-closure proof and runtime
+observation are cumulative qualification requirements, not substitutes.
+The lattice's canonical content digest is what observations bind to
+(§5); any change to lattice content or ordering that alters comparison
+outcomes is a schema migration under §1's authority rule, extend-only
+additions included. Under an unlocked lab boot chain, completeness
+attestations top out at `observed-coop` semantics for anything a Tier 3
+module could influence, following LLP 0137. Scenario coverage and
+evidence strength are compared with `required-set` and `lattice-leq`.
 
 **Evidence ages (v1 defaults, per posture; the expiry rule in LLP 0142
 uses these):** research: none required · community/basic: 365 days ·
@@ -283,8 +362,13 @@ Accepted per-device Decision:
    against the lock.
 9. **Signature policy.** The signature policy is qualified and recorded.
 10. **Negative tests.** Every rule above has an executable negative test.
-11. **Requalification.** Any change to module set, kernel, KMI, or
-    signature policy voids qualification; exact requalification required.
+11. **Requalification.** Any change to a qualified input or assumption
+    voids qualification and requires exact requalification — including,
+    non-exhaustively, module set, kernel, KMI, signature policy, firmware
+    content, effective parameters, load order, autoload policy,
+    boot-chain facts, and the tooling whose digests the §9 projection
+    records; equivalently, any change to an attested or locked semantic
+    field.
 
 LLP 0137's Nothing contract remains governing for Nothing and is stricter
 where it is stricter.
@@ -294,30 +378,47 @@ where it is stricter.
 The stock-KMI tooling signs a canonical JSON projection
 (`schema:"stock-kmi-attestation"`, v1) containing: `kmi_tuple`,
 `kernel_identity` (release, config digest, compiler identity),
-`boot_chain_tuple`, `modules` (per module: logical name, digest, imported
+`boot_chain_tuple`, `toolchain` (the digests of the producing tools),
+`modules` (per module: logical name, digest, imported
 symbol-CRC set digest, exported symbol-CRC set digest, declared
 parameters, firmware references by logical id + digest), `load_order`
 (constraint edges), `autoload_policy` (sealed set digest). No absolute or
 machine-local path appears anywhere; logical ids only. The attestation is
-derived deterministically from tooling whose digests it records, and the
-per-device lock references it. Existing path-bearing audit/copy-plan
-outputs are inputs to this projection, not substitutes for it.
+derived deterministically from the recorded toolchain, and the per-device
+lock records its digest (§5). **v1 verification is digest-pinning:** the
+lock pins the attestation, the transition record pins the lock, and the
+chain's authority pins both — no cryptographic signature envelope exists
+yet. A signature contract (algorithm, signer identity, key custody, trust
+chain, verification policy) is required before the first promoted
+security claim; this resolves former Open question 2. Existing
+path-bearing audit/copy-plan outputs are inputs to this projection, not
+substitutes for it.
 
 ## 10. Manifest completeness
 
-A `target-assembly` manifest is complete only under a verified mechanism:
+The canonical manifest is a v1 schema (`schema:"gravity-manifest"`):
+`image_id`, `builder` (owning registry entry), `inputs` (per input:
+logical id, digest, zone), `outputs` and `emitted_nodes` (node_id +
+digest), and `completeness` (`mode: declarative | read-traced` plus the
+proof digest). It is complete only under a verified mechanism:
 
 - **Declarative inputs** — the builder consumes only inputs declared in a
-  checked-in list, executed in a sandbox where nothing else is readable; or
+  checked-in list, executed in a sandbox where nothing else is readable
+  and where environment, toolchain identity, network, clock, and
+  randomness are each either declared-and-pinned or denied; or
 - **Read-traced execution** — every access is traced (including nested
   subprocesses, directory enumeration, symlink resolution, file metadata,
   environment and toolchain identities, network, clock, and randomness
   sources) and any undeclared access fails the build.
 
-A claimed input list without a sandbox, or network isolation alone, does
-not count. The omitted-input checker fixture exercises a real undeclared
-read. Nested builders resolve to the root's declared subgraph; unknown,
-unowned, multiply-owned, or multiply-classified entries fail.
+Both branches close over every information source. A claimed input list
+without a sandbox, or network isolation alone, does not count. The
+omitted-input checker fixture exercises a real undeclared read. Nested
+builders resolve to the root's declared subgraph; unknown, unowned,
+multiply-owned, or multiply-classified entries fail. Every packaging
+entry point — CI, local, and private candidate packaging alike — invokes
+the same checker against its manifest and fails closed if the check is
+missing or failing.
 
 ## 11. Checker and fixtures
 
@@ -329,8 +430,15 @@ self-test). Known-bad fixtures live under `tools/gravity-check/tests/`
 crate, an expired record, an undeclared growth, a stale report, an
 omitted builder input (real undeclared read), an unknown/unowned/
 multiply-owned/multiply-classified manifest entry, a machine-local path,
-and a debt-clock reset attempt through replacement lineage (split, merge,
-and renamed-root variants).
+a redline that an admitted baseline attempts to legalize, a packaging
+entry point that skips the checker, and a debt-clock reset attempt
+through replacement lineage (split, merge, and renamed-root variants —
+the renamed-root fixture exercises the §6 rename detector). Each fixture
+asserts the expected diagnostic identity (the specific rule that fired),
+paired with a passing valid control, so reject-all or unimplemented
+behavior cannot satisfy the suite. Fixtures land with the phase that
+implements their mechanism and the complete suite runs at the final
+gate (LLP 0146).
 
 ## 12. Critical-subsystem list (carrier)
 
@@ -350,12 +458,10 @@ LLP 0146 and green in CI.
 
 ## Open questions
 
-1. Exact serialized grammar for `params` in atom ids (candidate: RFC 3986
-   query-ish `k=v` pairs, sorted).
-2. Should the v1 lattice's `enforced-attested` class require a specific
-   measurement mechanism per SoC family, or stay mechanism-neutral until
-   the first promoted security claim?
+1. *(resolved in §2: sorted `?k=v&k=v` pairs over `[a-z0-9._-]`.)*
+2. *(resolved in §9: v1 is digest-pinning; a cryptographic signature
+   contract is required before the first promoted security claim.)*
 3. Registry file sharding once entry count grows (single file vs
    per-directory fragments with a digest index).
-4. Whether `gravity/` is the right root, or this belongs under
-   `scripts/checks/` + `tools/gravity-check/` only.
+4. *(resolved: §3's `gravity/registry.json` is normative; tooling lives
+   in `tools/gravity-check/`.)*
