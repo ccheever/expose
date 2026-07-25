@@ -1,0 +1,800 @@
+# LLP 0142: Android-Derived Hardware Compatibility Containment and Gravity Ratchet
+
+**Type:** RFC
+**Status:** Review
+**Systems:** Architecture, Android Compatibility, Device Support, Kernel, Runtime, Security, Build, CI, Distribution
+**Author:** Charlie Cheever / Codex
+**Date:** 2026-07-24
+**Related:** LLP 0001, LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0104, LLP 0118, LLP 0133, LLP 0137, LLP 0138, LLP 0140
+
+## Summary
+
+Expose may sometimes use Android-derived kernels, vendor modules, firmware, or
+userspace components to bring up hardware. This RFC proposes a standing
+architecture and enforcement system that prevents those dependencies from
+quietly becoming the platform.
+
+The governing rule is:
+
+> **Product contamination stays at zero. Device-specific compatibility debt is
+> explicit, measured, and ratcheted: it may shrink through ordinary review, but
+> it may not grow without an expiring growth record or an Accepted
+> permanent-debt Decision.**
+
+Every admitted Tier 2–4 substrate is represented by three distinct records: a
+reviewed **gravity policy**, a generated **packaged-closure lock**, and
+scenario-tagged **runtime observations**. Keeping them separate prevents an
+incomplete test run from masquerading as a smaller dependency surface. Static
+checks constrain source and build dependencies; runtime boundaries constrain
+actual processes, IPC, properties, files, devices, operations, privileges, and
+resources. A compatibility-disabled product path runs continuously. CI rejects
+undeclared growth, expired exceptions, stale evidence, and Android-owned
+dependencies above the Expose-owned backend boundary.
+
+This RFC does **not** authorize a HAL, compatibility island, vendor module, or
+new device. Those still require the applicable Accepted per-device Decision.
+It defines the standing constraints and evidence any such Decision must use.
+Accepted LLP 0137 continues to govern the Nothing Phone substrate until an
+explicit reconciliation transfers each persistent obligation.
+
+## Authority and relationship to LLP 0137
+
+LLP 0137 is an Accepted, one-device, one-window Decision. It already requires
+exact dependency manifests, a real non-vendor implementation, shared
+conformance tests, a no-bypass broker, an island-disabled build, exit records,
+promotion limits, and a later standing RFC. It also contains a detailed
+Nothing-specific Tier 3 kernel-module contract.
+
+This RFC proposes to become the standing cross-device architecture requested by
+LLP 0137. It generalizes containment, promotion, provenance, conformance, and
+ratchet rules. Even if Accepted, it grants no device, subsystem, execution, or
+distribution authority. It does not erase or weaken LLP 0137:
+
+- LLP 0137 remains the authority for its dated Nothing display experiment.
+- Every new Tier 2–4 device execution or compatibility subsystem needs Accepted
+  per-device admission authority.
+- Any Nothing-specific obligation that is more restrictive than this RFC
+  remains in force.
+- LLP 0137 may not be retired merely because this RFC exists. Its close-out may
+  name this RFC as a carrier only after an acceptance review proves that every
+  persistent obligation has an Accepted home.
+- This RFC introduces no new reset-window workstream. Implementation scheduling
+  remains subject to LLP 0138 until that Plan closes.
+
+In particular, the Nothing-specific Tier 3 contract, spike window, admission
+gates, and any stricter rule remain in LLP 0137 until an explicit reconciliation
+transfers them. A new device or a second subsystem cannot borrow an existing
+device's debt budget; it needs its own Accepted admission Decision.
+
+LLP 0137 requires its persistent core to gain an Accepted home by 2026-08-26.
+As drafted, this RFC is **not yet its complete carrier**:
+
+| Persistent obligation | Standing treatment | Nothing treatment |
+| --- | --- | --- |
+| Tier vocabulary and eligibility ceilings | Adopt here on acceptance | LLP 0137 until reconciled |
+| Tier 3 minimum | Generic floor must be completed here or in an Accepted companion Spec | LLP 0137 contract remains |
+| Island isolation, no-bypass, and conformance | Standing floor here | Stricter display profile remains in LLP 0137 |
+| Update/security ownership, replacement, demotion, shipping, and rights | Standing floor here | Device facts and gates remain in LLP 0137 |
+| Remaining window actions and outcome | Not generalized | LLP 0137 only |
+
+The close-out must pin an obligation-by-obligation transfer. Until that atomic
+reconciliation exists, LLP 0137 remains governing and may not be Tombstoned.
+
+Lifecycle authority is explicit. In `Draft`/`Review`, this is a proposal. At
+`Accepted`, its architecture and redlines constrain future admission Decisions,
+but no backend may claim machine-enforced LLP 0142 conformance. `Active`
+requires the registry, schemas, checker, baseline-chain validation, and escape
+test to be implemented. Existing LLP 0137 work remains under 0137 before and
+after activation until its own pinned import; unimported work is
+`legacy-unbaselined` only from LLP 0142's perspective and cannot seed an LLP
+0142 baseline or promotion claim.
+
+## Motivation
+
+### HAL weight is transitive
+
+A vendor HAL is rarely just the file named in a service manifest. Its effective
+weight includes its ELF and dynamic-loading closure, support processes, Binder
+or HIDL services, properties, configuration, SELinux-shaped privileges,
+allocator and fence conventions, device access, kernel ABI, stock-build
+identity, and update relationship.
+
+Disk size is therefore a poor proxy for architectural gravity. A large opaque
+library behind one stable, narrow interface can shape less of the product than
+a small daemon that requires global properties, Android-owned service graphs,
+and product lifecycle changes. Conversely, generic Linux Binder or SELinux use
+is not Android contamination merely because Android also uses it. Ownership,
+protocol semantics, and dependency direction determine the classification.
+
+### Review alone does not ratchet
+
+LLP 0137 contains strong prose boundaries, but prose does not reveal that a
+later change added one library, one Binder service, one writable property, or
+one direct device descriptor. Individual additions often look harmless. Their
+accumulation produces a shadow platform.
+
+The repository already uses the right pattern elsewhere: `./dev check` compares
+Stage0 recipe failures with a shrink-only baseline. Android-derived dependency
+growth needs the same property, extended across build and runtime evidence.
+
+### Containment and replacement are different claims
+
+Expose can guarantee that product code remains portable. It cannot guarantee
+that a particular phone will eventually run without vendor code. A resident
+compatibility backend may remain permanent device debt. Device demotion or
+retirement is therefore a valid exit; pretending every exception will
+eventually be rewritten is not.
+
+The system must distinguish:
+
+1. **Product portability:** can the Expose product run without this backend?
+2. **Device portability:** can this hardware perform the function without it?
+3. **Mainline readiness:** can the device run without private kernel ABIs and
+   stock-KMI modules?
+
+Passing the first does not imply the second or third.
+
+## Goals and limits
+
+The RFC keeps Android authority out of product code, makes device debt
+reviewable as exact data, rejects unapproved growth, continuously exercises a
+product escape, and turns lawful vendor execution into migration evidence. It
+keeps kernel lineage, kernel modules, firmware, and vendor userspace separate,
+with honest permanent-debt, support, and retirement outcomes.
+
+It does not ban all firmware or Android-derived kernels, pretend userspace
+contains kernel modules, require every dependency to be rewritten, authorize
+Android app compatibility, adopt an Android lifecycle/runtime, collapse debt
+into one score, treat host evidence as physical evidence, or add work to LLP
+0138 outside that Plan's rules.
+
+## Terminology
+
+### Android-derived dependency
+
+Any kernel, module, firmware, executable, library, interface, service,
+configuration, or behavior imported from an Android device-support stack. The
+term describes provenance and coupling, not licensing; open Android common
+kernel code and proprietary HAL binaries both qualify.
+
+### Android-contamination zone and portable-core membership
+
+Expose-owned contracts and implementation that define compositor behavior,
+scene transactions, input, semantics, application/runtime integration,
+permissions, lifecycle, storage, and public SDK behavior.
+
+The registry carries two independent classifications:
+
+1. **Android-contamination zone:** `clean` by default, or explicitly
+   `adapter-broker`, `vendor-island`, or `kernel-firmware`.
+2. **Portable-core membership:** portable or target-specific under LLP 0140's
+   default-in model.
+
+A host tool may be Android-clean but non-portable; a device adapter is both
+non-portable and Android-aware. Today all `product/**` code is Android-clean,
+even where LLP 0140 excludes a host backend from its portable core.
+
+Every non-clean entry is exact, wildcard-free, leafward in the dependency
+graph, tied to an Expose product contract, and pinned to Accepted admission
+authority. Reclassifying clean code is structural growth and cannot legalize an
+existing dependency. Moving or renaming code changes nothing; generated code
+inherits the zone of the controlling schema/input. Both RFCs use this one
+registry if LLP 0140 activates. Its cost exception cannot waive zero
+contamination; only an **Accepted** superseding architecture RFC can.
+
+### Compatibility adapter
+
+Expose-owned target-specific code implementing an Expose backend contract. It
+may know Android/vendor details locally and translate typed Expose requests
+into a broker protocol. Android types, names, paths, and lifecycle assumptions
+terminate here or below.
+
+Adapters and brokers are Expose-owned and never link, map, or `dlopen`
+proprietary vendor code. A process that does is an island. The broker validates
+an Expose-owned typed protocol and never loads vendor plugins.
+
+### Compatibility island
+
+A bounded process or process group containing vendor userspace and only the
+support closure admitted for one hardware function. An island is not part of
+the portable product core and has no product-policy authority.
+
+### Product contamination
+
+An Android-derived dependency or semantic assumption above the target-specific
+backend boundary. Examples include product code importing AIDL/HIDL types,
+looking up vendor service names, relying on Android properties, making package
+lifecycle decisions from HAL state, or requiring a vendor backend as the only
+implementation of a product contract.
+
+Product contamination is architectural dependency leakage. It is a hard-zero
+ledger, not an exception budget, and is distinct from the proprietary-analysis
+and clean-room provenance classifications in LLP 0118.
+
+### Compatibility debt
+
+The complete device-specific dependency and authority carried below the
+portable boundary. Debt can be justified and long-lived, but it must be
+declared, measured, owned, and subject to an exit or device-retirement rule.
+
+## Proposed architecture
+
+The permitted dependency direction is:
+
+```text
+portable product core
+        |
+        v
+Expose-owned versioned backend contract
+        |
+        v
+target-specific adapter and enforcing broker
+        |
+        v
+declared Android-derived island or kernel substrate
+        |
+        v
+hardware
+```
+
+No edge points from the portable core directly to Android-derived code. The
+vendor component does not call back into product policy. Events cross upward as
+versioned Expose-owned data with explicit error and lifecycle semantics.
+
+| Zone | May know Android/vendor details? | Rule |
+| --- | --- | --- |
+| Android-clean code | No | Product behavior, host tools, and public contracts |
+| Expose device adapter/broker | Locally | Expose-owned; exports only Expose contracts |
+| Vendor userspace island | Yes | Exact declared closure; no product-policy authority |
+| Kernel/firmware substrate | Yes | Separate trust ledger; not userspace-contained |
+
+Android-owned AIDL/HIDL, Binder services, bionic, properties,
+VINTF-derived configuration, and vendor buffer conventions may exist only
+inside an admitted adapter or island. Generic mainline Binder with an
+Expose-owned protocol, and generic SELinux use, are not contamination. Checks
+classify ownership and semantics rather than keywords.
+
+The broker mediates every privileged control-plane action; an island cannot
+receive opaque device/sysfs/ioctl authority. A per-subsystem Accepted Decision
+may grant an explicitly scoped data-plane handle only when kernel enforcement
+proves it cannot become control-plane authority. LLP 0137's Nothing display
+profile is stricter: the island receives no real DRM fd.
+
+## Substrate tiers
+
+Standing terminology follows LLP 0137:
+
+1. **Tier 1 — upstream Linux plus open userspace.** Target state.
+2. **Tier 2 — device-patched or Android common/GKI Linux plus open userspace.**
+3. **Tier 3 — Tier 2 plus pinned stock-KMI vendor kernel modules.**
+4. **Tier 4 — a bounded vendor-userspace compatibility island.**
+
+Firmware used by an open driver is recorded separately from a running vendor
+service. Tier 3 code executes in the kernel trust boundary and cannot be
+contained by a Tier 4 userspace sandbox.
+
+Any Tier 2–4 execution, including reconnaissance, requires Accepted per-device
+admission authority; static analysis alone does not. Qualification, use outside
+research, and distribution require the additional gates below and an Accepted
+promotion/shipping Decision.
+
+Substrate tier, distribution posture, LLP 0059 support tier, and LLP 0104
+product bar are orthogonal; the union of restrictions applies. Tier 4 remains
+outside Supported and Reference eligibility, and Reference critical backends
+remain native-only. Community/Basic Tier 4 still needs a per-device
+distribution Decision. Changing these ceilings requires an **Accepted**
+superseding architecture RFC and marks this RFC `Superseded`.
+
+## The two-ledger rule
+
+### Ledger A: product contamination
+
+The required value is zero. For every Android-clean member:
+
+- no Android or vendor headers, generated IPC types, libraries, service names,
+  properties, filesystem paths, or lifecycle primitives;
+- no dependency on a target-specific adapter or island package;
+- no product behavior defined only by the compatibility backend;
+- no Android-shaped identity, permission, package, storage, or lifecycle model;
+- no vendor-specific status code exposed without mapping into an Expose-owned
+  versioned error contract; and
+- no conditional compilation that silently changes public semantics when an
+  Android backend is selected.
+
+Target-neutral tests may contain fixtures representing adapter failures. They
+must use Expose-owned types and must not need vendor artifacts.
+
+### Ledger B: device compatibility debt
+
+This ledger may be nonzero. It is a vector with independent dimensions:
+
+1. **Artifacts:** kernels, modules, firmware, executables, libraries,
+   configurations, exact digests, provenance, licenses, and redistribution
+   classification.
+2. **Processes:** entry points, identities, support daemons, startup order,
+   residency, restart relationships, and crash behavior.
+3. **IPC:** Binder domains, AIDL/HIDL interfaces, service registrations,
+   callbacks, shared memory, queues, sockets, and broker RPC.
+4. **Properties and files:** every read and write, mount, linker namespace,
+   configuration path, and private state path.
+5. **Hardware authority:** device nodes, sysfs paths, ioctls or typed broker
+   operations, buffers, fences, clocks, regulators, and firmware endpoints.
+6. **Privilege:** UID/GID, capabilities, namespaces, seccomp surface, cgroup
+   device access, network access, and writable persistent state.
+7. **Kernel coupling:** lineage and patch delta, Android-specific configuration,
+   private UAPIs/symbols, source/config/compiler identity, boot-chain tuple,
+   KMI, module/firmware closure, parameters, autoload, signature policy, taint,
+   upstream replacement state, and update/security owner.
+8. **Resources:** disk, peak and steady RSS, process/thread/fd counts, startup
+   time, call latency and jitter, CPU, power where measurable, and recovery time.
+9. **Update coupling:** stock release, vendor image, OTA compatibility, ABI
+   versions, requalification event, security owner, and maximum supported age.
+10. **Policy ownership:** every operation the dependency may propose or decide,
+    and the Expose component that validates and remains authoritative.
+11. **Migration:** understanding, replacement, and temporary/permanent
+    disposition states with their evidence.
+12. **Evidence and posture:** mandatory scenario corpus, instrumentation
+    completeness, conformance strength, support ceiling, and distribution
+    authority.
+
+No scalar total replaces this vector, and improvement in one dimension cannot
+pay for regression in another.
+
+## Hard redlines
+
+The following fail under this RFC and require an **Accepted** superseding
+architectural RFC, not an ordinary exception:
+
+1. ART, Zygote, `system_server`, PackageManager, Android `init`, or a general
+   Android application/service graph as hardware-enablement dependencies.
+2. SurfaceFlinger, Android system UI, or vendor code owning Expose
+   composition, presentation timing, input, semantics, application lifecycle,
+   permissions, package identity, storage authority, lock state, or update
+   policy.
+3. Android/vendor-owned IPC types, identities, or lifecycle semantics in a
+   product interface.
+4. Vendor code loaded into an Android-clean, adapter, or broker process.
+5. A shared Android runtime or service plane for multiple unrelated HALs.
+6. Wildcard processes, libraries, services, properties, paths, devices,
+   operations, ioctls, capabilities, or network access.
+7. Opaque privileged passthrough or unmediated control-plane hardware authority;
+   only the explicitly restricted data-plane exception above is possible.
+8. Claiming Tier 3 kernel modules are contained by a Tier 4 userspace sandbox.
+9. A product feature whose only real implementation is the compatibility
+   backend after its non-vendor conformance implementation is removed or rots.
+10. Updating a baseline merely to hide observed undeclared behavior, reducing
+    the mandatory scenario corpus to manufacture a shrink, or increasing
+    support/distribution posture without the governing Decision.
+
+A per-device Decision may be stricter. It may not waive these redlines while
+claiming conformance with this RFC.
+
+## Three-artifact proof
+
+One combined footprint file is too easy to game. The proof matures across this
+lifecycle:
+
+| State | Minimum evidence and authority |
+| --- | --- |
+| Static candidate | Draft policy and resolved candidate closure; no Tier 2–4 execution |
+| Admitted reconnaissance | Accepted per-device authority pins policy and closure; observations are produced; research-only and non-credit |
+| Qualified | Complete lossless observations, default-deny enforcement, conformance, and escape evidence |
+| Promoted | Accepted promotion/shipping Decision within the standing ceilings |
+| Retired | Immutable history; backend cannot be selected or packaged |
+
+Thus policy and closure precede first execution; runtime evidence cannot be a
+circular precondition to collecting it. Qualification requires all three
+independently checked artifacts:
+
+| Artifact | Source | Question answered |
+| --- | --- | --- |
+| Gravity policy | Human-reviewed | What is the maximum admitted architecture and authority? |
+| Packaged-closure lock | Generated from the candidate | What exact code and configuration will ship or execute? |
+| Runtime observations | Generated per qualified scenario | What actually happened, and how completely was it observed? |
+
+All use strict, versioned JSON: duplicate or unknown keys fail, strings and
+collections are bounded, and canonical output is sorted compact JSON plus one
+line feed. Proprietary bytes and machine-local paths stay out of the
+repository; logical identities, hashes, normalized facts, and evidence
+pointers may be checked in.
+
+An unresolved trigger invalidates qualification and blocks new packaging,
+release, promotion, and credited claims. Already deployed systems follow the
+predeclared safe rollback/degradation plan. A retired policy never causes
+repository-wide failure merely by remaining as immutable history.
+
+### Gravity policy
+
+There is one policy per device-level substrate or device/subsystem backend.
+Version 1 identifies the schema, device/subsystem/backend, owner, governing
+Decision, posture, product contract, and `oracle`/`handoff`/`resident` mode.
+Its envelope covers artifacts, processes, IPC, properties, files, hardware
+operations, privilege, resource ceilings, stock-KMI reference, tests, and
+migration. Exception records are separate immutable files; the policy contains
+only their sorted IDs and digests.
+
+Every admitted atom names its reason and introducing authority. Sets are exact;
+globs and opaque passthrough are forbidden. The policy also names the real
+non-vendor implementation, mandatory scenario corpus, shared conformance suite,
+support ceiling, update/security owner, and removal, demotion, or retirement
+trigger. Initial baselining requires an Accepted admission Decision: checking
+in an unknown or bloated closure does not grandfather it.
+
+Tooling also generates a per-device aggregate envelope and lock: the union of
+all subsystem envelopes and realizations. Shared dependencies have one explicit
+owner, unowned cross-subsystem edges fail, and the most restrictive posture
+wins. A dependency cannot disappear by being charged elsewhere.
+
+### Packaged-closure lock
+
+The lock resolves the exact executable and library hashes; ELF interpreter,
+`DT_NEEDED`, `RPATH`/`RUNPATH`, symbols, and declared or discovered `dlopen`
+candidates; service/configuration inputs; process entry points and arguments;
+and relevant module/firmware identities. It binds the policy digest, source
+revision, checker digest, and stock-build identity. Wall-clock generation time
+is absent from canonical/digested bytes; optional presentation metadata derives
+from a pinned source epoch or lives in a non-authoritative wrapper.
+
+Tier 3 uses a canonical, path-free semantic attestation produced from the
+stock-KMI tooling. Current path-bearing audit/copy-plan outputs are not that
+portable attestation, and no real Nothing report is checked in yet. The current
+Nothing entry will reference the eventual per-device attestation; other devices
+need an equivalent contract meeting the standing Tier 3 floor. Packaging
+re-derives private closure and fails on missing, extra, or mismatched entries.
+
+### Runtime observations
+
+Each observation binds the policy and closure digests, device/stock identity,
+exact scenario-corpus manifest digest, tracer/broker/normalizer/checker digests,
+content-addressed retained raw evidence, zero-loss/completeness attestation,
+dropped-event counters, normalized footprint, resources, and violations. Raw
+evidence may remain private but must be retrievable for qualification. The
+record covers descendants and loaded mappings, IPC/services, properties,
+files, mounts, descriptors, broker operations, privileges, network, crashes,
+and recovery where applicable.
+
+Static and dynamic discovery are both incomplete. “Not observed” never means
+“forbidden” unless a runtime boundary enforces it. A missing scenario,
+incomplete tracer, or dropped events can never prove shrink. The mandatory
+scenario corpus may grow or strengthen but may not shrink silently.
+Reconnaissance may reveal candidate-policy differences, but never exceed its
+Accepted safety/authority envelope. Such a run is non-credit, non-promotable,
+and non-distributable.
+
+## Ratchet semantics
+
+An admission Decision pins the genesis policy digest and explicitly delegates
+monotonic shrink. Each successor pins its immutable predecessor, acceptance or
+growth-record digest, authorizing LLP blob/section digest and acceptance
+commit, and normalized-delta digest. CI follows this content-addressed chain;
+Git ancestry alone is not authority.
+
+Comparison is a typed vector partial order, never a score. Every atom has a
+stable ID; schemas define units, inclusive/exclusive ranges, and comparators.
+Scenario coverage is a required-set/hash relation and evidence strength an
+explicit finite lattice:
+
+- set-valued dependencies and grants must be subsets;
+- access moves only `write` -> `read` -> `none`;
+- value/range/order/retry envelopes must be equal or narrower;
+- resource ceilings must be equal or lower;
+- scenario and evidence coverage must be equal or stronger; and
+- support and distribution claims must be equal or lower.
+
+An incomparable change is growth. No dimension offsets another.
+
+### Shrink
+
+Removing an allowed artifact, process, service, property, path, hardware
+operation, privilege, or policy decision—or lowering a numeric resource
+ceiling—may update the baseline when:
+
+- the shared conformance suite still passes;
+- required physical-device evidence still passes where the claim is physical;
+- the escape test remains green; and
+- the generated closure and complete mandatory observations prove the entry is
+  no longer packaged, required, or used.
+
+Shrink changes need ordinary review. They require no exception.
+Deleting a constraint or budget is growth, never shrink.
+
+### Identity replacement
+
+A new digest or vendor version with the same declared structure is not
+automatically architectural growth, but it invalidates prior runtime,
+conformance, security, rights, and compatibility evidence. Requalification must
+complete before promotion or use under a fail-closed profile.
+
+If the replacement adds closure or authority, the added portion is growth.
+
+### Structural growth
+
+Examples include a new process, library edge, service, property write, device,
+operation, privilege, resident requirement, product-visible semantic, or larger
+resource budget. CI rejects structural growth unless the change carries a
+valid temporary growth record or Accepted permanent-debt Decision.
+
+A growth record contains:
+
+- stable identifier and affected policy;
+- owner, approving authority, predecessor digest, and exact normalized-diff
+  digest;
+- reason and user or milestone benefit;
+- alternatives considered;
+- security, update, performance, and product-boundary effects;
+- mandatory UTC expiration date and optional earlier expiration event;
+- deletion test and rollback;
+- migration or device-retirement disposition; and
+- the Accepted Decision required by the escalation table below, if any.
+
+An expired record referenced by a non-retired policy fails CI. Temporary growth
+always uses the record above. Permanent growth instead uses an Accepted
+Decision pinning the exact delta, support ceiling, re-evaluation triggers, and
+demotion/retirement gate; it does not carry a renewable temporary record.
+
+## Growth escalation
+
+| Change | Minimum authority |
+| --- | --- |
+| Artifact identity update with unchanged closure | Policy review plus full requalification |
+| Artifact addition with unchanged enforced external-authority envelope | Growth record, security review, and full closure/runtime requalification |
+| New property read, file read, callback, or resource-budget increase | Growth record, conformance evidence, and security review |
+| New write, device, broker operation, ioctl family, capability, network access, or persistent state | Revised Accepted per-device Decision |
+| One-shot or handoff backend becomes resident | Revised Accepted per-device Decision |
+| New process, narrowly scoped service stub, HAL, or cross-subsystem dependency | New or superseding Accepted per-device Decision |
+| Any hard redline | Accepted superseding architecture RFC; mark this RFC `Superseded` |
+
+An implementation issue may track the work, but it does not grant authority.
+
+## Static enforcement
+
+The root `./dev check` gate gains an Android-gravity check. It is host-safe and
+runs on every push and pull request through the existing Ubuntu CI workflow.
+
+The check performs:
+
+1. **Zone and dependency check.** Treat tracked code as Android-clean by default,
+   inspect the checked-in zone registry, Cargo metadata, C/C++ include/link
+   inputs, generated IPC code, and target-specific package edges. Today
+   `product/**` is wholly Android-clean.
+2. **Forbidden-surface check.** Reject Android/vendor imports, libraries,
+   generated types, service/property identities, or vendor paths in
+   Android-clean source and interfaces. Checks are syntax/dependency-aware; raw
+   keyword matching is supplemental.
+3. **Policy validation.** Validate schema, authority, ownership, expiration,
+   wildcard absence, required tests, and provenance fields.
+4. **Closed-world packaging.** Every image/package builder emits its complete
+   source/artifact manifest. Every entry resolves to exactly one zone; unknown,
+   multiply classified, or unowned entries fail. Private candidate packaging
+   re-derives all applicable closure facts.
+5. **Ratchet comparison.** Follow the registered predecessor/authority chain
+   and verify every normalized delta and growth record.
+6. **Hard-redline check.** Fail regardless of baseline if a prohibited
+   dependency or authority appears.
+7. **Escape and conformance tests.** Derive the compatibility-absent projection
+   from the same zone registry and run product plus shared contract scenarios.
+8. **Report freshness.** Regenerate the human-readable report and fail if the
+   checked-in generated view differs.
+
+The existing shrink-only Stage0 baseline is the implementation precedent.
+Unlike that legacy-failure baseline, a gravity baseline records an admitted
+envelope, not known failing tests. Compatibility code remains downstream of
+product interfaces; it does not become a root product-workspace dependency.
+
+On pull requests CI also compares with the PR base SHA; on pushes it uses the
+event's prior SHA. Local or missing-base runs still validate the intrinsic
+content-addressed chain, so a committed growth cannot hide behind absent Git
+history.
+
+## Runtime enforcement and observation
+
+Static closure is necessary but insufficient. Before a Tier 4 backend earns
+device credit:
+
+- artifact identity is verified before execution;
+- the broker and sandbox enforce the admitted process, file, device, operation,
+  privilege, and network surface;
+- a dedicated supervisor/cgroup accounts for all descendants, executable
+  identities, loaded mappings, descriptors, namespaces, credentials, and
+  resource use;
+- dynamic library loads, IPC/service use, properties, files, devices, broker
+  operations, crashes, and resource use are recorded;
+- observed behavior is compared with the policy and closure lock;
+- undeclared writes, hardware operations, IPC authority, or privileges fail
+  closed;
+- undeclared read-only observations fail the experiment and require review;
+- broker negative tests prove forbidden operations are rejected; and
+- the retained evidence binds the policy, lock, binaries, broker build,
+  device identity, stock/KMI tuple, scenario, and result.
+
+Observation is not enforcement. `strace`, eBPF, audit logs, or a permissive
+broker may discover behavior during authorized reconnaissance, but promotion
+requires a default-deny boundary that rejects it.
+Syscall tracing alone cannot reliably see Android shared-memory property reads
+or characterize Binder authority. Where ambient access could bypass the
+policy, a private proxy, namespace, or broker must both enforce and log it.
+Incomplete instrumentation or dropped events invalidate qualification.
+
+Tier 3 modules remain inside the kernel trust boundary. Their runtime contract
+therefore uses pre-load identity and necessity checks, a sealed autoload policy,
+signature-policy qualification, fail-closed loading, durable failure evidence,
+and exact requalification rather than claiming userspace containment.
+Nothing-specific details remain governed by LLP 0137.
+
+## Escape levels and conformance
+
+### Product escape
+
+On every push and pull request, the portable product scenario and public
+backend contract run with compatibility source, artifacts, services,
+Android-owned runtime, and island physically absent. The current
+`backend-headless` and window fixtures are a deliberately narrow initial
+witness, not proof that the eventual whole system is portable.
+
+This proves that the product can move. It does not prove that the phone can.
+
+### Device escape
+
+Device claims have three separate levels:
+
+1. **Userspace escape:** the named subsystem works without Tier 4.
+2. **Kernel escape:** it works without Tier 3 stock-KMI modules.
+3. **Mainline escape:** it works on the upstream-oriented Tier 1 target.
+
+Each requires physical evidence: cold start, repeated operations,
+suspend/resume where relevant, crash recovery, and continued function after
+the removed layer is disabled. Display handoff additionally requires sustained
+output and repeated native page flips after vendor exit. A missing or failed
+test leaves that debt in place; product escape implies none of these levels.
+
+### Shared conformance
+
+The non-vendor and compatibility implementations run the same Expose-owned
+behavioral suite. It covers:
+
+- initialization and idempotence;
+- success and error semantics;
+- ownership and lifetime;
+- timeouts and cancellation;
+- crash and recovery phases;
+- unsupported capability behavior;
+- event ordering; and
+- any subsystem-specific product contract.
+
+Backend-private implementation details need not match. App-visible behavior
+does.
+
+## Migration ledger
+
+Every vendor-originated operation records three independent states:
+
+- `understanding = opaque | observed | specified`;
+- `replacement = vendor-required | native-replay | retired`; and
+- `disposition = temporary | permanent`.
+
+Each transition cites evidence. Where provenance rules permit, the broker emits
+a canonical typed operation trace suitable for an Expose-owned replay test.
+Shadow comparison may run a native implementation in observe-only mode and
+compare decisions with the admitted backend.
+
+The ledger is not a promise to rewrite everything. Permanent vendor-required
+debt is honest only when device posture and retirement rules allow it. A newly
+unexplained operation blocks promotion. Any migration percentage names its
+scenario corpus and operation denominator.
+
+## Generated report
+
+Tooling produces one concise report per policy plus a repository summary. It
+shows the product-contamination result; vector delta; declared versus
+packaged, observed, and enforced entries; redlines and exceptions; last escape
+and conformance evidence; artifact/KMI/stock age; migration states; support and
+distribution posture; and owner, next gate, and retirement trigger.
+
+The report is generated, checked in, and never the source of truth. CI verifies
+freshness. It deliberately shows the vector rather than a single score.
+
+## Re-evaluation triggers
+
+The policy and its authority are re-reviewed on any stock OTA, artifact hash,
+vendor image, firmware, kernel, KMI, or boot-chain change; a new device,
+process, HAL, service, IPC domain, or subsystem; transition to resident mode;
+security advisory or unexplained crash; resource regression; support or
+distribution promotion; failed escape/conformance; expired growth record; or
+missed migration/retirement gate.
+
+The qualification invalidation, packaging block, deployed-device response, and
+retirement semantics in the lifecycle section apply.
+
+## Provenance, rights, and distribution
+
+Gravity metadata must be useful without publishing proprietary material:
+
+- repository records contain hashes, identities, clean protocol facts, and
+  lawful extraction instructions, not proprietary binaries or local paths;
+- decompiler output, copied code, analysis databases, and tainted prompts
+  remain separate from clean implementation;
+- a growth record never substitutes for execution or redistribution rights;
+- Community or higher distribution needs the applicable rights/legal review;
+- corresponding-source and module-license obligations apply independently to
+  kernel-derived work.
+
+This RFC adopts LLP 0118's Draft provenance classification on its own authority.
+Any stricter Accepted per-device rule governs.
+
+## Implementation boundary
+
+This RFC schedules no work. A bounded companion Plan must first land the zone
+registry, schemas, zero-contamination and baseline-chain checks, and
+compatibility-absent escape test; then import Nothing without weakening LLP
+0137; then add static capsule and runtime qualification tooling before any
+promotion. It must respect LLP 0138's work-in-progress rules.
+
+`./dev check` remains the only mandatory host spine; packaging invokes the same
+checker against its complete manifest. Private artifacts stay local. Generated
+reports and normalized qualification observations are checked in; retained raw
+evidence may be private and content-addressed. Enforcement code uses concrete
+references such as `@ref LLP 0142#ratchet-semantics — enforce predecessor
+chain`, never an anchor placeholder.
+
+## Alternatives considered
+
+| Alternative | Why not |
+| --- | --- |
+| Architecture review alone | It misses slow transitive growth across changes. |
+| One numerical gravity score | Weights are gameable; dimensions cannot offset policy authority. |
+| Ban every Android-derived dependency | It would invalidate the Accepted bounded bootstrap before product learning. |
+| Put a full Android container below one API | A clean API does not bound memory, power, updates, security, cross-HAL, or lifecycle gravity. |
+| Editable policy with no ratchet | It is documentation, not a non-regression mechanism. |
+| Promise eventual native replacement | Some hardware may remain vendor-dependent; demotion or retirement is the honest exit. |
+
+## Consequences
+
+Benefits: Android drift becomes an objective diff, product portability is
+exercised, device debt stays honest, vendor execution yields migration
+evidence, and successful shrink permanently lowers the ceiling.
+
+Costs: policy/resolver/runtime tooling needs maintenance; dynamic behavior is
+hard to observe; artifact changes require requalification; strict checks can
+slow experiments; and high-impact growth still needs independent review.
+
+The main risks are ceremonial policy, renamed leakage, a bloated first
+baseline, and blocked reconnaissance. Generated/enforced evidence, non-vendor
+tests, Accepted initial admission, and a non-credit discovery state address
+them respectively.
+
+## Acceptance criteria
+
+Before moving from `Draft` to `Review`, this RFC must have:
+
+1. an exact initial Android-zone/portable-membership registry contract shared
+   with LLP 0140;
+2. v1 policy, lock, observation, exception, atom/comparator, evidence-lattice,
+   aggregate-device, and baseline-chain schemas complete enough to review;
+3. a path-free Tier 3 semantic-attestation floor and an owner/approval path for
+   each growth class;
+4. an obligation-by-obligation LLP 0137 transfer plan that meets its 2026-08-26
+   close-out requirement;
+5. a bounded first implementation Plan that respects LLP 0138; and
+6. a full two-model-family review request prepared under LLP 0001.
+
+Acceptance does not authorize a substrate. It makes these constraints available
+to future per-device Decisions. Before `Accepted`, LLP 0001 review artifacts
+from at least two model families must be complete, Charlie must explicitly
+accept, and the acceptance change must reconcile authority notes in LLP 0002,
+LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0133, LLP 0137, LLP 0138, and LLP
+0140. `Active` additionally requires every implementation prerequisite named in
+the authority section.
+
+## Open questions
+
+1. Which exact crates and non-Rust paths are Android-clean and portable at
+   version 1, beyond the current `product/**` clean floor?
+2. What exact path-free semantic projection should the stock-KMI tooling sign?
+3. Which dynamic-discovery mechanisms are reliable enough for Binder callbacks,
+   computed `dlopen`, properties, and linker namespaces?
+4. Where should resource budgets begin for a display-only resident island?
+5. Does the first Accepted version fully absorb LLP 0137's persistent core, or
+   does LLP 0137 remain governing until a later revision carries the complete
+   Nothing-specific Tier 3 contract?
+6. What is the smallest physical escape test that is meaningful for non-display
+   HALs such as modem, camera, audio, or sensors?
