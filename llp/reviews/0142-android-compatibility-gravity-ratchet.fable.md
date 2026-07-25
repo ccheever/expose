@@ -318,7 +318,7 @@ concerns**, escalated to the author.
 ## Round 4 — 2026-07-25 (delta round, author-authorized beyond default budget)
 
 - **Authorization:** the author reviewed the round-3 terminal escalation and directed the loop to continue ("do another round or two on it and see if it converges"), authorizing up to two further rounds.
-- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`), fresh context, no memory of earlier rounds; run identifiers recorded on receipt
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`), fresh context, no memory of earlier rounds (workflow run `wf_a26fccab-cb1`, label `fable-review:llp-0142-r4`; 54 tool calls, ~373k tokens, ~31 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `cf66f2c` (rev 4), blob `205394964477971d252b7800bb7959f085ac2352`
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev3→rev4 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
@@ -329,4 +329,160 @@ concerns**, escalated to the author.
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# Blind delta review — LLP 0142 (rev 4, blob 2053949…), round 4
+
+**Reviewer scope.** I read `llp/0142-android-compatibility-gravity-ratchet.rfc.md` in full at rev 4 inside the pinned capsule; LLP 0001, 0137, 0138, 0140 in full; LLP 0132 in full; LLP 0089, 0059, 0104, 0116, 0114, 0109, 0099, 0118, 0126, 0130, 0131, 0134 as needed for status and factual checks; and repository reality (`dev`, `.github/workflows/check.yml`, `product/**`, `scripts/**`, `src/phase0/**`, `tools/**`). No review artifacts, run journals, or loop notes were consulted.
+
+**Verified pre-existing factual claims (spot checks, all accurate).** `./dev check` is the single host-safe gate and CI runs it on `push: branches: [main]` + `pull_request` on `ubuntu-24.04` (`.github/workflows/check.yml`); the Stage0 known-failure baseline is real and its shrink-only property is guidance only (`dev` prints `note: baselined recipe(s) now passing` without failing); `product/**` is Android-clean (the only hit for `android|binder|hidl|aidl` under `product/` is a comment in `product/scene/src/backend.rs`); `tools/usb-trace-oracle`, `scripts/extract-nothing-phone-firmware.sh`, and the boot-image build scripts all exist as named.
+
+**Delta assessment.** Nine of the ten round-3 areas the diff targets are, in my independent reading, genuinely closed: the Tier 4 containment floor now matches LLP 0137's base profile on supplementary groups and all-thread seccomp ("dedicated unprivileged UID/GID with supplementary groups cleared … a seccomp allowlist covering every current and future thread before vendor execution"); the critical-subsystem list adds GPU/media, USB, and power/thermal plus a fail-safe catch-all and counts defaults "through adapters and automatic fallback routing to the effective provider"; the growth clock is now derivable and non-gameable ("immutable debt-root identity with constituent-predecessor lineage and original admission time" + "180 days of elapsed time from its original admission" + the ambiguity rule); evidence retention is bounded on both sides ("validated as floor ≤ ceiling") and coupled to claim validity with a matching new re-evaluation trigger; and the firmware rights exemption is correctly narrowed to "the in-situ presence and continued use," with every later Expose-controlled action re-gated. The residue is in the two rewritten zone paragraphs.
+
+---
+
+## C1 — The narrowed target-closure zone list has no admissible zone for Expose's own Android-aware target-runtime code (Stage0), which ships in every probe image
+
+**Section:** Terminology → Android-contamination zone (`target-assembly` paragraph); Static enforcement item 4.
+**Severity:** MATERIAL. **Classification:** IN-DELTA (both the closure restriction and the "classified by its runtime zone" routing rule are new in rev 4).
+
+Rev 4 adds:
+
+> "Like `analysis`, it never itself enters any target package closure: a target closure admits only `clean`, `adapter-broker`, `vendor-island`, and `kernel-firmware` entries. Content a builder emits that executes on the target — runtime templates, init scripts, property edits — is not format work: it is classified by its runtime zone and needs that zone's authority…"
+
+The registry's zone enumeration is closed:
+
+> "1. **Android-contamination zone:** `clean` by default, or explicitly `adapter-broker`, `vendor-island`, `kernel-firmware`, `analysis`, or `target-assembly`."
+
+and the checker fails closed:
+
+> "4. **Closed-world packaging.** Every image/package builder emits its complete source/artifact manifest. Every entry resolves to exactly one zone; unknown, multiply classified, or unowned entries fail."
+
+with scope explicitly covering non-product target code: "Contamination checks bind product code, target-runtime code, and package-closure inputs".
+
+Now apply that to what the repository actually puts inside a target closure. `scripts/build-phase0-init-boot-probe-image.sh:33` and the Pixel equivalent install Stage0 as PID 1:
+
+```
+EXPOSE_INIT_SOURCE="${EXPOSE_INIT_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/expose-init.c}"
+EXPOSE_INIT_PAYLOAD_TOOL_SOURCE="${…:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c}"
+```
+
+Both carry Android-derived runtime semantics: `struct android_pmsg_log_header` / `ANDROID_LOGGER_MAGIC` / `ANDROID_LOG_ID_MAIN` (`expose-init.c:582–603`, `expose-tool.c:186–255` — Android's logd/pmsg record layout), stock-Android `/init` handoff (`STOCK_INIT_BACKUP_NAME=init.expose-stock`, `-DEXPOSE_STOCK_INIT_ARG0="/init"`), and vendor-module loading (`EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES`, `expose-init.c:118`). Under Ledger A ("no Android or vendor headers, generated IPC types, libraries, service names, properties, filesystem paths, or lifecycle primitives") this cannot be `clean`. It is not `adapter-broker` — that zone is defined as "Expose-owned target-specific code implementing an Expose backend contract," which Stage0 does not do. It is not `vendor-island` ("a bounded process or process group containing vendor userspace"). It is not a `kernel-firmware` artifact; it is userspace that *loads* such artifacts. And if a registry author forced it into a debt zone anyway, that zone's own rule is unsatisfiable for PID 1: debt-zone entries must be "leafward in the dependency graph, tied to an Expose product contract, and pinned to Accepted admission authority."
+
+The same gap hits the delta's own example content: an emitted "init script" or "property edit" is Android-derived by construction, so it can never be `clean`, yet each debt zone's definition excludes it too. `legacy-unbaselined` does not rescue this — it is a status word, not a member of the zone enumeration, so check item 4 ("every entry resolves to exactly one zone") cannot accept it.
+
+Net effect: the initial registry — an `Active` prerequisite ("an exact initial Android-zone/portable-membership registry contract shared with LLP 0140, with the initial registry classifying the existing analysis and target-assembly tooling") — cannot be produced for the repository's real target-runtime content without silently redefining a zone. This is precisely the case the paragraph was rewritten to handle.
+
+**Resolving change.** Give target-executing Expose-owned code that is neither adapter/broker, vendor island, nor kernel/firmware artifact an explicit home: either add a `target-runtime` zone (with its own authority rule, since the leafward/product-contract test is wrong for bring-up code), or widen `adapter-broker`'s definition to "Expose-owned target-specific code implementing an Expose backend contract **or performing target bring-up/substrate control**" and state which structural requirements apply to the latter. Then update the closure sentence to admit that zone.
+
+---
+
+## C2 — "under LLP 0137's admission" misattributes the probe-image builders' authority, and the misattribution is load-bearing
+
+**Section:** Terminology → `target-assembly` paragraph.
+**Severity:** MATERIAL. **Classification:** IN-DELTA (sentence is new in rev 4).
+
+> "The existing probe-image builders embed Android runtime semantics under LLP 0137's admission; from this RFC's perspective they are `legacy-unbaselined` and must be classified under these rules or retired when the initial registry lands."
+
+This is not what the repository or LLP 0137 says.
+
+- LLP 0137 fixes its own reach: "This Decision's **normative scope is one device and one spike**: the Nothing Phone (4a) Pro bootstrap substrate and a single bounded display-island experiment, both inside the 2026-08-19 window."
+- Every `@ref LLP 0137` in the build scripts points at `#stock-kmi-kernel-module-contract` — i.e. module/firmware loading only (`build-nothing-phone-builtin-initramfs-boot-probe.sh`, `build-nothing-phone-source-kernel-boot-probe.sh`, `build-stock-kmi-emergency-record-recovery-reader.sh`).
+- The builder that actually embeds the Android *runtime* semantics — `scripts/build-phase0-init-boot-probe-image.sh`, which wraps stock `/init`, installs `system/etc/init/…rc`, and calls `/system/bin/setprop` — carries **no** LLP 0137 reference; its refs are `@ref LLP 0066#why-android-boot-images-…` and `@ref LLP 0114#m6-early-userspace-init_boot-gate`.
+- The Pixel builder is outside 0137 entirely: `scripts/build-pixel-10-pro-xl-init-boot-probe-image.sh:5` refs `@ref LLP 0116#…`. LLP 0116 is **Draft**; LLP 0099 is **Draft**; LLP 0114 and 0109 are **Active Plans**, not Accepted admission Decisions.
+
+The attribution is load-bearing, not decorative, for two reasons. First, the RFC's `legacy-unbaselined` provision is defined only over 0137 work — "Existing LLP 0137 work remains under 0137 before and after activation until its own pinned import; unimported work is `legacy-unbaselined` only from LLP 0142's perspective" — so extending it to these builders is valid only if the premise holds. Second, the delta's own routing rule says builder-emitted target-executing content "needs that zone's authority," and debt-zone entries must be "pinned to Accepted admission authority"; combined with "Initial baselining requires an Accepted admission Decision: checking in an unknown or bloated closure does not grandfather it," the true consequence for the Pixel-lane and pre-0137 Nothing builders is not "classify" but "retire." The sentence conceals a substantive disposition (retirement of Active-Plan-backed tooling at registry landing) behind a false authority claim.
+
+**Resolving change.** Replace the attribution with the accurate one and state the disposition explicitly, e.g.: "The existing probe-image builders embed Android runtime semantics under their originating lane documents (LLP 0066/0099/0114/0116; LLP 0137 covers only their stock-KMI module loading, and only for Nothing). None of those is an Accepted admission Decision, so from this RFC's perspective they are `legacy-unbaselined`: at initial-registry landing each is either re-authorized by an Accepted per-device Decision, stripped of its target-runtime Android semantics, or retired."
+
+---
+
+## C3 — The zone summary table still states the rule rev 4 reversed
+
+**Section:** Proposed architecture → zone table (lines 297–298), against the rewritten Terminology paragraphs.
+**Severity:** MATERIAL (direct internal contradiction on a definitional rule the checker will implement). **Classification:** IN-DELTA (the body changed; the table did not).
+
+Rev 4 body: "It may carry exact, declared Android/stock-runtime dependencies (shells, `adb`, stock commands, service names, root access) for that purpose."
+Table, unchanged: "| Analysis/bench tooling | **As observed data** | No product edge; rights floor governs artifacts touched |"
+
+"As observed data" is verbatim the rev-3 rule that the delta deliberately overturned (rev 3: "names Android identities … **as observed data rather than as dependencies**"). A registry or checker author reading the table implements the repealed rule — and would reject `tools/usb-trace-oracle/scenario.sh`, whose whole function is to depend on `adb`, `dumpsys`, `logcat`, `getprop`, and the resolved service name `vendor.usb-hal`.
+
+The `target-assembly` row has the same staleness in weaker form: "| Target assembly | Packaging formats only | Single owner of image edges; **no runtime semantics** |" now reads as an absolute prohibition, while the body permits a builder to emit runtime content and routes it to a runtime zone.
+
+Neither row carries the two new hard rules either (no target-closure membership for `analysis`/`target-assembly`; the bench-operation authority for device-executing analysis entries).
+
+**Resolving change.** Update both table rows to the rev-4 rules — Analysis: "Declared Android/stock-runtime dependencies, collection only; never in a target closure; device execution needs a pinned bench-operation authority"; Target assembly: "Packaging formats only; never in a target closure; emitted runtime content is classified by its runtime zone."
+
+---
+
+## C4 — The bench-operation authority names no grantor, and the delta deleted the deference to existing per-device bench-safety rules
+
+**Section:** Terminology → `analysis` paragraph.
+**Severity:** implementation-phase. **Classification:** IN-DELTA (both the new clause and the deletion).
+
+Rev 3 ended: "…and applicable per-device bench-safety rules still govern." Rev 4 removes that and substitutes a self-contained list: "a device-executing entry must pin a scoped bench-operation authority — device identity, privileges, permitted mutations, recovery/rollback, stop conditions, evidence handling, and recorded risk acceptance."
+
+Two gaps. (a) Unlike every other authority in this RFC — debt zones "pinned to Accepted admission authority," the rights floor "project-owner-signed," and the RFC's own principle "Approval authority is predelegated, never assumed" — the bench-operation authority names no signer. (b) The repository's operative bench regime is no longer referenced: LLP 0126 (Active) host-and-serial identification, LLP 0130 (Active) run capsules, LLP 0134 (Active) Claim Rules / Atomic Locks / Common Safety Rules / Destructive Write Policy / Stop Conditions — all of which LLP 0137 imports globally ("Every phone-side action authorized by this Decision … inherits LLP 0126's host-and-serial identification rule and LLP 0134's Claim Rules, Atomic Locks, Run Capsule Requirements, Common Safety Rules, Destructive Write Policy, and Stop Conditions"). Those documents bind on their own Active authority, so no safety hole is created — which is why this is implementation-phase rather than MATERIAL — but 0142 is the standing floor for analysis-zone device work on devices 0137 never covered, and it should not read as self-sufficient when it is not.
+
+**Resolving change.** Name the signer (owner, or an authority predelegated in an Accepted Decision) and restore one clause: "and applicable per-device bench-safety rules (LLP 0126/0130/0134) continue to govern; a bench-operation authority may be stricter, never looser."
+
+---
+
+## C5 — Zone membership is made contingent on a runtime condition the static checker cannot see
+
+**Section:** Terminology → `analysis` paragraph; Static enforcement items 1–2.
+**Severity:** implementation-phase. **Classification:** IN-DELTA.
+
+> "'Stock OS' means an unmodified boot chain; … an Expose-modified boot chain leaves this zone entirely, requiring per-device admission authority."
+
+Zones classify checked-in code entries, statically ("inspect the checked-in zone registry"; "Every non-clean entry is exact and wildcard-free"). Whether a given collector runs against an unmodified boot chain is a per-session fact. `tools/usb-trace-oracle/scenario.sh` is tracked code with Android identities, so it cannot be `clean`; if the session's boot chain decides whether it is `analysis` or "not in this zone at all," the registry entry is undecidable at check time — and the concrete instance is not hypothetical: LLP 0132 (Active) records "Control path: Windows bench ADB, serial `003163628001520`, root via KernelSU" and "Nothing already runs with KernelSU on Pink," i.e. the project's primary collection platform is a modified boot chain, and LLP 0132's own `admitted-stock-equivalent` label expressly contemplates "a modified image … used only to add observability."
+
+Acceptance criterion 4's new hook — "LLP 0132 (including how its existing captures transition to the `analysis`-zone rules)" — is the right place for the answer, which is why this is implementation-phase, but the RFC should say the classification attaches to the entry's *declared* envelope, not to the boot chain of the day.
+
+**Resolving change.** Bind the rule to the declaration: "an entry whose declared bench-operation authority permits an Expose-modified boot chain is not an `analysis` entry; it needs per-device admission authority," and state whether pre-adoption captures follow the legacy-evidence path already used for rights evidence.
+
+---
+
+## C6 — "used solely for collection" is narrower than the zone it defines
+
+**Section:** Terminology → `analysis` paragraph.
+**Severity:** implementation-phase. **Classification:** IN-DELTA.
+
+> "`analysis` covers Expose-owned analysis, extraction, and bench tooling … used solely for collection. It may carry exact, declared Android/stock-runtime dependencies … **for that purpose**."
+
+The permission is scoped to collection, but the zone by name and by the RFC's own examples covers decoding and extraction: `tools/usb-trace-oracle/decode.py` decodes Android binder `BINDER_WRITE_READ` headers, `NETLINK_KOBJECT_UEVENT` messages, and Android log/property surfaces without collecting anything, and `scripts/extract-nothing-phone-firmware.sh` extracts rather than collects. Under a literal reading, their Android dependencies are not licensed by this sentence and they land in no zone.
+
+**Resolving change.** Say "used solely for collection, decoding, and analysis of observed device state — never as a product or target dependency," and keep the "for that purpose" clause tied to that broader purpose.
+
+---
+
+## C7 — Retention coupling pushes retention ceilings up, with no cap and an undefined "maximum evidence age"
+
+**Section:** Runtime observations → retained evidence.
+**Severity:** implementation-phase. **Classification:** IN-DELTA.
+
+> "A credited claim is valid only while its evidence is: deletion, ceiling expiry, irretrievability, or exceeding the posture's maximum evidence age expires the qualification, unless the companion Spec affirmatively defines a retained normalized artifact as sufficient for that exact claim."
+
+This correctly closes the "delete the evidence, keep the credit" hole, but it now creates the opposite pressure against the same paragraph's minimization intent ("normalized outputs minimize or redact payloads", "per-class retention ceilings, verified deletion"): the cheapest way to keep a qualification alive is a long ceiling. Nothing caps a class ceiling, and "the posture's maximum evidence age" is undefined — Open question 8 still asks "What maximum age should physical escape and conformance evidence have at each support posture?" and it is not on the Before-`Accepted`/Before-`Active` lists.
+
+**Resolving change.** State that ceilings are set by privacy class first and requalification cadence second (a claim whose evidence must expire is requalified, not retained longer), and name the carrier for the posture max-age values (companion Spec, per posture) so the expiry rule has a defined input.
+
+---
+
+## C8 — Two divergent lists of activation prerequisites
+
+**Section:** Implementation boundary vs Acceptance criteria (Before `Active`) and the authority section.
+**Severity:** implementation-phase. **Classification:** IN-DELTA (the retrofit clause is new).
+
+Rev 4 adds "…and existing builders retrofit canonical manifests before activation," but neither the authority section's list ("the registry, schemas, checker, baseline-chain validation, and escape test to be implemented") nor the three-item Before-`Active` list mentions it, even though the latter is written as the complete ladder ("in addition to every implementation prerequisite named in the authority section").
+
+**Resolving change.** Add builder manifest retrofit to the Before-`Active` list (or to the authority section's enumeration) so one list is authoritative.
+
+---
+
+## Concerns explicitly *not* raised
+
+I found no unresolved MATERIAL concern in pre-existing text. In particular I checked and accept: the Tier 3 KMI-equivalence admission rule against LLP 0137's contract; the tripwire framing against LLP 0089's Model 2/Model 3 boundary and its "what must stay native" list (reconciled by hard redline 2); the LLP 0137 persistent-obligation table and the non-Tombstone guard against 0137's own guard text; the schema-migration fail-closed rule; the escape/conformance separation; and the Ledger A/Ledger B split. The lifecycle statement that `Accepted` grants no substrate authority is consistent with LLP 0137 and LLP 0138 as Accepted, and the RFC correctly schedules no work into the 0138 window.
+
+**Bottom line.** Rev 4 closes almost all of the round-3 surface, and the two rewritten zone paragraphs are the right idea. But in narrowing the target closure to four zones (C1) and asserting a 0137 pedigree the code does not have (C2), the delta produced a registry the repository's own Stage0 and probe-image content cannot satisfy, and left the zone summary table stating the rule the delta repealed (C3). All three are small, local edits away from resolution.
+
+VERDICT: NOT READY
+
