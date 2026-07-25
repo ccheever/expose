@@ -486,3 +486,19 @@ I found no unresolved MATERIAL concern in pre-existing text. In particular I che
 
 VERDICT: NOT READY
 
+
+## Round 5 — 2026-07-25 (delta round, author-authorized)
+
+- **Authorization:** continuation of the author's post-round-3 directive ("do another round or two on it and see if it converges"); this is the second and final authorized round.
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`), fresh context, no memory of earlier rounds; run identifiers recorded on receipt
+- **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `00dacf7` (rev 5), blob `a5ac74ee56de73861d36e2a700758c84c4f4c5df`
+- **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
+- **Delta protocol:** instructions enumerate the complete rev4→rev5 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
+- **Capsule:** `git archive` of commit `00dacf7` extracted to a read-only session directory, structurally excluding this target's review artifacts and the loop's tracking ticket; capsule content hash `65a7db7455d4da672712953cc50e0b9a73502921621f7b77432f358c388dbd3a` (sha256 over sorted per-file sha256s)
+- **Instructions:** shared round-5 instruction file (delta enumerated inline), sha256 `1e5306df8ecf8005db8f3944503ba008982c1e1ac5df9f13e597afead875759e`
+- **Blindness:** structural for this loop's artifacts (excluded from the capsule); confinement to the capsule directory is instruction-based and therefore self-attested; the reviewer was told which concern areas round 4 raised (in the delta framing) but shown neither round-4 review
+- **Reviser:** the orchestrating session produced rev 5 and does not review it
+
+### Verbatim review
+
+*(pending — written verbatim on receipt)*
