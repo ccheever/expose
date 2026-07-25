@@ -13,8 +13,9 @@
 The bounded first implementation Plan LLP 0142 (Accepted) requires: land
 the zone registry and LLP 0145's schemas, the zero-contamination and
 baseline-chain checks, and the compatibility-absent escape test; then
-import Nothing without weakening LLP 0137; then add static-capsule and
-runtime qualification tooling before any promotion. Each phase is
+prepare the Nothing import without weakening LLP 0137 (the pinned import
+itself is the owner's Accepted Decision, gating Phase 5); then add
+static-capsule and runtime qualification tooling before any promotion. Each phase is
 bounded, has explicit exit gates, and maps onto LLP 0142's `Active`
 prerequisites. This Plan schedules no substrate execution and grants no
 authority.
@@ -56,11 +57,16 @@ Deliverables:
    classification: `product/**` clean; the `analysis`, `target-runtime`
    (frozen legacy set enumerated extensionally against acceptance commit
    `a57c4c0`, including builder-emitted runtime nodes with controlling
-   inputs), and `target-assembly` entries; LLP 0140 membership exclusions
-   carried on the same entries.
-2. Schema validators for the LLP 0145 v1 artifacts (policy, lock,
-   observation, growth record, chain record, attestation), strict-JSON
-   per §1, as `tools/gravity-check/`.
+   inputs), and `target-assembly` entries — the latter carrying
+   `manifest_pending: true` until Phase 5 lands the manifest mechanism
+   (pending entries fail any packaging or qualification run by
+   construction); LLP 0140's membership exclusions (`backend-window`,
+   `expose-host`) as explicit clean-zone membership-only entries.
+2. Schema validators for the LLP 0145 v1 artifacts landed by phase:
+   registry, policy, growth record, chain record, and attestation here
+   (with the delta validator in Phase 3 and the manifest +
+   completeness-proof validators in Phase 5), strict-JSON per §1, as
+   `tools/gravity-check/`.
 3. `./dev check` steps 1–3, 6, and 9: zone/dependency check (Cargo
    metadata + include/link inputs; syntax-aware, keyword-matching
    supplemental), forbidden-surface check, policy validation, the
@@ -110,14 +116,16 @@ is the owner's Decision, a follow-on authority outside this Plan.
 
 Deliverables, in order:
 
-1. LLP 0132 capture transition records per the legacy-evidence path
-   (first: un-transitioned evidence cannot seed a policy, lock,
-   observation, or baseline).
+1. Artifact-specific **Accepted** transition records per the
+   legacy-evidence path for every LLP 0122 and LLP 0132 artifact the
+   draft policy will rely on (first: un-transitioned evidence cannot
+   seed a policy, lock, observation, or baseline; existence without
+   acceptance does not satisfy the path).
 2. The obligation-by-obligation LLP 0137 transfer matrix.
 3. Draft gravity policy + candidate closure for the Nothing substrate
-   from LLP 0137's existing manifests and transitioned LLP 0122/0132
-   evidence — `legacy-unbaselined` until the owner's pinned import;
-   nothing here seeds a baseline or promotion claim.
+   from LLP 0137's existing manifests and Accepted-transitioned LLP
+   0122/0132 evidence — `legacy-unbaselined` until the owner's pinned
+   import; nothing here seeds a baseline or promotion claim.
 
 **Timing exemption:** deliverables 1–2 are document/evidence work with no
 dependency on Phases 1–3 tooling. They run during the reset close-out as
@@ -127,22 +135,30 @@ complete by that Decision, the recorded outcome is "LLP 0137 remains
 governing" per LLP 0138's addendum, and the matrix feeds a later
 transfer.
 
-Gate: transition records exist for every LLP 0132 capture the draft
-policy relies on; the transfer matrix maps every persistent-obligation
-row of LLP 0142's table to an Accepted home or an explicit
-remains-in-0137 entry; LLP 0137 is not weakened by any change in this
-phase.
+Gate: artifact-specific Accepted transition records cover every LLP 0122
+and LLP 0132 artifact the draft policy relies on; the transfer matrix
+maps every persistent-obligation row of LLP 0142's table to an Accepted
+home or an explicit remains-in-0137 entry; LLP 0137 is not weakened by
+any change in this phase.
 
 ### Phase 5 — Packaging and qualification tooling (pre-promotion)
+
+**Entry condition:** Phase 5 begins only after the owner's Accepted
+pinned-import Decision (Phase 4's follow-on) lands, preserving LLP
+0142's import-before-tooling order; that Decision is the expected
+disposal vehicle for the Nothing `target-runtime` keys.
 
 Deliverables:
 
 1. Closed-world packaging (step 4): every image/package builder emits its
    canonical complete manifest under an LLP 0145 §10 completeness
    mechanism; existing builders retrofitted; nested-builder subgraphs
-   declared; every packaging entry point (CI, local, private candidate)
-   invokes the same checker and fails closed, with fixtures for a missing
-   invocation, a bypass attempt, and an invalid manifest.
+   declared; the registry's packaging entry-point inventory landed and
+   validated; every builder runs through the common packaging wrapper
+   (checker invoked, fail closed) and downstream consumers reject images
+   without a manifest-bound checker receipt, with fixtures for a missing
+   invocation, a bypass attempt, an unregistered entry point, and an
+   invalid manifest. No `manifest_pending` registry entries remain.
 2. Static-capsule tooling: lock generation (ELF closure resolution,
    `dlopen` discovery, service/config inputs) and the path-free Tier 3
    attestation projection from the stock-KMI tooling.
@@ -156,11 +172,11 @@ on the Phase 3 synthetic lifecycle; escape test green; builder retrofits
 complete with LLP 0145 §11's full fixture suite passing.
 
 **This Plan stops short of LLP 0142 activation.** Remaining Active
-prerequisites are owner acts outside this Plan and are listed here so the
-gap is explicit: LLP 0145 Accepted; every `target-runtime` registry key
-disposed (re-authorized by an Accepted per-device Decision, stripped, or
-retired); the Nothing pinned import Decision (Phase 4's follow-on); and
-the owner's Active flip itself.
+prerequisites are owner acts outside this Plan and are listed here so
+the gap is explicit: LLP 0145 Accepted; every `target-runtime` registry
+key disposed (re-authorized by an Accepted per-device Decision —
+typically the pinned-import Decision already required at Phase 5 entry —
+stripped, or retired); and the owner's Active flip itself.
 
 ## Non-goals
 
