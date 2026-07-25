@@ -1,7 +1,7 @@
 # LLP 0145: Gravity Registry, Schemas, and Standing Floors
 
 **Type:** Spec
-**Status:** Draft
+**Status:** Review
 **Systems:** Architecture, Android Compatibility, Device Support, Kernel, Build, CI, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-07-25
