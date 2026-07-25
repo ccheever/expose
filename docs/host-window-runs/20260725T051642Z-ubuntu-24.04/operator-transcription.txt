@@ -1,0 +1,9 @@
+source=conversation
+initial_prompt=Do you see readable EXPOSE, an orange block, and green OK?
+operator_initial=i see those things. arrow keys and clicking seems to work
+operator_initial_explicit=initial yes
+operator_ack=i see ACK
+operator_blue_and_movement=the block is blue and i can move it left and right with teh arrow keys
+escape_prompt=Did the Expose window disappear after Escape?
+operator_escape=yes closed
+result=PASS

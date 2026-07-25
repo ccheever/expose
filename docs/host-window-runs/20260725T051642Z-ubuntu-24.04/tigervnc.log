@@ -1,0 +1,99 @@
+_XSERVTransmkdir: Owner of /tmp/.X11-unix should be set to root
+
+Xvnc TigerVNC 1.13.1 - built 2024-04-01 08:26
+Copyright (C) 1999-2022 TigerVNC Team and many others (see README.rst)
+See https://www.tigervnc.org for information on TigerVNC.
+Underlying X server release 12101011
+
+
+Sat Jul 25 07:42:19 2026
+ vncext:      VNC extension running!
+ vncext:      Listening for VNC connections on local interface(s), port 5907
+ vncext:      created VNC server for screen 0
+The XKEYBOARD keymap compiler (xkbcomp) reports:
+> Warning:          Could not resolve keysym XF86CameraAccessEnable
+> Warning:          Could not resolve keysym XF86CameraAccessDisable
+> Warning:          Could not resolve keysym XF86CameraAccessToggle
+> Warning:          Could not resolve keysym XF86NextElement
+> Warning:          Could not resolve keysym XF86PreviousElement
+> Warning:          Could not resolve keysym XF86AutopilotEngageToggle
+> Warning:          Could not resolve keysym XF86MarkWaypoint
+> Warning:          Could not resolve keysym XF86Sos
+> Warning:          Could not resolve keysym XF86NavChart
+> Warning:          Could not resolve keysym XF86FishingChart
+> Warning:          Could not resolve keysym XF86SingleRangeRadar
+> Warning:          Could not resolve keysym XF86DualRangeRadar
+> Warning:          Could not resolve keysym XF86RadarOverlay
+> Warning:          Could not resolve keysym XF86TraditionalSonar
+> Warning:          Could not resolve keysym XF86ClearvuSonar
+> Warning:          Could not resolve keysym XF86SidevuSonar
+> Warning:          Could not resolve keysym XF86NavInfo
+Errors from xkbcomp are not fatal to the X server
+[mi] mieq: warning: overriding existing handler (nil) with 0x5802870e5580 for event 2
+[mi] mieq: warning: overriding existing handler (nil) with 0x5802870e5580 for event 3
+3NI3X0 New Xtigervnc server 'Expose Ubuntu validation' on port 5907 for display :7.
+3NI3X0 Use xtigervncviewer -SecurityTypes VncAuth -passwd /tmp/tigervnc.VRSJYn/vnc.passwd :7 to connect to the VNC server.
+The XKEYBOARD keymap compiler (xkbcomp) reports:
+> Warning:          Could not resolve keysym XF86CameraAccessEnable
+> Warning:          Could not resolve keysym XF86CameraAccessDisable
+> Warning:          Could not resolve keysym XF86CameraAccessToggle
+> Warning:          Could not resolve keysym XF86NextElement
+> Warning:          Could not resolve keysym XF86PreviousElement
+> Warning:          Could not resolve keysym XF86AutopilotEngageToggle
+> Warning:          Could not resolve keysym XF86MarkWaypoint
+> Warning:          Could not resolve keysym XF86Sos
+> Warning:          Could not resolve keysym XF86NavChart
+> Warning:          Could not resolve keysym XF86FishingChart
+> Warning:          Could not resolve keysym XF86SingleRangeRadar
+> Warning:          Could not resolve keysym XF86DualRangeRadar
+> Warning:          Could not resolve keysym XF86RadarOverlay
+> Warning:          Could not resolve keysym XF86TraditionalSonar
+> Warning:          Could not resolve keysym XF86ClearvuSonar
+> Warning:          Could not resolve keysym XF86SidevuSonar
+> Warning:          Could not resolve keysym XF86NavInfo
+Errors from xkbcomp are not fatal to the X server
+
+Sat Jul 25 07:42:40 2026
+ Connections: accepted: 127.0.0.1::52930
+ SConnection: Client needs protocol version 3.3
+
+Sat Jul 25 07:42:41 2026
+ VNCSConnST:  closing 127.0.0.1::52930: Clean disconnection
+ EncodeManager: Framebuffer updates: 0
+ EncodeManager:   Total: 0 rects, 0 pixels
+ EncodeManager:          0 B (1:-nan ratio)
+ Connections: closed: 127.0.0.1::52930
+ ComparingUpdateTracker: 0 pixels in / 0 pixels out
+ ComparingUpdateTracker: (1:-nan ratio)
+ Connections: accepted: 127.0.0.1::52936
+
+Sat Jul 25 07:42:42 2026
+ SConnection: Client needs protocol version 3.3
+ VNCSConnST:  Server default pixel format depth 24 (32bpp) little-endian rgb888
+ VNCSConnST:  Client pixel format depth 32 (32bpp) little-endian rgb max
+              255,255,255 shift 16,8,0
+
+Sat Jul 25 07:52:54 2026
+ VNCSConnST:  closing 127.0.0.1::52936: Clean disconnection
+ EncodeManager: Framebuffer updates: 88
+ EncodeManager:   ZRLE:
+ EncodeManager:     Solid: 41 rects, 1.31841 Mpixels
+ EncodeManager:            1.01855 KiB (1:5056.68 ratio)
+ EncodeManager:     Bitmap RLE: 21 rects, 328.336 kpixels
+ EncodeManager:                 1.15723 KiB (1:1108.52 ratio)
+ EncodeManager:     Indexed RLE: 117 rects, 1.20235 Mpixels
+ EncodeManager:                  20.6445 KiB (1:227.569 ratio)
+ EncodeManager:     Full Colour: 130 rects, 1.33059 Mpixels
+ EncodeManager:                  133.825 KiB (1:38.8503 ratio)
+ EncodeManager:   Total: 309 rects, 4.17969 Mpixels
+ EncodeManager:          156.646 KiB (1:104.251 ratio)
+ Connections: closed: 127.0.0.1::52936
+ ComparingUpdateTracker: 8.64367 Gpixels in / 3.6161 Mpixels out
+ ComparingUpdateTracker: (1:2390.33 ratio)
+X connection to :7 broken (explicit kill or server shutdown).
+
+Sat Jul 25 07:53:52 2026
+ ComparingUpdateTracker: 0 pixels in / 0 pixels out
+ ComparingUpdateTracker: (1:-nan ratio)
+The Xtigervnc server cleanly exited!
+tigervncserver: No matching VNC server running for this user!

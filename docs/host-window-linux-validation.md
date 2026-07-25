@@ -3,12 +3,12 @@
 <!-- @ref LLP 0138#workstream-c-build-a-host-runnable-product-slice — the
 visible backend must run in one named supported Linux desktop environment -->
 
-**Status:** run `20260725T044922Z` clean static, viewer transport, and
-interactive machine paths passed; operator confirmed the Ubuntu desktop but
-did not transcribe the five Expose states; overall PASS not yet claimed
+**Status:** PASS — attended run `20260725T051642Z`
 
-**Evidence:** `docs/host-window-runs/20260725T044922Z-ubuntu-24.04/`
+**Evidence:** `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`
 
+Incomplete attended run:
+`docs/host-window-runs/20260725T044922Z-ubuntu-24.04/`
 Rejected preflight: `docs/host-window-runs/20260725T041820Z-ubuntu-24.04/`
 
 **Candidate environment to qualify:** Ubuntu 24.04 LTS (`x86_64`), an Xfce

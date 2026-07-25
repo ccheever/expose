@@ -58,7 +58,9 @@ Admission requires:
 3. The Ubuntu 24.04 Xfce/X11 host-window run in
    `docs/host-window-linux-validation.md` has passed, or the owner records why
    the independent Hermes/Fabric build environment is admitted first. In
-   either case, no adjacent Linux release silently substitutes.
+   either case, no adjacent Linux release silently substitutes. **Satisfied
+   by attended run `20260725T051642Z`; see
+   `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.**
 4. The exact upstream identities below are present and verified before build.
 5. Any package installation, remote-host use, or network listener has separate
    operator authorization. No phone is connected or addressed.

@@ -1,0 +1,8 @@
+tigervnc_kill=Killing Xtigervnc process ID 1211626... success!
+listener_after=
+x11_socket_after=removed
+x11_lock_after=removed
+x_display_after=unreachable
+vnc_password_after=removed
+related_processes_after=
+git_status_after=

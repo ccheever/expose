@@ -1,0 +1,5 @@
+step=initial timestamp=2026-07-25T05:44:56Z
+step=left timestamp=2026-07-25T05:45:12Z
+step=right timestamp=2026-07-25T05:48:35Z
+step=main-blue timestamp=2026-07-25T05:48:42Z
+step=ack timestamp=2026-07-25T05:48:51Z

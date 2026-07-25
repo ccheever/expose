@@ -1,0 +1,4 @@
+route=Tailscale with pinned installed-host SSH key
+local_listener=ssh pid 93712 TCP 127.0.0.1:15907 LISTEN
+transport=SSH local forward 127.0.0.1:15907 -> remote 127.0.0.1:5907
+viewer_delivery=TigerVNC authenticated retry delivered 88 framebuffer updates and 4.17969 Mpixels
