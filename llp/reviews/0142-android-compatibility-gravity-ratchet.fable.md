@@ -280,3 +280,37 @@ Rev 3 convincingly closes nine of the ten round-2 areas and both acceptance-crit
 
 VERDICT: NOT READY
 
+
+## Loop close-out — 2026-07-25 (orchestrator record, not a review)
+
+The default round budget (3/document) is exhausted. Terminal state per the
+llp-super-refine bounds: **round-budget exhaustion with open MATERIAL
+concerns**, escalated to the author.
+
+- **Final verdicts bind to rev 3**: commit `0733c1d`, blob
+  `c3418ffa22dc1e7b29198d025e4cc2c47ae21aff`. Both families: NOT READY.
+- **No unreviewed later revision exists.** The working tree equals rev 3 at
+  close-out.
+- **Pre-existing text is clean by both families in both delta rounds**
+  (rounds 2 and 3): every remaining MATERIAL concern is IN-DELTA — a defect
+  in text this loop itself added. The entering document's architecture was
+  endorsed by both families in every round.
+- **Open MATERIAL queue** (merged, round 3): (1) target-assembly
+  closure/authority bar and a home for probe builders that embed Android
+  runtime semantics [Fable C1 + Codex C1]; (2) analysis-zone declared
+  stock-runtime dependencies, mandatory bench-operation authority pin, and
+  LLP 0132 reconciliation [Codex C2]; (3) supplementary-groups clear +
+  all-thread seccomp in the containment floor [Codex C3]; (4) power/thermal
+  (and GPU/USB disposition or a fail-closed residual category) in the
+  critical-subsystem list [Codex C4]; (5) derivable debt-clock lineage
+  identities [Codex C5]; (6) evidence floor/ceiling and claim-validity
+  coupling [Codex C6]; (7) action-scoped firmware rights exemption
+  [Codex C7].
+- **Implementation-phase residue**: Fable r3 C2–C5; Codex r3 C8; tracked in
+  `issues/20260725-llp-0142-super-refine-residue.md`.
+- **Growth**: rev 3 is 984 lines vs 800 entering (+23%, slightly over the
+  ~20% guidance; disclosed).
+- **Proposed next step** (author's call): stay `Review` and authorize one
+  further revision plus a fourth dual-family delta round (recommended — the
+  queue is bounded and mostly mechanical); or stay `Review` and fold the
+  queue into pre-acceptance work; or revert to `Draft`.
