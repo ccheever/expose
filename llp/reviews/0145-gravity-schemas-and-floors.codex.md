@@ -312,7 +312,7 @@ VERDICT SET: NOT READY
 
 ## Round 2 — 2026-07-25 (delta round)
 
-- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, ultra, read-only sandbox, `--skip-git-repo-check`, fresh session; session id recorded on receipt
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, ultra, read-only sandbox, `--skip-git-repo-check`, fresh session (codex session `019f98fc-b1bb-7fa3-b171-f7c49890a664`, ~63 min)
 - **Targets (lockstep cluster, hash vector):** `llp/0145-gravity-schemas-and-floors.spec.md` blob `9283954a7e51d51f6a475cfc5508cff4e72e4132` (primary) + `llp/0146-gravity-ratchet-implementation.plan.md` blob `327eca6ed2cf10281e38a9c021ad6b4fc0143bdd`, both at commit `b8ae178` (rev 2)
 - **Delta protocol:** instructions enumerate the complete rev1→rev2 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
 - **Capsule:** `git archive` of commit `b8ae178`, structurally excluding this loop's four artifact files; capsule content hash `364c0dfa500c763c75aa124b68ef8b1c73f3b7cff66a03366f8ca8317f119049`
@@ -322,4 +322,260 @@ VERDICT SET: NOT READY
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# Independent delta review — LLP 0145 + LLP 0146, rev 2
+
+Reviewed target bytes:
+
+- LLP 0145: `9283954a7e51d51f6a475cfc5508cff4e72e4132` (delta base `2883c44…`)
+- LLP 0146: `327eca6ed2cf10281e38a9c021ad6b4fc0143bdd` (delta base `4a23c29…`)
+
+Rev 2 substantially improves registry representation, debt lineage, evidence acquisition, attestation verification, manifest closure, fixture phasing, and the final implementation gate. The aggregate-device deferral and critical-subsystem carrier correctly follow LLP 0142. The Phase 0 claim—“15 allowlist pairs covering 16 in-code instances”—also matches repository reality, as do the stated CI platform and triggers.
+
+The cluster remains not ready because several normative schemas are not yet deterministically implementable, and LLP 0146 does not preserve LLP 0142’s required import-before-tooling sequence.
+
+## Concerns
+
+### C1 — LLP 0145 §1, §§5/9 — MATERIAL — IN-DELTA
+
+> “Set-valued arrays are sorted bytewise by canonical element serialization and deduplicated; order-significant arrays are declared as such in their schema. Digests are lowercase-hex SHA-256 over canonical bytes, written `sha256:<hex>`, and every digest preimage is domain-separated by its `schema` + `schema_version` fields.”
+
+> “`executables` (each: logical id, digest, ELF interpreter, `dt_needed`, `rpath_runpath`, declared/discovered `dlopen` candidates)”
+
+> “`entry_points` (process + args)”
+
+> “`modules` (per module: logical name, digest, imported symbol-CRC set digest, exported symbol-CRC set digest…”
+
+The universal digest rule cannot describe raw executable, module, firmware, and evidence-content digests: those preimages are not versioned JSON objects with `schema` fields. The schemas also do not classify arrays such as argument vectors, dependency lists, load-order edges, and symbol sets as ordered or set-valued. Independent implementations can therefore hash different bytes for the same intended artifact—or sort an argument vector and alter its meaning.
+
+**Resolution:** Define separate framed digest types for canonical JSON artifacts, raw blobs, and typed set/projection values. For every array field, normatively declare whether order is semantic or canonical set ordering applies.
+
+### C2 — LLP 0145 §3 — MATERIAL — IN-DELTA
+
+> “`clean` is the default and is not recorded”
+
+> “Paths are unique; a file governed by a directory entry takes the deepest enclosing entry, and two explicit entries whose paths overlap fail validation.”
+
+> “explicit `zone: "clean"` with an empty pin block is valid”
+
+> “`entries` (sorted by `path`/`node_id`)”
+
+> “`emitted_nodes`: an array of `node_id` references to **emitted-node entries**”
+
+The registry has contradictory path rules. Deepest-enclosing resolution requires nested explicit paths, while the next clause rejects overlapping explicit paths. Likewise, `clean` is simultaneously forbidden from serialization and explicitly valid.
+
+The emitted-node variant remains underspecified: `node_id` uniqueness, the total ordering of mixed path/node entries, the representation of `builder`, and the tagged interpretation of `controlling_input` as path versus input ID are absent. Referential existence, single ownership, acyclicity, inherited-zone equality, and agreement with manifest digests are not stated.
+
+**Resolution:** Choose either prefix nesting with deepest-match semantics or non-overlapping entries; specify one canonical encoding for clean membership exclusions; and define discriminated path/node variants with globally unique IDs, a total sort key, typed references, and complete ownership/zone/digest invariants.
+
+### C3 — LLP 0145 §§2/6 — MATERIAL — IN-DELTA
+
+> “Schemas admit exactly these parameter kinds, each typed and bounded, and no other substitution mechanism”
+
+> “Params serialize as `?k=v` pairs joined by `&`, keys and values drawn from `[a-z0-9._-]`…”
+
+> “Each family is declared once in the policy schema's family table binding `{family → comparator, value type, unit}`”
+
+> “An atom is an object, not a bare id: `{id, value?, unit?, bounds? …, access? …}`”
+
+The added serialization grammar does not define which keys encode each parameter kind, required and prohibited keys, duplicate-key behavior, or where bounds such as fixed major, maximum count, suffix alphabet, and maximum instances are serialized. It also does not distinguish identity parameters from comparator-controlled bounds.
+
+The family table has no actual JSON field or entry schema, and the atom schema does not state which optional members become mandatory or forbidden for each comparator. With unknown keys failing, implementers cannot infer a conforming policy representation.
+
+**Resolution:** Define a discriminated schema for all four parameter kinds, including key multiplicity and bounds; define stable identity versus comparable bounds; and provide the exact `families` field and comparator-specific atom variants.
+
+### C4 — LLP 0145 §§4/6 — MATERIAL — IN-DELTA
+
+> “Required fields: … the four orthogonal posture axes … `mode` … `scenario_corpus`…”
+
+> “**Normalized delta:** its own schema (`schema:"gravity-delta"`, v1): `{added: [atoms], removed: [atom ids], changed: [{id, from, to}]}`”
+
+> “`required-set` | scenario coverage: required set/hash relation equal or stronger”
+
+> “`posture-ceiling` | support/distribution claims equal or lower”
+
+The normalized delta covers only atoms, while `mode`, posture axes, scenario corpus, support ceiling, and other ratcheted values are top-level policy fields. A posture promotion, resident-mode change, or scenario-corpus weakening consequently cannot appear in the exact delta that a growth record authorizes. The schema also does not require `from` and `to` to be full typed atoms or require deterministic recomputation from predecessor and successor policies.
+
+**Resolution:** Either normalize every ratcheted policy field into one typed atom vector or add typed top-level changes to `gravity-delta`. Require exact predecessor-to-successor recomputation and reject any unrepresented semantic change.
+
+### C5 — LLP 0145 §6 — MATERIAL — IN-DELTA
+
+> “`introduced_by (record or Decision digest)`”
+
+> “`{added: [atoms], removed: [atom ids], changed: [{id, from, to}]}`”
+
+> “Growth/exception record schema … `predecessor` + `normalized_delta` digests”
+
+This creates a content-hash cycle for temporary growth. The delta digest includes each added atom’s `introduced_by` growth-record digest, while the growth-record digest includes the delta digest. Using the transition-record digest instead still cycles through its successor-policy and delta bindings.
+
+**Resolution:** Use a stable authority-record ID in atoms and bind that ID separately to the immutable record digest, or define an explicit non-cyclic precommit/commit structure.
+
+### C6 — LLP 0145 §§4/7 — MATERIAL — IN-DELTA
+
+> “`distribution_posture` (`research | community | basic | supported | reference`), `support_tier_0059`, `product_bar_0104`”
+
+> LLP 0142: “The axes are: `substrate_tier` (Tiers 1–4 above), `distribution_posture` (development/research vs. community vs. shipping), `support_tier_0059` (Community/Basic/Supported/Reference), and `product_bar_0104` (LLP 0104's Bars A/B/C…”
+
+> “Evidence age … looks up the maximum from the policy's `distribution_posture`”
+
+> “research: none required · community/basic: 365 days · supported: 180 days · reference: 90 days.”
+
+LLP 0145 puts Basic, Supported, and Reference on the distribution axis even though LLP 0142 explicitly assigns them to `support_tier_0059`. It leaves the support-tier and product-bar enums and comparator orders undefined. The evidence-age table then indexes the incorrectly merged axis, so its maximum cannot be computed under the governing four-axis model.
+
+**Resolution:** Adopt LLP 0142’s exact enum domains and ordering for all four axes, encode its admissibility matrix and union-of-restrictions rule, define `support_ceiling`, and state which axis or union determines evidence age.
+
+### C7 — LLP 0145 §§5/7 — MATERIAL — IN-DELTA
+
+> “the companion registry work may strengthen it (extend-only) without a schema bump”
+
+> “`lattice-leq` is claim-indexed: it compares evidence for the same claim channel”
+
+> “cross-kind substitution is never a strengthening — static-closure proof and runtime observation are cumulative qualification requirements, not substitutes.”
+
+> “any change to lattice content or ordering that alters comparison outcomes is a schema migration … extend-only additions included.”
+
+The versioning rules directly conflict: comparison-affecting extensions both may and may not occur without a schema migration.
+
+The stated product order is also not representable. Observations contain a class ID but no claim-channel identity or pointwise evidence vector. A single scalar chain cannot simultaneously say `static-closure < observed-coop` and require static and runtime evidence cumulatively rather than permitting substitution. Finally, no canonical `gravity-evidence-lattice` representation is defined for the “canonical content digest” observations must bind.
+
+**Resolution:** Define a versioned lattice artifact, stable claim-channel schema, and pointwise evidence vector with separate required evidence kinds. Select one migration rule—every comparison-affecting change should require an explicit versioned migration.
+
+### C8 — LLP 0145 §5 — MATERIAL — IN-DELTA
+
+> “`raw_evidence` (content-addressed pointers…)”
+
+> “`acquired` (semantic acquisition instant; per-item overrides permitted)”
+
+> “`completeness` (per evidence class: lattice class id, the lattice content digest it binds to, and dropped-event counters…)”
+
+> “`privacy` (per-item privacy class; retention floor/ceiling…)”
+
+> “Evidence age is computed from `acquired`, applies per credited evidence item…”
+
+There is no evidence-item object or stable key joining a pointer to its acquisition time, privacy and retention values, completeness/loss statement, and credited claim channel. Parallel “per-item” fields are especially ambiguous after canonical set sorting. Age, retrievability, and qualification expiry therefore cannot be deterministically calculated.
+
+**Resolution:** Replace the parallel structures with one bounded `evidence_items` collection whose entries carry a stable ID, pointer/content digest, acquisition instant, privacy class, retention bounds, claim channels, and completeness/loss binding.
+
+### C9 — LLP 0145 §§8/9 — MATERIAL — IN-DELTA
+
+> “Any change … including … effective parameters … voids qualification”
+
+> “equivalently, any change to an attested or locked semantic field.”
+
+> “`modules` (per module: logical name, digest, imported symbol-CRC set digest, exported symbol-CRC set digest, declared parameters…”
+
+The attestation contains declared parameters, not the effective parameter values whose changes now void qualification. The lock likewise has no effective-value/readback representation. The claimed equivalence is therefore false: effective behavior can change without any specified locked or attested field changing.
+
+**Resolution:** Bind exact argument strings, expected and observed effective values, parameter selectors/sources, and the observation or readback proof used to establish them.
+
+### C10 — LLP 0145 §§8/9 — MATERIAL — PRE-EXISTING
+
+> “**Signature policy.** The signature policy is qualified and recorded.”
+
+> “Any change … to … signature policy … voids qualification”
+
+> “The stock-KMI tooling signs a canonical JSON projection … containing: `kmi_tuple`, `kernel_identity` … `boot_chain_tuple`, `toolchain` … `modules` … `load_order` … `autoload_policy`…”
+
+No lock or attestation field records the qualified module-signature enforcement policy. This defect existed in rev 1; rev 2’s future signature-envelope discussion does not repair it. The cryptographic envelope for the attestation and the kernel’s module-signature acceptance policy are separate contracts.
+
+The sentence saying the tooling “signs” the projection also conflicts with “no cryptographic signature envelope exists yet.”
+
+**Resolution:** Add the complete qualified kernel/module signature-policy tuple and its verification evidence to the lock and attestation. Use “emits” for v1 digest-pinning, reserving “signs” for the future envelope contract.
+
+### C11 — LLP 0145 §§6/9 — MATERIAL — IN-DELTA
+
+> “`predecessor_policy` (digest…)”
+
+> “`proofs` — the lock, observation, conformance, physical-evidence, and escape-test digests the `kind` requires”
+
+> “CI follows this content-addressed chain and verifies the checked-in policy equals some record's `successor_policy`”
+
+> LLP 0142: identity replacement “invalidates prior runtime, conformance, security, rights, and compatibility evidence.”
+
+The transition schema has no predecessor-record link, unique current head, retirement state, or branch rule. Replacing the checked-in policy with any historical successor would satisfy “some record’s `successor_policy`,” permitting rollback while local/missing-base validation still passes.
+
+There is also no per-kind proof matrix. In particular, the enumerated proof vocabulary cannot bind the security and rights requalification LLP 0142 mandates for identity replacement. Cross-field invariants tying the subject, policies, delta, authority, growth/acceptance record, and proofs together are absent. Section 9’s assertion that “the transition record pins the lock” is consequently not guaranteed for any specified kind.
+
+**Resolution:** Add an explicit predecessor-transition digest, unique head per subject, branch/retirement rules, and require the checked-in policy to equal the reachable live head. Define a complete per-kind proof schema, including security and rights evidence, with exact cross-field equality constraints.
+
+### C12 — LLP 0145 §6 — MATERIAL — IN-DELTA
+
+> “Every replacement, split, or merge record MUST enumerate `constituent_predecessors`”
+
+> “a merge's `debt_root` is the digest of the sorted constituent `debt_root` set”
+
+> “a live (or ≤ 180-day-retired) record”
+
+> “A removal and addition touching the same dimension across the same or adjacent transitions trips the same detector”
+
+> “`term_ordinal` (1 or 2 — enforcing the single 90-day renewal mechanically)”
+
+Root derivation is defined for genesis and merge, but not replacement or split. The overlap detector has no stated subject/device scope, so it may either collide across unrelated policies or be implemented inconsistently. Conversely, limiting history to 180-day-retired records and rename detection to adjacent transitions permits debt laundering by waiting or inserting an unrelated transition.
+
+`term_ordinal` does not mechanically enforce renewal bounds unless replacement, split, and merge records inherit the lineage-wide ordinal, original admission, and expiration constraints. As written, a structural successor can declare ordinal 1 and a new term.
+
+**Resolution:** Define deterministic roots for every record kind; scope detection explicitly; preserve a durable retired-debt identity index; detect rename equivalence across the full relevant history; and require lineage-wide inheritance of original admission, term ordinal, and maximum expiry. Structural records must not silently extend a term.
+
+### C13 — LLP 0145 §§10/11 and LLP 0146 Phase 5 — MATERIAL — IN-DELTA
+
+> “`completeness` (`mode: declarative | read-traced` plus the proof digest)”
+
+> “environment, toolchain identity, network, clock, and randomness are each either declared-and-pinned or denied”
+
+> “Every packaging entry point — CI, local, and private candidate packaging alike — invokes the same checker … and fails closed if the check is missing or failing.”
+
+A bare proof digest has no proof schema, tool identity, invocation identity, retention rule, or binding to the exact inputs, outputs, registry revision, and manifest. The manifest’s input shape cannot itself represent the non-file information sources the completeness rules enumerate. If a proof binds the completed manifest digest while the manifest contains the proof digest, another hash cycle results.
+
+The fail-closed packaging claim also lacks an authoritative inventory or non-bypassable choke point. A new or private packager can omit both its manifest and checker call; a skipped-invocation fixture only tests entry points already known to the harness.
+
+**Resolution:** Define canonical proof schemas for both modes with non-cyclic manifest binding and typed information-source records. Require all builders in the registry to use a common enforced packaging wrapper, or require downstream consumers to reject outputs lacking a checker receipt bound to the manifest. Add a complete registered-entry-point inventory and assign its validator and fixtures to a phase.
+
+### C14 — LLP 0145 §3 / LLP 0146 Phases 1 and 5 — MATERIAL — PRE-EXISTING
+
+> LLP 0145: “**`target-assembly`:** `image_manifest` (digest of the canonical manifest it owns…”
+
+> LLP 0146 Phase 1: “the `analysis`, `target-runtime` … and `target-assembly` entries”
+
+> LLP 0146 Phase 5: “every image/package builder emits its canonical complete manifest … existing builders retrofitted”
+
+Phase 1 must land and validate target-assembly entries that require canonical manifest digests, but those manifests are first produced and builders first retrofitted in Phase 5. This infeasible phase dependency existed in rev 1.
+
+**Resolution:** Move initial canonical manifest generation and the minimum completeness validator into Phase 1, defer target-assembly entries until the manifest mechanism exists, or define a distinct pending state that cannot pass packaging or qualification and is removed by the Phase 5 gate.
+
+### C15 — LLP 0146 Phases 4/5 — MATERIAL — IN-DELTA
+
+> LLP 0142: “A bounded companion Plan must first land the zone registry, the companion Spec's schemas, zero-contamination and baseline-chain checks, and compatibility-absent escape test; then import Nothing without weakening LLP 0137; then add static capsule and runtime qualification tooling before any promotion.”
+
+> LLP 0146: “This phase **prepares** the import; the pinned import itself … is the owner's Decision, a follow-on authority outside this Plan.”
+
+> “Remaining Active prerequisites are … the Nothing pinned import Decision (Phase 4's follow-on)”
+
+Rev 2 explicitly moves the actual Nothing import outside the Plan while allowing Phase 5’s static-capsule and runtime tooling to complete first. That reverses LLP 0142’s mandatory “then import Nothing; then add tooling” order. Calling the import an owner act does not remove it from the required sequence.
+
+**Resolution:** Make the Accepted pinned import Decision a hard gate between Phases 4 and 5. If the owner does not intend that order, revise LLP 0142 through the appropriate Accepted authority rather than weakening it in the Plan.
+
+### C16 — LLP 0146 Phase 4 — MATERIAL — PRE-EXISTING
+
+> LLP 0142: “Evidence produced without it cannot seed a policy, lock, observation, or baseline. Retrospective reconciliation exists only for evidence predating this rule's adoption, by artifact-specific Accepted record…”
+
+> LLP 0132: “the existing captures transition per LLP 0142's legacy-evidence path and cannot seed an LLP 0142 policy, lock, observation, or baseline until an artifact-specific Accepted record exists.”
+
+> LLP 0146: “LLP 0132 capture transition records per the legacy-evidence path”
+
+> “Draft gravity policy + candidate closure … from LLP 0137's existing manifests and transitioned LLP 0122/0132 evidence”
+
+> “Gate: transition records exist for every LLP 0132 capture the draft policy relies on”
+
+Mere existence of a transition record does not satisfy the required artifact-specific `Accepted` authority. The Plan also relies on LLP 0122 evidence, while its transition-record deliverable and gate mention only LLP 0132 captures. This authority gap existed in rev 1; rev 2’s ordering and “exist” gate make it clearer but do not close it.
+
+**Resolution:** Require an artifact-specific Accepted record, pinning exact identities and lawful evidence handling, for every relied-on LLP 0122 and LLP 0132 artifact before it contributes to any policy or closure. Otherwise exclude that evidence entirely.
+
+## Overall assessment
+
+LLP 0145 nominally carries every category LLP 0142 assigns to the companion Spec, including the permitted aggregate deferral, but the registry, atom/delta, posture, lattice, transition, attestation, and manifest contracts are not yet closed enough for a single deterministic checker implementation.
+
+LLP 0146 correctly assigns the hard-redline check, stages fixtures with their mechanisms, preserves the narrow LLP 0138 reset-close reconciliation work, and ends with a real pass/fail fixture gate. It nevertheless has an infeasible manifest dependency and omits the actual Nothing import from the required position in the phase ladder.
+
+VERDICT 0145: NOT READY
+VERDICT 0146: NOT READY
+VERDICT SET: NOT READY
+
