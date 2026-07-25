@@ -851,7 +851,7 @@ with open MATERIAL concerns, escalated to the author.
 ## Round 4 — 2026-07-25 (delta round, author-authorized beyond default budget)
 
 - **Authorization:** the author reviewed the round-3 split-verdict escalation and directed one more round ("ok do one more round").
-- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, ultra, read-only sandbox, `--skip-git-repo-check`, fresh session; session id recorded on receipt
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, ultra, read-only sandbox, `--skip-git-repo-check`, fresh session (codex session `019f9932-7fc2-78f0-a5b2-bf5553314295`, ~50 min)
 - **Targets (lockstep cluster, hash vector):** `llp/0145-gravity-schemas-and-floors.spec.md` blob `b9ff96b53cadc70ffb6726a3cf13dd02c010afff` (primary) + `llp/0146-gravity-ratchet-implementation.plan.md` blob `533f91c12c0e3dd1297e57f9f6331dbbde98ca08`, both at commit `6d0f3ce` (rev 4)
 - **Delta protocol:** rev3→rev4 unified diff enumerated; IN-DELTA vs PRE-EXISTING classification mandatory; a **v1 fixation boundary** calibrates the altitude rule for Spec fields (meaning-changing rules MATERIAL; implementer-fixable detail implementation-phase)
 - **Capsule:** `git archive` of commit `6d0f3ce`, structurally excluding this loop's four artifact files; capsule content hash `d183e002ac96644aa00c91dceb5592a21fa478d179ca18ddff5c537ee00ce358`
@@ -861,4 +861,346 @@ with open MATERIAL concerns, escalated to the author.
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# Review — LLP 0145 + LLP 0146, round 4 delta
+
+Reviewed exact target blobs:
+
+- LLP 0145: `b9ff96b53cadc70ffb6726a3cf13dd02c010afff`
+- LLP 0146: `533f91c12c0e3dd1297e57f9f6331dbbde98ca08`
+
+Rev 4 substantially improves the cluster: the intended companion-Spec surface is present, the round-6 residue has named homes, and the Plan broadly follows LLP 0142’s required order. However, multiple v1 schema rules remain contradictory or underdefined in ways that change artifact meaning, and two Plan gates do not enforce their claimed boundaries.
+
+## What is working
+
+- The recorded aggregate-device deferral matches LLP 0142, while the evidence lattice remains non-deferred.
+- The registry now separates `historical_provenance` from per-closure `operative_authority` and states that “the stronger key's status never bleeds over,” directly carrying residue items 1 and 5.
+- The frozen legacy set is extensional: “every frozen entry (builder roots and emitted runtime nodes) is listed with `frozen: true`.”
+- The generic Tier 3 floor carries the main LLP 0142/0137 controls: pre-load audit, autoload sealing, immutable backing, fatal duplicates, safe halt, dual evidence sinks, firmware integrity, signature posture, negative tests, and requalification.
+- Manifest completeness correctly requires either declared-input hermeticity or comprehensive read tracing, including subprocesses, symlinks, metadata, environment, network, clock, and randomness.
+- The critical-subsystem carrier includes GPU/media, USB, power/thermal, the residual fail-closed rule, and transitive-provider counting.
+- LLP 0146’s Phase 0 repository claims are accurate: 15 allowlist pairs cover 16 stale in-code references across 12 scripts, and current CI runs `./dev check` on `ubuntu-24.04` for pushes to `main` and pull requests.
+
+## MATERIAL concerns
+
+### C1 — LLP 0145 §3 — MATERIAL — IN-DELTA
+
+> “a file's zone comes from the deepest enclosing entry that specifies `zone`, its membership from the deepest that specifies `membership` — so a clean membership-only child never overrides a non-clean ancestor's zone.”
+
+> “explicit `zone: "clean"` with an empty pin block is valid and is how an Android-clean entry exists solely to carry a membership exclusion”
+
+These rules contradict each other. An explicit `zone:"clean"` specifies a zone, so the deepest-entry rule makes it override a non-clean ancestor—the precise result the first passage forbids. That can misclassify contaminated descendants as clean.
+
+**Resolving change:** require membership-only entries to omit `zone` and inherit it independently. Either prohibit explicit clean resets or define them as a distinct, explicitly authorized operation.
+
+### C2 — LLP 0145 §3 — MATERIAL — IN-DELTA
+
+> “Per-image manifests are content-addressed artifacts outside the registry (builders parameterize per invocation)”
+
+> “the registry pins the contract, not the instances.”
+
+> “An emitted-node entry carries … `digest` (`raw-sha256`, and it must equal the manifest's digest for that node once the manifest exists)”
+
+A parameterized builder may emit different bytes for the same logical node across invocations. One checked-in registry digest cannot equal every invocation’s manifest digest without turning the registry back into an instance registry, contrary to the new contract/instance split.
+
+**Resolving change:** keep stable ownership, classification, and controlling-input identity in the registry, and place invocation-specific node digests only in manifests and receipts; alternatively define content-specific node IDs and an explicit registry-update lifecycle.
+
+### C3 — LLP 0145 §§2 and 6 — MATERIAL — IN-DELTA
+
+> “`instance-suffix` … declared base name + suffix alphabet + max instances”
+
+> “`value`/`unit` under `numeric-ceiling` for `max`; a member set under `set-subset` for `alphabet`”
+
+> “`{family, comparator, value_type, unit?}` declaring each family exactly once”
+
+> “An atom is an object … `{id, value?, unit?, bounds? …, access? …, reason, introduced_by …, provenance?}`”
+
+`instance-suffix` needs two independently comparable bounds on one stable identity, but each family has exactly one comparator. The atom shape also has no member-set field capable of holding `alphabet`. The revised representation therefore cannot encode the parameter kind it defines.
+
+**Resolving change:** define a composite comparator over `{max, alphabet}` or two deterministically linked bound atoms with stable identities, and add the actual bounded member-set field if that representation remains.
+
+### C4 — LLP 0145 §§1 and 6 — MATERIAL — IN-DELTA
+
+> “One rule assigns every field: references to `schema`-bearing artifacts … are `sha256`; content bytes … are `raw-sha256`. The two never mix”
+
+> “every genesis `debt_root` [must] equal its `normalized_delta` digest.”
+
+> “A merge's `debt_root` is the digest of the sorted constituent `debt_root` set (domain-separated)”
+
+A genesis root is a `sha256` reference to a schema-bearing delta. A merge or split root hashes a derived collection that is neither a schema-bearing artifact nor one of the raw-content classes. The same field consequently has no uniform type under the supposedly exhaustive rule. Manifest-core, key-set, symbol-set, and autoload-set digests present the same unassigned derived-digest category.
+
+**Resolving change:** define a schema-bearing canonical derived-identity artifact—or a third explicitly framed derived-digest category—and give every such field a closed assignment.
+
+### C5 — LLP 0145 §4 — MATERIAL — IN-DELTA
+
+> “the validator encodes in full: Tier 4 never `Supported`/`Reference`; `Community` = …; `Supported` = Bar B plus the required Bar C subset; `Reference` = Bar B plus minimum Bar C”
+
+LLP 0137’s actual table also says:
+
+> “Basic | below Bar A (boot + display + touch + WiFi) | lowest tier”
+
+The claimed full mapping omits Basic. Because combinations outside the mapping fail, an implementation must either reject all Basic policies or invent the rule. Moreover, `product_bar_0104` has only `bring-up | A | B | C`, so “Bar B plus the required Bar C subset” is not representable by the named fields.
+
+**Resolving change:** provide a closed matrix covering every support tier, substrate tier, distribution posture, and product-bar value, and give the required Bar C subset an exact schema representation or conformance identity.
+
+### C6 — LLP 0145 §§4 and 6 — MATERIAL — IN-DELTA
+
+> “Every top-level policy field is classified”
+
+> “`product_contract`, `envelope`, `non_vendor_implementation`”
+
+The classification omits `envelope`, despite it being the ratchet’s semantic core. It also omits `schema` and `schema_version`, and specifies family addition and comparator/type/unit changes but not removal of an existing family.
+
+**Resolving change:** state that `envelope` is represented exclusively by the atom portion of the normalized delta, route schema-version changes through migration, fix `schema` as immutable, and classify every family add/remove/change case.
+
+### C7 — LLP 0145 §6 — MATERIAL — IN-DELTA
+
+> “`mode`: any change is growth via the escalation table's `escalation_decision`”
+
+LLP 0142 says:
+
+> “Removing an allowed … policy decision … may update the baseline”
+
+and specifically escalates:
+
+> “One-shot or handoff backend becomes resident | Revised Accepted per-device Decision”
+
+The governing direction is therefore asymmetric: movement toward resident is growth, while removing a resident requirement is a shrink. Treating every mode change as growth prevents an ordinary debt reduction from being recorded as shrink.
+
+**Resolving change:** define `oracle < handoff < resident`; raising mode is growth with the applicable escalation authority, while lowering mode is shrink subject to shrink proofs.
+
+### C8 — LLP 0145 §§4 and 6 — MATERIAL — PRE-EXISTING
+
+> “`conformance_suite` (identity), `support_ceiling`”
+
+> “the four posture axes and `support_ceiling`: `posture-ceiling`”
+
+> “`posture-ceiling` → `value` from the declared axis domain”
+
+No axis domain is declared for `support_ceiling`, nor is there an invariant relating it to `support_tier_0059` or the other posture axes. A validator cannot determine valid values, whether current posture exceeds the ceiling, or whether a change is growth.
+
+**Resolving change:** define its closed domain, current-posture relation, and comparator direction, or remove it as redundant.
+
+### C9 — LLP 0145 §§4, 6, and 7; LLP 0146 Phases 1–3 — MATERIAL — PRE-EXISTING in LLP 0145; IN-DELTA in LLP 0146
+
+> “`scenario_corpus` (manifest digest; grow/strengthen-only)”
+
+> “`required-set` | scenario coverage: required set/hash relation equal or stronger”
+
+> “references to `schema`-bearing artifacts … scenario-corpus manifest … are `sha256`”
+
+LLP 0146 claims:
+
+> “every non-deferred v1 validator exists and fails closed before the pinned-import Decision”
+
+No scenario-corpus schema exists in the corpus, and LLP 0146’s validator inventory does not include one. Opaque digests cannot establish set inclusion or “strengthening,” so this leaves a policy-growth comparator undefined.
+
+**Resolving change:** define `gravity-scenario-corpus` v1 with stable scenario identities and exact add/remove/content-strengthening semantics, then schedule its validator before pinned import.
+
+### C10 — LLP 0145 §6; LLP 0146 Phase 3 — MATERIAL — IN-DELTA
+
+> “`kind` (`genesis | shrink | growth | identity-replacement | migration | retirement`)”
+
+> “`permanent-growth` → the Accepted permanent-debt Decision pinning the exact delta”
+
+> “growth-with-record → expiry → renewal → forced-permanent (the `permanent-growth` kind)”
+
+> “The delta must recompute exactly from the predecessor and successor policy bytes”
+
+The strict chain enum rejects the kind required by both the proof matrix and the Plan gate. Adding the enum value alone is insufficient: after temporary growth, conversion to permanent debt normally leaves predecessor and successor policy bytes equal, producing an empty transition delta, while LLP 0142 requires the permanent Decision to pin the original nonempty debt delta.
+
+**Resolving change:** add the kind and define permanent-conversion semantics, including a required reference to the converted `debt_root` and original normalized delta, with equality to the Accepted Decision, while retaining exact ordinary transition-delta recomputation.
+
+### C11 — LLP 0145 §§1, 4, and 6 — MATERIAL — IN-DELTA renewal invariant over a PRE-EXISTING ambiguity
+
+> “`exceptions` (sorted array of `{id, digest}` — records themselves are separate immutable files)”
+
+> “a `renewal` … preserves its predecessor's … `policy`”
+
+> “Growth/exception record schema … `original_admission`, `policy`”
+
+The growth record never defines whether `policy` is the predecessor policy digest, successor policy digest, policy core, or stable subject. If it means the current/full policy, policy and exception-record digests form a content-hash cycle; a renewal also changes the mechanically derived `exceptions` field, so the full policy digest cannot remain equal. If it means the predecessor or stable subject, the validator needs that stated normatively.
+
+**Resolving change:** replace the field with an explicitly shaped stable subject or policy-core digest, or state exactly which policy snapshot it references and remove any hash cycle.
+
+### C12 — LLP 0145 §6 — MATERIAL — PRE-EXISTING
+
+> “Replacement, split, and merge records inherit the lineage-wide `original_admission` (oldest) and `term_ordinal` (maximum); a structural record declaring `term_ordinal: 1` over existing lineage fails.”
+
+> “`term_ordinal` (1 or 2 — enforcing the single 90-day renewal mechanically)”
+
+For a lineage whose maximum ordinal is 1, a structural record must both inherit 1 and reject 1. Choosing 2 violates the stated inheritance rule and consumes the renewal ordinal without a renewal. The schema also never requires genesis `original_admission == term_start` or prevents structural records from extending the current expiry.
+
+**Resolving change:** require genesis ordinal 1 with admission bound to activation; structural records preserve ordinal and cannot extend expiry; only a renewal advances 1→2; and every expiry must remain within `original_admission + 180 days`.
+
+### C13 — LLP 0145 §6 — MATERIAL — PRE-EXISTING
+
+> “`policy_changes: [{field, from, to}]`”
+
+> “If a new record's delta shares any affected atom family with an indexed record's delta and declares no lineage to it”
+
+Mode, posture, support-ceiling, scenario-corpus, and family-semantics changes can appear solely in `policy_changes`; they touch no atom family. Repeating or relabeling temporary growth on one of those fields therefore avoids the overlap detector and can receive a fresh debt root and clock.
+
+**Resolving change:** assign detector keys to every ratcheted top-level policy field and include those keys in the append-only identity-overlap check.
+
+### C14 — LLP 0145 §§6 and 7 — MATERIAL — IN-DELTA
+
+> “`lattice-leq` → `value` is … the lattice artifact digest and `content_version` it binds”
+
+> “`content_version` (a monotone integer)”
+
+> “extend-only additions leave prior comparisons valid”
+
+There is no authoritative predecessor digest, fork rule, downgrade rule, retained-version requirement, or cross-version comparison procedure. Two unrelated artifacts can both claim successive integers, and a policy transition between different lattice digests cannot prove that the successor is an authorized extension.
+
+**Resolving change:** make lattice versions immutable retained artifacts with predecessor digests, define an exact extend-only predicate and fork/downgrade rejection, and specify cross-version atom comparison.
+
+### C15 — LLP 0145 §§3 and 10 — MATERIAL — IN-DELTA
+
+> “each image binds its own manifest through its receipt”
+
+> “the manifest's core digest, computed over the manifest with its `completeness` field removed”
+
+> “`schema:"gravity-receipt"` v1: manifest core digest, checker `raw-sha256`, result, invocation identity”
+
+The receipt does not bind the completeness mode or proof the checker evaluated. Two manifests with the same core but different completeness proofs can reuse one receipt. The schema also does not require a successful result or require the self-declared checker hash to equal an authoritative expected pin, so “digest-pinning” lacks a trust anchor.
+
+**Resolving change:** bind the full manifest digest and completeness-proof digest, require invocation identity equality across all three artifacts, define a closed successful result, and validate the checker digest against an authoritative pin.
+
+### C16 — LLP 0145 §10; LLP 0146 Phases 3 and 5 — MATERIAL — IN-DELTA
+
+> “Externally produced or stock images enter only through a typed ingestion path: a declared external-image entry pinning the rights determination and `raw-sha256`”
+
+The closed registry has only `entries` and `nodes`, its entry shape has no external-image discriminator or pin block, and manifest inputs contain only logical ID, digest, and zone. Unknown keys fail. No stated v1 artifact can therefore encode this “typed” entry, and LLP 0146 schedules no corresponding validator.
+
+**Resolving change:** define a registry variant or `gravity-external-image` schema covering image identity, raw digest, producer/stock identity, rights authority, zone, ownership, and consumer checks; add its validator and retrofit work to LLP 0146.
+
+### C17 — LLP 0145 §3 — MATERIAL — IN-DELTA
+
+LLP 0142 requires:
+
+> “a scoped bench-operation authority — project-owner-signed or predelegated in an Accepted Decision, with expiry, revocation, and material-change renewal”
+
+LLP 0145 provides:
+
+> “a `schema:"gravity-bench-authority"` v1 artifact carrying signer … expiry, revocation reference, and the material-change renewal rule (v1 verification is digest-pinning)”
+
+A signer string plus a digest pin authenticates neither owner approval nor predelegation. The Spec names no Accepted authority that pins the artifact digest and no operative revocation lookup/check. This weakens LLP 0142’s authorization requirement, independently of whether promoted security claims use signatures.
+
+**Resolving change:** require an Accepted/predelegated approval record to pin the exact bench-authority digest and define an append-only revocation check at every use; if cryptographic signing is intended, define its verification envelope.
+
+### C18 — LLP 0145 §§8 and 9 — MATERIAL — PRE-EXISTING
+
+> “Any change … including … kernel … voids qualification”
+
+> “`kernel_identity` (release, config digest, compiler identity)”
+
+LLP 0137 requires:
+
+> “kernel source commit, configuration, compiler, KMI symbol set”
+
+Different patched kernel binaries can share release, configuration, compiler, and KMI identifiers. No specified field therefore guarantees detection of “any kernel change.”
+
+**Resolving change:** bind the exact kernel image `raw-sha256` and source/build identity in the lock or attestation and include them in requalification comparison.
+
+### C19 — LLP 0146 §Standing and Phase 4 — MATERIAL — IN-DELTA
+
+LLP 0138 says:
+
+> “its companion implementation Plan is post-reset work, or an explicit exception under this Plan's paused-work rules”
+
+and:
+
+> “Every exception names an owner, a finite time budget, a proof signal, a disproof signal, and which required reset outcome it advances.”
+
+The revised Standing says:
+
+> “Phase 4 deliverable 1's Accepted transition records run during the reset only to the extent the close-out Decision itself requires them”
+
+but Phase 4 still says:
+
+> “deliverables 1–2 … run during the reset close-out as part of LLP 0138's reconciliation”
+
+Only deliverable 2—the obligation transfer matrix—is independently mandated by LLP 0138. The unconditional timing paragraph broadens deliverable 1 beyond both the revised Standing and LLP 0138’s five-field exception rule.
+
+**Resolving change:** exempt deliverable 2 only. Permit deliverable 1 before reset close only through an explicit five-field LLP 0138 exception; otherwise defer it.
+
+### C20 — LLP 0146 Phases 1, 3, and 5 — MATERIAL — IN-DELTA
+
+> “every non-deferred v1 validator exists and fails closed before the pinned-import Decision”
+
+The Phase 3 gate requires:
+
+> “a synthetic policy exercises genesis → shrink → attempted-growth → growth-with-record → expiry → renewal → forced-permanent”
+
+The first explicit gate requiring:
+
+> “all LLP 0145 v1 schema validators green”
+
+is the Phase 5 gate, after Phase 5’s pinned-import entry condition. Thus validator-before-import is a deliverable assertion, not an enforceable gate.
+
+**Resolving change:** add a pre-Phase-4 pass/fail gate requiring every non-deferred validator to accept a valid control and reject a schema-invalid control. This need not enumerate every byte-level case.
+
+## Implementation-phase concerns
+
+### C21 — LLP 0145 §§5 and 7 — implementation-phase — PRE-EXISTING
+
+> “the applicable maximum is the most restrictive across the policy's posture axes”
+
+> “Evidence ages … keyed on `support_tier_0059`”
+
+Because every policy has a support tier, expiry remains calculable, so this does not drive the verdict. Clarify that other axes impose no independent v1 cap, or provide their cap tables.
+
+### C22 — LLP 0146 Phase 3 — implementation-phase — IN-DELTA
+
+> “paired positive/negative fixtures for every intrinsic-chain invariant: branching, multiple heads, missing predecessor, older-successor replay, and subject mismatch”
+
+The list omits cross-field equality, authority-record-ID uniqueness, and renewal/lineage invariants. Under the stated altitude rule, exhaustive fixture enumeration is implementation-phase. Change “every …:” to “including” and require a complete validator test suite.
+
+### C23 — LLP 0146 Phase 4 — implementation-phase — PRE-EXISTING
+
+> “Draft gravity policy + candidate closure”
+
+The Phase 4 gate does not explicitly require these candidate artifacts to pass Phase 1–3 validators in `legacy-unbaselined` mode. Add that dry-run before the owner may pin them.
+
+### C24 — LLP 0145 §1 — implementation-phase — IN-DELTA
+
+> “domain-separated by the artifact's `schema` + `schema_version` fields”
+
+The exact byte framing for this domain separation is not stated. Once C4 fixes the digest-category decision, add deterministic framing and test vectors; this is byte-level validator work and does not independently affect readiness.
+
+VERDICT 0145: NOT READY
+VERDICT 0146: NOT READY
+VERDICT SET: NOT READY
+
+
+## Loop close-out — 2026-07-25, after the authorized round 4 (orchestrator record, not a review)
+
+The author's post-round-3 authorization ("ok do one more round") is
+consumed. Terminal state: **persistent split**.
+
+- **Final verdicts bind rev 4** (commit `6d0f3ce`; 0145 blob `b9ff96b…`,
+  0146 blob `533f91c…`). Fable: 0145 NOT READY (three surgical IN-DELTA
+  MATERIAL: `permanent-growth` missing from the kind enum;
+  `instance-suffix`'s two bounds unrepresentable under one comparator;
+  membership-entry shape vs per-axis inheritance), **0146 READY** (third
+  consecutive Fable READY on the Plan), SET NOT READY. Codex: NOT READY
+  ×3 with 20 MATERIAL — the count grew from 14 despite the round-4
+  v1-fixation altitude boundary, including newly-raised PRE-EXISTING
+  items earlier Codex rounds did not flag. No unreviewed later revision
+  exists.
+- **Pattern across four rounds:** zero MATERIAL concerns in pre-existing
+  (rev-1) text from Fable in every delta round; both families agree the
+  cluster fully discharges LLP 0142's companion obligations and weakens
+  nothing in the governing corpus. The families disagree on v1 fixation
+  depth, and the round-4 evidence is that this disagreement does not
+  converge by iteration: each rev's added precision generates the next
+  round's Codex findings.
+- **Proposed next step** (author's call): (a) owner-accept 0146 (three
+  consecutive Fable READYs; Codex's Plan items are couplings to the
+  Spec) and owner-accept 0145 with the split recorded, folding Fable's
+  three surgical fixes into the acceptance change (0142 precedent:
+  round-6 editorial notes applied at acceptance) and routing Codex's
+  round-4 ledger into LLP 0146 Phase 1 implementation where its
+  byte-level demands naturally land; (b) same, but keep 0145 in Review
+  for one owner-directed revision first; (c) continue rounds —
+  not recommended: the escalation pattern indicates non-convergence.

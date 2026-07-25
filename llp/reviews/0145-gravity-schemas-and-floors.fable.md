@@ -400,3 +400,35 @@ VERDICT 0145: NOT READY
 VERDICT 0146: READY
 VERDICT SET: NOT READY
 
+
+## Loop close-out — 2026-07-25, after the authorized round 4 (orchestrator record, not a review)
+
+The author's post-round-3 authorization ("ok do one more round") is
+consumed. Terminal state: **persistent split**.
+
+- **Final verdicts bind rev 4** (commit `6d0f3ce`; 0145 blob `b9ff96b…`,
+  0146 blob `533f91c…`). Fable: 0145 NOT READY (three surgical IN-DELTA
+  MATERIAL: `permanent-growth` missing from the kind enum;
+  `instance-suffix`'s two bounds unrepresentable under one comparator;
+  membership-entry shape vs per-axis inheritance), **0146 READY** (third
+  consecutive Fable READY on the Plan), SET NOT READY. Codex: NOT READY
+  ×3 with 20 MATERIAL — the count grew from 14 despite the round-4
+  v1-fixation altitude boundary, including newly-raised PRE-EXISTING
+  items earlier Codex rounds did not flag. No unreviewed later revision
+  exists.
+- **Pattern across four rounds:** zero MATERIAL concerns in pre-existing
+  (rev-1) text from Fable in every delta round; both families agree the
+  cluster fully discharges LLP 0142's companion obligations and weakens
+  nothing in the governing corpus. The families disagree on v1 fixation
+  depth, and the round-4 evidence is that this disagreement does not
+  converge by iteration: each rev's added precision generates the next
+  round's Codex findings.
+- **Proposed next step** (author's call): (a) owner-accept 0146 (three
+  consecutive Fable READYs; Codex's Plan items are couplings to the
+  Spec) and owner-accept 0145 with the split recorded, folding Fable's
+  three surgical fixes into the acceptance change (0142 precedent:
+  round-6 editorial notes applied at acceptance) and routing Codex's
+  round-4 ledger into LLP 0146 Phase 1 implementation where its
+  byte-level demands naturally land; (b) same, but keep 0145 in Review
+  for one owner-directed revision first; (c) continue rounds —
+  not recommended: the escalation pattern indicates non-convergence.
