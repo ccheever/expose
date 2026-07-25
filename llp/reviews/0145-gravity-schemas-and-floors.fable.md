@@ -325,3 +325,18 @@ with open MATERIAL concerns, escalated to the author.
   continue only 0145; or (c) owner-accept both under LLP 0001 with the
   split verdict recorded, folding Codex's items into the Phase 1
   implementation work its Plan already schedules.
+
+## Round 4 — 2026-07-25 (delta round, author-authorized beyond default budget)
+
+- **Authorization:** the author reviewed the round-3 split-verdict escalation and directed one more round ("ok do one more round").
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`); run identifiers recorded on receipt
+- **Targets (lockstep cluster, hash vector):** `llp/0145-gravity-schemas-and-floors.spec.md` blob `b9ff96b53cadc70ffb6726a3cf13dd02c010afff` (primary) + `llp/0146-gravity-ratchet-implementation.plan.md` blob `533f91c12c0e3dd1297e57f9f6331dbbde98ca08`, both at commit `6d0f3ce` (rev 4)
+- **Delta protocol:** rev3→rev4 unified diff enumerated; IN-DELTA vs PRE-EXISTING classification mandatory; a **v1 fixation boundary** calibrates the altitude rule for Spec fields (meaning-changing rules MATERIAL; implementer-fixable detail implementation-phase)
+- **Capsule:** `git archive` of commit `6d0f3ce`, structurally excluding this loop's four artifact files; capsule content hash `d183e002ac96644aa00c91dceb5592a21fa478d179ca18ddff5c537ee00ce358`
+- **Instructions:** shared round-4 instruction file, sha256 `f17fabd25e317d939327043c25d5195ba5e587050d23f86933b9401bbaabb4f0`
+- **Growth note (disclosed):** rev 4 is 611 lines (0145, +69% over rev 1) and 226 lines (0146, +41%)
+- **Blindness/method/reviser:** as prior rounds; fresh reviewer, mutually blind, shown neither round-3 review
+
+### Verbatim review
+
+*(pending — written verbatim on receipt)*
