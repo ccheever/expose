@@ -5,7 +5,7 @@
 **Systems:** Architecture, Android Compatibility, Device Support, Kernel, Runtime, Security, Build, CI, Distribution
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-24
-**Revised:** 2026-07-24
+**Revised:** 2026-07-25
 **Related:** LLP 0001, LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0104, LLP 0118, LLP 0133, LLP 0137, LLP 0138, LLP 0140
 
 ## Summary
@@ -170,7 +170,8 @@ permissions, lifecycle, storage, and public SDK behavior.
 The registry carries two independent classifications:
 
 1. **Android-contamination zone:** `clean` by default, or explicitly
-   `adapter-broker`, `vendor-island`, `kernel-firmware`, or `host-analysis`.
+   `adapter-broker`, `vendor-island`, `kernel-firmware`, `analysis`, or
+   `target-assembly`.
 2. **Portable-core membership:** portable or target-specific under LLP 0140's
    default-in model.
 
@@ -178,23 +179,31 @@ A host tool may be Android-clean but non-portable; a device adapter is both
 non-portable and Android-aware. Today all `product/**` code is Android-clean,
 even where LLP 0140 excludes a host backend from its portable core.
 
-`host-analysis` covers Expose-owned host-side analysis, extraction, and bench
-tooling that names Android identities — device nodes, properties, stock
-images, `adb` — as observed data rather than as dependencies. Product code may
-not depend on it, it may not enter any target package closure, and it exports
-no product contract. Contamination checks therefore bind product code,
-target-runtime code, and package-closure inputs; `host-analysis` tools are
-governed by these no-edge rules, and the initial registry must classify the
-existing tools (for example `tools/usb-trace-oracle` and the
-firmware-extraction tooling). A target image or package composition root is
-target-specific code classified `adapter-broker`: it may depend on adapters
-and islands to assemble an image, carries no Android types or semantics
-itself, and the closed-world check treats it as the single owner of that
-image's non-clean edges.
+`analysis` covers Expose-owned analysis, extraction, and bench tooling —
+host-side or executing on a bench device's stock OS — that names Android
+identities (device nodes, properties, stock images, `adb`) as observed data
+rather than as dependencies. Product code may not depend on it, it may not
+enter any target package closure, and it exports no product contract.
+Running a collector under the stock OS is not Tier 2–4 substrate execution,
+but every proprietary artifact it touches is subject to the rights floor
+below, and applicable per-device bench-safety rules still govern.
+`target-assembly` covers image, boot, and packaging tooling that assembles
+Expose for a device: it may know Android packaging structures — boot images,
+partition layouts — as formats, is the single owner of its image's non-clean
+edges, and carries no Android runtime semantics into any product contract.
+Contamination checks bind product code, target-runtime code, and
+package-closure inputs; the initial registry must classify the existing
+tools (for example `tools/usb-trace-oracle`, the firmware-extraction
+scripts, and the boot-image build scripts).
 
-Every non-clean entry is exact, wildcard-free, leafward in the dependency
-graph, tied to an Expose product contract, and pinned to Accepted admission
-authority. Reclassifying clean code is structural growth and cannot legalize an
+Every non-clean entry is exact and wildcard-free. Entries in the debt zones
+(`adapter-broker`, `vendor-island`, `kernel-firmware`) are additionally
+leafward in the dependency graph, tied to an Expose product contract, and
+pinned to Accepted admission authority. An `analysis` entry instead pins the
+provenance/rights determinations governing what it touches plus a verified
+no-product-edge check; a `target-assembly` entry pins the image manifest it
+owns, with exactly one owner per image and no runtime semantics exported.
+Reclassifying clean code is structural growth and cannot legalize an
 existing dependency. Moving or renaming code changes nothing; generated code
 inherits the zone of the controlling schema/input. Both documents — this RFC
 and the LLP 0140 Principle — use this one registry if LLP 0140 activates; if
@@ -264,10 +273,12 @@ versioned Expose-owned data with explicit error and lifecycle semantics.
 
 | Zone | May know Android/vendor details? | Rule |
 | --- | --- | --- |
-| Android-clean code | No | Product behavior, host tools, and public contracts |
+| Android-clean code | No | Product behavior, Android-blind host tools, and public contracts |
 | Expose device adapter/broker | Locally | Expose-owned; exports only Expose contracts |
 | Vendor userspace island | Yes | Exact declared closure; no product-policy authority |
 | Kernel/firmware substrate | Yes | Separate trust ledger; not userspace-contained |
+| Analysis/bench tooling | As observed data | No product edge; rights floor governs artifacts touched |
+| Target assembly | Packaging formats only | Single owner of image edges; no runtime semantics |
 
 Android-owned AIDL/HIDL, Binder services, bionic, properties,
 VINTF-derived configuration, and vendor buffer conventions may exist only
@@ -424,8 +435,12 @@ independently checked artifacts:
 
 All use strict, versioned JSON: duplicate or unknown keys fail, strings and
 collections are bounded, and canonical output is sorted compact JSON plus one
-line feed. A schema version bump ships a deterministic translator proving
-envelope equivalence for existing baselines; a bump without one is growth.
+line feed. A schema version bump fails closed: it ships a total
+deterministic translator that preserves atom identity and comparability and
+yields the required normalized cross-version delta, or the chain cannot
+continue. A migration that changes comparison semantics requires Accepted
+architecture-level authority — a revised companion Spec at minimum — and is
+never authorizable by a temporary growth record.
 Proprietary bytes and machine-local paths stay out of the
 repository; logical identities, hashes, normalized facts, and evidence
 pointers may be checked in.
@@ -468,12 +483,18 @@ all subsystem envelopes and realizations. Shared dependencies have one explicit
 owner, unowned cross-subsystem edges fail, and the most restrictive posture
 wins. A dependency cannot disappear by being charged elsewhere.
 
-Aggregate growth has categorical tripwires. Vendor islands becoming the
-default provider for a third critical subsystem on one device, or for the
-same critical subsystem across more than one supported device class, is an
-architecture-level event: it requires an Accepted superseding architecture
-RFC before the admitting Decision, per LLP 0089's boundary between targeted
-fallback and a compatibility-first platform.
+Aggregate growth has categorical tripwires over the critical-subsystem list
+this RFC pins: display, input, telephony/modem, camera, audio, sensors,
+Wi-Fi/Bluetooth connectivity, location, and storage/crypto (the companion
+Spec may extend this list, never shrink it). A backend is the default
+provider when shipped default configuration selects it for that subsystem.
+Vendor islands becoming the default provider for a third critical subsystem
+on one device model, or for the same critical subsystem on more than one
+device model in any distribution posture, is an architecture-level event: it
+requires an Accepted superseding architecture RFC before the admitting
+Decision, per LLP 0089's boundary between targeted fallback and a
+compatibility-first platform. An ambiguous classification escalates as if
+the tripwire fired.
 
 ### Packaged-closure lock
 
@@ -513,12 +534,15 @@ LLP 0137. A promoted security claim needs a measured or signed trust path or
 carries its limitation explicitly.
 
 Retained evidence is governed, not merely stored: mandatory scenarios use
-synthetic or test-only content wherever the subsystem permits; capturing real
-user or environmental content requires explicit owner approval recorded in
-the policy; normalized outputs minimize or redact payloads; retained raw
-evidence lives in encrypted, access-controlled storage with a declared
-retention period; and the evidence manifest records each item's privacy
-classification without exposing content.
+synthetic or test-only content wherever the subsystem permits; capturing
+real user or environmental content requires, beyond recorded project-owner
+approval, a documented lawful and ethical basis — data-subject consent where
+applicable; normalized outputs minimize or redact payloads; retained raw
+evidence lives in encrypted, access-controlled storage with per-class
+retention ceilings, verified deletion, and a declared retention floor for
+credited evidence; raw evidence that becomes irretrievable before that
+floor invalidates the qualification it supported; and the evidence manifest
+records each item's privacy classification without exposing content.
 
 Static and dynamic discovery are both incomplete. “Not observed” never means
 “forbidden” unless a runtime boundary enforces it. A missing scenario,
@@ -596,13 +620,15 @@ A growth record contains:
 
 An expired record referenced by a non-retired policy fails CI. Temporary
 growth always uses the record above, and renewal is bounded: a record's
-initial term is at most 90 days; one renewal is possible and must record why
-the deletion test was not executed. A further extension — or a replacement
-record covering the same normalized delta — requires either executing the
-deletion test or escalating to the permanent-debt path. Renewal counts are
-reported per record in the generated report. A growth record and each renewal
-require an independent second reader — a human other than the author, or a
-fresh distinct-family model review — named in the record.
+initial term is at most 90 days; one renewal of at most 90 days is possible
+and must record why the deletion test was not executed. A deletion test that
+runs and fails proves the debt is not temporary and forces the
+permanent-debt path, not another extension. Replacement records that split,
+merge, or modestly expand substantially the same debt inherit the oldest
+constituent record's clock; cumulative temporary lifetime per debt is 180
+days. A growth record and each renewal require an independent second
+reader — a human other than the author, or a fresh distinct-family model
+review — named in the record.
 
 Permanent growth instead uses an Accepted
 Decision pinning the exact delta, support ceiling, re-evaluation triggers, and
@@ -610,7 +636,8 @@ demotion/retirement gate; it does not carry a renewable temporary record.
 
 Approval authority is predelegated, never assumed: the admission Decision
 names which growth classes the policy owner may approve by record. A class
-that is not predelegated escalates to its escalation-table Decision row.
+that is not predelegated requires a revised Accepted per-device Decision,
+regardless of its escalation-table row.
 
 ## Growth escalation
 
@@ -700,9 +727,13 @@ evidence credit and the breadth of the predeclared observation envelope. It
 never relaxes the standing execution containment floor, which applies to
 every Tier 4 execution including first reconnaissance: dedicated unprivileged
 UID/GID, all capability sets dropped, `no_new_privs`, sanitized inherited
-descriptors, mount/PID/network namespaces, a seccomp allowlist, and cgroup
-CPU, memory, and pid/rlimit budgets, each with a negative conformance test,
-plus recorded owner risk acceptance.
+descriptors, mount/PID/network namespaces, a seccomp allowlist, cgroup
+CPU, memory, and pid/rlimit budgets, non-dumpable processes with ptrace
+denied, read-only mounts outside declared private state, and a device-node
+and sysfs allowlist enforced by mount controls and the cgroup-v2 BPF device
+hook — each with a negative conformance test, plus recorded owner risk
+acceptance. This floor is a minimum modeled on LLP 0137's base profile, not
+an exhaustive profile.
 Syscall tracing alone cannot reliably see Android shared-memory property reads
 or characterize Binder authority. Where ambient access could bypass the
 policy, a private proxy, namespace, or broker must both enforce and log it.
@@ -822,18 +853,23 @@ Gravity metadata must be useful without publishing proprietary material:
   kernel-derived work.
 
 The rights gate is affirmative and precedes contact. As a standing floor
-generalizing LLP 0137's rule: the owner-signed lawful-source and
-modified-environment determination is required before the first
-Expose-controlled action on any proprietary artifact — acquisition,
-extraction, static analysis, closure resolution, selection, packaging,
-loading, and execution alike. Pre-Expose platform firmware already resident
-on a stock device is inventoried separately. The determination names the
-approving owner, modified-environment restrictions, tool and provider
-exposure, evidence-handling rules, and any second-operator limitations.
-Evidence produced without it cannot seed a policy, lock, observation, or
-baseline; it is quarantined pending a 0137-style retrospective determination
-or reacquisition. Every distribution of proprietary material requires
-verified redistribution rights regardless of support-tier terminology.
+generalizing LLP 0137's rule: the project-owner-signed lawful-source and
+modified-environment determination — or one signed by a rights/legal
+authority explicitly predelegated in an Accepted Decision — is required
+before the first Expose-controlled action on any proprietary artifact:
+acquisition, extraction, static analysis, closure resolution, selection,
+packaging, loading, and execution alike. Only firmware demonstrably loaded
+before any Expose-controlled stage is exempt, and it is inventoried
+separately. The determination names the signing authority,
+modified-environment restrictions, tool and provider exposure,
+evidence-handling rules, and any second-operator limitations. Evidence
+produced without it cannot seed a policy, lock, observation, or baseline.
+Retrospective reconciliation exists only for evidence predating this rule's
+adoption, by artifact-specific Accepted record following LLP 0137's
+legacy-evidence model; evidence produced after adoption without the gate
+stays unusable, and the material must be lawfully reacquired and reanalyzed.
+Every distribution of proprietary material requires verified redistribution
+rights regardless of support-tier terminology.
 
 This RFC adopts LLP 0118's Draft provenance classification on its own authority.
 Any stricter Accepted per-device rule governs.
@@ -899,9 +935,9 @@ remain open while this document is in Review.
 2. an obligation-by-obligation LLP 0137 transfer plan that meets its
    2026-08-26 close-out requirement, covering every row of the
    persistent-obligation table;
-3. the owner/approval path for each growth class resolved (the predelegation
-   and second-reader rules above, bound into the first admission Decision);
-   and
+3. the owner/approval path for each growth class resolved in this RFC (the
+   predelegation and second-reader rules above); each future admission
+   Decision binds its named authorities before taking effect; and
 4. reconciled authority notes in LLP 0002, LLP 0016, LLP 0039, LLP 0059,
    LLP 0089, LLP 0133, LLP 0137, LLP 0138, and LLP 0140.
 
@@ -913,14 +949,17 @@ in the authority section:
 
 1. an exact initial Android-zone/portable-membership registry contract shared
    with LLP 0140, with the initial registry classifying the existing
-   host-analysis tooling;
+   analysis and target-assembly tooling;
 2. an Accepted companion Spec carrying the v1 schemas (policy, lock,
    observation, exception, atom/comparator, evidence lattice,
    aggregate-device, baseline chain), the canonicalization and
    typed-parameterization rules, the generic Tier 3 floor, and the path-free
-   Tier 3 semantic-attestation contract — a minimal v1 MAY defer the
-   evidence-lattice and aggregate-device schemas until a second subsystem or
-   device exists, recording the deferral in the Spec; and
+   Tier 3 semantic-attestation contract — the evidence-lattice schema is
+   required before the first credited qualification under this RFC; a
+   minimal v1 MAY defer only the aggregate-device schema until before a
+   second concurrently admitted subsystem, compatibility group, or device
+   exists under this RFC (LLP 0137's Nothing work does not count),
+   recording the deferral in the Spec; and
 3. a bounded first implementation Plan that respects LLP 0138.
 
 No new-device or new-subsystem Tier 2–4 admission Decision may cite this
