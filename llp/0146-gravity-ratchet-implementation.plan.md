@@ -25,11 +25,16 @@ authority.
 This Plan is **not** a reset-window workstream. // @ref LLP 0138#paused-work
 — no new implementation programs during the reset
 
-- During the reset, only Phase 0 (bounded corpus cleanup, explicitly
-  permitted as a support task) may run. Phases 1–5 begin after LLP 0138
-  closes, or earlier only as an explicit LLP 0138 exception carrying the
-  required owner, finite time budget, proof signal, disproof signal, and
-  advanced-outcome fields.
+- During the reset, only two things run: Phase 0 (bounded corpus
+  cleanup, explicitly permitted as a support task) and Phase 4
+  deliverable 2 (the transfer matrix — LLP 0138's own mandated close-out
+  reconciliation, not new work). Phase 4 deliverable 1's Accepted
+  transition records run during the reset only to the extent the
+  close-out Decision itself requires them; any further transition-record
+  work waits for reset close or an explicit LLP 0138 exception. All
+  other phases begin after LLP 0138 closes, or earlier only as an
+  explicit LLP 0138 exception carrying the required owner, finite time
+  budget, proof signal, disproof signal, and advanced-outcome fields.
 - This Plan does not claim the WIP slot offered to LLP 0143 and does not
   compete with N-CLEAR D6 closure or the host product slice.
 - Accepting this Plan changes none of that; it fixes scope and order only.
@@ -62,11 +67,13 @@ Deliverables:
    (pending entries fail any packaging or qualification run by
    construction); LLP 0140's membership exclusions (`backend-window`,
    `expose-host`) as explicit clean-zone membership-only entries.
-2. Schema validators for the LLP 0145 v1 artifacts landed by phase:
-   registry, policy, growth record, chain record, and attestation here
-   (with the delta validator in Phase 3 and the manifest +
-   completeness-proof validators in Phase 5), strict-JSON per §1, as
-   `tools/gravity-check/`.
+2. Schema validators for the LLP 0145 v1 artifacts landed by phase —
+   registry, policy, growth record, chain record, attestation, and
+   bench authority here; delta, lock, observation, lattice, manifest,
+   completeness-proof, and receipt validators in Phase 3 — so **every
+   non-deferred v1 validator exists and fails closed before the
+   pinned-import Decision**; Phase 5 adds only the generation and
+   retrofit tooling. Strict-JSON per §1, as `tools/gravity-check/`.
 3. `./dev check` steps 1–3, 6, and 9: zone/dependency check (Cargo
    metadata + include/link inputs; syntax-aware, keyword-matching
    supplemental), forbidden-surface check, policy validation, the
@@ -99,13 +106,18 @@ entry from the projection is detected (fixture).
 
 Deliverables: chain-record generation and validation (step 5), atom
 normalization and comparators per LLP 0145 §6, growth-record lifecycle
-(expiry, renewal bounds, debt-root lineage, second-reader field), PR
-base-SHA comparison plus intrinsic chain validation for local/missing-base
-runs, and the debt-clock fixtures.
+(expiry, renewal bounds, debt-root lineage, second-reader field), the
+remaining non-deferred v1 validators (delta, lock, observation, lattice,
+manifest, completeness-proof, receipt — schemas fail closed; generation
+tooling stays in Phase 5), PR base-SHA comparison plus intrinsic chain
+validation for local/missing-base runs, and the debt-clock fixtures.
 
 Gate: a synthetic policy exercises genesis → shrink → attempted-growth →
-growth-with-record → expiry → renewal → forced-permanent transitions
-end-to-end in CI fixtures.
+growth-with-record → expiry → renewal → forced-permanent (the
+`permanent-growth` kind) transitions end-to-end in CI fixtures, plus
+paired positive/negative fixtures for every intrinsic-chain invariant:
+branching, multiple heads, missing predecessor, older-successor replay,
+and subject mismatch, in both CI and local/missing-base modes.
 
 ### Phase 4 — Nothing import preparation (no weakening)
 
@@ -146,7 +158,10 @@ any change in this phase.
 **Entry condition:** Phase 5 begins only after the owner's Accepted
 pinned-import Decision (Phase 4's follow-on) lands, preserving LLP
 0142's import-before-tooling order; that Decision is the expected
-disposal vehicle for the Nothing `target-runtime` keys.
+disposal vehicle for the Nothing `target-runtime` keys. If the recorded
+Nothing outcome is retirement or "LLP 0137 remains governing" with no
+import to pin, this entry condition is the named trigger for a
+Plan amendment (owner-approved) rather than an implicit permanent gate.
 
 Deliverables:
 
